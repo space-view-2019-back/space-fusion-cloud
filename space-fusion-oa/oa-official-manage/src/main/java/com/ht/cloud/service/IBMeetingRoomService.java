@@ -1,7 +1,9 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.model.dto.metting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.bo.CommonResponse;
 
 /**
  * <p>
@@ -12,5 +14,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @since 2025-03-25
  */
 public interface IBMeetingRoomService extends IService<BMeetingRoom> {
-
+    public CommonResponse<?> saveMeetingRoom(SaveMeetingRoomDTO saveMeetingRoomDTO, Long loginId);
 }

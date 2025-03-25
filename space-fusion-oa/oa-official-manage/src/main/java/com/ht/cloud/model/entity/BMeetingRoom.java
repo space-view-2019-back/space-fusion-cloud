@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -46,10 +48,6 @@ public class BMeetingRoom implements Serializable {
      */
     private Integer chairNum;
 
-    /**
-     * 设备配置关联表id
-     */
-    private Long mettingRoomDeviceId;
 
     /**
      * 内网ip地址
@@ -74,12 +72,12 @@ public class BMeetingRoom implements Serializable {
     /**
      * 会议室状态
      */
-    private Integer status;
+    private MeetingRoomStatusEnum status;
 
     /**
      * 会议室是否需要审批
      */
-    private Integer needApply;
+    private Boolean needApply;
 
     /**
      * 添加人
@@ -115,4 +113,19 @@ public class BMeetingRoom implements Serializable {
      * 设备名称列表json数组
      */
     private String mettingRoomDeviceNames;
+
+    public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, MeetingRoomStatusEnum status, Boolean needApply, String location, String remark, String mettingRoomDeviceNames) {
+        this.name = name;
+        this.pic = pic;
+        this.chairNum = chairNum;
+        this.internalIpAddress = internalIpAddress;
+        this.responsibleUserIds = responsibleUserIds;
+        this.applyUserIds = applyUserIds;
+        this.applyCopyUserIds = applyCopyUserIds;
+        this.status = status;
+        this.needApply = needApply;
+        this.location = location;
+        this.remark = remark;
+        this.mettingRoomDeviceNames = mettingRoomDeviceNames;
+    }
 }

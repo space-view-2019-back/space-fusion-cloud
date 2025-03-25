@@ -1,10 +1,30 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
+import com.ht.cloud.enums.MeetingRoomStatusEnum;
+import com.ht.cloud.model.dto.metting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.dao.mapper.BMeetingRoomMapper;
+import com.ht.cloud.model.entity.RMettingRoomDevice;
+import com.ht.cloud.model.entity.SMettingDeviceConfig;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.service.IRMettingRoomDeviceService;
+import com.ht.cloud.service.ISMettingDeviceConfigService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -14,7 +34,132 @@ import org.springframework.stereotype.Service;
  * @author Wh
  * @since 2025-03-25
  */
+@Slf4j
 @Service
 public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMeetingRoom> implements IBMeetingRoomService {
+
+    @Autowired
+    private ISMettingDeviceConfigService mettingDeviceConfigService;
+
+    @Autowired
+    private IRMettingRoomDeviceService mettingRoomDeviceService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    public CommonResponse<?> saveMeetingRoom(SaveMeetingRoomDTO saveMeetingRoomDTO, Long loginId){
+
+        // 校验addMettingRoomDTO里面的责任人，审批人，默认抄送人
+        CommonResponse<?> checkUserResponse = checkMettingRoomUser(saveMeetingRoomDTO);
+        if(!checkUserResponse.isStatus()){
+            return checkUserResponse;
+        }
+
+        List<Long> mettingRoomDeviceIds = saveMeetingRoomDTO.getMettingRoomDeviceIds();
+        List<SMettingDeviceConfig> sMettingDeviceConfigList = null;
+        if(CollectionUtils.isNotEmpty(mettingRoomDeviceIds)){
+            // 查询设备信息，并拼接字符串，如果查不到则返回查不到
+            sMettingDeviceConfigList = mettingDeviceConfigService.listByIds(mettingRoomDeviceIds);
+            if(CollectionUtils.isEmpty(sMettingDeviceConfigList)){
+                return CommonResponse.errorMsg("设备信息不存在");
+            }
+        }
+
+        if(Objects.nonNull(saveMeetingRoomDTO.getId())){
+            BMeetingRoom bMeetingRoomOld = this.getById(saveMeetingRoomDTO.getId());
+            if(Objects.isNull(bMeetingRoomOld)){
+                return CommonResponse.errorMsg("更新会议室记录不存在，请联系管理员！");
+            }
+        }
+        boolean isUpdate = Objects.nonNull(saveMeetingRoomDTO.getId());
+
+        BMeetingRoom bMeetingRoom = saveMeetingRoomDTO.transEty(MeetingRoomStatusEnum.ON, loginId);
+        // 添加会议设以及关联设备
+        saveData(bMeetingRoom, sMettingDeviceConfigList, isUpdate);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 添加会议设以及关联设备
+     * @param bMeetingRoom
+     * @param sMettingDeviceConfigList
+     */
+    @Transactional
+    public void saveData(BMeetingRoom bMeetingRoom, List<SMettingDeviceConfig> sMettingDeviceConfigList, boolean isUpdate){
+        boolean save = this.saveOrUpdate(bMeetingRoom);
+        if(!save){
+            log.error("会议室信息保存失败");
+            throw new RuntimeException("会议室信息保存失败");
+        }
+        if(isUpdate){
+            // 先删除再添加
+            mettingRoomDeviceService.lambdaUpdate().eq(RMettingRoomDevice::getMettingRoomId, bMeetingRoom.getId()).remove();
+            saveMeetingRoomDevice(bMeetingRoom, sMettingDeviceConfigList);
+        } else {
+            saveMeetingRoomDevice(bMeetingRoom, sMettingDeviceConfigList);
+        }
+    }
+
+    private void saveMeetingRoomDevice(BMeetingRoom bMeetingRoom, List<SMettingDeviceConfig> sMettingDeviceConfigList) {
+        Long meetingRoomId = bMeetingRoom.getId();
+        // 添加会议室关联设备
+        if(CollectionUtils.isNotEmpty(sMettingDeviceConfigList)){
+            List<RMettingRoomDevice> rMettingRoomDeviceList = sMettingDeviceConfigList.stream().map(sMettingDeviceConfig -> {
+                RMettingRoomDevice rMettingRoomDevice = new RMettingRoomDevice();
+                rMettingRoomDevice.setMettingRoomId(meetingRoomId);
+                rMettingRoomDevice.setDeviceId(sMettingDeviceConfig.getId());
+                return rMettingRoomDevice;
+            }).collect(Collectors.toList());
+            boolean saveBatch = mettingRoomDeviceService.saveBatch(rMettingRoomDeviceList);
+            if(!saveBatch){
+                log.error("会议室关联设备保存失败");
+                throw new RuntimeException("会议室关联设备保存失败");
+            }
+        }
+    }
+
+
+    // 校验addMettingRoomDTO里面的责任人，审批人，默认抄送人
+    private CommonResponse<?> checkMettingRoomUser(SaveMeetingRoomDTO saveMeetingRoomDTO) {
+        // 从基础服务获取用户信息映射
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+
+        String responsibleUserIds = saveMeetingRoomDTO.getResponsibleUserIds();
+        String applyUserIds = saveMeetingRoomDTO.getApplyUserIds();
+        String applyCopyUserIds = saveMeetingRoomDTO.getApplyCopyUserIds();
+
+        if(StrUtil.isNotBlank(responsibleUserIds)){
+            CommonResponse<Object> notExist = checkUserExist(responsibleUserIds, userBasicInfoVoMap, "会议室责任人");
+            if (!notExist.isStatus()) return notExist;
+        }
+        if(saveMeetingRoomDTO.getNeedApply()){
+            if(StrUtil.isBlank(applyUserIds)){
+                return CommonResponse.error("已选择需要审批，则需要选择审批人！");
+            }
+            CommonResponse<Object> notExist = checkUserExist(applyUserIds, userBasicInfoVoMap, "会议室审批人");
+            if (!notExist.isStatus()) return notExist;
+        }
+        if(StrUtil.isNotBlank(applyCopyUserIds)){
+            CommonResponse<Object> notExist = checkUserExist(applyCopyUserIds, userBasicInfoVoMap, "会议室默认抄送人");
+            if (!notExist.isStatus()) return notExist;
+        }
+        return CommonResponse.success();
+    }
+
+    private CommonResponse<Object> checkUserExist(String responsibleUserIds, Map<Long, UserBasicInfoVo> userBasicInfoVoMap, String businessName) {
+        // responsibleUserIds json数组转化成List<Long>，判断是否存在
+        List<Long> userIds = JacksonUtil.jsonToList(responsibleUserIds, Long.class);
+        if(Objects.isNull(userIds)){
+            return CommonResponse.error( businessName + "ids格式错误，请联系管理员！");
+        }
+        List<Long> notExist = userIds.stream()
+                .filter(id -> !userBasicInfoVoMap.containsKey(id))
+                .collect(Collectors.toList());
+        if (!notExist.isEmpty()) {
+            return CommonResponse.error(businessName + "用户ID不存在：" + notExist);
+        }
+        return CommonResponse.success();
+    }
+
 
 }
