@@ -1,0 +1,118 @@
+package com.ht.cloud.model.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.experimental.Accessors;
+
+/**
+ * <p>
+ * 会议室信息表
+ * </p>
+ *
+ * @author Wh
+ * @since 2025-03-25
+ */
+@Getter
+@Setter
+@Accessors(chain = true)
+@TableName("b_meeting_room")
+public class BMeetingRoom implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * ID
+     */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    private Long id;
+
+    /**
+     * 会议名称
+     */
+    private String name;
+
+    /**
+     * 会议室头像
+     */
+    private String pic;
+
+    /**
+     * 坐席人数
+     */
+    private Integer chairNum;
+
+    /**
+     * 设备配置关联表id
+     */
+    private Long mettingRoomDeviceId;
+
+    /**
+     * 内网ip地址
+     */
+    private String internalIpAddress;
+
+    /**
+     * 会议室责任人
+     */
+    private String responsibleUserIds;
+
+    /**
+     * 会议室审批人
+     */
+    private String applyUserIds;
+
+    /**
+     * 会议室默认抄送
+     */
+    private String applyCopyUserIds;
+
+    /**
+     * 会议室状态
+     */
+    private Integer status;
+
+    /**
+     * 会议室是否需要审批
+     */
+    private Integer needApply;
+
+    /**
+     * 添加人
+     */
+    private Long createUserId;
+
+    /**
+     * 添加时间
+     */
+    private LocalDateTime createTime;
+
+    /**
+     * 更新人
+     */
+    private Long updateUserId;
+
+    /**
+     * 更新时间
+     */
+    private LocalDateTime updateTime;
+
+    /**
+     * 所在位置
+     */
+    private String location;
+
+    /**
+     * 备注
+     */
+    private String remark;
+
+    /**
+     * 设备名称列表json数组
+     */
+    private String mettingRoomDeviceNames;
+}
