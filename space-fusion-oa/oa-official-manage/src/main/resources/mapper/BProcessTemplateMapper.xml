@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BProcessTemplateMapper">
+
+    <select id="getTemplateConfig" resultType="com.ht.cloud.model.vo.ProcessNodeVo">
+        select id,
+               node_name,
+               node_type,
+               sequence,
+               template_id,
+               required,
+               user_ids as handle_by
+        from r_process_node_template
+        where template_id = (select id
+                             from b_process_template
+                             where system_id = #{systemId}
+                               and type = #{templateType})
+    </select>
+
+    <select id="getTemplateConfigById" resultType="com.ht.cloud.model.vo.ProcessNodeVo">
+        select id,
+               node_name,
+               node_type,
+               sequence,
+               template_id,
+               required,
+               user_ids as handle_by
+        from r_process_node_template
+        where template_id = #{templateId}
+    </select>
+
+</mapper>

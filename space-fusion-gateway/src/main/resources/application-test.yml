@@ -1,0 +1,36 @@
+# 测试环境配置
+server:
+  port: 7000
+
+spring:
+  application:
+    name: sat-gateway
+  main:
+    allow-bean-definition-overriding: true
+  cloud:
+    nacos:
+      discovery:
+        server-addr: nacos-svc-nodeport.sat-manager:8848
+    gateway: # gateway简写，通过 网关地址/微服务名/接口地址 去调用服务
+      discovery:
+        locator:
+          enabled: true
+      routes:
+        - id: websocket1
+          uri: "ws://sat-information:30008/infoWebSocket"
+          predicates:
+            - Path=/infoWebSocket/**
+  data:
+    redis:
+      host: redis-svc-nodeport.sat-manager
+      port: 6379
+      password: SpaceView2019@Redis
+      database: 0
+      timeout: 30000
+      lettuce:
+        pool:
+          max-wait: -1
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+        shutdown-timeout: 100

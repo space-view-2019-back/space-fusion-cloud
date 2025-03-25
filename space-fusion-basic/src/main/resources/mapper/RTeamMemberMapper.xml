@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.basic.dao.mapper.RTeamMemberMapper">
+
+
+    <select id="getTeamUser" resultType="com.sf.basic.model.entity.SUser">
+        select id,
+        nickname
+        from s_user
+        where id in (
+        select user_id from r_team_member where team_id = (
+        select id
+        from b_team
+        where parent_id = (select id
+        from b_team
+        where satellite_ids ~ ('"'|| #{satelliteId} || '"')
+        ) and name = #{teamName})
+        )
+    </select>
+
+    <select id="getMemberTeam" resultType="com.sf.basic.model.entity.RTeamMember">
+        select team_id,
+        group_id
+        from r_team_member
+        where user_id = #{loginId}
+        and group_id = (select id
+        from b_team
+        where satellite_ids
+        ~ ('"'|| #{satelliteId} || '"')
+        )
+    </select>
+
+</mapper>

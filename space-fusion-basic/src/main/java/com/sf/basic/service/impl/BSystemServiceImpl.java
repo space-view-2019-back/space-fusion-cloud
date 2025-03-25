@@ -1,0 +1,43 @@
+package com.sf.basic.service.impl;
+
+import cn.hutool.core.collection.CollectionUtil;
+import com.sf.basic.model.entity.BSystem;
+import com.sf.basic.dao.mapper.BSystemMapper;
+import com.sf.basic.model.vo.system.SystemVo;
+import com.sf.basic.service.IBSystemService;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * <p>
+ * 服务实现类
+ * </p>
+ *
+ * @author wh
+ * @since 2025-02-20
+ */
+@Service
+public class BSystemServiceImpl extends ServiceImpl<BSystemMapper, BSystem> implements IBSystemService {
+
+
+    @Autowired
+    private BSystemMapper bSystemMapper;
+
+    /**
+     * @param systems
+     * @return
+     */
+    @Override
+    public List<SystemVo> assignList(Set<Long> systems) {
+        if (CollectionUtil.isEmpty(systems)) {
+            return new ArrayList<>();
+        }
+        return bSystemMapper.assignList(systems);
+    }
+
+}

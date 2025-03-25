@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BProcessMapper">
+
+
+    <select id="listPage" resultType="com.ht.cloud.model.entity.BProcess">
+        select
+        id,
+        ref_id,
+        subject,
+        type,
+        process_status,
+        create_at,
+        update_at,
+        create_by,
+        update_by,
+        (select node_name
+        from r_process_node where
+        process_id = hn.id and sequence = hn.handle_sequence limit 1 ) as handle_node
+        from b_process hn
+
+        <choose>
+            <when test="type == 1">
+                INNER JOIN (
+                SELECT
+                distinct (rpn.process_id)
+                FROM
+                r_process_node rpn
+                WHERE
+                rpn.handle_by = #{loginId}
+                AND rpn.node_status = 2
+                AND EXISTS ( SELECT 1 FROM b_process bp WHERE bp.ID = rpn.process_id AND bp.system_id = #{systemId} and
+                bp.process_status = 2)
+                )
+                tmp ON tmp.process_id = hn.ID
+            </when>
+            <when test="type == 2">
+                inner join (
+                select
+                distinct (rpn.process_id)
+                from r_process_node rpn
+                where rpn.handle_by = #{loginId}
+                and rpn.node_status in(3,4)
+                and EXISTS (select 1
+                from b_process bp
+                where bp.id = rpn.process_id and bp.system_id = #{systemId}
+
+                )) tmp on tmp.process_id = hn.id
+            </when>
+            <when test="type == 3">
+                inner join (
+                select DISTINCT(rpn.process_id)
+                from r_process_node rpn
+                where rpn.handle_by = #{loginId}
+                and rpn.sequence = 2
+                and EXISTS (select 1
+                from b_process bp
+                where bp.id = rpn.process_id
+                and bp.system_id = #{systemId}
+                and bp.type = 1
+                )
+                ) tmp on tmp.process_id = hn.id
+            </when>
+            <otherwise></otherwise>
+        </choose>
+        where
+        system_id = #{systemId}
+        <if test="templateId != null">
+            and template_id = #{templateId}
+        </if>
+        <if test="type == 3">
+            and type = 1
+        </if>
+
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(dataKey)">
+            and ref_info ~ #{dataKey}
+        </if>
+        order by create_at desc
+    </select>
+
+</mapper>

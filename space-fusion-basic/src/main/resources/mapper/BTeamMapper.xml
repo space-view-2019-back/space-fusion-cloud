@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.basic.dao.mapper.BTeamMapper">
+
+    <select id="queryChiefDesignerList" resultType="com.sf.basic.model.entity.BTeam">
+        select bpg.project_id as id,
+        (select su.nickname || '@' || su.avatar from s_user su where su.id = rpgm.user_id) as name
+        from b_project_group bpg
+        INNER JOIN r_project_group_member rpgm
+        on rpgm.group_id = bpg."id"
+        where bpg."name" = #{queryKey}
+    </select>
+
+    <select id="assignTeamList" resultType="com.sf.basic.model.entity.BTeam">
+        select id,
+        name,
+        leader_ids,
+        satellite_ids
+        from b_team
+        where
+        system_id = #{systemId}
+        <choose>
+            <when test="loginId == null">
+                and parent_id = 0
+            </when>
+            <otherwise>
+                and id in (select group_id from r_team_member where user_id = #{loginId})
+            </otherwise>
+        </choose>
+        order by name desc
+    </select>
+
+</mapper>

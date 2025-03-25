@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.RProcessNodeMapper">
+
+    <update id="batchUpdateNextNodeStatus">
+        <foreach collection="dataList" item="item" separator=";">
+            update r_process_node
+            set handle_at = #{item.handleAt},
+            node_status = #{item.nodeStatus}
+            where id = #{item.id}
+        </foreach>
+    </update>
+
+    <select id="submitCount" resultType="java.lang.Integer">
+        select count(1)
+        from b_process
+        where system_id #{systemId} and create_by #{loginId}
+    </select>
+
+    <select id="handleWaitCount" resultType="java.lang.Integer">
+        select count(DISTINCT (rpn.process_id))
+        from r_process_node rpn
+        where rpn.handle_by = #{loginId}
+          and rpn.node_status = 2
+          and EXISTS (select 1
+                      from b_process bp
+                      where bp.id = rpn.process_id
+                        and bp.system_id = #{systemId}
+                        and bp.process_status = 2)
+    </select>
+
+
+    <select id="handleCompleteCount" resultType="java.lang.Integer">
+        select count(DISTINCT (rpn.process_id))
+        from r_process_node rpn
+        where rpn.handle_by = #{loginId}
+          and rpn.node_status in (3, 4)
+          and EXISTS (select 1
+                      from b_process bp
+                      where bp.id = rpn.process_id
+                        and bp.system_id = #{systemId})
+    </select>
+
+    <select id="handleCcCount" resultType="java.lang.Integer">
+        select count(DISTINCT (rpn.process_id))
+        from r_process_node rpn
+        where rpn.handle_by = #{loginId}
+          and rpn.sequence = 2
+          and EXISTS (select 1
+                      from b_process bp
+                      where bp.id = rpn.process_id
+                        and bp.system_id = #{systemId}
+                        and bp.type = 1)
+    </select>
+
+</mapper>

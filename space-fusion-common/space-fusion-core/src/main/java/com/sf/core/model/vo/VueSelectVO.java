@@ -1,0 +1,79 @@
+package com.sf.core.model.vo;
+
+import cn.hutool.core.collection.CollectionUtil;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+
+@Data
+@NoArgsConstructor
+public class VueSelectVO implements Serializable {
+
+    private String label;
+
+    private String value;
+
+    private String key;
+
+    private List<VueSelectVO> children;
+
+    public VueSelectVO(String label, Object value) {
+        this.label = label;
+        this.value = value.toString();
+    }
+
+    public VueSelectVO(String label, String value, String key) {
+        this.label = label;
+        this.value = value;
+        this.key = key;
+    }
+
+    public VueSelectVO(VueSelectVO selectVO) {
+    }
+
+    public static VueSelectVO makeDtl() {
+        VueSelectVO vueSelectVO = new VueSelectVO();
+        vueSelectVO.setChildren(new ArrayList<>());
+        return vueSelectVO;
+    }
+
+    public static VueSelectVO makeDtl(String label, Object value) {
+        VueSelectVO vueSelectVO = new VueSelectVO(label, value);
+        vueSelectVO.setChildren(new ArrayList<>());
+        return vueSelectVO;
+    }
+
+    public static VueSelectVO makeVo(String label, Object value) {
+        return new VueSelectVO(label, value);
+    }
+
+    public static VueSelectVO makeVo(String label, Object value, String key) {
+        return new VueSelectVO(label, value.toString(), key);
+    }
+
+    public VueSelectVO(String value) {
+        this.label = value;
+        this.value = value;
+    }
+
+
+    public void removeEmptyNode(List<VueSelectVO> children) {
+        // 向上遍历比较麻烦，所以先用这个方法
+        for (int idx = 0; idx < 10; idx++) {
+            removeNode(children);
+        }
+    }
+
+    private void removeNode(List<VueSelectVO> children) {
+        if (CollectionUtil.isNotEmpty(children)) {
+            children.removeIf(item -> null != item.getChildren() && item.children.isEmpty());
+            children.forEach(item -> {
+                removeNode(item.getChildren());
+            });
+        }
+    }
+
+}

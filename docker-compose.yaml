@@ -1,0 +1,9 @@
+services:
+  sat-gateway:
+    image: "${REGISTRY_URL}/space-fusion-gateway:${VERSION}-${ENV}"
+    build:
+      context: ./sat-gateway
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "${LOG_MAX_SIZE}"

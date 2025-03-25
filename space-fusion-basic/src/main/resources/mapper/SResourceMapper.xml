@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.basic.dao.mapper.SResourceMapper">
+
+    <update id="replacePermissionCode">
+        update s_resource
+        set permission_code = replace(permission_code, #{oldCode}, #{newCode})
+        where parent_id = #{parenId}
+    </update>
+
+
+    <update id="updateMoveSort">
+
+        update s_resource set sort = sort
+        <choose>
+            <when test="moveDown">
+                -1
+            </when>
+            <otherwise>
+                +1
+            </otherwise>
+        </choose>
+        where parent_id = #{parenId} and sort between #{startSort} and #{endSort}
+
+    </update>
+
+</mapper>
