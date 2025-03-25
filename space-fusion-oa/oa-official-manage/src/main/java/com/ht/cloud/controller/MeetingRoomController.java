@@ -4,7 +4,7 @@ import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBProcessService;
 import com.ht.cloud.service.IBProcessTemplateService;
-import com.ht.cloud.service.IRMettingRoomDeviceService;
+import com.ht.cloud.service.IRMeetingRoomDeviceService;
 import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.IPChecker;
@@ -57,7 +57,7 @@ public class MeetingRoomController {
     private IBMeetingRoomService meetingRoomService;
 
     @Autowired
-    private IRMettingRoomDeviceService mettingRoomDeviceService;
+    private IRMeetingRoomDeviceService meetingRoomDeviceService;
 
     /**
      * 添加会议室

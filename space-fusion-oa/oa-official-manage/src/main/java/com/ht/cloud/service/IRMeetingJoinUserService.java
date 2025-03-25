@@ -1,6 +1,6 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.model.entity.RMettingJoinUser;
+import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**
@@ -11,6 +11,6 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @author Wh
  * @since 2025-03-25
  */
-public interface IRMettingJoinUserService extends IService<RMettingJoinUser> {
+public interface IRMeetingJoinUserService extends IService<RMeetingJoinUser> {
 
 }

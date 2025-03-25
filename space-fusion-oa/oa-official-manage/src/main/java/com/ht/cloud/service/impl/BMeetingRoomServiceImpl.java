@@ -6,12 +6,12 @@ import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.dao.mapper.BMeetingRoomMapper;
-import com.ht.cloud.model.entity.RMettingRoomDevice;
-import com.ht.cloud.model.entity.SMettingDeviceConfig;
+import com.ht.cloud.model.entity.RMeetingRoomDevice;
+import com.ht.cloud.model.entity.SMeetingDeviceConfig;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.service.IRMettingRoomDeviceService;
-import com.ht.cloud.service.ISMettingDeviceConfigService;
+import com.ht.cloud.service.IRMeetingRoomDeviceService;
+import com.ht.cloud.service.ISMeetingDeviceConfigService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
@@ -39,10 +39,10 @@ import java.util.stream.Collectors;
 public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMeetingRoom> implements IBMeetingRoomService {
 
     @Autowired
-    private ISMettingDeviceConfigService mettingDeviceConfigService;
+    private ISMeetingDeviceConfigService meetingDeviceConfigService;
 
     @Autowired
-    private IRMettingRoomDeviceService mettingRoomDeviceService;
+    private IRMeetingRoomDeviceService meetingRoomDeviceService;
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
@@ -50,16 +50,16 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
     public CommonResponse<?> saveMeetingRoom(SaveMeetingRoomDTO saveMeetingRoomDTO, Long loginId){
 
         // 校验addMettingRoomDTO里面的责任人，审批人，默认抄送人
-        CommonResponse<?> checkUserResponse = checkMettingRoomUser(saveMeetingRoomDTO);
+        CommonResponse<?> checkUserResponse = checkMeetingRoomUser(saveMeetingRoomDTO);
         if(!checkUserResponse.isStatus()){
             return checkUserResponse;
         }
 
         List<Long> mettingRoomDeviceIds = saveMeetingRoomDTO.getMettingRoomDeviceIds();
-        List<SMettingDeviceConfig> sMettingDeviceConfigList = null;
+        List<SMeetingDeviceConfig> sMettingDeviceConfigList = null;
         if(CollectionUtils.isNotEmpty(mettingRoomDeviceIds)){
             // 查询设备信息，并拼接字符串，如果查不到则返回查不到
-            sMettingDeviceConfigList = mettingDeviceConfigService.listByIds(mettingRoomDeviceIds);
+            sMettingDeviceConfigList = meetingDeviceConfigService.listByIds(mettingRoomDeviceIds);
             if(CollectionUtils.isEmpty(sMettingDeviceConfigList)){
                 return CommonResponse.errorMsg("设备信息不存在");
             }
@@ -82,10 +82,10 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
     /**
      * 添加会议设以及关联设备
      * @param bMeetingRoom
-     * @param sMettingDeviceConfigList
+     * @param meetingDeviceConfigList
      */
     @Transactional
-    public void saveData(BMeetingRoom bMeetingRoom, List<SMettingDeviceConfig> sMettingDeviceConfigList, boolean isUpdate){
+    public void saveData(BMeetingRoom bMeetingRoom, List<SMeetingDeviceConfig> meetingDeviceConfigList, boolean isUpdate){
         boolean save = this.saveOrUpdate(bMeetingRoom);
         if(!save){
             log.error("会议室信息保存失败");
@@ -93,24 +93,24 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         }
         if(isUpdate){
             // 先删除再添加
-            mettingRoomDeviceService.lambdaUpdate().eq(RMettingRoomDevice::getMettingRoomId, bMeetingRoom.getId()).remove();
-            saveMeetingRoomDevice(bMeetingRoom, sMettingDeviceConfigList);
+            meetingRoomDeviceService.lambdaUpdate().eq(RMeetingRoomDevice::getMeetingRoomId, bMeetingRoom.getId()).remove();
+            saveMeetingRoomDevice(bMeetingRoom, meetingDeviceConfigList);
         } else {
-            saveMeetingRoomDevice(bMeetingRoom, sMettingDeviceConfigList);
+            saveMeetingRoomDevice(bMeetingRoom, meetingDeviceConfigList);
         }
     }
 
-    private void saveMeetingRoomDevice(BMeetingRoom bMeetingRoom, List<SMettingDeviceConfig> sMettingDeviceConfigList) {
+    private void saveMeetingRoomDevice(BMeetingRoom bMeetingRoom, List<SMeetingDeviceConfig> meetingDeviceConfigList) {
         Long meetingRoomId = bMeetingRoom.getId();
         // 添加会议室关联设备
-        if(CollectionUtils.isNotEmpty(sMettingDeviceConfigList)){
-            List<RMettingRoomDevice> rMettingRoomDeviceList = sMettingDeviceConfigList.stream().map(sMettingDeviceConfig -> {
-                RMettingRoomDevice rMettingRoomDevice = new RMettingRoomDevice();
-                rMettingRoomDevice.setMettingRoomId(meetingRoomId);
-                rMettingRoomDevice.setDeviceId(sMettingDeviceConfig.getId());
-                return rMettingRoomDevice;
+        if(CollectionUtils.isNotEmpty(meetingDeviceConfigList)){
+            List<RMeetingRoomDevice> rMettingRoomDeviceList = meetingDeviceConfigList.stream().map(meetingDeviceConfig -> {
+                RMeetingRoomDevice meetingRoomDevice = new RMeetingRoomDevice();
+                meetingRoomDevice.setMeetingRoomId(meetingRoomId);
+                meetingRoomDevice.setDeviceId(meetingDeviceConfig.getId());
+                return meetingRoomDevice;
             }).collect(Collectors.toList());
-            boolean saveBatch = mettingRoomDeviceService.saveBatch(rMettingRoomDeviceList);
+            boolean saveBatch = meetingRoomDeviceService.saveBatch(rMettingRoomDeviceList);
             if(!saveBatch){
                 log.error("会议室关联设备保存失败");
                 throw new RuntimeException("会议室关联设备保存失败");
@@ -120,7 +120,7 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
 
 
     // 校验addMettingRoomDTO里面的责任人，审批人，默认抄送人
-    private CommonResponse<?> checkMettingRoomUser(SaveMeetingRoomDTO saveMeetingRoomDTO) {
+    private CommonResponse<?> checkMeetingRoomUser(SaveMeetingRoomDTO saveMeetingRoomDTO) {
         // 从基础服务获取用户信息映射
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 

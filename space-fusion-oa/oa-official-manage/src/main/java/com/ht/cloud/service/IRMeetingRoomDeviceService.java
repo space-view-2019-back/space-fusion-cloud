@@ -1,6 +1,6 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.model.entity.RMettingRoomDevice;
+import com.ht.cloud.model.entity.RMeetingRoomDevice;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**
@@ -11,6 +11,6 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @author Wh
  * @since 2025-03-25
  */
-public interface IRMettingRoomDeviceService extends IService<RMettingRoomDevice> {
+public interface IRMeetingRoomDeviceService extends IService<RMeetingRoomDevice> {
 
 }

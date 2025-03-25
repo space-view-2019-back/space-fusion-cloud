@@ -20,8 +20,8 @@ import lombok.experimental.Accessors;
 @Getter
 @Setter
 @Accessors(chain = true)
-@TableName("s_metting_device_config")
-public class SMettingDeviceConfig implements Serializable {
+@TableName("s_meeting_device_config")
+public class SMeetingDeviceConfig implements Serializable {
 
     private static final long serialVersionUID = 1L;
 

@@ -19,8 +19,8 @@ import lombok.experimental.Accessors;
 @Getter
 @Setter
 @Accessors(chain = true)
-@TableName("r_metting_join_user")
-public class RMettingJoinUser implements Serializable {
+@TableName("r_meeting_join_user")
+public class RMeetingJoinUser implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -33,7 +33,7 @@ public class RMettingJoinUser implements Serializable {
     /**
      * 会议id
      */
-    private Long mettingId;
+    private Long meetingId;
 
     /**
      * 用户id
