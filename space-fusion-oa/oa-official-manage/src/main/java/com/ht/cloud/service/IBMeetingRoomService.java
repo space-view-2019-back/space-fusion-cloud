@@ -1,6 +1,6 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.model.dto.metting.SaveMeetingRoomDTO;
+import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.core.model.bo.CommonResponse;

@@ -3,7 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.ht.cloud.enums.MeetingRoomStatusEnum;
-import com.ht.cloud.model.dto.metting.SaveMeetingRoomDTO;
+import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.dao.mapper.BMeetingRoomMapper;
 import com.ht.cloud.model.entity.RMettingRoomDevice;

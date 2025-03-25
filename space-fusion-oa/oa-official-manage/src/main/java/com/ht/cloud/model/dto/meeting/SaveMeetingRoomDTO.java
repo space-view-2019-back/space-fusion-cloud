@@ -1,4 +1,4 @@
-package com.ht.cloud.model.dto.metting;
+package com.ht.cloud.model.dto.meeting;
 
 import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import com.ht.cloud.model.entity.BMeetingRoom;

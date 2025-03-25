@@ -1,18 +1,6 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.util.ObjectUtil;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.enums.ProcessStatusEnum;
-import com.ht.cloud.model.dto.metting.QueryMeetingRoomDTO;
-import com.ht.cloud.model.dto.metting.SaveMeetingRoomDTO;
-import com.ht.cloud.model.dto.process.QueryProcessDTO;
-import com.ht.cloud.model.entity.BProcess;
-import com.ht.cloud.model.entity.BProcessTemplate;
-import com.ht.cloud.model.entity.RProcessNode;
-import com.ht.cloud.model.vo.ProcessNodeDetailVo;
-import com.ht.cloud.model.vo.ProcessVo;
-import com.ht.cloud.model.vo.UserInfoVo;
-import com.ht.cloud.model.vo.ding.DingProcessVo;
+import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBProcessService;
 import com.ht.cloud.service.IBProcessTemplateService;
@@ -21,12 +9,7 @@ import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.IPChecker;
 import com.sf.core.annotation.SatPermission;
-import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.bo.sys.QuerySystemDTO;
-import com.sf.core.model.enums.ApiTypeEnum;
-import com.sf.core.model.vo.user.UserBasicInfoVo;
-import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -34,16 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
 
 /**
  * 审批流程管理控制器

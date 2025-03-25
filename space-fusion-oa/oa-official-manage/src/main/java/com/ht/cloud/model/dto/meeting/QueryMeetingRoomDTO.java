@@ -1,10 +1,7 @@
-package com.ht.cloud.model.dto.metting;
+package com.ht.cloud.model.dto.meeting;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.entity.BMeetingRoom;
-import com.ht.cloud.model.entity.BProcess;
-import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
