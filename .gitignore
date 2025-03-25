@@ -4,6 +4,5 @@
 *.ipr
 
 # 忽略程序编译文件
-/*/target/
-/*/*/target/
-/*/*/*/target/
+**/target/
+**/target
