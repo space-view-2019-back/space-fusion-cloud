@@ -90,11 +90,13 @@ public class SaveMeetingDTO {
     /**
      * 会议开始时间
      */
+    @NotNull(message = "会议开始时间不存在，请联系管理员！")
     private LocalDateTime startTime;
 
     /**
      * 会议结束时间
      */
+    @NotNull(message = "会议结束时间不存在，请联系管理员！")
     private LocalDateTime endTime;
 
     /**

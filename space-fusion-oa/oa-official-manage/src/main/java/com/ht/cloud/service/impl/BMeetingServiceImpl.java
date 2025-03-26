@@ -10,6 +10,7 @@ import com.ht.cloud.dao.mapper.BMeetingMapper;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.service.IBMeetingService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.IRMeetingJoinUserService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.model.bo.CommonResponse;
@@ -20,6 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,6 +44,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     @Autowired
     private IRMeetingJoinUserService meetingJoinUserService;
+
+    @Autowired
+    private IDCustomDictService customDictService;
 
     public CommonResponse<?> saveMeeting(SaveMeetingDTO saveMeetingDTO, Long loginId){
 
@@ -113,6 +119,39 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     // 检查时间
     private CommonResponse<?> checkTime(SaveMeetingDTO saveMeetingDTO){
+        LocalDateTime startTime = saveMeetingDTO.getStartTime();
+        LocalDateTime endTime = saveMeetingDTO.getEndTime();
+        String meetingStartTimeStr = customDictService.getValue("MeetingStartTime");
+        String meetingEndTimeStr = customDictService.getValue("MeetingEndTime");
+        // 转换meetingStartTimeStr和meetingEndTimeStr时间
+        if(StrUtil.isBlank(meetingStartTimeStr) || StrUtil.isBlank(meetingEndTimeStr)){
+            return CommonResponse.error("系统配置的会议开始时间或结束时间为空，请联系管理员！");
+        }
+
+        // 转换配置时间为LocalTime
+        DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
+        LocalTime meetingStartTimePart = LocalTime.parse(meetingStartTimeStr, timeFormatter);
+        LocalTime meetingEndTimePart = LocalTime.parse(meetingEndTimeStr, timeFormatter);
+
+        // 使用原日期的年月日 + 配置时间组合成新的时间
+        LocalDateTime meetingStartTime = LocalDateTime.of(
+                startTime.toLocalDate(),
+                meetingStartTimePart
+        );
+
+        LocalDateTime meetingEndTime = LocalDateTime.of(
+                endTime.toLocalDate(),
+                meetingEndTimePart
+        );
+
+        if(startTime.isBefore(meetingStartTime)){
+            return CommonResponse.error("选择的最开始会议开始时间不能小于开始当天系统最小能选的会议开始时间！");
+        }
+        if(endTime.isAfter(meetingEndTime)){
+            return CommonResponse.error("选择的最晚会议结束时间不能大于结束当天系统最大能选的会议结束时间！");
+        }
+
+
         if(Objects.isNull(saveMeetingDTO.getId())){
             Long count = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, saveMeetingDTO.getMeetingRoomId())
                     .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
