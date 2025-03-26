@@ -1,11 +1,13 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.date.DatePattern;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
@@ -92,11 +94,13 @@ public class BMeeting implements Serializable {
     /**
      * 会议开始时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime startTime;
 
     /**
      * 会议结束时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime endTime;
 
     /**

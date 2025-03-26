@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
@@ -9,10 +10,12 @@ import com.ht.cloud.model.dto.meeting.QueryMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.BMeeting;
+import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.entity.RMeetingRoomDevice;
 import com.ht.cloud.model.entity.SMeetingDeviceConfig;
+import com.ht.cloud.model.vo.meeting.MeetingRoomDetailVo;
 import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
 import com.ht.cloud.model.vo.meeting.MeetingVo;
 import com.ht.cloud.service.IBMeetingRoomService;
@@ -33,6 +36,8 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -219,6 +224,23 @@ public class MeetingRoomController {
 
     private List<Long> userIdsToList(String userIds){
         return JacksonUtil.jsonToList(userIds, Long.class);
+    }
+
+
+    /**
+     * 查询详情
+     */
+    @SatPermission(apiDesc = "查询详情", satellite = false)
+    @GetMapping("/detail/{id}")
+    public CommonResponse<MeetingRoomDetailVo> detail(@PathVariable Long id) {
+        BMeetingRoom meetingRoom = meetingRoomService.getById(id);
+        MeetingRoomDetailVo meetingRoomDetailVo = new MeetingRoomDetailVo();
+        meetingRoomDetailVo.setBMeetingRoom(meetingRoom);
+        // 查询关联的设备id
+        meetingRoomDetailVo.setMeetingRoomDeviceIds(meetingRoomDeviceService.lambdaQuery()
+                .select(RMeetingRoomDevice::getDeviceId).eq(RMeetingRoomDevice::getMeetingRoomId, id)
+                .list().stream().map(RMeetingRoomDevice::getDeviceId).collect(Collectors.toList()));
+        return CommonResponse.success(meetingRoomDetailVo);
     }
 
 

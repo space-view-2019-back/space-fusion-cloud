@@ -87,10 +87,6 @@ public class SaveMeetingRoomDTO {
     @Size(max = 500, message = "备注长度不能超过500字符")
     private String remark;
 
-    /**
-     * 设备名称列表json数组
-     */
-    private String meetingRoomDeviceNames;
 
     /**
      * 会议室设备id列表
@@ -98,7 +94,7 @@ public class SaveMeetingRoomDTO {
     private List<Long> meetingRoomDeviceIds;
 
     public BMeetingRoom transEty(MeetingRoomStatusEnum status) {
-        BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, status, needApply, location, remark, meetingRoomDeviceNames);
+        BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, status, needApply, location, remark);
         bMeetingRoom.setId(id);
         return bMeetingRoom;
     }

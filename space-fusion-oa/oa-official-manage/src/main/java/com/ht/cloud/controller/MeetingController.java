@@ -1,11 +1,14 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.model.dto.meeting.QueryAppointDateMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeeting;
+import com.ht.cloud.model.entity.BMeetingRoom;
+import com.ht.cloud.model.vo.meeting.MeetingDetailVo;
 import com.ht.cloud.model.vo.meeting.MeetingVo;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBMeetingService;
@@ -21,6 +24,8 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -114,7 +119,19 @@ public class MeetingController {
             }).collect(Collectors.toList());
             return CommonResponse.success(meetingVoList);
         }
-        return CommonResponse.success();
+        return CommonResponse.success(Collections.emptyList());
+    }
+
+    /**
+     * 查询详情
+     */
+    @SatPermission(apiDesc = "查询详情", satellite = false)
+    @GetMapping("/detail/{id}")
+    public CommonResponse<MeetingDetailVo> detail(@PathVariable Long id) {
+        BMeeting bMeeting = meetingService.getById(id);
+        MeetingDetailVo meetingDetailVo = new MeetingDetailVo();
+        meetingDetailVo.setBMeeting(bMeeting);
+        return CommonResponse.success(meetingDetailVo);
     }
 
 }

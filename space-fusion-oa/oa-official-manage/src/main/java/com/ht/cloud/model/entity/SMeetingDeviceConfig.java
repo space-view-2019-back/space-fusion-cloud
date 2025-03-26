@@ -32,7 +32,7 @@ public class SMeetingDeviceConfig implements Serializable {
     private Long id;
 
     /**
-     * 会议名称
+     * 设备名称
      */
     private String name;
 
