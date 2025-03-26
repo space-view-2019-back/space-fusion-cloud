@@ -14,10 +14,6 @@
             apply_copy_user_ids AS "applyCopyUserIds",
             status,
             need_apply AS "needApply",
-            create_user_id AS "createUserId",
-            create_time AS "createTime",
-            update_user_id AS "updateUserId",
-            update_time AS "updateTime",
             location,
             remark,
             metting_room_device_names AS "mettingRoomDeviceNames"

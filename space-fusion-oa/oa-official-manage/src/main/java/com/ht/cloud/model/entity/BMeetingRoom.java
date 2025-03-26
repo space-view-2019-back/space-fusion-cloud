@@ -112,9 +112,9 @@ public class BMeetingRoom implements Serializable {
     /**
      * 设备名称列表json数组
      */
-    private String mettingRoomDeviceNames;
+    private String meetingRoomDeviceNames;
 
-    public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, MeetingRoomStatusEnum status, Boolean needApply, String location, String remark, String mettingRoomDeviceNames) {
+    public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, MeetingRoomStatusEnum status, Boolean needApply, String location, String remark, String meetingRoomDeviceNames) {
         this.name = name;
         this.pic = pic;
         this.chairNum = chairNum;
@@ -126,6 +126,6 @@ public class BMeetingRoom implements Serializable {
         this.needApply = needApply;
         this.location = location;
         this.remark = remark;
-        this.mettingRoomDeviceNames = mettingRoomDeviceNames;
+        this.meetingRoomDeviceNames = meetingRoomDeviceNames;
     }
 }

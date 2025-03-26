@@ -11,6 +11,7 @@ import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.entity.RMeetingRoomDevice;
+import com.ht.cloud.model.entity.SMeetingDeviceConfig;
 import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
 import com.ht.cloud.model.vo.meeting.MeetingVo;
 import com.ht.cloud.service.IBMeetingRoomService;
@@ -19,12 +20,14 @@ import com.ht.cloud.service.IBProcessService;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRMeetingRoomDeviceService;
 import com.ht.cloud.service.IRProcessNodeService;
+import com.ht.cloud.service.ISMeetingDeviceConfigService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.IPChecker;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -35,9 +38,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -83,6 +90,9 @@ public class MeetingRoomController {
     @Autowired
     private IBMeetingService meetingService;
 
+    @Autowired
+    private ISMeetingDeviceConfigService meetingDeviceConfigService;
+
     /**
      * 添加会议室
      *
@@ -111,38 +121,111 @@ public class MeetingRoomController {
     public CommonResponse<Page<MeetingRoomVo>> listPage(@RequestBody @Valid QueryMeetingRoomDTO queryDto) {
 
         // 查询设备id关联的会议室
-        if(Objects.nonNull(queryDto.getDeviceId())){
+        if (Objects.nonNull(queryDto.getDeviceId())) {
             List<RMeetingRoomDevice> meetingRoomDeviceList = meetingRoomDeviceService.lambdaQuery().select().eq(RMeetingRoomDevice::getDeviceId, queryDto.getDeviceId()).list();
-            if(CollectionUtil.isNotEmpty(meetingRoomDeviceList)){
+            if (CollectionUtil.isNotEmpty(meetingRoomDeviceList)) {
                 List<Long> meetingRoomIdList = meetingRoomDeviceList.stream().map(RMeetingRoomDevice::getMeetingRoomId).collect(Collectors.toList());
                 queryDto.setMeetingRoomIdList(meetingRoomIdList);
             }
         }
 
+        // 获取用户基本信息映射，用于填充用户信息
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+
+
         Page<MeetingRoomVo> meetingRoomVoPage = meetingRoomService.listPage(queryDto);
+
         // 按照meetingRoomVoPage取出的会议室id获取开始时间是今天的会议记录
         List<MeetingRoomVo> records = meetingRoomVoPage.getRecords();
-        if(CollectionUtil.isNotEmpty(records)){
+        if (CollectionUtil.isNotEmpty(records)) {
             List<Long> resultRoomIds = records.stream().map(MeetingRoomVo::getId).collect(Collectors.toList());
             List<BMeeting> meetingList = meetingService.lambdaQuery().select().in(BMeeting::getId, resultRoomIds)
                     .gt(BMeeting::getStartTime, LocalDateTime.now().toLocalDate().atStartOfDay())   // 大于今天的开始时间
                     .lt(BMeeting::getStartTime, LocalDateTime.now().toLocalDate().plusDays(1).atStartOfDay()).list();// 小于明天的开始时间
-            if(CollectionUtil.isNotEmpty(meetingList)){
-                // 获取用户基本信息映射，用于填充提交人信息
-                Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-                Map<Long, List<MeetingVo>> roomIdMeetingListMap = meetingList.stream().map(bMeeting -> {
+            Map<Long, List<MeetingVo>> roomIdMeetingListMap = new HashMap<>();
+            if (CollectionUtil.isNotEmpty(meetingList)) {
+                roomIdMeetingListMap.putAll(meetingList.stream().map(bMeeting -> {
                     UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(bMeeting.getPromoterUserId());
                     String promoterUserName = Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
                     MeetingVo meetingVo = new MeetingVo(bMeeting.getId(), bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getPromoterUserId(), bMeeting.getMeetingRoomId(), promoterUserName);
                     return meetingVo;
-                }).collect(Collectors.groupingBy(MeetingVo::getMeetingRoomId));
-                records.forEach(meetingRoomVo -> {
-                    meetingRoomVo.setMeetingVoList(roomIdMeetingListMap.get(meetingRoomVo.getId()));
-                });
+                }).collect(Collectors.groupingBy(MeetingVo::getMeetingRoomId)));
             }
-        }
 
+
+            // 查询所有会议室关联的设备信息
+            List<RMeetingRoomDevice> meetingRoomDeviceList = meetingRoomDeviceService.lambdaQuery().select().in(RMeetingRoomDevice::getMeetingRoomId, resultRoomIds).list();
+
+            Map<Long, List<RMeetingRoomDevice>> rmeetingRoomDeviceListMap = new HashMap<>();
+
+            Map<Long, String> deviceNameMap = new HashMap<>();
+            if (CollectionUtil.isNotEmpty(meetingRoomDeviceList)) {
+                Set<Long> deviceIds = meetingRoomDeviceList.stream().map(RMeetingRoomDevice::getDeviceId).collect(Collectors.toSet());
+                List<SMeetingDeviceConfig> deviceList = meetingDeviceConfigService.lambdaQuery().select().in(SMeetingDeviceConfig::getId, deviceIds).list();
+
+                if (CollectionUtil.isNotEmpty(deviceList)) {
+                    // 设备id对应的设备名称
+                    deviceNameMap.putAll(deviceList.stream().collect(Collectors.toMap(SMeetingDeviceConfig::getId, SMeetingDeviceConfig::getName)));
+                }
+                rmeetingRoomDeviceListMap.putAll(meetingRoomDeviceList.stream().collect(Collectors.groupingBy(RMeetingRoomDevice::getMeetingRoomId)));
+            }
+
+            // 处理 具体会议 和 名字
+            records.forEach(meetingRoomVo -> {
+                // 会议室对应会议数据
+                meetingRoomVo.setMeetingVoList(roomIdMeetingListMap.get(meetingRoomVo.getId()));
+
+                // 设备名称List
+                meetingRoomVo.setMeetingRoomDeviceNames(JacksonUtil.toJsonString(rmeetingRoomDeviceListMap.getOrDefault(meetingRoomVo.getId(), new ArrayList<>()).stream().map(rMeetingRoomDevice -> {
+                    return deviceNameMap.get(rMeetingRoomDevice.getDeviceId());
+                }).filter(Objects::nonNull).collect(Collectors.toList())));
+
+                // 责任人
+                String responsibleUserIds = meetingRoomVo.getResponsibleUserIds();
+                if (StrUtil.isNotBlank(responsibleUserIds)) {
+                    List<Long> responsibleUserIdList = userIdsToList(responsibleUserIds);
+                    if (CollectionUtil.isNotEmpty(responsibleUserIdList)) {
+                        // 空格隔开
+                        meetingRoomVo.setResponsibleUserNames(String.join(" ", responsibleUserIdList.stream().map(id -> {
+                            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(id);
+                            return Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
+                        }).filter(Objects::nonNull).collect(Collectors.toList())));
+                    }
+                }
+
+                // 审批人
+                String applyUserIds = meetingRoomVo.getApplyUserIds();
+                if (StrUtil.isNotBlank(applyUserIds)) {
+                    List<Long> applyUserIdList = userIdsToList(applyUserIds);
+                    if (CollectionUtil.isNotEmpty(applyUserIdList)) {
+                        // 空格隔开
+                        meetingRoomVo.setApplyUserNames(String.join(" ", applyUserIdList.stream().map(id -> {
+                            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(id);
+                            return Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
+                        }).filter(Objects::nonNull).collect(Collectors.toList())));
+                    }
+                }
+
+                // 抄送人
+                String applyCopyUserIds = meetingRoomVo.getApplyCopyUserIds();
+                if (StrUtil.isNotBlank(applyCopyUserIds)) {
+                    List<Long> applyCopyUserIdList = userIdsToList(applyCopyUserIds);
+                    if (CollectionUtil.isNotEmpty(applyCopyUserIdList)) {
+                        // 空格隔开
+                        meetingRoomVo.setApplyCopyUserNames(String.join(" ", applyCopyUserIdList.stream().map(id -> {
+                            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(id);
+                            return Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
+                        }).filter(Objects::nonNull).collect(Collectors.toList())));
+                    }
+                }
+            });
+        }
         return CommonResponse.success(meetingRoomVoPage);
+    }
+
+
+    private List<Long> userIdsToList(String userIds){
+        return JacksonUtil.jsonToList(userIds, Long.class);
     }
 
 

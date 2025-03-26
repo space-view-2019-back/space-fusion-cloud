@@ -2,6 +2,7 @@ package com.ht.cloud.model.vo.meeting;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
@@ -48,17 +49,35 @@ public class MeetingRoomVo {
     /**
      * 会议室责任人
      */
+    @JsonIgnore
     private String responsibleUserIds;
+
+    /**
+     * 会议室责任人名称
+     */
+    private String responsibleUserNames;
 
     /**
      * 会议室审批人
      */
+    @JsonIgnore
     private String applyUserIds;
+
+    /**
+     * 会议室审批人名称
+     */
+    private String applyUserNames;
 
     /**
      * 会议室默认抄送
      */
+    @JsonIgnore
     private String applyCopyUserIds;
+
+    /**
+     * 会议室默认抄送名称
+     */
+    private String applyCopyUserNames;
 
     /**
      * 会议室状态
@@ -69,26 +88,6 @@ public class MeetingRoomVo {
      * 会议室是否需要审批
      */
     private Boolean needApply;
-
-    /**
-     * 添加人
-     */
-    private Long createUserId;
-
-    /**
-     * 添加时间
-     */
-    private LocalDateTime createTime;
-
-    /**
-     * 更新人
-     */
-    private Long updateUserId;
-
-    /**
-     * 更新时间
-     */
-    private LocalDateTime updateTime;
 
     /**
      * 所在位置
@@ -103,7 +102,7 @@ public class MeetingRoomVo {
     /**
      * 设备名称列表json数组
      */
-    private String mettingRoomDeviceNames;
+    private String meetingRoomDeviceNames;
 
     /**
      * 会议列表

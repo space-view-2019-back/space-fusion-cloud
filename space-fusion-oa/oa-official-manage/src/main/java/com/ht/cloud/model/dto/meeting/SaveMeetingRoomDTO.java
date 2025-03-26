@@ -90,7 +90,7 @@ public class SaveMeetingRoomDTO {
     /**
      * 设备名称列表json数组
      */
-    private String mettingRoomDeviceNames;
+    private String meetingRoomDeviceNames;
 
     /**
      * 会议室设备id列表
@@ -98,7 +98,7 @@ public class SaveMeetingRoomDTO {
     private List<Long> meetingRoomDeviceIds;
 
     public BMeetingRoom transEty(MeetingRoomStatusEnum status) {
-        BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, status, needApply, location, remark, mettingRoomDeviceNames);
+        BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, status, needApply, location, remark, meetingRoomDeviceNames);
         bMeetingRoom.setId(id);
         return bMeetingRoom;
     }
