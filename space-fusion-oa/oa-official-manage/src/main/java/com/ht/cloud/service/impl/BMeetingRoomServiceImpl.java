@@ -13,6 +13,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IRMeetingRoomDeviceService;
 import com.ht.cloud.service.ISMeetingDeviceConfigService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.ht.cloud.utils.IPChecker;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
@@ -21,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -49,17 +51,22 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
 
     public CommonResponse<?> saveMeetingRoom(SaveMeetingRoomDTO saveMeetingRoomDTO, Long loginId){
 
+        String internalIpAddress = saveMeetingRoomDTO.getInternalIpAddress();
+        if(!IPChecker.isValidIP(internalIpAddress)){
+            return CommonResponse.error("请输入正确的内网ip");
+        }
+
         // 校验addMettingRoomDTO里面的责任人，审批人，默认抄送人
         CommonResponse<?> checkUserResponse = checkMeetingRoomUser(saveMeetingRoomDTO);
         if(!checkUserResponse.isStatus()){
             return checkUserResponse;
         }
 
-        List<Long> mettingRoomDeviceIds = saveMeetingRoomDTO.getMettingRoomDeviceIds();
+        List<Long> meetingRoomDeviceIds = saveMeetingRoomDTO.getMeetingRoomDeviceIds();
         List<SMeetingDeviceConfig> sMettingDeviceConfigList = null;
-        if(CollectionUtils.isNotEmpty(mettingRoomDeviceIds)){
+        if(CollectionUtils.isNotEmpty(meetingRoomDeviceIds)){
             // 查询设备信息，并拼接字符串，如果查不到则返回查不到
-            sMettingDeviceConfigList = meetingDeviceConfigService.listByIds(mettingRoomDeviceIds);
+            sMettingDeviceConfigList = meetingDeviceConfigService.listByIds(meetingRoomDeviceIds);
             if(CollectionUtils.isEmpty(sMettingDeviceConfigList)){
                 return CommonResponse.errorMsg("设备信息不存在");
             }
@@ -73,7 +80,14 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         }
         boolean isUpdate = Objects.nonNull(saveMeetingRoomDTO.getId());
 
-        BMeetingRoom bMeetingRoom = saveMeetingRoomDTO.transEty(MeetingRoomStatusEnum.ON, loginId);
+        BMeetingRoom bMeetingRoom = saveMeetingRoomDTO.transEty(MeetingRoomStatusEnum.ON);
+        if(isUpdate){
+            bMeetingRoom.setCreateUserId(loginId);
+            bMeetingRoom.setCreateTime(LocalDateTime.now());
+        } else {
+            bMeetingRoom.setUpdateUserId(loginId);
+            bMeetingRoom.setUpdateTime(LocalDateTime.now());
+        }
         // 添加会议设以及关联设备
         saveData(bMeetingRoom, sMettingDeviceConfigList, isUpdate);
         return CommonResponse.success();
@@ -129,19 +143,19 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         String applyCopyUserIds = saveMeetingRoomDTO.getApplyCopyUserIds();
 
         if(StrUtil.isNotBlank(responsibleUserIds)){
-            CommonResponse<Object> notExist = checkUserExist(responsibleUserIds, userBasicInfoVoMap, "会议室责任人");
-            if (!notExist.isStatus()) return notExist;
+            CommonResponse<Object> exist = checkUserExist(responsibleUserIds, userBasicInfoVoMap, "会议室责任人");
+            if (!exist.isStatus()) return exist;
         }
         if(saveMeetingRoomDTO.getNeedApply()){
             if(StrUtil.isBlank(applyUserIds)){
                 return CommonResponse.error("已选择需要审批，则需要选择审批人！");
             }
-            CommonResponse<Object> notExist = checkUserExist(applyUserIds, userBasicInfoVoMap, "会议室审批人");
-            if (!notExist.isStatus()) return notExist;
+            CommonResponse<Object> exist = checkUserExist(applyUserIds, userBasicInfoVoMap, "会议室审批人");
+            if (!exist.isStatus()) return exist;
         }
         if(StrUtil.isNotBlank(applyCopyUserIds)){
-            CommonResponse<Object> notExist = checkUserExist(applyCopyUserIds, userBasicInfoVoMap, "会议室默认抄送人");
-            if (!notExist.isStatus()) return notExist;
+            CommonResponse<Object> exist = checkUserExist(applyCopyUserIds, userBasicInfoVoMap, "会议室默认抄送人");
+            if (!exist.isStatus()) return exist;
         }
         return CommonResponse.success();
     }

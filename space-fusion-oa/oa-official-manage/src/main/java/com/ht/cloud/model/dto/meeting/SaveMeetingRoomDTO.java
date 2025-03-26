@@ -21,7 +21,7 @@ public class SaveMeetingRoomDTO {
 
 
     /**
-     * 更新就加上id
+     * id，更新就加上id
      */
     Long id;
 
@@ -95,13 +95,11 @@ public class SaveMeetingRoomDTO {
     /**
      * 会议室设备id列表
      */
-    private List<Long>  mettingRoomDeviceIds;
+    private List<Long> meetingRoomDeviceIds;
 
-    public BMeetingRoom transEty(MeetingRoomStatusEnum status, Long loginId) {
+    public BMeetingRoom transEty(MeetingRoomStatusEnum status) {
         BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, status, needApply, location, remark, mettingRoomDeviceNames);
         bMeetingRoom.setId(id);
-        bMeetingRoom.setCreateUserId(loginId);
-        bMeetingRoom.setCreateTime(LocalDateTime.now());
         return bMeetingRoom;
     }
 

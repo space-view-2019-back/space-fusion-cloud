@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.MeetingStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -51,10 +53,6 @@ public class BMeeting implements Serializable {
      */
     private String hostUserName;
 
-    /**
-     * 参会人关联id，中间表id
-     */
-    private Long mettingJoinUserTableId;
 
     /**
      * 抄送人
@@ -64,7 +62,7 @@ public class BMeeting implements Serializable {
     /**
      * 是否私密 0非私密 1私密
      */
-    private Integer whetherPrivate;
+    private Boolean whetherPrivate;
 
     /**
      * 提醒方式
@@ -77,19 +75,19 @@ public class BMeeting implements Serializable {
     private Integer notifyWay;
 
     /**
-     * 是否视频会议 0否 1是
+     * 是否视频会议
      */
-    private Integer whetherVideo;
+    private Boolean whetherVideo;
 
     /**
-     * 是否视频会议 0否 1是
+     * 是否视频会议
      */
-    private Integer whetherNoPaper;
+    private Boolean whetherNoPaper;
 
     /**
-     * 是否秘密会议 0否 1是
+     * 是否秘密会议
      */
-    private Integer whetherInSecret;
+    private Boolean whetherInSecret;
 
     /**
      * 会议开始时间
@@ -129,10 +127,39 @@ public class BMeeting implements Serializable {
     /**
      * 会议状态
      */
-    private Integer status;
+    private MeetingStatusEnum status;
 
     /**
      * 主持人user_id
      */
-    private Long hostUserId;
+    private String hostUserIds;
+
+    /**
+     * 会议发起人
+     */
+    private Long promoterUserId;
+
+    public BMeeting(String subject, String topic, Long meetingRoomId, String hostUserName, String applyCopyUserIds, Boolean whetherPrivate, Integer warnWay, Integer notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, Long createUserId, LocalDateTime createTime, Long updateUserId, LocalDateTime updateTime, MeetingStatusEnum status, String hostUserIds) {
+        this.subject = subject;
+        this.topic = topic;
+        this.meetingRoomId = meetingRoomId;
+        this.hostUserName = hostUserName;
+        this.applyCopyUserIds = applyCopyUserIds;
+        this.whetherPrivate = whetherPrivate;
+        this.warnWay = warnWay;
+        this.notifyWay = notifyWay;
+        this.whetherVideo = whetherVideo;
+        this.whetherNoPaper = whetherNoPaper;
+        this.whetherInSecret = whetherInSecret;
+        this.startTime = startTime;
+        this.endTime = endTime;
+        this.remark = remark;
+        this.createUserId = createUserId;
+        this.createTime = createTime;
+        this.updateUserId = updateUserId;
+        this.updateTime = updateTime;
+        this.status = status;
+        this.hostUserIds = hostUserIds;
+    }
+
 }

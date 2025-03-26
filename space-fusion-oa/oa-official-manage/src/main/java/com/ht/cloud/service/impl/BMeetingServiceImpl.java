@@ -1,10 +1,29 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.ht.cloud.enums.MeetingStatusEnum;
+import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
+import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.dao.mapper.BMeetingMapper;
+import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.service.IBMeetingService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.service.IRMeetingJoinUserService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -17,4 +36,155 @@ import org.springframework.stereotype.Service;
 @Service
 public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> implements IBMeetingService {
 
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private IRMeetingJoinUserService meetingJoinUserService;
+
+    public CommonResponse<?> saveMeeting(SaveMeetingDTO saveMeetingDTO, Long loginId){
+
+        // 检查时间
+        CommonResponse<?> checkTimeResponse = checkTime(saveMeetingDTO);
+        if(!checkTimeResponse.isStatus()){
+            return checkTimeResponse;
+        }
+
+        // 校验主持人，参会人，抄送人
+        CommonResponse<?> checkUserResponse = checkUser(saveMeetingDTO);
+        if(!checkUserResponse.isStatus()){
+            return checkUserResponse;
+        }
+
+        boolean isUpdate = Objects.nonNull(saveMeetingDTO.getId());
+
+        if(isUpdate){
+            BMeeting bMeetingOld = this.getById(saveMeetingDTO.getId());
+            if(Objects.isNull(bMeetingOld)){
+                return CommonResponse.error("会议不存在");
+            } else {
+                if(!Objects.equals(bMeetingOld.getStatus(), MeetingStatusEnum.SUBMIT.getStatus())){
+                    return CommonResponse.error("会议已进入流程，无法修改！");
+                }
+            }
+        }
+
+        BMeeting bMeeting = saveMeetingDTO.transEty();
+        if(Objects.isNull(bMeeting.getId())){
+            bMeeting.setStatus(MeetingStatusEnum.SUBMIT);
+            bMeeting.setCreateUserId(loginId);
+            bMeeting.setCreateTime(LocalDateTime.now());
+            bMeeting.setPromoterUserId(loginId);    // 设置会议发起人为当前登录人
+        }else{
+            bMeeting.setUpdateUserId(loginId);
+            bMeeting.setUpdateTime(LocalDateTime.now());
+        }
+
+        saveData(saveMeetingDTO, bMeeting, isUpdate);
+
+        return CommonResponse.success();
+    }
+
+
+    @Transactional
+    public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, boolean isUpdate){
+        this.saveOrUpdate(bMeeting);
+        if(isUpdate){
+            // 先删除再添加
+            meetingJoinUserService.lambdaUpdate().eq(RMeetingJoinUser::getMeetingId, bMeeting.getId()).remove();
+            saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIds());
+        } else {
+            saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIds());
+        }
+    }
+
+    private void saveMeetingJoinUser(BMeeting bMeeting, List<Long> meetingJoinUserIds) {
+        if(Objects.isNull(meetingJoinUserIds) || meetingJoinUserIds.isEmpty()){
+            return;
+        }
+        List<RMeetingJoinUser> rMeetingJoinUsers = meetingJoinUserIds.stream().map(id -> {
+            RMeetingJoinUser rMeetingJoinUser = new RMeetingJoinUser();
+            rMeetingJoinUser.setUserId(id);
+            rMeetingJoinUser.setMeetingId(bMeeting.getId());
+            return rMeetingJoinUser;
+        }).collect(Collectors.toList());
+        meetingJoinUserService.saveBatch(rMeetingJoinUsers);
+    }
+
+    // 检查时间
+    private CommonResponse<?> checkTime(SaveMeetingDTO saveMeetingDTO){
+        if(Objects.isNull(saveMeetingDTO.getId())){
+            Long count = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, saveMeetingDTO.getMeetingRoomId())
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
+                    .lt(BMeeting::getStartTime, saveMeetingDTO.getEndTime())
+                    .gt(BMeeting::getEndTime, saveMeetingDTO.getStartTime())
+                    .count();
+            if(count > 0){
+                return CommonResponse.error("当前选择时间段已被部分或者全部选完！");
+            }
+        } else {
+            Long count = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, saveMeetingDTO.getMeetingRoomId())
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
+                    .lt(BMeeting::getStartTime, saveMeetingDTO.getEndTime())
+                    .gt(BMeeting::getEndTime, saveMeetingDTO.getStartTime())
+                    .ne(BMeeting::getId, saveMeetingDTO.getId())    // 更新的时候去掉自己
+                    .count();
+            if(count > 0){
+                return CommonResponse.error("当前选择时间段已被部分或者全部选完！");
+            }
+        }
+
+        return CommonResponse.success();
+    }
+
+
+    // 校验主持人，参会人，抄送人
+    private CommonResponse<?> checkUser(SaveMeetingDTO saveMeetingDTO) {
+        // 从基础服务获取用户信息映射
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+
+        String hostUserIds = saveMeetingDTO.getHostUserIds();
+        String applyCopyUserIds = saveMeetingDTO.getApplyCopyUserIds();
+        List<Long> meetingJoinUserIds = saveMeetingDTO.getMeetingJoinUserIds();
+
+        if(StrUtil.isNotBlank(hostUserIds)){
+            CommonResponse<Object> exist = checkUserExist(hostUserIds, userBasicInfoVoMap, "主持人");
+            if (!exist.isStatus()) return exist;
+        }
+        if(StrUtil.isNotBlank(applyCopyUserIds)){
+            CommonResponse<Object> exist = checkUserExist(applyCopyUserIds, userBasicInfoVoMap, "抄送人");
+            if (!exist.isStatus()) return exist;
+        }
+        if(Objects.nonNull(meetingJoinUserIds)){
+            CommonResponse<Object> exist = checkUserExist(meetingJoinUserIds, userBasicInfoVoMap, "参会人");
+            if (!exist.isStatus()) return exist;
+        }
+        return CommonResponse.success();
+    }
+
+    private CommonResponse<Object> checkUserExist(String responsibleUserIds, Map<Long, UserBasicInfoVo> userBasicInfoVoMap, String businessName) {
+        // responsibleUserIds json数组转化成List<Long>，判断是否存在
+        List<Long> userIds = JacksonUtil.jsonToList(responsibleUserIds, Long.class);
+        if(Objects.isNull(userIds)){
+            return CommonResponse.error( businessName + "ids格式错误，请联系管理员！");
+        }
+        List<Long> exist = userIds.stream()
+                .filter(id -> !userBasicInfoVoMap.containsKey(id))
+                .collect(Collectors.toList());
+        if (!exist.isEmpty()) {
+            return CommonResponse.error(businessName + "用户ID不存在：" + exist);
+        }
+        return CommonResponse.success();
+    }
+
+
+    private CommonResponse<Object> checkUserExist(List<Long> userIds, Map<Long, UserBasicInfoVo> userBasicInfoVoMap, String businessName) {
+        List<Long> exist = userIds.stream()
+                .filter(id -> !userBasicInfoVoMap.containsKey(id))
+                .collect(Collectors.toList());
+        if (!exist.isEmpty()) {
+            return CommonResponse.error(businessName + "用户ID不存在：" + exist);
+        }
+        return CommonResponse.success();
+    }
 }

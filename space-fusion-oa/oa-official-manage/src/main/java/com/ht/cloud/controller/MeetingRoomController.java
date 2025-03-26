@@ -20,15 +20,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 审批流程管理控制器
- * 处理流程审批相关的请求，包括发起审批、查询、取消和删除等操作
+ * 会议室管理控制器
+ * 处理会议室增删改查
  *
  * @author Claude
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "流程管理", satellite = false)
-@RequestMapping("/mettingRoom")
+@SatPermission(apiDesc = "会议室管理", satellite = false)
+@RequestMapping("/meetingRoom")
 public class MeetingRoomController {
 
     /**
@@ -68,10 +68,6 @@ public class MeetingRoomController {
     @SatPermission(apiDesc = "添加或更新会议室", satellite = false)
     @PostMapping("/saveMeetingRoom")
     public CommonResponse<?> saveMeetingRoom(@RequestBody @Valid SaveMeetingRoomDTO saveMeetingRoomDTO) {
-        String internalIpAddress = saveMeetingRoomDTO.getInternalIpAddress();
-        if(!IPChecker.isValidIP(internalIpAddress)){
-            return CommonResponse.error("请输入正确的内网ip");
-        }
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
 
