@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.model.dto.meeting.QueryMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -139,9 +141,15 @@ public class MeetingRoomController {
         List<MeetingRoomVo> records = meetingRoomVoPage.getRecords();
         if (CollectionUtil.isNotEmpty(records)) {
             List<Long> resultRoomIds = records.stream().map(MeetingRoomVo::getId).collect(Collectors.toList());
+            /**
+             * 会议A：start=2024-01-01 08:00，end=2024-01-03 18:00（跨3天）
+             * 当前时间为2024-01-02 12:00时会被命中
+             * 当前时间为2024-01-04 08:00时不会命中
+             */
             List<BMeeting> meetingList = meetingService.lambdaQuery().select().in(BMeeting::getId, resultRoomIds)
-                    .gt(BMeeting::getStartTime, LocalDateTime.now().toLocalDate().atStartOfDay())   // 大于今天的开始时间
-                    .lt(BMeeting::getStartTime, LocalDateTime.now().toLocalDate().plusDays(1).atStartOfDay()).list();// 小于明天的开始时间
+                    .le(BMeeting::getStartTime, LocalDate.now().atStartOfDay())
+                    .ge(BMeeting::getStartTime, LocalDate.now().atTime(23,59,59,999))
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus()).list();
             Map<Long, List<MeetingVo>> roomIdMeetingListMap = new HashMap<>();
             if (CollectionUtil.isNotEmpty(meetingList)) {
                 roomIdMeetingListMap.putAll(meetingList.stream().map(bMeeting -> {
