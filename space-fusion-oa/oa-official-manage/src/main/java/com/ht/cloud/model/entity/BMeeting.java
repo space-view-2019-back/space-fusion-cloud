@@ -139,7 +139,7 @@ public class BMeeting implements Serializable {
      */
     private Long promoterUserId;
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String hostUserName, String applyCopyUserIds, Boolean whetherPrivate, Integer warnWay, Integer notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, Long createUserId, LocalDateTime createTime, Long updateUserId, LocalDateTime updateTime, MeetingStatusEnum status, String hostUserIds) {
+    public BMeeting(String subject, String topic, Long meetingRoomId, String hostUserName, String applyCopyUserIds, Boolean whetherPrivate, Integer warnWay, Integer notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark,  MeetingStatusEnum status, String hostUserIds) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
@@ -154,10 +154,6 @@ public class BMeeting implements Serializable {
         this.startTime = startTime;
         this.endTime = endTime;
         this.remark = remark;
-        this.createUserId = createUserId;
-        this.createTime = createTime;
-        this.updateUserId = updateUserId;
-        this.updateTime = updateTime;
         this.status = status;
         this.hostUserIds = hostUserIds;
     }

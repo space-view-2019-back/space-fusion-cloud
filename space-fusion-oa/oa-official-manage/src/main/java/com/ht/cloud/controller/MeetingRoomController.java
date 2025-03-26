@@ -61,27 +61,9 @@ import java.util.stream.Collectors;
 @RequestMapping("/meetingRoom")
 public class MeetingRoomController {
 
-    /**
-     * 流程服务
-     */
-    @Autowired
-    private IBProcessService processService;
-
-    /**
-     * 流程节点服务
-     */
-    @Autowired
-    private IRProcessNodeService processNodeService;
-
-
-    @Autowired
-    private IBProcessTemplateService templateService;
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
-
-
-
 
     @Autowired
     private IBMeetingRoomService meetingRoomService;
@@ -131,20 +113,23 @@ public class MeetingRoomController {
             }
         }
 
-        // 获取用户基本信息映射，用于填充用户信息
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-
 
         Page<MeetingRoomVo> meetingRoomVoPage = meetingRoomService.listPage(queryDto);
 
         // 按照meetingRoomVoPage取出的会议室id获取开始时间是今天的会议记录
         List<MeetingRoomVo> records = meetingRoomVoPage.getRecords();
         if (CollectionUtil.isNotEmpty(records)) {
+            // 获取用户基本信息映射，用于填充用户信息
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+
             List<Long> resultRoomIds = records.stream().map(MeetingRoomVo::getId).collect(Collectors.toList());
             /**
-             * 会议A：start=2024-01-01 08:00，end=2024-01-03 18:00（跨3天）
-             * 当前时间为2024-01-02 12:00时会被命中
-             * 当前时间为2024-01-04 08:00时不会命中
+             * le(BMeeting::getStartTime, endOfDay)：会议的开始时间在目标日期结束时间之前
+             * ge(BMeeting::getEndTime, startOfDay)：会议的结束时间在目标日期开始时间之后
+             * 这两个条件组合可覆盖以下三种跨天场景：
+             * 会议从前一天开始到当天结束（跨1天）
+             * 会议从当天开始到后一天结束（跨1天）
+             * 会议时间完全包含目标日期（跨多天)
              */
             List<BMeeting> meetingList = meetingService.lambdaQuery().select().in(BMeeting::getId, resultRoomIds)
                     .le(BMeeting::getStartTime, LocalDate.now().atStartOfDay())

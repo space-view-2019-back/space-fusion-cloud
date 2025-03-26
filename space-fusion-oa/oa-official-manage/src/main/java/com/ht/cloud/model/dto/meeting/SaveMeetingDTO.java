@@ -1,7 +1,9 @@
 package com.ht.cloud.model.dto.meeting;
 
+import cn.hutool.core.date.DatePattern;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.model.entity.BMeeting;
@@ -91,38 +93,20 @@ public class SaveMeetingDTO {
      * 会议开始时间
      */
     @NotNull(message = "会议开始时间不存在，请联系管理员！")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime startTime;
 
     /**
      * 会议结束时间
      */
     @NotNull(message = "会议结束时间不存在，请联系管理员！")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime endTime;
 
     /**
      * 备注
      */
     private String remark;
-
-    /**
-     * 添加人
-     */
-    private Long createUserId;
-
-    /**
-     * 添加时间
-     */
-    private LocalDateTime createTime;
-
-    /**
-     * 更新人
-     */
-    private Long updateUserId;
-
-    /**
-     * 更新时间
-     */
-    private LocalDateTime updateTime;
 
     /**
      * 会议状态
@@ -141,7 +125,7 @@ public class SaveMeetingDTO {
 
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, hostUserName, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, createUserId, createTime, updateUserId, updateTime, status, hostUserIds);
+        return new BMeeting(subject, topic, meetingRoomId, hostUserName, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserIds);
     }
 
 }
