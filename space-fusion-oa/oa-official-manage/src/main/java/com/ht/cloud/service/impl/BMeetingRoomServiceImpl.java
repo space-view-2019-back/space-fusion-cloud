@@ -2,12 +2,15 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingRoomStatusEnum;
+import com.ht.cloud.model.dto.meeting.QueryMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.dao.mapper.BMeetingRoomMapper;
 import com.ht.cloud.model.entity.RMeetingRoomDevice;
 import com.ht.cloud.model.entity.SMeetingDeviceConfig;
+import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IRMeetingRoomDeviceService;
@@ -48,6 +51,9 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private BMeetingRoomMapper meetingRoomMapper;
 
     public CommonResponse<?> saveMeetingRoom(SaveMeetingRoomDTO saveMeetingRoomDTO, Long loginId){
 
@@ -91,6 +97,11 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         // 添加会议设以及关联设备
         saveData(bMeetingRoom, sMettingDeviceConfigList, isUpdate);
         return CommonResponse.success();
+    }
+
+    @Override
+    public Page<MeetingRoomVo> listPage(QueryMeetingRoomDTO queryDto) {
+        return meetingRoomMapper.listPage(queryDto);
     }
 
     /**

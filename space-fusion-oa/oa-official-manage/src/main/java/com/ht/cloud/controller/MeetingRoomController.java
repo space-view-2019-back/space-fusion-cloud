@@ -1,7 +1,20 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.meeting.QueryMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
+import com.ht.cloud.model.dto.process.QueryProcessDTO;
+import com.ht.cloud.model.entity.BMeeting;
+import com.ht.cloud.model.entity.BProcess;
+import com.ht.cloud.model.entity.BProcessTemplate;
+import com.ht.cloud.model.entity.RMeetingRoomDevice;
+import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
+import com.ht.cloud.model.vo.meeting.MeetingVo;
 import com.ht.cloud.service.IBMeetingRoomService;
+import com.ht.cloud.service.IBMeetingService;
 import com.ht.cloud.service.IBProcessService;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRMeetingRoomDeviceService;
@@ -9,7 +22,9 @@ import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.IPChecker;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +33,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 会议室管理控制器
@@ -59,6 +80,9 @@ public class MeetingRoomController {
     @Autowired
     private IRMeetingRoomDeviceService meetingRoomDeviceService;
 
+    @Autowired
+    private IBMeetingService meetingService;
+
     /**
      * 添加会议室
      *
@@ -76,217 +100,51 @@ public class MeetingRoomController {
     }
 
 
-   /* *//**
-     * 会议室查询
+    /**
+     * 分页查询会议室信息
      *
      * @param queryDto 查询条件，包含分页参数和筛选条件
      * @return 分页后的流程信息列表
-     *//*
+     */
     @SatPermission(apiDesc = "会议室查询-分页", satellite = false)
     @PostMapping("/listPage")
-    public CommonResponse<Page<BProcess>> listPage(@RequestBody @Valid QueryMeetingRoomDTO queryDto) {
+    public CommonResponse<Page<MeetingRoomVo>> listPage(@RequestBody @Valid QueryMeetingRoomDTO queryDto) {
 
+        // 查询设备id关联的会议室
         if(Objects.nonNull(queryDto.getDeviceId())){
-
-        }
-
-
-
-        if (ObjectUtil.isNotNull(queryDto.getTemplateType())) {
-            BProcessTemplate processTemplate = templateService.lambdaQuery().eq(BProcessTemplate::getSystemId, queryDto.getSystemId())
-                    .eq(BProcessTemplate::getType, queryDto.getTemplateType()).last(SfCoreSystemGlobalConstant.LAST_ONE).one();
-            if (ObjectUtil.isNull(processTemplate)) {
-                return CommonResponse.errorID();
+            List<RMeetingRoomDevice> meetingRoomDeviceList = meetingRoomDeviceService.lambdaQuery().select().eq(RMeetingRoomDevice::getDeviceId, queryDto.getDeviceId()).list();
+            if(CollectionUtil.isNotEmpty(meetingRoomDeviceList)){
+                List<Long> meetingRoomIdList = meetingRoomDeviceList.stream().map(RMeetingRoomDevice::getMeetingRoomId).collect(Collectors.toList());
+                queryDto.setMeetingRoomIdList(meetingRoomIdList);
             }
-            queryDto.setTemplateId(processTemplate.getId());
         }
-        queryDto.setLoginId(SpaceFusionStpUtil.getLoginId());
-        // 获取用户基本信息映射，用于填充处理人详情
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 
-        Page<BProcess> processPage = processService.listPage(queryDto);
-        processPage.getRecords().forEach(process -> {
-            process.setSubmitUser(userBasicInfoVoMap.get(process.getCreateBy()));
-            process.setCreateBy(null);
-        });
-        return CommonResponse.success(processPage);
-    }
-
-    *//**
-     * 取消流程
-     * 将流程状态更新为已撤销，并重置处理序号
-     *
-     * @param dataId 流程ID
-     * @return 处理结果
-     *//*
-    @SatPermission(apiDesc = "流程取消", satellite = false)
-    @PostMapping("/cancel")
-    public CommonResponse<?> cancel(@RequestParam Long dataId) {
-        processService.lambdaUpdate().eq(BProcess::getId, dataId)
-                .set(BProcess::getProcessStatus, ProcessStatusEnum.REVOKED)
-                .set(BProcess::getHandleSequence, 0)
-                .update();
-        // TODO: 发送钉钉卡片通知
-        return CommonResponse.success();
-    }
-
-    *//**
-     * 删除流程
-     * 同时删除流程主表和节点表中的相关数据
-     *
-     * @param dataId 流程ID
-     * @return 处理结果
-     *//*
-    @SatPermission(apiDesc = "流程删除", satellite = false)
-    @PostMapping("/remove")
-    public CommonResponse<?> remove(@RequestParam Long dataId) {
-        processService.lambdaUpdate().eq(BProcess::getId, dataId).remove();
-        processNodeService.lambdaUpdate().eq(RProcessNode::getId, dataId).remove();
-        // TODO: 发送钉钉卡片通知
-        return CommonResponse.success();
-    }
-
-
-    *//**
-     * 获取流程详情
-     * 包含流程基本信息、引用信息和所有节点的处理记录
-     *
-     * @param dataId 流程ID
-     * @return 返回流程详情，包括：
-     * - 流程引用信息（根据流程类型反序列化）
-     * - 流程类型
-     * - 节点处理记录列表，每个节点包含：
-     * - 节点基本信息
-     * - 处理人信息及处理时间
-     *//*
-    @SatPermission(apiDesc = "流程详情", satellite = false)
-    @PostMapping("/detail")
-    public CommonResponse<ProcessVo> detail(@RequestParam Long dataId) {
-        // 获取流程基本信息
-        BProcess process = processService.getById(dataId);
-        if (ObjectUtil.isNull(process)) {
-            return CommonResponse.errorID();
-        }
-        Long loginId = SpaceFusionStpUtil.getLoginId();
-        // 初始化节点列表
-        List<ProcessNodeDetailVo> nodeVoList = new ArrayList<>();
-
-        // 获取用户基本信息映射，用于填充处理人详情
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-
-        AtomicReference<Long> applyNode = new AtomicReference<>();
-        // 查询并组装节点处理记录
-        processNodeService.lambdaQuery()
-                .eq(RProcessNode::getProcessId, dataId)
-                .orderByAsc(RProcessNode::getSequence)  // 按节点序号升序排列
-                .list()
-                .stream()
-                .collect(Collectors.groupingBy(RProcessNode::getSequence))  // 按序号分组
-                .forEach((seq, nodeList) -> {
-                    // 生成节点VO对象
-                    ProcessNodeDetailVo processNodeVo = ProcessNodeDetailVo.generateVO(nodeList.getFirst());
-                    // 填充每个处理人的信息
-                    nodeList.forEach(processNode -> {
-                        UserInfoVo basicInfoVo = UserInfoVo.copy(userBasicInfoVoMap.get(processNode.getHandleBy()));
-                        basicInfoVo.setDescription(processNode.getDescription());
-                        basicInfoVo.setHandleTime(processNode.getHandleAt());  // 设置处理时间
-                        basicInfoVo.setNodeStatus(processNode.getNodeStatus());
-                        processNodeVo.getHandleInfos().add(basicInfoVo);
-                        if (ProcessStatusEnum.IN_PROGRESS.equals(processNode.getNodeStatus())
-                                && loginId.equals(processNode.getHandleBy())) {
-                            applyNode.set(processNode.getId());
-                        }
-                    });
-                    // 将处理记录按时间和处理人名称排序
-                    processNodeVo.getHandleInfos().sort(Comparator.comparing(UserInfoVo::getHandleTime, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(UserInfoVo::getNickname));
-                    nodeVoList.add(processNodeVo);
+        Page<MeetingRoomVo> meetingRoomVoPage = meetingRoomService.listPage(queryDto);
+        // 按照meetingRoomVoPage取出的会议室id获取开始时间是今天的会议记录
+        List<MeetingRoomVo> records = meetingRoomVoPage.getRecords();
+        if(CollectionUtil.isNotEmpty(records)){
+            List<Long> resultRoomIds = records.stream().map(MeetingRoomVo::getId).collect(Collectors.toList());
+            List<BMeeting> meetingList = meetingService.lambdaQuery().select().in(BMeeting::getId, resultRoomIds)
+                    .gt(BMeeting::getStartTime, LocalDateTime.now().toLocalDate().atStartOfDay())   // 大于今天的开始时间
+                    .lt(BMeeting::getStartTime, LocalDateTime.now().toLocalDate().plusDays(1).atStartOfDay()).list();// 小于明天的开始时间
+            if(CollectionUtil.isNotEmpty(meetingList)){
+                // 获取用户基本信息映射，用于填充提交人信息
+                Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+                Map<Long, List<MeetingVo>> roomIdMeetingListMap = meetingList.stream().map(bMeeting -> {
+                    UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(bMeeting.getPromoterUserId());
+                    String promoterUserName = Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
+                    MeetingVo meetingVo = new MeetingVo(bMeeting.getId(), bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getPromoterUserId(), bMeeting.getMeetingRoomId(), promoterUserName);
+                    return meetingVo;
+                }).collect(Collectors.groupingBy(MeetingVo::getMeetingRoomId));
+                records.forEach(meetingRoomVo -> {
+                    meetingRoomVo.setMeetingVoList(roomIdMeetingListMap.get(meetingRoomVo.getId()));
                 });
-
-
-        // 构造并返回流程详情VO
-        // 将流程引用信息根据流程类型反序列化为对应的类
-        return CommonResponse.success(new ProcessVo(
-                JacksonUtil.parseObject(process.getRefInfo(), process.getType().getTClass()),
-                process.getType(),
-                nodeVoList, applyNode.get(), process.getProcessStatus()
-                , userBasicInfoVoMap.get(process.getCreateBy())
-        ));
-    }
-
-
-    *//**
-     * 获取待处理流程统计
-     * 统计当前用户在指定系统中需要处理的流程数量
-     *
-     * @param systemDTO 系统查询参数（系统ID、当前用户ID）
-     * @return 待处理的流程总数
-     *//*
-    @SatPermission(apiDesc = "待处理统计", satellite = false)
-    @PostMapping("/handleWaitCount")
-    public CommonResponse<Integer> handleWaitCount(@RequestBody @Valid QuerySystemDTO systemDTO) {
-        return CommonResponse.success(processNodeService.handleWaitCount(systemDTO));
-    }
-
-    *//**
-     * 获取已处理流程统计
-     * 统计当前用户在指定系统中需要处理的流程数量
-     *
-     * @param systemDTO 系统查询参数（系统ID、当前用户ID）
-     * @return 待处理的流程总数
-     *//*
-    @SatPermission(apiDesc = "已处理统计", satellite = false)
-    @PostMapping("/handleCompleteCount")
-    public CommonResponse<Integer> handleCompleteCount(@RequestBody @Valid QuerySystemDTO systemDTO) {
-        return CommonResponse.success(processNodeService.handleCompleteCount(systemDTO));
-    }
-
-
-    *//**
-     * 获取抄送流程统计
-     * 统计当前用户在指定系统中被抄送的流程数量
-     *
-     * @param systemDTO 系统查询参数（系统ID、当前用户ID）
-     * @return 被抄送的流程总数
-     *//*
-    @SatPermission(apiDesc = "抄送统计", satellite = false)
-    @PostMapping("/handleCcCount")
-    public CommonResponse<Integer> handleCcCount(@RequestBody @Valid QuerySystemDTO systemDTO) {
-        return CommonResponse.success(processNodeService.handleCcCount(systemDTO));
-    }
-
-    @SatPermission(apiDesc = "auth", satellite = false, type = ApiTypeEnum.WHITE_API)
-    @PostMapping("/auth")
-    public DingProcessVo auth(@RequestBody Map<String, Object> dingJsonMap) {
-        log.info("Process Auth ===>>>  {}", dingJsonMap);
-        String outTrackId = dingJsonMap.get("outTrackId").toString();
-        BProcess process = processService.getById(Long.valueOf(outTrackId));
-        String.format("{\"outTrackId\":\"%s\",\"cardOptions\":{\"updatePrivateDataByKey\":true},\"userPrivateData\":{\"cardParamMap\":\"%s\"}}"
-                , outTrackId, process.generateCardParamMap());
-        DingProcessVo processVo = DingProcessVo.makeVo(outTrackId, process.generateCardParamMap());
-        log.info("Process Ret ===>>>  {}", JacksonUtil.toJsonString(processVo));
-        return processVo;
-    }
-
-    *//**
-     * 节点催办
-     * 向指定节点的处理人发送催办通知
-     *
-     * @param nodeId 需要催办的节点ID
-     * @return 催办结果
-     *//*
-    @SatPermission(apiDesc = "节点催一催", satellite = false)
-    @PostMapping("/urgeNode")
-    public CommonResponse<Integer> urgeNode(@RequestParam Long nodeId) {
-        // 获取节点信息
-        RProcessNode processNode = processNodeService.getById(nodeId);
-        // 验证节点是否存在且状态是否允许催办
-        if (ObjectUtil.isNull(processNode)
-                || processNode.getNodeStatus().unHandle()) {
-            return CommonResponse.errorID();
+            }
         }
-        // 发送催办消息
-        processNodeService.sendCardMessage(processNode.getProcessId(), processNode.getHandleBy());
-        return CommonResponse.success();
-    }*/
+
+        return CommonResponse.success(meetingRoomVoPage);
+    }
+
+
 
 }
