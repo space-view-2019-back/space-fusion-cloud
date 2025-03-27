@@ -1,6 +1,6 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.model.entity.SMettingDeviceConfig;
+import com.ht.cloud.model.entity.SMeetingDeviceConfig;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**
@@ -11,6 +11,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  * @author Wh
  * @since 2025-03-25
  */
-public interface SMettingDeviceConfigMapper extends BaseMapper<SMettingDeviceConfig> {
+public interface SMettingDeviceConfigMapper extends BaseMapper<SMeetingDeviceConfig> {
 
 }

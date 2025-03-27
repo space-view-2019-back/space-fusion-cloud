@@ -1,6 +1,6 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.model.entity.RMettingJoinUser;
+import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**
@@ -11,6 +11,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  * @author Wh
  * @since 2025-03-25
  */
-public interface RMettingJoinUserMapper extends BaseMapper<RMettingJoinUser> {
+public interface RMettingJoinUserMapper extends BaseMapper<RMeetingJoinUser> {
 
 }

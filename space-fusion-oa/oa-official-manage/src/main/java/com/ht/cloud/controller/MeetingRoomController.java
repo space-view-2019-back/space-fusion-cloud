@@ -83,9 +83,9 @@ public class MeetingRoomController {
     private ISMeetingDeviceConfigService meetingDeviceConfigService;
 
     /**
-     * 添加会议室
+     * 添加或更新会议室
      *
-     * @param saveMeetingRoomDTO 审批节点请求参数，包含节点ID和处理信息
+     * @param saveMeetingRoomDTO
      * @return 处理结果
      */
     @SatPermission(apiDesc = "添加或更新会议室", satellite = false)
