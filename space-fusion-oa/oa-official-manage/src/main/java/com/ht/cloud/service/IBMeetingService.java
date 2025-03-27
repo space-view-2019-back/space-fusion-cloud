@@ -17,4 +17,5 @@ public interface IBMeetingService extends IService<BMeeting> {
 
     CommonResponse<?> saveMeeting(SaveMeetingDTO saveMeetingDTO, Long loginId);
 
+    CommonResponse<?> cancelMeeting(Long id, Long loginId);
 }

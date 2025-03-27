@@ -232,7 +232,7 @@ public class MeetingRoomController {
      */
     @SatPermission(apiDesc = "查询详情", satellite = false)
     @GetMapping("/detail/{id}")
-    public CommonResponse<MeetingRoomDetailVo> detail(@PathVariable Long id) {
+    public CommonResponse<MeetingRoomDetailVo> detail(@PathVariable("id") Long id) {
         BMeetingRoom meetingRoom = meetingRoomService.getById(id);
         MeetingRoomDetailVo meetingRoomDetailVo = new MeetingRoomDetailVo();
         meetingRoomDetailVo.setBMeetingRoom(meetingRoom);

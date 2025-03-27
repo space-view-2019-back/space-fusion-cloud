@@ -127,11 +127,20 @@ public class MeetingController {
      */
     @SatPermission(apiDesc = "查询详情", satellite = false)
     @GetMapping("/detail/{id}")
-    public CommonResponse<MeetingDetailVo> detail(@PathVariable Long id) {
+    public CommonResponse<MeetingDetailVo> detail(@PathVariable("id") Long id) {
         BMeeting bMeeting = meetingService.getById(id);
         MeetingDetailVo meetingDetailVo = new MeetingDetailVo();
         meetingDetailVo.setBMeeting(bMeeting);
         return CommonResponse.success(meetingDetailVo);
+    }
+
+    @SatPermission(apiDesc = "取消会议", satellite = false)
+    @PostMapping("/cancelMeeting/{id}")
+    public CommonResponse<?> cancelMeeting(@PathVariable("id") Long id) {
+        // 获取当前登录用户ID
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        // 添加会议
+        return meetingService.cancelMeeting(id, loginId);
     }
 
 }

@@ -98,6 +98,41 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         return CommonResponse.success();
     }
 
+    @Override
+    public CommonResponse<?> cancelMeeting(Long id, Long loginId) {
+        // 查询会议
+        BMeeting bMeeting = this.getById(id);
+        if(Objects.isNull(bMeeting)){
+            return CommonResponse.error("会议不存在");
+        } else {
+            if(!Objects.equals(bMeeting.getStatus(), MeetingStatusEnum.SUBMIT.getStatus())){
+                return CommonResponse.error("会议已进入流程，无法修改！");
+            }
+            // 校验是否是自己发起的
+            if(!Objects.equals(bMeeting.getPromoterUserId(), loginId)){
+                return CommonResponse.error("会议发起人不是当前登录人，无法撤销！");
+            }
+        }
+        // 撤销会议
+        try {
+            cancelMeetingData(bMeeting, loginId);
+        } catch (Exception e) {
+            log.error("撤销会议异常，请联系管理员！", e);
+            return CommonResponse.error("撤销会议异常，请联系管理员！" + e.getMessage());
+        }
+        return CommonResponse.success();
+    }
+
+    public void cancelMeetingData(BMeeting bMeeting, Long loginId){
+        bMeeting.setStatus(MeetingStatusEnum.CANCEL);
+        bMeeting.setUpdateUserId(loginId);
+        bMeeting.setUpdateTime(LocalDateTime.now());
+        boolean update = this.updateById(bMeeting);
+        if(!update){
+            throw new RuntimeException("撤销会议失败！");
+        }
+    }
+
 
     @Transactional
     public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, boolean isUpdate){
