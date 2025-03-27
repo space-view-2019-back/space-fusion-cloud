@@ -118,7 +118,11 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         }
         if(isUpdate){
             // 先删除再添加
-            meetingRoomDeviceService.lambdaUpdate().eq(RMeetingRoomDevice::getMeetingRoomId, bMeetingRoom.getId()).remove();
+            boolean remove = meetingRoomDeviceService.lambdaUpdate().eq(RMeetingRoomDevice::getMeetingRoomId, bMeetingRoom.getId()).remove();
+            if(!remove){
+                log.error("更新删除会议室关联设备失败！");
+                throw new RuntimeException("更新删除会议室关联设备失败！");
+            }
             saveMeetingRoomDevice(bMeetingRoom, meetingDeviceConfigList);
         } else {
             saveMeetingRoomDevice(bMeetingRoom, meetingDeviceConfigList);
@@ -152,6 +156,7 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         String responsibleUserIds = saveMeetingRoomDTO.getResponsibleUserIds();
         String applyUserIds = saveMeetingRoomDTO.getApplyUserIds();
         String applyCopyUserIds = saveMeetingRoomDTO.getApplyCopyUserIds();
+        String serviceStaffUserIds = saveMeetingRoomDTO.getServiceStaffUserIds();
 
         if(StrUtil.isNotBlank(responsibleUserIds)){
             CommonResponse<Object> exist = checkUserExist(responsibleUserIds, userBasicInfoVoMap, "会议室责任人");
@@ -166,6 +171,10 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         }
         if(StrUtil.isNotBlank(applyCopyUserIds)){
             CommonResponse<Object> exist = checkUserExist(applyCopyUserIds, userBasicInfoVoMap, "会议室默认抄送人");
+            if (!exist.isStatus()) return exist;
+        }
+        if(StrUtil.isNotBlank(serviceStaffUserIds)){
+            CommonResponse<Object> exist = checkUserExist(serviceStaffUserIds, userBasicInfoVoMap, "会议室服务人员");
             if (!exist.isStatus()) return exist;
         }
         return CommonResponse.success();

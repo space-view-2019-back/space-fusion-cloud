@@ -109,10 +109,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             }
         } catch (DuplicateKeyException e){
             log.error("保存会议失败，请确保选择时间没有与别的会议冲突！", e);
-            throw new RuntimeException("存会议失败，请确保选择时间没有与别的会议冲突！");
+            throw new RuntimeException("保存会议失败，请确保选择时间没有与别的会议冲突！");
         } catch (DataIntegrityViolationException e) {
             log.error("保存会议失败，请确保选择时间没有与别的会议冲突！", e);
-            throw new RuntimeException("存会议失败，请确保选择时间没有与别的会议冲突！");
+            throw new RuntimeException("保存会议失败，请确保选择时间没有与别的会议冲突！");
         } catch (Exception e) {
             log.error("保存会议异常，请联系管理员！", e);
             throw new RuntimeException("保存会议异常，请联系管理员！");

@@ -109,8 +109,13 @@ public class BMeetingRoom implements Serializable {
      */
     private String remark;
 
+    /**
+     * 会议室服务人员
+     */
+    private String serviceStaffUserIds;
 
-    public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, MeetingRoomStatusEnum status, Boolean needApply, String location, String remark) {
+
+    public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, MeetingRoomStatusEnum status, Boolean needApply, String location, String remark, String serviceStaffUserIds) {
         this.name = name;
         this.pic = pic;
         this.chairNum = chairNum;
@@ -122,5 +127,6 @@ public class BMeetingRoom implements Serializable {
         this.needApply = needApply;
         this.location = location;
         this.remark = remark;
+        this.serviceStaffUserIds = serviceStaffUserIds;
     }
 }

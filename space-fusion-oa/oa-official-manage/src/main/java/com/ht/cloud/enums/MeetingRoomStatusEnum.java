@@ -11,10 +11,10 @@ import lombok.Getter;
 public enum MeetingRoomStatusEnum {
 
     /**
-     * 0 - 未启用
+     * 0 - 禁用
      * 会议室未启用
      */
-    OFF(0, "未启用"),
+    FORBIDDEN(0, "禁用"),
 
     /**
      * 1 - 启用
