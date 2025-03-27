@@ -17,6 +17,8 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -86,7 +88,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             bMeeting.setUpdateTime(LocalDateTime.now());
         }
 
-        saveData(saveMeetingDTO, bMeeting, isUpdate);
+        try {
+            saveData(saveMeetingDTO, bMeeting, isUpdate);
+        } catch (Exception e){
+            log.error("保存会议异常，请联系管理员！", e);
+            return CommonResponse.error("保存会议异常，请联系管理员！" + e.getMessage());
+        }
 
         return CommonResponse.success();
     }
@@ -94,10 +101,29 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     @Transactional
     public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, boolean isUpdate){
-        this.saveOrUpdate(bMeeting);
+        try {
+            boolean success = this.saveOrUpdate(bMeeting);
+            if (!success) {
+                log.error("会议数据保存失败");
+                throw new RuntimeException("会议数据保存失败");
+            }
+        } catch (DuplicateKeyException e){
+            log.error("保存会议失败，请确保选择时间没有与别的会议冲突！", e);
+            throw new RuntimeException("存会议失败，请确保选择时间没有与别的会议冲突！");
+        } catch (DataIntegrityViolationException e) {
+            log.error("保存会议失败，请确保选择时间没有与别的会议冲突！", e);
+            throw new RuntimeException("存会议失败，请确保选择时间没有与别的会议冲突！");
+        } catch (Exception e) {
+            log.error("保存会议异常，请联系管理员！", e);
+            throw new RuntimeException("保存会议异常，请联系管理员！");
+        }
         if(isUpdate){
             // 先删除再添加
-            meetingJoinUserService.lambdaUpdate().eq(RMeetingJoinUser::getMeetingId, bMeeting.getId()).remove();
+            boolean remove = meetingJoinUserService.lambdaUpdate().eq(RMeetingJoinUser::getMeetingId, bMeeting.getId()).remove();
+            if(!remove){
+                log.error("更新删除参会人信息失败！");
+                throw new RuntimeException("更新参会人信息失败！");
+            }
             saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIds());
         } else {
             saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIds());
@@ -114,13 +140,29 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             rMeetingJoinUser.setMeetingId(bMeeting.getId());
             return rMeetingJoinUser;
         }).collect(Collectors.toList());
-        meetingJoinUserService.saveBatch(rMeetingJoinUsers);
+        boolean saveBatch = meetingJoinUserService.saveBatch(rMeetingJoinUsers);
+        if(!saveBatch){
+            throw new RuntimeException("保存参会人信息失败！");
+        }
     }
 
     // 检查时间
     private CommonResponse<?> checkTime(SaveMeetingDTO saveMeetingDTO){
         LocalDateTime startTime = saveMeetingDTO.getStartTime();
         LocalDateTime endTime = saveMeetingDTO.getEndTime();
+
+        if(startTime.isAfter(endTime)){
+            return CommonResponse.error("开始时间不能在结束时间之后，请联系管理员！");
+        }
+
+        if(!isTimeValid(startTime)){
+            return CommonResponse.error("开始时间不正确！");
+        }
+
+        if(!isTimeValid(endTime)){
+            return CommonResponse.error("结束时间不正确！");
+        }
+
         String meetingStartTimeStr = customDictService.getValue("MeetingStartTime");
         String meetingEndTimeStr = customDictService.getValue("MeetingEndTime");
         // 转换meetingStartTimeStr和meetingEndTimeStr时间
@@ -174,6 +216,13 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
 
         return CommonResponse.success();
+    }
+
+    public boolean isTimeValid(LocalDateTime dateTime) {
+        int minute = dateTime.getMinute();
+        int second = dateTime.getSecond();
+        // 60分钟分成四份0-15 15-30 30-45 45-60(下一小时的0)，控制在00秒
+        return (minute == 0 || minute == 15 || minute == 30 || minute == 45) && second == 0;
     }
 
 
