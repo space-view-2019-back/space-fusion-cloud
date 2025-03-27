@@ -26,13 +26,13 @@ public enum MeetingStatusEnum {
      * 2 - 会议中
      * 会议中
      */
-    MEETING(1, "会议中"),
+    MEETING(2, "会议中"),
 
     /**
-     * 9 - 撤销
+     * 99 - 撤销
      * 会议撤销
      */
-    CANCEL(9, "撤销");
+    CANCEL(99, "撤销");
 
 
     @EnumValue

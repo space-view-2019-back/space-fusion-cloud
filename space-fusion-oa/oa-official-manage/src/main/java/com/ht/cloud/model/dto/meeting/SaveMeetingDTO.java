@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
+import com.ht.cloud.enums.MeetingTypeEnum;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import jakarta.validation.constraints.Min;
@@ -46,13 +47,8 @@ public class SaveMeetingDTO {
     /**
      * 会议室id
      */
+    @NotNull(message = "会议室id必传，请联系管理员！")
     private Long meetingRoomId;
-
-    /**
-     * 主持人名称
-     */
-    private String hostUserName;
-
 
     /**
      * 抄送人
@@ -85,7 +81,7 @@ public class SaveMeetingDTO {
     private Boolean whetherNoPaper;
 
     /**
-     * 是否秘密会议
+     * 是否涉密会议
      */
     private Boolean whetherInSecret;
 
@@ -119,13 +115,26 @@ public class SaveMeetingDTO {
     private String hostUserIds;
 
     /**
+     * 会议类型
+     */
+    @NotNull(message = "外部会议必选")
+    private MeetingTypeEnum type;
+
+
+    /**
+     * 是否上级领导来访
+     */
+    @NotNull(message = "是否上级领导来访必选")
+    private Boolean whetherSuperiorLeadersVisit;
+
+    /**
      * 参会人UserId List
      */
     private List<Long> meetingJoinUserIds;
 
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, hostUserName, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserIds);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserIds, type, whetherSuperiorLeadersVisit);
     }
 
 }

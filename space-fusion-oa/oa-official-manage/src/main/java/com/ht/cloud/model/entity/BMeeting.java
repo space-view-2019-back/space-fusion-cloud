@@ -9,6 +9,8 @@ import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingStatusEnum;
+import com.ht.cloud.enums.MeetingTypeEnum;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -51,12 +53,6 @@ public class BMeeting implements Serializable {
     private Long meetingRoomId;
 
     /**
-     * 主持人名称
-     */
-    private String hostUserName;
-
-
-    /**
      * 抄送人
      */
     private String applyCopyUserIds;
@@ -87,8 +83,9 @@ public class BMeeting implements Serializable {
     private Boolean whetherNoPaper;
 
     /**
-     * 是否秘密会议
+     * 是否涉密会议
      */
+    @NotNull(message = "是否涉密会议必选")
     private Boolean whetherInSecret;
 
     /**
@@ -143,11 +140,20 @@ public class BMeeting implements Serializable {
      */
     private Long promoterUserId;
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String hostUserName, String applyCopyUserIds, Boolean whetherPrivate, Integer warnWay, Integer notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark,  MeetingStatusEnum status, String hostUserIds) {
+    /**
+     * 会议类型
+     */
+    private MeetingTypeEnum type;
+
+    /**
+     * 是否上级领导来访
+     */
+    private Boolean whetherSuperiorLeadersVisit;
+
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, Integer warnWay, Integer notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark,  MeetingStatusEnum status, String hostUserIds, MeetingTypeEnum type, Boolean whetherSuperiorLeadersVisit) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
-        this.hostUserName = hostUserName;
         this.applyCopyUserIds = applyCopyUserIds;
         this.whetherPrivate = whetherPrivate;
         this.warnWay = warnWay;
@@ -160,6 +166,8 @@ public class BMeeting implements Serializable {
         this.remark = remark;
         this.status = status;
         this.hostUserIds = hostUserIds;
+        this.type = type;
+        this.whetherSuperiorLeadersVisit = whetherSuperiorLeadersVisit;
     }
 
 }
