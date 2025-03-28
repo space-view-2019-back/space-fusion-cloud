@@ -143,7 +143,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
     /**
      * 主持人user_id
      */
-    private String hostUserIds;
+    private Long hostUserId;
 
     /**
      * 会议发起人
@@ -165,7 +165,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
      */
     private String meetingJoinUserIds;
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, MeetingWarnWayEnum warnWay, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, String hostUserIds, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit) {
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, MeetingWarnWayEnum warnWay, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
@@ -180,7 +180,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
         this.endTime = endTime;
         this.remark = remark;
         this.status = status;
-        this.hostUserIds = hostUserIds;
+        this.hostUserId = hostUserId;
         this.externalType = externalType;
         this.whetherSuperiorLeadersVisit = whetherSuperiorLeadersVisit;
     }

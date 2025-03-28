@@ -381,12 +381,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     // 校验主持人，参会人，抄送人
     private CommonResponse<?> checkUser(SaveMeetingDTO saveMeetingDTO, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
 
-        String hostUserIds = saveMeetingDTO.getHostUserIds();
+        Long hostUserId = saveMeetingDTO.getHostUserId();
         String applyCopyUserIds = saveMeetingDTO.getApplyCopyUserIds();
         List<Long> meetingJoinUserIds = saveMeetingDTO.getMeetingJoinUserIds();
 
-        if(StrUtil.isNotBlank(hostUserIds)){
-            CommonResponse<Object> exist = checkUserExist(hostUserIds, userBasicInfoVoMap, "主持人");
+        if(Objects.nonNull(hostUserId)){
+            CommonResponse<Object> exist = checkUserExist(hostUserId, userBasicInfoVoMap, "主持人");
             if (!exist.isStatus()) return exist;
         }
         if(StrUtil.isNotBlank(applyCopyUserIds)){
@@ -422,6 +422,13 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 .collect(Collectors.toList());
         if (!exist.isEmpty()) {
             return CommonResponse.error(businessName + "用户ID不存在：" + exist);
+        }
+        return CommonResponse.success();
+    }
+
+    private CommonResponse<Object> checkUserExist(Long userId, Map<Long, UserBasicInfoVo> userBasicInfoVoMap, String businessName) {
+        if(!userBasicInfoVoMap.containsKey(userId)){
+            return CommonResponse.error(businessName + "用户ID不存在：" + userId);
         }
         return CommonResponse.success();
     }

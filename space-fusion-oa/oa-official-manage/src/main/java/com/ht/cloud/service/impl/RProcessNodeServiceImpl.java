@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
@@ -189,13 +190,26 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                     Map<String, String> cardParamMap = meetingProcessRefInfoDTO.getCardParamMap();
                     String mettingTitle = cardParamMap.get("metting_title");
                     cardParamMap.put("metting_title", mettingTitle + "邀请您参加会议，注意协调时间参与");
-                    List<Long> receiverUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
+                    List<Long> joinUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
                     // 转换成List<String>
-                    List<String> receiverUserIdList = receiverUserIdLongList.stream().map(String::valueOf).toList();
+                    List<String> joinUserIdList = joinUserIdLongList.stream().map(String::valueOf).toList();
                     // 异步发送通知
                     VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                        dingDingUtil.sendCardMessage(cardParamMap, receiverUserIdList, dingDingMeetingNotifyId);
+                        dingDingUtil.sendCardMessage(cardParamMap, joinUserIdList, dingDingMeetingNotifyId);
                     });
+
+                    // 发送给抄送人
+                    if (StrUtil.isNotBlank(meetingProcessRefInfoDTO.getMeeting().getApplyCopyUserIds())) {
+                        List<Long> copyUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getApplyCopyUserIds(), Long.class);
+                        if(CollectionUtil.isNotEmpty(copyUserIdLongList)){
+                            List<String> copyUserIdList = copyUserIdLongList.stream().map(String::valueOf).toList();
+                            cardParamMap.put("metting_title", mettingTitle + "发起了会议【"+ meetingProcessRefInfoDTO.getMeeting().getSubject() +"】并抄送给你，点击查看会议信息");
+                            // 异步发送通知
+                            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                                dingDingUtil.sendCardMessage(cardParamMap, copyUserIdList, dingDingMeetingNotifyId);
+                            });
+                        }
+                    }
                 }
                 return;
             }

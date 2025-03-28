@@ -104,7 +104,8 @@ public class SaveMeetingDTO {
     /**
      * 主持人user_id
      */
-    private String hostUserIds;
+    @NotNull(message = "主持人必选")
+    private Long hostUserId;
 
     /**
      * 外部会议类型
@@ -132,7 +133,7 @@ public class SaveMeetingDTO {
 
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserIds, externalType, whetherSuperiorLeadersVisit);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, externalType, whetherSuperiorLeadersVisit);
     }
 
 }
