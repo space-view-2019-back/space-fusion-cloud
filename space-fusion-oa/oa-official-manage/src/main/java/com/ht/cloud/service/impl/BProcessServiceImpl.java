@@ -1,13 +1,22 @@
 package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.ProcessStatusEnum;
+import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.dao.mapper.BProcessMapper;
+import com.ht.cloud.model.entity.RProcessNode;
+import com.ht.cloud.model.vo.ProcessNodeVo;
 import com.ht.cloud.service.IBProcessService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.service.IBProcessTemplateService;
+import com.ht.cloud.service.IRProcessNodeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * <p>
@@ -24,11 +33,45 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
     private BProcessMapper bProcessMapper;
 
     /**
+     * 流程模板服务
+     */
+    @Autowired
+    private IBProcessTemplateService processTemplateService;
+
+    /**
+     * 流程节点服务
+     */
+    @Autowired
+    private IRProcessNodeService processNodeService;
+
+    /**
      * @param queryDto
      * @return
      */
     @Override
     public Page<BProcess> listPage(QueryProcessDTO queryDto) {
         return bProcessMapper.listPage(queryDto);
+    }
+
+    @Override
+    public void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId) {
+        // 验证模板配置并获取处理后的流程节点
+        List<ProcessNodeVo> processNodeVos = processTemplateService.validTemplateConfig(templateId, validProcessNodeVos, loginId);
+        // 构建流程节点列表
+        List<RProcessNode> processNodes = new ArrayList<>();
+        processNodeVos.forEach(processNodeVo -> {
+            processNodeVo.getHandleInfos().forEach(handleInfo -> {
+                processNodes.add(processNodeVo.tranEty(process.getId(), handleInfo.getId()));
+            });
+        });
+        processNodes.forEach(processNode -> {
+            if (processNode.getSequence() == 1) {
+                processNode.setNodeStatus(ProcessStatusEnum.IN_PROGRESS);
+            }
+        });
+        save(process);
+        processNodeService.saveBatch(processNodes);
+        // 完成第一个节点的审批
+        processNodeService.applyNode(ApplyProcessNodeDTO.complete(processNodes.getFirst().getId(), loginId));
     }
 }

@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 
 import java.io.Serializable;
 
+import com.ht.cloud.enums.NodeApplyEnum;
+import com.ht.cloud.enums.NodeInputEnum;
 import lombok.Data;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -47,7 +49,12 @@ public class RProcessNodeTemplate implements Serializable {
     /**
      * 节点类型：	0-提交者	1-审批人（单选）2-审批人（多选 )	3-审批人（默认单）
      */
-    private Integer nodeType;
+    private NodeInputEnum nodeType;
+
+    /**
+     * 审批类型：0-会签 1-或签
+     */
+    private NodeApplyEnum applyType;
 
     /**
      * 序号

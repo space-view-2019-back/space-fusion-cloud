@@ -8,6 +8,7 @@
                node_type,
                sequence,
                template_id,
+               apply_type,
                required,
                user_ids as handle_by
         from r_process_node_template
@@ -15,6 +16,7 @@
                              from b_process_template
                              where system_id = #{systemId}
                                and type = #{templateType})
+        order by sequence asc
     </select>
 
     <select id="getTemplateConfigById" resultType="com.ht.cloud.model.vo.ProcessNodeVo">
@@ -23,10 +25,12 @@
                node_type,
                sequence,
                template_id,
+               apply_type,
                required,
                user_ids as handle_by
         from r_process_node_template
         where template_id = #{templateId}
+        order by sequence asc
     </select>
 
 </mapper>

@@ -76,57 +76,30 @@ public class OfficialReviewController {
     public CommonResponse<List<ProcessNodeVo>> submit(@RequestBody @Valid SaveOfficialReviewDTO processDTO) {
         // 验证节点信息
         EntityValidateUtil.valid(processDTO.getNodeVos());
-
         // 获取并验证流程模板
         BProcessTemplate processTemplate = processTemplateService.getById(processDTO.getNodeVos().getFirst().getTemplateId());
         if (ObjectUtil.isNull(processTemplate)) {
             return CommonResponse.errorID();
         }
-
         // 获取并验证流程模板
         BOfficialRelease officialRelease = officialReleaseService.getById(processDTO.getReleaseId());
         if (ObjectUtil.isNull(officialRelease)) {
             return CommonResponse.errorID();
         }
-
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
-        // 验证模板配置并获取处理后的流程节点
-        List<ProcessNodeVo> processNodeVos = processTemplateService.validTemplateConfig(processTemplate.getId(), processDTO.getNodeVos(), loginId);
-
         // 转换并创建公文发布实体
         BOfficialReview officialReview = processDTO.transEty(officialRelease, loginId);
         // 创建流程实体
         BProcess process = processDTO.transProcessEty(processTemplate, officialReview, officialRelease, loginId);
         process.setRefInfo(JacksonUtil.toJsonString(officialReview));
-
-        // 构建流程节点列表
-        List<RProcessNode> processNodes = new ArrayList<>();
-        processNodeVos.forEach(processNodeVo -> {
-            processNodeVo.getHandleInfos().forEach(handleInfo -> {
-                processNodes.add(processNodeVo.tranEty(process.getId(), handleInfo.getId()));
-            });
-        });
-
-        List<Long> userIdList = new ArrayList<>();
-        processNodes.forEach(processNode -> {
-            if (processNode.getSequence() == 1) {
-                processNode.setNodeStatus(ProcessStatusEnum.IN_PROGRESS);
-                userIdList.add(processNode.getHandleBy());
-            }
-        });
-        process.setHandleSequence(1);
         // 保存公文、流程和节点信息
         officialReviewService.save(officialReview);
-        processService.save(process);
-        processNodeService.saveBatch(processNodes);
+        processService.saveProcessInfo(process,processTemplate.getId(), processDTO.getNodeVos(), loginId);
         // 处理钉钉消息通知
         if (processDTO.isSendDing()) {
             // 转发消息
         }
-        // 给自己也转一份
-        userIdList.add(loginId);
-        processNodeService.sendCardMessage(process.getId(), userIdList);
         return CommonResponse.success();
     }
 }

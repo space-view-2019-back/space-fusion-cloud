@@ -54,11 +54,6 @@ public class OfficialReleaseController {
     @Autowired
     private IBProcessService processService;
 
-    /**
-     * 流程节点服务
-     */
-    @Autowired
-    private IRProcessNodeService processNodeService;
 
     /**
      * 发起公文审批流程
@@ -71,48 +66,25 @@ public class OfficialReleaseController {
     public CommonResponse<List<ProcessNodeVo>> submit(@RequestBody @Valid SaveOfficialReleaseDTO processDTO) {
         // 验证节点信息
         EntityValidateUtil.valid(processDTO.getNodeVos());
-
         // 获取并验证流程模板
         BProcessTemplate processTemplate = processTemplateService.getById(processDTO.getNodeVos().getFirst().getTemplateId());
         if (ObjectUtil.isNull(processTemplate)) {
             return CommonResponse.errorID();
         }
-
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
-        // 验证模板配置并获取处理后的流程节点
-        List<ProcessNodeVo> processNodeVos = processTemplateService.validTemplateConfig(processTemplate.getId(), processDTO.getNodeVos(), loginId);
-
         // 转换并创建公文发布实体
         BOfficialRelease release = processDTO.transEty(loginId);
         // 创建流程实体
         BProcess process = processDTO.transProcessEty(processTemplate, release, loginId);
         process.setRefInfo(JacksonUtil.toJsonString(release));
-
-        // 构建流程节点列表
-        List<RProcessNode> processNodes = new ArrayList<>();
-        processNodeVos.forEach(processNodeVo -> {
-            processNodeVo.getHandleInfos().forEach(handleInfo -> {
-                processNodes.add(processNodeVo.tranEty(process.getId(), handleInfo.getId()));
-            });
-        });
-        processNodes.forEach(processNode -> {
-            if (processNode.getSequence() == 1) {
-                processNode.setNodeStatus(ProcessStatusEnum.IN_PROGRESS);
-            }
-        });
-
-
         // 保存公文、流程和节点信息
         officialReleaseService.save(release);
-        processService.save(process);
-        processNodeService.saveBatch(processNodes);
+        processService.saveProcessInfo(process,processTemplate.getId(), processDTO.getNodeVos(), loginId);
         // 处理钉钉消息通知
         if (processDTO.isSendDing()) {
             // 转发消息
         }
-        // 完成第一个节点的审批
-        processNodeService.applyNode(ApplyProcessNodeDTO.complete(processNodes.getFirst().getId(), loginId));
         return CommonResponse.success();
     }
 

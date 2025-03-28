@@ -83,8 +83,4 @@ public class ProcessNodeDetailVo {
     }
 
 
-    public RProcessNode tranEty(Long processId, Long loginId) {
-        return new RProcessNode(processId, nodeName, sequence, loginId);
-    }
-
 }

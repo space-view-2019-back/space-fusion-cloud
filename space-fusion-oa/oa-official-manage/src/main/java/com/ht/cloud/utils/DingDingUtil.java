@@ -125,16 +125,17 @@ public class DingDingUtil {
         }
     }
 
-    public void sendPullCardMessage(Map<String, String> cardParamMap, DingPullCardUserDTO pullCardUserDTO
+    public void sendPullCardMessage(Map<String, Object> cardParamMap, DingPullCardUserDTO pullCardUserDTO
             , String callbackUrl, String cardTemplateId) {
         try {
+            log.info("cardParamsMap#{}  callbackUrl#{} ", cardParamMap,callbackUrl);
             com.aliyun.dingtalkim_1_0.Client client = dingUtil.createKimClient();
             SendRobotInteractiveCardHeaders sendRobotInteractiveCardHeaders = new SendRobotInteractiveCardHeaders();
             sendRobotInteractiveCardHeaders.xAcsDingtalkAccessToken = getAccessToken();
             com.aliyun.dingtalkim_1_0.models.SendRobotInteractiveCardRequest sendRobotInteractiveCardRequest = new com.aliyun.dingtalkim_1_0.models.SendRobotInteractiveCardRequest()
                     .setSingleChatReceiver(pullCardUserDTO.toJson())
                     .setCardData(JacksonUtil.toJsonString(cardParamMap))
-                    .setCardBizId(cardParamMap.get("outId"))
+                    .setCardBizId(cardParamMap.get("outId").toString())
                     .setCardTemplateId(cardTemplateId)
                     .setCallbackUrl(callbackUrl)
                     .setRobotCode("dingdvybe7yf9crstz7c")
@@ -145,6 +146,7 @@ public class DingDingUtil {
 
         }
     }
+
 
     public void callbackUrl() {
         try {

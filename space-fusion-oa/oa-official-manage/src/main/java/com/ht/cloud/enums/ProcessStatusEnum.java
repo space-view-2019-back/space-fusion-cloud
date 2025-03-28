@@ -63,7 +63,7 @@ public enum ProcessStatusEnum {
     }
 
     public String imageName() {
-        return String.format("https://common-assets.obs.cn-south-1.myhuaweicloud.com/space-fusion/oa/image/%s.png", name());
+        return String.format("https://common-assets.obs.cn-south-1.myhuaweicloud.com/space-fusion/oa/image/%s1.png", name());
     }
 
     public boolean isOperate() {

@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.Data;
 import lombok.Getter;
@@ -75,7 +76,7 @@ public class BOfficialReview extends DingCardEntity implements Serializable {
 
 
     @Override
-    public Map<String, String> cardParamsMap() {
-        return new HashMap<>();
+    public void putCardParams(Map<String, CustomCardDataDTO> customCardDataMaps) {
+
     }
 }

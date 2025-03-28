@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.ht.cloud.enums.UrgencyTypeEnum;
+import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.Data;
 import lombok.Getter;
@@ -106,15 +107,12 @@ public class BOfficialRelease extends DingCardEntity implements Serializable {
         this.createdAt = LocalDateTime.now();
     }
 
-    /**
-     * @return
-     */
+
     @Override
-    public Map<String, String> cardParamsMap() {
-        Map<String, String> params = new HashMap<>();
-        params.put("fileCount", fileCount.toString());
-        params.put("urgency", urgency.getDesc());
-        params.put("urgencyColor", urgency.getColor());
-        return params;
+    public void putCardParams(Map<String, CustomCardDataDTO> customCardDataMaps) {
+        customCardDataMaps.get("fileCount").setValue(fileCount.toString());
+        customCardDataMaps.get("urgency").setValue(fileCount.toString());
+        customCardDataMaps.get("urgency").setValueColor(urgency.getColor());
     }
+
 }

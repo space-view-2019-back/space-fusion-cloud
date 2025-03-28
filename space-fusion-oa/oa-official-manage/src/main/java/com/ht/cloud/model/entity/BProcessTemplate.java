@@ -41,6 +41,10 @@ public class BProcessTemplate implements Serializable {
     private Long systemId;
 
     /**
+     * 系统名称（缓存）
+     */
+    private String systemName;
+    /**
      * 模板名称
      */
     private String name;
@@ -50,9 +54,13 @@ public class BProcessTemplate implements Serializable {
      */
     private TemplateTypeEnum type;
 
-
     /**
      * 钉钉卡片ID
      */
     private String cardId;
+
+    /**
+     * 卡片数据
+     */
+    private String cardData;
 }

@@ -4,7 +4,9 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
+import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
 import com.ht.cloud.model.dto.ding.DingPullCardUserDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.entity.BProcess;
@@ -30,6 +32,9 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -126,51 +131,84 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
      */
     private void nextHandleNode(BProcess process, RProcessNode processNode, Long loginId) {
         // 查询当前节点序列及后续未完成的节点
-        List<RProcessNode> processNodeList = lambdaQuery().select(RProcessNode::getId, RProcessNode::getNodeStatus, RProcessNode::getHandleBy, RProcessNode::getSequence)
+        List<RProcessNode> processNodeList = lambdaQuery().select(RProcessNode::getId, RProcessNode::getNodeStatus, RProcessNode::getHandleBy, RProcessNode::getApplyType, RProcessNode::getSequence)
                 .eq(RProcessNode::getProcessId, processNode.getProcessId())
                 .ge(RProcessNode::getSequence, processNode.getSequence())
                 .ne(RProcessNode::getNodeStatus, ProcessStatusEnum.COMPLETED)
                 .ne(RProcessNode::getId, processNode.getId())
                 .list();
+        List<RProcessNode> updateProcessNodeList = new ArrayList<>();
 
-        // 筛选同序列未完成的节点
-        List<RProcessNode> curSeqProcessNodeList = processNodeList.stream()
-                .filter(item -> item.getSequence().equals(processNode.getSequence())
-                        && !item.getNodeStatus().equals(ProcessStatusEnum.COMPLETED))
-                .toList();
-
-        if (CollectionUtil.isEmpty(curSeqProcessNodeList)) {
-            // 当前序列节点都已完成，处理后续节点
-            Set<Integer> seqSet = processNodeList.stream()
-                    .filter(item -> !item.getSequence().equals(processNode.getSequence()))
-                    .map(RProcessNode::getSequence)
-                    .collect(Collectors.toSet());
-
-            if (CollectionUtil.isEmpty(seqSet)) {
-                // 无后续节点，流程结束
-                updateBProcessSendCard(process, processNode, loginId);
-                return;
-            }
-
-            // 获取下一序列的首个节点
-            Integer firstSeq = seqSet.stream().toList().stream().sorted().findFirst().get();
-            List<RProcessNode> nextSeqProcessNodeList = processNodeList.stream()
-                    .filter(item -> {
-                        item.setNodeStatus(ProcessStatusEnum.IN_PROGRESS);
-                        return item.getSequence().equals(firstSeq);
-                    }).toList();
+        AtomicInteger handleSeqAtomic = new AtomicInteger(0);
+        nextHandleNode(process, processNode, loginId, processNodeList, updateProcessNodeList, handleSeqAtomic);
+        if (CollectionUtil.isNotEmpty(updateProcessNodeList)) {
             // 批量更新后续节点状态
-            processNodeMapper.batchUpdateNextNodeStatus(nextSeqProcessNodeList);
+            processNodeMapper.batchUpdateNextNodeStatus(updateProcessNodeList);
             // 更新主流程信息
             processService.lambdaUpdate().eq(BProcess::getId, processNode.getProcessId())
                     .set(BProcess::getUpdateAt, processNode.getHandleAt())
-                    .set(BProcess::getHandleSequence, nextSeqProcessNodeList.getFirst().getSequence())
+                    .set(BProcess::getHandleSequence, handleSeqAtomic.get())
                     .set(BProcess::getUpdateBy, loginId)
                     .update();
             // TODO: 给下一批处理人发送通知卡片
-            List<Long> userIdList = nextSeqProcessNodeList.stream().map(RProcessNode::getHandleBy).toList();
-            sendCardMessage(processNode.getProcessId(), userIdList);
+            if(handleSeqAtomic.get() > 0){
+                List<Long> userIdList = processNodeList.stream().filter(item -> item.getSequence().equals(handleSeqAtomic.get())).map(RProcessNode::getHandleBy).toList();
+                sendCardMessage(processNode.getProcessId(), userIdList);
+            }
         }
+    }
+
+    private void nextHandleNode(BProcess process, RProcessNode processNode, Long loginId, List<RProcessNode> processNodeList, List<RProcessNode> updateProcessNodeList, AtomicInteger handleSeqAtomic) {
+        // 筛选同序列未完成的节点
+        List<RProcessNode> curSeqProcessNodeList = validSeqProcessNode(processNodeList, processNode.getSequence());
+        // 当前节点已经处理完成，或者是或签
+        if (CollectionUtil.isEmpty(curSeqProcessNodeList)
+                || NodeApplyEnum.OR_APPLY.equals(processNode.getApplyType())) {
+            // 当前序列节点都已完成，处理后续节点
+            Set<Integer> seqSet = processNodeList.stream()
+                    .map(RProcessNode::getSequence)
+                    .filter(sequence -> !sequence.equals(processNode.getSequence()))
+                    .collect(Collectors.toSet());
+            if (CollectionUtil.isEmpty(seqSet)) {
+                // 无后续节点，流程结束
+                updateBProcessSendCard(process, processNode, loginId);
+                handleSeqAtomic.set(-1);
+                return;
+            }
+
+            List<Integer> seqList = seqSet.stream().toList().stream().sorted().toList();
+            handleSeqAtomic.set(seqList.getFirst());
+            AtomicReference<RProcessNode> nodeAtomic = new AtomicReference<>();
+
+            List<RProcessNode> nextSeqProcessNodeList = new ArrayList<>(processNodeList.stream()
+                    .filter(item -> item.getSequence().equals(handleSeqAtomic.get())).toList());
+
+            nextSeqProcessNodeList.forEach(item -> {
+                if (item.getHandleBy().equals(loginId)
+                        && (NodeApplyEnum.OR_APPLY.equals(processNode.getApplyType()) || nextSeqProcessNodeList.size() == 1)) {
+                    nodeAtomic.set(item);
+                    item.setHandleAt(LocalDateTime.now());
+                    item.setNodeStatus(ProcessStatusEnum.COMPLETED);
+                } else {
+                    item.setNodeStatus(ProcessStatusEnum.IN_PROGRESS);
+                }
+            });
+
+            if (ObjectUtil.isNotNull(nodeAtomic.get())) {
+                processNodeList.removeIf(item -> item.getHandleBy().equals(loginId));
+                List<RProcessNode> nexHanldeProcessNodeList = processNodeList.stream()
+                        .filter(item -> item.getSequence() >= handleSeqAtomic.get()).toList();
+                nextHandleNode(process, processNode, loginId, nexHanldeProcessNodeList, updateProcessNodeList, handleSeqAtomic);
+            }
+            updateProcessNodeList.addAll(nextSeqProcessNodeList);
+        }
+    }
+
+    private List<RProcessNode> validSeqProcessNode(List<RProcessNode> processNodeList, Integer sequence) {
+        return processNodeList.stream()
+                .filter(item -> item.getSequence().equals(sequence)
+                        && !item.getNodeStatus().equals(ProcessStatusEnum.COMPLETED))
+                .toList();
     }
 
     /**
@@ -250,7 +288,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         List<DingPullCardUserDTO> receiverUserIdList = userIdList.stream().map(item -> new DingPullCardUserDTO(basicInfoVoMap.get(item).getDingId())).toList();
         BProcess process = processService.getById(processId);
         BProcessTemplate processTemplate = processTemplateService.getById(process.getTemplateId());
-        Map<String, String> cardParamsMap = generateCardParamMap(basicInfoVoMap, process, processTemplate);
+        Map<String, Object> cardParamsMap = generateCardParamMap(basicInfoVoMap, process, processTemplate);
 
         String callUrl = spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_WEB_APPLY_CALL_DOMAIN).getInfo();
         receiverUserIdList.forEach(pullCardUserDTO -> {
@@ -267,27 +305,30 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
      * @param processTemplate 流程模板
      * @return 卡片参数映射
      */
-    private Map<String, String> generateCardParamMap(Map<Long, UserBasicInfoVo> basicInfoVoMap, BProcess process, BProcessTemplate processTemplate) {
-        Map<String, String> cardParamsMap = ((DingCardEntity) Objects.requireNonNull(JacksonUtil.parseObject(process.getRefInfo(),
-                processTemplate.getType().getTClass()))).cardParamsMap();
+    private Map<String, Object> generateCardParamMap(Map<Long, UserBasicInfoVo> basicInfoVoMap, BProcess process, BProcessTemplate processTemplate) {
+        /* 通用参数 */
+        Map<String, Object> cardParamsMap = new HashMap<>();
         cardParamsMap.put("outId", process.getId().toString());
-        cardParamsMap.put("title", process.getSubject());
+        cardParamsMap.put("system", processTemplate.getSystemName());
+        cardParamsMap.put("notifyType", processTemplate.getName());
         cardParamsMap.put("status", process.getProcessStatus().getDesc());
         cardParamsMap.put("statusImage", process.getProcessStatus().imageName());
-        cardParamsMap.put("createAt", LocalDateTimeUtil.formatNormal(process.getCreateAt()));
-        cardParamsMap.put("createBy", basicInfoVoMap.get(process.getCreateBy()).getNickname());
         cardParamsMap.put("reqUrl",
                 String.format("dingtalk://dingtalkclient/page/link?pc_slide=true&url=%s",
                         URLEncodeUtil.encode(String.format("%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_WEB_APPLY_DOMAIN).getInfo()
                                 , process.getId()))
                 )
         );
-        log.info("cardParamsMap {}", cardParamsMap);
-        return cardParamsMap;
-    }
+        List<CustomCardDataDTO> customCardDataDTOS = JacksonUtil.jsonToList(processTemplate.getCardData(), CustomCardDataDTO.class);
+        customCardDataDTOS.addFirst(CustomCardDataDTO.makeDTO("icon_file", "主题", process.getSubject()));
+        Map<String, CustomCardDataDTO> customCardDataMaps = customCardDataDTOS.stream().collect(Collectors.toMap(CustomCardDataDTO::getValue, Function.identity()));
+        ((DingCardEntity) Objects.requireNonNull(JacksonUtil.parseObject(process.getRefInfo(), processTemplate.getType().getTClass()))).putCardParams(customCardDataMaps);
+        /* 尾部 */
+        customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", "发起人", basicInfoVoMap.get(process.getCreateBy()).getNickname()));
+        customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_clock", "发起时间", LocalDateTimeUtil.formatNormal(process.getCreateAt())));
 
-    public static void main(String[] args) {
-        System.out.println(URLEncodeUtil.encode("https://10.67.194.2/#/phone/documentManage/1896878707119849473"));
+        cardParamsMap.put("dataList", customCardDataDTOS);
+        return cardParamsMap;
     }
 
 }

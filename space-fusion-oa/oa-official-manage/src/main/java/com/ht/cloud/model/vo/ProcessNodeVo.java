@@ -1,6 +1,7 @@
 package com.ht.cloud.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.NodeInputEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
@@ -49,6 +50,11 @@ public class ProcessNodeVo {
     private NodeInputEnum nodeType;
 
     /**
+     * 审批类型：0-会签 1-或签
+     */
+    private NodeApplyEnum applyType;
+
+    /**
      * 序号
      */
     @NotNull
@@ -72,7 +78,7 @@ public class ProcessNodeVo {
     private List<UserBasicInfoVo> handleInfos = new ArrayList<>();
 
 
-    public ProcessNodeVo(Long id, String nodeName, ProcessStatusEnum nodeStatus, Integer sequence) {
+    public ProcessNodeVo(Long id, String nodeName, ProcessStatusEnum nodeStatus, NodeApplyEnum applyType,Integer sequence) {
         this.id = id;
         this.nodeName = nodeName;
         this.nodeStatus = nodeStatus;
@@ -80,12 +86,11 @@ public class ProcessNodeVo {
     }
 
     public static ProcessNodeVo generateVO(RProcessNode processNode) {
-        return new ProcessNodeVo(processNode.getId(), processNode.getNodeName(), processNode.getNodeStatus(), processNode.getSequence());
+        return new ProcessNodeVo(processNode.getId(), processNode.getNodeName(), processNode.getNodeStatus(),processNode.getApplyType(), processNode.getSequence());
     }
 
-
     public RProcessNode tranEty(Long processId, Long loginId) {
-        return new RProcessNode(processId, nodeName, sequence, loginId);
+        return new RProcessNode(processId, nodeName,applyType, sequence, loginId);
     }
 
 }

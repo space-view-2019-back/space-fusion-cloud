@@ -4,7 +4,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.BProcess;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.vo.ProcessNodeVo;
 import jakarta.validation.Valid;
+
+import java.util.List;
 
 /**
  * <p>
@@ -17,4 +20,6 @@ import jakarta.validation.Valid;
 public interface IBProcessService extends IService<BProcess> {
 
     Page<BProcess> listPage(@Valid QueryProcessDTO queryDto);
+
+    void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId);
 }

@@ -8,19 +8,19 @@ import lombok.Getter;
 
 @Getter
 @AllArgsConstructor
-public enum ProcessApplyEnum {
+public enum NodeApplyEnum {
 
     /**
      * 0 - 会签
      * 所有审批人同意才通过
      */
-    REVOKED(0, "与签"),
+    AND_APPLY(0, "与签"),
 
     /**
-     * 1 - 或签（）
+     * 1 - 或签
      * 其中一名审批人拒绝或拒绝即可
      */
-    UN_START(1, "或签");
+    OR_APPLY(1, "或签");
 
 
     @EnumValue
@@ -31,14 +31,14 @@ public enum ProcessApplyEnum {
 
 
     @JsonCreator
-    public static ProcessApplyEnum getEnum(Integer status) {
-        ProcessApplyEnum[] enums = ProcessApplyEnum.values();
-        for (ProcessApplyEnum temp : enums) {
+    public static NodeApplyEnum getEnum(Integer status) {
+        NodeApplyEnum[] enums = NodeApplyEnum.values();
+        for (NodeApplyEnum temp : enums) {
             if (temp.getStatus().equals(status)) {
                 return temp;
             }
         }
         return null;
-
+    }
 
 }

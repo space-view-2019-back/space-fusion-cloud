@@ -15,19 +15,19 @@ public enum UrgencyTypeEnum {
      * 0 - 平急
      * 表示紧急程度为平急，优先级最低，适用于普通的紧急情况。
      */
-    NORMAL(0, "平急", "blue"),
+    NORMAL(0, "平急", "#4a90e2"),
 
     /**
      * 1 - 加急
      * 表示紧急程度为加急，优先级较高，适用于需要较高优先级处理的紧急情况。
      */
-    URGENT(1, "加急", "orange"),
+    URGENT(1, "加急", "#f5a623"),
 
     /**
      * 2 - 特急
      * 表示紧急程度为特急，优先级最高，适用于极其紧急、必须优先处理的情况。
      */
-    EMERGENCY(2, "特急", "red");
+    EMERGENCY(2, "特急", "#d0021b");
 
     @EnumValue
     @JsonValue
