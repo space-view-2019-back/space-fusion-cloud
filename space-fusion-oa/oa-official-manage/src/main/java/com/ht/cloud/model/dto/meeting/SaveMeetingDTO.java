@@ -2,6 +2,7 @@ package com.ht.cloud.model.dto.meeting;
 
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingExternalTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
@@ -59,7 +60,7 @@ public class SaveMeetingDTO {
     /**
      * 提醒方式 1钉钉通知
      */
-    private Integer notifyWay;
+    private MeetingNotifyWayEnum notifyWay;
 
     /**
      * 是否视频会议

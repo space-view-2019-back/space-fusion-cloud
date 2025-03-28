@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingExternalTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
@@ -77,9 +78,9 @@ public class BMeeting extends DingCardEntity implements Serializable {
     private MeetingWarnWayEnum warnWay;
 
     /**
-     * 提醒方式 1钉钉通知
+     * 提醒方式
      */
-    private Integer notifyWay;
+    private MeetingNotifyWayEnum notifyWay;
 
     /**
      * 是否视频会议
@@ -164,7 +165,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
      */
     private String meetingJoinUserIds;
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, MeetingWarnWayEnum warnWay, Integer notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, String hostUserIds, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit) {
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, MeetingWarnWayEnum warnWay, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, String hostUserIds, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
