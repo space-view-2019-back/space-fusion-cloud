@@ -88,11 +88,11 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
 
         BMeetingRoom bMeetingRoom = saveMeetingRoomDTO.transEty(MeetingRoomStatusEnum.ON);
         if(isUpdate){
-            bMeetingRoom.setCreateUserId(loginId);
-            bMeetingRoom.setCreateTime(LocalDateTime.now());
-        } else {
             bMeetingRoom.setUpdateUserId(loginId);
             bMeetingRoom.setUpdateTime(LocalDateTime.now());
+        } else {
+            bMeetingRoom.setCreateUserId(loginId);
+            bMeetingRoom.setCreateTime(LocalDateTime.now());
         }
         // 添加会议设以及关联设备
         saveData(bMeetingRoom, sMettingDeviceConfigList, isUpdate);
