@@ -12,10 +12,10 @@ public enum MeetingStatusEnum {
 
 
     /**
-     * 0 - 已提交流程
-     * 已提交流程
+     * 0 - 正常
+     * 正常
      */
-    PROCESS(0, "已提交流程"),
+    NORMAL(0, "正常"),
 
     /**
      * 99 - 撤销

@@ -109,12 +109,14 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         // 组装必要的会议信息
         BMeeting bMeeting = saveMeetingDTO.transEty();
-        bMeeting.setStatus(MeetingStatusEnum.PROCESS);
+        bMeeting.setStatus(MeetingStatusEnum.NORMAL);
         bMeeting.setCreateUserId(loginId);
         bMeeting.setCreateTime(LocalDateTime.now());
         bMeeting.setPromoterUserId(loginId);    // 设置会议发起人为当前登录人
         // 参会人存一份
         bMeeting.setMeetingJoinUserIds(JacksonUtil.toJsonString(saveMeetingDTO.getMeetingJoinUserIds()));
+        // 未提醒
+        bMeeting.setWarnNotified(false);
 
         // 组装卡片信息
         UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(bMeeting.getPromoterUserId());
@@ -236,6 +238,22 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             dingDingUtil.sendCardMessage(cardParamMap, receiverUserIdList, dingDingMeetingNotifyId);
         });
     }
+
+    public void sendWarnMeetingCard(BProcess process, int min){
+        // 发送会议邀请通知
+        String dingDingMeetingNotifyId = customDictService.getValue("DingDingMeetingNotifyId");
+        MeetingProcessRefInfoDTO meetingProcessRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingProcessRefInfoDTO.class);
+        Map<String, String> cardParamMap = meetingProcessRefInfoDTO.getCardParamMap();
+        cardParamMap.put("metting_title", "您参加的会议还有"+ min +"分钟左右开始，记得准时参加");
+        List<Long> receiverUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
+        // 转换成List<String>
+        List<String> receiverUserIdList = receiverUserIdLongList.stream().map(String::valueOf).toList();
+        // 异步发送通知
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            dingDingUtil.sendCardMessage(cardParamMap, receiverUserIdList, dingDingMeetingNotifyId);
+        });
+    }
+
 
 
     @Transactional

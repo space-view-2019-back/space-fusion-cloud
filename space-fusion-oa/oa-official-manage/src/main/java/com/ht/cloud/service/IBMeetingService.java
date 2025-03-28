@@ -25,4 +25,11 @@ public interface IBMeetingService extends IService<BMeeting> {
      * @param process 流程
      */
     void cancelMeetingFromProcess(BProcess process);
+
+    /**
+     * 定时任务提醒快开始的会议
+     * @param process
+     * @param min
+     */
+    void sendWarnMeetingCard(BProcess process, int min);
 }
