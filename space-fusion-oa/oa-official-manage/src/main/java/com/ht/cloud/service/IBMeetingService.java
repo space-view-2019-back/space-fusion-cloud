@@ -3,6 +3,7 @@ package com.ht.cloud.service;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.entity.BProcess;
 import com.sf.core.model.bo.CommonResponse;
 
 /**
@@ -18,4 +19,10 @@ public interface IBMeetingService extends IService<BMeeting> {
     CommonResponse<?> saveMeeting(SaveMeetingDTO saveMeetingDTO, Long loginId);
 
     CommonResponse<?> cancelMeeting(Long id, Long loginId);
+
+    /**
+     * 流程撤销，然后撤销会议
+     * @param process 流程
+     */
+    void cancelMeetingFromProcess(BProcess process);
 }

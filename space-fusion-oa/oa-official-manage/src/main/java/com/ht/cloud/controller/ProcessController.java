@@ -120,11 +120,12 @@ public class ProcessController {
     @SatPermission(apiDesc = "流程取消", satellite = false)
     @PostMapping("/cancel")
     public CommonResponse<?> cancel(@RequestParam Long dataId) {
-        processService.lambdaUpdate().eq(BProcess::getId, dataId)
-                .set(BProcess::getProcessStatus, ProcessStatusEnum.REVOKED)
-                .set(BProcess::getHandleSequence, 0)
-                .update();
-        // TODO: 发送钉钉卡片通知
+        try {
+            processService.cancel(dataId);
+        } catch (Exception e) {
+            log.error("流程取消失败", e);
+            return CommonResponse.error("流程取消失败");
+        }
         return CommonResponse.success();
     }
 

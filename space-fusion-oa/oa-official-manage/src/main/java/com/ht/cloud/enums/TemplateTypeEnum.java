@@ -25,7 +25,7 @@ public enum TemplateTypeEnum {
     CIRCULATION(1, BOfficialReview.class),
 
     /**
-     * 1 - 会议审批（需要调整）
+     * 2 - 会议审批（需要调整）
      * 表示模板类型为会议审批模板。
      */
     MEETING(2, BOfficialReview.class),

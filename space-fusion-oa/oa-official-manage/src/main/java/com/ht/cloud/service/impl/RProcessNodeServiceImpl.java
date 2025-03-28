@@ -6,8 +6,10 @@ import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
+import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
 import com.ht.cloud.model.dto.ding.DingPullCardUserDTO;
+import com.ht.cloud.model.dto.meeting.MeetingProcessRefInfoDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
@@ -16,6 +18,7 @@ import com.ht.cloud.model.entity.RProcessNode;
 import com.ht.cloud.dao.mapper.RProcessNodeMapper;
 import com.ht.cloud.service.IBProcessService;
 import com.ht.cloud.service.IBProcessTemplateService;
+import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.IRProcessNodeService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
@@ -60,6 +63,12 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
 
     @Autowired
     private RProcessNodeMapper processNodeMapper;
+
+    @Autowired
+    private IDCustomDictService customDictService;
+
+    @Autowired
+    private DingDingUtil dingDingUtil;
 
     /**
      * 更新流程状态并发送通知卡片
@@ -173,6 +182,21 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 // 无后续节点，流程结束
                 updateBProcessSendCard(process, processNode, loginId);
                 handleSeqAtomic.set(-1);
+                if(process.getType().equals(TemplateTypeEnum.MEETING)){
+                    // 发送会议邀请通知
+                    String dingDingMeetingNotifyId = customDictService.getValue("DingDingMeetingNotifyId");
+                    MeetingProcessRefInfoDTO meetingProcessRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingProcessRefInfoDTO.class);
+                    Map<String, String> cardParamMap = meetingProcessRefInfoDTO.getCardParamMap();
+                    String mettingTitle = cardParamMap.get("metting_title");
+                    cardParamMap.put("metting_title", mettingTitle + "邀请您参加会议，注意协调时间参与");
+                    List<Long> receiverUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
+                    // 转换成List<String>
+                    List<String> receiverUserIdList = receiverUserIdLongList.stream().map(String::valueOf).toList();
+                    // 异步发送通知
+                    VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                        dingDingUtil.sendCardMessage(cardParamMap, receiverUserIdList, dingDingMeetingNotifyId);
+                    });
+                }
                 return;
             }
 

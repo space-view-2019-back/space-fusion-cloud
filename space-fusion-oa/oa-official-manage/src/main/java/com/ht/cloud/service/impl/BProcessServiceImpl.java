@@ -2,16 +2,19 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ProcessStatusEnum;
+import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.dao.mapper.BProcessMapper;
 import com.ht.cloud.model.entity.RProcessNode;
 import com.ht.cloud.model.vo.ProcessNodeVo;
+import com.ht.cloud.service.IBMeetingService;
 import com.ht.cloud.service.IBProcessService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRProcessNodeService;
+import com.sf.core.model.bo.CommonResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -44,6 +47,9 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
     @Autowired
     private IRProcessNodeService processNodeService;
 
+    @Autowired
+    private IBMeetingService meetingService;
+
     /**
      * @param queryDto
      * @return
@@ -73,5 +79,25 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
         processNodeService.saveBatch(processNodes);
         // 完成第一个节点的审批
         processNodeService.applyNode(ApplyProcessNodeDTO.complete(processNodes.getFirst().getId(), loginId));
+    }
+
+    @Override
+    public CommonResponse<?> cancel(Long dataId) {
+        boolean update = this.lambdaUpdate().eq(BProcess::getId, dataId)
+                .set(BProcess::getProcessStatus, ProcessStatusEnum.REVOKED)
+                .set(BProcess::getHandleSequence, 0)
+                .update();
+        if (!update) {
+            throw new RuntimeException("流程取消失败");
+        }
+        // 查询是否为会议审批
+        BProcess process = this.lambdaQuery().eq(BProcess::getId, dataId).one();
+        if(TemplateTypeEnum.MEETING.equals(process.getType())){
+            // 取消会议状态
+            meetingService.cancelMeetingFromProcess(process);
+            // 如果是会议则发送会议钉钉通知
+
+        }
+        return CommonResponse.success();
     }
 }

@@ -1,18 +1,13 @@
 package com.ht.cloud.model.dto.meeting;
 
 import cn.hutool.core.date.DatePattern;
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
-import com.ht.cloud.enums.MeetingTypeEnum;
+import com.ht.cloud.enums.MeetingExternalTypeEnum;
+import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.entity.BMeeting;
-import com.ht.cloud.model.entity.BMeetingRoom;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -27,10 +22,6 @@ import java.util.List;
 public class SaveMeetingDTO {
 
 
-    /**
-     * ID
-     */
-    private Long id;
 
     /**
      * 会议主题
@@ -63,7 +54,7 @@ public class SaveMeetingDTO {
     /**
      * 提醒方式
      */
-    private Integer warnWay;
+    private MeetingWarnWayEnum warnWay;
 
     /**
      * 提醒方式 1钉钉通知
@@ -115,10 +106,10 @@ public class SaveMeetingDTO {
     private String hostUserIds;
 
     /**
-     * 会议类型
+     * 外部会议类型
      */
     @NotNull(message = "外部会议必选")
-    private MeetingTypeEnum type;
+    private MeetingExternalTypeEnum externalType;
 
 
     /**
@@ -132,9 +123,15 @@ public class SaveMeetingDTO {
      */
     private List<Long> meetingJoinUserIds;
 
+    /**
+     * 会提流程信息
+     */
+    @NotNull
+    private SaveMeetingProcessDTO processDTO;
+
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserIds, type, whetherSuperiorLeadersVisit);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserIds, externalType, whetherSuperiorLeadersVisit);
     }
 
 }

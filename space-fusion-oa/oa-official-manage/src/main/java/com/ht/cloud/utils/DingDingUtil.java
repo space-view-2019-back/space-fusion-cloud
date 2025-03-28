@@ -1,6 +1,7 @@
 package com.ht.cloud.utils;
 
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserHeaders;
@@ -100,29 +101,31 @@ public class DingDingUtil {
      * @throws ApiException
      */
     public void sendCardMessage(Map<String, String> cardParamMap, List<String> receiverUserIdList, String cardTemplateId) {
-        try {
-            com.aliyun.dingtalkim_1_0.Client client = createKimClient();
-            SendInteractiveCardHeaders sendInteractiveCardHeaders = new SendInteractiveCardHeaders();
-            sendInteractiveCardHeaders.xAcsDingtalkAccessToken = getAccessToken();
-            SendInteractiveCardRequest.SendInteractiveCardRequestCardData cardData = new SendInteractiveCardRequest.SendInteractiveCardRequestCardData();
-            cardData.setCardParamMap(cardParamMap);
-            Map<String, String> cardOptionsMap = new HashMap<>();
-            cardOptionsMap.put("updateCardDataByKey", "true");
-            cardOptionsMap.put("supportForward", "true");
-            SendInteractiveCardRequest sendInteractiveCardRequest = new SendInteractiveCardRequest()
-                    .setCardTemplateId(cardTemplateId)
-                    .setReceiverUserIdList(receiverUserIdList)
-                    .setConversationType(0)
-                    .setCallbackRouteKey("")
-                    .setCardData(cardData)
-                    .setCardOptions(SendInteractiveCardRequest.SendInteractiveCardRequestCardOptions.build(cardOptionsMap))
-                    .setOutTrackId(IdUtil.getSnowflakeNextIdStr())
-                    // .setOutTrackId(cardParamMap.get("outId"))
-                    ;
-            client.sendInteractiveCardWithOptions(sendInteractiveCardRequest, sendInteractiveCardHeaders, new RuntimeOptions());
-        } catch (Exception err) {
-            err.printStackTrace();
-        }
+            CollectionUtil.split(receiverUserIdList,20).forEach(list -> {
+                try {
+                com.aliyun.dingtalkim_1_0.Client client = createKimClient();
+                SendInteractiveCardHeaders sendInteractiveCardHeaders = new SendInteractiveCardHeaders();
+                sendInteractiveCardHeaders.xAcsDingtalkAccessToken = getAccessToken();
+                SendInteractiveCardRequest.SendInteractiveCardRequestCardData cardData = new SendInteractiveCardRequest.SendInteractiveCardRequestCardData();
+                cardData.setCardParamMap(cardParamMap);
+                Map<String, String> cardOptionsMap = new HashMap<>();
+                cardOptionsMap.put("updateCardDataByKey", "true");
+                cardOptionsMap.put("supportForward", "true");
+                SendInteractiveCardRequest sendInteractiveCardRequest = new SendInteractiveCardRequest()
+                        .setCardTemplateId(cardTemplateId)
+                        .setReceiverUserIdList(receiverUserIdList)
+                        .setConversationType(0)
+                        .setCallbackRouteKey("")
+                        .setCardData(cardData)
+                        .setCardOptions(SendInteractiveCardRequest.SendInteractiveCardRequestCardOptions.build(cardOptionsMap))
+                        .setOutTrackId(IdUtil.getSnowflakeNextIdStr())
+                        // .setOutTrackId(cardParamMap.get("outId"))
+                        ;
+                client.sendInteractiveCardWithOptions(sendInteractiveCardRequest, sendInteractiveCardHeaders, new RuntimeOptions());
+                } catch (Exception err) {
+                    err.printStackTrace();
+                }
+            });
     }
 
     public void sendPullCardMessage(Map<String, Object> cardParamMap, DingPullCardUserDTO pullCardUserDTO

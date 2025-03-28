@@ -78,12 +78,12 @@ public class MeetingController {
 
 
     /**
-     * 添加会议室
+     * 添加会议
      *
-     * @param saveMeetingDTO 审批节点请求参数，包含节点ID和处理信息
+     * @param saveMeetingDTO.processDTO 审批节点请求参数，包含节点ID和处理信息
      * @return 处理结果
      */
-    @SatPermission(apiDesc = "添加或更新会议", satellite = false)
+    @SatPermission(apiDesc = "添加会议", satellite = false)
     @PostMapping("/saveMeeting")
     public CommonResponse<?> saveMeeting(@RequestBody @Valid SaveMeetingDTO saveMeetingDTO) {
         // 获取当前登录用户ID
@@ -141,6 +141,16 @@ public class MeetingController {
         Long loginId = SpaceFusionStpUtil.getLoginId();
         // 添加会议
         return meetingService.cancelMeeting(id, loginId);
+    }
+
+    /**
+     * 查询会议列表
+     */
+    @SatPermission(apiDesc = "查询会议列表", satellite = false)
+    @PostMapping("/listPage")
+    public CommonResponse<List<BMeeting>> listPage() {
+        List<BMeeting> list = meetingService.list();
+        return CommonResponse.success(list);
     }
 
 }

@@ -10,23 +10,12 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum MeetingStatusEnum {
 
-    /**
-     * 0 - 提交
-     * 会议提交
-     */
-    SUBMIT(0, "提交"),
 
     /**
-     * 1 - 流程中
-     * 会议流程中
+     * 0 - 已提交流程
+     * 已提交流程
      */
-    PROCESS(1, "流程中"),
-
-    /**
-     * 2 - 会议中
-     * 会议中
-     */
-    MEETING(2, "会议中"),
+    PROCESS(0, "已提交流程"),
 
     /**
      * 99 - 撤销

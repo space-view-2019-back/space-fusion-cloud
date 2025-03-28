@@ -8,12 +8,12 @@ import lombok.Getter;
 
 @Getter
 @AllArgsConstructor
-public enum MeetingTypeEnum {
+public enum MeetingExternalTypeEnum {
 
     /**
-     * 0 - 内部
+     * 0 - 否（内部）
      */
-    INTERNAL(0, "内部"),
+    INTERNAL(0, "否（内部）"),
 
     /**
      * 1 - 院信息中心对接联调
@@ -34,9 +34,9 @@ public enum MeetingTypeEnum {
 
 
     @JsonCreator
-    public static MeetingTypeEnum getEnum(Integer status) {
-        MeetingTypeEnum[] enums = MeetingTypeEnum.values();
-        for (MeetingTypeEnum temp : enums) {
+    public static MeetingExternalTypeEnum getEnum(Integer status) {
+        MeetingExternalTypeEnum[] enums = MeetingExternalTypeEnum.values();
+        for (MeetingExternalTypeEnum temp : enums) {
             if (temp.getStatus().equals(status)) {
                 return temp;
             }
