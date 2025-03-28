@@ -1,0 +1,173 @@
+package com.ht.cloud.model.entity;
+
+import cn.hutool.core.date.DatePattern;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.enums.MeetingStatusEnum;
+import com.ht.cloud.enums.MeetingTypeEnum;
+import jakarta.validation.constraints.NotNull;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.experimental.Accessors;
+
+/**
+ * <p>
+ * 会议表
+ * </p>
+ *
+ * @author Wh
+ * @since 2025-03-25
+ */
+@Getter
+@Setter
+@Accessors(chain = true)
+@TableName("b_meeting")
+public class BMeeting implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * ID
+     */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    private Long id;
+
+    /**
+     * 会议主题
+     */
+    private String subject;
+
+    /**
+     * 会议议题
+     */
+    private String topic;
+
+    /**
+     * 会议室id
+     */
+    private Long meetingRoomId;
+
+    /**
+     * 抄送人
+     */
+    private String applyCopyUserIds;
+
+    /**
+     * 是否私密 0非私密 1私密
+     */
+    private Boolean whetherPrivate;
+
+    /**
+     * 提醒方式
+     */
+    private Integer warnWay;
+
+    /**
+     * 提醒方式 1钉钉通知
+     */
+    private Integer notifyWay;
+
+    /**
+     * 是否视频会议
+     */
+    private Boolean whetherVideo;
+
+    /**
+     * 是否视频会议
+     */
+    private Boolean whetherNoPaper;
+
+    /**
+     * 是否涉密会议
+     */
+    @NotNull(message = "是否涉密会议必选")
+    private Boolean whetherInSecret;
+
+    /**
+     * 会议开始时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
+    private LocalDateTime startTime;
+
+    /**
+     * 会议结束时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
+    private LocalDateTime endTime;
+
+    /**
+     * 备注
+     */
+    private String remark;
+
+    /**
+     * 添加人
+     */
+    private Long createUserId;
+
+    /**
+     * 添加时间
+     */
+    private LocalDateTime createTime;
+
+    /**
+     * 更新人
+     */
+    private Long updateUserId;
+
+    /**
+     * 更新时间
+     */
+    private LocalDateTime updateTime;
+
+    /**
+     * 会议状态
+     */
+    private MeetingStatusEnum status;
+
+    /**
+     * 主持人user_id
+     */
+    private String hostUserIds;
+
+    /**
+     * 会议发起人
+     */
+    private Long promoterUserId;
+
+    /**
+     * 会议类型
+     */
+    private MeetingTypeEnum type;
+
+    /**
+     * 是否上级领导来访
+     */
+    private Boolean whetherSuperiorLeadersVisit;
+
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, Integer warnWay, Integer notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark,  MeetingStatusEnum status, String hostUserIds, MeetingTypeEnum type, Boolean whetherSuperiorLeadersVisit) {
+        this.subject = subject;
+        this.topic = topic;
+        this.meetingRoomId = meetingRoomId;
+        this.applyCopyUserIds = applyCopyUserIds;
+        this.whetherPrivate = whetherPrivate;
+        this.warnWay = warnWay;
+        this.notifyWay = notifyWay;
+        this.whetherVideo = whetherVideo;
+        this.whetherNoPaper = whetherNoPaper;
+        this.whetherInSecret = whetherInSecret;
+        this.startTime = startTime;
+        this.endTime = endTime;
+        this.remark = remark;
+        this.status = status;
+        this.hostUserIds = hostUserIds;
+        this.type = type;
+        this.whetherSuperiorLeadersVisit = whetherSuperiorLeadersVisit;
+    }
+
+}
