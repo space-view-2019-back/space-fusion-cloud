@@ -166,11 +166,26 @@ public class BMeeting extends DingCardEntity implements Serializable {
     private String meetingJoinUserIds;
 
     /**
+     * 是否需要报批
+     */
+    private Boolean whetherReportApply;
+
+    /**
+     * 是否双流
+     */
+    private Boolean whetherDoubleStream;
+
+    /**
      * 是否已经提醒
      */
     private Boolean warnNotified = false;
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, MeetingWarnWayEnum warnWay, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit) {
+    /**
+     * 承办部门id
+     */
+    private Long chargeDeptId;
+
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, MeetingWarnWayEnum warnWay, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
@@ -188,6 +203,9 @@ public class BMeeting extends DingCardEntity implements Serializable {
         this.hostUserId = hostUserId;
         this.externalType = externalType;
         this.whetherSuperiorLeadersVisit = whetherSuperiorLeadersVisit;
+        this.whetherReportApply = whetherReportApply;
+        this.whetherDoubleStream = whetherDoubleStream;
+        this.chargeDeptId = chargeDeptId;
     }
 
     @Override

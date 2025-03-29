@@ -3,9 +3,11 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingCancelSourceEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.model.dto.meeting.MeetingProcessRefInfoDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
@@ -17,6 +19,7 @@ import com.ht.cloud.model.entity.BOfficialRelease;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
+import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBMeetingService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -85,6 +88,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     @Autowired
     private DingDingUtil dingDingUtil;
+
+    @Autowired
+    private BMeetingMapper meetingMapper;
 
     public CommonResponse<?> saveMeeting(SaveMeetingDTO saveMeetingDTO, Long loginId){
 
@@ -254,6 +260,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         });
     }
 
+    @Override
+    public Page<MeetingPageVo> listPage(QueryMeetingDTO queryDto) {
+        return meetingMapper.listPage(queryDto);
+    }
 
 
     @Transactional

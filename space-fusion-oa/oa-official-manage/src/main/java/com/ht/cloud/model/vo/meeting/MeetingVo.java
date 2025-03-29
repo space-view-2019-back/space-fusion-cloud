@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
 
 /**
  * <p>
- * 会议表
+ * 会议表VO，在会议室管理展示
  * </p>
  *
  * @author Wh

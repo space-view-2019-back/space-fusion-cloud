@@ -7,6 +7,7 @@ import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingExternalTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.entity.BMeeting;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -121,19 +122,35 @@ public class SaveMeetingDTO {
     private Boolean whetherSuperiorLeadersVisit;
 
     /**
+     * 是否需要报批
+     */
+    private Boolean whetherReportApply;
+
+    /**
+     * 是否双流
+     */
+    private Boolean whetherDoubleStream;
+
+    /**
      * 参会人UserId List
      */
     private List<Long> meetingJoinUserIds;
 
     /**
+     * 承办部门id
+     */
+    private Long chargeDeptId;
+
+    /**
      * 会提流程信息
      */
     @NotNull
+    @Valid
     private SaveMeetingProcessDTO processDTO;
 
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, externalType, whetherSuperiorLeadersVisit);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, externalType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId);
     }
 
 }

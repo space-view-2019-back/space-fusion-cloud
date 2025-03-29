@@ -1,9 +1,12 @@
 package com.ht.cloud.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.entity.BProcess;
+import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.sf.core.model.bo.CommonResponse;
 
 /**
@@ -32,4 +35,6 @@ public interface IBMeetingService extends IService<BMeeting> {
      * @param min
      */
     void sendWarnMeetingCard(BProcess process, int min);
+
+    Page<MeetingPageVo> listPage(QueryMeetingDTO queryDto);
 }

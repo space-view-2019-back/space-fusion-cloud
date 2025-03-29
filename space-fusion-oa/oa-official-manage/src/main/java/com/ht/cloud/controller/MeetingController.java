@@ -2,13 +2,17 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingStatusEnum;
+import com.ht.cloud.enums.MeetingTypeShowEnum;
 import com.ht.cloud.model.dto.meeting.QueryAppointDateMeetingDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.vo.meeting.MeetingDetailVo;
+import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.ht.cloud.model.vo.meeting.MeetingVo;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBMeetingService;
@@ -144,13 +148,36 @@ public class MeetingController {
     }
 
     /**
-     * 查询会议列表
+     * 会议管理 - 查询会议列表
      */
-    @SatPermission(apiDesc = "查询会议列表", satellite = false)
+    @SatPermission(apiDesc = "会议管理 - 查询会议列表", satellite = false)
     @PostMapping("/listPage")
-    public CommonResponse<List<BMeeting>> listPage() {
-        List<BMeeting> list = meetingService.list();
-        return CommonResponse.success(list);
+    public CommonResponse<Page<MeetingPageVo>> listPage(QueryMeetingDTO queryDto) {
+
+        // 检验参数
+        CommonResponse<?> checkParams = queryDto.checkParams();
+        if(!checkParams.isStatus()){
+            return CommonResponse.validateError(checkParams.getMsg());
+        }
+
+        // 如果查询的是当前用户相关的会议，则设置当前用户ID
+        if(queryDto.getWhetherAboutMe()){
+            queryDto.setCurrentUserId(SpaceFusionStpUtil.getLoginId());
+        }
+
+        Page<MeetingPageVo> meetingPageVoPage = meetingService.listPage(queryDto);
+        List<MeetingPageVo> records = meetingPageVoPage.getRecords();
+        if(CollectionUtil.isNotEmpty(records)){
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            records.forEach(meetingPageVo -> {
+                meetingPageVo.setMeetingType(MeetingTypeShowEnum.getType(meetingPageVo.getWhetherVideo(), meetingPageVo.getWhetherInSecret()));
+                if(Objects.nonNull(meetingPageVo.getHostUserId())){
+                    UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(meetingPageVo.getHostUserId());
+                    meetingPageVo.setHostUserName(Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null);
+                }
+            });
+        }
+        return CommonResponse.success(meetingPageVoPage);
     }
 
 }
