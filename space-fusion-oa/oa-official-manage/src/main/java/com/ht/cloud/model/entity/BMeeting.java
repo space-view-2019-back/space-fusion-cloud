@@ -73,12 +73,13 @@ public class BMeeting extends DingCardEntity implements Serializable {
     private Boolean whetherPrivate;
 
     /**
-     * 提醒方式
+     * 提醒时机
+     * @see MeetingWarnWayEnum
      */
-    private MeetingWarnWayEnum warnWay;
+    private String warnWays;
 
     /**
-     * 提醒方式
+     * 提醒方式 1钉钉通知
      */
     private MeetingNotifyWayEnum notifyWay;
 
@@ -190,13 +191,13 @@ public class BMeeting extends DingCardEntity implements Serializable {
      */
     private LocalDateTime unionDebugTime;
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, MeetingWarnWayEnum warnWay, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime) {
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
         this.applyCopyUserIds = applyCopyUserIds;
         this.whetherPrivate = whetherPrivate;
-        this.warnWay = warnWay;
+        this.warnWays = warnWays;
         this.notifyWay = notifyWay;
         this.whetherVideo = whetherVideo;
         this.whetherNoPaper = whetherNoPaper;

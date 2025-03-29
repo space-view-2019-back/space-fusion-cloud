@@ -1,11 +1,13 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingCancelSourceEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
+import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.meeting.MeetingProcessRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
@@ -19,6 +21,7 @@ import com.ht.cloud.model.entity.BOfficialRelease;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
+import com.ht.cloud.model.entity.RMeetingWarnTime;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBMeetingService;
@@ -28,6 +31,7 @@ import com.ht.cloud.service.IBProcessService;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.IRMeetingJoinUserService;
+import com.ht.cloud.service.IRMeetingWarnTimeService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.DingDingUtil;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
@@ -45,6 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -91,6 +96,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     @Autowired
     private BMeetingMapper meetingMapper;
+
+    @Autowired
+    private IRMeetingWarnTimeService meetingWarnTimeService;
 
     public CommonResponse<?> saveMeeting(SaveMeetingDTO saveMeetingDTO, Long loginId){
 
@@ -251,12 +259,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         });
     }
 
-    public void sendWarnMeetingCard(BProcess process, int min){
+    public void sendWarnMeetingCard(BProcess process, String title){
         // 发送会议邀请通知
         String dingDingMeetingNotifyId = customDictService.getValue("DingDingMeetingNotifyId");
         MeetingProcessRefInfoDTO meetingProcessRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingProcessRefInfoDTO.class);
         Map<String, String> cardParamMap = meetingProcessRefInfoDTO.getCardParamMap();
-        cardParamMap.put("metting_title", "您参加的会议还有"+ min +"分钟左右开始，记得准时参加");
+        cardParamMap.put("metting_title", title);
         List<Long> receiverUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
         // 转换成List<String>
         List<String> receiverUserIdList = receiverUserIdLongList.stream().map(String::valueOf).toList();
@@ -272,7 +280,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     }
 
 
-    @Transactional
+    @Transactional(rollbackFor = Throwable.class)
     public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, Long loginId, MeetingProcessRefInfoDTO meetingProcessRefInfoDTO){
         try {
             boolean success = this.save(bMeeting);
@@ -292,6 +300,8 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
         // 保存参会人
         saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIds());
+        // 保存提前通知时间
+        saveMeetingWarnTime(bMeeting, saveMeetingDTO);
         // 开启流程
         CommonResponse<?> saveProcessResponse = saveProcess(bMeeting, loginId, saveMeetingDTO.getProcessDTO(), meetingProcessRefInfoDTO);
         if(!saveProcessResponse.isStatus()){
@@ -340,6 +350,30 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         boolean saveBatch = meetingJoinUserService.saveBatch(rMeetingJoinUsers);
         if(!saveBatch){
             throw new RuntimeException("保存参会人信息失败！");
+        }
+    }
+
+    private void saveMeetingWarnTime(BMeeting bMeeting, SaveMeetingDTO saveMeetingDTO) {
+        // 组装提前通知时间信息
+        String warnWays = saveMeetingDTO.getWarnWays();
+        List<Integer> warnWayList = JacksonUtil.jsonToList(warnWays, Integer.class);
+        if(Objects.isNull(warnWayList) || warnWayList.isEmpty()){
+            return;
+        }
+        LocalDateTime startTime = saveMeetingDTO.getStartTime();
+        List<RMeetingWarnTime> meetingWarnTimeList = warnWayList.stream().map(warnWay -> {
+            MeetingWarnWayEnum meetingWarnWayEnum = MeetingWarnWayEnum.getEnum(warnWay);
+            Long min = meetingWarnWayEnum.getValue();
+            RMeetingWarnTime meetingWarnTime = new RMeetingWarnTime();
+            meetingWarnTime.setWarnTime(startTime.plusMinutes(min));
+            meetingWarnTime.setMeetingId(bMeeting.getId());
+            meetingWarnTime.setWarnWay(meetingWarnWayEnum);
+            meetingWarnTime.setWarnNotified(false);
+            return meetingWarnTime;
+        }).collect(Collectors.toList());
+        boolean saveBatch = meetingWarnTimeService.saveBatch(meetingWarnTimeList);
+        if (!saveBatch) {
+            throw new RuntimeException("保存提前通知时间信息失败！");
         }
     }
 

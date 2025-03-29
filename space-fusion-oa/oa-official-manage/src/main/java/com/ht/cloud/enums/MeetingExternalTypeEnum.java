@@ -11,9 +11,9 @@ import lombok.Getter;
 public enum MeetingExternalTypeEnum {
 
     /**
-     * 0 - 否（内部）
+     * 0 - 否
      */
-    INTERNAL(0, "否（内部）"),
+    INTERNAL(0, "否"),
 
     /**
      * 1 - 院信息中心对接联调

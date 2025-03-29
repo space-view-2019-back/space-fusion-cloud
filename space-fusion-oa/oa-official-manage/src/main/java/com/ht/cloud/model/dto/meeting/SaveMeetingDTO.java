@@ -56,9 +56,10 @@ public class SaveMeetingDTO {
     private Boolean whetherPrivate;
 
     /**
-     * 提醒方式
+     * 提醒时机
+     * @see MeetingWarnWayEnum
      */
-    private MeetingWarnWayEnum warnWay;
+    private String warnWays;
 
     /**
      * 提醒方式 1钉钉通知
@@ -158,7 +159,7 @@ public class SaveMeetingDTO {
 
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, externalType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWays, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, externalType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime);
     }
 
     // 校验参数

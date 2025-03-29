@@ -32,9 +32,9 @@ public interface IBMeetingService extends IService<BMeeting> {
     /**
      * 定时任务提醒快开始的会议
      * @param process
-     * @param min
+     * @param title
      */
-    void sendWarnMeetingCard(BProcess process, int min);
+    void sendWarnMeetingCard(BProcess process, String title);
 
     Page<MeetingPageVo> listPage(QueryMeetingDTO queryDto);
 }
