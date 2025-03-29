@@ -94,6 +94,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     public CommonResponse<?> saveMeeting(SaveMeetingDTO saveMeetingDTO, Long loginId){
 
+        // 校验基础参数
+        CommonResponse<?> valid = saveMeetingDTO.valid();
+        if(!valid.isStatus()){
+            return valid;
+        }
+
         // 检查时间
         CommonResponse<?> checkTimeResponse = checkTime(saveMeetingDTO);
         if(!checkTimeResponse.isStatus()){

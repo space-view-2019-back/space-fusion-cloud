@@ -7,6 +7,7 @@ import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingExternalTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.entity.BMeeting;
+import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -15,6 +16,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 添加会议室DTO
@@ -142,6 +144,12 @@ public class SaveMeetingDTO {
     private Long chargeDeptId;
 
     /**
+     * 联调时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
+    private LocalDateTime unionDebugTime;
+
+    /**
      * 会提流程信息
      */
     @NotNull
@@ -150,7 +158,25 @@ public class SaveMeetingDTO {
 
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, externalType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, externalType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime);
+    }
+
+    // 校验参数
+    public CommonResponse<?> valid() {
+        if(whetherVideo){
+            if(Objects.isNull(unionDebugTime)){
+                return CommonResponse.validateError("视频会议，联调时间必填");
+            }
+        }
+        if(whetherInSecret){
+            if(Objects.isNull(whetherReportApply)){
+                return CommonResponse.validateError("涉密会议，是否需要报批必选");
+            }
+            if(Objects.isNull(whetherDoubleStream)){
+                return CommonResponse.validateError("涉密会议，是否双流必选");
+            }
+        }
+        return CommonResponse.success();
     }
 
 }
