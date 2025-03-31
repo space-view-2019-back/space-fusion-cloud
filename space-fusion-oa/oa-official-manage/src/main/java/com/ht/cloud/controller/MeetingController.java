@@ -95,12 +95,26 @@ public class MeetingController {
 
 
     /**
-     * 添加会议
+     * 保存或更新会议草稿
+     */
+    @SatPermission(apiDesc = "保存或更新会议草稿", satellite = false)
+    @PostMapping("/saveDraft")
+    public CommonResponse<?> saveDraft(@RequestBody BMeeting meeting) {
+        // 获取当前登录用户ID
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+
+        // 保存会议草稿
+        return meetingService.saveDraft(meeting, loginId);
+    }
+
+
+    /**
+     * 保存或更新会议，并发起流程
      *
      * @param saveMeetingDTO
      * @return 处理结果
      */
-    @SatPermission(apiDesc = "添加会议", satellite = false)
+    @SatPermission(apiDesc = "保存或更新会议，并发起流程", satellite = false)
     @PostMapping("/saveMeeting")
     public CommonResponse<?> saveMeeting(@RequestBody @Valid SaveMeetingDTO saveMeetingDTO) {
         // 获取当前登录用户ID
@@ -110,14 +124,12 @@ public class MeetingController {
         return meetingService.saveMeeting(saveMeetingDTO, loginId);
     }
 
-    /**
-     * 发起会议流程
-     */
-    @SatPermission(apiDesc = "发起会议流程", satellite = false)
+
+/*    @SatPermission(apiDesc = "直接发起会议流程", satellite = false)
     @PostMapping("/startMeetingProcess")
     public CommonResponse<?> startMeetingProcess(@RequestBody @Valid StartMeetingProcessDTO startMeetingProcessDTO) {
         return meetingService.startMeetingProcess(startMeetingProcessDTO, SpaceFusionStpUtil.getLoginId());
-    }
+    }*/
 
     /**
      * 查询指定日期的会议列表
@@ -186,15 +198,11 @@ public class MeetingController {
         Page<MeetingPageVo> meetingPageVoPage = meetingService.listPage(queryDto);
         List<MeetingPageVo> records = meetingPageVoPage.getRecords();
         if(CollectionUtil.isNotEmpty(records)){
-            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
             records.forEach(meetingPageVo -> {
                 meetingPageVo.setMeetingType(MeetingTypeShowEnum.getType(meetingPageVo.getWhetherVideo(), meetingPageVo.getWhetherInSecret()));
-                if(Objects.nonNull(meetingPageVo.getHostUserId())){
-                    UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(meetingPageVo.getHostUserId());
-                    meetingPageVo.setHostUserName(Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null);
-                }
             });
         }
+
         return CommonResponse.success(meetingPageVoPage);
     }
 

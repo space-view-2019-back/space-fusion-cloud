@@ -3,17 +3,8 @@
 <mapper namespace="com.ht.cloud.dao.mapper.BMeetingMapper">
     <select id="listPage" resultType="com.ht.cloud.model.vo.meeting.MeetingPageVo">
         SELECT
-        t1.id,
-        t1.start_time,
-        t1.end_time,
+        t1.*
         t2.name as 'meetingRoomName',
-        t1.whether_in_secret,
-        t1.whether_video,
-        t1.subject,
-        t1.host_user_id,
-        t1.meeting_join_user_ids,
-        t1.charge_dept_id,
-        t1.remark
         FROM
         b_meeting t1 inner join b_meeting_room t2 on t2.id = t1.meeting_room_id
         <if test="whetherAboutMe != null and whetherAboutMe">

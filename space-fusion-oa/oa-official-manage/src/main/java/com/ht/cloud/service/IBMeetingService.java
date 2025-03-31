@@ -20,6 +20,8 @@ import com.sf.core.model.bo.CommonResponse;
  */
 public interface IBMeetingService extends IService<BMeeting> {
 
+    CommonResponse<?> saveDraft(BMeeting meeting, Long loginId);
+
     CommonResponse<?> saveMeeting(SaveMeetingDTO saveMeetingDTO, Long loginId);
 
     CommonResponse<?> startMeetingProcess(StartMeetingProcessDTO startMeetingProcessDTO, Long loginId);

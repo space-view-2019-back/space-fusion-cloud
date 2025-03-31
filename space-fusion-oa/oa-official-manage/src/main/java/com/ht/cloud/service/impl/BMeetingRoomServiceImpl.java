@@ -112,11 +112,8 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         }
         if(isUpdate){
             // 先删除再添加
-            boolean remove = meetingRoomDeviceService.lambdaUpdate().eq(RMeetingRoomDevice::getMeetingRoomId, bMeetingRoom.getId()).remove();
-            if(!remove){
-                log.error("更新删除会议室关联设备失败！");
-                throw new RuntimeException("更新删除会议室关联设备失败！");
-            }
+            meetingRoomDeviceService.lambdaUpdate().eq(RMeetingRoomDevice::getMeetingRoomId, bMeetingRoom.getId()).remove();
+
             saveMeetingRoomDevice(bMeetingRoom, meetingDeviceConfigList);
         } else {
             saveMeetingRoomDevice(bMeetingRoom, meetingDeviceConfigList);

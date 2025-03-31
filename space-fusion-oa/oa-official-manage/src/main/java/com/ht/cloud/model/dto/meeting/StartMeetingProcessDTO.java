@@ -28,11 +28,6 @@ import java.util.Objects;
 @NoArgsConstructor
 public class StartMeetingProcessDTO {
 
-
-    /**
-     * 会议id
-     */
-    @NotNull(message = "会议id不能为空，请联系管理员！")
     private Long meetingId;
 
 

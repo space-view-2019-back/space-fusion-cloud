@@ -147,7 +147,7 @@ public class SaveMeetingDTO {
     /**
      * 参会人UserId List
      */
-    private List<Long> meetingJoinUserIds;
+    private List<Long> meetingJoinUserIdsList;
 
     /**
      * 承办部门id
@@ -175,6 +175,13 @@ public class SaveMeetingDTO {
      * 协作人user_ids json
      */
     private String collaboratorUserIds;
+
+    /**
+     * 会议流程信息
+     */
+    @NotNull(message = "会议流程信息不能为空，请联系管理员！")
+    @Valid
+    private SaveMeetingProcessDTO processDTO;
 
 
 
