@@ -4,7 +4,7 @@ import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
-import com.ht.cloud.enums.MeetingExternalTypeEnum;
+import com.ht.cloud.enums.MeetingUnionDebugTypeEnum;
 import com.ht.cloud.enums.MeetingVideoDoubleStreamTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.entity.BMeeting;
@@ -118,10 +118,9 @@ public class SaveMeetingDTO {
     private Long hostUserId;
 
     /**
-     * 外部会议类型
+     * 会议联调类型
      */
-    @NotNull(message = "外部会议必选")
-    private MeetingExternalTypeEnum externalType;
+    private MeetingUnionDebugTypeEnum unionDebugType;
 
 
     /**
@@ -171,7 +170,7 @@ public class SaveMeetingDTO {
 
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, externalType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType);
     }
 
     // 校验参数
@@ -179,6 +178,9 @@ public class SaveMeetingDTO {
         if(whetherVideo){
             if(Objects.isNull(unionDebugTime)){
                 return CommonResponse.validateError("视频会议，联调时间必填");
+            }
+            if(Objects.isNull(unionDebugType)){
+                return CommonResponse.validateError("视频会议，联调类型必选");
             }
         }
         if(whetherInSecret){
