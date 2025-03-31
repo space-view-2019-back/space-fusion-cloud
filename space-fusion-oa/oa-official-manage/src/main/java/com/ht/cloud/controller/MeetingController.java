@@ -168,6 +168,9 @@ public class MeetingController {
         return CommonResponse.success(meetingDetailVo);
     }
 
+    /**
+     * 取消会议
+     */
     @SatPermission(apiDesc = "取消会议", satellite = false)
     @PostMapping("/cancelMeeting/{id}")
     public CommonResponse<?> cancelMeeting(@PathVariable("id") Long id) {

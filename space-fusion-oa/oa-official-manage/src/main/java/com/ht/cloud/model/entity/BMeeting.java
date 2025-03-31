@@ -23,6 +23,7 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 
@@ -34,6 +35,7 @@ import lombok.experimental.Accessors;
  * @author Wh
  * @since 2025-03-25
  */
+@NoArgsConstructor
 @Getter
 @Setter
 @Accessors(chain = true)
@@ -180,6 +182,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
     /**
      * 联调时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime unionDebugTime;
 
     /**

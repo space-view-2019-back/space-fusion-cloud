@@ -128,6 +128,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         if(isCreate){
             meeting.setCreateUserId(loginId);
             meeting.setCreateTime(LocalDateTime.now());
+            meeting.setStatus(MeetingStatusEnum.SUBMIT);
         } else {
             meeting.setUpdateUserId(loginId);
             meeting.setUpdateTime(LocalDateTime.now());
