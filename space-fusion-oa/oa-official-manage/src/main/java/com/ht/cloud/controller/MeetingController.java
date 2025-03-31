@@ -29,7 +29,6 @@ import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
-import com.sf.core.utils.ExcelUtils;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -207,11 +206,12 @@ public class MeetingController {
     public CommonResponse<?> importMeetingRoomUse(@RequestParam("file") MultipartFile file){
         try (InputStream inputStream = file.getInputStream(); // 自动关闭流
              ExcelReader reader = ExcelUtil.getReader(inputStream)) { // 使用try-with-resources
-            List<MeetingRoomUseInfoExcelReadDTO> dataList = ExcelUtils.readerSheetData(
-                    reader,
-                    "会议室使用情况表",  // 实际sheet名称
-                    MeetingRoomUseInfoExcelReadDTO.class
-            );
+            List<MeetingRoomUseInfoExcelReadDTO> dataList = null;
+//                    ExcelUtils.readerSheetData(
+//                    reader,
+//                    "会议室使用情况表",  // 实际sheet名称
+//                    MeetingRoomUseInfoExcelReadDTO.class
+//            );
             // 数据校验
             if (CollectionUtil.isEmpty(dataList)) {
                 return CommonResponse.validateError("Excel文件中没有有效数据");

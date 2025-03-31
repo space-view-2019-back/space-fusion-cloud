@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingCancelSourceEnum;
 import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
+import com.ht.cloud.enums.MeetingWarnStatusEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.meeting.MeetingProcessRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
@@ -35,6 +36,7 @@ import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.IRMeetingJoinUserService;
 import com.ht.cloud.service.IRMeetingWarnTimeService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.ht.cloud.utils.CompareListUtil;
 import com.ht.cloud.utils.DingDingUtil;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
@@ -139,6 +141,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             bMeeting.setCreateUserId(loginId);
             bMeeting.setCreateTime(LocalDateTime.now());
         } else {
+            // 查询目前状态是否还是SUBMIT，如果不是，则不允许修改
+            if(!MeetingStatusEnum.SUBMIT.equals(this.getById(saveMeetingDTO.getId()).getStatus())){
+                return CommonResponse.validateError("会议状态不是草稿，不允许修改！");
+            }
             bMeeting.setUpdateUserId(loginId);
             bMeeting.setUpdateTime(LocalDateTime.now());
         }
@@ -191,7 +197,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         cardParamMap.put("meeting_location", bMeetingRoom.getLocation());
         meetingProcessRefInfoDTO.setCardParamMap(cardParamMap);
         // 开启流程
-        startProcess(startMeetingProcessDTO, loginId, bMeeting, meetingProcessRefInfoDTO);
+        startProcess(startMeetingProcessDTO, loginId, bMeetingRoom, bMeeting, meetingProcessRefInfoDTO);
         // 流程开启后修改状态和会议发起人
         bMeeting.setStatus(MeetingStatusEnum.NORMAL);
         bMeeting.setPromoterUserId(loginId);
@@ -199,8 +205,8 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         return CommonResponse.success();
     }
 
-    private void startProcess(StartMeetingProcessDTO startMeetingProcessDTO, Long loginId, BMeeting bMeeting, MeetingProcessRefInfoDTO meetingProcessRefInfoDTO) {
-        CommonResponse<?> saveProcessResponse = saveProcess(bMeeting, loginId, startMeetingProcessDTO.getProcessDTO(), meetingProcessRefInfoDTO);
+    private void startProcess(StartMeetingProcessDTO startMeetingProcessDTO, Long loginId,BMeetingRoom bMeetingRoom, BMeeting bMeeting, MeetingProcessRefInfoDTO meetingProcessRefInfoDTO) {
+        CommonResponse<?> saveProcessResponse = saveProcess(bMeetingRoom, bMeeting, loginId, startMeetingProcessDTO.getProcessDTO(), meetingProcessRefInfoDTO);
         if(!saveProcessResponse.isStatus()){
             throw new RuntimeException("流程开启失败，"+saveProcessResponse.getMsg());
         }
@@ -324,7 +330,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     @Transactional(rollbackFor = Throwable.class)
     public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, boolean isCreate){
         try {
-            boolean success = this.save(bMeeting);
+            boolean success = this.saveOrUpdate(bMeeting);
             if (!success) {
                 log.error("会议数据保存失败");
                 throw new RuntimeException("会议数据保存失败");
@@ -343,16 +349,57 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         if(isCreate){
             saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIds());
         } else {
-            // 先删除再添加
-            boolean remove = meetingJoinUserService.lambdaUpdate().eq(RMeetingJoinUser::getMeetingId, bMeeting.getId()).remove();
-            if(!remove){
-                log.error("更新删除参会人信息失败！");
-                throw new RuntimeException("更新参会人信息失败！");
+            // 判断参会人user_id前后是否一致，如果不一致则删除再添加
+            List<Long> oldMeetingJoinUserIds = meetingJoinUserService.lambdaQuery().eq(RMeetingJoinUser::getMeetingId, bMeeting.getId()).list().stream().map(RMeetingJoinUser::getUserId).toList();
+            List<Long> meetingJoinUserIds = saveMeetingDTO.getMeetingJoinUserIds();
+            // 判断meetingJoinUserIds和oldMeetingJoinUserIds的每个元素是否一致
+            if(CollectionUtil.isNotEmpty(oldMeetingJoinUserIds)) {
+                boolean isCompareSame = CompareListUtil.compareLongListsIgnoreOrder(oldMeetingJoinUserIds, meetingJoinUserIds);
+                // 如果不一致则需要删除
+                if(!isCompareSame){
+                    // 先删除再添加
+                    boolean remove = meetingJoinUserService.lambdaUpdate().eq(RMeetingJoinUser::getMeetingId, bMeeting.getId()).remove();
+                    if (!remove) {
+                        log.error("更新删除参会人信息失败！");
+                        throw new RuntimeException("更新参会人信息失败！");
+                    }
+                    saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIds());
+                }
             }
-            saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIds());
+
         }
         // 保存提前通知时间
-        saveMeetingWarnTime(bMeeting, saveMeetingDTO);
+        if(isCreate) {
+            List<Integer> warnWayList = JacksonUtil.jsonToList(saveMeetingDTO.getWarnWays(), Integer.class);
+            saveMeetingWarnTime(bMeeting, saveMeetingDTO, warnWayList);
+        } else {
+            String warnWays = saveMeetingDTO.getWarnWays();
+            if(StrUtil.isNotBlank(warnWays)){
+                // 转换信息
+                List<Integer> warnWayList = JacksonUtil.jsonToList(warnWays, Integer.class);
+                if(CollectionUtil.isNotEmpty(warnWayList)){
+                    // 查询在库中的方式
+                    List<MeetingWarnWayEnum> oldWarnWayList = meetingWarnTimeService.lambdaQuery().eq(RMeetingWarnTime::getMeetingId, bMeeting.getId()).list().stream().map(RMeetingWarnTime::getWarnWay).toList();
+                    // 转换成Integer
+                    List<Integer> oldWarnWayIntegerList = oldWarnWayList.stream().map(MeetingWarnWayEnum::getType).toList();
+                    // 比对
+                    if(CollectionUtil.isNotEmpty(oldWarnWayIntegerList)){
+                        boolean isCompareSame = CompareListUtil.compareIntegerListsIgnoreOrder(oldWarnWayIntegerList, warnWayList);
+                        // 如果不一致则需要删除
+                        if(!isCompareSame){
+                            // 先删除再添加
+                            boolean remove = meetingWarnTimeService.lambdaUpdate().eq(RMeetingWarnTime::getMeetingId, bMeeting.getId()).remove();
+                            if(!remove){
+                                log.error("更新删除提前通知时间失败！");
+                                throw new RuntimeException("更新提前通知时间失败！");
+                            }
+                            saveMeetingWarnTime(bMeeting, saveMeetingDTO, warnWayList);
+                        }
+                    }
+
+                }
+            }
+        }
     }
 
     /**
@@ -407,10 +454,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
     }
 
-    private void saveMeetingWarnTime(BMeeting bMeeting, SaveMeetingDTO saveMeetingDTO) {
-        // 组装提前通知时间信息
-        String warnWays = saveMeetingDTO.getWarnWays();
-        List<Integer> warnWayList = JacksonUtil.jsonToList(warnWays, Integer.class);
+    private void saveMeetingWarnTime(BMeeting bMeeting, SaveMeetingDTO saveMeetingDTO, List<Integer> warnWayList) {
         if(Objects.isNull(warnWayList) || warnWayList.isEmpty()){
             return;
         }
@@ -422,7 +466,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             meetingWarnTime.setWarnTime(startTime.plusMinutes(min));
             meetingWarnTime.setMeetingId(bMeeting.getId());
             meetingWarnTime.setWarnWay(meetingWarnWayEnum);
-            meetingWarnTime.setWarnNotified(false);
+            meetingWarnTime.setStatus(MeetingWarnStatusEnum.PENDING);
             return meetingWarnTime;
         }).collect(Collectors.toList());
         boolean saveBatch = meetingWarnTimeService.saveBatch(meetingWarnTimeList);
@@ -554,4 +598,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
         return CommonResponse.success();
     }
+
+
 }
