@@ -1,15 +1,15 @@
 package com.ht.cloud.model.dto.meeting;
 
 import cn.hutool.core.date.DatePattern;
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.enums.MeetingRoomStatusEnum;
+import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
-import com.ht.cloud.enums.MeetingTypeEnum;
+import com.ht.cloud.enums.MeetingExternalTypeEnum;
+import com.ht.cloud.enums.MeetingVideoDoubleStreamTypeEnum;
+import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.entity.BMeeting;
-import com.ht.cloud.model.entity.BMeetingRoom;
-import jakarta.validation.constraints.Min;
+import com.sf.core.model.bo.CommonResponse;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -18,6 +18,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 添加会议室DTO
@@ -27,21 +28,19 @@ import java.util.List;
 public class SaveMeetingDTO {
 
 
-    /**
-     * ID
-     */
-    private Long id;
 
     /**
      * 会议主题
      */
     @NotBlank(message = "会议主题必填")
+    @Size(max = 30, message = "会议主题不能超过30个字符")
     private String subject;
 
     /**
      * 会议议题
      */
     @NotBlank(message = "会议议题必填")
+    @Size(max = 500, message = "会议议题不能超过50个字符")
     private String topic;
 
     /**
@@ -53,36 +52,38 @@ public class SaveMeetingDTO {
     /**
      * 抄送人
      */
+    @NotBlank(message = "抄送人必选")
     private String applyCopyUserIds;
 
     /**
-     * 是否私密
+     * 提醒时机
+     * @see MeetingWarnWayEnum
      */
-    private Boolean whetherPrivate;
-
-    /**
-     * 提醒方式
-     */
-    private Integer warnWay;
+    @NotBlank(message = "提醒时机必选，可多选")
+    private String warnWays;
 
     /**
      * 提醒方式 1钉钉通知
      */
-    private Integer notifyWay;
+    @NotNull(message = "提醒方式必选")
+    private MeetingNotifyWayEnum notifyWay;
 
     /**
-     * 是否视频会议
+     * 是否内网视频会议
      */
+    @NotNull(message = "是否内网视频会议必选")
     private Boolean whetherVideo;
 
     /**
-     * 是否视频会议
+     * 是否无纸化会议
      */
+    @NotNull(message = "是否无纸化会议必选")
     private Boolean whetherNoPaper;
 
     /**
      * 是否涉密会议
      */
+    @NotNull(message = "是否涉密会议必选")
     private Boolean whetherInSecret;
 
     /**
@@ -102,6 +103,7 @@ public class SaveMeetingDTO {
     /**
      * 备注
      */
+    @Size(max = 500, message = "备注不能超过500个字符")
     private String remark;
 
     /**
@@ -112,13 +114,14 @@ public class SaveMeetingDTO {
     /**
      * 主持人user_id
      */
-    private String hostUserIds;
+    @NotNull(message = "主持人必选")
+    private Long hostUserId;
 
     /**
-     * 会议类型
+     * 外部会议类型
      */
     @NotNull(message = "外部会议必选")
-    private MeetingTypeEnum type;
+    private MeetingExternalTypeEnum externalType;
 
 
     /**
@@ -128,13 +131,70 @@ public class SaveMeetingDTO {
     private Boolean whetherSuperiorLeadersVisit;
 
     /**
+     * 是否需要报批
+     */
+    private Boolean whetherReportApply;
+
+    /**
+     * 是否双流
+     */
+    private Boolean whetherDoubleStream;
+
+    /**
      * 参会人UserId List
      */
     private List<Long> meetingJoinUserIds;
 
+    /**
+     * 承办部门id
+     */
+    @NotNull(message = "承办部门必选")
+    private Long chargeDeptId;
+
+    /**
+     * 联调时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
+    private LocalDateTime unionDebugTime;
+
+    /**
+     * 视频双流类型
+     */
+    private MeetingVideoDoubleStreamTypeEnum doubleStreamType;
+
+    /**
+     * 会提流程信息
+     */
+    @NotNull
+    @Valid
+    private SaveMeetingProcessDTO processDTO;
+
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWay, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserIds, type, whetherSuperiorLeadersVisit);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, externalType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType);
+    }
+
+    // 校验参数
+    public CommonResponse<?> valid() {
+        if(whetherVideo){
+            if(Objects.isNull(unionDebugTime)){
+                return CommonResponse.validateError("视频会议，联调时间必填");
+            }
+        }
+        if(whetherInSecret){
+            if(Objects.isNull(whetherReportApply)){
+                return CommonResponse.validateError("涉密会议，是否需要报批必选");
+            }
+            if(Objects.isNull(whetherDoubleStream)){
+                return CommonResponse.validateError("涉密会议，是否双流必选");
+            }
+            if(whetherDoubleStream){
+                if(Objects.isNull(doubleStreamType)){
+                    return CommonResponse.validateError("涉密会议，是双流，双流类型必选");
+                }
+            }
+        }
+        return CommonResponse.success();
     }
 
 }

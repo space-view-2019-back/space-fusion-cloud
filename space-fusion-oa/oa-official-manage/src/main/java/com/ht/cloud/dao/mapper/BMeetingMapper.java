@@ -1,7 +1,12 @@
 package com.ht.cloud.dao.mapper;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.model.vo.meeting.MeetingPageVo;
+import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
 
 /**
  * <p>
@@ -12,5 +17,5 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  * @since 2025-03-25
  */
 public interface BMeetingMapper extends BaseMapper<BMeeting> {
-
+    Page<MeetingPageVo> listPage(QueryMeetingDTO queryDto);
 }

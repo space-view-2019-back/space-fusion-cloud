@@ -1,15 +1,26 @@
 package com.ht.cloud.model.entity;
 
 import cn.hutool.core.date.DatePattern;
+import cn.hutool.extra.spring.SpringUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.Objects;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
-import com.ht.cloud.enums.MeetingTypeEnum;
+import com.ht.cloud.enums.MeetingExternalTypeEnum;
+import com.ht.cloud.enums.MeetingVideoDoubleStreamTypeEnum;
+import com.ht.cloud.enums.MeetingWarnWayEnum;
+import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
+import com.ht.cloud.service.IBMeetingRoomService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -27,7 +38,7 @@ import lombok.experimental.Accessors;
 @Setter
 @Accessors(chain = true)
 @TableName("b_meeting")
-public class BMeeting implements Serializable {
+public class BMeeting extends DingCardEntity implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -58,22 +69,18 @@ public class BMeeting implements Serializable {
     private String applyCopyUserIds;
 
     /**
-     * 是否私密 0非私密 1私密
+     * 提醒时机
+     * @see MeetingWarnWayEnum
      */
-    private Boolean whetherPrivate;
-
-    /**
-     * 提醒方式
-     */
-    private Integer warnWay;
+    private String warnWays;
 
     /**
      * 提醒方式 1钉钉通知
      */
-    private Integer notifyWay;
+    private MeetingNotifyWayEnum notifyWay;
 
     /**
-     * 是否视频会议
+     * 是否内网视频会议
      */
     private Boolean whetherVideo;
 
@@ -133,7 +140,7 @@ public class BMeeting implements Serializable {
     /**
      * 主持人user_id
      */
-    private String hostUserIds;
+    private Long hostUserId;
 
     /**
      * 会议发起人
@@ -143,20 +150,49 @@ public class BMeeting implements Serializable {
     /**
      * 会议类型
      */
-    private MeetingTypeEnum type;
+    private MeetingExternalTypeEnum externalType;
 
     /**
      * 是否上级领导来访
      */
     private Boolean whetherSuperiorLeadersVisit;
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, Integer warnWay, Integer notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark,  MeetingStatusEnum status, String hostUserIds, MeetingTypeEnum type, Boolean whetherSuperiorLeadersVisit) {
+    /**
+     * 参会人user_ids
+     */
+    private String meetingJoinUserIds;
+
+    /**
+     * 是否需要报批
+     */
+    private Boolean whetherReportApply;
+
+    /**
+     * 是否双流
+     */
+    private Boolean whetherDoubleStream;
+
+    /**
+     * 承办部门id
+     */
+    private Long chargeDeptId;
+
+    /**
+     * 联调时间
+     */
+    private LocalDateTime unionDebugTime;
+
+    /**
+     * 视频双流类型
+     */
+    private MeetingVideoDoubleStreamTypeEnum doubleStreamType;
+
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
         this.applyCopyUserIds = applyCopyUserIds;
-        this.whetherPrivate = whetherPrivate;
-        this.warnWay = warnWay;
+        this.warnWays = warnWays;
         this.notifyWay = notifyWay;
         this.whetherVideo = whetherVideo;
         this.whetherNoPaper = whetherNoPaper;
@@ -165,9 +201,36 @@ public class BMeeting implements Serializable {
         this.endTime = endTime;
         this.remark = remark;
         this.status = status;
-        this.hostUserIds = hostUserIds;
-        this.type = type;
+        this.hostUserId = hostUserId;
+        this.externalType = externalType;
         this.whetherSuperiorLeadersVisit = whetherSuperiorLeadersVisit;
+        this.whetherReportApply = whetherReportApply;
+        this.whetherDoubleStream = whetherDoubleStream;
+        this.chargeDeptId = chargeDeptId;
+        this.unionDebugTime = unionDebugTime;
+        this.doubleStreamType = doubleStreamType;
     }
 
+    @Override
+    public void putCardParams(Map<String, CustomCardDataDTO> customCardDataMaps) {
+        SpaceFusionBasicFeignService spaceFusionBasicFeignService = SpringUtil.getBean("spaceFusionBasicFeignService");
+        CommonResponse<Map<Long, UserBasicInfoVo>> useredBasicMap = spaceFusionBasicFeignService.userBasicMap();
+
+        IBMeetingRoomService meetingRoomService = SpringUtil.getBean("meetingRoomService");
+
+        BMeetingRoom bMeetingRoom = meetingRoomService.getById(meetingRoomId);
+
+        UserBasicInfoVo userBasicInfoVo = useredBasicMap.getInfo().get(promoterUserId);
+        String promoterUserName = Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
+        customCardDataMaps.get("subject").setValue(subject);
+        customCardDataMaps.get("promoter_user_name").setValue(promoterUserName);
+        customCardDataMaps.get("start_date").setValue(
+                cn.hutool.core.date.DateUtil.format(startTime, "yyyy-MM-dd")
+        );
+        customCardDataMaps.get("start_to_end").setValue(
+                cn.hutool.core.date.DateUtil.format(startTime, "yyyy-MM-dd HH:mm") + "-" + cn.hutool.core.date.DateUtil.format(endTime, "yyyy-MM-dd HH:mm")
+        );
+        customCardDataMaps.get("meeting_room_name").setValue(bMeetingRoom.getName());
+        customCardDataMaps.get("location").setValue(bMeetingRoom.getLocation());
+    }
 }

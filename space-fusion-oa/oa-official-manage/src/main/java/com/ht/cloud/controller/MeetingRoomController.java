@@ -90,10 +90,10 @@ public class MeetingRoomController {
     /**
      * 分页查询会议室信息
      *
-     * @param queryDto 查询条件，包含分页参数和筛选条件
-     * @return 分页后的流程信息列表
+     * @param queryDto
+     * @return
      */
-    @SatPermission(apiDesc = "会议室查询-分页", satellite = false)
+    @SatPermission(apiDesc = "分页查询会议室信息", satellite = false)
     @PostMapping("/listPage")
     public CommonResponse<Page<MeetingRoomVo>> listPage(@RequestBody @Valid QueryMeetingRoomDTO queryDto) {
 
@@ -112,8 +112,6 @@ public class MeetingRoomController {
         // 按照meetingRoomVoPage取出的会议室id获取开始时间是今天的会议记录
         List<MeetingRoomVo> records = meetingRoomVoPage.getRecords();
         if (CollectionUtil.isNotEmpty(records)) {
-            // 获取用户基本信息映射，用于填充用户信息
-            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 
             List<Long> resultRoomIds = records.stream().map(MeetingRoomVo::getId).collect(Collectors.toList());
             /**
@@ -131,9 +129,7 @@ public class MeetingRoomController {
             Map<Long, List<MeetingVo>> roomIdMeetingListMap = new HashMap<>();
             if (CollectionUtil.isNotEmpty(meetingList)) {
                 roomIdMeetingListMap.putAll(meetingList.stream().map(bMeeting -> {
-                    UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(bMeeting.getPromoterUserId());
-                    String promoterUserName = Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
-                    MeetingVo meetingVo = new MeetingVo(bMeeting.getId(), bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getPromoterUserId(), bMeeting.getMeetingRoomId(), promoterUserName);
+                    MeetingVo meetingVo = new MeetingVo(bMeeting.getId(), bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getPromoterUserId(), bMeeting.getMeetingRoomId());
                     return meetingVo;
                 }).collect(Collectors.groupingBy(MeetingVo::getMeetingRoomId)));
             }
@@ -144,15 +140,7 @@ public class MeetingRoomController {
 
             Map<Long, List<RMeetingRoomDevice>> rmeetingRoomDeviceListMap = new HashMap<>();
 
-            Map<Long, String> deviceNameMap = new HashMap<>();
             if (CollectionUtil.isNotEmpty(meetingRoomDeviceList)) {
-                Set<Long> deviceIds = meetingRoomDeviceList.stream().map(RMeetingRoomDevice::getDeviceId).collect(Collectors.toSet());
-                List<SMeetingDeviceConfig> deviceList = meetingDeviceConfigService.lambdaQuery().select().in(SMeetingDeviceConfig::getId, deviceIds).list();
-
-                if (CollectionUtil.isNotEmpty(deviceList)) {
-                    // 设备id对应的设备名称
-                    deviceNameMap.putAll(deviceList.stream().collect(Collectors.toMap(SMeetingDeviceConfig::getId, SMeetingDeviceConfig::getName)));
-                }
                 rmeetingRoomDeviceListMap.putAll(meetingRoomDeviceList.stream().collect(Collectors.groupingBy(RMeetingRoomDevice::getMeetingRoomId)));
             }
 
@@ -162,57 +150,15 @@ public class MeetingRoomController {
                 meetingRoomVo.setMeetingVoList(roomIdMeetingListMap.get(meetingRoomVo.getId()));
 
                 // 设备名称List
-                meetingRoomVo.setMeetingRoomDeviceNames(JacksonUtil.toJsonString(rmeetingRoomDeviceListMap.getOrDefault(meetingRoomVo.getId(), new ArrayList<>()).stream().map(rMeetingRoomDevice -> {
-                    return deviceNameMap.get(rMeetingRoomDevice.getDeviceId());
-                }).filter(Objects::nonNull).collect(Collectors.toList())));
+                meetingRoomVo.setMeetingRoomDeviceIds(JacksonUtil.toJsonString(rmeetingRoomDeviceListMap.getOrDefault(meetingRoomVo.getId(), new ArrayList<>()).stream().map(RMeetingRoomDevice::getDeviceId)
+                        .filter(Objects::nonNull).collect(Collectors.toList())));
 
-                // 责任人
-                String responsibleUserIds = meetingRoomVo.getResponsibleUserIds();
-                if (StrUtil.isNotBlank(responsibleUserIds)) {
-                    List<Long> responsibleUserIdList = userIdsToList(responsibleUserIds);
-                    if (CollectionUtil.isNotEmpty(responsibleUserIdList)) {
-                        // 空格隔开
-                        meetingRoomVo.setResponsibleUserNames(String.join(" ", responsibleUserIdList.stream().map(id -> {
-                            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(id);
-                            return Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
-                        }).filter(Objects::nonNull).collect(Collectors.toList())));
-                    }
-                }
-
-                // 审批人
-                String applyUserIds = meetingRoomVo.getApplyUserIds();
-                if (StrUtil.isNotBlank(applyUserIds)) {
-                    List<Long> applyUserIdList = userIdsToList(applyUserIds);
-                    if (CollectionUtil.isNotEmpty(applyUserIdList)) {
-                        // 空格隔开
-                        meetingRoomVo.setApplyUserNames(String.join(" ", applyUserIdList.stream().map(id -> {
-                            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(id);
-                            return Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
-                        }).filter(Objects::nonNull).collect(Collectors.toList())));
-                    }
-                }
-
-                // 抄送人
-                String applyCopyUserIds = meetingRoomVo.getApplyCopyUserIds();
-                if (StrUtil.isNotBlank(applyCopyUserIds)) {
-                    List<Long> applyCopyUserIdList = userIdsToList(applyCopyUserIds);
-                    if (CollectionUtil.isNotEmpty(applyCopyUserIdList)) {
-                        // 空格隔开
-                        meetingRoomVo.setApplyCopyUserNames(String.join(" ", applyCopyUserIdList.stream().map(id -> {
-                            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(id);
-                            return Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
-                        }).filter(Objects::nonNull).collect(Collectors.toList())));
-                    }
-                }
             });
         }
         return CommonResponse.success(meetingRoomVoPage);
     }
 
 
-    private List<Long> userIdsToList(String userIds){
-        return JacksonUtil.jsonToList(userIds, Long.class);
-    }
 
 
     /**

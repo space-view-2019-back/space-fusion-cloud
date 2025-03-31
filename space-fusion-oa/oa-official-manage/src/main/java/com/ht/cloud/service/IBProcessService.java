@@ -8,7 +8,6 @@ import com.ht.cloud.model.vo.ProcessNodeVo;
 import jakarta.validation.Valid;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * <p>
@@ -24,5 +23,5 @@ public interface IBProcessService extends IService<BProcess> {
 
     void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId);
 
-    void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId, Map<String,List<Long>> userMaps);
+    CommonResponse<?> cancel(Long dataId);
 }

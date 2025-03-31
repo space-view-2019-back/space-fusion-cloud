@@ -8,22 +8,17 @@ import lombok.Getter;
 
 @Getter
 @AllArgsConstructor
-public enum MeetingTypeEnum {
+public enum MeetingNotifyWayEnum {
+
 
     /**
-     * 0 - 内部
+     * 0 - 钉钉通知
+     * 钉钉通知
      */
-    INTERNAL(0, "内部"),
+    DINGDING(0, "钉钉通知"),
 
-    /**
-     * 1 - 院信息中心对接联调
-     */
-    ACADEMY_INFO_CENTER_DOCKING_DEBUGGING(1, "院信息中心对接联调"),
 
-    /**
-     * 2 - 深研院对接联调
-     */
-    SHENZHEN_ACADEMY_DOCKING_DEBUGGING(2, "深研院对接联调");
+    ;
 
 
     @EnumValue
@@ -34,9 +29,9 @@ public enum MeetingTypeEnum {
 
 
     @JsonCreator
-    public static MeetingTypeEnum getEnum(Integer status) {
-        MeetingTypeEnum[] enums = MeetingTypeEnum.values();
-        for (MeetingTypeEnum temp : enums) {
+    public static MeetingNotifyWayEnum getEnum(Integer status) {
+        MeetingNotifyWayEnum[] enums = MeetingNotifyWayEnum.values();
+        for (MeetingNotifyWayEnum temp : enums) {
             if (temp.getStatus().equals(status)) {
                 return temp;
             }

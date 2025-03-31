@@ -1,5 +1,40 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BMeetingMapper">
-
+    <select id="listPage" resultType="com.ht.cloud.model.vo.meeting.MeetingPageVo">
+        SELECT
+        t1.id,
+        t1.start_time,
+        t1.end_time,
+        t2.name as 'meetingRoomName',
+        t1.whether_in_secret,
+        t1.whether_video,
+        t1.subject,
+        t1.host_user_id,
+        t1.meeting_join_user_ids,
+        t1.charge_dept_id,
+        t1.remark
+        FROM
+        b_meeting t1 inner join b_meeting_room t2 on t2.id = t1.meeting_room_id
+        <if test="whetherAboutMe != null and whetherAboutMe">
+            LEFT JOIN r_meeting_join_user t3 ON t3.meeting_id = t1.id
+        </if>
+        <where>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(subject)">
+                AND name ILIKE '%' || #{subject} || '%'
+            </if>
+            <if test="startTime != null">
+                AND t1.start_time <![CDATA[ >= ]]> #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND t1.end_time <![CDATA[ <= ]]> #{endTime}
+            </if>
+            <if test="query.whetherAboutMe != null and query.whetherAboutMe">
+                AND (
+                t1.promoter_user_id = #{currentUserId}  -- 是发起人
+                OR t3.user_id = #{currentUserId}        -- 是参会人
+                )
+            </if>
+        </where>
+    </select>
 </mapper>

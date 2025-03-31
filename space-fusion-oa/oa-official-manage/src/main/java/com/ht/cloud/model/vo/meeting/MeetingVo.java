@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
 
 /**
  * <p>
- * 会议表
+ * 会议表VO，在会议室管理展示
  * </p>
  *
  * @author Wh
@@ -53,7 +53,6 @@ public class MeetingVo implements Serializable {
     /**
      * 会议发起人
      */
-    @JsonIgnore
     private Long promoterUserId;
 
     /**
@@ -61,9 +60,5 @@ public class MeetingVo implements Serializable {
      */
     private Long meetingRoomId;
 
-    /**
-     * 会议发起人名称
-     */
-    private String promoterUserName;
 
 }

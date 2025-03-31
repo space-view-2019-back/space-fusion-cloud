@@ -79,7 +79,7 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         }
         boolean isUpdate = Objects.nonNull(saveMeetingRoomDTO.getId());
 
-        BMeetingRoom bMeetingRoom = saveMeetingRoomDTO.transEty(MeetingRoomStatusEnum.ON);
+        BMeetingRoom bMeetingRoom = saveMeetingRoomDTO.transEty();
         if(isUpdate){
             bMeetingRoom.setUpdateUserId(loginId);
             bMeetingRoom.setUpdateTime(LocalDateTime.now());

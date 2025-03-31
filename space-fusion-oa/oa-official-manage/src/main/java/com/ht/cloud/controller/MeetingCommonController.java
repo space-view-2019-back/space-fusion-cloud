@@ -34,8 +34,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * 会议管理控制器
- * 处理会议增删改查
+ * 会议公共查询控制器
  *
  * @author Claude
  */

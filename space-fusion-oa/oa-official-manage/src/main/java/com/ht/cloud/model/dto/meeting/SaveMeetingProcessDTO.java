@@ -1,0 +1,49 @@
+package com.ht.cloud.model.dto.meeting;
+
+import com.ht.cloud.enums.UrgencyTypeEnum;
+import com.ht.cloud.model.entity.BMeeting;
+import com.ht.cloud.model.entity.BOfficialRelease;
+import com.ht.cloud.model.entity.BProcess;
+import com.ht.cloud.model.entity.BProcessTemplate;
+import com.ht.cloud.model.vo.ProcessNodeVo;
+import com.sf.core.utils.JacksonUtil;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+
+@Data
+@NoArgsConstructor
+public class SaveMeetingProcessDTO {
+
+
+    /**
+     * 节点列表
+     */
+    @NotEmpty
+    private List<ProcessNodeVo> nodeVos;
+
+    /**
+     * 是否发送钉钉消息
+     */
+    private boolean sendDing;
+
+
+    public BProcess transProcessEty(BProcessTemplate processTemplate, BMeeting meeting, Long loginId) {
+        BProcess process = new BProcess(meeting.getId(), loginId);
+        process.setSystemId(processTemplate.getSystemId());
+        process.setTemplateId(processTemplate.getId());
+        process.setType(processTemplate.getType());
+        process.setSubject(meeting.getSubject());
+        return process;
+    }
+
+/*    public BOfficialRelease transEty(Long loginId) {
+        return new BOfficialRelease(title, files, JacksonUtil.toJsonString(fileList), urgency, mainRecipient, ccRecipient, officialNo, printCount, loginId);
+    }*/
+
+
+}
