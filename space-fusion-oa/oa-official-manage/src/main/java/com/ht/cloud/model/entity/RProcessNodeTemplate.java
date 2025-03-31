@@ -65,4 +65,15 @@ public class RProcessNodeTemplate implements Serializable {
      * 默认审批人用户ID[Json]
      */
     private String userIds;
+
+    /**
+     * 节点确认信息[Json]
+     */
+    private String confirmInfo;
+
+    /**
+     * 用户审批来源
+     */
+    private String applyKey;
+
 }

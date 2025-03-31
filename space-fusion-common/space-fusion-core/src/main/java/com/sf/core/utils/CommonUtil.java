@@ -45,4 +45,8 @@ public class CommonUtil {
         return String.format("\"%s\"", satelliteId);
     }
 
+    public static String handleEmpty(String data) {
+        return StrUtil.isBlank(data) ? StrUtil.EMPTY : data;
+    }
+
 }

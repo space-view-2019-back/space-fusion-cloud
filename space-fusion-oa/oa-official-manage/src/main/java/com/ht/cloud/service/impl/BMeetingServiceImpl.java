@@ -39,6 +39,7 @@ import com.ht.cloud.utils.DingDingUtil;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -51,11 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -361,7 +358,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     /**
      * 发起流程
      */
-    private CommonResponse<?> saveProcess(BMeeting bMeeting, Long loginId, SaveMeetingProcessDTO processDTO, MeetingProcessRefInfoDTO meetingProcessRefInfoDTO){
+    private CommonResponse<?> saveProcess(BMeetingRoom bMeetingRoom,BMeeting bMeeting, Long loginId, SaveMeetingProcessDTO processDTO, MeetingProcessRefInfoDTO meetingProcessRefInfoDTO){
         // 验证节点信息
         EntityValidateUtil.valid(processDTO.getNodeVos());
         // 获取并验证流程模板
@@ -373,12 +370,20 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 //        BOfficialRelease release = processDTO.transEty(loginId);
         // 创建流程实体
         BProcess process = processDTO.transProcessEty(processTemplate, bMeeting, loginId);
-
-
         process.setRefInfo(JacksonUtil.toJsonString(meetingProcessRefInfoDTO));
+
+        Map<String, List<Long>> userMaps = new HashMap<>();
+        //审批人
+        userMaps.put("meeting_apply", JacksonUtil.jsonToList(bMeetingRoom.getApplyUserIds(),Long.class));
+        // TODO: 双流联调时间确认+ 会议结束 (发起人+协助人)
+        // userMaps.put("meeting_submit_user", JacksonUtil.jsonToList(bMeetingRoom.getServiceStaffUserIds(),Long.class));
+        //双流联调完成确认+ 会议收尾
+        userMaps.put("meeting_device_complete", JacksonUtil.jsonToList(bMeetingRoom.getServiceStaffUserIds(),Long.class));
+        //抄送人
+        userMaps.put("meeting_cc", JacksonUtil.jsonToList(bMeetingRoom.getApplyCopyUserIds(),Long.class));
         // 保存公文、流程和节点信息
 //        officialReleaseService.save(release);
-        processService.saveProcessInfo(process,processTemplate.getId(), processDTO.getNodeVos(), loginId);
+        processService.saveProcessInfo(process,processTemplate.getId(), processDTO.getNodeVos(), loginId,userMaps);
         // 处理钉钉消息通知
         if (processDTO.isSendDing()) {
             // 转发消息

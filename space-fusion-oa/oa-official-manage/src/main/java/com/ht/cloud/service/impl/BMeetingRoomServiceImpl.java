@@ -16,7 +16,6 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IRMeetingRoomDeviceService;
 import com.ht.cloud.service.ISMeetingDeviceConfigService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
-import com.ht.cloud.utils.IPChecker;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
@@ -56,12 +55,6 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
     private BMeetingRoomMapper meetingRoomMapper;
 
     public CommonResponse<?> saveMeetingRoom(SaveMeetingRoomDTO saveMeetingRoomDTO, Long loginId){
-
-        String internalIpAddress = saveMeetingRoomDTO.getInternalIpAddress();
-        if(!IPChecker.isValidIP(internalIpAddress)){
-            return CommonResponse.error("请输入正确的内网ip");
-        }
-
         // 校验addMettingRoomDTO里面的责任人，审批人，默认抄送人
         CommonResponse<?> checkUserResponse = checkMeetingRoomUser(saveMeetingRoomDTO);
         if(!checkUserResponse.isStatus()){

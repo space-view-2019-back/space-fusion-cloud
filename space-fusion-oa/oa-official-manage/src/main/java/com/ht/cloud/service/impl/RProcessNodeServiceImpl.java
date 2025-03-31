@@ -123,6 +123,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             case COMPLETED -> {
                 // 节点审批通过，检查是否需要流转到下一节点
                 nextHandleNode(process, processNode, loginId);
+                sendCustomCardMessage(processNode,process);
             }
             case REJECTED -> {
                 // 节点被拒绝，终止整个流程并发送通知
@@ -130,6 +131,39 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             }
         }
 
+    }
+
+    private void sendCustomCardMessage(RProcessNode processNode, BProcess process) {
+        if(processNode.isSendCard()){
+            if(process.getType().equals(TemplateTypeEnum.MEETING)){
+                // 发送会议邀请通知
+                String dingDingMeetingNotifyId = customDictService.getValue("DingDingMeetingNotifyId");
+                MeetingProcessRefInfoDTO meetingProcessRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingProcessRefInfoDTO.class);
+                Map<String, String> cardParamMap = meetingProcessRefInfoDTO.getCardParamMap();
+                String mettingTitle = cardParamMap.get("meeting_title");
+                cardParamMap.put("meeting_title", mettingTitle + "邀请您参加会议，注意协调时间参与");
+                List<Long> joinUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
+                // 转换成List<String>
+                List<String> joinUserIdList = joinUserIdLongList.stream().map(String::valueOf).toList();
+                // 异步发送通知
+                VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                    dingDingUtil.sendCardMessage(cardParamMap, joinUserIdList, dingDingMeetingNotifyId);
+                });
+
+                // 发送给抄送人
+                if (StrUtil.isNotBlank(meetingProcessRefInfoDTO.getMeeting().getApplyCopyUserIds())) {
+                    List<Long> copyUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getApplyCopyUserIds(), Long.class);
+                    if(CollectionUtil.isNotEmpty(copyUserIdLongList)){
+                        List<String> copyUserIdList = copyUserIdLongList.stream().map(String::valueOf).toList();
+                        cardParamMap.put("meeting_title", mettingTitle + "发起了会议【"+ meetingProcessRefInfoDTO.getMeeting().getSubject() +"】并抄送给你，点击查看会议信息");
+                        // 异步发送通知
+                        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                            dingDingUtil.sendCardMessage(cardParamMap, copyUserIdList, dingDingMeetingNotifyId);
+                        });
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -183,34 +217,6 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 // 无后续节点，流程结束
                 updateBProcessSendCard(process, processNode, loginId);
                 handleSeqAtomic.set(-1);
-                if(process.getType().equals(TemplateTypeEnum.MEETING)){
-                    // 发送会议邀请通知
-                    String dingDingMeetingNotifyId = customDictService.getValue("DingDingMeetingNotifyId");
-                    MeetingProcessRefInfoDTO meetingProcessRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingProcessRefInfoDTO.class);
-                    Map<String, String> cardParamMap = meetingProcessRefInfoDTO.getCardParamMap();
-                    String mettingTitle = cardParamMap.get("metting_title");
-                    cardParamMap.put("metting_title", mettingTitle + "邀请您参加会议，注意协调时间参与");
-                    List<Long> joinUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
-                    // 转换成List<String>
-                    List<String> joinUserIdList = joinUserIdLongList.stream().map(String::valueOf).toList();
-                    // 异步发送通知
-                    VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                        dingDingUtil.sendCardMessage(cardParamMap, joinUserIdList, dingDingMeetingNotifyId);
-                    });
-
-                    // 发送给抄送人
-                    if (StrUtil.isNotBlank(meetingProcessRefInfoDTO.getMeeting().getApplyCopyUserIds())) {
-                        List<Long> copyUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getApplyCopyUserIds(), Long.class);
-                        if(CollectionUtil.isNotEmpty(copyUserIdLongList)){
-                            List<String> copyUserIdList = copyUserIdLongList.stream().map(String::valueOf).toList();
-                            cardParamMap.put("metting_title", mettingTitle + "发起了会议【"+ meetingProcessRefInfoDTO.getMeeting().getSubject() +"】并抄送给你，点击查看会议信息");
-                            // 异步发送通知
-                            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                                dingDingUtil.sendCardMessage(cardParamMap, copyUserIdList, dingDingMeetingNotifyId);
-                            });
-                        }
-                    }
-                }
                 return;
             }
 

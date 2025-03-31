@@ -14,12 +14,14 @@ import com.ht.cloud.service.IBProcessService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRProcessNodeService;
-import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -61,8 +63,13 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
 
     @Override
     public void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId) {
+        saveProcessInfo(process,templateId,validProcessNodeVos,loginId,new HashMap<>());
+    }
+
+    @Override
+    public void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId, Map<String, List<Long>> userMaps) {
         // 验证模板配置并获取处理后的流程节点
-        List<ProcessNodeVo> processNodeVos = processTemplateService.validTemplateConfig(templateId, validProcessNodeVos, loginId);
+        List<ProcessNodeVo> processNodeVos = processTemplateService.validTemplateConfig(templateId, validProcessNodeVos, loginId,userMaps);
         // 构建流程节点列表
         List<RProcessNode> processNodes = new ArrayList<>();
         processNodeVos.forEach(processNodeVo -> {
@@ -82,8 +89,10 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
     }
 
     @Override
-    public CommonResponse<?> cancel(Long dataId) {
-        boolean update = this.lambdaUpdate().eq(BProcess::getId, dataId)
+    public void cancel(Long dataId) {
+        boolean update = this.lambdaUpdate()
+                .eq(BProcess::getId, dataId)
+                .eq(BProcess::getCreateAt, SpaceFusionStpUtil.getLoginId())
                 .set(BProcess::getProcessStatus, ProcessStatusEnum.REVOKED)
                 .set(BProcess::getHandleSequence, 0)
                 .update();
@@ -98,6 +107,5 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
             // 如果是会议则发送会议钉钉通知
 
         }
-        return CommonResponse.success();
     }
 }

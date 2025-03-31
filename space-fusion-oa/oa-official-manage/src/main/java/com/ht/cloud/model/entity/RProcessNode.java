@@ -59,6 +59,16 @@ public class RProcessNode implements Serializable {
     private NodeApplyEnum applyType;
 
     /**
+     * 节点确认信息[Json]
+     */
+    private String confirmInfo;
+
+    /**
+     * 是否发送卡片
+     */
+    private boolean sendCard;
+
+    /**
      * 序号
      */
     private Integer sequence;
@@ -77,6 +87,8 @@ public class RProcessNode implements Serializable {
      * 描述
      */
     private String description;
+
+
 
     public RProcessNode(Long processId, String nodeName,NodeApplyEnum applyType, Integer sequence, Long handleBy) {
         this.id = IdUtil.getSnowflakeNextId();

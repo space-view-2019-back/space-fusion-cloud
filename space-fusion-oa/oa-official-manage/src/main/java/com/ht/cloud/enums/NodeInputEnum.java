@@ -20,19 +20,40 @@ public enum NodeInputEnum {
      * 1 - 审批人（单选）
      * 表示节点类型为单选审批人，流程中只有一个审批人。
      */
-    APPROVER_SINGLE(1),
+    APPLY_SINGLE(1),
 
     /**
      * 2 - 审批人（多选）
      * 表示节点类型为多选审批人，流程中有多个审批人。
      */
-    APPROVER_MULTIPLE(2),
+    APPLY_MULTIPLE(2),
 
     /**
-     * 3 - 审批人（默认单）
-     * 表示节点类型为默认单个审批人，系统根据默认规则自动选择一个审批人。
+     * 3 - 审批人（默认多个）
+     * 表示节点类型为默认多个审批人
      */
-    APPROVER_DEFAULT_SINGLE(3);
+    APPLY_DEFAULT(3),
+
+    /**
+     * 4 - 抄送人（多选）
+     * 表示节点类型为抄送人，无实际意义，不参与审批,追加在流程最后面
+     */
+    CC_USER(4),
+
+
+    /**
+     * 5 - 自定义关联审批
+     * 当前节点审批人来源于数据关联，并审批通过时的标准，是否需要必填相关信息
+     */
+    CUSTOM_JOIN_APPLY(5),
+
+    /**
+     * 5 - 自定义关联审批通知
+     * 当前节点审批人来源于数据关联，并审批通过时的标准，是否需要必填相关信息，该流程会发送卡片通知
+     */
+    CUSTOM_JOIN_APPLY_NOTIFY(5),
+
+    ;
 
     @EnumValue
     @JsonValue
@@ -50,6 +71,6 @@ public enum NodeInputEnum {
     }
 
     public boolean isInput() {
-        return APPROVER_SINGLE.equals(this) || APPROVER_MULTIPLE.equals(this);
+        return APPLY_SINGLE.equals(this) || APPLY_MULTIPLE.equals(this);
     }
 }
