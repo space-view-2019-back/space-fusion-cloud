@@ -6,6 +6,7 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingCancelSourceEnum;
+import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.meeting.MeetingProcessRefInfoDTO;
@@ -124,7 +125,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         BMeetingRoom bMeetingRoom = meetingRoomService.getById(saveMeetingDTO.getMeetingRoomId());
         if(Objects.isNull(bMeetingRoom)){
-            return CommonResponse.error("会议室不存在！");
+            return CommonResponse.validateError("会议室不存在！");
+        }
+        if(MeetingRoomStatusEnum.FORBIDDEN.equals(bMeetingRoom.getStatus())){
+            return CommonResponse.validateError("当前会议室已被禁用！");
         }
 
         // 组装必要的会议信息
@@ -381,22 +385,22 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         LocalDateTime endTime = saveMeetingDTO.getEndTime();
 
         if(startTime.isAfter(endTime)){
-            return CommonResponse.error("开始时间不能在结束时间之后，请联系管理员！");
+            return CommonResponse.validateError("开始时间不能在结束时间之后，请联系管理员！");
         }
 
         if(!isTimeValid(startTime)){
-            return CommonResponse.error("开始时间不正确！");
+            return CommonResponse.validateError("开始时间不正确！");
         }
 
         if(!isTimeValid(endTime)){
-            return CommonResponse.error("结束时间不正确！");
+            return CommonResponse.validateError("结束时间不正确！");
         }
 
         String meetingStartTimeStr = customDictService.getValue("MeetingStartTime");
         String meetingEndTimeStr = customDictService.getValue("MeetingEndTime");
         // 转换meetingStartTimeStr和meetingEndTimeStr时间
         if(StrUtil.isBlank(meetingStartTimeStr) || StrUtil.isBlank(meetingEndTimeStr)){
-            return CommonResponse.error("系统配置的会议开始时间或结束时间为空，请联系管理员！");
+            return CommonResponse.validateError("系统配置的会议开始时间或结束时间为空，请联系管理员！");
         }
 
         // 转换配置时间为LocalTime
@@ -416,10 +420,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         );
 
         if(startTime.isBefore(meetingStartTime)){
-            return CommonResponse.error("选择的最开始会议开始时间不能小于开始当天系统最小能选的会议开始时间！");
+            return CommonResponse.validateError("选择的最开始会议开始时间不能小于开始当天系统最小能选的会议开始时间！");
         }
         if(endTime.isAfter(meetingEndTime)){
-            return CommonResponse.error("选择的最晚会议结束时间不能大于结束当天系统最大能选的会议结束时间！");
+            return CommonResponse.validateError("选择的最晚会议结束时间不能大于结束当天系统最大能选的会议结束时间！");
         }
 
 
@@ -429,7 +433,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 .gt(BMeeting::getEndTime, saveMeetingDTO.getStartTime())
                 .count();
         if(count > 0){
-            return CommonResponse.error("当前选择时间段已被部分或者全部选完！");
+            return CommonResponse.validateError("当前选择时间段已被部分或者全部选完！");
         }
 
 
@@ -470,13 +474,13 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // responsibleUserIds json数组转化成List<Long>，判断是否存在
         List<Long> userIds = JacksonUtil.jsonToList(responsibleUserIds, Long.class);
         if(Objects.isNull(userIds)){
-            return CommonResponse.error( businessName + "ids格式错误，请联系管理员！");
+            return CommonResponse.validateError( businessName + "ids格式错误，请联系管理员！");
         }
         List<Long> exist = userIds.stream()
                 .filter(id -> !userBasicInfoVoMap.containsKey(id))
                 .collect(Collectors.toList());
         if (!exist.isEmpty()) {
-            return CommonResponse.error(businessName + "用户ID不存在：" + exist);
+            return CommonResponse.validateError(businessName + "用户ID不存在：" + exist);
         }
         return CommonResponse.success();
     }
@@ -487,14 +491,14 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 .filter(id -> !userBasicInfoVoMap.containsKey(id))
                 .collect(Collectors.toList());
         if (!exist.isEmpty()) {
-            return CommonResponse.error(businessName + "用户ID不存在：" + exist);
+            return CommonResponse.validateError(businessName + "用户ID不存在：" + exist);
         }
         return CommonResponse.success();
     }
 
     private CommonResponse<Object> checkUserExist(Long userId, Map<Long, UserBasicInfoVo> userBasicInfoVoMap, String businessName) {
         if(!userBasicInfoVoMap.containsKey(userId)){
-            return CommonResponse.error(businessName + "用户ID不存在：" + userId);
+            return CommonResponse.validateError(businessName + "用户ID不存在：" + userId);
         }
         return CommonResponse.success();
     }

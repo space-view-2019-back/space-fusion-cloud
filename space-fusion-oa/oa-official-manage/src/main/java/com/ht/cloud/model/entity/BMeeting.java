@@ -13,7 +13,7 @@ import java.util.Objects;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
-import com.ht.cloud.enums.MeetingExternalTypeEnum;
+import com.ht.cloud.enums.MeetingUnionDebugTypeEnum;
 import com.ht.cloud.enums.MeetingVideoDoubleStreamTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
@@ -148,9 +148,9 @@ public class BMeeting extends DingCardEntity implements Serializable {
     private Long promoterUserId;
 
     /**
-     * 会议类型
+     * 会议联调类型
      */
-    private MeetingExternalTypeEnum externalType;
+    private MeetingUnionDebugTypeEnum unionDebugType;
 
     /**
      * 是否上级领导来访
@@ -187,7 +187,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
      */
     private MeetingVideoDoubleStreamTypeEnum doubleStreamType;
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType) {
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingUnionDebugTypeEnum unionDebugType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
@@ -202,7 +202,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
         this.remark = remark;
         this.status = status;
         this.hostUserId = hostUserId;
-        this.externalType = externalType;
+        this.unionDebugType = unionDebugType;
         this.whetherSuperiorLeadersVisit = whetherSuperiorLeadersVisit;
         this.whetherReportApply = whetherReportApply;
         this.whetherDoubleStream = whetherDoubleStream;
