@@ -5,9 +5,11 @@ import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.BProcess;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.vo.ProcessNodeVo;
+import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -23,5 +25,7 @@ public interface IBProcessService extends IService<BProcess> {
 
     void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId);
 
-    CommonResponse<?> cancel(Long dataId);
+    void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId, Map<String, List<Long>> userMaps);
+
+    void cancel(Long dataId);
 }

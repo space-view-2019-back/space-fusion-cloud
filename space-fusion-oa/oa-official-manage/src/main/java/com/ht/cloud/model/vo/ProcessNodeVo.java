@@ -104,7 +104,7 @@ public class ProcessNodeVo {
 
     public RProcessNode tranEty(Long processId, Long loginId) {
         RProcessNode processNode =  new RProcessNode(processId, nodeName,applyType, sequence, loginId);
-        processNode.setApplyKey(applyKey);
+        processNode.setSendCard(NodeInputEnum.CUSTOM_JOIN_APPLY_NOTIFY.equals(nodeType));
         processNode.setConfirmInfo(confirmInfo);
         return processNode;
     }

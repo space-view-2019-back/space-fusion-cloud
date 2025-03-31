@@ -14,7 +14,7 @@ import com.ht.cloud.service.IBProcessService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRProcessNodeService;
-import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -89,8 +89,10 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
     }
 
     @Override
-    public CommonResponse<?> cancel(Long dataId) {
-        boolean update = this.lambdaUpdate().eq(BProcess::getId, dataId)
+    public void cancel(Long dataId) {
+        boolean update = this.lambdaUpdate()
+                .eq(BProcess::getId, dataId)
+                .eq(BProcess::getCreateAt, SpaceFusionStpUtil.getLoginId())
                 .set(BProcess::getProcessStatus, ProcessStatusEnum.REVOKED)
                 .set(BProcess::getHandleSequence, 0)
                 .update();
@@ -105,6 +107,5 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
             // 如果是会议则发送会议钉钉通知
 
         }
-        return CommonResponse.success();
     }
 }

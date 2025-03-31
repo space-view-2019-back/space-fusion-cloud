@@ -64,9 +64,9 @@ public class RProcessNode implements Serializable {
     private String confirmInfo;
 
     /**
-     * 用户审批来源
+     * 是否发送卡片
      */
-    private String applyKey;
+    private boolean sendCard;
 
     /**
      * 序号
