@@ -452,8 +452,14 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         Map<String, List<Long>> userMaps = new HashMap<>();
         //审批人
         userMaps.put("meeting_apply", JacksonUtil.jsonToList(bMeetingRoom.getApplyUserIds(),Long.class));
-        // TODO: 双流联调时间确认+ 会议结束 (发起人+协助人) 还得加一个协助人
-         userMaps.put("meeting_submit_user", Arrays.asList(bMeeting.getPromoterUserId()));
+        // 双流联调时间确认+ 会议结束 (发起人+协助人) 还得加一个协助人
+        List<Long> collaboratorUserIds = Optional.ofNullable(JacksonUtil.jsonToList(bMeeting.getCollaboratorUserIds(), Long.class)).orElse(Collections.emptyList());
+        collaboratorUserIds.add(bMeeting.getPromoterUserId());
+        // 去重
+        HashSet<Long> collaboratorUserIdsSet = new HashSet<>(collaboratorUserIds);
+        // Set转化成List
+        List<Long> collaboratorUserIdsList = new ArrayList<>(collaboratorUserIdsSet);
+        userMaps.put("meeting_submit_user", collaboratorUserIdsList);
         //双流联调完成确认+ 会议收尾
         userMaps.put("meeting_device_complete", JacksonUtil.jsonToList(bMeetingRoom.getServiceStaffUserIds(),Long.class));
         //抄送人
