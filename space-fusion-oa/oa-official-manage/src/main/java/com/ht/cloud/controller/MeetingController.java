@@ -97,7 +97,7 @@ public class MeetingController {
     /**
      * 添加会议
      *
-     * @param saveMeetingDTO.processDTO 审批节点请求参数，包含节点ID和处理信息
+     * @param saveMeetingDTO
      * @return 处理结果
      */
     @SatPermission(apiDesc = "添加会议", satellite = false)

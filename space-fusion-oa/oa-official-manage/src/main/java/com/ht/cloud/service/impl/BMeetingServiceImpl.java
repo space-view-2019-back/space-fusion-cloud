@@ -134,6 +134,39 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 判断是否为创建
         boolean isCreate = Objects.isNull(saveMeetingDTO.getId());
 
+        if(!isCreate){
+            BMeeting bMeetingOld = this.getById(saveMeetingDTO.getId());
+            if(!MeetingStatusEnum.SUBMIT.equals(bMeetingOld.getStatus())){
+                return CommonResponse.validateError("当前会议不是草稿状态！");
+            }
+
+            boolean isAllow = false;
+            String collaboratorUserIdsStrOld= bMeetingOld.getCollaboratorUserIds();
+            if(StrUtil.isNotBlank(collaboratorUserIdsStrOld)){
+                List<Long> collaboratorUserIdsOld = JacksonUtil.jsonToList(collaboratorUserIdsStrOld, Long.class);
+                if(CollectionUtil.isNotEmpty(collaboratorUserIdsOld)){
+                    if(collaboratorUserIdsOld.contains(loginId)){
+                        isAllow = true;
+                    }
+                }
+                // 是协作人，但不是创建人，则不能变更协作人
+                if(collaboratorUserIdsOld.contains(loginId) && !loginId.equals(bMeetingOld.getCreateUserId())){
+                    String collaboratorUserIdsStrNew = saveMeetingDTO.getCollaboratorUserIds();
+                    List<Long> collaboratorUserIdsNew = Optional.ofNullable(JacksonUtil.jsonToList(collaboratorUserIdsStrNew, Long.class)).orElse(Collections.emptyList());
+                    boolean compareSame = CompareListUtil.compareLongListsIgnoreOrder(collaboratorUserIdsOld, collaboratorUserIdsNew);
+                    if(!compareSame){
+                        return CommonResponse.validateError("会议协作人只允许不允许修改协作人，请联系会议保存人修改！");
+                    }
+                }
+            }
+            if(loginId.equals(bMeetingOld.getCreateUserId())){
+                isAllow = true;
+            }
+            if(!isAllow){
+                return CommonResponse.validateError("当前会议只允许创建人和协作人修改！");
+            }
+        }
+
         // 组装必要的会议信息
         BMeeting bMeeting = saveMeetingDTO.transEty();
         bMeeting.setStatus(MeetingStatusEnum.SUBMIT);
@@ -141,10 +174,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             bMeeting.setCreateUserId(loginId);
             bMeeting.setCreateTime(LocalDateTime.now());
         } else {
-            // 查询目前状态是否还是SUBMIT，如果不是，则不允许修改
-            if(!MeetingStatusEnum.SUBMIT.equals(this.getById(saveMeetingDTO.getId()).getStatus())){
-                return CommonResponse.validateError("会议状态不是草稿，不允许修改！");
-            }
+            bMeeting.setId(saveMeetingDTO.getId());
             bMeeting.setUpdateUserId(loginId);
             bMeeting.setUpdateTime(LocalDateTime.now());
         }
@@ -422,8 +452,8 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         Map<String, List<Long>> userMaps = new HashMap<>();
         //审批人
         userMaps.put("meeting_apply", JacksonUtil.jsonToList(bMeetingRoom.getApplyUserIds(),Long.class));
-        // TODO: 双流联调时间确认+ 会议结束 (发起人+协助人)
-        // userMaps.put("meeting_submit_user", JacksonUtil.jsonToList(bMeetingRoom.getServiceStaffUserIds(),Long.class));
+        // TODO: 双流联调时间确认+ 会议结束 (发起人+协助人) 还得加一个协助人
+         userMaps.put("meeting_submit_user", Arrays.asList(bMeeting.getPromoterUserId()));
         //双流联调完成确认+ 会议收尾
         userMaps.put("meeting_device_complete", JacksonUtil.jsonToList(bMeetingRoom.getServiceStaffUserIds(),Long.class));
         //抄送人
@@ -549,6 +579,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         Long hostUserId = saveMeetingDTO.getHostUserId();
         String applyCopyUserIds = saveMeetingDTO.getApplyCopyUserIds();
+        String collaboratorUserIds = saveMeetingDTO.getCollaboratorUserIds();
         List<Long> meetingJoinUserIds = saveMeetingDTO.getMeetingJoinUserIds();
 
         if(Objects.nonNull(hostUserId)){
@@ -561,6 +592,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
         if(Objects.nonNull(meetingJoinUserIds)){
             CommonResponse<Object> exist = checkUserExist(meetingJoinUserIds, userBasicInfoVoMap, "参会人");
+            if (!exist.isStatus()) return exist;
+        }
+        if(StrUtil.isNotBlank(collaboratorUserIds)){
+            CommonResponse<Object> exist = checkUserExist(collaboratorUserIds, userBasicInfoVoMap, "协作人");
             if (!exist.isStatus()) return exist;
         }
         return CommonResponse.success();
