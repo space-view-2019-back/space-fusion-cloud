@@ -67,6 +67,12 @@ public class SaveMeetingRoomDTO {
      */
     private String applyCopyUserIds;
 
+    /**
+     * 会议室状态
+     */
+    @NotNull(message = "必须选择会议室状态")
+    private MeetingRoomStatusEnum status;
+
 
     /**
      * 会议室是否需要审批
@@ -90,6 +96,7 @@ public class SaveMeetingRoomDTO {
     /**
      * 会议室服务人员
      */
+    @NotBlank(message = "会议室服务人员必选")
     private String serviceStaffUserIds;
 
 
@@ -98,7 +105,7 @@ public class SaveMeetingRoomDTO {
      */
     private List<Long> meetingRoomDeviceIds;
 
-    public BMeetingRoom transEty(MeetingRoomStatusEnum status) {
+    public BMeetingRoom transEty() {
         BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, status, needApply, location, remark, serviceStaffUserIds);
         bMeetingRoom.setId(id);
         return bMeetingRoom;

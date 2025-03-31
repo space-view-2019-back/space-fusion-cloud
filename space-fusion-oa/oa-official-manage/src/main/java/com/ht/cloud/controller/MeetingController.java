@@ -126,12 +126,8 @@ public class MeetingController {
                 .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus()).list();
         // 转成MeetingVo
         if(CollectionUtil.isNotEmpty(meetingList)){
-            // 获取用户基本信息映射，用于填充用户信息
-            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
             List<MeetingVo> meetingVoList = meetingList.stream().map(bMeeting -> {
-                UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(bMeeting.getPromoterUserId());
-                String promoterUserName = Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
-                MeetingVo meetingVo = new MeetingVo(bMeeting.getId(), bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getPromoterUserId(), bMeeting.getMeetingRoomId(), promoterUserName);
+                MeetingVo meetingVo = new MeetingVo(bMeeting.getId(), bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getPromoterUserId(), bMeeting.getMeetingRoomId());
                 return meetingVo;
             }).collect(Collectors.toList());
             return CommonResponse.success(meetingVoList);

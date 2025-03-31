@@ -47,37 +47,22 @@ public class MeetingRoomVo {
     private String internalIpAddress;
 
     /**
-     * 会议室责任人
+     * 会议室责任人id json数组
      */
-    @JsonIgnore
     private String responsibleUserIds;
 
-    /**
-     * 会议室责任人名称
-     */
-    private String responsibleUserNames;
 
     /**
-     * 会议室审批人
+     * 会议室审批人id json数组
      */
-    @JsonIgnore
     private String applyUserIds;
 
-    /**
-     * 会议室审批人名称
-     */
-    private String applyUserNames;
 
     /**
-     * 会议室默认抄送
+     * 会议室默认抄送人id json数组
      */
-    @JsonIgnore
     private String applyCopyUserIds;
 
-    /**
-     * 会议室默认抄送名称
-     */
-    private String applyCopyUserNames;
 
     /**
      * 会议室状态
@@ -100,9 +85,14 @@ public class MeetingRoomVo {
     private String remark;
 
     /**
-     * 设备名称列表json数组
+     * 设备id json数组
      */
-    private String meetingRoomDeviceNames;
+    private String meetingRoomDeviceIds;
+
+    /**
+     * 会议服务人员
+     */
+    private String serviceStaffUserIds;
 
     /**
      * 会议列表

@@ -53,7 +53,6 @@ public class MeetingVo implements Serializable {
     /**
      * 会议发起人
      */
-    @JsonIgnore
     private Long promoterUserId;
 
     /**
@@ -61,9 +60,5 @@ public class MeetingVo implements Serializable {
      */
     private Long meetingRoomId;
 
-    /**
-     * 会议发起人名称
-     */
-    private String promoterUserName;
 
 }

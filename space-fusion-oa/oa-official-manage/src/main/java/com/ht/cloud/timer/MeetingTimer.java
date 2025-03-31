@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.ht.cloud.dao.mapper.BMeetingMapper;
 import com.ht.cloud.dao.mapper.RMeetingWarnTimeMapper;
+import com.ht.cloud.enums.MeetingWarnStatusEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.model.entity.BMeeting;
@@ -45,7 +46,7 @@ public class MeetingTimer {
         // 方式1：使用 QueryWrapper 动态构建条件
         QueryWrapper<RMeetingWarnTime> wrapper = new QueryWrapper<>();
         wrapper.le("warn_time", LocalDateTime.now())
-                .eq("warn_notified", false)
+                .eq("status", MeetingWarnStatusEnum.PENDING)
                 .last("FOR UPDATE SKIP LOCKED"); // 使用行锁防止重复处理
         List<RMeetingWarnTime> meetingWarnTimeList = meetingWarnTimeMapper.selectList(wrapper);
 
@@ -64,6 +65,14 @@ public class MeetingTimer {
                         if(CollectionUtil.isNotEmpty(meetingWarnTimeListIn)){
                             meetingWarnTimeListIn.forEach(meetingWarnTime -> {
                                 try {
+                                    UpdateWrapper<RMeetingWarnTime> processingWrapper = new UpdateWrapper<>();
+                                    processingWrapper.set("status", MeetingWarnStatusEnum.PROCESSING)
+                                            .eq("id", meetingWarnTime.getId())
+                                            .eq("status", MeetingWarnStatusEnum.PENDING);
+                                    int affectedRows = meetingWarnTimeMapper.update(null, processingWrapper);
+                                    if (affectedRows == 0) {
+                                        log.warn("状态更新PROCESSING冲突，会议通知时间可能已被其他进程处理，会议提醒时间表ID：{}", meetingWarnTime.getId());
+                                    }
                                     // 发送提醒
                                     meetingService.sendWarnMeetingCard(bProcess, meetingWarnTime.getWarnWay().getMsgContent());
                                     // 原子性更新状态
@@ -85,13 +94,13 @@ public class MeetingTimer {
 
     private void markAsNotified(RMeetingWarnTime meetingWarnTime) {
         UpdateWrapper<RMeetingWarnTime> updateWrapper = new UpdateWrapper<>();
-        updateWrapper.set("warn_notified", true)
+        updateWrapper.set("status", MeetingWarnStatusEnum.SENT)
                 .eq("id", meetingWarnTime.getId())
-                .eq("warn_notified", false); // 乐观锁条件
+                .eq("status", MeetingWarnStatusEnum.PROCESSING);
 
         int affectedRows = meetingWarnTimeMapper.update(null, updateWrapper);
         if (affectedRows == 0) {
-            log.warn("状态更新冲突，会议通知时间可能已被其他进程处理，会议提醒时间表ID：{}", meetingWarnTime.getId());
+            log.warn("状态更新SENT冲突，会议通知时间可能已被其他进程处理，会议提醒时间表ID：{}", meetingWarnTime.getId());
         }
     }
 }
