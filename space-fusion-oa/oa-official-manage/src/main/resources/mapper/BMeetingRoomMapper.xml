@@ -15,8 +15,7 @@
             status,
             need_apply AS "needApply",
             location,
-            remark,
-            metting_room_device_names AS "mettingRoomDeviceNames"
+            remark
         FROM b_meeting_room
         <where>
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(meetingRoomName)">

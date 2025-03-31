@@ -44,7 +44,7 @@ public class MeetingTimer {
     private void checkAndNotify() {
         // 方式1：使用 QueryWrapper 动态构建条件
         QueryWrapper<RMeetingWarnTime> wrapper = new QueryWrapper<>();
-        wrapper.le("start_time", LocalDateTime.now())
+        wrapper.le("warn_time", LocalDateTime.now())
                 .eq("warn_notified", false)
                 .last("FOR UPDATE SKIP LOCKED"); // 使用行锁防止重复处理
         List<RMeetingWarnTime> meetingWarnTimeList = meetingWarnTimeMapper.selectList(wrapper);

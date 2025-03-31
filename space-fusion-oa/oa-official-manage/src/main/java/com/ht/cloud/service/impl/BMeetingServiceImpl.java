@@ -135,8 +135,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         bMeeting.setPromoterUserId(loginId);    // 设置会议发起人为当前登录人
         // 参会人存一份
         bMeeting.setMeetingJoinUserIds(JacksonUtil.toJsonString(saveMeetingDTO.getMeetingJoinUserIds()));
-        // 未提醒
-        bMeeting.setWarnNotified(false);
 
         // 组装卡片信息
         UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(bMeeting.getPromoterUserId());

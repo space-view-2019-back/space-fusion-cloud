@@ -5,12 +5,14 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingExternalTypeEnum;
+import com.ht.cloud.enums.MeetingVideoDoubleStreamTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.entity.BMeeting;
 import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -31,12 +33,14 @@ public class SaveMeetingDTO {
      * 会议主题
      */
     @NotBlank(message = "会议主题必填")
+    @Size(max = 30, message = "会议主题不能超过30个字符")
     private String subject;
 
     /**
      * 会议议题
      */
     @NotBlank(message = "会议议题必填")
+    @Size(max = 500, message = "会议议题不能超过50个字符")
     private String topic;
 
     /**
@@ -48,37 +52,38 @@ public class SaveMeetingDTO {
     /**
      * 抄送人
      */
+    @NotBlank(message = "抄送人必选")
     private String applyCopyUserIds;
-
-    /**
-     * 是否私密
-     */
-    private Boolean whetherPrivate;
 
     /**
      * 提醒时机
      * @see MeetingWarnWayEnum
      */
+    @NotBlank(message = "提醒时机必选，可多选")
     private String warnWays;
 
     /**
      * 提醒方式 1钉钉通知
      */
+    @NotNull(message = "提醒方式必选")
     private MeetingNotifyWayEnum notifyWay;
 
     /**
-     * 是否视频会议
+     * 是否内网视频会议
      */
+    @NotNull(message = "是否内网视频会议必选")
     private Boolean whetherVideo;
 
     /**
-     * 是否视频会议
+     * 是否无纸化会议
      */
+    @NotNull(message = "是否无纸化会议必选")
     private Boolean whetherNoPaper;
 
     /**
      * 是否涉密会议
      */
+    @NotNull(message = "是否涉密会议必选")
     private Boolean whetherInSecret;
 
     /**
@@ -98,6 +103,7 @@ public class SaveMeetingDTO {
     /**
      * 备注
      */
+    @Size(max = 500, message = "备注不能超过500个字符")
     private String remark;
 
     /**
@@ -142,6 +148,7 @@ public class SaveMeetingDTO {
     /**
      * 承办部门id
      */
+    @NotNull(message = "承办部门必选")
     private Long chargeDeptId;
 
     /**
@@ -149,6 +156,11 @@ public class SaveMeetingDTO {
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime unionDebugTime;
+
+    /**
+     * 视频双流类型
+     */
+    private MeetingVideoDoubleStreamTypeEnum doubleStreamType;
 
     /**
      * 会提流程信息
@@ -159,7 +171,7 @@ public class SaveMeetingDTO {
 
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, whetherPrivate, warnWays, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, externalType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, externalType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType);
     }
 
     // 校验参数
@@ -175,6 +187,11 @@ public class SaveMeetingDTO {
             }
             if(Objects.isNull(whetherDoubleStream)){
                 return CommonResponse.validateError("涉密会议，是否双流必选");
+            }
+            if(whetherDoubleStream){
+                if(Objects.isNull(doubleStreamType)){
+                    return CommonResponse.validateError("涉密会议，是双流，双流类型必选");
+                }
             }
         }
         return CommonResponse.success();

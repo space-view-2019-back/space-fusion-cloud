@@ -14,6 +14,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingExternalTypeEnum;
+import com.ht.cloud.enums.MeetingVideoDoubleStreamTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
 import com.ht.cloud.service.IBMeetingRoomService;
@@ -68,11 +69,6 @@ public class BMeeting extends DingCardEntity implements Serializable {
     private String applyCopyUserIds;
 
     /**
-     * 是否私密 0非私密 1私密
-     */
-    private Boolean whetherPrivate;
-
-    /**
      * 提醒时机
      * @see MeetingWarnWayEnum
      */
@@ -84,7 +80,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
     private MeetingNotifyWayEnum notifyWay;
 
     /**
-     * 是否视频会议
+     * 是否内网视频会议
      */
     private Boolean whetherVideo;
 
@@ -177,11 +173,6 @@ public class BMeeting extends DingCardEntity implements Serializable {
     private Boolean whetherDoubleStream;
 
     /**
-     * 是否已经提醒
-     */
-    private Boolean warnNotified = false;
-
-    /**
      * 承办部门id
      */
     private Long chargeDeptId;
@@ -191,12 +182,16 @@ public class BMeeting extends DingCardEntity implements Serializable {
      */
     private LocalDateTime unionDebugTime;
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, Boolean whetherPrivate, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime) {
+    /**
+     * 视频双流类型
+     */
+    private MeetingVideoDoubleStreamTypeEnum doubleStreamType;
+
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingExternalTypeEnum externalType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
         this.applyCopyUserIds = applyCopyUserIds;
-        this.whetherPrivate = whetherPrivate;
         this.warnWays = warnWays;
         this.notifyWay = notifyWay;
         this.whetherVideo = whetherVideo;
@@ -213,6 +208,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
         this.whetherDoubleStream = whetherDoubleStream;
         this.chargeDeptId = chargeDeptId;
         this.unionDebugTime = unionDebugTime;
+        this.doubleStreamType = doubleStreamType;
     }
 
     @Override
