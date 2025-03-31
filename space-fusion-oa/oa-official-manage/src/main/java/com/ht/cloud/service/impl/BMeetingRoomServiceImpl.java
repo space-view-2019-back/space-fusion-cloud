@@ -111,20 +111,13 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
             throw new RuntimeException("会议室信息保存失败");
         }
         if(isUpdate){
-            // 先查询来，如果前后对比不一致才删除再添加
-            List<RMeetingRoomDevice> rMeetingRoomDeviceListOld = meetingRoomDeviceService.lambdaQuery().eq(RMeetingRoomDevice::getMeetingRoomId, bMeetingRoom.getId()).list();
-            List<Long> oldMeetingDeviceIds = rMeetingRoomDeviceListOld.stream().map(RMeetingRoomDevice::getDeviceId).collect(Collectors.toList());
-            List<Long> newMeetingDeviceIds = meetingDeviceConfigList.stream().map(SMeetingDeviceConfig::getId).collect(Collectors.toList());
-            boolean isCompareSame = CompareListUtil.compareLongListsIgnoreOrder(oldMeetingDeviceIds, newMeetingDeviceIds);
-            if(!isCompareSame){
-                // 先删除再添加
-                boolean remove = meetingRoomDeviceService.lambdaUpdate().eq(RMeetingRoomDevice::getMeetingRoomId, bMeetingRoom.getId()).remove();
-                if(!remove){
-                    log.error("更新删除会议室关联设备失败！");
-                    throw new RuntimeException("更新删除会议室关联设备失败！");
-                }
-                saveMeetingRoomDevice(bMeetingRoom, meetingDeviceConfigList);
+            // 先删除再添加
+            boolean remove = meetingRoomDeviceService.lambdaUpdate().eq(RMeetingRoomDevice::getMeetingRoomId, bMeetingRoom.getId()).remove();
+            if(!remove){
+                log.error("更新删除会议室关联设备失败！");
+                throw new RuntimeException("更新删除会议室关联设备失败！");
             }
+            saveMeetingRoomDevice(bMeetingRoom, meetingDeviceConfigList);
         } else {
             saveMeetingRoomDevice(bMeetingRoom, meetingDeviceConfigList);
         }
