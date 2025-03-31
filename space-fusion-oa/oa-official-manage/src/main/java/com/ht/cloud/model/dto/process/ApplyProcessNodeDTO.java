@@ -26,6 +26,16 @@ public class ApplyProcessNodeDTO {
      */
     private String description;
 
+    /**
+     * 节点确认信息[Json]
+     */
+    private String confirmInfo;
+
+    /**
+     * 用户审批来源
+     */
+    private String applyKey;
+
 
     /**
      * 处理人

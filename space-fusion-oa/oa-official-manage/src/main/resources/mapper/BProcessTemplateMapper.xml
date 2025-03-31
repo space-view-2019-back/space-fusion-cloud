@@ -10,6 +10,8 @@
                template_id,
                apply_type,
                required,
+               confirm_info,
+               apply_key,
                user_ids as handle_by
         from r_process_node_template
         where template_id = (select id
@@ -27,6 +29,8 @@
                template_id,
                apply_type,
                required,
+               confirm_info,
+               apply_key,
                user_ids as handle_by
         from r_process_node_template
         where template_id = #{templateId}

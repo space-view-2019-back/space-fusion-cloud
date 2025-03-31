@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
@@ -25,7 +26,9 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.CommonUtil;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -94,7 +97,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         Long loginId = applyProcessNodeDTO.getLoginId();
         RProcessNode processNode = getById(applyProcessNodeDTO.getNodeId());
         // 验证节点状态和处理人权限
-        validProcessNode(processNode, loginId);
+        validProcessNode(applyProcessNodeDTO, processNode, loginId);
 
         // 检查主流程状态
         BProcess process = processService.getById(processNode.getProcessId());
@@ -151,7 +154,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                     .set(BProcess::getUpdateBy, loginId)
                     .update();
             // TODO: 给下一批处理人发送通知卡片
-            if(handleSeqAtomic.get() > 0){
+            if (handleSeqAtomic.get() > 0) {
                 List<Long> userIdList = processNodeList.stream().filter(item -> item.getSequence().equals(handleSeqAtomic.get())).map(RProcessNode::getHandleBy).toList();
                 sendCardMessage(processNode.getProcessId(), userIdList);
             }
@@ -193,7 +196,6 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                     item.setNodeStatus(ProcessStatusEnum.IN_PROGRESS);
                 }
             });
-
             if (ObjectUtil.isNotNull(nodeAtomic.get())) {
                 processNodeList.removeIf(item -> item.getHandleBy().equals(loginId));
                 List<RProcessNode> nexHanldeProcessNodeList = processNodeList.stream()
@@ -217,7 +219,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
      * @param processNode 待验证的流程节点
      * @param loginId     当前操作人ID
      */
-    private void validProcessNode(RProcessNode processNode, Long loginId) {
+    private void validProcessNode(ApplyProcessNodeDTO applyProcessNodeDTO, RProcessNode processNode, Long loginId) {
         if (ObjectUtil.isNull(processNode)) {
             throw new InvalidParamException("流程节点异常");
         }
@@ -226,6 +228,19 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 || processNode.getNodeStatus().unHandle()) {
             log.error("节点处理人{}#{},状态{}", processNode.getHandleBy(), loginId, processNode.getNodeStatus());
             throw new InvalidParamException("流程节点状态异常");
+        }
+        if (StrUtil.isNotBlank(processNode.getConfirmInfo())) {
+            JSONObject jsonObjectCache = JSONObject.parseObject(processNode.getConfirmInfo());
+            JSONObject jsonObjectReq = JSONObject.parseObject(applyProcessNodeDTO.getConfirmInfo());
+            String inputKey = jsonObjectCache.getString("key"),inputName = jsonObjectCache.getString("name"),inputValue = jsonObjectReq.getString(inputKey);
+            if (StrUtil.isBlank(inputValue)) {
+                log.error("自定义流程节点 {} 确认信息异常 {} # REQ {} ",processNode.getNodeName(), processNode.getConfirmInfo(), applyProcessNodeDTO.getConfirmInfo());
+                throw new InvalidParamException("自定义流程节点确认信息异常:"+inputName);
+            }
+            jsonObjectCache.put(inputKey, inputValue);
+            processNode.setConfirmInfo(jsonObjectCache.toString());
+            String desc = CommonUtil.handleEmpty(applyProcessNodeDTO.getDescription()) + String.format("#【%s : %s】",inputName,inputValue);
+            applyProcessNodeDTO.setDescription(desc);
         }
     }
 

@@ -61,15 +61,28 @@ public class ProcessNodeVo {
     private Integer sequence;
 
     /**
+     * 是否必填
+     */
+    private boolean required;
+
+
+    /**
      * 处理人
      */
     @JsonIgnore
     private String handleBy;
 
     /**
-     * 是否必填
+     * 节点确认信息[Json]
      */
-    private boolean required;
+    @JsonIgnore
+    private String confirmInfo;
+
+    /**
+     * 用户审批来源
+     */
+    @JsonIgnore
+    private String applyKey;
 
     /**
      * 处理人信息
@@ -90,7 +103,10 @@ public class ProcessNodeVo {
     }
 
     public RProcessNode tranEty(Long processId, Long loginId) {
-        return new RProcessNode(processId, nodeName,applyType, sequence, loginId);
+        RProcessNode processNode =  new RProcessNode(processId, nodeName,applyType, sequence, loginId);
+        processNode.setApplyKey(applyKey);
+        processNode.setConfirmInfo(confirmInfo);
+        return processNode;
     }
 
 }

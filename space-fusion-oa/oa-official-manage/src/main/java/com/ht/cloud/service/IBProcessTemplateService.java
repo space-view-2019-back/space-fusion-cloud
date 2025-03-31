@@ -7,6 +7,7 @@ import com.ht.cloud.model.vo.ProcessNodeVo;
 import jakarta.validation.Valid;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -21,4 +22,6 @@ public interface IBProcessTemplateService extends IService<BProcessTemplate> {
     List<ProcessNodeVo> getTemplateConfig(QueryProcessTemplateDTO templateDTO);
 
     List<ProcessNodeVo> validTemplateConfig(Long templateId, List<ProcessNodeVo> processNodeVos, Long loginId);
+
+    List<ProcessNodeVo> validTemplateConfig(Long templateId, List<ProcessNodeVo> processNodeVos, Long loginId, Map<String,List<Long>> userMaps);
 }

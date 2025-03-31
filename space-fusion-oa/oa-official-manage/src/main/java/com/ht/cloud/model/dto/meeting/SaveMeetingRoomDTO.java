@@ -2,10 +2,8 @@ package com.ht.cloud.model.dto.meeting;
 
 import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import com.ht.cloud.model.entity.BMeetingRoom;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import com.sf.core.utils.RegexUtil;
+import jakarta.validation.constraints.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -44,11 +42,11 @@ public class SaveMeetingRoomDTO {
     @Min(value = 0,message = "坐席人数不能小于0")
     private Integer chairNum;
 
-
     /**
      * 内网ip地址
      */
     @NotBlank(message = "内网ip必填")
+    @Pattern(regexp = RegexUtil.IP_FORMAT_REG ,message = "ip格式异常")
     private String internalIpAddress;
 
     /**
