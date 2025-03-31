@@ -1,6 +1,7 @@
 package com.ht.cloud.model.dto.meeting;
 
 import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
@@ -28,6 +29,10 @@ import java.util.Objects;
 public class SaveMeetingDTO {
 
 
+    /**
+     * 会议id，数据更新使用
+     */
+    private Long id;
 
     /**
      * 会议主题
@@ -162,15 +167,14 @@ public class SaveMeetingDTO {
     private MeetingVideoDoubleStreamTypeEnum doubleStreamType;
 
     /**
-     * 会提流程信息
+     *  联调信息json，由前端定义和存储
      */
-    @NotNull
-    @Valid
-    private SaveMeetingProcessDTO processDTO;
+    private String unionDebugInfo;
+
 
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType, unionDebugInfo);
     }
 
     // 校验参数
@@ -181,6 +185,9 @@ public class SaveMeetingDTO {
             }
             if(Objects.isNull(unionDebugType)){
                 return CommonResponse.validateError("视频会议，联调类型必选");
+            }
+            if(MeetingUnionDebugTypeEnum.isUnionDebug(unionDebugType) && StrUtil.isBlank(unionDebugInfo)){
+                return CommonResponse.validateError("联调必须有联调信息");
             }
         }
         if(whetherInSecret){

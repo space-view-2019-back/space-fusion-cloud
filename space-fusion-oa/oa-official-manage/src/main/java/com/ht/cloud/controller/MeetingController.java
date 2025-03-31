@@ -13,6 +13,7 @@ import com.ht.cloud.model.dto.meeting.QueryAppointDateMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
+import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.vo.meeting.MeetingDetailVo;
@@ -108,6 +109,15 @@ public class MeetingController {
 
         // 添加会议
         return meetingService.saveMeeting(saveMeetingDTO, loginId);
+    }
+
+    /**
+     * 发起会议流程
+     */
+    @SatPermission(apiDesc = "发起会议流程", satellite = false)
+    @PostMapping("/startMeetingProcess")
+    public CommonResponse<?> startMeetingProcess(@RequestBody @Valid StartMeetingProcessDTO startMeetingProcessDTO) {
+        return meetingService.startMeetingProcess(startMeetingProcessDTO, SpaceFusionStpUtil.getLoginId());
     }
 
     /**
