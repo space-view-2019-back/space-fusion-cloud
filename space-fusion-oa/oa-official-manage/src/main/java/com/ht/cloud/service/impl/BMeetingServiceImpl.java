@@ -105,6 +105,20 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 
+        // 检查时间
+        CommonResponse<?> checkTimeResponse = checkTime(meeting.getStartTime(), meeting.getEndTime(), meeting.getMeetingRoomId());
+        if(!checkTimeResponse.isStatus()){
+            return checkTimeResponse;
+        }
+
+        BMeetingRoom bMeetingRoom = meetingRoomService.getById(meeting.getMeetingRoomId());
+        if(Objects.isNull(bMeetingRoom)){
+            return CommonResponse.validateError("会议室不存在！");
+        }
+        if(MeetingRoomStatusEnum.FORBIDDEN.equals(bMeetingRoom.getStatus())){
+            return CommonResponse.validateError("当前会议室已被禁用！");
+        }
+
         if(StrUtil.isNotBlank(meeting.getCollaboratorUserIds())){
             CommonResponse<Object> exist = checkUserExist(meeting.getCollaboratorUserIds(), userBasicInfoVoMap, "协作人");
             if (!exist.isStatus()) return exist;
@@ -151,7 +165,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
 
         // 检查时间
-        CommonResponse<?> checkTimeResponse = checkTime(saveMeetingDTO);
+        CommonResponse<?> checkTimeResponse = checkTime(saveMeetingDTO.getStartTime(), saveMeetingDTO.getEndTime(), saveMeetingDTO.getMeetingRoomId());
         if(!checkTimeResponse.isStatus()){
             return checkTimeResponse;
         }
@@ -539,9 +553,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     }
 
     // 检查时间
-    private CommonResponse<?> checkTime(SaveMeetingDTO saveMeetingDTO){
-        LocalDateTime startTime = saveMeetingDTO.getStartTime();
-        LocalDateTime endTime = saveMeetingDTO.getEndTime();
+    private CommonResponse<?> checkTime(LocalDateTime startTime, LocalDateTime endTime, Long meetingRoomId){
 
         if(startTime.isAfter(endTime)){
             return CommonResponse.validateError("开始时间不能在结束时间之后，请联系管理员！");
@@ -586,10 +598,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
 
 
-        Long count = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, saveMeetingDTO.getMeetingRoomId())
+        Long count = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, meetingRoomId)
                 .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
-                .lt(BMeeting::getStartTime, saveMeetingDTO.getEndTime())
-                .gt(BMeeting::getEndTime, saveMeetingDTO.getStartTime())
+                .lt(BMeeting::getStartTime, endTime)
+                .gt(BMeeting::getEndTime, startTime)
                 .count();
         if(count > 0){
             return CommonResponse.validateError("当前选择时间段已被部分或者全部选完！");
