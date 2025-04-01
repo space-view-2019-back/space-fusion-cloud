@@ -21,4 +21,18 @@ public class DCustomDictServiceImpl extends ServiceImpl<DCustomDictMapper, DCust
         return this.lambdaQuery().eq(DCustomDict::getLabel, labelName).one().getValue();
     }
 
+    @Override
+    public void setValue(String labelName, String value) {
+        DCustomDict dCustomDict = this.lambdaQuery().eq(DCustomDict::getLabel, labelName).one();
+        if (dCustomDict == null) {
+            dCustomDict = new DCustomDict();
+            dCustomDict.setLabel(labelName);
+            dCustomDict.setValue(value);
+            this.save(dCustomDict);
+        } else {
+            dCustomDict.setValue(value);
+            this.updateById(dCustomDict);
+        }
+    }
+
 }

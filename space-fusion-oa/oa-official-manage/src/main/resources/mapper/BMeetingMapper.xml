@@ -3,8 +3,8 @@
 <mapper namespace="com.ht.cloud.dao.mapper.BMeetingMapper">
     <select id="listPage" resultType="com.ht.cloud.model.vo.meeting.MeetingPageVo">
         SELECT
-        t1.*
-        t2.name as 'meetingRoomName',
+        t1.*,
+        t2.name as 'meetingRoomName'
         FROM
         b_meeting t1 inner join b_meeting_room t2 on t2.id = t1.meeting_room_id
         <if test="whetherAboutMe != null and whetherAboutMe">
@@ -20,7 +20,7 @@
             <if test="endTime != null">
                 AND t1.end_time <![CDATA[ <= ]]> #{endTime}
             </if>
-            <if test="query.whetherAboutMe != null and query.whetherAboutMe">
+            <if test="whetherAboutMe != null and whetherAboutMe">
                 AND (
                 t1.promoter_user_id = #{currentUserId}  -- 是发起人
                 OR t3.user_id = #{currentUserId}        -- 是参会人

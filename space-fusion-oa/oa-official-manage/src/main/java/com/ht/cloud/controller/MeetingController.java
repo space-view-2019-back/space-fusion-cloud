@@ -3,6 +3,7 @@ package com.ht.cloud.controller;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.extra.validation.ValidationUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -15,6 +16,7 @@ import com.ht.cloud.model.dto.meeting.MeetingRoomUseInfoExcelReadDTO;
 import com.ht.cloud.model.dto.meeting.QueryAppointDateMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
+import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
 import com.ht.cloud.model.entity.BMeeting;
@@ -26,6 +28,7 @@ import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBMeetingService;
 import com.ht.cloud.service.IBProcessService;
 import com.ht.cloud.service.IBProcessTemplateService;
+import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.IRMeetingRoomDeviceService;
 import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
@@ -35,6 +38,7 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.javassist.expr.NewArray;
@@ -102,6 +106,9 @@ public class MeetingController {
     @Autowired
     private IBMeetingRoomService meetingRoomService;
 
+    @Autowired
+    private IDCustomDictService dictService;
+
 
     /**
      * 保存或更新会议草稿
@@ -109,6 +116,12 @@ public class MeetingController {
     @SatPermission(apiDesc = "保存或更新会议草稿", satellite = false)
     @PostMapping("/saveDraft")
     public CommonResponse<?> saveDraft(@RequestBody BMeeting meeting) {
+
+        CommonResponse<?> checkLockMeeting = checkLockMeeting();
+        if(!checkLockMeeting.isStatus()){
+            return checkLockMeeting;
+        }
+
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
 
@@ -126,6 +139,11 @@ public class MeetingController {
     @SatPermission(apiDesc = "保存或更新会议，并发起流程", satellite = false)
     @PostMapping("/saveMeeting")
     public CommonResponse<?> saveMeeting(@RequestBody @Valid SaveMeetingDTO saveMeetingDTO) {
+        CommonResponse<?> checkLockMeeting = checkLockMeeting();
+        if(!checkLockMeeting.isStatus()){
+            return checkLockMeeting;
+        }
+
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
 
@@ -183,6 +201,11 @@ public class MeetingController {
     @SatPermission(apiDesc = "取消会议", satellite = false)
     @PostMapping("/cancelMeeting/{id}")
     public CommonResponse<?> cancelMeeting(@PathVariable("id") Long id) {
+        CommonResponse<?> checkLockMeeting = checkLockMeeting();
+        if(!checkLockMeeting.isStatus()){
+            return checkLockMeeting;
+        }
+
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
         // 添加会议
@@ -218,12 +241,18 @@ public class MeetingController {
         return CommonResponse.success(meetingPageVoPage);
     }
 
-    /**
-     * 导入会议室使用情况,从requset读取上传的流
-     */
+   /* *//**
+     * 导入会议室使用情况
+     *//*
     @SatPermission(apiDesc = "导入会议室使用情况", satellite = false)
     @PostMapping("/importMeetingRoomUse")
     public CommonResponse<?> importMeetingRoomUse(@RequestParam("file") MultipartFile file){
+
+        CommonResponse<?> checkLockMeeting = checkLockMeeting();
+        if(!checkLockMeeting.isStatus()){
+            return checkLockMeeting;
+        }
+
         try (InputStream inputStream = file.getInputStream(); // 自动关闭流
              ExcelReader reader = ExcelUtil.getReader(inputStream)) { // 使用try-with-resources
             List<MeetingRoomUseInfoExcelReadDTO> dataList = null;
@@ -362,10 +391,26 @@ public class MeetingController {
                 saveMeetingDTO.setNotifyWay(MeetingNotifyWayEnum.DINGDING);
                 saveMeetingDTO.setWarnWays(JacksonUtil.toJsonString(Arrays.asList(MeetingWarnWayEnum.BEFORE_FIFTEEN_MIN.getType())));
 
-                // 调用业务处理方法
-                CommonResponse<?> commonResponse = meetingService.saveMeeting(saveMeetingDTO, Long.valueOf(data.getBooker()));
-                if (!commonResponse.isStatus()) {
-                    errors.add("第" + row3 + "行：" + commonResponse.getMsg());
+                // 外部参会人
+                if(StrUtil.isNotBlank(data.getExternalParticipants())){
+                    String[] externalParticipants = data.getExternalParticipants().split("、");
+                    List<Long> userIdList = new ArrayList<>();
+                    for (String externalParticipant : externalParticipants) {
+                        Long userId = userNameToIdMap.get(Long.valueOf(externalParticipant));
+                        userIdList.add(userId);
+                    }
+                }
+
+                Set<ConstraintViolation<SaveMeetingProcessDTO>> validate = ValidationUtil.validate(saveMeetingDTO.getProcessDTO());
+                if(validate.size() > 0){
+                    List<String> list = validate.stream().map(ConstraintViolation::getMessage).toList();
+                    errors.add("第" + row3 + "行：" + list);
+                } else {
+                    // 调用业务处理方法
+                    CommonResponse<?> commonResponse = meetingService.saveMeeting(saveMeetingDTO, Long.valueOf(data.getBooker()));
+                    if (!commonResponse.isStatus()) {
+                        errors.add("第" + row3 + "行：" + commonResponse.getMsg());
+                    }
                 }
             });
             if (!errors.isEmpty()) {
@@ -379,6 +424,58 @@ public class MeetingController {
             return CommonResponse.error("数据处理失败：" + e.getMessage());
         }
         return CommonResponse.success();
+    }*/
+
+    /**
+     * 一键锁会
+     */
+    @SatPermission(apiDesc = "一键锁会", satellite = false)
+    @PostMapping("/lockMeeting")
+    public CommonResponse<?> lockMeeting() {
+        // 获取当前登录用户ID
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        String allowLockMeetingDingId = dictService.getValue("AllowLockMeetingDingId");
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(loginId);
+        if(!userBasicInfoVo.getDingId().equals(allowLockMeetingDingId)){
+            return CommonResponse.validateError("无权限！");
+        }
+        dictService.setValue("LockMeeting","true");
+        return CommonResponse.success();
     }
+
+    /**
+     * 一键解锁会议
+     */
+    @SatPermission(apiDesc = "一键解锁会议", satellite = false)
+    @PostMapping("/unlockMeeting")
+    public CommonResponse<?> unlockMeeting() {
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        String allowLockMeetingDingId = dictService.getValue("AllowLockMeetingDingId");
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(loginId);
+        if(!userBasicInfoVo.getDingId().equals(allowLockMeetingDingId)){
+            return CommonResponse.validateError("无权限！");
+        }
+        dictService.setValue("LockMeeting","false");
+        return CommonResponse.success();
+    }
+
+
+    private CommonResponse<?> checkLockMeeting() {
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        String lockMeeting = dictService.getValue("LockMeeting");
+        if(lockMeeting.equals("true")){
+            String allowLockMeetingDingId = dictService.getValue("AllowLockMeetingDingId");
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(loginId);
+            if(userBasicInfoVo.getDingId().equals(allowLockMeetingDingId)){
+                return CommonResponse.success();
+            }
+            return CommonResponse.validateError("已锁会！");
+        }
+        return CommonResponse.validateError("已锁会！");
+    }
+
 
 }

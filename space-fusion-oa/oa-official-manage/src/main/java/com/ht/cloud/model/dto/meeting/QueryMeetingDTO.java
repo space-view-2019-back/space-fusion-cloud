@@ -43,7 +43,7 @@ public class QueryMeetingDTO extends Page<MeetingRoomVo> {
     /**
      * 是否与我相关
      */
-    private Boolean whetherAboutMe;
+    private Boolean whetherAboutMe = false;
 
     /**
      * 与我相关的我的id
