@@ -1,5 +1,7 @@
 package com.ht.cloud.utils;
 
+import com.ht.cloud.thread.DingRobotNotifyThread;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -17,12 +19,18 @@ public class ServiceUtil {
 
 
     public String tempPath = "";
+    public DingRobotNotifyThread dingRobotNotifyThread;
 
     @PostConstruct
     public void init() {
         instance = this;
         initTempPath();
+        initDingRobotThread();
+    }
 
+    private void initDingRobotThread() {
+        dingRobotNotifyThread = new DingRobotNotifyThread();
+        VirtualThreadExecutorSingleton.getInstance().execute(dingRobotNotifyThread);
     }
 
     private void initTempPath() {

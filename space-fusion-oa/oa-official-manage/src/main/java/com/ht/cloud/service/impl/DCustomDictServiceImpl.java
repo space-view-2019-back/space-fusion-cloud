@@ -1,9 +1,11 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.entity.DCustomDict;
 import com.ht.cloud.dao.mapper.DCustomDictMapper;
 import com.ht.cloud.service.IDCustomDictService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.utils.JacksonUtil;
 import org.springframework.stereotype.Service;
 
 /**
@@ -19,6 +21,16 @@ public class DCustomDictServiceImpl extends ServiceImpl<DCustomDictMapper, DCust
 
     public String getValue(String labelName) {
         return this.lambdaQuery().eq(DCustomDict::getLabel, labelName).one().getValue();
+    }
+
+    @Override
+    public <T> T getObject(String labelName, Class<T> clazz) {
+        DCustomDict customDict =  this.lambdaQuery().eq(DCustomDict::getLabel, labelName).one();
+        if(ObjectUtil.isNull(customDict)
+                || ObjectUtil.isEmpty(customDict.getValue())){
+            throw  new RuntimeException("字典配置异常： "+labelName);
+        }
+        return JacksonUtil.parseObject(customDict.getValue(), clazz);
     }
 
     @Override
