@@ -4,6 +4,7 @@ import com.ht.cloud.model.entity.BMeeting;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -19,5 +20,12 @@ public class MeetingProcessRefInfoDTO {
     private BMeeting meeting;
 
     private Map<String, String> cardParamMap;
+
+    private String hostUserDingUnionId;
+
+    private List<String> warnUserDingUnionIdList;
+
+    private String meetingRoomLocation;
+
 
 }

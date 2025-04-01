@@ -62,11 +62,12 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
             return checkUserResponse;
         }
 
-        List<Long> meetingRoomDeviceIds = saveMeetingRoomDTO.getMeetingRoomDeviceIds();
+        List<String> meetingRoomDeviceIds = saveMeetingRoomDTO.getMeetingRoomDeviceIds();
         List<SMeetingDeviceConfig> sMettingDeviceConfigList = null;
         if(CollectionUtils.isNotEmpty(meetingRoomDeviceIds)){
+            List<Long> meetingRoomDeviceIdsCollect = meetingRoomDeviceIds.stream().map(Long::valueOf).collect(Collectors.toList());
             // 查询设备信息，并拼接字符串，如果查不到则返回查不到
-            sMettingDeviceConfigList = meetingDeviceConfigService.listByIds(meetingRoomDeviceIds);
+            sMettingDeviceConfigList = meetingDeviceConfigService.listByIds(meetingRoomDeviceIdsCollect);
             if(CollectionUtils.isEmpty(sMettingDeviceConfigList)){
                 return CommonResponse.errorMsg("设备信息不存在");
             }

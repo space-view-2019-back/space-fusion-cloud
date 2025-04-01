@@ -105,6 +105,20 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 
+        // 检查时间
+        CommonResponse<?> checkTimeResponse = checkTime(meeting.getStartTime(), meeting.getEndTime(), meeting.getMeetingRoomId());
+        if(!checkTimeResponse.isStatus()){
+            return checkTimeResponse;
+        }
+
+        BMeetingRoom bMeetingRoom = meetingRoomService.getById(meeting.getMeetingRoomId());
+        if(Objects.isNull(bMeetingRoom)){
+            return CommonResponse.validateError("会议室不存在！");
+        }
+        if(MeetingRoomStatusEnum.FORBIDDEN.equals(bMeetingRoom.getStatus())){
+            return CommonResponse.validateError("当前会议室已被禁用！");
+        }
+
         if(StrUtil.isNotBlank(meeting.getCollaboratorUserIds())){
             CommonResponse<Object> exist = checkUserExist(meeting.getCollaboratorUserIds(), userBasicInfoVoMap, "协作人");
             if (!exist.isStatus()) return exist;
@@ -151,7 +165,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
 
         // 检查时间
-        CommonResponse<?> checkTimeResponse = checkTime(saveMeetingDTO);
+        CommonResponse<?> checkTimeResponse = checkTime(saveMeetingDTO.getStartTime(), saveMeetingDTO.getEndTime(), saveMeetingDTO.getMeetingRoomId());
         if(!checkTimeResponse.isStatus()){
             return checkTimeResponse;
         }
@@ -212,7 +226,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         bMeeting.setMeetingJoinUserIds(JacksonUtil.toJsonString(saveMeetingDTO.getMeetingJoinUserIdsList()));
 
         try {
-            saveData(saveMeetingDTO, bMeeting, bMeetingRoom, loginId,isCreate);
+            saveData(saveMeetingDTO, bMeeting, bMeetingRoom, loginId, userBasicInfoVoMap,isCreate);
         } catch (Exception e){
             log.error("保存会议异常，请联系管理员！", e);
             return CommonResponse.error("保存会议异常，请联系管理员！" + e.getMessage());
@@ -266,15 +280,15 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         if(MeetingRoomStatusEnum.FORBIDDEN.equals(bMeetingRoom.getStatus())){
             return CommonResponse.validateError("当前会议的会议室已被禁用，无法发起审批流程！");
         }
-
-        makeStartParamAndStartProcess(startMeetingProcessDTO.getProcessDTO(), loginId, bMeeting, bMeetingRoom);
+        // 从基础服务获取用户信息映射
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        makeStartParamAndStartProcess(startMeetingProcessDTO.getProcessDTO(), loginId, bMeeting, bMeetingRoom, userBasicInfoVoMap);
 
         return CommonResponse.success();
     }
 
-    private void makeStartParamAndStartProcess(SaveMeetingProcessDTO processDTO, Long loginId, BMeeting bMeeting, BMeetingRoom bMeetingRoom) {
-        // 从基础服务获取用户信息映射
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+    private void makeStartParamAndStartProcess(SaveMeetingProcessDTO processDTO, Long loginId, BMeeting bMeeting, BMeetingRoom bMeetingRoom, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
+
         // 组装卡片信息
         UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(bMeeting.getPromoterUserId());
         MeetingProcessRefInfoDTO meetingProcessRefInfoDTO = new MeetingProcessRefInfoDTO();
@@ -290,6 +304,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         cardParamMap.put("meeting_room", bMeetingRoom.getName());
         cardParamMap.put("meeting_location", bMeetingRoom.getLocation());
         meetingProcessRefInfoDTO.setCardParamMap(cardParamMap);
+
+        // 提醒
+        makeWarnUserIdDingUnionId(bMeeting, meetingProcessRefInfoDTO, userBasicInfoVoMap);
+        meetingProcessRefInfoDTO.setMeetingRoomLocation(bMeetingRoom.getLocation());
+
         // 开启流程
         startProcess(processDTO, loginId, bMeetingRoom, bMeeting, meetingProcessRefInfoDTO);
     }
@@ -319,6 +338,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 return CommonResponse.error("会议发起人不是当前登录人，无法撤销！");
             }
         }
+
+        // 查询会议室
+        BMeetingRoom bMeetingRoom = meetingRoomService.getById(bMeeting.getMeetingRoomId());
+
         // 查询流程根据refId
         BProcess process = processService.lambdaQuery().eq(BProcess::getRefId, id).one();
         if(Objects.isNull(process)){
@@ -326,14 +349,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
         // 撤销会议
         try {
-            cancelMeetingData(bMeeting, loginId, process, MeetingCancelSourceEnum.MEETING);
+            cancelMeetingDataFromMeeting(process, bMeeting, bMeetingRoom);
         } catch (Exception e) {
             log.error("撤销会议异常，请联系管理员！", e);
             return CommonResponse.error("撤销会议异常，请联系管理员！" + e.getMessage());
         }
-
-        // 撤销异步发送卡片
-        sendCancelMeetingCard(process);
 
         return CommonResponse.success();
     }
@@ -350,42 +370,53 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             log.error("会议不存在");
             throw new RuntimeException("会议不存在");
         }
-        // 撤销会议
-        cancelMeetingData(bMeeting, null, process, MeetingCancelSourceEnum.PROCESS);
 
-        // 撤销异步发送卡片
-        sendCancelMeetingCard(process);
-    }
-
-    @Transactional
-    public void cancelMeetingData(BMeeting bMeeting, Long loginId, BProcess bProcess, MeetingCancelSourceEnum source){
         bMeeting.setStatus(MeetingStatusEnum.CANCEL);
-        bMeeting.setUpdateUserId(loginId);
+        bMeeting.setUpdateUserId(null);
         bMeeting.setUpdateTime(LocalDateTime.now());
         boolean update = this.updateById(bMeeting);
         if(!update){
             throw new RuntimeException("撤销会议失败！");
         }
-        // 如果是会议界面撤销的则调撤销流程，如果是流程撤销的，因为已经在流程撤销过了，所以不需要再撤销
-        if(MeetingCancelSourceEnum.MEETING.equals(source)){
-            // 撤销流程
+
+        // 撤销异步发送卡片
+        sendCancelMeetingCard(process, bMeeting);
+    }
+
+
+    public void cancelMeetingDataFromMeeting(BProcess bProcess, BMeeting bMeeting, BMeetingRoom bMeetingRoom){
+        // 直接调取消流程
+        // 撤销流程
+        if(bMeetingRoom.getNeedApply()){
             try {
                 processService.cancel(bProcess.getId());
             } catch (Exception e) {
                 log.error("撤销会议流程异常，请联系管理员！", e);
                 throw new RuntimeException("撤销会议流程异常，请联系管理员！");
             }
-        }
+        } else {    // 不需要流程的情况
+            bMeeting.setStatus(MeetingStatusEnum.CANCEL);
+            bMeeting.setUpdateUserId(null);
+            bMeeting.setUpdateTime(LocalDateTime.now());
+            boolean update = this.updateById(bMeeting);
+            if(!update){
+                throw new RuntimeException("撤销会议失败！");
+            }
 
+            // 撤销异步发送卡片
+            sendCancelMeetingCard(bProcess, bMeeting);
+        }
     }
 
+
+
     //取消会议发送钉钉取消卡片
-    public void sendCancelMeetingCard(BProcess process){
+    public void sendCancelMeetingCard(BProcess process, BMeeting bMeeting){
         // 发送会议邀请通知
         String dingDingMeetingNotifyId = customDictService.getValue("DingDingMeetingNotifyId");
         MeetingProcessRefInfoDTO meetingProcessRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingProcessRefInfoDTO.class);
         Map<String, String> cardParamMap = meetingProcessRefInfoDTO.getCardParamMap();
-        cardParamMap.put("metting_title", "会议取消通知！");
+        cardParamMap.put("meeting_title", "会议取消通知！");
         List<Long> receiverUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
         // 转换成List<String>
         List<String> receiverUserIdList = receiverUserIdLongList.stream().map(String::valueOf).toList();
@@ -393,6 +424,14 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             dingDingUtil.sendCardMessage(cardParamMap, receiverUserIdList, dingDingMeetingNotifyId);
         });
+
+
+        // 取消日历提醒
+        String hostUserDingUnionId = meetingProcessRefInfoDTO.getHostUserDingUnionId();
+        String warnDingCalendarId = bMeeting.getWarnDingCalendarId();
+        if(StrUtil.isNotBlank(warnDingCalendarId)){
+            dingDingUtil.cancelCalendarsEvents(hostUserDingUnionId, warnDingCalendarId);
+        }
     }
 
     public void sendWarnMeetingCard(BProcess process, String title){
@@ -400,7 +439,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         String dingDingMeetingNotifyId = customDictService.getValue("DingDingMeetingNotifyId");
         MeetingProcessRefInfoDTO meetingProcessRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingProcessRefInfoDTO.class);
         Map<String, String> cardParamMap = meetingProcessRefInfoDTO.getCardParamMap();
-        cardParamMap.put("metting_title", title);
+        cardParamMap.put("meeting_title", title);
         List<Long> receiverUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
         // 转换成List<String>
         List<String> receiverUserIdList = receiverUserIdLongList.stream().map(String::valueOf).toList();
@@ -417,7 +456,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
 
     @Transactional(rollbackFor = Throwable.class)
-    public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, BMeetingRoom bMeetingRoom, Long loginId, boolean isCreate){
+    public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, BMeetingRoom bMeetingRoom, Long loginId, Map<Long, UserBasicInfoVo> userBasicInfoVoMap,boolean isCreate){
         try {
             boolean success = this.saveOrUpdate(bMeeting);
             if (!success) {
@@ -434,6 +473,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             log.error("保存会议异常，请联系管理员！", e);
             throw new RuntimeException("保存会议异常，请联系管理员！");
         }
+
         // 保存参会人
         if(isCreate){
             saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIdsList());
@@ -443,18 +483,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
             saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIdsList());
         }
-        // 保存提前通知时间
-        if(isCreate) {
-            saveMeetingWarnTime(bMeeting, saveMeetingDTO);
-        } else {
-            // 先删除再添加
-            meetingWarnTimeService.lambdaUpdate().eq(RMeetingWarnTime::getMeetingId, bMeeting.getId()).remove();
 
-            saveMeetingWarnTime(bMeeting, saveMeetingDTO);
-        }
         // 需要审批才提起审批
         if(bMeetingRoom.getNeedApply()){
-            makeStartParamAndStartProcess(saveMeetingDTO.getProcessDTO(), loginId, bMeeting, bMeetingRoom);
+            makeStartParamAndStartProcess(saveMeetingDTO.getProcessDTO(), loginId, bMeeting, bMeetingRoom, userBasicInfoVoMap);
         }
     }
 
@@ -538,10 +570,29 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
     }
 
+
+
+
+
+    private Map<Long, String> makeWarnUserIdDingUnionId(BMeeting bMeeting, MeetingProcessRefInfoDTO meetingProcessRefInfoDTO, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
+        Map<Long, String> warnUserIdDingUnionIdMap = new HashMap<>();
+        List<Long> receiverUserIdLongList = JacksonUtil.jsonToList(bMeeting.getMeetingJoinUserIds(), Long.class);
+        List<String> warnUserDingUnionIdList = receiverUserIdLongList.stream().map(id -> {
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(id);
+            if (Objects.nonNull(userBasicInfoVo)) {
+                return userBasicInfoVo.getDingUnionId();
+            }
+            return null;
+        }).filter(Objects::nonNull).collect(Collectors.toList());
+        Long hostUserId = bMeeting.getHostUserId();
+        String dingUnionHostUserId = userBasicInfoVoMap.get(hostUserId).getDingUnionId();
+        meetingProcessRefInfoDTO.setWarnUserDingUnionIdList(warnUserDingUnionIdList);
+        meetingProcessRefInfoDTO.setHostUserDingUnionId(dingUnionHostUserId);
+        return warnUserIdDingUnionIdMap;
+    }
+
     // 检查时间
-    private CommonResponse<?> checkTime(SaveMeetingDTO saveMeetingDTO){
-        LocalDateTime startTime = saveMeetingDTO.getStartTime();
-        LocalDateTime endTime = saveMeetingDTO.getEndTime();
+    private CommonResponse<?> checkTime(LocalDateTime startTime, LocalDateTime endTime, Long meetingRoomId){
 
         if(startTime.isAfter(endTime)){
             return CommonResponse.validateError("开始时间不能在结束时间之后，请联系管理员！");
@@ -586,10 +637,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
 
 
-        Long count = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, saveMeetingDTO.getMeetingRoomId())
+        Long count = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, meetingRoomId)
                 .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
-                .lt(BMeeting::getStartTime, saveMeetingDTO.getEndTime())
-                .gt(BMeeting::getEndTime, saveMeetingDTO.getStartTime())
+                .lt(BMeeting::getStartTime, endTime)
+                .gt(BMeeting::getEndTime, startTime)
                 .count();
         if(count > 0){
             return CommonResponse.validateError("当前选择时间段已被部分或者全部选完！");

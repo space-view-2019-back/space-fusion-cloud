@@ -101,7 +101,7 @@ public class SaveMeetingRoomDTO {
     /**
      * 会议室设备id列表
      */
-    private List<Long> meetingRoomDeviceIds;
+    private List<String> meetingRoomDeviceIds;
 
     public BMeetingRoom transEty() {
         BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, status, needApply, location, remark, serviceStaffUserIds);
