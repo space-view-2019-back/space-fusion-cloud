@@ -1,6 +1,7 @@
 package com.ht.cloud.model.dto.meeting;
 
 import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
@@ -28,6 +29,10 @@ import java.util.Objects;
 public class SaveMeetingDTO {
 
 
+    /**
+     * 会议id，数据更新使用
+     */
+    private Long id;
 
     /**
      * 会议主题
@@ -142,12 +147,11 @@ public class SaveMeetingDTO {
     /**
      * 参会人UserId List
      */
-    private List<Long> meetingJoinUserIds;
+    private List<Long> meetingJoinUserIdsList;
 
     /**
      * 承办部门id
      */
-    @NotNull(message = "承办部门必选")
     private Long chargeDeptId;
 
     /**
@@ -162,15 +166,29 @@ public class SaveMeetingDTO {
     private MeetingVideoDoubleStreamTypeEnum doubleStreamType;
 
     /**
-     * 会提流程信息
+     * 联调信息DTO定义
      */
-    @NotNull
-    @Valid
+    private UnionDebugMeetingRecordDTO unionDebugMeetingRecordDTO;
+
+    /**
+     *  联调信息json，由前端定义和存储
+     */
+    private String unionDebugInfo;
+
+    /**
+     * 协作人user_ids json
+     */
+    private String collaboratorUserIds;
+
+    /**
+     * 会议流程信息
+     */
     private SaveMeetingProcessDTO processDTO;
 
 
+
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType, unionDebugInfo, collaboratorUserIds);
     }
 
     // 校验参数
@@ -181,6 +199,9 @@ public class SaveMeetingDTO {
             }
             if(Objects.isNull(unionDebugType)){
                 return CommonResponse.validateError("视频会议，联调类型必选");
+            }
+            if(MeetingUnionDebugTypeEnum.isUnionDebug(unionDebugType) && StrUtil.isBlank(unionDebugInfo)){
+                return CommonResponse.validateError("联调必须有联调信息");
             }
         }
         if(whetherInSecret){

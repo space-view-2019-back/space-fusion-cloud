@@ -13,4 +13,6 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IDCustomDictService extends IService<DCustomDict> {
     String getValue(String labelName);
+
+    void setValue(String labelName, String value);
 }

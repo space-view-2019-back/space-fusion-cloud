@@ -23,6 +23,7 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 
@@ -34,6 +35,7 @@ import lombok.experimental.Accessors;
  * @author Wh
  * @since 2025-03-25
  */
+@NoArgsConstructor
 @Getter
 @Setter
 @Accessors(chain = true)
@@ -180,6 +182,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
     /**
      * 联调时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime unionDebugTime;
 
     /**
@@ -187,7 +190,18 @@ public class BMeeting extends DingCardEntity implements Serializable {
      */
     private MeetingVideoDoubleStreamTypeEnum doubleStreamType;
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingUnionDebugTypeEnum unionDebugType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType) {
+    /**
+     *  联调信息json
+     */
+    private String unionDebugInfo;
+
+    /**
+     * 协作人user_ids json
+     */
+    private String collaboratorUserIds;
+
+
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingUnionDebugTypeEnum unionDebugType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType, String unionDebugInfo, String collaboratorUserIds) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
@@ -209,6 +223,8 @@ public class BMeeting extends DingCardEntity implements Serializable {
         this.chargeDeptId = chargeDeptId;
         this.unionDebugTime = unionDebugTime;
         this.doubleStreamType = doubleStreamType;
+        this.unionDebugInfo = unionDebugInfo;
+        this.collaboratorUserIds = collaboratorUserIds;
     }
 
     @Override

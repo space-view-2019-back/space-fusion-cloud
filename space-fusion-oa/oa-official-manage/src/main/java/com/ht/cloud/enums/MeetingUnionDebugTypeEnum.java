@@ -44,5 +44,11 @@ public enum MeetingUnionDebugTypeEnum {
         return null;
     }
 
+    /**
+     * 校验是否为联调，如果枚举是两个联调，则返回true
+     */
+    public static boolean isUnionDebug(MeetingUnionDebugTypeEnum meetingUnionDebugTypeEnum) {
+        return meetingUnionDebugTypeEnum == ACADEMY_INFO_CENTER_DOCKING_DEBUGGING || meetingUnionDebugTypeEnum == SHENZHEN_ACADEMY_DOCKING_DEBUGGING;
+    }
 
 }

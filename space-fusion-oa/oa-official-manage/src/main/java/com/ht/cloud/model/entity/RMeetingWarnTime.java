@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+import com.ht.cloud.enums.MeetingWarnStatusEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import lombok.Getter;
 import lombok.Setter;
@@ -44,9 +45,9 @@ public class RMeetingWarnTime implements Serializable {
     private LocalDateTime warnTime;
 
     /**
-     * 是否已经提醒
+     * 状态
      */
-    private Boolean warnNotified;
+    private MeetingWarnStatusEnum status;
 
     /**
      * 提醒时机

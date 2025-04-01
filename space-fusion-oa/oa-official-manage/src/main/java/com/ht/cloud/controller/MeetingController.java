@@ -3,16 +3,22 @@ package com.ht.cloud.controller;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.extra.validation.ValidationUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingTypeShowEnum;
+import com.ht.cloud.enums.MeetingUnionDebugTypeEnum;
+import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRoomUseInfoExcelReadDTO;
 import com.ht.cloud.model.dto.meeting.QueryAppointDateMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
+import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
+import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.vo.meeting.MeetingDetailVo;
@@ -22,16 +28,20 @@ import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBMeetingService;
 import com.ht.cloud.service.IBProcessService;
 import com.ht.cloud.service.IBProcessTemplateService;
+import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.IRMeetingRoomDeviceService;
 import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.ht.cloud.utils.ExcelUtils;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
-import com.sf.core.utils.ExcelUtils;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.ibatis.javassist.expr.NewArray;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,7 +55,10 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -93,22 +106,47 @@ public class MeetingController {
     @Autowired
     private IBMeetingRoomService meetingRoomService;
 
+    @Autowired
+    private IDCustomDictService dictService;
+
 
     /**
-     * 添加会议
+     * 保存或更新会议草稿
+     */
+    @SatPermission(apiDesc = "保存或更新会议草稿", satellite = false)
+    @PostMapping("/saveDraft")
+    public CommonResponse<?> saveDraft(@RequestBody BMeeting meeting) {
+        // 获取当前登录用户ID
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+
+        // 保存会议草稿
+        return meetingService.saveDraft(meeting, loginId);
+    }
+
+
+    /**
+     * 保存或更新会议，并发起流程
      *
-     * @param saveMeetingDTO.processDTO 审批节点请求参数，包含节点ID和处理信息
+     * @param saveMeetingDTO
      * @return 处理结果
      */
-    @SatPermission(apiDesc = "添加会议", satellite = false)
+    @SatPermission(apiDesc = "保存或更新会议，并发起流程", satellite = false)
     @PostMapping("/saveMeeting")
     public CommonResponse<?> saveMeeting(@RequestBody @Valid SaveMeetingDTO saveMeetingDTO) {
+
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
 
         // 添加会议
         return meetingService.saveMeeting(saveMeetingDTO, loginId);
     }
+
+
+/*    @SatPermission(apiDesc = "直接发起会议流程", satellite = false)
+    @PostMapping("/startMeetingProcess")
+    public CommonResponse<?> startMeetingProcess(@RequestBody @Valid StartMeetingProcessDTO startMeetingProcessDTO) {
+        return meetingService.startMeetingProcess(startMeetingProcessDTO, SpaceFusionStpUtil.getLoginId());
+    }*/
 
     /**
      * 查询指定日期的会议列表
@@ -120,9 +158,9 @@ public class MeetingController {
     public CommonResponse<List<MeetingVo>> listAppointDateMeeting(@RequestBody @Valid QueryAppointDateMeetingDTO saveMeetingDTO) {
 
         // 查询指定日期的会议列表
-        List<BMeeting> meetingList = meetingService.lambdaQuery().select().eq(BMeeting::getId, saveMeetingDTO.getMeetingRoomId())
-                .le(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atStartOfDay())
-                .ge(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atTime(23,59,59,999))
+        List<BMeeting> meetingList = meetingService.lambdaQuery().select().eq(BMeeting::getMeetingRoomId, saveMeetingDTO.getMeetingRoomId())
+                .ge(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atStartOfDay())
+                .le(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atTime(23,59,59,999))
                 .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus()).list();
         // 转成MeetingVo
         if(CollectionUtil.isNotEmpty(meetingList)){
@@ -147,9 +185,13 @@ public class MeetingController {
         return CommonResponse.success(meetingDetailVo);
     }
 
+    /**
+     * 取消会议
+     */
     @SatPermission(apiDesc = "取消会议", satellite = false)
     @PostMapping("/cancelMeeting/{id}")
     public CommonResponse<?> cancelMeeting(@PathVariable("id") Long id) {
+
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
         // 添加会议
@@ -161,7 +203,7 @@ public class MeetingController {
      */
     @SatPermission(apiDesc = "会议管理 - 查询会议列表", satellite = false)
     @PostMapping("/listPage")
-    public CommonResponse<Page<MeetingPageVo>> listPage(QueryMeetingDTO queryDto) {
+    public CommonResponse<Page<MeetingPageVo>> listPage(@RequestBody QueryMeetingDTO queryDto) {
 
         // 检验参数
         CommonResponse<?> checkParams = queryDto.checkParams();
@@ -177,27 +219,30 @@ public class MeetingController {
         Page<MeetingPageVo> meetingPageVoPage = meetingService.listPage(queryDto);
         List<MeetingPageVo> records = meetingPageVoPage.getRecords();
         if(CollectionUtil.isNotEmpty(records)){
-            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
             records.forEach(meetingPageVo -> {
                 meetingPageVo.setMeetingType(MeetingTypeShowEnum.getType(meetingPageVo.getWhetherVideo(), meetingPageVo.getWhetherInSecret()));
-                if(Objects.nonNull(meetingPageVo.getHostUserId())){
-                    UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(meetingPageVo.getHostUserId());
-                    meetingPageVo.setHostUserName(Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null);
-                }
             });
         }
+
         return CommonResponse.success(meetingPageVoPage);
     }
 
-    /**
-     * 导入会议室使用情况,从requset读取上传的流
-     */
+   /* *//**
+     * 导入会议室使用情况
+     *//*
     @SatPermission(apiDesc = "导入会议室使用情况", satellite = false)
     @PostMapping("/importMeetingRoomUse")
     public CommonResponse<?> importMeetingRoomUse(@RequestParam("file") MultipartFile file){
+
+        CommonResponse<?> checkLockMeeting = checkLockMeeting();
+        if(!checkLockMeeting.isStatus()){
+            return checkLockMeeting;
+        }
+
         try (InputStream inputStream = file.getInputStream(); // 自动关闭流
              ExcelReader reader = ExcelUtil.getReader(inputStream)) { // 使用try-with-resources
-            List<MeetingRoomUseInfoExcelReadDTO> dataList = ExcelUtils.readerSheetData(
+            List<MeetingRoomUseInfoExcelReadDTO> dataList = null;
+                    ExcelUtils.readerSheetData(
                     reader,
                     "会议室使用情况表",  // 实际sheet名称
                     MeetingRoomUseInfoExcelReadDTO.class
@@ -228,34 +273,34 @@ public class MeetingController {
                     data.checkParamsWithRow(row);
                     // 检验用户在系统是否存在
                     if (StrUtil.isNotBlank(data.getBooker())) {
-                        if (!userNameToIdMap.containsKey(data.getBooker())) {
+                        if (!userNameToIdMap.containsKey(Long.valueOf(data.getBooker()))) {
                             throw new RuntimeException("第" + row + "行：用户" + data.getBooker() + "不存在");
                         }
                     }
                     if (StrUtil.isNotBlank(data.getExternalHost())) {
-                        if (!userNameToIdMap.containsKey(data.getExternalHost())) {
+                        if (!userNameToIdMap.containsKey(Long.valueOf(data.getExternalHost()))) {
                             throw new RuntimeException("第" + row + "行：用户" + data.getExternalHost() + "不存在");
                         }
                     }
                     if (StrUtil.isNotBlank(data.getHost())) {
-                        if (!userNameToIdMap.containsKey(data.getHost())) {
+                        if (!userNameToIdMap.containsKey(Long.valueOf(data.getHost()))) {
                             throw new RuntimeException("第" + row + "行：用户" + data.getHost() + "不存在");
                         }
                     }
                     // 校验外部参会人逗号隔开的字符串
                     if (StrUtil.isNotBlank(data.getExternalParticipants())) {
-                        String[] externalParticipants = data.getExternalParticipants().split(",");
+                        String[] externalParticipants = data.getExternalParticipants().split("、");
                         for (String externalParticipant : externalParticipants) {
-                            if (!userNameToIdMap.containsKey(externalParticipant)) {
+                            if (!userNameToIdMap.containsKey(Long.valueOf(externalParticipant))) {
                                 throw new RuntimeException("第" + row + "行：用户" + externalParticipant + "不存在");
                             }
                         }
                     }
                     // 校验参会人逗号隔开的字符串
                     if (StrUtil.isNotBlank(data.getParticipants())) {
-                        String[] participants = data.getParticipants().split(",");
+                        String[] participants = data.getParticipants().split("、");
                         for (String participant : participants) {
-                            if (!userNameToIdMap.containsKey(participant)) {
+                            if (!userNameToIdMap.containsKey(Long.valueOf(participant))) {
                                 throw new RuntimeException("第" + row + "行：用户" + participant + "不存在");
                             }
                         }
@@ -274,15 +319,89 @@ public class MeetingController {
             }
             // 会议室信息转换成会议室名字对应id的Map
             Map<String, Long> roomNameToIdMap = meetingRoomList.stream().collect(Collectors.toMap(BMeetingRoom::getName, BMeetingRoom::getId));
+            AtomicInteger rowCounter2 = new AtomicInteger(2);
+
             dataList.forEach(data -> {
+                int row2 = rowCounter2.getAndIncrement();
                 // 校验会议室名称是否存在
-                if (!roomNameToIdMap.containsKey(data.getMeetingRoom())) {
-                    throw new RuntimeException("第" + rowCounter.get() + "行：会议室" + data.getMeetingRoom() + "不存在");
+                try {
+                    if (!roomNameToIdMap.containsKey(Long.valueOf(data.getMeetingRoom()))) {
+                        throw new RuntimeException("第" + row2 + "行：会议室" + data.getMeetingRoom() + "不存在");
+                    }
+                } catch (RuntimeException e) {
+                    errors.add(e.getMessage());
                 }
             });
+            if (!errors.isEmpty()) {
+                throw new RuntimeException("发现" + errors.size() + "处错误：\n" + String.join("\n", errors));
+            }
 
-            // 调用业务处理方法
-//            meetingService.processImportData(dataList);
+            AtomicInteger rowCounter3 = new AtomicInteger(2);
+            dataList.forEach(data -> {
+                int row3 = rowCounter3.getAndIncrement();
+                // 组装数据
+                SaveMeetingDTO saveMeetingDTO = new SaveMeetingDTO();
+                String meetingDate = data.getMeetingDate();
+                String meetingTime = data.getMeetingTime();
+                // meetingTime按照-取出开始和结束时间
+                String[] meetingTimeArr = meetingTime.split("-");
+                String startTimeStr = meetingDate + " " + meetingTimeArr[0];
+                String endTimeStr = meetingDate + " " + meetingTimeArr[1];
+                saveMeetingDTO.setStartTime(LocalDateTime.parse(startTimeStr, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+                saveMeetingDTO.setEndTime(LocalDateTime.parse(endTimeStr, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+
+                saveMeetingDTO.setSubject(data.getMeetingSubject());
+                saveMeetingDTO.setMeetingRoomId(roomNameToIdMap.get(Long.valueOf(data.getMeetingRoom())));
+
+                saveMeetingDTO.setWhetherNoPaper(data.getPaperless());
+
+                saveMeetingDTO.setHostUserId(Long.valueOf(data.getHost()));
+
+                saveMeetingDTO.setMeetingJoinUserIdsList(Arrays.stream(data.getParticipants().split("、")).map(Long::valueOf).collect(Collectors.toList()));
+
+                saveMeetingDTO.setTopic(data.getTopic());
+
+
+                saveMeetingDTO.setWhetherInSecret(data.getConfidential());
+
+                saveMeetingDTO.setWhetherVideo(data.getVideoConference());
+
+                saveMeetingDTO.setWhetherReportApply(data.getApproved());
+
+                saveMeetingDTO.setWhetherDoubleStream(false);
+                saveMeetingDTO.setWhetherSuperiorLeadersVisit(false);
+                saveMeetingDTO.setUnionDebugType(MeetingUnionDebugTypeEnum.NO_RECORD);
+                saveMeetingDTO.setUnionDebugInfo(null);
+                saveMeetingDTO.setCollaboratorUserIds(JacksonUtil.toJsonString(new ArrayList<>()));
+                saveMeetingDTO.setApplyCopyUserIds(JacksonUtil.toJsonString(new ArrayList<>()));
+                saveMeetingDTO.setNotifyWay(MeetingNotifyWayEnum.DINGDING);
+                saveMeetingDTO.setWarnWays(JacksonUtil.toJsonString(Arrays.asList(MeetingWarnWayEnum.BEFORE_FIFTEEN_MIN.getType())));
+
+                // 外部参会人
+                if(StrUtil.isNotBlank(data.getExternalParticipants())){
+                    String[] externalParticipants = data.getExternalParticipants().split("、");
+                    List<Long> userIdList = new ArrayList<>();
+                    for (String externalParticipant : externalParticipants) {
+                        Long userId = userNameToIdMap.get(Long.valueOf(externalParticipant));
+                        userIdList.add(userId);
+                    }
+                }
+
+                Set<ConstraintViolation<SaveMeetingProcessDTO>> validate = ValidationUtil.validate(saveMeetingDTO.getProcessDTO());
+                if(validate.size() > 0){
+                    List<String> list = validate.stream().map(ConstraintViolation::getMessage).toList();
+                    errors.add("第" + row3 + "行：" + list);
+                } else {
+                    // 调用业务处理方法
+                    CommonResponse<?> commonResponse = meetingService.saveMeeting(saveMeetingDTO, Long.valueOf(data.getBooker()));
+                    if (!commonResponse.isStatus()) {
+                        errors.add("第" + row3 + "行：" + commonResponse.getMsg());
+                    }
+                }
+            });
+            if (!errors.isEmpty()) {
+                throw new RuntimeException("发现" + errors.size() + "处错误：\n" + String.join("\n", errors));
+            }
         } catch (IOException e) {
             log.error("文件读取失败", e);
             return CommonResponse.error("文件读取失败：" + e.getMessage());
@@ -291,6 +410,38 @@ public class MeetingController {
             return CommonResponse.error("数据处理失败：" + e.getMessage());
         }
         return CommonResponse.success();
+    }*/
+
+    /**
+     * 一键锁会
+     */
+    @SatPermission(apiDesc = "一键锁会", satellite = false)
+    @PostMapping("/lockMeeting")
+    public CommonResponse<?> lockMeeting() {
+        // 获取当前登录用户ID
+        dictService.setValue("LockMeeting","true");
+        return CommonResponse.success();
     }
+
+    /**
+     * 一键解锁会议
+     */
+    @SatPermission(apiDesc = "一键解锁会议", satellite = false)
+    @PostMapping("/unlockMeeting")
+    public CommonResponse<?> unlockMeeting() {
+        dictService.setValue("LockMeeting","false");
+        return CommonResponse.success();
+    }
+
+    /**
+     * 获取是否锁定
+     */
+    @SatPermission(apiDesc = "获取是否锁定", satellite = false)
+    @GetMapping("/getLockMeeting")
+    public CommonResponse<?> getLockMeeting() {
+        String value = dictService.getValue("LockMeeting");
+        return CommonResponse.success(value);
+    }
+
 
 }
