@@ -81,9 +81,6 @@ public class MeetingRoomUseInfoExcelReadDTO {
         if (StrUtil.isBlank(participants)) {
             throw new RuntimeException("第" + rowNumber + "行：参会人员不能为空");
         }
-        if (StrUtil.isBlank(topic)) {
-            throw new RuntimeException("第" + rowNumber + "行：会议议题不能为空");
-        }
 
         // Boolean类型校验
         if (Objects.isNull(paperless)) {
@@ -97,11 +94,6 @@ public class MeetingRoomUseInfoExcelReadDTO {
         }
         if (Objects.isNull(approved)) {
             throw new RuntimeException("第" + rowNumber + "行：是否报批必须填写（是/否）");
-        }
-
-        // 组合校验
-        if (StrUtil.isAllBlank(externalHost, externalParticipants)) {
-            throw new RuntimeException("第" + rowNumber + "行：外部主持人和外部参会人至少填写一项");
         }
     }
 

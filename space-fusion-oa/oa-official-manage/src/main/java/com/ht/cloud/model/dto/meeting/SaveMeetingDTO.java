@@ -152,7 +152,6 @@ public class SaveMeetingDTO {
     /**
      * 承办部门id
      */
-    @NotNull(message = "承办部门必选")
     private Long chargeDeptId;
 
     /**
@@ -179,8 +178,6 @@ public class SaveMeetingDTO {
     /**
      * 会议流程信息
      */
-    @NotNull(message = "会议流程信息不能为空，请联系管理员！")
-    @Valid
     private SaveMeetingProcessDTO processDTO;
 
 

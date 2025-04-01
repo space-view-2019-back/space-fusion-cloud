@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.extra.validation.ValidationUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingCancelSourceEnum;
 import com.ht.cloud.enums.MeetingRoomStatusEnum;
@@ -38,6 +39,7 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
+import jakarta.validation.ConstraintViolation;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -168,6 +170,17 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
         if(MeetingRoomStatusEnum.FORBIDDEN.equals(bMeetingRoom.getStatus())){
             return CommonResponse.validateError("当前会议室已被禁用！");
+        }
+
+        if(bMeetingRoom.getNeedApply()){
+            if(Objects.isNull(saveMeetingDTO.getProcessDTO())){
+                return CommonResponse.validateError("流程信息不能为空！");
+            }
+            Set<ConstraintViolation<SaveMeetingProcessDTO>> validate = ValidationUtil.validate(saveMeetingDTO.getProcessDTO());
+            if(validate.size() > 0){
+                List<String> list = validate.stream().map(ConstraintViolation::getMessage).toList();
+                return CommonResponse.validateError("流程信息校验失败！" + list);
+            }
         }
 
         // 判断是否为创建
@@ -439,8 +452,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
             saveMeetingWarnTime(bMeeting, saveMeetingDTO);
         }
-
-        makeStartParamAndStartProcess(saveMeetingDTO.getProcessDTO(), loginId, bMeeting, bMeetingRoom);
+        // 需要审批才提起审批
+        if(bMeetingRoom.getNeedApply()){
+            makeStartParamAndStartProcess(saveMeetingDTO.getProcessDTO(), loginId, bMeeting, bMeetingRoom);
+        }
     }
 
     /**
