@@ -227,6 +227,7 @@ public class MeetingController {
         return CommonResponse.success(meetingPageVoPage);
     }
 
+
    /* *//**
      * 导入会议室使用情况
      *//*
@@ -412,36 +413,7 @@ public class MeetingController {
         return CommonResponse.success();
     }*/
 
-    /**
-     * 一键锁会
-     */
-    @SatPermission(apiDesc = "一键锁会", satellite = false)
-    @PostMapping("/lockMeeting")
-    public CommonResponse<?> lockMeeting() {
-        // 获取当前登录用户ID
-        dictService.setValue("LockMeeting","true");
-        return CommonResponse.success();
-    }
 
-    /**
-     * 一键解锁会议
-     */
-    @SatPermission(apiDesc = "一键解锁会议", satellite = false)
-    @PostMapping("/unlockMeeting")
-    public CommonResponse<?> unlockMeeting() {
-        dictService.setValue("LockMeeting","false");
-        return CommonResponse.success();
-    }
-
-    /**
-     * 获取是否锁定
-     */
-    @SatPermission(apiDesc = "获取是否锁定", satellite = false)
-    @GetMapping("/getLockMeeting")
-    public CommonResponse<?> getLockMeeting() {
-        String value = dictService.getValue("LockMeeting");
-        return CommonResponse.success(value);
-    }
 
 
 }

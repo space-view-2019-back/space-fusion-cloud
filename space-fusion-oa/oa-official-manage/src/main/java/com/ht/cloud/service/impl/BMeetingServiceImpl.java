@@ -119,6 +119,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return CommonResponse.validateError("当前会议室已被禁用！");
         }
 
+        // 检测锁会
+        CommonResponse<?> lockMeetingOpt = getLockMeetingOpt(bMeetingRoom, loginId);
+        if(!lockMeetingOpt.isStatus()){
+            return lockMeetingOpt;
+        }
+
         if(StrUtil.isNotBlank(meeting.getCollaboratorUserIds())){
             CommonResponse<Object> exist = checkUserExist(meeting.getCollaboratorUserIds(), userBasicInfoVoMap, "协作人");
             if (!exist.isStatus()) return exist;
@@ -184,6 +190,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
         if(MeetingRoomStatusEnum.FORBIDDEN.equals(bMeetingRoom.getStatus())){
             return CommonResponse.validateError("当前会议室已被禁用！");
+        }
+
+        // 检测锁会
+        CommonResponse<?> lockMeetingOpt = getLockMeetingOpt(bMeetingRoom, loginId);
+        if(!lockMeetingOpt.isStatus()){
+            return lockMeetingOpt;
         }
 
         if(bMeetingRoom.getNeedApply()){
@@ -718,5 +730,24 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         return CommonResponse.success();
     }
 
+    /**
+     * 获取是否锁定
+     */
+    public CommonResponse<?> getLockMeetingOpt(BMeetingRoom meetingRoom, Long loginId) {
+        if(meetingRoom.getLockSign()){
+            String responsibleUserIds = meetingRoom.getResponsibleUserIds();
+            List<Long> responsibleUserIdList = JacksonUtil.jsonToList(responsibleUserIds, Long.class);
+            if(CollectionUtil.isEmpty(responsibleUserIdList)){
+                return CommonResponse.validateError("当前会议室没有审批人，无法操作!");
+            }
+            if (responsibleUserIdList.contains(loginId)) {
+                return CommonResponse.success();
+            } else {
+                return CommonResponse.error("您不是当前会议室的审批人，无法操作");
+            }
+        } else {
+            return CommonResponse.success();
+        }
+    }
 
 }
