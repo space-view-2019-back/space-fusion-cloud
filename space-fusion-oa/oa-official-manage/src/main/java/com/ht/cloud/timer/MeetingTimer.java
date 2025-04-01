@@ -37,7 +37,7 @@ public class MeetingTimer {
     @Autowired
     private IBMeetingService meetingService;
 
-    @Scheduled(cron = "0 * * * * ?") // 每分钟触发
+//    @Scheduled(cron = "0 * * * * ?") // 每分钟触发
     public void checkAndSendReminders() {
         checkAndNotify();
     }
