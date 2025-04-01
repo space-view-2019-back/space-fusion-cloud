@@ -116,12 +116,6 @@ public class MeetingController {
     @SatPermission(apiDesc = "保存或更新会议草稿", satellite = false)
     @PostMapping("/saveDraft")
     public CommonResponse<?> saveDraft(@RequestBody BMeeting meeting) {
-
-        CommonResponse<?> checkLockMeeting = checkLockMeeting();
-        if(!checkLockMeeting.isStatus()){
-            return checkLockMeeting;
-        }
-
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
 
@@ -139,10 +133,6 @@ public class MeetingController {
     @SatPermission(apiDesc = "保存或更新会议，并发起流程", satellite = false)
     @PostMapping("/saveMeeting")
     public CommonResponse<?> saveMeeting(@RequestBody @Valid SaveMeetingDTO saveMeetingDTO) {
-        CommonResponse<?> checkLockMeeting = checkLockMeeting();
-        if(!checkLockMeeting.isStatus()){
-            return checkLockMeeting;
-        }
 
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
@@ -201,10 +191,6 @@ public class MeetingController {
     @SatPermission(apiDesc = "取消会议", satellite = false)
     @PostMapping("/cancelMeeting/{id}")
     public CommonResponse<?> cancelMeeting(@PathVariable("id") Long id) {
-        CommonResponse<?> checkLockMeeting = checkLockMeeting();
-        if(!checkLockMeeting.isStatus()){
-            return checkLockMeeting;
-        }
 
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
@@ -433,13 +419,6 @@ public class MeetingController {
     @PostMapping("/lockMeeting")
     public CommonResponse<?> lockMeeting() {
         // 获取当前登录用户ID
-        Long loginId = SpaceFusionStpUtil.getLoginId();
-        String allowLockMeetingDingId = dictService.getValue("AllowLockMeetingDingId");
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-        UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(loginId);
-        if(!userBasicInfoVo.getDingId().equals(allowLockMeetingDingId)){
-            return CommonResponse.validateError("无权限！");
-        }
         dictService.setValue("LockMeeting","true");
         return CommonResponse.success();
     }
@@ -450,31 +429,18 @@ public class MeetingController {
     @SatPermission(apiDesc = "一键解锁会议", satellite = false)
     @PostMapping("/unlockMeeting")
     public CommonResponse<?> unlockMeeting() {
-        Long loginId = SpaceFusionStpUtil.getLoginId();
-        String allowLockMeetingDingId = dictService.getValue("AllowLockMeetingDingId");
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-        UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(loginId);
-        if(!userBasicInfoVo.getDingId().equals(allowLockMeetingDingId)){
-            return CommonResponse.validateError("无权限！");
-        }
         dictService.setValue("LockMeeting","false");
         return CommonResponse.success();
     }
 
-
-    private CommonResponse<?> checkLockMeeting() {
-        Long loginId = SpaceFusionStpUtil.getLoginId();
-        String lockMeeting = dictService.getValue("LockMeeting");
-        if(lockMeeting.equals("true")){
-            String allowLockMeetingDingId = dictService.getValue("AllowLockMeetingDingId");
-            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(loginId);
-            if(userBasicInfoVo.getDingId().equals(allowLockMeetingDingId)){
-                return CommonResponse.success();
-            }
-            return CommonResponse.validateError("已锁会！");
-        }
-        return CommonResponse.validateError("已锁会！");
+    /**
+     * 获取是否锁定
+     */
+    @SatPermission(apiDesc = "获取是否锁定", satellite = false)
+    @GetMapping("/getLockMeeting")
+    public CommonResponse<?> getLockMeeting() {
+        String value = dictService.getValue("LockMeeting");
+        return CommonResponse.success(value);
     }
 
 
