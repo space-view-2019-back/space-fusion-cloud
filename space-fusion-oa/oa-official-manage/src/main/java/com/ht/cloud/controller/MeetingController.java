@@ -158,9 +158,9 @@ public class MeetingController {
     public CommonResponse<List<MeetingVo>> listAppointDateMeeting(@RequestBody @Valid QueryAppointDateMeetingDTO saveMeetingDTO) {
 
         // 查询指定日期的会议列表
-        List<BMeeting> meetingList = meetingService.lambdaQuery().select().eq(BMeeting::getId, saveMeetingDTO.getMeetingRoomId())
-                .le(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atStartOfDay())
-                .ge(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atTime(23,59,59,999))
+        List<BMeeting> meetingList = meetingService.lambdaQuery().select().eq(BMeeting::getMeetingRoomId, saveMeetingDTO.getMeetingRoomId())
+                .ge(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atStartOfDay())
+                .le(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atTime(23,59,59,999))
                 .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus()).list();
         // 转成MeetingVo
         if(CollectionUtil.isNotEmpty(meetingList)){

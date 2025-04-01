@@ -184,6 +184,7 @@ public class MeetingPageVo {
 
     /**
      *  联调信息json
+     * @see com.ht.cloud.model.dto.meeting.UnionDebugMeetingRecordDTO
      */
     private String unionDebugInfo;
 

@@ -166,7 +166,7 @@ public class SaveMeetingDTO {
     private MeetingVideoDoubleStreamTypeEnum doubleStreamType;
 
     /**
-     * 联调信息DTO定义，只展示联调内容，传输数据序列化json传给unionDebugInfo
+     * 联调信息DTO定义
      */
     private UnionDebugMeetingRecordDTO unionDebugMeetingRecordDTO;
 
