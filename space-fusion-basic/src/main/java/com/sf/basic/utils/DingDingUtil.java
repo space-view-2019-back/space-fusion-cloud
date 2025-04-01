@@ -1,6 +1,11 @@
 package com.sf.basic.utils;
 
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
+import com.aliyun.dingtalkcalendar_1_0.models.CreateEventRequest;
+import com.aliyun.dingtalkcalendar_1_0.models.CreateEventResponse;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserHeaders;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserResponseBody;
 import com.aliyun.dingtalkoauth2_1_0.models.GetUserTokenRequest;
@@ -14,7 +19,6 @@ import com.dingtalk.api.response.*;
 import com.dingtalk.api.response.OapiV2UserGetResponse.UserGetResponse;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.sf.basic.constant.EnumGlobalConstant;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
@@ -28,6 +32,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 @Slf4j
@@ -40,16 +47,34 @@ public class DingDingUtil {
 
     /* 用于调用 @Autowired注入的参数 */
     public static DingDingUtil dingUtil;
+    public static String DING_DING_TOKEN = "DING_DING_TOKEN";
+    public static Cache<String, String> authTokenCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofHours(1)).build();
+
     @Autowired
     private cn.hutool.extra.spring.SpringUtil springUtil;
+
+    private static com.aliyun.dingtalkoauth2_1_0.Client authClient() throws Exception {
+        Config config = new Config();
+        config.protocol = "https";
+        config.regionId = "central";
+        return new com.aliyun.dingtalkoauth2_1_0.Client(config);
+    }
+
+    private static com.aliyun.dingtalkcontact_1_0.Client contactClient() throws Exception {
+        Config config = new Config();
+        config.protocol = "https";
+        config.regionId = "central";
+        return new com.aliyun.dingtalkcontact_1_0.Client(config);
+    }
+
+    public static void main(String[] args) throws Exception {
+
+    }
 
     @PostConstruct
     public void init() {
         dingUtil = this;
     }
-
-    public static String DING_DING_TOKEN = "DING_DING_TOKEN";
-    public static Cache<String, String> authTokenCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofHours(1)).build();
 
     /**
      * access_token的有效期为7200秒（2小时）
@@ -82,7 +107,6 @@ public class DingDingUtil {
         return rsp.getResult();
     }
 
-
     public List<OapiV2UserListResponse.ListUserResponse> getDeptUserList(Long deptId) throws ApiException {
         DingTalkClient client = new DefaultDingTalkClient("https://oapi.dingtalk.com/topapi/v2/user/list");
         OapiV2UserListRequest req = new OapiV2UserListRequest();
@@ -94,7 +118,6 @@ public class DingDingUtil {
         OapiV2UserListResponse rsp = client.execute(req, getAccessToken());
         return rsp.getResult().getList();
     }
-
 
     public UserDingInfoVo getDingUserInfo(String mobile) {
         try {
@@ -132,7 +155,6 @@ public class DingDingUtil {
         return rsp.getResult().getUserid();
     }
 
-
     public List<Long> departmentListSubLevel(Long subDeptId) throws ApiException {
         DingTalkClient client = new DefaultDingTalkClient("https://oapi.dingtalk.com/topapi/v2/department/listsubid");
         OapiV2DepartmentListsubidRequest req = new OapiV2DepartmentListsubidRequest();
@@ -141,24 +163,9 @@ public class DingDingUtil {
         return rsp.getResult().getDeptIdList();
     }
 
-
     public String getDingLoginUrl() {
         return "https://login.dingtalk.com/oauth2/challenge.htm?redirect_uri=" + SpringUtil.getBean(IDSysDictService.class)
                 .getValue(SfCoreDictGlobalConstant.DING_REDIRECT_URL) + "&response_type=code&client_id=" + APP_KEY + "&scope=openid&prompt=consent&state=";
-    }
-
-    private static com.aliyun.dingtalkoauth2_1_0.Client authClient() throws Exception {
-        Config config = new Config();
-        config.protocol = "https";
-        config.regionId = "central";
-        return new com.aliyun.dingtalkoauth2_1_0.Client(config);
-    }
-
-    private static com.aliyun.dingtalkcontact_1_0.Client contactClient() throws Exception {
-        Config config = new Config();
-        config.protocol = "https";
-        config.regionId = "central";
-        return new com.aliyun.dingtalkcontact_1_0.Client(config);
     }
 
     public GetUserResponseBody getUserInfo(String authCode) throws Exception {
@@ -180,7 +187,6 @@ public class DingDingUtil {
         return contactClient.getUserWithOptions("me", getUserHeaders, new RuntimeOptions()).getBody();
     }
 
-
     /**
      * 返回钉钉ID
      *
@@ -196,9 +202,11 @@ public class DingDingUtil {
             OapiV2UserGetuserinfoResponse rsp = client.execute(req, dingDingUtil.getAccessToken());
             return rsp.getResult().getUserid();
         } catch (Exception e) {
-            log.info("sns 认证失败 {}", authCode);
+            log.error("sns 认证失败 {}", authCode);
         }
         return null;
     }
+
+
 
 }
