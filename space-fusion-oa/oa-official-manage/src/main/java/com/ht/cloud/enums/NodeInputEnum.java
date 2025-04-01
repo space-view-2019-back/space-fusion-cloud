@@ -51,7 +51,7 @@ public enum NodeInputEnum {
      * 5 - 自定义关联审批通知
      * 当前节点审批人来源于数据关联，并审批通过时的标准，是否需要必填相关信息，该流程会发送卡片通知
      */
-    CUSTOM_JOIN_APPLY_NOTIFY(5),
+    CUSTOM_JOIN_APPLY_NOTIFY(6),
 
     ;
 
