@@ -200,6 +200,11 @@ public class BMeeting extends DingCardEntity implements Serializable {
      */
     private String collaboratorUserIds;
 
+    /**
+     * 提醒钉钉日历id
+     */
+    private String warnDingCalendarId;
+
 
     public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingUnionDebugTypeEnum unionDebugType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType, String unionDebugInfo, String collaboratorUserIds) {
         this.subject = subject;

@@ -5,6 +5,7 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
@@ -12,11 +13,13 @@ import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
 import com.ht.cloud.model.dto.ding.DingPullCardUserDTO;
 import com.ht.cloud.model.dto.meeting.MeetingProcessRefInfoDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
+import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.entity.DingCardEntity;
 import com.ht.cloud.model.entity.RProcessNode;
 import com.ht.cloud.dao.mapper.RProcessNodeMapper;
+import com.ht.cloud.service.IBMeetingService;
 import com.ht.cloud.service.IBProcessService;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IDCustomDictService;
@@ -70,6 +73,9 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
 
     @Autowired
     private DingDingUtil dingDingUtil;
+
+    @Autowired
+    private IBMeetingService meetingService;
 
     /**
      * 更新流程状态并发送通知卡片
@@ -160,6 +166,22 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                             dingDingUtil.sendCardMessage(cardParamMap, copyUserIdList, dingDingMeetingNotifyId);
                         });
+                    }
+                }
+                // 添加日历提醒
+                BMeeting meeting = meetingProcessRefInfoDTO.getMeeting();
+                List<Integer> warnWayList = JacksonUtil.jsonToList(meeting.getWarnWays(), Integer.class);
+                if(CollectionUtil.isNotEmpty(warnWayList)){
+                    List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> {
+                        MeetingWarnWayEnum meetingWarnWayEnum = MeetingWarnWayEnum.getEnum(warnWay);
+                        Integer min = meetingWarnWayEnum.getValue().intValue();
+                        return min;
+                    }).collect(Collectors.toList());
+                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingProcessRefInfoDTO.getHostUserDingUnionId(), meetingProcessRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meeting.getStartTime(), meeting.getEndTime(), meeting.getSubject() + "会议提醒", meeting.getSubject() + "会议提醒", meetingProcessRefInfoDTO.getMeetingRoomLocation());
+                    if(StrUtil.isNotBlank(addCalendarsEventsId)){
+                        BMeeting bMeetingOld = meetingService.getById(meeting.getId());
+                        bMeetingOld.setWarnDingCalendarId(addCalendarsEventsId);
+                        meetingService.updateById(bMeetingOld);
                     }
                 }
             }

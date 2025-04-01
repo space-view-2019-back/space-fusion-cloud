@@ -105,7 +105,6 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
             // 取消会议状态
             meetingService.cancelMeetingFromProcess(process);
             // 如果是会议则发送会议钉钉通知
-
         }
     }
 }
