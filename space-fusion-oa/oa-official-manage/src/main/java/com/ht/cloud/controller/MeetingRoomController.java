@@ -128,7 +128,13 @@ public class MeetingRoomController {
             Map<Long, List<MeetingVo>> roomIdMeetingListMap = new HashMap<>();
             if (CollectionUtil.isNotEmpty(meetingList)) {
                 roomIdMeetingListMap.putAll(meetingList.stream().map(bMeeting -> {
-                    MeetingVo meetingVo = new MeetingVo(bMeeting.getId(), bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getPromoterUserId(), bMeeting.getMeetingRoomId());
+                    MeetingVo meetingVo = new MeetingVo()
+                            .setId(bMeeting.getId())
+                            .setStartTime(bMeeting.getStartTime())
+                            .setEndTime(bMeeting.getEndTime())
+                            .setPromoterUserId(bMeeting.getPromoterUserId())
+                            .setMeetingRoomId(bMeeting.getMeetingRoomId())
+                            .setCollaboratorUserIds(bMeeting.getCollaboratorUserIds());
                     return meetingVo;
                 }).collect(Collectors.groupingBy(MeetingVo::getMeetingRoomId)));
             }

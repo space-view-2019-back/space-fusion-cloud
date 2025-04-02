@@ -213,11 +213,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             if(Objects.isNull(saveMeetingDTO.getProcessDTO())){
                 return CommonResponse.validateError("流程信息不能为空！");
             }
-            Set<ConstraintViolation<SaveMeetingProcessDTO>> validate = ValidationUtil.validate(saveMeetingDTO.getProcessDTO());
-            if(validate.size() > 0){
-                List<String> list = validate.stream().map(ConstraintViolation::getMessage).toList();
-                return CommonResponse.validateError("流程信息校验失败！" + list);
-            }
+            EntityValidateUtil.valid(saveMeetingDTO.getProcessDTO());
         }
 
         // 判断是否为创建

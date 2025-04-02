@@ -174,7 +174,12 @@ public class MeetingController {
         // 转成MeetingVo
         if(CollectionUtil.isNotEmpty(meetingList)){
             List<MeetingVo> meetingVoList = meetingList.stream().map(bMeeting -> {
-                MeetingVo meetingVo = new MeetingVo(bMeeting.getId(), bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getPromoterUserId(), bMeeting.getMeetingRoomId());
+                MeetingVo meetingVo = new MeetingVo()
+                        .setId(bMeeting.getId())
+                        .setStartTime(bMeeting.getStartTime())
+                        .setEndTime(bMeeting.getEndTime())
+                        .setPromoterUserId(bMeeting.getPromoterUserId())
+                        .setMeetingRoomId(bMeeting.getMeetingRoomId());
                 return meetingVo;
             }).sorted(Comparator.comparing(MeetingVo::getStartTime)).collect(Collectors.toList());
             return CommonResponse.success(meetingVoList);

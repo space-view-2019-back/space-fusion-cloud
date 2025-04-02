@@ -25,9 +25,11 @@ import java.time.LocalDateTime;
  * @author Wh
  * @since 2025-03-25
  */
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Accessors(chain = true)
 public class MeetingVo implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -59,6 +61,11 @@ public class MeetingVo implements Serializable {
      * 会议室id
      */
     private Long meetingRoomId;
+
+    /**
+     * 协作人user_ids json
+     */
+    private String collaboratorUserIds;
 
 
 }
