@@ -87,11 +87,6 @@ public class BMeeting extends DingCardEntity implements Serializable {
     private Boolean whetherVideo;
 
     /**
-     * 是否视频会议
-     */
-    private Boolean whetherNoPaper;
-
-    /**
      * 是否涉密会议
      */
     @NotNull(message = "是否涉密会议必选")
@@ -206,7 +201,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
     private String warnDingCalendarId;
 
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherNoPaper, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingUnionDebugTypeEnum unionDebugType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType, String unionDebugInfo, String collaboratorUserIds) {
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingUnionDebugTypeEnum unionDebugType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType, String unionDebugInfo, String collaboratorUserIds) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
@@ -214,7 +209,6 @@ public class BMeeting extends DingCardEntity implements Serializable {
         this.warnWays = warnWays;
         this.notifyWay = notifyWay;
         this.whetherVideo = whetherVideo;
-        this.whetherNoPaper = whetherNoPaper;
         this.whetherInSecret = whetherInSecret;
         this.startTime = startTime;
         this.endTime = endTime;

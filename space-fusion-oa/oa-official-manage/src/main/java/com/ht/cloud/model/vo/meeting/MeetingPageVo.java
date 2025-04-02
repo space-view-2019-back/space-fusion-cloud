@@ -75,10 +75,6 @@ public class MeetingPageVo {
      */
     private Boolean whetherVideo;
 
-    /**
-     * 是否视频会议
-     */
-    private Boolean whetherNoPaper;
 
     /**
      * 是否涉密会议

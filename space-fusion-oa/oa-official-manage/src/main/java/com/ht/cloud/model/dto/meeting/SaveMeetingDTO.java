@@ -80,11 +80,6 @@ public class SaveMeetingDTO {
     @NotNull(message = "是否内网视频会议必选")
     private Boolean whetherVideo;
 
-    /**
-     * 是否无纸化会议
-     */
-    @NotNull(message = "是否无纸化会议必选")
-    private Boolean whetherNoPaper;
 
     /**
      * 是否涉密会议
@@ -192,7 +187,7 @@ public class SaveMeetingDTO {
 
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherNoPaper, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType, unionDebugInfo, collaboratorUserIds);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType, unionDebugInfo, collaboratorUserIds);
     }
 
     // 校验参数
