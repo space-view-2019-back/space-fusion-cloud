@@ -119,14 +119,7 @@ public class MeetingRoomController {
         if (CollectionUtil.isNotEmpty(records)) {
 
             List<Long> resultRoomIds = records.stream().map(MeetingRoomVo::getId).collect(Collectors.toList());
-            /**
-             * le(BMeeting::getStartTime, endOfDay)：会议的开始时间在目标日期结束时间之前
-             * ge(BMeeting::getEndTime, startOfDay)：会议的结束时间在目标日期开始时间之后
-             * 这两个条件组合可覆盖以下三种跨天场景：
-             * 会议从前一天开始到当天结束（跨1天）
-             * 会议从当天开始到后一天结束（跨1天）
-             * 会议时间完全包含目标日期（跨多天)
-             */
+
             List<BMeeting> meetingList = meetingService.lambdaQuery().select().in(BMeeting::getMeetingRoomId, resultRoomIds)
                     .ge(BMeeting::getStartTime, LocalDate.now().atStartOfDay())
                     .le(BMeeting::getStartTime, LocalDate.now().atTime(23,59,59,999))

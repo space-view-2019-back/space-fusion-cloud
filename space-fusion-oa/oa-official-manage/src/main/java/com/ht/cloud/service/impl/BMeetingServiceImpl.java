@@ -98,7 +98,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     private IRMeetingWarnTimeService meetingWarnTimeService;
 
     @Override
-    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public CommonResponse<?> saveDraft(BMeeting meeting, Long loginId) {
 
         // 判断是否为创建
@@ -412,10 +411,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 throw new RuntimeException("撤销会议流程异常，请联系管理员！");
             }
         } else {    // 不需要流程的情况
-            // 需要重新组装卡片数据
-            MeetingRefInfoDTO meetingRefInfoDTO = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
-
-            cancelCalendar(bMeeting, meetingRefInfoDTO);
 
             bMeeting.setStatus(MeetingStatusEnum.CANCEL);
             bMeeting.setUpdateUserId(null);
@@ -423,9 +418,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             boolean update = this.updateById(bMeeting);
             if(!update){
                 throw new RuntimeException("撤销会议失败！");
-        }
+            }
 
+            // 需要重新组装卡片数据
+            MeetingRefInfoDTO meetingRefInfoDTO = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
 
+            cancelCalendar(bMeeting, meetingRefInfoDTO);
         }
     }
 
