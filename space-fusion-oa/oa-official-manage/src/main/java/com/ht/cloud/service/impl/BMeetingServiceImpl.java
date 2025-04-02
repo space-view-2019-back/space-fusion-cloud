@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
@@ -305,7 +306,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 组装卡片信息
         UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(bMeeting.getPromoterUserId());
         MeetingRefInfoDTO meetingProcessRefInfoDTO = new MeetingRefInfoDTO();
-        meetingProcessRefInfoDTO.setMeeting(bMeeting);
+        BeanUtil.copyProperties(bMeeting, meetingProcessRefInfoDTO);
         Map<String,String> cardParamMap =new HashMap<>();
         cardParamMap.put("meeting_title", "["+(Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null)+"]");
         cardParamMap.put("meeting_theme", bMeeting.getSubject());
@@ -456,7 +457,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         MeetingRefInfoDTO meetingProcessRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
         Map<String, String> cardParamMap = meetingProcessRefInfoDTO.getCardParamMap();
         cardParamMap.put("meeting_title", title);
-        List<Long> receiverUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
+        List<Long> receiverUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeetingJoinUserIds(), Long.class);
         // 转换成List<String>
         List<String> receiverUserIdList = receiverUserIdLongList.stream().map(String::valueOf).toList();
         // 异步发送通知
@@ -827,7 +828,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         // 发送给抄送人
         if(CollectionUtil.isNotEmpty(meetingRefInfoDTO.getApplyCopyUserDingIds())){
-            String titleCopy = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? mettingTitle + "发起了会议【"+ meetingRefInfoDTO.getMeeting().getSubject() +"】并抄送给你，点击查看会议信息" : "会议取消通知！";
+            String titleCopy = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? mettingTitle + "发起了会议【"+ meetingRefInfoDTO.getSubject() +"】并抄送给你，点击查看会议信息" : "会议取消通知！";
             cardParamMap.put("meeting_title", titleCopy);
             // 异步发送通知
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {

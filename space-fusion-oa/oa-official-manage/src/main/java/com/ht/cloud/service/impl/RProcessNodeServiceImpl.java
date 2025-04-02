@@ -147,17 +147,16 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 // 发送卡片消息
                 meetingService.sendCardMsg(meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
                 // 添加日历提醒
-                BMeeting meeting = meetingRefInfoDTO.getMeeting();
-                List<Integer> warnWayList = JacksonUtil.jsonToList(meeting.getWarnWays(), Integer.class);
+                List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
                 if(CollectionUtil.isNotEmpty(warnWayList)){
                     List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> {
                         MeetingWarnWayEnum meetingWarnWayEnum = MeetingWarnWayEnum.getEnum(warnWay);
                         Integer min = meetingWarnWayEnum.getValue().intValue();
                         return min;
                     }).collect(Collectors.toList());
-                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingRefInfoDTO.getHostUserDingUnionId(), meetingRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meeting.getStartTime(), meeting.getEndTime(), meeting.getSubject() + "会议提醒", meeting.getSubject() + "会议提醒", meetingRefInfoDTO.getMeetingRoomLocation());
+                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingRefInfoDTO.getHostUserDingUnionId(), meetingRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getMeetingRoomLocation());
                     if(StrUtil.isNotBlank(addCalendarsEventsId)){
-                        BMeeting bMeetingOld = meetingService.getById(meeting.getId());
+                        BMeeting bMeetingOld = meetingService.getById(meetingRefInfoDTO.getId());
                         bMeetingOld.setWarnDingCalendarId(addCalendarsEventsId);
                         meetingService.updateById(bMeetingOld);
                     }

@@ -12,12 +12,7 @@ import java.util.Map;
  */
 @Data
 @NoArgsConstructor
-public class MeetingRefInfoDTO {
-
-    /**
-     * 会议信息
-     */
-    private BMeeting meeting;
+public class MeetingRefInfoDTO extends BMeeting {
 
 
     // 日历
