@@ -243,7 +243,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             saveData(saveMeetingDTO, bMeeting, bMeetingRoom, loginId, userBasicInfoVoMap,isCreate);
         } catch (Exception e){
             log.error("保存会议异常，请联系管理员！", e);
-            return CommonResponse.error("保存会议异常，请联系管理员！" + e.getMessage());
+            throw new RuntimeException("保存会议异常，请联系管理员！", e);
         }
 
         return CommonResponse.success();

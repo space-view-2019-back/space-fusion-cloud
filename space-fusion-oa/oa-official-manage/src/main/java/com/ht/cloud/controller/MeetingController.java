@@ -61,6 +61,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -167,7 +168,7 @@ public class MeetingController {
             List<MeetingVo> meetingVoList = meetingList.stream().map(bMeeting -> {
                 MeetingVo meetingVo = new MeetingVo(bMeeting.getId(), bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getPromoterUserId(), bMeeting.getMeetingRoomId());
                 return meetingVo;
-            }).collect(Collectors.toList());
+            }).sorted(Comparator.comparing(MeetingVo::getStartTime)).collect(Collectors.toList());
             return CommonResponse.success(meetingVoList);
         }
         return CommonResponse.success(Collections.emptyList());

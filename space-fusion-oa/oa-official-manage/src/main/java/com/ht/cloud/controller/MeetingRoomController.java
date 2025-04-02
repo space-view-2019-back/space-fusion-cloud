@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -150,14 +151,20 @@ public class MeetingRoomController {
 
             // 处理 具体会议 和 名字
             records.forEach(meetingRoomVo -> {
+                List<MeetingVo> meetingVoList = roomIdMeetingListMap.getOrDefault(meetingRoomVo.getId(), new ArrayList<>());
+                if(CollectionUtil.isNotEmpty(meetingVoList)){
+                    // 按照开始时间增序
+                    meetingVoList = meetingVoList.stream().sorted(Comparator.comparing(MeetingVo::getStartTime)).collect(Collectors.toList());
+                }
                 // 会议室对应会议数据
-                meetingRoomVo.setMeetingVoList(roomIdMeetingListMap.get(meetingRoomVo.getId()));
+                meetingRoomVo.setMeetingVoList(meetingVoList);
 
                 // 设备名称List
                 meetingRoomVo.setMeetingRoomDeviceIds(JacksonUtil.toJsonString(rmeetingRoomDeviceListMap.getOrDefault(meetingRoomVo.getId(), new ArrayList<>()).stream().map(RMeetingRoomDevice::getDeviceId)
                         .filter(Objects::nonNull).collect(Collectors.toList())));
 
             });
+
         }
         return CommonResponse.success(meetingRoomVoPage);
     }
