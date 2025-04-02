@@ -492,6 +492,8 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingProcessRefInfoDTONoNeed.getHostUserDingUnionId(), meetingProcessRefInfoDTONoNeed.getWarnUserDingUnionIdList(), meetingWarnTimeList, bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getSubject() + "会议提醒", bMeeting.getSubject() + "会议提醒", bMeetingRoom.getLocation());
                 if(StrUtil.isNotBlank(addCalendarsEventsId)){
                     bMeeting.setWarnDingCalendarId(addCalendarsEventsId);
+                } else {
+                    throw new InvalidParamException("会议："+ bMeeting.getSubject() + "添加日历失败！");
                 }
             }
         }

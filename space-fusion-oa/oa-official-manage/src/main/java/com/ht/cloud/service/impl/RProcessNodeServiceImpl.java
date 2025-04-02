@@ -155,10 +155,12 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                         return min;
                     }).collect(Collectors.toList());
                     String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingRefInfoDTO.getHostUserDingUnionId(), meetingRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getMeetingRoomLocation());
+                    BMeeting bMeetingOld = meetingService.getById(meetingRefInfoDTO.getId());
                     if(StrUtil.isNotBlank(addCalendarsEventsId)){
-                        BMeeting bMeetingOld = meetingService.getById(meetingRefInfoDTO.getId());
                         bMeetingOld.setWarnDingCalendarId(addCalendarsEventsId);
                         meetingService.updateById(bMeetingOld);
+                    } else {
+                        throw new InvalidParamException("会议："+ bMeetingOld.getSubject() + "添加日历失败！");
                     }
                 }
             }
