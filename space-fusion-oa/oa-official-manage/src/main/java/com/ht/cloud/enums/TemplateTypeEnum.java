@@ -3,6 +3,7 @@ package com.ht.cloud.enums;
 import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BOfficialRelease;
 import com.ht.cloud.model.entity.BOfficialReview;
 import lombok.AllArgsConstructor;
@@ -25,10 +26,10 @@ public enum TemplateTypeEnum {
     CIRCULATION(1, BOfficialReview.class),
 
     /**
-     * 2 - 会议审批（需要调整）
+     * 2 - 会议审批
      * 表示模板类型为会议审批模板。
      */
-    MEETING(2, BOfficialReview.class),
+    MEETING(2, BMeeting.class),
     ;
 
     @EnumValue

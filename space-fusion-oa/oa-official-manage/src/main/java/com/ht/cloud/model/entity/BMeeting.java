@@ -228,13 +228,10 @@ public class BMeeting extends DingCardEntity implements Serializable {
 
     @Override
     public void putCardParams(Map<String, CustomCardDataDTO> customCardDataMaps) {
-        SpaceFusionBasicFeignService spaceFusionBasicFeignService = SpringUtil.getBean("spaceFusionBasicFeignService");
+        SpaceFusionBasicFeignService spaceFusionBasicFeignService = SpringUtil.getBean(SpaceFusionBasicFeignService.class);
         CommonResponse<Map<Long, UserBasicInfoVo>> useredBasicMap = spaceFusionBasicFeignService.userBasicMap();
-
-        IBMeetingRoomService meetingRoomService = SpringUtil.getBean("meetingRoomService");
-
+        IBMeetingRoomService meetingRoomService = SpringUtil.getBean(IBMeetingRoomService.class);
         BMeetingRoom bMeetingRoom = meetingRoomService.getById(meetingRoomId);
-
         UserBasicInfoVo userBasicInfoVo = useredBasicMap.getInfo().get(promoterUserId);
         String promoterUserName = Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
         customCardDataMaps.get("subject").setValue(subject);

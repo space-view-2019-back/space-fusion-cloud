@@ -13,6 +13,7 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.StrUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -86,9 +87,9 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
                         processNodeVo.getHandleInfos().add(userBasicInfoVoMap.get(userId));
                     });
                 }
-                case CC_USER,CUSTOM_JOIN_APPLY -> {
+                default-> {
                     // 自定义用户关联
-                    if(valid && processNodeVo.isRequired()){
+                    if(valid && processNodeVo.isRequired() && StrUtil.isNotBlank(processNodeVo.getApplyKey())){
                         List<Long> users =  userMaps.get(processNodeVo.getApplyKey());
                         if(CollectionUtil.isEmpty(users)){
                             throw  new InvalidParamException("流程节点传参错误！！"+processNodeVo.getNodeName());
@@ -130,7 +131,7 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
         initTemplate(processNodeVoConfig, loginId,Boolean.TRUE,userMaps);
         // 将待验证的节点转换为Map形式，方便查找
         Map<Long, ProcessNodeVo> processNodeVoMap = processNodeVos.stream().collect(Collectors.toMap(ProcessNodeVo::getId, Function.identity()));
-        processNodeVoConfig.forEach(nodeCfg -> {
+        processNodeVoConfig.stream().filter(item->item.getNodeType().isInput()).forEach(nodeCfg -> {
             ProcessNodeVo processNodeVo = processNodeVoMap.get(nodeCfg.getId());
             if (ObjectUtil.isNull(nodeCfg)) {
                 throw new InvalidParamException(processNodeVo.getNodeName() + "节点配置异常");

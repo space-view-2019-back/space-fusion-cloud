@@ -265,6 +265,9 @@ public class UserController {
         /*路由缓存*/
         // Object routersObj = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_RESOURCE_CODE, SfStpUtil.getLoginId()),"0");
         Object routersObj = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_RESOURCE_CODE, SpaceFusionStpUtil.getLoginId()), systemDTO.getSystemId().toString());
+        if(ObjectUtil.isNull(routersObj)){
+            return  CommonResponse.success(new ArrayList<>());
+        }
         return CommonResponse.success(JacksonUtil.jsonToList(routersObj.toString(), ResourceVo.class));
     }
 
