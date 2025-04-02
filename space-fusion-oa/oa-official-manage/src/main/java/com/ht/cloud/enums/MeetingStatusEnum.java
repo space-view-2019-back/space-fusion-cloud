@@ -19,10 +19,16 @@ public enum MeetingStatusEnum {
 
 
     /**
-     * 0 - 正常
-     * 正常
+     * 1 - 审批中
+     * 审批中
      */
-    NORMAL(1, "正常", "审批中"),
+    PROCESSING(1, "审批中", "审批中"),
+
+    /**
+     * 20 - 审批完成
+     * 审批完成
+     */
+    PROCESS_COMPLETED(20, "审批完成", "审批完成"),
 
     /**
      * 30 - 已拒绝

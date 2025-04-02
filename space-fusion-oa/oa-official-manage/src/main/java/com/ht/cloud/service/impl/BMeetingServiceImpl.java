@@ -235,7 +235,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         // 组装必要的会议信息
         BMeeting bMeeting = saveMeetingDTO.transEty();
-        bMeeting.setStatus(MeetingStatusEnum.NORMAL);
+
+        MeetingStatusEnum status = bMeetingRoom.getNeedApply() ?
+                MeetingStatusEnum.PROCESSING : MeetingStatusEnum.PROCESS_COMPLETED;
+
+        bMeeting.setStatus(status);
         if(isCreate) {
             bMeeting.setCreateUserId(loginId);
             bMeeting.setCreateTime(LocalDateTime.now());
@@ -482,30 +486,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
 
     public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, BMeetingRoom bMeetingRoom, Long loginId, Map<Long, UserBasicInfoVo> userBasicInfoVoMap,boolean isCreate){
-
-        // 不需要流程的话，不需要会议id
-        if(!bMeetingRoom.getNeedApply()){
-            MeetingRefInfoDTO meetingProcessRefInfoDTONoNeed = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
-            // 发送卡片消息
-            sendCardMsg(meetingProcessRefInfoDTONoNeed, MeetingSendCardTypeEnum.INVITE);
-
-            // 不需要发起流程，得添加日历
-            List<Integer> warnWayList = JacksonUtil.jsonToList(bMeeting.getWarnWays(), Integer.class);
-            if(CollectionUtil.isNotEmpty(warnWayList)){
-                List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> {
-                    MeetingWarnWayEnum meetingWarnWayEnum = MeetingWarnWayEnum.getEnum(warnWay);
-                    Integer min = meetingWarnWayEnum.getValue().intValue();
-                    return min;
-                }).collect(Collectors.toList());
-                String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingProcessRefInfoDTONoNeed.getHostUserDingUnionId(), meetingProcessRefInfoDTONoNeed.getWarnUserDingUnionIdList(), meetingWarnTimeList, bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getSubject() + "会议提醒", bMeeting.getSubject() + "会议提醒", bMeetingRoom.getLocation());
-                if(StrUtil.isNotBlank(addCalendarsEventsId)){
-                    bMeeting.setWarnDingCalendarId(addCalendarsEventsId);
-                } else {
-                    throw new InvalidParamException("会议："+ bMeeting.getSubject() + "添加日历失败！");
-                }
-            }
-        }
-
         try {
             boolean success = this.saveOrUpdate(bMeeting);
             if (!success) {
@@ -537,6 +517,32 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIdsList());
         }
 
+        // 不需要流程的话，不需要会议id
+        if(!bMeetingRoom.getNeedApply()){
+            MeetingRefInfoDTO meetingProcessRefInfoDTONoNeed = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
+            // 发送卡片消息
+            sendCardMsg(meetingProcessRefInfoDTONoNeed, MeetingSendCardTypeEnum.INVITE);
+
+            // 不需要发起流程，得添加日历
+            List<Integer> warnWayList = JacksonUtil.jsonToList(bMeeting.getWarnWays(), Integer.class);
+            if(CollectionUtil.isNotEmpty(warnWayList)){
+                List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> {
+                    MeetingWarnWayEnum meetingWarnWayEnum = MeetingWarnWayEnum.getEnum(warnWay);
+                    Integer min = meetingWarnWayEnum.getValue().intValue();
+                    return min;
+                }).collect(Collectors.toList());
+                String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingProcessRefInfoDTONoNeed.getHostUserDingUnionId(), meetingProcessRefInfoDTONoNeed.getWarnUserDingUnionIdList(), meetingWarnTimeList, bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getSubject() + "会议提醒", bMeeting.getSubject() + "会议提醒", bMeetingRoom.getLocation());
+                if(StrUtil.isNotBlank(addCalendarsEventsId)){
+                    bMeeting.setWarnDingCalendarId(addCalendarsEventsId);
+                    boolean update = this.updateById(bMeeting);
+                    if(!update){
+                        throw new InvalidParamException("会议："+ bMeeting.getSubject() + "添加日历失败！日历事件id："+ addCalendarsEventsId);
+                    }
+                } else {
+                    throw new InvalidParamException("会议："+ bMeeting.getSubject() + "添加日历失败！");
+                }
+            }
+        }
 
     }
 
@@ -711,6 +717,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         if(Objects.isNull(meetingId)){
             Long count = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, meetingRoomId)
                     .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT.getStatus())
                     .lt(BMeeting::getStartTime, endTime)
                     .gt(BMeeting::getEndTime, startTime)
                     .count();
@@ -720,6 +727,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         } else {
             Long count = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, meetingRoomId)
                     .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT.getStatus())
                     .lt(BMeeting::getStartTime, endTime)
                     .gt(BMeeting::getEndTime, startTime)
                     .ne(BMeeting::getId, meetingId)    // 更新的时候去掉自己

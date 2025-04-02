@@ -169,7 +169,8 @@ public class MeetingController {
         List<BMeeting> meetingList = meetingService.lambdaQuery().select().eq(BMeeting::getMeetingRoomId, saveMeetingDTO.getMeetingRoomId())
                 .ge(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atStartOfDay())
                 .le(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atTime(23,59,59,999))
-                .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus()).list();
+                .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
+                .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT.getStatus()).list();
         // 转成MeetingVo
         if(CollectionUtil.isNotEmpty(meetingList)){
             List<MeetingVo> meetingVoList = meetingList.stream().map(bMeeting -> {
@@ -185,8 +186,8 @@ public class MeetingController {
      * 查询详情
      */
     @SatPermission(apiDesc = "查询详情", satellite = false)
-    @GetMapping("/detail/{id}")
-    public CommonResponse<MeetingDetailVo> detail(@PathVariable("id") Long id) {
+    @PostMapping("/detail")
+    public CommonResponse<MeetingDetailVo> detail(@RequestParam Long id) {
         BMeeting bMeeting = meetingService.getById(id);
         MeetingDetailVo meetingDetailVo = new MeetingDetailVo();
         meetingDetailVo.setBMeeting(bMeeting);

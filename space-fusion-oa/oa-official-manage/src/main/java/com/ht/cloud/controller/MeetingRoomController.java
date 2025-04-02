@@ -123,7 +123,8 @@ public class MeetingRoomController {
             List<BMeeting> meetingList = meetingService.lambdaQuery().select().in(BMeeting::getMeetingRoomId, resultRoomIds)
                     .ge(BMeeting::getStartTime, LocalDate.now().atStartOfDay())
                     .le(BMeeting::getStartTime, LocalDate.now().atTime(23,59,59,999))
-                    .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus()).list();
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT.getStatus()).list();
             Map<Long, List<MeetingVo>> roomIdMeetingListMap = new HashMap<>();
             if (CollectionUtil.isNotEmpty(meetingList)) {
                 roomIdMeetingListMap.putAll(meetingList.stream().map(bMeeting -> {
