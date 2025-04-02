@@ -17,6 +17,8 @@ import com.ht.cloud.service.IRProcessNodeService;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -89,6 +91,7 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public void cancel(Long dataId) {
         boolean update = this.lambdaUpdate()
                 .eq(BProcess::getId, dataId)
