@@ -81,7 +81,6 @@ public class ProcessNodeVo {
     /**
      * 用户审批来源
      */
-    @JsonIgnore
     private String applyKey;
 
     /**

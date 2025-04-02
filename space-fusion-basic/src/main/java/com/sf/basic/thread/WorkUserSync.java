@@ -84,6 +84,7 @@ public class WorkUserSync extends Thread {
             userResponseList.forEach(userInfo -> {
                 SUser addUser = new SUser(userInfo.getName(), userInfo.getAvatar(), userInfo.getMobile(), userInfo.getTitle(),
                         userInfo.getUserid(), deptId);
+                addUser.setDingUnionId(userInfo.getUnionid());
                 addUser.setId(userDingMap.get(addUser.getDingId()));
                 if (ObjectUtil.isNull(addUser.getId())) {
                     userDingMap.put(userInfo.getUserid(), null);

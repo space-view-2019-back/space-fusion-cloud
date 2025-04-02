@@ -76,7 +76,8 @@
             mobile = #{item.mobile},
             dept_id = #{item.deptId},
             avatar = #{item.avatar},
-            position = #{item.position}
+            position = #{item.position},
+            ding_union_id = #{item.dingUnionId}
             where
             id = #{item.id}
         </foreach>
