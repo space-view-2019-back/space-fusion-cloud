@@ -473,6 +473,27 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, BMeetingRoom bMeetingRoom, Long loginId, Map<Long, UserBasicInfoVo> userBasicInfoVoMap,boolean isCreate){
 
+        // 不需要流程的话，不需要会议id
+        if(!bMeetingRoom.getNeedApply()){
+            MeetingRefInfoDTO meetingProcessRefInfoDTONoNeed = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
+            // 发送卡片消息
+            sendCardMsg(meetingProcessRefInfoDTONoNeed, MeetingSendCardTypeEnum.INVITE);
+
+            // 不需要发起流程，得添加日历
+            List<Integer> warnWayList = JacksonUtil.jsonToList(bMeeting.getWarnWays(), Integer.class);
+            if(CollectionUtil.isNotEmpty(warnWayList)){
+                List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> {
+                    MeetingWarnWayEnum meetingWarnWayEnum = MeetingWarnWayEnum.getEnum(warnWay);
+                    Integer min = meetingWarnWayEnum.getValue().intValue();
+                    return min;
+                }).collect(Collectors.toList());
+                String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingProcessRefInfoDTONoNeed.getHostUserDingUnionId(), meetingProcessRefInfoDTONoNeed.getWarnUserDingUnionIdList(), meetingWarnTimeList, bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getSubject() + "会议提醒", bMeeting.getSubject() + "会议提醒", bMeetingRoom.getLocation());
+                if(StrUtil.isNotBlank(addCalendarsEventsId)){
+                    bMeeting.setWarnDingCalendarId(addCalendarsEventsId);
+                }
+            }
+        }
+
         try {
             boolean success = this.saveOrUpdate(bMeeting);
             if (!success) {
@@ -490,30 +511,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             throw new RuntimeException("保存会议异常，请联系管理员！");
         }
 
-        // 组装流程和卡片数据
+        // 组装流程和卡片数据 这里必须要有会议id，所以必须在保存之后
         MeetingRefInfoDTO meetingProcessRefInfoDTO = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
         // 需要审批才提起审批
         if(bMeetingRoom.getNeedApply()){
             // 开启流程
             startProcess(saveMeetingDTO.getProcessDTO(), loginId, bMeetingRoom, bMeeting, meetingProcessRefInfoDTO);
-        } else {
-
-            // 发送卡片消息
-            sendCardMsg(meetingProcessRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
-
-            // 不需要发起流程，得添加日历
-            List<Integer> warnWayList = JacksonUtil.jsonToList(bMeeting.getWarnWays(), Integer.class);
-            if(CollectionUtil.isNotEmpty(warnWayList)){
-                List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> {
-                    MeetingWarnWayEnum meetingWarnWayEnum = MeetingWarnWayEnum.getEnum(warnWay);
-                    Integer min = meetingWarnWayEnum.getValue().intValue();
-                    return min;
-                }).collect(Collectors.toList());
-                String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingProcessRefInfoDTO.getHostUserDingUnionId(), meetingProcessRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getSubject() + "会议提醒", bMeeting.getSubject() + "会议提醒", bMeetingRoom.getLocation());
-                if(StrUtil.isNotBlank(addCalendarsEventsId)){
-                    bMeeting.setWarnDingCalendarId(addCalendarsEventsId);
-                }
-            }
         }
 
         // 保存参会人
