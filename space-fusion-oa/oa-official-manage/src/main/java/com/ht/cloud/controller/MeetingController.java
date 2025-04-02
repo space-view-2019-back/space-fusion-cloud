@@ -21,8 +21,10 @@ import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BMeetingRoom;
+import com.ht.cloud.model.entity.RMeetingRoomDevice;
 import com.ht.cloud.model.vo.meeting.MeetingDetailVo;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
+import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
 import com.ht.cloud.model.vo.meeting.MeetingVo;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBMeetingService;
@@ -36,6 +38,7 @@ import com.ht.cloud.utils.ExcelUtils;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.ConstraintViolation;
@@ -62,6 +65,8 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -110,6 +115,8 @@ public class MeetingController {
     @Autowired
     private IDCustomDictService dictService;
 
+    @Autowired
+    private IRMeetingRoomDeviceService meetingRoomDeviceService;
 
     /**
      * 保存或更新会议草稿
@@ -218,12 +225,40 @@ public class MeetingController {
         }
 
         Page<MeetingPageVo> meetingPageVoPage = meetingService.listPage(queryDto);
+        List<MeetingPageVo> records = meetingPageVoPage.getRecords();
+        if(CollectionUtil.isNotEmpty(records)){
+            List<Long> resultRoomIds = records.stream().map(MeetingPageVo::getMeetingRoomId).distinct().collect(Collectors.toList());
+            // 查询所有会议室关联的设备信息
+            List<RMeetingRoomDevice> meetingRoomDeviceList = meetingRoomDeviceService.lambdaQuery().select().in(RMeetingRoomDevice::getMeetingRoomId, resultRoomIds).list();
+            Map<Long, List<RMeetingRoomDevice>> rmeetingRoomDeviceListMap = new HashMap<>();
+
+            if (CollectionUtil.isNotEmpty(meetingRoomDeviceList)) {
+                rmeetingRoomDeviceListMap.putAll(meetingRoomDeviceList.stream().collect(Collectors.groupingBy(RMeetingRoomDevice::getMeetingRoomId)));
+            }
+            records.forEach(meetingPageVo -> {
+                // 设备名称List
+                meetingPageVo.setMeetingRoomDeviceNames(JacksonUtil.toJsonString(rmeetingRoomDeviceListMap.getOrDefault(meetingPageVo.getId(), new ArrayList<>()).stream().map(RMeetingRoomDevice::getDeviceId)
+                        .filter(Objects::nonNull).collect(Collectors.toList())));
+
+            });
+        }
+
+
 
         return CommonResponse.success(meetingPageVoPage);
     }
 
+    /**
+     * 获取系统时间
+     */
+    @SatPermission(apiDesc = "获取系统时间", satellite = false)
+    @GetMapping("/getSystemTime")
+    public CommonResponse<String> getSystemTime() {
+        return CommonResponse.success(DateUtil.format(new Date(), "yyyy-MM-dd HH:mm:ss"));
+    }
 
-   /* *//**
+
+    /* *//**
      * 导入会议室使用情况
      *//*
     @SatPermission(apiDesc = "导入会议室使用情况", satellite = false)

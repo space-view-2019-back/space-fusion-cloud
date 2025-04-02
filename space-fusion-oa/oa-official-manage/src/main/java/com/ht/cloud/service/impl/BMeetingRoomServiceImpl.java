@@ -68,6 +68,11 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         List<String> meetingRoomDeviceIds = saveMeetingRoomDTO.getMeetingRoomDeviceIds();
         List<SMeetingDeviceConfig> sMettingDeviceConfigList = null;
         if(CollectionUtils.isNotEmpty(meetingRoomDeviceIds)){
+            // 校验设备id不能重复
+            if(meetingRoomDeviceIds.size() != meetingRoomDeviceIds.stream().distinct().count()){
+                return CommonResponse.errorMsg("设备id不能重复");
+            }
+
             List<Long> meetingRoomDeviceIdsCollect = meetingRoomDeviceIds.stream().map(Long::valueOf).collect(Collectors.toList());
             // 查询设备信息，并拼接字符串，如果查不到则返回查不到
             sMettingDeviceConfigList = meetingDeviceConfigService.listByIds(meetingRoomDeviceIdsCollect);

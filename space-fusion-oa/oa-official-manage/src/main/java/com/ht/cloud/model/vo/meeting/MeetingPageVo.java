@@ -31,7 +31,20 @@ public class MeetingPageVo {
      */
     private String meetingRoomName;
 
+    /**
+     * 会议室图片
+     */
+    private String meetingRoomPic;
 
+    /**
+     * 会议室地点
+     */
+    private String meetingLocation;
+
+    /**
+     * 设备id json数组
+     */
+    private String meetingRoomDeviceNames;
 
 
     /**

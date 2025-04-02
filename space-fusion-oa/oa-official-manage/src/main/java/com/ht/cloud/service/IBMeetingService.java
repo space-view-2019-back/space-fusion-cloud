@@ -56,4 +56,10 @@ public interface IBMeetingService extends IService<BMeeting> {
      * @param meetingRefInfoDTO
      */
     void sendCardMsg(MeetingRefInfoDTO meetingRefInfoDTO, MeetingSendCardTypeEnum sendCardTypeEnum);
+
+    /**
+     * 处理会议拒绝
+     * @param meetingId
+     */
+    void processMeetingReject(Long meetingId);
 }

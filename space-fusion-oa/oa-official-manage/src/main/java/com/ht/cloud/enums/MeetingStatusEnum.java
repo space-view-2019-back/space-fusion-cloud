@@ -15,26 +15,26 @@ public enum MeetingStatusEnum {
      * 0 - 编辑保存
      * 编辑保存
      */
-    SUBMIT(0, "编辑保存"),
+    SUBMIT(0, "编辑保存", "未发起"),
 
 
     /**
      * 0 - 正常
      * 正常
      */
-    NORMAL(1, "正常"),
+    NORMAL(1, "正常", "审批中"),
 
     /**
-     * 50 - 已结束
-     * 会议已结束
+     * 30 - 已拒绝
+     * 会议流程已拒绝
      */
-    END(50, "已结束"),
+    REJECT(30, "在流程拒绝", "已拒绝"),
 
     /**
      * 99 - 撤销
      * 会议撤销
      */
-    CANCEL(99, "撤销");
+    CANCEL(99, "撤销", "已取消");
 
 
     @EnumValue
@@ -42,6 +42,8 @@ public enum MeetingStatusEnum {
     private final Integer status;   // 状态码
 
     private final String desc;   // 描述
+
+    private final String webShow; // 前端描述
 
 
     @JsonCreator

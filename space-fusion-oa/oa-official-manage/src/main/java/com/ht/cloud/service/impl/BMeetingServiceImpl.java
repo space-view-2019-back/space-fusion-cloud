@@ -187,6 +187,14 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return checkUserResponse;
         }
 
+        List<Integer> warnWayList = JacksonUtil.jsonToList(saveMeetingDTO.getWarnWays(), Integer.class);
+        if(CollectionUtil.isNotEmpty(warnWayList)){
+            // 校验方式不能重复
+            if(warnWayList.size() != warnWayList.stream().distinct().count()){
+                return CommonResponse.validateError("提醒时机不能重复！");
+            }
+        }
+
         BMeetingRoom bMeetingRoom = meetingRoomService.getById(saveMeetingDTO.getMeetingRoomId());
         if(Objects.isNull(bMeetingRoom)){
             return CommonResponse.validateError("会议室不存在！");
@@ -764,6 +772,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         if(Objects.isNull(userIds)){
             return CommonResponse.validateError( businessName + "ids格式错误，请联系管理员！");
         }
+        // 校验不能重复
+        if(userIds.size() != userIds.stream().distinct().count()){
+            return CommonResponse.validateError(businessName + "用户ID重复，请检查");
+        }
         List<Long> exist = userIds.stream()
                 .filter(id -> !userBasicInfoVoMap.containsKey(id))
                 .collect(Collectors.toList());
@@ -775,6 +787,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
 
     private CommonResponse<Object> checkUserExist(List<Long> userIds, Map<Long, UserBasicInfoVo> userBasicInfoVoMap, String businessName) {
+
+        // 校验不能重复
+        if(userIds.size() != userIds.stream().distinct().count()){
+            return CommonResponse.validateError(businessName + "用户ID重复，请检查");
+        }
+
         List<Long> exist = userIds.stream()
                 .filter(id -> !userBasicInfoVoMap.containsKey(id))
                 .collect(Collectors.toList());
@@ -839,5 +857,20 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
 
     }
+
+    /**
+     * 会议拒绝，更新状态
+     */
+    public void processMeetingReject(Long meetingId) {
+        BMeeting meeting = this.getById(meetingId);
+        meeting.setStatus(MeetingStatusEnum.REJECT);
+        meeting.setUpdateTime(LocalDateTime.now());
+        meeting.setUpdateUserId(null);
+        boolean update = this.updateById(meeting);
+        if(!update){
+            throw new InvalidParamException("更新会议状态失败");
+        }
+    }
+
 
 }
