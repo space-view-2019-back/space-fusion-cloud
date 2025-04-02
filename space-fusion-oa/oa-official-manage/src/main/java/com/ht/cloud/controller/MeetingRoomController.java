@@ -4,6 +4,8 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingStatusEnum;
+import com.ht.cloud.model.dto.ding.DingRobotMessageDTO;
+import com.ht.cloud.model.dto.meeting.LockMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeeting;
@@ -18,6 +20,7 @@ import com.ht.cloud.service.IBMeetingService;
 import com.ht.cloud.service.IRMeetingRoomDeviceService;
 import com.ht.cloud.service.ISMeetingDeviceConfigService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
@@ -35,10 +38,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -146,14 +151,20 @@ public class MeetingRoomController {
 
             // 处理 具体会议 和 名字
             records.forEach(meetingRoomVo -> {
+                List<MeetingVo> meetingVoList = roomIdMeetingListMap.getOrDefault(meetingRoomVo.getId(), new ArrayList<>());
+                if(CollectionUtil.isNotEmpty(meetingVoList)){
+                    // 按照开始时间增序
+                    meetingVoList = meetingVoList.stream().sorted(Comparator.comparing(MeetingVo::getStartTime)).collect(Collectors.toList());
+                }
                 // 会议室对应会议数据
-                meetingRoomVo.setMeetingVoList(roomIdMeetingListMap.get(meetingRoomVo.getId()));
+                meetingRoomVo.setMeetingVoList(meetingVoList);
 
                 // 设备名称List
                 meetingRoomVo.setMeetingRoomDeviceIds(JacksonUtil.toJsonString(rmeetingRoomDeviceListMap.getOrDefault(meetingRoomVo.getId(), new ArrayList<>()).stream().map(RMeetingRoomDevice::getDeviceId)
                         .filter(Objects::nonNull).collect(Collectors.toList())));
 
             });
+
         }
         return CommonResponse.success(meetingRoomVoPage);
     }
@@ -175,6 +186,64 @@ public class MeetingRoomController {
                 .select(RMeetingRoomDevice::getDeviceId).eq(RMeetingRoomDevice::getMeetingRoomId, id)
                 .list().stream().map(RMeetingRoomDevice::getDeviceId).collect(Collectors.toList()));
         return CommonResponse.success(meetingRoomDetailVo);
+    }
+
+    /**
+     * 一键锁会或者解锁
+     */
+    @SatPermission(apiDesc = "一键锁会或者解锁", satellite = false)
+    @PostMapping("/lockMeeting")
+    public CommonResponse<?> lockMeeting(@Valid @RequestBody LockMeetingDTO lockMeetingDTO) {
+        // 获取当前登录用户ID
+        Long meetingRoomId = lockMeetingDTO.getMeetingRoomId();
+        // 查询会议室
+        BMeetingRoom meetingRoom = meetingRoomService.getById(meetingRoomId);
+
+        // 如果原来是锁定了现在又去锁定，则不能锁定
+        if (meetingRoom.getLockSign() != null && meetingRoom.getLockSign().equals(lockMeetingDTO.getLockSign())) {
+            return CommonResponse.validateError("当前会议室状态与操作一致，请勿重复操作!");
+        }
+
+        // 查询当前登录用户是否为审批人
+        String responsibleUserIds = meetingRoom.getResponsibleUserIds();
+        List<Long> responsibleUserIdList = JacksonUtil.jsonToList(responsibleUserIds, Long.class);
+        if(CollectionUtil.isEmpty(responsibleUserIdList)){
+            return CommonResponse.validateError("当前会议室没有审批人，无法操作!");
+        }
+        if (responsibleUserIdList.contains(SpaceFusionStpUtil.getLoginId())) {
+            // 更新sign
+            meetingRoom.setLockSign(lockMeetingDTO.getLockSign());
+            meetingRoomService.updateById(meetingRoom);
+
+            // 从基础服务获取用户信息映射
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(SpaceFusionStpUtil.getLoginId());
+            String operatorName = Optional.ofNullable(userBasicInfoVo.getNickname())
+                    .orElse("系统管理员");
+            String title = "";
+            String content = "";
+            if(lockMeetingDTO.getLockSign()){
+                // 构建通知内容
+                content = String.format(
+                        "管理员 %s 已成功锁定 %s 会议发起功能，当前所有成员无法发起新的会议。%n请留意后续通知，谢谢大家的配合！",
+                        operatorName,
+                        meetingRoom.getName()
+                );
+                title = "会议限制通知";
+            } else {
+                content = String.format(
+                        "管理员 %s 已成功解锁 %s 会议发起功能，大家现在可以开始发起会议。%n请按需操作，感谢大家的配合！",
+                        operatorName,
+                        meetingRoom.getName()
+                );
+                title = "解除会议限制通知";
+            }
+            // 钉钉通知
+            ServiceUtil.instance.dingRobotNotifyThread.addData(new DingRobotMessageDTO(title, content));
+            return CommonResponse.success();
+        } else {
+            return CommonResponse.error("您不是当前会议室的审批人，无法操作");
+        }
     }
 
 

@@ -7,6 +7,7 @@ import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.vo.ProcessNodeVo;
 import com.sf.core.utils.JacksonUtil;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -24,6 +25,7 @@ public class SaveMeetingProcessDTO {
      * 节点列表
      */
     @NotEmpty
+    @Valid
     private List<ProcessNodeVo> nodeVos;
 
     /**

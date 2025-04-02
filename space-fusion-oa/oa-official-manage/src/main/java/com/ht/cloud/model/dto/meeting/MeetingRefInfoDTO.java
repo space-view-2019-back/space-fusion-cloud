@@ -12,7 +12,7 @@ import java.util.Map;
  */
 @Data
 @NoArgsConstructor
-public class MeetingProcessRefInfoDTO {
+public class MeetingRefInfoDTO {
 
     /**
      * 会议信息

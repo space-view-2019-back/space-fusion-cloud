@@ -61,6 +61,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -167,7 +168,7 @@ public class MeetingController {
             List<MeetingVo> meetingVoList = meetingList.stream().map(bMeeting -> {
                 MeetingVo meetingVo = new MeetingVo(bMeeting.getId(), bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getPromoterUserId(), bMeeting.getMeetingRoomId());
                 return meetingVo;
-            }).collect(Collectors.toList());
+            }).sorted(Comparator.comparing(MeetingVo::getStartTime)).collect(Collectors.toList());
             return CommonResponse.success(meetingVoList);
         }
         return CommonResponse.success(Collections.emptyList());
@@ -226,6 +227,7 @@ public class MeetingController {
 
         return CommonResponse.success(meetingPageVoPage);
     }
+
 
    /* *//**
      * 导入会议室使用情况
@@ -412,36 +414,7 @@ public class MeetingController {
         return CommonResponse.success();
     }*/
 
-    /**
-     * 一键锁会
-     */
-    @SatPermission(apiDesc = "一键锁会", satellite = false)
-    @PostMapping("/lockMeeting")
-    public CommonResponse<?> lockMeeting() {
-        // 获取当前登录用户ID
-        dictService.setValue("LockMeeting","true");
-        return CommonResponse.success();
-    }
 
-    /**
-     * 一键解锁会议
-     */
-    @SatPermission(apiDesc = "一键解锁会议", satellite = false)
-    @PostMapping("/unlockMeeting")
-    public CommonResponse<?> unlockMeeting() {
-        dictService.setValue("LockMeeting","false");
-        return CommonResponse.success();
-    }
-
-    /**
-     * 获取是否锁定
-     */
-    @SatPermission(apiDesc = "获取是否锁定", satellite = false)
-    @GetMapping("/getLockMeeting")
-    public CommonResponse<?> getLockMeeting() {
-        String value = dictService.getValue("LockMeeting");
-        return CommonResponse.success(value);
-    }
 
 
 }

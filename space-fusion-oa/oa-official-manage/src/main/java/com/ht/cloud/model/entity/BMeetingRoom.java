@@ -120,6 +120,11 @@ public class BMeetingRoom implements Serializable {
      */
     private String serviceStaffUserIds;
 
+    /**
+     * 是否锁定
+     */
+    private Boolean lockSign;
+
 
     public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, MeetingRoomStatusEnum status, Boolean needApply, String location, String remark, String serviceStaffUserIds) {
         this.name = name;

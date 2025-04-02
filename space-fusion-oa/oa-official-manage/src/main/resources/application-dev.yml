@@ -19,9 +19,9 @@ spring:
       #      url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
       #      url: jdbc:postgresql://116.205.233.38:7432/oa-official-manage
       #      url: jdbc:postgresql://139.9.38.49:7432/satmanager_cloud
-      url: jdbc:postgresql://10.67.206.211:5432/oa-official-manage
+      url: jdbc:postgresql://10.67.206.150:5432/oa-official-manage
       username: postgres
-      password: QxsjCloud
+      password: 123456
       initial-size: 1
       min-idle: 1
       max-active: 20
