@@ -473,6 +473,22 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, BMeetingRoom bMeetingRoom, Long loginId, Map<Long, UserBasicInfoVo> userBasicInfoVoMap,boolean isCreate){
 
+        try {
+            boolean success = this.saveOrUpdate(bMeeting);
+            if (!success) {
+                log.error("会议数据保存失败");
+                throw new RuntimeException("会议数据保存失败");
+            }
+        } catch (DuplicateKeyException e){
+            log.error("保存会议失败，请确保选择时间没有与别的会议冲突！", e);
+            throw new RuntimeException("保存会议失败，请确保选择时间没有与别的会议冲突！");
+        } catch (DataIntegrityViolationException e) {
+            log.error("保存会议失败，请确保选择时间没有与别的会议冲突！", e);
+            throw new RuntimeException("保存会议失败，请确保选择时间没有与别的会议冲突！");
+        } catch (Exception e) {
+            log.error("保存会议异常，请联系管理员！", e);
+            throw new RuntimeException("保存会议异常，请联系管理员！");
+        }
 
         // 组装流程和卡片数据
         MeetingRefInfoDTO meetingProcessRefInfoDTO = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
@@ -498,23 +514,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                     bMeeting.setWarnDingCalendarId(addCalendarsEventsId);
                 }
             }
-        }
-
-        try {
-            boolean success = this.saveOrUpdate(bMeeting);
-            if (!success) {
-                log.error("会议数据保存失败");
-                throw new RuntimeException("会议数据保存失败");
-            }
-        } catch (DuplicateKeyException e){
-            log.error("保存会议失败，请确保选择时间没有与别的会议冲突！", e);
-            throw new RuntimeException("保存会议失败，请确保选择时间没有与别的会议冲突！");
-        } catch (DataIntegrityViolationException e) {
-            log.error("保存会议失败，请确保选择时间没有与别的会议冲突！", e);
-            throw new RuntimeException("保存会议失败，请确保选择时间没有与别的会议冲突！");
-        } catch (Exception e) {
-            log.error("保存会议异常，请联系管理员！", e);
-            throw new RuntimeException("保存会议异常，请联系管理员！");
         }
 
         // 保存参会人
