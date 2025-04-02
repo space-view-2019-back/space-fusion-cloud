@@ -4,7 +4,7 @@
     <select id="listPage" resultType="com.ht.cloud.model.vo.meeting.MeetingPageVo">
         SELECT
         t1.*,
-        t2.name as 'meetingRoomName'
+        t2.name as meetingRoomName
         FROM
         b_meeting t1 inner join b_meeting_room t2 on t2.id = t1.meeting_room_id
         <if test="whetherAboutMe != null and whetherAboutMe">
