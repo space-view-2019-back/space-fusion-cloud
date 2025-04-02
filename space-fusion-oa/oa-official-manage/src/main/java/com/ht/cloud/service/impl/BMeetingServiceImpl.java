@@ -473,15 +473,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, BMeetingRoom bMeetingRoom, Long loginId, Map<Long, UserBasicInfoVo> userBasicInfoVoMap,boolean isCreate){
 
-        // 保存参会人
-        if(isCreate){
-            saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIdsList());
-        } else {
-            // 先删除再添加
-            meetingJoinUserService.lambdaUpdate().eq(RMeetingJoinUser::getMeetingId, bMeeting.getId()).remove();
-
-            saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIdsList());
-        }
 
         // 组装流程和卡片数据
         MeetingRefInfoDTO meetingProcessRefInfoDTO = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
@@ -524,6 +515,16 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         } catch (Exception e) {
             log.error("保存会议异常，请联系管理员！", e);
             throw new RuntimeException("保存会议异常，请联系管理员！");
+        }
+
+        // 保存参会人
+        if(isCreate){
+            saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIdsList());
+        } else {
+            // 先删除再添加
+            meetingJoinUserService.lambdaUpdate().eq(RMeetingJoinUser::getMeetingId, bMeeting.getId()).remove();
+
+            saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIdsList());
         }
 
 
