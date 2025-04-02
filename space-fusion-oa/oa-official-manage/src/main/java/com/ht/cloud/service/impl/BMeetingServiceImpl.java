@@ -534,7 +534,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingProcessRefInfoDTONoNeed.getHostUserDingUnionId(), meetingProcessRefInfoDTONoNeed.getWarnUserDingUnionIdList(), meetingWarnTimeList, bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getSubject() + "会议提醒", bMeeting.getSubject() + "会议提醒", bMeetingRoom.getLocation());
                 if(StrUtil.isNotBlank(addCalendarsEventsId)){
                     bMeeting.setWarnDingCalendarId(addCalendarsEventsId);
-                    boolean update = this.updateById(bMeeting);
+                    boolean update = this.lambdaUpdate()
+                            .eq(BMeeting::getId, bMeeting.getId())
+                            .set(BMeeting::getWarnDingCalendarId, addCalendarsEventsId)
+                            .set(BMeeting::getUpdateTime, LocalDateTime.now()) // 按需添加更新时间
+                            .update();
                     if(!update){
                         throw new InvalidParamException("会议："+ bMeeting.getSubject() + "添加日历失败！日历事件id："+ addCalendarsEventsId);
                     }
@@ -871,10 +875,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
      */
     public void processMeetingReject(Long meetingId) {
         BMeeting meeting = this.getById(meetingId);
-        meeting.setStatus(MeetingStatusEnum.REJECT);
-        meeting.setUpdateTime(LocalDateTime.now());
-        meeting.setUpdateUserId(null);
-        boolean update = this.updateById(meeting);
+        boolean update = this.lambdaUpdate()
+                .eq(BMeeting::getId, meeting.getId())
+                .set(BMeeting::getStatus, MeetingStatusEnum.REJECT)
+                .set(BMeeting::getUpdateTime, LocalDateTime.now()) // 按需添加更新时间
+                .update();
         if(!update){
             throw new InvalidParamException("更新会议状态失败");
         }
