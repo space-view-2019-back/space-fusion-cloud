@@ -1,14 +1,20 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.MeetingSendCardTypeEnum;
+import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+
+import java.util.Map;
 
 /**
  * <p>
@@ -42,4 +48,12 @@ public interface IBMeetingService extends IService<BMeeting> {
     void sendWarnMeetingCard(BProcess process, String title);
 
     Page<MeetingPageVo> listPage(QueryMeetingDTO queryDto);
+
+    MeetingRefInfoDTO makeCardMsgData(BMeeting bMeeting, BMeetingRoom bMeetingRoom, Map<Long, UserBasicInfoVo> userBasicInfoVoMap);
+
+    /**
+     * 发送卡片消息
+     * @param meetingRefInfoDTO
+     */
+    void sendCardMsg(MeetingRefInfoDTO meetingRefInfoDTO, MeetingSendCardTypeEnum sendCardTypeEnum);
 }

@@ -23,6 +23,7 @@ import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -55,6 +56,7 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
     @Autowired
     private BMeetingRoomMapper meetingRoomMapper;
 
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public CommonResponse<?> saveMeetingRoom(SaveMeetingRoomDTO saveMeetingRoomDTO, Long loginId){
         // 校验addMettingRoomDTO里面的责任人，审批人，默认抄送人
         CommonResponse<?> checkUserResponse = checkMeetingRoomUser(saveMeetingRoomDTO);
@@ -104,7 +106,7 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
      * @param bMeetingRoom
      * @param meetingDeviceConfigList
      */
-    @Transactional
+
     public void saveData(BMeetingRoom bMeetingRoom, List<SMeetingDeviceConfig> meetingDeviceConfigList, boolean isUpdate){
         boolean save = this.saveOrUpdate(bMeetingRoom);
         if(!save){

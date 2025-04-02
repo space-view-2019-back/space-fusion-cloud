@@ -5,13 +5,14 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.ht.cloud.enums.MeetingSendCardTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
 import com.ht.cloud.model.dto.ding.DingPullCardUserDTO;
-import com.ht.cloud.model.dto.meeting.MeetingProcessRefInfoDTO;
+import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BProcess;
@@ -142,34 +143,11 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
     private void sendCustomCardMessage(RProcessNode processNode, BProcess process) {
         if(processNode.isSendCard()){
             if(process.getType().equals(TemplateTypeEnum.MEETING)){
-                // 发送会议邀请通知
-                String dingDingMeetingNotifyId = customDictService.getValue("DingDingMeetingNotifyId");
-                MeetingProcessRefInfoDTO meetingProcessRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingProcessRefInfoDTO.class);
-                Map<String, String> cardParamMap = meetingProcessRefInfoDTO.getCardParamMap();
-                String mettingTitle = cardParamMap.get("meeting_title");
-                cardParamMap.put("meeting_title", mettingTitle + "邀请您参加会议，注意协调时间参与");
-                List<Long> joinUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
-                // 转换成List<String>
-                List<String> joinUserIdList = joinUserIdLongList.stream().map(String::valueOf).toList();
-                // 异步发送通知
-                VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                    dingDingUtil.sendCardMessage(cardParamMap, joinUserIdList, dingDingMeetingNotifyId);
-                });
-
-                // 发送给抄送人
-                if (StrUtil.isNotBlank(meetingProcessRefInfoDTO.getMeeting().getApplyCopyUserIds())) {
-                    List<Long> copyUserIdLongList = JacksonUtil.jsonToList(meetingProcessRefInfoDTO.getMeeting().getApplyCopyUserIds(), Long.class);
-                    if(CollectionUtil.isNotEmpty(copyUserIdLongList)){
-                        List<String> copyUserIdList = copyUserIdLongList.stream().map(String::valueOf).toList();
-                        cardParamMap.put("meeting_title", mettingTitle + "发起了会议【"+ meetingProcessRefInfoDTO.getMeeting().getSubject() +"】并抄送给你，点击查看会议信息");
-                        // 异步发送通知
-                        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                            dingDingUtil.sendCardMessage(cardParamMap, copyUserIdList, dingDingMeetingNotifyId);
-                        });
-                    }
-                }
+                MeetingRefInfoDTO meetingRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
+                // 发送卡片消息
+                meetingService.sendCardMsg(meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
                 // 添加日历提醒
-                BMeeting meeting = meetingProcessRefInfoDTO.getMeeting();
+                BMeeting meeting = meetingRefInfoDTO.getMeeting();
                 List<Integer> warnWayList = JacksonUtil.jsonToList(meeting.getWarnWays(), Integer.class);
                 if(CollectionUtil.isNotEmpty(warnWayList)){
                     List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> {
@@ -177,7 +155,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                         Integer min = meetingWarnWayEnum.getValue().intValue();
                         return min;
                     }).collect(Collectors.toList());
-                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingProcessRefInfoDTO.getHostUserDingUnionId(), meetingProcessRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meeting.getStartTime(), meeting.getEndTime(), meeting.getSubject() + "会议提醒", meeting.getSubject() + "会议提醒", meetingProcessRefInfoDTO.getMeetingRoomLocation());
+                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingRefInfoDTO.getHostUserDingUnionId(), meetingRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meeting.getStartTime(), meeting.getEndTime(), meeting.getSubject() + "会议提醒", meeting.getSubject() + "会议提醒", meetingRefInfoDTO.getMeetingRoomLocation());
                     if(StrUtil.isNotBlank(addCalendarsEventsId)){
                         BMeeting bMeetingOld = meetingService.getById(meeting.getId());
                         bMeetingOld.setWarnDingCalendarId(addCalendarsEventsId);
@@ -187,6 +165,9 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             }
         }
     }
+
+
+
 
     /**
      * 处理下一个节点的流转逻辑
