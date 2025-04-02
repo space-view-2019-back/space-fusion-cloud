@@ -301,10 +301,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         return CommonResponse.success();
     }
 
-    private void makeStartParamAndStartProcess(SaveMeetingProcessDTO processDTO, MeetingRefInfoDTO meetingProcessRefInfoDTO, Long loginId, BMeeting bMeeting, BMeetingRoom bMeetingRoom) {
-        // 开启流程
-        startProcess(processDTO, loginId, bMeetingRoom, bMeeting, meetingProcessRefInfoDTO);
-    }
 
     public MeetingRefInfoDTO makeCardMsgData(BMeeting bMeeting, BMeetingRoom bMeetingRoom, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
         // 组装卡片信息
@@ -493,7 +489,8 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         MeetingRefInfoDTO meetingProcessRefInfoDTO = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
         // 需要审批才提起审批
         if(bMeetingRoom.getNeedApply()){
-            makeStartParamAndStartProcess(saveMeetingDTO.getProcessDTO(), meetingProcessRefInfoDTO, loginId, bMeeting, bMeetingRoom);
+            // 开启流程
+            startProcess(saveMeetingDTO.getProcessDTO(), loginId, bMeetingRoom, bMeeting, meetingProcessRefInfoDTO);
         } else {
 
             // 发送卡片消息

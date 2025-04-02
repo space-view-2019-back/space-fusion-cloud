@@ -12,6 +12,7 @@ import com.ht.cloud.model.entity.BMeeting;
 import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -147,11 +148,14 @@ public class SaveMeetingDTO {
     /**
      * 参会人UserId List
      */
+    @NotEmpty(message = "参会人不能为空")
+    @Size(min = 1, message = "至少需要一个参会人")
     private List<Long> meetingJoinUserIdsList;
 
     /**
      * 承办部门id
      */
+    @NotNull(message = "承办部门必选")
     private Long chargeDeptId;
 
     /**
