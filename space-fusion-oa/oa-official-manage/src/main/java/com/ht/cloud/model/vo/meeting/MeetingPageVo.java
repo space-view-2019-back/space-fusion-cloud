@@ -25,10 +25,6 @@ import java.util.List;
 @AllArgsConstructor
 public class MeetingPageVo {
 
-    /**
-     * 会议类型
-     */
-    private String meetingType;
 
     /**
      * 会议室名称

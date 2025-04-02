@@ -218,12 +218,6 @@ public class MeetingController {
         }
 
         Page<MeetingPageVo> meetingPageVoPage = meetingService.listPage(queryDto);
-        List<MeetingPageVo> records = meetingPageVoPage.getRecords();
-        if(CollectionUtil.isNotEmpty(records)){
-            records.forEach(meetingPageVo -> {
-                meetingPageVo.setMeetingType(MeetingTypeShowEnum.getType(meetingPageVo.getWhetherVideo(), meetingPageVo.getWhetherInSecret()));
-            });
-        }
 
         return CommonResponse.success(meetingPageVoPage);
     }
