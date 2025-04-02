@@ -317,6 +317,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         cardParamMap.put("meeting_room", bMeetingRoom.getName());
         cardParamMap.put("meeting_location", bMeetingRoom.getLocation());
         meetingProcessRefInfoDTO.setCardParamMap(cardParamMap);
+        makeReceiveCardUserIdDingId(bMeeting, meetingProcessRefInfoDTO, userBasicInfoVoMap);
 
         // 提醒
         makeWarnUserIdDingUnionId(bMeeting, meetingProcessRefInfoDTO, userBasicInfoVoMap);
@@ -631,6 +632,30 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         meetingProcessRefInfoDTO.setHostUserDingUnionId(dingUnionHostUserId);
     }
 
+
+    private void makeReceiveCardUserIdDingId(BMeeting bMeeting, MeetingRefInfoDTO meetingProcessRefInfoDTO, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
+        List<Long> joinUserIdLongList = JacksonUtil.jsonToList(bMeeting.getMeetingJoinUserIds(), Long.class);
+        List<String> joinUserIdDingIdList = joinUserIdLongList.stream().map(id -> {
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(id);
+            if (Objects.nonNull(userBasicInfoVo)) {
+                return userBasicInfoVo.getDingId();
+            }
+            return null;
+        }).filter(Objects::nonNull).collect(Collectors.toList());
+
+        List<Long> applyUserIdLongList = JacksonUtil.jsonToList(bMeeting.getApplyCopyUserIds(), Long.class);
+        List<String> applyUserIdDingIdList = applyUserIdLongList.stream().map(id -> {
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(id);
+            if (Objects.nonNull(userBasicInfoVo)) {
+                return userBasicInfoVo.getDingId();
+            }
+            return null;
+        }).filter(Objects::nonNull).collect(Collectors.toList());
+        meetingProcessRefInfoDTO.setMeetingJoinUserDingIds(joinUserIdDingIdList);
+        meetingProcessRefInfoDTO.setApplyCopyUserDingIds(applyUserIdDingIdList);
+
+    }
+
     // 检查时间
     private CommonResponse<?> checkTime(LocalDateTime startTime, LocalDateTime endTime, Long meetingRoomId, Long meetingId){
 
@@ -799,28 +824,21 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         String titleJoin = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? mettingTitle + "邀请您参加会议，注意协调时间参与" : "会议取消通知！";
         cardParamMap.put("meeting_title", titleJoin);
-        List<Long> joinUserIdLongList = JacksonUtil.jsonToList(meetingRefInfoDTO.getMeeting().getMeetingJoinUserIds(), Long.class);
-        // 转换成List<String>
-        List<String> joinUserIdList = joinUserIdLongList.stream().map(String::valueOf).toList();
         // 异步发送通知
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            dingDingUtil.sendCardMessage(cardParamMap, joinUserIdList, dingDingMeetingNotifyId);
+            dingDingUtil.sendCardMessage(cardParamMap, meetingRefInfoDTO.getMeetingJoinUserDingIds(), dingDingMeetingNotifyId);
         });
 
         // 发送给抄送人
-        if (StrUtil.isNotBlank(meetingRefInfoDTO.getMeeting().getApplyCopyUserIds())) {
-            List<Long> copyUserIdLongList = JacksonUtil.jsonToList(meetingRefInfoDTO.getMeeting().getApplyCopyUserIds(), Long.class);
-            if(CollectionUtil.isNotEmpty(copyUserIdLongList)){
-                String titleCopy = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? mettingTitle + "发起了会议【"+ meetingRefInfoDTO.getMeeting().getSubject() +"】并抄送给你，点击查看会议信息" : "会议取消通知！";
-
-                List<String> copyUserIdList = copyUserIdLongList.stream().map(String::valueOf).toList();
-                cardParamMap.put("meeting_title", titleCopy);
-                // 异步发送通知
-                VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                    dingDingUtil.sendCardMessage(cardParamMap, copyUserIdList, dingDingMeetingNotifyId);
-                });
-            }
+        if(CollectionUtil.isNotEmpty(meetingRefInfoDTO.getApplyCopyUserDingIds())){
+            String titleCopy = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? mettingTitle + "发起了会议【"+ meetingRefInfoDTO.getMeeting().getSubject() +"】并抄送给你，点击查看会议信息" : "会议取消通知！";
+            cardParamMap.put("meeting_title", titleCopy);
+            // 异步发送通知
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                dingDingUtil.sendCardMessage(cardParamMap, meetingRefInfoDTO.getApplyCopyUserDingIds(), dingDingMeetingNotifyId);
+            });
         }
+
     }
 
 }

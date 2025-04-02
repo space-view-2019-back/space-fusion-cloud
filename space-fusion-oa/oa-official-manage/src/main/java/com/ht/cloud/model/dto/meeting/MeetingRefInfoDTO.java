@@ -19,13 +19,27 @@ public class MeetingRefInfoDTO {
      */
     private BMeeting meeting;
 
-    private Map<String, String> cardParamMap;
 
+    // 日历
     private String hostUserDingUnionId;
 
     private List<String> warnUserDingUnionIdList;
 
     private String meetingRoomLocation;
+
+
+    // 卡片
+    private Map<String, String> cardParamMap;
+
+    /**
+     * 参会人user_ids dingId
+     */
+    private List<String> meetingJoinUserDingIds;
+
+    /**
+     * 抄送人 dingId
+     */
+    private List<String> applyCopyUserDingIds;
 
 
 }
