@@ -12,20 +12,29 @@ import java.util.Map;
  */
 @Data
 @NoArgsConstructor
-public class MeetingRefInfoDTO {
+public class MeetingRefInfoDTO extends BMeeting {
 
-    /**
-     * 会议信息
-     */
-    private BMeeting meeting;
 
-    private Map<String, String> cardParamMap;
-
+    // 日历
     private String hostUserDingUnionId;
 
     private List<String> warnUserDingUnionIdList;
 
     private String meetingRoomLocation;
+
+
+    // 卡片
+    private Map<String, String> cardParamMap;
+
+    /**
+     * 参会人user_ids dingId
+     */
+    private List<String> meetingJoinUserDingIds;
+
+    /**
+     * 抄送人 dingId
+     */
+    private List<String> applyCopyUserDingIds;
 
 
 }

@@ -17,6 +17,7 @@ import com.ht.cloud.service.IRMeetingRoomDeviceService;
 import com.ht.cloud.service.ISMeetingDeviceConfigService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.CompareListUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
@@ -111,7 +112,7 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         boolean save = this.saveOrUpdate(bMeetingRoom);
         if(!save){
             log.error("会议室信息保存失败");
-            throw new RuntimeException("会议室信息保存失败");
+            throw new InvalidParamException("会议室信息保存失败");
         }
         if(isUpdate){
             // 先删除再添加
@@ -136,7 +137,7 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
             boolean saveBatch = meetingRoomDeviceService.saveBatch(rMettingRoomDeviceList);
             if(!saveBatch){
                 log.error("会议室关联设备保存失败");
-                throw new RuntimeException("会议室关联设备保存失败");
+                throw new InvalidParamException("会议室关联设备保存失败");
             }
         }
     }

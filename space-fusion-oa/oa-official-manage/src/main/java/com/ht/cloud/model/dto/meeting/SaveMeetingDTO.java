@@ -2,6 +2,7 @@ package com.ht.cloud.model.dto.meeting;
 
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.extra.validation.ValidationUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
@@ -10,6 +11,8 @@ import com.ht.cloud.enums.MeetingVideoDoubleStreamTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.entity.BMeeting;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.JacksonUtil;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -21,6 +24,7 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 添加会议室DTO
@@ -175,6 +179,18 @@ public class SaveMeetingDTO {
     private String unionDebugInfo;
 
     /**
+     * 上级领导来访信息 DTO定义
+     */
+    private MeetingReceptionDTO meetingReceptionDTO;
+
+
+    /**
+     * 上级领导来访信息json，由前端定义和存储
+     */
+    private String receptionInfo;
+
+
+    /**
      * 协作人user_ids json
      */
     private String collaboratorUserIds;
@@ -187,7 +203,7 @@ public class SaveMeetingDTO {
 
 
     public BMeeting transEty() {
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType, unionDebugInfo, collaboratorUserIds);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType, unionDebugInfo, collaboratorUserIds, receptionInfo);
     }
 
     // 校验参数
@@ -216,6 +232,24 @@ public class SaveMeetingDTO {
                 }
             }
         }
+
+        if(whetherSuperiorLeadersVisit){
+            if(StrUtil.isBlank(receptionInfo)){
+                return CommonResponse.validateError("上级领导来访，请填写来访信息");
+            }
+            // json转换成DTO
+            try {
+                this.meetingReceptionDTO = JacksonUtil.parseObject(receptionInfo, MeetingReceptionDTO.class);
+            } catch (Exception e) {
+                return CommonResponse.validateError("上级领导来访信息，json反序列化转换失败");
+            }
+            Set<ConstraintViolation<MeetingReceptionDTO>> validate = ValidationUtil.validate(this.meetingReceptionDTO);
+            if(validate.size() > 0){
+                List<String> list = validate.stream().map(ConstraintViolation::getMessage).toList();
+                return CommonResponse.validateError("上级领导来访信息校验失败！" + list);
+            }
+        }
+
         return CommonResponse.success();
     }
 
