@@ -209,10 +209,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return lockMeetingOpt;
         }
 
+        // 需要发起流程，则校验流程信息
         if(bMeetingRoom.getNeedApply()){
             if(Objects.isNull(saveMeetingDTO.getProcessDTO())){
                 return CommonResponse.validateError("流程信息不能为空！");
             }
+            // 手动校验流程DTO
             EntityValidateUtil.valid(saveMeetingDTO.getProcessDTO());
         }
 
@@ -849,18 +851,22 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         String titleJoin = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? mettingTitle + "邀请您参加会议，注意协调时间参与" : "会议取消通知！";
         cardParamMap.put("meeting_title", titleJoin);
+        // 复制map
+        Map<String, String> cardParamMapSendToInvite = new HashMap<>(cardParamMap);
         // 异步发送通知
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            dingDingUtil.sendCardMessage(cardParamMap, meetingRefInfoDTO.getMeetingJoinUserDingIds(), dingDingMeetingNotifyId);
+            dingDingUtil.sendCardMessage(cardParamMapSendToInvite, meetingRefInfoDTO.getMeetingJoinUserDingIds(), dingDingMeetingNotifyId);
         });
 
         // 发送给抄送人
         if(CollectionUtil.isNotEmpty(meetingRefInfoDTO.getApplyCopyUserDingIds())){
             String titleCopy = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? mettingTitle + "发起了会议【"+ meetingRefInfoDTO.getSubject() +"】并抄送给你，点击查看会议信息" : "会议取消通知！";
             cardParamMap.put("meeting_title", titleCopy);
+            // 复制map
+            Map<String, String> cardParamMapSendToCopy = new HashMap<>(cardParamMap);
             // 异步发送通知
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                dingDingUtil.sendCardMessage(cardParamMap, meetingRefInfoDTO.getApplyCopyUserDingIds(), dingDingMeetingNotifyId);
+                dingDingUtil.sendCardMessage(cardParamMapSendToCopy, meetingRefInfoDTO.getApplyCopyUserDingIds(), dingDingMeetingNotifyId);
             });
         }
 

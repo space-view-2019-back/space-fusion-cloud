@@ -12,6 +12,7 @@ import com.ht.cloud.enums.MeetingVideoDoubleStreamTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.entity.BMeeting;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
@@ -248,11 +249,9 @@ public class SaveMeetingDTO {
             } catch (Exception e) {
                 return CommonResponse.validateError("上级领导来访信息，json反序列化转换失败");
             }
-            Set<ConstraintViolation<MeetingReceptionDTO>> validate = ValidationUtil.validate(this.meetingReceptionDTO);
-            if(validate.size() > 0){
-                List<String> list = validate.stream().map(ConstraintViolation::getMessage).toList();
-                return CommonResponse.validateError("上级领导来访信息校验失败！" + list);
-            }
+
+            // 上级领导来访，必须校验领导来访信息，是否填写
+            EntityValidateUtil.valid(this.meetingReceptionDTO);
         }
 
         if(StrUtil.isNotBlank(unionDebugInfo)){
