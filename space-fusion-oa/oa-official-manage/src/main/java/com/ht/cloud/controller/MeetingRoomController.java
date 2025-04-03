@@ -37,6 +37,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
@@ -234,6 +235,12 @@ public class MeetingRoomController {
                     // 继续执行
                     throw new InvalidParamException(msg);
                 }
+
+                if(meetingRoom.getDeleteFlag()){
+                    String msg = String.format("【%s】会议室已被删除，不可锁!", meetingRoom.getName());
+                    log.error(msg);
+                    throw new InvalidParamException(msg);
+                }
                 // 查询当前登录用户是否为审批人
                 String applyUserIds = meetingRoom.getApplyUserIds();
                 List<Long> applyUserIdList = JacksonUtil.jsonToList(applyUserIds, Long.class);
@@ -311,6 +318,25 @@ public class MeetingRoomController {
         return CommonResponse.success();
     }
 
-
+    /**
+     * 删除会议室
+     */
+    @SatPermission(apiDesc = "删除会议室", satellite = false)
+    @PostMapping("/remove")
+    public CommonResponse<?> remove(@RequestParam Long meetingRoomId) {
+        BMeetingRoom meetingRoom = meetingRoomService.getById(meetingRoomId);
+        if(Objects.isNull(meetingRoom)){
+            return CommonResponse.error("会议室不存在！");
+        }
+        // 校验是否已被删除
+        if(meetingRoom.getDeleteFlag()){
+            return CommonResponse.error("会议室已被删除！");
+        }
+        boolean update = meetingRoomService.lambdaUpdate().eq(BMeetingRoom::getId, meetingRoomId).set(BMeetingRoom::getDeleteFlag, true).update();
+        if (!update) {
+            return CommonResponse.error("会议室删除失败！");
+        }
+        return CommonResponse.success();
+    }
 
 }

@@ -116,7 +116,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // lambdaQuery查出来并且是未删除的数据
         BMeetingRoom bMeetingRoom = meetingRoomService.lambdaQuery().eq(BMeetingRoom::getId, meeting.getMeetingRoomId()).eq(BMeetingRoom::getDeleteFlag, false).one();
         if(Objects.isNull(bMeetingRoom)){
-            return CommonResponse.validateError("会议室不存在！");
+            return CommonResponse.validateError("会议室不存在！请检查会议室是否已被删除！");
         }
 
         // 检测锁会
@@ -196,7 +196,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // lambdaQuery查出来并且是未删除的数据
         BMeetingRoom bMeetingRoom = meetingRoomService.lambdaQuery().eq(BMeetingRoom::getId, saveMeetingDTO.getMeetingRoomId()).eq(BMeetingRoom::getDeleteFlag, false).one();
         if(Objects.isNull(bMeetingRoom)){
-            return CommonResponse.validateError("会议室不存在！");
+            return CommonResponse.validateError("会议室不存在！请检查会议室是否已被删除！");
         }
 
         // 检测锁会
