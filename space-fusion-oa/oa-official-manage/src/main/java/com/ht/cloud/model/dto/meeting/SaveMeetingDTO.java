@@ -64,15 +64,15 @@ public class SaveMeetingDTO {
      * 抄送人
      */
     @NotBlank(message = "抄送人必选")
-    @ValidJson(targetType = List.class, message = "抄送人，必须为JSON数组格式")
+    @ValidJson(targetType = List.class, message = "抄送人，必须为JSON数组格式，并且至少选{minElements}人", minElements = 1)
     private String applyCopyUserIds;
 
     /**
-     * 提醒时机
+     * 提醒时机，无提醒则则只传空数组
      * @see MeetingWarnWayEnum
      */
     @NotBlank(message = "提醒时机必选，可多选")
-    @ValidJson(targetType = List.class, message = "提醒时机，必须为JSON数组格式")
+    @ValidJson(targetType = List.class, message = "提醒时机，必须为JSON数组格式，并且至少选{minElements}项", minElements = 0)
     private String warnWays;
 
     /**
@@ -85,7 +85,7 @@ public class SaveMeetingDTO {
      * 是否内网视频会议
      */
     @NotNull(message = "是否内网视频会议必选")
-    private Boolean whetherVideo;
+    private Boolean whetherVideo = false;
 
 
     /**
@@ -140,12 +140,12 @@ public class SaveMeetingDTO {
     /**
      * 是否需要报批
      */
-    private Boolean whetherReportApply;
+    private Boolean whetherReportApply = false;
 
     /**
      * 是否双流
      */
-    private Boolean whetherDoubleStream;
+    private Boolean whetherDoubleStream = false;
 
     /**
      * 参会人UserId List
@@ -197,7 +197,7 @@ public class SaveMeetingDTO {
      * 协作人user_ids json
      */
     @NotBlank(message = "协作人非必选，但是需要有结构")
-    @ValidJson(targetType = List.class, message = "协作人，必须为JSON数组格式")
+    @ValidJson(targetType = List.class, message = "协作人，必须为JSON数组格式", minElements = 0)
     private String collaboratorUserIds;
 
     /**

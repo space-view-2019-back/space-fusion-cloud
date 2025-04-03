@@ -54,7 +54,7 @@ public class SaveMeetingRoomDTO {
      * 会议室责任人
      */
     @NotBlank(message = "会议室责任人必选")
-    @ValidJson(targetType = List.class, message = "会议室责任人，必须为JSON数组格式")
+    @ValidJson(targetType = List.class, message = "会议室责任人，必须为JSON数组格式，并且至少选{minElements}人", minElements = 1)
     private String responsibleUserIds;
 
     /**
@@ -101,7 +101,7 @@ public class SaveMeetingRoomDTO {
      * 会议室服务人员
      */
     @NotBlank(message = "会议室服务人员必选")
-    @ValidJson(targetType = List.class, message = "会议室服务人员，必须为JSON数组格式")
+    @ValidJson(targetType = List.class, message = "会议室服务人员，必须为JSON数组格式，并且至少选{minElements}人", minElements = 1)
     private String serviceStaffUserIds;
 
 

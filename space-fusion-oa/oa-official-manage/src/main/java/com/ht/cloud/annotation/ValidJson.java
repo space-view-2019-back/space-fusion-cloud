@@ -17,4 +17,5 @@ public @interface ValidJson {
     Class<?>[] groups() default {};
     Class<? extends Payload>[] payload() default {};
     Class<?> targetType() default Object.class;
+    int minElements() default 0; // 新增最小元素校验
 }

@@ -13,11 +13,13 @@ import java.util.List;
 public class JsonFormatValidator implements ConstraintValidator<ValidJson, String> {
 
     private Class<?> targetType;
+    private int minElements;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     public void initialize(ValidJson constraintAnnotation) {
         this.targetType = constraintAnnotation.targetType();
+        this.minElements = constraintAnnotation.minElements();
     }
 
     @Override
@@ -30,14 +32,25 @@ public class JsonFormatValidator implements ConstraintValidator<ValidJson, Strin
             // 使用标准Jackson API解析
             JsonNode parsed = objectMapper.readTree(value);
 
-            // 类型兼容性检查
+            // 基础JSON结构校验
+            if (!parsed.isContainerNode()) {
+                return false; // 排除纯量值
+            }
+
+            // 类型兼容性校验
             if (targetType != Object.class) {
-                // 如果是集合类型校验
-                if (targetType == List.class && !parsed.isArray()) {
-                    return false;
+                // 集合类型特殊处理
+                if (targetType == List.class) {
+                    if (!parsed.isArray()) {
+                        return false;
+                    }
+                    // 元素数量校验
+                    if (parsed.size() < minElements) {
+                        return false;
+                    }
+                } else {
+                    objectMapper.readValue(value, targetType);
                 }
-                // 其他类型转换尝试
-                objectMapper.readValue(value, targetType);
             }
             return true;
         } catch (JsonProcessingException e) {
