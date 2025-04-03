@@ -184,6 +184,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 .eq(RProcessNode::getProcessId, processNode.getProcessId())
                 .ge(RProcessNode::getSequence, processNode.getSequence())
                 .ne(RProcessNode::getNodeStatus, ProcessStatusEnum.COMPLETED)
+                .ne(RProcessNode::getApplyType, NodeApplyEnum.CC)
                 .ne(RProcessNode::getId, processNode.getId())
                 .list();
         List<RProcessNode> updateProcessNodeList = new ArrayList<>();

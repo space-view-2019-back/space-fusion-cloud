@@ -20,7 +20,13 @@ public enum NodeApplyEnum {
      * 1 - 或签
      * 其中一名审批人拒绝或拒绝即可
      */
-    OR_APPLY(1, "或签");
+    OR_APPLY(1, "或签"),
+
+    /**
+     * 2 - 抄送
+     * 没有实际愿意，只做展示
+     */
+    CC(2, "抄送"),;
 
 
     @EnumValue
