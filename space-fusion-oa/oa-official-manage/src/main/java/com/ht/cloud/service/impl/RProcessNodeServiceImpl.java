@@ -1,15 +1,14 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.ht.cloud.enums.MeetingSendCardTypeEnum;
-import com.ht.cloud.enums.MeetingWarnWayEnum;
-import com.ht.cloud.enums.NodeApplyEnum;
-import com.ht.cloud.enums.ProcessStatusEnum;
-import com.ht.cloud.enums.TemplateTypeEnum;
+import com.alibaba.fastjson.JSONObject;
+import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
+import com.ht.cloud.enums.*;
 import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
 import com.ht.cloud.model.dto.ding.DingPullCardUserDTO;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
@@ -33,8 +32,10 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.CommonUtil;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.util.StringUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -111,7 +112,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         Long loginId = applyProcessNodeDTO.getLoginId();
         RProcessNode processNode = getById(applyProcessNodeDTO.getNodeId());
         // 验证节点状态和处理人权限
-        validProcessNode(processNode, loginId);
+        String validRet = validProcessNode(applyProcessNodeDTO,processNode, loginId);
 
         // 检查主流程状态
         BProcess process = processService.getById(processNode.getProcessId());
@@ -125,45 +126,45 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         processNode.setNodeStatus(applyProcessNodeDTO.getProcessStatus());
         updateById(processNode);
 
+        boolean  isComplete = false;
         // 根据审批结果进行相应处理
         switch (applyProcessNodeDTO.getProcessStatus()) {
             case COMPLETED -> {
                 // 节点审批通过，检查是否需要流转到下一节点
                 nextHandleNode(process, processNode, loginId);
-                sendCustomCardMessage(processNode,process);
+                isComplete = true;
             }
             case REJECTED -> {
                 // 节点被拒绝，终止整个流程并发送通知
                 updateBProcessSendCard(process, processNode, loginId);
             }
         }
-
+        sendCustomCardMessage(processNode,process,isComplete);
+        if(StrUtil.isNotBlank(validRet) && process.getType().equals(TemplateTypeEnum.MEETING)){
+            meetingService.lambdaUpdate().eq(BMeeting::getId,process.getRefId())
+                    .set(BMeeting::getUnionDebugTime,LocalDateTimeUtil.parse(validRet, DatePattern.NORM_DATETIME_PATTERN)).update();
+        }
     }
 
-    private void sendCustomCardMessage(RProcessNode processNode, BProcess process) {
-        if(processNode.isSendCard()){
-            if(process.getType().equals(TemplateTypeEnum.MEETING)){
-                MeetingRefInfoDTO meetingRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
-                // 发送卡片消息
-                meetingService.sendCardMsg(meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
-                // 添加日历提醒
-                List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
-                if(CollectionUtil.isNotEmpty(warnWayList)){
-                    List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> {
-                        MeetingWarnWayEnum meetingWarnWayEnum = MeetingWarnWayEnum.getEnum(warnWay);
-                        Integer min = meetingWarnWayEnum.getValue().intValue();
-                        return min;
-                    }).collect(Collectors.toList());
-                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingRefInfoDTO.getHostUserDingUnionId(), meetingRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getMeetingRoomLocation());
-                    BMeeting bMeetingOld = meetingService.getById(meetingRefInfoDTO.getId());
-                    if(StrUtil.isNotBlank(addCalendarsEventsId)){
-                        bMeetingOld.setWarnDingCalendarId(addCalendarsEventsId);
-                        meetingService.updateById(bMeetingOld);
-                    } else {
-                        throw new InvalidParamException("会议："+ bMeetingOld.getSubject() + "添加日历失败！");
-                    }
+    private void sendCustomCardMessage(RProcessNode processNode, BProcess process,boolean isComplete) {
+        if(processNode.isSendCard() && process.getType().equals(TemplateTypeEnum.MEETING)){
+            LambdaUpdateChainWrapper<BMeeting> lambdaUpdateChainWrapper = meetingService.lambdaUpdate();
+            lambdaUpdateChainWrapper.set(BMeeting::getStatus,isComplete ? MeetingStatusEnum.PROCESS_COMPLETED:MeetingStatusEnum.REJECT) ;
+            MeetingRefInfoDTO meetingRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
+            // 发送卡片消息
+            meetingService.sendCardMsg(meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
+            // 添加日历提醒
+            List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
+            if(CollectionUtil.isNotEmpty(warnWayList)){
+                List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> Objects.requireNonNull(MeetingWarnWayEnum.getEnum(warnWay)).getValue().intValue()).collect(Collectors.toList());
+                String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingRefInfoDTO.getHostUserDingUnionId(), meetingRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getMeetingRoomLocation());
+                if(StrUtil.isNotBlank(addCalendarsEventsId)){
+                    lambdaUpdateChainWrapper.set(BMeeting::getWarnDingCalendarId,addCalendarsEventsId);
+                } else {
+                    throw new InvalidParamException("会议："+ meetingRefInfoDTO.getSubject() + "添加日历失败！");
                 }
             }
+            lambdaUpdateChainWrapper.eq(BMeeting::getId,process.getRefId()).update();
         }
     }
 
@@ -265,7 +266,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
      * @param processNode 待验证的流程节点
      * @param loginId     当前操作人ID
      */
-    private void validProcessNode(RProcessNode processNode, Long loginId) {
+    private String validProcessNode(ApplyProcessNodeDTO applyProcessNodeDTO, RProcessNode processNode, Long loginId) {
         if (ObjectUtil.isNull(processNode)) {
             throw new InvalidParamException("流程节点异常");
         }
@@ -275,6 +276,21 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             log.error("节点处理人{}#{},状态{}", processNode.getHandleBy(), loginId, processNode.getNodeStatus());
             throw new InvalidParamException("流程节点状态异常");
         }
+        if (com.sf.core.utils.StrUtil.isNotBlank(processNode.getConfirmInfo())) {
+            JSONObject jsonObjectCache = JSONObject.parseObject(processNode.getConfirmInfo());
+            JSONObject jsonObjectReq = JSONObject.parseObject(applyProcessNodeDTO.getConfirmInfo());
+            String inputKey = jsonObjectCache.getString("key"),inputName = jsonObjectCache.getString("name"),inputValue = jsonObjectReq.getString(inputKey);
+            if (com.sf.core.utils.StrUtil.isBlank(inputValue)) {
+                log.error("自定义流程节点 {} 确认信息异常 {} # REQ {} ",processNode.getNodeName(), processNode.getConfirmInfo(), applyProcessNodeDTO.getConfirmInfo());
+                throw new InvalidParamException("自定义流程节点确认信息异常:"+inputName);
+            }
+            jsonObjectCache.put(inputKey, inputValue);
+            processNode.setConfirmInfo(jsonObjectCache.toString());
+            String desc = CommonUtil.handleEmpty(applyProcessNodeDTO.getDescription()) + String.format("#【%s : %s】",inputName,inputValue);
+            applyProcessNodeDTO.setDescription(desc);
+            return inputValue;
+        }
+        return StrUtil.EMPTY;
     }
 
     @Override

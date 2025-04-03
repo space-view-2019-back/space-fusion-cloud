@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
@@ -14,6 +15,7 @@ import com.ht.cloud.service.IBProcessService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRProcessNodeService;
+import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -75,6 +77,11 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
         // 构建流程节点列表
         List<RProcessNode> processNodes = new ArrayList<>();
         processNodeVos.forEach(processNodeVo -> {
+            if (StrUtil.isNotBlank(processNodeVo.getConfirmInfo())){
+                JSONObject jsonObjectCache = JSONObject.parseObject(processNodeVo.getConfirmInfo());
+                String inputKey = jsonObjectCache.getString("key");
+                jsonObjectCache.put(inputKey,  process.getCustomParamMap().get(inputKey));
+            }
             processNodeVo.getHandleInfos().forEach(handleInfo -> {
                 processNodes.add(processNodeVo.tranEty(process.getId(), handleInfo.getId()));
             });

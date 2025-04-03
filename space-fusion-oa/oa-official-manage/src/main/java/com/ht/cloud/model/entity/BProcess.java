@@ -115,6 +115,12 @@ public class BProcess implements Serializable {
     @TableField(exist = false)
     private UserBasicInfoVo submitUser;
 
+    /**
+     * 自定义传参
+     */
+    @TableField(exist = false)
+    private Map<String,String> customParamMap = new HashMap<>();
+
     public BProcess(Long refId, Long createBy) {
         this.id = IdUtil.getSnowflakeNextId();
         this.refId = refId;
