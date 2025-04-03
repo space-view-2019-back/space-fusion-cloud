@@ -215,9 +215,6 @@ public class SaveMeetingDTO {
     // 校验参数
     public CommonResponse<?> valid() {
         if(whetherVideo){
-            if(Objects.isNull(unionDebugTime)){
-                return CommonResponse.validateError("视频会议，联调时间必填");
-            }
             if(Objects.isNull(unionDebugType)){
                 return CommonResponse.validateError("视频会议，联调类型必选");
             }

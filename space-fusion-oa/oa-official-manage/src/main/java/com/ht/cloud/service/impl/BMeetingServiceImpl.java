@@ -824,15 +824,15 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
      */
     public CommonResponse<?> getLockMeetingOpt(BMeetingRoom meetingRoom, Long loginId) {
         if(meetingRoom.getLockSign()){
-            String responsibleUserIds = meetingRoom.getResponsibleUserIds();
-            List<Long> responsibleUserIdList = JacksonUtil.jsonToList(responsibleUserIds, Long.class);
-            if(CollectionUtil.isEmpty(responsibleUserIdList)){
-                return CommonResponse.validateError("当前会议室没有审批人，无法操作!");
+            String applyUserIds = meetingRoom.getApplyUserIds();
+            List<Long> applyUserIdList = JacksonUtil.jsonToList(applyUserIds, Long.class);
+            if(CollectionUtil.isEmpty(applyUserIdList)){
+                return CommonResponse.validateError("会议室已被锁定，当前会议室没有审批人，无法操作!");
             }
-            if (responsibleUserIdList.contains(loginId)) {
+            if (applyUserIdList.contains(loginId)) {
                 return CommonResponse.success();
             } else {
-                return CommonResponse.error("您不是当前会议室的审批人，无法操作");
+                return CommonResponse.error("会议室已被锁定，您不是当前会议室的审批人，无法操作");
             }
         } else {
             return CommonResponse.success();
