@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -160,9 +161,19 @@ public class ProcessController {
      */
     @SatPermission(apiDesc = "流程详情", satellite = false)
     @PostMapping("/detail")
-    public CommonResponse<ProcessVo> detail(@RequestParam Long dataId) {
+    public CommonResponse<ProcessVo> detail(@RequestParam(required = false) Long dataId, @RequestParam(required = false) Long refId) {
+        if(Objects.isNull(dataId) && Objects.isNull(refId)){
+            return CommonResponse.validateError("id必须传其中一个");
+        }
+
         // 获取流程基本信息
-        BProcess process = processService.getById(dataId);
+        BProcess process = null;
+        if(Objects.nonNull(dataId)){
+            process = processService.getById(dataId);
+        } else {
+            process = processService.lambdaQuery().eq(BProcess::getRefId, refId).last(SfCoreSystemGlobalConstant.LAST_ONE).one();
+        }
+
         if (ObjectUtil.isNull(process)) {
             return CommonResponse.errorID();
         }
@@ -176,7 +187,7 @@ public class ProcessController {
         AtomicReference<Long> applyNode = new AtomicReference<>();
         // 查询并组装节点处理记录
         processNodeService.lambdaQuery()
-                .eq(RProcessNode::getProcessId, dataId)
+                .eq(RProcessNode::getProcessId, process.getId())
                 .orderByAsc(RProcessNode::getSequence)  // 按节点序号升序排列
                 .list()
                 .stream()

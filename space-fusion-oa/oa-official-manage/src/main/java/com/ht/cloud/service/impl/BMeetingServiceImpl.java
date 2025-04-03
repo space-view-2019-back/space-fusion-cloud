@@ -113,12 +113,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return checkTimeResponse;
         }
 
-        BMeetingRoom bMeetingRoom = meetingRoomService.getById(meeting.getMeetingRoomId());
+        // lambdaQuery查出来并且是未删除的数据
+        BMeetingRoom bMeetingRoom = meetingRoomService.lambdaQuery().eq(BMeetingRoom::getId, meeting.getMeetingRoomId()).eq(BMeetingRoom::getDeleteFlag, false).one();
         if(Objects.isNull(bMeetingRoom)){
             return CommonResponse.validateError("会议室不存在！");
-        }
-        if(MeetingRoomStatusEnum.FORBIDDEN.equals(bMeetingRoom.getStatus())){
-            return CommonResponse.validateError("当前会议室已被禁用！");
         }
 
         // 检测锁会
@@ -195,12 +193,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             }
         }
 
-        BMeetingRoom bMeetingRoom = meetingRoomService.getById(saveMeetingDTO.getMeetingRoomId());
+        // lambdaQuery查出来并且是未删除的数据
+        BMeetingRoom bMeetingRoom = meetingRoomService.lambdaQuery().eq(BMeetingRoom::getId, saveMeetingDTO.getMeetingRoomId()).eq(BMeetingRoom::getDeleteFlag, false).one();
         if(Objects.isNull(bMeetingRoom)){
             return CommonResponse.validateError("会议室不存在！");
-        }
-        if(MeetingRoomStatusEnum.FORBIDDEN.equals(bMeetingRoom.getStatus())){
-            return CommonResponse.validateError("当前会议室已被禁用！");
         }
 
         // 检测锁会
@@ -301,9 +297,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         if(Objects.isNull(bMeetingRoom)){
             return CommonResponse.validateError("会议室不存在！");
         }
-        if(MeetingRoomStatusEnum.FORBIDDEN.equals(bMeetingRoom.getStatus())){
+/*        if(MeetingRoomStatusEnum.FORBIDDEN.equals(bMeetingRoom.getStatus())){
             return CommonResponse.validateError("当前会议的会议室已被禁用，无法发起审批流程！");
-        }
+        }*/
         // 从基础服务获取用户信息映射
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 //        makeStartParamAndStartProcess(startMeetingProcessDTO.getProcessDTO(), loginId, bMeeting, bMeetingRoom, userBasicInfoVoMap);

@@ -12,11 +12,11 @@
             responsible_user_ids AS "responsibleUserIds",
             apply_user_ids AS "applyUserIds",
             apply_copy_user_ids AS "applyCopyUserIds",
-            status,
             need_apply AS "needApply",
             location,
             remark,
-            service_staff_user_ids AS "serviceStaffUserIds"
+            service_staff_user_ids AS "serviceStaffUserIds",
+            lock_sign AS "lockSign"
         FROM b_meeting_room
         <where>
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(meetingRoomName)">
@@ -29,6 +29,7 @@
                     #{id}
                 </foreach>
             </if>
+            AND delete_flag = FALSE
         </where>
     </select>
 

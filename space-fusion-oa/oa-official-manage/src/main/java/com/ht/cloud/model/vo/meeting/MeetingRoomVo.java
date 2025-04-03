@@ -95,6 +95,11 @@ public class MeetingRoomVo {
     private String serviceStaffUserIds;
 
     /**
+     * 是否锁会
+     */
+    private Boolean lockSign;
+
+    /**
      * 会议列表
      */
     List<MeetingVo> meetingVoList;

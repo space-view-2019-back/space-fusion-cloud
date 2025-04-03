@@ -71,11 +71,6 @@ public class SaveMeetingRoomDTO {
     @ValidJson(targetType = List.class, message = "会议室默认抄送，必须为JSON数组格式")
     private String applyCopyUserIds;
 
-    /**
-     * 会议室状态
-     */
-    @NotNull(message = "必须选择会议室状态")
-    private MeetingRoomStatusEnum status;
 
 
     /**
@@ -111,7 +106,7 @@ public class SaveMeetingRoomDTO {
     private List<String> meetingRoomDeviceIds;
 
     public BMeetingRoom transEty() {
-        BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, status, needApply, location, remark, serviceStaffUserIds);
+        BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, needApply, location, remark, serviceStaffUserIds);
         bMeetingRoom.setId(id);
         return bMeetingRoom;
     }

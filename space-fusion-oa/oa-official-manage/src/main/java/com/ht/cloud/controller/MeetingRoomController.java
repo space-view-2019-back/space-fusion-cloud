@@ -25,6 +25,7 @@ import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -194,7 +195,7 @@ public class MeetingRoomController {
     /**
      * 一键锁会或者解锁
      */
-    @SatPermission(apiDesc = "一键锁会或者解锁", satellite = false)
+    @SatPermission(apiDesc = "一键锁会或者解锁", satellite = false, type = ApiTypeEnum.PUBLIC_API)
     @PostMapping("/lockMeeting")
     public CommonResponse<?> lockMeeting(@Valid @RequestBody LockMeetingDTO lockMeetingDTO) {
 
