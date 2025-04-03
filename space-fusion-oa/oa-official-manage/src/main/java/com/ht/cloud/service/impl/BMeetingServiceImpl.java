@@ -213,11 +213,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             if(Objects.isNull(saveMeetingDTO.getProcessDTO())){
                 return CommonResponse.validateError("流程信息不能为空！");
             }
-            Set<ConstraintViolation<SaveMeetingProcessDTO>> validate = ValidationUtil.validate(saveMeetingDTO.getProcessDTO());
-            if(validate.size() > 0){
-                List<String> list = validate.stream().map(ConstraintViolation::getMessage).toList();
-                return CommonResponse.validateError("流程信息校验失败！" + list);
-            }
+            EntityValidateUtil.valid(saveMeetingDTO.getProcessDTO());
         }
 
         // 判断是否为创建
@@ -534,7 +530,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingProcessRefInfoDTONoNeed.getHostUserDingUnionId(), meetingProcessRefInfoDTONoNeed.getWarnUserDingUnionIdList(), meetingWarnTimeList, bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getSubject() + "会议提醒", bMeeting.getSubject() + "会议提醒", bMeetingRoom.getLocation());
                 if(StrUtil.isNotBlank(addCalendarsEventsId)){
                     bMeeting.setWarnDingCalendarId(addCalendarsEventsId);
-                    boolean update = this.updateById(bMeeting);
+                    boolean update = this.lambdaUpdate()
+                            .eq(BMeeting::getId, bMeeting.getId())
+                            .set(BMeeting::getWarnDingCalendarId, addCalendarsEventsId)
+                            .set(BMeeting::getUpdateTime, LocalDateTime.now()) // 按需添加更新时间
+                            .update();
                     if(!update){
                         throw new InvalidParamException("会议："+ bMeeting.getSubject() + "添加日历失败！日历事件id："+ addCalendarsEventsId);
                     }
@@ -871,10 +871,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
      */
     public void processMeetingReject(Long meetingId) {
         BMeeting meeting = this.getById(meetingId);
-        meeting.setStatus(MeetingStatusEnum.REJECT);
-        meeting.setUpdateTime(LocalDateTime.now());
-        meeting.setUpdateUserId(null);
-        boolean update = this.updateById(meeting);
+        boolean update = this.lambdaUpdate()
+                .eq(BMeeting::getId, meeting.getId())
+                .set(BMeeting::getStatus, MeetingStatusEnum.REJECT)
+                .set(BMeeting::getUpdateTime, LocalDateTime.now()) // 按需添加更新时间
+                .update();
         if(!update){
             throw new InvalidParamException("更新会议状态失败");
         }
