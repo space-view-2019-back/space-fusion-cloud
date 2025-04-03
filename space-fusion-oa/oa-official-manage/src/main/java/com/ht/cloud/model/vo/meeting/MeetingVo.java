@@ -67,5 +67,10 @@ public class MeetingVo implements Serializable {
      */
     private String collaboratorUserIds;
 
+    /**
+     * 会议状态
+     */
+    private MeetingStatusEnum status;
+
 
 }

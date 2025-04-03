@@ -179,7 +179,8 @@ public class MeetingController {
                         .setStartTime(bMeeting.getStartTime())
                         .setEndTime(bMeeting.getEndTime())
                         .setPromoterUserId(bMeeting.getPromoterUserId())
-                        .setMeetingRoomId(bMeeting.getMeetingRoomId());
+                        .setMeetingRoomId(bMeeting.getMeetingRoomId())
+                        .setStatus(bMeeting.getStatus());
                 return meetingVo;
             }).sorted(Comparator.comparing(MeetingVo::getStartTime)).collect(Collectors.toList());
             return CommonResponse.success(meetingVoList);

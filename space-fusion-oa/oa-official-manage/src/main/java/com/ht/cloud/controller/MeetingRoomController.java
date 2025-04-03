@@ -134,7 +134,8 @@ public class MeetingRoomController {
                             .setEndTime(bMeeting.getEndTime())
                             .setPromoterUserId(bMeeting.getPromoterUserId())
                             .setMeetingRoomId(bMeeting.getMeetingRoomId())
-                            .setCollaboratorUserIds(bMeeting.getCollaboratorUserIds());
+                            .setCollaboratorUserIds(bMeeting.getCollaboratorUserIds())
+                            .setStatus(bMeeting.getStatus());
                     return meetingVo;
                 }).collect(Collectors.groupingBy(MeetingVo::getMeetingRoomId)));
             }
