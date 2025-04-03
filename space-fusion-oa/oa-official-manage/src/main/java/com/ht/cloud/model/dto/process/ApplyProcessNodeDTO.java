@@ -32,12 +32,6 @@ public class ApplyProcessNodeDTO {
     private String confirmInfo;
 
     /**
-     * 用户审批来源
-     */
-    private String applyKey;
-
-
-    /**
      * 处理人
      */
     private Long loginId;

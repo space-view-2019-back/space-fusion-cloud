@@ -142,6 +142,6 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
             }
             nodeCfg.setHandleInfos(processNodeVo.getHandleInfos());
         });
-        return processNodeVoConfig;
+        return processNodeVoConfig.stream().filter(item-> CollectionUtil.isNotEmpty(item.getHandleInfos())).toList();
     }
 }

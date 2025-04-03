@@ -1,5 +1,7 @@
 package com.ht.cloud.model.dto.meeting;
 
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import com.ht.cloud.enums.UrgencyTypeEnum;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BOfficialRelease;
@@ -40,6 +42,7 @@ public class SaveMeetingProcessDTO {
         process.setTemplateId(processTemplate.getId());
         process.setType(processTemplate.getType());
         process.setSubject(meeting.getSubject());
+        process.getCustomParamMap().put("time", LocalDateTimeUtil.format(meeting.getUnionDebugTime(), DatePattern.NORM_DATETIME_PATTERN));
         return process;
     }
 
