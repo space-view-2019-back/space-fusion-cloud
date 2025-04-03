@@ -4,6 +4,7 @@ import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.validation.ValidationUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.annotation.ValidJson;
 import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingUnionDebugTypeEnum;
@@ -63,6 +64,7 @@ public class SaveMeetingDTO {
      * 抄送人
      */
     @NotBlank(message = "抄送人必选")
+    @ValidJson(targetType = List.class, message = "抄送人，必须为JSON数组格式")
     private String applyCopyUserIds;
 
     /**
@@ -70,6 +72,7 @@ public class SaveMeetingDTO {
      * @see MeetingWarnWayEnum
      */
     @NotBlank(message = "提醒时机必选，可多选")
+    @ValidJson(targetType = List.class, message = "提醒时机，必须为JSON数组格式")
     private String warnWays;
 
     /**
@@ -193,6 +196,8 @@ public class SaveMeetingDTO {
     /**
      * 协作人user_ids json
      */
+    @NotBlank(message = "协作人非必选，但是需要有结构")
+    @ValidJson(targetType = List.class, message = "协作人，必须为JSON数组格式")
     private String collaboratorUserIds;
 
     /**
@@ -247,6 +252,14 @@ public class SaveMeetingDTO {
             if(validate.size() > 0){
                 List<String> list = validate.stream().map(ConstraintViolation::getMessage).toList();
                 return CommonResponse.validateError("上级领导来访信息校验失败！" + list);
+            }
+        }
+
+        if(StrUtil.isNotBlank(unionDebugInfo)){
+            try {
+                this.unionDebugMeetingRecordDTO = JacksonUtil.parseObject(unionDebugInfo, UnionDebugMeetingRecordDTO.class);
+            } catch (Exception e) {
+                return CommonResponse.validateError("联调信息，json反序列化转换失败");
             }
         }
 

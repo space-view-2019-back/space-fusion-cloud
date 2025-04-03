@@ -1,5 +1,6 @@
 package com.ht.cloud.model.dto.meeting;
 
+import com.ht.cloud.annotation.ValidJson;
 import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.sf.core.utils.RegexUtil;
@@ -53,16 +54,21 @@ public class SaveMeetingRoomDTO {
      * 会议室责任人
      */
     @NotBlank(message = "会议室责任人必选")
+    @ValidJson(targetType = List.class, message = "会议室责任人，必须为JSON数组格式")
     private String responsibleUserIds;
 
     /**
      * 会议室审批人
      */
+    @NotBlank(message = "会议室审批人非必选，但是需要有结构")
+    @ValidJson(targetType = List.class, message = "会议室审批人，必须为JSON数组格式")
     private String applyUserIds;
 
     /**
      * 会议室默认抄送
      */
+    @NotBlank(message = "会议室默认抄送非必选，但是需要有结构")
+    @ValidJson(targetType = List.class, message = "会议室默认抄送，必须为JSON数组格式")
     private String applyCopyUserIds;
 
     /**
@@ -95,6 +101,7 @@ public class SaveMeetingRoomDTO {
      * 会议室服务人员
      */
     @NotBlank(message = "会议室服务人员必选")
+    @ValidJson(targetType = List.class, message = "会议室服务人员，必须为JSON数组格式")
     private String serviceStaffUserIds;
 
 
