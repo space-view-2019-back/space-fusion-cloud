@@ -31,6 +31,7 @@
             </if>
             AND delete_flag = FALSE
         </where>
+        ORDER BY name ASC
     </select>
 
 </mapper>
