@@ -41,6 +41,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -258,6 +259,8 @@ public class MeetingRoomController {
                         boolean update = meetingRoomService.lambdaUpdate()
                                 .eq(BMeetingRoom::getId, meetingRoom.getId())
                                 .set(BMeetingRoom::getLockSign, lockMeetingDTO.getLockSign())
+                                .set(BMeetingRoom::getUpdateTime, LocalDateTime.now())
+                                .set(BMeetingRoom::getUpdateUserId, SpaceFusionStpUtil.getLoginId())
                                 .update();
                         if (!update) {
                             // 使用String.fromat格式化
@@ -332,7 +335,11 @@ public class MeetingRoomController {
         if(meetingRoom.getDeleteFlag()){
             return CommonResponse.error("会议室已被删除！");
         }
-        boolean update = meetingRoomService.lambdaUpdate().eq(BMeetingRoom::getId, meetingRoomId).set(BMeetingRoom::getDeleteFlag, true).update();
+        boolean update = meetingRoomService.lambdaUpdate()
+                .eq(BMeetingRoom::getId, meetingRoomId)
+                .set(BMeetingRoom::getDeleteFlag, true)
+                .set(BMeetingRoom::getUpdateTime, LocalDateTime.now())
+                .set(BMeetingRoom::getUpdateUserId, SpaceFusionStpUtil.getLoginId()).update();
         if (!update) {
             return CommonResponse.error("会议室删除失败！");
         }

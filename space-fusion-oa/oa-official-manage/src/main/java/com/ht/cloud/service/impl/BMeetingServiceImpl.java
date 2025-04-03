@@ -41,6 +41,7 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.ConstraintViolation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -395,10 +396,13 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             throw new InvalidParamException("会议不存在");
         }
 
-        bMeeting.setStatus(MeetingStatusEnum.CANCEL);
-        bMeeting.setUpdateUserId(null);
-        bMeeting.setUpdateTime(LocalDateTime.now());
-        boolean update = this.updateById(bMeeting);
+        // 改成使用lambda update
+        boolean update = this.lambdaUpdate()
+                .eq(BMeeting::getId, bMeeting.getId())
+                .set(BMeeting::getStatus, MeetingStatusEnum.CANCEL)
+                .set(BMeeting::getUpdateUserId, SpaceFusionStpUtil.getLoginId())
+                .set(BMeeting::getUpdateTime, LocalDateTime.now())
+                .update();
         if(!update){
             throw new InvalidParamException("撤销会议失败！");
         }
@@ -421,7 +425,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         } else {    // 不需要流程的情况
 
             bMeeting.setStatus(MeetingStatusEnum.CANCEL);
-            bMeeting.setUpdateUserId(null);
+            bMeeting.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
             bMeeting.setUpdateTime(LocalDateTime.now());
             boolean update = this.updateById(bMeeting);
             if(!update){
@@ -532,6 +536,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                             .eq(BMeeting::getId, bMeeting.getId())
                             .set(BMeeting::getWarnDingCalendarId, addCalendarsEventsId)
                             .set(BMeeting::getUpdateTime, LocalDateTime.now()) // 按需添加更新时间
+                            .set(BMeeting::getUpdateUserId, loginId)
                             .update();
                     if(!update){
                         throw new InvalidParamException("会议："+ bMeeting.getSubject() + "添加日历失败！日历事件id："+ addCalendarsEventsId);
