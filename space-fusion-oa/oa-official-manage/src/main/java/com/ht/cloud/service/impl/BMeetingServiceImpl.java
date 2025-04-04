@@ -127,8 +127,8 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return lockMeetingOpt;
         }
 
-        if(StrUtil.isNotBlank(saveMeetingDraftDTO.getCollaboratorUserIds())){
-            CommonResponse<Object> exist = checkUserExist(saveMeetingDraftDTO.getCollaboratorUserIds(), userBasicInfoVoMap, "协作人");
+        if(CollectionUtil.isNotEmpty(saveMeetingDraftDTO.getCollaboratorUserIdList())){
+            CommonResponse<Object> exist = checkUserExist(saveMeetingDraftDTO.getCollaboratorUserIdList(), userBasicInfoVoMap, "协作人");
             if (!exist.isStatus()) return exist;
         }
 
