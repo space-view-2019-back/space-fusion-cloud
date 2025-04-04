@@ -4,6 +4,7 @@ import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.validation.ValidationUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.annotation.ValidJson;
 import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingUnionDebugTypeEnum;
@@ -11,6 +12,7 @@ import com.ht.cloud.enums.MeetingVideoDoubleStreamTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.entity.BMeeting;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
@@ -63,13 +65,15 @@ public class SaveMeetingDTO {
      * 抄送人
      */
     @NotBlank(message = "抄送人必选")
+    @ValidJson(targetType = List.class, message = "抄送人，必须为JSON数组格式，并且至少选{minElements}人", minElements = 1)
     private String applyCopyUserIds;
 
     /**
-     * 提醒时机
+     * 提醒时机，无提醒则则只传空数组
      * @see MeetingWarnWayEnum
      */
     @NotBlank(message = "提醒时机必选，可多选")
+    @ValidJson(targetType = List.class, message = "提醒时机，必须为JSON数组格式，并且至少选{minElements}项", minElements = 0)
     private String warnWays;
 
     /**
@@ -82,7 +86,7 @@ public class SaveMeetingDTO {
      * 是否内网视频会议
      */
     @NotNull(message = "是否内网视频会议必选")
-    private Boolean whetherVideo;
+    private Boolean whetherVideo = false;
 
 
     /**
@@ -137,12 +141,12 @@ public class SaveMeetingDTO {
     /**
      * 是否需要报批
      */
-    private Boolean whetherReportApply;
+    private Boolean whetherReportApply = false;
 
     /**
      * 是否双流
      */
-    private Boolean whetherDoubleStream;
+    private Boolean whetherDoubleStream = false;
 
     /**
      * 参会人UserId List
@@ -193,6 +197,8 @@ public class SaveMeetingDTO {
     /**
      * 协作人user_ids json
      */
+    @NotBlank(message = "协作人非必选，但是需要有结构")
+    @ValidJson(targetType = List.class, message = "协作人，必须为JSON数组格式", minElements = 0)
     private String collaboratorUserIds;
 
     /**
@@ -209,9 +215,6 @@ public class SaveMeetingDTO {
     // 校验参数
     public CommonResponse<?> valid() {
         if(whetherVideo){
-            if(Objects.isNull(unionDebugTime)){
-                return CommonResponse.validateError("视频会议，联调时间必填");
-            }
             if(Objects.isNull(unionDebugType)){
                 return CommonResponse.validateError("视频会议，联调类型必选");
             }
@@ -243,10 +246,16 @@ public class SaveMeetingDTO {
             } catch (Exception e) {
                 return CommonResponse.validateError("上级领导来访信息，json反序列化转换失败");
             }
-            Set<ConstraintViolation<MeetingReceptionDTO>> validate = ValidationUtil.validate(this.meetingReceptionDTO);
-            if(validate.size() > 0){
-                List<String> list = validate.stream().map(ConstraintViolation::getMessage).toList();
-                return CommonResponse.validateError("上级领导来访信息校验失败！" + list);
+
+            // 上级领导来访，必须校验领导来访信息，是否填写
+            EntityValidateUtil.valid(this.meetingReceptionDTO);
+        }
+
+        if(StrUtil.isNotBlank(unionDebugInfo)){
+            try {
+                this.unionDebugMeetingRecordDTO = JacksonUtil.parseObject(unionDebugInfo, UnionDebugMeetingRecordDTO.class);
+            } catch (Exception e) {
+                return CommonResponse.validateError("联调信息，json反序列化转换失败");
             }
         }
 

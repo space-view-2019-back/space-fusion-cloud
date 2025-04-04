@@ -48,6 +48,13 @@ public class MeetingPageVo extends BMeeting {
     private String meetingRoomDeviceNames;
 
 
-
+    /**
+     * 服务器时间
+     * 用于给前端显示多属性判断的状态
+     * 已预约  审批完成且未超过会议开始时间
+     * 进行中  审批完成且在会议起始时间范围内
+     * 已完结  审批完成且超过会议结束时间
+     */
+    private LocalDateTime serverSystemTime;
 
 }

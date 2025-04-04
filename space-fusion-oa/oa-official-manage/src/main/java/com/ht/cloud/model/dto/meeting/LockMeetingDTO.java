@@ -1,9 +1,11 @@
 package com.ht.cloud.model.dto.meeting;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingNotifyWayEnum;
+import com.ht.cloud.enums.MeetingRoomLockTypeEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingUnionDebugTypeEnum;
 import com.ht.cloud.enums.MeetingVideoDoubleStreamTypeEnum;
@@ -27,12 +29,16 @@ import java.util.Objects;
 @NoArgsConstructor
 public class LockMeetingDTO {
 
+    /**
+     * 锁定类型
+     */
+    @NotNull(message = "锁定类型不能为空")
+    private MeetingRoomLockTypeEnum lockType;
 
     /**
-     * 会议室id
+     * 会议室id 非序列化json
      */
-    @NotNull(message = "会议室id不能为空")
-    private Long meetingRoomId;
+    private List<Long> meetingRoomIdList;
 
     /**
      * 是否锁定
@@ -41,5 +47,14 @@ public class LockMeetingDTO {
      */
     @NotNull(message = "是否锁定不能为空")
     private Boolean lockSign;
+
+    public CommonResponse<?> validate() {
+        if (MeetingRoomLockTypeEnum.LOCK_APPOINT_ROOM.equals(this.lockType)) {
+            if(CollectionUtil.isEmpty(this.meetingRoomIdList)){
+                return CommonResponse.validateFailed("锁会指定会议室，必须传会议室id！");
+            }
+        }
+        return CommonResponse.success();
+    }
 
 }

@@ -75,10 +75,6 @@ public class BMeetingRoom implements Serializable {
      */
     private String applyCopyUserIds;
 
-    /**
-     * 会议室状态
-     */
-    private MeetingRoomStatusEnum status;
 
     /**
      * 会议室是否需要审批
@@ -125,8 +121,13 @@ public class BMeetingRoom implements Serializable {
      */
     private Boolean lockSign;
 
+    /**
+     * 是否删除
+     */
+    private Boolean deleteFlag;
 
-    public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, MeetingRoomStatusEnum status, Boolean needApply, String location, String remark, String serviceStaffUserIds) {
+
+    public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, Boolean needApply, String location, String remark, String serviceStaffUserIds) {
         this.name = name;
         this.pic = pic;
         this.chairNum = chairNum;
@@ -134,7 +135,6 @@ public class BMeetingRoom implements Serializable {
         this.responsibleUserIds = responsibleUserIds;
         this.applyUserIds = applyUserIds;
         this.applyCopyUserIds = applyCopyUserIds;
-        this.status = status;
         this.needApply = needApply;
         this.location = location;
         this.remark = remark;

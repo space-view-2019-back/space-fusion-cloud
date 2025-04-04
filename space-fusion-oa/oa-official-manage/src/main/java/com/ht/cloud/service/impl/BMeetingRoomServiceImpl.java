@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -164,6 +165,10 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         }
         if(saveMeetingRoomDTO.getNeedApply()){
             if(StrUtil.isBlank(applyUserIds)){
+                return CommonResponse.error("已选择需要审批，则需要选择审批人！");
+            }
+            List<Long> userIds = JacksonUtil.jsonToList(applyUserIds, Long.class);
+            if(CollectionUtil.isEmpty(userIds)){
                 return CommonResponse.error("已选择需要审批，则需要选择审批人！");
             }
             CommonResponse<Object> exist = checkUserExist(applyUserIds, userBasicInfoVoMap, "会议室审批人");

@@ -27,10 +27,16 @@ public class UnionDebugMeetingRecordDTO {
     private LocalDateTime unionDebugTime;
 
     /**
-     * 开会时间
+     * 开会开始时间
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime startTime;
+
+    /**
+     * 开会结束时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
+    private LocalDateTime endTime;
 
     /**
      * 会议名称

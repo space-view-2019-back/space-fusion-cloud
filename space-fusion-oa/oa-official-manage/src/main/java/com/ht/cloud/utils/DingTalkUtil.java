@@ -60,7 +60,7 @@ public class DingTalkUtil {
             log.error("发送Markdown消息失败，" + e);
         }
         /* 记录钉钉消息 */
-        return ObjectUtil.isNull(response) && response.isSuccess();
+        return ObjectUtil.isNotNull(response) && response.isSuccess();
     }
 
     /**

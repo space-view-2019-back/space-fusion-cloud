@@ -9,7 +9,6 @@ import cn.hutool.poi.excel.ExcelUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
-import com.ht.cloud.enums.MeetingTypeShowEnum;
 import com.ht.cloud.enums.MeetingUnionDebugTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRoomUseInfoExcelReadDTO;
@@ -179,7 +178,8 @@ public class MeetingController {
                         .setStartTime(bMeeting.getStartTime())
                         .setEndTime(bMeeting.getEndTime())
                         .setPromoterUserId(bMeeting.getPromoterUserId())
-                        .setMeetingRoomId(bMeeting.getMeetingRoomId());
+                        .setMeetingRoomId(bMeeting.getMeetingRoomId())
+                        .setStatus(bMeeting.getStatus());
                 return meetingVo;
             }).sorted(Comparator.comparing(MeetingVo::getStartTime)).collect(Collectors.toList());
             return CommonResponse.success(meetingVoList);
@@ -241,11 +241,12 @@ public class MeetingController {
             if (CollectionUtil.isNotEmpty(meetingRoomDeviceList)) {
                 rmeetingRoomDeviceListMap.putAll(meetingRoomDeviceList.stream().collect(Collectors.groupingBy(RMeetingRoomDevice::getMeetingRoomId)));
             }
+            LocalDateTime now = LocalDateTime.now();
             records.forEach(meetingPageVo -> {
                 // 设备名称List
                 meetingPageVo.setMeetingRoomDeviceNames(JacksonUtil.toJsonString(rmeetingRoomDeviceListMap.getOrDefault(meetingPageVo.getId(), new ArrayList<>()).stream().map(RMeetingRoomDevice::getDeviceId)
                         .filter(Objects::nonNull).collect(Collectors.toList())));
-
+                meetingPageVo.setServerSystemTime(now);
             });
         }
 
