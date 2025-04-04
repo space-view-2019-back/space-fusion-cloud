@@ -223,7 +223,7 @@ public class MeetingRoomController {
         }
 
         if(CollectionUtil.isEmpty(meetingRoomList)){
-            return CommonResponse.validateError("没有查询到相关需要操作的会议室!");
+            return CommonResponse.validateError(String.format("没有查询到相关需要操作的会议室！有可能会议室已被 %s !", lockMsg));
         }
 
         List<String> errors = new ArrayList<>();
