@@ -14,7 +14,7 @@
         </if>
         <where>
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(subject)">
-                AND name ILIKE '%' || #{subject} || '%'
+                AND t1.subject ILIKE '%' || #{subject} || '%'
             </if>
             <if test="startTime != null">
                 AND t1.start_time <![CDATA[ >= ]]> #{startTime}
@@ -27,6 +27,29 @@
                 t1.promoter_user_id = #{currentUserId}  -- 是发起人
                 OR t3.user_id = #{currentUserId}        -- 是参会人
                 )
+            </if>
+            <if test="chargeDeptId != null">
+                AND t1.charge_dept_id = #{chargeDeptId}
+            </if>
+            <if test="statusShowEnum != null">
+                <choose>
+                    <when test="statusShowEnum.status in {0, 1, 30, 99}">
+                        AND t1.status = #{statusShowEnum}
+                    </when>
+                    <when test="statusShowEnum.status == 201">
+                        AND t1.status == 20
+                        AND current_timestamp <![CDATA[ < ]]> t1.start_time
+                    </when>
+                    <when test="statusShowEnum.status == 202">
+                        AND t1.status == 20
+                        AND current_timestamp <![CDATA[ >= ]]> t1.start_time
+                        AND current_timestamp <![CDATA[ <= ]]> t1.end_time
+                    </when>
+                    <when test="statusShowEnum.status == 203">
+                        AND t1.status == 20
+                        AND current_timestamp <![CDATA[ > ]]> t1.start_time
+                    </when>
+                </choose>
             </if>
         </where>
         ORDER BY t1.start_time DESC
