@@ -38,7 +38,7 @@ public enum ProcessStatusEnum {
      * 4 - 完成状态
      * 表示流程已经完成，所有操作都已经结束。
      */
-    COMPLETED(4, "已完成");
+    COMPLETED(4, "已通过");
 
     @EnumValue
     @JsonValue

@@ -1,6 +1,7 @@
 package com.ht.cloud.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.NodeInputEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.model.entity.RProcessNode;
@@ -65,6 +66,12 @@ public class ProcessNodeDetailVo {
     private boolean required;
 
     /**
+     * 审批类型：0-会签 1-或签
+     */
+    @JsonIgnore
+    private NodeApplyEnum applyType;
+
+    /**
      * 处理人信息
      */
     @NotEmpty
@@ -79,7 +86,9 @@ public class ProcessNodeDetailVo {
     }
 
     public static ProcessNodeDetailVo generateVO(RProcessNode processNode) {
-        return new ProcessNodeDetailVo(processNode.getId(), processNode.getNodeName(), processNode.getNodeStatus(), processNode.getSequence());
+        ProcessNodeDetailVo processNodeDetailVo = new ProcessNodeDetailVo(processNode.getId(), processNode.getNodeName(), processNode.getNodeStatus(), processNode.getSequence());
+        processNodeDetailVo.setApplyType(processNode.getApplyType());
+        return  processNodeDetailVo;
     }
 
 

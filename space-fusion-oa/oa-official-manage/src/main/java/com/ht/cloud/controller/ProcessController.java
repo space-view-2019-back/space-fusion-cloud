@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
@@ -195,6 +196,13 @@ public class ProcessController {
                 .forEach((seq, nodeList) -> {
                     // 生成节点VO对象
                     ProcessNodeDetailVo processNodeVo = ProcessNodeDetailVo.generateVO(nodeList.getFirst());
+
+                    //如果是或签，则需要判断是否已经处理过，如果已经处理过，则不显示该节点
+                    if(processNodeVo.getApplyType().equals(NodeApplyEnum.OR_APPLY)){
+                        if(nodeList.stream().anyMatch(infoVo -> infoVo.getNodeStatus().equals(ProcessStatusEnum.COMPLETED))){
+                            nodeList.removeIf(infoVo -> !infoVo.getNodeStatus().equals(ProcessStatusEnum.COMPLETED));
+                        }
+                    }
                     // 填充每个处理人的信息
                     nodeList.forEach(processNode -> {
                         UserInfoVo basicInfoVo = UserInfoVo.copy(userBasicInfoVoMap.get(processNode.getHandleBy()));
@@ -211,8 +219,6 @@ public class ProcessController {
                     processNodeVo.getHandleInfos().sort(Comparator.comparing(UserInfoVo::getHandleTime, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(UserInfoVo::getNickname));
                     nodeVoList.add(processNodeVo);
                 });
-
-
         // 构造并返回流程详情VO
         // 将流程引用信息根据流程类型反序列化为对应的类
         return CommonResponse.success(new ProcessVo(
@@ -270,8 +276,8 @@ public class ProcessController {
         log.info("Process Auth ===>>>  {}", dingJsonMap);
         String outTrackId = dingJsonMap.get("outTrackId").toString();
         BProcess process = processService.getById(Long.valueOf(outTrackId));
-        String.format("{\"outTrackId\":\"%s\",\"cardOptions\":{\"updatePrivateDataByKey\":true},\"userPrivateData\":{\"cardParamMap\":\"%s\"}}"
-                , outTrackId, process.generateCardParamMap());
+        // String.format("{\"outTrackId\":\"%s\",\"cardOptions\":{\"updatePrivateDataByKey\":true},\"userPrivateData\":{\"cardParamMap\":\"%s\"}}"
+        //         , outTrackId, process.generateCardParamMap());
         DingProcessVo processVo = DingProcessVo.makeVo(outTrackId, process.generateCardParamMap());
         log.info("Process Ret ===>>>  {}", JacksonUtil.toJsonString(processVo));
         return processVo;

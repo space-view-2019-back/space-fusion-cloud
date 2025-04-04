@@ -1,22 +1,34 @@
 package com.ht.cloud.filter;
 
 import cn.dev33.satoken.stp.StpUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.utils.CacheUtil;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.api.RequestApi;
+import com.sf.core.model.enums.ResponseEnum;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.reactivestreams.Publisher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.core.io.buffer.DefaultDataBufferFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
+import org.springframework.http.server.reactive.ServerHttpResponse;
+import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+
+import java.util.List;
 
 /**
  * 全局过滤器类，负责在Spring Cloud Gateway中处理HTTP请求和响应。
@@ -64,8 +76,12 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
                 return forbidden(exchange, "非法访问API", reqUrl);
             }
             case OPEN_API, PUBLIC_API ->{
+                try {
+                    StpUtil.checkLogin();
+                }catch (Exception e){
+                    return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(CustomGatewayFilter.errorResponseAuth)));
+                }
                 limitKey = SpaceFusionStpUtil.getLoginId()+ limitKey;
-                StpUtil.checkLogin();
             }
         }
 
@@ -119,7 +135,7 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
         //             });
         // }
         // 如果请求没有请求体，直接继续执行过滤器链
-        return chain.filter(exchange.mutate().response(exchange.getResponse()).build());
+        return chain.filter(exchange.mutate().response(getDecoratedResponse(exchange.getResponse(),limitKey)).build());
     }
 
     public boolean validRequestLimit(String redisKey) {
@@ -149,6 +165,17 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
             @Override
             public Flux<DataBuffer> getBody() {
                 return Flux.just(newDataBuffer);
+            }
+        };
+    }
+
+    private   ServerHttpResponseDecorator getDecoratedResponse(ServerHttpResponse originalResponse,String redisKey){
+      return   new ServerHttpResponseDecorator(originalResponse) {
+            @Override
+            @SuppressWarnings(value = "unchecked")
+            public Mono<Void> writeWith(Publisher<? extends DataBuffer> body) {
+                cacheUtil.getRedisService().del(redisKey);
+                return super.writeWith(body);
             }
         };
     }
