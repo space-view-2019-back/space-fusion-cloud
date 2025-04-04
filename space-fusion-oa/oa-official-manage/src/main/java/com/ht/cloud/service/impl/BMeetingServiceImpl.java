@@ -192,6 +192,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             if(warnWayList.size() != warnWayList.stream().distinct().count()){
                 return CommonResponse.validateError("提醒时机不能重复！");
             }
+            if(warnWayList.stream().anyMatch(warnWay -> Objects.isNull(MeetingWarnWayEnum.getEnum(warnWay)))){
+                return CommonResponse.validateError(String.format("提醒时机不存在！"));
+            }
         }
 
         // lambdaQuery查出来并且是未删除的数据
@@ -220,7 +223,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 if(CollectionUtil.isNotEmpty(handleInfos)){
                     List<Long> handleInfoIds = handleInfos.stream().map(UserBasicInfoVo::getId).collect(Collectors.toList());
                     if(handleInfoIds.size() != handleInfoIds.stream().distinct().count()){
-                        throw new InvalidParamException("处理人id不能重复！");
+                        throw new InvalidParamException("流程节点处理人id不能重复！");
                     }
                 }
             });
