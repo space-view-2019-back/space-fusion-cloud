@@ -154,32 +154,28 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         // 从基础服务获取用户信息映射
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 
-        String responsibleUserIds = saveMeetingRoomDTO.getResponsibleUserIds();
-        String applyUserIds = saveMeetingRoomDTO.getApplyUserIds();
-        String applyCopyUserIds = saveMeetingRoomDTO.getApplyCopyUserIds();
-        String serviceStaffUserIds = saveMeetingRoomDTO.getServiceStaffUserIds();
+        List<Long> responsibleUserIdList = saveMeetingRoomDTO.getResponsibleUserIdList();
+        List<Long> applyUserIdList = saveMeetingRoomDTO.getApplyUserIdList();
+        List<Long> applyCopyUserIdList = saveMeetingRoomDTO.getApplyCopyUserIdList();
+        List<Long> serviceStaffUserIdList = saveMeetingRoomDTO.getServiceStaffUserIdList();
 
-        if(StrUtil.isNotBlank(responsibleUserIds)){
-            CommonResponse<Object> exist = checkUserExist(responsibleUserIds, userBasicInfoVoMap, "会议室责任人");
+        if(CollectionUtil.isNotEmpty(responsibleUserIdList)){
+            CommonResponse<Object> exist = checkUserExist(responsibleUserIdList, userBasicInfoVoMap, "会议室责任人");
             if (!exist.isStatus()) return exist;
         }
         if(saveMeetingRoomDTO.getNeedApply()){
-            if(StrUtil.isBlank(applyUserIds)){
+            if(CollectionUtil.isEmpty(applyUserIdList)){
                 return CommonResponse.error("已选择需要审批，则需要选择审批人！");
             }
-            List<Long> userIds = JacksonUtil.jsonToList(applyUserIds, Long.class);
-            if(CollectionUtil.isEmpty(userIds)){
-                return CommonResponse.error("已选择需要审批，则需要选择审批人！");
-            }
-            CommonResponse<Object> exist = checkUserExist(applyUserIds, userBasicInfoVoMap, "会议室审批人");
+            CommonResponse<Object> exist = checkUserExist(applyUserIdList, userBasicInfoVoMap, "会议室审批人");
             if (!exist.isStatus()) return exist;
         }
-        if(StrUtil.isNotBlank(applyCopyUserIds)){
-            CommonResponse<Object> exist = checkUserExist(applyCopyUserIds, userBasicInfoVoMap, "会议室默认抄送人");
+        if(CollectionUtil.isNotEmpty(applyCopyUserIdList)){
+            CommonResponse<Object> exist = checkUserExist(applyCopyUserIdList, userBasicInfoVoMap, "会议室默认抄送人");
             if (!exist.isStatus()) return exist;
         }
-        if(StrUtil.isNotBlank(serviceStaffUserIds)){
-            CommonResponse<Object> exist = checkUserExist(serviceStaffUserIds, userBasicInfoVoMap, "会议室服务人员");
+        if(CollectionUtil.isNotEmpty(serviceStaffUserIdList)){
+            CommonResponse<Object> exist = checkUserExist(serviceStaffUserIdList, userBasicInfoVoMap, "会议室服务人员");
             if (!exist.isStatus()) return exist;
         }
         return CommonResponse.success();
@@ -191,6 +187,16 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
         if(Objects.isNull(userIds)){
             return CommonResponse.error( businessName + "ids格式错误，请联系管理员！");
         }
+        List<Long> notExist = userIds.stream()
+                .filter(id -> !userBasicInfoVoMap.containsKey(id))
+                .collect(Collectors.toList());
+        if (!notExist.isEmpty()) {
+            return CommonResponse.error(businessName + "用户ID不存在：" + notExist);
+        }
+        return CommonResponse.success();
+    }
+
+    private CommonResponse<Object> checkUserExist(List<Long> userIds, Map<Long, UserBasicInfoVo> userBasicInfoVoMap, String businessName) {
         List<Long> notExist = userIds.stream()
                 .filter(id -> !userBasicInfoVoMap.containsKey(id))
                 .collect(Collectors.toList());
