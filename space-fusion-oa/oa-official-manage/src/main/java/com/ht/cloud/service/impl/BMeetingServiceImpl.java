@@ -213,6 +213,17 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             }
             // 手动校验流程DTO
             EntityValidateUtil.valid(saveMeetingDTO.getProcessDTO());
+            // 校验流程中节点的处理人id是否重复
+            saveMeetingDTO.getProcessDTO().getNodeVos().forEach(nodeVo -> {
+                List<UserBasicInfoVo> handleInfos = nodeVo.getHandleInfos();
+                // 检验handleInfos的id是否重复
+                if(CollectionUtil.isNotEmpty(handleInfos)){
+                    List<Long> handleInfoIds = handleInfos.stream().map(UserBasicInfoVo::getId).collect(Collectors.toList());
+                    if(handleInfoIds.size() != handleInfoIds.stream().distinct().count()){
+                        throw new InvalidParamException("处理人id不能重复！");
+                    }
+                }
+            });
         }
 
         // 判断是否为创建
