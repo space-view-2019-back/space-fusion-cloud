@@ -21,6 +21,7 @@ public class CustomGatewayFilter implements ErrorWebExceptionHandler {
     private static final byte[] errorResponse404 = JacksonUtil.toJsonString(CommonResponse.error404()).getBytes();
     private static final byte[] errorResponse503 = JacksonUtil.toJsonString(CommonResponse.error503()).getBytes();
     private static final byte[] errorResponseDef = JacksonUtil.toJsonString(CommonResponse.validateError()).getBytes();
+    public static final byte[] errorResponseLimit = JacksonUtil.toJsonString(CommonResponse.error(ResponseEnum.VALIDATE_FAILED, "请求次数超出限制")).getBytes();
 
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable ex) {

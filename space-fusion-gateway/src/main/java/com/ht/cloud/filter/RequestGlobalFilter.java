@@ -1,31 +1,22 @@
 package com.ht.cloud.filter;
 
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
-import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.utils.CacheUtil;
 import com.sf.core.model.bo.api.RequestApi;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.core.io.buffer.DataBufferUtils;
-import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * 全局过滤器类，负责在Spring Cloud Gateway中处理HTTP请求和响应。
@@ -46,6 +37,8 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
 
     private final String SATELLITE_ID = "satelliteId";
     private final String SATELLITE_IDS = "satelliteIds";
+    // 限流阈值
+    private static final int TIME_WINDOW = 1; // 秒
 
     /**
      * 过滤器方法，对请求进行处理。
@@ -65,12 +58,21 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
         if (ObjectUtil.isNull(requestApi)) {
             return forbidden(exchange, "异常地址", reqUrl);
         }
+        String limitKey = String.format("limit_%s", reqUrl);
         switch (requestApi.getType()) {
             case SYSTEM_API -> {
                 return forbidden(exchange, "非法访问API", reqUrl);
             }
-            case OPEN_API, PUBLIC_API -> StpUtil.checkLogin();
+            case OPEN_API, PUBLIC_API ->{
+                limitKey = SpaceFusionStpUtil.getLoginId()+ limitKey;
+                StpUtil.checkLogin();
+            }
         }
+
+       if(!validRequestLimit(limitKey)){
+           return requestLimit(exchange,  limitKey);
+        }
+
         // JSON内容错处理
         // if (requestApi.needValid()) {
         //     if(!MediaType.APPLICATION_JSON.includes(request.getHeaders().getContentType())){
@@ -120,12 +122,27 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
         return chain.filter(exchange.mutate().response(exchange.getResponse()).build());
     }
 
+    public boolean validRequestLimit(String redisKey) {
+        if (cacheUtil.getRedisService().hasKey(redisKey)) {
+            return false;
+        }
+        cacheUtil.getRedisService().set(redisKey, "1",TIME_WINDOW);
+        return true;
+    }
+
     // 设置响应状态为403 Forbidden，并终止过滤器链
     private Mono<Void> forbidden(ServerWebExchange exchange, String msgKey, String url) {
         // 设置响应状态为403 Forbidden，并终止过滤器链
         log.error("【{}】### {}", msgKey, url);
         return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(CustomGatewayFilter.errorResponse403)));
     }
+
+    private Mono<Void> requestLimit(ServerWebExchange exchange,String url) {
+        // 设置响应状态为403 Forbidden，并终止过滤器链
+        log.error("请求限流 ### {}", url);
+        return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(CustomGatewayFilter.errorResponseLimit)));
+    }
+
 
     private ServerHttpRequestDecorator getRequest(DataBuffer newDataBuffer, ServerHttpRequest request) {
         return new ServerHttpRequestDecorator(request) {

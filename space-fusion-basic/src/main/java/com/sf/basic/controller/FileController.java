@@ -8,7 +8,9 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.basic.constant.EnumGlobalConstant;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,6 +21,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * 华为云文件接口
@@ -32,6 +37,8 @@ public class FileController {
     @Autowired
     private IDSysDictService sysDictService;
 
+
+    private final List<String> accessPrefix = StrUtil.split("jpg|jpeg|png|gif|bmp|pdf|txt|doc|docx|xls|xlsx|ppt|pptx","|");
     /**
      * 文件远程上传
      *
@@ -44,6 +51,11 @@ public class FileController {
     public CommonResponse<String> addFile(
             @RequestParam Long systemId,
             @RequestParam MultipartFile file) {
+        //这里后面要根据系统部署在不同位置，要进行不同的存储
+        String prefix = FileUtil.getPrefix(file.getOriginalFilename());
+        if(accessPrefix.contains(prefix)){
+            return  CommonResponse.error("不支持的文件拓展");
+        }
         RemoteFileCfg remoteFileCfg = JacksonUtil.parseObject(sysDictService.getValue(SfCoreDictGlobalConstant.REMOTE_FILE_CFG), RemoteFileCfg.class);
         File tempFile = new File(remoteFileCfg.getStoragePath() + IdUtil.getSnowflake().nextIdStr() + "_" + file.getOriginalFilename());
         /* 文件写入  */
@@ -57,5 +69,5 @@ public class FileController {
         }
         return CommonResponse.success(remoteFileCfg.getHostPath() + tempFile.getName());
     }
-
+    
 }

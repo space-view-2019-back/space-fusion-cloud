@@ -7,6 +7,7 @@ import com.sf.core.model.bo.api.ServiceApi;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
@@ -21,7 +22,9 @@ import java.util.Map;
 public class CacheUtil implements CommandLineRunner {
 
     private final Map<String, Map<String, RequestApi>> serviceApiCacheMap = new HashMap<>();
+
     @Autowired
+    @Getter
     private IRedisService redisService;
 
     private static final RequestApi SOCKET_API = new RequestApi(ApiTypeEnum.SOCKET_API);
