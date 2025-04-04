@@ -3,6 +3,7 @@ package com.ht.cloud.model.dto.meeting;
 import cn.hutool.core.date.DatePattern;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.enums.MeetingStatusShowEnum;
 import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
 import com.sf.core.model.bo.CommonResponse;
 import lombok.AllArgsConstructor;
@@ -49,6 +50,16 @@ public class QueryMeetingDTO extends Page<MeetingRoomVo> {
      * 与我相关的我的id
      */
     private Long currentUserId;
+
+    /**
+     * 部门id
+     */
+    private Long chargeDeptId;
+
+    /**
+     * 展示会议状态
+     */
+    private MeetingStatusShowEnum statusShowEnum;
 
     public CommonResponse<?> checkParams() {
         //如果选择了开始或者结束时间，任意一个，则另外一个不能不选
