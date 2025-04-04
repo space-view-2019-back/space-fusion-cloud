@@ -187,6 +187,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
 
         List<Integer> warnWayList = JacksonUtil.jsonToList(saveMeetingDTO.getWarnWays(), Integer.class);
+        if(Objects.isNull(warnWayList)) {
+            return CommonResponse.validateError("提醒时机必须有结构，即使没选！");
+        }
         if(CollectionUtil.isNotEmpty(warnWayList)){
             // 校验方式不能重复
             if(warnWayList.size() != warnWayList.stream().distinct().count()){
@@ -196,6 +199,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 return CommonResponse.validateError(String.format("提醒时机不存在！"));
             }
         }
+
 
         // lambdaQuery查出来并且是未删除的数据
         BMeetingRoom bMeetingRoom = meetingRoomService.lambdaQuery().eq(BMeetingRoom::getId, saveMeetingDTO.getMeetingRoomId()).eq(BMeetingRoom::getDeleteFlag, false).one();
