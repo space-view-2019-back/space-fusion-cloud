@@ -377,6 +377,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             if(!Objects.equals(bMeeting.getPromoterUserId(), loginId)){
                 return CommonResponse.error("会议发起人不是当前登录人，无法撤销！");
             }
+            if(bMeeting.getStatus().isDone()){
+                return CommonResponse.error("会议审批已完成或已撤销或已拒绝，无法撤销！请刷新检查状态");
+            }
         }
 
         // 查询会议室

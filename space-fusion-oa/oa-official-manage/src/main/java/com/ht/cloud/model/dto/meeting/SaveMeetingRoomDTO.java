@@ -50,7 +50,6 @@ public class SaveMeetingRoomDTO {
     /**
      * 内网ip地址
      */
-    @NotBlank(message = "内网ip必填")
     @Pattern(regexp = RegexUtil.IP_FORMAT_REG ,message = "ip格式异常")
     private String internalIpAddress;
 
