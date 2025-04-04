@@ -325,7 +325,7 @@ public class MeetingRoomController {
                 ServiceUtil.instance.dingRobotNotifyThread.addData(new DingRobotMessageDTO(title, content));
             } catch (Exception e) {
                 // 使用String.fromat格式化
-                String msg = String.format("会议室【%s】钉钉通知，存在部分系统异常，请联系管理员！", names);
+                String msg = String.format("会议室 %s 钉钉通知，存在部分系统异常，请联系管理员！", names);
                 log.error(msg, e);
                 errors.add(msg);
             }
