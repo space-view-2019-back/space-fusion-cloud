@@ -226,10 +226,7 @@ public class MeetingController {
             return CommonResponse.validateError(checkParams.getMsg());
         }
 
-        // 如果查询的是当前用户相关的会议，则设置当前用户ID
-        if(queryDto.getWhetherAboutMe()){
-            queryDto.setCurrentUserId(SpaceFusionStpUtil.getLoginId());
-        }
+        queryDto.makeParam();
 
         Page<MeetingPageVo> meetingPageVoPage = meetingService.listPage(queryDto);
         List<MeetingPageVo> records = meetingPageVoPage.getRecords();

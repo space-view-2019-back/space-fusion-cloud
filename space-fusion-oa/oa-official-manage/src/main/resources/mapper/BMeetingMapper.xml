@@ -9,7 +9,7 @@
         t2.location as meetingLocation
         FROM
         b_meeting t1 inner join b_meeting_room t2 on t2.id = t1.meeting_room_id
-        <if test="whetherAboutMe != null and whetherAboutMe">
+        <if test="needJoinUserTable != null and needJoinUserTable">
             LEFT JOIN r_meeting_join_user t3 ON t3.meeting_id = t1.id
         </if>
         <where>
@@ -50,6 +50,13 @@
                         AND current_timestamp <![CDATA[ > ]]> t1.start_time
                     </when>
                 </choose>
+            </if>
+            <if test="meetingJoinUserIdsList != null and !meetingJoinUserIdsList.isEmpty()">
+                AND t3.user_id IN
+                <foreach collection="meetingJoinUserIdsList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
             </if>
         </where>
         ORDER BY t1.start_time DESC
