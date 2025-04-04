@@ -203,7 +203,8 @@ public class SaveMeetingDTO {
     public BMeeting transEty() {
         String warnWays = null;
         if(CollectionUtil.isNotEmpty(warnWayList)){
-            warnWays=JacksonUtil.toJsonString(warnWayList);
+            warnWays=JacksonUtil.toJsonString(warnWayList.stream()
+                    .map(meetingWarnWayEnum -> String.valueOf(meetingWarnWayEnum.getType())).collect(Collectors.toList()));
         } else {
             warnWays=JacksonUtil.toJsonString(new ArrayList<>());
         }

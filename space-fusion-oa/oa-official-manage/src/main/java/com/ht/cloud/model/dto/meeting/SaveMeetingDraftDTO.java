@@ -36,6 +36,12 @@ public class SaveMeetingDraftDTO extends BMeeting {
     private List<Long> collaboratorUserIdList;
 
     /**
+     * 参会人
+     */
+    private List<Long> meetingJoinUserIdsList;
+
+
+    /**
      * 上级领导来访信息 DTO定义
      */
     private MeetingReceptionDTO meetingReceptionDTO;
@@ -47,7 +53,8 @@ public class SaveMeetingDraftDTO extends BMeeting {
 
     public void transEty() {
         if(CollectionUtil.isNotEmpty(warnWayList)){
-            setWarnWays(JacksonUtil.toJsonString(warnWayList));
+            setWarnWays(JacksonUtil.toJsonString(warnWayList.stream()
+                    .map(meetingWarnWayEnum -> String.valueOf(meetingWarnWayEnum.getType())).collect(Collectors.toList())));
         } else {
             setWarnWays(JacksonUtil.toJsonString(new ArrayList<>()));
         }
@@ -78,10 +85,19 @@ public class SaveMeetingDraftDTO extends BMeeting {
             collaboratorUserIds = JacksonUtil.toJsonString(new ArrayList<>());
         }
 
+        String meetingJoinUserIds = null;
+        if(CollectionUtil.isNotEmpty(meetingJoinUserIdsList)){
+            // 转换成String List
+            meetingJoinUserIds = JacksonUtil.toJsonString(meetingJoinUserIdsList.stream().map(String::valueOf).collect(Collectors.toList()));
+        } else {
+            meetingJoinUserIds = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
         setApplyCopyUserIds(applyCopyUserIds);
 
         setCollaboratorUserIds(collaboratorUserIds);
 
+        setMeetingJoinUserIds(meetingJoinUserIds);
 
     }
 }
