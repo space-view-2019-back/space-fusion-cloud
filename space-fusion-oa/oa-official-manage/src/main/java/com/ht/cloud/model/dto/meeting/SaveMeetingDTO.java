@@ -220,6 +220,16 @@ public class SaveMeetingDTO {
             receptionInfo = JacksonUtil.toJsonString(meetingReceptionDTO);
         }
 
+
+
+        String meetingJoinUserIds = null;
+        if(CollectionUtil.isNotEmpty(meetingJoinUserIdsList)){
+            // 转换成String List
+            meetingJoinUserIds = JacksonUtil.toJsonString(meetingJoinUserIdsList.stream().map(String::valueOf).collect(Collectors.toList()));
+        } else {
+            meetingJoinUserIds = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
         String applyCopyUserIds = null;
         if(CollectionUtil.isNotEmpty(applyCopyUserIdList)){
             // 转换成String List
@@ -236,7 +246,7 @@ public class SaveMeetingDTO {
             collaboratorUserIds = JacksonUtil.toJsonString(new ArrayList<>());
         }
 
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType, unionDebugInfo, collaboratorUserIds, receptionInfo);
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, meetingJoinUserIds, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType, unionDebugInfo, collaboratorUserIds, receptionInfo);
     }
 
     // 校验参数

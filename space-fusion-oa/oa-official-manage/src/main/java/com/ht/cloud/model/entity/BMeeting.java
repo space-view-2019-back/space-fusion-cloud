@@ -206,7 +206,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
     private String receptionInfo;
 
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingUnionDebugTypeEnum unionDebugType, Boolean whetherSuperiorLeadersVisit, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType, String unionDebugInfo, String collaboratorUserIds, String receptionInfo) {
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingUnionDebugTypeEnum unionDebugType, Boolean whetherSuperiorLeadersVisit, String meetingJoinUserIds, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType, String unionDebugInfo, String collaboratorUserIds, String receptionInfo) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
@@ -222,6 +222,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
         this.hostUserId = hostUserId;
         this.unionDebugType = unionDebugType;
         this.whetherSuperiorLeadersVisit = whetherSuperiorLeadersVisit;
+        this.meetingJoinUserIds = meetingJoinUserIds;
         this.whetherReportApply = whetherReportApply;
         this.whetherDoubleStream = whetherDoubleStream;
         this.chargeDeptId = chargeDeptId;

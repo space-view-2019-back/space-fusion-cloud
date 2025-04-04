@@ -265,8 +265,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             bMeeting.setUpdateTime(LocalDateTime.now());
         }
         bMeeting.setPromoterUserId(loginId);    // 设置会议发起人为当前登录人
-        // 参会人存一份
-        bMeeting.setMeetingJoinUserIds(JacksonUtil.toJsonString(saveMeetingDTO.getMeetingJoinUserIdsList()));
+
 
         try {
             saveData(saveMeetingDTO, bMeeting, bMeetingRoom, loginId, userBasicInfoVoMap,isCreate);
