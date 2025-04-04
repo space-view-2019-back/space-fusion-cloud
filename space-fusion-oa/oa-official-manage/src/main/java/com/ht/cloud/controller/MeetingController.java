@@ -204,8 +204,8 @@ public class MeetingController {
      * 取消会议
      */
     @SatPermission(apiDesc = "取消会议", satellite = false)
-    @PostMapping("/cancelMeeting/{id}")
-    public CommonResponse<?> cancelMeeting(@PathVariable("id") Long id) {
+    @PostMapping("/cancelMeeting")
+    public CommonResponse<?> cancelMeeting(@RequestParam("id") Long id) {
 
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
