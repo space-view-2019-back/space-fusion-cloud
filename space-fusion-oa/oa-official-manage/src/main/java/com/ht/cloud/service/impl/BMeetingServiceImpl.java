@@ -14,6 +14,7 @@ import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
+import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
 import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
 import com.ht.cloud.model.entity.BMeeting;
@@ -101,21 +102,21 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     private IRMeetingWarnTimeService meetingWarnTimeService;
 
     @Override
-    public CommonResponse<?> saveDraft(BMeeting meeting, Long loginId) {
+    public CommonResponse<?> saveDraft(SaveMeetingDraftDTO saveMeetingDraftDTO, Long loginId) {
 
         // 判断是否为创建
-        boolean isCreate = Objects.isNull(meeting.getId());
+        boolean isCreate = Objects.isNull(saveMeetingDraftDTO.getId());
 
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 
         // 检查时间
-        CommonResponse<?> checkTimeResponse = checkTime(meeting.getStartTime(), meeting.getEndTime(), meeting.getMeetingRoomId(), meeting.getId());
+        CommonResponse<?> checkTimeResponse = checkTime(saveMeetingDraftDTO.getStartTime(), saveMeetingDraftDTO.getEndTime(), saveMeetingDraftDTO.getMeetingRoomId(), saveMeetingDraftDTO.getId());
         if(!checkTimeResponse.isStatus()){
             return checkTimeResponse;
         }
 
         // lambdaQuery查出来并且是未删除的数据
-        BMeetingRoom bMeetingRoom = meetingRoomService.lambdaQuery().eq(BMeetingRoom::getId, meeting.getMeetingRoomId()).eq(BMeetingRoom::getDeleteFlag, false).one();
+        BMeetingRoom bMeetingRoom = meetingRoomService.lambdaQuery().eq(BMeetingRoom::getId, saveMeetingDraftDTO.getMeetingRoomId()).eq(BMeetingRoom::getDeleteFlag, false).one();
         if(Objects.isNull(bMeetingRoom)){
             return CommonResponse.validateError("会议室不存在！请检查会议室是否已被删除！");
         }
@@ -126,36 +127,44 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return lockMeetingOpt;
         }
 
-        if(StrUtil.isNotBlank(meeting.getCollaboratorUserIds())){
-            CommonResponse<Object> exist = checkUserExist(meeting.getCollaboratorUserIds(), userBasicInfoVoMap, "协作人");
+        if(StrUtil.isNotBlank(saveMeetingDraftDTO.getCollaboratorUserIds())){
+            CommonResponse<Object> exist = checkUserExist(saveMeetingDraftDTO.getCollaboratorUserIds(), userBasicInfoVoMap, "协作人");
             if (!exist.isStatus()) return exist;
         }
 
         if(!isCreate){
-            BMeeting bMeetingOld = this.getById(meeting.getId());
+            BMeeting bMeetingOld = this.getById(saveMeetingDraftDTO.getId());
             if(!MeetingStatusEnum.SUBMIT.equals(bMeetingOld.getStatus())){
                 return CommonResponse.validateError("当前会议不是草稿状态！");
             }
             // 判断当前用户是否有权限修改
-            CommonResponse<?> checkAllowUpdateUser = checkAllowUpdateUser(meeting.getCollaboratorUserIds(), loginId, bMeetingOld);
+            CommonResponse<?> checkAllowUpdateUser = checkAllowUpdateUser(saveMeetingDraftDTO.getCollaboratorUserIdList(), loginId, bMeetingOld);
             if (!checkAllowUpdateUser.isStatus()) return checkAllowUpdateUser;
         }
 
-        if(StrUtil.isBlank(meeting.getSubject())){
+        if(StrUtil.isBlank(saveMeetingDraftDTO.getSubject())){
             return CommonResponse.validateError("会议主题必填！");
         }
 
-        if(StrUtil.isBlank(meeting.getCollaboratorUserIds())){
+        if(CollectionUtil.isEmpty(saveMeetingDraftDTO.getCollaboratorUserIdList())){
             return CommonResponse.validateError("会议协作人必填！");
         }
+
+        // 转换数据
+        saveMeetingDraftDTO.transEty();
+
         if(isCreate){
-            meeting.setCreateUserId(loginId);
-            meeting.setCreateTime(LocalDateTime.now());
+            saveMeetingDraftDTO.setCreateUserId(loginId);
+            saveMeetingDraftDTO.setCreateTime(LocalDateTime.now());
         } else {
-            meeting.setUpdateUserId(loginId);
-            meeting.setUpdateTime(LocalDateTime.now());
+            saveMeetingDraftDTO.setUpdateUserId(loginId);
+            saveMeetingDraftDTO.setUpdateTime(LocalDateTime.now());
         }
-        meeting.setStatus(MeetingStatusEnum.SUBMIT);
+        saveMeetingDraftDTO.setStatus(MeetingStatusEnum.SUBMIT);
+
+        // 向下转型
+        BMeeting meeting = saveMeetingDraftDTO;
+
         boolean saveOrUpdate = this.saveOrUpdate(meeting);
         if(!saveOrUpdate){
             return CommonResponse.validateError("保存失败！");
@@ -186,17 +195,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return checkUserResponse;
         }
 
-        List<Integer> warnWayList = JacksonUtil.jsonToList(saveMeetingDTO.getWarnWays(), Integer.class);
-        if(Objects.isNull(warnWayList)) {
-            return CommonResponse.validateError("提醒时机必须有结构，即使没选！");
-        }
-        if(CollectionUtil.isNotEmpty(warnWayList)){
+        List<MeetingWarnWayEnum> warnWayList = saveMeetingDTO.getWarnWayList();
+        if(CollectionUtil.isNotEmpty(saveMeetingDTO.getWarnWayList())){
             // 校验方式不能重复
-            if(warnWayList.size() != warnWayList.stream().distinct().count()){
+            if(warnWayList.size() != warnWayList.stream().map(MeetingWarnWayEnum::getType).distinct().count()){
                 return CommonResponse.validateError("提醒时机不能重复！");
-            }
-            if(warnWayList.stream().anyMatch(warnWay -> Objects.isNull(MeetingWarnWayEnum.getEnum(warnWay)))){
-                return CommonResponse.validateError(String.format("提醒时机不存在！"));
             }
         }
 
@@ -242,7 +245,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 return CommonResponse.validateError("当前会议不是草稿状态！");
             }
             // 判断当前用户是否有权限修改
-            CommonResponse<?> checkAllowUpdateUser = checkAllowUpdateUser(saveMeetingDTO.getCollaboratorUserIds(), loginId, bMeetingOld);
+            CommonResponse<?> checkAllowUpdateUser = checkAllowUpdateUser(saveMeetingDTO.getCollaboratorUserIdList(), loginId, bMeetingOld);
             if (!checkAllowUpdateUser.isStatus()) return checkAllowUpdateUser;
         }
 
@@ -274,7 +277,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         return CommonResponse.success();
     }
 
-    private CommonResponse<?> checkAllowUpdateUser(String collaboratorUserIdsStrNew, Long loginId, BMeeting bMeetingOld) {
+    private CommonResponse<?> checkAllowUpdateUser(List<Long> collaboratorUserIdsNew, Long loginId, BMeeting bMeetingOld) {
         boolean isAllow = false;
         String collaboratorUserIdsStrOld= bMeetingOld.getCollaboratorUserIds();
         if(StrUtil.isNotBlank(collaboratorUserIdsStrOld)){
@@ -286,7 +289,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             }
             // 是协作人，但不是创建人，则不能变更协作人
             if(collaboratorUserIdsOld.contains(loginId) && !loginId.equals(bMeetingOld.getCreateUserId())){
-                List<Long> collaboratorUserIdsNew = Optional.ofNullable(JacksonUtil.jsonToList(collaboratorUserIdsStrNew, Long.class)).orElse(Collections.emptyList());
                 boolean compareSame = CompareListUtil.compareLongListsIgnoreOrder(collaboratorUserIdsOld, collaboratorUserIdsNew);
                 if(!compareSame){
                     return CommonResponse.validateError("会议协作人只允许不允许修改协作人，请联系会议保存人修改！");
@@ -625,7 +627,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
     }
 
-    private void saveMeetingWarnTime(BMeeting bMeeting, SaveMeetingDTO saveMeetingDTO) {
+/*    private void saveMeetingWarnTime(BMeeting bMeeting, SaveMeetingDTO saveMeetingDTO) {
         List<Integer> warnWayList = JacksonUtil.jsonToList(saveMeetingDTO.getWarnWays(), Integer.class);
         if(Objects.isNull(warnWayList) || warnWayList.isEmpty()){
             return;
@@ -645,7 +647,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         if (!saveBatch) {
             throw new InvalidParamException("保存提前通知时间信息失败！");
         }
-    }
+    }*/
 
 
 
@@ -772,24 +774,24 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     private CommonResponse<?> checkUser(SaveMeetingDTO saveMeetingDTO, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
 
         Long hostUserId = saveMeetingDTO.getHostUserId();
-        String applyCopyUserIds = saveMeetingDTO.getApplyCopyUserIds();
-        String collaboratorUserIds = saveMeetingDTO.getCollaboratorUserIds();
+        List<Long> applyCopyUserIdList = saveMeetingDTO.getApplyCopyUserIdList();
+        List<Long> collaboratorUserIdList = saveMeetingDTO.getCollaboratorUserIdList();
         List<Long> meetingJoinUserIds = saveMeetingDTO.getMeetingJoinUserIdsList();
 
         if(Objects.nonNull(hostUserId)){
             CommonResponse<Object> exist = checkUserExist(hostUserId, userBasicInfoVoMap, "主持人");
             if (!exist.isStatus()) return exist;
         }
-        if(StrUtil.isNotBlank(applyCopyUserIds)){
-            CommonResponse<Object> exist = checkUserExist(applyCopyUserIds, userBasicInfoVoMap, "抄送人");
+        if(CollectionUtil.isNotEmpty(applyCopyUserIdList)){
+            CommonResponse<Object> exist = checkUserExist(applyCopyUserIdList, userBasicInfoVoMap, "抄送人");
             if (!exist.isStatus()) return exist;
         }
         if(Objects.nonNull(meetingJoinUserIds)){
             CommonResponse<Object> exist = checkUserExist(meetingJoinUserIds, userBasicInfoVoMap, "参会人");
             if (!exist.isStatus()) return exist;
         }
-        if(StrUtil.isNotBlank(collaboratorUserIds)){
-            CommonResponse<Object> exist = checkUserExist(collaboratorUserIds, userBasicInfoVoMap, "协作人");
+        if(CollectionUtil.isNotEmpty(collaboratorUserIdList)){
+            CommonResponse<Object> exist = checkUserExist(collaboratorUserIdList, userBasicInfoVoMap, "协作人");
             if (!exist.isStatus()) return exist;
         }
         return CommonResponse.success();

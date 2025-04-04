@@ -1,5 +1,6 @@
 package com.ht.cloud.model.dto.meeting;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.validation.ValidationUtil;
@@ -22,11 +23,15 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.ibatis.javassist.expr.NewArray;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 添加会议室DTO
@@ -64,17 +69,16 @@ public class SaveMeetingDTO {
     /**
      * 抄送人
      */
-    @NotBlank(message = "抄送人必选")
-    @ValidJson(targetType = List.class, message = "抄送人，必须为JSON数组格式，并且至少选{minElements}人", minElements = 1)
-    private String applyCopyUserIds;
+    @NotEmpty(message = "抄送人必选")
+    @Size(min = 1, message = "至少选择一个抄送人")
+    private List<Long> applyCopyUserIdList;
 
     /**
-     * 提醒时机，无提醒则则只传空数组
-     * @see MeetingWarnWayEnum
+     * 提醒时机 不需要序列化
      */
-    @NotBlank(message = "提醒时机必选，可多选")
-    @ValidJson(targetType = List.class, message = "提醒时机，必须为JSON数组格式，并且至少选{minElements}项", minElements = 0)
-    private String warnWays;
+    @NotEmpty(message = "提醒时机不能为空")
+    @Size(min = 1, message = "至少选择一个提醒时机")
+    private List<MeetingWarnWayEnum> warnWayList;
 
     /**
      * 提醒方式 1钉钉通知
@@ -177,10 +181,6 @@ public class SaveMeetingDTO {
      */
     private UnionDebugMeetingRecordDTO unionDebugMeetingRecordDTO;
 
-    /**
-     *  联调信息json，由前端定义和存储
-     */
-    private String unionDebugInfo;
 
     /**
      * 上级领导来访信息 DTO定义
@@ -189,17 +189,9 @@ public class SaveMeetingDTO {
 
 
     /**
-     * 上级领导来访信息json，由前端定义和存储
+     * 协作人
      */
-    private String receptionInfo;
-
-
-    /**
-     * 协作人user_ids json
-     */
-    @NotBlank(message = "协作人非必选，但是需要有结构")
-    @ValidJson(targetType = List.class, message = "协作人，必须为JSON数组格式", minElements = 0)
-    private String collaboratorUserIds;
+    private List<Long> collaboratorUserIdList;
 
     /**
      * 会议流程信息
@@ -209,6 +201,41 @@ public class SaveMeetingDTO {
 
 
     public BMeeting transEty() {
+        String warnWays = null;
+        if(CollectionUtil.isNotEmpty(warnWayList)){
+            warnWays=JacksonUtil.toJsonString(warnWayList);
+        } else {
+            warnWays=JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
+        // unionDebugMeetingRecordDTO转换成json
+        String unionDebugInfo = null;
+        if(Objects.nonNull(unionDebugMeetingRecordDTO)){
+            unionDebugInfo = JacksonUtil.toJsonString(unionDebugMeetingRecordDTO);
+        }
+
+        // meetingReceptionDTO转换成json
+        String receptionInfo = null;
+        if(Objects.nonNull(meetingReceptionDTO)){
+            receptionInfo = JacksonUtil.toJsonString(meetingReceptionDTO);
+        }
+
+        String applyCopyUserIds = null;
+        if(CollectionUtil.isNotEmpty(applyCopyUserIdList)){
+            // 转换成String List
+            applyCopyUserIds = JacksonUtil.toJsonString(applyCopyUserIdList.stream().map(String::valueOf).collect(Collectors.toList()));
+        } else {
+            applyCopyUserIds = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
+        String collaboratorUserIds = null;
+        if(CollectionUtil.isNotEmpty(collaboratorUserIdList)){
+            // 转换成String List
+            collaboratorUserIds = JacksonUtil.toJsonString(collaboratorUserIdList.stream().map(String::valueOf).collect(Collectors.toList()));
+        } else {
+            collaboratorUserIds = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
         return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType, unionDebugInfo, collaboratorUserIds, receptionInfo);
     }
 
@@ -218,7 +245,7 @@ public class SaveMeetingDTO {
             if(Objects.isNull(unionDebugType)){
                 return CommonResponse.validateError("视频会议，联调类型必选");
             }
-            if(MeetingUnionDebugTypeEnum.isUnionDebug(unionDebugType) && StrUtil.isBlank(unionDebugInfo)){
+            if(MeetingUnionDebugTypeEnum.isUnionDebug(unionDebugType) && Objects.isNull(unionDebugMeetingRecordDTO)){
                 return CommonResponse.validateError("联调必须有联调信息");
             }
         }
@@ -237,26 +264,8 @@ public class SaveMeetingDTO {
         }
 
         if(whetherSuperiorLeadersVisit){
-            if(StrUtil.isBlank(receptionInfo)){
-                return CommonResponse.validateError("上级领导来访，请填写来访信息");
-            }
-            // json转换成DTO
-            try {
-                this.meetingReceptionDTO = JacksonUtil.parseObject(receptionInfo, MeetingReceptionDTO.class);
-            } catch (Exception e) {
-                return CommonResponse.validateError("上级领导来访信息，json反序列化转换失败");
-            }
-
             // 上级领导来访，必须校验领导来访信息，是否填写
             EntityValidateUtil.valid(this.meetingReceptionDTO);
-        }
-
-        if(StrUtil.isNotBlank(unionDebugInfo)){
-            try {
-                this.unionDebugMeetingRecordDTO = JacksonUtil.parseObject(unionDebugInfo, UnionDebugMeetingRecordDTO.class);
-            } catch (Exception e) {
-                return CommonResponse.validateError("联调信息，json反序列化转换失败");
-            }
         }
 
         return CommonResponse.success();

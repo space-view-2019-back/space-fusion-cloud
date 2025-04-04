@@ -15,6 +15,7 @@ import com.ht.cloud.model.dto.meeting.MeetingRoomUseInfoExcelReadDTO;
 import com.ht.cloud.model.dto.meeting.QueryAppointDateMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
+import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
@@ -122,12 +123,12 @@ public class MeetingController {
      */
     @SatPermission(apiDesc = "保存或更新会议草稿", satellite = false)
     @PostMapping("/saveDraft")
-    public CommonResponse<?> saveDraft(@RequestBody BMeeting meeting) {
+    public CommonResponse<?> saveDraft(@RequestBody SaveMeetingDraftDTO saveMeetingDraftDTO) {
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
 
         // 保存会议草稿
-        return meetingService.saveDraft(meeting, loginId);
+        return meetingService.saveDraft(saveMeetingDraftDTO, loginId);
     }
 
 

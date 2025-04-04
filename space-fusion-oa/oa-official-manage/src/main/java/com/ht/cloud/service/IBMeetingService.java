@@ -5,6 +5,7 @@ import com.ht.cloud.enums.MeetingSendCardTypeEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
+import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.baomidou.mybatisplus.extension.service.IService;
@@ -26,7 +27,7 @@ import java.util.Map;
  */
 public interface IBMeetingService extends IService<BMeeting> {
 
-    CommonResponse<?> saveDraft(BMeeting meeting, Long loginId);
+    CommonResponse<?> saveDraft(SaveMeetingDraftDTO saveMeetingDraftDTO, Long loginId);
 
     CommonResponse<?> saveMeeting(SaveMeetingDTO saveMeetingDTO, Long loginId);
 
