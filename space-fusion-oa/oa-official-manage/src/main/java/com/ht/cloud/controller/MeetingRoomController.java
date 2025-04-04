@@ -223,10 +223,11 @@ public class MeetingRoomController {
         }
 
         if(CollectionUtil.isEmpty(meetingRoomList)){
-            return CommonResponse.validateError("没有查询到相关需要操作的会议室!");
+            return CommonResponse.validateError(String.format("没有查询到相关需要操作的会议室！有可能会议室已被 %s !", lockMsg));
         }
 
         List<String> errors = new ArrayList<>();
+        List<String> successRoomNameList = new ArrayList<>();
         meetingRoomList.forEach(meetingRoom -> {
             try{
                 // 如果原来是锁定了现在又去锁定，则不能锁定
@@ -275,31 +276,8 @@ public class MeetingRoomController {
                         throw new InvalidParamException(msg);
                     }
 
-                    // 从基础服务获取用户信息映射
-                    Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-                    UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(SpaceFusionStpUtil.getLoginId());
-                    String operatorName = Optional.ofNullable(userBasicInfoVo.getNickname())
-                            .orElse("系统管理员");
-                    String title = "";
-                    String content = "";
-                    if (lockMeetingDTO.getLockSign()) {
-                        // 构建通知内容
-                        content = String.format(
-                                "管理员 %s 已成功锁定 [%s] 会议发起功能，当前所有成员无法发起新的会议。%n请留意后续通知，谢谢大家的配合！",
-                                operatorName,
-                                meetingRoom.getName()
-                        );
-                        title = "会议限制通知";
-                    } else {
-                        content = String.format(
-                                "管理员 %s 已成功解锁 [%s] 会议发起功能，大家现在可以开始发起会议。%n请按需操作，感谢大家的配合！",
-                                operatorName,
-                                meetingRoom.getName()
-                        );
-                        title = "解除会议限制通知";
-                    }
-                    // 钉钉通知
-                    ServiceUtil.instance.dingRobotNotifyThread.addData(new DingRobotMessageDTO(title, content));
+                    successRoomNameList.add("["+meetingRoom.getName()+"]");
+
                 } else {
                     // 使用String.fromat格式化
                     String msg = String.format(" 当前登录人不是【%s】会议室的审批人，无法操作!", meetingRoom.getName());
@@ -315,6 +293,44 @@ public class MeetingRoomController {
                 errors.add(msg);
             }
         });
+
+        if(CollectionUtil.isNotEmpty(successRoomNameList)){
+            // 转换成String，用、隔开
+            String names = String.join("、", successRoomNameList);
+            try{
+                // 从基础服务获取用户信息映射
+                Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+                UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(SpaceFusionStpUtil.getLoginId());
+                String operatorName = Optional.ofNullable(userBasicInfoVo.getNickname())
+                        .orElse("系统管理员");
+                String title = "";
+                String content = "";
+                if (lockMeetingDTO.getLockSign()) {
+                    // 构建通知内容
+                    content = String.format(
+                            "管理员 %s 已成功锁定 %s 会议发起功能，当前所有成员无法发起新的会议。%n请留意后续通知，谢谢大家的配合！",
+                            operatorName,
+                            names
+                    );
+                    title = "会议限制通知";
+                } else {
+                    content = String.format(
+                            "管理员 %s 已成功解锁 %s 会议发起功能，大家现在可以开始发起会议。%n请按需操作，感谢大家的配合！",
+                            operatorName,
+                            names
+                    );
+                    title = "解除会议限制通知";
+                }
+                // 钉钉通知
+                ServiceUtil.instance.dingRobotNotifyThread.addData(new DingRobotMessageDTO(title, content));
+            } catch (Exception e) {
+                // 使用String.fromat格式化
+                String msg = String.format("会议室 %s 钉钉通知，存在部分系统异常，请联系管理员！", names);
+                log.error(msg, e);
+                errors.add(msg);
+            }
+        }
+
         if(CollectionUtil.isNotEmpty(errors)){
             String msgPrefix = errors.size() != meetingRoomList.size() ? "存在部分未" + lockMsg + "成功" : "全部" + lockMsg + "失败";
             return CommonResponse.validateError(msgPrefix + "，发现" + errors.size() + "处问题：\n" + String.join("\n", errors));
