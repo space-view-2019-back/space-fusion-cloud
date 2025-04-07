@@ -24,6 +24,7 @@ import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,9 +126,17 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
      */
 
     public void saveData(BMeetingRoom bMeetingRoom, List<SMeetingDeviceConfig> meetingDeviceConfigList, boolean isUpdate){
-        boolean save = this.saveOrUpdate(bMeetingRoom);
-        if(!save){
-            log.error("会议室信息保存失败");
+        try {
+            boolean save = this.saveOrUpdate(bMeetingRoom);
+            if (!save) {
+                log.error("会议室信息保存失败 save=false");
+                throw new InvalidParamException("会议室信息保存失败 save=false");
+            }
+        } catch (DuplicateKeyException e){
+            log.error("会议室名称重复，请重新编辑名称！", e);
+            throw new InvalidParamException("会议室名称重复，请重新编辑名称！");
+        } catch (Exception e) {
+            log.error("会议室信息保存失败", e);
             throw new InvalidParamException("会议室信息保存失败");
         }
         if(isUpdate){
