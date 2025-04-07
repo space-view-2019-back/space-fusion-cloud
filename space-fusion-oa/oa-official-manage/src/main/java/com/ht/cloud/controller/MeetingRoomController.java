@@ -125,9 +125,13 @@ public class MeetingRoomController {
 
             List<Long> resultRoomIds = records.stream().map(MeetingRoomVo::getId).collect(Collectors.toList());
 
+            LocalDate today = LocalDate.now();
+            LocalDateTime threeDaysStart = today.atStartOfDay(); // 今天00:00
+            LocalDateTime threeDaysEnd = today.plusDays(2).atTime(23, 59, 59, 999999); // 后天23:59:59.999999
+
             List<BMeeting> meetingList = meetingService.lambdaQuery().select().in(BMeeting::getMeetingRoomId, resultRoomIds)
-                    .ge(BMeeting::getStartTime, LocalDate.now().atStartOfDay())
-                    .le(BMeeting::getStartTime, LocalDate.now().atTime(23,59,59,999))
+                    .le(BMeeting::getStartTime, threeDaysEnd) // 开始时间 <= 后天结束时间
+                    .ge(BMeeting::getEndTime, threeDaysStart) // 结束时间 >= 今天开始时间
                     .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
                     .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT.getStatus()).list();
             Map<Long, List<MeetingVo>> roomIdMeetingListMap = new HashMap<>();
