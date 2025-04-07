@@ -81,6 +81,7 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
                 JSONObject jsonObjectCache = JSONObject.parseObject(processNodeVo.getConfirmInfo());
                 String inputKey = jsonObjectCache.getString("key");
                 jsonObjectCache.put(inputKey,  process.getCustomParamMap().get(inputKey));
+                processNodeVo.setConfirmInfo(jsonObjectCache.toString());
             }
             processNodeVo.getHandleInfos().forEach(handleInfo -> {
                 processNodes.add(processNodeVo.tranEty(process.getId(), handleInfo.getId()));

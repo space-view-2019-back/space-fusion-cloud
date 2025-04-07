@@ -149,7 +149,6 @@ public class MeetingController {
         return meetingService.saveMeeting(saveMeetingDTO, loginId);
     }
 
-
 /*    @SatPermission(apiDesc = "直接发起会议流程", satellite = false)
     @PostMapping("/startMeetingProcess")
     public CommonResponse<?> startMeetingProcess(@RequestBody @Valid StartMeetingProcessDTO startMeetingProcessDTO) {

@@ -1,6 +1,7 @@
 package com.ht.cloud.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.NodeInputEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.model.entity.RProcessNode;
@@ -42,27 +43,15 @@ public class ProcessNodeDetailVo {
     private ProcessStatusEnum nodeStatus;
 
     /**
-     * 节点输入类型
-     */
-    @NotNull
-    private NodeInputEnum nodeType;
-
-    /**
-     * 序号
-     */
-    @NotNull
-    private Integer sequence;
-
-    /**
-     * 处理人
+     * 审批类型：0-会签 1-或签
      */
     @JsonIgnore
-    private String handleBy;
+    private NodeApplyEnum applyType;
 
     /**
-     * 是否必填
+     * 节点确认信息[Json]
      */
-    private boolean required;
+    private String confirmInfo;
 
     /**
      * 处理人信息
@@ -71,15 +60,17 @@ public class ProcessNodeDetailVo {
     private List<UserInfoVo> handleInfos = new ArrayList<>();
 
 
-    public ProcessNodeDetailVo(Long id, String nodeName, ProcessStatusEnum nodeStatus, Integer sequence) {
+    public ProcessNodeDetailVo(Long id, String nodeName, ProcessStatusEnum nodeStatus) {
         this.id = id;
         this.nodeName = nodeName;
         this.nodeStatus = nodeStatus;
-        this.sequence = sequence;
     }
 
     public static ProcessNodeDetailVo generateVO(RProcessNode processNode) {
-        return new ProcessNodeDetailVo(processNode.getId(), processNode.getNodeName(), processNode.getNodeStatus(), processNode.getSequence());
+        ProcessNodeDetailVo processNodeDetailVo = new ProcessNodeDetailVo(processNode.getId(), processNode.getNodeName(), processNode.getNodeStatus());
+        processNodeDetailVo.setApplyType(processNode.getApplyType());
+        processNodeDetailVo.setConfirmInfo(processNode.getConfirmInfo());
+        return  processNodeDetailVo;
     }
 
 

@@ -228,7 +228,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
 
             List<Integer> seqList = seqSet.stream().toList().stream().sorted().toList();
             handleSeqAtomic.set(seqList.getFirst());
-            AtomicReference<RProcessNode> nodeAtomic = new AtomicReference<>();
+            AtomicReference<Integer> nodeAtomic = new AtomicReference<>();
 
             List<RProcessNode> nextSeqProcessNodeList = new ArrayList<>(processNodeList.stream()
                     .filter(item -> item.getSequence().equals(handleSeqAtomic.get())).toList());
@@ -236,7 +236,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             nextSeqProcessNodeList.forEach(item -> {
                 if (item.getHandleBy().equals(loginId)
                         && (NodeApplyEnum.OR_APPLY.equals(processNode.getApplyType()) || nextSeqProcessNodeList.size() == 1)) {
-                    nodeAtomic.set(item);
+                    nodeAtomic.set(item.getSequence());
                     item.setHandleAt(LocalDateTime.now());
                     item.setNodeStatus(ProcessStatusEnum.COMPLETED);
                 } else {
@@ -245,9 +245,8 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             });
 
             if (ObjectUtil.isNotNull(nodeAtomic.get())) {
-                processNodeList.removeIf(item -> item.getHandleBy().equals(loginId));
                 List<RProcessNode> nexHanldeProcessNodeList = processNodeList.stream()
-                        .filter(item -> item.getSequence() >= handleSeqAtomic.get()).toList();
+                        .filter(item -> item.getSequence() > handleSeqAtomic.get()).toList();
                 nextHandleNode(process, processNode, loginId, nexHanldeProcessNodeList, updateProcessNodeList, handleSeqAtomic);
             }
             updateProcessNodeList.addAll(nextSeqProcessNodeList);

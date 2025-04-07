@@ -111,7 +111,7 @@ public class BOfficialRelease extends DingCardEntity implements Serializable {
     @Override
     public void putCardParams(Map<String, CustomCardDataDTO> customCardDataMaps) {
         customCardDataMaps.get("fileCount").setValue(fileCount.toString());
-        customCardDataMaps.get("urgency").setValue(fileCount.toString());
+        customCardDataMaps.get("urgency").setValue(urgency.getDesc());
         customCardDataMaps.get("urgency").setValueColor(urgency.getColor());
     }
 

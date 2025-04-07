@@ -59,9 +59,9 @@ public class DingDingUtil {
     private static List<CreateEventRequest.CreateEventRequestUiConfigs> calendarsUiConfigs = Arrays.asList(
             new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("updateEventButton").setUiStatus("hide"),
             new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("deleteEventButton").setUiStatus("hide"),
-            new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("transferEventButton").setUiStatus("hide"),
-            new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("attendee").setUiStatus("hide"),
-            new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("comment").setUiStatus("hide")
+            new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("transferEventButton").setUiStatus("hide")
+            // new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("attendee").setUiStatus("hide"),
+            // new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("comment").setUiStatus("hide")
     );
 
     @PostConstruct
@@ -160,20 +160,17 @@ public class DingDingUtil {
         }
     }
 
-
     public void callbackUrl() {
         try {
-
-            DingDingUtil dingUtil = new DingDingUtil();
             DingTalkClient client = new DefaultDingTalkClient("https://oapi.dingtalk.com/topapi/im/chat/scencegroup/interactivecard/callback/register");
             OapiImChatScencegroupInteractivecardCallbackRegisterRequest req = new OapiImChatScencegroupInteractivecardCallbackRegisterRequest();
             req.setCallbackRouteKey("PROCESS_STATUS_ROUTE");
-            req.setCallbackUrl("http://10.67.206.150:32101/oa-official-manage/process/auth");
-            req.setCallbackUrl("https://16ee-120-229-36-131.ngrok-free.app/oa-official-manage/process/auth");
+            // req.setCallbackUrl("http://10.67.206.150:32101/oa-official-manage/process/auth");
+            req.setCallbackUrl("https://b09c-120-229-69-84.ngrok-free.app/oa-official-manage/process/auth");
             req.setForceUpdate(true);
             //{"errcode":0,"errmsg":"ok","result":{"callbackUrl":"https:\/\/16ee-120-229-36-131.ngrok-free.app\/oa-official-manage\/process\/auth"},"success":true,"request_id":"16kn7nlglpvni"}
-            OapiImChatScencegroupInteractivecardCallbackRegisterResponse rsp = client.execute(req, dingUtil.getAccessToken());
-            System.out.println(rsp.getBody());
+            OapiImChatScencegroupInteractivecardCallbackRegisterResponse rsp = client.execute(req, getAccessToken());
+            log.info("注册回调结果{} ",rsp.getBody());
         } catch (ApiException e) {
             e.printStackTrace();
         }
@@ -276,14 +273,15 @@ public class DingDingUtil {
 
     public static void main(String[] args_) throws Exception {
         DingDingUtil dingDingUtil = new DingDingUtil();
-        LocalDateTime localDateTime = LocalDateTime.now();
-
-        String eventId =  dingDingUtil.addCalendarsEvents("hZVdcwCktRtcFw6aTbgkYQiEiE", Arrays.asList("hZVdcwCktRtcFw6aTbgkYQiEiE"),Arrays.asList(15,20),
-                localDateTime.plusMinutes(5),localDateTime.plusMinutes(10),"主题"+ RandomUtil.randomString(5),"描述"+RandomUtil.randomString(5),"地点"+RandomUtil.randomString(5)
-        );
-        System.out.println(eventId);
-        Thread.sleep(1000*30);
-        dingDingUtil.cancelCalendarsEvents("hZVdcwCktRtcFw6aTbgkYQiEiE",eventId);
+        dingDingUtil.callbackUrl();
+        // LocalDateTime localDateTime = LocalDateTime.now();
+        //
+        // String eventId =  dingDingUtil.addCalendarsEvents("hZVdcwCktRtcFw6aTbgkYQiEiE", Arrays.asList("hZVdcwCktRtcFw6aTbgkYQiEiE"),Arrays.asList(15,20),
+        //         localDateTime.plusMinutes(5),localDateTime.plusMinutes(10),"主题"+ RandomUtil.randomString(5),"描述"+RandomUtil.randomString(5),"地点"+RandomUtil.randomString(5)
+        // );
+        // System.out.println(eventId);
+        // Thread.sleep(1000*30);
+        // dingDingUtil.cancelCalendarsEvents("hZVdcwCktRtcFw6aTbgkYQiEiE",eventId);
         //
         // DingDingUtil dingUtil = new DingDingUtil();
         // com.aliyun.dingtalkim_1_0.Client client = dingUtil.createKimClient();
