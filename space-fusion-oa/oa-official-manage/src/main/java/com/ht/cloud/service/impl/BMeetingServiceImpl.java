@@ -416,12 +416,23 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         if(Objects.isNull(bMeeting)){
             log.error("会议不存在");
             throw new InvalidParamException("会议不存在");
+        } else {
+            // 校验是否是自己发起的
+            if(!Objects.equals(bMeeting.getPromoterUserId(), SpaceFusionStpUtil.getLoginId())){
+                throw new InvalidParamException("会议发起人不是当前登录人，无法撤销！");
+            }
+            if(bMeeting.getStatus().isDone()){
+                throw new InvalidParamException("会议审批已完成或已撤销或已拒绝，无法撤销！请刷新检查状态");
+            }
         }
 
         // 改成使用lambda update
         boolean update = this.lambdaUpdate()
                 .eq(BMeeting::getId, bMeeting.getId())
                 .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
+                .ne(BMeeting::getStatus, MeetingStatusEnum.PROCESS_COMPLETED)
+                .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL)
+                .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT)
                 .set(BMeeting::getStatus, MeetingStatusEnum.CANCEL)
                 .set(BMeeting::getUpdateUserId, SpaceFusionStpUtil.getLoginId())
                 .set(BMeeting::getUpdateTime, LocalDateTime.now())
@@ -450,6 +461,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             // 用lambdaUpdate
             boolean update = this.lambdaUpdate().eq(BMeeting::getId, bMeeting.getId())
                     .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.PROCESS_COMPLETED)
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL)
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT)
                     .set(BMeeting::getStatus, MeetingStatusEnum.CANCEL)
                     .set(BMeeting::getUpdateUserId, SpaceFusionStpUtil.getLoginId())
                     .set(BMeeting::getUpdateTime, LocalDateTime.now())
