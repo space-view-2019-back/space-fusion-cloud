@@ -139,6 +139,11 @@ public class SaveMeetingRoomDTO {
             serviceStaffUserIds = JacksonUtil.toJsonString(new ArrayList<>());
         }
 
+        // 不需要审批，即使前端传了审批人，都抹除
+        if(!needApply){
+            applyUserIds = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
         BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, needApply, location, remark, serviceStaffUserIds);
         bMeetingRoom.setId(id);
         return bMeetingRoom;
