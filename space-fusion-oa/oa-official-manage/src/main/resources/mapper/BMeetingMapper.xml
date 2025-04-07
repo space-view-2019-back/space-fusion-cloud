@@ -34,19 +34,19 @@
             <if test="statusShowEnum != null">
                 <choose>
                     <when test="statusShowEnum.status in {0, 1, 30, 99}">
-                        AND t1.status = #{statusShowEnum}
+                        AND t1.status = #{statusShowEnum.status}
                     </when>
                     <when test="statusShowEnum.status == 201">
-                        AND t1.status == 20
+                        AND t1.status = 20
                         AND current_timestamp <![CDATA[ < ]]> t1.start_time
                     </when>
                     <when test="statusShowEnum.status == 202">
-                        AND t1.status == 20
+                        AND t1.status = 20
                         AND current_timestamp <![CDATA[ >= ]]> t1.start_time
                         AND current_timestamp <![CDATA[ <= ]]> t1.end_time
                     </when>
                     <when test="statusShowEnum.status == 203">
-                        AND t1.status == 20
+                        AND t1.status = 20
                         AND current_timestamp <![CDATA[ > ]]> t1.start_time
                     </when>
                 </choose>
