@@ -43,33 +43,15 @@ public class ProcessNodeDetailVo {
     private ProcessStatusEnum nodeStatus;
 
     /**
-     * 节点输入类型
-     */
-    @NotNull
-    private NodeInputEnum nodeType;
-
-    /**
-     * 序号
-     */
-    @NotNull
-    private Integer sequence;
-
-    /**
-     * 处理人
-     */
-    @JsonIgnore
-    private String handleBy;
-
-    /**
-     * 是否必填
-     */
-    private boolean required;
-
-    /**
      * 审批类型：0-会签 1-或签
      */
     @JsonIgnore
     private NodeApplyEnum applyType;
+
+    /**
+     * 节点确认信息[Json]
+     */
+    private String confirmInfo;
 
     /**
      * 处理人信息
@@ -78,16 +60,16 @@ public class ProcessNodeDetailVo {
     private List<UserInfoVo> handleInfos = new ArrayList<>();
 
 
-    public ProcessNodeDetailVo(Long id, String nodeName, ProcessStatusEnum nodeStatus, Integer sequence) {
+    public ProcessNodeDetailVo(Long id, String nodeName, ProcessStatusEnum nodeStatus) {
         this.id = id;
         this.nodeName = nodeName;
         this.nodeStatus = nodeStatus;
-        this.sequence = sequence;
     }
 
     public static ProcessNodeDetailVo generateVO(RProcessNode processNode) {
-        ProcessNodeDetailVo processNodeDetailVo = new ProcessNodeDetailVo(processNode.getId(), processNode.getNodeName(), processNode.getNodeStatus(), processNode.getSequence());
+        ProcessNodeDetailVo processNodeDetailVo = new ProcessNodeDetailVo(processNode.getId(), processNode.getNodeName(), processNode.getNodeStatus());
         processNodeDetailVo.setApplyType(processNode.getApplyType());
+        processNodeDetailVo.setConfirmInfo(processNode.getConfirmInfo());
         return  processNodeDetailVo;
     }
 
