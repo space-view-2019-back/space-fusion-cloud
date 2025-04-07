@@ -421,6 +421,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 改成使用lambda update
         boolean update = this.lambdaUpdate()
                 .eq(BMeeting::getId, bMeeting.getId())
+                .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
                 .set(BMeeting::getStatus, MeetingStatusEnum.CANCEL)
                 .set(BMeeting::getUpdateUserId, SpaceFusionStpUtil.getLoginId())
                 .set(BMeeting::getUpdateTime, LocalDateTime.now())
@@ -446,10 +447,14 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             }
         } else {    // 不需要流程的情况
 
-            bMeeting.setStatus(MeetingStatusEnum.CANCEL);
-            bMeeting.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
-            bMeeting.setUpdateTime(LocalDateTime.now());
-            boolean update = this.updateById(bMeeting);
+            // 用lambdaUpdate
+            boolean update = this.lambdaUpdate().eq(BMeeting::getId, bMeeting.getId())
+                    .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
+                    .set(BMeeting::getStatus, MeetingStatusEnum.CANCEL)
+                    .set(BMeeting::getUpdateUserId, SpaceFusionStpUtil.getLoginId())
+                    .set(BMeeting::getUpdateTime, LocalDateTime.now())
+                    .update();
+
             if(!update){
                 throw new InvalidParamException("撤销会议失败！");
             }
