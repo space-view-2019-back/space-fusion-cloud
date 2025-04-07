@@ -69,10 +69,6 @@ public class QueryMeetingDTO extends Page<MeetingRoomVo> {
     private List<Long> meetingJoinUserIdsList;
 
 
-    /**
-     * 是否需要查询参会人表，不传
-     */
-    private Boolean needJoinUserTable = false;
 
     public CommonResponse<?> checkParams() {
         //如果选择了开始或者结束时间，任意一个，则另外一个不能不选
@@ -89,18 +85,11 @@ public class QueryMeetingDTO extends Page<MeetingRoomVo> {
     public void makeParam(){
         // 防止前端传值，后端设置为初始值
         currentUserId = null;
-        needJoinUserTable = false;
         if(Objects.nonNull(whetherAboutMe)){
             // 如果查询的是当前用户相关的会议，则设置当前用户ID
             if(whetherAboutMe){
                 currentUserId = SpaceFusionStpUtil.getLoginId();
-                // 需要查询参会人表
-                needJoinUserTable = true;
             }
-        }
-        if(CollectionUtil.isNotEmpty(meetingJoinUserIdsList)){
-            // 需要查询参会人表
-            needJoinUserTable = true;
         }
     }
 }
