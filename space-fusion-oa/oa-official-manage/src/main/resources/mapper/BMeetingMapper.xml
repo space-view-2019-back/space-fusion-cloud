@@ -47,7 +47,7 @@
                     </when>
                     <when test="statusShowEnum.status == 203">
                         AND t1.status = 20
-                        AND current_timestamp <![CDATA[ > ]]> t1.start_time
+                        AND current_timestamp <![CDATA[ > ]]> t1.end_time
                     </when>
                 </choose>
             </if>
