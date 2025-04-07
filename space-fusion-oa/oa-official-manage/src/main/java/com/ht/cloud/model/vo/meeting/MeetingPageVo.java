@@ -43,9 +43,14 @@ public class MeetingPageVo extends BMeeting {
     private String meetingLocation;
 
     /**
-     * 设备id json数组
+     * 设备名称 json数组
      */
     private String meetingRoomDeviceNames;
+
+    /**
+     * 设备id json数组
+     */
+    private String meetingRoomDeviceIds;
 
 
     /**
