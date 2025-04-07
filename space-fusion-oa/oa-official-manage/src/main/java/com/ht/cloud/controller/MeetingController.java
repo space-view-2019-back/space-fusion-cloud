@@ -241,7 +241,7 @@ public class MeetingController {
             LocalDateTime now = LocalDateTime.now();
             records.forEach(meetingPageVo -> {
                 // 设备名称List
-                meetingPageVo.setMeetingRoomDeviceIds(JacksonUtil.toJsonString(rmeetingRoomDeviceListMap.getOrDefault(meetingPageVo.getId(), new ArrayList<>()).stream().map(RMeetingRoomDevice::getDeviceId)
+                meetingPageVo.setMeetingRoomDeviceIds(JacksonUtil.toJsonString(rmeetingRoomDeviceListMap.getOrDefault(meetingPageVo.getMeetingRoomId(), new ArrayList<>()).stream().map(RMeetingRoomDevice::getDeviceId)
                         .filter(Objects::nonNull).map(String::valueOf).collect(Collectors.toList())));
                 meetingPageVo.setServerSystemTime(now);
             });
