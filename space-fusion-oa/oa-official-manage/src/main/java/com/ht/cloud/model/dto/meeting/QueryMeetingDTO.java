@@ -1,11 +1,13 @@
 package com.ht.cloud.model.dto.meeting;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DatePattern;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingStatusShowEnum;
 import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -47,7 +49,7 @@ public class QueryMeetingDTO extends Page<MeetingRoomVo> {
     private Boolean whetherAboutMe = false;
 
     /**
-     * 与我相关的我的id
+     * 与我相关的我的id，不传
      */
     private Long currentUserId;
 
@@ -61,6 +63,17 @@ public class QueryMeetingDTO extends Page<MeetingRoomVo> {
      */
     private MeetingStatusShowEnum statusShowEnum;
 
+    /**
+     * 参会人id List
+     */
+    private List<Long> meetingJoinUserIdsList;
+
+
+    /**
+     * 是否需要查询参会人表，不传
+     */
+    private Boolean needJoinUserTable = false;
+
     public CommonResponse<?> checkParams() {
         //如果选择了开始或者结束时间，任意一个，则另外一个不能不选
         if (Objects.nonNull(startTime) ^ Objects.nonNull(endTime)) {
@@ -71,5 +84,23 @@ public class QueryMeetingDTO extends Page<MeetingRoomVo> {
             return CommonResponse.validateError("开始时间不能在结束时间之后");
         }
         return CommonResponse.success();
+    }
+
+    public void makeParam(){
+        // 防止前端传值，后端设置为初始值
+        currentUserId = null;
+        needJoinUserTable = false;
+        if(Objects.nonNull(whetherAboutMe)){
+            // 如果查询的是当前用户相关的会议，则设置当前用户ID
+            if(whetherAboutMe){
+                currentUserId = SpaceFusionStpUtil.getLoginId();
+                // 需要查询参会人表
+                needJoinUserTable = true;
+            }
+        }
+        if(CollectionUtil.isNotEmpty(meetingJoinUserIdsList)){
+            // 需要查询参会人表
+            needJoinUserTable = true;
+        }
     }
 }
