@@ -87,6 +87,16 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
             if(Objects.isNull(bMeetingRoomOld)){
                 return CommonResponse.errorMsg("更新会议室记录不存在，请联系管理员！");
             }
+            // 查询同名会议室，排除自己id
+            List<BMeetingRoom> bMeetingRoomList = this.lambdaQuery().eq(BMeetingRoom::getName, saveMeetingRoomDTO.getName()).ne(BMeetingRoom::getId, saveMeetingRoomDTO.getId()).list();
+            if(CollectionUtil.isNotEmpty(bMeetingRoomList)){
+                return CommonResponse.errorMsg("会议室名称重复，请重新输入");
+            }
+        } else {
+            List<BMeetingRoom> bMeetingRoomList = this.lambdaQuery().eq(BMeetingRoom::getName, saveMeetingRoomDTO.getName()).list();
+            if(CollectionUtil.isNotEmpty(bMeetingRoomList)){
+                return CommonResponse.errorMsg("会议室名称重复，请重新输入");
+            }
         }
         boolean isUpdate = Objects.nonNull(saveMeetingRoomDTO.getId());
 
