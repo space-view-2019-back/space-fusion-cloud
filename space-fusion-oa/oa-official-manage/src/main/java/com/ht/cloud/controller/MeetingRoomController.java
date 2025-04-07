@@ -219,9 +219,9 @@ public class MeetingRoomController {
         List<BMeetingRoom> meetingRoomList = null;
         if(MeetingRoomLockTypeEnum.LOCK_APPOINT_ROOM.equals(lockMeetingDTO.getLockType())){
             // 锁状态取反查询
-            meetingRoomList = meetingRoomService.lambdaQuery().select().in(BMeetingRoom::getId, meetingRoomIdList).eq(BMeetingRoom::getLockSign, !lockMeetingDTO.getLockSign()).list();
+            meetingRoomList = meetingRoomService.lambdaQuery().select().in(BMeetingRoom::getId, meetingRoomIdList).eq(BMeetingRoom::getLockSign, !lockMeetingDTO.getLockSign()).eq(BMeetingRoom::getDeleteFlag, false).list();
         } else if(MeetingRoomLockTypeEnum.LOCK_UNDER_NAME.equals(lockMeetingDTO.getLockType())){
-            meetingRoomList = meetingRoomService.lambdaQuery().select().like(BMeetingRoom::getApplyUserIds, SpaceFusionStpUtil.getLoginId()).eq(BMeetingRoom::getLockSign, !lockMeetingDTO.getLockSign()).list();
+            meetingRoomList = meetingRoomService.lambdaQuery().select().like(BMeetingRoom::getApplyUserIds, SpaceFusionStpUtil.getLoginId()).eq(BMeetingRoom::getLockSign, !lockMeetingDTO.getLockSign()).eq(BMeetingRoom::getDeleteFlag, false).list();
         } else {
             return CommonResponse.validateError("请选择正确的操作类型!");
         }
