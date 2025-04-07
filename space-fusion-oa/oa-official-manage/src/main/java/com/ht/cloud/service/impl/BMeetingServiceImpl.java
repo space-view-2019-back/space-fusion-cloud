@@ -430,9 +430,13 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         boolean update = this.lambdaUpdate()
                 .eq(BMeeting::getId, bMeeting.getId())
                 .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
-                .ne(BMeeting::getStatus, MeetingStatusEnum.PROCESS_COMPLETED)
-                .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL)
-                .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT)
+                .notIn(BMeeting::getStatus,
+                        Arrays.asList(
+                                MeetingStatusEnum.PROCESS_COMPLETED,
+                                MeetingStatusEnum.CANCEL,
+                                MeetingStatusEnum.REJECT
+                        )
+                )
                 .set(BMeeting::getStatus, MeetingStatusEnum.CANCEL)
                 .set(BMeeting::getUpdateUserId, SpaceFusionStpUtil.getLoginId())
                 .set(BMeeting::getUpdateTime, LocalDateTime.now())
@@ -461,9 +465,13 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             // 用lambdaUpdate
             boolean update = this.lambdaUpdate().eq(BMeeting::getId, bMeeting.getId())
                     .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
-                    .ne(BMeeting::getStatus, MeetingStatusEnum.PROCESS_COMPLETED)
-                    .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL)
-                    .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT)
+                    .notIn(BMeeting::getStatus,
+                            Arrays.asList(
+                                    MeetingStatusEnum.PROCESS_COMPLETED,
+                                    MeetingStatusEnum.CANCEL,
+                                    MeetingStatusEnum.REJECT
+                            )
+                    )
                     .set(BMeeting::getStatus, MeetingStatusEnum.CANCEL)
                     .set(BMeeting::getUpdateUserId, SpaceFusionStpUtil.getLoginId())
                     .set(BMeeting::getUpdateTime, LocalDateTime.now())
