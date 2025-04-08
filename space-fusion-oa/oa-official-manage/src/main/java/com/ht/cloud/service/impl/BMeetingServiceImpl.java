@@ -167,9 +167,16 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 向下转型
         BMeeting meeting = saveMeetingDraftDTO;
 
-        boolean saveOrUpdate = this.saveOrUpdate(meeting);
-        if(!saveOrUpdate){
-            return CommonResponse.validateError("保存失败！");
+        if(isCreate){
+            boolean save = this.save(meeting);
+            if(!save){
+                return CommonResponse.validateError("保存失败！");
+            }
+        } else {
+            boolean update = this.lambdaUpdate().eq(BMeeting::getId, meeting.getId()).eq(BMeeting::getStatus, MeetingStatusEnum.SUBMIT).update(meeting);
+            if(!update){
+                return CommonResponse.validateError("保存失败！");
+            }
         }
         return CommonResponse.success();
     }
