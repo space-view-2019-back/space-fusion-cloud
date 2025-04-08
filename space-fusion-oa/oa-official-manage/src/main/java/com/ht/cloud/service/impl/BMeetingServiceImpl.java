@@ -636,7 +636,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         //双流联调完成确认+ 会议收尾
         userMaps.put("meeting_device_complete", JacksonUtil.jsonToList(bMeetingRoom.getServiceStaffUserIds(),Long.class));
         //抄送人
-        userMaps.put("meeting_cc", JacksonUtil.jsonToList(bMeetingRoom.getApplyCopyUserIds(),Long.class));
+//        userMaps.put("meeting_cc", JacksonUtil.jsonToList(bMeetingRoom.getApplyCopyUserIds(),Long.class));
         // 保存公文、流程和节点信息
 //        officialReleaseService.save(release);
         processService.saveProcessInfo(process,processTemplate.getId(), processDTO.getNodeVos(), loginId,userMaps);
