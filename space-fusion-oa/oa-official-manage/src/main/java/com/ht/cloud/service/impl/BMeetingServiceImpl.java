@@ -175,7 +175,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         } else {
             boolean update = this.lambdaUpdate().eq(BMeeting::getId, meeting.getId()).eq(BMeeting::getStatus, MeetingStatusEnum.SUBMIT).update(meeting);
             if(!update){
-                return CommonResponse.validateError("保存失败！");
+                return CommonResponse.validateError("更新失败！");
             }
         }
         return CommonResponse.success();
