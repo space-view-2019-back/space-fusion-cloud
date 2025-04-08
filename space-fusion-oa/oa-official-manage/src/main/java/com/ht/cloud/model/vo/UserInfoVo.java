@@ -21,6 +21,11 @@ public class UserInfoVo {
     private Long id;
 
     /**
+     * 节点id
+     */
+    private Long nodeId;
+
+    /**
      * 昵称
      */
     private String nickname;

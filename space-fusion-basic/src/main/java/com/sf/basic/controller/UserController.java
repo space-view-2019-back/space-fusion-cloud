@@ -16,6 +16,7 @@ import com.sf.basic.model.dto.user.*;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
+import com.sf.basic.utils.SmsUtil;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
@@ -40,6 +41,7 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import net.sf.jsqlparser.expression.operators.relational.IsDistinctExpression;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -68,6 +70,9 @@ public class UserController {
 
     @Autowired
     private ISSmsCodeLogService smsCodeLogService;
+
+    @Value("${spring.profiles.active}")
+    private String activeProfile;
 
     /**
      * 用户密码登录。
@@ -239,7 +244,7 @@ public class UserController {
         Map<String, Object> paramMap = new HashMap<>();
         paramMap.put("secret", "6LdNmkcqAAAAAPhNs3reXcJw7fvBDFV5mwiUmqZX");
         paramMap.put("response", reCaptchaDto.getGoogleResponse());
-        String googleRet = HttpUtil.post("https://www.recaptcha.net/recaptcha/api/siteverify", paramMap);
+        String googleRet = HttpUtil.post("https://recaptcha.net/recaptcha/api/siteverify", paramMap);
         log.info("googleRet ==>> {}", googleRet);
         JSONObject googleJson = JSONObject.parseObject(googleRet);
         Boolean googleSuccess = googleJson.getBoolean("success");
@@ -296,16 +301,14 @@ public class UserController {
         if (userCount < 1) {
             throw new InvalidParamException(errorDesc);
         }
-        // 发送验证码
-        List<String> mobileList = new ArrayList<>();
-        mobileList.add(mobile);
-        String randomCode = String.valueOf((int) ((Math.random() * 9 + 1) * 100000));
-        randomCode = "123456";
+        String  randomCode = "123456";
         int exTime = 10;
-//        boolean isSuccess = SmsUtil.sendSms(1, exTime, mobileList, randomCode);
-//        if (!isSuccess) {
-//            throw new InvalidParamException("发送失败，请稍后尝试");
-//        }
+        if(!"dev".equals(activeProfile)){
+            randomCode = String.valueOf((int) ((Math.random() * 9 + 1) * 100000));
+            if (!SmsUtil.sendSms(1, exTime, List.of(mobile), randomCode)) {
+                throw new InvalidParamException("发送失败，请稍后尝试");
+            }
+        }
         redisService.set(checkCode, randomCode, 60 * exTime);
         smsCodeLogService.saveLog(mobile, randomCode, 1, exTime);
     }
