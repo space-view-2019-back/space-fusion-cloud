@@ -32,25 +32,25 @@
             <if test="chargeDeptId != null">
                 AND t1.charge_dept_id = #{chargeDeptId}
             </if>
-            <if test="statusShowEnum != null">
-                <choose>
-                    <when test="statusShowEnum.status in {0, 1, 30, 99}">
-                        AND t1.status = #{statusShowEnum.status}
-                    </when>
-                    <when test="statusShowEnum.status == 201">
-                        AND t1.status = 20
-                        AND current_timestamp <![CDATA[ < ]]> t1.start_time
-                    </when>
-                    <when test="statusShowEnum.status == 202">
-                        AND t1.status = 20
-                        AND current_timestamp <![CDATA[ >= ]]> t1.start_time
-                        AND current_timestamp <![CDATA[ <= ]]> t1.end_time
-                    </when>
-                    <when test="statusShowEnum.status == 203">
-                        AND t1.status = 20
-                        AND current_timestamp <![CDATA[ > ]]> t1.end_time
-                    </when>
-                </choose>
+            <if test="statusShowEnums != null and !statusShowEnums.isEmpty()">
+                AND (
+                <foreach collection="statusShowEnums" item="item" separator=" OR ">
+                    <!-- 普通状态 -->
+                    <if test="item.status in {0, 1, 30, 99}">
+                        t1.status = #{item.status}
+                    </if>
+                    <!-- 特殊状态 -->
+                    <if test="item.status == 201">
+                         (t1.status = 20 AND current_timestamp <![CDATA[ < ]]> t1.start_time)
+                    </if>
+                    <if test="item.status == 202">
+                        (t1.status = 20 AND current_timestamp <![CDATA[ >= ]]> t1.start_time AND current_timestamp <![CDATA[ <= ]]> t1.end_time)
+                    </if>
+                    <if test="item.status == 203">
+                        (t1.status = 20 AND current_timestamp <![CDATA[ > ]]> t1.end_time)
+                    </if>
+                </foreach>
+                )
             </if>
             <if test="meetingJoinUserIdsList != null and !meetingJoinUserIdsList.isEmpty()">
                 AND EXISTS (

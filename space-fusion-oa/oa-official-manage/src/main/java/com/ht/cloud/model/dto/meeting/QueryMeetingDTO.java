@@ -59,9 +59,9 @@ public class QueryMeetingDTO extends Page<MeetingRoomVo> {
     private Long chargeDeptId;
 
     /**
-     * 展示会议状态
+     * 展示会议状态，支持多选
      */
-    private MeetingStatusShowEnum statusShowEnum;
+    List<MeetingStatusShowEnum> statusShowEnums;
 
     /**
      * 参会人id List
