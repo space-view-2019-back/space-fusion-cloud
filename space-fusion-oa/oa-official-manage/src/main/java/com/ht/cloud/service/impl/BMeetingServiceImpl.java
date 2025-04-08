@@ -746,7 +746,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         // 如果开始时间小于现在时间，则返回错误
         if(startTime.isBefore(LocalDateTime.now())){
-            return CommonResponse.validateError("开始时间不能在现在时间之前，请联系管理员！");
+            return CommonResponse.validateError("开始时间不能在现在时间之前！");
         }
 
         String meetingStartTimeStr = customDictService.getValue("MeetingStartTime");
