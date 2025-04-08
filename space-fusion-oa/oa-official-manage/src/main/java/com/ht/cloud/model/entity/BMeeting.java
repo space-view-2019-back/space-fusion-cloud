@@ -241,7 +241,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
         BMeetingRoom bMeetingRoom = meetingRoomService.getById(meetingRoomId);
         UserBasicInfoVo userBasicInfoVo = useredBasicMap.getInfo().get(promoterUserId);
         String promoterUserName = Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
-        customCardDataMaps.get("subject").setValue(subject);
+        customCardDataMaps.get("topic").setValue(topic);
         customCardDataMaps.get("promoter_user_name").setValue(promoterUserName);
         customCardDataMaps.get("start_date").setValue(
                 cn.hutool.core.date.DateUtil.format(startTime, "yyyy-MM-dd")

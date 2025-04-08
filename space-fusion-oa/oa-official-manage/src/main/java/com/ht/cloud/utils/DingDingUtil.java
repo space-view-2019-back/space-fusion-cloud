@@ -59,9 +59,9 @@ public class DingDingUtil {
     private static List<CreateEventRequest.CreateEventRequestUiConfigs> calendarsUiConfigs = Arrays.asList(
             new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("updateEventButton").setUiStatus("hide"),
             new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("deleteEventButton").setUiStatus("hide"),
-            new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("transferEventButton").setUiStatus("hide")
+            new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("transferEventButton").setUiStatus("hide"),
             // new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("attendee").setUiStatus("hide"),
-            // new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("comment").setUiStatus("hide")
+            new CreateEventRequest.CreateEventRequestUiConfigs().setUiName("comment").setUiStatus("hide")
     );
 
     @PostConstruct
@@ -121,6 +121,7 @@ public class DingDingUtil {
                 Map<String, String> cardOptionsMap = new HashMap<>();
                 cardOptionsMap.put("updateCardDataByKey", "true");
                 cardOptionsMap.put("supportForward", "true");
+
                 SendInteractiveCardRequest sendInteractiveCardRequest = new SendInteractiveCardRequest()
                         .setCardTemplateId(cardTemplateId)
                         .setReceiverUserIdList(receiverUserIdList)

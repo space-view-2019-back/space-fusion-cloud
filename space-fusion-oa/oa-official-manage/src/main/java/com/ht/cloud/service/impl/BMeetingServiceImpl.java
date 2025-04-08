@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.validation.ValidationUtil;
@@ -36,6 +37,7 @@ import com.ht.cloud.service.IRMeetingWarnTimeService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.CompareListUtil;
 import com.ht.cloud.utils.DingDingUtil;
+import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
@@ -521,6 +523,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         List<String> receiverUserIdList = receiverUserIdLongList.stream().map(String::valueOf).toList();
         // 异步发送通知
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            cardParamMap.put("req_url",
+                    String.format("dingtalk://dingtalkclient/page/link?pc_slide=true&url=%s",
+                            URLEncodeUtil.encode(String.format("%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_WEB_APPLY_DOMAIN).getInfo()
+                                    , process.getId())) )
+            );
             dingDingUtil.sendCardMessage(cardParamMap, receiverUserIdList, dingDingMeetingNotifyId);
         });
     }
@@ -901,8 +908,14 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         String titleJoin = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? mettingTitle + "邀请您参加会议，注意协调时间参与" : "会议取消通知！";
         cardParamMap.put("meeting_title", titleJoin);
+        cardParamMap.put("req_url",
+                String.format("dingtalk://dingtalkclient/page/link?pc_slide=true&url=%s",
+                        URLEncodeUtil.encode(String.format("%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_WEB_APPLY_DOMAIN).getInfo()
+                                , meetingRefInfoDTO.getId())) )
+        );
         // 复制map
         Map<String, String> cardParamMapSendToInvite = new HashMap<>(cardParamMap);
+
         // 异步发送通知
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             dingDingUtil.sendCardMessage(cardParamMapSendToInvite, meetingRefInfoDTO.getMeetingJoinUserDingIds(), dingDingMeetingNotifyId);

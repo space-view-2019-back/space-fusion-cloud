@@ -40,16 +40,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.text.Collator;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -116,15 +110,12 @@ public class MeetingRoomController {
             }
         }
 
-
         Page<MeetingRoomVo> meetingRoomVoPage = meetingRoomService.listPage(queryDto);
 
         // 按照meetingRoomVoPage取出的会议室id获取开始时间是今天的会议记录
         List<MeetingRoomVo> records = meetingRoomVoPage.getRecords();
         if (CollectionUtil.isNotEmpty(records)) {
-
-            List<Long> resultRoomIds = records.stream().map(MeetingRoomVo::getId).collect(Collectors.toList());
-
+            List<Long> resultRoomIds = records.stream().sorted(Comparator.comparing(MeetingRoomVo::getName)).map(MeetingRoomVo::getId).collect(Collectors.toList());
             LocalDate today = LocalDate.now();
             LocalDateTime threeDaysStart = today.atStartOfDay(); // 今天00:00
             LocalDateTime threeDaysEnd = today.plusDays(2).atTime(23, 59, 59, 999999); // 后天23:59:59.999999

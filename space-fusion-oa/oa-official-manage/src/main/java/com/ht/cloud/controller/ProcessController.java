@@ -163,10 +163,6 @@ public class ProcessController {
     @SatPermission(apiDesc = "流程详情", satellite = false)
     @PostMapping("/detail")
     public CommonResponse<ProcessVo> detail(@RequestParam(required = false) Long dataId, @RequestParam(required = false) Long refId) {
-        if(Objects.isNull(dataId) && Objects.isNull(refId)){
-            return CommonResponse.validateError("id必须传其中一个");
-        }
-
         // 获取流程基本信息
         BProcess process = null;
         if(Objects.nonNull(dataId)){
@@ -174,9 +170,8 @@ public class ProcessController {
         } else {
             process = processService.lambdaQuery().eq(BProcess::getRefId, refId).last(SfCoreSystemGlobalConstant.LAST_ONE).one();
         }
-
         if (ObjectUtil.isNull(process)) {
-            return CommonResponse.errorID();
+            return CommonResponse.success();
         }
         Long loginId = SpaceFusionStpUtil.getLoginId();
         // 初始化节点列表
@@ -196,19 +191,27 @@ public class ProcessController {
                 .forEach((seq, nodeList) -> {
                     // 生成节点VO对象
                     ProcessNodeDetailVo processNodeVo = ProcessNodeDetailVo.generateVO(nodeList.getFirst());
-
-                    //如果是或签，则需要判断是否已经处理过，如果已经处理过，则不显示该节点
-                    if(processNodeVo.getApplyType().equals(NodeApplyEnum.OR_APPLY)){
-                        if(nodeList.stream().anyMatch(infoVo -> infoVo.getNodeStatus().equals(ProcessStatusEnum.COMPLETED))){
-                            nodeList.removeIf(infoVo -> !infoVo.getNodeStatus().equals(ProcessStatusEnum.COMPLETED));
+                    if(processNodeVo.getApplyType().equals(NodeApplyEnum.AND_APPLY)){
+                        if(nodeList.stream().anyMatch(infoVo -> infoVo.getNodeStatus().equals(ProcessStatusEnum.REJECTED))){
+                            nodeList.removeIf(infoVo -> !infoVo.getNodeStatus().isOperate());
+                            processNodeVo.setNodeStatus(ProcessStatusEnum.REJECTED);
                         }
                     }
+                    //如果是或签，则需要判断是否已经处理过，如果已经处理过，则不显示该节点
+                    if(processNodeVo.getApplyType().equals(NodeApplyEnum.OR_APPLY)){
+                        if(nodeList.stream().anyMatch(infoVo -> infoVo.getNodeStatus().isOperate())){
+                            nodeList.removeIf(infoVo -> !infoVo.getNodeStatus().isOperate());
+                            processNodeVo.setNodeStatus(nodeList.getFirst().getNodeStatus());
+                        }
+                    }
+
                     // 填充每个处理人的信息
                     nodeList.forEach(processNode -> {
                         UserInfoVo basicInfoVo = UserInfoVo.copy(userBasicInfoVoMap.get(processNode.getHandleBy()));
                         basicInfoVo.setDescription(processNode.getDescription());
                         basicInfoVo.setHandleTime(processNode.getHandleAt());  // 设置处理时间
                         basicInfoVo.setNodeStatus(processNode.getNodeStatus());
+                        basicInfoVo.setNodeId(processNode.getId());
                         processNodeVo.getHandleInfos().add(basicInfoVo);
                         if (ProcessStatusEnum.IN_PROGRESS.equals(processNode.getNodeStatus())
                                 && loginId.equals(processNode.getHandleBy())) {
