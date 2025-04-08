@@ -86,7 +86,6 @@ public class ProcessNodeVo {
     /**
      * 处理人信息
      */
-    @NotEmpty
     private List<UserBasicInfoVo> handleInfos = new ArrayList<>();
 
 

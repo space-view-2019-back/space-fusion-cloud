@@ -1,6 +1,7 @@
 package com.ht.cloud.service;
 
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
+import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.RProcessNode;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
@@ -20,7 +21,9 @@ public interface IRProcessNodeService extends IService<RProcessNode> {
 
     void applyNode(ApplyProcessNodeDTO applyProcessNodeDTO);
 
-    void sendCardMessage(Long processId, List<Long> userIdList);
+    void sendCardMessage(BProcess process, List<Long> userIdList);
+
+    void sendCardMessage(BProcess process, Long userId);
 
     void sendCardMessage(Long processId, Long userId);
 
