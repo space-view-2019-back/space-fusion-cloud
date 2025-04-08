@@ -95,7 +95,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 .update();
 
         // TODO: 异步发送卡片给流程发起者
-        sendCardMessage(processNode.getProcessId(), process.getCreateBy());
+        sendCardMessage(process, process.getCreateBy());
     }
 
     /**
@@ -125,13 +125,13 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         processNode.setDescription(applyProcessNodeDTO.getDescription());
         processNode.setNodeStatus(applyProcessNodeDTO.getProcessStatus());
         updateById(processNode);
-
+        AtomicReference<RProcessNode> lastNode = new AtomicReference<>();
         boolean  isComplete = false;
         // 根据审批结果进行相应处理
         switch (applyProcessNodeDTO.getProcessStatus()) {
             case COMPLETED -> {
                 // 节点审批通过，检查是否需要流转到下一节点
-                nextHandleNode(process, processNode, loginId);
+                nextHandleNode(lastNode,process, processNode, loginId);
                 isComplete = true;
             }
             case REJECTED -> {
@@ -139,7 +139,9 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 updateBProcessSendCard(process, processNode, loginId);
             }
         }
-        sendCustomCardMessage(processNode,process,isComplete);
+        if(ObjectUtil.isNotNull(lastNode.get())){
+            sendCustomCardMessage(lastNode.get(),process,isComplete);
+        }
         if(StrUtil.isNotBlank(validRet) && process.getType().equals(TemplateTypeEnum.MEETING)){
             meetingService.lambdaUpdate().eq(BMeeting::getId,process.getRefId())
                     .set(BMeeting::getUnionDebugTime,LocalDateTimeUtil.parse(validRet, DatePattern.NORM_DATETIME_PATTERN)).update();
@@ -178,9 +180,9 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
      * @param processNode 当前处理的流程节点
      * @param loginId     当前操作人ID
      */
-    private void nextHandleNode(BProcess process, RProcessNode processNode, Long loginId) {
+    private void nextHandleNode(AtomicReference<RProcessNode> lastNode,BProcess process, RProcessNode processNode, Long loginId) {
         // 查询当前节点序列及后续未完成的节点
-        List<RProcessNode> processNodeList = lambdaQuery().select(RProcessNode::getId, RProcessNode::getNodeStatus, RProcessNode::getHandleBy, RProcessNode::getApplyType, RProcessNode::getSequence)
+        List<RProcessNode> processNodeList = lambdaQuery()
                 .eq(RProcessNode::getProcessId, processNode.getProcessId())
                 .ge(RProcessNode::getSequence, processNode.getSequence())
                 .ne(RProcessNode::getNodeStatus, ProcessStatusEnum.COMPLETED)
@@ -190,7 +192,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         List<RProcessNode> updateProcessNodeList = new ArrayList<>();
 
         AtomicInteger handleSeqAtomic = new AtomicInteger(0);
-        nextHandleNode(process, processNode, loginId, processNodeList, updateProcessNodeList, handleSeqAtomic);
+        nextHandleNode(lastNode,process, processNode, loginId, processNodeList, updateProcessNodeList, handleSeqAtomic);
         if (CollectionUtil.isNotEmpty(updateProcessNodeList)) {
             // 批量更新后续节点状态
             processNodeMapper.batchUpdateNextNodeStatus(updateProcessNodeList);
@@ -203,12 +205,12 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             // TODO: 给下一批处理人发送通知卡片
             if(handleSeqAtomic.get() > 0){
                 List<Long> userIdList = processNodeList.stream().filter(item -> item.getSequence().equals(handleSeqAtomic.get())).map(RProcessNode::getHandleBy).toList();
-                sendCardMessage(processNode.getProcessId(), userIdList);
+                sendCardMessage(process, userIdList);
             }
         }
     }
 
-    private void nextHandleNode(BProcess process, RProcessNode processNode, Long loginId, List<RProcessNode> processNodeList, List<RProcessNode> updateProcessNodeList, AtomicInteger handleSeqAtomic) {
+    private void nextHandleNode(AtomicReference<RProcessNode> lastNode,BProcess process, RProcessNode processNode, Long loginId, List<RProcessNode> processNodeList, List<RProcessNode> updateProcessNodeList, AtomicInteger handleSeqAtomic) {
         // 筛选同序列未完成的节点
         List<RProcessNode> curSeqProcessNodeList = validSeqProcessNode(processNodeList, processNode.getSequence());
         // 当前节点已经处理完成，或者是或签
@@ -237,6 +239,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 if (item.getHandleBy().equals(loginId)
                         && (NodeApplyEnum.OR_APPLY.equals(processNode.getApplyType()) || nextSeqProcessNodeList.size() == 1)) {
                     nodeAtomic.set(item.getSequence());
+                    lastNode.set(item);
                     item.setHandleAt(LocalDateTime.now());
                     item.setNodeStatus(ProcessStatusEnum.COMPLETED);
                 } else {
@@ -247,7 +250,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             if (ObjectUtil.isNotNull(nodeAtomic.get())) {
                 List<RProcessNode> nexHanldeProcessNodeList = processNodeList.stream()
                         .filter(item -> item.getSequence() > handleSeqAtomic.get()).toList();
-                nextHandleNode(process, processNode, loginId, nexHanldeProcessNodeList, updateProcessNodeList, handleSeqAtomic);
+                nextHandleNode(lastNode,process, processNode, loginId, nexHanldeProcessNodeList, updateProcessNodeList, handleSeqAtomic);
             }
             updateProcessNodeList.addAll(nextSeqProcessNodeList);
         }
@@ -294,15 +297,20 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
     }
 
     @Override
-    public void sendCardMessage(Long processId, List<Long> userIdList) {
+    public void sendCardMessage(BProcess process, List<Long> userIdList) {
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            sendCardMessageIng(processId, userIdList);
+            sendCardMessageIng(process, userIdList);
         });
     }
 
     @Override
+    public void sendCardMessage(BProcess process, Long userId) {
+        sendCardMessage(process, Collections.singletonList(userId));
+    }
+
+    @Override
     public void sendCardMessage(Long processId, Long userId) {
-        sendCardMessage(processId, Collections.singletonList(userId));
+        sendCardMessage(processService.getById(processId), Collections.singletonList(userId));
     }
 
     /**
@@ -344,22 +352,21 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
     /**
      * 发送通知卡片消息
      *
-     * @param processId  流程ID
+     * @param process  流程
      * @param userIdList 接收用户ID列表
      */
-    private void sendCardMessageIng(Long processId, List<Long> userIdList) {
+    private void sendCardMessageIng(BProcess process, List<Long> userIdList) {
+        if (ObjectUtil.isNull(process)) {
+            throw  new InvalidParamException("流程不存在");
+        }
         Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         List<DingPullCardUserDTO> receiverUserIdList = userIdList.stream().map(item -> new DingPullCardUserDTO(basicInfoVoMap.get(item).getDingId())).toList();
-        BProcess process = processService.getById(processId);
         BProcessTemplate processTemplate = processTemplateService.getById(process.getTemplateId());
         Map<String, Object> cardParamsMap = generateCardParamMap(basicInfoVoMap, process, processTemplate);
-
         String callUrl = spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_WEB_APPLY_CALL_DOMAIN).getInfo();
         receiverUserIdList.forEach(pullCardUserDTO -> {
             DingDingUtil.dingUtil.sendPullCardMessage(cardParamsMap, pullCardUserDTO, callUrl, processTemplate.getCardId());
         });
-
-
     }
 
     /**
