@@ -224,7 +224,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 return CommonResponse.validateError("流程信息不能为空！");
             }
             // 手动校验流程DTO
-            EntityValidateUtil.valid(saveMeetingDTO.getProcessDTO());
+//            EntityValidateUtil.valid(saveMeetingDTO.getProcessDTO());
             // 校验流程中节点的处理人id是否重复
             saveMeetingDTO.getProcessDTO().getNodeVos().forEach(nodeVo -> {
                 List<UserBasicInfoVo> handleInfos = nodeVo.getHandleInfos();
@@ -609,8 +609,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
      * 发起流程
      */
     private CommonResponse<?> saveProcess(BMeetingRoom bMeetingRoom,BMeeting bMeeting, Long loginId, SaveMeetingProcessDTO processDTO, MeetingRefInfoDTO meetingProcessRefInfoDTO){
-        // 验证节点信息
-        EntityValidateUtil.valid(processDTO.getNodeVos());
         // 获取并验证流程模板
         BProcessTemplate processTemplate = processTemplateService.getById(processDTO.getNodeVos().getFirst().getTemplateId());
         if (ObjectUtil.isNull(processTemplate)) {
@@ -625,16 +623,19 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         Map<String, List<Long>> userMaps = new HashMap<>();
         //审批人
         userMaps.put("meeting_apply", JacksonUtil.jsonToList(bMeetingRoom.getApplyUserIds(),Long.class));
-        // 双流联调时间确认+ 会议结束 (发起人+协助人) 还得加一个协助人
-        List<Long> collaboratorUserIds = Optional.ofNullable(JacksonUtil.jsonToList(Optional.ofNullable(bMeeting.getCollaboratorUserIds()).orElse("[]"), Long.class)).orElse(new ArrayList<>());
-        collaboratorUserIds.add(bMeeting.getPromoterUserId());
-        // 去重
-        HashSet<Long> collaboratorUserIdsSet = new HashSet<>(collaboratorUserIds);
-        // Set转化成List
-        List<Long> collaboratorUserIdsList = new ArrayList<>(collaboratorUserIdsSet);
-        userMaps.put("meeting_submit_user", collaboratorUserIdsList);
-        //双流联调完成确认+ 会议收尾
-        userMaps.put("meeting_device_complete", JacksonUtil.jsonToList(bMeetingRoom.getServiceStaffUserIds(),Long.class));
+
+        if(bMeeting.getWhetherVideo()){
+            // 双流联调时间确认+ 会议结束 (发起人+协助人) 还得加一个协助人
+            List<Long> collaboratorUserIds = Optional.ofNullable(JacksonUtil.jsonToList(Optional.ofNullable(bMeeting.getCollaboratorUserIds()).orElse("[]"), Long.class)).orElse(new ArrayList<>());
+            collaboratorUserIds.add(bMeeting.getPromoterUserId());
+            // 去重
+            HashSet<Long> collaboratorUserIdsSet = new HashSet<>(collaboratorUserIds);
+            // Set转化成List
+            List<Long> collaboratorUserIdsList = new ArrayList<>(collaboratorUserIdsSet);
+            userMaps.put("meeting_submit_user", collaboratorUserIdsList);
+            //双流联调完成确认+ 会议收尾
+            userMaps.put("meeting_device_complete", JacksonUtil.jsonToList(bMeetingRoom.getServiceStaffUserIds(),Long.class));
+        }
         //抄送人
 //        userMaps.put("meeting_cc", JacksonUtil.jsonToList(bMeetingRoom.getApplyCopyUserIds(),Long.class));
         // 保存公文、流程和节点信息

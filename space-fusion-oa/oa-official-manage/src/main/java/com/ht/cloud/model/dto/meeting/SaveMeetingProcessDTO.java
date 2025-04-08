@@ -26,8 +26,6 @@ public class SaveMeetingProcessDTO {
     /**
      * 节点列表
      */
-    @NotEmpty
-    @Valid
     private List<ProcessNodeVo> nodeVos;
 
     /**
