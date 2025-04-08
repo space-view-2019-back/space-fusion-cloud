@@ -69,8 +69,6 @@ public class SaveMeetingDTO {
     /**
      * 抄送人
      */
-    @NotEmpty(message = "抄送人必选")
-    @Size(min = 1, message = "至少选择一个抄送人")
     private List<Long> applyCopyUserIdList;
 
     /**
