@@ -131,7 +131,8 @@ public class MeetingRoomUseInfoExcelReadDTO {
     }
 
     public String toUserJson(String data, Map<String, UserBasicInfoVo> userNameToIdMap){
-        return JacksonUtil.toJsonString(splitUser(data).stream().map(item->userNameToIdMap.get( item).getId()).toList());
+        // userNameToIdMap.get( item)存在才getId，不存在则返回null，然后过滤掉null的
+        return JacksonUtil.toJsonString(splitUser(data).stream().map(item-> Objects.nonNull(userNameToIdMap.get(item)) ? userNameToIdMap.get(item).getId() : null).filter(Objects::nonNull).toList());
     }
 
     public BMeeting transEty(Map<String, Long> roomNameToIdMap , Map<String, UserBasicInfoVo> userNameToIdMap, List<RMeetingJoinUser> addJoinUserList){
@@ -150,16 +151,17 @@ public class MeetingRoomUseInfoExcelReadDTO {
         bMeeting.setRemark(meetingDescription);
         bMeeting.setCreateTime(LocalDateTimeUtil.parse(meetingBookDate, DatePattern.NORM_DATE_PATTERN));
         bMeeting.setStatus(meetingStatus());
-        bMeeting.setPromoterUserId(userNameToIdMap.get(booker).getId());
-        bMeeting.setCreateUserId(userNameToIdMap.get(booker).getId());
-        bMeeting.setHostUserId(userNameToIdMap.get(calcHost()).getId());
+        bMeeting.setPromoterUserId(Objects.nonNull(userNameToIdMap.get(booker)) ? userNameToIdMap.get(booker).getId() : null);
+        bMeeting.setCreateUserId(Objects.nonNull(userNameToIdMap.get(booker)) ? userNameToIdMap.get(booker).getId() : null);
+        bMeeting.setHostUserId(Objects.nonNull(userNameToIdMap.get(calcHost())) ? userNameToIdMap.get(calcHost()).getId() : null);
         bMeeting.setWhetherReportApply(transBoolean(approved));
         bMeeting.setDoubleStreamType(streamTypeEnum());
         bMeeting.setMeetingJoinUserIds(toUserJson(participants,userNameToIdMap));
+        bMeeting.setUnionDebugType(MeetingUnionDebugTypeEnum.NO_RECORD);
         // 这个数据有入库的需要
          addJoinUserList.addAll(
              JacksonUtil.jsonToList( bMeeting.getMeetingJoinUserIds(),Long.class).stream().map(userId-> new RMeetingJoinUser().setMeetingId(bMeeting.getId()).setUserId(userId)).toList());
-        bMeeting.setChargeDeptId(userNameToIdMap.get(booker).getRootDeptId());
+        bMeeting.setChargeDeptId(Objects.nonNull(userNameToIdMap.get(booker)) ? userNameToIdMap.get(booker).getRootDeptId() : null);
         return bMeeting;
     }
 

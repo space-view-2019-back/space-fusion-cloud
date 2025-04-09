@@ -288,16 +288,18 @@ public class MeetingController {
             for (int dataIdx = 0; dataIdx < dataList.size(); dataIdx++) {
                 MeetingRoomUseInfoExcelReadDTO data = dataList.get(dataIdx);
                 int sort = dataIdx + 2;
-                validUserName("会议预订人",sort,userNameToIdMap,data.getBooker());
-                validUserName("主持人",sort,userNameToIdMap,data.calcHost());
-                data.splitUser(data.getParticipants()).forEach(participant -> {
-                    validUserName("参会人员",sort,userNameToIdMap,participant);
-                });
+//                validUserName("会议预订人",sort,userNameToIdMap,data.getBooker());
+//                validUserName("主持人",sort,userNameToIdMap,data.calcHost());
+//                data.splitUser(data.getParticipants()).forEach(participant -> {
+//                    validUserName("参会人员",sort,userNameToIdMap,participant);
+//                });
                 validMeetingRoom("会议室",sort,roomNameToIdMap,data.getMeetingRoom());
             }
             List<RMeetingJoinUser> addJoinUserList = new ArrayList<>();
             meetingService.saveBatch(dataList.stream().map(item->item.transEty(roomNameToIdMap, userNameToIdMap,addJoinUserList)).toList());
-            meetingJoinUserService.saveBatch(addJoinUserList);
+            if(CollectionUtil.isNotEmpty(addJoinUserList)){
+                meetingJoinUserService.saveBatch(addJoinUserList);
+            }
         } catch (IOException e) {
             log.error("文件读取失败", e);
             return CommonResponse.error("文件读取失败：" + e.getMessage());
