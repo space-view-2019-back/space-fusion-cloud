@@ -7,6 +7,7 @@ import com.ht.cloud.enums.MeetingRoomLockTypeEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.model.dto.ding.DingRobotMessageDTO;
 import com.ht.cloud.model.dto.meeting.LockMeetingDTO;
+import com.ht.cloud.model.dto.meeting.MeetingRoomUpdateSortDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeeting;
@@ -14,6 +15,7 @@ import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.entity.RMeetingRoomDevice;
 import com.ht.cloud.model.entity.SMeetingDeviceConfig;
 import com.ht.cloud.model.vo.meeting.MeetingRoomDetailVo;
+import com.ht.cloud.model.vo.meeting.MeetingRoomSortInfoVo;
 import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
 import com.ht.cloud.model.vo.meeting.MeetingVo;
 import com.ht.cloud.service.IBMeetingRoomService;
@@ -333,5 +335,59 @@ public class MeetingRoomController {
         }
         return CommonResponse.success();
     }
+
+
+    /**
+     * 获取会议室排序信息
+     * @return
+     */
+    @SatPermission(apiDesc = "获取会议室排序信息", satellite = false)
+    @PostMapping("/getSortInfo")
+    public CommonResponse<List<MeetingRoomSortInfoVo>> getMeetingRoomSortInfo() {
+        List<MeetingRoomSortInfoVo> meetingRoomSortInfoList = new ArrayList<>();
+
+        // 获取所有未删除会议室信息
+        List<BMeetingRoom> meetingRoomList = meetingRoomService.lambdaQuery()
+                .eq(BMeetingRoom::getDeleteFlag, false)
+                .orderByDesc(BMeetingRoom::getSort)
+                .list();
+
+        if(CollectionUtil.isNotEmpty(meetingRoomList)){
+            meetingRoomList.stream().forEach(meetingRoom -> {
+                MeetingRoomSortInfoVo meetingRoomSortInfo = new MeetingRoomSortInfoVo(meetingRoom.getId(), meetingRoom.getName(), meetingRoom.getSort());
+                meetingRoomSortInfoList.add(meetingRoomSortInfo);
+            });
+        }
+        return CommonResponse.success(meetingRoomSortInfoList);
+    }
+
+    /**
+     * 批量重新排序
+     * @param meetingRoomUpdateSortDTOList
+     * @return
+     */
+    @SatPermission(apiDesc = "批量重新排序", satellite = false)
+    @PostMapping("/batchSort")
+    public CommonResponse<?> batchSort(@RequestBody @Valid List<MeetingRoomUpdateSortDTO> meetingRoomUpdateSortDTOList) {
+        if(CollectionUtil.isEmpty(meetingRoomUpdateSortDTOList)){
+            return CommonResponse.error("参数错误，List不能为空！");
+        }
+        // 检测id是否重复
+        if(meetingRoomUpdateSortDTOList.stream().map(MeetingRoomUpdateSortDTO::getId).distinct().count() != meetingRoomUpdateSortDTOList.size()){
+            return CommonResponse.error("id重复！");
+        }
+        // 检测sort是否重复
+        if(meetingRoomUpdateSortDTOList.stream().map(MeetingRoomUpdateSortDTO::getSort).distinct().count() != meetingRoomUpdateSortDTOList.size()){
+            return CommonResponse.error("sort重复！");
+        }
+
+        try {
+            meetingRoomService.updateSort(meetingRoomUpdateSortDTOList);
+        } catch (Exception e){
+            return CommonResponse.error("批量排序失败，请重新排序保存！");
+        }
+        return CommonResponse.success();
+    }
+
 
 }

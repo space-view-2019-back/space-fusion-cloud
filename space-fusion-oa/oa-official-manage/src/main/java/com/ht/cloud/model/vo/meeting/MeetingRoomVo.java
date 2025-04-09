@@ -92,6 +92,11 @@ public class MeetingRoomVo {
     private Boolean lockSign;
 
     /**
+     * 排序
+     */
+    private Integer sort;
+
+    /**
      * 会议列表
      */
     List<MeetingVo> meetingVoList;

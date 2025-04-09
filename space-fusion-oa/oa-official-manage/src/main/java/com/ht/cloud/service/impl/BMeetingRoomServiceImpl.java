@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingRoomLimitTimeTypeEnum;
+import com.ht.cloud.model.dto.meeting.MeetingRoomUpdateSortDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeetingRoom;
@@ -147,6 +148,25 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
             saveMeetingRoomDevice(bMeetingRoom, meetingDeviceConfigList);
         } else {
             saveMeetingRoomDevice(bMeetingRoom, meetingDeviceConfigList);
+        }
+    }
+
+    /**
+     * 根据List<MeetingRoomUpdateSortDTO>批量更新排序值，如果更新失败则全部回滚
+     * @param List<MeetingRoomUpdateSortDTO>
+     */
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
+    public void updateSort(List<MeetingRoomUpdateSortDTO> meetingRoomUpdateSortDTOList) {
+        List<BMeetingRoom> bMeetingRoomList = meetingRoomUpdateSortDTOList.stream().map(meetingRoomUpdateSortDTO -> {
+            BMeetingRoom bMeetingRoom = new BMeetingRoom();
+            bMeetingRoom.setId(meetingRoomUpdateSortDTO.getId());
+            bMeetingRoom.setSort(meetingRoomUpdateSortDTO.getSort());
+            return bMeetingRoom;
+        }).collect(Collectors.toList());
+        boolean updateBatch = this.updateBatchById(bMeetingRoomList);
+        if(!updateBatch){
+            log.error("会议室排序更新失败");
+            throw new InvalidParamException("会议室排序更新失败");
         }
     }
 

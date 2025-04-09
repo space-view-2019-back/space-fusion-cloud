@@ -129,6 +129,11 @@ public class BMeetingRoom implements Serializable {
      */
     private MeetingRoomLimitTimeTypeEnum limitTimeType;
 
+    /**
+     * 排序
+     */
+    private Integer sort;
+
 
     public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, Boolean needApply, String location, String remark, String serviceStaffUserIds, MeetingRoomLimitTimeTypeEnum limitTimeType) {
         this.name = name;

@@ -16,7 +16,8 @@
             location,
             remark,
             service_staff_user_ids AS "serviceStaffUserIds",
-            lock_sign AS "lockSign"
+            lock_sign AS "lockSign",
+            sort
         FROM b_meeting_room
         <where>
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(meetingRoomName)">
@@ -31,7 +32,7 @@
             </if>
             AND delete_flag = FALSE
         </where>
-        ORDER BY name ASC
+        ORDER BY sort DESC
     </select>
 
 </mapper>
