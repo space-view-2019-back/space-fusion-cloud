@@ -1,25 +1,26 @@
 package com.ht.cloud.model.dto.meeting;
 
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.annotation.TableField;
-import com.sf.core.model.bo.CommonResponse;
+import com.ht.cloud.enums.*;
+import com.ht.cloud.model.entity.BMeeting;
+import com.ht.cloud.model.entity.RMeetingJoinUser;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Data
 @NoArgsConstructor
 public class MeetingRoomUseInfoExcelReadDTO {
-
-    @TableField("会议日期")
-    private String meetingDate;
-
-    /**
-     * 时间段
-     */
-    @TableField("会议时间")
-    private String meetingTime;
 
     @TableField("会议主题")
     private String meetingSubject;
@@ -28,76 +29,138 @@ public class MeetingRoomUseInfoExcelReadDTO {
     private String meetingRoom;
 
     @TableField("是否无纸化会议")
-    private Boolean paperless;
+    //是、否
+    private String paperless;
 
     @TableField("会议预订人")
     private String booker;
 
-    @TableField("外部主持人")
-    private String externalHost;
-
     @TableField("主持人")
     private String host;
-
-    @TableField("外部参会人")
-    private String externalParticipants;
 
     @TableField("参会人员")
     private String participants;
 
     @TableField("是否涉密会")
-    private Boolean confidential;
+    //是、否
+    private String confidential;
 
     @TableField("是否视频会议")
-    private Boolean videoConference;
+    //是、否
+    private String videoConference;
 
     @TableField("是否报批")
-    private Boolean approved;
+    //是、否
+    private String approved;
 
     @TableField("会议议题")
     private String topic;
 
-    // 检查字段
-    public void checkParamsWithRow(int rowNumber) {
-        // 字符串类型校验
-        if (StrUtil.isBlank(meetingDate)) {
-            throw new RuntimeException("第" + rowNumber + "行：会议日期不能为空");
-        }
-        if (StrUtil.isBlank(meetingTime)) {
-            throw new RuntimeException("第" + rowNumber + "行：会议时间段不能为空");
-        }
-        if (StrUtil.isBlank(meetingSubject)) {
-            throw new RuntimeException("第" + rowNumber + "行：会议主题不能为空");
-        }
-        if (StrUtil.isBlank(meetingRoom)) {
-            throw new RuntimeException("第" + rowNumber + "行：会议室不能为空");
-        }
-        if (StrUtil.isBlank(booker)) {
-            throw new RuntimeException("第" + rowNumber + "行：会议预订人不能为空");
-        }
-        if (StrUtil.isBlank(host)) {
-            throw new RuntimeException("第" + rowNumber + "行：主持人不能为空");
-        }
-        if (StrUtil.isBlank(participants)) {
-            throw new RuntimeException("第" + rowNumber + "行：参会人员不能为空");
-        }
+    @TableField("会议开始时间")
+    //2025-04-13 23:00
+    private String meetingStartTime;
 
-        // Boolean类型校验
-        if (Objects.isNull(paperless)) {
-            throw new RuntimeException("第" + rowNumber + "行：是否无纸化会议必须填写（是/否）");
+    @TableField("会议结束时间")
+    //2025-04-13 23:00
+    private String meetingEndTime;
+
+    @TableField("会议预定日期")
+    //2025-03-28
+    private String meetingBookDate;
+
+    @TableField("会议描述")
+    private String meetingDescription;
+
+    @TableField("抄送人")
+    private String ccPersons;
+
+    @TableField("是否审批")
+    //是、否
+    private Boolean approvedFlag;
+
+    @TableField("会议状态")
+    // 已取消、未进行、审批拒绝、审批撤销
+    private String meetingStatus;
+
+    @TableField("视频双流")
+    //接收双流、无双流 、空
+    private String videoDualStream;
+
+    public String calcHost() {
+        return StrUtil.isBlank(host)?booker:host;
+    }
+
+    public boolean transBoolean(String data) {
+        if (StrUtil.isBlank(data)) {
+            return false;
         }
-        if (Objects.isNull(confidential)) {
-            throw new RuntimeException("第" + rowNumber + "行：是否涉密会必须填写（是/否）");
-        }
-        if (Objects.isNull(videoConference)) {
-            throw new RuntimeException("第" + rowNumber + "行：是否视频会议必须填写（是/否）");
-        }
-        if (Objects.isNull(approved)) {
-            throw new RuntimeException("第" + rowNumber + "行：是否报批必须填写（是/否）");
+        return Objects.equals(data, "是");
+    }
+
+    public List<String> splitUser(String data){
+      return  StrUtil.split(data,"、");
+    }
+
+    public LocalDateTime toTime(String data){
+        return  LocalDateTimeUtil.parse(data, DatePattern.NORM_DATETIME_MINUTE_PATTERN);
+    }
+
+    public MeetingStatusEnum meetingStatus(){
+        switch (meetingStatus){
+            case "已取消","审批撤销":
+                return MeetingStatusEnum.CANCEL;
+            case "未进行":
+                return MeetingStatusEnum.PROCESS_COMPLETED;
+            case "审批拒绝":
+                return MeetingStatusEnum.REJECT;
+            default:
+                return MeetingStatusEnum.PROCESS_COMPLETED;
         }
     }
 
+    public MeetingVideoDoubleStreamTypeEnum streamTypeEnum(){
+        if(StrUtil.isBlank(videoDualStream)){
+            return MeetingVideoDoubleStreamTypeEnum.NO_DOUBLE_STREAM;
+        }
+        switch (videoDualStream){
+            case "接收双流":
+                return MeetingVideoDoubleStreamTypeEnum.RECEIVE_DOUBLE_STREAM;
+            default:
+                return MeetingVideoDoubleStreamTypeEnum.NO_DOUBLE_STREAM;
+        }
+    }
 
+    public String toUserJson(String data, Map<String, UserBasicInfoVo> userNameToIdMap){
+        return JacksonUtil.toJsonString(splitUser(data).stream().map(item->userNameToIdMap.get( item).getId()).toList());
+    }
 
+    public BMeeting transEty(Map<String, Long> roomNameToIdMap , Map<String, UserBasicInfoVo> userNameToIdMap, List<RMeetingJoinUser> addJoinUserList){
+        BMeeting bMeeting = new BMeeting();
+        bMeeting.setId(IdUtil.getSnowflakeNextId());
+        bMeeting.setSubject(meetingSubject);
+        bMeeting.setTopic(topic);
+        bMeeting.setMeetingRoomId(roomNameToIdMap.get(meetingRoom));
+        bMeeting.setApplyCopyUserIds(toUserJson(ccPersons,userNameToIdMap));
+        bMeeting.setWarnWays(JacksonUtil.toJsonString(List.of(MeetingWarnWayEnum.BEFORE_FIFTEEN_MIN)));
+        bMeeting.setNotifyWay(MeetingNotifyWayEnum.DINGDING);
+        bMeeting.setWhetherVideo(transBoolean(videoConference));
+        bMeeting.setWhetherInSecret(transBoolean(confidential));
+        bMeeting.setStartTime(toTime(meetingStartTime));
+        bMeeting.setEndTime(toTime(meetingEndTime));
+        bMeeting.setRemark(meetingDescription);
+        bMeeting.setCreateTime(LocalDateTimeUtil.parse(meetingBookDate, DatePattern.NORM_DATE_PATTERN));
+        bMeeting.setStatus(meetingStatus());
+        bMeeting.setPromoterUserId(userNameToIdMap.get(booker).getId());
+        bMeeting.setCreateUserId(userNameToIdMap.get(booker).getId());
+        bMeeting.setHostUserId(userNameToIdMap.get(calcHost()).getId());
+        bMeeting.setWhetherReportApply(transBoolean(approved));
+        bMeeting.setDoubleStreamType(streamTypeEnum());
+        bMeeting.setMeetingJoinUserIds(toUserJson(participants,userNameToIdMap));
+        // TODO: 待确认这个数据是否有入库的需要
+        // addJoinUserList.addAll(
+        //     JacksonUtil.jsonToList( bMeeting.getMeetingJoinUserIds(),Long.class).stream().map(userId-> new RMeetingJoinUser().setMeetingId(bMeeting.getId()).setUserId(userId)).toList());
+        bMeeting.setChargeDeptId(userNameToIdMap.get(booker).getRootDeptId());
+        return bMeeting;
+    }
 
 }

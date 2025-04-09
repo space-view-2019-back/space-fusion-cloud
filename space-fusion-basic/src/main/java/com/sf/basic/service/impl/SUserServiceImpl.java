@@ -259,7 +259,10 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
                 .isNotNull(SUser::getDingId)
                 .list()
-                .stream().peek(item -> item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId())))
+                .stream().peek(item -> {
+                    item.setRootDeptId(ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId()).getFirst());
+                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getRootDeptId()));
+                })
                 .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
     }
 

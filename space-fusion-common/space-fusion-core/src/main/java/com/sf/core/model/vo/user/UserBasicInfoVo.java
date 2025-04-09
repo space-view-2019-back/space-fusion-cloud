@@ -1,5 +1,6 @@
 package com.sf.core.model.vo.user;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -34,9 +35,14 @@ public class UserBasicInfoVo {
     private Boolean leader;
 
     /**
-     * 处理时间
+     * 部门
      */
     private String department;
+
+    /**
+     * 顶层部门ID
+     */
+    private Long rootDeptId;
 
     /**
      * 钉钉ID

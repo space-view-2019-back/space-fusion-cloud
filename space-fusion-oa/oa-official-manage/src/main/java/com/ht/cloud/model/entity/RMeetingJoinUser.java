@@ -4,7 +4,10 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
+
+import lombok.Data;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 
@@ -16,8 +19,9 @@ import lombok.experimental.Accessors;
  * @author Wh
  * @since 2025-03-25
  */
-@Getter
-@Setter
+
+@Data
+@NoArgsConstructor
 @Accessors(chain = true)
 @TableName("r_meeting_join_user")
 public class RMeetingJoinUser implements Serializable {

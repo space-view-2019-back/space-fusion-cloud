@@ -143,6 +143,12 @@ public class SUser implements Serializable {
     private String department;
 
     /**
+     * 最顶层部门
+     */
+    @TableField(exist = false)
+    private Long rootDeptId;
+
+    /**
      * 钉钉ID
      */
     private String dingUnionId;
@@ -180,6 +186,7 @@ public class SUser implements Serializable {
     public UserBasicInfoVo transBasic() {
         UserBasicInfoVo userBasicInfoVo = new UserBasicInfoVo(id, nickname, avatar, department, dingId);
         userBasicInfoVo.setDingUnionId(dingUnionId);
+        userBasicInfoVo.setRootDeptId(rootDeptId);
         return userBasicInfoVo;
     }
 }

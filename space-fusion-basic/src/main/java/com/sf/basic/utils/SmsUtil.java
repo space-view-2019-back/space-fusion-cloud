@@ -57,7 +57,7 @@ public class SmsUtil {
         String templateId = ""; // 模板ID
         switch (smsType) {
             case 1:// 登录用模板
-                templateId = "068b7a1787a24e1d8cb58039ea9c20b3";
+                templateId = "73d4cacc6a6d482292496a7ce62cb88c";
                 break;
             default:
                 templateId = "";
