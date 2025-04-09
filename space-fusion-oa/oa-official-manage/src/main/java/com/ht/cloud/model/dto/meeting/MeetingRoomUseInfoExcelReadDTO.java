@@ -156,9 +156,9 @@ public class MeetingRoomUseInfoExcelReadDTO {
         bMeeting.setWhetherReportApply(transBoolean(approved));
         bMeeting.setDoubleStreamType(streamTypeEnum());
         bMeeting.setMeetingJoinUserIds(toUserJson(participants,userNameToIdMap));
-        // TODO: 待确认这个数据是否有入库的需要
-        // addJoinUserList.addAll(
-        //     JacksonUtil.jsonToList( bMeeting.getMeetingJoinUserIds(),Long.class).stream().map(userId-> new RMeetingJoinUser().setMeetingId(bMeeting.getId()).setUserId(userId)).toList());
+        // 这个数据有入库的需要
+         addJoinUserList.addAll(
+             JacksonUtil.jsonToList( bMeeting.getMeetingJoinUserIds(),Long.class).stream().map(userId-> new RMeetingJoinUser().setMeetingId(bMeeting.getId()).setUserId(userId)).toList());
         bMeeting.setChargeDeptId(userNameToIdMap.get(booker).getRootDeptId());
         return bMeeting;
     }
