@@ -353,10 +353,10 @@ public class MeetingRoomController {
                 .list();
 
         if(CollectionUtil.isNotEmpty(meetingRoomList)){
-            meetingRoomList.stream().forEach(meetingRoom -> {
+            meetingRoomSortInfoList = meetingRoomList.stream().map(meetingRoom -> {
                 MeetingRoomSortInfoVo meetingRoomSortInfo = new MeetingRoomSortInfoVo(meetingRoom.getId(), meetingRoom.getName(), meetingRoom.getSort());
-                meetingRoomSortInfoList.add(meetingRoomSortInfo);
-            });
+                return meetingRoomSortInfo;
+            }).collect(Collectors.toList());
         }
         return CommonResponse.success(meetingRoomSortInfoList);
     }
