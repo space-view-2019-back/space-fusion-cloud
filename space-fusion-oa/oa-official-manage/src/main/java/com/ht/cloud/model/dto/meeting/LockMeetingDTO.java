@@ -48,6 +48,19 @@ public class LockMeetingDTO {
     @NotNull(message = "是否锁定不能为空")
     private Boolean lockSign;
 
+
+    /**
+     * 发送标题
+     */
+    @Size(max = 100, message = "发送标题长度不能超过100字")
+    private String title;
+
+    /**
+     * 发送内容
+     */
+    @Size(max = 300, message = "发送内容长度不能超过300字")
+    private String content;
+
     public CommonResponse<?> validate() {
         if (MeetingRoomLockTypeEnum.LOCK_APPOINT_ROOM.equals(this.lockType)) {
             if(CollectionUtil.isEmpty(this.meetingRoomIdList)){

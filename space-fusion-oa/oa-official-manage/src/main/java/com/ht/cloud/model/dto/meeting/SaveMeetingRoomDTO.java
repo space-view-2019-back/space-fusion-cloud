@@ -2,6 +2,7 @@ package com.ht.cloud.model.dto.meeting;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.annotation.ValidJson;
+import com.ht.cloud.enums.MeetingRoomLimitTimeTypeEnum;
 import com.ht.cloud.enums.MeetingRoomStatusEnum;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.sf.core.utils.JacksonUtil;
@@ -105,6 +106,11 @@ public class SaveMeetingRoomDTO {
      */
     private List<String> meetingRoomDeviceIds;
 
+    /**
+     * 限制时间窗口类型
+     */
+    private MeetingRoomLimitTimeTypeEnum limitTimeType = MeetingRoomLimitTimeTypeEnum.NO_LIMIT;
+
     public BMeetingRoom transEty() {
 
         String responsibleUserIds = null;
@@ -144,7 +150,7 @@ public class SaveMeetingRoomDTO {
             applyUserIds = JacksonUtil.toJsonString(new ArrayList<>());
         }
 
-        BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, needApply, location, remark, serviceStaffUserIds);
+        BMeetingRoom bMeetingRoom = new BMeetingRoom(name, pic, chairNum, internalIpAddress, responsibleUserIds, applyUserIds, applyCopyUserIds, needApply, location, remark, serviceStaffUserIds, limitTimeType);
         bMeetingRoom.setId(id);
         return bMeetingRoom;
     }

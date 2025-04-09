@@ -1,10 +1,9 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.enums.MeetingRoomStatusEnum;
+import com.ht.cloud.enums.MeetingRoomLimitTimeTypeEnum;
 import com.ht.cloud.model.dto.meeting.QueryMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeetingRoom;
@@ -17,7 +16,6 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IRMeetingRoomDeviceService;
 import com.ht.cloud.service.ISMeetingDeviceConfigService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
-import com.ht.cloud.utils.CompareListUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
@@ -109,6 +107,9 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
             bMeetingRoom.setCreateUserId(loginId);
             bMeetingRoom.setCreateTime(LocalDateTime.now());
         }
+        // 先默认不限制
+        bMeetingRoom.setLimitTimeType(MeetingRoomLimitTimeTypeEnum.NO_LIMIT);
+
         // 添加会议设以及关联设备
         saveData(bMeetingRoom, sMettingDeviceConfigList, isUpdate);
         return CommonResponse.success();
@@ -216,6 +217,12 @@ public class BMeetingRoomServiceImpl extends ServiceImpl<BMeetingRoomMapper, BMe
     }
 
     private CommonResponse<Object> checkUserExist(List<Long> userIds, Map<Long, UserBasicInfoVo> userBasicInfoVoMap, String businessName) {
+
+        // 校验不能重复
+        if(userIds.size() != userIds.stream().distinct().count()){
+            return CommonResponse.validateError(businessName + "用户ID重复，请检查");
+        }
+
         List<Long> notExist = userIds.stream()
                 .filter(id -> !userBasicInfoVoMap.containsKey(id))
                 .collect(Collectors.toList());

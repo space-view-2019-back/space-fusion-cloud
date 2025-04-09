@@ -5,12 +5,10 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.extra.validation.ValidationUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.enums.MeetingRoomStatusEnum;
+import com.ht.cloud.enums.MeetingRoomLimitTimeTypeEnum;
 import com.ht.cloud.enums.MeetingSendCardTypeEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
-import com.ht.cloud.enums.MeetingWarnStatusEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
@@ -24,7 +22,6 @@ import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
-import com.ht.cloud.model.entity.RMeetingWarnTime;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBMeetingService;
@@ -42,10 +39,8 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
-import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
-import jakarta.validation.ConstraintViolation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
@@ -53,6 +48,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -121,6 +117,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         BMeetingRoom bMeetingRoom = meetingRoomService.lambdaQuery().eq(BMeetingRoom::getId, saveMeetingDraftDTO.getMeetingRoomId()).eq(BMeetingRoom::getDeleteFlag, false).one();
         if(Objects.isNull(bMeetingRoom)){
             return CommonResponse.validateError("会议室不存在！请检查会议室是否已被删除！");
+        }
+
+        // 校验时间窗口，没有限制不校验，近一周则校验这周内，超过这周内不行，近两周就校验这周+下周
+        CommonResponse<?> checkTimeWindowResponse = checkTimeWindow(saveMeetingDraftDTO.getStartTime(), saveMeetingDraftDTO.getEndTime(), bMeetingRoom.getLimitTimeType(), bMeetingRoom.getApplyUserIds());
+        if(!checkTimeWindowResponse.isStatus()){
+            return checkTimeWindowResponse;
         }
 
         // 检测锁会
@@ -219,6 +221,13 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return CommonResponse.validateError("会议室不存在！请检查会议室是否已被删除！");
         }
 
+        // 校验时间窗口，没有限制不校验，近一周则校验这周内，超过这周内不行，近两周就校验这周+下周
+        CommonResponse<?> checkTimeWindowResponse = checkTimeWindow(saveMeetingDTO.getStartTime(), saveMeetingDTO.getEndTime(), bMeetingRoom.getLimitTimeType(), bMeetingRoom.getApplyUserIds());
+        if(!checkTimeWindowResponse.isStatus()){
+            return checkTimeWindowResponse;
+        }
+
+
         // 检测锁会
         CommonResponse<?> lockMeetingOpt = getLockMeetingOpt(bMeetingRoom, loginId);
         if(!lockMeetingOpt.isStatus()){
@@ -283,6 +292,40 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
 
         return CommonResponse.success();
+    }
+
+    private CommonResponse<?> checkTimeWindow(LocalDateTime startTime, LocalDateTime endTime, MeetingRoomLimitTimeTypeEnum limitTimeType, String applyUserIds) {
+        if(MeetingRoomLimitTimeTypeEnum.NO_LIMIT.equals(limitTimeType)){
+            return CommonResponse.success();
+        } else if(MeetingRoomLimitTimeTypeEnum.THIS_WEEK.equals(limitTimeType)){
+            // 审批人放行
+            List<Long> applyUserIdList = JacksonUtil.jsonToList(applyUserIds, Long.class);
+            if (applyUserIdList.contains(SpaceFusionStpUtil.getLoginId())) {
+                return CommonResponse.success();
+            }
+            // LocalDateTime计算这周开始时间和结束时间
+            LocalDateTime startTimeThisWeek = LocalDateTime.now().with(DayOfWeek.MONDAY).withHour(0).withMinute(0).withSecond(0).withNano(0);
+            LocalDateTime endTimeThisWeek = LocalDateTime.now().with(DayOfWeek.SUNDAY).withHour(23).withMinute(59).withSecond(59).withNano(999999999);
+            if(startTime.isBefore(startTimeThisWeek) || endTime.isAfter(endTimeThisWeek)){
+                return CommonResponse.validateError("近一周，会议开始时间或结束时间不在本周！");
+            }
+            return CommonResponse.success();
+        } else if(MeetingRoomLimitTimeTypeEnum.NEAR_TWO_WEEK.equals(limitTimeType)) {
+            // 审批人放行
+            List<Long> applyUserIdList = JacksonUtil.jsonToList(applyUserIds, Long.class);
+            if (applyUserIdList.contains(SpaceFusionStpUtil.getLoginId())) {
+                return CommonResponse.success();
+            }
+            // LocalDateTime计算这周开始时间和下周结束时间
+            LocalDateTime startTimeThisWeek = LocalDateTime.now().with(DayOfWeek.MONDAY).withHour(0).withMinute(0).withSecond(0).withNano(0);
+            LocalDateTime endTimeNextWeek = LocalDateTime.now().with(DayOfWeek.SUNDAY).plusWeeks(1).withHour(23).withMinute(59).withSecond(59).withNano(999999999);
+            if(startTime.isBefore(startTimeThisWeek) || endTime.isAfter(endTimeNextWeek)){
+                return CommonResponse.validateError("近两周，会议开始时间或结束时间不在近两周！");
+            }
+            return CommonResponse.success();
+        } else {
+            return CommonResponse.validateError("会议室限制时间类型错误，请联系管理员");
+        }
     }
 
     private CommonResponse<?> checkAllowUpdateUser(List<Long> collaboratorUserIdsNew, Long loginId, BMeeting bMeetingOld) {

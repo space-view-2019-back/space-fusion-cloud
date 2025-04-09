@@ -1,19 +1,17 @@
 package com.ht.cloud.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
-import com.ht.cloud.enums.MeetingRoomStatusEnum;
+import com.ht.cloud.enums.MeetingRoomLimitTimeTypeEnum;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import org.apache.ibatis.type.JdbcType;
 
 /**
  * <p>
@@ -126,8 +124,13 @@ public class BMeetingRoom implements Serializable {
      */
     private Boolean deleteFlag;
 
+    /**
+     * 限制时间窗口类型
+     */
+    private MeetingRoomLimitTimeTypeEnum limitTimeType;
 
-    public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, Boolean needApply, String location, String remark, String serviceStaffUserIds) {
+
+    public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, Boolean needApply, String location, String remark, String serviceStaffUserIds, MeetingRoomLimitTimeTypeEnum limitTimeType) {
         this.name = name;
         this.pic = pic;
         this.chairNum = chairNum;
@@ -139,5 +142,6 @@ public class BMeetingRoom implements Serializable {
         this.location = location;
         this.remark = remark;
         this.serviceStaffUserIds = serviceStaffUserIds;
+        this.limitTimeType = limitTimeType;
     }
 }

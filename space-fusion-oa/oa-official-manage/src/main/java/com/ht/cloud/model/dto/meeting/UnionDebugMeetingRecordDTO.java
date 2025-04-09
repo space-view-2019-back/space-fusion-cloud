@@ -57,22 +57,16 @@ public class UnionDebugMeetingRecordDTO {
     private Integer roomCount;
 
     //============= 深圳会址信息 =============//
-    /** 深圳会议室地点及名称 */
-    private String szLocationAndRoomName;
-
-    /** 深圳联系人姓名及电话 */
-    private String szContactNameAndPhone;
+    /** 深圳会议室信息 */
+    private String szRoomInfo;
 
     /** 深圳东方红联系人及电话 */
     private String szDongfanghongContactAndPhone;
 
     //============= 对方会址信息 =============//
-    /** 对方会议室地点及名称 */
-    private String counterpartLocationAndRoomName;
+    /** 对方会议室信息 */
+    private String counterpartRoomInfo;
 
-
-    /** 对方联系人及电话 */
-    private String counterpartContactAndPhone;
 
     //============= 会务详情 =============//
     /** 是否连接参会设备（true/false） */
