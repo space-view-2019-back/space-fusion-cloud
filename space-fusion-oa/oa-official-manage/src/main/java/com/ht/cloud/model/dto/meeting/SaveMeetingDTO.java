@@ -254,18 +254,20 @@ public class SaveMeetingDTO {
             if(Objects.isNull(whetherReportApply)){
                 return CommonResponse.validateError("涉密会议，是否需要报批必选");
             }
-            if(Objects.isNull(whetherVideo)){
-                return CommonResponse.validateError("涉密会议，是否内网视频会议必选");
+        }
+
+        if(Objects.isNull(whetherVideo)){
+            return CommonResponse.validateError("是否内网视频会议必选");
+        }
+        if(whetherVideo) {
+            if (MeetingUnionDebugTypeEnum.isUnionDebug(unionDebugType) && Objects.isNull(unionDebugMeetingRecordDTO)) {
+                return CommonResponse.validateError("是内网视频会议，联调必须有联调信息");
             }
-            if(whetherVideo) {
-                if (MeetingUnionDebugTypeEnum.isUnionDebug(unionDebugType) && Objects.isNull(unionDebugMeetingRecordDTO)) {
-                    return CommonResponse.validateError("联调必须有联调信息");
-                }
-                if (Objects.isNull(doubleStreamType)) {
-                    return CommonResponse.validateError("涉密会议，是内网视频会议，双流类型必选");
-                }
+            if (Objects.isNull(doubleStreamType)) {
+                return CommonResponse.validateError("是内网视频会议，双流类型必选");
             }
         }
+
         if(Objects.isNull(unionDebugType)){
             return CommonResponse.validateError("会议联调记录类型必选");
         }

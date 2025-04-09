@@ -222,7 +222,7 @@ public class MeetingRoomController {
         }
 
         List<String> errors = new ArrayList<>();
-        List<String> successRoomNameList = new ArrayList<>();
+//        List<String> successRoomNameList = new ArrayList<>();
         meetingRoomList.forEach(meetingRoom -> {
             try{
                 // 如果原来是锁定了现在又去锁定，则不能锁定
@@ -271,7 +271,7 @@ public class MeetingRoomController {
                         throw new InvalidParamException(msg);
                     }
 
-                    successRoomNameList.add("["+meetingRoom.getName()+"]");
+//                    successRoomNameList.add("["+meetingRoom.getName()+"]");
 
                 } else {
                     // 使用String.fromat格式化
@@ -288,39 +288,15 @@ public class MeetingRoomController {
                 errors.add(msg);
             }
         });
-
-        if(CollectionUtil.isNotEmpty(successRoomNameList)){
-            // 转换成String，用、隔开
-            String names = String.join("、", successRoomNameList);
-            try{
-                // 从基础服务获取用户信息映射
-                Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-                UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(SpaceFusionStpUtil.getLoginId());
-                String operatorName = Optional.ofNullable(userBasicInfoVo.getNickname())
-                        .orElse("系统管理员");
-                String title = "";
-                String content = "";
-                if (lockMeetingDTO.getLockSign()) {
-                    // 构建通知内容
-                    content = String.format(
-                            "管理员 %s 已成功锁定 %s 会议发起功能，当前所有成员无法发起新的会议。%n请留意后续通知，谢谢大家的配合！",
-                            operatorName,
-                            names
-                    );
-                    title = "会议限制通知";
-                } else {
-                    content = String.format(
-                            "管理员 %s 已成功解锁 %s 会议发起功能，大家现在可以开始发起会议。%n请按需操作，感谢大家的配合！",
-                            operatorName,
-                            names
-                    );
-                    title = "解除会议限制通知";
-                }
+        String contentInput = lockMeetingDTO.getContent();
+        String titleInput = lockMeetingDTO.getTitle();
+        if(StrUtil.isNotBlank(titleInput) && StrUtil.isNotBlank(contentInput)) {
+            try {
                 // 钉钉通知
-                ServiceUtil.instance.dingRobotNotifyThread.addData(new DingRobotMessageDTO(title, content));
+                ServiceUtil.instance.dingRobotNotifyThread.addData(new DingRobotMessageDTO(titleInput, contentInput));
             } catch (Exception e) {
                 // 使用String.fromat格式化
-                String msg = String.format("会议室 %s 钉钉通知，存在部分系统异常，请联系管理员！", names);
+                String msg = String.format("%s 钉钉通知，存在系统异常，请联系管理员！", contentInput);
                 log.error(msg, e);
                 errors.add(msg);
             }
