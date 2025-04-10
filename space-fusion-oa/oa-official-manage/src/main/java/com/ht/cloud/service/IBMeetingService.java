@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingSendCardTypeEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
@@ -11,10 +12,12 @@ import com.ht.cloud.model.entity.BMeeting;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.entity.BProcess;
+import com.ht.cloud.model.vo.meeting.MeetingExportToSendVo;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -63,4 +66,6 @@ public interface IBMeetingService extends IService<BMeeting> {
      * @param meetingId
      */
     void processMeetingReject(Long meetingId);
+
+    List<MeetingExportToSendVo> listToExportSend(QueryMeetingExportToSendDTO queryDto);
 }

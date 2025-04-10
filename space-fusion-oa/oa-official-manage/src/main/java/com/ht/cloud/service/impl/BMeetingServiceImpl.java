@@ -9,9 +9,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingRoomLimitTimeTypeEnum;
 import com.ht.cloud.enums.MeetingSendCardTypeEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
+import com.ht.cloud.enums.MeetingStatusShowEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
@@ -22,6 +24,7 @@ import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
+import com.ht.cloud.model.vo.meeting.MeetingExportToSendVo;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBMeetingService;
@@ -1004,6 +1007,40 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         if(!update){
             throw new InvalidParamException("更新会议状态失败");
         }
+    }
+
+    @Override
+    public List<MeetingExportToSendVo> listToExportSend(QueryMeetingExportToSendDTO queryDto) {
+        queryDto.setMeetingStatusEnum(MeetingStatusEnum.PROCESS_COMPLETED);
+        // 查询数据
+        List<MeetingExportToSendVo> meetingExportToSendVoList = meetingMapper.listToExportSend(queryDto);
+        if(CollectionUtil.isNotEmpty(meetingExportToSendVoList)){
+            // 查询用户Map映射
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            Map<Long, String> deptNameMap = spaceFusionBasicFeignService.nameMapped().getInfo();
+            meetingExportToSendVoList.forEach(meetingExportToSendVo -> {
+                // 转换日期
+                meetingExportToSendVo.convertTime();
+                // 主持人
+                UserBasicInfoVo hostUser = userBasicInfoVoMap.get(meetingExportToSendVo.getHostUserId());
+                meetingExportToSendVo.setHostUserName(Objects.nonNull(hostUser) ? hostUser.getNickname() : null);
+
+                // 参加人员
+                List<Long> meetingJoinUserIds = JacksonUtil.jsonToList(meetingExportToSendVo.getMeetingJoinUserIds(), Long.class);
+                if(CollectionUtil.isNotEmpty(meetingJoinUserIds)){
+                    // 获取名字、隔开
+                    List<String> meetingJoinUserIdNames = meetingJoinUserIds.stream().map(userId -> {
+                        UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(userId);
+                        return Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
+                    }).filter(Objects::nonNull).collect(Collectors.toList());
+                    meetingExportToSendVo.setMeetingJoinUserIdNames(String.join(",", meetingJoinUserIdNames));
+                }
+                meetingExportToSendVo.setChargeDeptName(deptNameMap.get(meetingExportToSendVo.getChargeDeptId()));
+                UserBasicInfoVo createUser = userBasicInfoVoMap.get(meetingExportToSendVo.getCreateUserId());
+                meetingExportToSendVo.setCreateUserName(Objects.nonNull(createUser) ? createUser.getNickname() : null);
+            });
+        }
+        return meetingExportToSendVoList;
     }
 
 

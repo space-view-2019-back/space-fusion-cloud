@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.sf.basic.utils.MenuUtil;
+import com.sf.basic.utils.ServiceUtil;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.basic.model.dto.dept.SaveDeptDto;
@@ -124,6 +125,17 @@ public class DeptController {
 //            retList.removeIf(item -> CollectionUtil.isEmpty(item.getChildren()));
         }
         return retList;
+    }
+
+
+    /**
+     * 获取部门名称映射
+     * @return
+     */
+    @SatPermission(apiDesc = "获取部门名称映射", satellite = false)
+    @GetMapping("/nameMapped")
+    public CommonResponse<?> nameMapped() {
+        return CommonResponse.success(ServiceUtil.instance.getDeptNameMap());
     }
 
 }

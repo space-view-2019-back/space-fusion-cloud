@@ -66,4 +66,32 @@
         </where>
         ORDER BY t1.create_time DESC
     </select>
+
+
+
+
+    <select id="listToExportSend" resultType="com.ht.cloud.model.vo.meeting.MeetingExportToSendVo">
+        SELECT
+        t1.start_time as startTime,
+        t1.end_time as endTime,
+        t1.subject as subject,
+        t1.host_user_id as hostUserId,
+        t1.meeting_join_user_ids as meetingJoinUserIds,
+        t1.charge_dept_id as chargeDeptId,
+        t1.create_user_id as createUserId,
+        t1.remark as remark,
+        t2.name as meetingRoomName
+        FROM
+        b_meeting t1 inner join b_meeting_room t2 on t2.id = t1.meeting_room_id
+        <where>
+            <if test="startTime != null">
+                AND t1.start_time <![CDATA[ >= ]]> #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND t1.end_time <![CDATA[ <= ]]> #{endTime}
+            </if>
+            AND t1.status = #{meetingStatusEnum}
+        </where>
+        ORDER BY t1.start_time ASC
+    </select>
 </mapper>

@@ -14,6 +14,7 @@ import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRoomUseInfoExcelReadDTO;
 import com.ht.cloud.model.dto.meeting.QueryAppointDateMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
@@ -24,6 +25,7 @@ import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.model.entity.RMeetingRoomDevice;
 import com.ht.cloud.model.vo.meeting.MeetingDetailVo;
+import com.ht.cloud.model.vo.meeting.MeetingExportToSendVo;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
 import com.ht.cloud.model.vo.meeting.MeetingVo;
@@ -52,6 +54,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -156,6 +159,7 @@ public class MeetingController {
 
     /**
      * 查询指定日期的会议列表
+     *
      * @param saveMeetingDTO
      * @return
      */
@@ -166,11 +170,11 @@ public class MeetingController {
         // 查询指定日期的会议列表
         List<BMeeting> meetingList = meetingService.lambdaQuery().select().eq(BMeeting::getMeetingRoomId, saveMeetingDTO.getMeetingRoomId())
                 .ge(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atStartOfDay())
-                .le(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atTime(23,59,59,999))
+                .le(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atTime(23, 59, 59, 999))
                 .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
                 .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT.getStatus()).list();
         // 转成MeetingVo
-        if(CollectionUtil.isNotEmpty(meetingList)){
+        if (CollectionUtil.isNotEmpty(meetingList)) {
             List<MeetingVo> meetingVoList = meetingList.stream().map(bMeeting -> {
                 MeetingVo meetingVo = new MeetingVo()
                         .setId(bMeeting.getId())
@@ -220,7 +224,7 @@ public class MeetingController {
 
         // 检验参数
         CommonResponse<?> checkParams = queryDto.checkParams();
-        if(!checkParams.isStatus()){
+        if (!checkParams.isStatus()) {
             return CommonResponse.validateError(checkParams.getMsg());
         }
 
@@ -228,7 +232,7 @@ public class MeetingController {
 
         Page<MeetingPageVo> meetingPageVoPage = meetingService.listPage(queryDto);
         List<MeetingPageVo> records = meetingPageVoPage.getRecords();
-        if(CollectionUtil.isNotEmpty(records)){
+        if (CollectionUtil.isNotEmpty(records)) {
             List<Long> resultRoomIds = records.stream().map(MeetingPageVo::getMeetingRoomId).distinct().collect(Collectors.toList());
             // 查询所有会议室关联的设备信息
             List<RMeetingRoomDevice> meetingRoomDeviceList = meetingRoomDeviceService.lambdaQuery().select().in(RMeetingRoomDevice::getMeetingRoomId, resultRoomIds).list();
@@ -247,7 +251,6 @@ public class MeetingController {
         }
 
 
-
         return CommonResponse.success(meetingPageVoPage);
     }
 
@@ -261,12 +264,12 @@ public class MeetingController {
     }
 
 
-     /**
+    /**
      * 导入会议室使用情况
      */
     @SatPermission(apiDesc = "导入会议室使用情况", satellite = false)
     @PostMapping("/importMeetingRoomUse")
-    public CommonResponse<?> importMeetingRoomUse(@RequestParam("file") MultipartFile file){
+    public CommonResponse<?> importMeetingRoomUse(@RequestParam("file") MultipartFile file) {
         try (InputStream inputStream = file.getInputStream(); // 自动关闭流
              ExcelReader reader = ExcelUtil.getReader(inputStream)) { // 使用try-with-resources
             List<MeetingRoomUseInfoExcelReadDTO> dataList = ExcelUtils.readerSheetData(
@@ -293,11 +296,11 @@ public class MeetingController {
 //                data.splitUser(data.getParticipants()).forEach(participant -> {
 //                    validUserName("参会人员",sort,userNameToIdMap,participant);
 //                });
-                validMeetingRoom("会议室",sort,roomNameToIdMap,data.getMeetingRoom());
+                validMeetingRoom("会议室", sort, roomNameToIdMap, data.getMeetingRoom());
             }
             List<RMeetingJoinUser> addJoinUserList = new ArrayList<>();
-            meetingService.saveBatch(dataList.stream().map(item->item.transEty(roomNameToIdMap, userNameToIdMap,addJoinUserList)).toList());
-            if(CollectionUtil.isNotEmpty(addJoinUserList)){
+            meetingService.saveBatch(dataList.stream().map(item -> item.transEty(roomNameToIdMap, userNameToIdMap, addJoinUserList)).toList());
+            if (CollectionUtil.isNotEmpty(addJoinUserList)) {
                 meetingJoinUserService.saveBatch(addJoinUserList);
             }
         } catch (IOException e) {
@@ -310,19 +313,39 @@ public class MeetingController {
         return CommonResponse.success();
     }
 
-    private void validUserName(String from,int sort,Map<String, UserBasicInfoVo> userNameToIdMap,String userName) {
-        if(StrUtil.isBlank(userName)
-            || !userNameToIdMap.containsKey(userName)){
-            throw new RuntimeException(String.format("第 %s 行，%s数据异常：当前值：%s",sort,from,userName));
+    private void validUserName(String from, int sort, Map<String, UserBasicInfoVo> userNameToIdMap, String userName) {
+        if (StrUtil.isBlank(userName)
+                || !userNameToIdMap.containsKey(userName)) {
+            throw new RuntimeException(String.format("第 %s 行，%s数据异常：当前值：%s", sort, from, userName));
         }
     }
 
-    private void validMeetingRoom(String from,int sort,Map<String, Long> roomNameToIdMap,String roomName) {
-        if(StrUtil.isBlank(roomName)
-                || !roomNameToIdMap.containsKey(roomName)){
-            throw new RuntimeException(String.format("第 %s 行，%s数据异常：当前值：%s",sort,from,roomName));
+    private void validMeetingRoom(String from, int sort, Map<String, Long> roomNameToIdMap, String roomName) {
+        if (StrUtil.isBlank(roomName)
+                || !roomNameToIdMap.containsKey(roomName)) {
+            throw new RuntimeException(String.format("第 %s 行，%s数据异常：当前值：%s", sort, from, roomName));
         }
     }
 
+    /**
+     * 会表发送信息
+     */
+    @SatPermission(apiDesc = "会表发送信息", satellite = false)
+    @PostMapping("/listToExportSend")
+    public CommonResponse<List<MeetingExportToSendVo>> listToExportSend(@RequestBody QueryMeetingExportToSendDTO queryDto) {
+        // 如果前端没传开始和结束时间，则生成这周的开始时间和结束时间
+        if (queryDto.getStartTime() == null || queryDto.getEndTime() == null) {
+            LocalDateTime startTime = LocalDateTime.now().with(DayOfWeek.MONDAY).withHour(0).withMinute(0).withSecond(0).withNano(0);
+            LocalDateTime endTime = LocalDateTime.now().with(DayOfWeek.SUNDAY).withHour(23).withMinute(59).withSecond(59).withNano(999999999);
+            queryDto.setStartTime(startTime);
+            queryDto.setEndTime(endTime);
+        }
+        CommonResponse<?> checkParams = queryDto.checkParams();
+        if (!checkParams.isStatus()) {
+            return CommonResponse.error(checkParams.getMsg());
+        }
+        List<MeetingExportToSendVo> meetingExportToSendVos = meetingService.listToExportSend(queryDto);
+        return CommonResponse.success(meetingExportToSendVos);
+    }
 
 }

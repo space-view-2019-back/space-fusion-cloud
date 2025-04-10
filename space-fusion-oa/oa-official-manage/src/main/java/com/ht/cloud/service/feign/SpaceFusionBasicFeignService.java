@@ -29,4 +29,11 @@ public interface SpaceFusionBasicFeignService {
     @PostMapping("/dict/getValue")
     CommonResponse<String> dictGet(@RequestParam("enumKey") String enumKey);
 
+    /**
+     * 部门名称映射集合
+     * @return
+     */
+    @GetMapping("/dept/nameMapped")
+    CommonResponse<Map<Long, String>> nameMapped();
+
 }
