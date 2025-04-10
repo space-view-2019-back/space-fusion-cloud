@@ -139,6 +139,9 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 updateBProcessSendCard(process, processNode, loginId);
             }
         }
+        if(processNode.isSendCard() && ObjectUtil.isNull(lastNode.get())){
+            lastNode.set(processNode);
+        }
         if(ObjectUtil.isNotNull(lastNode.get())){
             sendCustomCardMessage(lastNode.get(),process,isComplete);
         }
@@ -237,7 +240,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
 
             nextSeqProcessNodeList.forEach(item -> {
                 if (item.getHandleBy().equals(loginId)
-                        && (NodeApplyEnum.OR_APPLY.equals(processNode.getApplyType()) || nextSeqProcessNodeList.size() == 1)) {
+                        && (NodeApplyEnum.OR_APPLY.equals(item.getApplyType()) || nextSeqProcessNodeList.size() == 1)) {
                     nodeAtomic.set(item.getSequence());
                     lastNode.set(item);
                     item.setHandleAt(LocalDateTime.now());
@@ -250,7 +253,9 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             if (ObjectUtil.isNotNull(nodeAtomic.get())) {
                 List<RProcessNode> nexHanldeProcessNodeList = processNodeList.stream()
                         .filter(item -> item.getSequence() > handleSeqAtomic.get()).toList();
-                nextHandleNode(lastNode,process, processNode, loginId, nexHanldeProcessNodeList, updateProcessNodeList, handleSeqAtomic);
+                if(CollectionUtil.isNotEmpty(nexHanldeProcessNodeList)){
+                    nextHandleNode(lastNode,process, processNode, loginId, nexHanldeProcessNodeList, updateProcessNodeList, handleSeqAtomic);
+                }
             }
             updateProcessNodeList.addAll(nextSeqProcessNodeList);
         }
