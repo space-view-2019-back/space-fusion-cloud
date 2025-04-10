@@ -1021,6 +1021,8 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             meetingExportToSendVoList.forEach(meetingExportToSendVo -> {
                 // 转换日期
                 meetingExportToSendVo.convertTime();
+                // 转换subject
+                meetingExportToSendVo.convertSubject();
                 // 主持人
                 UserBasicInfoVo hostUser = userBasicInfoVoMap.get(meetingExportToSendVo.getHostUserId());
                 meetingExportToSendVo.setHostUserName(Objects.nonNull(hostUser) ? hostUser.getNickname() : null);

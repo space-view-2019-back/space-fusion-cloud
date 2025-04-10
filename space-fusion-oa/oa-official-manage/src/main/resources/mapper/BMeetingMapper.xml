@@ -80,6 +80,8 @@
         t1.charge_dept_id as chargeDeptId,
         t1.create_user_id as createUserId,
         t1.remark as remark,
+        t1.whether_video as whetherVideo,
+        t1.whether_in_secret as whetherInSecret,
         t2.name as meetingRoomName
         FROM
         b_meeting t1 inner join b_meeting_room t2 on t2.id = t1.meeting_room_id

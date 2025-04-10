@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.constant.DateMappedConstant;
 import com.ht.cloud.model.entity.BMeeting;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -16,6 +17,7 @@ import java.time.Period;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 我的会议，会议分页列表
@@ -80,6 +82,18 @@ public class MeetingExportToSendVo{
      */
     private String meetingRoomName;
 
+    /**
+     * 是否内网视频会议
+     */
+    @JsonIgnore
+    private Boolean whetherVideo;
+
+    /**
+     * 是否涉密会议
+     */
+    @JsonIgnore
+    private Boolean whetherInSecret;
+
     // 以下是需要转换的
 
     /**
@@ -119,6 +133,18 @@ public class MeetingExportToSendVo{
      */
     private String createUserName;
 
+
+    /**
+     * 如果是涉密会议subject后面加上（三角号），如果是视频会议subject后面加上（星星）
+     */
+    public void convertSubject() {
+        if (Objects.nonNull(this.whetherInSecret) && this.whetherInSecret) {
+            this.subject = this.subject + "（" + "▲" + "）";
+        }
+        if (Objects.nonNull(this.whetherVideo) && this.whetherVideo) {
+            this.subject = this.subject + "（" + "★"+ "）";
+        }
+    }
 
     /**
      * 转换时间方法
