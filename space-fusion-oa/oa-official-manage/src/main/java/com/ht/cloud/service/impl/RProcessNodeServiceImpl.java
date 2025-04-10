@@ -155,18 +155,20 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         if(processNode.isSendCard() && process.getType().equals(TemplateTypeEnum.MEETING)){
             LambdaUpdateChainWrapper<BMeeting> lambdaUpdateChainWrapper = meetingService.lambdaUpdate();
             lambdaUpdateChainWrapper.set(BMeeting::getStatus,isComplete ? MeetingStatusEnum.PROCESS_COMPLETED:MeetingStatusEnum.REJECT) ;
-            MeetingRefInfoDTO meetingRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
-            // 发送卡片消息
-            meetingService.sendCardMsg(meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
-            // 添加日历提醒
-            List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
-            if(CollectionUtil.isNotEmpty(warnWayList)){
-                List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> Objects.requireNonNull(MeetingWarnWayEnum.getEnum(warnWay)).getValue().intValue()).collect(Collectors.toList());
-                String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingRefInfoDTO.getHostUserDingUnionId(), meetingRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getMeetingRoomLocation());
-                if(StrUtil.isNotBlank(addCalendarsEventsId)){
-                    lambdaUpdateChainWrapper.set(BMeeting::getWarnDingCalendarId,addCalendarsEventsId);
-                } else {
-                    throw new InvalidParamException("会议："+ meetingRefInfoDTO.getSubject() + "添加日历失败！");
+            if(isComplete){
+                MeetingRefInfoDTO meetingRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
+                // 发送卡片消息
+                meetingService.sendCardMsg(meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
+                // 添加日历提醒
+                List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
+                if(CollectionUtil.isNotEmpty(warnWayList)){
+                    List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> Objects.requireNonNull(MeetingWarnWayEnum.getEnum(warnWay)).getValue().intValue()).collect(Collectors.toList());
+                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingRefInfoDTO.getHostUserDingUnionId(), meetingRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getMeetingRoomLocation());
+                    if(StrUtil.isNotBlank(addCalendarsEventsId)){
+                        lambdaUpdateChainWrapper.set(BMeeting::getWarnDingCalendarId,addCalendarsEventsId);
+                    } else {
+                        throw new InvalidParamException("会议："+ meetingRefInfoDTO.getSubject() + "添加日历失败！");
+                    }
                 }
             }
             lambdaUpdateChainWrapper.eq(BMeeting::getId,process.getRefId()).update();

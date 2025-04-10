@@ -146,6 +146,10 @@ public class MeetingExportToSendVo{
         }
     }
 
+    public  MeetingExportToExcelVo transExcelVo(){
+        return  new MeetingExportToExcelVo(this.dateStr,this.weekStr,this.timeStr,this.meetingRoomName,this.hostUserName,this.subject,this.meetingJoinUserIdNames,this.chargeDeptName,this.createUserName,this.remark);
+    }
+
     /**
      * 转换时间方法
      */

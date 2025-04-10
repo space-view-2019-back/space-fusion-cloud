@@ -2,6 +2,8 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.validation.ValidationUtil;
 import cn.hutool.poi.excel.ExcelReader;
@@ -11,6 +13,7 @@ import com.ht.cloud.enums.MeetingNotifyWayEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingUnionDebugTypeEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
+import com.ht.cloud.model.dto.MergeExcelDTO;
 import com.ht.cloud.model.dto.meeting.MeetingRoomUseInfoExcelReadDTO;
 import com.ht.cloud.model.dto.meeting.QueryAppointDateMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
@@ -32,12 +35,14 @@ import com.ht.cloud.model.vo.meeting.MeetingVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.ExcelUtils;
+import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -52,6 +57,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.DayOfWeek;
@@ -328,11 +334,11 @@ public class MeetingController {
     }
 
     /**
-     * 会表发送信息
+     * 会表列表导出
      */
-    @SatPermission(apiDesc = "会表发送信息", satellite = false)
-    @PostMapping("/listToExportSend")
-    public CommonResponse<List<MeetingExportToSendVo>> listToExportSend(@RequestBody QueryMeetingExportToSendDTO queryDto) {
+    @SatPermission(apiDesc = "会表列表导出", satellite = false)
+    @PostMapping("/excelExport")
+    public CommonResponse<?> excelExport(@RequestBody QueryMeetingExportToSendDTO queryDto, HttpServletResponse response) {
         // 如果前端没传开始和结束时间，则生成这周的开始时间和结束时间
         if (queryDto.getStartTime() == null || queryDto.getEndTime() == null) {
             LocalDateTime startTime = LocalDateTime.now().with(DayOfWeek.MONDAY).withHour(0).withMinute(0).withSecond(0).withNano(0);
@@ -345,7 +351,18 @@ public class MeetingController {
             return CommonResponse.error(checkParams.getMsg());
         }
         List<MeetingExportToSendVo> meetingExportToSendVos = meetingService.listToExportSend(queryDto);
-        return CommonResponse.success(meetingExportToSendVos);
+        if(CollectionUtil.isEmpty(meetingExportToSendVos)){
+            return CommonResponse.error("无可导出记录");
+        }
+        // 合并单元格
+        MergeExcelDTO  mergeExcelDTO = new MergeExcelDTO(0, 0,0,2,"时间");
+        File outFile = new File(ServiceUtil.instance.getTempPath()+ String.format("会议记录导出_%s_%s.xlsx", LocalDateTimeUtil.format(queryDto.getStartTime(), DatePattern.NORM_DATE_PATTERN)
+                ,LocalDateTimeUtil.format(queryDto.getStartTime(), DatePattern.NORM_DATE_PATTERN)));
+        ExcelUtils.writerSheetData(outFile,meetingExportToSendVos.stream().map(item->item.transExcelVo()).collect(Collectors.toUnmodifiableList()),mergeExcelDTO);
+        ExcelUtils.outFile(response,outFile);
+
+
+        return CommonResponse.success();
     }
 
 }
