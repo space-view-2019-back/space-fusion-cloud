@@ -21,11 +21,15 @@
             </if>
             <if test="whetherAboutMe != null and whetherAboutMe">
                 AND (
-                t1.promoter_user_id = #{currentUserId}
-                OR EXISTS (
-                SELECT 1 FROM r_meeting_join_user
-                WHERE meeting_id = t1.id
-                AND user_id = #{currentUserId}
+                    t1.promoter_user_id = #{currentUserId}
+                    OR EXISTS (
+                        SELECT 1 FROM r_meeting_join_user
+                        WHERE meeting_id = t1.id
+                        AND user_id = #{currentUserId}
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM b_process r1 inner join r_process_node r2 on r2.process_id = r1.id
+                        where r1.ref_id = t1.id AND r2.handle_by = #{currentUserId}
                     )
                 )
             </if>
