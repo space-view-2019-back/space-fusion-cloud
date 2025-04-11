@@ -1,6 +1,7 @@
 package com.ht.cloud.model.entity;
 
 import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -241,7 +242,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
         BMeetingRoom bMeetingRoom = meetingRoomService.getById(meetingRoomId);
         UserBasicInfoVo userBasicInfoVo = useredBasicMap.getInfo().get(promoterUserId);
         String promoterUserName = Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null;
-        customCardDataMaps.get("topic").setValue(topic);
+        customCardDataMaps.get("topic").setValue(StrUtil.isNotBlank(topic) ? topic : "");
         customCardDataMaps.get("promoter_user_name").setValue(promoterUserName);
         customCardDataMaps.get("start_date").setValue(
                 cn.hutool.core.date.DateUtil.format(startTime, "yyyy-MM-dd")
