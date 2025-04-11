@@ -101,17 +101,24 @@
         ORDER BY t1.start_time ASC
     </select>
 
-    <select id="joinUserConflict" resultType="com.ht.cloud.model.entity.BMeeting">
-        select * from b_meeting t1
+    <select id="joinUserConflict" resultType="com.ht.cloud.model.vo.meeting.MeetingConflictVo">
+        select
+        t1.id,
+        t1.start_time as startTime,
+        t1.end_time as endTime,
+        t1.subject as subject,
+        t2.user_id as meetingJoinUserId
+        from b_meeting t1
+        INNER JOIN r_meeting_join_user t2 ON t2.meeting_id = t1.id
         <where>
             t1.start_time <![CDATA[ < ]]> #{endTime}
             AND t1.end_time <![CDATA[ > ]]> #{startTime}
             AND t1.status not in (30,99)
-            AND EXISTS (
-                SELECT 1 FROM r_meeting_join_user
-                WHERE meeting_id = t1.id
-                AND user_id = #{meetingJoinUserId}
-            )
+            AND t2.user_id IN
+            <foreach collection="meetingJoinUserIdList" item="userId"
+                     open="(" separator="," close=")">
+                #{userId}
+            </foreach>
         </where>
     </select>
 </mapper>

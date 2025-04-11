@@ -5,13 +5,16 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 
 
@@ -34,17 +37,13 @@ public class QueryMeetingJoinUserConflictDTO {
     private LocalDateTime endTime;
 
 
-    /**
-     * 会议参与人名称，前端传，用于回显提示
-     */
-    @NotBlank(message = "会议参与人名称不能为空")
-    private String meetingJoinUserName;
 
     /**
-     * 会议参与人id
+     * 会议参与人idList
      */
-    @NotNull(message = "会议参与人id不能为空")
-    private Long meetingJoinUserId;
+    @NotEmpty(message = "会议参与人idList不能为空")
+    @Size(min = 1, message = "会议参与人idList至少有一个")
+    private List<Long> meetingJoinUserIdList;
 
 
     public CommonResponse<?> checkParams() {
