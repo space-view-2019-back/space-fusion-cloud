@@ -3,6 +3,7 @@ package com.ht.cloud.dao.mapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingJoinUserConflictDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -26,4 +27,5 @@ public interface BMeetingMapper extends BaseMapper<BMeeting> {
 
     List<MeetingExportToSendVo> listToExportSend(QueryMeetingExportToSendDTO queryDto);
 
+    List<BMeeting> joinUserConflict(QueryMeetingJoinUserConflictDTO queryDto);
 }

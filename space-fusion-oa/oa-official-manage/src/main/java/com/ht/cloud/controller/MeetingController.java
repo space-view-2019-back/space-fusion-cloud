@@ -18,6 +18,7 @@ import com.ht.cloud.model.dto.meeting.MeetingRoomUseInfoExcelReadDTO;
 import com.ht.cloud.model.dto.meeting.QueryAppointDateMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingJoinUserConflictDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
@@ -365,4 +366,12 @@ public class MeetingController {
         return CommonResponse.success();
     }
 
+    /**
+     * 参会人同时间冲突检测
+     */
+    @SatPermission(apiDesc = "参会人同时间冲突检测", satellite = false)
+    @PostMapping("/checkMeetingJoinUserConflict")
+    public CommonResponse<?> checkMeetingJoinUserConflict(@RequestBody @Valid QueryMeetingJoinUserConflictDTO queryDto) {
+        return meetingService.joinUserConflict(queryDto);
+    }
 }

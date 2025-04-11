@@ -14,6 +14,7 @@ import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingJoinUserConflictDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
@@ -1045,5 +1046,16 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         return meetingExportToSendVoList;
     }
 
-
+    public CommonResponse<?> joinUserConflict(QueryMeetingJoinUserConflictDTO queryDto){
+        CommonResponse<?> checkParams = queryDto.checkParams();
+        if(!checkParams.isStatus()){
+            return checkParams;
+        }
+        List<BMeeting> bMeetings = meetingMapper.joinUserConflict(queryDto);
+        if(CollectionUtil.isNotEmpty(bMeetings)){
+            String meetingTitles = bMeetings.stream().map(meeting -> "[" + meeting.getSubject() + "]").collect(Collectors.joining(", "));
+            return CommonResponse.validateError(queryDto.getMeetingJoinUserName() + "参加的会议："+ meetingTitles +"与您本次会议时间有冲突，请注意！");
+        }
+        return CommonResponse.success();
+    }
 }

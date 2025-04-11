@@ -5,6 +5,7 @@ import com.ht.cloud.enums.MeetingSendCardTypeEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingJoinUserConflictDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
@@ -68,4 +69,11 @@ public interface IBMeetingService extends IService<BMeeting> {
     void processMeetingReject(Long meetingId);
 
     List<MeetingExportToSendVo> listToExportSend(QueryMeetingExportToSendDTO queryDto);
+
+    /**
+     * 参会人参会同时间冲突检测
+     * @param queryDto
+     * @return
+     */
+    CommonResponse<?> joinUserConflict(QueryMeetingJoinUserConflictDTO queryDto);
 }
