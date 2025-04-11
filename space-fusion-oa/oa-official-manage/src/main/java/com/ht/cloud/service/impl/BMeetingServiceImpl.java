@@ -1060,7 +1060,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             Map<Long, List<MeetingConflictVo>> meetingConflictVoMap = meetingConflictVoList.stream().collect(Collectors.groupingBy(MeetingConflictVo::getMeetingJoinUserId));
             StringBuilder messageBuilder = new StringBuilder();
             meetingConflictVoMap.forEach((meetingJoinUserId, meetingConflictVoList1) -> {
-                String meetingTitles = meetingConflictVoList1.stream().map(meetingConflictVo -> "[" + meetingConflictVo.getSubject() + "]").collect(Collectors.joining(", "));
+                String meetingTitles = meetingConflictVoList1.stream().map(meetingConflictVo -> "[" + meetingConflictVo.getSubject() + "]").collect(Collectors.joining("、 "));
                 UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(meetingJoinUserId);
                 String message = userBasicInfoVo.getNickname() + "参加的会议："+ meetingTitles +"与本次会议时间有冲突，请注意！";
                 if(StrUtil.isNotBlank(messageBuilder.toString())){
