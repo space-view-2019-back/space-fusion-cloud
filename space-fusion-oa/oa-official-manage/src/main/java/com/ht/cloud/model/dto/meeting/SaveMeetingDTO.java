@@ -56,7 +56,6 @@ public class SaveMeetingDTO {
     /**
      * 会议议题
      */
-    @NotBlank(message = "会议议题必填")
     @Size(max = 500, message = "会议议题不能超过50个字符")
     private String topic;
 
