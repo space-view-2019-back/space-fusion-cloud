@@ -28,7 +28,14 @@ public enum MeetingVideoDoubleStreamTypeEnum {
      * 2 - 发送双流
      * 接收双流
      */
-    SEND_DOUBLE_STREAM(2, "发送双流");
+    SEND_DOUBLE_STREAM(2, "发送双流"),
+
+    /**
+     * 3 - 收发双流
+     * 收发双流
+     */
+    RECEIVE_SEND_DOUBLE_STREAM(3, "收发双流")
+    ;
 
 
     @EnumValue

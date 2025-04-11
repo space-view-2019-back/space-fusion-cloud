@@ -367,9 +367,9 @@ public class MeetingController {
     }
 
     /**
-     * 参会人同时间冲突检测
+     * 参会人同时间参会冲突检测
      */
-    @SatPermission(apiDesc = "参会人同时间冲突检测", satellite = false)
+    @SatPermission(apiDesc = "参会人同时间参会冲突检测", satellite = false)
     @PostMapping("/joinUserConflict")
     public CommonResponse<?> joinUserConflict(@RequestBody @Valid QueryMeetingJoinUserConflictDTO queryDto) {
         return meetingService.joinUserConflict(queryDto);
