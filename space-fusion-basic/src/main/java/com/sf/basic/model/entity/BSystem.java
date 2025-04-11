@@ -73,4 +73,6 @@ public class BSystem implements Serializable {
      * 描述
      */
     private String description;
+
+
 }

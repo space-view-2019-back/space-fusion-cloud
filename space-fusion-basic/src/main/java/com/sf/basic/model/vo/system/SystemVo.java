@@ -58,6 +58,11 @@ public class SystemVo {
     private String description;
 
     /**
+     * 系统代号
+     */
+    private String sysCode;
+
+    /**
      * 路由地址
      */
     private String url;

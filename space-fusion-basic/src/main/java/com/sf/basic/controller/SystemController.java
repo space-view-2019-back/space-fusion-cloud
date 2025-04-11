@@ -36,8 +36,6 @@ public class SystemController {
     @SatPermission(apiDesc = "获取授权系统列表", satellite = false)
     @GetMapping("/assignList")
     public CommonResponse<List<SystemVo>> assignList() {
-
-
         return CommonResponse.success(systemService.assignList(SpaceFusionStpUtil.getLoginInfo().getSystems()));
     }
 

@@ -164,12 +164,10 @@ public class ProcessController {
     @PostMapping("/detail")
     public CommonResponse<ProcessVo> detail(@RequestParam(required = false) Long dataId, @RequestParam(required = false) Long refId) {
         // 获取流程基本信息
-        BProcess process = null;
-        if(Objects.nonNull(dataId)){
-            process = processService.getById(dataId);
-        } else {
-            process = processService.lambdaQuery().eq(BProcess::getRefId, refId).last(SfCoreSystemGlobalConstant.LAST_ONE).one();
-        }
+        BProcess process =  processService.lambdaQuery()
+                .and(item ->
+                        item.eq(BProcess::getId, dataId).or().eq(BProcess::getRefId, dataId)
+                )  .last(SfCoreSystemGlobalConstant.LAST_ONE).one();
         if (ObjectUtil.isNull(process)) {
             return CommonResponse.success();
         }
@@ -231,7 +229,6 @@ public class ProcessController {
                 , userBasicInfoVoMap.get(process.getCreateBy())
         ));
     }
-
 
     /**
      * 获取待处理流程统计

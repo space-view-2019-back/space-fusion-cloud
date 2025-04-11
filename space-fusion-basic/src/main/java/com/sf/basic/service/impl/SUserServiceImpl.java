@@ -72,7 +72,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
 
     private LoginUserInfo userInfo(SUser user) {
-        return new LoginUserInfo(user.getId(), user.getNickname(), ServiceUtil.instance.getDeptNameMap().get(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()).getFirst()), user.getPosition(), user.getRole());
+        LoginUserInfo  loginUserInfo = new  LoginUserInfo(user.getId(), user.getNickname(), ServiceUtil.instance.getDeptNameMap().get(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()).getFirst()), user.getPosition(), user.getRole());
+        loginUserInfo.setAvatar(user.getAvatar());
+        return  loginUserInfo;
     }
 
     @Override
