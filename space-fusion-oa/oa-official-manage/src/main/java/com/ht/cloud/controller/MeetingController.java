@@ -174,10 +174,14 @@ public class MeetingController {
     @PostMapping("/listAppointDateMeeting")
     public CommonResponse<List<MeetingVo>> listAppointDateMeeting(@RequestBody @Valid QueryAppointDateMeetingDTO saveMeetingDTO) {
 
+        LocalDate appoint = saveMeetingDTO.getAppointDate();
+        LocalDateTime appointStart = appoint.atStartOfDay(); // 今天00:00
+        LocalDateTime appointEnd = appoint.atTime(23, 59, 59, 999999); // 后天23:59:59.999999
+
         // 查询指定日期的会议列表
         List<BMeeting> meetingList = meetingService.lambdaQuery().select().eq(BMeeting::getMeetingRoomId, saveMeetingDTO.getMeetingRoomId())
-                .ge(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atStartOfDay())
-                .le(BMeeting::getStartTime, saveMeetingDTO.getAppointDate().atTime(23, 59, 59, 999))
+                .le(BMeeting::getStartTime, appointEnd) // 开始时间 <= 指定那一天结束时间
+                .ge(BMeeting::getEndTime, appointStart) // 结束时间 >= 指定那一天开始时间
                 .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
                 .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT.getStatus()).list();
         // 转成MeetingVo

@@ -23,7 +23,7 @@ public class QueryAppointDateMeetingDTO {
      * 指定日期
      */
     @NotNull(message = "指定日期不能为空，请联系管理员！")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate appointDate;
 
     /**
