@@ -799,9 +799,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return CommonResponse.validateError("结束时间不正确！");
         }
 
-        // 如果开始时间小于现在时间，则返回错误
-        if(startTime.isBefore(LocalDateTime.now())){
-            return CommonResponse.validateError("开始时间不能在现在时间之前！");
+        // 如果开始时间小于计算的时间（比如当前31分计算成30分），则返回错误
+        LocalDateTime lastQuarterTime = getLastQuarterTime(LocalDateTime.now());
+        if(startTime.isBefore(lastQuarterTime)){
+            String lastQuarterTimeStr = lastQuarterTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            return CommonResponse.validateError(String.format("开始时间不能在"+ lastQuarterTimeStr +"之前！"));
         }
 
         String meetingStartTimeStr = customDictService.getValue("MeetingStartTime");
@@ -1071,5 +1073,13 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return CommonResponse.validateError(messageBuilder.toString());
         }
         return CommonResponse.success();
+    }
+
+    private LocalDateTime getLastQuarterTime(LocalDateTime dateTime) {
+        int minute = dateTime.getMinute();
+        int adjust = minute % 15;
+        return dateTime.minusMinutes(adjust)
+                .withSecond(0)
+                .withNano(0);
     }
 }
