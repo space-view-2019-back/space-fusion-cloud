@@ -14,6 +14,7 @@ import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingJoinUserConflictDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
@@ -24,6 +25,7 @@ import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
+import com.ht.cloud.model.vo.meeting.MeetingConflictVo;
 import com.ht.cloud.model.vo.meeting.MeetingExportToSendVo;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.ht.cloud.service.IBMeetingRoomService;
@@ -797,9 +799,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return CommonResponse.validateError("结束时间不正确！");
         }
 
-        // 如果开始时间小于现在时间，则返回错误
-        if(startTime.isBefore(LocalDateTime.now())){
-            return CommonResponse.validateError("开始时间不能在现在时间之前！");
+        // 如果开始时间小于计算的时间（比如当前31分计算成30分），则返回错误
+        LocalDateTime lastQuarterTime = getLastQuarterTime(LocalDateTime.now());
+        if(startTime.isBefore(lastQuarterTime)){
+            String lastQuarterTimeStr = lastQuarterTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            return CommonResponse.validateError(String.format("开始时间不能在"+ lastQuarterTimeStr +"之前！"));
         }
 
         String meetingStartTimeStr = customDictService.getValue("MeetingStartTime");
@@ -1045,5 +1049,37 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         return meetingExportToSendVoList;
     }
 
+    public CommonResponse<?> joinUserConflict(QueryMeetingJoinUserConflictDTO queryDto){
+        CommonResponse<?> checkParams = queryDto.checkParams();
+        if(!checkParams.isStatus()){
+            return checkParams;
+        }
+        List<MeetingConflictVo> meetingConflictVoList = meetingMapper.joinUserConflict(queryDto);
+        if(CollectionUtil.isNotEmpty(meetingConflictVoList)){
+            // 查询用户Map映射
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            // 根据不同的参会人id分组，转换成文字参会人1参加的[xxx会议]、[xxx会议]，参会人2参加的[xxx会议]、[xxx会议]与本次会议时间有冲突，请注意！
+            Map<Long, List<MeetingConflictVo>> meetingConflictVoMap = meetingConflictVoList.stream().collect(Collectors.groupingBy(MeetingConflictVo::getMeetingJoinUserId));
+            StringBuilder messageBuilder = new StringBuilder();
+            meetingConflictVoMap.forEach((meetingJoinUserId, meetingConflictVoList1) -> {
+                String meetingTitles = meetingConflictVoList1.stream().map(meetingConflictVo -> "[" + meetingConflictVo.getSubject() + "]").collect(Collectors.joining("、 "));
+                UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(meetingJoinUserId);
+                String message = userBasicInfoVo.getNickname() + "参加的会议："+ meetingTitles +"与本次会议时间有冲突，请注意！";
+                if(StrUtil.isNotBlank(messageBuilder.toString())){
+                    messageBuilder.append("\r\n");
+                }
+                messageBuilder.append(message);
+            });
+            return CommonResponse.validateError(messageBuilder.toString());
+        }
+        return CommonResponse.success();
+    }
 
+    private LocalDateTime getLastQuarterTime(LocalDateTime dateTime) {
+        int minute = dateTime.getMinute();
+        int adjust = minute % 15;
+        return dateTime.minusMinutes(adjust)
+                .withSecond(0)
+                .withNano(0);
+    }
 }
