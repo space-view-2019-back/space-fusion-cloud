@@ -18,6 +18,8 @@ public class MeetingRefInfoDTO extends BMeeting {
     // 日历
     private String hostUserDingUnionId;
 
+    private String createUserDingUnionId;
+
     private List<String> warnUserDingUnionIdList;
 
     private String meetingRoomLocation;

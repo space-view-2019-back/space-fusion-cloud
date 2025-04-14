@@ -163,7 +163,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
                 if(CollectionUtil.isNotEmpty(warnWayList)){
                     List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> Objects.requireNonNull(MeetingWarnWayEnum.getEnum(warnWay)).getValue().intValue()).collect(Collectors.toList());
-                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingRefInfoDTO.getHostUserDingUnionId(), meetingRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getMeetingRoomLocation());
+                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingRefInfoDTO.getCreateUserDingUnionId(), meetingRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getTopic() + " " + meetingRefInfoDTO.getRemark(), meetingRefInfoDTO.getMeetingRoomLocation());
                     if(StrUtil.isNotBlank(addCalendarsEventsId)){
                         lambdaUpdateChainWrapper.set(BMeeting::getWarnDingCalendarId,addCalendarsEventsId);
                     } else {

@@ -566,10 +566,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     private void cancelCalendar(BMeeting bMeeting, MeetingRefInfoDTO meetingProcessRefInfoDTO) {
         // 取消日历提醒
-        String hostUserDingUnionId = meetingProcessRefInfoDTO.getHostUserDingUnionId();
+        String createUserDingUnionId = meetingProcessRefInfoDTO.getCreateUserDingUnionId();
         String warnDingCalendarId = bMeeting.getWarnDingCalendarId();
         if(StrUtil.isNotBlank(warnDingCalendarId)){
-            dingDingUtil.cancelCalendarsEvents(hostUserDingUnionId, warnDingCalendarId);
+            dingDingUtil.cancelCalendarsEvents(createUserDingUnionId, warnDingCalendarId);
         }
     }
 
@@ -647,7 +647,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                     Integer min = meetingWarnWayEnum.getValue().intValue();
                     return min;
                 }).collect(Collectors.toList());
-                String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingProcessRefInfoDTONoNeed.getHostUserDingUnionId(), meetingProcessRefInfoDTONoNeed.getWarnUserDingUnionIdList(), meetingWarnTimeList, bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getSubject() + "会议提醒", bMeeting.getSubject() + "会议提醒", bMeetingRoom.getLocation());
+                String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingProcessRefInfoDTONoNeed.getCreateUserDingUnionId(), meetingProcessRefInfoDTONoNeed.getWarnUserDingUnionIdList(), meetingWarnTimeList, bMeeting.getStartTime(), bMeeting.getEndTime(), bMeeting.getSubject() + "会议提醒", bMeeting.getTopic() + " " + bMeeting.getRemark(), bMeetingRoom.getLocation());
                 if(StrUtil.isNotBlank(addCalendarsEventsId)){
                     bMeeting.setWarnDingCalendarId(addCalendarsEventsId);
                     boolean update = this.lambdaUpdate()
@@ -765,6 +765,8 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         String dingUnionHostUserId = userBasicInfoVoMap.get(hostUserId).getDingUnionId();
         meetingProcessRefInfoDTO.setWarnUserDingUnionIdList(warnUserDingUnionIdList);
         meetingProcessRefInfoDTO.setHostUserDingUnionId(dingUnionHostUserId);
+        String createUserDingUnionId = userBasicInfoVoMap.get(bMeeting.getCreateUserId()).getDingUnionId();
+        meetingProcessRefInfoDTO.setCreateUserDingUnionId(createUserDingUnionId);
     }
 
 
