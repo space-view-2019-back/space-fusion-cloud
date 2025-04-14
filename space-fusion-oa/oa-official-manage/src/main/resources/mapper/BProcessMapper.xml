@@ -77,5 +77,15 @@
         </if>
         order by create_at desc
     </select>
+    <select id="getDetail" resultType="com.ht.cloud.model.entity.BProcess">
+        select
+        *
+        from b_process
+        where
+        id = #{dataId}
+        or ref_id = #{dataId}
+        or id = #{refId}
+        or ref_id = #{refId}
+    </select>
 
 </mapper>

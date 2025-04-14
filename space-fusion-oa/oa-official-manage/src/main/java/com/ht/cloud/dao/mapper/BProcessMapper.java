@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.BProcess;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * <p>
@@ -16,4 +17,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 public interface BProcessMapper extends BaseMapper<BProcess> {
 
     Page<BProcess> listPage(QueryProcessDTO queryDto);
+
+    BProcess getDetail(@Param("dataId") Long dataId,@Param("refId") Long refId);
 }

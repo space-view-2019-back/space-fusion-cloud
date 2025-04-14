@@ -118,4 +118,9 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
             // 如果是会议则发送会议钉钉通知
         }
     }
+
+    @Override
+    public BProcess getDetail(Long dataId, Long refId) {
+        return bProcessMapper.getDetail(dataId, refId);
+    }
 }
