@@ -445,9 +445,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         // 查询流程根据refId
         BProcess process = processService.lambdaQuery().eq(BProcess::getRefId, id).one();
-        if(Objects.isNull(process)){
-            return CommonResponse.error("未查询到流程！");
+        if(bMeetingRoom.getNeedApply()){
+            if(Objects.isNull(process)){
+                return CommonResponse.error("未查询到流程！");
+            }
         }
+
 
         // 查询用户Map映射
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
