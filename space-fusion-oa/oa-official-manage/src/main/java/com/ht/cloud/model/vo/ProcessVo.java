@@ -55,4 +55,8 @@ public class ProcessVo {
      */
     private UserBasicInfoVo submitUser;
 
+    public ProcessVo(Object obj, TemplateTypeEnum templateType) {
+        this.obj = obj;
+        this.templateType = templateType;
+    }
 }

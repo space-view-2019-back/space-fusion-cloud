@@ -28,4 +28,6 @@ public interface IBProcessService extends IService<BProcess> {
     void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId, Map<String, List<Long>> userMaps);
 
     void cancel(Long dataId);
+
+    BProcess getDetail(Long dataId, Long refId);
 }

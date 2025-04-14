@@ -4,15 +4,15 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
+import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
-import com.ht.cloud.model.entity.BProcess;
-import com.ht.cloud.model.entity.BProcessTemplate;
-import com.ht.cloud.model.entity.RProcessNode;
+import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.ProcessNodeDetailVo;
 import com.ht.cloud.model.vo.ProcessVo;
 import com.ht.cloud.model.vo.UserInfoVo;
 import com.ht.cloud.model.vo.ding.DingProcessVo;
+import com.ht.cloud.service.IBMeetingService;
 import com.ht.cloud.service.IBProcessService;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRProcessNodeService;
@@ -65,6 +65,9 @@ public class ProcessController {
 
     @Autowired
     private IBProcessTemplateService templateService;
+
+    @Autowired
+    private IBMeetingService meetingService;
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
@@ -164,12 +167,16 @@ public class ProcessController {
     @PostMapping("/detail")
     public CommonResponse<ProcessVo> detail(@RequestParam(required = false) Long dataId, @RequestParam(required = false) Long refId) {
         // 获取流程基本信息
-        BProcess process =  processService.lambdaQuery()
-                .and(item ->
-                        item.eq(BProcess::getId, dataId).or().eq(BProcess::getRefId, dataId)
-                )  .last(SfCoreSystemGlobalConstant.LAST_ONE).one();
+        BProcess process =  processService.getDetail(dataId,refId);
         if (ObjectUtil.isNull(process)) {
-            return CommonResponse.success();
+            BMeeting bMeeting =  meetingService.lambdaQuery()
+                    .and(item ->
+                            item.eq(BMeeting::getId, dataId).or().eq(BMeeting::getId, refId)
+                    )  .last(SfCoreSystemGlobalConstant.LAST_ONE).one();
+            return CommonResponse.success(new ProcessVo(
+                    bMeeting,
+                    TemplateTypeEnum.MEETING
+            ));
         }
         Long loginId = SpaceFusionStpUtil.getLoginId();
         // 初始化节点列表

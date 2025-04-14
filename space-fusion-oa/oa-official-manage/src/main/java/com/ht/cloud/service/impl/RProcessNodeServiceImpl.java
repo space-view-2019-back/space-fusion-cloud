@@ -255,9 +255,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             if (ObjectUtil.isNotNull(nodeAtomic.get())) {
                 List<RProcessNode> nexHanldeProcessNodeList = processNodeList.stream()
                         .filter(item -> item.getSequence() > handleSeqAtomic.get()).toList();
-                if(CollectionUtil.isNotEmpty(nexHanldeProcessNodeList)){
-                    nextHandleNode(lastNode,process, processNode, loginId, nexHanldeProcessNodeList, updateProcessNodeList, handleSeqAtomic);
-                }
+                nextHandleNode(lastNode,process, processNode, loginId, nexHanldeProcessNodeList, updateProcessNodeList, handleSeqAtomic);
             }
             updateProcessNodeList.addAll(nextSeqProcessNodeList);
         }
