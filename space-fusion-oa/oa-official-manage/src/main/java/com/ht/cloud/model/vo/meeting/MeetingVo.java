@@ -40,6 +40,11 @@ public class MeetingVo implements Serializable {
     private Long id;
 
     /**
+     * 会议主题
+     */
+    private String subject;
+
+    /**
      * 会议开始时间
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)

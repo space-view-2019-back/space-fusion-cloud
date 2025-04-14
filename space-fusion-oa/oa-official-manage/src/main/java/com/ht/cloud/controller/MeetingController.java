@@ -189,6 +189,7 @@ public class MeetingController {
             List<MeetingVo> meetingVoList = meetingList.stream().map(bMeeting -> {
                 MeetingVo meetingVo = new MeetingVo()
                         .setId(bMeeting.getId())
+                        .setSubject(bMeeting.getSubject())
                         .setStartTime(bMeeting.getStartTime())
                         .setEndTime(bMeeting.getEndTime())
                         .setPromoterUserId(bMeeting.getPromoterUserId())
