@@ -11,6 +11,7 @@ import com.ht.cloud.enums.MeetingSendCardTypeEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingStatusShowEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
+import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
@@ -435,7 +436,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 return CommonResponse.error("会议发起人不是当前登录人，无法撤销！");
             }
             if(bMeeting.getStatus().isDone()){
-                return CommonResponse.error("会议审批已完成或已撤销或已拒绝，无法撤销！请刷新检查状态");
+                return CommonResponse.error("会议审批已撤销或已拒绝，无法撤销！请刷新检查状态");
             }
         }
 
@@ -470,6 +471,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     public void cancelMeetingFromProcess(BProcess process) {
         // 查询会议
         BMeeting bMeeting = this.getById(process.getRefId());
+
+        MeetingStatusEnum meetingStatusOrigin = bMeeting.getStatus();
+
         if(Objects.isNull(bMeeting)){
             log.error("会议不存在");
             throw new InvalidParamException("会议不存在");
@@ -479,7 +483,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 throw new InvalidParamException("会议发起人不是当前登录人，无法撤销！");
             }
             if(bMeeting.getStatus().isDone()){
-                throw new InvalidParamException("会议审批已完成或已撤销或已拒绝，无法撤销！请刷新检查状态");
+                throw new InvalidParamException("会议审批已撤销或已拒绝，无法撤销！请刷新检查状态");
             }
         }
 
@@ -489,7 +493,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
                 .notIn(BMeeting::getStatus,
                         Arrays.asList(
-                                MeetingStatusEnum.PROCESS_COMPLETED,
                                 MeetingStatusEnum.CANCEL,
                                 MeetingStatusEnum.REJECT
                         )
@@ -501,13 +504,16 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         if(!update){
             throw new InvalidParamException("撤销会议失败！");
         }
-
-        // 撤销异步发送卡片
-        sendCancelMeetingCard(process, bMeeting);
+        // 如果原来是审批通过的才发送卡片
+        if(MeetingStatusEnum.PROCESS_COMPLETED.equals(meetingStatusOrigin)){
+            // 撤销异步发送卡片
+            sendCancelMeetingCard(process, bMeeting);
+        }
     }
 
 
     public void cancelMeetingDataFromMeeting(BProcess bProcess, BMeeting bMeeting, BMeetingRoom bMeetingRoom, Map<Long, UserBasicInfoVo> userBasicInfoVoMap){
+
         // 直接调取消流程
         // 撤销流程
         if(bMeetingRoom.getNeedApply()){
@@ -524,7 +530,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                     .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
                     .notIn(BMeeting::getStatus,
                             Arrays.asList(
-                                    MeetingStatusEnum.PROCESS_COMPLETED,
                                     MeetingStatusEnum.CANCEL,
                                     MeetingStatusEnum.REJECT
                             )
@@ -542,6 +547,8 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             MeetingRefInfoDTO meetingRefInfoDTO = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
 
             cancelCalendar(bMeeting, meetingRefInfoDTO);
+            // 撤销异步发送卡片
+            sendCardMsg(meetingRefInfoDTO, MeetingSendCardTypeEnum.CANCEL);
         }
     }
 

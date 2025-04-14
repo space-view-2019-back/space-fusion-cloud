@@ -65,7 +65,7 @@ public enum MeetingStatusEnum {
 
     // isDone
     public boolean isDone() {
-        return this.equals(PROCESS_COMPLETED) || this.equals(REJECT) || this.equals(CANCEL);
+        return this.equals(REJECT) || this.equals(CANCEL);
     }
 
 }
