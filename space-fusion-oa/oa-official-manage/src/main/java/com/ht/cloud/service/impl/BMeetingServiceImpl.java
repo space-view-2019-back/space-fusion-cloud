@@ -609,7 +609,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         cardParamMap.put("cancel_user", loginInfo.getUsername());
 
         //发送卡片
-        sendCardMsg(meetingProcessRefInfoDTO, MeetingSendCardTypeEnum.CANCEL);
+        sendCardMsg(process, meetingProcessRefInfoDTO, MeetingSendCardTypeEnum.CANCEL);
 
         // 取消日历提醒
         cancelCalendar(bMeeting, meetingProcessRefInfoDTO);
@@ -1070,7 +1070,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
      * 发送卡片消息
      * @param meetingRefInfoDTO
      */
-    public void sendCardMsg(MeetingRefInfoDTO meetingRefInfoDTO, MeetingSendCardTypeEnum sendCardTypeEnum) {
+    public void sendCardMsg(BProcess process, MeetingRefInfoDTO meetingRefInfoDTO, MeetingSendCardTypeEnum sendCardTypeEnum) {
         // 发送会议邀请通知
         String dingDingMeetingNotifyId = customDictService.getValue("DingDingMeetingNotifyId");
         Map<String, String> cardParamMap = meetingRefInfoDTO.getCardParamMap();
@@ -1081,7 +1081,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         cardParamMap.put("req_url",
                 String.format("dingtalk://dingtalkclient/page/link?pc_slide=true&url=%s",
                         URLEncodeUtil.encode(String.format("%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_WEB_APPLY_DOMAIN).getInfo()
-                                , meetingRefInfoDTO.getId())) )
+                                , process.getId())) )
         );
         // 复制map
         Map<String, String> cardParamMapSendToInvite = new HashMap<>(cardParamMap);

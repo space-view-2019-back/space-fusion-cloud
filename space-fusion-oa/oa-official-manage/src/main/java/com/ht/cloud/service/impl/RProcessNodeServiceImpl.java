@@ -160,7 +160,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             if(isComplete){
                 MeetingRefInfoDTO meetingRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
                 // 发送卡片消息
-                meetingService.sendCardMsg(meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
+                meetingService.sendCardMsg(process, meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
                 // 添加日历提醒
                 List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
                 if(CollectionUtil.isNotEmpty(warnWayList)){

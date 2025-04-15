@@ -60,7 +60,7 @@ public interface IBMeetingService extends IService<BMeeting> {
      * 发送卡片消息
      * @param meetingRefInfoDTO
      */
-    void sendCardMsg(MeetingRefInfoDTO meetingRefInfoDTO, MeetingSendCardTypeEnum sendCardTypeEnum);
+    void sendCardMsg(BProcess process, MeetingRefInfoDTO meetingRefInfoDTO, MeetingSendCardTypeEnum sendCardTypeEnum);
 
     /**
      * 处理会议拒绝
