@@ -21,6 +21,8 @@ public interface IBProcessTemplateService extends IService<BProcessTemplate> {
 
     List<ProcessNodeVo> getTemplateConfig(QueryProcessTemplateDTO templateDTO);
 
+    List<ProcessNodeVo> emptyTemplateConfig(Long templateId,Long loginId, Map<String, List<Long>> userMaps);
+
     List<ProcessNodeVo> validTemplateConfig(Long templateId, List<ProcessNodeVo> processNodeVos, Long loginId);
 
     List<ProcessNodeVo> validTemplateConfig(Long templateId, List<ProcessNodeVo> processNodeVos, Long loginId, Map<String,List<Long>> userMaps);

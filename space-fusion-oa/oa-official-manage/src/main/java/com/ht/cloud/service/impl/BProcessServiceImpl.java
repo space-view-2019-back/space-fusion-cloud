@@ -100,6 +100,25 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
     }
 
     @Override
+    public void saveEmptyProcess(BProcess process, Long templateId,  Long loginId, Map<String, List<Long>> userMaps) {
+        // 验证模板配置并获取处理后的流程节点
+        List<ProcessNodeVo> processNodeVos = processTemplateService.emptyTemplateConfig(templateId,loginId,userMaps);
+        // 构建流程节点列表
+        List<RProcessNode> processNodes = new ArrayList<>();
+        processNodeVos.forEach(processNodeVo -> {
+            processNodeVo.getHandleInfos().forEach(handleInfo -> {
+                RProcessNode processNode = processNodeVo.tranEty(process.getId(), handleInfo.getId());
+                processNode.setNodeStatus(ProcessStatusEnum.IN_PROGRESS);
+                processNodes.add(processNode);
+            });
+        });
+        save(process);
+        processNodeService.saveBatch(processNodes);
+        // 完成第一个节点的审批
+        processNodeService.applyNode(ApplyProcessNodeDTO.complete(processNodes.getFirst().getId(), loginId));
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public void cancel(Long dataId) {
         boolean update = this.lambdaUpdate()
