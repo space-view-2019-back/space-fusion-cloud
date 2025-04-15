@@ -500,14 +500,15 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         // 查询会议室
         BMeetingRoom bMeetingRoom = meetingRoomService.getById(bMeeting.getMeetingRoomId());
-        List<Long> applyUserIdList = JacksonUtil.jsonToList(bMeetingRoom.getApplyUserIds(), Long.class);
-        if(!applyUserIdList.contains(SpaceFusionStpUtil.getLoginId()) && !Objects.equals(bMeeting.getPromoterUserId(), SpaceFusionStpUtil.getLoginId())){
-            throw new InvalidParamException("当前登录人不是会议发起人或者当前登录人不是会议室审批人，无法撤销！");
+        if(SpaceFusionStpUtil.isCommonUser()){
+            List<Long> applyUserIdList = JacksonUtil.jsonToList(bMeetingRoom.getApplyUserIds(), Long.class);
+            if(!applyUserIdList.contains(SpaceFusionStpUtil.getLoginId()) && !Objects.equals(bMeeting.getPromoterUserId(), SpaceFusionStpUtil.getLoginId())){
+                throw new InvalidParamException("当前登录人不是会议发起人或者当前登录人不是会议室审批人，无法撤销！");
+            }
         }
         if(bMeeting.getStatus().isDone()){
             throw new InvalidParamException("会议审批已撤销或已拒绝，无法撤销！请刷新检查状态");
         }
-
         // 结束时间小于等于现在的会议不能取消
         if(bMeeting.getEndTime().isBefore(LocalDateTime.now())){
             throw new InvalidParamException("会议已结束，无法撤销！");
@@ -517,7 +518,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 改成使用lambda update
         boolean update = this.lambdaUpdate()
                 .eq(BMeeting::getId, bMeeting.getId())
-                .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
+                // .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
                 .notIn(BMeeting::getStatus,
                         Arrays.asList(
                                 MeetingStatusEnum.CANCEL,
