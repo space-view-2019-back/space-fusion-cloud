@@ -62,7 +62,7 @@ public class MeetingTimer {
                 try {
                     processNodeService.applyNode(applyProcessNodeDTO);
                 } catch (Exception e) {
-                    log.error("会议结束节点审批失败，节点ID：{}", meetingEndNoConfirmNode.getId(), e);
+                    log.error("定时任务-超时会议-会议结束节点审批失败，节点ID：{}", meetingEndNoConfirmNode.getId(), e);
                 }
             });
         }
