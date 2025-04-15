@@ -49,7 +49,7 @@ public class MeetingTimer {
     /**
      * 查询超过三十分钟扔未处理的会议结束节点，并且提交节点
      */
-//    @Scheduled(cron = "0 * * * * ?")
+    @Scheduled(cron = "0 * * * * ?")
     public void checkAndProcessMeetingEndNode() {
         List<RProcessNode> meetingEndNoConfirmNodeList = meetingMapper.findMeetingEndNoConfirmNodeList();
         if (CollectionUtil.isNotEmpty(meetingEndNoConfirmNodeList)) {
@@ -57,6 +57,7 @@ public class MeetingTimer {
                 ApplyProcessNodeDTO applyProcessNodeDTO = new ApplyProcessNodeDTO();
                 applyProcessNodeDTO.setNodeId(meetingEndNoConfirmNode.getId());
                 applyProcessNodeDTO.setProcessStatus(ProcessStatusEnum.COMPLETED);
+                applyProcessNodeDTO.setLoginId(meetingEndNoConfirmNode.getHandleBy());
                 applyProcessNodeDTO.setDescription("已闭会超过30分钟，系统自动通过");
                 try {
                     processNodeService.applyNode(applyProcessNodeDTO);
