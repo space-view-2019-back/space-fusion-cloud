@@ -555,7 +555,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
             // 用lambdaUpdate
             boolean update = this.lambdaUpdate().eq(BMeeting::getId, bMeeting.getId())
-                    .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
+//                    .eq(BMeeting::getCreateUserId, SpaceFusionStpUtil.getLoginId())
                     .notIn(BMeeting::getStatus,
                             Arrays.asList(
                                     MeetingStatusEnum.CANCEL,
