@@ -784,9 +784,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         process.setRefInfo(JacksonUtil.toJsonString(meetingProcessRefInfoDTO));
 
         Map<String, List<Long>> userMaps = new HashMap<>();
-        //审批人
-        userMaps.put("meeting_apply", JacksonUtil.jsonToList(bMeetingRoom.getApplyUserIds(),Long.class));
-
         if(bMeeting.getWhetherVideo()){
             // 双流联调时间确认+ 会议结束 (发起人+协助人) 还得加一个协助人
             List<Long> collaboratorUserIds = Optional.ofNullable(JacksonUtil.jsonToList(Optional.ofNullable(bMeeting.getCollaboratorUserIds()).orElse("[]"), Long.class)).orElse(new ArrayList<>());

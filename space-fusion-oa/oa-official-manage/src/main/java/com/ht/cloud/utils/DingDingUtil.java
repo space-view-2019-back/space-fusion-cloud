@@ -14,6 +14,7 @@ import com.aliyun.dingtalkcontact_1_0.models.GetUserResponseBody;
 import com.aliyun.dingtalkim_1_0.models.*;
 import com.aliyun.dingtalkoauth2_1_0.models.GetUserTokenRequest;
 import com.aliyun.dingtalkoauth2_1_0.models.GetUserTokenResponse;
+import com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest;
 import com.aliyun.tea.TeaException;
 import com.aliyun.teaopenapi.models.Config;
 import com.aliyun.teautil.models.RuntimeOptions;
@@ -274,35 +275,78 @@ public class DingDingUtil {
 
     public static void main(String[] args_) throws Exception {
         DingDingUtil dingDingUtil = new DingDingUtil();
-        dingDingUtil.callbackUrl();
-        // LocalDateTime localDateTime = LocalDateTime.now();
-        //
-        // String eventId =  dingDingUtil.addCalendarsEvents("hZVdcwCktRtcFw6aTbgkYQiEiE", Arrays.asList("hZVdcwCktRtcFw6aTbgkYQiEiE"),Arrays.asList(15,20),
-        //         localDateTime.plusMinutes(5),localDateTime.plusMinutes(10),"主题"+ RandomUtil.randomString(5),"描述"+RandomUtil.randomString(5),"地点"+RandomUtil.randomString(5)
-        // );
-        // System.out.println(eventId);
-        // Thread.sleep(1000*30);
-        // dingDingUtil.cancelCalendarsEvents("hZVdcwCktRtcFw6aTbgkYQiEiE",eventId);
-        //
-        // DingDingUtil dingUtil = new DingDingUtil();
-        // com.aliyun.dingtalkim_1_0.Client client = dingUtil.createKimClient();
-        // SendRobotInteractiveCardHeaders sendRobotInteractiveCardHeaders = new SendRobotInteractiveCardHeaders();
-        // sendRobotInteractiveCardHeaders.xAcsDingtalkAccessToken = dingUtil.getAccessToken();
-        // com.aliyun.dingtalkim_1_0.models.SendRobotInteractiveCardRequest sendRobotInteractiveCardRequest = new com.aliyun.dingtalkim_1_0.models.SendRobotInteractiveCardRequest()
-        //         .setSingleChatReceiver("{\"userId\":\"012366631420944375\"}")
-        //         .setCardData("{\"reqUrl\":\"dingtalk://dingtalkclient/page/link?pc_slide=true&url=http%3A%2F%2F10.67.206.152%3A3000%2F%23%2Fphone%2FdocumentManage\",\"statusDesc\":\"\",\"fileCount\":\"1111\",\"urgency\":\"紧急\",\"urgencyColor\":\"red\",\"createBy\":\"王欢\",\"createAt\":\"2024-02-05 10:28:14\",\"title\":\"关于制定下发《深圳东方红员工业务职务体系实施细则》的通知\",\"status\":\"已通过\",\"statusImage\":\"https://common-assets.obs.cn-south-1.myhuaweicloud.com/space-fusion/oa/image/COMPLETED.png\"}")
-        //         .setCardBizId("18967620863041699851")
-        //         .setCardTemplateId("0593ec76-77f0-4b79-8517-1fed1d2ab0f1.schema")
-        //         .setCallbackUrl("https://16ee-120-229-36-131.ngrok-free.app/oa-official-manage/process/auth")
-        //         .setRobotCode("dingdvybe7yf9crstz7c")
-        //         .setPullStrategy(true);
-        // try {
-        //     client.sendRobotInteractiveCardWithOptions(sendRobotInteractiveCardRequest, sendRobotInteractiveCardHeaders, new com.aliyun.teautil.models.RuntimeOptions());
-        // } catch (Exception _err) {
-        //     _err.printStackTrace();
-        //
-        // }
+        // dingDingUtil.callbackUrl();
+        dingDingUtil.cancelCalendarsEvents("gKiPRQbBMsl6oJIvjefw7tAiEiE","YVBRdncrZWNyelkrNjdoTUxYa2ZUQT09");
     }
+
+    public static com.aliyun.dingtalktodo_1_0.Client createClient() throws Exception {
+        com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
+        config.protocol = "https";
+        config.regionId = "central";
+        return new com.aliyun.dingtalktodo_1_0.Client(config);
+    }
+
+    // public static void main(String[] args_) throws Exception {
+    //     DingDingUtil dingDingUtil = new DingDingUtil();
+    //     com.aliyun.dingtalktodo_1_0.Client client = dingDingUtil.createClient();
+    //
+    //     com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders createPersonalTodoTaskHeaders = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders();
+    //     createPersonalTodoTaskHeaders.xAcsDingtalkAccessToken = dingDingUtil.getAccessToken();
+    //     com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs notifyConfigs = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs()
+    //             .setDingNotify("1");
+    //
+    //     CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList contentFieldList0 = new CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList();
+    //     CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl detailUrl = new CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl()
+    //             .setAppUrl("https://www.dingtalk.com")
+    //             .setPcUrl("https://www.dingtalk.com");
+    //     CreateTodoTaskRequest createTodoTaskRequest = new CreateTodoTaskRequest()
+    //             .setOperatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
+    //             .setSourceId(IdUtil.getSnowflakeNextIdStr())
+    //             .setSubject("应用可以调用该接口发起一个钉钉待办任务应用可以调用该接口发起一个钉钉待办任务")
+    //             .setCreatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
+    //             .setDescription("应用可以调用该接口发起一个钉钉待办任务，该待办事项会出现在钉钉客户端“待办”页面，需要注意的是，通过开放接口发起的待办，目前仅支持直接跳转ISV应用详情页（ISV在调该接口时需传入自身应用详情页链接）。")
+    //             .setDueTime(1744699656000L)
+    //             .setExecutorIds(java.util.Arrays.asList(
+    //                     "iPiS9PothVDiio6hQ0leLCOLgiEiE"
+    //             ))
+    //             .setParticipantIds(java.util.Arrays.asList(
+    //                     "iPiS9PothVDiio6hQ0leLCOLgiEiE"
+    //             ))
+    //             .setDetailUrl(detailUrl)
+    //             .setContentFieldList(java.util.Arrays.asList(
+    //                     contentFieldList0
+    //             ))
+    //             .setIsOnlyShowExecutor(true)
+    //             .setPriority(20)
+    //             .setNotifyConfigs(notifyConfigs);
+    //
+    //     // com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest createPersonalTodoTaskRequest = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest()
+    //     //         .setSubject("待办标题")
+    //     //         .setDescription("待办备注信息")
+    //     //         .setDueTime(1744698756000L)
+    //     //         .setExecutorIds(java.util.Arrays.asList(
+    //     //                 "hZVdcwCktRtcFw6aTbgkYQiEiE"
+    //     //         ))
+    //     //         .setParticipantIds(java.util.Arrays.asList(
+    //     //                 "hZVdcwCktRtcFw6aTbgkYQiEiE"
+    //     //         ))
+    //     //         .setNotifyConfigs(notifyConfigs);
+    //     try {
+    //         // client.createTodoTaskWithOptions("hZVdcwCktRtcFw6aTbgkYQiEiE",createPersonalTodoTaskRequest, createPersonalTodoTaskHeaders, new com.aliyun.teautil.models.RuntimeOptions());
+    //         client.createTodoTaskWithOptions("iPiS9PothVDiio6hQ0leLCOLgiEiE", createTodoTaskRequest, createPersonalTodoTaskHeaders, new RuntimeOptions());
+    //
+    //     } catch (TeaException err) {
+    //         if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+    //             // err 中含有 code 和 message 属性，可帮助开发定位问题
+    //         }
+    //     } catch (Exception _err) {
+    //         TeaException err = new TeaException(_err.getMessage(), _err);
+    //         if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+    //             // err 中含有 code 和 message 属性，可帮助开发定位问题
+    //         }
+    //     }
+    //
+    // }
 
 
 }
