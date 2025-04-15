@@ -149,6 +149,6 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
     public List<ProcessNodeVo> emptyTemplateConfig(Long templateId,Long loginId, Map<String, List<Long>> userMaps) {
         List<ProcessNodeVo> processNodeVoConfig = processTemplateMapper.getTemplateConfigById(templateId);
         initTemplate(processNodeVoConfig, loginId,Boolean.FALSE,userMaps);
-        return processNodeVoConfig.stream().filter(item->item.getSequence() == 1).toList();
+        return processNodeVoConfig.stream().filter(item->item.getSequence() == 1 || userMaps.containsKey(item.getApplyKey())).toList();
     }
 }
