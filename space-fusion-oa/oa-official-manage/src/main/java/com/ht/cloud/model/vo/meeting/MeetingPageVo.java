@@ -52,6 +52,10 @@ public class MeetingPageVo extends BMeeting {
      */
     private String meetingRoomDeviceIds;
 
+    /**
+     * 会议室审批人
+     */
+    private String meetingRoomApplyUserIds;
 
     /**
      * 服务器时间

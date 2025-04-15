@@ -6,7 +6,8 @@
         t1.*,
         t2.name as meetingRoomName,
         t2.pic as meetingRoomPic,
-        t2.location as meetingLocation
+        t2.location as meetingLocation,
+        t2.apply_user_ids as meetingRoomApplyUserIds
         FROM
         b_meeting t1 inner join b_meeting_room t2 on t2.id = t1.meeting_room_id
         <where>
