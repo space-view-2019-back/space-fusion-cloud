@@ -104,7 +104,7 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
     public void cancel(Long dataId) {
         boolean update = this.lambdaUpdate()
                 .eq(BProcess::getId, dataId)
-                .eq(BProcess::getCreateBy, SpaceFusionStpUtil.getLoginId())
+                // .eq(BProcess::getCreateBy, SpaceFusionStpUtil.getLoginId())
                 .set(BProcess::getProcessStatus, ProcessStatusEnum.REVOKED)
                 .set(BProcess::getHandleSequence, 0)
                 .update();

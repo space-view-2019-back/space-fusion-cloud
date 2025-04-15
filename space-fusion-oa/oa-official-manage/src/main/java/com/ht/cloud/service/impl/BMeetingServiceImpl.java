@@ -435,10 +435,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 查询会议室
         BMeetingRoom bMeetingRoom = meetingRoomService.getById(bMeeting.getMeetingRoomId());
         List<Long> applyUserIdList = JacksonUtil.jsonToList(bMeetingRoom.getApplyUserIds(), Long.class);
-        if(!applyUserIdList.contains(SpaceFusionStpUtil.getLoginId()) && !Objects.equals(bMeeting.getPromoterUserId(), loginId)){
-            return CommonResponse.error("当前登录人不是会议发起人或者当前登录人不是会议室审批人，无法撤销！");
+        if(SpaceFusionStpUtil.isCommonUser()){
+            if(!applyUserIdList.contains(SpaceFusionStpUtil.getLoginId()) && !Objects.equals(bMeeting.getPromoterUserId(), loginId)){
+                return CommonResponse.error("当前登录人不是会议发起人或者当前登录人不是会议室审批人，无法撤销！");
+            }
         }
-
         if(bMeeting.getStatus().isDone()){
             return CommonResponse.error("会议审批已撤销或已拒绝，无法撤销！请刷新检查状态");
         }
@@ -491,9 +492,13 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 查询会议室
         BMeetingRoom bMeetingRoom = meetingRoomService.getById(bMeeting.getMeetingRoomId());
         List<Long> applyUserIdList = JacksonUtil.jsonToList(bMeetingRoom.getApplyUserIds(), Long.class);
-        if(!applyUserIdList.contains(SpaceFusionStpUtil.getLoginId()) && !Objects.equals(bMeeting.getPromoterUserId(), SpaceFusionStpUtil.getLoginId())){
-            throw new InvalidParamException("当前登录人不是会议发起人或者当前登录人不是会议室审批人，无法撤销！");
+
+        if(SpaceFusionStpUtil.isCommonUser()){
+            if(!applyUserIdList.contains(SpaceFusionStpUtil.getLoginId()) && !Objects.equals(bMeeting.getPromoterUserId(), SpaceFusionStpUtil.getLoginId())){
+                throw new InvalidParamException("当前登录人不是会议发起人或者当前登录人不是会议室审批人，无法撤销！");
+            }
         }
+
         if(bMeeting.getStatus().isDone()){
             throw new InvalidParamException("会议审批已撤销或已拒绝，无法撤销！请刷新检查状态");
         }

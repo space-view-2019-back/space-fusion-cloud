@@ -24,7 +24,7 @@ import java.util.Objects;
 @AllArgsConstructor
 public class MeetingExportToExcelVo {
 
-    @TableField("时")
+    @TableField("时间")
     private String dateStr;
 
     @TableField("天")
