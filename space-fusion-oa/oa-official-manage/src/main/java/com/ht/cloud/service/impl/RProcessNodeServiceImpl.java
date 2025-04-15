@@ -113,7 +113,6 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         RProcessNode processNode = getById(applyProcessNodeDTO.getNodeId());
         // 验证节点状态和处理人权限
         String validRet = validProcessNode(applyProcessNodeDTO,processNode, loginId);
-
         // 检查主流程状态
         BProcess process = processService.getById(processNode.getProcessId());
         if (process.getProcessStatus().unHandle()) {
@@ -139,7 +138,8 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 updateBProcessSendCard(process, processNode, loginId);
             }
         }
-        if(processNode.isSendCard() && ObjectUtil.isNull(lastNode.get())){
+        if((processNode.isSendCard()  && ObjectUtil.isNull(lastNode.get()))
+                || (processNode.isFirstSeq() && isComplete) ){
             lastNode.set(processNode);
         }
         if(ObjectUtil.isNotNull(lastNode.get())){

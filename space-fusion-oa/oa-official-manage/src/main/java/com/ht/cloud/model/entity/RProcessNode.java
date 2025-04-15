@@ -100,4 +100,8 @@ public class RProcessNode implements Serializable {
         this.applyType = applyType;
     }
 
+    public boolean isFirstSeq(){
+        return sequence == 1;
+    }
+
 }
