@@ -15,6 +15,7 @@ import com.ht.cloud.service.IBProcessService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRProcessNodeService;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,7 +109,7 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
                 .set(BProcess::getHandleSequence, 0)
                 .update();
         if (!update) {
-            throw new RuntimeException("流程取消失败");
+            throw new InvalidParamException("流程取消失败");
         }
         // 查询是否为会议审批
         BProcess process = this.lambdaQuery().eq(BProcess::getId, dataId).one();
