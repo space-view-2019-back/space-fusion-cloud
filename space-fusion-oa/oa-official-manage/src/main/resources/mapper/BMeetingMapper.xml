@@ -68,7 +68,7 @@
                 )
             </if>
         </where>
-        ORDER BY t1.start_time DESC
+        ORDER BY t1.start_time ASC
     </select>
 
 
