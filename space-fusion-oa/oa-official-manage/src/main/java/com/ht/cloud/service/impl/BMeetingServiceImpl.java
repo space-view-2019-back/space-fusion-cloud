@@ -443,6 +443,12 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return CommonResponse.error("会议审批已撤销或已拒绝，无法撤销！请刷新检查状态");
         }
 
+        // 结束时间小于等于现在的会议不能取消
+        if(bMeeting.getEndTime().isBefore(LocalDateTime.now())){
+            return CommonResponse.error("会议已结束，无法撤销！");
+        }
+
+
         // 查询流程根据refId
         BProcess process = processService.lambdaQuery().eq(BProcess::getRefId, id).one();
         if(bMeetingRoom.getNeedApply()){
@@ -490,6 +496,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
         if(bMeeting.getStatus().isDone()){
             throw new InvalidParamException("会议审批已撤销或已拒绝，无法撤销！请刷新检查状态");
+        }
+
+        // 结束时间小于等于现在的会议不能取消
+        if(bMeeting.getEndTime().isBefore(LocalDateTime.now())){
+            throw new InvalidParamException("会议已结束，无法撤销！");
         }
 
 
