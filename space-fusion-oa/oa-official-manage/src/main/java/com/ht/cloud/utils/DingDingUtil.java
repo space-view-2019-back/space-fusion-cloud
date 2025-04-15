@@ -124,7 +124,7 @@ public class DingDingUtil {
 
                 SendInteractiveCardRequest sendInteractiveCardRequest = new SendInteractiveCardRequest()
                         .setCardTemplateId(cardTemplateId)
-                        .setReceiverUserIdList(receiverUserIdList)
+                        .setReceiverUserIdList(list)
                         .setConversationType(0)
                         .setCallbackRouteKey("")
                         .setCardData(cardData)
