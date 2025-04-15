@@ -12,6 +12,7 @@ import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingStatusShowEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
+import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
@@ -417,6 +418,13 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
     }
 
+    private void startProcessVirtual(Long loginId,BMeetingRoom bMeetingRoom, BMeeting bMeeting, MeetingRefInfoDTO meetingProcessRefInfoDTO) {
+        CommonResponse<?> saveProcessResponse = saveProcessVirtual(bMeetingRoom, bMeeting, loginId, meetingProcessRefInfoDTO);
+        if(!saveProcessResponse.isStatus()){
+            throw new InvalidParamException("虚拟流程开启失败，"+saveProcessResponse.getMsg());
+        }
+    }
+
     /**
      * 会议界面撤销会议
      * @param id
@@ -461,11 +469,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         // 查询流程根据refId
         BProcess process = processService.lambdaQuery().eq(BProcess::getRefId, id).one();
-        if(bMeetingRoom.getNeedApply()){
+/*        if(bMeetingRoom.getNeedApply()){
             if(Objects.isNull(process)){
                 return CommonResponse.error("未查询到流程！");
             }
-        }
+        }*/
 
 
         // 查询用户Map映射
@@ -542,7 +550,14 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     public void cancelMeetingDataFromMeeting(BProcess bProcess, BMeeting bMeeting, BMeetingRoom bMeetingRoom, Map<Long, UserBasicInfoVo> userBasicInfoVoMap){
 
-        // 直接调取消流程
+        try {
+            processService.cancel(bProcess.getId());
+        } catch (Exception e) {
+            log.error("撤销会议流程异常，请联系管理员！", e);
+            throw new InvalidParamException("撤销会议流程异常，请联系管理员！", e);
+        }
+
+       /* // 直接调取消流程
         // 撤销流程
         if(bMeetingRoom.getNeedApply()){
             try {
@@ -577,7 +592,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             cancelCalendar(bMeeting, meetingRefInfoDTO);
             // 撤销异步发送卡片
             sendCardMsg(meetingRefInfoDTO, MeetingSendCardTypeEnum.CANCEL);
-        }
+        }*/
     }
 
 
@@ -649,6 +664,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         if(bMeetingRoom.getNeedApply()){
             // 开启流程
             startProcess(saveMeetingDTO.getProcessDTO(), loginId, bMeetingRoom, bMeeting, meetingProcessRefInfoDTO);
+        } else {
+            // 不需要审批则发起虚拟流程
+            startProcessVirtual(loginId, bMeetingRoom, bMeeting, meetingProcessRefInfoDTO);
         }
 
         // 保存参会人
@@ -662,7 +680,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
 
         // 不需要流程的话，不需要会议id
-        if(!bMeetingRoom.getNeedApply()){
+/*        if(!bMeetingRoom.getNeedApply()){
             MeetingRefInfoDTO meetingProcessRefInfoDTONoNeed = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
             // 发送卡片消息
             sendCardMsg(meetingProcessRefInfoDTONoNeed, MeetingSendCardTypeEnum.INVITE);
@@ -691,7 +709,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                     throw new InvalidParamException("会议："+ bMeeting.getSubject() + "添加日历失败！");
                 }
             }
-        }
+        }*/
 
     }
 
@@ -731,6 +749,53 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 保存公文、流程和节点信息
 //        officialReleaseService.save(release);
         processService.saveProcessInfo(process,processTemplate.getId(), processDTO.getNodeVos(), loginId,userMaps);
+        // 处理钉钉消息通知
+        if (processDTO.isSendDing()) {
+            // 转发消息
+        }
+        return CommonResponse.success();
+    }
+
+
+
+    /**
+     * 发起虚拟流程
+     */
+    private CommonResponse<?> saveProcessVirtual(BMeetingRoom bMeetingRoom,BMeeting bMeeting, Long loginId, MeetingRefInfoDTO meetingProcessRefInfoDTO){
+        // 获取流程模板
+        // 根据类型查询BProcessTemplate
+        BProcessTemplate processTemplate = processTemplateService.lambdaQuery().eq(BProcessTemplate::getType, TemplateTypeEnum.MEETING).one();
+        if (ObjectUtil.isNull(processTemplate)) {
+            return CommonResponse.errorID();
+        }
+        // 转换并创建公文发布实体
+//        BOfficialRelease release = processDTO.transEty(loginId);
+        // 创建流程实体
+        SaveMeetingProcessDTO processDTO = new SaveMeetingProcessDTO();
+        BProcess process = processDTO.transProcessEty(processTemplate, bMeeting, loginId);
+        process.setRefInfo(JacksonUtil.toJsonString(meetingProcessRefInfoDTO));
+
+        Map<String, List<Long>> userMaps = new HashMap<>();
+        //审批人
+        userMaps.put("meeting_apply", JacksonUtil.jsonToList(bMeetingRoom.getApplyUserIds(),Long.class));
+
+        if(bMeeting.getWhetherVideo()){
+            // 双流联调时间确认+ 会议结束 (发起人+协助人) 还得加一个协助人
+            List<Long> collaboratorUserIds = Optional.ofNullable(JacksonUtil.jsonToList(Optional.ofNullable(bMeeting.getCollaboratorUserIds()).orElse("[]"), Long.class)).orElse(new ArrayList<>());
+            collaboratorUserIds.add(bMeeting.getPromoterUserId());
+            // 去重
+            HashSet<Long> collaboratorUserIdsSet = new HashSet<>(collaboratorUserIds);
+            // Set转化成List
+            List<Long> collaboratorUserIdsList = new ArrayList<>(collaboratorUserIdsSet);
+            userMaps.put("meeting_submit_user", collaboratorUserIdsList);
+            //双流联调完成确认+ 会议收尾
+            userMaps.put("meeting_device_complete", JacksonUtil.jsonToList(bMeetingRoom.getServiceStaffUserIds(),Long.class));
+        }
+        //抄送人
+//        userMaps.put("meeting_cc", JacksonUtil.jsonToList(bMeetingRoom.getApplyCopyUserIds(),Long.class));
+        // 保存公文、流程和节点信息
+//        officialReleaseService.save(release);
+        processService.saveEmptyProcess(process,processTemplate.getId(), loginId,userMaps);
         // 处理钉钉消息通知
         if (processDTO.isSendDing()) {
             // 转发消息
