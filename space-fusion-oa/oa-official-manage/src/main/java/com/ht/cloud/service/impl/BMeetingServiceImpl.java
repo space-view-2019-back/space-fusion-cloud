@@ -45,6 +45,7 @@ import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -408,6 +409,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 提醒
         makeWarnUserIdDingUnionId(bMeeting, meetingProcessRefInfoDTO, userBasicInfoVoMap);
         meetingProcessRefInfoDTO.setMeetingRoomLocation(bMeetingRoom.getLocation());
+        meetingProcessRefInfoDTO.setMeetingRoomName(bMeetingRoom.getName());
         return meetingProcessRefInfoDTO;
     }
 
@@ -601,9 +603,15 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     public void sendCancelMeetingCard(BProcess process, BMeeting bMeeting){
 
         MeetingRefInfoDTO meetingProcessRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
+        // 额外加上取消人
+        Map<String, String> cardParamMap = meetingProcessRefInfoDTO.getCardParamMap();
+        LoginUserInfo loginInfo = SpaceFusionStpUtil.getLoginInfo();
+        cardParamMap.put("cancel_user", loginInfo.getUsername());
 
+        //发送卡片
         sendCardMsg(meetingProcessRefInfoDTO, MeetingSendCardTypeEnum.CANCEL);
 
+        // 取消日历提醒
         cancelCalendar(bMeeting, meetingProcessRefInfoDTO);
     }
 

@@ -8,11 +8,14 @@ import com.ht.cloud.dao.mapper.RMeetingWarnTimeMapper;
 import com.ht.cloud.enums.MeetingWarnStatusEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
+import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.RMeetingWarnTime;
+import com.ht.cloud.model.entity.RProcessNode;
 import com.ht.cloud.service.IBMeetingService;
 import com.ht.cloud.service.IBProcessService;
+import com.ht.cloud.service.IRProcessNodeService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -28,17 +31,47 @@ import java.util.stream.Collectors;
 @Slf4j
 public class MeetingTimer {
 
-    @Autowired
+/*    @Autowired
     private RMeetingWarnTimeMapper meetingWarnTimeMapper;
 
     @Autowired
     private IBProcessService processService;
 
     @Autowired
-    private IBMeetingService meetingService;
+    private IBMeetingService meetingService;*/
+
+    @Autowired
+    private BMeetingMapper meetingMapper;
+
+    @Autowired
+    private IRProcessNodeService processNodeService;
+
+    /**
+     * 查询超过三十分钟扔未处理的会议结束节点，并且提交节点
+     */
+//    @Scheduled(cron = "0 * * * * ?")
+    public void checkAndProcessMeetingEndNode() {
+        List<RProcessNode> meetingEndNoConfirmNodeList = meetingMapper.findMeetingEndNoConfirmNodeList();
+        if (CollectionUtil.isNotEmpty(meetingEndNoConfirmNodeList)) {
+            meetingEndNoConfirmNodeList.forEach(meetingEndNoConfirmNode -> {
+                ApplyProcessNodeDTO applyProcessNodeDTO = new ApplyProcessNodeDTO();
+                applyProcessNodeDTO.setNodeId(meetingEndNoConfirmNode.getId());
+                applyProcessNodeDTO.setProcessStatus(ProcessStatusEnum.COMPLETED);
+                applyProcessNodeDTO.setDescription("已闭会超过30分钟，系统自动通过");
+                try {
+                    processNodeService.applyNode(applyProcessNodeDTO);
+                } catch (Exception e) {
+                    log.error("会议结束节点审批失败，节点ID：{}", meetingEndNoConfirmNode.getId(), e);
+                }
+            });
+        }
+    }
+
+
+
 
 //    @Scheduled(cron = "0 * * * * ?") // 每分钟触发
-    public void checkAndSendReminders() {
+/*    public void checkAndSendReminders() {
         checkAndNotify();
     }
 
@@ -102,5 +135,8 @@ public class MeetingTimer {
         if (affectedRows == 0) {
             log.warn("状态更新SENT冲突，会议通知时间可能已被其他进程处理，会议提醒时间表ID：{}", meetingWarnTime.getId());
         }
-    }
+    }*/
+
+
+
 }

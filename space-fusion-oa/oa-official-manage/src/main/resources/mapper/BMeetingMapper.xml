@@ -122,4 +122,20 @@
             </foreach>
         </where>
     </select>
+
+    <!-- 查询超过三十分钟扔未处理的会议结束节点 -->
+    <select id="findMeetingEndNoConfirmNodeList" resultType="com.ht.cloud.model.entity.RProcessNode">
+        SELECT
+            t3.*
+        FROM
+            b_meeting t1
+                INNER JOIN b_process t2 ON t2.ref_id = t1.id
+                INNER JOIN r_process_node t3 ON t3.process_id = t2.id
+        WHERE
+            t3.sequence = 6
+          AND t3.node_status = 2
+          AND t1.status = 20
+          AND t1.end_time <![CDATA[ < ]]> CURRENT_TIMESTAMP - INTERVAL '30 minutes'
+          AND t1.end_time <![CDATA[ > ]]> CURRENT_TIMESTAMP - INTERVAL '3 hours'
+    </select>
 </mapper>

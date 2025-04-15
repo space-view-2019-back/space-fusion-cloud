@@ -22,6 +22,8 @@ public class MeetingRefInfoDTO extends BMeeting {
 
     private List<String> warnUserDingUnionIdList;
 
+    private String meetingRoomName;
+
     private String meetingRoomLocation;
 
 
