@@ -1,12 +1,17 @@
 package com.ht.cloud.model.vo;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.NodeInputEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.entity.RProcessNode;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.EntityValidateUtil;
+import com.sf.core.utils.StrUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -15,6 +20,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @NoArgsConstructor
@@ -84,9 +90,40 @@ public class ProcessNodeVo {
     private String applyKey;
 
     /**
+     * 自动审批
+     */
+    private Boolean autoApply;
+
+    /**
      * 处理人信息
      */
     private List<UserBasicInfoVo> handleInfos = new ArrayList<>();
+
+
+    public boolean isFirstSeq(){
+        return sequence == 1;
+    }
+
+    public void handleJoinInfo( Map<Long, UserBasicInfoVo> userBasicInfoVoMap,Map<String, List<Long>> userMaps){
+        // 自定义用户关联
+        if(StrUtil.isNotBlank(applyKey)){
+            List<Long> users =  userMaps.get(applyKey);
+            if(CollectionUtil.isNotEmpty(users)){
+                users .forEach(userId -> {
+                    UserBasicInfoVo userBasicInfoVo =  userBasicInfoVoMap.get(userId);
+                    if(ObjectUtil.isNull(userBasicInfoVo)){
+                        throw  new InvalidParamException("流程节点用户ID传参错误！！"+ nodeName+",userId:"+userId);
+                    }
+                    getHandleInfos().add(userBasicInfoVo);
+                });
+            }
+        }
+        // 如果节点类型为输入类型，验证必填项并设置处理信息
+        if (required) {
+            EntityValidateUtil.valid(getHandleInfos());
+        }
+    }
+
 
 
     public ProcessNodeVo(Long id, String nodeName, ProcessStatusEnum nodeStatus, NodeApplyEnum applyType,Integer sequence) {
@@ -102,8 +139,9 @@ public class ProcessNodeVo {
 
     public RProcessNode tranEty(Long processId, Long loginId) {
         RProcessNode processNode =  new RProcessNode(processId, nodeName,applyType, sequence, loginId);
-        processNode.setSendCard(NodeInputEnum.CUSTOM_JOIN_APPLY_NOTIFY.equals(nodeType));
+        processNode.setSendCard(NodeInputEnum.CUSTOM_JOIN_APPLY_NOTIFY.equals(nodeType) || ( processNode.isFirstSeq() &&  "auto".equals(confirmInfo)));
         processNode.setConfirmInfo(confirmInfo);
+        processNode.setAutoApply(autoApply);
         return processNode;
     }
 

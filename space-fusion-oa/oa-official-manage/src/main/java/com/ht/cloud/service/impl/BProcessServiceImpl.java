@@ -78,7 +78,7 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
         // 构建流程节点列表
         List<RProcessNode> processNodes = new ArrayList<>();
         processNodeVos.forEach(processNodeVo -> {
-            if (StrUtil.isNotBlank(processNodeVo.getConfirmInfo())){
+            if (StrUtil.isNotBlank(processNodeVo.getConfirmInfo()) && !processNodeVo.isFirstSeq()){
                 JSONObject jsonObjectCache = JSONObject.parseObject(processNodeVo.getConfirmInfo());
                 String inputKey = jsonObjectCache.getString("key");
                 jsonObjectCache.put(inputKey,  process.getCustomParamMap().get(inputKey));
@@ -107,10 +107,13 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
         List<RProcessNode> processNodes = new ArrayList<>();
         processNodeVos.forEach(processNodeVo -> {
             processNodeVo.getHandleInfos().forEach(handleInfo -> {
-                RProcessNode processNode = processNodeVo.tranEty(process.getId(), handleInfo.getId());
-                processNode.setNodeStatus(ProcessStatusEnum.IN_PROGRESS);
-                processNodes.add(processNode);
+                processNodes.add(processNodeVo.tranEty(process.getId(), handleInfo.getId()));
             });
+        });
+        processNodes.forEach(processNode -> {
+            if (processNode.getSequence() == 1) {
+                processNode.setNodeStatus(ProcessStatusEnum.IN_PROGRESS);
+            }
         });
         save(process);
         processNodeService.saveBatch(processNodes);

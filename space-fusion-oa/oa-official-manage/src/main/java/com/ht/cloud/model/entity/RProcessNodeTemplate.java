@@ -76,4 +76,9 @@ public class RProcessNodeTemplate implements Serializable {
      */
     private String applyKey;
 
+    /**
+     * 自动审批
+     */
+    private Boolean autoApply;
+
 }

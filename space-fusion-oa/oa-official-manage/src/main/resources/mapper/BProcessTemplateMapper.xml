@@ -12,6 +12,7 @@
                required,
                confirm_info,
                apply_key,
+               auto_apply,
                user_ids as handle_by
         from r_process_node_template
         where template_id = (select id
@@ -31,6 +32,7 @@
                required,
                confirm_info,
                apply_key,
+               auto_apply,
                user_ids as handle_by
         from r_process_node_template
         where template_id = #{templateId}

@@ -138,8 +138,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 updateBProcessSendCard(process, processNode, loginId);
             }
         }
-        if((processNode.isSendCard()  && ObjectUtil.isNull(lastNode.get()))
-                || (processNode.isFirstSeq() && isComplete) ){
+        if((processNode.isSendCard()  && ObjectUtil.isNull(lastNode.get())) ){
             lastNode.set(processNode);
         }
         if(ObjectUtil.isNotNull(lastNode.get())){
@@ -236,13 +235,12 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             List<Integer> seqList = seqSet.stream().toList().stream().sorted().toList();
             handleSeqAtomic.set(seqList.getFirst());
             AtomicReference<Integer> nodeAtomic = new AtomicReference<>();
-
             List<RProcessNode> nextSeqProcessNodeList = new ArrayList<>(processNodeList.stream()
                     .filter(item -> item.getSequence().equals(handleSeqAtomic.get())).toList());
-
             nextSeqProcessNodeList.forEach(item -> {
                 if (item.getHandleBy().equals(loginId)
-                        && (NodeApplyEnum.OR_APPLY.equals(item.getApplyType()) || nextSeqProcessNodeList.size() == 1)) {
+                        && (NodeApplyEnum.OR_APPLY.equals(item.getApplyType()) || nextSeqProcessNodeList.size() == 1)
+                        && item.getAutoApply()) {
                     nodeAtomic.set(item.getSequence());
                     lastNode.set(item);
                     item.setHandleAt(LocalDateTime.now());
@@ -251,7 +249,6 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                     item.setNodeStatus(ProcessStatusEnum.IN_PROGRESS);
                 }
             });
-
             if (ObjectUtil.isNotNull(nodeAtomic.get())) {
                 List<RProcessNode> nexHanldeProcessNodeList = processNodeList.stream()
                         .filter(item -> item.getSequence() > handleSeqAtomic.get()).toList();
@@ -284,7 +281,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             log.error("节点处理人{}#{},状态{}", processNode.getHandleBy(), loginId, processNode.getNodeStatus());
             throw new InvalidParamException("流程节点状态异常");
         }
-        if (com.sf.core.utils.StrUtil.isNotBlank(processNode.getConfirmInfo())) {
+        if (StrUtil.isNotBlank(processNode.getConfirmInfo()) && !processNode.isFirstSeq()) {
             JSONObject jsonObjectCache = JSONObject.parseObject(processNode.getConfirmInfo());
             JSONObject jsonObjectReq = JSONObject.parseObject(applyProcessNodeDTO.getConfirmInfo());
             String inputKey = jsonObjectCache.getString("key"),inputName = jsonObjectCache.getString("name"),inputValue = jsonObjectReq.getString(inputKey);

@@ -88,7 +88,10 @@ public class RProcessNode implements Serializable {
      */
     private String description;
 
-
+    /**
+     * 自动审批
+     */
+    private Boolean autoApply;
 
     public RProcessNode(Long processId, String nodeName,NodeApplyEnum applyType, Integer sequence, Long handleBy) {
         this.id = IdUtil.getSnowflakeNextId();
