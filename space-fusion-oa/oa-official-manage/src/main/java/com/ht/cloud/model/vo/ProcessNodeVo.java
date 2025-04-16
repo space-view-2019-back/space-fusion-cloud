@@ -137,9 +137,9 @@ public class ProcessNodeVo {
         return new ProcessNodeVo(processNode.getId(), processNode.getNodeName(), processNode.getNodeStatus(),processNode.getApplyType(), processNode.getSequence());
     }
 
-    public RProcessNode tranEty(Long processId, Long loginId) {
+    public RProcessNode tranEty(boolean isApply, Long processId, Long loginId) {
         RProcessNode processNode =  new RProcessNode(processId, nodeName,applyType, sequence, loginId);
-        processNode.setSendCard(NodeInputEnum.CUSTOM_JOIN_APPLY_NOTIFY.equals(nodeType) || ( processNode.isFirstSeq() &&  "auto".equals(confirmInfo)));
+        processNode.setSendCard(NodeInputEnum.CUSTOM_JOIN_APPLY_NOTIFY.equals(nodeType) || (!isApply &&  processNode.isFirstSeq() &&  "auto".equals(confirmInfo)));
         processNode.setConfirmInfo(confirmInfo);
         processNode.setAutoApply(autoApply);
         return processNode;

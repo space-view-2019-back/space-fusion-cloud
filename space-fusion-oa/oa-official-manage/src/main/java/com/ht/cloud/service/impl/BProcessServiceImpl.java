@@ -86,7 +86,7 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
                 processNodeVo.setConfirmInfo(jsonObjectCache.toString());
             }
             processNodeVo.getHandleInfos().forEach(handleInfo -> {
-                processNodes.add(processNodeVo.tranEty(process.getId(), handleInfo.getId()));
+                processNodes.add(processNodeVo.tranEty(Boolean.TRUE, process.getId(), handleInfo.getId()));
             });
         });
         processNodes.forEach(processNode -> {
@@ -108,7 +108,7 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
         List<RProcessNode> processNodes = new ArrayList<>();
         processNodeVos.forEach(processNodeVo -> {
             processNodeVo.getHandleInfos().forEach(handleInfo -> {
-                processNodes.add(processNodeVo.tranEty(process.getId(), handleInfo.getId()));
+                processNodes.add(processNodeVo.tranEty(Boolean.FALSE,process.getId(), handleInfo.getId()));
             });
         });
         processNodes.forEach(processNode -> {

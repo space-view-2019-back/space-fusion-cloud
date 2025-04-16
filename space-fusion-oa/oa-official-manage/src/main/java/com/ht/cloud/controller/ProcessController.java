@@ -217,8 +217,7 @@ public class ProcessController {
                             if(isCancel){
                                 processNodeVo.setNodeStatus(ProcessStatusEnum.UN_START);
                                 processNode.setNodeStatus(ProcessStatusEnum.UN_START);
-                            }else {
-                                loginId.equals(processNode.getHandleBy());
+                            }else if(loginId.equals(processNode.getHandleBy())){
                                 applyNode.set(processNode.getId());
                             }
                         }

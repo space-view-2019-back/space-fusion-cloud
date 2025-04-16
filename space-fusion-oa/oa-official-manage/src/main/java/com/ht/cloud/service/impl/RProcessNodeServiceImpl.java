@@ -137,6 +137,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             }
             case REJECTED -> {
                 // 节点被拒绝，终止整个流程并发送通知
+                process.setProcessStatus(ProcessStatusEnum.REJECTED);
                 updateBProcessSendCard(process, processNode, loginId);
             }
         }
