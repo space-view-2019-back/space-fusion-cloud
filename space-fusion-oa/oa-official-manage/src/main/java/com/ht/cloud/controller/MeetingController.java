@@ -212,6 +212,11 @@ public class MeetingController {
         BMeeting bMeeting = meetingService.getById(id);
         MeetingDetailVo meetingDetailVo = new MeetingDetailVo();
         meetingDetailVo.setBMeeting(bMeeting);
+        if(Objects.nonNull(bMeeting)){
+            Long meetingRoomId = bMeeting.getMeetingRoomId();
+            BMeetingRoom bMeetingRoom = meetingRoomService.getById(meetingRoomId);
+            meetingDetailVo.setBMeetingRoom(bMeetingRoom);
+        }
         return CommonResponse.success(meetingDetailVo);
     }
 
