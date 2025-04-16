@@ -15,6 +15,7 @@ import com.ht.cloud.service.IBProcessService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRProcessNodeService;
+import com.ht.cloud.utils.DingDingUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -133,8 +134,15 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
         if (!update) {
             throw new InvalidParamException("流程取消失败");
         }
+
         // 查询是否为会议审批
         BProcess process = this.lambdaQuery().eq(BProcess::getId, dataId).one();
+        processNodeService.sendCardMessage(process,process.getCreateBy());
+        /* 通用参数 */
+        Map<String, String> cardParamsMap = new HashMap<>();
+        cardParamsMap.put("status", process.getProcessStatus().getDesc());
+        cardParamsMap.put("statusImage", process.getProcessStatus().imageName());
+        DingDingUtil.dingUtil.updateCardMessage(process.getId().toString(),cardParamsMap);
         if(TemplateTypeEnum.MEETING.equals(process.getType())){
             // 取消会议状态
             meetingService.cancelMeetingFromProcess(process);

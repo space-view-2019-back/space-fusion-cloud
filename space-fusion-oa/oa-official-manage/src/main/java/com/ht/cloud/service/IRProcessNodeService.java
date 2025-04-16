@@ -21,7 +21,7 @@ public interface IRProcessNodeService extends IService<RProcessNode> {
 
     void applyNode(ApplyProcessNodeDTO applyProcessNodeDTO);
 
-    void sendCardMessage(BProcess process, List<Long> userIdList);
+    // void sendCardMessage(BProcess process, List<Long> userIdList);
 
     void sendCardMessage(BProcess process, Long userId);
 

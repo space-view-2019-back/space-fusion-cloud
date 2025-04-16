@@ -177,6 +177,7 @@ public class ProcessController {
         // 初始化节点列表
         List<ProcessNodeDetailVo> nodeVoList = new ArrayList<>();
 
+        boolean isCancel = ProcessStatusEnum.REVOKED.equals(process.getProcessStatus()) ;
         // 获取用户基本信息映射，用于填充处理人详情
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 
@@ -210,13 +211,18 @@ public class ProcessController {
                         UserInfoVo basicInfoVo = UserInfoVo.copy(userBasicInfoVoMap.get(processNode.getHandleBy()));
                         basicInfoVo.setDescription(processNode.getDescription());
                         basicInfoVo.setHandleTime(processNode.getHandleAt());  // 设置处理时间
-                        basicInfoVo.setNodeStatus(processNode.getNodeStatus());
                         basicInfoVo.setNodeId(processNode.getId());
                         processNodeVo.getHandleInfos().add(basicInfoVo);
-                        if (ProcessStatusEnum.IN_PROGRESS.equals(processNode.getNodeStatus())
-                                && loginId.equals(processNode.getHandleBy())) {
-                            applyNode.set(processNode.getId());
+                        if (ProcessStatusEnum.IN_PROGRESS.equals(processNode.getNodeStatus())) {
+                            if(isCancel){
+                                processNodeVo.setNodeStatus(ProcessStatusEnum.UN_START);
+                                processNode.setNodeStatus(ProcessStatusEnum.UN_START);
+                            }else {
+                                loginId.equals(processNode.getHandleBy());
+                                applyNode.set(processNode.getId());
+                            }
                         }
+                        basicInfoVo.setNodeStatus(processNode.getNodeStatus());
                     });
                     // 将处理记录按时间和处理人名称排序
                     processNodeVo.getHandleInfos().sort(Comparator.comparing(UserInfoVo::getHandleTime, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(UserInfoVo::getNickname));

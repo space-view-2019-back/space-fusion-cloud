@@ -10,6 +10,7 @@ import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
 import com.ht.cloud.enums.*;
 import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
+import com.ht.cloud.model.dto.ding.DingCardMessageDTO;
 import com.ht.cloud.model.dto.ding.DingPullCardUserDTO;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
@@ -72,8 +73,6 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
     @Autowired
     private RProcessNodeMapper processNodeMapper;
 
-    @Autowired
-    private IDCustomDictService customDictService;
 
     @Autowired
     private DingDingUtil dingDingUtil;
@@ -212,7 +211,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             // TODO: 给下一批处理人发送通知卡片
             if(handleSeqAtomic.get() > 0){
                 List<Long> userIdList = processNodeList.stream().filter(item -> item.getSequence().equals(handleSeqAtomic.get())).map(RProcessNode::getHandleBy).toList();
-                sendCardMessage(process, userIdList);
+                sendCardMessage(process, userIdList,Boolean.FALSE);
             }
         }
     }
@@ -230,6 +229,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                     .collect(Collectors.toSet());
             if (CollectionUtil.isEmpty(seqSet)) {
                 // 无后续节点，流程结束
+                process.setProcessStatus(ProcessStatusEnum.COMPLETED);
                 updateBProcessSendCard(process, processNode, loginId);
                 handleSeqAtomic.set(-1);
                 return;
@@ -301,21 +301,20 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         return StrUtil.EMPTY;
     }
 
-    @Override
-    public void sendCardMessage(BProcess process, List<Long> userIdList) {
+    public void sendCardMessage(BProcess process, List<Long> userIdList,boolean updateCard) {
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            sendCardMessageIng(process, userIdList);
+            sendCardMessageIng(process, userIdList,updateCard);
         });
     }
 
     @Override
     public void sendCardMessage(BProcess process, Long userId) {
-        sendCardMessage(process, Collections.singletonList(userId));
+        sendCardMessage(process, Collections.singletonList(userId),Boolean.TRUE);
     }
 
     @Override
     public void sendCardMessage(Long processId, Long userId) {
-        sendCardMessage(processService.getById(processId), Collections.singletonList(userId));
+        sendCardMessage(processService.getById(processId), Collections.singletonList(userId),Boolean.FALSE);
     }
 
     /**
@@ -360,18 +359,18 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
      * @param process  流程
      * @param userIdList 接收用户ID列表
      */
-    private void sendCardMessageIng(BProcess process, List<Long> userIdList) {
+    private void sendCardMessageIng(BProcess process, List<Long> userIdList,boolean updateCard) {
         if (ObjectUtil.isNull(process)) {
             throw  new InvalidParamException("流程不存在");
         }
         Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-        List<DingPullCardUserDTO> receiverUserIdList = userIdList.stream().map(item -> new DingPullCardUserDTO(basicInfoVoMap.get(item).getDingId())).toList();
+        List<String> receiverUserIdList = userIdList.stream().map(item -> basicInfoVoMap.get(item).getDingId()).toList();
         BProcessTemplate processTemplate = processTemplateService.getById(process.getTemplateId());
-        Map<String, Object> cardParamsMap = generateCardParamMap(basicInfoVoMap, process, processTemplate);
-        String callUrl = spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_WEB_APPLY_CALL_DOMAIN).getInfo();
-        receiverUserIdList.forEach(pullCardUserDTO -> {
-            DingDingUtil.dingUtil.sendPullCardMessage(cardParamsMap, pullCardUserDTO, callUrl, processTemplate.getCardId());
-        });
+        DingCardMessageDTO dingCardMessageDTO = generateCardParamMap(basicInfoVoMap, process, processTemplate);
+        DingDingUtil.dingUtil.sendCardMessage(dingCardMessageDTO.getCardParamsMap(),dingCardMessageDTO.getCardJsonParamsMap(), receiverUserIdList, processTemplate.getCardId());
+        if (updateCard) {
+            DingDingUtil.dingUtil.updateCardMessage(process.getId().toString(), dingCardMessageDTO.getCardParamsMap());
+        }
     }
 
     /**
@@ -381,9 +380,10 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
      * @param processTemplate 流程模板
      * @return 卡片参数映射
      */
-    private Map<String, Object> generateCardParamMap(Map<Long, UserBasicInfoVo> basicInfoVoMap, BProcess process, BProcessTemplate processTemplate) {
+    private DingCardMessageDTO generateCardParamMap(Map<Long, UserBasicInfoVo> basicInfoVoMap, BProcess process, BProcessTemplate processTemplate) {
+        DingCardMessageDTO dingCardMessageDTO = new DingCardMessageDTO();
         /* 通用参数 */
-        Map<String, Object> cardParamsMap = new HashMap<>();
+        Map<String, String> cardParamsMap = dingCardMessageDTO.getCardParamsMap();
         cardParamsMap.put("outId", process.getId().toString());
         cardParamsMap.put("system", processTemplate.getSystemName());
         cardParamsMap.put("notifyType", processTemplate.getName());
@@ -403,8 +403,8 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", "发起人", basicInfoVoMap.get(process.getCreateBy()).getNickname()));
         customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_clock", "发起时间", LocalDateTimeUtil.formatNormal(process.getCreateAt())));
 
-        cardParamsMap.put("dataList", customCardDataDTOS);
-        return cardParamsMap;
+        dingCardMessageDTO.getCardJsonParamsMap().put("dataList", customCardDataDTOS);
+        return dingCardMessageDTO;
     }
 
 }
