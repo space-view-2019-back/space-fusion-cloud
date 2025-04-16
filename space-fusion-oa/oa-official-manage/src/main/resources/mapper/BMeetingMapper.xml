@@ -132,7 +132,7 @@
                 INNER JOIN b_process t2 ON t2.ref_id = t1.id
                 INNER JOIN r_process_node t3 ON t3.process_id = t2.id
         WHERE
-            t3.sequence = 6
+            t3.sequence = 5
           AND t3.node_status = 2
           AND t1.status = 20
           AND t1.end_time <![CDATA[ < ]]> CURRENT_TIMESTAMP - INTERVAL '30 minutes'
