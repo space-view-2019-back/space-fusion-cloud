@@ -126,7 +126,7 @@
     <!-- 查询超过三十分钟扔未处理的会议结束节点 -->
     <select id="findMeetingEndNoConfirmNodeList" resultType="com.ht.cloud.model.entity.RProcessNode">
         SELECT
-            t3.*
+            DISTINCT ON (t3.process_id) t3.*
         FROM
             b_meeting t1
                 INNER JOIN b_process t2 ON t2.ref_id = t1.id
