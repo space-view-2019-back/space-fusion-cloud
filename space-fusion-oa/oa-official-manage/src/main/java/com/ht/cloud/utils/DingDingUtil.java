@@ -318,7 +318,8 @@ public class DingDingUtil {
                             reamTimeList.stream().map(item -> new PatchEventRequest.PatchEventRequestReminders()
                                     .setMethod("dingtalk")
                                     .setMinutes(item)).toList());
-            PatchEventResponse patchEventResponse = client.patchEventWithOptions(eventId, hostDingUnionId, "primary", createEventRequest, createEventHeaders, new com.aliyun.teautil.models.RuntimeOptions());
+
+            PatchEventResponse patchEventResponse = client.patchEventWithOptions(hostDingUnionId,"primary", eventId,  createEventRequest, createEventHeaders, new com.aliyun.teautil.models.RuntimeOptions());
             return patchEventResponse.getBody().getId();
         } catch (Exception e) {
             log.error("日程添加失败 {}", theme);
