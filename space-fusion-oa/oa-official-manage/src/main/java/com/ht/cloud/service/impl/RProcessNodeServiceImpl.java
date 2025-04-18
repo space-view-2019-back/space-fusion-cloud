@@ -397,9 +397,11 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 )
         );
         List<CustomCardDataDTO> customCardDataDTOS = JacksonUtil.jsonToList(processTemplate.getCardData(), CustomCardDataDTO.class);
-        customCardDataDTOS.addFirst(CustomCardDataDTO.makeDTO("icon_file", "主题", process.getSubject()));
         Map<String, CustomCardDataDTO> customCardDataMaps = customCardDataDTOS.stream().collect(Collectors.toMap(CustomCardDataDTO::getValue, Function.identity()));
+        customCardDataDTOS.forEach(item->item.setValue(StrUtil.EMPTY));
+        customCardDataDTOS.addFirst(CustomCardDataDTO.makeDTO("icon_file", "主题", process.getSubject()));
         ((DingCardEntity) Objects.requireNonNull(JacksonUtil.parseObject(process.getRefInfo(), processTemplate.getType().getTClass()))).putCardParams(customCardDataMaps);
+        customCardDataDTOS.removeIf(item-> StrUtil.isBlank(item.getValue()));
         /* 尾部 */
         customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", "发起人", basicInfoVoMap.get(process.getCreateBy()).getNickname()));
         customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_clock", "发起时间", LocalDateTimeUtil.formatNormal(process.getCreateAt())));
