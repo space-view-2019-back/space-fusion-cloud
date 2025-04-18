@@ -135,7 +135,14 @@
             t3.sequence = 5
           AND t3.node_status = 2
           AND t1.status = 20
+          AND t2.process_status = 2
           AND t1.end_time <![CDATA[ < ]]> CURRENT_TIMESTAMP - INTERVAL '30 minutes'
           AND t1.end_time <![CDATA[ > ]]> CURRENT_TIMESTAMP - INTERVAL '3 hours'
+          AND NOT EXISTS (
+                SELECT 1 FROM r_process_node t4
+                WHERE t4.process_id = t3.process_id
+                  AND t4.sequence = t3.sequence
+                  AND t4.handle_at IS NOT NULL
+            )
     </select>
 </mapper>
