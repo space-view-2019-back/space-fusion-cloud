@@ -304,6 +304,7 @@ public class DingDingUtil {
 
             // 创建会议
             com.aliyun.dingtalkcalendar_1_0.models.PatchEventRequest createEventRequest = new com.aliyun.dingtalkcalendar_1_0.models.PatchEventRequest()
+                    .setId(eventId)
                     .setSummary(theme)
                     .setDescription(description)
                     .setStart(start)

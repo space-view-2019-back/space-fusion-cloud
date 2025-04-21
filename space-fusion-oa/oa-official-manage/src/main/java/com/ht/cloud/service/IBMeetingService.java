@@ -6,6 +6,7 @@ import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingJoinUserConflictDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingRoomUseDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
@@ -15,6 +16,7 @@ import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.vo.meeting.MeetingExportToSendVo;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
+import com.ht.cloud.model.vo.meeting.MeetingRoomUseInfoVo;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 
@@ -37,13 +39,13 @@ public interface IBMeetingService extends IService<BMeeting> {
 
     CommonResponse<?> startMeetingProcess(StartMeetingProcessDTO startMeetingProcessDTO, Long loginId);
 
-    CommonResponse<?> cancelMeeting(Long id, Long loginId);
+    CommonResponse<?> cancelMeeting(Long id, Long loginId, boolean isNeedCancelMeeting);
 
     /**
      * 流程撤销，然后撤销会议
      * @param process 流程
      */
-    void cancelMeetingFromProcess(BProcess process);
+    void cancelMeetingFromProcess(BProcess process, boolean isNeedCancelMeetingData);
 
     /**
      * 定时任务提醒快开始的会议
@@ -76,4 +78,6 @@ public interface IBMeetingService extends IService<BMeeting> {
      * @return
      */
     CommonResponse<?> joinUserConflict(QueryMeetingJoinUserConflictDTO queryDto);
+
+    List<MeetingRoomUseInfoVo> listMeetingRoomUseInfo(QueryMeetingRoomUseDTO queryDto);
 }

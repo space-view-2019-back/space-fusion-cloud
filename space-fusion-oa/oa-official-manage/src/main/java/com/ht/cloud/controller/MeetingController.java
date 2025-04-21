@@ -19,6 +19,7 @@ import com.ht.cloud.model.dto.meeting.QueryAppointDateMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingJoinUserConflictDTO;
+import com.ht.cloud.model.dto.meeting.QueryMeetingRoomUseDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
@@ -31,6 +32,7 @@ import com.ht.cloud.model.entity.RMeetingRoomDevice;
 import com.ht.cloud.model.vo.meeting.MeetingDetailVo;
 import com.ht.cloud.model.vo.meeting.MeetingExportToSendVo;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
+import com.ht.cloud.model.vo.meeting.MeetingRoomUseInfoVo;
 import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
 import com.ht.cloud.model.vo.meeting.MeetingVo;
 import com.ht.cloud.service.*;
@@ -229,8 +231,10 @@ public class MeetingController {
 
         // 获取当前登录用户ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
+        // 需要撤销会议数据
+        boolean isNeedCancelMeeting = true;
         // 添加会议
-        return meetingService.cancelMeeting(id, loginId);
+        return meetingService.cancelMeeting(id, loginId, isNeedCancelMeeting);
     }
 
     /**
@@ -384,5 +388,19 @@ public class MeetingController {
     @PostMapping("/joinUserConflict")
     public CommonResponse<?> joinUserConflict(@RequestBody @Valid QueryMeetingJoinUserConflictDTO queryDto) {
         return meetingService.joinUserConflict(queryDto);
+    }
+
+    /**
+     * 查询会议室在这个时间段内是否被占用，返回具体数据
+     */
+    @SatPermission(apiDesc = "查询会议室在这个时间段内是否被占用，返回具体数据", satellite = false)
+    @PostMapping("/queryMeetingRoomUse")
+    public CommonResponse<List<MeetingRoomUseInfoVo>> queryMeetingRoomUse(@RequestBody @Valid QueryMeetingRoomUseDTO queryDto) {
+        CommonResponse<?> checkParams = queryDto.checkParams();
+        if (!checkParams.isStatus()) {
+            return CommonResponse.error(checkParams.getMsg());
+        }
+        List<MeetingRoomUseInfoVo> meetingRoomUseInfoVos = meetingService.listMeetingRoomUseInfo(queryDto);
+        return CommonResponse.success(meetingRoomUseInfoVos);
     }
 }

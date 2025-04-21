@@ -159,8 +159,6 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             lambdaUpdateChainWrapper.set(BMeeting::getStatus,isComplete ? MeetingStatusEnum.PROCESS_COMPLETED:MeetingStatusEnum.REJECT) ;
             if(isComplete){
                 MeetingRefInfoDTO meetingRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
-                // 发送卡片消息
-                meetingService.sendCardMsg(process, meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
                 // 添加日历提醒
                 List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
                 if(CollectionUtil.isNotEmpty(warnWayList)){
@@ -172,6 +170,8 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                         throw new InvalidParamException("会议："+ meetingRefInfoDTO.getSubject() + "添加日历失败！");
                     }
                 }
+                // 发送卡片消息
+                meetingService.sendCardMsg(process, meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
             }
             lambdaUpdateChainWrapper.eq(BMeeting::getId,process.getRefId()).update();
         }

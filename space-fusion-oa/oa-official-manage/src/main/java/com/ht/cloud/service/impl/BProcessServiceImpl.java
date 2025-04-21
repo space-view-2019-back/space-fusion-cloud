@@ -1,9 +1,13 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.MeetingStatusEnum;
+import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
+import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.BProcess;
@@ -17,6 +21,7 @@ import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.utils.DingDingUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,9 +30,12 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -57,6 +65,8 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
 
     @Autowired
     private IBMeetingService meetingService;
+    @Autowired
+    private DingDingUtil dingDingUtil;
 
     /**
      * @param queryDto
@@ -124,7 +134,7 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
 
     @Override
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
-    public void cancel(Long dataId) {
+    public void cancel(Long dataId, boolean isNeedCancelMeetingData) {
         boolean update = this.lambdaUpdate()
                 .eq(BProcess::getId, dataId)
                 // .eq(BProcess::getCreateBy, SpaceFusionStpUtil.getLoginId())
@@ -145,7 +155,7 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
         DingDingUtil.dingUtil.updateCardMessage(process.getId().toString(),cardParamsMap);
         if(TemplateTypeEnum.MEETING.equals(process.getType())){
             // 取消会议状态
-            meetingService.cancelMeetingFromProcess(process);
+            meetingService.cancelMeetingFromProcess(process, isNeedCancelMeetingData);
             // 如果是会议则发送会议钉钉通知
         }
     }
@@ -153,5 +163,46 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
     @Override
     public BProcess getDetail(Long dataId, Long refId) {
         return bProcessMapper.getDetail(dataId, refId);
+    }
+
+    /**
+     * 修改流程信息
+     */
+    public void updateProcessInfo(Long processId, MeetingRefInfoDTO meetingRefInfoDTO, boolean isNeedUpdateCalendar) {
+        BProcess process = this.lambdaQuery().eq(BProcess::getId, processId).one();
+        if (Objects.isNull(process)) {
+            throw new InvalidParamException("流程不存在");
+        }
+        process.setRefInfo(JacksonUtil.toJsonString(meetingRefInfoDTO));
+        // 仅更新对应数据
+        boolean update = this.lambdaUpdate().eq(BProcess::getId, process.getId())
+                .set(BProcess::getRefInfo, process.getRefInfo())
+                .set(BProcess::getSubject, meetingRefInfoDTO.getSubject())
+                .notIn(BProcess::getProcessStatus, Arrays.asList(ProcessStatusEnum.REVOKED, ProcessStatusEnum.REJECTED))
+                .update();
+        if(!update){
+            throw new InvalidParamException("更新流程信息失败！");
+        }
+        // 是否需要更新日历
+        if(isNeedUpdateCalendar) {
+            if(MeetingStatusEnum.PROCESS_COMPLETED.equals(meetingRefInfoDTO.getStatus())){
+                List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
+                if (CollectionUtil.isNotEmpty(warnWayList)) {
+                    List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> Objects.requireNonNull(MeetingWarnWayEnum.getEnum(warnWay)).getValue().intValue()).collect(Collectors.toList());
+                    String updateCalendarsEvents = dingDingUtil.updateCalendarsEvents(meetingRefInfoDTO.getWarnDingCalendarId()
+                            , meetingRefInfoDTO.getCreateUserDingUnionId()
+                            , meetingRefInfoDTO.getWarnUserDingUnionIdList()
+                            , meetingWarnTimeList
+                            , meetingRefInfoDTO.getStartTime()
+                            , meetingRefInfoDTO.getEndTime()
+                            , meetingRefInfoDTO.getSubject()
+                            , meetingRefInfoDTO.getTopic() + " " + meetingRefInfoDTO.getRemark()
+                            , meetingRefInfoDTO.getMeetingRoomName() + "（" + meetingRefInfoDTO.getMeetingRoomLocation() + "）");
+                    if (Objects.isNull(updateCalendarsEvents)) {
+                        throw new InvalidParamException("更新钉钉会议日程失败！");
+                    }
+                }
+            }
+        }
     }
 }

@@ -125,7 +125,9 @@ public class ProcessController {
     @SatPermission(apiDesc = "流程取消", satellite = false)
     @PostMapping("/cancel")
     public CommonResponse<?> cancel(@RequestParam Long dataId) {
-        processService.cancel(dataId);
+        // 需要撤销会议数据
+        boolean isNeedCancelMeetingData = true;
+        processService.cancel(dataId, isNeedCancelMeetingData);
         return CommonResponse.success();
     }
 
