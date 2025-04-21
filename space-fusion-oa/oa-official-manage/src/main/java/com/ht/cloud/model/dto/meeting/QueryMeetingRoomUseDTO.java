@@ -41,6 +41,10 @@ public class QueryMeetingRoomUseDTO{
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime endTime;
 
+    /**
+     * 会议id，编辑的时候传，用于排除自己
+     */
+    private Long meetingId;
 
 
 

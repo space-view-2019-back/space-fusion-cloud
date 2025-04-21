@@ -1308,11 +1308,23 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     @Override
     public List<MeetingRoomUseInfoVo> listMeetingRoomUseInfo(QueryMeetingRoomUseDTO queryDto) {
-        List<BMeeting> meetingList = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, queryDto.getMeetingRoomId())
-                .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
-                .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT.getStatus())
-                .lt(BMeeting::getStartTime, queryDto.getEndTime())
-                .gt(BMeeting::getEndTime, queryDto.getStartTime()).list();
+
+        List<BMeeting> meetingList = null;
+        if(Objects.isNull(queryDto.getMeetingId())){
+            meetingList = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, queryDto.getMeetingRoomId())
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT.getStatus())
+                    .lt(BMeeting::getStartTime, queryDto.getEndTime())
+                    .gt(BMeeting::getEndTime, queryDto.getStartTime()).list();
+        } else {
+            meetingList = this.lambdaQuery().eq(BMeeting::getMeetingRoomId, queryDto.getMeetingRoomId())
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.CANCEL.getStatus())
+                    .ne(BMeeting::getStatus, MeetingStatusEnum.REJECT.getStatus())
+                    .lt(BMeeting::getStartTime, queryDto.getEndTime())
+                    .gt(BMeeting::getEndTime, queryDto.getStartTime())
+                    .ne(BMeeting::getId, queryDto.getMeetingId())    // 更新的时候去掉自己
+                    .list();
+        }
         if (CollectionUtil.isNotEmpty(meetingList)) {
             List<MeetingRoomUseInfoVo> meetingRoomUseInfoVoList = meetingList.stream().map(meeting -> {
                 return new MeetingRoomUseInfoVo(
