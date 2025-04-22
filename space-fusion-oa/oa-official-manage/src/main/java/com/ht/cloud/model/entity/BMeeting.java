@@ -211,8 +211,19 @@ public class BMeeting extends DingCardEntity implements Serializable {
      */
     private Long processId;
 
+    /**
+     * 外部主持人姓名
+     */
+    private String externalHostUserName;
 
-    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingUnionDebugTypeEnum unionDebugType, Boolean whetherSuperiorLeadersVisit, String meetingJoinUserIds, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType, String unionDebugInfo, String collaboratorUserIds, String receptionInfo) {
+
+    /**
+     * 外部参会人姓名json数组
+     */
+    private String externalMeetingJoinUserNames;
+
+
+    public BMeeting(String subject, String topic, Long meetingRoomId, String applyCopyUserIds, String warnWays, MeetingNotifyWayEnum notifyWay, Boolean whetherVideo, Boolean whetherInSecret, LocalDateTime startTime, LocalDateTime endTime, String remark, MeetingStatusEnum status, Long hostUserId, MeetingUnionDebugTypeEnum unionDebugType, Boolean whetherSuperiorLeadersVisit, String meetingJoinUserIds, Boolean whetherReportApply, Boolean whetherDoubleStream, Long chargeDeptId, LocalDateTime unionDebugTime, MeetingVideoDoubleStreamTypeEnum doubleStreamType, String unionDebugInfo, String collaboratorUserIds, String receptionInfo, String externalHostUserName, String externalMeetingJoinUserNames) {
         this.subject = subject;
         this.topic = topic;
         this.meetingRoomId = meetingRoomId;
@@ -237,6 +248,8 @@ public class BMeeting extends DingCardEntity implements Serializable {
         this.unionDebugInfo = unionDebugInfo;
         this.collaboratorUserIds = collaboratorUserIds;
         this.receptionInfo = receptionInfo;
+        this.externalHostUserName = externalHostUserName;
+        this.externalMeetingJoinUserNames = externalMeetingJoinUserNames;
     }
 
     @Override

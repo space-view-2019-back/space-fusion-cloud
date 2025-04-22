@@ -68,6 +68,11 @@ public class QueryMeetingDTO extends Page<MeetingRoomVo> {
      */
     private List<Long> meetingJoinUserIdsList;
 
+    /**
+     * 是否内网视频会议
+     */
+    private Boolean whetherVideo;
+
 
 
     public CommonResponse<?> checkParams() {

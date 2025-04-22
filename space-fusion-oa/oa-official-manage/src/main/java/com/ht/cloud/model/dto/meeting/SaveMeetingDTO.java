@@ -191,6 +191,16 @@ public class SaveMeetingDTO {
     private List<Long> collaboratorUserIdList;
 
     /**
+     * 外部主持人姓名
+     */
+    private String externalHostUserName;
+
+    /**
+     * 外部参会人名称List
+     */
+    private List<String> externalMeetingJoinUserNameList;
+
+    /**
      * 会议流程信息
      */
     private SaveMeetingProcessDTO processDTO;
@@ -244,7 +254,15 @@ public class SaveMeetingDTO {
             collaboratorUserIds = JacksonUtil.toJsonString(new ArrayList<>());
         }
 
-        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, meetingJoinUserIds, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType, unionDebugInfo, collaboratorUserIds, receptionInfo);
+        String externalMeetingJoinUserNames = null;
+        if(CollectionUtil.isNotEmpty(externalMeetingJoinUserNameList)){
+            // 转换成json
+            externalMeetingJoinUserNames = JacksonUtil.toJsonString(externalMeetingJoinUserNameList);
+        } else {
+            externalMeetingJoinUserNames = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
+        return new BMeeting(subject, topic, meetingRoomId, applyCopyUserIds, warnWays, notifyWay, whetherVideo, whetherInSecret, startTime, endTime, remark, status, hostUserId, unionDebugType, whetherSuperiorLeadersVisit, meetingJoinUserIds, whetherReportApply, whetherDoubleStream, chargeDeptId, unionDebugTime, doubleStreamType, unionDebugInfo, collaboratorUserIds, receptionInfo, externalHostUserName,externalMeetingJoinUserNames);
     }
 
     // 校验参数

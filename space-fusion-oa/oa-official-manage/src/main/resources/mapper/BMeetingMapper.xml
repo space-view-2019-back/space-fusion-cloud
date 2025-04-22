@@ -61,6 +61,9 @@
                 </foreach>
                 )
             </if>
+            <if test="whetherVideo != null">
+                AND t1.whether_video = #{whetherVideo}
+            </if>
         </where>
         ORDER BY t1.start_time ASC
     </select>

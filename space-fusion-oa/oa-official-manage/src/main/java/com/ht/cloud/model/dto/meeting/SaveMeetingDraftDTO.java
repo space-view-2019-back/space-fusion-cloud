@@ -51,6 +51,11 @@ public class SaveMeetingDraftDTO extends BMeeting {
      */
     private UnionDebugMeetingRecordDTO unionDebugMeetingRecordDTO;
 
+    /**
+     * 外部参会人名称List
+     */
+    private List<String> externalMeetingJoinUserNameList;
+
     public void transEty() {
         if(CollectionUtil.isNotEmpty(warnWayList)){
             setWarnWays(JacksonUtil.toJsonString(warnWayList.stream()
@@ -93,11 +98,21 @@ public class SaveMeetingDraftDTO extends BMeeting {
             meetingJoinUserIds = JacksonUtil.toJsonString(new ArrayList<>());
         }
 
+        String externalMeetingJoinUserNames = null;
+        if(CollectionUtil.isNotEmpty(externalMeetingJoinUserNameList)){
+            // 转换成json
+            externalMeetingJoinUserNames = JacksonUtil.toJsonString(externalMeetingJoinUserNameList);
+        } else {
+            externalMeetingJoinUserNames = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
         setApplyCopyUserIds(applyCopyUserIds);
 
         setCollaboratorUserIds(collaboratorUserIds);
 
         setMeetingJoinUserIds(meetingJoinUserIds);
+
+        setExternalMeetingJoinUserNames(externalMeetingJoinUserNames);
 
     }
 }
