@@ -30,6 +30,8 @@ import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.model.vo.meeting.MeetingConflictVo;
 import com.ht.cloud.model.vo.meeting.MeetingExportToSendVo;
+import com.ht.cloud.model.vo.meeting.MeetingJoinUserConflictDetailVo;
+import com.ht.cloud.model.vo.meeting.MeetingJoinUserConflictVo;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.ht.cloud.model.vo.meeting.MeetingRoomUseInfoVo;
 import com.ht.cloud.service.IBMeetingRoomService;
@@ -1280,28 +1282,36 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         return meetingExportToSendVoList;
     }
 
-    public CommonResponse<?> joinUserConflict(QueryMeetingJoinUserConflictDTO queryDto){
+    public CommonResponse<List<MeetingJoinUserConflictVo>> joinUserConflict(QueryMeetingJoinUserConflictDTO queryDto){
         CommonResponse<?> checkParams = queryDto.checkParams();
         if(!checkParams.isStatus()){
-            return checkParams;
+            return CommonResponse.validateError(checkParams.getMsg());
         }
         List<MeetingConflictVo> meetingConflictVoList = meetingMapper.joinUserConflict(queryDto);
         if(CollectionUtil.isNotEmpty(meetingConflictVoList)){
             // 查询用户Map映射
             Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-            // 根据不同的参会人id分组，转换成文字参会人1参加的[xxx会议]、[xxx会议]，参会人2参加的[xxx会议]、[xxx会议]与本次会议时间有冲突，请注意！
+            // 根据不同的参会人id分组，转换成MeetingJoinUserConflictVo List
             Map<Long, List<MeetingConflictVo>> meetingConflictVoMap = meetingConflictVoList.stream().collect(Collectors.groupingBy(MeetingConflictVo::getMeetingJoinUserId));
-            StringBuilder messageBuilder = new StringBuilder();
-            meetingConflictVoMap.forEach((meetingJoinUserId, meetingConflictVoList1) -> {
-                String meetingTitles = meetingConflictVoList1.stream().map(meetingConflictVo -> "[" + meetingConflictVo.getSubject() + "]").collect(Collectors.joining("、 "));
-                UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(meetingJoinUserId);
-                String message = userBasicInfoVo.getNickname() + "参加的会议："+ meetingTitles +"与本次会议时间有冲突，请注意！";
-                if(StrUtil.isNotBlank(messageBuilder.toString())){
-                    messageBuilder.append("\r\n");
+            List<MeetingJoinUserConflictVo> meetingJoinUserConflictVoList = new ArrayList<>();
+            meetingConflictVoMap.forEach((meetingJoinUserId, meetingConflictVoInList) -> {
+                MeetingJoinUserConflictVo meetingJoinUserConflictVo = new MeetingJoinUserConflictVo();
+                meetingJoinUserConflictVo.setMeetingJoinUserId(meetingJoinUserId);
+                meetingJoinUserConflictVo.setMeetingJoinUserName(userBasicInfoVoMap.get(meetingJoinUserId).getNickname());
+                List<MeetingJoinUserConflictDetailVo> meetingJoinUserConflictDetailVoList = new ArrayList<>();
+                if(CollectionUtil.isNotEmpty(meetingConflictVoInList)) {
+                    meetingConflictVoInList.forEach(meetingConflictVo -> {
+                        MeetingJoinUserConflictDetailVo meetingJoinUserConflictDetailVo = new MeetingJoinUserConflictDetailVo();
+                        meetingJoinUserConflictDetailVo.setSubject(meetingConflictVo.getSubject());
+                        meetingJoinUserConflictDetailVo.setStartTime(meetingConflictVo.getStartTime());
+                        meetingJoinUserConflictDetailVo.setEndTime(meetingConflictVo.getEndTime());
+                        meetingJoinUserConflictDetailVoList.add(meetingJoinUserConflictDetailVo);
+                    });
+                    meetingJoinUserConflictVo.setMeetingJoinUserConflictDetailVoList(meetingJoinUserConflictDetailVoList);
                 }
-                messageBuilder.append(message);
+                meetingJoinUserConflictVoList.add(meetingJoinUserConflictVo);
             });
-            return CommonResponse.validateError(messageBuilder.toString());
+            return CommonResponse.success(meetingJoinUserConflictVoList);
         }
         return CommonResponse.success();
     }

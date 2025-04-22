@@ -15,6 +15,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.vo.meeting.MeetingExportToSendVo;
+import com.ht.cloud.model.vo.meeting.MeetingJoinUserConflictVo;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.ht.cloud.model.vo.meeting.MeetingRoomUseInfoVo;
 import com.sf.core.model.bo.CommonResponse;
@@ -77,7 +78,7 @@ public interface IBMeetingService extends IService<BMeeting> {
      * @param queryDto
      * @return
      */
-    CommonResponse<?> joinUserConflict(QueryMeetingJoinUserConflictDTO queryDto);
+    CommonResponse<List<MeetingJoinUserConflictVo>> joinUserConflict(QueryMeetingJoinUserConflictDTO queryDto);
 
     List<MeetingRoomUseInfoVo> listMeetingRoomUseInfo(QueryMeetingRoomUseDTO queryDto);
 }

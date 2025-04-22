@@ -31,6 +31,7 @@ import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.model.entity.RMeetingRoomDevice;
 import com.ht.cloud.model.vo.meeting.MeetingDetailVo;
 import com.ht.cloud.model.vo.meeting.MeetingExportToSendVo;
+import com.ht.cloud.model.vo.meeting.MeetingJoinUserConflictVo;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.ht.cloud.model.vo.meeting.MeetingRoomUseInfoVo;
 import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
@@ -386,7 +387,7 @@ public class MeetingController {
      */
     @SatPermission(apiDesc = "参会人同时间参会冲突检测", satellite = false)
     @PostMapping("/joinUserConflict")
-    public CommonResponse<?> joinUserConflict(@RequestBody @Valid QueryMeetingJoinUserConflictDTO queryDto) {
+    public CommonResponse<List<MeetingJoinUserConflictVo>> joinUserConflict(@RequestBody @Valid QueryMeetingJoinUserConflictDTO queryDto) {
         return meetingService.joinUserConflict(queryDto);
     }
 
