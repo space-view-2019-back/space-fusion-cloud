@@ -12,6 +12,7 @@ import com.ht.cloud.enums.*;
 import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
 import com.ht.cloud.model.dto.ding.DingCardMessageDTO;
 import com.ht.cloud.model.dto.ding.DingPullCardUserDTO;
+import com.ht.cloud.model.dto.meeting.MeetingCalendarUserInfoDTO;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.entity.BMeeting;
@@ -162,8 +163,10 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 // 添加日历提醒
                 List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
                 if(CollectionUtil.isNotEmpty(warnWayList)){
+                    Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
                     List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> Objects.requireNonNull(MeetingWarnWayEnum.getEnum(warnWay)).getValue().intValue()).collect(Collectors.toList());
-                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingRefInfoDTO.getCreateUserDingUnionId(), meetingRefInfoDTO.getWarnUserDingUnionIdList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getTopic() + " " + meetingRefInfoDTO.getRemark(), meetingRefInfoDTO.getMeetingRoomName() + "（" +meetingRefInfoDTO.getMeetingRoomLocation() + "）");
+                    MeetingCalendarUserInfoDTO meetingCalendarUserInfoDTO = meetingService.makeMeetingCalendarUserInfoDTO(meetingRefInfoDTO, basicInfoVoMap);
+                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingCalendarUserInfoDTO.getCreateUserIdDingUnionId(), meetingCalendarUserInfoDTO.getMeetingJoinUserIdUnionList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getTopic() + " " + meetingRefInfoDTO.getRemark(), meetingRefInfoDTO.getMeetingRoomName() + "（" +meetingRefInfoDTO.getMeetingRoomLocation() + "）");
                     if(StrUtil.isNotBlank(addCalendarsEventsId)){
                         lambdaUpdateChainWrapper.set(BMeeting::getWarnDingCalendarId,addCalendarsEventsId);
                     } else {

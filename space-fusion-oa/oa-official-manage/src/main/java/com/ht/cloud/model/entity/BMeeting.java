@@ -168,6 +168,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
     /**
      * 是否双流
      */
+    @Deprecated
     private Boolean whetherDoubleStream;
 
     /**
@@ -178,6 +179,7 @@ public class BMeeting extends DingCardEntity implements Serializable {
     /**
      * 联调时间
      */
+    @Deprecated
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime unionDebugTime;
 

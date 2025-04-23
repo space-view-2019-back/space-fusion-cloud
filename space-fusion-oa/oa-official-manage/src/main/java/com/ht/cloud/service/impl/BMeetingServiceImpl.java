@@ -13,6 +13,7 @@ import com.ht.cloud.enums.MeetingStatusShowEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
+import com.ht.cloud.model.dto.meeting.MeetingCalendarUserInfoDTO;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
@@ -459,7 +460,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         makeReceiveCardUserIdDingId(bMeeting, meetingProcessRefInfoDTO, userBasicInfoVoMap);
 
         // 提醒
-        makeWarnUserIdDingUnionId(bMeeting, meetingProcessRefInfoDTO, userBasicInfoVoMap);
+//        makeWarnUserIdDingUnionId(bMeeting, meetingProcessRefInfoDTO, userBasicInfoVoMap);
         meetingProcessRefInfoDTO.setMeetingRoomLocation(bMeetingRoom.getLocation());
         meetingProcessRefInfoDTO.setMeetingRoomName(bMeetingRoom.getName());
         return meetingProcessRefInfoDTO;
@@ -664,11 +665,15 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     }
 
     private void cancelCalendar(BMeeting bMeeting, MeetingRefInfoDTO meetingProcessRefInfoDTO) {
+        Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        String createUserIdDingUnionId = makeUserIdToDingUnionId(meetingProcessRefInfoDTO.getCreateUserId(), basicInfoVoMap);
+        if(StrUtil.isBlank(createUserIdDingUnionId)){
+            throw new InvalidParamException("会议："+ meetingProcessRefInfoDTO.getSubject() + "创建人钉钉唯一ID异常，请查询是否还在企业中！");
+        }
         // 取消日历提醒
-        String createUserDingUnionId = meetingProcessRefInfoDTO.getCreateUserDingUnionId();
         String warnDingCalendarId = bMeeting.getWarnDingCalendarId();
         if(StrUtil.isNotBlank(warnDingCalendarId)){
-            boolean cancelledCalendarsEvents = dingDingUtil.cancelCalendarsEvents(createUserDingUnionId, warnDingCalendarId);
+            boolean cancelledCalendarsEvents = dingDingUtil.cancelCalendarsEvents(createUserIdDingUnionId, warnDingCalendarId);
             if(!cancelledCalendarsEvents){
                 throw new InvalidParamException("取消会议日历提醒失败！");
             }
@@ -788,7 +793,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             } else {
                 // 仅修改流程内的内容
                 MeetingRefInfoDTO meetingProcessRefInfoDTO = makeCardMsgData(bMeeting, bMeetingRoom, userBasicInfoVoMap);
-                processService.updateProcessInfo(bMeeting.getProcessId(), meetingProcessRefInfoDTO, isNeedUpdateCalendar);
+                processService.updateProcessInfo(bMeeting.getProcessId(), meetingProcessRefInfoDTO, isNeedUpdateCalendar, userBasicInfoVoMap);
             }
         }
 
@@ -989,6 +994,57 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         meetingProcessRefInfoDTO.setHostUserDingUnionId(dingUnionHostUserId);
         String createUserDingUnionId = userBasicInfoVoMap.get(bMeeting.getCreateUserId()).getDingUnionId();
         meetingProcessRefInfoDTO.setCreateUserDingUnionId(createUserDingUnionId);
+    }
+
+    /**
+     * 用户id List<Long>转换DingUnionId List
+     */
+    public List<String> makeUserIdToDingUnionId(List<Long> userIdList, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
+        if(CollectionUtil.isEmpty(userIdList)){
+            return new ArrayList<>();
+        }
+        List<String> userIdDingUnionIdList = userIdList.stream().map(id -> {
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(id);
+            if (Objects.nonNull(userBasicInfoVo)) {
+                return userBasicInfoVo.getDingUnionId();
+            }
+            return null;
+        }).filter(Objects::nonNull).collect(Collectors.toList());
+        // 有可能没有，离职了就没有
+        if(CollectionUtil.isEmpty(userIdDingUnionIdList)){
+            return new ArrayList<>();
+        }
+        return userIdDingUnionIdList;
+    }
+
+    /**
+     * 用户id 转换DingUnionId
+     */
+    public String makeUserIdToDingUnionId(Long userId, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
+        UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(userId);
+        if (Objects.nonNull(userBasicInfoVo)) {
+            return userBasicInfoVo.getDingUnionId();
+        }
+        return null;
+    }
+
+    public MeetingCalendarUserInfoDTO makeMeetingCalendarUserInfoDTO(MeetingRefInfoDTO meetingRefInfoDTO, Map<Long, UserBasicInfoVo> basicInfoVoMap) {
+        Long createUserId = meetingRefInfoDTO.getCreateUserId();
+        String createUserIdDingUnionId = makeUserIdToDingUnionId(createUserId, basicInfoVoMap);
+        String meetingJoinUserIds = meetingRefInfoDTO.getMeetingJoinUserIds();
+        List<Long> meetingJoinUserIdList = JacksonUtil.jsonToList(meetingJoinUserIds, Long.class);
+        List<String> meetingJoinUserIdUnionList = makeUserIdToDingUnionId(meetingJoinUserIdList, basicInfoVoMap);
+        if(StrUtil.isBlank(createUserIdDingUnionId)){
+            throw new InvalidParamException("会议："+ meetingRefInfoDTO.getSubject() + "创建人钉钉唯一ID异常，请查询是否还在企业中！");
+        }
+        if(CollectionUtil.isEmpty(meetingJoinUserIdUnionList)){
+            throw new InvalidParamException("会议："+ meetingRefInfoDTO.getSubject() + "参与人列表钉钉唯一ID全部异常，请查询是否还在企业中！");
+        }
+        MeetingCalendarUserInfoDTO meetingCalendarUserInfoDTO = MeetingCalendarUserInfoDTO.builder()
+                .createUserIdDingUnionId(createUserIdDingUnionId)
+                .meetingJoinUserIdUnionList(meetingJoinUserIdUnionList)
+                .build();
+        return meetingCalendarUserInfoDTO;
     }
 
 

@@ -2,6 +2,7 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.MeetingSendCardTypeEnum;
+import com.ht.cloud.model.dto.meeting.MeetingCalendarUserInfoDTO;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
@@ -81,4 +82,10 @@ public interface IBMeetingService extends IService<BMeeting> {
     CommonResponse<List<MeetingJoinUserConflictVo>> joinUserConflict(QueryMeetingJoinUserConflictDTO queryDto);
 
     List<MeetingRoomUseInfoVo> listMeetingRoomUseInfo(QueryMeetingRoomUseDTO queryDto);
+
+    List<String> makeUserIdToDingUnionId(List<Long> userIdList, Map<Long, UserBasicInfoVo> userBasicInfoVoMap);
+
+    String makeUserIdToDingUnionId(Long userId, Map<Long, UserBasicInfoVo> userBasicInfoVoMap);
+
+    MeetingCalendarUserInfoDTO makeMeetingCalendarUserInfoDTO(MeetingRefInfoDTO meetingRefInfoDTO, Map<Long, UserBasicInfoVo> basicInfoVoMap);
 }

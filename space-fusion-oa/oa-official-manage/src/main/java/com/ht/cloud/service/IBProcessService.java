@@ -7,6 +7,7 @@ import com.ht.cloud.model.entity.BProcess;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.vo.ProcessNodeVo;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import jakarta.validation.Valid;
 
 import java.util.List;
@@ -34,5 +35,5 @@ public interface IBProcessService extends IService<BProcess> {
 
     BProcess getDetail(Long dataId, Long refId);
 
-    void updateProcessInfo(Long processId, MeetingRefInfoDTO meetingProcessRefInfoDTO, boolean isNeedUpdateCalendar);
+    void updateProcessInfo(Long processId, MeetingRefInfoDTO meetingProcessRefInfoDTO, boolean isNeedUpdateCalendar, Map<Long, UserBasicInfoVo> userBasicInfoVoMap);
 }

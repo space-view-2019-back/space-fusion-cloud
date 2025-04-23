@@ -16,10 +16,13 @@ public class MeetingRefInfoDTO extends BMeeting {
 
 
     // 日历
+    @Deprecated
     private String hostUserDingUnionId;
 
+    @Deprecated
     private String createUserDingUnionId;
 
+    @Deprecated
     private List<String> warnUserDingUnionIdList;
 
     private String meetingRoomName;
