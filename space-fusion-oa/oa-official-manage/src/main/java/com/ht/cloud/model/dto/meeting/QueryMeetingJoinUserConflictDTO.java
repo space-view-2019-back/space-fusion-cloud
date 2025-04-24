@@ -45,6 +45,11 @@ public class QueryMeetingJoinUserConflictDTO {
     @Size(min = 1, message = "会议参与人idList至少有一个")
     private List<Long> meetingJoinUserIdList;
 
+    /**
+     * 会议id，编辑的时候传，用于排除自己
+     */
+    private Long meetingId;
+
 
     public CommonResponse<?> checkParams() {
         //如果选择了开始或者结束时间，任意一个，则另外一个不能不选

@@ -116,6 +116,9 @@
                      open="(" separator="," close=")">
                 #{userId}
             </foreach>
+            <if test="meetingId != null">
+                AND t1.id != #{meetingId}
+            </if>
         </where>
     </select>
 
