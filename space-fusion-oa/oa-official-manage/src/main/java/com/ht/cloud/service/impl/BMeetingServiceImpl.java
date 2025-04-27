@@ -730,9 +730,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             saveMeetingJoinUser(bMeeting, saveMeetingDTO.getMeetingJoinUserIdsList());
         } else {
             try {
-                boolean success = this.lambdaUpdate().eq(BMeeting::getId, bMeeting.getId())
-                        .notIn(BMeeting::getStatus, Arrays.asList(MeetingStatusEnum.CANCEL, MeetingStatusEnum.REJECT))
-                        .update(bMeeting);
+                boolean success = this.lambdaUpdate().eq(BMeeting::getId, bMeeting.getId()).update(bMeeting);
                 if (!success) {
                     throw new InvalidParamException("会议数据更新失败，请检查会议状态是否已撤销或者审批已拒绝！");
                 }

@@ -181,7 +181,6 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
         boolean update = this.lambdaUpdate().eq(BProcess::getId, process.getId())
                 .set(BProcess::getRefInfo, process.getRefInfo())
                 .set(BProcess::getSubject, meetingRefInfoDTO.getSubject())
-                .notIn(BProcess::getProcessStatus, Arrays.asList(ProcessStatusEnum.REVOKED, ProcessStatusEnum.REJECTED))
                 .update();
         if(!update){
             throw new InvalidParamException("更新流程信息失败！");
