@@ -139,6 +139,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             case REJECTED -> {
                 // 节点被拒绝，终止整个流程并发送通知
                 process.setProcessStatus(ProcessStatusEnum.REJECTED);
+                lastNode.set(processNode);
                 updateBProcessSendCard(process, processNode, loginId);
             }
         }
@@ -155,7 +156,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
     }
 
     private void sendCustomCardMessage(RProcessNode processNode, BProcess process,boolean isComplete) {
-        if(processNode.isSendCard() && process.getType().equals(TemplateTypeEnum.MEETING)){
+        if(process.getType().equals(TemplateTypeEnum.MEETING)){
             LambdaUpdateChainWrapper<BMeeting> lambdaUpdateChainWrapper = meetingService.lambdaUpdate();
             lambdaUpdateChainWrapper.set(BMeeting::getStatus,isComplete ? MeetingStatusEnum.PROCESS_COMPLETED:MeetingStatusEnum.REJECT) ;
             if(isComplete){

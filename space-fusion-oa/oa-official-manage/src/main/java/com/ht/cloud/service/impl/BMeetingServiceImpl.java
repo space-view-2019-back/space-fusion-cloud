@@ -276,6 +276,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 是否需要更新日历，但是取消会议优先级比更新日历高
         boolean isNeedUpdateCalendar = false;
 
+
         BMeeting bMeetingOld = null;
         // 更新的情况
         if(!isCreate){
@@ -304,6 +305,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                     !StrUtil.equals(bMeetingOld.getTopic(), saveMeetingDTO.getTopic()) ||
                     !StrUtil.equals(bMeetingOld.getRemark(), saveMeetingDTO.getRemark())) {
                 isNeedUpdateCalendar = true;
+            }
+            if(bMeetingOld.getStatus().isDone()){
+                // 也走取消创建流程，但是不取消会议，因为已经取消过了
+                isNeedCancelMeeting = true;
             }
         }
 
@@ -709,7 +714,8 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
 
     public void saveData(SaveMeetingDTO saveMeetingDTO,BMeeting bMeeting, BMeetingRoom bMeetingRoom, Long loginId, Map<Long, UserBasicInfoVo> userBasicInfoVoMap,boolean isCreate
-            ,boolean isNeedCancelMeeting, boolean isNeedUpdateCalendar, MeetingStatusEnum updateMeetingStatusEnumOrigin){
+            ,boolean isNeedCancelMeeting, boolean isNeedUpdateCalendar
+            , MeetingStatusEnum updateMeetingStatusEnumOrigin){
 
 
         if(isCreate){
@@ -762,8 +768,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             }
         } else {
             if(isNeedCancelMeeting){
-                // 如果未取消和未拒绝的才可以取消
-                if(!bMeeting.getStatus().isDone()){
+                if(!MeetingStatusEnum.REJECT.equals(updateMeetingStatusEnumOrigin) && !MeetingStatusEnum.CANCEL.equals(updateMeetingStatusEnumOrigin)) {
                     // 不需要撤销会议信息，只需要撤销流程
                     boolean isNeedCancelMeetingData = false;
                     // 先取消会议
@@ -774,7 +779,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                         throw new InvalidParamException("撤销会议流程异常，请联系管理员！");
                     }
                     // 系统撤销，状态会重置，原状态是PROCESS_COMPLETED，则在这里发送卡片以及撤销日历
-                    if(MeetingStatusEnum.PROCESS_COMPLETED.equals(updateMeetingStatusEnumOrigin)){
+                    if (MeetingStatusEnum.PROCESS_COMPLETED.equals(updateMeetingStatusEnumOrigin)) {
                         BProcess process = processService.lambdaQuery().eq(BProcess::getId, bMeeting.getProcessId()).one();
                         // 撤销异步发送卡片，并且删除日历
                         sendCancelMeetingCard(process, bMeeting);
