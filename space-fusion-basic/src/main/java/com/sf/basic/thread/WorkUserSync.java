@@ -49,10 +49,8 @@ public class WorkUserSync extends Thread {
                     addDept(deptInfo.getDeptId(), null, userDeptSet, addDepts, updateDepts, MenuUtil.DEF_PARENT_ID, sort.incrementAndGet());
                     log.info("查询{}#{}部门 用户", deptInfo.getName(), deptInfo.getDeptId());
                     List<OapiV2UserListResponse.ListUserResponse> userResponseList = DingDingUtil.dingUtil.getDeptUserList(deptInfo.getDeptId());
-                    if (CollectionUtil.isNotEmpty(userResponseList)) {
-                        addDingUser(userResponseList, userDingMap, addUsers, updateUsers, deptInfo.getDeptId());
-                        initSubDept(deptInfo.getDeptId(), userDingMap, addUsers, updateUsers, userDeptSet, addDepts, updateDepts);
-                    }
+                    addDingUser(userResponseList, userDingMap, addUsers, updateUsers, deptInfo.getDeptId());
+                    initSubDept(deptInfo.getDeptId(), userDingMap, addUsers, updateUsers, userDeptSet, addDepts, updateDepts);
                 } catch (ApiException e) {
                     log.error("查询 {} 部门列表失败》》", deptInfo.getName(), e);
                 }
@@ -65,14 +63,14 @@ public class WorkUserSync extends Thread {
                 userService.batchUpdateUser(updateUsers);
                 log.info("更新同步完毕，共计更新{}人", updateUsers.size());
             }
-            // if (CollectionUtil.isNotEmpty(addDepts)) {
-            //     deptService.saveBatch(addDepts);
-            //     log.info("架构同步完毕，共计添加{}个", addDepts.size());
-            // }
-            // if (CollectionUtil.isNotEmpty(updateDepts)) {
-            //     deptService.batchUpdateDept(updateDepts);
-            //     log.info("架构同步完毕，共计更新{}个", updateDepts.size());
-            // }
+            if (CollectionUtil.isNotEmpty(addDepts)) {
+                deptService.saveBatch(addDepts);
+                log.info("架构同步完毕，共计添加{}个", addDepts.size());
+            }
+            if (CollectionUtil.isNotEmpty(updateDepts)) {
+                deptService.batchUpdateDept(updateDepts);
+                log.info("架构同步完毕，共计更新{}个", updateDepts.size());
+            }
         } catch (Exception e) {
             log.error("查询部门列表失败》》", e);
         }
@@ -84,6 +82,7 @@ public class WorkUserSync extends Thread {
             userResponseList.forEach(userInfo -> {
                 SUser addUser = new SUser(userInfo.getName(), userInfo.getAvatar(), userInfo.getMobile(), userInfo.getTitle(),
                         userInfo.getUserid(), deptId);
+                addUser.setDingUnionId(userInfo.getUnionid());
                 addUser.setId(userDingMap.get(addUser.getDingId()));
                 if (ObjectUtil.isNull(addUser.getId())) {
                     userDingMap.put(userInfo.getUserid(), null);

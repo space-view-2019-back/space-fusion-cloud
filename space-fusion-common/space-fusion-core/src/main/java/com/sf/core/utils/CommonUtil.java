@@ -2,6 +2,8 @@ package com.sf.core.utils;
 
 import cn.hutool.core.net.NetUtil;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -43,6 +45,14 @@ public class CommonUtil {
 
     public static String getSatelliteReg(Long satelliteId) {
         return String.format("\"%s\"", satelliteId);
+    }
+
+    public static String handleEmpty(String data) {
+        return StrUtil.isBlank(data) ? StrUtil.EMPTY : data;
+    }
+
+    public static Long handleId(Long id) {
+        return ObjectUtil.isNull(id) ? IdUtil.getSnowflakeNextId() : id;
     }
 
 }

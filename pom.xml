@@ -15,8 +15,8 @@
         <module>space-fusion-common</module>
         <module>space-fusion-gateway</module>
         <module>space-fusion-basic</module>
-        <module>space-fusion-sat</module>
-        <module>space-fusion-oa</module>
+<!--        <module>space-fusion-sat</module>-->
+        <module>space-cloud-office-platform</module>
     </modules>
 
     <parent>

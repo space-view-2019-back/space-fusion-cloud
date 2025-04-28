@@ -142,11 +142,16 @@ public class SUser implements Serializable {
     @TableField(exist = false)
     private String department;
 
+    /**
+     * 最顶层部门
+     */
+    @TableField(exist = false)
+    private Long rootDeptId;
 
-    public UserBasicInfoVo transBasic() {
-        return new UserBasicInfoVo(id, nickname, avatar, department, dingId);
-    }
-
+    /**
+     * 钉钉ID
+     */
+    private String dingUnionId;
 
     public SUser(String username, String nickname, String password, String avatar, GenderEnum gender, String source, String mobile, Long deptId, String position, UserRoleEnum role, String dingId) {
         this.username = username;
@@ -164,6 +169,7 @@ public class SUser implements Serializable {
         this.status = UserStatusEnum.ENABLED;
     }
 
+
     public SUser(String nickname, String avatar, String mobile, String position, String dingId, Long deptId) {
         this.nickname = nickname;
         this.deptId = deptId;
@@ -175,5 +181,12 @@ public class SUser implements Serializable {
         this.role = UserRoleEnum.COMMON;
         this.createTime = LocalDateTime.now();
         this.status = UserStatusEnum.ENABLED;
+    }
+
+    public UserBasicInfoVo transBasic() {
+        UserBasicInfoVo userBasicInfoVo = new UserBasicInfoVo(id, nickname, avatar, department, dingId);
+        userBasicInfoVo.setDingUnionId(dingUnionId);
+        userBasicInfoVo.setRootDeptId(rootDeptId);
+        return userBasicInfoVo;
     }
 }

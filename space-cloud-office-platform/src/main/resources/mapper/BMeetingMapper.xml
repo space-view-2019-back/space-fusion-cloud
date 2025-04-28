@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BMeetingMapper">
+    <select id="listPage" resultType="com.ht.cloud.model.vo.meeting.MeetingPageVo">
+        SELECT
+        t1.*,
+        t2.name as meetingRoomName,
+        t2.pic as meetingRoomPic,
+        t2.location as meetingLocation,
+        t2.apply_user_ids as meetingRoomApplyUserIds
+        FROM
+        b_meeting t1 inner join b_meeting_room t2 on t2.id = t1.meeting_room_id
+        <where>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(subject)">
+                AND t1.subject ILIKE '%' || #{subject} || '%'
+            </if>
+            <if test="startTime != null">
+                AND t1.start_time <![CDATA[ >= ]]> #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND t1.end_time <![CDATA[ <= ]]> #{endTime}
+            </if>
+            <if test="whetherAboutMe != null and whetherAboutMe">
+                AND EXISTS (
+                        SELECT 1 FROM r_meeting_join_user
+                        WHERE meeting_id = t1.id
+                        AND user_id = #{currentUserId}
+                    )
+            </if>
+            <if test="chargeDeptId != null">
+                AND t1.charge_dept_id = #{chargeDeptId}
+            </if>
+            <if test="statusShowEnums != null and !statusShowEnums.isEmpty()">
+                AND (
+                <foreach collection="statusShowEnums" item="item" separator=" OR ">
+                    <!-- 普通状态 -->
+                    <if test="item.status in {0, 1, 30, 99}">
+                        t1.status = #{item.status}
+                    </if>
+                    <!-- 特殊状态 -->
+                    <if test="item.status == 201">
+                         (t1.status = 20 AND current_timestamp <![CDATA[ < ]]> t1.start_time)
+                    </if>
+                    <if test="item.status == 202">
+                        (t1.status = 20 AND current_timestamp <![CDATA[ >= ]]> t1.start_time AND current_timestamp <![CDATA[ <= ]]> t1.end_time)
+                    </if>
+                    <if test="item.status == 203">
+                        (t1.status = 20 AND current_timestamp <![CDATA[ > ]]> t1.end_time)
+                    </if>
+                </foreach>
+                )
+            </if>
+            <if test="meetingJoinUserIdsList != null and !meetingJoinUserIdsList.isEmpty()">
+                AND EXISTS (
+                SELECT 1 FROM r_meeting_join_user
+                WHERE meeting_id = t1.id
+                AND user_id IN
+                <foreach collection="meetingJoinUserIdsList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+                )
+            </if>
+            <if test="whetherVideo != null and whetherVideo">
+                AND t1.whether_video is true
+            </if>
+        </where>
+        ORDER BY t1.start_time ASC
+    </select>
+
+
+
+
+    <select id="listToExportSend" resultType="com.ht.cloud.model.vo.meeting.MeetingExportToSendVo">
+        SELECT
+        t1.start_time as startTime,
+        t1.end_time as endTime,
+        t1.subject as subject,
+        t1.host_user_id as hostUserId,
+        t1.meeting_join_user_ids as meetingJoinUserIds,
+        t1.charge_dept_id as chargeDeptId,
+        t1.create_user_id as createUserId,
+        t1.remark as remark,
+        t1.whether_video as whetherVideo,
+        t1.whether_in_secret as whetherInSecret,
+        t2.name as meetingRoomName
+        FROM
+        b_meeting t1 inner join b_meeting_room t2 on t2.id = t1.meeting_room_id
+        <where>
+            <if test="startTime != null">
+                AND t1.start_time <![CDATA[ >= ]]> #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND t1.end_time <![CDATA[ <= ]]> #{endTime}
+            </if>
+            AND t1.status = #{meetingStatusEnum}
+        </where>
+        ORDER BY t1.start_time ASC
+    </select>
+
+    <select id="joinUserConflict" resultType="com.ht.cloud.model.vo.meeting.MeetingConflictVo">
+        select
+        t1.id,
+        t1.start_time as startTime,
+        t1.end_time as endTime,
+        t1.subject as subject,
+        t2.user_id as meetingJoinUserId
+        from b_meeting t1
+        INNER JOIN r_meeting_join_user t2 ON t2.meeting_id = t1.id
+        <where>
+            t1.start_time <![CDATA[ < ]]> #{endTime}
+            AND t1.end_time <![CDATA[ > ]]> #{startTime}
+            AND t1.status not in (30,99)
+            AND t2.user_id IN
+            <foreach collection="meetingJoinUserIdList" item="userId"
+                     open="(" separator="," close=")">
+                #{userId}
+            </foreach>
+            <if test="meetingId != null">
+                AND t1.id != #{meetingId}
+            </if>
+        </where>
+    </select>
+
+    <!-- 查询超过三十分钟扔未处理的会议结束节点 -->
+    <select id="findMeetingEndNoConfirmNodeList" resultType="com.ht.cloud.model.entity.RProcessNode">
+        SELECT
+            DISTINCT ON (t3.process_id) t3.*
+        FROM
+            b_meeting t1
+                INNER JOIN b_process t2 ON t2.ref_id = t1.id
+                INNER JOIN r_process_node t3 ON t3.process_id = t2.id
+        WHERE
+            t3.sequence = 5
+          AND t3.node_status = 2
+          AND t1.status = 20
+          AND t2.process_status = 2
+          AND t1.end_time <![CDATA[ < ]]> CURRENT_TIMESTAMP - INTERVAL '30 minutes'
+          AND t1.end_time <![CDATA[ > ]]> CURRENT_TIMESTAMP - INTERVAL '3 hours'
+          AND NOT EXISTS (
+                SELECT 1 FROM r_process_node t4
+                WHERE t4.process_id = t3.process_id
+                  AND t4.sequence = t3.sequence
+                  AND t4.handle_at IS NOT NULL
+            )
+    </select>
+</mapper>

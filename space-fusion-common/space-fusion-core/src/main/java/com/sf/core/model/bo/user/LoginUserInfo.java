@@ -28,6 +28,8 @@ public class LoginUserInfo {
     @JsonIgnore
     private UserRoleEnum role;
 
+    private String avatar;
+
     public boolean isCommonUser() {
         return UserRoleEnum.COMMON.equals(getRole());
     }

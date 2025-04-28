@@ -72,7 +72,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
 
     private LoginUserInfo userInfo(SUser user) {
-        return new LoginUserInfo(user.getId(), user.getNickname(), ServiceUtil.instance.getDeptNameMap().get(user.getDeptId()), user.getPosition(), user.getRole());
+        LoginUserInfo  loginUserInfo = new  LoginUserInfo(user.getId(), user.getNickname(), ServiceUtil.instance.getDeptNameMap().get(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()).getFirst()), user.getPosition(), user.getRole());
+        loginUserInfo.setAvatar(user.getAvatar());
+        return  loginUserInfo;
     }
 
     @Override
@@ -255,11 +257,14 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl) {
-        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId)
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
                 .isNotNull(SUser::getDingId)
                 .list()
-                .stream().peek(item -> item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId())))
+                .stream().peek(item -> {
+                    item.setRootDeptId(ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId()).getFirst());
+                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getRootDeptId()));
+                })
                 .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
     }
 

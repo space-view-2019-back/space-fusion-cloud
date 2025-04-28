@@ -102,11 +102,18 @@ public class SaTokenConfigure {
      */
     private void allowCors() {
         String reqOrigin = SaHolder.getRequest().getHeader("Origin");
-        // 设置允许跨域的域名
         String origin = "";
+        // 设置允许跨域的域名
         if ("prod".equals(activeProfile)) {
             // 来源为空，或不在名单内，需要拒绝掉请求
             if (StrUtil.isNotBlank(reqOrigin) && reqOrigin.contains(".qxsjcloud.com")) {
+                origin = reqOrigin;
+            }
+        //商密网过滤配置
+        } else if ("sm".equals(activeProfile)) {
+            // 来源为空，或不在名单内，需要拒绝掉请求
+            if (StrUtil.isNotBlank(reqOrigin)
+                    && ( reqOrigin.contains(".qxsjcloud.com") || reqOrigin.contains("10.67.194.2")) ) {
                 origin = reqOrigin;
             }
         } else {
@@ -122,7 +129,7 @@ public class SaTokenConfigure {
                 // 有效时间
                 .setHeader("Access-Control-Max-Age", "3600")
                 // 允许的header参数
-                .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type,Systemtag")
+                .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type")
                 // 允许将详情请求暴露给页面
                 .setHeader("Access-Control-Allow-Credentials", "true");
     }
