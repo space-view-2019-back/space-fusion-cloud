@@ -1,17 +1,13 @@
 package com.ht.cloud;
 
-import com.ht.cloud.enums.MeetingStatusEnum;
-import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.service.IBMeetingService;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import java.util.Arrays;
-
 @Slf4j
-@SpringBootTest(classes = OaOfficialManageApplication.class)
+@SpringBootTest(classes = OfficialManageApplication.class)
 public class TestUpdate {
 
     @Autowired

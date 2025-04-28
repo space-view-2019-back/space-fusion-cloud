@@ -9,8 +9,8 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 @EnableDiscoveryClient
 @EnableFeignClients
 @SpringBootApplication
-public class OaOfficialManageApplication {
+public class OfficialManageApplication {
     public static void main(String[] args) {
-        SpringApplication.run(OaOfficialManageApplication.class, args);
+        SpringApplication.run(OfficialManageApplication.class, args);
     }
 }
