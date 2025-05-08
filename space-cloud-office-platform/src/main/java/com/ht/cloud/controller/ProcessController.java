@@ -19,6 +19,7 @@ import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.enums.ApiTypeEnum;
@@ -103,6 +104,9 @@ public class ProcessController {
             }
             queryDto.setTemplateId(processTemplate.getId());
         }
+        if (ObjectUtil.isNull(queryDto.getTemplateId())) {
+            return CommonResponse.error("模板参数异常");
+        }
         queryDto.setLoginId(SpaceFusionStpUtil.getLoginId());
         // 获取用户基本信息映射，用于填充处理人详情
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
@@ -125,6 +129,14 @@ public class ProcessController {
     @SatPermission(apiDesc = "流程取消", satellite = false)
     @PostMapping("/cancel")
     public CommonResponse<?> cancel(@RequestParam Long dataId) {
+        long count = processService.lambdaQuery()
+                .eq(BProcess::getId, dataId)
+                .eq(BProcess::getCreateBy, SpaceFusionStpUtil.getLoginId())
+                .ne(BProcess::getProcessStatus, ProcessStatusEnum.REVOKED)
+                .count();
+        if (count != 1) {
+            return CommonResponse.errorID();
+        }
         // 需要撤销会议数据
         boolean isNeedCancelMeetingData = true;
         processService.cancel(dataId, isNeedCancelMeetingData);

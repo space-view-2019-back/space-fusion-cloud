@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.sf.basic.model.enums.ResourceRelateTypeEnum;
 import com.sf.basic.model.enums.SystemStatusEnum;
+import com.sf.core.model.enums.BooleanFlagEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -73,6 +74,17 @@ public class BSystem implements Serializable {
      * 描述
      */
     private String description;
+
+
+    /**
+     * 是否为公用
+     */
+    private BooleanFlagEnum pubFlag;
+
+  /**
+     * 系统代号
+     */
+    private String sysCode;
 
 
 }

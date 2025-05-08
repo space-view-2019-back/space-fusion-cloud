@@ -6,6 +6,7 @@ import com.sf.basic.dao.mapper.BSystemMapper;
 import com.sf.basic.model.vo.system.SystemVo;
 import com.sf.basic.service.IBSystemService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -33,11 +34,13 @@ public class BSystemServiceImpl extends ServiceImpl<BSystemMapper, BSystem> impl
      * @return
      */
     @Override
-    public List<SystemVo> assignList(Set<Long> systems) {
-        if (CollectionUtil.isEmpty(systems)) {
+    public List<SystemVo> assignList(Set<Long> systems,boolean pubFlag) {
+        if (!SpaceFusionStpUtil.isCommonUser()) {
+            systems = null;
+        }else if (CollectionUtil.isEmpty(systems)) {
             return new ArrayList<>();
         }
-        return bSystemMapper.assignList(systems);
+        return bSystemMapper.assignList(systems,pubFlag);
     }
 
 }

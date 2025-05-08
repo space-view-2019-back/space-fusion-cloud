@@ -267,13 +267,20 @@ public class UserController {
     @SatPermission(apiDesc = "获取授权路由", type = ApiTypeEnum.PUBLIC_API)
     @PostMapping("/getAuthRouters")
     public CommonResponse<List<ResourceVo>> getAuthRouters(@RequestBody @Valid QuerySystemDTO systemDTO) {
+        List<ResourceVo> resourceVoList = new ArrayList<>();
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        //普通资源+公共资源
+        addCacheRes(resourceVoList,loginId,systemDTO.getSystemId().toString());
+        addCacheRes(resourceVoList,loginId,ServiceUtil.instance.getPubSystemId().toString());
+        return CommonResponse.success(resourceVoList);
+    }
+
+    public void addCacheRes(List<ResourceVo> resourceVoList,Long loginId,String systemId){
         /*路由缓存*/
-        // Object routersObj = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_RESOURCE_CODE, SfStpUtil.getLoginId()),"0");
-        Object routersObj = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_RESOURCE_CODE, SpaceFusionStpUtil.getLoginId()), systemDTO.getSystemId().toString());
-        if(ObjectUtil.isNull(routersObj)){
-            return  CommonResponse.success(new ArrayList<>());
+        Object routersObj = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_RESOURCE_CODE, loginId), systemId);
+        if(ObjectUtil.isNotNull(routersObj)){
+            resourceVoList.addAll(JacksonUtil.jsonToList(routersObj.toString(), ResourceVo.class));
         }
-        return CommonResponse.success(JacksonUtil.jsonToList(routersObj.toString(), ResourceVo.class));
     }
 
 
