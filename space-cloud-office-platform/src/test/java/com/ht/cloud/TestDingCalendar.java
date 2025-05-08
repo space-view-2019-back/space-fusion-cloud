@@ -1,26 +1,14 @@
 package com.ht.cloud;
 
-import cn.hutool.core.collection.CollectionUtil;
-import com.ht.cloud.enums.MeetingWarnWayEnum;
-import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
-import com.ht.cloud.model.entity.BMeeting;
-import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBMeetingService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.DingDingUtil;
-import com.sf.core.model.vo.user.UserBasicInfoVo;
-import com.sf.core.utils.JacksonUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
-
-@SpringBootTest(classes = OaOfficialManageApplication.class)
+@SpringBootTest(classes = OfficialManageApplication.class)
 public class TestDingCalendar {
 
     @Autowired

@@ -257,6 +257,7 @@ public class DingDingUtil {
             CreateEventResponse createEventResponse =  client.createEventWithOptions(hostDingUnionId, "primary", createEventRequest, createEventHeaders, new com.aliyun.teautil.models.RuntimeOptions());
             return createEventResponse.getBody().getId();
         } catch (Exception e) {
+            e.printStackTrace();
             log.error("日程添加失败 {}", theme);
         }
         return null;
@@ -323,7 +324,8 @@ public class DingDingUtil {
             PatchEventResponse patchEventResponse = client.patchEventWithOptions(hostDingUnionId,"primary", eventId,  createEventRequest, createEventHeaders, new com.aliyun.teautil.models.RuntimeOptions());
             return patchEventResponse.getBody().getId();
         } catch (Exception e) {
-            log.error("日程添加失败 {}", theme);
+            e.printStackTrace();
+            log.error("日程更新失败 {}", theme);
         }
         return null;
     }
