@@ -502,7 +502,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         // 查询会议室
         BMeetingRoom bMeetingRoom = meetingRoomService.getById(bMeeting.getMeetingRoomId());
-        if(SpaceFusionStpUtil.isCommonUser()){
+        if(!SpaceFusionStpUtil.isCommonUser()){
             List<Long> applyUserIdList = JacksonUtil.jsonToList(bMeetingRoom.getApplyUserIds(), Long.class);
             List<Long> collaboratorUserIdList = JacksonUtil.jsonToList(bMeeting.getCollaboratorUserIds(), Long.class);
             if(!applyUserIdList.contains(SpaceFusionStpUtil.getLoginId()) && !Objects.equals(bMeeting.getPromoterUserId(), loginId)
