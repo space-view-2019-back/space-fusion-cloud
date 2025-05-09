@@ -46,6 +46,12 @@
             <version>${poi-ooxml.version}</version>
         </dependency>
 
+        <!-- Forest HTTP客户端 -->
+        <dependency>
+            <groupId>com.dtflys.forest</groupId>
+            <artifactId>forest-spring-boot3-starter</artifactId>
+            <version>${forest.version}</version>
+        </dependency>
     </dependencies>
 
     <build>
