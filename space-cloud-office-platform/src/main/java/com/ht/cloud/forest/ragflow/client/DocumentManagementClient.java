@@ -6,11 +6,13 @@ import com.dtflys.forest.annotation.Get;
 import com.dtflys.forest.annotation.JSONBody;
 import com.dtflys.forest.annotation.Post;
 import com.dtflys.forest.annotation.Put;
+import com.dtflys.forest.annotation.Query;
 import com.dtflys.forest.annotation.Var;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 
 import java.io.File;
+import java.util.Map;
 
 /**
  * @program: space-fusion-cloud
@@ -92,4 +94,64 @@ public interface DocumentManagementClient {
         @Var("datasetId") String datasetId,
         @Var("documentId") String documentId
     );
+    
+    /**
+     * 查询数据集下的文档列表（带所有可选参数）
+     * @param datasetId 数据集ID（路径参数）
+     * @param keywords 关键词，用于匹配文档标题（可选）
+     * @param page 页码，默认为1（可选）
+     * @param pageSize 每页数量，默认为30（可选）
+     * @param orderby 排序字段，可选值：create_time(默认)、update_time（可选）
+     * @param desc 是否降序排序，默认为true（可选）
+     * @param id 文档ID筛选（可选）
+     * @param name 文档名称筛选（可选）
+     * @return 文档列表响应
+     */
+    @Get(
+        url = "/api/v1/datasets/{datasetId}/documents",
+        headers = "Content-Type: application/json"
+    )
+    DocumentManagementResponse listDocuments(
+        @Var("datasetId") String datasetId,
+        @Query("keywords") String keywords,
+        @Query("page") Integer page,
+        @Query("page_size") Integer pageSize,
+        @Query("orderby") String orderby,
+        @Query("desc") Boolean desc,
+        @Query("id") String id,
+        @Query("name") String name
+    );
+    
+    /**
+     * 简化版查询数据集下的文档列表（使用Map传递可选参数）
+     * 可用参数:
+     * - keywords: 关键词，用于匹配文档标题
+     * - page: 页码，默认为1
+     * - page_size: 每页数量，默认为30
+     * - orderby: 排序字段，可选值：create_time(默认)、update_time
+     * - desc: 是否降序排序，默认为true
+     * - id: 文档ID筛选
+     * - name: 文档名称筛选
+     * 
+     * 使用示例:
+     * Map<String, Object> params = new HashMap<>();
+     * params.put("page", 1);
+     * params.put("page_size", 10);
+     * DocumentManagementResponse response = client.listDocuments("datasetId", params);
+     * List<DocumentInfo> docs = response.getDataList(ListDocumentsResponseData.class).getDocs();
+     * 
+     * @param datasetId 数据集ID（路径参数）
+     * @param queryParams 查询参数Map
+     * @return 文档列表响应
+     */
+    @Get(
+        url = "/api/v1/datasets/{datasetId}/documents",
+        headers = "Content-Type: application/json"
+    )
+    DocumentManagementResponse listDocuments(
+        @Var("datasetId") String datasetId,
+        @Query Map<String, Object> queryParams
+    );
+
+
 }
