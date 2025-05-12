@@ -2,6 +2,7 @@ package com.ht.cloud.forest.ragflow.client;
 
 import com.dtflys.forest.annotation.BaseRequest;
 import com.dtflys.forest.annotation.DataFile;
+import com.dtflys.forest.annotation.Get;
 import com.dtflys.forest.annotation.JSONBody;
 import com.dtflys.forest.annotation.Post;
 import com.dtflys.forest.annotation.Put;
@@ -20,7 +21,6 @@ import java.io.File;
 @BaseRequest(
     baseURL = "${ragFlowBaseUrl}",
     headers = {
-        "Content-Type: multipart/form-data",
         "Authorization: Bearer ${ragFlowApiKey}"
     }
 )
@@ -32,7 +32,8 @@ public interface DocumentManagementClient {
      * @param file 上传文件（使用@Part注解标记表单字段）
      * @return 上传文档响应
      */
-    @Post("/api/v1/datasets/{datasetId}/documents")
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
     DocumentManagementResponse uploadDocument(
         @Var("datasetId") String datasetId,
         @DataFile("file") File file
@@ -68,5 +69,27 @@ public interface DocumentManagementClient {
         @Var("datasetId") String datasetId,
         @Var("documentId") String documentId,
         @JSONBody DocumentManagementRequest.UpdateDocumentRequest request
+    );
+    
+    /**
+     * 下载文档
+     * 直接返回文件的二进制内容，调用方需自行处理文件保存逻辑
+     * 使用示例:
+     * byte[] fileData = client.downloadDocument("datasetId", "documentId");
+     * Files.write(Paths.get("/path/to/save/file.docx"), fileData);
+     * 
+     * @param datasetId 数据集ID（路径参数）
+     * @param documentId 文档ID（路径参数）
+     * @return 下载的文件内容（二进制）
+     */
+    @Get(
+        url = "/api/v1/datasets/{datasetId}/documents/{documentId}",
+        headers = {
+            "Content-Type: application/octet-stream"
+        }
+    )
+    byte[] downloadDocument(
+        @Var("datasetId") String datasetId,
+        @Var("documentId") String documentId
     );
 }
