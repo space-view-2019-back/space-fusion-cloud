@@ -118,4 +118,16 @@ public class DocumentManagementRequest {
             }
         }
     }
+    
+    /**
+     * 删除文档请求体
+     */
+    @Data
+    public static class DeleteDocumentsRequest {
+        /**
+         * 要删除的文档ID列表
+         * 如果未指定，将删除指定数据集中的所有文档
+         */
+        private List<String> ids;
+    }
 }

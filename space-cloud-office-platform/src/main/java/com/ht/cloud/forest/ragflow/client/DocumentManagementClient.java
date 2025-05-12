@@ -2,6 +2,7 @@ package com.ht.cloud.forest.ragflow.client;
 
 import com.dtflys.forest.annotation.BaseRequest;
 import com.dtflys.forest.annotation.DataFile;
+import com.dtflys.forest.annotation.Delete;
 import com.dtflys.forest.annotation.Get;
 import com.dtflys.forest.annotation.JSONBody;
 import com.dtflys.forest.annotation.Post;
@@ -12,6 +13,7 @@ import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 
 import java.io.File;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -152,6 +154,27 @@ public interface DocumentManagementClient {
         @Var("datasetId") String datasetId,
         @Query Map<String, Object> queryParams
     );
-
-
+    
+    /**
+     * 删除文档
+     * 
+     * 使用示例:
+     * DocumentManagementRequest.DeleteDocumentsRequest request = new DocumentManagementRequest.DeleteDocumentsRequest();
+     * List<String> ids = Arrays.asList("id1", "id2");
+     * request.setIds(ids);
+     * DocumentManagementResponse response = client.deleteDocuments("datasetId", request);
+     * 
+     * @param datasetId 数据集ID（路径参数）
+     * @param request 删除文档请求体，包含要删除的文档ID列表
+     * @return 基础响应
+     */
+    @Delete(
+        url = "/api/v1/datasets/{datasetId}/documents",
+        headers = "Content-Type: application/json"
+    )
+    DocumentManagementResponse deleteDocuments(
+        @Var("datasetId") String datasetId,
+        @JSONBody DocumentManagementRequest.DeleteDocumentsRequest request
+    );
+    
 }
