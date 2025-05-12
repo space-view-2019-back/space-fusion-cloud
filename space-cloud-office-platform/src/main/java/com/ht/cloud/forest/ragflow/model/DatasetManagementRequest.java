@@ -89,6 +89,74 @@ public class DatasetManagementRequest {
     }
 
     /**
+     * 删除数据集请求体
+     */
+    @Data
+    public static class DeleteDatasetsRequest {
+        /**
+         * 要删除的数据集ID列表
+         */
+        private List<String> ids;
+    }
+
+    /**
+     * 更新数据集请求体
+     */
+    @Data
+    public static class UpdateDatasetRequest {
+        /**
+         * 数据集名称
+         * 必须符合以下要求：
+         * - 仅包含基本多语言平面（BMP）字符
+         * - 最多128个字符
+         * - 不区分大小写
+         */
+        private String name;
+
+        /**
+         * 数据集头像（Base64编码）
+         * 最多65535个字符
+         */
+        private String avatar;
+
+        /**
+         * 数据集描述
+         * 最多65535个字符
+         */
+        private String description;
+
+        /**
+         * 分块方法（更新时不可修改）
+         */
+        private String chunk_method;
+
+        /**
+         * 嵌入模型名称（更新时不可修改）
+         */
+        private String embedding_model;
+
+        /**
+         * 数据集权限
+         * 可选值：
+         * - "me"：仅创建者可管理
+         * - "team"：所有团队成员可管理
+         */
+        private String permission;
+
+        /**
+         * 页面权重
+         * 最小值：0
+         * 最大值：100
+         */
+        private Integer pagerank;
+
+        /**
+         * 解析器配置
+         */
+        private NaiveParserConfig parser_config;
+    }
+
+    /**
      * 通用解析器配置（chunk_method为naive时使用）
      */
     @Data
