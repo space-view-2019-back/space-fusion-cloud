@@ -1,7 +1,10 @@
 package com.ht.cloud.controller;
 
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
+import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
@@ -44,5 +47,16 @@ public class RagDatasetController {
     @RequestMapping("/delete")
     public CommonResponse<?> delete(@RequestBody List<Long> id) {
         return ragDatasetService.deleteData(id);
+    }
+
+    /**
+     * 列表
+     * @param queryRagDatasetDTO
+     * @return CommonResponse<Page<BRagDatasetPageVo>>
+     */
+    @SatPermission(apiDesc = "列表", satellite = false)
+    @RequestMapping("/listPage")
+    public CommonResponse<Page<BRagDatasetPageVo>> listPage(@RequestBody QueryRagDatasetDTO queryRagDatasetDTO) {
+        return ragDatasetService.listPage(queryRagDatasetDTO);
     }
 }

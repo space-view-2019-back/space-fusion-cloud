@@ -72,4 +72,9 @@ public class BRagDataset implements Serializable {
      * 查看人ids
      */
     private String viewerIds;
+
+    /**
+     * 文件数量
+     */
+    private Integer fileNum;
 }

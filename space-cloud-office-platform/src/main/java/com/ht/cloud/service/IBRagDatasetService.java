@@ -1,8 +1,11 @@
 package com.ht.cloud.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
 import com.ht.cloud.model.entity.BRagDataset;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.sf.core.model.bo.CommonResponse;
 
 import java.util.List;
@@ -20,4 +23,6 @@ public interface IBRagDatasetService extends IService<BRagDataset> {
     CommonResponse<?> save(SaveRagDatasetDTO saveRagDatasetDTO);
 
     CommonResponse<?> deleteData(List<Long> ids);
+
+    CommonResponse<Page<BRagDatasetPageVo>> listPage(QueryRagDatasetDTO queryRagDatasetDTO);
 }

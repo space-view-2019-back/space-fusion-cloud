@@ -2,9 +2,13 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.forest.ragflow.client.DatasetManagementClient;
 import com.ht.cloud.forest.ragflow.model.DatasetManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DatasetManagementResponse;
+import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BRagDataset;
@@ -12,12 +16,14 @@ import com.ht.cloud.dao.mapper.BRagDatasetMapper;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.model.entity.RRagDatasetCollaborators;
 import com.ht.cloud.model.entity.RRagDatasetViewers;
+import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IRRagDatasetCollaboratorsService;
 import com.ht.cloud.service.IRRagDatasetViewersService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -93,12 +99,33 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         return CommonResponse.success();
     }
 
+    @Override
+    public CommonResponse<Page<BRagDatasetPageVo>> listPage(QueryRagDatasetDTO queryRagDatasetDTO) {
+        // 构建分页查询条件
+        QueryWrapper<BRagDataset> queryWrapper = new QueryWrapper<>();
+
+        // name不为空时添加过滤条件
+        if (StrUtil.isNotBlank(queryRagDatasetDTO.getName())) {
+            queryWrapper.like("name", queryRagDatasetDTO.getName());
+        }
+
+        // 执行分页查询
+        Page<BRagDataset> page = this.page(queryRagDatasetDTO, queryWrapper);
+
+        // 转换分页结果
+        IPage<BRagDatasetPageVo> resultIPage = page.convert(ragDataset ->
+                BeanUtil.copyProperties(ragDataset, BRagDatasetPageVo.class)
+        );
+        Page<BRagDatasetPageVo> resultPage = (Page<BRagDatasetPageVo>)resultIPage;
+        return CommonResponse.success(resultPage);
+    }
+
     private void updateData(SaveRagDatasetDTO saveRagDatasetDTO) {
         // 查询知识库信息
         BRagDataset ragDatasetOld = this.lambdaQuery().eq(BRagDataset::getId, saveRagDatasetDTO.getId()).one();
         //先更新数据
         BRagDataset bRagDataset = new BRagDataset();
-        BeanUtil.copyProperties(ragDatasetOld, bRagDataset);
+        bRagDataset.setId(saveRagDatasetDTO.getId());
         bRagDataset.setName(saveRagDatasetDTO.getName());
         bRagDataset.setRemark(saveRagDatasetDTO.getRemark());
         bRagDataset.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
@@ -138,6 +165,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         bRagDataset.setViewerIds(saveRagDatasetDTO.getViewerIds());
         bRagDataset.setCreateUserId(SpaceFusionStpUtil.getLoginId());
         bRagDataset.setCreateTime(LocalDateTime.now());
+        bRagDataset.setFileNum(0);
         // 保存
         this.save(bRagDataset);
 
