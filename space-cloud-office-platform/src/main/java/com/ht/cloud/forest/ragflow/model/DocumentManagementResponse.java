@@ -119,11 +119,5 @@ public class DocumentManagementResponse extends CommonResponse {
         }
     }
 
-    /**
-     * 解析文档响应数据
-     */
-    @Data
-    public static class ParseDocumentResponseData {
 
-    }
 }

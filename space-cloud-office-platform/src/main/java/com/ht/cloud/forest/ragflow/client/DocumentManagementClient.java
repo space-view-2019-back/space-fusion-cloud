@@ -4,6 +4,7 @@ import com.dtflys.forest.annotation.BaseRequest;
 import com.dtflys.forest.annotation.DataFile;
 import com.dtflys.forest.annotation.JSONBody;
 import com.dtflys.forest.annotation.Post;
+import com.dtflys.forest.annotation.Put;
 import com.dtflys.forest.annotation.Var;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
@@ -50,5 +51,22 @@ public interface DocumentManagementClient {
     DocumentManagementResponse parseDocuments(
         @Var("datasetId") String datasetId,
         @JSONBody DocumentManagementRequest.ParseDocumentRequest request
+    );
+    
+    /**
+     * 更新文档
+     * @param datasetId 数据集ID（路径参数）
+     * @param documentId 文档ID（路径参数）
+     * @param request 更新文档请求体（JSON格式）
+     * @return 基础响应
+     */
+    @Put(
+        url = "/api/v1/datasets/{datasetId}/documents/{documentId}",
+        headers = "Content-Type: application/json"
+    )
+    DocumentManagementResponse updateDocument(
+        @Var("datasetId") String datasetId,
+        @Var("documentId") String documentId,
+        @JSONBody DocumentManagementRequest.UpdateDocumentRequest request
     );
 }
