@@ -3,6 +3,7 @@ package com.ht.cloud.forest.ragflow.model;
 import lombok.Data;
 
 import java.io.File;
+import java.util.List;
 
 /**
  * @program: space-fusion-cloud
@@ -12,6 +13,7 @@ import java.io.File;
  */
 @Data
 public class DocumentManagementRequest {
+
 
     /**
      * 创建数据集请求体
@@ -29,5 +31,14 @@ public class DocumentManagementRequest {
         private String datasetId;
     }
 
-
+    /**
+     * 解析文档请求体
+     */
+    @Data
+    public static class ParseDocumentRequest {
+        /**
+         * 文档ID列表（必填）
+         */
+        private List<String> document_ids;
+    }
 }

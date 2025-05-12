@@ -63,4 +63,12 @@ public class DocumentManagementResponse {
          */
         private String status;
     }
+
+    /**
+     * 解析文档响应数据
+     */
+    @Data
+    public static class ParseDocumentResponseData {
+
+    }
 }
