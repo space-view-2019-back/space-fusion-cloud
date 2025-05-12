@@ -1,0 +1,60 @@
+package com.ht.cloud.model.entity;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.experimental.Accessors;
+
+/**
+ * <p>
+ * 查看权限表
+ * </p>
+ *
+ * @author Wh
+ * @since 2025-05-12
+ */
+@Getter
+@Setter
+@Accessors(chain = true)
+@TableName("r_rag_dataset_viewers")
+public class RRagDatasetViewers implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * ID
+     */
+    private Long id;
+
+    /**
+     * 知识库主表id
+     */
+    private Long datasetId;
+
+    /**
+     * 用户id
+     */
+    private Long userId;
+
+    /**
+     * 添加人
+     */
+    private Long createUserId;
+
+    /**
+     * 添加时间
+     */
+    private LocalDateTime createTime;
+
+    /**
+     * 更新人
+     */
+    private Long updateUserId;
+
+    /**
+     * 更新时间
+     */
+    private LocalDateTime updateTime;
+}

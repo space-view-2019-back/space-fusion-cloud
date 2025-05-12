@@ -1,0 +1,80 @@
+package com.ht.cloud.model.entity;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.experimental.Accessors;
+
+/**
+ * <p>
+ * 知识库主表
+ * </p>
+ *
+ * @author Wh
+ * @since 2025-05-12
+ */
+@Getter
+@Setter
+@Accessors(chain = true)
+@TableName("b_rag_dataset")
+public class BRagDataset implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * ID
+     */
+    private Long id;
+
+    /**
+     * 外部知识库id
+     */
+    private String datasetOutId;
+
+    /**
+     * 知识库名称
+     */
+    private String name;
+
+    /**
+     * 备注
+     */
+    private String remark;
+
+    /**
+     * 添加人
+     */
+    private Long createUserId;
+
+    /**
+     * 添加时间
+     */
+    private LocalDateTime createTime;
+
+    /**
+     * 更新人
+     */
+    private Long updateUserId;
+
+    /**
+     * 更新时间
+     */
+    private LocalDateTime updateTime;
+
+    /**
+     * 会议状态
+     */
+    private Integer status;
+
+    /**
+     * 协作人ids
+     */
+    private String collaboratorIds;
+
+    /**
+     * 查看人ids
+     */
+    private String viewerIds;
+}
