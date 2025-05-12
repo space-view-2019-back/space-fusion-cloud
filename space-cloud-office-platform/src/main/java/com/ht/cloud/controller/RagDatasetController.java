@@ -1,0 +1,32 @@
+package com.ht.cloud.controller;
+
+
+import com.ht.cloud.service.IBRagDatasetService;
+import com.sf.core.annotation.SatPermission;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 知识库数据集管理
+ * @author Claude
+ */
+@Slf4j
+@RestController
+@SatPermission(apiDesc = "RAG数据集管理", satellite = false)
+@RequestMapping("/ragDataset")
+public class RagDatasetController {
+
+    @Autowired
+    private IBRagDatasetService ragDatasetService;
+
+    /**
+     * 数据集新增编辑
+     */
+    @SatPermission(apiDesc = "数据集新增编辑", satellite = false)
+    @RequestMapping("/save")
+    public String save(String name, String description) {
+        return ragDatasetService.save(name, description);
+    }
+}
