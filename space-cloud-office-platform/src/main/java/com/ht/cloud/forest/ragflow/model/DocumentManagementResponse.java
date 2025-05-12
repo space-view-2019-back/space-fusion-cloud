@@ -1,11 +1,6 @@
 package com.ht.cloud.forest.ragflow.model;
 
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
-
-import java.util.Collections;
-import java.util.List;
 
 /**
  * @program: space-fusion-cloud
