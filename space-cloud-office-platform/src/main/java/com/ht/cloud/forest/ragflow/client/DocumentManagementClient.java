@@ -177,4 +177,25 @@ public interface DocumentManagementClient {
         @JSONBody DocumentManagementRequest.DeleteDocumentsRequest request
     );
     
+    /**
+     * 停止解析文档
+     * 
+     * 使用示例:
+     * DocumentManagementRequest.StopParsingDocumentsRequest request = new DocumentManagementRequest.StopParsingDocumentsRequest();
+     * List<String> documentIds = Arrays.asList("id1", "id2");
+     * request.setDocument_ids(documentIds);
+     * DocumentManagementResponse response = client.stopParsingDocuments("datasetId", request);
+     * 
+     * @param datasetId 数据集ID（路径参数）
+     * @param request 停止解析文档请求体，包含要停止解析的文档ID列表
+     * @return 基础响应
+     */
+    @Delete(
+        url = "/api/v1/datasets/{datasetId}/chunks",
+        headers = "Content-Type: application/json"
+    )
+    DocumentManagementResponse stopParsingDocuments(
+        @Var("datasetId") String datasetId,
+        @JSONBody DocumentManagementRequest.StopParsingDocumentsRequest request
+    );
 }

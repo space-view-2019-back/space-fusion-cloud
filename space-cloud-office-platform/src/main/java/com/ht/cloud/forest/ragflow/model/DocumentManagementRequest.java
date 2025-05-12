@@ -130,4 +130,15 @@ public class DocumentManagementRequest {
          */
         private List<String> ids;
     }
+    
+    /**
+     * 停止解析文档请求体
+     */
+    @Data
+    public static class StopParsingDocumentsRequest {
+        /**
+         * 要停止解析的文档ID列表（必填）
+         */
+        private List<String> document_ids;
+    }
 }
