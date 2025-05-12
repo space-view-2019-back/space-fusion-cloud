@@ -64,11 +64,6 @@ public class BRagDataset implements Serializable {
     private LocalDateTime updateTime;
 
     /**
-     * 会议状态
-     */
-    private Integer status;
-
-    /**
      * 协作人ids
      */
     private String collaboratorIds;

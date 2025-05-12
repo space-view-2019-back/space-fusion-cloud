@@ -1,7 +1,9 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
 import com.ht.cloud.model.entity.BRagDataset;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.bo.CommonResponse;
 
 /**
  * <p>
@@ -13,4 +15,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBRagDatasetService extends IService<BRagDataset> {
 
+    CommonResponse<?> save(SaveRagDatasetDTO saveRagDatasetDTO);
 }

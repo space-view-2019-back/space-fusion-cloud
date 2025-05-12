@@ -1,10 +1,14 @@
 package com.ht.cloud.controller;
 
 
+import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.bo.CommonResponse;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,7 +30,7 @@ public class RagDatasetController {
      */
     @SatPermission(apiDesc = "数据集新增编辑", satellite = false)
     @RequestMapping("/save")
-    public String save(String name, String description) {
-        return ragDatasetService.save(name, description);
+    public CommonResponse<?> save(@RequestBody @Valid SaveRagDatasetDTO saveRagDatasetDTO) {
+        return ragDatasetService.save(saveRagDatasetDTO);
     }
 }
