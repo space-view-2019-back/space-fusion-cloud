@@ -11,7 +11,7 @@ import java.util.List;
  * @create: 2025-05-12
  */
 @Data
-public class DocumentManagementResponse extends CommonResponse {
+public class DocumentManagementResponse extends RagFlowCommonResponse {
 
     /**
      * 上传文档响应数据

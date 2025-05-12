@@ -1,6 +1,5 @@
 package com.ht.cloud.forest.ragflow.model;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
 
 import java.util.List;
@@ -12,7 +11,7 @@ import java.util.List;
  * @create: 2025-05-06
  */
 @Data
-public class DatasetManagementResponse extends CommonResponse {
+public class DatasetManagementResponse extends RagFlowCommonResponse {
     
     /**
      * 创建数据集响应数据
