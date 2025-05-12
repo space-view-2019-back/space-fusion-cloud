@@ -10,15 +10,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
- * 知识库数据集管理
+ * 知识库数据集管理控制器
  * @author Claude
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "RAG数据集管理", satellite = false)
+@SatPermission(apiDesc = "知识库数据集管理控制器", satellite = false)
 @RequestMapping("/ragDataset")
 public class RagDatasetController {
 
@@ -32,5 +35,14 @@ public class RagDatasetController {
     @RequestMapping("/save")
     public CommonResponse<?> save(@RequestBody @Valid SaveRagDatasetDTO saveRagDatasetDTO) {
         return ragDatasetService.save(saveRagDatasetDTO);
+    }
+
+    /**
+     * 删除知识库
+     */
+    @SatPermission(apiDesc = "删除知识库", satellite = false)
+    @RequestMapping("/delete")
+    public CommonResponse<?> delete(@RequestBody List<Long> id) {
+        return ragDatasetService.deleteData(id);
     }
 }

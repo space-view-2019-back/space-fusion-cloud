@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.forest.ragflow.client.DatasetManagementClient;
 import com.ht.cloud.forest.ragflow.model.DatasetManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DatasetManagementResponse;
@@ -66,6 +67,29 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             updateData(saveRagDatasetDTO);
         }
 
+        return CommonResponse.success();
+    }
+
+    @Override
+    public CommonResponse<?> deleteData(List<Long> ids) {
+        // 先查询外部id
+        List<BRagDataset> ragDatasetList = this.lambdaQuery().in(BRagDataset::getId, ids).list();
+        if(CollectionUtil.isEmpty(ragDatasetList)){
+            throw new InvalidParamException("删除知识库失败，请检查参数！");
+        }
+        List<String> datasetOutIdList = ragDatasetList.stream().map(BRagDataset::getDatasetOutId).collect(Collectors.toList());
+
+        boolean remove = this.lambdaUpdate().in(BRagDataset::getId, ids).remove();
+        if(!remove){
+            throw new InvalidParamException("删除知识库失败！");
+        }
+        DatasetManagementRequest.DeleteDatasetsRequest request = new DatasetManagementRequest.DeleteDatasetsRequest();
+        request.setIds(datasetOutIdList);
+        DatasetManagementResponse datasetManagementResponse = datasetManagementClient.deleteDatasets(request);
+        if (!datasetManagementResponse.isSuccess()) {
+            log.error(String.format("删除知识库失败，原因:%s", datasetManagementResponse.getMessage()));
+            throw new InvalidParamException(datasetManagementResponse.getErrorDescription(datasetManagementResponse.getCode()));
+        }
         return CommonResponse.success();
     }
 
