@@ -197,4 +197,43 @@ public class RagDatasetFileController {
             @RequestBody(required = false) Map<String, Object> queryParams) {
         return ragDatasetFileService.listDocuments(datasetId, queryParams);
     }
+
+    /**
+     * 批量解析文档
+     * @param datasetOutId 数据集外部ID
+     * @param fileOutIds 文件外部ID列表
+     * @return 解析结果
+     */
+    @PostMapping("/batchParse")
+    public CommonResponse<?> parseDocuments(
+            @RequestParam("datasetOutId") String datasetOutId,
+            @RequestBody List<String> fileOutIds) {
+        return ragDatasetFileService.parseDocuments(datasetOutId, fileOutIds, getCurrentUserId());
+    }
+    
+    /**
+     * 批量停止解析文档
+     * @param datasetOutId 数据集外部ID
+     * @param fileOutIds 文件外部ID列表
+     * @return 停止解析结果
+     */
+    @PostMapping("/batchStopParse")
+    public CommonResponse<?> stopParseDocuments(
+            @RequestParam("datasetOutId") String datasetOutId,
+            @RequestBody List<String> fileOutIds) {
+        return ragDatasetFileService.stopParseDocuments(datasetOutId, fileOutIds, getCurrentUserId());
+    }
+    
+    /**
+     * 批量删除文档
+     * @param datasetId 数据集ID（内部ID）
+     * @param fileOutIds 文件外部ID列表
+     * @return 删除结果
+     */
+    @DeleteMapping("/batchDelete")
+    public CommonResponse<?> deleteDocuments(
+            @RequestParam("datasetId") Long datasetId,
+            @RequestBody List<String> fileOutIds) {
+        return ragDatasetFileService.deleteDocuments(datasetId, fileOutIds, getCurrentUserId());
+    }
 }

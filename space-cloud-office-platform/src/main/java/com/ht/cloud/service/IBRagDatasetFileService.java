@@ -74,24 +74,51 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
     CommonResponse<?> uploadMultipleFilesLegacy(Long datasetId, MultipartFile[] files, Long createUserId);
 
     /**
-     * 解析文档
-     * @param fileId 文件ID
+     * 解析文档（支持多文件）
+     * @param datasetOutId 数据集外部ID
+     * @param fileOutIds 文件外部ID列表
+     * @param userId 用户ID
+     * @return 解析响应
+     */
+    CommonResponse<?> parseDocuments(String datasetOutId, List<String> fileOutIds, Long userId);
+    
+    /**
+     * 解析单个文档（旧方法，保留向后兼容）
+     * @param fileId 文件ID（内部ID）
      * @param userId 用户ID
      * @return 解析响应
      */
     CommonResponse<?> parseDocument(Long fileId, Long userId);
 
     /**
-     * 停止解析文档
-     * @param fileId 文件ID
+     * 停止解析文档（支持多文件）
+     * @param datasetOutId 数据集外部ID
+     * @param fileOutIds 文件外部ID列表
+     * @param userId 用户ID
+     * @return 停止解析响应
+     */
+    CommonResponse<?> stopParseDocuments(String datasetOutId, List<String> fileOutIds, Long userId);
+    
+    /**
+     * 停止解析单个文档（旧方法，保留向后兼容）
+     * @param fileId 文件ID（内部ID）
      * @param userId 用户ID
      * @return 停止解析响应
      */
     CommonResponse<?> stopParseDocument(Long fileId, Long userId);
 
     /**
-     * 删除文档
-     * @param fileId 文件ID
+     * 删除文档（支持多文件）
+     * @param datasetId 数据集ID（内部ID）
+     * @param fileOutIds 文件外部ID列表
+     * @param userId 用户ID
+     * @return 删除响应
+     */
+    CommonResponse<?> deleteDocuments(Long datasetId, List<String> fileOutIds, Long userId);
+    
+    /**
+     * 删除单个文档（旧方法，保留向后兼容）
+     * @param fileId 文件ID（内部ID）
      * @param userId 用户ID
      * @return 删除响应
      */
