@@ -239,7 +239,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             throw new InvalidParamException("保存查看人信息失败！");
         }
     }
-    
+
     private CommonResponse<Object> checkUser(SaveRagDatasetDTO saveRagDatasetDTO, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
         List<Long> collaboratorIdList = saveRagDatasetDTO.getCollaboratorIdList();
         List<Long> viewerIdList = saveRagDatasetDTO.getViewerIdList();

@@ -31,9 +31,9 @@ import java.util.Map;
 public interface DocumentManagementClient {
 
     /**
-     * 上传文档
+     * 上传单个文档
      * @param datasetId 数据集ID
-     * @param file 上传文件（使用@Part注解标记表单字段）
+     * @param file 上传文件（使用@DataFile注解标记表单字段）
      * @return 上传文档响应
      */
     @Post(url = "/api/v1/datasets/{datasetId}/documents",
@@ -41,6 +41,25 @@ public interface DocumentManagementClient {
     DocumentManagementResponse uploadDocument(
         @Var("datasetId") String datasetId,
         @DataFile("file") File file
+    );
+    
+    /**
+     * 上传多个文档
+     * @param datasetId 数据集ID
+     * @param files 多个上传文件（使用@DataFile注解标记表单字段）
+     * @return 上传文档响应
+     * 
+     * 使用示例:
+     * List<File> files = new ArrayList<>();
+     * files.add(new File("path/to/file1.txt"));
+     * files.add(new File("path/to/file2.pdf"));
+     * DocumentManagementResponse response = client.uploadDocuments("datasetId", files);
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadDocuments(
+        @Var("datasetId") String datasetId,
+        @DataFile("file") List<File> files
     );
 
     /**
