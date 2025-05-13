@@ -198,69 +198,38 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     }
     
     /**
-     * 批量上传多个文件（单个请求）
+     * 批量上传多个文件（每个文件单独请求）
      * @param datasetOutId 数据集外部ID
      * @param files 多个文件
      * @param createUserId 创建用户ID
-     * @return 上传响应
+     * @return 上传响应列表
      */
     @Override
     public CommonResponse<?> uploadMultipleFilesBatch(String datasetOutId, MultipartFile[] files, Long createUserId) {
         try {
-            List<InputStream> inputStreams = new ArrayList<>();
-            List<String> fileNames = new ArrayList<>();
+            if (files == null || files.length == 0) {
+                return CommonResponse.error("文件列表不能为空");
+            }
             
-            // 收集所有文件的输入流和文件名
+            // 创建文件名到字节数组的映射
+            Map<String, byte[]> fileMap = new HashMap<>();
+            
+            // 将MultipartFile转换为字节数组，并放入Map中
             for (MultipartFile file : files) {
                 String fileName = file.getOriginalFilename();
                 if (fileName == null || fileName.isEmpty()) {
-                    fileName = "unknown_file_" + inputStreams.size();
+                    fileName = "unknown_file_" + UUID.randomUUID().toString();
                 }
                 
-                inputStreams.add(file.getInputStream());
-                fileNames.add(fileName);
+                // 读取文件字节数组
+                byte[] fileBytes = file.getBytes();
+                fileMap.put(fileName, fileBytes);
             }
             
-            try {
-                // 调用RagFlow客户端批量上传多个文件
-                DocumentManagementResponse response = documentManagementClient.uploadInputStreams(
-                        datasetOutId, 
-                        inputStreams, 
-                        fileNames);
-
-                // 如果上传失败，返回错误信息
-                if (!response.isSuccess()) {
-                    return CommonResponse.error(response.getMessage());
-                }
-                
-                // 保存上传记录（每个文件一条）
-                if (response.getData() != null && response.getData() instanceof Map) {
-                    Map<String, Object> responseData = (Map<String, Object>) response.getData();
-                    
-                    // 文件ID列表
-                    List<Object> fileIds = (List<Object>) responseData.getOrDefault("fileIds", Collections.emptyList());
-                    
-                    // 如果文件ID列表和文件名列表长度相同，保存每个文件的记录
-                    if (fileIds.size() == fileNames.size()) {
-                        for (int i = 0; i < fileIds.size(); i++) {
-                            String fileId = String.valueOf(fileIds.get(i));
-                            String fileName = fileNames.get(i);
-                            saveUploadRecord(datasetOutId, fileName, fileId, createUserId);
-                        }
-                    }
-                }
-                
-                return CommonResponse.success();
-            } finally {
-                // 关闭所有输入流
-                for (InputStream inputStream : inputStreams) {
-                    try {
-                        inputStream.close();
-                    } catch (IOException e) {
-                        log.warn("关闭输入流失败", e);
-                    }
-                }
-            }
+            log.info("批量上传多个文件（使用Map方式），数据集ID: {}，文件数: {}", datasetOutId, fileMap.size());
+            
+            // 调用新的Map方式上传方法
+            return uploadFilesByMap(datasetOutId, fileMap, createUserId);
         } catch (Exception e) {
             log.error("批量上传多个文件到知识库数据集失败", e);
             return CommonResponse.error("批量上传多个文件失败: " + e.getMessage());
@@ -277,60 +246,29 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     @Override
     public CommonResponse<?> uploadMultipleFilesBatchWithProgress(String datasetOutId, MultipartFile[] files, Long createUserId) {
         try {
-            List<InputStream> inputStreams = new ArrayList<>();
-            List<String> fileNames = new ArrayList<>();
+            if (files == null || files.length == 0) {
+                return CommonResponse.error("文件列表不能为空");
+            }
             
-            // 收集所有文件的输入流和文件名
+            // 创建文件名到字节数组的映射
+            Map<String, byte[]> fileMap = new HashMap<>();
+            
+            // 将MultipartFile转换为字节数组，并放入Map中
             for (MultipartFile file : files) {
                 String fileName = file.getOriginalFilename();
                 if (fileName == null || fileName.isEmpty()) {
-                    fileName = "unknown_file_" + inputStreams.size();
+                    fileName = "unknown_file_" + UUID.randomUUID().toString();
                 }
                 
-                inputStreams.add(file.getInputStream());
-                fileNames.add(fileName);
+                // 读取文件字节数组
+                byte[] fileBytes = file.getBytes();
+                fileMap.put(fileName, fileBytes);
             }
             
-            try {
-                // 在单个请求中上传所有文件流，并监听进度
-                DocumentManagementResponse response = documentManagementClient.uploadInputStreams(
-                        datasetOutId, 
-                        inputStreams, 
-                        fileNames,
-                        progress -> {
-                            log.info("批量上传进度: {}%", 
-                                    Math.round(progress.getRate() * 100));
-                        });
-                
-                // 如果上传失败，返回错误信息
-                if (!response.isSuccess()) {
-                    return CommonResponse.error(response.getMessage());
-                }
-                
-                // 保存上传记录（如果有多个文件ID，需要遍历保存）
-                if (response.getData() != null && response.getData() instanceof List) {
-                    List<?> dataList = (List<?>) response.getData();
-                    for (int i = 0; i < dataList.size() && i < fileNames.size(); i++) {
-                        Object data = dataList.get(i);
-                        if (data instanceof Map) {
-                            Map<?, ?> map = (Map<?, ?>) data;
-                            String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
-                            saveUploadRecord(datasetOutId, fileNames.get(i), fileOutId, createUserId);
-                        }
-                    }
-                }
-                
-                return CommonResponse.success();
-            } finally {
-                // 确保所有流都被关闭
-                for (InputStream inputStream : inputStreams) {
-                    try {
-                        inputStream.close();
-                    } catch (IOException e) {
-                        log.warn("关闭输入流失败", e);
-                    }
-                }
-            }
+            log.info("批量上传多个文件（使用Map方式，带进度监听），数据集ID: {}，文件数: {}", datasetOutId, fileMap.size());
+            
+            // 调用新的Map方式上传方法（带进度监听）
+            return uploadFilesByMapWithProgress(datasetOutId, fileMap, createUserId);
         } catch (Exception e) {
             log.error("批量上传多个文件到知识库数据集失败", e);
             return CommonResponse.error("批量上传多个文件失败: " + e.getMessage());
@@ -828,5 +766,242 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     @Override
     public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(String datasetOutId, Map<String, Object> queryParams) {
         return listDocuments(datasetOutId, null, null, null, queryParams);
+    }
+
+    /**
+     * 使用Map方式批量上传文件
+     * @param datasetOutId 数据集外部ID
+     * @param fileMap 文件Map，键为文件名，值为文件内容字节数组
+     * @param createUserId 创建用户ID
+     * @return 上传响应
+     */
+    @Override
+    public CommonResponse<?> uploadFilesByMap(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId) {
+        try {
+            if (fileMap == null || fileMap.isEmpty()) {
+                return CommonResponse.error("文件Map不能为空");
+            }
+            
+            log.info("使用Map方式上传文件，数据集ID: {}，文件数: {}", datasetOutId, fileMap.size());
+            
+            // 调用RagFlow客户端批量上传文件
+            DocumentManagementResponse response = documentManagementClient.uploadByteArrayMap(
+                    datasetOutId, 
+                    fileMap);
+            
+            // 如果上传失败，返回错误信息
+            if (!response.isSuccess()) {
+                log.error("Map方式上传文件失败: {}", response.getMessage());
+                return CommonResponse.error(response.getMessage());
+            }
+            
+            // 保存上传记录
+            processUploadResponse(datasetOutId, response, fileMap.keySet(), createUserId);
+            
+            return CommonResponse.success();
+        } catch (Exception e) {
+            log.error("Map方式上传文件失败", e);
+            return CommonResponse.error("上传文件失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 使用Map方式批量上传文件（带进度监听）
+     * @param datasetOutId 数据集外部ID
+     * @param fileMap 文件Map，键为文件名，值为文件内容字节数组
+     * @param createUserId 创建用户ID
+     * @return 上传响应
+     */
+    @Override
+    public CommonResponse<?> uploadFilesByMapWithProgress(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId) {
+        try {
+            if (fileMap == null || fileMap.isEmpty()) {
+                return CommonResponse.error("文件Map不能为空");
+            }
+            
+            log.info("使用Map方式上传文件(带进度)，数据集ID: {}，文件数: {}", datasetOutId, fileMap.size());
+            
+            // 调用RagFlow客户端批量上传文件（带进度监听）
+            DocumentManagementResponse response = documentManagementClient.uploadByteArrayMap(
+                    datasetOutId, 
+                    fileMap,
+                    progress -> {
+                        log.info("文件批量上传进度: {}%", Math.round(progress.getRate() * 100));
+                    });
+            
+            // 如果上传失败，返回错误信息
+            if (!response.isSuccess()) {
+                log.error("Map方式上传文件失败: {}", response.getMessage());
+                return CommonResponse.error(response.getMessage());
+            }
+            
+            // 保存上传记录
+            processUploadResponse(datasetOutId, response, fileMap.keySet(), createUserId);
+            
+            return CommonResponse.success();
+        } catch (Exception e) {
+            log.error("Map方式上传文件失败", e);
+            return CommonResponse.error("上传文件失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 使用Map方式批量上传输入流
+     * @param datasetOutId 数据集外部ID
+     * @param streamMap 输入流Map，键为文件名，值为文件输入流
+     * @param createUserId 创建用户ID
+     * @return 上传响应
+     */
+    @Override
+    public CommonResponse<?> uploadStreamsByMap(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId) {
+        try {
+            if (streamMap == null || streamMap.isEmpty()) {
+                return CommonResponse.error("输入流Map不能为空");
+            }
+            
+            log.info("使用Map方式上传输入流，数据集ID: {}，文件数: {}", datasetOutId, streamMap.size());
+            
+            try {
+                // 调用RagFlow客户端批量上传输入流
+                DocumentManagementResponse response = documentManagementClient.uploadInputStreamMap(
+                        datasetOutId, 
+                        streamMap);
+                
+                // 如果上传失败，返回错误信息
+                if (!response.isSuccess()) {
+                    log.error("Map方式上传输入流失败: {}", response.getMessage());
+                    return CommonResponse.error(response.getMessage());
+                }
+                
+                // 保存上传记录
+                processUploadResponse(datasetOutId, response, streamMap.keySet(), createUserId);
+                
+                return CommonResponse.success();
+            } finally {
+                // 关闭所有输入流
+                for (InputStream stream : streamMap.values()) {
+                    try {
+                        if (stream != null) {
+                            stream.close();
+                        }
+                    } catch (IOException e) {
+                        log.warn("关闭输入流失败", e);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.error("Map方式上传输入流失败", e);
+            return CommonResponse.error("上传文件失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 使用Map方式批量上传输入流（带进度监听）
+     * @param datasetOutId 数据集外部ID
+     * @param streamMap 输入流Map，键为文件名，值为文件输入流
+     * @param createUserId 创建用户ID
+     * @return 上传响应
+     */
+    @Override
+    public CommonResponse<?> uploadStreamsByMapWithProgress(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId) {
+        try {
+            if (streamMap == null || streamMap.isEmpty()) {
+                return CommonResponse.error("输入流Map不能为空");
+            }
+            
+            log.info("使用Map方式上传输入流(带进度)，数据集ID: {}，文件数: {}", datasetOutId, streamMap.size());
+            
+            try {
+                // 调用RagFlow客户端批量上传输入流（带进度监听）
+                DocumentManagementResponse response = documentManagementClient.uploadInputStreamMap(
+                        datasetOutId, 
+                        streamMap,
+                        progress -> {
+                            log.info("输入流批量上传进度: {}%", Math.round(progress.getRate() * 100));
+                        });
+                
+                // 如果上传失败，返回错误信息
+                if (!response.isSuccess()) {
+                    log.error("Map方式上传输入流失败: {}", response.getMessage());
+                    return CommonResponse.error(response.getMessage());
+                }
+                
+                // 保存上传记录
+                processUploadResponse(datasetOutId, response, streamMap.keySet(), createUserId);
+                
+                return CommonResponse.success();
+            } finally {
+                // 关闭所有输入流
+                for (InputStream stream : streamMap.values()) {
+                    try {
+                        if (stream != null) {
+                            stream.close();
+                        }
+                    } catch (IOException e) {
+                        log.warn("关闭输入流失败", e);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.error("Map方式上传输入流失败", e);
+            return CommonResponse.error("上传文件失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 处理上传响应并保存文件记录
+     * @param datasetOutId 数据集外部ID
+     * @param response 上传响应
+     * @param fileNames 文件名集合
+     * @param createUserId 创建用户ID
+     */
+    private void processUploadResponse(String datasetOutId, DocumentManagementResponse response, 
+                                      Iterable<String> fileNames, Long createUserId) {
+        if (response.getData() != null) {
+            // 响应数据可能有多种形式
+            if (response.getData() instanceof Map) {
+                Map<?, ?> dataMap = (Map<?, ?>) response.getData();
+                
+                // 如果响应中包含fileIds字段
+                if (dataMap.containsKey("fileIds") && dataMap.get("fileIds") instanceof List) {
+                    List<?> fileIds = (List<?>) dataMap.get("fileIds");
+                    List<String> fileNameList = new ArrayList<>();
+                    
+                    // 将文件名集合转为列表，便于按索引访问
+                    for (String fileName : fileNames) {
+                        fileNameList.add(fileName);
+                    }
+                    
+                    // 保存每个文件的记录
+                    for (int i = 0; i < fileIds.size() && i < fileNameList.size(); i++) {
+                        String fileId = String.valueOf(fileIds.get(i));
+                        String fileName = fileNameList.get(i);
+                        saveUploadRecord(datasetOutId, fileName, fileId, createUserId);
+                    }
+                }
+            } else if (response.getData() instanceof List) {
+                // 如果响应数据是列表形式
+                List<?> dataList = (List<?>) response.getData();
+                List<String> fileNameList = new ArrayList<>();
+                
+                // 将文件名集合转为列表，便于按索引访问
+                for (String fileName : fileNames) {
+                    fileNameList.add(fileName);
+                }
+                
+                // 保存每个文件的记录
+                for (int i = 0; i < dataList.size() && i < fileNameList.size(); i++) {
+                    Object data = dataList.get(i);
+                    if (data instanceof Map) {
+                        Map<?, ?> map = (Map<?, ?>) data;
+                        String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
+                        
+                        if (fileOutId != null) {
+                            saveUploadRecord(datasetOutId, fileNameList.get(i), fileOutId, createUserId);
+                        }
+                    }
+                }
+            }
+        }
     }
 }

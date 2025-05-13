@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -69,12 +70,12 @@ public class RagDatasetFileController {
      * @param file 上传的文件
      * @return 上传结果
      */
-/*    @PostMapping("/upload/progress")
+    @PostMapping("/upload/progress")
     public CommonResponse<?> uploadFileWithProgress(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("file") MultipartFile file) {
         return ragDatasetFileService.uploadFileWithProgress(datasetOutId, file, getCurrentUserId());
-    }*/
+    }
     
     /**
      * 上传多个文件到知识库数据集（使用流式上传）
@@ -82,12 +83,12 @@ public class RagDatasetFileController {
      * @param files 上传的多个文件
      * @return 上传结果
      */
-/*    @PostMapping("/uploads")
+    @PostMapping("/uploads")
     public CommonResponse<?> uploadMultipleFiles(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("files") MultipartFile[] files) {
         return ragDatasetFileService.uploadMultipleFiles(datasetOutId, files, getCurrentUserId());
-    }*/
+    }
     
     /**
      * 上传多个文件到知识库数据集（批量流式上传，单个请求）
@@ -109,12 +110,12 @@ public class RagDatasetFileController {
      * @param files 上传的多个文件
      * @return 上传结果
      */
-/*    @PostMapping("/uploads/batch/progress")
+    @PostMapping("/uploads/batch/progress")
     public CommonResponse<?> uploadMultipleFilesBatchWithProgress(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("files") MultipartFile[] files) {
         return ragDatasetFileService.uploadMultipleFilesBatchWithProgress(datasetOutId, files, getCurrentUserId());
-    }*/
+    }
     
     /**
      * 上传多个文件到知识库数据集（传统方式，使用临时文件）
@@ -122,12 +123,12 @@ public class RagDatasetFileController {
      * @param files 上传的多个文件
      * @return 上传结果
      */
-/*    @PostMapping("/uploads/legacy")
+    @PostMapping("/uploads/legacy")
     public CommonResponse<?> uploadMultipleFilesLegacy(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("files") MultipartFile[] files) {
         return ragDatasetFileService.uploadMultipleFilesLegacy(datasetOutId, files, getCurrentUserId());
-    }*/
+    }
     
     /**
      * 解析文档
@@ -251,5 +252,33 @@ public class RagDatasetFileController {
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestBody List<String> fileOutIds) {
         return ragDatasetFileService.deleteDocuments(datasetOutId, fileOutIds, getCurrentUserId());
+    }
+
+    /**
+     * 使用Map方式批量上传文件（byte[]数组版本）
+     * @param datasetOutId 数据集外部ID
+     * @param fileMap 文件Map，键为文件名，值为文件内容
+     * @return 上传结果
+     */
+    @SatPermission(apiDesc = "Map方式批量上传文件", satellite = false)
+    @PostMapping("/uploads/byMap")
+    public CommonResponse<?> uploadFilesByMap(
+            @RequestParam("datasetOutId") String datasetOutId,
+            @RequestBody Map<String, byte[]> fileMap) {
+        return ragDatasetFileService.uploadFilesByMap(datasetOutId, fileMap, getCurrentUserId());
+    }
+    
+    /**
+     * 使用Map方式批量上传文件（带上传进度）
+     * @param datasetOutId 数据集外部ID
+     * @param fileMap 文件Map，键为文件名，值为文件内容
+     * @return 上传结果
+     */
+    @SatPermission(apiDesc = "Map方式批量上传文件(带进度)", satellite = false)
+    @PostMapping("/uploads/byMap/progress")
+    public CommonResponse<?> uploadFilesByMapWithProgress(
+            @RequestParam("datasetOutId") String datasetOutId,
+            @RequestBody Map<String, byte[]> fileMap) {
+        return ragDatasetFileService.uploadFilesByMapWithProgress(datasetOutId, fileMap, getCurrentUserId());
     }
 }

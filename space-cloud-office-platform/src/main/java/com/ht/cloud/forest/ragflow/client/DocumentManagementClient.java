@@ -364,4 +364,68 @@ public interface DocumentManagementClient {
         @Var("_fileName") List<String> fileNames,
         OnProgress onProgress
     );
+
+    /**
+     * 上传Map包装的文件列表（byte[]数组版本）
+     * 其中 ${_key} 代表Map中每一次迭代中的键值，将作为文件名
+     * 
+     * @param datasetId 数据集ID
+     * @param byteArrayMap 文件字节数组Map，键为文件名，值为文件内容
+     * @return 上传文档响应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadByteArrayMap(
+        @Var("datasetId") String datasetId,
+        @DataFile(value = "file", fileName = "${_key}") Map<String, byte[]> byteArrayMap
+    );
+    
+    /**
+     * 上传Map包装的文件列表（byte[]数组版本 + 进度监听）
+     * 其中 ${_key} 代表Map中每一次迭代中的键值，将作为文件名
+     * 
+     * @param datasetId 数据集ID
+     * @param byteArrayMap 文件字节数组Map，键为文件名，值为文件内容
+     * @param onProgress 上传进度监听回调
+     * @return 上传文档响应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadByteArrayMap(
+        @Var("datasetId") String datasetId,
+        @DataFile(value = "file", fileName = "${_key}") Map<String, byte[]> byteArrayMap,
+        OnProgress onProgress
+    );
+    
+    /**
+     * 上传Map包装的文件列表（InputStream流版本）
+     * 其中 ${_key} 代表Map中每一次迭代中的键值，将作为文件名
+     * 
+     * @param datasetId 数据集ID
+     * @param inputStreamMap 文件输入流Map，键为文件名，值为文件输入流
+     * @return 上传文档响应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadInputStreamMap(
+        @Var("datasetId") String datasetId,
+        @DataFile(value = "file", fileName = "${_key}") Map<String, InputStream> inputStreamMap
+    );
+    
+    /**
+     * 上传Map包装的文件列表（InputStream流版本 + 进度监听）
+     * 其中 ${_key} 代表Map中每一次迭代中的键值，将作为文件名
+     * 
+     * @param datasetId 数据集ID
+     * @param inputStreamMap 文件输入流Map，键为文件名，值为文件输入流
+     * @param onProgress 上传进度监听回调
+     * @return 上传文档响应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadInputStreamMap(
+        @Var("datasetId") String datasetId,
+        @DataFile(value = "file", fileName = "${_key}") Map<String, InputStream> inputStreamMap,
+        OnProgress onProgress
+    );
 }

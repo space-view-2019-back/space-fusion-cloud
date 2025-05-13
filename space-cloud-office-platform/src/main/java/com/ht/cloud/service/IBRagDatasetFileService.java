@@ -6,6 +6,7 @@ import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.sf.core.model.bo.CommonResponse;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -145,4 +146,40 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @return 文档列表
      */
     CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(String datasetOutId, Map<String, Object> queryParams);
+
+    /**
+     * 使用Map方式批量上传文件
+     * @param datasetOutId 数据集外部ID
+     * @param fileMap 文件Map，键为文件名，值为文件内容字节数组
+     * @param createUserId 创建用户ID
+     * @return 上传响应
+     */
+    CommonResponse<?> uploadFilesByMap(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId);
+    
+    /**
+     * 使用Map方式批量上传文件（带进度监听）
+     * @param datasetOutId 数据集外部ID
+     * @param fileMap 文件Map，键为文件名，值为文件内容字节数组
+     * @param createUserId 创建用户ID
+     * @return 上传响应
+     */
+    CommonResponse<?> uploadFilesByMapWithProgress(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId);
+    
+    /**
+     * 使用Map方式批量上传输入流
+     * @param datasetOutId 数据集外部ID
+     * @param streamMap 输入流Map，键为文件名，值为文件输入流
+     * @param createUserId 创建用户ID
+     * @return 上传响应
+     */
+    CommonResponse<?> uploadStreamsByMap(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId);
+    
+    /**
+     * 使用Map方式批量上传输入流（带进度监听）
+     * @param datasetOutId 数据集外部ID
+     * @param streamMap 输入流Map，键为文件名，值为文件输入流
+     * @param createUserId 创建用户ID
+     * @return 上传响应
+     */
+    CommonResponse<?> uploadStreamsByMapWithProgress(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId);
 }
