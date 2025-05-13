@@ -55,6 +55,7 @@ public class RagDatasetFileController {
      * @param file 上传的文件
      * @return 上传结果
      */
+    @SatPermission(apiDesc = "上传单个文件到知识库数据集", satellite = false)
     @PostMapping("/upload")
     public CommonResponse<?> uploadFile(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -94,6 +95,7 @@ public class RagDatasetFileController {
      * @param files 上传的多个文件
      * @return 上传结果
      */
+    @SatPermission(apiDesc = "上传多个文件到知识库数据集", satellite = false)
     @PostMapping("/uploads/batch")
     public CommonResponse<?> uploadMultipleFilesBatch(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -133,6 +135,7 @@ public class RagDatasetFileController {
      * @param fileOutId 文件外部ID
      * @return 解析结果
      */
+    @SatPermission(apiDesc = "解析文档", satellite = false)
     @PostMapping("/parse")
     public CommonResponse<?> parseDocument(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -146,6 +149,7 @@ public class RagDatasetFileController {
      * @param fileOutId 文件外部ID
      * @return 停止解析结果
      */
+    @SatPermission(apiDesc = "停止解析文档", satellite = false)
     @PostMapping("/stopParse")
     public CommonResponse<?> stopParseDocument(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -159,6 +163,7 @@ public class RagDatasetFileController {
      * @param fileOutId 文件外部ID
      * @return 删除结果
      */
+    @SatPermission(apiDesc = "删除文档", satellite = false)
     @PostMapping("/delete")
     public CommonResponse<?> deleteDocument(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -182,6 +187,7 @@ public class RagDatasetFileController {
      * @param pageSize 每页大小
      * @return 文档列表
      */
+    @SatPermission(apiDesc = "获取文档列表", satellite = false)
     @PostMapping("/list")
     public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -197,6 +203,7 @@ public class RagDatasetFileController {
      * @param queryParams 查询参数
      * @return 文档列表
      */
+    @SatPermission(apiDesc = "获取文档列表（高级查询）", satellite = false)
     @PostMapping("/listAdvanced")
     public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocumentsAdvanced(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -210,6 +217,7 @@ public class RagDatasetFileController {
      * @param fileOutIds 文件外部ID列表
      * @return 解析结果
      */
+    @SatPermission(apiDesc = "批量解析文档", satellite = false)
     @PostMapping("/batchParse")
     public CommonResponse<?> parseDocuments(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -223,6 +231,7 @@ public class RagDatasetFileController {
      * @param fileOutIds 文件外部ID列表
      * @return 停止解析结果
      */
+    @SatPermission(apiDesc = "批量停止解析文档", satellite = false)
     @PostMapping("/batchStopParse")
     public CommonResponse<?> stopParseDocuments(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -236,6 +245,7 @@ public class RagDatasetFileController {
      * @param fileOutIds 文件外部ID列表
      * @return 删除结果
      */
+    @SatPermission(apiDesc = "批量删除文档", satellite = false)
     @PostMapping("/batchDelete")
     public CommonResponse<?> deleteDocuments(
             @RequestParam("datasetOutId") String datasetOutId,
