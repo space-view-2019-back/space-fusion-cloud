@@ -19,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -53,19 +54,10 @@ public class RagDatasetFileController {
      * @return 上传结果
      */
     @PostMapping("/upload")
-    public CommonResponse<DocumentManagementResponse> uploadFile(
+    public CommonResponse<?> uploadFile(
             @RequestParam("datasetId") Long datasetId,
             @RequestParam("file") MultipartFile file) {
-        try {
-            // 调用服务层方法上传文件
-            DocumentManagementResponse response = ragDatasetFileService.uploadFile(
-                    datasetId, file, getCurrentUserId());
-            
-            return CommonResponse.success(response);
-        } catch (Exception e) {
-            log.error("上传文件到知识库数据集失败", e);
-            return CommonResponse.error("上传文件失败: " + e.getMessage());
-        }
+        return ragDatasetFileService.uploadFile(datasetId, file, getCurrentUserId());
     }
     
     /**
@@ -75,19 +67,10 @@ public class RagDatasetFileController {
      * @return 上传结果
      */
     @PostMapping("/upload/progress")
-    public CommonResponse<DocumentManagementResponse> uploadFileWithProgress(
+    public CommonResponse<?> uploadFileWithProgress(
             @RequestParam("datasetId") Long datasetId,
             @RequestParam("file") MultipartFile file) {
-        try {
-            // 调用服务层方法上传文件（带进度监听）
-            DocumentManagementResponse response = ragDatasetFileService.uploadFileWithProgress(
-                    datasetId, file, getCurrentUserId());
-            
-            return CommonResponse.success(response);
-        } catch (Exception e) {
-            log.error("上传文件到知识库数据集失败", e);
-            return CommonResponse.error("上传文件失败: " + e.getMessage());
-        }
+        return ragDatasetFileService.uploadFileWithProgress(datasetId, file, getCurrentUserId());
     }
     
     /**
@@ -97,19 +80,10 @@ public class RagDatasetFileController {
      * @return 上传结果
      */
     @PostMapping("/uploads")
-    public CommonResponse<List<DocumentManagementResponse>> uploadMultipleFiles(
+    public CommonResponse<?> uploadMultipleFiles(
             @RequestParam("datasetId") Long datasetId,
             @RequestParam("files") MultipartFile[] files) {
-        try {
-            // 调用服务层方法上传多个文件
-            List<DocumentManagementResponse> responses = ragDatasetFileService.uploadMultipleFiles(
-                    datasetId, files, getCurrentUserId());
-            
-            return CommonResponse.success(responses);
-        } catch (Exception e) {
-            log.error("上传多个文件到知识库数据集失败", e);
-            return CommonResponse.error("上传多个文件失败: " + e.getMessage());
-        }
+        return ragDatasetFileService.uploadMultipleFiles(datasetId, files, getCurrentUserId());
     }
     
     /**
@@ -119,19 +93,10 @@ public class RagDatasetFileController {
      * @return 上传结果
      */
     @PostMapping("/uploads/batch")
-    public CommonResponse<DocumentManagementResponse> uploadMultipleFilesBatch(
+    public CommonResponse<?> uploadMultipleFilesBatch(
             @RequestParam("datasetId") Long datasetId,
             @RequestParam("files") MultipartFile[] files) {
-        try {
-            // 调用服务层方法批量上传多个文件
-            DocumentManagementResponse response = ragDatasetFileService.uploadMultipleFilesBatch(
-                    datasetId, files, getCurrentUserId());
-            
-            return CommonResponse.success(response);
-        } catch (Exception e) {
-            log.error("批量上传多个文件到知识库数据集失败", e);
-            return CommonResponse.error("批量上传多个文件失败: " + e.getMessage());
-        }
+        return ragDatasetFileService.uploadMultipleFilesBatch(datasetId, files, getCurrentUserId());
     }
     
     /**
@@ -141,19 +106,10 @@ public class RagDatasetFileController {
      * @return 上传结果
      */
     @PostMapping("/uploads/batch/progress")
-    public CommonResponse<DocumentManagementResponse> uploadMultipleFilesBatchWithProgress(
+    public CommonResponse<?> uploadMultipleFilesBatchWithProgress(
             @RequestParam("datasetId") Long datasetId,
             @RequestParam("files") MultipartFile[] files) {
-        try {
-            // 调用服务层方法批量上传多个文件（带进度监听）
-            DocumentManagementResponse response = ragDatasetFileService.uploadMultipleFilesBatchWithProgress(
-                    datasetId, files, getCurrentUserId());
-            
-            return CommonResponse.success(response);
-        } catch (Exception e) {
-            log.error("批量上传多个文件到知识库数据集失败", e);
-            return CommonResponse.error("批量上传多个文件失败: " + e.getMessage());
-        }
+        return ragDatasetFileService.uploadMultipleFilesBatchWithProgress(datasetId, files, getCurrentUserId());
     }
     
     /**
@@ -163,27 +119,50 @@ public class RagDatasetFileController {
      * @return 上传结果
      */
     @PostMapping("/uploads/legacy")
-    public CommonResponse<DocumentManagementResponse> uploadMultipleFilesLegacy(
+    public CommonResponse<?> uploadMultipleFilesLegacy(
             @RequestParam("datasetId") Long datasetId,
             @RequestParam("files") MultipartFile[] files) {
-        try {
-            // 调用服务层方法上传多个文件（使用临时文件）
-            DocumentManagementResponse response = ragDatasetFileService.uploadMultipleFilesLegacy(
-                    datasetId, files, getCurrentUserId());
-            
-            return CommonResponse.success(response);
-        } catch (Exception e) {
-            log.error("上传多个文件到知识库数据集失败", e);
-            return CommonResponse.error("上传多个文件失败: " + e.getMessage());
-        }
+        return ragDatasetFileService.uploadMultipleFilesLegacy(datasetId, files, getCurrentUserId());
+    }
+    
+    /**
+     * 解析文档
+     * @param fileId 文件ID
+     * @return 解析结果
+     */
+    @PostMapping("/parse")
+    public CommonResponse<?> parseDocument(
+            @RequestParam("fileId") Long fileId) {
+        return ragDatasetFileService.parseDocument(fileId, getCurrentUserId());
+    }
+    
+    /**
+     * 停止解析文档
+     * @param fileId 文件ID
+     * @return 停止解析结果
+     */
+    @PostMapping("/stopParse")
+    public CommonResponse<?> stopParseDocument(
+            @RequestParam("fileId") Long fileId) {
+        return ragDatasetFileService.stopParseDocument(fileId, getCurrentUserId());
+    }
+    
+    /**
+     * 删除文档
+     * @param fileId 文件ID
+     * @return 删除结果
+     */
+    @DeleteMapping("/delete")
+    public CommonResponse<?> deleteDocument(
+            @RequestParam("fileId") Long fileId) {
+        return ragDatasetFileService.deleteDocument(fileId, getCurrentUserId());
     }
     
     /**
      * 获取当前登录用户ID
-     * @return 当前用户ID
+     * @return 用户ID
      */
     private Long getCurrentUserId() {
-        // 这里暂时返回一个模拟值，实际应用中应该从安全上下文获取
-        return SpaceFusionStpUtil.getLoginId();
+        return Long.valueOf(SpaceFusionStpUtil.getLoginId().toString());
     }
 }

@@ -4,15 +4,18 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.dtflys.forest.callback.OnProgress;
 import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
+import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
@@ -23,6 +26,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -53,7 +58,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public DocumentManagementResponse uploadFile(Long datasetId, MultipartFile file, Long createUserId) {
+    public CommonResponse<?> uploadFile(Long datasetId, MultipartFile file, Long createUserId) {
         try {
             // 获取外部数据集ID
             String datasetOutId = getDatasetOutId(datasetId);
@@ -74,13 +79,18 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                         fileName);
             }
 
+            // 如果上传失败，返回错误信息
+            if (!response.isSuccess()) {
+                return CommonResponse.error(response.getMessage());
+            }
+
             // 保存上传记录
             saveUploadRecord(datasetId, datasetOutId, fileName, response, createUserId);
             
-            return response;
+            return CommonResponse.success();
         } catch (Exception e) {
             log.error("上传文件到知识库数据集失败", e);
-            throw new RuntimeException("上传文件失败: " + e.getMessage(), e);
+            return CommonResponse.error("上传文件失败: " + e.getMessage());
         }
     }
     
@@ -92,7 +102,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public DocumentManagementResponse uploadFileWithProgress(Long datasetId, MultipartFile file, Long createUserId) {
+    public CommonResponse<?> uploadFileWithProgress(Long datasetId, MultipartFile file, Long createUserId) {
         try {
             // 获取外部数据集ID
             String datasetOutId = getDatasetOutId(datasetId);
@@ -112,17 +122,22 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                                     Math.round(progress.getRate() * 100));
                         });
                 
+                // 如果上传失败，返回错误信息
+                if (!response.isSuccess()) {
+                    return CommonResponse.error(response.getMessage());
+                }
+                
                 // 保存上传记录
                 saveUploadRecord(datasetId, datasetOutId, fileName, response, createUserId);
                 
-                return response;
+                return CommonResponse.success();
             } finally {
                 // 删除临时文件和目录
                 deleteTempFileAndDir(tempResult);
             }
         } catch (Exception e) {
             log.error("上传文件到知识库数据集失败", e);
-            throw new RuntimeException("上传文件失败: " + e.getMessage(), e);
+            return CommonResponse.error("上传文件失败: " + e.getMessage());
         }
     }
     
@@ -134,12 +149,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应列表
      */
     @Override
-    public List<DocumentManagementResponse> uploadMultipleFiles(Long datasetId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<?> uploadMultipleFiles(Long datasetId, MultipartFile[] files, Long createUserId) {
         try {
             // 获取外部数据集ID
             String datasetOutId = getDatasetOutId(datasetId);
             
             List<DocumentManagementResponse> responses = new ArrayList<>();
+            int successCount = 0;
+            StringBuilder errorMessages = new StringBuilder();
             
             // 逐个上传文件
             for (MultipartFile file : files) {
@@ -155,17 +172,35 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                             inputStream, 
                             fileName);
                     
-                    // 保存上传记录
-                    saveUploadRecord(datasetId, datasetOutId, fileName, response, createUserId);
+                    if (response.isSuccess()) {
+                        // 保存上传记录
+                        saveUploadRecord(datasetId, datasetOutId, fileName, response, createUserId);
+                        successCount++;
+                    } else {
+                        errorMessages.append("文件 ").append(fileName)
+                                .append(" 上传失败: ").append(response.getMessage())
+                                .append("; ");
+                    }
                     
                     responses.add(response);
+                } catch (Exception e) {
+                    log.error("上传文件 {} 失败", fileName, e);
+                    errorMessages.append("文件 ").append(fileName)
+                            .append(" 上传失败: ").append(e.getMessage())
+                            .append("; ");
                 }
             }
             
-            return responses;
+            if (successCount == files.length) {
+                return CommonResponse.success();
+            } else if (successCount > 0) {
+                return CommonResponse.success("部分文件上传成功: " + successCount + "/" + files.length + " 成功上传");
+            } else {
+                return CommonResponse.error("所有文件上传失败: " + errorMessages.toString());
+            }
         } catch (Exception e) {
             log.error("上传多个文件到知识库数据集失败", e);
-            throw new RuntimeException("上传多个文件失败: " + e.getMessage(), e);
+            return CommonResponse.error("上传多个文件失败: " + e.getMessage());
         }
     }
     
@@ -177,7 +212,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public DocumentManagementResponse uploadMultipleFilesBatch(Long datasetId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<?> uploadMultipleFilesBatch(Long datasetId, MultipartFile[] files, Long createUserId) {
         try {
             // 获取外部数据集ID
             String datasetOutId = getDatasetOutId(datasetId);
@@ -197,28 +232,37 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             }
             
             try {
-                // 在单个请求中上传所有文件流
+                // 调用RagFlow客户端批量上传多个文件
                 DocumentManagementResponse response = documentManagementClient.uploadInputStreams(
                         datasetOutId, 
                         inputStreams, 
                         fileNames);
+
+                // 如果上传失败，返回错误信息
+                if (!response.isSuccess()) {
+                    return CommonResponse.error(response.getMessage());
+                }
                 
-                // 保存上传记录（如果有多个文件ID，需要遍历保存）
-                if (response.getData() != null && response.getData() instanceof List) {
-                    List<?> dataList = (List<?>) response.getData();
-                    for (int i = 0; i < dataList.size() && i < fileNames.size(); i++) {
-                        Object data = dataList.get(i);
-                        if (data instanceof Map) {
-                            Map<?, ?> map = (Map<?, ?>) data;
-                            String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
-                            saveUploadRecord(datasetId, datasetOutId, fileNames.get(i), fileOutId, createUserId);
+                // 保存上传记录（每个文件一条）
+                if (response.getData() != null && response.getData() instanceof Map) {
+                    Map<String, Object> responseData = (Map<String, Object>) response.getData();
+                    
+                    // 文件ID列表
+                    List<Object> fileIds = (List<Object>) responseData.getOrDefault("fileIds", Collections.emptyList());
+                    
+                    // 如果文件ID列表和文件名列表长度相同，保存每个文件的记录
+                    if (fileIds.size() == fileNames.size()) {
+                        for (int i = 0; i < fileIds.size(); i++) {
+                            String fileId = String.valueOf(fileIds.get(i));
+                            String fileName = fileNames.get(i);
+                            saveUploadRecord(datasetId, datasetOutId, fileName, fileId, createUserId);
                         }
                     }
                 }
                 
-                return response;
+                return CommonResponse.success();
             } finally {
-                // 确保所有流都被关闭
+                // 关闭所有输入流
                 for (InputStream inputStream : inputStreams) {
                     try {
                         inputStream.close();
@@ -229,7 +273,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             }
         } catch (Exception e) {
             log.error("批量上传多个文件到知识库数据集失败", e);
-            throw new RuntimeException("批量上传多个文件失败: " + e.getMessage(), e);
+            return CommonResponse.error("批量上传多个文件失败: " + e.getMessage());
         }
     }
     
@@ -241,7 +285,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public DocumentManagementResponse uploadMultipleFilesBatchWithProgress(Long datasetId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<?> uploadMultipleFilesBatchWithProgress(Long datasetId, MultipartFile[] files, Long createUserId) {
         try {
             // 获取外部数据集ID
             String datasetOutId = getDatasetOutId(datasetId);
@@ -271,6 +315,11 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                                     Math.round(progress.getRate() * 100));
                         });
                 
+                // 如果上传失败，返回错误信息
+                if (!response.isSuccess()) {
+                    return CommonResponse.error(response.getMessage());
+                }
+                
                 // 保存上传记录（如果有多个文件ID，需要遍历保存）
                 if (response.getData() != null && response.getData() instanceof List) {
                     List<?> dataList = (List<?>) response.getData();
@@ -284,7 +333,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     }
                 }
                 
-                return response;
+                return CommonResponse.success();
             } finally {
                 // 确保所有流都被关闭
                 for (InputStream inputStream : inputStreams) {
@@ -297,7 +346,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             }
         } catch (Exception e) {
             log.error("批量上传多个文件到知识库数据集失败", e);
-            throw new RuntimeException("批量上传多个文件失败: " + e.getMessage(), e);
+            return CommonResponse.error("批量上传多个文件失败: " + e.getMessage());
         }
     }
     
@@ -309,7 +358,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public DocumentManagementResponse uploadMultipleFilesLegacy(Long datasetId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<?> uploadMultipleFilesLegacy(Long datasetId, MultipartFile[] files, Long createUserId) {
         try {
             // 获取外部数据集ID
             String datasetOutId = getDatasetOutId(datasetId);
@@ -335,6 +384,11 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 // 调用RagFlow客户端上传多个文件
                 DocumentManagementResponse response = documentManagementClient.uploadDocuments(datasetOutId, tempFiles);
                 
+                // 如果上传失败，返回错误信息
+                if (!response.isSuccess()) {
+                    return CommonResponse.error(response.getMessage());
+                }
+                
                 // 保存上传记录（如果有多个文件ID，需要遍历保存）
                 if (response.getData() != null && response.getData() instanceof List) {
                     List<?> dataList = (List<?>) response.getData();
@@ -348,7 +402,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     }
                 }
                 
-                return response;
+                return CommonResponse.success();
             } finally {
                 // 删除所有临时文件和目录
                 for (TempFileResult tempResult : tempResults) {
@@ -357,7 +411,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             }
         } catch (Exception e) {
             log.error("上传多个文件到知识库数据集失败", e);
-            throw new RuntimeException("上传多个文件失败: " + e.getMessage(), e);
+            return CommonResponse.error("上传多个文件失败: " + e.getMessage());
         }
     }
     
@@ -529,6 +583,176 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             } catch (Exception e) {
                 log.error("增加数据集文件数量失败", e);
             }
+        }
+    }
+
+    /**
+     * 解析文档
+     * @param fileId 文件ID（内部ID）
+     * @param userId 用户ID
+     * @return 解析响应
+     */
+    @Override
+    public CommonResponse<?> parseDocument(Long fileId, Long userId) {
+        try {
+            // 查询文件记录
+            BRagDatasetFile fileRecord = getById(fileId);
+            if (fileRecord == null) {
+                throw new InvalidParamException("未找到文件记录: " + fileId);
+            }
+            
+            // 获取数据集外部ID和文件外部ID
+            String datasetOutId = fileRecord.getDatasetOutId();
+            String fileOutId = fileRecord.getFileOutId();
+            
+            if (datasetOutId == null || datasetOutId.isEmpty() || fileOutId == null || fileOutId.isEmpty()) {
+                throw new InvalidParamException("文件记录缺少外部ID信息");
+            }
+            
+            // 构建解析请求
+            DocumentManagementRequest.ParseDocumentRequest request = new DocumentManagementRequest.ParseDocumentRequest();
+            request.setDocument_ids(Collections.singletonList(fileOutId));
+            
+            // 调用客户端解析文档
+            log.info("开始解析文档，数据集ID: {}, 文件ID: {}", datasetOutId, fileOutId);
+            DocumentManagementResponse response = documentManagementClient.parseDocuments(datasetOutId, request);
+            
+            // 如果解析请求失败，返回错误信息
+            if (!response.isSuccess()) {
+                return CommonResponse.error(response.getMessage());
+            }
+            
+            // 更新文件记录的解析状态（如有必要）
+            // 这里可以添加记录解析状态的逻辑（如果有相应字段）
+            log.info("文档解析请求成功: {}", fileOutId);
+            
+            return CommonResponse.success();
+        } catch (Exception e) {
+            log.error("解析文档失败", e);
+            return CommonResponse.error("解析文档失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 停止解析文档
+     * @param fileId 文件ID（内部ID）
+     * @param userId 用户ID
+     * @return 停止解析响应
+     */
+    @Override
+    public CommonResponse<?> stopParseDocument(Long fileId, Long userId) {
+        try {
+            // 查询文件记录
+            BRagDatasetFile fileRecord = getById(fileId);
+            if (fileRecord == null) {
+                throw new InvalidParamException("未找到文件记录: " + fileId);
+            }
+            
+            // 获取数据集外部ID和文件外部ID
+            String datasetOutId = fileRecord.getDatasetOutId();
+            String fileOutId = fileRecord.getFileOutId();
+            
+            if (datasetOutId == null || datasetOutId.isEmpty() || fileOutId == null || fileOutId.isEmpty()) {
+                throw new InvalidParamException("文件记录缺少外部ID信息");
+            }
+            
+            // 构建停止解析请求
+            DocumentManagementRequest.StopParsingDocumentsRequest request = new DocumentManagementRequest.StopParsingDocumentsRequest();
+            request.setDocument_ids(Collections.singletonList(fileOutId));
+            
+            // 调用客户端停止解析文档
+            log.info("停止解析文档，数据集ID: {}, 文件ID: {}", datasetOutId, fileOutId);
+            DocumentManagementResponse response = documentManagementClient.stopParsingDocuments(datasetOutId, request);
+            
+            // 如果停止解析请求失败，返回错误信息
+            if (!response.isSuccess()) {
+                return CommonResponse.error(response.getMessage());
+            }
+            
+            // 更新文件记录的解析状态（如有必要）
+            // 这里可以添加记录解析状态的逻辑（如果有相应字段）
+            log.info("停止文档解析请求成功: {}", fileOutId);
+            
+            return CommonResponse.success();
+        } catch (Exception e) {
+            log.error("停止解析文档失败", e);
+            return CommonResponse.error("停止解析文档失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 删除文档
+     * @param fileId 文件ID（内部ID）
+     * @param userId 用户ID
+     * @return 删除响应
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> deleteDocument(Long fileId, Long userId) {
+        try {
+            // 查询文件记录
+            BRagDatasetFile fileRecord = getById(fileId);
+            if (fileRecord == null) {
+                throw new InvalidParamException("未找到文件记录: " + fileId);
+            }
+            
+            // 获取数据集外部ID和文件外部ID
+            String datasetOutId = fileRecord.getDatasetOutId();
+            String fileOutId = fileRecord.getFileOutId();
+            
+            if (datasetOutId == null || datasetOutId.isEmpty() || fileOutId == null || fileOutId.isEmpty()) {
+                throw new InvalidParamException("文件记录缺少外部ID信息");
+            }
+            
+            // 构建删除文档请求
+            DocumentManagementRequest.DeleteDocumentsRequest request = new DocumentManagementRequest.DeleteDocumentsRequest();
+            request.setIds(Collections.singletonList(fileOutId));
+            
+            // 先删除本地记录
+            log.info("删除本地文件记录，ID: {}", fileId);
+            boolean removed = removeById(fileId);
+            if (!removed) {
+                throw new RuntimeException("删除本地文件记录失败");
+            }
+            
+            // 尝试查找该文件对应的数据集内部ID
+            Long datasetId = null;
+            try {
+                // 通过datasetOutId查询数据集内部ID
+                BRagDataset dataset = ragDatasetService.lambdaQuery()
+                        .eq(BRagDataset::getDatasetOutId, datasetOutId)
+                        .one();
+                if (dataset != null) {
+                    datasetId = dataset.getId();
+                }
+            } catch (Exception e) {
+                log.warn("查询数据集内部ID失败", e);
+            }
+
+            // 如果找到对应的数据集内部ID，减少文件计数
+            if (datasetId != null) {
+                try {
+                    // 文件数减1
+                    ragDatasetService.decrFileNum(datasetId, -1);
+                    log.info("减少数据集[{}]文件数成功", datasetId);
+                } catch (Exception e) {
+                    log.error("减少数据集文件数量失败", e);
+                    // 这里不抛出异常，因为远程文档已经删除，本地记录也已删除
+                }
+            }
+            
+            // 然后调用客户端删除远程文档
+            log.info("删除远程文档，数据集ID: {}, 文件ID: {}", datasetOutId, fileOutId);
+            DocumentManagementResponse response = documentManagementClient.deleteDocuments(datasetOutId, request);
+            // 如果删除失败则抛异常
+            if (!response.isSuccess()) {
+                throw new RuntimeException("删除远程文档失败: " + response.getMessage());
+            }
+
+            return CommonResponse.success();
+        } catch (Exception e) {
+            log.error("删除文档失败", e);
+            return CommonResponse.error("删除文档失败: " + e.getMessage());
         }
     }
 }
