@@ -4,7 +4,19 @@ import com.ht.cloud.model.entity.RRagUserChatAssistant;
 import com.ht.cloud.dao.mapper.RRagUserChatAssistantMapper;
 import com.ht.cloud.service.IRRagUserChatAssistantService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.forest.ragflow.client.ChatAssistantManagementClient;
+import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementRequest;
+import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementResponse;
+import com.sf.core.model.bo.CommonResponse;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * <p>
@@ -14,7 +26,164 @@ import org.springframework.stereotype.Service;
  * @author Wh
  * @since 2025-05-13
  */
+@Slf4j
 @Service
 public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAssistantMapper, RRagUserChatAssistant> implements IRRagUserChatAssistantService {
 
+    @Autowired
+    private ChatAssistantManagementClient chatAssistantManagementClient;
+    
+    /**
+     * 创建聊天助手
+     * @param name 聊天助手名称
+     * @param datasetOutIds 关联的数据集外部ID列表
+     * @param userId 用户ID
+     * @return 创建结果
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> createChatAssistant(String name, List<String> datasetOutIds, Long userId) {
+        // 创建基本请求
+        ChatAssistantManagementRequest.CreateChatAssistantRequest request = new ChatAssistantManagementRequest.CreateChatAssistantRequest();
+        request.setName(name);
+        request.setDataset_ids(datasetOutIds);
+        
+        // 调用高级版本的创建方法
+        return createChatAssistant(request, userId);
+    }
+    
+    /**
+     * 创建聊天助手（高级版本）
+     * @param request 创建聊天助手请求
+     * @param userId 用户ID
+     * @return 创建结果
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> createChatAssistant(ChatAssistantManagementRequest.CreateChatAssistantRequest request, Long userId) {
+        try {
+            // 参数校验
+            if (request == null) {
+                return CommonResponse.error("请求参数不能为空");
+            }
+            
+            if (request.getName() == null || request.getName().trim().isEmpty()) {
+                return CommonResponse.error("聊天助手名称不能为空");
+            }
+            
+            // 首先创建本地数据库记录
+            RRagUserChatAssistant chatAssistant = new RRagUserChatAssistant();
+            chatAssistant.setUserId(userId);
+            chatAssistant.setCreateUserId(userId);
+            chatAssistant.setCreateTime(LocalDateTime.now());
+            chatAssistant.setUpdateUserId(userId);
+            chatAssistant.setUpdateTime(LocalDateTime.now());
+            
+            // 保存记录到数据库，此时chatOutId还是空的
+            boolean saveResult = save(chatAssistant);
+            if (!saveResult) {
+                log.error("保存聊天助手记录失败, userId: {}, name: {}", userId, request.getName());
+                return CommonResponse.error("保存聊天助手记录失败");
+            }
+            
+            // 调用远程API创建聊天助手
+            log.info("调用RagFlow API创建聊天助手, userId: {}, name: {}", userId, request.getName());
+            ChatAssistantManagementResponse response = chatAssistantManagementClient.createChatAssistant(request);
+            
+            // 检查远程调用是否成功
+            if (!response.isSuccess()) {
+                log.error("RagFlow创建聊天助手失败, userId: {}, name: {}, error: {}", 
+                        userId, request.getName(), response.getMessage());
+                throw new RuntimeException("创建远程聊天助手失败: " + response.getMessage());
+            }
+            
+            // 从响应中获取外部聊天助手ID
+            ChatAssistantManagementResponse.CreateChatAssistantResponseData data = 
+                    response.getData(ChatAssistantManagementResponse.CreateChatAssistantResponseData.class);
+            
+            if (data == null || data.getId() == null) {
+                log.error("RagFlow创建聊天助手成功但未返回ID, userId: {}, name: {}", userId, request.getName());
+                throw new RuntimeException("创建远程聊天助手成功但未返回ID");
+            }
+            
+            String chatOutId = data.getId();
+            log.info("成功创建远程聊天助手, userId: {}, chatOutId: {}", userId, chatOutId);
+            
+            // 更新本地数据库记录，设置外部聊天助手ID
+            chatAssistant.setChatOutId(chatOutId);
+            boolean updateResult = updateById(chatAssistant);
+            
+            if (!updateResult) {
+                log.error("更新聊天助手外部ID失败, userId: {}, chatOutId: {}", userId, chatOutId);
+                throw new RuntimeException("更新聊天助手外部ID失败");
+            }
+            
+            return CommonResponse.success(chatAssistant);
+        } catch (Exception e) {
+            log.error("创建聊天助手失败", e);
+            return CommonResponse.error("创建聊天助手失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 更新聊天助手关联的知识库
+     * @param chatOutId 聊天助手外部ID
+     * @param datasetOutIds 新的数据集外部ID列表
+     * @param userId 用户ID
+     * @return 更新结果
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> updateChatAssistantDatasets(String chatOutId, List<String> datasetOutIds, Long userId) {
+        try {
+            // 参数校验
+            if (chatOutId == null || chatOutId.trim().isEmpty()) {
+                return CommonResponse.error("聊天助手ID不能为空");
+            }
+            
+            if (datasetOutIds == null) {
+                datasetOutIds = new ArrayList<>();
+            }
+            
+            // 查询聊天助手是否存在
+            LambdaQueryWrapper<RRagUserChatAssistant> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(RRagUserChatAssistant::getChatOutId, chatOutId);
+            RRagUserChatAssistant chatAssistant = getOne(wrapper);
+            
+            if (chatAssistant == null) {
+                log.error("聊天助手不存在, chatOutId: {}", chatOutId);
+                return CommonResponse.error("聊天助手不存在");
+            }
+            
+            // 创建更新请求对象，只设置dataset_ids，保留原名称
+            ChatAssistantManagementRequest.UpdateChatAssistantRequest request = new ChatAssistantManagementRequest.UpdateChatAssistantRequest();
+            request.setDataset_ids(datasetOutIds);
+            
+            // 调用远程API更新聊天助手
+            log.info("调用RagFlow API更新聊天助手知识库, chatOutId: {}, datasetOutIds: {}", chatOutId, datasetOutIds);
+            ChatAssistantManagementResponse response = chatAssistantManagementClient.updateChatAssistant(chatOutId, request);
+            
+            // 检查远程调用是否成功
+            if (!response.isSuccess()) {
+                log.error("RagFlow更新聊天助手知识库失败, chatOutId: {}, error: {}", 
+                        chatOutId, response.getMessage());
+                return CommonResponse.error("更新聊天助手知识库失败: " + response.getMessage());
+            }
+            
+            // 更新本地数据库记录时间戳
+            chatAssistant.setUpdateUserId(userId);
+            chatAssistant.setUpdateTime(LocalDateTime.now());
+            boolean updateResult = updateById(chatAssistant);
+            
+            if (!updateResult) {
+                log.error("更新聊天助手记录失败, chatOutId: {}", chatOutId);
+                throw new RuntimeException("更新聊天助手记录失败");
+            }
+            
+            return CommonResponse.success(chatAssistant);
+        } catch (Exception e) {
+            log.error("更新聊天助手知识库失败", e);
+            return CommonResponse.error("更新聊天助手知识库失败: " + e.getMessage());
+        }
+    }
 }
