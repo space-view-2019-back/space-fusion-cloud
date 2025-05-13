@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 知识库数据集文件管理控制器
@@ -164,5 +166,35 @@ public class RagDatasetFileController {
      */
     private Long getCurrentUserId() {
         return Long.valueOf(SpaceFusionStpUtil.getLoginId().toString());
+    }
+
+    /**
+     * 获取文档列表
+     * @param datasetId 数据集ID
+     * @param keywords 关键词搜索
+     * @param page 页码
+     * @param pageSize 每页大小
+     * @return 文档列表
+     */
+    @GetMapping("/list")
+    public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(
+            @RequestParam("datasetId") Long datasetId,
+            @RequestParam(value = "keywords", required = false) String keywords,
+            @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize) {
+        return ragDatasetFileService.listDocuments(datasetId, keywords, page, pageSize, null);
+    }
+    
+    /**
+     * 获取文档列表（高级查询）
+     * @param datasetId 数据集ID
+     * @param queryParams 查询参数
+     * @return 文档列表
+     */
+    @PostMapping("/listAdvanced")
+    public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocumentsAdvanced(
+            @RequestParam("datasetId") Long datasetId,
+            @RequestBody(required = false) Map<String, Object> queryParams) {
+        return ragDatasetFileService.listDocuments(datasetId, queryParams);
     }
 }

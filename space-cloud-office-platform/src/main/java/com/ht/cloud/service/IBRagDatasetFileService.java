@@ -7,6 +7,7 @@ import com.sf.core.model.bo.CommonResponse;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -95,4 +96,23 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @return 删除响应
      */
     CommonResponse<?> deleteDocument(Long fileId, Long userId);
+
+    /**
+     * 获取文档列表
+     * @param datasetId 数据集ID（内部ID）
+     * @param keywords 搜索关键词
+     * @param page 当前页码
+     * @param pageSize 每页大小
+     * @param queryParams 其他查询参数
+     * @return 文档列表
+     */
+    CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(Long datasetId, String keywords, Integer page, Integer pageSize, Map<String, Object> queryParams);
+    
+    /**
+     * 获取文档列表（简化版）
+     * @param datasetId 数据集ID（内部ID）
+     * @param queryParams 查询参数
+     * @return 文档列表
+     */
+    CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(Long datasetId, Map<String, Object> queryParams);
 }

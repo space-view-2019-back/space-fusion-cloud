@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.dtflys.forest.callback.OnProgress;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
@@ -31,6 +32,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.HashMap;
 
 /**
  * <p>
@@ -754,5 +756,80 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             log.error("删除文档失败", e);
             return CommonResponse.error("删除文档失败: " + e.getMessage());
         }
+    }
+
+    /**
+     * 获取文档列表
+     * @param datasetId 数据集ID（内部ID）
+     * @param keywords 搜索关键词
+     * @param page 当前页码
+     * @param pageSize 每页大小
+     * @param queryParams 其他查询参数
+     * @return 文档列表
+     */
+    @Override
+    public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(Long datasetId, String keywords, Integer page, Integer pageSize, Map<String, Object> queryParams) {
+        try {
+            // 获取外部数据集ID
+            String datasetOutId = getDatasetOutId(datasetId);
+            
+            // 创建查询参数Map（确保引用透传的queryParams）
+            Map<String, Object> params = new HashMap<>(queryParams != null ? queryParams : new HashMap<>());
+            
+            // 设置分页和搜索参数（如果已在queryParams中存在则不覆盖）
+            if (keywords != null && !keywords.isEmpty() && !params.containsKey("keywords")) {
+                params.put("keywords", keywords);
+            }
+            if (page != null && page > 0 && !params.containsKey("page")) {
+                params.put("page", page);
+            }
+            if (pageSize != null && pageSize > 0 && !params.containsKey("page_size")) {
+                params.put("page_size", pageSize);
+            }
+            
+            // 调用RagFlow客户端获取文档列表
+            log.info("获取文档列表，数据集ID: {}, 参数: {}", datasetOutId, params);
+            DocumentManagementResponse response = documentManagementClient.listDocuments(datasetOutId, params);
+            
+            // 如果获取失败，返回错误信息
+            if (!response.isSuccess()) {
+                return CommonResponse.error(response.getMessage());
+            }
+            
+            // 从响应中获取ListDocumentsResponseData
+            DocumentManagementResponse.ListDocumentsResponseData responseData = null;
+            if (response.getData() != null) {
+                if (response.getData() instanceof DocumentManagementResponse.ListDocumentsResponseData) {
+                    responseData = (DocumentManagementResponse.ListDocumentsResponseData) response.getData();
+                } else {
+                    try {
+                        // 尝试将data转换为目标类型（处理可能的反序列化问题）
+                        ObjectMapper objectMapper = new ObjectMapper();
+                        String jsonStr = objectMapper.writeValueAsString(response.getData());
+                        responseData = objectMapper.readValue(jsonStr, DocumentManagementResponse.ListDocumentsResponseData.class);
+                    } catch (Exception e) {
+                        log.error("转换ListDocumentsResponseData失败", e);
+                        return CommonResponse.error("解析文档列表数据失败: " + e.getMessage());
+                    }
+                }
+            }
+            
+            // 返回成功结果，包含文档列表数据
+            return CommonResponse.success(responseData);
+        } catch (Exception e) {
+            log.error("获取文档列表失败", e);
+            return CommonResponse.error("获取文档列表失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 获取文档列表（简化版）
+     * @param datasetId 数据集ID（内部ID）
+     * @param queryParams 查询参数
+     * @return 文档列表
+     */
+    @Override
+    public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(Long datasetId, Map<String, Object> queryParams) {
+        return listDocuments(datasetId, null, null, null, queryParams);
     }
 }
