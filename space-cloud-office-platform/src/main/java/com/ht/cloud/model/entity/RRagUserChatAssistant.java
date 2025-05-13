@@ -1,0 +1,60 @@
+package com.ht.cloud.model.entity;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.experimental.Accessors;
+
+/**
+ * <p>
+ * 
+ * </p>
+ *
+ * @author Wh
+ * @since 2025-05-13
+ */
+@Getter
+@Setter
+@Accessors(chain = true)
+@TableName("r_rag_user_chat_assistant")
+public class RRagUserChatAssistant implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * ID
+     */
+    private Long id;
+
+    /**
+     * 用户id
+     */
+    private Long userId;
+
+    /**
+     * 添加人
+     */
+    private Long createUserId;
+
+    /**
+     * 添加时间
+     */
+    private LocalDateTime createTime;
+
+    /**
+     * 更新人
+     */
+    private Long updateUserId;
+
+    /**
+     * 更新时间
+     */
+    private LocalDateTime updateTime;
+
+    /**
+     * 外部chat_id
+     */
+    private String chatOutId;
+}
