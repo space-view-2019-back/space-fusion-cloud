@@ -65,4 +65,9 @@ public class BRagDatasetFile implements Serializable {
      * 外部文件id
      */
     private String fileOutId;
+
+    /**
+     * 知识库id
+     */
+    private Long datasetId;
 }

@@ -553,6 +553,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         record.setCreateTime(LocalDateTime.now());
         record.setUpdateUserId(createUserId);
         record.setUpdateTime(LocalDateTime.now());
+        record.setDatasetId(datasetId);
         
         // 保存记录
         boolean success = save(record);
