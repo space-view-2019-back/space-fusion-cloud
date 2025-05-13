@@ -66,25 +66,25 @@ public class RagDatasetFileController {
      * @param file 上传的文件
      * @return 上传结果
      */
-    @PostMapping("/upload/progress")
+/*    @PostMapping("/upload/progress")
     public CommonResponse<?> uploadFileWithProgress(
             @RequestParam("datasetId") Long datasetId,
             @RequestParam("file") MultipartFile file) {
         return ragDatasetFileService.uploadFileWithProgress(datasetId, file, getCurrentUserId());
     }
-    
+    */
     /**
      * 上传多个文件到知识库数据集（使用流式上传）
      * @param datasetId 数据集ID
      * @param files 上传的多个文件
      * @return 上传结果
      */
-    @PostMapping("/uploads")
+/*    @PostMapping("/uploads")
     public CommonResponse<?> uploadMultipleFiles(
             @RequestParam("datasetId") Long datasetId,
             @RequestParam("files") MultipartFile[] files) {
         return ragDatasetFileService.uploadMultipleFiles(datasetId, files, getCurrentUserId());
-    }
+    }*/
     
     /**
      * 上传多个文件到知识库数据集（批量流式上传，单个请求）
@@ -105,12 +105,12 @@ public class RagDatasetFileController {
      * @param files 上传的多个文件
      * @return 上传结果
      */
-    @PostMapping("/uploads/batch/progress")
+/*    @PostMapping("/uploads/batch/progress")
     public CommonResponse<?> uploadMultipleFilesBatchWithProgress(
             @RequestParam("datasetId") Long datasetId,
             @RequestParam("files") MultipartFile[] files) {
         return ragDatasetFileService.uploadMultipleFilesBatchWithProgress(datasetId, files, getCurrentUserId());
-    }
+    }*/
     
     /**
      * 上传多个文件到知识库数据集（传统方式，使用临时文件）
@@ -118,12 +118,12 @@ public class RagDatasetFileController {
      * @param files 上传的多个文件
      * @return 上传结果
      */
-    @PostMapping("/uploads/legacy")
+/*    @PostMapping("/uploads/legacy")
     public CommonResponse<?> uploadMultipleFilesLegacy(
             @RequestParam("datasetId") Long datasetId,
             @RequestParam("files") MultipartFile[] files) {
         return ragDatasetFileService.uploadMultipleFilesLegacy(datasetId, files, getCurrentUserId());
-    }
+    }*/
     
     /**
      * 解析文档

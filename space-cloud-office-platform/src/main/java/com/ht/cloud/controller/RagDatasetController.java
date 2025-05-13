@@ -11,6 +11,7 @@ import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -35,7 +36,7 @@ public class RagDatasetController {
      * 数据集新增编辑
      */
     @SatPermission(apiDesc = "数据集新增编辑", satellite = false)
-    @RequestMapping("/save")
+    @PostMapping("/save")
     public CommonResponse<?> save(@RequestBody @Valid SaveRagDatasetDTO saveRagDatasetDTO) {
         return ragDatasetService.save(saveRagDatasetDTO);
     }
@@ -44,7 +45,7 @@ public class RagDatasetController {
      * 删除知识库
      */
     @SatPermission(apiDesc = "删除知识库", satellite = false)
-    @RequestMapping("/delete")
+    @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestBody List<Long> id) {
         return ragDatasetService.deleteData(id);
     }
@@ -55,7 +56,7 @@ public class RagDatasetController {
      * @return CommonResponse<Page<BRagDatasetPageVo>>
      */
     @SatPermission(apiDesc = "列表", satellite = false)
-    @RequestMapping("/listPage")
+    @PostMapping("/listPage")
     public CommonResponse<Page<BRagDatasetPageVo>> listPage(@RequestBody QueryRagDatasetDTO queryRagDatasetDTO) {
         return ragDatasetService.listPage(queryRagDatasetDTO);
     }
