@@ -254,5 +254,10 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         return CommonResponse.success();
     }
 
-
+    public void decrFileNum(Long id, Integer increment){
+        int decrFileNum = ragDatasetMapper.decrFileNum(id, increment);
+        if(decrFileNum <= 0){
+            log.error("处理文件数量失败！");
+        }
+    }
 }

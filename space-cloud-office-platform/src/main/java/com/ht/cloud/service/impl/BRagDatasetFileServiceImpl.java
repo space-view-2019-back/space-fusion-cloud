@@ -5,8 +5,10 @@ import com.dtflys.forest.callback.OnProgress;
 import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
+import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.service.IBRagDatasetFileService;
+import com.ht.cloud.service.IBRagDatasetService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -38,6 +40,9 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
 
     @Autowired
     private DocumentManagementClient documentManagementClient;
+
+    @Autowired
+    private IBRagDatasetService ragDatasetService;
     
     /**
      * 上传单个文件（流式上传）
@@ -64,7 +69,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                         inputStream, 
                         fileName);
             }
-            
+
             // 保存上传记录
             saveUploadRecord(datasetId, fileName, response, createUserId);
             
@@ -472,6 +477,48 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         record.setUpdateTime(LocalDateTime.now());
         
         // 保存记录
-        save(record);
+        boolean success = save(record);
+        
+        if (success) {
+            try {
+                // 根据外部数据集ID查询内部数据集ID
+                Long datasetInternalId = getDatasetInternalId(datasetId);
+                if (datasetInternalId != null) {
+                    // 调用增加文件数量的方法
+                    ragDatasetService.decrFileNum(datasetInternalId, 1);
+                    log.info("增加数据集[{}]文件数成功", datasetId);
+                } else {
+                    log.warn("未找到对应的内部数据集ID，无法增加文件数量: {}", datasetId);
+                }
+            } catch (Exception e) {
+                log.error("增加数据集文件数量失败", e);
+            }
+        }
+    }
+    
+    /**
+     * 根据外部数据集ID获取内部数据集ID
+     * @param datasetOutId 外部数据集ID
+     * @return 内部数据集ID
+     */
+    private Long getDatasetInternalId(String datasetOutId) {
+        // 这里需要实现从外部ID映射到内部ID的逻辑
+        // 临时实现，在实际应用中应替换为真实查询逻辑
+        try {
+            // 可以使用datasetOutId查询数据库获取对应的内部ID
+            // 示例查询代码（需要根据实际情况调整）:
+            // LambdaQueryWrapper<BRagDataset> queryWrapper = new LambdaQueryWrapper<>();
+            // queryWrapper.eq(BRagDataset::getDatasetOutId, datasetOutId);
+            // BRagDataset dataset = ragDatasetService.getOne(queryWrapper);
+            // return dataset != null ? dataset.getId() : null;
+            
+            // 临时返回，假设datasetOutId可以转换为Long类型
+            // 实际生产环境中请替换为正确的逻辑
+            BRagDataset ragDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getDatasetOutId, datasetOutId).one();
+            return ragDataset.getId();
+        } catch (NumberFormatException e) {
+            log.warn("无法将数据集外部ID转换为内部ID: {}", datasetOutId);
+            return null;
+        }
     }
 }

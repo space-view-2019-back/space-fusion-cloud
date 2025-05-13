@@ -25,4 +25,6 @@ public interface IBRagDatasetService extends IService<BRagDataset> {
     CommonResponse<?> deleteData(List<Long> ids);
 
     CommonResponse<Page<BRagDatasetPageVo>> listPage(QueryRagDatasetDTO queryRagDatasetDTO);
+
+    void decrFileNum(Long id, Integer increment);
 }

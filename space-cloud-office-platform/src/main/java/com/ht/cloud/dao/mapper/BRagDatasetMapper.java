@@ -7,6 +7,7 @@ import com.ht.cloud.model.entity.BRagDataset;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.model.vo.meeting.MeetingPageVo;
 import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * <p>
@@ -18,4 +19,9 @@ import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
  */
 public interface BRagDatasetMapper extends BaseMapper<BRagDataset> {
     Page<BRagDatasetPageVo> listPage(QueryRagDatasetDTO queryDto);
+
+    /**
+     * decrFileNum
+     */
+    int decrFileNum(@Param("id")Long id, @Param("increment")Integer increment);
 }

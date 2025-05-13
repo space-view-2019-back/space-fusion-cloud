@@ -13,4 +13,12 @@
             </if>
         </where>
     </select>
+
+
+    <update id="decrFileNum">
+        UPDATE b_rag_dataset
+            SET file_num = file_num + #{increment}
+        WHERE id = #{id};
+    </update>
+
 </mapper>
