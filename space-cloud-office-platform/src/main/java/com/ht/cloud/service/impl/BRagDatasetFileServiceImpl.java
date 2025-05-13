@@ -54,17 +54,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     
     /**
      * 上传单个文件（流式上传）
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param file 上传的文件
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadFile(Long datasetId, MultipartFile file, Long createUserId) {
+    public CommonResponse<?> uploadFile(String datasetOutId, MultipartFile file, Long createUserId) {
         try {
-            // 获取外部数据集ID
-            String datasetOutId = getDatasetOutId(datasetId);
-            
             // 获取文件名
             String fileName = file.getOriginalFilename();
             if (fileName == null || fileName.isEmpty()) {
@@ -87,7 +84,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             }
 
             // 保存上传记录
-            saveUploadRecord(datasetId, datasetOutId, fileName, response, createUserId);
+            saveUploadRecord(datasetOutId, fileName, response, createUserId);
             
             return CommonResponse.success();
         } catch (Exception e) {
@@ -98,17 +95,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     
     /**
      * 上传单个文件（带进度监听）
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param file 上传的文件
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadFileWithProgress(Long datasetId, MultipartFile file, Long createUserId) {
+    public CommonResponse<?> uploadFileWithProgress(String datasetOutId, MultipartFile file, Long createUserId) {
         try {
-            // 获取外部数据集ID
-            String datasetOutId = getDatasetOutId(datasetId);
-            
             // 创建临时文件
             TempFileResult tempResult = createTempFile(file);
             String fileName = file.getOriginalFilename();
@@ -130,7 +124,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 }
                 
                 // 保存上传记录
-                saveUploadRecord(datasetId, datasetOutId, fileName, response, createUserId);
+                saveUploadRecord(datasetOutId, fileName, response, createUserId);
                 
                 return CommonResponse.success();
             } finally {
@@ -145,17 +139,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     
     /**
      * 上传多个文件（每个文件单独请求）
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param files 多个文件
      * @param createUserId 创建用户ID
      * @return 上传响应列表
      */
     @Override
-    public CommonResponse<?> uploadMultipleFiles(Long datasetId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<?> uploadMultipleFiles(String datasetOutId, MultipartFile[] files, Long createUserId) {
         try {
-            // 获取外部数据集ID
-            String datasetOutId = getDatasetOutId(datasetId);
-            
             List<DocumentManagementResponse> responses = new ArrayList<>();
             int successCount = 0;
             StringBuilder errorMessages = new StringBuilder();
@@ -176,7 +167,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     
                     if (response.isSuccess()) {
                         // 保存上传记录
-                        saveUploadRecord(datasetId, datasetOutId, fileName, response, createUserId);
+                        saveUploadRecord(datasetOutId, fileName, response, createUserId);
                         successCount++;
                     } else {
                         errorMessages.append("文件 ").append(fileName)
@@ -208,17 +199,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     
     /**
      * 批量上传多个文件（单个请求）
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param files 多个文件
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadMultipleFilesBatch(Long datasetId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<?> uploadMultipleFilesBatch(String datasetOutId, MultipartFile[] files, Long createUserId) {
         try {
-            // 获取外部数据集ID
-            String datasetOutId = getDatasetOutId(datasetId);
-            
             List<InputStream> inputStreams = new ArrayList<>();
             List<String> fileNames = new ArrayList<>();
             
@@ -257,7 +245,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                         for (int i = 0; i < fileIds.size(); i++) {
                             String fileId = String.valueOf(fileIds.get(i));
                             String fileName = fileNames.get(i);
-                            saveUploadRecord(datasetId, datasetOutId, fileName, fileId, createUserId);
+                            saveUploadRecord(datasetOutId, fileName, fileId, createUserId);
                         }
                     }
                 }
@@ -281,17 +269,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     
     /**
      * 批量上传多个文件（带进度监听）
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param files 多个文件
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadMultipleFilesBatchWithProgress(Long datasetId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<?> uploadMultipleFilesBatchWithProgress(String datasetOutId, MultipartFile[] files, Long createUserId) {
         try {
-            // 获取外部数据集ID
-            String datasetOutId = getDatasetOutId(datasetId);
-            
             List<InputStream> inputStreams = new ArrayList<>();
             List<String> fileNames = new ArrayList<>();
             
@@ -330,7 +315,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                         if (data instanceof Map) {
                             Map<?, ?> map = (Map<?, ?>) data;
                             String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
-                            saveUploadRecord(datasetId, datasetOutId, fileNames.get(i), fileOutId, createUserId);
+                            saveUploadRecord(datasetOutId, fileNames.get(i), fileOutId, createUserId);
                         }
                     }
                 }
@@ -354,17 +339,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     
     /**
      * 使用传统方式上传多个文件（使用临时文件）
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param files 多个文件
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadMultipleFilesLegacy(Long datasetId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<?> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long createUserId) {
         try {
-            // 获取外部数据集ID
-            String datasetOutId = getDatasetOutId(datasetId);
-            
             List<TempFileResult> tempResults = new ArrayList<>();
             List<File> tempFiles = new ArrayList<>();
             List<String> fileNames = new ArrayList<>();
@@ -399,7 +381,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                         if (data instanceof Map) {
                             Map<?, ?> map = (Map<?, ?>) data;
                             String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
-                            saveUploadRecord(datasetId, datasetOutId, fileNames.get(i), fileOutId, createUserId);
+                            saveUploadRecord(datasetOutId, fileNames.get(i), fileOutId, createUserId);
                         }
                     }
                 }
@@ -492,35 +474,31 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     }
     
     /**
-     * 获取外部数据集ID
-     * @param datasetId 内部数据集ID
-     * @return 外部数据集ID
+     * 获取内部数据集ID
+     * @param datasetOutId 外部数据集ID
+     * @return 内部数据集ID
      */
-    private String getDatasetOutId(Long datasetId) {
+    private Long getDatasetId(String datasetOutId) {
         // 查询数据集信息
-        BRagDataset ragDataset = ragDatasetService.getById(datasetId);
+        BRagDataset ragDataset = ragDatasetService.lambdaQuery()
+                .eq(BRagDataset::getDatasetOutId, datasetOutId)
+                .one();
+        
         if (ragDataset == null) {
-            throw new InvalidParamException("未找到指定的数据集：" + datasetId);
+            throw new InvalidParamException("未找到指定的数据集：" + datasetOutId);
         }
         
-        // 获取外部ID
-        String datasetOutId = ragDataset.getDatasetOutId();
-        if (datasetOutId == null || datasetOutId.trim().isEmpty()) {
-            throw new InvalidParamException("数据集外部ID为空，请检查数据集配置");
-        }
-        
-        return datasetOutId;
+        return ragDataset.getId();
     }
     
     /**
      * 保存上传记录
-     * @param datasetId 内部数据集ID
      * @param datasetOutId 外部数据集ID
      * @param fileName 文件名
      * @param response 上传响应
      * @param createUserId 创建用户ID
      */
-    private void saveUploadRecord(Long datasetId, String datasetOutId, String fileName, DocumentManagementResponse response, Long createUserId) {
+    private void saveUploadRecord(String datasetOutId, String fileName, DocumentManagementResponse response, Long createUserId) {
         try {
             if (response.getData() != null) {
                 // 通常响应中的data字段包含文件信息，如id等
@@ -544,7 +522,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 }
                 
                 if (fileOutId != null) {
-                    saveUploadRecord(datasetId, datasetOutId, fileName, fileOutId, createUserId);
+                    saveUploadRecord(datasetOutId, fileName, fileOutId, createUserId);
                 }
             }
         } catch (Exception e) {
@@ -554,16 +532,18 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     
     /**
      * 保存上传记录
-     * @param datasetId 内部数据集ID
      * @param datasetOutId 外部数据集ID
      * @param fileName 文件名
      * @param fileOutId 外部文件ID
      * @param createUserId 创建用户ID
      */
-    private void saveUploadRecord(Long datasetId, String datasetOutId, String fileName, String fileOutId, Long createUserId) {
+    private void saveUploadRecord(String datasetOutId, String fileName, String fileOutId, Long createUserId) {
         if (fileOutId == null) {
             return;
         }
+        
+        // 获取内部数据集ID
+        Long datasetId = getDatasetId(datasetOutId);
         
         BRagDatasetFile record = new BRagDatasetFile();
         record.setDatasetOutId(datasetOutId);
@@ -590,24 +570,21 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
 
     /**
      * 解析文档（支持多文件）
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param fileOutIds 文件外部ID列表
      * @param userId 用户ID
      * @return 解析响应
      */
     @Override
-    public CommonResponse<?> parseDocuments(Long datasetId, List<String> fileOutIds, Long userId) {
+    public CommonResponse<?> parseDocuments(String datasetOutId, List<String> fileOutIds, Long userId) {
         try {
-            if (datasetId == null) {
+            if (datasetOutId == null) {
                 return CommonResponse.error("数据集ID不能为空");
             }
             
             if (fileOutIds == null || fileOutIds.isEmpty()) {
                 return CommonResponse.error("文件ID列表不能为空");
             }
-            
-            // 获取外部数据集ID
-            String datasetOutId = getDatasetOutId(datasetId);
             
             // 构建解析请求
             DocumentManagementRequest.ParseDocumentRequest request = new DocumentManagementRequest.ParseDocumentRequest();
@@ -633,37 +610,34 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     
     /**
      * 解析单个文档
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param fileOutId 文件外部ID
      * @param userId 用户ID
      * @return 解析响应
      */
     @Override
-    public CommonResponse<?> parseDocument(Long datasetId, String fileOutId, Long userId) {
+    public CommonResponse<?> parseDocument(String datasetOutId, String fileOutId, Long userId) {
         // 直接调用批量处理方法
-        return parseDocuments(datasetId, Collections.singletonList(fileOutId), userId);
+        return parseDocuments(datasetOutId, Collections.singletonList(fileOutId), userId);
     }
     
     /**
      * 停止解析文档（支持多文件）
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param fileOutIds 文件外部ID列表
      * @param userId 用户ID
      * @return 停止解析响应
      */
     @Override
-    public CommonResponse<?> stopParseDocuments(Long datasetId, List<String> fileOutIds, Long userId) {
+    public CommonResponse<?> stopParseDocuments(String datasetOutId, List<String> fileOutIds, Long userId) {
         try {
-            if (datasetId == null) {
+            if (datasetOutId == null) {
                 return CommonResponse.error("数据集ID不能为空");
             }
             
             if (fileOutIds == null || fileOutIds.isEmpty()) {
                 return CommonResponse.error("文件ID列表不能为空");
             }
-            
-            // 获取外部数据集ID
-            String datasetOutId = getDatasetOutId(datasetId);
             
             // 构建停止解析请求
             DocumentManagementRequest.StopParsingDocumentsRequest request = new DocumentManagementRequest.StopParsingDocumentsRequest();
@@ -689,38 +663,35 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     
     /**
      * 停止解析单个文档
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param fileOutId 文件外部ID
      * @param userId 用户ID
      * @return 停止解析响应
      */
     @Override
-    public CommonResponse<?> stopParseDocument(Long datasetId, String fileOutId, Long userId) {
+    public CommonResponse<?> stopParseDocument(String datasetOutId, String fileOutId, Long userId) {
         // 直接调用批量处理方法
-        return stopParseDocuments(datasetId, Collections.singletonList(fileOutId), userId);
+        return stopParseDocuments(datasetOutId, Collections.singletonList(fileOutId), userId);
     }
     
     /**
      * 删除文档（支持多文件）
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param fileOutIds 文件外部ID列表
      * @param userId 用户ID
      * @return 删除响应
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public CommonResponse<?> deleteDocuments(Long datasetId, List<String> fileOutIds, Long userId) {
+    public CommonResponse<?> deleteDocuments(String datasetOutId, List<String> fileOutIds, Long userId) {
         try {
-            if (datasetId == null) {
+            if (datasetOutId == null) {
                 return CommonResponse.error("数据集ID不能为空");
             }
             
             if (fileOutIds == null || fileOutIds.isEmpty()) {
                 return CommonResponse.error("文件ID列表不能为空");
             }
-            
-            // 获取外部数据集ID
-            String datasetOutId = getDatasetOutId(datasetId);
             
             // 构建删除文档请求
             DocumentManagementRequest.DeleteDocumentsRequest request = new DocumentManagementRequest.DeleteDocumentsRequest();
@@ -740,6 +711,9 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 if (!removed) {
                     log.warn("删除部分本地文件记录失败");
                 }
+                
+                // 获取内部数据集ID
+                Long datasetId = getDatasetId(datasetOutId);
                 
                 // 减少数据集文件计数
                 try {
@@ -771,21 +745,21 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     
     /**
      * 删除单个文档
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param fileOutId 文件外部ID
      * @param userId 用户ID
      * @return 删除响应
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public CommonResponse<?> deleteDocument(Long datasetId, String fileOutId, Long userId) {
+    public CommonResponse<?> deleteDocument(String datasetOutId, String fileOutId, Long userId) {
         // 直接调用批量处理方法
-        return deleteDocuments(datasetId, Collections.singletonList(fileOutId), userId);
+        return deleteDocuments(datasetOutId, Collections.singletonList(fileOutId), userId);
     }
     
     /**
      * 获取文档列表
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param keywords 搜索关键词
      * @param page 当前页码
      * @param pageSize 每页大小
@@ -793,11 +767,8 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 文档列表
      */
     @Override
-    public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(Long datasetId, String keywords, Integer page, Integer pageSize, Map<String, Object> queryParams) {
+    public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(String datasetOutId, String keywords, Integer page, Integer pageSize, Map<String, Object> queryParams) {
         try {
-            // 获取外部数据集ID
-            String datasetOutId = getDatasetOutId(datasetId);
-            
             // 创建查询参数Map（确保引用透传的queryParams）
             Map<String, Object> params = new HashMap<>(queryParams != null ? queryParams : new HashMap<>());
             
@@ -849,12 +820,12 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     
     /**
      * 获取文档列表（简化版）
-     * @param datasetId 数据集ID（内部ID）
+     * @param datasetOutId 数据集外部ID
      * @param queryParams 查询参数
      * @return 文档列表
      */
     @Override
-    public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(Long datasetId, Map<String, Object> queryParams) {
-        return listDocuments(datasetId, null, null, null, queryParams);
+    public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(String datasetOutId, Map<String, Object> queryParams) {
+        return listDocuments(datasetOutId, null, null, null, queryParams);
     }
 }
