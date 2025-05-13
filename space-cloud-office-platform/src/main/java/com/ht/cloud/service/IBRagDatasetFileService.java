@@ -75,37 +75,39 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
 
     /**
      * 解析文档（支持多文件）
-     * @param datasetOutId 数据集外部ID
+     * @param datasetId 数据集ID（内部ID）
      * @param fileOutIds 文件外部ID列表
      * @param userId 用户ID
      * @return 解析响应
      */
-    CommonResponse<?> parseDocuments(String datasetOutId, List<String> fileOutIds, Long userId);
+    CommonResponse<?> parseDocuments(Long datasetId, List<String> fileOutIds, Long userId);
     
     /**
-     * 解析单个文档（旧方法，保留向后兼容）
-     * @param fileId 文件ID（内部ID）
+     * 解析单个文档
+     * @param datasetId 数据集ID（内部ID）
+     * @param fileOutId 文件外部ID
      * @param userId 用户ID
      * @return 解析响应
      */
-    CommonResponse<?> parseDocument(Long fileId, Long userId);
+    CommonResponse<?> parseDocument(Long datasetId, String fileOutId, Long userId);
 
     /**
      * 停止解析文档（支持多文件）
-     * @param datasetOutId 数据集外部ID
+     * @param datasetId 数据集ID（内部ID）
      * @param fileOutIds 文件外部ID列表
      * @param userId 用户ID
      * @return 停止解析响应
      */
-    CommonResponse<?> stopParseDocuments(String datasetOutId, List<String> fileOutIds, Long userId);
+    CommonResponse<?> stopParseDocuments(Long datasetId, List<String> fileOutIds, Long userId);
     
     /**
-     * 停止解析单个文档（旧方法，保留向后兼容）
-     * @param fileId 文件ID（内部ID）
+     * 停止解析单个文档
+     * @param datasetId 数据集ID（内部ID）
+     * @param fileOutId 文件外部ID
      * @param userId 用户ID
      * @return 停止解析响应
      */
-    CommonResponse<?> stopParseDocument(Long fileId, Long userId);
+    CommonResponse<?> stopParseDocument(Long datasetId, String fileOutId, Long userId);
 
     /**
      * 删除文档（支持多文件）
@@ -117,12 +119,13 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
     CommonResponse<?> deleteDocuments(Long datasetId, List<String> fileOutIds, Long userId);
     
     /**
-     * 删除单个文档（旧方法，保留向后兼容）
-     * @param fileId 文件ID（内部ID）
+     * 删除单个文档
+     * @param datasetId 数据集ID（内部ID）
+     * @param fileOutId 文件外部ID
      * @param userId 用户ID
      * @return 删除响应
      */
-    CommonResponse<?> deleteDocument(Long fileId, Long userId);
+    CommonResponse<?> deleteDocument(Long datasetId, String fileOutId, Long userId);
 
     /**
      * 获取文档列表

@@ -590,21 +590,24 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
 
     /**
      * 解析文档（支持多文件）
-     * @param datasetOutId 数据集外部ID
+     * @param datasetId 数据集ID（内部ID）
      * @param fileOutIds 文件外部ID列表
      * @param userId 用户ID
      * @return 解析响应
      */
     @Override
-    public CommonResponse<?> parseDocuments(String datasetOutId, List<String> fileOutIds, Long userId) {
+    public CommonResponse<?> parseDocuments(Long datasetId, List<String> fileOutIds, Long userId) {
         try {
-            if (datasetOutId == null || datasetOutId.isEmpty()) {
-                return CommonResponse.error("数据集外部ID不能为空");
+            if (datasetId == null) {
+                return CommonResponse.error("数据集ID不能为空");
             }
             
             if (fileOutIds == null || fileOutIds.isEmpty()) {
                 return CommonResponse.error("文件ID列表不能为空");
             }
+            
+            // 获取外部数据集ID
+            String datasetOutId = getDatasetOutId(datasetId);
             
             // 构建解析请求
             DocumentManagementRequest.ParseDocumentRequest request = new DocumentManagementRequest.ParseDocumentRequest();
@@ -629,53 +632,38 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     }
     
     /**
-     * 解析单个文档（旧方法，保留向后兼容）
-     * @param fileId 文件ID（内部ID）
+     * 解析单个文档
+     * @param datasetId 数据集ID（内部ID）
+     * @param fileOutId 文件外部ID
      * @param userId 用户ID
      * @return 解析响应
      */
     @Override
-    public CommonResponse<?> parseDocument(Long fileId, Long userId) {
-        try {
-            // 查询文件记录
-            BRagDatasetFile fileRecord = getById(fileId);
-            if (fileRecord == null) {
-                throw new InvalidParamException("未找到文件记录: " + fileId);
-            }
-            
-            // 获取数据集外部ID和文件外部ID
-            String datasetOutId = fileRecord.getDatasetOutId();
-            String fileOutId = fileRecord.getFileOutId();
-            
-            if (datasetOutId == null || datasetOutId.isEmpty() || fileOutId == null || fileOutId.isEmpty()) {
-                throw new InvalidParamException("文件记录缺少外部ID信息");
-            }
-            
-            // 调用批量处理方法
-            return parseDocuments(datasetOutId, Collections.singletonList(fileOutId), userId);
-        } catch (Exception e) {
-            log.error("解析文档失败", e);
-            return CommonResponse.error("解析文档失败: " + e.getMessage());
-        }
+    public CommonResponse<?> parseDocument(Long datasetId, String fileOutId, Long userId) {
+        // 直接调用批量处理方法
+        return parseDocuments(datasetId, Collections.singletonList(fileOutId), userId);
     }
     
     /**
      * 停止解析文档（支持多文件）
-     * @param datasetOutId 数据集外部ID
+     * @param datasetId 数据集ID（内部ID）
      * @param fileOutIds 文件外部ID列表
      * @param userId 用户ID
      * @return 停止解析响应
      */
     @Override
-    public CommonResponse<?> stopParseDocuments(String datasetOutId, List<String> fileOutIds, Long userId) {
+    public CommonResponse<?> stopParseDocuments(Long datasetId, List<String> fileOutIds, Long userId) {
         try {
-            if (datasetOutId == null || datasetOutId.isEmpty()) {
-                return CommonResponse.error("数据集外部ID不能为空");
+            if (datasetId == null) {
+                return CommonResponse.error("数据集ID不能为空");
             }
             
             if (fileOutIds == null || fileOutIds.isEmpty()) {
                 return CommonResponse.error("文件ID列表不能为空");
             }
+            
+            // 获取外部数据集ID
+            String datasetOutId = getDatasetOutId(datasetId);
             
             // 构建停止解析请求
             DocumentManagementRequest.StopParsingDocumentsRequest request = new DocumentManagementRequest.StopParsingDocumentsRequest();
@@ -700,34 +688,16 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     }
     
     /**
-     * 停止解析单个文档（旧方法，保留向后兼容）
-     * @param fileId 文件ID（内部ID）
+     * 停止解析单个文档
+     * @param datasetId 数据集ID（内部ID）
+     * @param fileOutId 文件外部ID
      * @param userId 用户ID
      * @return 停止解析响应
      */
     @Override
-    public CommonResponse<?> stopParseDocument(Long fileId, Long userId) {
-        try {
-            // 查询文件记录
-            BRagDatasetFile fileRecord = getById(fileId);
-            if (fileRecord == null) {
-                throw new InvalidParamException("未找到文件记录: " + fileId);
-            }
-            
-            // 获取数据集外部ID和文件外部ID
-            String datasetOutId = fileRecord.getDatasetOutId();
-            String fileOutId = fileRecord.getFileOutId();
-            
-            if (datasetOutId == null || datasetOutId.isEmpty() || fileOutId == null || fileOutId.isEmpty()) {
-                throw new InvalidParamException("文件记录缺少外部ID信息");
-            }
-            
-            // 调用批量处理方法
-            return stopParseDocuments(datasetOutId, Collections.singletonList(fileOutId), userId);
-        } catch (Exception e) {
-            log.error("停止解析文档失败", e);
-            return CommonResponse.error("停止解析文档失败: " + e.getMessage());
-        }
+    public CommonResponse<?> stopParseDocument(Long datasetId, String fileOutId, Long userId) {
+        // 直接调用批量处理方法
+        return stopParseDocuments(datasetId, Collections.singletonList(fileOutId), userId);
     }
     
     /**
@@ -797,6 +767,20 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             log.error("删除文档失败", e);
             return CommonResponse.error("删除文档失败: " + e.getMessage());
         }
+    }
+    
+    /**
+     * 删除单个文档
+     * @param datasetId 数据集ID（内部ID）
+     * @param fileOutId 文件外部ID
+     * @param userId 用户ID
+     * @return 删除响应
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> deleteDocument(Long datasetId, String fileOutId, Long userId) {
+        // 直接调用批量处理方法
+        return deleteDocuments(datasetId, Collections.singletonList(fileOutId), userId);
     }
     
     /**
@@ -872,55 +856,5 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     @Override
     public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(Long datasetId, Map<String, Object> queryParams) {
         return listDocuments(datasetId, null, null, null, queryParams);
-    }
-
-    /**
-     * 删除单个文档（旧方法，保留向后兼容）
-     * @param fileId 文件ID（内部ID）
-     * @param userId 用户ID
-     * @return 删除响应
-     */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public CommonResponse<?> deleteDocument(Long fileId, Long userId) {
-        try {
-            // 查询文件记录
-            BRagDatasetFile fileRecord = getById(fileId);
-            if (fileRecord == null) {
-                throw new InvalidParamException("未找到文件记录: " + fileId);
-            }
-            
-            // 获取数据集外部ID和文件外部ID
-            String datasetOutId = fileRecord.getDatasetOutId();
-            String fileOutId = fileRecord.getFileOutId();
-            
-            if (datasetOutId == null || datasetOutId.isEmpty() || fileOutId == null || fileOutId.isEmpty()) {
-                throw new InvalidParamException("文件记录缺少外部ID信息");
-            }
-            
-            // 查找数据集内部ID
-            Long datasetId = null;
-            try {
-                // 通过datasetOutId查询数据集内部ID
-                BRagDataset dataset = ragDatasetService.lambdaQuery()
-                        .eq(BRagDataset::getDatasetOutId, datasetOutId)
-                        .one();
-                if (dataset != null) {
-                    datasetId = dataset.getId();
-                }
-            } catch (Exception e) {
-                log.warn("查询数据集内部ID失败", e);
-            }
-            
-            if (datasetId == null) {
-                return CommonResponse.error("无法找到对应的数据集内部ID");
-            }
-            
-            // 调用批量处理方法
-            return deleteDocuments(datasetId, Collections.singletonList(fileOutId), userId);
-        } catch (Exception e) {
-            log.error("删除文档失败", e);
-            return CommonResponse.error("删除文档失败: " + e.getMessage());
-        }
     }
 }
