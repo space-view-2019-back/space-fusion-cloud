@@ -105,13 +105,15 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         try {
             // 创建临时文件
             TempFileResult tempResult = createTempFile(file);
-            String fileName = file.getOriginalFilename();
+            final String fileName = file.getOriginalFilename() != null && !file.getOriginalFilename().isEmpty() ? 
+                                   file.getOriginalFilename() : "unknown_file";
             
             try {
                 // 调用RagFlow客户端上传文件，带进度监听
                 DocumentManagementResponse response = documentManagementClient.uploadDocument(
                         datasetOutId, 
-                        tempResult.getTempFile(), 
+                        tempResult.getTempFile(),
+                        fileName,
                         progress -> {
                             log.info("文件 {} 上传进度: {}%", 
                                     fileName,

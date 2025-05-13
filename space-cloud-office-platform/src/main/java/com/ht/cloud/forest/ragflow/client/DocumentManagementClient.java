@@ -56,8 +56,8 @@ public interface DocumentManagementClient {
             headers = "Content-Type: multipart/form-data")
     DocumentManagementResponse uploadDocument(
         @Var("datasetId") String datasetId,
-        @DataFile(value = "file", fileName = "${fileName}") File file,
-        @Var("fileName") String fileName
+        @DataFile(value = "file", fileName = "${filename}") File file,
+        @Var("filename") String fileName
     );
     
     /**
@@ -93,8 +93,8 @@ public interface DocumentManagementClient {
             headers = "Content-Type: multipart/form-data")
     DocumentManagementResponse uploadDocument(
         @Var("datasetId") String datasetId,
-        @DataFile(value = "file", fileName = "${fileName}") File file,
-        @Var("fileName") String fileName,
+        @DataFile(value = "file", fileName = "${filename}") File file,
+        @Var("filename") String fileName,
         OnProgress onProgress
     );
     
@@ -156,8 +156,8 @@ public interface DocumentManagementClient {
             headers = "Content-Type: multipart/form-data")
     DocumentManagementResponse uploadBytes(
         @Var("datasetId") String datasetId,
-        @DataFile(value = "file", fileName = "${fileName}") byte[] fileBytes,
-        @Var("fileName") String fileName
+        @DataFile(value = "file", fileName = "${filename}") byte[] fileBytes,
+        @Var("filename") String fileName
     );
     
     /**
@@ -171,8 +171,8 @@ public interface DocumentManagementClient {
             headers = "Content-Type: multipart/form-data")
     DocumentManagementResponse uploadInputStream(
         @Var("datasetId") String datasetId,
-        @DataFile(value = "file", fileName = "${fileName}") InputStream inputStream,
-        @Var("fileName") String fileName
+        @DataFile(value = "file", fileName = "${filename}") InputStream inputStream,
+        @Var("filename") String fileName
     );
 
     /**

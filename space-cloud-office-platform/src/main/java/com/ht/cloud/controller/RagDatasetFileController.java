@@ -122,7 +122,9 @@ public class RagDatasetFileController {
      * @param datasetOutId 数据集外部ID
      * @param files 上传的多个文件
      * @return 上传结果
+     * 可用
      */
+    @SatPermission(apiDesc = "上传多个文件到知识库数据集（传统方式，使用临时文件）", satellite = false)
     @PostMapping("/uploads/legacy")
     public CommonResponse<?> uploadMultipleFilesLegacy(
             @RequestParam("datasetOutId") String datasetOutId,
