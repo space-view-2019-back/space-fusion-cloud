@@ -24,7 +24,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    DocumentManagementResponse uploadFile(String datasetId, MultipartFile file, Long createUserId);
+    DocumentManagementResponse uploadFile(Long datasetId, MultipartFile file, Long createUserId);
     
     /**
      * 上传单个文件（带进度监听）
@@ -33,7 +33,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    DocumentManagementResponse uploadFileWithProgress(String datasetId, MultipartFile file, Long createUserId);
+    DocumentManagementResponse uploadFileWithProgress(Long datasetId, MultipartFile file, Long createUserId);
     
     /**
      * 上传多个文件（每个文件单独请求）
@@ -42,7 +42,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应列表
      */
-    List<DocumentManagementResponse> uploadMultipleFiles(String datasetId, MultipartFile[] files, Long createUserId);
+    List<DocumentManagementResponse> uploadMultipleFiles(Long datasetId, MultipartFile[] files, Long createUserId);
     
     /**
      * 批量上传多个文件（单个请求）
@@ -51,7 +51,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    DocumentManagementResponse uploadMultipleFilesBatch(String datasetId, MultipartFile[] files, Long createUserId);
+    DocumentManagementResponse uploadMultipleFilesBatch(Long datasetId, MultipartFile[] files, Long createUserId);
     
     /**
      * 批量上传多个文件（带进度监听）
@@ -60,7 +60,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    DocumentManagementResponse uploadMultipleFilesBatchWithProgress(String datasetId, MultipartFile[] files, Long createUserId);
+    DocumentManagementResponse uploadMultipleFilesBatchWithProgress(Long datasetId, MultipartFile[] files, Long createUserId);
     
     /**
      * 使用传统方式上传多个文件（使用临时文件）
@@ -69,5 +69,5 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    DocumentManagementResponse uploadMultipleFilesLegacy(String datasetId, MultipartFile[] files, Long createUserId);
+    DocumentManagementResponse uploadMultipleFilesLegacy(Long datasetId, MultipartFile[] files, Long createUserId);
 }

@@ -11,6 +11,7 @@ import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
@@ -51,9 +52,9 @@ public class RagDatasetFileController {
      * @param file 上传的文件
      * @return 上传结果
      */
-    @PostMapping("/upload/{datasetId}")
+    @PostMapping("/upload")
     public CommonResponse<DocumentManagementResponse> uploadFile(
-            @PathVariable("datasetId") String datasetId,
+            @RequestParam("datasetId") Long datasetId,
             @RequestParam("file") MultipartFile file) {
         try {
             // 调用服务层方法上传文件
@@ -73,9 +74,9 @@ public class RagDatasetFileController {
      * @param file 上传的文件
      * @return 上传结果
      */
-    @PostMapping("/upload/progress/{datasetId}")
+    @PostMapping("/upload/progress")
     public CommonResponse<DocumentManagementResponse> uploadFileWithProgress(
-            @PathVariable("datasetId") String datasetId,
+            @RequestParam("datasetId") Long datasetId,
             @RequestParam("file") MultipartFile file) {
         try {
             // 调用服务层方法上传文件（带进度监听）
@@ -95,9 +96,9 @@ public class RagDatasetFileController {
      * @param files 上传的多个文件
      * @return 上传结果
      */
-    @PostMapping("/uploads/{datasetId}")
+    @PostMapping("/uploads")
     public CommonResponse<List<DocumentManagementResponse>> uploadMultipleFiles(
-            @PathVariable("datasetId") String datasetId,
+            @RequestParam("datasetId") Long datasetId,
             @RequestParam("files") MultipartFile[] files) {
         try {
             // 调用服务层方法上传多个文件
@@ -117,9 +118,9 @@ public class RagDatasetFileController {
      * @param files 上传的多个文件
      * @return 上传结果
      */
-    @PostMapping("/uploads/batch/{datasetId}")
+    @PostMapping("/uploads/batch")
     public CommonResponse<DocumentManagementResponse> uploadMultipleFilesBatch(
-            @PathVariable("datasetId") String datasetId,
+            @RequestParam("datasetId") Long datasetId,
             @RequestParam("files") MultipartFile[] files) {
         try {
             // 调用服务层方法批量上传多个文件
@@ -139,9 +140,9 @@ public class RagDatasetFileController {
      * @param files 上传的多个文件
      * @return 上传结果
      */
-    @PostMapping("/uploads/batch/progress/{datasetId}")
+    @PostMapping("/uploads/batch/progress")
     public CommonResponse<DocumentManagementResponse> uploadMultipleFilesBatchWithProgress(
-            @PathVariable("datasetId") String datasetId,
+            @RequestParam("datasetId") Long datasetId,
             @RequestParam("files") MultipartFile[] files) {
         try {
             // 调用服务层方法批量上传多个文件（带进度监听）
@@ -161,9 +162,9 @@ public class RagDatasetFileController {
      * @param files 上传的多个文件
      * @return 上传结果
      */
-    @PostMapping("/uploads/legacy/{datasetId}")
+    @PostMapping("/uploads/legacy")
     public CommonResponse<DocumentManagementResponse> uploadMultipleFilesLegacy(
-            @PathVariable("datasetId") String datasetId,
+            @RequestParam("datasetId") Long datasetId,
             @RequestParam("files") MultipartFile[] files) {
         try {
             // 调用服务层方法上传多个文件（使用临时文件）
