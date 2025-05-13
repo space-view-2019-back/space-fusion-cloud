@@ -9,10 +9,12 @@ import com.dtflys.forest.annotation.Post;
 import com.dtflys.forest.annotation.Put;
 import com.dtflys.forest.annotation.Query;
 import com.dtflys.forest.annotation.Var;
+import com.dtflys.forest.callback.OnProgress;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 
 import java.io.File;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -31,7 +33,7 @@ import java.util.Map;
 public interface DocumentManagementClient {
 
     /**
-     * 上传单个文档
+     * 上传单个文档（基本方法）
      * @param datasetId 数据集ID
      * @param file 上传文件（使用@DataFile注解标记表单字段）
      * @return 上传文档响应
@@ -44,9 +46,62 @@ public interface DocumentManagementClient {
     );
     
     /**
+     * 上传单个文档（保留原始文件名）
+     * @param datasetId 数据集ID
+     * @param file 上传文件（使用@DataFile注解标记表单字段）
+     * @param fileName 文件名（可选，不传时使用file对象原始文件名）
+     * @return 上传文档响应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadDocument(
+        @Var("datasetId") String datasetId,
+        @DataFile(value = "file", fileName = "${fileName}") File file,
+        @Var("fileName") String fileName
+    );
+    
+    /**
+     * 上传单个文档（带进度监听）
+     * @param datasetId 数据集ID
+     * @param file 上传文件
+     * @param onProgress 上传进度监听回调
+     * @return 上传文档响应
+     * 
+     * 使用示例:
+     * File file = new File("path/to/file.txt");
+     * client.uploadDocument("datasetId", file, progress -> {
+     *     System.out.println("上传进度: " + Math.round(progress.getRate() * 100) + "%");
+     * });
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadDocument(
+        @Var("datasetId") String datasetId,
+        @DataFile("file") File file,
+        OnProgress onProgress
+    );
+    
+    /**
+     * 上传单个文档（保留文件名 + 进度监听）
+     * @param datasetId 数据集ID
+     * @param file 上传文件
+     * @param fileName 自定义文件名
+     * @param onProgress 上传进度监听回调
+     * @return 上传文档响应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadDocument(
+        @Var("datasetId") String datasetId,
+        @DataFile(value = "file", fileName = "${fileName}") File file,
+        @Var("fileName") String fileName,
+        OnProgress onProgress
+    );
+    
+    /**
      * 上传多个文档
      * @param datasetId 数据集ID
-     * @param files 多个上传文件（使用@DataFile注解标记表单字段）
+     * @param files 多个上传文件
      * @return 上传文档响应
      * 
      * 使用示例:
@@ -60,6 +115,64 @@ public interface DocumentManagementClient {
     DocumentManagementResponse uploadDocuments(
         @Var("datasetId") String datasetId,
         @DataFile("file") List<File> files
+    );
+    
+    /**
+     * 上传多个文档（带进度监听）
+     * @param datasetId 数据集ID
+     * @param files 多个上传文件
+     * @param onProgress 上传进度监听回调
+     * @return 上传文档响应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadDocuments(
+        @Var("datasetId") String datasetId,
+        @DataFile("file") List<File> files,
+        OnProgress onProgress
+    );
+    
+    /**
+     * 上传文件路径字符串
+     * @param datasetId 数据集ID
+     * @param filePath 文件路径字符串
+     * @return 上传文档响应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadPath(
+        @Var("datasetId") String datasetId,
+        @DataFile("file") String filePath
+    );
+    
+    /**
+     * 上传字节数组
+     * @param datasetId 数据集ID
+     * @param fileBytes 文件字节数组
+     * @param fileName 文件名
+     * @return 上传文档响应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadBytes(
+        @Var("datasetId") String datasetId,
+        @DataFile(value = "file", fileName = "${fileName}") byte[] fileBytes,
+        @Var("fileName") String fileName
+    );
+    
+    /**
+     * 上传输入流
+     * @param datasetId 数据集ID
+     * @param inputStream 文件输入流
+     * @param fileName 文件名
+     * @return 上传文档响应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadInputStream(
+        @Var("datasetId") String datasetId,
+        @DataFile(value = "file", fileName = "${fileName}") InputStream inputStream,
+        @Var("fileName") String fileName
     );
 
     /**
@@ -216,5 +329,39 @@ public interface DocumentManagementClient {
     DocumentManagementResponse stopParsingDocuments(
         @Var("datasetId") String datasetId,
         @JSONBody DocumentManagementRequest.StopParsingDocumentsRequest request
+    );
+
+    /**
+     * 上传多个输入流（单个请求中同时上传多个文件）
+     * @param datasetId 数据集ID
+     * @param inputStreams 多个文件输入流列表
+     * @param fileNames 对应的文件名列表
+     * @return 上传文档响应
+     * 
+     * 注意：inputStreams和fileNames的长度必须一致，且一一对应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadInputStreams(
+        @Var("datasetId") String datasetId,
+        @DataFile(value = "file", fileName = "${_fileName}") List<InputStream> inputStreams,
+        @Var("_fileName") List<String> fileNames
+    );
+    
+    /**
+     * 上传多个输入流（带进度监听）
+     * @param datasetId 数据集ID
+     * @param inputStreams 多个文件输入流列表
+     * @param fileNames 对应的文件名列表
+     * @param onProgress 上传进度监听回调
+     * @return 上传文档响应
+     */
+    @Post(url = "/api/v1/datasets/{datasetId}/documents",
+            headers = "Content-Type: multipart/form-data")
+    DocumentManagementResponse uploadInputStreams(
+        @Var("datasetId") String datasetId,
+        @DataFile(value = "file", fileName = "${_fileName}") List<InputStream> inputStreams,
+        @Var("_fileName") List<String> fileNames,
+        OnProgress onProgress
     );
 }
