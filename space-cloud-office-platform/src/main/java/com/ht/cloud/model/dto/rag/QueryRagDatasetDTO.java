@@ -25,11 +25,16 @@ import java.util.Objects;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-public class QueryRagDatasetDTO extends Page<BRagDataset> {
+public class QueryRagDatasetDTO extends Page<BRagDatasetPageVo> {
 
     /**
      * 会议主题
      */
     private String name;
 
+
+    /**
+     * 登录用户id
+     */
+    private Long userId;
 }

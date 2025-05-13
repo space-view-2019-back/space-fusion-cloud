@@ -21,12 +21,17 @@ import com.ht.cloud.service.IBRagDatasetService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IRRagDatasetCollaboratorsService;
 import com.ht.cloud.service.IRRagDatasetViewersService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.ht.cloud.utils.CheckUserUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -34,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -57,6 +63,13 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
 
     @Resource
     private DatasetManagementClient datasetManagementClient;
+
+    @Autowired
+    private BRagDatasetMapper ragDatasetMapper;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
     @Override
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public CommonResponse<?> save(SaveRagDatasetDTO saveRagDatasetDTO) {
@@ -67,10 +80,28 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         // 判断是创建还是更新
         boolean isCreate = Objects.isNull(saveRagDatasetDTO.getId());
 
+        BRagDataset ragDatasetOld = null;
+        if(!isCreate){
+            // 查询知识库信息
+            ragDatasetOld = this.lambdaQuery().eq(BRagDataset::getId, saveRagDatasetDTO.getId()).one();
+            // 校验当前用户是否可编辑
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            String collaboratorIds = ragDatasetOld.getCollaboratorIds();
+            List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
+            if(!loginId.equals(ragDatasetOld.getCreateUserId()) && !collaboratorIdList.contains(loginId)){
+                return CommonResponse.validateError("您没有权限编辑该知识库！");
+            }
+        }
+
+        // 从基础服务获取用户信息映射
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        CommonResponse<Object> checkUser = checkUser(saveRagDatasetDTO, userBasicInfoVoMap);
+        if (!checkUser.isStatus()) return checkUser;
+
         if(isCreate){
             addData(saveRagDatasetDTO);
         } else {
-            updateData(saveRagDatasetDTO);
+            updateData(saveRagDatasetDTO, ragDatasetOld);
         }
 
         return CommonResponse.success();
@@ -101,28 +132,13 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
 
     @Override
     public CommonResponse<Page<BRagDatasetPageVo>> listPage(QueryRagDatasetDTO queryRagDatasetDTO) {
-        // 构建分页查询条件
-        QueryWrapper<BRagDataset> queryWrapper = new QueryWrapper<>();
-
-        // name不为空时添加过滤条件
-        if (StrUtil.isNotBlank(queryRagDatasetDTO.getName())) {
-            queryWrapper.like("name", queryRagDatasetDTO.getName());
-        }
-
-        // 执行分页查询
-        Page<BRagDataset> page = this.page(queryRagDatasetDTO, queryWrapper);
-
-        // 转换分页结果
-        IPage<BRagDatasetPageVo> resultIPage = page.convert(ragDataset ->
-                BeanUtil.copyProperties(ragDataset, BRagDatasetPageVo.class)
-        );
-        Page<BRagDatasetPageVo> resultPage = (Page<BRagDatasetPageVo>)resultIPage;
-        return CommonResponse.success(resultPage);
+        queryRagDatasetDTO.setUserId(SpaceFusionStpUtil.getLoginId());
+        Page<BRagDatasetPageVo> pageVoPage = ragDatasetMapper.listPage(queryRagDatasetDTO);
+        return CommonResponse.success(pageVoPage);
     }
 
-    private void updateData(SaveRagDatasetDTO saveRagDatasetDTO) {
-        // 查询知识库信息
-        BRagDataset ragDatasetOld = this.lambdaQuery().eq(BRagDataset::getId, saveRagDatasetDTO.getId()).one();
+    private void updateData(SaveRagDatasetDTO saveRagDatasetDTO, BRagDataset ragDatasetOld) {
+
         //先更新数据
         BRagDataset bRagDataset = new BRagDataset();
         bRagDataset.setId(saveRagDatasetDTO.getId());
@@ -223,4 +239,20 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             throw new InvalidParamException("保存查看人信息失败！");
         }
     }
+    
+    private CommonResponse<Object> checkUser(SaveRagDatasetDTO saveRagDatasetDTO, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
+        List<Long> collaboratorIdList = saveRagDatasetDTO.getCollaboratorIdList();
+        List<Long> viewerIdList = saveRagDatasetDTO.getViewerIdList();
+        if(CollectionUtil.isNotEmpty(collaboratorIdList)){
+            CommonResponse<Object> exist = CheckUserUtil.checkUserExist(collaboratorIdList, userBasicInfoVoMap, "协作人");
+            if (!exist.isStatus()) return exist;
+        }
+        if(CollectionUtil.isNotEmpty(viewerIdList)){
+            CommonResponse<Object> exist = CheckUserUtil.checkUserExist(viewerIdList, userBasicInfoVoMap, "查看人");
+            if (!exist.isStatus()) return exist;
+        }
+        return CommonResponse.success();
+    }
+
+
 }
