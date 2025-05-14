@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.dtflys.forest.callback.OnProgress;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
@@ -742,6 +743,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     try {
                         // 尝试将data转换为目标类型（处理可能的反序列化问题）
                         ObjectMapper objectMapper = new ObjectMapper();
+                        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
                         String jsonStr = objectMapper.writeValueAsString(response.getData());
                         responseData = objectMapper.readValue(jsonStr, DocumentManagementResponse.ListDocumentsResponseData.class);
                     } catch (Exception e) {
