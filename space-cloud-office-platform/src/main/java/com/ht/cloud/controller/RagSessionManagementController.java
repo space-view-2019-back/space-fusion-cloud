@@ -268,52 +268,73 @@ public class RagSessionManagementController {
             
             // 用于累积完整的AI回复
             StringBuilder fullAiResponse = new StringBuilder();
+            String sessionId = request.getSession_id(); // 保存会话ID，可能在响应中获取新的
             
             String line;
-            boolean isFirstChunk = true;
-            
             while ((line = reader.readLine()) != null) {
-                if (line.startsWith("data: ")) {
-                    String data = line.substring(6);
+                if (line.startsWith("data:")) {
+                    String data = line.substring(5).trim(); // 去除"data:"前缀和可能的空格
                     
-                    // 如果是最后一条消息，则结束流式响应
-                    if (data.equals("[DONE]")) {
-                        writer.write("data: [DONE]\n\n");
-                        writer.flush();
-                        break;
+                    // 如果是空数据行，跳过处理
+                    if (data.isEmpty()) {
+                        continue;
                     }
                     
                     try {
-                        // 这里需要解析返回的数据，格式可能与ChatCompletionStreamResponse不同
-                        // 视具体实现可能需要调整
-                        Map<String, Object> chunk = objectMapper.readValue(data, Map.class);
+                        // 解析JSON数据
+                        Map<String, Object> responseMap = objectMapper.readValue(data, Map.class);
                         
-                        // 从第一个数据块中获取answer字段
-                        if (isFirstChunk) {
-                            isFirstChunk = false;
-                            // 可能需要根据实际返回结构调整
-                        }
-                        
-                        // 提取文本内容并累积
-                        if (chunk.containsKey("answer")) {
-                            String answerChunk = (String) chunk.get("answer");
-                            if (answerChunk != null) {
-                                fullAiResponse.append(answerChunk);
+                        // 检查响应代码
+                        Integer code = (Integer) responseMap.get("code");
+                        if (code != null && code == 0) { // 成功响应
+                            Object dataObj = responseMap.get("data");
+                            
+                            // 检查是否是最后一条消息（data: { "code": 0, "data": true }）
+                            if (dataObj instanceof Boolean && (Boolean) dataObj) {
+                                // 结束流式响应
+                                writer.write("data: " + data + "\n\n");
+                                writer.flush();
+                                break;
+                            } 
+                            // 正常的数据块
+                            else if (dataObj instanceof Map) {
+                                Map<String, Object> dataMap = (Map<String, Object>) dataObj;
+                                
+                                // 提取回答内容
+                                if (dataMap.containsKey("answer")) {
+                                    String answerChunk = (String) dataMap.get("answer");
+                                    if (answerChunk != null) {
+                                        // 累积完整的AI回复
+                                        fullAiResponse = new StringBuilder(answerChunk); // 使用完整内容，因为服务器每次都返回累积的回复
+                                    }
+                                }
+                                
+                                // 如果没有会话ID但响应中包含，则保存它
+                                if (sessionId == null && dataMap.containsKey("session_id")) {
+                                    sessionId = (String) dataMap.get("session_id");
+                                }
                             }
+                            
+                            // 将数据发送给客户端
+                            writer.write("data: " + data + "\n\n");
+                            writer.flush();
+                        } else {
+                            // 错误响应
+                            String message = (String) responseMap.getOrDefault("message", "Unknown error");
+                            log.error("流式聊天助手对话错误: {}", message);
+                            writer.write("data: " + data + "\n\n");
+                            writer.flush();
                         }
-                        
-                        // 将数据发送给客户端
-                        writer.write("data: " + data + "\n\n");
-                        writer.flush();
-                        
                     } catch (Exception e) {
-                        log.error("解析流式响应失败", e);
+                        log.error("解析流式响应失败: {}", data, e);
                     }
                 }
             }
             
             // 保存完整的AI回复到文件
-            saveMessageToFile(chatId, request.getSession_id(), "大模型：" + fullAiResponse.toString());
+            if (fullAiResponse.length() > 0 && sessionId != null) {
+                saveMessageToFile(chatId, sessionId, "大模型：" + fullAiResponse.toString());
+            }
             
             reader.close();
             inputStream.close();
