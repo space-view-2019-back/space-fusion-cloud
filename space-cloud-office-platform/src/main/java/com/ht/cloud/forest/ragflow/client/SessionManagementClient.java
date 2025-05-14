@@ -11,6 +11,7 @@ import com.dtflys.forest.annotation.Var;
 import com.ht.cloud.forest.ragflow.model.SessionManagementRequest;
 import com.ht.cloud.forest.ragflow.model.SessionManagementResponse;
 
+import java.io.InputStream;
 import java.util.Map;
 
 /**
@@ -127,6 +128,21 @@ public interface SessionManagementClient {
         headers = "Content-Type: application/json"
     )
     SessionManagementResponse chatCompletion(
+        @Var("chatId") String chatId,
+        @JSONBody SessionManagementRequest.ConverseRequest request
+    );
+    
+    /**
+     * 聊天助手对话流式响应版本
+     * @param chatId 聊天助手ID
+     * @param request 对话请求（stream字段应设置为true）
+     * @return 原始输入流响应
+     */
+    @Post(
+        url = "/api/v1/chats/{chatId}/completions",
+        headers = "Content-Type: application/json"
+    )
+    InputStream chatCompletionStream(
         @Var("chatId") String chatId,
         @JSONBody SessionManagementRequest.ConverseRequest request
     );

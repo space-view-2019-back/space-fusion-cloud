@@ -1,11 +1,13 @@
 package com.ht.cloud.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.forest.ragflow.client.SessionManagementClient;
 import com.ht.cloud.forest.ragflow.model.SessionManagementRequest;
 import com.ht.cloud.forest.ragflow.model.SessionManagementResponse;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,8 +19,19 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * 知识库会话管理控制器
@@ -32,6 +45,14 @@ public class RagSessionManagementController {
 
     @Autowired
     private SessionManagementClient sessionManagementClient;
+    
+    // 创建线程池用于异步保存聊天记录
+    private final ExecutorService executor = Executors.newFixedThreadPool(5);
+    
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    
+    // 聊天记录保存目录
+    private static final String CHAT_DATA_DIR = "ragChatData";
 
     /**
      * 获取当前登录用户ID
@@ -188,15 +209,124 @@ public class RagSessionManagementController {
             @RequestParam("chatId") String chatId,
             @RequestBody SessionManagementRequest.ConverseRequest request) {
         try {
+            // 确保stream设置为false
+            request.setStream(false);
+            
+            // 保存用户问题到文件
+            saveMessageToFile(chatId, request.getSession_id(), "用户：" + request.getQuestion());
+            
+            // 调用API
             SessionManagementResponse response = sessionManagementClient.chatCompletion(chatId, request);
+            
             if (response.isSuccess()) {
-                return CommonResponse.success(response.getData(SessionManagementResponse.CompletionResponseData.class));
+                // 获取并保存AI回答
+                SessionManagementResponse.CompletionResponseData responseData = 
+                    response.getData(SessionManagementResponse.CompletionResponseData.class);
+                if (responseData != null && responseData.getAnswer() != null) {
+                    saveMessageToFile(chatId, request.getSession_id(), "大模型：" + responseData.getAnswer());
+                }
+                return CommonResponse.success(responseData);
             } else {
                 return CommonResponse.error(response.getMessage());
             }
         } catch (Exception e) {
             log.error("聊天助手对话失败", e);
             return CommonResponse.error("聊天助手对话失败：" + e.getMessage());
+        }
+    }
+    
+    /**
+     * 聊天助手对话（流式响应版本）
+     * @param chatId 聊天助手ID
+     * @param request 对话请求
+     * @param response HTTP响应对象
+     */
+    @SatPermission(apiDesc = "聊天助手对话（流式）", satellite = false)
+    @PostMapping("/chats/completionStream")
+    public void chatCompletionStream(
+            @RequestParam("chatId") String chatId,
+            @RequestBody SessionManagementRequest.ConverseRequest request,
+            HttpServletResponse response) {
+        try {
+            // 确保stream设置为true
+            request.setStream(true);
+            
+            // 保存用户问题到文件
+            saveMessageToFile(chatId, request.getSession_id(), "用户：" + request.getQuestion());
+            
+            // 设置响应头
+            response.setContentType("text/event-stream");
+            response.setCharacterEncoding("UTF-8");
+            response.setHeader("Cache-Control", "no-cache");
+            response.setHeader("Connection", "keep-alive");
+            
+            PrintWriter writer = response.getWriter();
+            
+            // 调用流式API
+            InputStream inputStream = sessionManagementClient.chatCompletionStream(chatId, request);
+            BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream));
+            
+            // 用于累积完整的AI回复
+            StringBuilder fullAiResponse = new StringBuilder();
+            
+            String line;
+            boolean isFirstChunk = true;
+            
+            while ((line = reader.readLine()) != null) {
+                if (line.startsWith("data: ")) {
+                    String data = line.substring(6);
+                    
+                    // 如果是最后一条消息，则结束流式响应
+                    if (data.equals("[DONE]")) {
+                        writer.write("data: [DONE]\n\n");
+                        writer.flush();
+                        break;
+                    }
+                    
+                    try {
+                        // 这里需要解析返回的数据，格式可能与ChatCompletionStreamResponse不同
+                        // 视具体实现可能需要调整
+                        Map<String, Object> chunk = objectMapper.readValue(data, Map.class);
+                        
+                        // 从第一个数据块中获取answer字段
+                        if (isFirstChunk) {
+                            isFirstChunk = false;
+                            // 可能需要根据实际返回结构调整
+                        }
+                        
+                        // 提取文本内容并累积
+                        if (chunk.containsKey("answer")) {
+                            String answerChunk = (String) chunk.get("answer");
+                            if (answerChunk != null) {
+                                fullAiResponse.append(answerChunk);
+                            }
+                        }
+                        
+                        // 将数据发送给客户端
+                        writer.write("data: " + data + "\n\n");
+                        writer.flush();
+                        
+                    } catch (Exception e) {
+                        log.error("解析流式响应失败", e);
+                    }
+                }
+            }
+            
+            // 保存完整的AI回复到文件
+            saveMessageToFile(chatId, request.getSession_id(), "大模型：" + fullAiResponse.toString());
+            
+            reader.close();
+            inputStream.close();
+            
+        } catch (Exception e) {
+            log.error("流式聊天助手对话失败", e);
+            try {
+                response.setStatus(500);
+                response.getWriter().write("错误：" + e.getMessage());
+                response.getWriter().flush();
+            } catch (IOException ioe) {
+                log.error("写入错误响应失败", ioe);
+            }
         }
     }
 
@@ -353,5 +483,41 @@ public class RagSessionManagementController {
             log.error("获取相关问题失败", e);
             return CommonResponse.error("获取相关问题失败：" + e.getMessage());
         }
+    }
+
+    /**
+     * 保存消息到文件
+     * @param chatId 聊天助手ID
+     * @param sessionId 会话ID
+     * @param message 消息内容
+     */
+    private void saveMessageToFile(String chatId, String sessionId, String message) {
+        if (sessionId == null) {
+            // 如果sessionId为空，暂不保存
+            return;
+        }
+        
+        executor.submit(() -> {
+            try {
+                // 确保目录存在
+                Path directoryPath = Paths.get(CHAT_DATA_DIR);
+                if (!Files.exists(directoryPath)) {
+                    Files.createDirectories(directoryPath);
+                }
+                
+                // 构建文件路径: chatId,sessionId.txt
+                Path filePath = directoryPath.resolve(chatId + "," + sessionId + ".txt");
+                
+                // 追加模式写入文件
+                Files.write(
+                    filePath, 
+                    (message + System.lineSeparator() + System.lineSeparator()).getBytes(),
+                    Files.exists(filePath) ? StandardOpenOption.APPEND : StandardOpenOption.CREATE
+                );
+                
+            } catch (Exception e) {
+                log.error("保存聊天记录失败: chatId={}, sessionId={}", chatId, sessionId, e);
+            }
+        });
     }
 } 
