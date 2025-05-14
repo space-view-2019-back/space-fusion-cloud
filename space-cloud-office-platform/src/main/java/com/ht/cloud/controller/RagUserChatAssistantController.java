@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 知识库助手管理控制器
@@ -78,6 +79,9 @@ public class RagUserChatAssistantController {
     public CommonResponse<String> queryRagAssistantId() {
         Long loginId = SpaceFusionStpUtil.getLoginId();
         RRagUserChatAssistant ragUserChatAssistant = ragUserChatAssistantService.lambdaQuery().eq(RRagUserChatAssistant::getUserId, loginId).one();
+        if(Objects.isNull(ragUserChatAssistant)){
+            return CommonResponse.error("当前用户未找到助手id，请联系管理员");
+        }
         return CommonResponse.success(ragUserChatAssistant.getChatOutId());
     }
 

@@ -37,6 +37,6 @@ public class TestCreateRagAssistant {
 
     @Test
     public void testOne(){
-        CommonResponse<?> chatAssistant = ragUserChatAssistantService.createChatAssistant("陈沛华"+"的测试测试聊天助手", new ArrayList<>(), 1899634017801170946L);
+        CommonResponse<?> chatAssistant = ragUserChatAssistantService.createChatAssistant("吕广强"+"的测试测试聊天助手", new ArrayList<>(), 1555462090354814979L);
     }
 }
