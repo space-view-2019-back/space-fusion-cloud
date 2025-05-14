@@ -1,5 +1,7 @@
 package com.ht.cloud.model.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -26,6 +28,7 @@ public class RRagUserChatAssistant implements Serializable {
     /**
      * ID
      */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
@@ -57,4 +60,9 @@ public class RRagUserChatAssistant implements Serializable {
      * 外部chat_id
      */
     private String chatOutId;
+
+    /**
+     * 外部chat_name
+     */
+    private String chatOutName;
 }

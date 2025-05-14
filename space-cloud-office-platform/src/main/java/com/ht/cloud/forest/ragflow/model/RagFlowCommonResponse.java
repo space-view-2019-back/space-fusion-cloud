@@ -1,5 +1,6 @@
 package com.ht.cloud.forest.ragflow.model;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
@@ -41,6 +42,9 @@ public abstract class RagFlowCommonResponse {
     private static final Map<Integer, String> ERROR_CODE_MESSAGES = new HashMap<>();
 
     static {
+
+        OBJECT_MAPPER.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+
         // 成功响应
         ERROR_CODE_MESSAGES.put(CODE_SUCCESS, "success");
 

@@ -78,6 +78,7 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
             chatAssistant.setCreateTime(LocalDateTime.now());
             chatAssistant.setUpdateUserId(userId);
             chatAssistant.setUpdateTime(LocalDateTime.now());
+            chatAssistant.setChatOutName(request.getName());
             
             // 保存记录到数据库，此时chatOutId还是空的
             boolean saveResult = save(chatAssistant);
@@ -121,7 +122,7 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
             return CommonResponse.success(chatAssistant);
         } catch (Exception e) {
             log.error("创建聊天助手失败", e);
-            return CommonResponse.error("创建聊天助手失败: " + e.getMessage());
+            throw new RuntimeException("创建聊天助手失败: " + e.getMessage());
         }
     }
 

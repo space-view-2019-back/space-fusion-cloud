@@ -1,0 +1,71 @@
+package com.ht.cloud.controller;
+
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.rag.AddNewRagAssistantDTO;
+import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
+import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
+import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
+import com.ht.cloud.service.IBRagDatasetService;
+import com.ht.cloud.service.IRRagUserChatAssistantService;
+import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 知识库助手管理控制器
+ * @author Claude
+ */
+@Slf4j
+@RestController
+@SatPermission(apiDesc = "知识库助手管理控制器", satellite = false)
+@RequestMapping("/ragUserChatAssistant")
+public class RagUserChatAssistantController {
+
+    @Autowired
+    private IRRagUserChatAssistantService ragUserChatAssistantService;
+
+    /**
+     * 新用户新增助手
+     */
+    @SatPermission(apiDesc = "新用户新增助手", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/addNewRagAssistant")
+    public CommonResponse<?> addNewRagAssistant(@RequestParam("name") String name, @RequestParam("userId") Long userId) {
+        try{
+            ragUserChatAssistantService.createChatAssistant(name + "的聊天助手", new ArrayList<>(), userId);
+        } catch (Exception e) {
+            log.error(name + "创建聊天助手失败,userId:" + userId, e);
+        }
+        return CommonResponse.success();
+    }
+
+    /**
+     * 新用户新增助手List
+     */
+    @SatPermission(apiDesc = "新用户新增助手List", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/addNewRagAssistantList")
+    public CommonResponse<?> addNewRagAssistantList(@RequestBody List<AddNewRagAssistantDTO> list) {
+        list.forEach(item -> {
+            String name = item.getName();
+            Long userId = item.getUserId();
+            try{
+                ragUserChatAssistantService.createChatAssistant(name + "的聊天助手", new ArrayList<>(), userId);
+            } catch (Exception e) {
+                log.error(name + "创建聊天助手失败,userId:" + userId, e);
+            }
+        });
+        return CommonResponse.success();
+    }
+
+}
