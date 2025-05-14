@@ -223,7 +223,7 @@ public class RagSessionManagementController {
                 SessionManagementResponse.CompletionResponseData responseData = 
                     response.getData(SessionManagementResponse.CompletionResponseData.class);
                 if (responseData != null && responseData.getAnswer() != null) {
-                    saveMessageToFile(chatId, request.getSession_id(), "大模型：" + responseData.getAnswer());
+                    saveMessageToFile(chatId, request.getSession_id(), "大模型：" + responseData.getAnswer() + "\n---------------------");
                 }
                 return CommonResponse.success(responseData);
             } else {
@@ -333,7 +333,7 @@ public class RagSessionManagementController {
             
             // 保存完整的AI回复到文件
             if (fullAiResponse.length() > 0 && sessionId != null) {
-                saveMessageToFile(chatId, sessionId, "大模型：" + fullAiResponse.toString());
+                saveMessageToFile(chatId, sessionId, "大模型：" + fullAiResponse.toString() + "\n---------------------");
             }
             
             reader.close();
