@@ -5,12 +5,14 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.rag.AddNewRagAssistantDTO;
 import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
+import com.ht.cloud.model.entity.RRagUserChatAssistant;
 import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.ht.cloud.service.IRRagUserChatAssistantService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,6 +68,17 @@ public class RagUserChatAssistantController {
             }
         });
         return CommonResponse.success();
+    }
+
+    /**
+     * 查询助手id，不需要传参
+     */
+    @SatPermission(apiDesc = "查询助手id，不需要传参", satellite = false)
+    @PostMapping("/queryRagAssistantId")
+    public CommonResponse<String> queryRagAssistantId() {
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        RRagUserChatAssistant ragUserChatAssistant = ragUserChatAssistantService.lambdaQuery().eq(RRagUserChatAssistant::getUserId, loginId).one();
+        return CommonResponse.success(ragUserChatAssistant.getChatOutId());
     }
 
 }
