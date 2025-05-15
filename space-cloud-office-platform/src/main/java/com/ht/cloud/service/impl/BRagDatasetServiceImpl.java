@@ -272,6 +272,8 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         bRagDataset.setViewerIds(saveRagDatasetDTO.getViewerIds());
         bRagDataset.setCreateUserId(loginId);
         bRagDataset.setCreateTime(LocalDateTime.now());
+        bRagDataset.setUpdateUserId(loginId);
+        bRagDataset.setUpdateTime(LocalDateTime.now());
         bRagDataset.setFileNum(0);
         // 保存
         this.save(bRagDataset);
