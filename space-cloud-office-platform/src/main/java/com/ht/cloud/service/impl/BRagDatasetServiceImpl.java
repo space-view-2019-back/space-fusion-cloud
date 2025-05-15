@@ -313,13 +313,13 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         datasetOutIds.add(datasetOutId);
         // 去重
         datasetOutIds = datasetOutIds.stream().distinct().collect(Collectors.toList());
-        ragUserChatAssistantService.updateChatAssistantDatasets(ragUserChatAssistant.getChatOutId(), datasetOutIds, userId);
         RRagUserChatAssistantDataset rRagUserChatAssistantDataset = new RRagUserChatAssistantDataset();
         rRagUserChatAssistantDataset.setChatOutId(ragUserChatAssistant.getChatOutId());
         rRagUserChatAssistantDataset.setDatasetOutId(datasetOutId);
         rRagUserChatAssistantDataset.setCreateUserId(SpaceFusionStpUtil.getLoginId());
         rRagUserChatAssistantDataset.setCreateTime(LocalDateTime.now());
         ragUserChatAssistantDatasetService.save(rRagUserChatAssistantDataset);
+        ragUserChatAssistantService.updateChatAssistantDatasets(ragUserChatAssistant.getChatOutId(), datasetOutIds, userId);
     }
 
     private void deleteChatAssistantDatasetOneUser(String datasetOutId, Long userId) {
@@ -337,10 +337,10 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
 
         // 去重
         datasetOutIds = datasetOutIds.stream().distinct().collect(Collectors.toList());
-        // 重新更新
-        ragUserChatAssistantService.updateChatAssistantDatasets(ragUserChatAssistant.getChatOutId(), datasetOutIds, userId);
         // 删除数据
         ragUserChatAssistantDatasetService.lambdaUpdate().eq(RRagUserChatAssistantDataset::getChatOutId, ragUserChatAssistant.getChatOutId()).eq(RRagUserChatAssistantDataset::getDatasetOutId, datasetOutId).remove();
+        // 重新更新
+        ragUserChatAssistantService.updateChatAssistantDatasets(ragUserChatAssistant.getChatOutId(), datasetOutIds, userId);
     }
 
     private void saveCollaboratorIds(BRagDataset bRagDataset, List<Long> collaboratorIdList) {
