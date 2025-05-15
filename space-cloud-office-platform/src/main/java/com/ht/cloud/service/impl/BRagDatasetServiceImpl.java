@@ -170,6 +170,8 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         bRagDataset.setRemark(saveRagDatasetDTO.getRemark());
         bRagDataset.setUpdateUserId(loginId);
         bRagDataset.setUpdateTime(LocalDateTime.now());
+        bRagDataset.setCollaboratorIds(saveRagDatasetDTO.getCollaboratorIds());
+        bRagDataset.setViewerIds(saveRagDatasetDTO.getViewerIds());
         boolean update = this.lambdaUpdate().eq(BRagDataset::getId, saveRagDatasetDTO.getId()).update(bRagDataset);
         if(!update){
             throw new InvalidParamException("更新数据失败");
@@ -210,20 +212,20 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         // 比对老数据的userId和新数据的userId，是否有变更，如果删除了则分别判断删除了哪些，如果新增了则分别判断新增了哪些
         List<Long> collaboratorIdListOld = ragDatasetCollaboratorsOldList.stream().map(RRagDatasetCollaborators::getUserId).collect(Collectors.toList());
         List<Long> viewerIdListOld = ragDatasetViewersOldList.stream().map(RRagDatasetViewers::getUserId).collect(Collectors.toList());
+
+        List<Long> addList = new ArrayList<>();
+        List<Long> deleteList = new ArrayList<>();
+
         if(!CompareListUtil.compareLongListsIgnoreOrder(collaboratorIdListOld, saveRagDatasetDTO.getCollaboratorIdList())){
             // 拿到新增的数据，不处理saveRagDatasetDTO.getCollaboratorIdList()本身的数据
             List<Long> collaboratorIdListNew = saveRagDatasetDTO.getCollaboratorIdList().stream().filter(item -> !collaboratorIdListOld.contains(item)).collect(Collectors.toList());
             // 拿到删除的数据，不处理saveRagDatasetDTO.getCollaboratorIdList()本身的数据
             List<Long> collaboratorIdListDelete = collaboratorIdListOld.stream().filter(item -> !saveRagDatasetDTO.getCollaboratorIdList().contains(item)).collect(Collectors.toList());
             if(CollectionUtil.isNotEmpty(collaboratorIdListNew)){
-                collaboratorIdListNew.forEach(userId -> {
-                    makeChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId, loginId);
-                });
+                addList.addAll(collaboratorIdListNew);
             }
             if(CollectionUtil.isNotEmpty(collaboratorIdListDelete)){
-                collaboratorIdListDelete.forEach(userId -> {
-                    deleteChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId, loginId);
-                });
+                deleteList.addAll(collaboratorIdListDelete);
             }
         }
         if(!CompareListUtil.compareLongListsIgnoreOrder(viewerIdListOld, saveRagDatasetDTO.getViewerIdList())){
@@ -232,15 +234,29 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             // 拿到删除的数据，不处理saveRagDatasetDTO.getViewerIdList()本身的数据
             List<Long> viewerIdListDelete = viewerIdListOld.stream().filter(item -> !saveRagDatasetDTO.getViewerIdList().contains(item)).collect(Collectors.toList());
             if(CollectionUtil.isNotEmpty(viewerIdListNew)){
-                viewerIdListNew.forEach(userId -> {
-                    makeChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId, loginId);
-                });
+                addList.addAll(viewerIdListNew);
             }
             if(CollectionUtil.isNotEmpty(viewerIdListDelete)){
-                viewerIdListDelete.forEach(userId -> {
-                    deleteChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId, loginId);
-                });
+                deleteList.addAll(viewerIdListDelete);
             }
+        }
+
+        if(CollectionUtil.isNotEmpty(addList)){
+            // 去重
+            addList = addList.stream().distinct().collect(Collectors.toList());
+            // 处理
+            addList.forEach(userId -> {
+                makeChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId, loginId);
+            });
+        }
+
+        if(CollectionUtil.isNotEmpty(deleteList)){
+            // 去重
+            deleteList = deleteList.stream().distinct().collect(Collectors.toList());
+            // 处理
+            deleteList.forEach(userId -> {
+                deleteChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId, loginId);
+            });
         }
     }
 
