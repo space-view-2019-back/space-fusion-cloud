@@ -42,5 +42,5 @@ public class BRagDatasetFilePageVo extends DocumentManagementResponse.ListDocume
     /**
      * 文件类型
      */
-    private RagDatasetFileTypeEnum type;
+    private RagDatasetFileTypeEnum localType;
 }
