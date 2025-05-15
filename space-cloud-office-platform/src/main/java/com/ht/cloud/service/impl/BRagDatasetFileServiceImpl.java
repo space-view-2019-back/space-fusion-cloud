@@ -548,7 +548,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 ragDatasetService.decrFileNum(datasetId, 1);
                 log.info("增加数据集[{}]文件数成功", datasetId);
             } catch (Exception e) {
-                log.error("增加数据集文件数量失败", e);
+                log.error("增加数据集[" + datasetId + "]文件数量失败", e);
             }
         }
     }
@@ -720,13 +720,13 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             
             // 如果删除失败则返回错误
             if (!response.isSuccess()) {
-                return CommonResponse.error("删除远程文档失败: " + response.getMessage());
+                log.error("删除远程文档失败: {}", response.getMessage());
+                throw new InvalidParamException("删除远程文档失败");
             }
-
             return CommonResponse.success();
         } catch (Exception e) {
             log.error("删除文档失败", e);
-            return CommonResponse.error("删除文档失败: " + e.getMessage());
+            throw new InvalidParamException("删除文档失败");
         }
     }
     
