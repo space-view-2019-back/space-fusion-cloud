@@ -7,6 +7,7 @@ import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
+import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
@@ -212,6 +213,25 @@ public class RagDatasetFileController {
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestBody(required = false) Map<String, Object> queryParams) {
         return ragDatasetFileService.listDocuments(datasetOutId, queryParams);
+    }
+
+
+    /**
+     * 获取文档列表（本地）
+     * @param datasetId 数据集外部ID
+     * @param keywords 关键词搜索
+     * @param page 页码
+     * @param pageSize 每页大小
+     * @return 文档列表
+     */
+    @SatPermission(apiDesc = "获取文档列表（本地）", satellite = false)
+    @PostMapping("/localList")
+    public CommonResponse<BRagDatasetFilePageVo> localListDocuments(
+            @RequestParam("datasetId") String datasetId,
+            @RequestParam(value = "keywords", required = false) String keywords,
+            @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize) {
+        return null;
     }
 
     /**
