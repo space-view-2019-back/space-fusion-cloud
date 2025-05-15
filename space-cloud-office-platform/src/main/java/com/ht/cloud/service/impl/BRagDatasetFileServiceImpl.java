@@ -1067,4 +1067,82 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             }
         }
     }
+
+    /**
+     * 创建默认临时文件
+     * @param fileName 文件名
+     * @param content 文件内容
+     * @return 临时文件结果，包含临时文件和临时目录
+     * @throws IOException IO异常
+     */
+    private TempFileResult createDefaultTempFile(String fileName, String content) throws IOException {
+        // 创建临时目录（添加UUID确保唯一性）
+        String tempDirName = "ragflow-upload-" + UUID.randomUUID().toString();
+        Path tempDir = Files.createTempDirectory(tempDirName);
+        
+        // 创建临时文件
+        Path tempFilePath = Paths.get(tempDir.toString(), fileName);
+        File tempFile = tempFilePath.toFile();
+        
+        // 将内容写入临时文件
+        Files.write(tempFilePath, content.getBytes());
+        
+        return new TempFileResult(tempFile, tempDir);
+    }
+
+    /**
+     * 上传一个默认的文本文件（名为"默认文件.txt"）
+     * 仅需要传入数据集外部ID，内部会自动创建并上传文件
+     * 
+     * @param datasetOutId 数据集外部ID
+     * @return 上传响应
+     */
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadDefaultTextFile(String datasetOutId) {
+        try {
+            // 创建默认文件内容
+            String defaultContent = "default file";      // 必须有内容，不然不会分块，不分块无法绑定给助手
+            String fileName = "默认文件，勿删除.txt";
+            
+            // 获取内部数据集ID（用于增加文件数量）
+            Long datasetId = getDatasetId(datasetOutId);
+            
+            // 创建临时文件
+            TempFileResult tempResult = createDefaultTempFile(fileName, defaultContent);
+            List<File> tempFiles = new ArrayList<>();
+            tempFiles.add(tempResult.getTempFile());
+            
+            try {
+                // 调用RagFlow客户端上传文件
+                DocumentManagementResponse response = documentManagementClient.uploadDocuments(
+                        datasetOutId, 
+                        tempFiles);
+                
+                // 如果上传失败，返回错误信息
+                if (!response.isSuccess()) {
+                    return CommonResponse.error(response.getMessage());
+                }
+                
+                // 增加数据集文件数量（仅增加文件数，不保存上传记录）
+                try {
+                    ragDatasetService.decrFileNum(datasetId, 1);
+                    log.info("增加数据集[{}]文件数成功", datasetId);
+                } catch (Exception e) {
+                    log.error("增加数据集[" + datasetId + "]文件数量失败", e);
+                    // 不影响整体流程，继续执行
+                }
+                
+                // 转换响应数据并直接返回
+                List<DocumentManagementResponse.UploadDocumentResponseData> uploadResults = 
+                        response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
+                
+                return CommonResponse.success(uploadResults);
+            } finally {
+                // 删除临时文件和目录
+                deleteTempFileAndDir(tempResult);
+            }
+        } catch (Exception e) {
+            log.error("上传默认文件到知识库数据集失败", e);
+            return CommonResponse.error("上传默认文件失败: " + e.getMessage());
+        }
+    }
 }

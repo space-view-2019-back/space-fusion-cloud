@@ -182,4 +182,13 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @return 上传响应
      */
     CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadStreamsByMapWithProgress(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId);
+
+    /**
+     * 上传一个默认的文本文件（名为"默认文件.txt"）
+     * 仅需要传入数据集外部ID，内部会自动创建并上传文件
+     *
+     * @param datasetOutId 数据集外部ID
+     * @return 上传响应
+     */
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadDefaultTextFile(String datasetOutId);
 }

@@ -9,6 +9,7 @@ import com.ht.cloud.forest.ragflow.client.ChatAssistantManagementClient;
 import com.ht.cloud.forest.ragflow.client.DatasetManagementClient;
 import com.ht.cloud.forest.ragflow.model.DatasetManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DatasetManagementResponse;
+import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
 import com.ht.cloud.model.entity.BMeeting;
@@ -20,6 +21,7 @@ import com.ht.cloud.model.entity.RRagDatasetViewers;
 import com.ht.cloud.model.entity.RRagUserChatAssistant;
 import com.ht.cloud.model.entity.RRagUserChatAssistantDataset;
 import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
+import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IRRagDatasetCollaboratorsService;
@@ -83,6 +85,9 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
 
     @Autowired
     private IRRagUserChatAssistantDatasetService ragUserChatAssistantDatasetService;
+
+    @Autowired
+    private IBRagDatasetFileService ragDatasetFileService;
 
 
 
@@ -282,12 +287,46 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             log.error(String.format("创建知识库失败，原因:%s", datasetManagementResponse.getMessage()));
             throw new InvalidParamException(datasetManagementResponse.getErrorDescription(datasetManagementResponse.getCode()));
         }
+
         // 处理助手关联的知识库
         // 异步处理
         final String finalDatasetOutId = datasetOutId;
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            // 必须先上传默认文件，解析，并且解析进度100%，并且文件是有内容的！！！！！！！
+            uploadDefaultFileAndCheck(finalDatasetOutId);
+            // 做了uploadDefaultFileAndCheck，才能绑定给助手！！！！！！！
             makeChatAssistantDataset(finalDatasetOutId, collaboratorIdList, viewerIdList, loginId);
         });
+    }
+
+    private void uploadDefaultFileAndCheck(String datasetOutId) {
+        // 上传默认文件
+        CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadCommonResponse = ragDatasetFileService.uploadDefaultTextFile(datasetOutId);
+        if(!uploadCommonResponse.isStatus()){
+            throw new InvalidParamException("上传默认文件失败！请联系管理员！");
+        }
+        List<DocumentManagementResponse.UploadDocumentResponseData> uploadDocumentResponseDataList = uploadCommonResponse.getInfo();
+        DocumentManagementResponse.UploadDocumentResponseData uploadDocumentResponseData = uploadDocumentResponseDataList.get(0);
+        // 上传完之后解析
+        CommonResponse<?> parseResponse = ragDatasetFileService.parseDocument(datasetOutId, uploadDocumentResponseData.getId(), null);
+        if(!parseResponse.isStatus()){
+            throw new InvalidParamException("解析默认文件失败！请联系管理员！");
+        }
+        boolean isParseSuccess = false;
+        while(!isParseSuccess) {
+            CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocumentsResponseDataCommonResponse = ragDatasetFileService.listDocuments(datasetOutId, null);
+            if (!listDocumentsResponseDataCommonResponse.isStatus()) {
+                throw new InvalidParamException("获取默认文件列表失败！请联系管理员！");
+            }
+            DocumentManagementResponse.ListDocumentsResponseData listDocumentsResponseData = listDocumentsResponseDataCommonResponse.getInfo();
+            List<DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo> docs = listDocumentsResponseData.getDocs();
+            DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo documentInfo = docs.get(0);
+            // 是否成功，成功则退出循环
+            Double progress = documentInfo.getProgress();
+            if(progress.equals(Double.parseDouble("1.0"))){
+                isParseSuccess = true;
+            }
+        }
     }
 
     private void makeChatAssistantDataset(String datasetOutId, List<Long> collaboratorIdList, List<Long> viewerIdList, Long loginId) {
