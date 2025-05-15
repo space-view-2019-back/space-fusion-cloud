@@ -266,6 +266,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         createDatasetRequest.setName(saveRagDatasetDTO.getName());
         createDatasetRequest.setDescription(saveRagDatasetDTO.getRemark());
         createDatasetRequest.setEmbedding_model("text-embedding-v3");
+        createDatasetRequest.setParser_config(new DatasetManagementRequest.NaiveParserConfig());
         DatasetManagementResponse datasetManagementResponse = datasetManagementClient.createDataset(createDatasetRequest);
         if (datasetManagementResponse.isSuccess()) {
             DatasetManagementResponse.CreateDatasetResponseData datasetManagementResponseData = datasetManagementResponse.getData(DatasetManagementResponse.CreateDatasetResponseData.class);

@@ -163,7 +163,7 @@ public class DatasetManagementRequest {
     public static class NaiveParserConfig {
         private Integer auto_keywords = 0;
         private Integer auto_questions = 0;
-        private Integer chunk_token_num = 128;
+        private Integer chunk_token_num = 512;
         private String delimiter = "\\n";
         private Boolean html4excel = false;
         private String layout_recognize = "DeepDOC";

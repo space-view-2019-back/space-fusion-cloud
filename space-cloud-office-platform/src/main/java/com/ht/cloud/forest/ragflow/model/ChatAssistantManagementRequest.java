@@ -93,7 +93,7 @@ public class ChatAssistantManagementRequest {
          * 模型名称
          * 如果未设置，则使用用户默认的聊天模型
          */
-        private String model_name;
+        private String model_name = "deepseek-r1";
         
         /**
          * 温度参数（控制随机性）
@@ -149,7 +149,7 @@ public class ChatAssistantManagementRequest {
          * 指定将提供给LLM的相似度分数高于阈值的顶部N个数据块的数量
          * 默认值：6
          */
-        private Integer top_n = 6;
+        private Integer top_n = 8;
         
         /**
          * 变量列表
@@ -177,14 +177,14 @@ public class ChatAssistantManagementRequest {
          * 如果在数据集中找不到与用户问题相关的内容，将使用此作为响应
          * 如果希望LLM在找不到内容时即兴发挥，请将此留空
          */
-        private String empty_response = "Sorry! No relevant content was found in the knowledge base!";
+        private String empty_response = "";
         
         /**
          * 开场白
          * 对用户的开场问候语
          * 默认值："Hi! I am your assistant, can I help you?"
          */
-        private String opener = "Hi! I'm your assistant, what can I do for you?";
+        private String opener = "你好！ 我是你的助理，有什么可以帮到你的吗？";
         
         /**
          * 是否显示引用
@@ -196,7 +196,11 @@ public class ChatAssistantManagementRequest {
         /**
          * 提示词内容
          */
-        private String prompt = "You are an intelligent assistant. Please summarize the content of the knowledge base to answer the question. Please list the data in the knowledge base and answer in detail. When all knowledge base content is irrelevant to the question, your answer must include the sentence \"The answer you are looking for is not found in the knowledge base!\" Answers need to consider chat history.\n";
+        private String prompt = "你是一个智能助手，请总结知识库的内容来回答问题，请列举知识库中的数据详细回答。当所有知识库内容都与问题无关时，你的回答必须包括“知识库中未找到您要的答案！”这句话。回答需要考虑聊天历史。\n" +
+                "        以下是知识库：\n" +
+                "        {knowledge}\n" +
+                "        以上是知识库。";
+
     }
     
     /**

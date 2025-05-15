@@ -47,6 +47,15 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
         ChatAssistantManagementRequest.CreateChatAssistantRequest request = new ChatAssistantManagementRequest.CreateChatAssistantRequest();
         request.setName(name);
         request.setDataset_ids(datasetOutIds);
+        request.setLlm(new ChatAssistantManagementRequest.LLMConfig());
+        ChatAssistantManagementRequest.PromptConfig promptConfig = new ChatAssistantManagementRequest.PromptConfig();
+        ChatAssistantManagementRequest.Variable variable = new ChatAssistantManagementRequest.Variable();
+        variable.setKey("knowledge");
+        variable.setOptional(false);
+        List<ChatAssistantManagementRequest.Variable> variables = new ArrayList<>();
+        variables.add(variable);
+        promptConfig.setVariables(variables);
+        request.setPrompt(promptConfig);
         
         // 调用高级版本的创建方法
         return createChatAssistant(request, userId);
@@ -86,7 +95,7 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
                 log.error("保存聊天助手记录失败, userId: {}, name: {}", userId, request.getName());
                 return CommonResponse.error("保存聊天助手记录失败");
             }
-            
+
             // 调用远程API创建聊天助手
             log.info("调用RagFlow API创建聊天助手, userId: {}, name: {}", userId, request.getName());
             ChatAssistantManagementResponse response = chatAssistantManagementClient.createChatAssistant(request);
