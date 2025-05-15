@@ -1105,9 +1105,6 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             String defaultContent = "default file";      // 必须有内容，不然不会分块，不分块无法绑定给助手
             String fileName = "默认文件，勿删除.txt";
             
-            // 获取内部数据集ID（用于增加文件数量）
-            Long datasetId = getDatasetId(datasetOutId);
-            
             // 创建临时文件
             TempFileResult tempResult = createDefaultTempFile(fileName, defaultContent);
             List<File> tempFiles = new ArrayList<>();
