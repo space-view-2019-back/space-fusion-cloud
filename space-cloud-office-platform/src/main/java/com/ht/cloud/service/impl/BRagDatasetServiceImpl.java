@@ -124,6 +124,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public CommonResponse<?> deleteData(List<Long> ids) {
         // 先查询外部id
         List<BRagDataset> ragDatasetList = this.lambdaQuery().in(BRagDataset::getId, ids).list();
@@ -393,6 +394,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         int decrFileNum = ragDatasetMapper.decrFileNum(id, increment);
         if(decrFileNum <= 0){
             log.error("处理文件数量失败！");
+            throw new InvalidParamException("处理文件数量失败！");
         }
     }
 }

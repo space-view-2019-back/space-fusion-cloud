@@ -695,6 +695,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 boolean removed = removeByIds(files.stream().map(BRagDatasetFile::getId).toList());
                 if (!removed) {
                     log.warn("删除部分本地文件记录失败");
+                    throw new InvalidParamException("删除部分本地文件记录失败");
                 }
                 
                 // 获取内部数据集ID
@@ -707,6 +708,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     log.info("减少数据集[{}]文件数成功: {}", datasetId, files.size());
                 } catch (Exception e) {
                     log.error("减少数据集文件数量失败", e);
+                    throw new InvalidParamException("减少数据集文件数量失败");
                 }
             } else {
                 log.warn("未找到本地文件记录，只删除远程文档: {}", fileOutIds);

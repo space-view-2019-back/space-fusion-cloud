@@ -17,6 +17,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * <p>
@@ -43,6 +44,14 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
     @Override
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> createChatAssistant(String name, List<String> datasetOutIds, Long userId) {
+
+        // 判断是否已经存在
+        RRagUserChatAssistant ragUserChatAssistant = this.lambdaQuery().eq(RRagUserChatAssistant::getUserId, userId).one();
+        if(Objects.nonNull(ragUserChatAssistant)){
+            log.error("用户已经创建过聊天助手了, name:{}, userId: {}", name, userId);
+            return CommonResponse.error(name + "已经创建过聊天助手了!");
+        }
+
         // 创建基本请求
         ChatAssistantManagementRequest.CreateChatAssistantRequest request = new ChatAssistantManagementRequest.CreateChatAssistantRequest();
         request.setName(name);
