@@ -344,6 +344,11 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             if(progress.equals(Double.parseDouble("1.0"))){
                 isParseSuccess = true;
             }
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                log.error("线程休眠异常", e);
+            }
         }
     }
 

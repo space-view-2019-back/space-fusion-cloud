@@ -364,7 +364,8 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                         if (data instanceof Map) {
                             Map<?, ?> map = (Map<?, ?>) data;
                             String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
-                            saveUploadRecord(datasetOutId, fileNames.get(i), fileOutId, createUserId, RagDatasetFileTypeEnum.USER);
+                            String fileNameOut = map.get("name") != null ? map.get("name").toString() : null;
+                            saveUploadRecord(datasetOutId, fileNameOut, fileOutId, createUserId, RagDatasetFileTypeEnum.USER);
                         }
                     }
                 }
