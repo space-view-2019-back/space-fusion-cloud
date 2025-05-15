@@ -7,7 +7,8 @@
         FROM
             b_rag_dataset t1
         <where>
-            EXISTS ( SELECT 1 FROM r_rag_dataset_viewers WHERE dataset_id = t1.id AND user_id = #{userId})
+            (EXISTS ( SELECT 1 FROM r_rag_dataset_viewers WHERE dataset_id = t1.id AND user_id = #{userId}) or
+            EXISTS ( SELECT 1 FROM r_rag_dataset_collaborators WHERE dataset_id = t1.id AND user_id = #{userId}))
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(name)">
                 AND t1.name ILIKE '%' || #{name} || '%'
             </if>
