@@ -694,7 +694,12 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             
             if (!files.isEmpty()) {
                 log.info("删除本地文件记录，文件列表: {}", files.stream().map(BRagDatasetFile::getId).toList());
-                
+
+                boolean anyMatchDefaultFile = files.stream().anyMatch(bRagDatasetFile -> RagDatasetFileTypeEnum.DEFAULT.equals(bRagDatasetFile.getType()));
+                if(anyMatchDefaultFile){
+                    return CommonResponse.error("默认文件不能删除");
+                }
+
                 // 批量删除文件记录
                 boolean removed = removeByIds(files.stream().map(BRagDatasetFile::getId).toList());
                 if (!removed) {
