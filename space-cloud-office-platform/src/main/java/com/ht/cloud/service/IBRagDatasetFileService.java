@@ -27,7 +27,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    CommonResponse<?> uploadFile(String datasetOutId, MultipartFile file, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFile(String datasetOutId, MultipartFile file, Long createUserId);
     
     /**
      * 上传单个文件（带进度监听）
@@ -36,7 +36,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    CommonResponse<?> uploadFileWithProgress(String datasetOutId, MultipartFile file, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFileWithProgress(String datasetOutId, MultipartFile file, Long createUserId);
     
     /**
      * 上传多个文件（每个文件单独请求）
@@ -45,7 +45,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应列表
      */
-    CommonResponse<?> uploadMultipleFiles(String datasetOutId, MultipartFile[] files, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFiles(String datasetOutId, MultipartFile[] files, Long createUserId);
     
     /**
      * 批量上传多个文件（单个请求）
@@ -54,7 +54,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    CommonResponse<?> uploadMultipleFilesBatch(String datasetOutId, MultipartFile[] files, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesBatch(String datasetOutId, MultipartFile[] files, Long createUserId);
     
     /**
      * 批量上传多个文件（带进度监听）
@@ -63,7 +63,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    CommonResponse<?> uploadMultipleFilesBatchWithProgress(String datasetOutId, MultipartFile[] files, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesBatchWithProgress(String datasetOutId, MultipartFile[] files, Long createUserId);
     
     /**
      * 使用传统方式上传多个文件（使用临时文件）
@@ -72,7 +72,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    CommonResponse<?> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long createUserId);
 
     /**
      * 解析文档（支持多文件）
@@ -154,7 +154,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    CommonResponse<?> uploadFilesByMap(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFilesByMap(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId);
     
     /**
      * 使用Map方式批量上传文件（带进度监听）
@@ -163,7 +163,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    CommonResponse<?> uploadFilesByMapWithProgress(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFilesByMapWithProgress(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId);
     
     /**
      * 使用Map方式批量上传输入流
@@ -172,7 +172,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    CommonResponse<?> uploadStreamsByMap(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadStreamsByMap(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId);
     
     /**
      * 使用Map方式批量上传输入流（带进度监听）
@@ -181,5 +181,5 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    CommonResponse<?> uploadStreamsByMapWithProgress(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadStreamsByMapWithProgress(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId);
 }

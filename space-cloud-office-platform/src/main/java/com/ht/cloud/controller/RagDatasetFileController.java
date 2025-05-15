@@ -58,7 +58,7 @@ public class RagDatasetFileController {
      */
     @SatPermission(apiDesc = "上传单个文件到知识库数据集", satellite = false)
     @PostMapping("/upload")
-    public CommonResponse<?> uploadFile(
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFile(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("file") MultipartFile file) {
         return ragDatasetFileService.uploadFile(datasetOutId, file, getCurrentUserId());
@@ -71,7 +71,7 @@ public class RagDatasetFileController {
      * @return 上传结果
      */
     @PostMapping("/upload/progress")
-    public CommonResponse<?> uploadFileWithProgress(
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFileWithProgress(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("file") MultipartFile file) {
         return ragDatasetFileService.uploadFileWithProgress(datasetOutId, file, getCurrentUserId());
@@ -84,7 +84,7 @@ public class RagDatasetFileController {
      * @return 上传结果
      */
     @PostMapping("/uploads")
-    public CommonResponse<?> uploadMultipleFiles(
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFiles(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("files") MultipartFile[] files) {
         return ragDatasetFileService.uploadMultipleFiles(datasetOutId, files, getCurrentUserId());
@@ -98,7 +98,7 @@ public class RagDatasetFileController {
      */
     @SatPermission(apiDesc = "上传多个文件到知识库数据集", satellite = false)
     @PostMapping("/uploads/batch")
-    public CommonResponse<?> uploadMultipleFilesBatch(
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesBatch(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("files") MultipartFile[] files) {
         return ragDatasetFileService.uploadMultipleFilesBatch(datasetOutId, files, getCurrentUserId());
@@ -111,7 +111,7 @@ public class RagDatasetFileController {
      * @return 上传结果
      */
     @PostMapping("/uploads/batch/progress")
-    public CommonResponse<?> uploadMultipleFilesBatchWithProgress(
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesBatchWithProgress(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("files") MultipartFile[] files) {
         return ragDatasetFileService.uploadMultipleFilesBatchWithProgress(datasetOutId, files, getCurrentUserId());
@@ -126,7 +126,7 @@ public class RagDatasetFileController {
      */
     @SatPermission(apiDesc = "上传多个文件到知识库数据集（传统方式，使用临时文件）", satellite = false)
     @PostMapping("/uploads/legacy")
-    public CommonResponse<?> uploadMultipleFilesLegacy(
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("files") MultipartFile[] files) {
         return ragDatasetFileService.uploadMultipleFilesLegacy(datasetOutId, files, getCurrentUserId());
@@ -264,7 +264,7 @@ public class RagDatasetFileController {
      */
     @SatPermission(apiDesc = "Map方式批量上传文件", satellite = false)
     @PostMapping("/uploads/byMap")
-    public CommonResponse<?> uploadFilesByMap(
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFilesByMap(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestBody Map<String, byte[]> fileMap) {
         return ragDatasetFileService.uploadFilesByMap(datasetOutId, fileMap, getCurrentUserId());
@@ -278,7 +278,7 @@ public class RagDatasetFileController {
      */
     @SatPermission(apiDesc = "Map方式批量上传文件(带进度)", satellite = false)
     @PostMapping("/uploads/byMap/progress")
-    public CommonResponse<?> uploadFilesByMapWithProgress(
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFilesByMapWithProgress(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestBody Map<String, byte[]> fileMap) {
         return ragDatasetFileService.uploadFilesByMapWithProgress(datasetOutId, fileMap, getCurrentUserId());

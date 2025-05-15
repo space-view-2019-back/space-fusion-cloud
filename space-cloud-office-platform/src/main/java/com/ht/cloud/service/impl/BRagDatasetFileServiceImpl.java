@@ -14,6 +14,7 @@ import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ResponseEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -61,7 +62,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadFile(String datasetOutId, MultipartFile file, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFile(String datasetOutId, MultipartFile file, Long createUserId) {
         try {
             // 获取文件名
             String fileName = file.getOriginalFilename();
@@ -87,7 +88,11 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             // 保存上传记录
             saveUploadRecord(datasetOutId, fileName, response, createUserId);
             
-            return CommonResponse.success();
+            // 转换响应数据并直接返回
+            List<DocumentManagementResponse.UploadDocumentResponseData> uploadResults = 
+                    response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
+            
+            return CommonResponse.success(uploadResults);
         } catch (Exception e) {
             log.error("上传文件到知识库数据集失败", e);
             return CommonResponse.error("上传文件失败: " + e.getMessage());
@@ -102,7 +107,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadFileWithProgress(String datasetOutId, MultipartFile file, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFileWithProgress(String datasetOutId, MultipartFile file, Long createUserId) {
         try {
             // 创建临时文件
             TempFileResult tempResult = createTempFile(file);
@@ -129,7 +134,11 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 // 保存上传记录
                 saveUploadRecord(datasetOutId, fileName, response, createUserId);
                 
-                return CommonResponse.success();
+                // 转换响应数据并直接返回
+                List<DocumentManagementResponse.UploadDocumentResponseData> uploadResults = 
+                        response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
+                
+                return CommonResponse.success(uploadResults);
             } finally {
                 // 删除临时文件和目录
                 deleteTempFileAndDir(tempResult);
@@ -148,9 +157,10 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应列表
      */
     @Override
-    public CommonResponse<?> uploadMultipleFiles(String datasetOutId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFiles(String datasetOutId, MultipartFile[] files, Long createUserId) {
         try {
             List<DocumentManagementResponse> responses = new ArrayList<>();
+            List<DocumentManagementResponse.UploadDocumentResponseData> resultList = new ArrayList<>();
             int successCount = 0;
             StringBuilder errorMessages = new StringBuilder();
             
@@ -172,6 +182,13 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                         // 保存上传记录
                         saveUploadRecord(datasetOutId, fileName, response, createUserId);
                         successCount++;
+                        
+                        // 将上传成功的文件响应数据添加到结果列表
+                        List<DocumentManagementResponse.UploadDocumentResponseData> uploadData = 
+                                response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
+                        if (uploadData != null && !uploadData.isEmpty()) {
+                            resultList.addAll(uploadData);
+                        }
                     } else {
                         errorMessages.append("文件 ").append(fileName)
                                 .append(" 上传失败: ").append(response.getMessage())
@@ -188,9 +205,16 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             }
             
             if (successCount == files.length) {
-                return CommonResponse.success();
+                return CommonResponse.success(resultList);
             } else if (successCount > 0) {
-                return CommonResponse.success("部分文件上传成功: " + successCount + "/" + files.length + " 成功上传");
+                // 使用带消息的成功响应
+                String successMessage = "部分文件上传成功: " + successCount + "/" + files.length + " 成功上传";
+                CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> response = new CommonResponse<>(
+                        true, 
+                        ResponseEnum.OK, 
+                        successMessage, 
+                        resultList);
+                return response;
             } else {
                 return CommonResponse.error("所有文件上传失败: " + errorMessages.toString());
             }
@@ -201,14 +225,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     }
     
     /**
-     * 批量上传多个文件（每个文件单独请求）
+     * 批量上传多个文件（单个请求）
      * @param datasetOutId 数据集外部ID
      * @param files 多个文件
      * @param createUserId 创建用户ID
-     * @return 上传响应列表
+     * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadMultipleFilesBatch(String datasetOutId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesBatch(String datasetOutId, MultipartFile[] files, Long createUserId) {
         try {
             if (files == null || files.length == 0) {
                 return CommonResponse.error("文件列表不能为空");
@@ -229,10 +253,26 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 fileMap.put(fileName, fileBytes);
             }
             
-            log.info("批量上传多个文件（使用Map方式），数据集ID: {}，文件数: {}", datasetOutId, fileMap.size());
+            log.info("批量上传多个文件（单个请求），数据集ID: {}，文件数: {}", datasetOutId, fileMap.size());
             
-            // 调用新的Map方式上传方法
-            return uploadFilesByMap(datasetOutId, fileMap, createUserId);
+            // 调用RagFlow客户端上传文件Map
+            DocumentManagementResponse response = documentManagementClient.uploadByteArrayMap(
+                    datasetOutId,
+                    fileMap);
+
+            // 如果上传失败，返回错误信息
+            if (!response.isSuccess()) {
+                return CommonResponse.error(response.getMessage());
+            }
+
+            // 处理上传响应
+            processUploadResponse(datasetOutId, response, fileMap.keySet(), createUserId);
+
+            // 转换响应数据并直接返回
+            List<DocumentManagementResponse.UploadDocumentResponseData> uploadResults = 
+                    response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
+            
+            return CommonResponse.success(uploadResults);
         } catch (Exception e) {
             log.error("批量上传多个文件到知识库数据集失败", e);
             return CommonResponse.error("批量上传多个文件失败: " + e.getMessage());
@@ -247,7 +287,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadMultipleFilesBatchWithProgress(String datasetOutId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesBatchWithProgress(String datasetOutId, MultipartFile[] files, Long createUserId) {
         try {
             if (files == null || files.length == 0) {
                 return CommonResponse.error("文件列表不能为空");
@@ -270,7 +310,6 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             
             log.info("批量上传多个文件（使用Map方式，带进度监听），数据集ID: {}，文件数: {}", datasetOutId, fileMap.size());
             
-            // 调用新的Map方式上传方法（带进度监听）
             return uploadFilesByMapWithProgress(datasetOutId, fileMap, createUserId);
         } catch (Exception e) {
             log.error("批量上传多个文件到知识库数据集失败", e);
@@ -286,7 +325,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long createUserId) {
         try {
             List<TempFileResult> tempResults = new ArrayList<>();
             List<File> tempFiles = new ArrayList<>();
@@ -327,7 +366,11 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     }
                 }
                 
-                return CommonResponse.success();
+                // 转换响应数据并直接返回
+                List<DocumentManagementResponse.UploadDocumentResponseData> uploadResults = 
+                        response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
+                
+                return CommonResponse.success(uploadResults);
             } finally {
                 // 删除所有临时文件和目录
                 for (TempFileResult tempResult : tempResults) {
@@ -780,32 +823,35 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadFilesByMap(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFilesByMap(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId) {
         try {
             if (fileMap == null || fileMap.isEmpty()) {
-                return CommonResponse.error("文件Map不能为空");
+                return CommonResponse.error("文件映射不能为空");
             }
-            
+
             log.info("使用Map方式上传文件，数据集ID: {}，文件数: {}", datasetOutId, fileMap.size());
-            
-            // 调用RagFlow客户端批量上传文件
+
+            // 调用RagFlow客户端上传文件Map
             DocumentManagementResponse response = documentManagementClient.uploadByteArrayMap(
-                    datasetOutId, 
+                    datasetOutId,
                     fileMap);
-            
+
             // 如果上传失败，返回错误信息
             if (!response.isSuccess()) {
-                log.error("Map方式上传文件失败: {}", response.getMessage());
                 return CommonResponse.error(response.getMessage());
             }
-            
-            // 保存上传记录
+
+            // 处理上传响应
             processUploadResponse(datasetOutId, response, fileMap.keySet(), createUserId);
+
+            // 转换响应数据并直接返回
+            List<DocumentManagementResponse.UploadDocumentResponseData> uploadResults = 
+                    response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
             
-            return CommonResponse.success();
+            return CommonResponse.success(uploadResults);
         } catch (Exception e) {
-            log.error("Map方式上传文件失败", e);
-            return CommonResponse.error("上传文件失败: " + e.getMessage());
+            log.error("使用Map方式上传文件到知识库数据集失败", e);
+            return CommonResponse.error("文件上传失败: " + e.getMessage());
         }
     }
     
@@ -817,35 +863,38 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadFilesByMapWithProgress(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFilesByMapWithProgress(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId) {
         try {
             if (fileMap == null || fileMap.isEmpty()) {
-                return CommonResponse.error("文件Map不能为空");
+                return CommonResponse.error("文件映射不能为空");
             }
-            
-            log.info("使用Map方式上传文件(带进度)，数据集ID: {}，文件数: {}", datasetOutId, fileMap.size());
-            
-            // 调用RagFlow客户端批量上传文件（带进度监听）
+
+            log.info("使用Map方式上传文件（带进度监听），数据集ID: {}，文件数: {}", datasetOutId, fileMap.size());
+
+            // 调用RagFlow客户端上传文件Map，带进度监听
             DocumentManagementResponse response = documentManagementClient.uploadByteArrayMap(
-                    datasetOutId, 
+                    datasetOutId,
                     fileMap,
                     progress -> {
-                        log.info("文件批量上传进度: {}%", Math.round(progress.getRate() * 100));
+                        log.info("文件上传进度: {}%", Math.round(progress.getRate() * 100));
                     });
-            
+
             // 如果上传失败，返回错误信息
             if (!response.isSuccess()) {
-                log.error("Map方式上传文件失败: {}", response.getMessage());
                 return CommonResponse.error(response.getMessage());
             }
-            
-            // 保存上传记录
+
+            // 处理上传响应
             processUploadResponse(datasetOutId, response, fileMap.keySet(), createUserId);
+
+            // 转换响应数据并直接返回
+            List<DocumentManagementResponse.UploadDocumentResponseData> uploadResults = 
+                    response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
             
-            return CommonResponse.success();
+            return CommonResponse.success(uploadResults);
         } catch (Exception e) {
-            log.error("Map方式上传文件失败", e);
-            return CommonResponse.error("上传文件失败: " + e.getMessage());
+            log.error("使用Map方式上传文件到知识库数据集失败（带进度监听）", e);
+            return CommonResponse.error("文件上传失败: " + e.getMessage());
         }
     }
     
@@ -857,7 +906,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadStreamsByMap(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadStreamsByMap(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId) {
         try {
             if (streamMap == null || streamMap.isEmpty()) {
                 return CommonResponse.error("输入流Map不能为空");
@@ -880,7 +929,11 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 // 保存上传记录
                 processUploadResponse(datasetOutId, response, streamMap.keySet(), createUserId);
                 
-                return CommonResponse.success();
+                // 转换响应数据并直接返回
+                List<DocumentManagementResponse.UploadDocumentResponseData> uploadResults = 
+                        response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
+                
+                return CommonResponse.success(uploadResults);
             } finally {
                 // 关闭所有输入流
                 for (InputStream stream : streamMap.values()) {
@@ -907,7 +960,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public CommonResponse<?> uploadStreamsByMapWithProgress(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadStreamsByMapWithProgress(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId) {
         try {
             if (streamMap == null || streamMap.isEmpty()) {
                 return CommonResponse.error("输入流Map不能为空");
@@ -933,7 +986,11 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 // 保存上传记录
                 processUploadResponse(datasetOutId, response, streamMap.keySet(), createUserId);
                 
-                return CommonResponse.success();
+                // 转换响应数据并直接返回
+                List<DocumentManagementResponse.UploadDocumentResponseData> uploadResults = 
+                        response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
+                
+                return CommonResponse.success(uploadResults);
             } finally {
                 // 关闭所有输入流
                 for (InputStream stream : streamMap.values()) {
