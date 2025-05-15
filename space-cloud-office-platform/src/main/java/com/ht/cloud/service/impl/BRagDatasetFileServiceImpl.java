@@ -547,12 +547,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         boolean success = save(record);
         
         if (success) {
-            try {
-                // 调用增加文件数量的方法
-                ragDatasetService.decrFileNum(datasetId, 1);
-                log.info("增加数据集[{}]文件数成功", datasetId);
-            } catch (Exception e) {
-                log.error("增加数据集[" + datasetId + "]文件数量失败", e);
+            if(!RagDatasetFileTypeEnum.DEFAULT.equals(ragDatasetFileTypeEnum)) {    // 不是默认文件才计数
+                try {
+                    // 调用增加文件数量的方法
+                    ragDatasetService.decrFileNum(datasetId, 1);
+                    log.info("增加数据集[{}]文件数成功", datasetId);
+                } catch (Exception e) {
+                    log.error("增加数据集[" + datasetId + "]文件数量失败", e);
+                }
             }
         }
     }
