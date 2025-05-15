@@ -3,6 +3,7 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.entity.BRagDatasetFile;
+import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.sf.core.model.bo.CommonResponse;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -191,4 +192,14 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @return 上传响应
      */
     CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadDefaultTextFile(String datasetOutId);
+    
+    /**
+     * 获取本地文档列表并与远程数据合并
+     * @param datasetOutId 数据集外部ID
+     * @param keywords 关键词搜索
+     * @param page 页码
+     * @param pageSize 每页大小
+     * @return 文档列表（本地+远程合并数据）
+     */
+    com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> localListDocuments(String datasetOutId, String keywords, Integer page, Integer pageSize);
 }

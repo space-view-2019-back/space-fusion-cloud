@@ -218,7 +218,7 @@ public class RagDatasetFileController {
 
     /**
      * 获取文档列表（本地）
-     * @param datasetId 数据集外部ID
+     * @param datasetOutId 数据集外部ID
      * @param keywords 关键词搜索
      * @param page 页码
      * @param pageSize 每页大小
@@ -226,12 +226,21 @@ public class RagDatasetFileController {
      */
     @SatPermission(apiDesc = "获取文档列表（本地）", satellite = false)
     @PostMapping("/localList")
-    public CommonResponse<BRagDatasetFilePageVo> localListDocuments(
-            @RequestParam("datasetId") String datasetId,
+    public CommonResponse<Page<BRagDatasetFilePageVo>> localListDocuments(
+            @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam(value = "keywords", required = false) String keywords,
             @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
             @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize) {
-        return null;
+        try {
+            // 调用service层方法查询本地数据库
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> resultPage = 
+                    ragDatasetFileService.localListDocuments(datasetOutId, keywords, page, pageSize);
+            
+            return CommonResponse.success(resultPage);
+        } catch (Exception e) {
+            log.error("获取本地文档列表失败: {}", e.getMessage(), e);
+            return CommonResponse.error("获取本地文档列表失败: " + e.getMessage());
+        }
     }
 
     /**

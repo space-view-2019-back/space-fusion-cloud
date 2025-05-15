@@ -11,6 +11,7 @@ import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.BRagDatasetFile;
+import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.sf.core.exception.InvalidParamException;
@@ -1153,5 +1154,154 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             log.error("上传默认文件到知识库数据集失败", e);
             return CommonResponse.error("上传默认文件失败: " + e.getMessage());
         }
+    }
+
+    /**
+     * 获取本地文档列表并与远程数据合并
+     * @param datasetOutId 数据集外部ID
+     * @param keywords 关键词搜索
+     * @param page 页码
+     * @param pageSize 每页大小
+     * @return 文档列表（本地+远程合并数据）
+     */
+    @Override
+    public com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> localListDocuments(
+            String datasetOutId, String keywords, Integer page, Integer pageSize) {
+        log.info("获取本地文档列表，datasetOutId: {}, keywords: {}, page: {}, pageSize: {}", 
+                datasetOutId, keywords, page, pageSize);
+        
+        // 创建查询参数Map
+        Map<String, Object> queryParams = new HashMap<>();
+        // 设置分页和搜索参数
+        if (keywords != null && !keywords.isEmpty()) {
+            queryParams.put("keywords", keywords);
+        }
+        queryParams.put("page", page);
+        queryParams.put("page_size", pageSize);
+                
+        // 先查询远程数据
+        DocumentManagementResponse response = documentManagementClient.listDocuments(datasetOutId, queryParams);
+        
+        // 初始化远程文档列表
+        List<DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo> remoteDocs = new ArrayList<>();
+        long total = 0;
+        
+        // 处理远程API响应
+        if (response.isSuccess() && response.getData() != null) {
+            try {
+                // 解析响应数据
+                DocumentManagementResponse.ListDocumentsResponseData responseData;
+                if (response.getData() instanceof DocumentManagementResponse.ListDocumentsResponseData) {
+                    responseData = (DocumentManagementResponse.ListDocumentsResponseData) response.getData();
+                } else {
+                    // 尝试转换
+                    ObjectMapper objectMapper = new ObjectMapper();
+                    objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                    String jsonStr = objectMapper.writeValueAsString(response.getData());
+                    responseData = objectMapper.readValue(jsonStr, DocumentManagementResponse.ListDocumentsResponseData.class);
+                }
+                
+                // 获取远程文档列表
+                if (responseData != null) {
+                    if (responseData.getDocs() != null) {
+                        remoteDocs = responseData.getDocs();
+                    }
+                    if (responseData.getTotal() != null) {
+                        total = responseData.getTotal();
+                    }
+                }
+                
+                log.info("查询到远程文件记录 {} 条", remoteDocs.size());
+            } catch (Exception e) {
+                log.error("解析远程文档列表数据失败", e);
+            }
+        } else {
+            log.warn("查询远程文档列表失败: {}", response.getMessage());
+        }
+        
+        // 如果远程没有数据，直接返回空列表
+        if (remoteDocs.isEmpty()) {
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> emptyPage = 
+                    new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, pageSize);
+            emptyPage.setTotal(0);
+            return emptyPage;
+        }
+        
+        // 提取远程文档ID列表
+        List<String> remoteFileIds = remoteDocs.stream()
+                .map(DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo::getId)
+                .collect(java.util.stream.Collectors.toList());
+                
+        // 查询本地数据库中对应的文件记录
+        List<BRagDatasetFile> localFiles = lambdaQuery()
+                .eq(BRagDatasetFile::getDatasetOutId, datasetOutId)
+                .in(BRagDatasetFile::getFileOutId, remoteFileIds)
+                .ne(BRagDatasetFile::getType, RagDatasetFileTypeEnum.DEFAULT) // 排除DEFAULT类型的记录
+                .list();
+                
+        log.info("查询到本地文件记录 {} 条（已排除DEFAULT类型）", localFiles.size());
+        
+        // 构建本地文件记录Map（fileOutId -> BRagDatasetFile）
+        Map<String, BRagDatasetFile> localFilesMap = new HashMap<>();
+        for (BRagDatasetFile localFile : localFiles) {
+            localFilesMap.put(localFile.getFileOutId(), localFile);
+        }
+        
+        // 创建返回结果
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> resultPage = 
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, pageSize);
+        
+        // 设置分页信息
+        resultPage.setTotal(total);
+        resultPage.setCurrent(page);
+        resultPage.setSize(pageSize);
+        
+        // 合并远程和本地数据
+        List<BRagDatasetFilePageVo> mergedRecords = new ArrayList<>();
+        for (DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo remoteDoc : remoteDocs) {
+            // 获取本地文件记录
+            BRagDatasetFile localFile = localFilesMap.get(remoteDoc.getId());
+            
+            // 创建合并对象
+            BRagDatasetFilePageVo mergedItem = new BRagDatasetFilePageVo(
+                    localFile != null ? localFile.getCreateUserId() : null,
+                    localFile != null ? localFile.getCreateTime() : null,
+                    localFile != null ? localFile.getUpdateUserId() : null,
+                    localFile != null ? localFile.getUpdateTime() : null,
+                    localFile != null ? localFile.getType() : RagDatasetFileTypeEnum.USER
+            );
+            
+            // 复制远程信息到合并对象
+            mergedItem.setId(remoteDoc.getId());
+            mergedItem.setName(remoteDoc.getName());
+            mergedItem.setType(remoteDoc.getType());
+            mergedItem.setSize(remoteDoc.getSize());
+            mergedItem.setLocation(remoteDoc.getLocation());
+            mergedItem.setThumbnail(remoteDoc.getThumbnail());
+            mergedItem.setKnowledgebase_id(remoteDoc.getKnowledgebase_id());
+            mergedItem.setCreated_by(remoteDoc.getCreated_by());
+            mergedItem.setChunk_method(remoteDoc.getChunk_method());
+            mergedItem.setRun(remoteDoc.getRun());
+            mergedItem.setParser_config(remoteDoc.getParser_config());
+            mergedItem.setChunk_count(remoteDoc.getChunk_count());
+            mergedItem.setToken_count(remoteDoc.getToken_count());
+            mergedItem.setProcess_begin_at(remoteDoc.getProcess_begin_at());
+            mergedItem.setProcess_duation(remoteDoc.getProcess_duation());
+            mergedItem.setProgress(remoteDoc.getProgress());
+            mergedItem.setProgress_msg(remoteDoc.getProgress_msg());
+            mergedItem.setSource_type(remoteDoc.getSource_type());
+            mergedItem.setStatus(remoteDoc.getStatus());
+            mergedItem.setCreate_time(remoteDoc.getCreate_time());
+            mergedItem.setCreate_date(remoteDoc.getCreate_date());
+            mergedItem.setUpdate_time(remoteDoc.getUpdate_time());
+            mergedItem.setUpdate_date(remoteDoc.getUpdate_date());
+            
+            mergedRecords.add(mergedItem);
+        }
+        
+        // 设置合并后的记录
+        resultPage.setRecords(mergedRecords);
+        
+        return resultPage;
     }
 }
