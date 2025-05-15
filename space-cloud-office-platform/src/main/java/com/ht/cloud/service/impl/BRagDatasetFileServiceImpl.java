@@ -1118,19 +1118,29 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 DocumentManagementResponse response = documentManagementClient.uploadDocuments(
                         datasetOutId, 
                         tempFiles);
-
+                
                 // 如果上传失败，返回错误信息
                 if (!response.isSuccess()) {
                     return CommonResponse.error(response.getMessage());
                 }
-
-                // 增加数据集文件数量（仅增加文件数，不保存上传记录）
-                try {
-                    ragDatasetService.decrFileNum(datasetId, 1);
-                    log.info("增加数据集[{}]文件数成功", datasetId);
-                } catch (Exception e) {
-                    log.error("增加数据集[" + datasetId + "]文件数量失败", e);
-                    // 不影响整体流程，继续执行
+                
+                // 保存上传记录
+                if (response.getData() != null && response.getData() instanceof List) {
+                    List<?> dataList = (List<?>) response.getData();
+                    if (!dataList.isEmpty()) {
+                        Object data = dataList.get(0);
+                        if (data instanceof Map) {
+                            Map<?, ?> map = (Map<?, ?>) data;
+                            String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
+                            if (fileOutId != null) {
+                                // 使用系统默认账号ID作为创建用户ID
+                                Long systemUserId = 1L; // 系统默认账号ID，可根据实际情况调整
+                                saveUploadRecord(datasetOutId, fileName, fileOutId, systemUserId, RagDatasetFileTypeEnum.DEFAULT);
+                                log.info("保存默认文件上传记录成功，datasetOutId: {}, fileName: {}, fileOutId: {}", 
+                                        datasetOutId, fileName, fileOutId);
+                            }
+                        }
+                    }
                 }
                 
                 // 转换响应数据并直接返回
