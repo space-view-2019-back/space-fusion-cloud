@@ -156,12 +156,14 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
 
     private void updateData(SaveRagDatasetDTO saveRagDatasetDTO, BRagDataset ragDatasetOld) {
 
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+
         //先更新数据
         BRagDataset bRagDataset = new BRagDataset();
         bRagDataset.setId(saveRagDatasetDTO.getId());
         bRagDataset.setName(saveRagDatasetDTO.getName());
         bRagDataset.setRemark(saveRagDatasetDTO.getRemark());
-        bRagDataset.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
+        bRagDataset.setUpdateUserId(loginId);
         bRagDataset.setUpdateTime(LocalDateTime.now());
         boolean update = this.lambdaUpdate().eq(BRagDataset::getId, saveRagDatasetDTO.getId()).update(bRagDataset);
         if(!update){
@@ -195,11 +197,11 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         // 处理助手关联的知识库
         // 异步处理
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            processUpdateUserChatAssistantDataset(saveRagDatasetDTO, ragDatasetOld, ragDatasetCollaboratorsOldList, ragDatasetViewersOldList);
+            processUpdateUserChatAssistantDataset(saveRagDatasetDTO, ragDatasetOld, ragDatasetCollaboratorsOldList, ragDatasetViewersOldList, loginId);
         });
     }
 
-    private void processUpdateUserChatAssistantDataset(SaveRagDatasetDTO saveRagDatasetDTO, BRagDataset ragDatasetOld, List<RRagDatasetCollaborators> ragDatasetCollaboratorsOldList, List<RRagDatasetViewers> ragDatasetViewersOldList) {
+    private void processUpdateUserChatAssistantDataset(SaveRagDatasetDTO saveRagDatasetDTO, BRagDataset ragDatasetOld, List<RRagDatasetCollaborators> ragDatasetCollaboratorsOldList, List<RRagDatasetViewers> ragDatasetViewersOldList, Long loginId) {
         // 比对老数据的userId和新数据的userId，是否有变更，如果删除了则分别判断删除了哪些，如果新增了则分别判断新增了哪些
         List<Long> collaboratorIdListOld = ragDatasetCollaboratorsOldList.stream().map(RRagDatasetCollaborators::getUserId).collect(Collectors.toList());
         List<Long> viewerIdListOld = ragDatasetViewersOldList.stream().map(RRagDatasetViewers::getUserId).collect(Collectors.toList());
@@ -210,12 +212,12 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             List<Long> collaboratorIdListDelete = collaboratorIdListOld.stream().filter(item -> !saveRagDatasetDTO.getCollaboratorIdList().contains(item)).collect(Collectors.toList());
             if(CollectionUtil.isNotEmpty(collaboratorIdListNew)){
                 collaboratorIdListNew.forEach(userId -> {
-                    makeChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId);
+                    makeChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId, loginId);
                 });
             }
             if(CollectionUtil.isNotEmpty(collaboratorIdListDelete)){
                 collaboratorIdListDelete.forEach(userId -> {
-                    deleteChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId);
+                    deleteChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId, loginId);
                 });
             }
         }
@@ -226,12 +228,12 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             List<Long> viewerIdListDelete = viewerIdListOld.stream().filter(item -> !saveRagDatasetDTO.getViewerIdList().contains(item)).collect(Collectors.toList());
             if(CollectionUtil.isNotEmpty(viewerIdListNew)){
                 viewerIdListNew.forEach(userId -> {
-                    makeChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId);
+                    makeChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId, loginId);
                 });
             }
             if(CollectionUtil.isNotEmpty(viewerIdListDelete)){
                 viewerIdListDelete.forEach(userId -> {
-                    deleteChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId);
+                    deleteChatAssistantDatasetOneUser(ragDatasetOld.getDatasetOutId(), userId, loginId);
                 });
             }
         }
@@ -239,13 +241,15 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
 
     public void addData(SaveRagDatasetDTO saveRagDatasetDTO){
 
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+
         // 先保存
         BRagDataset bRagDataset = new BRagDataset();
         bRagDataset.setName(saveRagDatasetDTO.getName());
         bRagDataset.setRemark(saveRagDatasetDTO.getRemark());
         bRagDataset.setCollaboratorIds(saveRagDatasetDTO.getCollaboratorIds());
         bRagDataset.setViewerIds(saveRagDatasetDTO.getViewerIds());
-        bRagDataset.setCreateUserId(SpaceFusionStpUtil.getLoginId());
+        bRagDataset.setCreateUserId(loginId);
         bRagDataset.setCreateTime(LocalDateTime.now());
         bRagDataset.setFileNum(0);
         // 保存
@@ -282,26 +286,34 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         // 异步处理
         final String finalDatasetOutId = datasetOutId;
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            makeChatAssistantDataset(finalDatasetOutId, collaboratorIdList, viewerIdList);
+            makeChatAssistantDataset(finalDatasetOutId, collaboratorIdList, viewerIdList, loginId);
         });
     }
 
-    private void makeChatAssistantDataset(String datasetOutId, List<Long> collaboratorIdList, List<Long> viewerIdList) {
+    private void makeChatAssistantDataset(String datasetOutId, List<Long> collaboratorIdList, List<Long> viewerIdList, Long loginId) {
+
+        List<Long> userIdList = new ArrayList<>();
+
         // 处理协作人
         if(CollectionUtil.isNotEmpty(collaboratorIdList)){
-            collaboratorIdList.forEach(userId -> {
-                makeChatAssistantDatasetOneUser(datasetOutId, userId);
-            });
+            userIdList.addAll(collaboratorIdList);
         }
         // 处理查看人
         if(CollectionUtil.isNotEmpty(viewerIdList)){
-            viewerIdList.forEach(userId -> {
-                makeChatAssistantDatasetOneUser(datasetOutId, userId);
+            userIdList.addAll(viewerIdList);
+        }
+
+        // 最终合并处理
+        // userIdList去重
+        if(CollectionUtil.isNotEmpty(userIdList)){
+            userIdList = userIdList.stream().distinct().collect(Collectors.toList());
+            userIdList.forEach(userId -> {
+                makeChatAssistantDatasetOneUser(datasetOutId, userId, loginId);
             });
         }
     }
 
-    private void makeChatAssistantDatasetOneUser(String datasetOutId, Long userId) {
+    private void makeChatAssistantDatasetOneUser(String datasetOutId, Long userId, Long loginId) {
         RRagUserChatAssistant ragUserChatAssistant = ragUserChatAssistantService.lambdaQuery().eq(RRagUserChatAssistant::getUserId, userId).one();
         if(Objects.isNull(ragUserChatAssistant)){
             return;
@@ -317,13 +329,13 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         RRagUserChatAssistantDataset rRagUserChatAssistantDataset = new RRagUserChatAssistantDataset();
         rRagUserChatAssistantDataset.setChatOutId(ragUserChatAssistant.getChatOutId());
         rRagUserChatAssistantDataset.setDatasetOutId(datasetOutId);
-        rRagUserChatAssistantDataset.setCreateUserId(SpaceFusionStpUtil.getLoginId());
+        rRagUserChatAssistantDataset.setCreateUserId(loginId);
         rRagUserChatAssistantDataset.setCreateTime(LocalDateTime.now());
         ragUserChatAssistantDatasetService.save(rRagUserChatAssistantDataset);
         ragUserChatAssistantService.updateChatAssistantDatasets(ragUserChatAssistant.getChatOutId(), datasetOutIds, userId);
     }
 
-    private void deleteChatAssistantDatasetOneUser(String datasetOutId, Long userId) {
+    private void deleteChatAssistantDatasetOneUser(String datasetOutId, Long userId, Long loginId) {
         RRagUserChatAssistant ragUserChatAssistant = ragUserChatAssistantService.lambdaQuery().eq(RRagUserChatAssistant::getUserId, userId).one();
         if(Objects.isNull(ragUserChatAssistant)){
             return;
