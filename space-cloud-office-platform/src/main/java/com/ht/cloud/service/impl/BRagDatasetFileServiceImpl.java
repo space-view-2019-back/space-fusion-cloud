@@ -35,6 +35,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.HashMap;
 
@@ -1261,7 +1262,15 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         for (DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo remoteDoc : remoteDocs) {
             // 获取本地文件记录
             BRagDatasetFile localFile = localFilesMap.get(remoteDoc.getId());
-            
+
+            if(Objects.isNull(localFile)){
+                continue;
+            }
+
+            if(RagDatasetFileTypeEnum.DEFAULT.equals(localFile.getType())){
+                continue;
+            }
+
             // 创建合并对象
             BRagDatasetFilePageVo mergedItem = new BRagDatasetFilePageVo(
                     localFile != null ? localFile.getCreateUserId() : null,
