@@ -42,6 +42,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -101,6 +102,13 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         // 判断是创建还是更新
         boolean isCreate = Objects.isNull(saveRagDatasetDTO.getId());
 
+        // 检验同名
+        CommonResponse<?> checkName = checkName(saveRagDatasetDTO.getName(), saveRagDatasetDTO.getId(), isCreate);
+        if(!checkName.isStatus()){
+            return checkName;
+        }
+
+
         BRagDataset ragDatasetOld = null;
         if(!isCreate){
             // 查询知识库信息
@@ -126,6 +134,21 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         }
 
         return CommonResponse.success();
+    }
+
+    private CommonResponse<?> checkName(String name, Long id, boolean isCreate) {
+        if(StrUtil.isBlank(name)){
+            return CommonResponse.validateError("知识库名称不能为空！");
+        }
+        if(isCreate){
+            if (this.lambdaQuery().eq(BRagDataset::getName, name).count() > 0) {
+                return CommonResponse.validateError("知识库名称已存在！");
+            }
+        } else {
+            if (this.lambdaQuery().eq(BRagDataset::getName, name).ne(BRagDataset::getId, id).count() > 0) {
+                return CommonResponse.validateError("知识库名称已存在！");
+            }
+        }
     }
 
     @Override
@@ -172,8 +195,15 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         bRagDataset.setUpdateTime(LocalDateTime.now());
         bRagDataset.setCollaboratorIds(saveRagDatasetDTO.getCollaboratorIds());
         bRagDataset.setViewerIds(saveRagDatasetDTO.getViewerIds());
-        boolean update = this.lambdaUpdate().eq(BRagDataset::getId, saveRagDatasetDTO.getId()).update(bRagDataset);
-        if(!update){
+        try {
+            boolean update = this.lambdaUpdate().eq(BRagDataset::getId, saveRagDatasetDTO.getId()).update(bRagDataset);
+            if (!update) {
+                log.error("更新数据失败update是false");
+                throw new InvalidParamException("更新数据失败");
+            }
+        } catch (DuplicateKeyException e){
+            throw new InvalidParamException("知识库名已存在！");
+        } catch (Exception e){
             throw new InvalidParamException("更新数据失败");
         }
 
@@ -276,7 +306,14 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         bRagDataset.setUpdateTime(LocalDateTime.now());
         bRagDataset.setFileNum(0);
         // 保存
-        this.save(bRagDataset);
+        try {
+            this.save(bRagDataset);
+        } catch (DuplicateKeyException e){
+            throw new InvalidParamException("知识库名称已存在");
+        } catch (Exception e) {
+            log.error("保存知识库失败", e);
+            throw new InvalidParamException("保存知识库失败");
+        }
 
         List<Long> collaboratorIdList = saveRagDatasetDTO.getCollaboratorIdList();
 
