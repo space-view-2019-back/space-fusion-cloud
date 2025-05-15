@@ -141,7 +141,7 @@ public interface SessionManagementClient {
     @Post(
         url = "/api/v1/chats/{chatId}/completions",
         headers = "Content-Type: application/json",
-            readTimeout = 180000
+            readTimeout = 300000
     )
     InputStream chatCompletionStream(
         @Var("chatId") String chatId,
