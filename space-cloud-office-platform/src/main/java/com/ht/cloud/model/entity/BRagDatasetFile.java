@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.RagDatasetFileTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -70,4 +72,10 @@ public class BRagDatasetFile implements Serializable {
      * 知识库id
      */
     private Long datasetId;
+
+    /**
+     * 文件类型
+     * @see RagDatasetFileTypeEnum
+     */
+    private RagDatasetFileTypeEnum type;
 }

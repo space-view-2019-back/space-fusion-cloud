@@ -5,6 +5,7 @@ import com.dtflys.forest.callback.OnProgress;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
+import com.ht.cloud.enums.RagDatasetFileTypeEnum;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
@@ -361,7 +362,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                         if (data instanceof Map) {
                             Map<?, ?> map = (Map<?, ?>) data;
                             String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
-                            saveUploadRecord(datasetOutId, fileNames.get(i), fileOutId, createUserId);
+                            saveUploadRecord(datasetOutId, fileNames.get(i), fileOutId, createUserId, RagDatasetFileTypeEnum.USER);
                         }
                     }
                 }
@@ -506,7 +507,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 }
                 
                 if (fileOutId != null) {
-                    saveUploadRecord(datasetOutId, fileName, fileOutId, createUserId);
+                    saveUploadRecord(datasetOutId, fileName, fileOutId, createUserId, RagDatasetFileTypeEnum.USER);
                 }
             }
         } catch (Exception e) {
@@ -521,7 +522,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @param fileOutId 外部文件ID
      * @param createUserId 创建用户ID
      */
-    private void saveUploadRecord(String datasetOutId, String fileName, String fileOutId, Long createUserId) {
+    private void saveUploadRecord(String datasetOutId, String fileName, String fileOutId, Long createUserId, RagDatasetFileTypeEnum ragDatasetFileTypeEnum) {
         if (fileOutId == null) {
             return;
         }
@@ -538,6 +539,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         record.setUpdateUserId(createUserId);
         record.setUpdateTime(LocalDateTime.now());
         record.setDatasetId(datasetId);
+        record.setType(ragDatasetFileTypeEnum);
         
         // 保存记录
         boolean success = save(record);
@@ -1039,7 +1041,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     for (int i = 0; i < fileIds.size() && i < fileNameList.size(); i++) {
                         String fileId = String.valueOf(fileIds.get(i));
                         String fileName = fileNameList.get(i);
-                        saveUploadRecord(datasetOutId, fileName, fileId, createUserId);
+                        saveUploadRecord(datasetOutId, fileName, fileId, createUserId, RagDatasetFileTypeEnum.USER);
                     }
                 }
             } else if (response.getData() instanceof List) {
@@ -1060,7 +1062,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                         String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
                         
                         if (fileOutId != null) {
-                            saveUploadRecord(datasetOutId, fileNameList.get(i), fileOutId, createUserId);
+                            saveUploadRecord(datasetOutId, fileNameList.get(i), fileOutId, createUserId, RagDatasetFileTypeEnum.USER);
                         }
                     }
                 }
@@ -1116,12 +1118,12 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 DocumentManagementResponse response = documentManagementClient.uploadDocuments(
                         datasetOutId, 
                         tempFiles);
-                
+
                 // 如果上传失败，返回错误信息
                 if (!response.isSuccess()) {
                     return CommonResponse.error(response.getMessage());
                 }
-                
+
                 // 增加数据集文件数量（仅增加文件数，不保存上传记录）
                 try {
                     ragDatasetService.decrFileNum(datasetId, 1);
