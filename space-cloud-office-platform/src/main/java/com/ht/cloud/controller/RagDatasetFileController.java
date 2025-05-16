@@ -433,4 +433,13 @@ public class RagDatasetFileController {
             @RequestBody Map<String, byte[]> fileMap) {
         return ragDatasetFileService.uploadFilesByMapWithProgress(datasetOutId, fileMap, getCurrentUserId());
     }
+
+    /**
+     * 根据文件外部文件ID获取数据集外部ID
+     */
+    @SatPermission(apiDesc = "根据文件外部文件ID获取数据集外部ID", satellite = false)
+    @PostMapping("/getDatasetOutIdByFileOutId")
+    public CommonResponse<String> getDatasetOutIdByFileOutId(@RequestParam("fileOutId") String fileOutId) {
+        return ragDatasetFileService.getDatasetOutIdByFileOutId(fileOutId);
+    }
 }

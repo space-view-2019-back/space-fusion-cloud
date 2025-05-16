@@ -210,4 +210,12 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @return 文件字节数组
      */
     byte[] downloadDocument(String datasetOutId, String fileOutId);
+
+
+    /**
+     * 根据文件外部文件ID获取数据集外部ID
+     * @param fileOutId
+     * @return
+     */
+    CommonResponse<String> getDatasetOutIdByFileOutId(String fileOutId);
 }

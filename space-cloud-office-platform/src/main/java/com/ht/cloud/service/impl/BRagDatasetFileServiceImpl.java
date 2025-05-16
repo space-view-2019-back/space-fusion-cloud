@@ -1357,4 +1357,27 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             throw new InvalidParamException("下载文档失败: " + e.getMessage());
         }
     }
+
+    /**
+     * 外部文档id反查外部datasetId
+     */
+    @Override
+    public CommonResponse<String> getDatasetOutIdByFileOutId(String fileOutId) {
+        if (fileOutId == null || fileOutId.isEmpty()) {
+            throw new InvalidParamException("文件ID不能为空");
+        }
+
+        log.info("根据文件ID查询数据集ID，文件ID: {}", fileOutId);
+
+        // 查询数据库
+        BRagDatasetFile file = this.lambdaQuery()
+                .eq(BRagDatasetFile::getFileOutId, fileOutId).one();
+        if (file != null && file.getDatasetOutId() != null && !file.getDatasetOutId().isEmpty()) {
+            log.info("根据文件ID查询数据集ID成功，文件ID: {}, 数据集ID: {}", fileOutId, file.getDatasetOutId());
+            return CommonResponse.success(file.getDatasetOutId());
+        } else {
+            log.warn("根据文件ID查询数据集ID失败，文件ID: {}", fileOutId);
+            return CommonResponse.error("根据文件ID查询数据集ID失败");
+        }
+    }
 }
