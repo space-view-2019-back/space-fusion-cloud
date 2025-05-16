@@ -149,6 +149,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
                 return CommonResponse.validateError("知识库名称已存在！");
             }
         }
+        return CommonResponse.success();
     }
 
     @Override
@@ -362,8 +363,9 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         }
         List<DocumentManagementResponse.UploadDocumentResponseData> uploadDocumentResponseDataList = uploadCommonResponse.getInfo();
         DocumentManagementResponse.UploadDocumentResponseData uploadDocumentResponseData = uploadDocumentResponseDataList.get(0);
+        String fileId = uploadDocumentResponseData.getId();
         // 上传完之后解析
-        CommonResponse<?> parseResponse = ragDatasetFileService.parseDocument(datasetOutId, uploadDocumentResponseData.getId(), null);
+        CommonResponse<?> parseResponse = ragDatasetFileService.parseDocument(datasetOutId, fileId, null);
         if(!parseResponse.isStatus()){
             throw new InvalidParamException("解析默认文件失败！请联系管理员！");
         }
@@ -375,14 +377,21 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             }
             DocumentManagementResponse.ListDocumentsResponseData listDocumentsResponseData = listDocumentsResponseDataCommonResponse.getInfo();
             List<DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo> docs = listDocumentsResponseData.getDocs();
-            DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo documentInfo = docs.get(0);
+            // 从docs获取到fileId是DocumentInfo.id的一条
+            if(CollectionUtil.isEmpty(docs)){
+                throw new InvalidParamException("获取默认文件列表失败1！请联系管理员！");
+            }
+            // 必须匹配id一致的
+            List<DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo> documentInfoFilterList = docs.stream().filter(documentInfo -> fileId.equals(documentInfo.getId())).collect(Collectors.toList());
+            DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo documentInfo = documentInfoFilterList.get(0);
             // 是否成功，成功则退出循环
             Double progress = documentInfo.getProgress();
             if(progress.equals(Double.parseDouble("1.0"))){
                 isParseSuccess = true;
             }
+            // 把调用频率降下来
             try {
-                Thread.sleep(200);
+                Thread.sleep(500);
             } catch (InterruptedException e) {
                 log.error("线程休眠异常", e);
             }
