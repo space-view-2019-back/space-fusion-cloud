@@ -1,9 +1,14 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.forest.ragflow.client.SessionManagementClient;
 import com.ht.cloud.forest.ragflow.model.SessionManagementRequest;
 import com.ht.cloud.forest.ragflow.model.SessionManagementResponse;
+import com.ht.cloud.model.entity.RRagUserChatAssistant;
+import com.ht.cloud.model.entity.RRagUserChatAssistantSession;
+import com.ht.cloud.service.IRRagUserChatAssistantService;
+import com.ht.cloud.service.IRRagUserChatAssistantSessionService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -28,6 +33,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -42,6 +49,12 @@ import java.util.concurrent.Executors;
 @SatPermission(apiDesc = "知识库会话管理控制器", satellite = false)
 @RequestMapping("/ragSession")
 public class RagSessionManagementController {
+
+    @Autowired
+    private IRRagUserChatAssistantService ragUserChatAssistantService;
+
+    @Autowired
+    private IRRagUserChatAssistantSessionService ragUserChatAssistantSessionService;
 
     @Autowired
     private SessionManagementClient sessionManagementClient;
@@ -74,9 +87,22 @@ public class RagSessionManagementController {
             @RequestParam("chatId") String chatId,
             @RequestBody @Valid SessionManagementRequest.CreateSessionRequest request) {
         try {
+            RRagUserChatAssistant ragUserChatAssistant = ragUserChatAssistantService.lambdaQuery().eq(RRagUserChatAssistant::getChatOutId, chatId).one();
+            if (ragUserChatAssistant == null) {
+                return CommonResponse.error("你的系统聊天助手不存在，请联系管理员！");
+            }
+
             SessionManagementResponse response = sessionManagementClient.createChatSession(chatId, request);
             if (response.isSuccess()) {
-                return CommonResponse.success(response.getData(SessionManagementResponse.SessionCreateResponseData.class));
+                SessionManagementResponse.SessionCreateResponseData data = response.getData(SessionManagementResponse.SessionCreateResponseData.class);
+                RRagUserChatAssistantSession ragUserChatAssistantSession = new RRagUserChatAssistantSession();
+                ragUserChatAssistantSession.setChatOutId(chatId);
+                ragUserChatAssistantSession.setSessionOutId(data.getId());
+                ragUserChatAssistantSession.setChatAssistantId(ragUserChatAssistant.getId());
+                ragUserChatAssistantSession.setCreateUserId(getCurrentUserId());
+                ragUserChatAssistantSession.setCreateTime(LocalDateTime.now());
+                ragUserChatAssistantSessionService.save(ragUserChatAssistantSession);
+                return CommonResponse.success();
             } else {
                 return CommonResponse.error(response.getMessage());
             }
@@ -187,6 +213,10 @@ public class RagSessionManagementController {
         try {
             SessionManagementResponse response = sessionManagementClient.deleteChatSessions(chatId, request);
             if (response.isSuccess()) {
+                List<String> sessionOutIds = request.getIds();
+                if(CollectionUtil.isNotEmpty(sessionOutIds)){
+                    ragUserChatAssistantSessionService.deleteByChatOutIdAndSessionOutIds(chatId, sessionOutIds);
+                }
                 return CommonResponse.success();
             } else {
                 return CommonResponse.error(response.getMessage());

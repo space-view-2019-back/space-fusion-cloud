@@ -6,6 +6,8 @@ import com.ht.cloud.service.IRRagUserChatAssistantSessionService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 /**
  * <p>
  *  服务实现类
@@ -17,4 +19,11 @@ import org.springframework.stereotype.Service;
 @Service
 public class RRagUserChatAssistantSessionServiceImpl extends ServiceImpl<RRagUserChatAssistantSessionMapper, RRagUserChatAssistantSession> implements IRRagUserChatAssistantSessionService {
 
+    @Override
+    public boolean deleteByChatOutIdAndSessionOutIds(String chatOutId, List<String> sessionOutIds) {
+        this.lambdaUpdate().eq(RRagUserChatAssistantSession::getChatOutId, chatOutId)
+                .in(RRagUserChatAssistantSession::getSessionOutId, sessionOutIds)
+                .set(RRagUserChatAssistantSession::getIdDelete, true).update();
+        return true;
+    }
 }
