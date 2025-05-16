@@ -31,7 +31,7 @@ public class TestCreateRagAssistant {
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         // 遍历拿出所有用户vo，并且组装成RRagUserChatAssistant
         userBasicInfoVoMap.forEach((k, v) -> {
-            CommonResponse<?> chatAssistant = ragUserChatAssistantService.createChatAssistant(v.getNickname()+"的聊天助手", null, k);
+            CommonResponse<?> chatAssistant = ragUserChatAssistantService.createChatAssistant(v.getNickname()+"的聊天助手", new ArrayList<>(), k);
         });
     }
 
