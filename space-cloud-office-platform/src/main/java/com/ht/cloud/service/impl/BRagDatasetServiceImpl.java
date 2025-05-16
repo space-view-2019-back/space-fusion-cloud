@@ -178,8 +178,20 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
 
     @Override
     public CommonResponse<Page<BRagDatasetPageVo>> listPage(QueryRagDatasetDTO queryRagDatasetDTO) {
-        queryRagDatasetDTO.setUserId(SpaceFusionStpUtil.getLoginId());
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        queryRagDatasetDTO.setUserId(loginId);
         Page<BRagDatasetPageVo> pageVoPage = ragDatasetMapper.listPage(queryRagDatasetDTO);
+        // 遍历如果是collaboratorIds里面的用户，则有编辑权限
+        List<BRagDatasetPageVo> records = pageVoPage.getRecords();
+        if(CollectionUtil.isNotEmpty(records)){
+            records.forEach(item -> {
+                String collaboratorIds = item.getCollaboratorIds();
+                List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
+                if(CollectionUtil.isNotEmpty(collaboratorIdList) && collaboratorIdList.contains(loginId)){
+                    item.setCanEdit(true);
+                }
+            });
+        }
         return CommonResponse.success(pageVoPage);
     }
 

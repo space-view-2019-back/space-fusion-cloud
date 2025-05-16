@@ -1,5 +1,6 @@
 package com.ht.cloud.model.vo.rag;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.ht.cloud.model.entity.BRagDataset;
 import lombok.AllArgsConstructor;
@@ -21,7 +22,10 @@ import java.time.LocalDateTime;
  * @since 2025-05-12
  */
 @Data
-@AllArgsConstructor
 public class BRagDatasetPageVo extends BRagDataset{
-
+    /**
+     * 是否能编辑的权限
+     */
+    @TableField(exist = false)
+    private Boolean canEdit = false;
 }
