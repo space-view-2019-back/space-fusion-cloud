@@ -634,6 +634,20 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             // 构建停止解析请求
             DocumentManagementRequest.StopParsingDocumentsRequest request = new DocumentManagementRequest.StopParsingDocumentsRequest();
             request.setDocument_ids(fileOutIds);
+
+            List<BRagDatasetFile> files = lambdaQuery()
+                    .eq(BRagDatasetFile::getDatasetOutId, datasetOutId)
+                    .in(BRagDatasetFile::getFileOutId, fileOutIds)
+                    .list();
+
+            if (!files.isEmpty()) {
+                log.info("stopParseDocuments本地文件记录，文件列表: {}", files.stream().map(BRagDatasetFile::getId).toList());
+
+                boolean anyMatchDefaultFile = files.stream().anyMatch(bRagDatasetFile -> RagDatasetFileTypeEnum.DEFAULT.equals(bRagDatasetFile.getType()));
+                if (anyMatchDefaultFile) {
+                    return CommonResponse.error("默认文件不能停止解析！！！");
+                }
+            }
             
             // 调用客户端停止解析文档
             log.info("停止解析文档，数据集ID: {}, 文件ID列表: {}", datasetOutId, fileOutIds);
