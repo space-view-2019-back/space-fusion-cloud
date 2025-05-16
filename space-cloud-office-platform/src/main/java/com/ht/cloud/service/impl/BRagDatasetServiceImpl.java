@@ -244,31 +244,33 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         List<Long> collaboratorIdListOld = ragDatasetCollaboratorsOldList.stream().map(RRagDatasetCollaborators::getUserId).collect(Collectors.toList());
         List<Long> viewerIdListOld = ragDatasetViewersOldList.stream().map(RRagDatasetViewers::getUserId).collect(Collectors.toList());
 
+        List<Long> resultListOld =  new ArrayList<>();
+        resultListOld.addAll(collaboratorIdListOld);
+        resultListOld.addAll(viewerIdListOld);
+        // 去重
+        resultListOld = resultListOld.stream().distinct().collect(Collectors.toList());
+        final List<Long> finalResultListOld = new ArrayList<>(resultListOld);
+
+        List<Long> resultListNew =  new ArrayList<>();
+        resultListNew.addAll(saveRagDatasetDTO.getCollaboratorIdList());
+        resultListNew.addAll(saveRagDatasetDTO.getViewerIdList());
+        // 去重
+        resultListNew = resultListNew.stream().distinct().collect(Collectors.toList());
+        final List<Long> finalResultListNew = new ArrayList<>(resultListNew);
+
         List<Long> addList = new ArrayList<>();
         List<Long> deleteList = new ArrayList<>();
 
-        if(!CompareListUtil.compareLongListsIgnoreOrder(collaboratorIdListOld, saveRagDatasetDTO.getCollaboratorIdList())){
+        if(!CompareListUtil.compareLongListsIgnoreOrder(finalResultListOld, finalResultListNew)){
             // 拿到新增的数据，不处理saveRagDatasetDTO.getCollaboratorIdList()本身的数据
-            List<Long> collaboratorIdListNew = saveRagDatasetDTO.getCollaboratorIdList().stream().filter(item -> !collaboratorIdListOld.contains(item)).collect(Collectors.toList());
+            List<Long> listNew = finalResultListNew.stream().filter(item -> !finalResultListOld.contains(item)).collect(Collectors.toList());
             // 拿到删除的数据，不处理saveRagDatasetDTO.getCollaboratorIdList()本身的数据
-            List<Long> collaboratorIdListDelete = collaboratorIdListOld.stream().filter(item -> !saveRagDatasetDTO.getCollaboratorIdList().contains(item)).collect(Collectors.toList());
-            if(CollectionUtil.isNotEmpty(collaboratorIdListNew)){
-                addList.addAll(collaboratorIdListNew);
+            List<Long> listDelete = finalResultListOld.stream().filter(item -> !finalResultListNew.contains(item)).collect(Collectors.toList());
+            if(CollectionUtil.isNotEmpty(listNew)){
+                addList.addAll(listNew);
             }
-            if(CollectionUtil.isNotEmpty(collaboratorIdListDelete)){
-                deleteList.addAll(collaboratorIdListDelete);
-            }
-        }
-        if(!CompareListUtil.compareLongListsIgnoreOrder(viewerIdListOld, saveRagDatasetDTO.getViewerIdList())){
-            // 拿到新增的数据，不处理saveRagDatasetDTO.getViewerIdList()本身的数据
-            List<Long> viewerIdListNew = saveRagDatasetDTO.getViewerIdList().stream().filter(item -> !viewerIdListOld.contains(item)).collect(Collectors.toList());
-            // 拿到删除的数据，不处理saveRagDatasetDTO.getViewerIdList()本身的数据
-            List<Long> viewerIdListDelete = viewerIdListOld.stream().filter(item -> !saveRagDatasetDTO.getViewerIdList().contains(item)).collect(Collectors.toList());
-            if(CollectionUtil.isNotEmpty(viewerIdListNew)){
-                addList.addAll(viewerIdListNew);
-            }
-            if(CollectionUtil.isNotEmpty(viewerIdListDelete)){
-                deleteList.addAll(viewerIdListDelete);
+            if(CollectionUtil.isNotEmpty(listDelete)){
+                deleteList.addAll(listDelete);
             }
         }
 
@@ -430,6 +432,13 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         List<RRagUserChatAssistantDataset> rRagUserChatAssistantDatasetList = ragUserChatAssistantDatasetService.lambdaQuery().eq(RRagUserChatAssistantDataset::getChatOutId, ragUserChatAssistant.getChatOutId()).list();
         if(CollectionUtil.isNotEmpty(rRagUserChatAssistantDatasetList)){
             datasetOutIds.addAll(rRagUserChatAssistantDatasetList.stream().map(RRagUserChatAssistantDataset::getDatasetOutId).collect(Collectors.toList()));
+
+            // 如果用户已经加过这个知识库，则直接return
+            boolean anyMatchDatasetId = datasetOutIds.stream().anyMatch(datasetOutIdIn -> datasetOutIdIn.equals(datasetOutId));
+            if(anyMatchDatasetId){
+                log.info("用户已经加过这个知识库，则直接return");
+                return;
+            }
         }
         datasetOutIds.add(datasetOutId);
         // 去重
