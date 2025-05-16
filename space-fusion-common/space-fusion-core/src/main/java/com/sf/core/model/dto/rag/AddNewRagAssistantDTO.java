@@ -1,4 +1,4 @@
-package com.ht.cloud.model.dto.rag;
+package com.sf.core.model.dto.rag;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;

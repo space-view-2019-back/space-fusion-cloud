@@ -10,8 +10,10 @@ import com.sf.basic.model.entity.BDept;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.ISUserService;
+import com.sf.basic.service.feign.SpaceFusionOfficePlatformFeignService;
 import com.sf.basic.utils.DingDingUtil;
 import com.sf.basic.utils.MenuUtil;
+import com.sf.core.model.dto.rag.AddNewRagAssistantDTO;
 import com.sf.core.utils.StrUtil;
 import com.taobao.api.ApiException;
 import lombok.extern.slf4j.Slf4j;
@@ -26,11 +28,13 @@ public class WorkUserSync extends Thread {
 
     private ISUserService userService;
     private IBDeptService deptService;
+    private SpaceFusionOfficePlatformFeignService spaceFusionOfficePlatformFeignService;
 
     @Override
     public void run() {
         userService = SpringUtil.getBean(ISUserService.class);
         deptService = SpringUtil.getBean(IBDeptService.class);
+        spaceFusionOfficePlatformFeignService = SpringUtil.getBean(SpaceFusionOfficePlatformFeignService.class);
 
         List<SUser> allUserList = userService.lambdaQuery().isNotNull(SUser::getDingId).list();
         Map<String, Long> userDingMap = allUserList.stream().filter(item -> StrUtil.isNotBlank(item.getDingId())).collect(Collectors.toMap(SUser::getDingId, SUser::getId));
@@ -57,6 +61,19 @@ public class WorkUserSync extends Thread {
             });
             if (CollectionUtil.isNotEmpty(addUsers)) {
                 userService.saveBatch(addUsers);
+                try {
+                    // addUsers转换成List map
+                    List<AddNewRagAssistantDTO> list = addUsers.stream().map(item -> {
+                        AddNewRagAssistantDTO addNewRagAssistantDTO = new AddNewRagAssistantDTO();
+                        addNewRagAssistantDTO.setName(item.getNickname());
+                        addNewRagAssistantDTO.setUserId(item.getId());
+                        return addNewRagAssistantDTO;
+                    }).collect(Collectors.toList());
+                    // 调用远程接口新增助手
+                    spaceFusionOfficePlatformFeignService.addNewRagAssistantList(list);
+                } catch (Exception e) {
+                    log.error("调用远程接口新增助手失败", e);
+                }
                 log.info("用户同步完毕，共计添加{}人", addUsers.size());
             }
             if (CollectionUtil.isNotEmpty(updateUsers)) {

@@ -78,4 +78,4 @@ forest:
   async-mode: platform         # [自v1.5.27版本起可用] 异步模式（默认为 platform）
   variables:
     ragFlowBaseUrl: http://127.0.0.1
-    ragFlowApiKey: ragflow-Y2MDFhYWZhMjM4ZTExZjBiMzkyZWUyMz
+    ragFlowApiKey: ragflow-ZiOGQ1ZjVhMmVkNzExZjA4ZGU0ZWUzOD

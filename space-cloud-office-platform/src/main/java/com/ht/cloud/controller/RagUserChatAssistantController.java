@@ -2,7 +2,6 @@ package com.ht.cloud.controller;
 
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.model.dto.rag.AddNewRagAssistantDTO;
 import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
 import com.ht.cloud.model.entity.RRagUserChatAssistant;
@@ -11,6 +10,7 @@ import com.ht.cloud.service.IBRagDatasetService;
 import com.ht.cloud.service.IRRagUserChatAssistantService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.dto.rag.AddNewRagAssistantDTO;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;

@@ -2,6 +2,7 @@ package com.sf.basic.service.feign;
 
 
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.dto.rag.AddNewRagAssistantDTO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +25,6 @@ public interface SpaceFusionOfficePlatformFeignService {
     @PostMapping("/ragUserChatAssistant/addNewRagAssistant")
     CommonResponse<?> addNewRagAssistant(@RequestParam("name") String name, @RequestParam("userId") Long userId);
 
-    @PostMapping("/addNewRagAssistantList")
-    CommonResponse<?> addNewRagAssistantList(@RequestBody List<Map<String, Object>> list);
+    @PostMapping("/ragUserChatAssistant/addNewRagAssistantList")
+    CommonResponse<?> addNewRagAssistantList(@RequestBody List<AddNewRagAssistantDTO> list);
 }
