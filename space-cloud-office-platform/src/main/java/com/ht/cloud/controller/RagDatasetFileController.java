@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dtflys.forest.callback.OnProgress;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
@@ -301,10 +302,18 @@ public class RagDatasetFileController {
     @SatPermission(apiDesc = "下载文档", satellite = false)
     @PostMapping(value = "/download", produces = "application/octet-stream")
     public ResponseEntity<byte[]> downloadDocument(
-            @RequestParam("datasetOutId") String datasetOutId,
+            @RequestParam(value = "datasetOutId", required = false) String datasetOutId,
             @RequestParam("fileOutId") String fileOutId,
             @RequestParam(value = "fileName", required = false) String fileName) {
         try {
+            if(StrUtil.isBlank(datasetOutId)){
+                BRagDatasetFile fileRecord = ragDatasetFileService.lambdaQuery()
+                        .eq(BRagDatasetFile::getDatasetOutId, datasetOutId)
+                        .eq(BRagDatasetFile::getFileOutId, fileOutId)
+                        .one();
+                datasetOutId = fileRecord.getDatasetOutId();
+            }
+
             byte[] fileData = ragDatasetFileService.downloadDocument(datasetOutId, fileOutId);
             
             if (fileData == null || fileData.length == 0) {
@@ -337,14 +346,17 @@ public class RagDatasetFileController {
     @SatPermission(apiDesc = "下载文档（增强版）", satellite = false)
     @PostMapping(value = "/downloadWithOriginalName", produces = "application/octet-stream")
     public ResponseEntity<byte[]> downloadDocumentWithOriginalName(
-            @RequestParam("datasetOutId") String datasetOutId,
+            @RequestParam(value = "datasetOutId", required = false) String datasetOutId,
             @RequestParam("fileOutId") String fileOutId) {
         try {
             // 查询本地数据库获取文件的原始名称
             BRagDatasetFile fileRecord = ragDatasetFileService.lambdaQuery()
-                    .eq(BRagDatasetFile::getDatasetOutId, datasetOutId)
                     .eq(BRagDatasetFile::getFileOutId, fileOutId)
                     .one();
+
+            if(StrUtil.isBlank(datasetOutId)){
+                datasetOutId = fileRecord.getDatasetOutId();
+            }
             
             String fileName = null;
             if (fileRecord != null && fileRecord.getFileName() != null && !fileRecord.getFileName().isEmpty()) {
