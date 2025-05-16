@@ -7,6 +7,7 @@ import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
+import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
@@ -18,6 +19,10 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,8 +34,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
+import java.net.URLEncoder;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 
 /**
  * 知识库数据集文件管理控制器
@@ -283,6 +290,120 @@ public class RagDatasetFileController {
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestBody List<String> fileOutIds) {
         return ragDatasetFileService.deleteDocuments(datasetOutId, fileOutIds, getCurrentUserId());
+    }
+
+    /**
+     * 下载文档
+     * @param datasetOutId 数据集外部ID
+     * @param fileOutId 文件外部ID
+     * @return 文件字节数组
+     */
+    @SatPermission(apiDesc = "下载文档", satellite = false)
+    @PostMapping(value = "/download", produces = "application/octet-stream")
+    public ResponseEntity<byte[]> downloadDocument(
+            @RequestParam("datasetOutId") String datasetOutId,
+            @RequestParam("fileOutId") String fileOutId,
+            @RequestParam(value = "fileName", required = false) String fileName) {
+        try {
+            byte[] fileData = ragDatasetFileService.downloadDocument(datasetOutId, fileOutId);
+            
+            if (fileData == null || fileData.length == 0) {
+                return ResponseEntity.notFound().build();
+            }
+            
+            // 如果没有提供文件名，使用fileOutId作为默认文件名
+            String downloadFileName = (fileName != null && !fileName.isEmpty()) ? fileName : fileOutId;
+            // 对文件名进行URL编码
+            String encodedFileName = URLEncoder.encode(downloadFileName, "UTF-8").replaceAll("\\+", "%20");
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.add("Content-Disposition", "attachment; filename*=UTF-8''" + encodedFileName);
+            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            headers.setContentLength(fileData.length);
+            
+            return new ResponseEntity<>(fileData, headers, HttpStatus.OK);
+        } catch (Exception e) {
+            log.error("文件下载失败: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    /**
+     * 下载文档（增强版，自动获取原始文件名）
+     * @param datasetOutId 数据集外部ID
+     * @param fileOutId 文件外部ID
+     * @return 文件字节数组
+     */
+    @SatPermission(apiDesc = "下载文档（增强版）", satellite = false)
+    @PostMapping(value = "/downloadWithOriginalName", produces = "application/octet-stream")
+    public ResponseEntity<byte[]> downloadDocumentWithOriginalName(
+            @RequestParam("datasetOutId") String datasetOutId,
+            @RequestParam("fileOutId") String fileOutId) {
+        try {
+            // 查询本地数据库获取文件的原始名称
+            BRagDatasetFile fileRecord = ragDatasetFileService.lambdaQuery()
+                    .eq(BRagDatasetFile::getDatasetOutId, datasetOutId)
+                    .eq(BRagDatasetFile::getFileOutId, fileOutId)
+                    .one();
+            
+            String fileName = null;
+            if (fileRecord != null && fileRecord.getFileName() != null && !fileRecord.getFileName().isEmpty()) {
+                fileName = fileRecord.getFileName();
+                log.info("从本地数据库获取到原始文件名: {}", fileName);
+            }
+            
+            // 获取文件数据
+            byte[] fileData = ragDatasetFileService.downloadDocument(datasetOutId, fileOutId);
+            
+            if (fileData == null || fileData.length == 0) {
+                log.warn("文件数据为空，数据集ID: {}, 文件ID: {}", datasetOutId, fileOutId);
+                return ResponseEntity.notFound().build();
+            }
+            
+            // 如果数据库中没有文件名，则使用从RagFlow API获取的文件信息
+            if (fileName == null) {
+                try {
+                    // 通过查询文档列表获取文件信息
+                    Map<String, Object> queryParams = new HashMap<>();
+                    queryParams.put("id", fileOutId);
+                    DocumentManagementResponse listResponse = documentManagementClient.listDocuments(datasetOutId, queryParams);
+                    
+                    if (listResponse.isSuccess() && listResponse.getData() != null) {
+                        DocumentManagementResponse.ListDocumentsResponseData responseData = 
+                                listResponse.getData(DocumentManagementResponse.ListDocumentsResponseData.class);
+                        
+                        if (responseData != null && responseData.getDocs() != null && !responseData.getDocs().isEmpty()) {
+                            DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo docInfo = responseData.getDocs().get(0);
+                            if (docInfo.getName() != null && !docInfo.getName().isEmpty()) {
+                                fileName = docInfo.getName();
+                                log.info("从RagFlow API获取到文件名: {}", fileName);
+                            }
+                        }
+                    }
+                } catch (Exception ex) {
+                    log.warn("获取文件信息失败: {}", ex.getMessage());
+                }
+            }
+            
+            // 如果仍然没有文件名，使用fileOutId作为默认文件名
+            if (fileName == null || fileName.isEmpty()) {
+                fileName = fileOutId;
+                log.info("使用fileOutId作为默认文件名: {}", fileName);
+            }
+            
+            // 对文件名进行URL编码
+            String encodedFileName = URLEncoder.encode(fileName, "UTF-8").replaceAll("\\+", "%20");
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.add("Content-Disposition", "attachment; filename*=UTF-8''" + encodedFileName);
+            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            headers.setContentLength(fileData.length);
+            
+            return new ResponseEntity<>(fileData, headers, HttpStatus.OK);
+        } catch (Exception e) {
+            log.error("增强版文件下载失败: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     /**

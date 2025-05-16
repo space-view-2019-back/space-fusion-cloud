@@ -1321,4 +1321,40 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         
         return resultPage;
     }
+    
+    /**
+     * 下载文档
+     * @param datasetOutId 数据集外部ID
+     * @param fileOutId 文件外部ID
+     * @return 文件字节数组
+     */
+    @Override
+    public byte[] downloadDocument(String datasetOutId, String fileOutId) {
+        try {
+            if (datasetOutId == null || datasetOutId.isEmpty()) {
+                throw new InvalidParamException("数据集ID不能为空");
+            }
+            
+            if (fileOutId == null || fileOutId.isEmpty()) {
+                throw new InvalidParamException("文件ID不能为空");
+            }
+            
+            log.info("下载文档，数据集ID: {}, 文件ID: {}", datasetOutId, fileOutId);
+            
+            // 调用客户端下载文档
+            byte[] fileData = documentManagementClient.downloadDocument(datasetOutId, fileOutId);
+            
+            if (fileData == null || fileData.length == 0) {
+                log.warn("下载文件内容为空，数据集ID: {}, 文件ID: {}", datasetOutId, fileOutId);
+            } else {
+                log.info("文件下载成功，数据集ID: {}, 文件ID: {}, 文件大小: {} 字节", 
+                        datasetOutId, fileOutId, fileData.length);
+            }
+            
+            return fileData;
+        } catch (Exception e) {
+            log.error("下载文档失败", e);
+            throw new InvalidParamException("下载文档失败: " + e.getMessage());
+        }
+    }
 }

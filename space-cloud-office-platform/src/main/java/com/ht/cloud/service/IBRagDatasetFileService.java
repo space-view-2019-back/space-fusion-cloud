@@ -202,4 +202,12 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @return 文档列表（本地+远程合并数据）
      */
     com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> localListDocuments(String datasetOutId, String keywords, Integer page, Integer pageSize);
+    
+    /**
+     * 下载文档
+     * @param datasetOutId 数据集外部ID
+     * @param fileOutId 文件外部ID
+     * @return 文件字节数组
+     */
+    byte[] downloadDocument(String datasetOutId, String fileOutId);
 }
