@@ -30,9 +30,7 @@ public class LoginUserInfo {
 
     private String avatar;
 
-    public boolean isCommonUser() {
-        return UserRoleEnum.COMMON.equals(getRole());
-    }
+    private boolean commonUser;
 
     @Override
     public String toString() {
@@ -46,5 +44,6 @@ public class LoginUserInfo {
         this.position = position;
         this.role = role;
         this.systems = new HashSet<>();
+        this.commonUser = UserRoleEnum.COMMON.equals(getRole());
     }
 }

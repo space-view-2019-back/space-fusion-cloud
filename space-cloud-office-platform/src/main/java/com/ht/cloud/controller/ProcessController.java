@@ -31,11 +31,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -129,17 +125,17 @@ public class ProcessController {
     @SatPermission(apiDesc = "流程取消", satellite = false)
     @PostMapping("/cancel")
     public CommonResponse<?> cancel(@RequestParam Long dataId) {
+        //限定本人取消
         long count = processService.lambdaQuery()
                 .eq(BProcess::getId, dataId)
                 .eq(BProcess::getCreateBy, SpaceFusionStpUtil.getLoginId())
-                .ne(BProcess::getProcessStatus, ProcessStatusEnum.REVOKED)
+                .notIn(BProcess::getProcessStatus, Arrays.asList(ProcessStatusEnum.REVOKED,ProcessStatusEnum.REJECTED) )
                 .count();
         if (count != 1) {
             return CommonResponse.errorID();
         }
         // 需要撤销会议数据
-        boolean isNeedCancelMeetingData = true;
-        processService.cancel(dataId, isNeedCancelMeetingData);
+        processService.cancel(dataId, Boolean.TRUE);
         return CommonResponse.success();
     }
 
