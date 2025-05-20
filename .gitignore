@@ -1,8 +1,11 @@
 # 忽略idea文件
 /.idea/
+/speech-ai-service/.idea/
 *.iml
 *.ipr
 
 # 忽略程序编译文件
 **/target/
-**/target
+
+# 忽略Rag聊天记录
+ragChatData
