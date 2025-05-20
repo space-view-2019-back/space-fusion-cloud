@@ -38,7 +38,7 @@ public class FileController {
     private IDSysDictService sysDictService;
 
 
-    private final List<String> accessPrefix = StrUtil.split("jpg|jpeg|png|gif|bmp|pdf|txt|doc|docx|xls|xlsx|ppt|pptx","|");
+    private final List<String> accessSuffix = StrUtil.split("jpg|jpeg|png|gif|bmp|pdf|txt|doc|docx|xls|xlsx|ppt|pptx","|");
     /**
      * 文件远程上传
      *
@@ -52,8 +52,8 @@ public class FileController {
             @RequestParam Long systemId,
             @RequestParam MultipartFile file) {
         //这里后面要根据系统部署在不同位置，要进行不同的存储
-        String prefix = FileUtil.getPrefix(file.getOriginalFilename());
-        if(accessPrefix.contains(prefix)){
+        String prefix = FileUtil.getSuffix(file.getOriginalFilename());
+        if(!accessSuffix.contains(prefix)){
             return  CommonResponse.error("不支持的文件拓展");
         }
         RemoteFileCfg remoteFileCfg = JacksonUtil.parseObject(sysDictService.getValue(SfCoreDictGlobalConstant.REMOTE_FILE_CFG), RemoteFileCfg.class);

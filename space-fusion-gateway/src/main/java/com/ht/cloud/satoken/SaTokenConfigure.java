@@ -9,7 +9,6 @@ import cn.dev33.satoken.router.SaRouter;
 import cn.dev33.satoken.router.SaRouterStaff;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.ObjectUtil;
-
 import cn.hutool.core.util.StrUtil;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ResponseEnum;
@@ -109,11 +108,11 @@ public class SaTokenConfigure {
             if (StrUtil.isNotBlank(reqOrigin) && reqOrigin.contains(".qxsjcloud.com")) {
                 origin = reqOrigin;
             }
-        //商密网过滤配置
+            // 商密网过滤配置
         } else if ("sm".equals(activeProfile)) {
             // 来源为空，或不在名单内，需要拒绝掉请求
             if (StrUtil.isNotBlank(reqOrigin)
-                    && ( reqOrigin.contains(".qxsjcloud.com") || reqOrigin.contains("10.67.194.2")) ) {
+                    && (reqOrigin.contains(".qxsjcloud.com") || reqOrigin.contains("10.67.194.2"))) {
                 origin = reqOrigin;
             }
         } else {
@@ -129,7 +128,7 @@ public class SaTokenConfigure {
                 // 有效时间
                 .setHeader("Access-Control-Max-Age", "3600")
                 // 允许的header参数
-                .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type")
+                .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type,cache-control,x-requested-with")
                 // 允许将详情请求暴露给页面
                 .setHeader("Access-Control-Allow-Credentials", "true");
     }

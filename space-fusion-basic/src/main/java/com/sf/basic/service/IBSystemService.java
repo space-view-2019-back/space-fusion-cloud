@@ -17,5 +17,5 @@ import java.util.Set;
  */
 public interface IBSystemService extends IService<BSystem> {
 
-    List<SystemVo> assignList(Set<Long> systems);
+    List<SystemVo> assignList(Set<Long> systems,boolean pubFlag);
 }
