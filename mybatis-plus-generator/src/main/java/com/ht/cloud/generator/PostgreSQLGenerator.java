@@ -24,13 +24,13 @@ public class PostgreSQLGenerator {
      */
     private static final DataSourceConfig.Builder DATA_SOURCE_CONFIG = new DataSourceConfig
             .Builder(
-            "jdbc:postgresql://10.67.206.211:5432/space-fusion-basic",
+            "jdbc:postgresql://10.67.206.150:5432/oa-official-manage",
             "postgres",
-            "QxsjCloud");
+            "123456");
     /**
      * 模块名
      */
-    private final static String OUTPUT_MODULE_NAME = "space-fusion-basic";
+    private final static String OUTPUT_MODULE_NAME = "space-cloud-office-platform";
     /**
      * 包名
      */
@@ -38,14 +38,14 @@ public class PostgreSQLGenerator {
     /**
      * 数据库表名
      */
-    private final static String TABLE_NAME = "d_sys_dict";
+    private final static String TABLE_NAME = "r_rag_user_chat_assistant_session";
 
     public static void main(String[] args) {
         /* 设置输出路径 */
         final String projectBasePath = System.getProperty("user.dir");
         final String javaSourcePath = MessageFormat.format("{0}/{1}/src/main/java", projectBasePath, OUTPUT_MODULE_NAME);
         final String resourcesPath = MessageFormat.format("{0}/{1}/src/main/resources", projectBasePath, OUTPUT_MODULE_NAME);
-        final String entityPath = MessageFormat.format("{0}/sat-common/common-core/src/main/java/com/ht/cloud/model/entity", projectBasePath);
+        final String entityPath = MessageFormat.format("{0}/{1}/src/main/java/com/ht/cloud/model/entity", projectBasePath,OUTPUT_MODULE_NAME);
         log.info("生成文件的路径为：{}", javaSourcePath);
 
         FastAutoGenerator.create(DATA_SOURCE_CONFIG)
