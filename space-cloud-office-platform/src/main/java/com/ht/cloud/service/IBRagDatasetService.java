@@ -27,4 +27,6 @@ public interface IBRagDatasetService extends IService<BRagDataset> {
     CommonResponse<Page<BRagDatasetPageVo>> listPage(QueryRagDatasetDTO queryRagDatasetDTO);
 
     void decrFileNum(Long id, Integer increment);
+
+    boolean isDatasetInitialized(String datasetOutId);
 }

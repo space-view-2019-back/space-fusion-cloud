@@ -5,6 +5,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.RagDatasetInitStatusEnum;
 import com.ht.cloud.forest.ragflow.client.ChatAssistantManagementClient;
 import com.ht.cloud.forest.ragflow.client.DatasetManagementClient;
 import com.ht.cloud.forest.ragflow.model.DatasetManagementRequest;
@@ -113,6 +114,9 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         if(!isCreate){
             // 查询知识库信息
             ragDatasetOld = this.lambdaQuery().eq(BRagDataset::getId, saveRagDatasetDTO.getId()).one();
+            if(RagDatasetInitStatusEnum.UN_INIT.equals(ragDatasetOld.getInitStatus())){
+                return CommonResponse.validateError("知识库未初始化，请稍后再试！");
+            }
             // 校验当前用户是否可编辑
             Long loginId = SpaceFusionStpUtil.getLoginId();
             String collaboratorIds = ragDatasetOld.getCollaboratorIds();
@@ -160,12 +164,33 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         if(CollectionUtil.isEmpty(ragDatasetList)){
             throw new InvalidParamException("删除知识库失败，请检查参数！");
         }
+        boolean anyMatchUnInit = ragDatasetList.stream().anyMatch(ragDataset -> RagDatasetInitStatusEnum.UN_INIT.equals(ragDataset.getInitStatus()));
+        if(anyMatchUnInit){
+            return CommonResponse.validateError("知识库未初始化，请稍后再试！");
+        }
+
         List<String> datasetOutIdList = ragDatasetList.stream().map(BRagDataset::getDatasetOutId).collect(Collectors.toList());
 
         boolean remove = this.lambdaUpdate().in(BRagDataset::getId, ids).remove();
         if(!remove){
             throw new InvalidParamException("删除知识库失败！");
         }
+        // 删除关联协作人用户
+        boolean removeCollaborators = datasetCollaboratorsService.lambdaUpdate().in(RRagDatasetCollaborators::getDatasetId, ids).remove();
+        if(!removeCollaborators){
+            throw new InvalidParamException("删除知识库关联协作人失败！");
+        }
+        // 删除关联查看人用户
+        boolean removeViewers = datasetViewersService.lambdaUpdate().in(RRagDatasetViewers::getDatasetId, ids).remove();
+        if(!removeViewers){
+            throw new InvalidParamException("删除知识库关联查看人失败！");
+        }
+        // 删除用户关联的聊天助手对应的关联知识库
+        boolean removeAssistantDataset = ragUserChatAssistantDatasetService.lambdaUpdate().in(RRagUserChatAssistantDataset::getDatasetOutId, datasetOutIdList).remove();
+        if(!removeAssistantDataset){
+            throw new InvalidParamException("删除用户关联的聊天助手对应的关联知识库失败！");
+        }
+
         DatasetManagementRequest.DeleteDatasetsRequest request = new DatasetManagementRequest.DeleteDatasetsRequest();
         request.setIds(datasetOutIdList);
         DatasetManagementResponse datasetManagementResponse = datasetManagementClient.deleteDatasets(request);
@@ -320,6 +345,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         bRagDataset.setUpdateUserId(loginId);
         bRagDataset.setUpdateTime(LocalDateTime.now());
         bRagDataset.setFileNum(0);
+        bRagDataset.setInitStatus(RagDatasetInitStatusEnum.UN_INIT);
         // 保存
         try {
             this.save(bRagDataset);
@@ -361,11 +387,15 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         // 处理助手关联的知识库
         // 异步处理
         final String finalDatasetOutId = datasetOutId;
+        final Long finalDatasetId  = bRagDataset.getId();
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             // 必须先上传默认文件，解析，并且解析进度100%，并且文件是有内容的！！！！！！！
             uploadDefaultFileAndCheck(finalDatasetOutId);
             // 做了uploadDefaultFileAndCheck，才能绑定给助手！！！！！！！
             makeChatAssistantDataset(finalDatasetOutId, collaboratorIdList, viewerIdList, loginId);
+
+            // 更新初始化状态为已初始化
+            this.lambdaUpdate().eq(BRagDataset::getId, finalDatasetId).set(BRagDataset::getInitStatus, RagDatasetInitStatusEnum.INIT_COMPLETE).update();
         });
     }
 
@@ -537,5 +567,11 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             log.error("处理文件数量失败！");
             throw new InvalidParamException("处理文件数量失败！");
         }
+    }
+
+    @Override
+    public boolean isDatasetInitialized(String datasetOutId) {
+        BRagDataset ragDataset = this.lambdaQuery().eq(BRagDataset::getDatasetOutId, datasetOutId).one();
+        return ragDataset != null && RagDatasetInitStatusEnum.INIT_COMPLETE.equals(ragDataset.getInitStatus());
     }
 }

@@ -330,6 +330,11 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     @Override
     public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long createUserId) {
         try {
+            // 校验知识库是否已初始化完毕
+            if (!ragDatasetService.isDatasetInitialized(datasetOutId)) {
+                return CommonResponse.error("知识库数据集未初始化完毕，请稍后再试");
+            }
+
             List<TempFileResult> tempResults = new ArrayList<>();
             List<File> tempFiles = new ArrayList<>();
             List<String> fileNames = new ArrayList<>();
@@ -697,6 +702,11 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             
             if (fileOutIds == null || fileOutIds.isEmpty()) {
                 return CommonResponse.error("文件ID列表不能为空");
+            }
+
+            // 校验知识库是否已初始化完毕
+            if (!ragDatasetService.isDatasetInitialized(datasetOutId)) {
+                return CommonResponse.error("知识库数据集未初始化完毕，请稍后再试");
             }
             
             // 构建删除文档请求
