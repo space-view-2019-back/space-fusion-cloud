@@ -1,0 +1,33 @@
+models:
+  asr:
+    id: "iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch"
+    revision: "v2.0.9"
+  vad:
+    id: "iic/speech_fsmn_vad_zh-cn-16k-common-pytorch"
+    revision: "v2.0.4"
+    config:
+      window_size_ms: 200  # 默认值 200ms 
+      max_end_silence_time: 1200  # 默认值 800ms
+      max_start_silence_time: 3000  # 默认值 3000ms
+  punc:
+    id: "iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch"
+    revision: "v2.0.4"
+  spk:
+    id: "iic/speech_campplus_sv_zh-cn_16k-common"
+    revision: "v2.0.2"
+  common:
+    ngpu: 1
+    ncpu: 4
+    device: "cuda:0"
+    disable_pbar: true
+    disable_log: true
+    disable_update: true
+
+# 实时音频流配置
+streaming:
+  # 音频采样率设置
+  sample_rate: 16000
+  # 录音块配置（与VAD默认窗口大小window_size_ms保持一致）
+  record_chunk_size_ms: 200
+  # VAD音频缓存配置
+  vad_cache_duration_ms: 120000  # 缓存2分钟的音频 
