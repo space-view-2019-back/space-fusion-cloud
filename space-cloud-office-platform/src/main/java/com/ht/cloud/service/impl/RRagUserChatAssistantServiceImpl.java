@@ -21,7 +21,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -182,7 +184,7 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
                         .collect(Collectors.toList());
                 return CommonResponse.error("知识库未初始化：" + notInitDatasetNames);
             }
-
+            
             // 参数校验
             if (chatOutId == null || chatOutId.trim().isEmpty()) {
                 return CommonResponse.error("聊天助手ID不能为空");
@@ -231,6 +233,55 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
         } catch (Exception e) {
             log.error("更新聊天助手知识库失败", e);
             throw new RuntimeException("更新聊天助手知识库失败");
+        }
+    }
+    
+    /**
+     * 获取聊天助手列表
+     * @param queryParams 查询参数Map，支持 page, page_size, orderby, desc, id, name 等参数
+     * @return 聊天助手列表
+     */
+    @Override
+    public CommonResponse<ChatAssistantManagementResponse.ListChatAssistantsResponseData> listChatAssistants(Map<String, Object> queryParams) {
+        try {
+            // 参数为空时初始化
+            if (queryParams == null) {
+                queryParams = new HashMap<>();
+            }
+            
+            // 设置默认参数
+            if (!queryParams.containsKey("page")) {
+                queryParams.put("page", 1);
+            }
+            
+            if (!queryParams.containsKey("page_size")) {
+                queryParams.put("page_size", 10);
+            }
+            
+            // 调用RagFlow API获取聊天助手列表
+            log.info("调用RagFlow API获取聊天助手列表, 参数: {}", queryParams);
+            ChatAssistantManagementResponse response = chatAssistantManagementClient.listChatAssistants(queryParams);
+            
+            // 检查远程调用是否成功
+            if (!response.isSuccess()) {
+                log.error("RagFlow获取聊天助手列表失败, error: {}", response.getMessage());
+                return CommonResponse.error("获取聊天助手列表失败: " + response.getMessage());
+            }
+            
+            // 解析响应数据
+            ChatAssistantManagementResponse.ListChatAssistantsResponseData listData = 
+                    response.getData(ChatAssistantManagementResponse.ListChatAssistantsResponseData.class);
+            
+            if (listData == null) {
+                log.warn("RagFlow获取聊天助手列表成功但数据为空");
+                return CommonResponse.success(new ChatAssistantManagementResponse.ListChatAssistantsResponseData());
+            }
+            
+            log.info("成功获取聊天助手列表, 总数: {}", listData.getTotal());
+            return CommonResponse.success(listData);
+        } catch (Exception e) {
+            log.error("获取聊天助手列表失败", e);
+            return CommonResponse.error("获取聊天助手列表失败: " + e.getMessage());
         }
     }
 }
