@@ -47,5 +47,5 @@ public interface IRRagUserChatAssistantService extends IService<RRagUserChatAssi
      * @param queryParams 查询参数Map，支持 page, page_size, orderby, desc, id, name 等参数
      * @return 聊天助手列表
      */
-    CommonResponse<ChatAssistantManagementResponse.ListChatAssistantsResponseData> listChatAssistants(Map<String, Object> queryParams);
+    CommonResponse<List<ChatAssistantManagementResponse.ListChatAssistantsResponseData>> listChatAssistants(Map<String, Object> queryParams);
 }

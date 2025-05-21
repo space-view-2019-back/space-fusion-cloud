@@ -121,7 +121,7 @@ public class RagUserChatAssistantController {
      */
     @SatPermission(apiDesc = "获取聊天助手列表", satellite = false)
     @PostMapping("/listChatAssistants")
-    public CommonResponse<ChatAssistantManagementResponse.ListChatAssistantsResponseData> listChatAssistants(
+    public CommonResponse<List<ChatAssistantManagementResponse.ListChatAssistantsResponseData>> listChatAssistants(
             @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
             @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize,
             @RequestParam(value = "orderby", required = false) String orderby,
@@ -166,7 +166,7 @@ public class RagUserChatAssistantController {
      */
     @SatPermission(apiDesc = "获取聊天助手列表（高级查询）", satellite = false)
     @PostMapping("/listChatAssistantsAdvanced")
-    public CommonResponse<ChatAssistantManagementResponse.ListChatAssistantsResponseData> listChatAssistantsAdvanced(
+    public CommonResponse<List<ChatAssistantManagementResponse.ListChatAssistantsResponseData>> listChatAssistantsAdvanced(
             @RequestBody(required = false) Map<String, Object> queryParams) {
         try {
             // 参数为空时初始化

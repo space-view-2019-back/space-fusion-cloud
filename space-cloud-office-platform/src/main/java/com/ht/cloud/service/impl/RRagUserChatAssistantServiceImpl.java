@@ -242,7 +242,7 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
      * @return 聊天助手列表
      */
     @Override
-    public CommonResponse<ChatAssistantManagementResponse.ListChatAssistantsResponseData> listChatAssistants(Map<String, Object> queryParams) {
+    public CommonResponse<List<ChatAssistantManagementResponse.ListChatAssistantsResponseData>> listChatAssistants(Map<String, Object> queryParams) {
         try {
             // 参数为空时初始化
             if (queryParams == null) {
@@ -268,17 +268,17 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
                 return CommonResponse.error("获取聊天助手列表失败: " + response.getMessage());
             }
             
-            // 解析响应数据
-            ChatAssistantManagementResponse.ListChatAssistantsResponseData listData = 
-                    response.getData(ChatAssistantManagementResponse.ListChatAssistantsResponseData.class);
+            // 直接获取助手信息
+            List<ChatAssistantManagementResponse.ListChatAssistantsResponseData> assistantData =
+                    response.getDataList(ChatAssistantManagementResponse.ListChatAssistantsResponseData.class);
             
-            if (listData == null) {
+            if (assistantData == null) {
                 log.warn("RagFlow获取聊天助手列表成功但数据为空");
-                return CommonResponse.success(new ChatAssistantManagementResponse.ListChatAssistantsResponseData());
+                return CommonResponse.success(new ArrayList<ChatAssistantManagementResponse.ListChatAssistantsResponseData>());
             }
             
-            log.info("成功获取聊天助手列表, 总数: {}", listData.getTotal());
-            return CommonResponse.success(listData);
+            log.info("成功获取聊天助手信息");
+            return CommonResponse.success(assistantData);
         } catch (Exception e) {
             log.error("获取聊天助手列表失败", e);
             return CommonResponse.error("获取聊天助手列表失败: " + e.getMessage());

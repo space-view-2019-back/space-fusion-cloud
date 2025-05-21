@@ -458,6 +458,7 @@ public class RagDatasetFileController {
 
     /**
      * 更新文档名称
+     * @param datasetOutId 知识库外部ID
      * @param fileOutId 文件外部ID
      * @param name 新的文件名称
      * @return 更新结果
@@ -465,55 +466,11 @@ public class RagDatasetFileController {
     @SatPermission(apiDesc = "更新文档名称", satellite = false)
     @PostMapping("/updateDocumentName")
     public CommonResponse<?> updateDocumentName(
+            @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("fileOutId") String fileOutId,
             @RequestParam("name") String name) {
         try {
-            // 参数校验
-            if (StrUtil.isBlank(fileOutId)) {
-                return CommonResponse.error("文件ID不能为空");
-            }
-            
-            if (StrUtil.isBlank(name)) {
-                return CommonResponse.error("文件名称不能为空");
-            }
-            
-            // 根据fileOutId获取datasetOutId
-            CommonResponse<String> datasetOutIdResponse = ragDatasetFileService.getDatasetOutIdByFileOutId(fileOutId);
-            if (!datasetOutIdResponse.isStatus()) {
-                return CommonResponse.error("未找到对应的数据集，请确认文件ID是否正确");
-            }
-            
-            String datasetOutId = datasetOutIdResponse.getInfo();
-            if (StrUtil.isBlank(datasetOutId)) {
-                return CommonResponse.error("数据集ID为空，请确认文件ID是否正确");
-            }
-            
-            // 创建更新请求
-            DocumentManagementRequest.UpdateDocumentRequest request = new DocumentManagementRequest.UpdateDocumentRequest();
-            request.setName(name);
-            
-            // 调用API更新文档名称
-            DocumentManagementResponse response = documentManagementClient.updateDocument(datasetOutId, fileOutId, request);
-            
-            if (!response.isSuccess()) {
-                log.error("更新文档名称失败: {}", response.getMessage());
-                return CommonResponse.error("更新文档名称失败: " + response.getMessage());
-            }
-            
-            // 更新本地数据库中的文件名称
-            BRagDatasetFile fileRecord = ragDatasetFileService.lambdaQuery()
-                    .eq(BRagDatasetFile::getFileOutId, fileOutId)
-                    .one();
-            
-            if (fileRecord != null) {
-                fileRecord.setFileName(name);
-                ragDatasetFileService.updateById(fileRecord);
-                log.info("成功更新本地数据库中文件名称, fileOutId: {}, 新名称: {}", fileOutId, name);
-            } else {
-                log.warn("本地数据库中未找到文件记录, fileOutId: {}", fileOutId);
-            }
-            
-            return CommonResponse.success();
+            return ragDatasetFileService.updateDocumentName(datasetOutId, fileOutId, name);
         } catch (Exception e) {
             log.error("更新文档名称失败", e);
             return CommonResponse.error("更新文档名称失败: " + e.getMessage());

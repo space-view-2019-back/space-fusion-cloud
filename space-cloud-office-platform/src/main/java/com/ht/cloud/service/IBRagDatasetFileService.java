@@ -218,4 +218,13 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @return
      */
     CommonResponse<String> getDatasetOutIdByFileOutId(String fileOutId);
+    
+    /**
+     * 更新文档名称
+     * @param datasetOutId 知识库外部ID
+     * @param fileOutId 文件外部ID
+     * @param name 新的文件名称
+     * @return 更新结果
+     */
+    CommonResponse<?> updateDocumentName(String datasetOutId, String fileOutId, String name);
 }
