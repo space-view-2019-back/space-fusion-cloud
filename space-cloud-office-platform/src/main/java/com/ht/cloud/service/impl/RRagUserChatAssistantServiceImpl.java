@@ -1,13 +1,18 @@
 package com.ht.cloud.service.impl;
 
+import com.ht.cloud.enums.RagDatasetInitStatusEnum;
+import com.ht.cloud.model.dto.rag.UpdateRagChatAssistantDatasetDTO;
+import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.RRagUserChatAssistant;
 import com.ht.cloud.dao.mapper.RRagUserChatAssistantMapper;
+import com.ht.cloud.service.IBRagDatasetService;
 import com.ht.cloud.service.IRRagUserChatAssistantService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.forest.ragflow.client.ChatAssistantManagementClient;
 import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementRequest;
 import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementResponse;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -18,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -33,6 +39,9 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
 
     @Autowired
     private ChatAssistantManagementClient chatAssistantManagementClient;
+
+    @Autowired
+    private IBRagDatasetService ragDatasetService;
     
     /**
      * 创建聊天助手
@@ -146,15 +155,34 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
 
     /**
      * 更新聊天助手关联的知识库
-     * @param chatOutId 聊天助手外部ID
-     * @param datasetOutIds 新的数据集外部ID列表
-     * @param userId 用户ID
      * @return 更新结果
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public CommonResponse<?> updateChatAssistantDatasets(String chatOutId, List<String> datasetOutIds, Long userId) {
+    public CommonResponse<?> updateChatAssistantDatasets(UpdateRagChatAssistantDatasetDTO updateRagChatAssistantDatasetDTO) {
+        String chatOutId = updateRagChatAssistantDatasetDTO.getChatOutId();
+        List<String> datasetOutIds = updateRagChatAssistantDatasetDTO.getDatasetOutIds();
+        Long userId = SpaceFusionStpUtil.getLoginId();
         try {
+            // 根据datasetOutIds查出知识库
+            List<BRagDataset> ragDatasetList = ragDatasetService.lambdaQuery().in(BRagDataset::getDatasetOutId ,datasetOutIds).list();
+            List<String> datasetOutOldIds = ragDatasetList.stream().map(BRagDataset::getDatasetOutId).collect(Collectors.toList());
+            // 如果有知识库不存在，则返回对应知识库名称提示知识库不存在请联系管理员
+            if (datasetOutIds.size() != datasetOutOldIds.size()) {
+                List<String> notExistDatasetOutIds = datasetOutIds.stream()
+                        .filter(datasetOutId -> !datasetOutOldIds.contains(datasetOutId))
+                        .collect(Collectors.toList());
+                return CommonResponse.error("知识库不存在：" + notExistDatasetOutIds + "，请刷新页面");
+            }
+            // 如果有知识库未初始化，则返回对应知识库名称提示未初始化
+            if (ragDatasetList.stream().anyMatch(dataset -> dataset.getInitStatus() != RagDatasetInitStatusEnum.INIT_COMPLETE)) {
+                List<String> notInitDatasetNames = ragDatasetList.stream()
+                        .filter(dataset -> dataset.getInitStatus() != RagDatasetInitStatusEnum.INIT_COMPLETE)
+                        .map(BRagDataset::getName)
+                        .collect(Collectors.toList());
+                return CommonResponse.error("知识库未初始化：" + notInitDatasetNames);
+            }
+
             // 参数校验
             if (chatOutId == null || chatOutId.trim().isEmpty()) {
                 return CommonResponse.error("聊天助手ID不能为空");
@@ -182,27 +210,27 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
             log.info("调用RagFlow API更新聊天助手知识库, chatOutId: {}, datasetOutIds: {}", chatOutId, datasetOutIds);
             ChatAssistantManagementResponse response = chatAssistantManagementClient.updateChatAssistant(chatOutId, request);
             
-            // 检查远程调用是否成功
+            // 检查远程调用是否成功 code=102 就是知识库没有解析完成的文件
             if (!response.isSuccess()) {
-                log.error("RagFlow更新聊天助手知识库失败, chatOutId: {}, error: {}", 
-                        chatOutId, response.getMessage());
-                return CommonResponse.error("更新聊天助手知识库失败: " + response.getMessage());
+                log.error("RagFlow更新聊天助手知识库失败, chatOutId: {}, code: {} , error: {}",
+                        chatOutId, response.getCode() ,response.getMessage());
+                return CommonResponse.error("code："+ response.getCode() +"，更新聊天助手知识库失败，请检查知识库是否存在已解析完成的文件: " + response.getMessage());
             }
             
             // 更新本地数据库记录时间戳
-            chatAssistant.setUpdateUserId(userId);
+/*            chatAssistant.setUpdateUserId(userId);
             chatAssistant.setUpdateTime(LocalDateTime.now());
             boolean updateResult = updateById(chatAssistant);
             
             if (!updateResult) {
                 log.error("更新聊天助手记录失败, chatOutId: {}", chatOutId);
                 throw new RuntimeException("更新聊天助手记录失败");
-            }
+            }*/
             
             return CommonResponse.success(chatAssistant);
         } catch (Exception e) {
             log.error("更新聊天助手知识库失败", e);
-            return CommonResponse.error("更新聊天助手知识库失败: " + e.getMessage());
+            throw new RuntimeException("更新聊天助手知识库失败");
         }
     }
 }

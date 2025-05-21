@@ -4,6 +4,7 @@ package com.ht.cloud.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
+import com.ht.cloud.model.dto.rag.UpdateRagChatAssistantDatasetDTO;
 import com.ht.cloud.model.entity.RRagUserChatAssistant;
 import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetService;
@@ -84,5 +85,25 @@ public class RagUserChatAssistantController {
         }
         return CommonResponse.success(ragUserChatAssistant.getChatOutId());
     }
+
+
+    /**
+     * 更新聊天助手关联的知识库
+     */
+    @SatPermission(apiDesc = "更新聊天助手关联的知识库", satellite = false)
+    @PostMapping("/updateChatAssistantDatasets")
+    public CommonResponse<?> updateChatAssistantDatasets(@RequestBody @Valid UpdateRagChatAssistantDatasetDTO updateRagChatAssistantDatasetDTO) {
+        try{
+            CommonResponse<?> commonResponse = ragUserChatAssistantService.updateChatAssistantDatasets(updateRagChatAssistantDatasetDTO);
+            if(!commonResponse.isStatus()){
+                return commonResponse;
+            }
+        } catch (Exception e) {
+            log.error(updateRagChatAssistantDatasetDTO.getChatOutId() + "更新聊天助手关联的知识库失败", e);
+            return CommonResponse.error("更新聊天助手关联的知识库失败");
+        }
+        return CommonResponse.success();
+    }
+
 
 }

@@ -1,5 +1,6 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.model.dto.rag.UpdateRagChatAssistantDatasetDTO;
 import com.ht.cloud.model.entity.RRagUserChatAssistant;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.core.model.bo.CommonResponse;
@@ -35,10 +36,7 @@ public interface IRRagUserChatAssistantService extends IService<RRagUserChatAssi
     
     /**
      * 更新聊天助手关联的知识库
-     * @param chatOutId 聊天助手外部ID
-     * @param datasetOutIds 新的数据集外部ID列表
-     * @param userId 用户ID
      * @return 更新结果
      */
-    CommonResponse<?> updateChatAssistantDatasets(String chatOutId, List<String> datasetOutIds, Long userId);
+    CommonResponse<?> updateChatAssistantDatasets(UpdateRagChatAssistantDatasetDTO updateRagChatAssistantDatasetDTO);
 }
