@@ -58,6 +58,11 @@ public class SessionManagementResponse extends RagFlowCommonResponse {
          * 更新日期（格式化字符串）
          */
         private String update_date;
+        
+        /**
+         * 用户ID（可选）
+         */
+        private String user_id;
     }
     
     /**
@@ -68,7 +73,7 @@ public class SessionManagementResponse extends RagFlowCommonResponse {
         /**
          * 聊天助手ID
          */
-        private String chat;
+        private String chat_id;
         
         /**
          * 会话ID
@@ -104,6 +109,11 @@ public class SessionManagementResponse extends RagFlowCommonResponse {
          * 更新日期（格式化字符串）
          */
         private String update_date;
+        
+        /**
+         * 用户ID（可选）
+         */
+        private String user_id;
     }
     
     /**
@@ -216,7 +226,7 @@ public class SessionManagementResponse extends RagFlowCommonResponse {
         /**
          * 位置列表
          */
-        private List<String> positions;
+        private List<List<Integer>> positions;
     }
     
     /**
@@ -254,6 +264,87 @@ public class SessionManagementResponse extends RagFlowCommonResponse {
          * 消息角色
          */
         private String role;
+        
+        /**
+         * 消息ID
+         */
+        private String id;
+        
+        /**
+         * 思考内容（可选，仅AI回复可能包含）
+         */
+        private String think;
+        
+        /**
+         * 回答内容（可选，仅AI回复可能包含）
+         */
+        private String answer;
+        
+        /**
+         * 创建时间戳（浮点数，毫秒级）
+         */
+        private Double created_at;
+        
+        /**
+         * 会话ID（可选）
+         */
+        private String session_id;
+        
+        /**
+         * 对话ID（可选）
+         */
+        private String conversationId;
+        
+        /**
+         * 引用的文档ID列表（可选）
+         */
+        private List<String> doc_ids;
+        
+        /**
+         * 引用内容（可选，仅AI回复可能包含）
+         */
+        private List<ReferenceItemData> reference;
+    }
+    
+    /**
+     * 引用条目数据
+     */
+    @Data
+    public static class ReferenceItemData {
+        /**
+         * 内容
+         */
+        private String content;
+        
+        /**
+         * 数据集ID
+         */
+        private String dataset_id;
+        
+        /**
+         * 文档ID
+         */
+        private String document_id;
+        
+        /**
+         * 文档名称
+         */
+        private String document_name;
+        
+        /**
+         * 引用ID
+         */
+        private String id;
+        
+        /**
+         * 图片ID（可选）
+         */
+        private String image_id;
+        
+        /**
+         * 位置列表
+         */
+        private List<List<Integer>> positions;
     }
     
     /**
