@@ -132,7 +132,7 @@ public class RagDatasetController {
             // 并且过滤数据库没查出来的数据，也就是没有权限看到的数据
             List<DatasetManagementResponse.ListDatasetsResponseData> filteredDatasets = datasets.stream()
                     .filter(dataset -> 
-                        (dataset.getChunk_count() != null && dataset.getChunk_count() > 0) ||
+                        (dataset.getChunk_count() != null && dataset.getChunk_count() > 0) &&
                         (dataset.getDocument_count() != null && dataset.getDocument_count() > 0))
                     .filter(dataset -> userCanViewDatasetOutIdList.contains(dataset.getId()))
                     .collect(Collectors.toList());
