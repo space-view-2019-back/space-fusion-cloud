@@ -1,7 +1,5 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
-import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.models.*;
@@ -19,21 +17,21 @@ public class MeetingExtractUtil {
     private static String MODEL_HTTP_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1";
 
 
-    private static MeetingContentExtractDTO extract(BAiMeetingAudio meetingAudio) {
-
-       String userMsg =   StrUtil.join("\n",ResourceFileCacheUtil.getText("ai_meeting/全文概要提示词.md")
-                ,ResourceFileCacheUtil.getText("ai_meeting/关键词提取提示词.md")
-                ,ResourceFileCacheUtil.getText("ai_meeting/发言总结提示词.md")
-                ,ResourceFileCacheUtil.getText("ai_meeting/待办事项提示词.md")
-                ,ResourceFileCacheUtil.getText("ai_meeting/章节速览提示词.md")
-        );
-
-        String aiResRet = callLAiModel(meetingAudio.getAudioTransPath(),userMsg);
-        MeetingContentExtractDTO meetingContentExtractDTO = new MeetingContentExtractDTO();
-
-        // MeetingContentExtractDTO.getExtData()
-        return meetingContentExtractDTO;
-    }
+    // private static MeetingContentExtractDTO extract(BAiMeetingAudio meetingAudio) {
+    //
+    //    String userMsg =   StrUtil.join("\n",ResourceFileCacheUtil.getText("meeting-prompts/全文概要提示词.md")
+    //             ,ResourceFileCacheUtil.getText("meeting-prompts/关键词提取提示词.md")
+    //             ,ResourceFileCacheUtil.getText("meeting-prompts/发言总结提示词.md")
+    //             ,ResourceFileCacheUtil.getText("meeting-prompts/待办事项提示词.md")
+    //             ,ResourceFileCacheUtil.getText("meeting-prompts/章节速览提示词.md")
+    //     );
+    //
+    //     String aiResRet = callLAiModel(meetingAudio.getAudioTransPath(),userMsg);
+    //     MeetingContentExtractDTO meetingContentExtractDTO = new MeetingContentExtractDTO();
+    //
+    //     // MeetingContentExtractDTO.getExtData()
+    //     return meetingContentExtractDTO;
+    // }
 
 
     /**
@@ -42,7 +40,7 @@ public class MeetingExtractUtil {
      * @param userMessage   用户提示词
      * @return
      */
-    private static String callLAiModel(String srcFilePath,String userMessage){
+    private static String callLAiModel(String srcFilePath, String userMessage) {
         // 创建客户端，使用环境变量中的API密钥
         OpenAIClient client = OpenAIOkHttpClient.builder()
                 .apiKey(MODEL_API_KEY)
@@ -63,11 +61,10 @@ public class MeetingExtractUtil {
 
         // 创建聊天请求
         ChatCompletionCreateParams chatParams = ChatCompletionCreateParams.builder()
-                .addSystemMessage("You are a helpful assistant.")
-                //请将 'file-fe-xxx'替换为您实际对话场景所使用的 file-id。
-                .addSystemMessage("fileid://"+fileId)
-                .addUserMessage("这篇文章讲了什么？")
-                .model("qwen-long")
+                // 请将 'file-fe-xxx'替换为您实际对话场景所使用的 file-id。
+                .addSystemMessage("fileid://" + fileId)
+                .addUserMessage(userMessage)
+                .model("qwen-long-latest")
                 .build();
 
         System.out.println(LocalDateTime.now());
@@ -75,8 +72,14 @@ public class MeetingExtractUtil {
         return chatCompletion.choices().getFirst().message().content().orElse(StrUtil.EMPTY);
     }
 
-    public static void main(String[] args){
-        System.out.println(callLAiModel("C:\\Users\\wh\\Desktop\\入职材料\\测绘\\dist",ResourceFileCacheUtil.getText("ai_meeting/章节速览提示词.md")));
+    public static void main(String[] args) {
+        String transcriptPath = "E:\\语音分离测试\\星联融合平台-星云办公平台-星云会议系统 业务调研_ai_optimized.txt";
+        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/全文概要提示词.md")));
+        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/关键词提取提示词.md")));
+        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/发言总结提示词.md")));
+        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/待办事项提示词.md")));
+        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/章节速览提示词.md")));
+        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/要点回顾提示词.md")));
     }
 
 }
