@@ -245,11 +245,7 @@ class RealtimeStreamingProcessor:
 
         try:
             # 获取音频数据，应用音频增强处理
-            # 应用三种音频处理：
-            # 1. afftdn - 降噪处理，减少稳定背景噪声
-            # 2. dynaudnorm - 动态归一化，平衡音量大小
-            # 3. silenceremove - 去除头尾静音
-            audio_bytes, _ = AudioUtil.convert_to_wav(str(audio_file), apply_filters=True)
+            audio_bytes = AudioUtil.convert_to_wav(str(audio_file), apply_filters=True)
 
             # 使用io.BytesIO避免创建中间临时文件
             with io.BytesIO(audio_bytes) as audio_buffer:
