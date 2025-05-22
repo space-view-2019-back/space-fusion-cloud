@@ -33,6 +33,5 @@ public class UpdateRagChatAssistantDatasetDTO {
     /*
      * 关联的知识库id List
      */
-    @NotEmpty(message = "关联的知识库id不能为空")
     private List<String> datasetOutIds;
 }
