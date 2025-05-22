@@ -1404,4 +1404,65 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             return CommonResponse.error("根据文件ID查询数据集ID失败");
         }
     }
+
+    /**
+     * 更新文档名称
+     * @param datasetOutId 知识库外部ID
+     * @param fileOutId 文件外部ID
+     * @param name 新的文件名称
+     * @return 更新结果
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> updateDocumentName(String datasetOutId, String fileOutId, String name) {
+        try {
+            // 参数校验
+            if (datasetOutId == null || datasetOutId.trim().isEmpty()) {
+                return CommonResponse.error("数据集ID不能为空");
+            }
+            
+            if (fileOutId == null || fileOutId.trim().isEmpty()) {
+                return CommonResponse.error("文件ID不能为空");
+            }
+            
+            if (name == null || name.trim().isEmpty()) {
+                return CommonResponse.error("文件名称不能为空");
+            }
+            
+            // 首先更新本地数据库中的文件名称
+            BRagDatasetFile fileRecord = lambdaQuery()
+                    .eq(BRagDatasetFile::getFileOutId, fileOutId)
+                    .one();
+            
+            if (fileRecord != null) {
+                fileRecord.setFileName(name);
+                boolean updateResult = updateById(fileRecord);
+                if (!updateResult) {
+                    log.error("更新本地数据库中文件名称失败, fileOutId: {}, 新名称: {}", fileOutId, name);
+                    throw new InvalidParamException("更新本地数据库中文件名称失败");
+                }
+                log.info("成功更新本地数据库中文件名称, fileOutId: {}, 新名称: {}", fileOutId, name);
+            } else {
+                log.warn("本地数据库中未找到文件记录, fileOutId: {}", fileOutId);
+                return CommonResponse.error("本地数据库中未找到文件记录");
+            }
+            
+            // 创建更新请求
+            DocumentManagementRequest.UpdateDocumentRequest request = new DocumentManagementRequest.UpdateDocumentRequest();
+            request.setName(name);
+            
+            // 调用API更新文档名称
+            DocumentManagementResponse response = documentManagementClient.updateDocument(datasetOutId, fileOutId, request);
+            
+            if (!response.isSuccess()) {
+                log.error("更新文档名称失败: {}", response.getMessage());
+                throw new RuntimeException("更新文档名称失败: " + response.getMessage());
+            }
+            
+            return CommonResponse.success();
+        } catch (Exception e) {
+            log.error("更新文档名称失败", e);
+            throw e; // 重新抛出异常以触发事务回滚
+        }
+    }
 }

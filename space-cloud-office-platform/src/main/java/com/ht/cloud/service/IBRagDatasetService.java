@@ -2,6 +2,7 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
+import com.ht.cloud.model.dto.rag.QueryRagUserViewDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
 import com.ht.cloud.model.entity.BRagDataset;
 import com.baomidou.mybatisplus.extension.service.IService;
@@ -29,4 +30,7 @@ public interface IBRagDatasetService extends IService<BRagDataset> {
     void decrFileNum(Long id, Integer increment);
 
     boolean isDatasetInitialized(String datasetOutId);
+
+    List<BRagDataset> userViewDatasetList(QueryRagUserViewDatasetDTO queryDto);
+
 }

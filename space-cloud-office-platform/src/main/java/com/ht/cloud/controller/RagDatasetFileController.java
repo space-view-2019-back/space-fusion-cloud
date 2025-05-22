@@ -5,6 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dtflys.forest.callback.OnProgress;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
+import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
@@ -453,5 +454,26 @@ public class RagDatasetFileController {
     @PostMapping("/getDatasetOutIdByFileOutId")
     public CommonResponse<String> getDatasetOutIdByFileOutId(@RequestParam("fileOutId") String fileOutId) {
         return ragDatasetFileService.getDatasetOutIdByFileOutId(fileOutId);
+    }
+
+    /**
+     * 更新文档名称
+     * @param datasetOutId 知识库外部ID
+     * @param fileOutId 文件外部ID
+     * @param name 新的文件名称
+     * @return 更新结果
+     */
+    @SatPermission(apiDesc = "更新文档名称", satellite = false)
+    @PostMapping("/updateDocumentName")
+    public CommonResponse<?> updateDocumentName(
+            @RequestParam("datasetOutId") String datasetOutId,
+            @RequestParam("fileOutId") String fileOutId,
+            @RequestParam("name") String name) {
+        try {
+            return ragDatasetFileService.updateDocumentName(datasetOutId, fileOutId, name);
+        } catch (Exception e) {
+            log.error("更新文档名称失败", e);
+            return CommonResponse.error("更新文档名称失败: " + e.getMessage());
+        }
     }
 }

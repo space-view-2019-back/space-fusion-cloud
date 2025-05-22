@@ -128,38 +128,13 @@ public class DatasetManagementResponse extends RagFlowCommonResponse {
          */
         private Double vector_similarity_weight;
     }
+
     
     /**
      * 列出数据集响应数据
      */
     @Data
     public static class ListDatasetsResponseData {
-        /**
-         * 数据集列表
-         */
-        private List<DatasetInfo> datasets;
-        
-        /**
-         * 总数据集数量
-         */
-        private Integer total;
-        
-        /**
-         * 当前页码
-         */
-        private Integer page;
-        
-        /**
-         * 页面大小
-         */
-        private Integer page_size;
-    }
-    
-    /**
-     * 数据集信息
-     */
-    @Data
-    public static class DatasetInfo {
         /**
          * 数据集ID
          */

@@ -12,6 +12,7 @@ import com.ht.cloud.forest.ragflow.model.DatasetManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DatasetManagementResponse;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
+import com.ht.cloud.model.dto.rag.QueryRagUserViewDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BRagDataset;
@@ -185,11 +186,11 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         if(!removeViewers){
             throw new InvalidParamException("删除知识库关联查看人失败！");
         }
-        // 删除用户关联的聊天助手对应的关联知识库
-        boolean removeAssistantDataset = ragUserChatAssistantDatasetService.lambdaUpdate().in(RRagUserChatAssistantDataset::getDatasetOutId, datasetOutIdList).remove();
+        // 删除用户关联的聊天助手对应的关联知识库 不需要了，20250520让用户聊天的时候自己勾选知识库
+/*        boolean removeAssistantDataset = ragUserChatAssistantDatasetService.lambdaUpdate().in(RRagUserChatAssistantDataset::getDatasetOutId, datasetOutIdList).remove();
         if(!removeAssistantDataset){
             throw new InvalidParamException("删除用户关联的聊天助手对应的关联知识库失败！");
-        }
+        }*/
 
         DatasetManagementRequest.DeleteDatasetsRequest request = new DatasetManagementRequest.DeleteDatasetsRequest();
         request.setIds(datasetOutIdList);
@@ -246,8 +247,10 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         }
 
         // 查出数据库协作人和查看人老数据
+/*
         List<RRagDatasetCollaborators> ragDatasetCollaboratorsOldList = datasetCollaboratorsService.lambdaQuery().eq(RRagDatasetCollaborators::getDatasetId, saveRagDatasetDTO.getId()).list();
         List<RRagDatasetViewers> ragDatasetViewersOldList = datasetViewersService.lambdaQuery().eq(RRagDatasetViewers::getDatasetId, saveRagDatasetDTO.getId()).list();
+*/
 
 
         // 先删除再添加
@@ -270,10 +273,10 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         }
 
         // 处理助手关联的知识库
-        // 异步处理
-        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+        // 异步处理   202505200 不再需要自动分配知识库，改为用户聊天的时候选择知识库
+/*        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             processUpdateUserChatAssistantDataset(saveRagDatasetDTO, ragDatasetOld, ragDatasetCollaboratorsOldList, ragDatasetViewersOldList, loginId);
-        });
+        });*/
     }
 
     private void processUpdateUserChatAssistantDataset(SaveRagDatasetDTO saveRagDatasetDTO, BRagDataset ragDatasetOld, List<RRagDatasetCollaborators> ragDatasetCollaboratorsOldList, List<RRagDatasetViewers> ragDatasetViewersOldList, Long loginId) {
@@ -345,7 +348,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         bRagDataset.setUpdateUserId(loginId);
         bRagDataset.setUpdateTime(LocalDateTime.now());
         bRagDataset.setFileNum(0);
-        bRagDataset.setInitStatus(RagDatasetInitStatusEnum.UN_INIT);
+        bRagDataset.setInitStatus(RagDatasetInitStatusEnum.INIT_COMPLETE);
         // 保存
         try {
             this.save(bRagDataset);
@@ -386,17 +389,17 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
 
         // 处理助手关联的知识库
         // 异步处理
-        final String finalDatasetOutId = datasetOutId;
+/*        final String finalDatasetOutId = datasetOutId;
         final Long finalDatasetId  = bRagDataset.getId();
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             // 必须先上传默认文件，解析，并且解析进度100%，并且文件是有内容的！！！！！！！
             uploadDefaultFileAndCheck(finalDatasetOutId);
-            // 做了uploadDefaultFileAndCheck，才能绑定给助手！！！！！！！
-            makeChatAssistantDataset(finalDatasetOutId, collaboratorIdList, viewerIdList, loginId);
+            // 做了uploadDefaultFileAndCheck，才能绑定给助手！！！！！！！  20250520 不绑定了，用户自己勾选知识库
+//            makeChatAssistantDataset(finalDatasetOutId, collaboratorIdList, viewerIdList, loginId);
 
             // 更新初始化状态为已初始化
             this.lambdaUpdate().eq(BRagDataset::getId, finalDatasetId).set(BRagDataset::getInitStatus, RagDatasetInitStatusEnum.INIT_COMPLETE).update();
-        });
+        });*/
     }
 
     private void uploadDefaultFileAndCheck(String datasetOutId) {
@@ -491,7 +494,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         rRagUserChatAssistantDataset.setCreateUserId(loginId);
         rRagUserChatAssistantDataset.setCreateTime(LocalDateTime.now());
         ragUserChatAssistantDatasetService.save(rRagUserChatAssistantDataset);
-        ragUserChatAssistantService.updateChatAssistantDatasets(ragUserChatAssistant.getChatOutId(), datasetOutIds, userId);
+//        ragUserChatAssistantService.updateChatAssistantDatasets(ragUserChatAssistant.getChatOutId(), datasetOutIds, userId);
     }
 
     private void deleteChatAssistantDatasetOneUser(String datasetOutId, Long userId, Long loginId) {
@@ -512,7 +515,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         // 删除数据
         ragUserChatAssistantDatasetService.lambdaUpdate().eq(RRagUserChatAssistantDataset::getChatOutId, ragUserChatAssistant.getChatOutId()).eq(RRagUserChatAssistantDataset::getDatasetOutId, datasetOutId).remove();
         // 重新更新
-        ragUserChatAssistantService.updateChatAssistantDatasets(ragUserChatAssistant.getChatOutId(), datasetOutIds, userId);
+//        ragUserChatAssistantService.updateChatAssistantDatasets(ragUserChatAssistant.getChatOutId(), datasetOutIds, userId);
     }
 
     private void saveCollaboratorIds(BRagDataset bRagDataset, List<Long> collaboratorIdList) {
@@ -573,5 +576,10 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
     public boolean isDatasetInitialized(String datasetOutId) {
         BRagDataset ragDataset = this.lambdaQuery().eq(BRagDataset::getDatasetOutId, datasetOutId).one();
         return ragDataset != null && RagDatasetInitStatusEnum.INIT_COMPLETE.equals(ragDataset.getInitStatus());
+    }
+
+    @Override
+    public List<BRagDataset> userViewDatasetList(QueryRagUserViewDatasetDTO queryDto) {
+        return ragDatasetMapper.userViewDatasetList(queryDto);
     }
 }

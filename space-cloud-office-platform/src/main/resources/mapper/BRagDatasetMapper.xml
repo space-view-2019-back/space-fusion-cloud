@@ -22,4 +22,23 @@
         WHERE id = #{id};
     </update>
 
+
+    <select id="userViewDatasetList" resultType="com.ht.cloud.model.entity.BRagDataset">
+        SELECT
+        t1.*
+        FROM
+        b_rag_dataset t1
+        <where>
+            (EXISTS ( SELECT 1 FROM r_rag_dataset_viewers WHERE dataset_id = t1.id AND user_id = #{userId}) or
+            EXISTS ( SELECT 1 FROM r_rag_dataset_collaborators WHERE dataset_id = t1.id AND user_id = #{userId}))
+            <if test="datasetOutIdList != null and !datasetOutIdList.isEmpty()">
+                AND dataset_out_id IN
+                <foreach collection="datasetOutIdList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+        </where>
+    </select>
+
 </mapper>

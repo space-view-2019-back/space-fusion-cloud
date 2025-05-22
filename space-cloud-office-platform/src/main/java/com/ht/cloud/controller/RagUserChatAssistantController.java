@@ -2,8 +2,10 @@ package com.ht.cloud.controller;
 
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementResponse;
 import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
+import com.ht.cloud.model.dto.rag.UpdateRagChatAssistantDatasetDTO;
 import com.ht.cloud.model.entity.RRagUserChatAssistant;
 import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetService;
@@ -23,7 +25,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -85,4 +89,110 @@ public class RagUserChatAssistantController {
         return CommonResponse.success(ragUserChatAssistant.getChatOutId());
     }
 
+
+    /**
+     * 更新聊天助手关联的知识库
+     */
+    @SatPermission(apiDesc = "更新聊天助手关联的知识库", satellite = false)
+    @PostMapping("/updateChatAssistantDatasets")
+    public CommonResponse<?> updateChatAssistantDatasets(@RequestBody @Valid UpdateRagChatAssistantDatasetDTO updateRagChatAssistantDatasetDTO) {
+        try{
+            CommonResponse<?> commonResponse = ragUserChatAssistantService.updateChatAssistantDatasets(updateRagChatAssistantDatasetDTO);
+            if(!commonResponse.isStatus()){
+                return commonResponse;
+            }
+        } catch (Exception e) {
+            log.error(updateRagChatAssistantDatasetDTO.getChatOutId() + "更新聊天助手关联的知识库失败", e);
+            return CommonResponse.error("更新聊天助手关联的知识库失败");
+        }
+        return CommonResponse.success();
+    }
+
+    /**
+     * 获取聊天助手列表
+     * 
+     * @param page 页码
+     * @param pageSize 每页数量
+     * @param orderby 排序字段
+     * @param desc 是否降序
+     * @param id 聊天助手ID筛选
+     * @param name 聊天助手名称筛选
+     * @return 聊天助手列表
+     */
+    @SatPermission(apiDesc = "获取聊天助手列表", satellite = false)
+    @PostMapping("/listChatAssistants")
+    public CommonResponse<List<ChatAssistantManagementResponse.ListChatAssistantsResponseData>> listChatAssistants(
+            @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize,
+            @RequestParam(value = "orderby", required = false) String orderby,
+            @RequestParam(value = "desc", required = false) Boolean desc,
+            @RequestParam(value = "id", required = false) String id,
+            @RequestParam(value = "name", required = false) String name) {
+        try {
+            // 参数转换为Map
+            Map<String, Object> queryParams = new HashMap<>();
+            queryParams.put("page", page);
+            queryParams.put("page_size", pageSize);
+            
+            if (orderby != null) {
+                queryParams.put("orderby", orderby);
+            }
+            
+            if (desc != null) {
+                queryParams.put("desc", desc);
+            }
+            
+            if (id != null && !id.isEmpty()) {
+                queryParams.put("id", id);
+            }
+            
+            if (name != null && !name.isEmpty()) {
+                queryParams.put("name", name);
+            }
+            
+            // 调用服务
+            return ragUserChatAssistantService.listChatAssistants(queryParams);
+        } catch (Exception e) {
+            log.error("获取聊天助手列表失败", e);
+            return CommonResponse.error("获取聊天助手列表失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 获取聊天助手列表（高级查询）
+     * 
+     * @param queryParams 查询参数Map
+     * @return 聊天助手列表
+     */
+    @SatPermission(apiDesc = "获取聊天助手列表（高级查询）", satellite = false)
+    @PostMapping("/listChatAssistantsAdvanced")
+    public CommonResponse<List<ChatAssistantManagementResponse.ListChatAssistantsResponseData>> listChatAssistantsAdvanced(
+            @RequestBody(required = false) Map<String, Object> queryParams) {
+        try {
+            // 参数为空时初始化
+            if (queryParams == null) {
+                queryParams = new HashMap<>();
+            }
+            
+            // 设置默认参数
+            if (!queryParams.containsKey("page")) {
+                queryParams.put("page", 1);
+            }
+            
+            if (!queryParams.containsKey("page_size")) {
+                queryParams.put("page_size", 20);
+            }
+            
+            // 参数名称转换（如果需要）
+            if (queryParams.containsKey("pageSize")) {
+                queryParams.put("page_size", queryParams.remove("pageSize"));
+            }
+            
+            // 调用服务
+            return ragUserChatAssistantService.listChatAssistants(queryParams);
+        } catch (Exception e) {
+            log.error("获取聊天助手列表（高级查询）失败", e);
+            return CommonResponse.error("获取聊天助手列表失败: " + e.getMessage());
+        }
+    }
 }
