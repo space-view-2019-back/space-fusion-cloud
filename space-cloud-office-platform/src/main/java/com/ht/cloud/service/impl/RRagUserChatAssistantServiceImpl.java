@@ -236,7 +236,7 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
             if (!response.isSuccess()) {
                 log.error("RagFlow更新聊天助手知识库失败, chatOutId: {}, code: {} , error: {}",
                         chatOutId, response.getCode() ,response.getMessage());
-                return CommonResponse.error("code："+ response.getCode() +"，更新聊天助手知识库失败，请检查知识库是否存在已解析完成的文件: " + response.getMessage());
+                return CommonResponse.error("code："+ response.getCode() +"，更新聊天助手知识库失败，请刷新界面或者检查知识库是否存在已解析完成的文件: " + response.getMessage());
             }
             
             // 更新本地数据库记录时间戳
