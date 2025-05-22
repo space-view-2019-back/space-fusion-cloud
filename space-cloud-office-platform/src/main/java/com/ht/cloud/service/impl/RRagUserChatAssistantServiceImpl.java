@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.enums.RagDatasetInitStatusEnum;
 import com.ht.cloud.model.dto.rag.UpdateRagChatAssistantDatasetDTO;
 import com.ht.cloud.model.entity.BRagDataset;
@@ -166,43 +167,48 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
         List<String> datasetOutIds = updateRagChatAssistantDatasetDTO.getDatasetOutIds();
         Long userId = SpaceFusionStpUtil.getLoginId();
         try {
-            // 根据datasetOutIds查出知识库
-            List<BRagDataset> ragDatasetList = ragDatasetService.lambdaQuery().in(BRagDataset::getDatasetOutId ,datasetOutIds).list();
-            List<String> datasetOutOldIds = ragDatasetList.stream().map(BRagDataset::getDatasetOutId).collect(Collectors.toList());
-            // 如果有知识库不存在，则返回对应知识库名称提示知识库不存在请联系管理员
-            if (datasetOutIds.size() != datasetOutOldIds.size()) {
-                List<String> notExistDatasetOutIds = datasetOutIds.stream()
-                        .filter(datasetOutId -> !datasetOutOldIds.contains(datasetOutId))
-                        .collect(Collectors.toList());
-                return CommonResponse.error("知识库不存在：" + notExistDatasetOutIds + "，请刷新页面");
-            }
-            // 如果有知识库未初始化，则返回对应知识库名称提示未初始化
-            if (ragDatasetList.stream().anyMatch(dataset -> dataset.getInitStatus() != RagDatasetInitStatusEnum.INIT_COMPLETE)) {
-                List<String> notInitDatasetNames = ragDatasetList.stream()
-                        .filter(dataset -> dataset.getInitStatus() != RagDatasetInitStatusEnum.INIT_COMPLETE)
-                        .map(BRagDataset::getName)
-                        .collect(Collectors.toList());
-                return CommonResponse.error("知识库未初始化：" + notInitDatasetNames);
+            if(CollectionUtil.isNotEmpty(datasetOutIds)) {
+                // 根据datasetOutIds查出知识库
+                List<BRagDataset> ragDatasetList = ragDatasetService.lambdaQuery().in(BRagDataset::getDatasetOutId, datasetOutIds).list();
+                List<String> datasetOutOldIds = ragDatasetList.stream().map(BRagDataset::getDatasetOutId).collect(Collectors.toList());
+                // 如果有知识库不存在，则返回对应知识库名称提示知识库不存在请联系管理员
+                if (datasetOutIds.size() != datasetOutOldIds.size()) {
+                    List<String> notExistDatasetOutIds = datasetOutIds.stream()
+                            .filter(datasetOutId -> !datasetOutOldIds.contains(datasetOutId))
+                            .collect(Collectors.toList());
+                    return CommonResponse.error("知识库不存在：" + notExistDatasetOutIds + "，请刷新页面");
+                }
+                // 如果有知识库未初始化，则返回对应知识库名称提示未初始化
+                if (ragDatasetList.stream().anyMatch(dataset -> dataset.getInitStatus() != RagDatasetInitStatusEnum.INIT_COMPLETE)) {
+                    List<String> notInitDatasetNames = ragDatasetList.stream()
+                            .filter(dataset -> dataset.getInitStatus() != RagDatasetInitStatusEnum.INIT_COMPLETE)
+                            .map(BRagDataset::getName)
+                            .collect(Collectors.toList());
+                    return CommonResponse.error("知识库未初始化：" + notInitDatasetNames);
+                }
             }
             
             // 参数校验
             if (chatOutId == null || chatOutId.trim().isEmpty()) {
                 return CommonResponse.error("聊天助手ID不能为空");
             }
-            
+
+            if(CollectionUtil.isNotEmpty(datasetOutIds)){
+                // 查询聊天助手是否存在
+                LambdaQueryWrapper<RRagUserChatAssistant> wrapper = new LambdaQueryWrapper<>();
+                wrapper.eq(RRagUserChatAssistant::getChatOutId, chatOutId);
+                RRagUserChatAssistant chatAssistant = getOne(wrapper);
+
+                if (chatAssistant == null) {
+                    log.error("聊天助手不存在, chatOutId: {}", chatOutId);
+                    return CommonResponse.error("聊天助手不存在");
+                }
+            }
+
             if (datasetOutIds == null) {
                 datasetOutIds = new ArrayList<>();
             }
-            
-            // 查询聊天助手是否存在
-            LambdaQueryWrapper<RRagUserChatAssistant> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(RRagUserChatAssistant::getChatOutId, chatOutId);
-            RRagUserChatAssistant chatAssistant = getOne(wrapper);
-            
-            if (chatAssistant == null) {
-                log.error("聊天助手不存在, chatOutId: {}", chatOutId);
-                return CommonResponse.error("聊天助手不存在");
-            }
+
             
             // 创建更新请求对象，只设置dataset_ids，保留原名称
             ChatAssistantManagementRequest.UpdateChatAssistantRequest request = new ChatAssistantManagementRequest.UpdateChatAssistantRequest();
@@ -229,7 +235,7 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
                 throw new RuntimeException("更新聊天助手记录失败");
             }*/
             
-            return CommonResponse.success(chatAssistant);
+            return CommonResponse.success();
         } catch (Exception e) {
             log.error("更新聊天助手知识库失败", e);
             throw new RuntimeException("更新聊天助手知识库失败");

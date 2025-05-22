@@ -12,6 +12,7 @@ import com.ht.cloud.forest.ragflow.model.DatasetManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DatasetManagementResponse;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
+import com.ht.cloud.model.dto.rag.QueryRagUserViewDatasetDTO;
 import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BRagDataset;
@@ -246,8 +247,10 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         }
 
         // 查出数据库协作人和查看人老数据
+/*
         List<RRagDatasetCollaborators> ragDatasetCollaboratorsOldList = datasetCollaboratorsService.lambdaQuery().eq(RRagDatasetCollaborators::getDatasetId, saveRagDatasetDTO.getId()).list();
         List<RRagDatasetViewers> ragDatasetViewersOldList = datasetViewersService.lambdaQuery().eq(RRagDatasetViewers::getDatasetId, saveRagDatasetDTO.getId()).list();
+*/
 
 
         // 先删除再添加
@@ -573,5 +576,10 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
     public boolean isDatasetInitialized(String datasetOutId) {
         BRagDataset ragDataset = this.lambdaQuery().eq(BRagDataset::getDatasetOutId, datasetOutId).one();
         return ragDataset != null && RagDatasetInitStatusEnum.INIT_COMPLETE.equals(ragDataset.getInitStatus());
+    }
+
+    @Override
+    public List<BRagDataset> userViewDatasetList(QueryRagUserViewDatasetDTO queryDto) {
+        return ragDatasetMapper.userViewDatasetList(queryDto);
     }
 }
