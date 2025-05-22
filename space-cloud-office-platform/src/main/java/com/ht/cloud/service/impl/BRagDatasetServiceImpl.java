@@ -26,6 +26,7 @@ import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.IRRagDatasetCollaboratorsService;
 import com.ht.cloud.service.IRRagDatasetViewersService;
 import com.ht.cloud.service.IRRagUserChatAssistantDatasetService;
@@ -92,7 +93,8 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
     @Autowired
     private IBRagDatasetFileService ragDatasetFileService;
 
-
+    @Autowired
+    private IDCustomDictService customDictService;
 
     @Override
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
@@ -131,6 +133,13 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         CommonResponse<Object> checkUser = checkUser(saveRagDatasetDTO, userBasicInfoVoMap);
         if (!checkUser.isStatus()) return checkUser;
+
+        // 校验不能是默认名称
+        String defaultRagFlowIdName = customDictService.getName("DEFAULT_RAG_FLOW_DATASET_OUT_ID");
+        if(defaultRagFlowIdName.equals(StrUtil.trim(saveRagDatasetDTO.getName()))){
+            return CommonResponse.validateError("请勿使用默认名称："+ defaultRagFlowIdName);
+        }
+
 
         if(isCreate){
             addData(saveRagDatasetDTO);

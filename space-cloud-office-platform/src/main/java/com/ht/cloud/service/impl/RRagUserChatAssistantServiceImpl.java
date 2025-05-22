@@ -7,6 +7,7 @@ import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.RRagUserChatAssistant;
 import com.ht.cloud.dao.mapper.RRagUserChatAssistantMapper;
 import com.ht.cloud.service.IBRagDatasetService;
+import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.IRRagUserChatAssistantService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.forest.ragflow.client.ChatAssistantManagementClient;
@@ -45,6 +46,9 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
 
     @Autowired
     private IBRagDatasetService ragDatasetService;
+
+    @Autowired
+    private IDCustomDictService dictService;
     
     /**
      * 创建聊天助手
@@ -165,9 +169,14 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
     public CommonResponse<?> updateChatAssistantDatasets(UpdateRagChatAssistantDatasetDTO updateRagChatAssistantDatasetDTO) {
         String chatOutId = updateRagChatAssistantDatasetDTO.getChatOutId();
         List<String> datasetOutIds = updateRagChatAssistantDatasetDTO.getDatasetOutIds();
-        Long userId = SpaceFusionStpUtil.getLoginId();
+        String defaultRagFlowId = dictService.getValue("DEFAULT_RAG_FLOW_DATASET_OUT_ID");
         try {
             if(CollectionUtil.isNotEmpty(datasetOutIds)) {
+                // 排除默认知识库，如果前端穿了默认知识库id，则返回错误
+                if (datasetOutIds.contains(defaultRagFlowId)) {
+                    return CommonResponse.error("系统内置默认知识库不能直接关联，请联系管理员！");
+                }
+
                 // 根据datasetOutIds查出知识库
                 List<BRagDataset> ragDatasetList = ragDatasetService.lambdaQuery().in(BRagDataset::getDatasetOutId, datasetOutIds).list();
                 List<String> datasetOutOldIds = ragDatasetList.stream().map(BRagDataset::getDatasetOutId).collect(Collectors.toList());
@@ -205,11 +214,16 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
                 }
             }
 
-            if (datasetOutIds == null) {
+/*            if (datasetOutIds == null) {
                 datasetOutIds = new ArrayList<>();
+            }*/
+
+            // 如果都不勾选则默认添加一个默认的datasetOutId，默认知识库
+            if(CollectionUtil.isEmpty(datasetOutIds)){
+                datasetOutIds = new ArrayList<>();
+                datasetOutIds.add(defaultRagFlowId);
             }
 
-            
             // 创建更新请求对象，只设置dataset_ids，保留原名称
             ChatAssistantManagementRequest.UpdateChatAssistantRequest request = new ChatAssistantManagementRequest.UpdateChatAssistantRequest();
             request.setDataset_ids(datasetOutIds);

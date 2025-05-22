@@ -47,4 +47,8 @@ public class DCustomDictServiceImpl extends ServiceImpl<DCustomDictMapper, DCust
         }
     }
 
+    public String getName(String labelName) {
+        return this.lambdaQuery().eq(DCustomDict::getLabel, labelName).one().getName();
+    }
+
 }
