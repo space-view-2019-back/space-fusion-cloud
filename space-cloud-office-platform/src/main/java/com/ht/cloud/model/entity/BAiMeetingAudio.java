@@ -1,13 +1,20 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.date.DatePattern;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
+import com.ht.cloud.model.vo.meeting.MeetingExportToExcelVo;
+import com.ht.cloud.utils.MeetingExtractUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 /**
@@ -19,6 +26,7 @@ import lombok.experimental.Accessors;
  * @since 2025-05-21
  */
 @Data
+@NoArgsConstructor
 @AllArgsConstructor
 @Accessors(chain = true)
 @TableName("b_ai_meeting_audio")
@@ -43,14 +51,25 @@ public class BAiMeetingAudio implements Serializable {
     private String filePath;
 
     /**
-     * 语音转换后的文本路径
+     * QW文件ID
      */
-    private String audioTransPath;
+    private String qwFileId;
 
+    /**
+     * 录音处理后的文件路径
+     */
+    private String handleFilePath;
+
+
+    /**
+     * 录音处理后的AI专用文件路径
+     */
+    private String handleAiFilePath;
 
     /**
      * 创建时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime createAt;
 
     /**
@@ -84,10 +103,12 @@ public class BAiMeetingAudio implements Serializable {
     private LocalDateTime handleEndAt;
 
     /**
-     * 录音处理结果
+     * 文本提取结果
      */
-    private String handleResult;
+    private String extractResult;
 
+    @TableField(exist = false)
+    private MeetingContentExtractDTO extractResultObj;
 
 
     public BAiMeetingAudio(String fileName, String filePath,Long createBy) {
@@ -96,5 +117,6 @@ public class BAiMeetingAudio implements Serializable {
         this.createAt = LocalDateTime.now();
         this.createBy = createBy;
     }
+
 
 }

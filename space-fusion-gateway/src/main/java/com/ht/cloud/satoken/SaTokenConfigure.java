@@ -1,9 +1,13 @@
 package com.ht.cloud.satoken;
 
 import cn.dev33.satoken.context.SaHolder;
+import cn.dev33.satoken.context.SaTokenContext;
+import cn.dev33.satoken.context.SaTokenContextDefaultImpl;
 import cn.dev33.satoken.context.model.SaRequest;
 import cn.dev33.satoken.exception.NotPermissionException;
+import cn.dev33.satoken.fun.strategy.SaCorsHandleFunction;
 import cn.dev33.satoken.reactor.filter.SaReactorFilter;
+import cn.dev33.satoken.reactor.filter.SaTokenContextFilterForReactor;
 import cn.dev33.satoken.router.SaHttpMethod;
 import cn.dev33.satoken.router.SaRouter;
 import cn.dev33.satoken.router.SaRouterStaff;
@@ -17,6 +21,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * @program: sat-manager-cloud
@@ -28,9 +34,6 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class SaTokenConfigure {
 
-    @Value("${spring.profiles.active}")
-    private String activeProfile;
-
     /**
      * 注册Sa-Token全局过滤器
      */
@@ -41,12 +44,8 @@ public class SaTokenConfigure {
                 .addInclude("/**")
                 // 前置函数：在每次认证函数之前执行
                 .setBeforeAuth(obj -> {
-                    // 允许跨域
-                    this.allowCors();
                     // 标记来自前端的请求
                     this.forwardAcceptEncoding();
-                    // 允许预检
-                    this.allowOptions();
                 })
                 // 鉴权方法：每次访问进入
                 .setAuth(obj -> {
@@ -62,7 +61,7 @@ public class SaTokenConfigure {
                             .setHeader("X-Content-Type-Options", "nosniff")
                     ;
                     /* WebSocket鉴权 */
-                    SaRouter.match("/infoWebSocket/**", this::allowWebsocket);
+                    SaRouter.match("/socket/**", this::allowWebsocket);
                 })
                 // 异常处理方法：每次setAuth函数出现异常时进入，这里只能返回字符串，返回对象会被.toString()
                 .setError(e -> {
@@ -82,55 +81,16 @@ public class SaTokenConfigure {
         if (ObjectUtil.isNotNull(request.getHeader("Sec-WebSocket-Protocol"))) {
             r.back();
         }
-
-        String[] urlSplits = request.getRequestPath().replace("/infoWebSocket/", "").split("/");
-        /* 校验前端WebSocket传参是否有两个，链接格式：url/uuid/token */
-        if (urlSplits.length != 2) {
+       String authInfo =  request.getParam("auth");
+        if (StrUtil.isBlank(authInfo)) {
             r.back();
         }
         /* 校验token正确性 */
-        Object loginId = StpUtil.getLoginIdByToken(urlSplits[1]);
+        Object loginId = StpUtil.getLoginIdByToken(request.getParam("auth"));
         if (ObjectUtil.isNull(loginId)) {
             r.back();
         }
         r.stop();
-    }
-
-    /**
-     * 允许跨域
-     */
-    private void allowCors() {
-        String reqOrigin = SaHolder.getRequest().getHeader("Origin");
-        String origin = "";
-        // 设置允许跨域的域名
-        if ("prod".equals(activeProfile)) {
-            // 来源为空，或不在名单内，需要拒绝掉请求
-            if (StrUtil.isNotBlank(reqOrigin) && reqOrigin.contains(".qxsjcloud.com")) {
-                origin = reqOrigin;
-            }
-            // 商密网过滤配置
-        } else if ("sm".equals(activeProfile)) {
-            // 来源为空，或不在名单内，需要拒绝掉请求
-            if (StrUtil.isNotBlank(reqOrigin)
-                    && (reqOrigin.contains(".qxsjcloud.com") || reqOrigin.contains("10.67.194.2"))) {
-                origin = reqOrigin;
-            }
-        } else {
-            // 测试环境和开发环境直接放开，这里不可以直接用*，Chrome不允许
-            origin = StrUtil.isNotEmpty(reqOrigin) ? reqOrigin : "*";
-        }
-        // 设置跨域响应头
-        SaHolder.getResponse()
-                // 允许指定域访问跨域资源
-                .setHeader("Access-Control-Allow-Origin", origin)
-                // 允许所有请求方式
-                .setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
-                // 有效时间
-                .setHeader("Access-Control-Max-Age", "3600")
-                // 允许的header参数
-                .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type,cache-control,x-requested-with")
-                // 允许将详情请求暴露给页面
-                .setHeader("Access-Control-Allow-Credentials", "true");
     }
 
     /**

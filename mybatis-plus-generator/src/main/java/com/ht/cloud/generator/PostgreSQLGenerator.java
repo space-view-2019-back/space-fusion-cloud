@@ -38,7 +38,7 @@ public class PostgreSQLGenerator {
     /**
      * 数据库表名
      */
-    private final static String TABLE_NAME = "r_rag_user_chat_assistant_session";
+    private final static String TABLE_NAME = "b_ai_meeting_audio";
 
     public static void main(String[] args) {
         /* 设置输出路径 */

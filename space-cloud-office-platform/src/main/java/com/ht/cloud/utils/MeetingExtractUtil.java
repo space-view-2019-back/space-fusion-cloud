@@ -1,14 +1,23 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.dtflys.forest.http.ForestHeaderMap;
+import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
+import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.models.*;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 public class MeetingExtractUtil {
@@ -16,31 +25,82 @@ public class MeetingExtractUtil {
     private static String MODEL_API_KEY = "sk-629416a922ec4ab58443aa3f124882ca";
     private static String MODEL_HTTP_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1";
 
+    public static final String EXT_CONSTANT_SUMMARY = "SUMMARY";
+    public static final String EXT_CONSTANT_KEYWORDS = "KEYWORDS";
+    public static final String EXT_CONSTANT_CHAPTER_OVERVIEWS = "CHAPTER_OVERVIEWS";
+    public static final String EXT_CONSTANT_DISCUSSION_POINTS = "DISCUSSION_POINTS";
+    public static final String EXT_CONSTANT_ACTION_ITEMS = "ACTION_ITEMS";
+    public static final String EXT_CONSTANT_IMPORTANT_INSIGHTS = "IMPORTANT_INSIGHTS";
 
-    // private static MeetingContentExtractDTO extract(BAiMeetingAudio meetingAudio) {
-    //
-    //    String userMsg =   StrUtil.join("\n",ResourceFileCacheUtil.getText("meeting-prompts/全文概要提示词.md")
-    //             ,ResourceFileCacheUtil.getText("meeting-prompts/关键词提取提示词.md")
-    //             ,ResourceFileCacheUtil.getText("meeting-prompts/发言总结提示词.md")
-    //             ,ResourceFileCacheUtil.getText("meeting-prompts/待办事项提示词.md")
-    //             ,ResourceFileCacheUtil.getText("meeting-prompts/章节速览提示词.md")
-    //     );
-    //
-    //     String aiResRet = callLAiModel(meetingAudio.getAudioTransPath(),userMsg);
-    //     MeetingContentExtractDTO meetingContentExtractDTO = new MeetingContentExtractDTO();
-    //
-    //     // MeetingContentExtractDTO.getExtData()
-    //     return meetingContentExtractDTO;
-    // }
+    public static void extract(BAiMeetingAudio meetingAudio) {
+        String fileId =  meetingAudio.getQwFileId();
+        if(StrUtil.isBlank(fileId)){
+            fileId = callLAiUpload(meetingAudio.getHandleAiFilePath());
+            meetingAudio.setQwFileId(fileId);
+        }
+        MeetingContentExtractDTO meetingContentExtractDTO = new MeetingContentExtractDTO();
+        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_SUMMARY, ResourceFileCacheUtil.getText("meeting-prompts/全文概要提示词.md"));
+        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_KEYWORDS, ResourceFileCacheUtil.getText("meeting-prompts/关键词提取提示词.md"));
+        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_CHAPTER_OVERVIEWS, ResourceFileCacheUtil.getText("meeting-prompts/章节速览提示词.md"));
+        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_DISCUSSION_POINTS, ResourceFileCacheUtil.getText("meeting-prompts/发言总结提示词.md"));
+        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_ACTION_ITEMS, ResourceFileCacheUtil.getText("meeting-prompts/待办事项提示词.md"));
+        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_IMPORTANT_INSIGHTS, ResourceFileCacheUtil.getText("meeting-prompts/要点回顾提示词.md"));
+        meetingAudio.setExtractResult(JacksonUtil.toJsonString(meetingContentExtractDTO));
+    }
+
+
+    private static void handleAiData(MeetingContentExtractDTO dto, String fileId, String type, String userMessage) {
+        String content = callLAiModel(fileId, userMessage);
+        int sIdx = content.indexOf("{"),eIdx = 0,calcIdx = 20;
+        if(content.length() > 100){
+            String subData = content.substring(content.length()-calcIdx);
+            eIdx =  content.length() - calcIdx +  subData.lastIndexOf("}");
+        } else{
+            eIdx = content.lastIndexOf("}");
+        }
+
+        content = content.substring(sIdx,eIdx+1);
+        AtomicBoolean isSuccess = new AtomicBoolean();
+        MeetingContentExtractDTO jsonData = JacksonUtil.parseObject(content, MeetingContentExtractDTO.class);
+        if(ObjectUtil.isNotNull(jsonData)){
+            switch (type) {
+                case EXT_CONSTANT_SUMMARY -> {
+                    dto.setSummary(jsonData.getSummary());
+                    isSuccess.set(StrUtil.isNotBlank(dto.getSummary()));
+                }
+                case EXT_CONSTANT_KEYWORDS -> {
+                    dto.setKeywords(jsonData.getKeywords());
+                    isSuccess.set(CollectionUtil.isNotEmpty(dto.getKeywords()));
+                }
+                case EXT_CONSTANT_CHAPTER_OVERVIEWS -> {
+                    dto.setChapterOverviews(jsonData.getChapterOverviews());
+                    isSuccess.set(CollectionUtil.isNotEmpty(dto.getChapterOverviews()));
+                }
+                case EXT_CONSTANT_DISCUSSION_POINTS -> {
+                    dto.setDiscussionPoints(jsonData.getDiscussionPoints());
+                    isSuccess.set(CollectionUtil.isNotEmpty(dto.getDiscussionPoints()));
+                }
+                case EXT_CONSTANT_ACTION_ITEMS -> {
+                    dto.setActionItems(jsonData.getActionItems());
+                    isSuccess.set(CollectionUtil.isNotEmpty(dto.getActionItems()));
+                }
+                case EXT_CONSTANT_IMPORTANT_INSIGHTS -> {
+                    dto.setImportantInsights(jsonData.getImportantInsights());
+                    isSuccess.set(CollectionUtil.isNotEmpty(dto.getImportantInsights()));
+                }
+            }
+        }
+        log.info("{}提取情况{}", type, isSuccess.get());
+    }
+
 
 
     /**
      *
      * @param srcFilePath   要读取的文件
-     * @param userMessage   用户提示词
      * @return
      */
-    private static String callLAiModel(String srcFilePath, String userMessage) {
+    private static String callLAiUpload(String srcFilePath){
         // 创建客户端，使用环境变量中的API密钥
         OpenAIClient client = OpenAIOkHttpClient.builder()
                 .apiKey(MODEL_API_KEY)
@@ -57,29 +117,37 @@ public class MeetingExtractUtil {
 
         // 上传文件打印file-id
         FileObject fileObject = client.files().create(fileParams);
-        String fileId = fileObject.id();
+        return fileObject.id();
+    }
 
+    private static String callLAiModel(String fileId,String userMessage){
+        // 创建客户端，使用环境变量中的API密钥
+        OpenAIClient client = OpenAIOkHttpClient.builder()
+                .apiKey(MODEL_API_KEY)
+                .baseUrl(MODEL_HTTP_URL)
+                .build();
         // 创建聊天请求
         ChatCompletionCreateParams chatParams = ChatCompletionCreateParams.builder()
-                // 请将 'file-fe-xxx'替换为您实际对话场景所使用的 file-id。
-                .addSystemMessage("fileid://" + fileId)
+                .addSystemMessage("You are a helpful assistant.")
+                //请将 'file-fe-xxx'替换为您实际对话场景所使用的 file-id。
+                .addSystemMessage("fileid://"+fileId)
                 .addUserMessage(userMessage)
                 .model("qwen-long-latest")
                 .build();
-
         System.out.println(LocalDateTime.now());
         ChatCompletion chatCompletion = client.chat().completions().create(chatParams);
-        return chatCompletion.choices().getFirst().message().content().orElse(StrUtil.EMPTY);
+        return  chatCompletion.choices().getFirst().message().content().orElse(StrUtil.EMPTY);
     }
 
     public static void main(String[] args) {
         String transcriptPath = "E:\\语音分离测试\\星联融合平台-星云办公平台-星云会议系统 业务调研_ai_optimized.txt";
-        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/全文概要提示词.md")));
-        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/关键词提取提示词.md")));
-        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/发言总结提示词.md")));
-        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/待办事项提示词.md")));
-        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/章节速览提示词.md")));
-        System.out.println(callLAiModel(transcriptPath, ResourceFileCacheUtil.getText("meeting-prompts/要点回顾提示词.md")));
+        String fileId = callLAiUpload(transcriptPath);
+        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/全文概要提示词.md")));
+        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/关键词提取提示词.md")));
+        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/发言总结提示词.md")));
+        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/待办事项提示词.md")));
+        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/章节速览提示词.md")));
+        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/要点回顾提示词.md")));
     }
 
 }

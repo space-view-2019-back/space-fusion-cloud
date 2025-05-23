@@ -1,0 +1,140 @@
+package com.ht.cloud.controller;
+
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.constant.OaRedisGlobalConstant;
+import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
+import com.ht.cloud.model.dto.meeting.extract.QueryAiMeetingDTO;
+import com.ht.cloud.model.entity.BAiMeetingAudio;
+import com.ht.cloud.service.IBAiMeetingAudioService;
+import com.ht.cloud.utils.MeetingExtractUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.sf.core.annotation.SatPermission;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.service.IRedisService;
+import com.sf.core.utils.FileUtil;
+import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.StrUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * AI会议处理
+ */
+
+@Slf4j
+@RestController
+@RequestMapping("/aiMeeting")
+@SatPermission(apiDesc = "AI会议", satellite = false)
+public class AiMeetingController {
+
+    /**
+     * 流程模板服务
+     */
+    @Autowired
+    private IBAiMeetingAudioService aiMeetingAudioService;
+
+    /**
+     * 流程模板服务
+     */
+    @Autowired
+    private IRedisService redisService;
+
+    private final List<String> accessSuffix = StrUtil.split("mp3|wav|flac|ogg|m4a|aac|wma|opus|alac|amr|aiff|pcm","|");
+
+    /**
+     * 文件远程上传
+     *
+     * @param systemId
+     * @param file
+     * @return
+     */
+    @PostMapping("/addRemoteFile")
+    @SatPermission(apiDesc = "远程文件上传", satellite = false)
+    public CommonResponse<String> addFile(
+            @RequestParam Long systemId,
+            @RequestParam MultipartFile file) {
+        //这里后面要根据系统部署在不同位置，要进行不同的存储
+        String prefix = FileUtil.getSuffix(file.getOriginalFilename());
+        if(!accessSuffix.contains(prefix)){
+            return  CommonResponse.error("不支持的文件拓展:"+prefix);
+        }
+        File tempFile = new File(ServiceUtil.instance.getTempPath() + IdUtil.getSnowflake().nextIdStr() + "_" + file.getOriginalFilename());
+        /* 文件写入  */
+        if (ObjectUtil.isNotNull(file)) {
+            try {
+                file.transferTo(tempFile);
+                log.info("接收成功 {} ===>> {}", file.getOriginalFilename(), tempFile.getPath());
+            } catch (IOException e) {
+                log.error("报告上传失败！", e);
+            }
+        }
+        BAiMeetingAudio  aiMeetingAudio = new BAiMeetingAudio(tempFile.getName(),tempFile.getPath(),SpaceFusionStpUtil.getLoginId());
+        aiMeetingAudioService.saveAudio(aiMeetingAudio);
+        return CommonResponse.success();
+    }
+
+
+    /**
+     * 分页查询录音信息
+     *
+     * @param queryDto 查询条件，包含分页参数和筛选条件
+     * @return 分页查询录音信息列表
+     */
+    @SatPermission(apiDesc = "公文查询-分页", satellite = false)
+    @PostMapping("/listPage")
+    public CommonResponse<Page<BAiMeetingAudio>> listPage(@RequestBody @Valid QueryAiMeetingDTO queryDto) {
+        if(SpaceFusionStpUtil.isCommonUser()){
+            queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
+        }
+        Page<BAiMeetingAudio> dataPage = aiMeetingAudioService.listPage(queryDto);
+        dataPage.getRecords().forEach(data -> {
+            data.setExtractResultObj(JacksonUtil.parseObject(data.getExtractResult(), MeetingContentExtractDTO.class));
+        });
+        return CommonResponse.success(dataPage);
+    }
+
+    /**
+     * 获取语音原文内容
+     * @param dataId
+     * @return
+     */
+    @SatPermission(apiDesc = "内容显示", satellite = false)
+    @GetMapping("/content")
+    public CommonResponse<String> content(@RequestParam Long dataId) {
+        BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(dataId);
+        if(ObjectUtil.isNotNull(aiMeetingAudio)){
+            return CommonResponse.errorID();
+        }
+        return CommonResponse.success(FileUtil.readString(aiMeetingAudio.getHandleFilePath(), StandardCharsets.UTF_8));
+    }
+
+    @SatPermission(apiDesc = "test", satellite = false,type = ApiTypeEnum.OPEN_API)
+    @PostMapping("/test")
+    public CommonResponse<?> test() {
+        BAiMeetingAudio  aiMeetingAudio =   aiMeetingAudioService.lambdaQuery().last(SfCoreSystemGlobalConstant.LAST_ONE).one();
+        aiMeetingAudio.setFilePath("E:\\1\\新闻联播测试.mp4");
+        aiMeetingAudio.setHandleAt(LocalDateTime.now());
+        String redisVal = aiMeetingAudio.getFilePath();
+        ServiceUtil.instance.getMeetingAudioFileMap().put(redisVal,aiMeetingAudio.getId());
+        redisService.hSet(OaRedisGlobalConstant.HASH_SMC_OA_OFFICE_AUDIO_HANDLE_QUEUE,redisVal, StrUtil.AT);
+        //通过redis 推送 到 python AI 进行文件音频流的处理,进行异步处理，
+        redisService.convertAndSend(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_HANDLE,redisVal);
+        return CommonResponse.success();
+    }
+
+}

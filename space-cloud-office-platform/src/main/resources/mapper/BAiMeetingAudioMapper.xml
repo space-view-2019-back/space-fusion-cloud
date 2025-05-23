@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BAiMeetingAudioMapper">
+
+
+    <select id="listPage" resultType="com.ht.cloud.model.entity.BAiMeetingAudio">
+        select
+            id,
+            file_name,
+            file_path,
+            create_at,
+            handle_end_at,
+            handle_file_path,
+            extract_result
+        from
+        b_ai_meeting_audio
+        <where>
+            <if test="startTime != null and endTime != null">
+              and  create_at between  #{startTime}  and  #{endTime}
+            </if>
+            <if test="userId != null">
+                and  create_by =  #{userId}
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(fileName)">
+                and  file_name ~  #{fileName}
+            </if>
+        </where>
+        order by create_at desc
+
+    </select>
+
+</mapper>

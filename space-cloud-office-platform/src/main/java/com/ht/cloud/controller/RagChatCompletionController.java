@@ -158,6 +158,7 @@ public class RagChatCompletionController {
                                 // 将数据发送给客户端
                                 writer.write("data: " + data + "\n\n");
                                 writer.flush();
+                                response.flushBuffer();
                             }
                         }
                     } catch (Exception e) {

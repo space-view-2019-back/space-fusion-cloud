@@ -366,7 +366,7 @@ public class DingDingUtil {
         return new com.aliyun.dingtalktodo_1_0.Client(config);
     }
 
-    public static void main(String[] args_) throws Exception {
+    public static void main3(String[] args_) throws Exception {
 
         DingDingUtil dingDingUtil = new DingDingUtil();
         com.aliyun.dingtalkim_1_0.Client client = dingDingUtil.createKimClient();
@@ -424,67 +424,75 @@ public class DingDingUtil {
         }
     }
 
-    // public static void main(String[] args_) throws Exception {
-    //     DingDingUtil dingDingUtil = new DingDingUtil();
-    //     com.aliyun.dingtalktodo_1_0.Client client = dingDingUtil.createClient();
-    //
-    //     com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders createPersonalTodoTaskHeaders = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders();
-    //     createPersonalTodoTaskHeaders.xAcsDingtalkAccessToken = dingDingUtil.getAccessToken();
-    //     com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs notifyConfigs = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs()
-    //             .setDingNotify("1");
-    //
-    //     CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList contentFieldList0 = new CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList();
-    //     CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl detailUrl = new CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl()
-    //             .setAppUrl("https://www.dingtalk.com")
-    //             .setPcUrl("https://www.dingtalk.com");
-    //     CreateTodoTaskRequest createTodoTaskRequest = new CreateTodoTaskRequest()
-    //             .setOperatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
-    //             .setSourceId(IdUtil.getSnowflakeNextIdStr())
-    //             .setSubject("应用可以调用该接口发起一个钉钉待办任务应用可以调用该接口发起一个钉钉待办任务")
-    //             .setCreatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
-    //             .setDescription("应用可以调用该接口发起一个钉钉待办任务，该待办事项会出现在钉钉客户端“待办”页面，需要注意的是，通过开放接口发起的待办，目前仅支持直接跳转ISV应用详情页（ISV在调该接口时需传入自身应用详情页链接）。")
-    //             .setDueTime(1744699656000L)
-    //             .setExecutorIds(java.util.Arrays.asList(
-    //                     "iPiS9PothVDiio6hQ0leLCOLgiEiE"
-    //             ))
-    //             .setParticipantIds(java.util.Arrays.asList(
-    //                     "iPiS9PothVDiio6hQ0leLCOLgiEiE"
-    //             ))
-    //             .setDetailUrl(detailUrl)
-    //             .setContentFieldList(java.util.Arrays.asList(
-    //                     contentFieldList0
-    //             ))
-    //             .setIsOnlyShowExecutor(true)
-    //             .setPriority(20)
-    //             .setNotifyConfigs(notifyConfigs);
-    //
-    //     // com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest createPersonalTodoTaskRequest = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest()
-    //     //         .setSubject("待办标题")
-    //     //         .setDescription("待办备注信息")
-    //     //         .setDueTime(1744698756000L)
-    //     //         .setExecutorIds(java.util.Arrays.asList(
-    //     //                 "hZVdcwCktRtcFw6aTbgkYQiEiE"
-    //     //         ))
-    //     //         .setParticipantIds(java.util.Arrays.asList(
-    //     //                 "hZVdcwCktRtcFw6aTbgkYQiEiE"
-    //     //         ))
-    //     //         .setNotifyConfigs(notifyConfigs);
-    //     try {
-    //         // client.createTodoTaskWithOptions("hZVdcwCktRtcFw6aTbgkYQiEiE",createPersonalTodoTaskRequest, createPersonalTodoTaskHeaders, new com.aliyun.teautil.models.RuntimeOptions());
-    //         client.createTodoTaskWithOptions("iPiS9PothVDiio6hQ0leLCOLgiEiE", createTodoTaskRequest, createPersonalTodoTaskHeaders, new RuntimeOptions());
-    //
-    //     } catch (TeaException err) {
-    //         if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-    //             // err 中含有 code 和 message 属性，可帮助开发定位问题
-    //         }
-    //     } catch (Exception _err) {
-    //         TeaException err = new TeaException(_err.getMessage(), _err);
-    //         if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-    //             // err 中含有 code 和 message 属性，可帮助开发定位问题
-    //         }
-    //     }
-    //
-    // }
+
+
+    public static void main(String[] args_) throws Exception {
+        DingDingUtil dingDingUtil = new DingDingUtil();
+        com.aliyun.dingtalktodo_1_0.Client client = dingDingUtil.createClient();
+
+        com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders createPersonalTodoTaskHeaders = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders();
+        createPersonalTodoTaskHeaders.xAcsDingtalkAccessToken = dingDingUtil.getAccessToken();
+        com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs notifyConfigs = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs()
+                .setDingNotify("1");
+
+        CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList contentFieldList0 = new CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList();
+        CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl detailUrl = new CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl()
+                .setAppUrl("https://www.dingtalk.com")
+                .setPcUrl("https://www.dingtalk.com");
+        CreateTodoTaskRequest createTodoTaskRequest = new CreateTodoTaskRequest()
+                .setOperatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
+                .setSourceId(IdUtil.getSnowflakeNextIdStr())
+                .setSubject("应用可以调用该接口发起一个钉钉待办任务应用可以调用该接口发起一个钉钉待办任务")
+                .setCreatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
+                .setDescription("应用可以调用该接口发起一个钉钉待办任务，该待办事项会出现在钉钉客户端“待办”页面，需要注意的是，通过开放接口发起的待办，目前仅支持直接跳转ISV应用详情页（ISV在调该接口时需传入自身应用详情页链接）。")
+                .setDueTime(1744798756000L)
+                .setExecutorIds(java.util.Arrays.asList(
+                        "hZVdcwCktRtcFw6aTbgkYQiEiE"
+                ))
+                .setParticipantIds(java.util.Arrays.asList(
+                        "hZVdcwCktRtcFw6aTbgkYQiEiE"
+                ))
+                .setDetailUrl(detailUrl)
+                .setContentFieldList(java.util.Arrays.asList(
+                        contentFieldList0
+                ))
+                .setIsOnlyShowExecutor(true)
+                .setPriority(20)
+                .setNotifyConfigs(notifyConfigs);
+
+        CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl createTodoTaskRequestDetailUrl =  new CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl();
+        createTodoTaskRequestDetailUrl.setAppUrl("https://open.dingtalk.com/document/orgapp/new-to-do-items");
+        createTodoTaskRequestDetailUrl.setPcUrl("https://open.dingtalk.com/document/orgapp/new-to-do-items");
+
+        com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest createPersonalTodoTaskRequest = new CreateTodoTaskRequest()
+                .setSubject("待办标题")
+                .setDescription("待办备注信息1111")
+                .setDueTime(1744798756000L)
+                .setDetailUrl(createTodoTaskRequestDetailUrl)
+                .setExecutorIds(java.util.Arrays.asList(
+                        "hZVdcwCktRtcFw6aTbgkYQiEiE"
+                ))
+                .setParticipantIds(java.util.Arrays.asList(
+                        "hZVdcwCktRtcFw6aTbgkYQiEiE"
+                ))
+                .setNotifyConfigs(notifyConfigs);
+        try {
+            // client.createTodoTaskWithOptions("hZVdcwCktRtcFw6aTbgkYQiEiE",createPersonalTodoTaskRequest, createPersonalTodoTaskHeaders, new com.aliyun.teautil.models.RuntimeOptions());
+            //
+            client.createTodoTaskWithOptions("hZVdcwCktRtcFw6aTbgkYQiEiE", createTodoTaskRequest, createPersonalTodoTaskHeaders, new RuntimeOptions());
+
+        } catch (TeaException err) {
+            if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+                // err 中含有 code 和 message 属性，可帮助开发定位问题
+            }
+        } catch (Exception _err) {
+            TeaException err = new TeaException(_err.getMessage(), _err);
+            if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+                // err 中含有 code 和 message 属性，可帮助开发定位问题
+            }
+        }
+
+    }
 
 
 }
