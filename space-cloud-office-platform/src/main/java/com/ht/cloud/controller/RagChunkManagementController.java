@@ -1,8 +1,10 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.forest.ragflow.client.ChunkManagementWithinDatasetClient;
 import com.ht.cloud.forest.ragflow.model.ChunkRetrievalRequest;
 import com.ht.cloud.forest.ragflow.model.ChunkRetrievalResponse;
+import com.ht.cloud.util.QwenTokenizerUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -14,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
+
+import java.util.List;
 
 /**
  * 知识库数据块管理控制器
@@ -46,11 +50,24 @@ public class RagChunkManagementController {
     public CommonResponse<ChunkRetrievalResponse.RetrievalResponseData> retrieveChunks(
             @RequestBody @Valid ChunkRetrievalRequest request) {
         try {
+            List<String> tokenizeToWords = QwenTokenizerUtil.tokenizeToWords(request.getQuestion(), "all");
+            if(CollectionUtil.isEmpty(tokenizeToWords)){
+                return CommonResponse.error("请输入有效的问题，当前分词失败！");
+            }
+
             // 调用API
             ChunkRetrievalResponse response = chunkManagementWithinDatasetClient.retrieveChunks(request);
             
             if (response.isSuccess()) {
-                return CommonResponse.success(response.getData(ChunkRetrievalResponse.RetrievalResponseData.class));
+                ChunkRetrievalResponse.RetrievalResponseData responseData = response.getData(ChunkRetrievalResponse.RetrievalResponseData.class);
+                // 把所有content_ltks和content跟tokenizeToWords中的keyword有关的content进行替换<em>keyword</em>高亮
+                for (ChunkRetrievalResponse.ChunkData chunkData : responseData.getChunks()) {
+                    for (String keyword : tokenizeToWords) {
+                        chunkData.setContent(chunkData.getContent().replaceAll(keyword, "<em>" + keyword + "</em>"));
+                        chunkData.setContent_ltks(chunkData.getContent_ltks().replaceAll(keyword, "<em>" + keyword + "</em>"));
+                    }
+                }
+                return CommonResponse.success(responseData);
             } else {
                 return CommonResponse.error(response.getMessage());
             }

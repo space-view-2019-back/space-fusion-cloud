@@ -43,6 +43,7 @@
         <!-- common -->
         <sat-common.version>1.0-SNAPSHOT</sat-common.version>
         <common-core.version>1.0-SNAPSHOT</common-core.version>
+        <common-ai.version>1.0-SNAPSHOT</common-ai.version>
         <common-documents.version>1.0-SNAPSHOT</common-documents.version>
         <common-rocketmq.version>1.0-SNAPSHOT</common-rocketmq.version>
 
@@ -166,6 +167,12 @@
                 <groupId>com.ht.cloud</groupId>
                 <artifactId>common-documents</artifactId>
                 <version>${common-documents.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.ht.cloud</groupId>
+                <artifactId>space-fusion-ai</artifactId>
+                <version>${common-ai.version}</version>
             </dependency>
 
 
