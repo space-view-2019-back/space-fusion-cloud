@@ -27,18 +27,18 @@ class AudioUtil:
                 .output("-", format="wav", acodec="pcm_s16le", ac=1, ar=16000)
                 .run(cmd=["ffmpeg", "-nostdin"], capture_stdout=True, capture_stderr=True)
             )
-            
+
             # stderr只用于调试，不用于判断是否出错
             if stderr:
                 print(f"ffmpeg输出信息: {stderr.decode('utf-8', errors='replace')}")
-                
+
             return audio_bytes
-            
+
         except ffmpeg.Error as e:
             # 只有在捕获到ffmpeg.Error异常时才认为处理失败
             stderr = e.stderr.decode('utf-8', errors='replace') if hasattr(e, 'stderr') else "未知错误"
             raise Exception(f"音频转换失败: {stderr}")
-            
+
         except Exception as e:
             # 捕获其他可能的异常
             raise Exception(f"音频转换过程发生错误: {str(e)}")
@@ -77,20 +77,16 @@ class AudioUtil:
     @staticmethod
     def format_time_compact(milliseconds):
         """
-        将毫秒转换为紧凑的时间格式，根据时长自动调整
+        将毫秒转换为紧凑的时间格式MM:ss
         
         参数:
             milliseconds (int): 毫秒时间戳
             
         返回:
-            str: 当时间小于1小时时，返回"MM:ss"格式；
-                当时间大于或等于1小时时，返回"HH:mm:ss"格式
+            str: 统一返回"MM:ss"格式，超过1小时时分钟数会超过59
         """
-        hours = milliseconds // 3600000
-        minutes = (milliseconds % 3600000) // 60000
-        seconds = (milliseconds % 60000) // 1000
-        
-        if hours > 0:
-            return f"{hours:02d}:{minutes:02d}:{seconds:02d}"  # HH:mm:ss
-        else:
-            return f"{minutes:02d}:{seconds:02d}"  # MM:ss
+        total_seconds = milliseconds // 1000
+        minutes = total_seconds // 60
+        seconds = total_seconds % 60
+
+        return f"{minutes:02d}:{seconds:02d}"  # MM:ss
