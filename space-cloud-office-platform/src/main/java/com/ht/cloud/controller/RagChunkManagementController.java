@@ -7,6 +7,7 @@ import com.ht.cloud.forest.ragflow.model.ChunkRetrievalResponse;
 import com.ht.cloud.util.QwenTokenizerUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,6 +51,11 @@ public class RagChunkManagementController {
     public CommonResponse<ChunkRetrievalResponse.RetrievalResponseData> retrieveChunks(
             @RequestBody @Valid ChunkRetrievalRequest request) {
         try {
+
+            if(StrUtil.isBlank(request.getQuestion())){
+                return CommonResponse.error("请输入有效问题！");
+            }
+
             List<String> tokenizeToWords = QwenTokenizerUtil.tokenizeToWords(request.getQuestion(), "all");
             if(CollectionUtil.isEmpty(tokenizeToWords)){
                 return CommonResponse.error("请输入有效的问题，当前分词失败！");
