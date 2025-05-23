@@ -5,6 +5,8 @@ import com.alibaba.dashscope.exception.UnSupportedSpecialTokenMode;
 import com.alibaba.dashscope.tokenizers.Tokenizer;
 import com.alibaba.dashscope.tokenizers.TokenizerFactory;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -49,6 +51,46 @@ public class QwenTokenizerUtil {
     }
 
     /**
+     * 将文本分词为真正的词语列表（而非Token ID）
+     * @param text 输入字符串
+     * @return 词语列表
+     */
+    public static List<String> tokenizeToWords(String text) {
+        List<Integer> tokenIds = encodeOrdinary(text);
+        List<String> words = new ArrayList<>();
+        
+        for (Integer tokenId : tokenIds) {
+            // 将单个Token ID解码为对应的词语
+            String word = tokenizer.decode(Arrays.asList(tokenId));
+            words.add(word);
+        }
+        
+        return words;
+    }
+
+    /**
+     * 将文本分词为真正的词语列表（支持特殊Token）
+     * @param text 输入字符串
+     * @param mode 特殊Token模式（一般用"all"）
+     * @return 词语列表
+     * @throws NoSpecialTokenExists
+     * @throws UnSupportedSpecialTokenMode
+     */
+    public static List<String> tokenizeToWords(String text, String mode) 
+            throws NoSpecialTokenExists, UnSupportedSpecialTokenMode {
+        List<Integer> tokenIds = encode(text, mode);
+        List<String> words = new ArrayList<>();
+        
+        for (Integer tokenId : tokenIds) {
+            // 将单个Token ID解码为对应的词语
+            String word = tokenizer.decode(Arrays.asList(tokenId));
+            words.add(word);
+        }
+        
+        return words;
+    }
+
+    /**
      * 检查解码后字符串是否和原文一致
      * @param original 原始字符串
      * @param ids Token id 列表
@@ -77,6 +119,18 @@ public class QwenTokenizerUtil {
             } catch (NoSpecialTokenExists | UnSupportedSpecialTokenMode e) {
                 e.printStackTrace();
             }
+
+            // 演示tokenizeToWords方法的使用
+            System.out.println("\n========== tokenizeToWords方法演示 ==========");
+            String testText = "职业病防治工作方针";
+            System.out.println("测试文本: " + testText);
+            
+            List<String> wordTokens = QwenTokenizerUtil.tokenizeToWords(testText);
+            System.out.println("词语分割结果: " + wordTokens);
+            
+            List<Integer> tokenIds3 = QwenTokenizerUtil.encodeOrdinary(testText);
+            System.out.println("对比Token IDs: " + tokenIds3);
+            System.out.println("============================================");
         }
     }
 
