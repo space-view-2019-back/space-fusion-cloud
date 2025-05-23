@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.dtflys.forest.callback.OnProgress;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -14,6 +15,7 @@ import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
+import com.ht.cloud.utils.RagFileUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ResponseEnum;
@@ -333,6 +335,20 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             // 校验知识库是否已初始化完毕
             if (!ragDatasetService.isDatasetInitialized(datasetOutId)) {
                 return CommonResponse.error("知识库数据集未初始化完毕，请稍后再试");
+            }
+
+            if(Objects.isNull(files) || files.length == 0){
+                return CommonResponse.error("上传文件列表不能为空");
+            }
+            // 校验文件后缀
+            List<String> fileNameListToCheck = new ArrayList<>();
+            for (MultipartFile file : files) {
+                String fileName = file.getOriginalFilename();
+                fileNameListToCheck.add(fileName);
+            }
+            CommonResponse<?> checkFilesTypeResponse = RagFileUtil.checkFilesType(fileNameListToCheck);
+            if(!checkFilesTypeResponse.isStatus()){
+                return CommonResponse.error(checkFilesTypeResponse.getMsg());
             }
 
             List<TempFileResult> tempResults = new ArrayList<>();
