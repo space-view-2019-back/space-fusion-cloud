@@ -20,6 +20,11 @@
             <artifactId>space-fusion-core</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>space-fusion-ai</artifactId>
+        </dependency>
+
         <!--钉钉工具包-->
         <dependency>
             <groupId>com.aliyun</groupId>
