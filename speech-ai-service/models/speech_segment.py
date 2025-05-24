@@ -5,6 +5,7 @@ from typing import List
 import numpy as np
 
 from utils.audio_util import AudioUtil
+from utils.string_util import StringUtil
 
 
 @dataclass
@@ -29,12 +30,12 @@ class SpeechSegment:
     @property
     def start_timecode(self) -> str:
         """获取格式化的开始时间"""
-        return AudioUtil.milliseconds_to_timecode(self.start_ms)
+        return AudioUtil.ms_to_timecode(self.start_ms)
 
     @property
     def end_timecode(self) -> str:
         """获取格式化的结束时间"""
-        return AudioUtil.milliseconds_to_timecode(self.end_ms)
+        return AudioUtil.ms_to_timecode(self.end_ms)
 
     def __str__(self) -> str:
         """
@@ -166,7 +167,7 @@ class SpeechSegment:
         with open(transcript_file, 'w', encoding='utf-8') as f:
             for segment in speech_segments:
                 # 使用正常的时间格式
-                start_time = AudioUtil.milliseconds_to_timecode(segment.start_ms)
+                start_time = AudioUtil.ms_to_timecode(segment.start_ms)
 
                 f.write(f"说话人{segment.speaker}   {start_time}\n")
                 f.write(f"{segment.punc_text}\n\n")
@@ -199,7 +200,7 @@ class SpeechSegment:
         with open(ai_transcript_file, 'w', encoding='utf-8') as f:
             for segment in speech_segments:
                 # 使用紧凑的时间格式
-                start_time = AudioUtil.milliseconds_to_compact_timecode(segment.start_ms)
+                start_time = AudioUtil.ms_to_compact_timecode(segment.start_ms)
 
                 # AI优化格式设计说明：
                 # - 使用空格分隔时间戳和说话人，节约token并增加LLM识别友好度

@@ -27,7 +27,7 @@ common_config = config['models']['common']
 from models import SpeechSegment, VadAudioCache
 from models.vad_audio_cache import VadAudioCacheError
 # 从utils模块导入函数
-from utils import get_hotwords
+from utils import get_hotwords, StringUtil
 # 导入AudioUtil
 from utils.audio_util import AudioUtil
 
@@ -324,7 +324,7 @@ class RealtimeStreamingProcessor:
                     if audio_chunk is None:  # 来自录音线程的哨兵值
                         # 处理可能尚未完成的语音段
                         if pending_start_ms is not None:
-                            start_time_srt = AudioUtil.milliseconds_to_timecode(pending_start_ms)
+                            start_time_srt = AudioUtil.ms_to_timecode(pending_start_ms)
                             print(f"\r[VAD Log] 处理过程结束，未配对的起始点 {start_time_srt} 将被丢弃", flush=True)
                         # 指示VAD模型处理其缓存中所有剩余的音频
                         self._process_vad_input(np.array([], dtype=np.float32), vad_cache, is_final=True,
@@ -405,21 +405,21 @@ class RealtimeStreamingProcessor:
 
             elif abs_start_ms >= 0 and abs_end_ms == -1:
                 # 2. 只有起始点：记录起始点，等待结束点
-                start_time_srt = AudioUtil.milliseconds_to_timecode(abs_start_ms)
+                start_time_srt = AudioUtil.ms_to_timecode(abs_start_ms)
                 print(f"\r[VAD Proc] 检测到语音起始点: {start_time_srt}，等待结束点", flush=True)
                 new_pending_start_ms = abs_start_ms
 
             elif abs_start_ms == -1 and abs_end_ms >= 0:
                 # 3. 只有结束点：与之前的起始点配对
                 if pending_start_ms is not None:
-                    start_time_srt = AudioUtil.milliseconds_to_timecode(pending_start_ms)
-                    end_time_srt = AudioUtil.milliseconds_to_timecode(abs_end_ms)
+                    start_time_srt = AudioUtil.ms_to_timecode(pending_start_ms)
+                    end_time_srt = AudioUtil.ms_to_timecode(abs_end_ms)
                     print(f"\r[VAD Proc] 检测到语音结束点: {end_time_srt}，配对之前的起始点: {start_time_srt}",
                           flush=True)
                     self._extract_and_queue_segment(pending_start_ms, abs_end_ms)
                     new_pending_start_ms = None  # 清除已处理的起始点
                 else:
-                    end_time_srt = AudioUtil.milliseconds_to_timecode(abs_end_ms)
+                    end_time_srt = AudioUtil.ms_to_timecode(abs_end_ms)
                     print(f"\r[VAD Proc] 检测到孤立的结束点: {end_time_srt}，没有配对的起始点", flush=True)
 
             # 情况4：abs_start_ms == -1 and abs_end_ms == -1 不存在或为无效数据
@@ -440,8 +440,8 @@ class RealtimeStreamingProcessor:
 
             # 检查提取的音频是否有效
             if len(speech_audio) == 0:
-                start_time_srt = AudioUtil.milliseconds_to_timecode(start_ms)
-                end_time_srt = AudioUtil.milliseconds_to_timecode(end_ms)
+                start_time_srt = AudioUtil.ms_to_timecode(start_ms)
+                end_time_srt = AudioUtil.ms_to_timecode(end_ms)
                 print(f"\r[VAD Proc] 提取的音频片段为空: {start_time_srt} --> {end_time_srt}", flush=True)
                 return
 
@@ -490,10 +490,10 @@ class RealtimeStreamingProcessor:
                             segment_text = res[0].get('text', '')
                             if segment_text:
                                 # 更新SpeechSegment对象的识别结果
-                                segment.asr_text = segment_text
+                                segment.asr_text = StringUtil.remove_repeated_chinese_chars(segment_text)
 
                                 # 添加标点符号并直接保存到segment对象中
-                                segment.punc_text = self.punc_model.generate(input=segment_text)[0]['text']
+                                segment.punc_text = self.punc_model.generate(input=segment.asr_text)[0]['text']
 
                                 # 更新累积文本 (使用锁保护)，仅用于最终结果显示
                                 with self.result_lock:
