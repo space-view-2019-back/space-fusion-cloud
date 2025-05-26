@@ -33,6 +33,6 @@ public class MeetingAudioVo{
         this.time = time;
         this.name = name;
         this.content = content;
-        this.tIdx = Integer.parseInt(time.replaceAll(":",""));
+        this.tIdx = Integer.parseInt(time.replaceAll(":","").replaceAll("\\.",""));
     }
 }

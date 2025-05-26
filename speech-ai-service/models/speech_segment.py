@@ -202,7 +202,7 @@ class SpeechSegment:
                 speaker_id = segment.speaker if segment.speaker is not None else "未知"
 
                 # 使用紧凑的时间格式
-                start_time = AudioUtil.format_time_compact(segment.start_ms)
+                start_time = AudioUtil.ms_to_compact_timecode(segment.start_ms)
 
                 # AI优化格式：[时间]Speaker：说话内容（这里使用“Speaker”替代“说话人”，可节约一个Token）
                 f.write(f"[{start_time}]Speaker{speaker_id}：{segment.punc_text}\n")
