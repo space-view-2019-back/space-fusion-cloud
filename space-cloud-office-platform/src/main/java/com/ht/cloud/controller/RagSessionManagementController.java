@@ -5,12 +5,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.forest.ragflow.client.SessionManagementClient;
 import com.ht.cloud.forest.ragflow.model.SessionManagementRequest;
 import com.ht.cloud.forest.ragflow.model.SessionManagementResponse;
+import com.ht.cloud.model.entity.BRagUserChatAssistantSessionHistory;
 import com.ht.cloud.model.entity.RRagUserChatAssistant;
 import com.ht.cloud.model.entity.RRagUserChatAssistantSession;
+import com.ht.cloud.service.IBRagUserChatAssistantSessionHistoryService;
 import com.ht.cloud.service.IRRagUserChatAssistantService;
 import com.ht.cloud.service.IRRagUserChatAssistantSessionService;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +59,9 @@ public class RagSessionManagementController {
 
     @Autowired
     private IRRagUserChatAssistantSessionService ragUserChatAssistantSessionService;
+
+    @Autowired
+    private IBRagUserChatAssistantSessionHistoryService ragUserChatAssistantSessionHistoryService;
 
     @Autowired
     private SessionManagementClient sessionManagementClient;
@@ -298,7 +305,13 @@ public class RagSessionManagementController {
             
             // 用于累积完整的AI回复
             StringBuilder fullAiResponse = new StringBuilder();
+
+            // 用于累积完整的AI JSON响应
+            StringBuilder fullAiJsonResponse = new StringBuilder();
+
             String sessionId = request.getSession_id(); // 保存会话ID，可能在响应中获取新的
+
+            String askQuestionId = request.getSession_id(); // 保存当前问答聊天ID，可能在响应中获取新的
             
             String line;
             while ((line = reader.readLine()) != null) {
@@ -343,6 +356,14 @@ public class RagSessionManagementController {
                                 if (sessionId == null && dataMap.containsKey("session_id")) {
                                     sessionId = (String) dataMap.get("session_id");
                                 }
+
+                                // 如果没有前问答聊天ID但响应中包含，则保存它
+                                if (askQuestionId == null && dataMap.containsKey("id")) {
+                                    askQuestionId = (String) dataMap.get("id");
+                                }
+
+                                // 问答对话json
+                                fullAiJsonResponse = new StringBuilder(JacksonUtil.toJsonString(dataMap));
                             }
                             
                             // 将数据发送给客户端
@@ -365,7 +386,11 @@ public class RagSessionManagementController {
             if (fullAiResponse.length() > 0 && sessionId != null) {
                 saveMessageToFile(chatId, sessionId, "大模型：" + fullAiResponse.toString() + "\n---------------------");
             }
-            
+
+            if (fullAiJsonResponse.length() > 0) {
+                saveMessageJson(chatId, sessionId, askQuestionId, request.getQuestion(), fullAiJsonResponse.toString(), SpaceFusionStpUtil.getLoginId());
+            }
+
             reader.close();
             inputStream.close();
             
@@ -569,6 +594,26 @@ public class RagSessionManagementController {
             } catch (Exception e) {
                 log.error("保存聊天记录失败: chatId={}, sessionId={}", chatId, sessionId, e);
             }
+        });
+    }
+
+    /**
+     * 保存消息到数据库表
+     * @param chatId 聊天助手ID
+     * @param sessionId 会话ID
+     * @param messageJson 消息内容json
+     */
+    private void saveMessageJson(String chatId, String sessionId, String askQuestionOutId, String questionContent, String messageJson, Long loginId) {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            BRagUserChatAssistantSessionHistory ragUserChatAssistantSessionHistory = new BRagUserChatAssistantSessionHistory();
+            ragUserChatAssistantSessionHistory.setChatOutId(chatId);
+            ragUserChatAssistantSessionHistory.setSessionOutId(sessionId);
+            ragUserChatAssistantSessionHistory.setAskQuestionOutId(askQuestionOutId);
+            ragUserChatAssistantSessionHistory.setQuestionContent(questionContent);
+            ragUserChatAssistantSessionHistory.setAnswerJson(messageJson);
+            ragUserChatAssistantSessionHistory.setCreateUserId(loginId);
+            ragUserChatAssistantSessionHistory.setCreateTime(LocalDateTime.now());
+            ragUserChatAssistantSessionHistoryService.save(ragUserChatAssistantSessionHistory);
         });
     }
 } 
