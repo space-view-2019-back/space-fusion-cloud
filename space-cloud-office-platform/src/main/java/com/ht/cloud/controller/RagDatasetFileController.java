@@ -354,34 +354,6 @@ public class RagDatasetFileController {
     }
 
     /**
-     * 使用Map方式批量上传文件（byte[]数组版本）
-     * @param datasetOutId 数据集外部ID
-     * @param fileMap 文件Map，键为文件名，值为文件内容
-     * @return 上传结果
-     */
-    @SatPermission(apiDesc = "Map方式批量上传文件", satellite = false)
-    @PostMapping("/uploads/byMap")
-    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFilesByMap(
-            @RequestParam("datasetOutId") String datasetOutId,
-            @RequestBody Map<String, byte[]> fileMap) {
-        return ragDatasetFileService.uploadFilesByMap(datasetOutId, fileMap, getCurrentUserId());
-    }
-    
-    /**
-     * 使用Map方式批量上传文件（带上传进度）
-     * @param datasetOutId 数据集外部ID
-     * @param fileMap 文件Map，键为文件名，值为文件内容
-     * @return 上传结果
-     */
-    @SatPermission(apiDesc = "Map方式批量上传文件(带进度)", satellite = false)
-    @PostMapping("/uploads/byMap/progress")
-    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFilesByMapWithProgress(
-            @RequestParam("datasetOutId") String datasetOutId,
-            @RequestBody Map<String, byte[]> fileMap) {
-        return ragDatasetFileService.uploadFilesByMapWithProgress(datasetOutId, fileMap, getCurrentUserId());
-    }
-
-    /**
      * 根据文件外部文件ID获取数据集外部ID
      */
     @SatPermission(apiDesc = "根据文件外部文件ID获取数据集外部ID", satellite = false)

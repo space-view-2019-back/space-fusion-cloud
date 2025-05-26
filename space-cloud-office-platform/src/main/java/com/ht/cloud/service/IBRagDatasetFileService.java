@@ -103,41 +103,6 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      */
     CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(String datasetOutId, Map<String, Object> queryParams);
 
-    /**
-     * 使用Map方式批量上传文件
-     * @param datasetOutId 数据集外部ID
-     * @param fileMap 文件Map，键为文件名，值为文件内容字节数组
-     * @param createUserId 创建用户ID
-     * @return 上传响应
-     */
-    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFilesByMap(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId);
-    
-    /**
-     * 使用Map方式批量上传文件（带进度监听）
-     * @param datasetOutId 数据集外部ID
-     * @param fileMap 文件Map，键为文件名，值为文件内容字节数组
-     * @param createUserId 创建用户ID
-     * @return 上传响应
-     */
-    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFilesByMapWithProgress(String datasetOutId, Map<String, byte[]> fileMap, Long createUserId);
-    
-    /**
-     * 使用Map方式批量上传输入流
-     * @param datasetOutId 数据集外部ID
-     * @param streamMap 输入流Map，键为文件名，值为文件输入流
-     * @param createUserId 创建用户ID
-     * @return 上传响应
-     */
-    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadStreamsByMap(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId);
-    
-    /**
-     * 使用Map方式批量上传输入流（带进度监听）
-     * @param datasetOutId 数据集外部ID
-     * @param streamMap 输入流Map，键为文件名，值为文件输入流
-     * @param createUserId 创建用户ID
-     * @return 上传响应
-     */
-    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadStreamsByMapWithProgress(String datasetOutId, Map<String, InputStream> streamMap, Long createUserId);
 
     /**
      * 上传一个默认的文本文件（名为"默认文件.txt"）
