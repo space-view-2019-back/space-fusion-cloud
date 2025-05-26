@@ -22,51 +22,6 @@ import java.util.Map;
 public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
 
     /**
-     * 上传单个文件（流式上传）
-     * @param datasetOutId 数据集外部ID
-     * @param file 上传的文件
-     * @param createUserId 创建用户ID
-     * @return 上传响应
-     */
-    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFile(String datasetOutId, MultipartFile file, Long createUserId);
-    
-    /**
-     * 上传单个文件（带进度监听）
-     * @param datasetOutId 数据集外部ID
-     * @param file 上传的文件
-     * @param createUserId 创建用户ID
-     * @return 上传响应
-     */
-    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFileWithProgress(String datasetOutId, MultipartFile file, Long createUserId);
-    
-    /**
-     * 上传多个文件（每个文件单独请求）
-     * @param datasetOutId 数据集外部ID
-     * @param files 多个文件
-     * @param createUserId 创建用户ID
-     * @return 上传响应列表
-     */
-    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFiles(String datasetOutId, MultipartFile[] files, Long createUserId);
-    
-    /**
-     * 批量上传多个文件（单个请求）
-     * @param datasetOutId 数据集外部ID
-     * @param files 多个文件
-     * @param createUserId 创建用户ID
-     * @return 上传响应
-     */
-    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesBatch(String datasetOutId, MultipartFile[] files, Long createUserId);
-    
-    /**
-     * 批量上传多个文件（带进度监听）
-     * @param datasetOutId 数据集外部ID
-     * @param files 多个文件
-     * @param createUserId 创建用户ID
-     * @return 上传响应
-     */
-    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesBatchWithProgress(String datasetOutId, MultipartFile[] files, Long createUserId);
-    
-    /**
      * 使用传统方式上传多个文件（使用临时文件）
      * @param datasetOutId 数据集外部ID
      * @param files 多个文件

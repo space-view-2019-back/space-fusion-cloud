@@ -59,73 +59,7 @@ public class RagDatasetFileController {
     
     @Autowired
     private DocumentManagementClient documentManagementClient;
-    
-    /**
-     * 上传单个文件到知识库数据集（使用流式上传，不创建临时文件）
-     * @param datasetOutId 数据集外部ID
-     * @param file 上传的文件
-     * @return 上传结果
-     */
-    @SatPermission(apiDesc = "上传单个文件到知识库数据集", satellite = false)
-    @PostMapping("/upload")
-    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFile(
-            @RequestParam("datasetOutId") String datasetOutId,
-            @RequestParam("file") MultipartFile file) {
-        return ragDatasetFileService.uploadFile(datasetOutId, file, getCurrentUserId());
-    }
-    
-    /**
-     * 上传单个文件到知识库数据集（带上传进度监听）
-     * @param datasetOutId 数据集外部ID
-     * @param file 上传的文件
-     * @return 上传结果
-     */
-    @PostMapping("/upload/progress")
-    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadFileWithProgress(
-            @RequestParam("datasetOutId") String datasetOutId,
-            @RequestParam("file") MultipartFile file) {
-        return ragDatasetFileService.uploadFileWithProgress(datasetOutId, file, getCurrentUserId());
-    }
-    
-    /**
-     * 上传多个文件到知识库数据集（使用流式上传）
-     * @param datasetOutId 数据集外部ID
-     * @param files 上传的多个文件
-     * @return 上传结果
-     */
-    @PostMapping("/uploads")
-    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFiles(
-            @RequestParam("datasetOutId") String datasetOutId,
-            @RequestParam("files") MultipartFile[] files) {
-        return ragDatasetFileService.uploadMultipleFiles(datasetOutId, files, getCurrentUserId());
-    }
-    
-    /**
-     * 上传多个文件到知识库数据集（批量流式上传，单个请求）
-     * @param datasetOutId 数据集外部ID
-     * @param files 上传的多个文件
-     * @return 上传结果
-     */
-    @SatPermission(apiDesc = "上传多个文件到知识库数据集", satellite = false)
-    @PostMapping("/uploads/batch")
-    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesBatch(
-            @RequestParam("datasetOutId") String datasetOutId,
-            @RequestParam("files") MultipartFile[] files) {
-        return ragDatasetFileService.uploadMultipleFilesBatch(datasetOutId, files, getCurrentUserId());
-    }
-    
-    /**
-     * 上传多个文件到知识库数据集（批量流式上传，带上传进度）
-     * @param datasetOutId 数据集外部ID
-     * @param files 上传的多个文件
-     * @return 上传结果
-     */
-    @PostMapping("/uploads/batch/progress")
-    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesBatchWithProgress(
-            @RequestParam("datasetOutId") String datasetOutId,
-            @RequestParam("files") MultipartFile[] files) {
-        return ragDatasetFileService.uploadMultipleFilesBatchWithProgress(datasetOutId, files, getCurrentUserId());
-    }
+
     
     /**
      * 上传多个文件到知识库数据集（传统方式，使用临时文件）
