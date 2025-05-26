@@ -99,11 +99,11 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             
             // 创建多个临时文件
             for (MultipartFile file : files) {
-                TempFileResult tempResult = createTempFile(file);
+                TempFileResult tempResult = createTempFile(file, ragDataset.getName());
                 tempResults.add(tempResult);
                 tempFiles.add(tempResult.getTempFile());
                 
-                String fileName = file.getOriginalFilename();
+                String fileName = tempResult.getFileName();
                 if (fileName == null || fileName.isEmpty()) {
                     fileName = "unknown_file";
                 }
@@ -156,10 +156,12 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     private static class TempFileResult {
         private final File tempFile;
         private final Path tempDir;
+        private final String fileName;
         
-        public TempFileResult(File tempFile, Path tempDir) {
+        public TempFileResult(File tempFile, Path tempDir, String fileName) {
             this.tempFile = tempFile;
             this.tempDir = tempDir;
+            this.fileName = fileName;
         }
         
         public File getTempFile() {
@@ -169,6 +171,10 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         public Path getTempDir() {
             return tempDir;
         }
+
+        public String getFileName() {
+            return fileName;
+        }
     }
     
     /**
@@ -177,7 +183,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 临时文件结果，包含临时文件和临时目录
      * @throws IOException IO异常
      */
-    private TempFileResult createTempFile(MultipartFile file) throws IOException {
+    private TempFileResult createTempFile(MultipartFile file, String datasetName) throws IOException {
         // 获取原始文件名
         String originalFilename = file.getOriginalFilename();
         if (originalFilename == null || originalFilename.isEmpty()) {
@@ -187,15 +193,17 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         // 创建临时目录（添加UUID确保唯一性）
         String tempDirName = "ragflow-upload-" + UUID.randomUUID().toString();
         Path tempDir = Files.createTempDirectory(tempDirName);
-        
-        // 直接使用原始文件名
+
+        originalFilename = "[" + datasetName + "]" +originalFilename;
+
+        // 直接使用知识库名称+ - +原始文件名
         Path tempFilePath = Paths.get(tempDir.toString(), originalFilename);
         File tempFile = tempFilePath.toFile();
         
         // 将MultipartFile写入临时文件
         file.transferTo(tempFile);
         
-        return new TempFileResult(tempFile, tempDir);
+        return new TempFileResult(tempFile, tempDir, originalFilename);
     }
     
     /**
@@ -687,7 +695,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         // 将内容写入临时文件
         Files.write(tempFilePath, content.getBytes());
         
-        return new TempFileResult(tempFile, tempDir);
+        return new TempFileResult(tempFile, tempDir, fileName);
     }
 
     /**
