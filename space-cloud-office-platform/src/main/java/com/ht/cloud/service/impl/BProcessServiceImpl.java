@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.MeetingSendCardTypeEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.enums.MeetingWarnWayEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
@@ -175,7 +176,11 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
         if (Objects.isNull(process)) {
             throw new InvalidParamException("流程不存在");
         }
-        process.setRefInfo(JacksonUtil.toJsonString(meetingRefInfoDTO));
+        // 旧数据
+        String refInfoOld = process.getRefInfo();
+
+        String meetingRefInfoDTOJsonString = JacksonUtil.toJsonString(meetingRefInfoDTO);
+        process.setRefInfo(meetingRefInfoDTOJsonString);
         // 仅更新对应数据
         boolean update = this.lambdaUpdate().eq(BProcess::getId, process.getId())
                 .set(BProcess::getRefInfo, process.getRefInfo())
@@ -205,7 +210,25 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
                         throw new InvalidParamException("更新钉钉会议日程失败！");
                     }
                 }
+
+                // 发送卡片消息给新增的参会人
+                // 反序列化得到新的对象
+                MeetingRefInfoDTO meetingProcessRefInfoDTONewJoinUser = JacksonUtil.parseObject(meetingRefInfoDTOJsonString, MeetingRefInfoDTO.class);
+                // 不需要发送消息给抄送人
+                meetingProcessRefInfoDTONewJoinUser.setApplyCopyUserDingIds(null);
+                // 反序列化旧数据
+                MeetingRefInfoDTO meetingProcessRefInfoDTOOld = JacksonUtil.parseObject(refInfoOld, MeetingRefInfoDTO.class);
+                // 获取新增的参会人DingId
+                List<String> updateAddNewMeetingJoinUserDingIdList = meetingProcessRefInfoDTONewJoinUser.getMeetingJoinUserDingIds().stream().filter(id -> !meetingProcessRefInfoDTOOld.getMeetingJoinUserDingIds().contains(id)).collect(Collectors.toList());
+                // 更新新的参会人DingId
+                meetingProcessRefInfoDTONewJoinUser.setMeetingJoinUserDingIds(updateAddNewMeetingJoinUserDingIdList);
+                // 发送消息给新的参会人
+                if(CollectionUtil.isNotEmpty(updateAddNewMeetingJoinUserDingIdList)){
+                    meetingService.sendCardMsg(process, meetingProcessRefInfoDTONewJoinUser, MeetingSendCardTypeEnum.INVITE);
+                }
             }
         }
+
+
     }
 }
