@@ -29,12 +29,12 @@ class SpeechSegment:
     @property
     def start_timecode(self) -> str:
         """获取格式化的开始时间"""
-        return AudioUtil.milliseconds_to_timecode(self.start_ms)
+        return AudioUtil.ms_to_timecode(self.start_ms)
 
     @property
     def end_timecode(self) -> str:
         """获取格式化的结束时间"""
-        return AudioUtil.milliseconds_to_timecode(self.end_ms)
+        return AudioUtil.ms_to_timecode(self.end_ms)
 
     def __str__(self) -> str:
         """
@@ -76,7 +76,7 @@ class SpeechSegment:
         )
 
     @staticmethod
-    def merge_adjacent_segments(segments: List['SpeechSegment'], time_threshold_ms: int = 5000) -> List[
+    def merge_adjacent_segments(segments: List['SpeechSegment'], time_threshold_ms: int = 60000) -> List[
         'SpeechSegment']:
         """
         合并相邻且属于同一说话人的语音段
@@ -165,13 +165,10 @@ class SpeechSegment:
         transcript_file = output_dir_path / f"{audio_name}_transcript.txt"
         with open(transcript_file, 'w', encoding='utf-8') as f:
             for segment in speech_segments:
-                # 使用发言人ID，如果没有就用"未知"
-                speaker_id = segment.speaker if segment.speaker is not None else "未知"
+                # 使用正常的时间格式
+                start_time = AudioUtil.ms_to_timecode(segment.start_ms)
 
-                # 使用紧凑的时间格式
-                start_time = AudioUtil.format_time_compact(segment.start_ms)
-
-                f.write(f"Speaker{speaker_id}   {start_time}\n")
+                f.write(f"S{segment.speaker}   {start_time}\n")
                 f.write(f"{segment.punc_text}\n\n")
 
         print(f"已生成人类可读转写文件：{transcript_file}")
