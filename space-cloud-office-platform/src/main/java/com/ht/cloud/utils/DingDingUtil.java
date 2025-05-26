@@ -303,6 +303,9 @@ public class DingDingUtil {
                     .setId(hostDingUnionId)
                     .setIsOptional(false);
 
+            Map<String, String> extraMap = new HashMap<>();
+            extraMap.put("noChatNotification", "false");
+            extraMap.put("noPushNotification", "false");
             // 创建会议
             com.aliyun.dingtalkcalendar_1_0.models.PatchEventRequest createEventRequest = new com.aliyun.dingtalkcalendar_1_0.models.PatchEventRequest()
                     .setId(eventId)
@@ -310,6 +313,7 @@ public class DingDingUtil {
                     .setDescription(description)
                     .setStart(start)
                     .setEnd(end)
+                    .setExtra(extraMap)
                     .setIsAllDay(false)
                     .setAttendees(Collections.singletonList(attendees))
                     .setLocation(locationCfg)

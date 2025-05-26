@@ -7,6 +7,7 @@ import com.ht.cloud.constant.OaRedisGlobalConstant;
 import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
 import com.ht.cloud.model.dto.meeting.extract.QueryAiMeetingDTO;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
+import com.ht.cloud.model.vo.meeting.MeetingAudioVo;
 import com.ht.cloud.service.IBAiMeetingAudioService;
 import com.ht.cloud.utils.MeetingExtractUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -26,11 +27,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
-import java.io.IOException;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * AI会议处理
@@ -100,6 +102,8 @@ public class AiMeetingController {
     public CommonResponse<Page<BAiMeetingAudio>> listPage(@RequestBody @Valid QueryAiMeetingDTO queryDto) {
         if(SpaceFusionStpUtil.isCommonUser()){
             queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
+        }else {
+            queryDto.setUserId(null);
         }
         Page<BAiMeetingAudio> dataPage = aiMeetingAudioService.listPage(queryDto);
         dataPage.getRecords().forEach(data -> {
@@ -109,18 +113,45 @@ public class AiMeetingController {
     }
 
     /**
+     * 文案重提取
+     */
+    @SatPermission(apiDesc = "文案重提取", satellite = false)
+    @GetMapping("/reExtract")
+    public CommonResponse<List<MeetingAudioVo>> reExtract(@RequestParam Long dataId) {
+        VirtualThreadExecutorSingleton.getInstance().execute(()->{
+            aiMeetingAudioService.reExtract(dataId);
+        });
+        return CommonResponse.success();
+    }
+
+    /**
      * 获取语音原文内容
      * @param dataId
      * @return
      */
     @SatPermission(apiDesc = "内容显示", satellite = false)
-    @GetMapping("/content")
-    public CommonResponse<String> content(@RequestParam Long dataId) {
+    @GetMapping("/audioContent")
+    public CommonResponse<List<MeetingAudioVo>> audioContent(@RequestParam Long dataId) {
         BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(dataId);
-        if(ObjectUtil.isNotNull(aiMeetingAudio)){
+        if(ObjectUtil.isNull(aiMeetingAudio)){
             return CommonResponse.errorID();
         }
-        return CommonResponse.success(FileUtil.readString(aiMeetingAudio.getHandleFilePath(), StandardCharsets.UTF_8));
+        return CommonResponse.success(MeetingExtractUtil.showMeetingContent(aiMeetingAudio.getHandleFilePath()));
+    }
+
+    /**
+     * 原文提取展示
+     * @param dataId
+     * @return
+     */
+    @SatPermission(apiDesc = "原文提取展示", satellite = false)
+    @GetMapping("/extractContent")
+    public CommonResponse<MeetingContentExtractDTO> extractContent(@RequestParam Long dataId) {
+        BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(dataId);
+        if(ObjectUtil.isNull(aiMeetingAudio)){
+            return CommonResponse.errorID();
+        }
+        return CommonResponse.success(JacksonUtil.parseObject(aiMeetingAudio.getExtractResult(), MeetingContentExtractDTO.class));
     }
 
     @SatPermission(apiDesc = "test", satellite = false,type = ApiTypeEnum.OPEN_API)
@@ -131,7 +162,6 @@ public class AiMeetingController {
         aiMeetingAudio.setHandleAt(LocalDateTime.now());
         String redisVal = aiMeetingAudio.getFilePath();
         ServiceUtil.instance.getMeetingAudioFileMap().put(redisVal,aiMeetingAudio.getId());
-        redisService.hSet(OaRedisGlobalConstant.HASH_SMC_OA_OFFICE_AUDIO_HANDLE_QUEUE,redisVal, StrUtil.AT);
         //通过redis 推送 到 python AI 进行文件音频流的处理,进行异步处理，
         redisService.convertAndSend(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_HANDLE,redisVal);
         return CommonResponse.success();

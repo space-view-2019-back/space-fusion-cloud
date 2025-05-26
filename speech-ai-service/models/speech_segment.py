@@ -171,7 +171,7 @@ class SpeechSegment:
                 # 使用紧凑的时间格式
                 start_time = AudioUtil.format_time_compact(segment.start_ms)
 
-                f.write(f"说话人{speaker_id}   {start_time}\n")
+                f.write(f"Speaker{speaker_id}   {start_time}\n")
                 f.write(f"{segment.punc_text}\n\n")
 
         print(f"已生成人类可读转写文件：{transcript_file}")

@@ -12,7 +12,7 @@ public class OaRedisGlobalConstant {
      */
     public static final String HASH_SMC_OA_LOCK_MEETING_DING_ROBOT_SEND_QUEUE = "SMC:OA:LOCK_MEETING_DING_ROBOT_SEND_QUEUE";
 
-    public static final String HASH_SMC_OA_OFFICE_AUDIO_HANDLE_QUEUE = "SMC:OA:OFFICE_AUDIO_HANDLE_QUEUE";
+    public static final String STR_SMC_OA_OFFICE_AUDIO_HANDLE_QUEUE = "SMC:OA:OFFICE_AUDIO_HANDLE_QUEUE:";
 
 
     /*

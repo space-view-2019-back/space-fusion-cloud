@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.dtflys.forest.http.ForestHeaderMap;
 import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
+import com.ht.cloud.model.vo.meeting.MeetingAudioVo;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.models.*;
@@ -12,12 +13,19 @@ import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.BufferedReader;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
 public class MeetingExtractUtil {
@@ -45,52 +53,88 @@ public class MeetingExtractUtil {
         handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_DISCUSSION_POINTS, ResourceFileCacheUtil.getText("meeting-prompts/发言总结提示词.md"));
         handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_ACTION_ITEMS, ResourceFileCacheUtil.getText("meeting-prompts/待办事项提示词.md"));
         handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_IMPORTANT_INSIGHTS, ResourceFileCacheUtil.getText("meeting-prompts/要点回顾提示词.md"));
+        log.info("{} 提示词回写完成",meetingAudio.getFileName());
         meetingAudio.setExtractResult(JacksonUtil.toJsonString(meetingContentExtractDTO));
     }
 
+    public static  List<MeetingAudioVo> showMeetingContent(String filePath){
 
-    private static void handleAiData(MeetingContentExtractDTO dto, String fileId, String type, String userMessage) {
-        String content = callLAiModel(fileId, userMessage);
-        int sIdx = content.indexOf("{"),eIdx = 0,calcIdx = 20;
-        if(content.length() > 100){
-            String subData = content.substring(content.length()-calcIdx);
-            eIdx =  content.length() - calcIdx +  subData.lastIndexOf("}");
-        } else{
-            eIdx = content.lastIndexOf("}");
+        List<MeetingAudioVo> meetingAudioVos = new ArrayList<>();
+        try {
+            BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(new FileInputStream(filePath), StandardCharsets.UTF_8));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String[] line1 = line.split("   "); //第1行  时间
+                String line2 = reader.readLine();         //第2行  正文
+                reader.readLine();                        //第3行  换行
+                meetingAudioVos.add(new MeetingAudioVo(line1[1],line1[0],line2))  ;
+
+            }
+        }catch (Exception e){
+
         }
+        return meetingAudioVos;
+    }
 
-        content = content.substring(sIdx,eIdx+1);
+    private  static int maxCallCount = 5;
+    private static void handleAiData(MeetingContentExtractDTO dto, String fileId, String type, String userMessage, AtomicInteger callCount) {
+        String content = callLAiModel(fileId, userMessage);
         AtomicBoolean isSuccess = new AtomicBoolean();
-        MeetingContentExtractDTO jsonData = JacksonUtil.parseObject(content, MeetingContentExtractDTO.class);
-        if(ObjectUtil.isNotNull(jsonData)){
-            switch (type) {
-                case EXT_CONSTANT_SUMMARY -> {
-                    dto.setSummary(jsonData.getSummary());
-                    isSuccess.set(StrUtil.isNotBlank(dto.getSummary()));
-                }
-                case EXT_CONSTANT_KEYWORDS -> {
-                    dto.setKeywords(jsonData.getKeywords());
-                    isSuccess.set(CollectionUtil.isNotEmpty(dto.getKeywords()));
-                }
-                case EXT_CONSTANT_CHAPTER_OVERVIEWS -> {
-                    dto.setChapterOverviews(jsonData.getChapterOverviews());
-                    isSuccess.set(CollectionUtil.isNotEmpty(dto.getChapterOverviews()));
-                }
-                case EXT_CONSTANT_DISCUSSION_POINTS -> {
-                    dto.setDiscussionPoints(jsonData.getDiscussionPoints());
-                    isSuccess.set(CollectionUtil.isNotEmpty(dto.getDiscussionPoints()));
-                }
-                case EXT_CONSTANT_ACTION_ITEMS -> {
-                    dto.setActionItems(jsonData.getActionItems());
-                    isSuccess.set(CollectionUtil.isNotEmpty(dto.getActionItems()));
-                }
-                case EXT_CONSTANT_IMPORTANT_INSIGHTS -> {
-                    dto.setImportantInsights(jsonData.getImportantInsights());
-                    isSuccess.set(CollectionUtil.isNotEmpty(dto.getImportantInsights()));
+        if(StrUtil.isNotBlank(content)){
+            int sIdx = content.indexOf("{"),eIdx = 0,calcIdx = 20;
+            if(content.length() > 100){
+                String subData = content.substring(content.length()-calcIdx);
+                eIdx =  content.length() - calcIdx +  subData.lastIndexOf("}");
+            } else{
+                eIdx = content.lastIndexOf("}");
+            }
+            content = content.substring(sIdx,eIdx+1);
+            MeetingContentExtractDTO jsonData = JacksonUtil.parseObject(content, MeetingContentExtractDTO.class);
+            if(ObjectUtil.isNotNull(jsonData)){
+                switch (type) {
+                    case EXT_CONSTANT_SUMMARY -> {
+                        dto.setSummary(jsonData.getSummary());
+                        isSuccess.set(StrUtil.isNotBlank(dto.getSummary()));
+                    }
+                    case EXT_CONSTANT_KEYWORDS -> {
+                        dto.setKeywords(jsonData.getKeywords());
+                        isSuccess.set(CollectionUtil.isNotEmpty(dto.getKeywords()));
+                    }
+                    case EXT_CONSTANT_CHAPTER_OVERVIEWS -> {
+                        dto.setChapterOverviews(jsonData.getChapterOverviews());
+                        isSuccess.set(CollectionUtil.isNotEmpty(dto.getChapterOverviews()));
+                    }
+                    case EXT_CONSTANT_DISCUSSION_POINTS -> {
+                        dto.setDiscussionPoints(jsonData.getDiscussionPoints());
+                        isSuccess.set(CollectionUtil.isNotEmpty(dto.getDiscussionPoints()));
+                    }
+                    case EXT_CONSTANT_ACTION_ITEMS -> {
+                        dto.setActionItems(jsonData.getActionItems());
+                        isSuccess.set(CollectionUtil.isNotEmpty(dto.getActionItems()));
+                    }
+                    case EXT_CONSTANT_IMPORTANT_INSIGHTS -> {
+                        dto.setImportantInsights(jsonData.getImportantInsights());
+                        isSuccess.set(CollectionUtil.isNotEmpty(dto.getImportantInsights()));
+                    }
                 }
             }
+            log.info("{}提取情况{}", type, isSuccess.get());
+        }else {
+            log.error("{} 调用失败",type);
         }
-        log.info("{}提取情况{}", type, isSuccess.get());
+        if(!isSuccess.get()){
+           if( callCount.incrementAndGet() > maxCallCount){
+               log.error("{} 超过最大调用次数[{}]",type,maxCallCount);
+               return;
+           }else {
+               handleAiData(dto, fileId, type, userMessage, callCount);
+           }
+        }
+    }
+
+    private static void handleAiData(MeetingContentExtractDTO dto, String fileId, String type, String userMessage) {
+        handleAiData(dto, fileId, type, userMessage, new AtomicInteger(0));
     }
 
 
@@ -132,22 +176,28 @@ public class MeetingExtractUtil {
                 //请将 'file-fe-xxx'替换为您实际对话场景所使用的 file-id。
                 .addSystemMessage("fileid://"+fileId)
                 .addUserMessage(userMessage)
-                .model("qwen-long-latest")
+                .model("qwen-long")
                 .build();
-        System.out.println(LocalDateTime.now());
-        ChatCompletion chatCompletion = client.chat().completions().create(chatParams);
-        return  chatCompletion.choices().getFirst().message().content().orElse(StrUtil.EMPTY);
+        log.info("开始调用");
+        try {
+            ChatCompletion chatCompletion = client.chat().completions().create(chatParams);
+            return  chatCompletion.choices().getFirst().message().content().orElse(StrUtil.EMPTY);
+        } catch (Exception e) {
+            log.error(e.getMessage());
+            return StrUtil.EMPTY;
+        }
     }
 
     public static void main(String[] args) {
-        String transcriptPath = "E:\\语音分离测试\\星联融合平台-星云办公平台-星云会议系统 业务调研_ai_optimized.txt";
-        String fileId = callLAiUpload(transcriptPath);
-        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/全文概要提示词.md")));
-        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/关键词提取提示词.md")));
-        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/发言总结提示词.md")));
-        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/待办事项提示词.md")));
+        String transcriptPath = "E:\\1\\新闻联播测试_transcript.txt";
+//        String fileId = callLAiUpload(transcriptPath);
+        String fileId = "file-fe-77e6f5d7d1ba4829969f10ad";
+//        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/全文概要提示词.md")));
+//        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/关键词提取提示词.md")));
+//        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/发言总结提示词.md")));
+//        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/待办事项提示词.md")));
         System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/章节速览提示词.md")));
-        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/要点回顾提示词.md")));
+//        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/要点回顾提示词.md")));
     }
 
 }

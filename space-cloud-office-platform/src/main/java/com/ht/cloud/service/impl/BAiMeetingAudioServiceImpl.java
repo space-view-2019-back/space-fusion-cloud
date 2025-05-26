@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.constant.OaRedisGlobalConstant;
 import com.ht.cloud.model.dto.meeting.AIMeetingAudioDTO;
@@ -8,8 +9,11 @@ import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.ht.cloud.dao.mapper.BAiMeetingAudioMapper;
 import com.ht.cloud.service.IBAiMeetingAudioService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.utils.MeetingExtractUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.service.IRedisService;
+import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.StrUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -45,14 +49,24 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
         aiMeetingAudio.setHandleAt(LocalDateTime.now());
         String redisVal = aiMeetingAudio.getFilePath();
         ServiceUtil.instance.getMeetingAudioFileMap().put(redisVal,aiMeetingAudio.getId());
-        redisService.hSet(OaRedisGlobalConstant.HASH_SMC_OA_OFFICE_AUDIO_HANDLE_QUEUE,redisVal, StrUtil.AT);
         //通过redis 推送 到 python AI 进行文件音频流的处理,进行异步处理，
         redisService.convertAndSend(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_HANDLE,redisVal);
     }
 
+    public void reExtract(Long audioId) {
+        BAiMeetingAudio meetingAudio =  getById(audioId);
+        if(ObjectUtil.isNull(meetingAudio)){
+            throw  new InvalidParamException("ID");
+        }
+        MeetingExtractUtil.extract(meetingAudio);
+        lambdaUpdate()
+                .set(BAiMeetingAudio::getExtractResult,meetingAudio.getExtractResult())
+                .eq(BAiMeetingAudio::getId,meetingAudio.getId())
+                .update();
+    }
+
     @Override
     public Page<BAiMeetingAudio> listPage(QueryAiMeetingDTO queryDto) {
-
         return aiMeetingAudioMapper.listPage(queryDto);
     }
 
