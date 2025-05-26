@@ -18,6 +18,10 @@ public class SpaceFusionStpUtil {
         return (LoginUserInfo) StpUtil.getSessionByLoginId(loginId).getDataMap().get("userInfo");
     }
 
+    public static String  getLoginId(String token) {
+        return  StpUtil.getLoginIdByToken(token).toString();
+    }
+
     public static LoginUserInfo getLoginInfo() {
         return (LoginUserInfo) StpUtil.getSessionByLoginId(StpUtil.getLoginIdAsLong()).getDataMap().get("userInfo");
     }

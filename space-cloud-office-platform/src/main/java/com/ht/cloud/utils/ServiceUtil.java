@@ -8,6 +8,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
 
 @Slf4j
 @Getter
@@ -16,6 +18,9 @@ public class ServiceUtil {
 
     /* 用于调用 @Autowired注入的参数 */
     public static ServiceUtil instance;
+
+
+    private Map<String,Long> meetingAudioFileMap = new HashMap<String,Long>();
 
 
     public String tempPath = "";

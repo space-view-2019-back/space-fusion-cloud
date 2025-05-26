@@ -12,6 +12,14 @@ public class OaRedisGlobalConstant {
      */
     public static final String HASH_SMC_OA_LOCK_MEETING_DING_ROBOT_SEND_QUEUE = "SMC:OA:LOCK_MEETING_DING_ROBOT_SEND_QUEUE";
 
+    public static final String STR_SMC_OA_OFFICE_AUDIO_HANDLE_QUEUE = "SMC:OA:OFFICE_AUDIO_HANDLE_QUEUE:";
 
+
+    /*
+     * ===================== oa-official-manage模块 Redis订阅渠道s========================================
+     */
+    public static final String TOPIC_OFFICE_AUDIO_HANDLE = "OFFICE_AUDIO_HANDLE";
+
+    public static final String TOPIC_OFFICE_AUDIO_HANDLE_RESULT = "TOPIC_OFFICE_AUDIO_HANDLE_RESULT";
 
 }

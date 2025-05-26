@@ -5,7 +5,6 @@ from typing import List
 import numpy as np
 
 from utils.audio_util import AudioUtil
-from utils.string_util import StringUtil
 
 
 @dataclass
@@ -169,7 +168,7 @@ class SpeechSegment:
                 # 使用正常的时间格式
                 start_time = AudioUtil.ms_to_timecode(segment.start_ms)
 
-                f.write(f"说话人{segment.speaker}   {start_time}\n")
+                f.write(f"S{segment.speaker}   {start_time}\n")
                 f.write(f"{segment.punc_text}\n\n")
 
         print(f"已生成人类可读转写文件：{transcript_file}")
@@ -199,14 +198,13 @@ class SpeechSegment:
         ai_transcript_file = output_dir_path / f"{audio_name}_ai_optimized.txt"
         with open(ai_transcript_file, 'w', encoding='utf-8') as f:
             for segment in speech_segments:
+                # 使用发言人ID，如果没有就用"未知"
+                speaker_id = segment.speaker if segment.speaker is not None else "未知"
+
                 # 使用紧凑的时间格式
                 start_time = AudioUtil.ms_to_compact_timecode(segment.start_ms)
 
-                # AI优化格式设计说明：
-                # - 使用空格分隔时间戳和说话人，节约token并增加LLM识别友好度
-                # - 使用S表示Speaker，因为Speaker可能会被分解成多个子词token
-                # - 使用英文冒号+空格，增加LLM识别友好度
-                # - 使用[:-1]去除最后一个字符，因为最后一个字符是标点符号，节约token
-                f.write(f"{start_time} S{segment.speaker}: {segment.punc_text[:-1]}\n")
+                # AI优化格式：[时间]Speaker：说话内容（这里使用“Speaker”替代“说话人”，可节约一个Token）
+                f.write(f"[{start_time}]Speaker{speaker_id}：{segment.punc_text}\n")
 
         print(f"已生成AI优化转写文件：{ai_transcript_file}")

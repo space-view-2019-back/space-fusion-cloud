@@ -80,7 +80,7 @@
         <hutool.version>5.8.29</hutool.version>
         <jackson-datatype.version>2.15.2</jackson-datatype.version>
         <huaweicloud-obs.version>3.23.9</huaweicloud-obs.version>
-        <sa-token.version>1.36.0</sa-token.version>
+        <sa-token.version>1.43.0</sa-token.version>
         <netty-all.version>4.1.72.Final</netty-all.version>
         <aviator.version>5.4.1</aviator.version>
         <caffeine.version>3.1.8</caffeine.version>
@@ -287,16 +287,18 @@
             <dependency>
                 <groupId>cn.dev33</groupId>
                 <artifactId>sa-token-spring-boot3-starter</artifactId>
-                <version>${sa-token.version}</version>
+                <version>1.43.0</version>
             </dependency>
             <dependency>
                 <groupId>cn.dev33</groupId>
                 <artifactId>sa-token-reactor-spring-boot3-starter</artifactId>
-                <version>${sa-token.version}</version>
+<!--                <version>${sa-token.version}</version>-->
+                <version>1.43.0</version>
             </dependency>
             <dependency>
                 <groupId>cn.dev33</groupId>
                 <artifactId>sa-token-redis-jackson</artifactId>
+                <version>1.43.0</version>
             </dependency>
 
             <!-- caffeine -->

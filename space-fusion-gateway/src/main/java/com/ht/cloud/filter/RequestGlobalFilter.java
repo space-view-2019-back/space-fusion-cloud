@@ -1,5 +1,8 @@
 package com.ht.cloud.filter;
 
+import cn.dev33.satoken.context.SaHolder;
+import cn.dev33.satoken.reactor.context.SaReactorSyncHolder;
+import cn.dev33.satoken.same.SaSameUtil;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -77,17 +80,21 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
             }
             case OPEN_API, PUBLIC_API ->{
                 try {
+                    // 先 set 上下文，再调用 Sa-Token 同步 API，并在 finally 里清除上下文
+                    SaReactorSyncHolder.setContext(exchange);
                     StpUtil.checkLogin();
                 }catch (Exception e){
                     return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(CustomGatewayFilter.errorResponseAuth)));
+                }finally {
+                    SaReactorSyncHolder.clearContext();
                 }
-                limitKey = SpaceFusionStpUtil.getLoginId()+ limitKey;
+                // limitKey = SpaceFusionStpUtil.getLoginId()+ limitKey;
             }
         }
 
-       if(!validRequestLimit(limitKey)){
-           return requestLimit(exchange,  limitKey);
-        }
+       // if(!validRequestLimit(limitKey)){
+       //     return requestLimit(exchange,  limitKey);
+       //  }
 
         // JSON内容错处理
         // if (requestApi.needValid()) {
