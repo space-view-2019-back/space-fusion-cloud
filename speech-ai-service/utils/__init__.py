@@ -4,8 +4,10 @@
 
 from .audio_util import AudioUtil
 from .hotwords import get_hotwords
+from .string_util import StringUtil
 
 __all__ = [
     'AudioUtil',
-    'get_hotwords'
+    'get_hotwords',
+    'StringUtil',
 ]

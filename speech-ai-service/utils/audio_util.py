@@ -58,7 +58,7 @@ class AudioUtil:
         return int(ms / 1000 * sample_rate)
 
     @staticmethod
-    def milliseconds_to_timecode(milliseconds):
+    def ms_to_timecode(milliseconds):
         """
         将毫秒时间转换为时间码字符串
 
@@ -75,18 +75,18 @@ class AudioUtil:
         return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{ms:03d}"
 
     @staticmethod
-    def format_time_compact(milliseconds):
+    def ms_to_compact_timecode(milliseconds):
         """
-        将毫秒转换为紧凑的时间格式MM:ss
-        
+        将毫秒转换为紧凑的时间格式m:s
+
         参数:
             milliseconds (int): 毫秒时间戳
-            
+
         返回:
-            str: 统一返回"MM:ss"格式，超过1小时时分钟数会超过59
+            str: 统一返回"m:s"格式，不补充前导零
         """
         total_seconds = milliseconds // 1000
         minutes = total_seconds // 60
         seconds = total_seconds % 60
 
-        return f"{minutes:02d}:{seconds:02d}"  # MM:ss
+        return f"{minutes}:{seconds}"

@@ -20,7 +20,7 @@ common_config = config['models']['common']
 
 from models import SpeechSegment
 # 导入新的流式处理器
-from utils import AudioUtil, get_hotwords
+from utils import AudioUtil, get_hotwords, StringUtil
 
 
 def process_audio_separation(audio_path: Path, output_dir_path: Path):
@@ -75,14 +75,16 @@ def process_audio_separation(audio_path: Path, output_dir_path: Path):
         # 处理每个语句，直接保存到文件
         speech_segments = []
         for sentence in sentence_info:
+            punc_text = StringUtil.remove_repeated_chinese_chars(sentence['text'])
+
             # 创建SpeechSegment对象并直接保存
             segment = SpeechSegment(
                 start_ms=sentence['start'],
                 end_ms=sentence['end'],
                 audio=np.array([]),  # 空音频数组，因为这里只用于文本保存
                 speaker=sentence['spk'],
-                asr_text=sentence['text'],
-                punc_text=sentence['text'],  # 已处理过标点
+                asr_text=punc_text,
+                punc_text=punc_text,  # 已处理过标点
             )
             speech_segments.append(segment)
 
