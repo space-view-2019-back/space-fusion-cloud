@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class ExtractImportantInsightsDTO {
+public class ExtractImportantInsightsDTO extends ExtractTimeFormatDTO{
     /**
      * 时间，格式为 `HH:MM:SS`
      */
@@ -34,4 +34,11 @@ public class ExtractImportantInsightsDTO {
     @JsonProperty(value = "PROBLEM_REPLY")
     private String problemReply;
 
+    public void setTime(String time) {
+        if(getTIdx() < 0){
+            this.time  =  initTimeIex(time);
+        }else {
+            this.time = time;
+        }
+    }
 }

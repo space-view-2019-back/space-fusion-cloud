@@ -5,13 +5,11 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.List;
-
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class ExtractChapterOverviewDTO {
+public class ExtractChapterOverviewDTO extends ExtractTimeFormatDTO {
     /**
      * 章节的起始时间，格式为 `HH:MM:SS`
      */
@@ -29,5 +27,13 @@ public class ExtractChapterOverviewDTO {
      */
     @JsonProperty(value = "CONTENT")
     private String content;
+
+    public void setTime(String time) {
+        if(getTIdx() < 0){
+            this.time  =  initTimeIex(time);
+        }else {
+            this.time = time;
+        }
+    }
 
 }

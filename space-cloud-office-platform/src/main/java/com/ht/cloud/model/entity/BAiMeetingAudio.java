@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
+import com.ht.cloud.model.dto.meeting.stream.AudioStreamNotifyDTO;
 import com.ht.cloud.model.vo.meeting.MeetingExportToExcelVo;
 import com.ht.cloud.utils.MeetingExtractUtil;
 import lombok.AllArgsConstructor;
@@ -117,6 +118,7 @@ public class BAiMeetingAudio implements Serializable {
         this.createAt = LocalDateTime.now();
         this.createBy = createBy;
     }
+
 
 
 }

@@ -1,18 +1,19 @@
 package com.ht.cloud.model.dto.meeting;
 
+import com.ht.cloud.model.dto.meeting.stream.AudioStreamNotifyDTO;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.sf.core.utils.FileUtil;
+import jakarta.websocket.Session;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import javax.sound.sampled.AudioFileFormat;
 import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
 import java.io.*;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 
 @Slf4j
@@ -48,6 +49,16 @@ public class AIMeetingAudioDTO {
      */
     private BAiMeetingAudio aiMeetingAudio;
 
+    /**
+     * 实时语音转文字的缓存（这里为后面的兼容做了准备）
+     */
+    private List<AudioStreamNotifyDTO> streamNotifyVOS  = new ArrayList<>();
+
+    /**
+     * 当前的session会话
+     */
+    private Session session;
+
     private int dataSize = 0;
 
     private void writeWavHeaderPlaceholder() throws IOException {
@@ -58,7 +69,6 @@ public class AIMeetingAudioDTO {
         out.write(audioBytes);
         dataSize += audioBytes.length;
         aiMeetingAudio.setEndAt(LocalDateTime.now());
-        log.info("{} 写入数据", file.getName());
     }
 
     public void close() throws IOException {
@@ -92,11 +102,11 @@ public class AIMeetingAudioDTO {
     }
 
 
-    public static AIMeetingAudioDTO  make(String filePath, Long createBy) {
-       return  new AIMeetingAudioDTO(new File(filePath),new BAiMeetingAudio(FileUtil.getName(filePath),filePath,createBy));
+    public static AIMeetingAudioDTO  make(String filePath, Long createBy, Session session) {
+       return  new AIMeetingAudioDTO(new File(filePath),new BAiMeetingAudio(FileUtil.getName(filePath),filePath,createBy),session);
     }
 
-    public AIMeetingAudioDTO(File file,BAiMeetingAudio aiMeetingAudio) {
+    public AIMeetingAudioDTO(File file,BAiMeetingAudio aiMeetingAudio,Session session) {
         this.file = file;
         try {
             this.out = new FileOutputStream(file);
@@ -104,7 +114,17 @@ public class AIMeetingAudioDTO {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+        this.session = session;
         this.aiMeetingAudio = aiMeetingAudio;
 
+    }
+
+    public void addNotify(AudioStreamNotifyDTO streamNotifyDTO) {
+//        this.streamNotifyVOS.add(streamNotifyDTO.trnasVo());
+        try {
+            session.getBasicRemote().sendText(streamNotifyDTO.toJson());
+        } catch (IOException e) {
+            log.error("{} 推送失败",streamNotifyDTO.getText());
+        }
     }
 }

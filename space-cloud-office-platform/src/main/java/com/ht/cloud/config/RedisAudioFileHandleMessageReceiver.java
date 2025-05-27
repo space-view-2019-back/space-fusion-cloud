@@ -20,7 +20,7 @@ import java.util.List;
 
 @Slf4j
 @Component
-public class RedisQualityMessageReceiver {
+public class RedisAudioFileHandleMessageReceiver {
 
     @Autowired
     private IRedisService redisService;

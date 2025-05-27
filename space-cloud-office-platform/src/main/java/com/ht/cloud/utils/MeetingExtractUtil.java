@@ -9,6 +9,7 @@ import com.ht.cloud.model.vo.meeting.MeetingAudioVo;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.models.*;
+import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +42,10 @@ public class MeetingExtractUtil {
     public static final String EXT_CONSTANT_IMPORTANT_INSIGHTS = "IMPORTANT_INSIGHTS";
 
     public static void extract(BAiMeetingAudio meetingAudio) {
+        if(!FileUtil.exist(meetingAudio.getHandleAiFilePath())){
+            log.error("文件不存在");
+            return;
+        }
         String fileId =  meetingAudio.getQwFileId();
         if(StrUtil.isBlank(fileId)){
             fileId = callLAiUpload(meetingAudio.getHandleAiFilePath());
@@ -178,7 +183,7 @@ public class MeetingExtractUtil {
                 .addUserMessage(userMessage)
                 .model("qwen-long")
                 .build();
-        log.info("开始调用");
+        log.info("开始提取{}",fileId);
         try {
             ChatCompletion chatCompletion = client.chat().completions().create(chatParams);
             return  chatCompletion.choices().getFirst().message().content().orElse(StrUtil.EMPTY);
