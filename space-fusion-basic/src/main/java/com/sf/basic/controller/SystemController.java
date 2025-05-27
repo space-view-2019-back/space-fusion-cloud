@@ -1,7 +1,6 @@
 package com.sf.basic.controller;
 
 
-import com.sf.basic.model.bo.file.RemoteFileCfg;
 import com.sf.basic.model.dto.sys.SystemLogsDTO;
 import com.sf.basic.model.vo.system.SystemVo;
 import com.sf.basic.service.IBSystemService;
@@ -9,6 +8,7 @@ import com.sf.basic.service.IDSysDictService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.file.RemoteFileCfg;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.JacksonUtil;
