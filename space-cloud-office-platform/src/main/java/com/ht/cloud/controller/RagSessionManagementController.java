@@ -254,6 +254,15 @@ public class RagSessionManagementController {
                             chatSessionDTOList.add(chatSessionDTO);
                         }
                         return CommonResponse.success(chatSessionDTOList);
+                    } else {
+                        List<ChatSessionDTO> chatSessionDTOList = new ArrayList<>();
+                        for (SessionManagementResponse.SessionData sessionData : dataList) {
+                            ChatSessionDTO chatSessionDTO = new ChatSessionDTO();
+                            BeanUtil.copyProperties(sessionData, chatSessionDTO);
+                            chatSessionDTO.setMessagesList(new ArrayList<>());
+                            chatSessionDTOList.add(chatSessionDTO);
+                        }
+                        return CommonResponse.success(chatSessionDTOList);
                     }
                 }
                 return CommonResponse.success(new ArrayList<>());
