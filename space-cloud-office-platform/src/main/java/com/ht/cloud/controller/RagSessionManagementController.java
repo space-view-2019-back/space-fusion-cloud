@@ -441,16 +441,20 @@ public class RagSessionManagementController {
                     }
                 }
             }
-            
-            // 保存完整的AI回复到文件
-            if (fullAiResponse.length() > 0 && sessionId != null) {
-                saveMessageToFile(chatId, sessionId, "大模型：" + fullAiResponse.toString() + "\n---------------------");
-            }
 
-            // 用于累积完整的AI JSON响应
-            StringBuilder fullAiJsonResponse = new StringBuilder(JacksonUtil.toJsonString(fullAiResponseMap));
-            if (fullAiJsonResponse.length() > 0) {
-                saveMessageJson(chatId, sessionId, askQuestionId, request.getQuestion(), fullAiJsonResponse.toString(), SpaceFusionStpUtil.getLoginId());
+            try {
+                // 保存完整的AI回复到文件
+                if (fullAiResponse.length() > 0 && sessionId != null) {
+                    saveMessageToFile(chatId, sessionId, "大模型：" + fullAiResponse.toString() + "\n---------------------");
+                }
+
+                // 用于累积完整的AI JSON响应
+                StringBuilder fullAiJsonResponse = new StringBuilder(JacksonUtil.toJsonString(fullAiResponseMap));
+                if (fullAiJsonResponse.length() > 0) {
+                    saveMessageJson(chatId, sessionId, askQuestionId, request.getQuestion(), fullAiJsonResponse.toString(), SpaceFusionStpUtil.getLoginId());
+                }
+            } catch (Exception e) {
+                log.error("保存AI回复失败", e);
             }
 
             reader.close();
