@@ -8,10 +8,7 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.RandomUtil;
-import com.aliyun.dingtalkcalendar_1_0.models.CreateEventRequest;
-import com.aliyun.dingtalkcalendar_1_0.models.CreateEventResponse;
-import com.aliyun.dingtalkcalendar_1_0.models.PatchEventRequest;
-import com.aliyun.dingtalkcalendar_1_0.models.PatchEventResponse;
+import com.aliyun.dingtalkcalendar_1_0.models.*;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserHeaders;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserResponseBody;
 import com.aliyun.dingtalkim_1_0.models.*;
@@ -237,12 +234,17 @@ public class DingDingUtil {
                     .setId(hostDingUnionId)
                     .setIsOptional(false);
 
+            Map<String, String> extraMap = new HashMap<>();
+            extraMap.put("noChatNotification", "false");
+            extraMap.put("noPushNotification", "false");
+
             // 创建会议
             com.aliyun.dingtalkcalendar_1_0.models.CreateEventRequest createEventRequest = new com.aliyun.dingtalkcalendar_1_0.models.CreateEventRequest()
                     .setSummary(theme)
                     .setDescription(description)
                     .setStart(start)
                     .setEnd(end)
+                    .setExtra(extraMap)
                     .setIsAllDay(false)
                     .setAttendees(Collections.singletonList(attendees))
                     .setUiConfigs(calendarsUiConfigs)
@@ -282,7 +284,6 @@ public class DingDingUtil {
             // 获取access_token
             String accessToken = getAccessToken();
             com.aliyun.dingtalkcalendar_1_0.Client client = createCalendarsClient();
-
             com.aliyun.dingtalkcalendar_1_0.models.PatchEventHeaders createEventHeaders = new com.aliyun.dingtalkcalendar_1_0.models.PatchEventHeaders();
             createEventHeaders.xAcsDingtalkAccessToken = accessToken;
 
@@ -297,7 +298,6 @@ public class DingDingUtil {
             PatchEventRequest.PatchEventRequestStart start = new PatchEventRequest.PatchEventRequestStart()
                     .setDateTime(LocalDateTimeUtil.format(startTime, DatePattern.UTC_SIMPLE_PATTERN) + "+08:00")
                     .setTimeZone("Asia/Shanghai");
-
             // 添加参与人
             PatchEventRequest.PatchEventRequestAttendees attendees = new PatchEventRequest.PatchEventRequestAttendees()
                     .setId(hostDingUnionId)
@@ -335,6 +335,62 @@ public class DingDingUtil {
     }
 
     /**
+     *添加日程参与者
+     * @param eventId           事件ID
+     * @param hostDingUnionId   主持人
+     * @param addUnionIdList    添加人列表
+     * @return
+     */
+    public String addCalendarsUser(String eventId, String hostDingUnionId, List<String> addUnionIdList) {
+        try {
+            // 获取access_token
+            String accessToken = getAccessToken();
+            com.aliyun.dingtalkcalendar_1_0.Client client = createCalendarsClient();
+            com.aliyun.dingtalkcalendar_1_0.models.AddAttendeeHeaders addAttendeeHeaders = new com.aliyun.dingtalkcalendar_1_0.models.AddAttendeeHeaders();
+            addAttendeeHeaders.xAcsDingtalkAccessToken = accessToken;
+
+            List<AddAttendeeRequest.AddAttendeeRequestAttendeesToAdd> attendeesToAdd = addUnionIdList.stream().map(item->new AddAttendeeRequest.AddAttendeeRequestAttendeesToAdd()
+                    .setId(item)
+                    .setIsOptional(false)).toList();
+            com.aliyun.dingtalkcalendar_1_0.models.AddAttendeeRequest addAttendeeRequest = new com.aliyun.dingtalkcalendar_1_0.models.AddAttendeeRequest()
+                    .setAttendeesToAdd(attendeesToAdd)
+                    ;
+            client.addAttendeeWithOptions(hostDingUnionId, "primary", eventId, addAttendeeRequest, addAttendeeHeaders, new com.aliyun.teautil.models.RuntimeOptions());
+        } catch (Exception e) {
+            e.printStackTrace();
+            log.error("添加日程参与者失败 {}", eventId);
+
+        }
+        return null;
+    }
+
+    /**
+     *删除日程参与者
+     * @param eventId           事件ID
+     * @param hostDingUnionId   主持人
+     * @param removeUnionIdList    移除人列表
+     * @return
+     */
+    public String removeCalendarsUser(String eventId, String hostDingUnionId, List<String> removeUnionIdList) {
+        try {
+            // 获取access_token
+            String accessToken = getAccessToken();
+            com.aliyun.dingtalkcalendar_1_0.Client client = createCalendarsClient();
+            com.aliyun.dingtalkcalendar_1_0.models.RemoveAttendeeHeaders addAttendeeHeaders = new com.aliyun.dingtalkcalendar_1_0.models.RemoveAttendeeHeaders();
+            addAttendeeHeaders.xAcsDingtalkAccessToken = accessToken;
+            List<RemoveAttendeeRequest.RemoveAttendeeRequestAttendeesToRemove> attendeesToRemove = removeUnionIdList.stream().map(item->new RemoveAttendeeRequest.RemoveAttendeeRequestAttendeesToRemove()
+                    .setId(item)).toList();
+            com.aliyun.dingtalkcalendar_1_0.models.RemoveAttendeeRequest addAttendeeRequest = new com.aliyun.dingtalkcalendar_1_0.models.RemoveAttendeeRequest()
+                    .setAttendeesToRemove(attendeesToRemove) ;
+            client.removeAttendeeWithOptions(hostDingUnionId, "primary", eventId, addAttendeeRequest, addAttendeeHeaders, new com.aliyun.teautil.models.RuntimeOptions());
+        } catch (Exception e) {
+            e.printStackTrace();
+            log.error("删除日程参与者失败 {}", eventId);
+        }
+        return null;
+    }
+
+    /**
      * 取消指定钉钉用户的日程事件
      *
      * @param hostDingUnionId 主办者的钉钉unionId，用于标识日程所有者
@@ -357,10 +413,10 @@ public class DingDingUtil {
     }
 
 
-    public static void main2(String[] args_) throws Exception {
+    public static void main(String[] args_) throws Exception {
         DingDingUtil dingDingUtil = new DingDingUtil();
         // dingDingUtil.callbackUrl();
-        dingDingUtil.cancelCalendarsEvents("gKiPRQbBMsl6oJIvjefw7tAiEiE","YVBRdncrZWNyelkrNjdoTUxYa2ZUQT09");
+        dingDingUtil.removeCalendarsUser("bnIvT3BMQjI2cHZHeTdYSjVaUTB0dz09","AwFDTSE3iPk4yPff1CXGckAiEiE",Arrays.asList("hZVdcwCktRtcFw6aTbgkYQiEiE"));
     }
 
     public static com.aliyun.dingtalktodo_1_0.Client createClient() throws Exception {
@@ -430,7 +486,7 @@ public class DingDingUtil {
 
 
 
-    public static void main(String[] args_) throws Exception {
+    public static void main4(String[] args_) throws Exception {
         DingDingUtil dingDingUtil = new DingDingUtil();
         com.aliyun.dingtalktodo_1_0.Client client = dingDingUtil.createClient();
 

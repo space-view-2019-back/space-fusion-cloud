@@ -3,7 +3,6 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.constant.OaRedisGlobalConstant;
-import com.ht.cloud.model.dto.meeting.AIMeetingAudioDTO;
 import com.ht.cloud.model.dto.meeting.extract.QueryAiMeetingDTO;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.ht.cloud.dao.mapper.BAiMeetingAudioMapper;
@@ -13,15 +12,9 @@ import com.ht.cloud.utils.MeetingExtractUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.service.IRedisService;
-import com.sf.core.utils.FileUtil;
-import com.sf.core.utils.StrUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
-import java.io.File;
 import java.time.LocalDateTime;
 
 /**
@@ -50,7 +43,7 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
         String redisVal = aiMeetingAudio.getFilePath();
         ServiceUtil.instance.getMeetingAudioFileMap().put(redisVal,aiMeetingAudio.getId());
         //通过redis 推送 到 python AI 进行文件音频流的处理,进行异步处理，
-        redisService.convertAndSend(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_HANDLE,redisVal);
+        redisService.convertAndSend(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_FILE_HANDLE,redisVal);
     }
 
     public void reExtract(Long audioId) {

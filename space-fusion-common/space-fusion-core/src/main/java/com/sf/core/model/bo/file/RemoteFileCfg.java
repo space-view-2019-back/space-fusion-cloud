@@ -1,4 +1,4 @@
-package com.sf.basic.model.bo.file;
+package com.sf.core.model.bo.file;
 
 import lombok.Data;
 

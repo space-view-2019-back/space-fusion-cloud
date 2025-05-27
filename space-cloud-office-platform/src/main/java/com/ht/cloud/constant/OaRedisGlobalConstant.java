@@ -18,8 +18,18 @@ public class OaRedisGlobalConstant {
     /*
      * ===================== oa-official-manage模块 Redis订阅渠道s========================================
      */
-    public static final String TOPIC_OFFICE_AUDIO_HANDLE = "OFFICE_AUDIO_HANDLE";
+    public static final String TOPIC_OFFICE_AUDIO_FILE_HANDLE = "TOPIC_OFFICE_AUDIO_FILE_HANDLE";
 
     public static final String TOPIC_OFFICE_AUDIO_HANDLE_RESULT = "TOPIC_OFFICE_AUDIO_HANDLE_RESULT";
+
+    /**
+     * 音频流文字接受处理
+     */
+    public static final String TOPIC_OFFICE_AUDIO_STREAM_NOTIFY = "TOPIC_OFFICE_AUDIO_STREAM_NOTIFY";
+
+    /**
+     *音频流处理推送
+     */
+    public static final String TOPIC_OFFICE_AUDIO_STREAM_HANDLE = "TOPIC_OFFICE_AUDIO_STREAM_HANDLE";
 
 }

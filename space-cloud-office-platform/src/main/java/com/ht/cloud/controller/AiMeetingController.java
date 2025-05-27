@@ -3,22 +3,27 @@ package com.ht.cloud.controller;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.constant.OaCustomDictGlobalConstant;
 import com.ht.cloud.constant.OaRedisGlobalConstant;
 import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
 import com.ht.cloud.model.dto.meeting.extract.QueryAiMeetingDTO;
+import com.ht.cloud.model.dto.meeting.stream.AudioStreamHandleDTO;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.ht.cloud.model.vo.meeting.MeetingAudioVo;
 import com.ht.cloud.service.IBAiMeetingAudioService;
+import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.utils.MeetingExtractUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.file.RemoteFileCfg;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
@@ -28,11 +33,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * AI会议处理
@@ -75,7 +77,8 @@ public class AiMeetingController {
         if(!accessSuffix.contains(prefix)){
             return  CommonResponse.error("不支持的文件拓展:"+prefix);
         }
-        File tempFile = new File(ServiceUtil.instance.getTempPath() + IdUtil.getSnowflake().nextIdStr() + "_" + file.getOriginalFilename());
+        String storagePath = SpringUtil.getBean(IDCustomDictService.class).getObject(OaCustomDictGlobalConstant.LOCK_MEETING_DING_ROBOT_CONFIG, RemoteFileCfg.class).getStoragePath();
+        File tempFile = new File(storagePath + IdUtil.getSnowflake().nextIdStr() + "_" + file.getOriginalFilename());
         /* 文件写入  */
         if (ObjectUtil.isNotNull(file)) {
             try {
@@ -105,8 +108,10 @@ public class AiMeetingController {
         }else {
             queryDto.setUserId(null);
         }
+        String hostPath = SpringUtil.getBean(IDCustomDictService.class).getObject(OaCustomDictGlobalConstant.REMOTE_AUDIO_FILE_CFG, RemoteFileCfg.class).getHostPath();
         Page<BAiMeetingAudio> dataPage = aiMeetingAudioService.listPage(queryDto);
         dataPage.getRecords().forEach(data -> {
+            data.setFilePath(hostPath + data.getFileName());
             data.setExtractResultObj(JacksonUtil.parseObject(data.getExtractResult(), MeetingContentExtractDTO.class));
         });
         return CommonResponse.success(dataPage);
@@ -157,13 +162,7 @@ public class AiMeetingController {
     @SatPermission(apiDesc = "test", satellite = false,type = ApiTypeEnum.OPEN_API)
     @PostMapping("/test")
     public CommonResponse<?> test() {
-        BAiMeetingAudio  aiMeetingAudio =   aiMeetingAudioService.lambdaQuery().last(SfCoreSystemGlobalConstant.LAST_ONE).one();
-        aiMeetingAudio.setFilePath("E:\\1\\新闻联播测试.mp4");
-        aiMeetingAudio.setHandleAt(LocalDateTime.now());
-        String redisVal = aiMeetingAudio.getFilePath();
-        ServiceUtil.instance.getMeetingAudioFileMap().put(redisVal,aiMeetingAudio.getId());
-        //通过redis 推送 到 python AI 进行文件音频流的处理,进行异步处理，
-        redisService.convertAndSend(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_HANDLE,redisVal);
+        redisService.convertAndSend(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_STREAM_HANDLE, AudioStreamHandleDTO.makeEnd("1555462090354814978"));
         return CommonResponse.success();
     }
 

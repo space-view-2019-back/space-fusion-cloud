@@ -2,12 +2,12 @@ package com.sf.basic.controller;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.sf.basic.model.bo.file.RemoteFileCfg;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.basic.constant.EnumGlobalConstant;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.file.RemoteFileCfg;
 import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;

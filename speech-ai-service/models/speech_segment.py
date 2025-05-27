@@ -205,6 +205,6 @@ class SpeechSegment:
                 start_time = AudioUtil.ms_to_compact_timecode(segment.start_ms)
 
                 # AI优化格式：[时间]Speaker：说话内容（这里使用“Speaker”替代“说话人”，可节约一个Token）
-                f.write(f"[{start_time}]Speaker{speaker_id}：{segment.punc_text}\n")
+                f.write(f"[{start_time}]S{speaker_id}：{segment.punc_text}\n")
 
         print(f"已生成AI优化转写文件：{ai_transcript_file}")

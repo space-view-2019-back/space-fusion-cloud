@@ -71,8 +71,8 @@ class AudioUtil:
         hours = milliseconds // 3600000
         minutes = (milliseconds % 3600000) // 60000
         seconds = (milliseconds % 60000) // 1000
-        ms = milliseconds % 1000
-        return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{ms:03d}"
+        # ms = milliseconds % 1000
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
     @staticmethod
     def ms_to_compact_timecode(milliseconds):

@@ -82,6 +82,10 @@ class RealtimeStreamingProcessor:
         self.stream_mode = None
         self.external_stream_active = False
 
+        # 添加音频缓冲区 - 用于累积小块音频数据
+        self.audio_buffer = np.array([], dtype=np.float32)
+        self.expected_chunk_samples = AudioUtil.ms_to_samples(RECORD_CHUNK_SIZE_MS, RATE)
+
         # 创建VAD音频缓存
         self.vad_audio_cache = VadAudioCache(
             max_chunks=VAD_CACHE_MAX_CHUNKS,
@@ -142,7 +146,7 @@ class RealtimeStreamingProcessor:
         self.external_stream_active = True
         
         print("外部音频流处理模式已启动，等待音频数据...")
-        print("请调用 feed_audio_data() 方法推送音频数据")
+        # print("请调用 feed_audio_data() 方法推送音频数据")
 
     def feed_audio_data(self, audio_data: Union[np.ndarray, bytes], sample_rate: int = None):
         """
@@ -163,32 +167,30 @@ class RealtimeStreamingProcessor:
             return False
             
         try:
-            # 处理不同类型的音频数据
+            # 将原始音频字节数据转换为归一化的 float32 类型音频数据
             if isinstance(audio_data, bytes):
-                # 字节数据转换为numpy数组（假设16位整数）
                 audio_chunk = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32) / 32768.0
-            elif isinstance(audio_data, np.ndarray):
-                audio_chunk = audio_data.astype(np.float32)
-                # 如果是整数类型，进行归一化
-                if audio_chunk.dtype == np.int16:
-                    audio_chunk = audio_chunk / 32768.0
-                elif audio_chunk.dtype == np.int32:
-                    audio_chunk = audio_chunk / 2147483648.0
             else:
-                print(f"错误: 不支持的音频数据类型: {type(audio_data)}")
-                return False
-            
-            # 重采样（如果需要）
-            if sample_rate and sample_rate != RATE:
-                # 这里可以添加重采样逻辑，目前简单处理
-                print(f"警告: 提供的采样率 {sample_rate} 与配置的采样率 {RATE} 不匹配")
-            
-            # 确保是单声道
-            if len(audio_chunk.shape) > 1:
-                audio_chunk = audio_chunk.mean(axis=1)  # 多声道转单声道
+                audio_chunk = audio_data.astype(np.float32)
                 
-            # 推送到处理队列
-            self.audio_chunks_queue.put(audio_chunk)
+            # 如果需要重采样（暂时不实现，假设输入已经是16kHz）
+            if sample_rate and sample_rate != RATE:
+                print(f"警告: 输入采样率({sample_rate})与期望采样率({RATE})不匹配，可能导致处理异常")
+            
+            # 将新的音频数据添加到缓冲区
+            self.audio_buffer = np.concatenate([self.audio_buffer, audio_chunk])
+            
+            # 检查缓冲区是否有足够的数据形成完整的处理块
+            while len(self.audio_buffer) >= self.expected_chunk_samples:
+                # 提取一个完整的块
+                chunk_to_process = self.audio_buffer[:self.expected_chunk_samples]
+                
+                # 推送到处理队列
+                self.audio_chunks_queue.put(chunk_to_process)
+                
+                # 从缓冲区移除已处理的数据
+                self.audio_buffer = self.audio_buffer[self.expected_chunk_samples:]
+                # print(f"[Audio Feed] 累积音频块推送到处理队列 (样本数: {len(chunk_to_process)}, 时长: {len(chunk_to_process)/RATE*1000:.1f}ms)", flush=True)
             return True
             
         except Exception as e:
@@ -207,10 +209,22 @@ class RealtimeStreamingProcessor:
             return {"text": ""}
             
         print("结束外部音频流，等待处理完成...")
+
+        # 如果缓冲区还有剩余数据，也推送到处理队列
+        if len(self.audio_buffer) > 0:
+            print(
+                f"[Audio Feed] 推送缓冲区剩余音频数据 (样本数: {len(self.audio_buffer)}, 时长: {len(self.audio_buffer) / RATE * 1000:.1f}ms)")
+            self.audio_chunks_queue.put(self.audio_buffer)
+            self.audio_buffer = np.array([], dtype=np.float32)
         
         # 发送结束信号
         self.audio_chunks_queue.put(None)
         self.external_stream_active = False
+
+        # 清空VAD音频缓存
+        self.vad_audio_cache.clear()
+        # 清空音频缓冲区
+        self.audio_buffer = np.array([], dtype=np.float32)
         
         # 等待处理线程结束
         if self.vad_thread and self.vad_thread.is_alive():
@@ -225,216 +239,11 @@ class RealtimeStreamingProcessor:
         print(f"外部音频流处理完成，最终结果: {final_text}")
         return {"text": final_text}
 
-    def start_processing(self, audio_file: Path = None):
-        """
-        启动音频处理流程（兼容原有接口）
-        
-        参数:
-            audio_file (Path, 可选): 音频文件路径，用于模拟音频流。如果为None，则从麦克风录音
-            
-        返回:
-            dict: 处理结果
-        """
-        print("启动流式音频处理流程...")
-
-        # 始终重置历史记录
-        self.reset_text()
-
-        # 重置 stop_event 和缓冲区以便复用
-        self.stop_event.clear()
-        self.audio_chunks_queue = queue.Queue()
-        self.asr_segments_queue = queue.Queue()
-
-        # 清空VAD音频缓存
-        self.vad_audio_cache.clear()
-
-        # 根据是否提供音频文件，决定启动录音线程还是模拟线程
-        if audio_file is None:
-            print("从麦克风录音模式...")
-            # 创建并启动录音线程
-            self.recording_thread = threading.Thread(
-                target=self._record_audio_thread,
-                daemon=True
-            )
-        else:
-            print(f"从文件模拟音频流模式: {audio_file}")
-            # 创建并启动模拟音频流线程
-            self.recording_thread = threading.Thread(
-                target=self._simulate_audio_stream,
-                args=(audio_file,),
-                daemon=True
-            )
-
-        # 创建并启动VAD处理线程
-        self.vad_thread = threading.Thread(
-            target=self._vad_processing_thread,
-            daemon=True
-        )
-
-        # 创建并启动ASR处理线程
-        self.asr_thread = threading.Thread(
-            target=self._asr_processing_thread,
-            daemon=True
-        )
-
-        # 启动所有线程
-        self.recording_thread.start()
-        self.vad_thread.start()
-        self.asr_thread.start()
-
-        print("所有处理线程已启动")
-        print("=" * 50)
-        print("实时转写已开始，按Ctrl+C终止...")
-        print("-" * 50)
-
-        try:
-            # 主线程等待用户中断
-            while not self.stop_event.is_set():
-                time.sleep(0.1)
-
-        except KeyboardInterrupt:
-            print("\n检测到用户中断，正在停止...")
-            self.stop()
-
-        # 等待所有线程结束
-        if self.recording_thread.is_alive():
-            self.recording_thread.join(timeout=2)
-        if self.vad_thread.is_alive():
-            self.vad_thread.join(timeout=2)
-        if self.asr_thread.is_alive():
-            self.asr_thread.join(timeout=2)
-
-        # 显示最终结果
-        with self.result_lock:
-            final_text = " ".join(self.accumulated_text_segments).strip()
-
-        print("\n" + "=" * 50)
-        print("实时转写结束")
-        print("=" * 50)
-        if final_text:
-            print(f"\n最终转写结果:\n{final_text}")
-        else:
-            print("\n未检测到有效语音内容")
-
-        # 返回处理结果
-        return {
-            "text": final_text
-        }
 
     def stop(self):
         """停止所有处理线程"""
         self.stop_event.set()
 
-    def _record_audio_thread(self):
-        """录音线程，从麦克风捕获音频并放入队列"""
-        print("录音线程启动")
-        p = pyaudio.PyAudio()
-        stream = None  # 初始化为 None
-
-        try:
-            stream = p.open(
-                format=pyaudio.paInt16,  # 采样位数
-                channels=1,  # 单声道
-                rate=RATE,
-                input=True,
-                frames_per_buffer=RECORD_CHUNK
-            )
-
-            print("开始录音...")
-
-            while not self.stop_event.is_set():
-                # 读取音频块
-                audio_data = stream.read(RECORD_CHUNK, exception_on_overflow=False)
-
-                # 将原始音频字节数据转换为归一化的 float32 类型音频数据
-                audio_chunk = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32) / 32768.0
-
-                # 放入队列
-                self.audio_chunks_queue.put(audio_chunk)
-
-        except Exception as e:
-            print(f"\n录音线程异常: {e}")
-        finally:
-            if stream:  # 检查流是否成功打开
-                stream.stop_stream()
-                stream.close()
-            p.terminate()
-
-            # 放入结束标记
-            self.audio_chunks_queue.put(None)  # 哨兵值
-
-            print("\n录音线程结束")
-
-    def _simulate_audio_stream(self, audio_file: Path):
-        """
-        模拟音频流线程，从文件中读取音频数据并放入队列
-        
-        参数:
-            audio_file (Path): 音频文件路径
-        """
-        print("模拟音频流线程启动")
-
-        try:
-            # 获取音频数据，应用音频增强处理
-            audio_bytes = AudioUtil.convert_to_wav(str(audio_file), apply_filters=True)
-
-            # 使用io.BytesIO避免创建中间临时文件
-            with io.BytesIO(audio_bytes) as audio_buffer:
-                # 直接从内存缓冲区读取音频数据
-                speech, sample_rate = sf.read(audio_buffer)
-
-            # 计算每个音频块的样本数
-            chunk_samples = RECORD_CHUNK
-            total_samples = len(speech)
-            num_chunks = total_samples // chunk_samples
-
-            print(f"开始模拟音频流... 总样本数: {total_samples}, 块大小: {chunk_samples}, 块数: {num_chunks}")
-            print(f"已应用音频增强处理：降噪(afftdn)、动态归一化(dynaudnorm)、去静音(silenceremove)")
-
-            # 模拟实时流式处理，按块读取音频数据
-            for i in range(num_chunks):
-                if self.stop_event.is_set():
-                    break
-
-                # 切分当前音频块
-                start_idx = i * chunk_samples
-                end_idx = start_idx + chunk_samples
-                audio_chunk = speech[start_idx:end_idx]
-
-                # 放入队列
-                self.audio_chunks_queue.put(audio_chunk)
-
-                # 模拟实时处理的速度，等待一小段时间
-                # 通常音频块的处理速度应该与其实际播放时长相匹配
-                # chunk_samples / sample_rate 是音频块的实际时长（秒）
-                chunk_duration = chunk_samples / sample_rate
-                # 这里可以调整等待时间来控制模拟速度，比如可以加快（乘以0.5）或者减慢（乘以1.5）
-                # time.sleep(chunk_duration * 0.1)  # 加速处理，仅等待实际时长的10%
-                time.sleep(chunk_duration * 0.0)  # 加速处理，仅等待实际时长的10%
-
-                # 定期打印进度
-                if i % 50 == 0:
-                    progress = (i / num_chunks) * 100
-                    print(f"\r模拟进度: {progress:.1f}% (块 {i}/{num_chunks})", end="", flush=True)
-
-            # 处理可能的剩余样本
-            if total_samples % chunk_samples > 0 and not self.stop_event.is_set():
-                start_idx = num_chunks * chunk_samples
-                audio_chunk = speech[start_idx:]
-
-                # 放入队列
-                self.audio_chunks_queue.put(audio_chunk)
-
-            print("\n模拟音频流完成")
-
-        except Exception as e:
-            print(f"\n模拟音频流线程异常: {e}")
-            import traceback
-            traceback.print_exc()
-        finally:
-            # 放入结束标记
-            self.audio_chunks_queue.put(None)  # 哨兵值
-            print("\n模拟音频流线程结束")
 
     def _vad_processing_thread(self):
         """VAD处理线程，检测语音段并放入队列"""
@@ -601,7 +410,6 @@ class RealtimeStreamingProcessor:
                 # 从队列获取语音段
                 try:
                     segment = self.asr_segments_queue.get(timeout=0.5)
-
                     # 结束标记
                     if segment is None:
                         break
@@ -614,7 +422,6 @@ class RealtimeStreamingProcessor:
                             hotword=get_hotwords(),
                             cache={},
                         )
-
                         # 处理识别结果
                         if res and len(res) > 0:
                             segment_text = res[0].get('text', '')
@@ -632,7 +439,7 @@ class RealtimeStreamingProcessor:
                                 # 调用回调函数（如果提供）
                                 if hasattr(self, 'result_callback') and self.result_callback:
                                     try:
-                                        self.result_callback(segment.punc_text)
+                                        self.result_callback(segment)
                                     except Exception as callback_error:
                                         print(f"回调函数执行错误: {callback_error}")
 
