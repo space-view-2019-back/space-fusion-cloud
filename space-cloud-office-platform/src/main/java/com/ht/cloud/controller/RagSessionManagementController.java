@@ -7,6 +7,7 @@ import com.ht.cloud.forest.ragflow.client.SessionManagementClient;
 import com.ht.cloud.forest.ragflow.model.SessionManagementRequest;
 import com.ht.cloud.forest.ragflow.model.SessionManagementResponse;
 import com.ht.cloud.model.dto.rag.ChatSessionDTO;
+import com.ht.cloud.model.dto.rag.CreateSessionAnswerDTO;
 import com.ht.cloud.model.entity.BRagUserChatAssistantSessionHistory;
 import com.ht.cloud.model.entity.RRagUserChatAssistant;
 import com.ht.cloud.model.entity.RRagUserChatAssistantSession;
@@ -113,7 +114,18 @@ public class RagSessionManagementController {
                 ragUserChatAssistantSession.setCreateUserId(getCurrentUserId());
                 ragUserChatAssistantSession.setCreateTime(LocalDateTime.now());
                 ragUserChatAssistantSessionService.save(ragUserChatAssistantSession);
-                return CommonResponse.success();
+                try {
+                    List<SessionManagementResponse.MessageData> messages = data.getMessages();
+                    if (CollectionUtil.isNotEmpty(messages)) {
+                        SessionManagementResponse.MessageData messageData = messages.get(0);
+                        CreateSessionAnswerDTO createSessionAnswerDTO = new CreateSessionAnswerDTO();
+                        createSessionAnswerDTO.setAnswer(messageData.getContent());
+                        saveMessageJsonSync(chatId, data.getId(), null, null, JacksonUtil.toJsonString(createSessionAnswerDTO), SpaceFusionStpUtil.getLoginId());
+                    }
+                } catch (Exception e) {
+                    log.error("保存聊天记录失败", e);
+                }
+                return CommonResponse.success(data);
             } else {
                 return CommonResponse.error(response.getMessage());
             }
@@ -250,7 +262,7 @@ public class RagSessionManagementController {
                             ChatSessionDTO chatSessionDTO = new ChatSessionDTO();
                             BeanUtil.copyProperties(sessionData, chatSessionDTO);
                             List<BRagUserChatAssistantSessionHistory> ragUserChatAssistantSessionHistoryList = sessionOutIdGroupMap.get(sessionData.getId());
-                            chatSessionDTO.setMessagesList(ragUserChatAssistantSessionHistoryList);
+                            chatSessionDTO.setMessagesList(CollectionUtil.isNotEmpty(ragUserChatAssistantSessionHistoryList) ? ragUserChatAssistantSessionHistoryList : new ArrayList<>());
                             chatSessionDTOList.add(chatSessionDTO);
                         }
                         return CommonResponse.success(chatSessionDTOList);
@@ -460,7 +472,7 @@ public class RagSessionManagementController {
                 // 用于累积完整的AI JSON响应
                 StringBuilder fullAiJsonResponse = new StringBuilder(JacksonUtil.toJsonString(fullAiResponseMap));
                 if (fullAiJsonResponse.length() > 0) {
-                    saveMessageJson(chatId, sessionId, askQuestionId, request.getQuestion(), fullAiJsonResponse.toString(), SpaceFusionStpUtil.getLoginId());
+                    saveMessageJsonAsync(chatId, sessionId, askQuestionId, request.getQuestion(), fullAiJsonResponse.toString(), SpaceFusionStpUtil.getLoginId());
                 }
             } catch (Exception e) {
                 log.error("保存AI回复失败", e);
@@ -673,22 +685,32 @@ public class RagSessionManagementController {
     }
 
     /**
-     * 保存消息到数据库表
+     * 保存消息到数据库表（异步）
      * @param chatId 聊天助手ID
      * @param sessionId 会话ID
      * @param messageJson 消息内容json
      */
-    private void saveMessageJson(String chatId, String sessionId, String askQuestionOutId, String questionContent, String messageJson, Long loginId) {
+    private void saveMessageJsonAsync(String chatId, String sessionId, String askQuestionOutId, String questionContent, String messageJson, Long loginId) {
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            BRagUserChatAssistantSessionHistory ragUserChatAssistantSessionHistory = new BRagUserChatAssistantSessionHistory();
-            ragUserChatAssistantSessionHistory.setChatOutId(chatId);
-            ragUserChatAssistantSessionHistory.setSessionOutId(sessionId);
-            ragUserChatAssistantSessionHistory.setAskQuestionOutId(askQuestionOutId);
-            ragUserChatAssistantSessionHistory.setQuestionContent(questionContent);
-            ragUserChatAssistantSessionHistory.setAnswerJson(messageJson);
-            ragUserChatAssistantSessionHistory.setCreateUserId(loginId);
-            ragUserChatAssistantSessionHistory.setCreateTime(LocalDateTime.now());
-            ragUserChatAssistantSessionHistoryService.save(ragUserChatAssistantSessionHistory);
+            saveMessageJsonSync(chatId, sessionId, askQuestionOutId, questionContent, messageJson, loginId);
         });
+    }
+
+    /**
+     * 保存消息到数据库表（同步）
+     * @param chatId 聊天助手ID
+     * @param sessionId 会话ID
+     * @param messageJson 消息内容json
+     */
+    private void saveMessageJsonSync(String chatId, String sessionId, String askQuestionOutId, String questionContent, String messageJson, Long loginId) {
+        BRagUserChatAssistantSessionHistory ragUserChatAssistantSessionHistory = new BRagUserChatAssistantSessionHistory();
+        ragUserChatAssistantSessionHistory.setChatOutId(chatId);
+        ragUserChatAssistantSessionHistory.setSessionOutId(sessionId);
+        ragUserChatAssistantSessionHistory.setAskQuestionOutId(askQuestionOutId);
+        ragUserChatAssistantSessionHistory.setQuestionContent(questionContent);
+        ragUserChatAssistantSessionHistory.setAnswerJson(messageJson);
+        ragUserChatAssistantSessionHistory.setCreateUserId(loginId);
+        ragUserChatAssistantSessionHistory.setCreateTime(LocalDateTime.now());
+        ragUserChatAssistantSessionHistoryService.save(ragUserChatAssistantSessionHistory);
     }
 } 
