@@ -287,6 +287,13 @@ public class RagSessionManagementController {
         }
     }
 
+
+    /**
+     * 兼容没历史记录的会话
+     * @param chatId
+     * @param sessionId
+     * @return
+     */
     private List<BRagUserChatAssistantSessionHistory> getEmptyHistory(String chatId, String sessionId){
         BRagUserChatAssistantSessionHistory ragUserChatAssistantSessionHistory = new BRagUserChatAssistantSessionHistory();
         ragUserChatAssistantSessionHistory.setChatOutId(chatId);
