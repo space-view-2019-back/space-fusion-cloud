@@ -1,16 +1,22 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.forest.ragflow.client.SessionManagementClient;
 import com.ht.cloud.forest.ragflow.model.SessionManagementRequest;
 import com.ht.cloud.forest.ragflow.model.SessionManagementResponse;
+import com.ht.cloud.model.dto.rag.ChatSessionDTO;
+import com.ht.cloud.model.entity.BRagUserChatAssistantSessionHistory;
 import com.ht.cloud.model.entity.RRagUserChatAssistant;
 import com.ht.cloud.model.entity.RRagUserChatAssistantSession;
+import com.ht.cloud.service.IBRagUserChatAssistantSessionHistoryService;
 import com.ht.cloud.service.IRRagUserChatAssistantService;
 import com.ht.cloud.service.IRRagUserChatAssistantSessionService;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -34,11 +40,13 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 
 /**
  * 知识库会话管理控制器
@@ -55,6 +63,9 @@ public class RagSessionManagementController {
 
     @Autowired
     private IRRagUserChatAssistantSessionService ragUserChatAssistantSessionService;
+
+    @Autowired
+    private IBRagUserChatAssistantSessionHistoryService ragUserChatAssistantSessionHistoryService;
 
     @Autowired
     private SessionManagementClient sessionManagementClient;
@@ -200,6 +211,62 @@ public class RagSessionManagementController {
     }
 
     /**
+     * 获取聊天助手会话列表和本地聊天记录
+     * @param chatId 聊天助手ID
+     * @param page 页码
+     * @param pageSize 每页数量
+     * @param orderby 排序字段
+     * @param desc 是否降序
+     * @param name 会话名称筛选
+     * @param id 会话ID筛选
+     * @param userId 用户ID筛选
+     * @return 会话列表响应
+     */
+    @SatPermission(apiDesc = "获取聊天助手会话列表和本地聊天记录", satellite = false)
+    @PostMapping("/chats/listSessionsLocalConversion")
+    public CommonResponse<List<ChatSessionDTO>> listSessionsLocalConversion(
+            @RequestParam("chatId") String chatId,
+            @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize,
+            @RequestParam(value = "orderby", required = false) String orderby,
+            @RequestParam(value = "desc", required = false) Boolean desc,
+            @RequestParam(value = "name", required = false) String name,
+            @RequestParam(value = "id", required = false) String id,
+            @RequestParam(value = "userId", required = false) String userId) {
+        try {
+            SessionManagementResponse response = sessionManagementClient.listChatSessions(
+                    chatId, page, pageSize, orderby, desc, name, id, userId);
+            if (response.isSuccess()) {
+                List<SessionManagementResponse.SessionData> dataList = response.getDataList(SessionManagementResponse.SessionData.class);
+                if(CollectionUtil.isNotEmpty(dataList)){
+                    List<String> sessionOutIds = dataList.stream().map(SessionManagementResponse.SessionData::getId).collect(Collectors.toList());
+                    List<BRagUserChatAssistantSessionHistory> assistantSessionHistorieList = ragUserChatAssistantSessionHistoryService.lambdaQuery().in(BRagUserChatAssistantSessionHistory::getSessionOutId, sessionOutIds).list();
+                    if(CollectionUtil.isNotEmpty(assistantSessionHistorieList)){
+                        // 根据sessionOutId进行分组
+                        Map<String, List<BRagUserChatAssistantSessionHistory>> sessionOutIdGroupMap = assistantSessionHistorieList.stream().collect(Collectors.groupingBy(BRagUserChatAssistantSessionHistory::getSessionOutId));
+                        List<ChatSessionDTO> chatSessionDTOList = new ArrayList<>();
+                        // 复制dataList数据到chatSessionDTOList中，并且根据sessionOutId拿到分组的List<BRagUserChatAssistantSessionHistory>
+                        for (SessionManagementResponse.SessionData sessionData : dataList) {
+                            ChatSessionDTO chatSessionDTO = new ChatSessionDTO();
+                            BeanUtil.copyProperties(sessionData, chatSessionDTO);
+                            List<BRagUserChatAssistantSessionHistory> ragUserChatAssistantSessionHistoryList = sessionOutIdGroupMap.get(sessionData.getId());
+                            chatSessionDTO.setMessagesList(ragUserChatAssistantSessionHistoryList);
+                            chatSessionDTOList.add(chatSessionDTO);
+                        }
+                        return CommonResponse.success(chatSessionDTOList);
+                    }
+                }
+                return CommonResponse.success(new ArrayList<>());
+            } else {
+                return CommonResponse.error(response.getMessage());
+            }
+        } catch (Exception e) {
+            log.error("获取聊天助手会话列表和本地聊天记录失败", e);
+            return CommonResponse.error("获取聊天助手会话列表和本地聊天记录失败：" + e.getMessage());
+        }
+    }
+
+    /**
      * 删除聊天助手会话
      * @param chatId 聊天助手ID
      * @param request 删除会话请求
@@ -298,7 +365,13 @@ public class RagSessionManagementController {
             
             // 用于累积完整的AI回复
             StringBuilder fullAiResponse = new StringBuilder();
+
+            // 问答对话objMap
+            Map<String, Object> fullAiResponseMap = null;
+
             String sessionId = request.getSession_id(); // 保存会话ID，可能在响应中获取新的
+
+            String askQuestionId = null; // 保存当前问答聊天ID，在响应中获取新的
             
             String line;
             while ((line = reader.readLine()) != null) {
@@ -343,6 +416,14 @@ public class RagSessionManagementController {
                                 if (sessionId == null && dataMap.containsKey("session_id")) {
                                     sessionId = (String) dataMap.get("session_id");
                                 }
+
+                                // 如果没有前问答聊天ID但响应中包含，则保存它
+                                if (askQuestionId == null && dataMap.containsKey("id")) {
+                                    askQuestionId = (String) dataMap.get("id");
+                                }
+
+                                // 问答对话obj
+                                fullAiResponseMap = dataMap;
                             }
                             
                             // 将数据发送给客户端
@@ -360,12 +441,22 @@ public class RagSessionManagementController {
                     }
                 }
             }
-            
-            // 保存完整的AI回复到文件
-            if (fullAiResponse.length() > 0 && sessionId != null) {
-                saveMessageToFile(chatId, sessionId, "大模型：" + fullAiResponse.toString() + "\n---------------------");
+
+            try {
+                // 保存完整的AI回复到文件
+                if (fullAiResponse.length() > 0 && sessionId != null) {
+                    saveMessageToFile(chatId, sessionId, "大模型：" + fullAiResponse.toString() + "\n---------------------");
+                }
+
+                // 用于累积完整的AI JSON响应
+                StringBuilder fullAiJsonResponse = new StringBuilder(JacksonUtil.toJsonString(fullAiResponseMap));
+                if (fullAiJsonResponse.length() > 0) {
+                    saveMessageJson(chatId, sessionId, askQuestionId, request.getQuestion(), fullAiJsonResponse.toString(), SpaceFusionStpUtil.getLoginId());
+                }
+            } catch (Exception e) {
+                log.error("保存AI回复失败", e);
             }
-            
+
             reader.close();
             inputStream.close();
             
@@ -569,6 +660,26 @@ public class RagSessionManagementController {
             } catch (Exception e) {
                 log.error("保存聊天记录失败: chatId={}, sessionId={}", chatId, sessionId, e);
             }
+        });
+    }
+
+    /**
+     * 保存消息到数据库表
+     * @param chatId 聊天助手ID
+     * @param sessionId 会话ID
+     * @param messageJson 消息内容json
+     */
+    private void saveMessageJson(String chatId, String sessionId, String askQuestionOutId, String questionContent, String messageJson, Long loginId) {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            BRagUserChatAssistantSessionHistory ragUserChatAssistantSessionHistory = new BRagUserChatAssistantSessionHistory();
+            ragUserChatAssistantSessionHistory.setChatOutId(chatId);
+            ragUserChatAssistantSessionHistory.setSessionOutId(sessionId);
+            ragUserChatAssistantSessionHistory.setAskQuestionOutId(askQuestionOutId);
+            ragUserChatAssistantSessionHistory.setQuestionContent(questionContent);
+            ragUserChatAssistantSessionHistory.setAnswerJson(messageJson);
+            ragUserChatAssistantSessionHistory.setCreateUserId(loginId);
+            ragUserChatAssistantSessionHistory.setCreateTime(LocalDateTime.now());
+            ragUserChatAssistantSessionHistoryService.save(ragUserChatAssistantSessionHistory);
         });
     }
 } 
