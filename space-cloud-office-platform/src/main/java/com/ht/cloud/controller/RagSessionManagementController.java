@@ -262,7 +262,7 @@ public class RagSessionManagementController {
                             ChatSessionDTO chatSessionDTO = new ChatSessionDTO();
                             BeanUtil.copyProperties(sessionData, chatSessionDTO);
                             List<BRagUserChatAssistantSessionHistory> ragUserChatAssistantSessionHistoryList = sessionOutIdGroupMap.get(sessionData.getId());
-                            chatSessionDTO.setMessagesList(CollectionUtil.isNotEmpty(ragUserChatAssistantSessionHistoryList) ? ragUserChatAssistantSessionHistoryList : new ArrayList<>());
+                            chatSessionDTO.setMessagesList(CollectionUtil.isNotEmpty(ragUserChatAssistantSessionHistoryList) ? ragUserChatAssistantSessionHistoryList : getEmptyHistory(chatId, sessionData.getId()));
                             chatSessionDTOList.add(chatSessionDTO);
                         }
                         return CommonResponse.success(chatSessionDTOList);
@@ -285,6 +285,18 @@ public class RagSessionManagementController {
             log.error("获取聊天助手会话列表和本地聊天记录失败", e);
             return CommonResponse.error("获取聊天助手会话列表和本地聊天记录失败：" + e.getMessage());
         }
+    }
+
+    private List<BRagUserChatAssistantSessionHistory> getEmptyHistory(String chatId, String sessionId){
+        BRagUserChatAssistantSessionHistory ragUserChatAssistantSessionHistory = new BRagUserChatAssistantSessionHistory();
+        ragUserChatAssistantSessionHistory.setChatOutId(chatId);
+        ragUserChatAssistantSessionHistory.setSessionOutId(sessionId);
+        ragUserChatAssistantSessionHistory.setAskQuestionOutId(null);
+        ragUserChatAssistantSessionHistory.setQuestionContent(null);
+        CreateSessionAnswerDTO createSessionAnswerDTO = new CreateSessionAnswerDTO();
+        createSessionAnswerDTO.setAnswer("你好！ 我是你的助理，有什么可以帮到你的吗？");
+        ragUserChatAssistantSessionHistory.setAnswerJson(JacksonUtil.toJsonString(createSessionAnswerDTO));
+        return new ArrayList<>(Collections.singletonList(ragUserChatAssistantSessionHistory));
     }
 
     /**
