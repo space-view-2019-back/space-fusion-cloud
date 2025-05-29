@@ -161,6 +161,11 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         BRagFolder folder = ragFolderMapper.selectById(folderId);
         if (folder == null) throw new InvalidParamException("文件夹不存在");
 
+        // 检查两个id不能一样
+        if (folderId.equals(newParentId)) {
+            throw new InvalidParamException("不能将文件夹移动到自己本身");
+        }
+
         // 检查新父文件夹是否有效
         if (newParentId != null) {
             BRagFolder newParent = ragFolderMapper.selectById(newParentId);
