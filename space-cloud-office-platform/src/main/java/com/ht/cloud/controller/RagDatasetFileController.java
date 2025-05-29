@@ -67,6 +67,7 @@ public class RagDatasetFileController {
      * 上传多个文件到知识库数据集（传统方式，使用临时文件）
      * @param datasetOutId 数据集外部ID
      * @param files 上传的多个文件
+     * @param folderId 文件夹ID
      * @return 上传结果
      * 可用
      */
