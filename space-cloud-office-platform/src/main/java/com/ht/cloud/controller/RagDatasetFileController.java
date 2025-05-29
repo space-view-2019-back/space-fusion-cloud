@@ -406,7 +406,7 @@ public class RagDatasetFileController {
      * @param datasetId 内部数据集id
      * @return
      */
-    @SatPermission(apiDesc = "移动文件到文件夹", satellite = false)
+    @SatPermission(apiDesc = "获取文件夹中的文件", satellite = false)
     @PostMapping("/getFilesInFolder")
     public CommonResponse<List<BRagDatasetFile>> getFilesInFolder(
             @RequestParam(required = false) Long folderId,
