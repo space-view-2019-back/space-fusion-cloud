@@ -8,6 +8,7 @@ import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.model.entity.BRagFolder;
 import com.ht.cloud.dao.mapper.BRagFolderMapper;
+import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.ht.cloud.service.IBRagFolderService;
@@ -61,20 +62,27 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
     // 创建文件夹
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public BRagFolder createFolder(SaveRagFolderDTO folder) {
+
+        Long datasetId = folder.getDatasetId();
+        BRagDataset ragDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getId, datasetId).one();
+        if(Objects.isNull(ragDataset)){
+            throw new InvalidParamException("知识库id获取知识库不存在");
+        }
+
         // 验证父文件夹是否存在且属于同一数据集
         if (folder.getParentId() != null) {
             BRagFolder parent = ragFolderMapper.selectById(folder.getParentId());
             if (parent == null) {
                 throw new InvalidParamException("父文件夹不存在");
             }
-            if (!parent.getDatasetId().equals(folder.getDatasetId())) {
+            if (!parent.getDatasetId().equals(datasetId)) {
                 throw new InvalidParamException("父文件夹不属于同一数据集");
             }
         }
         BRagFolder folderSave = new BRagFolder();
         folderSave.setName(folder.getName());
         folderSave.setParentId(folder.getParentId());   // parentId是null就是根目录下的最顶级
-        folderSave.setDatasetId(folder.getDatasetId());
+        folderSave.setDatasetId(datasetId);
         folderSave.setCreateUserId(SpaceFusionStpUtil.getLoginId());
         folderSave.setCreateTime(LocalDateTime.now());
         int insert = ragFolderMapper.insert(folderSave);
@@ -204,17 +212,24 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
 
     // 构建文件夹树
     public List<BRagFolder> getFolderTree(Long datasetId) {
+
+        BRagDataset ragDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getId, datasetId).one();
+
         // 获取该数据集下所有文件夹
         List<BRagFolder> allFolders = ragFolderMapper.selectList(
                 new QueryWrapper<BRagFolder>().eq("dataset_id", datasetId));
 
         // 获取该数据集下所有文件
-        List<BRagDatasetFile> allFiles = ragDatasetFileMapper.selectList(
-                new QueryWrapper<BRagDatasetFile>().eq("dataset_id", datasetId));
+/*        List<BRagDatasetFile> allFiles = ragDatasetFileMapper.selectList(
+                new QueryWrapper<BRagDatasetFile>().eq("dataset_id", datasetId));*/
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> resultPage =
+                ragDatasetFileService.localListDocuments(ragDataset.getDatasetOutId(), null, 1, 100000000);
+
+        List<BRagDatasetFilePageVo> ragDatasetFilePageVoList = resultPage.getRecords();
 
         // 按文件夹ID分组文件
-        Map<Long, List<BRagDatasetFile>> filesByFolder = allFiles.stream()
-                .collect(Collectors.groupingBy(BRagDatasetFile::getFolderId));
+        Map<Long, List<BRagDatasetFilePageVo>> filesByFolder = ragDatasetFilePageVoList.stream()
+                .collect(Collectors.groupingBy(BRagDatasetFilePageVo::getFolderId));
 
         // 构建树形结构
         Map<Long, BRagFolder> folderMap = new HashMap<>();

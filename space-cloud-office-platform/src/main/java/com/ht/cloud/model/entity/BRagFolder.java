@@ -8,6 +8,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -61,5 +62,5 @@ public class BRagFolder implements Serializable {
     private List<BRagFolder> children;
 
     @TableField(exist = false)
-    private List<BRagDatasetFile> files;
+    private List<BRagDatasetFilePageVo> files;
 }
