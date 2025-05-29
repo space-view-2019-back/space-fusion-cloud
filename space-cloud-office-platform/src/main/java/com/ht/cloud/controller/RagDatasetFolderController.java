@@ -7,6 +7,7 @@ import com.ht.cloud.service.IBRagFolderService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -78,6 +80,8 @@ public class RagDatasetFolderController {
             throw new InvalidParamException("文件夹不存在");
         }
         folder.setName(newName);
+        folder.setUpdateTime(LocalDateTime.now());
+        folder.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
         ragFolderService.updateById(folder);
         return CommonResponse.success(folder);
     }

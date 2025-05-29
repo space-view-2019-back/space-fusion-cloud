@@ -185,6 +185,8 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         BRagFolder update = new BRagFolder();
         update.setId(folderId);
         update.setParentId(newParentId);
+        update.setUpdateTime(LocalDateTime.now());
+        update.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
         int updated = ragFolderMapper.updateById(update);
         if (updated != 1) {
             throw new InvalidParamException("移动文件夹失败");
