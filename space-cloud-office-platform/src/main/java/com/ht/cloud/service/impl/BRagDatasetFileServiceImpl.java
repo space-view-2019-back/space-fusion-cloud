@@ -18,6 +18,7 @@ import com.ht.cloud.model.entity.BRagFolder;
 import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
+import com.ht.cloud.utils.RagFileNameUtil;
 import com.ht.cloud.utils.RagFileUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
@@ -895,7 +896,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             
             // 复制远程信息到合并对象
             mergedItem.setId(remoteDoc.getId());
-            mergedItem.setName(remoteDoc.getName());
+            mergedItem.setName(RagFileNameUtil.removeFirstBracketPair(remoteDoc.getName()));
             mergedItem.setType(remoteDoc.getType());
             mergedItem.setSize(remoteDoc.getSize());
             mergedItem.setLocation(remoteDoc.getLocation());
@@ -1009,12 +1010,18 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             if (name == null || name.trim().isEmpty()) {
                 return CommonResponse.error("文件名称不能为空");
             }
-            
+
+            BRagDataset bRagDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getDatasetOutId, datasetOutId)
+                    .oneOpt()
+                    .orElseThrow(() -> new InvalidParamException("未找到对应知识库！！！"));
+
             // 首先更新本地数据库中的文件名称
             BRagDatasetFile fileRecord = lambdaQuery()
                     .eq(BRagDatasetFile::getFileOutId, fileOutId)
                     .one();
-            
+
+            name = "["+bRagDataset.getName()+"]"+name;
+
             if (fileRecord != null) {
                 fileRecord.setFileName(name);
                 boolean updateResult = updateById(fileRecord);
