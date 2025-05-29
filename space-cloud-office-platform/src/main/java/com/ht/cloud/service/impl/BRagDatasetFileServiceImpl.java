@@ -77,7 +77,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long folderId, Long createUserId) {
         try {
             // 校验知识库是否已初始化完毕
             BRagDataset ragDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getDatasetOutId, datasetOutId).one();
@@ -137,7 +137,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                             Map<?, ?> map = (Map<?, ?>) data;
                             String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
                             String fileNameOut = map.get("name") != null ? map.get("name").toString() : null;
-                            saveUploadRecord(datasetOutId, fileNameOut, fileOutId, createUserId, RagDatasetFileTypeEnum.USER);
+                            saveUploadRecord(datasetOutId, fileNameOut, fileOutId, folderId, createUserId, RagDatasetFileTypeEnum.USER);
                         }
                     }
                 }
@@ -258,45 +258,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         
         return ragDataset.getId();
     }
-    
-    /**
-     * 保存上传记录
-     * @param datasetOutId 外部数据集ID
-     * @param fileName 文件名
-     * @param response 上传响应
-     * @param createUserId 创建用户ID
-     */
-    private void saveUploadRecord(String datasetOutId, String fileName, DocumentManagementResponse response, Long createUserId) {
-        try {
-            if (response.getData() != null) {
-                // 通常响应中的data字段包含文件信息，如id等
-                Object data = response.getData();
-                String fileOutId = null;
-                
-                // 尝试从响应中获取文件ID
-                if (data instanceof List && !((List<?>) data).isEmpty()) {
-                    Object firstItem = ((List<?>) data).get(0);
-                    if (firstItem instanceof Map) {
-                        Map<?, ?> map = (Map<?, ?>) firstItem;
-                        if (map.get("id") != null) {
-                            fileOutId = map.get("id").toString();
-                        }
-                    }
-                } else if (data instanceof Map) {
-                    Map<?, ?> map = (Map<?, ?>) data;
-                    if (map.get("id") != null) {
-                        fileOutId = map.get("id").toString();
-                    }
-                }
-                
-                if (fileOutId != null) {
-                    saveUploadRecord(datasetOutId, fileName, fileOutId, createUserId, RagDatasetFileTypeEnum.USER);
-                }
-            }
-        } catch (Exception e) {
-            log.error("保存上传记录失败", e);
-        }
-    }
+
     
     /**
      * 保存上传记录
@@ -305,7 +267,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @param fileOutId 外部文件ID
      * @param createUserId 创建用户ID
      */
-    private void saveUploadRecord(String datasetOutId, String fileName, String fileOutId, Long createUserId, RagDatasetFileTypeEnum ragDatasetFileTypeEnum) {
+    private void saveUploadRecord(String datasetOutId, String fileName, String fileOutId, Long folderId, Long createUserId, RagDatasetFileTypeEnum ragDatasetFileTypeEnum) {
         if (fileOutId == null) {
             return;
         }
@@ -323,6 +285,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         record.setUpdateTime(LocalDateTime.now());
         record.setDatasetId(datasetId);
         record.setType(ragDatasetFileTypeEnum);
+        record.setFolderId(folderId);
         
         // 保存记录
         boolean success = save(record);
@@ -627,63 +590,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(String datasetOutId, Map<String, Object> queryParams) {
         return listDocuments(datasetOutId, null, null, null, queryParams);
     }
-    
-    /**
-     * 处理上传响应并保存文件记录
-     * @param datasetOutId 数据集外部ID
-     * @param response 上传响应
-     * @param fileNames 文件名集合
-     * @param createUserId 创建用户ID
-     */
-    private void processUploadResponse(String datasetOutId, DocumentManagementResponse response, 
-                                      Iterable<String> fileNames, Long createUserId) {
-        if (response.getData() != null) {
-            // 响应数据可能有多种形式
-            if (response.getData() instanceof Map) {
-                Map<?, ?> dataMap = (Map<?, ?>) response.getData();
-                
-                // 如果响应中包含fileIds字段
-                if (dataMap.containsKey("fileIds") && dataMap.get("fileIds") instanceof List) {
-                    List<?> fileIds = (List<?>) dataMap.get("fileIds");
-                    List<String> fileNameList = new ArrayList<>();
-                    
-                    // 将文件名集合转为列表，便于按索引访问
-                    for (String fileName : fileNames) {
-                        fileNameList.add(fileName);
-                    }
-                    
-                    // 保存每个文件的记录
-                    for (int i = 0; i < fileIds.size() && i < fileNameList.size(); i++) {
-                        String fileId = String.valueOf(fileIds.get(i));
-                        String fileName = fileNameList.get(i);
-                        saveUploadRecord(datasetOutId, fileName, fileId, createUserId, RagDatasetFileTypeEnum.USER);
-                    }
-                }
-            } else if (response.getData() instanceof List) {
-                // 如果响应数据是列表形式
-                List<?> dataList = (List<?>) response.getData();
-                List<String> fileNameList = new ArrayList<>();
-                
-                // 将文件名集合转为列表，便于按索引访问
-                for (String fileName : fileNames) {
-                    fileNameList.add(fileName);
-                }
-                
-                // 保存每个文件的记录
-                for (int i = 0; i < dataList.size() && i < fileNameList.size(); i++) {
-                    Object data = dataList.get(i);
-                    if (data instanceof Map) {
-                        Map<?, ?> map = (Map<?, ?>) data;
-                        String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
-                        
-                        if (fileOutId != null) {
-                            saveUploadRecord(datasetOutId, fileNameList.get(i), fileOutId, createUserId, RagDatasetFileTypeEnum.USER);
-                        }
-                    }
-                }
-            }
-        }
-    }
+
 
     /**
      * 创建默认临时文件
@@ -747,7 +654,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                             if (fileOutId != null) {
                                 // 使用系统默认账号ID作为创建用户ID
                                 Long systemUserId = 1L; // 系统默认账号ID，可根据实际情况调整
-                                saveUploadRecord(datasetOutId, fileName, fileOutId, systemUserId, RagDatasetFileTypeEnum.DEFAULT);
+                                saveUploadRecord(datasetOutId, fileName, fileOutId, null, systemUserId, RagDatasetFileTypeEnum.DEFAULT);
                                 log.info("保存默认文件上传记录成功，datasetOutId: {}, fileName: {}, fileOutId: {}", 
                                         datasetOutId, fileName, fileOutId);
                             }

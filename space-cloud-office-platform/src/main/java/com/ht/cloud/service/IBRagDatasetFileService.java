@@ -28,7 +28,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long folderId, Long createUserId);
 
     /**
      * 解析文档（支持多文件）
