@@ -1,0 +1,253 @@
+package com.ht.cloud.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
+import com.ht.cloud.enums.RagDatasetInitStatusEnum;
+import com.ht.cloud.model.dto.rag.SaveRagFolderDTO;
+import com.ht.cloud.model.entity.BRagDataset;
+import com.ht.cloud.model.entity.BRagDatasetFile;
+import com.ht.cloud.model.entity.BRagFolder;
+import com.ht.cloud.dao.mapper.BRagFolderMapper;
+import com.ht.cloud.service.IBRagDatasetFileService;
+import com.ht.cloud.service.IBRagDatasetService;
+import com.ht.cloud.service.IBRagFolderService;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Queue;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * <p>
+ *  服务实现类
+ * </p>
+ *
+ * @author Wh
+ * @since 2025-05-29
+ */
+@Service
+public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFolder> implements IBRagFolderService {
+
+    @Autowired
+    private IBRagDatasetFileService ragDatasetFileService;
+
+    @Autowired
+    private IBRagDatasetService ragDatasetService;
+
+    @Autowired
+    private BRagFolderMapper ragFolderMapper;
+
+    @Autowired
+    private BRagDatasetFileMapper ragDatasetFileMapper;
+
+    // 创建文件夹
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
+    public BRagFolder createFolder(SaveRagFolderDTO folder) {
+        // 验证父文件夹是否存在且属于同一数据集
+        if (folder.getParentId() != null) {
+            BRagFolder parent = ragFolderMapper.selectById(folder.getParentId());
+            if (parent == null) {
+                throw new InvalidParamException("父文件夹不存在");
+            }
+            if (!parent.getDatasetId().equals(folder.getDatasetId())) {
+                throw new InvalidParamException("父文件夹不属于同一数据集");
+            }
+        }
+        BRagFolder folderSave = new BRagFolder();
+        folderSave.setName(folder.getName());
+        folderSave.setParentId(folder.getParentId());   // parentId是null就是根目录下的最顶级
+        folderSave.setDatasetId(folder.getDatasetId());
+        folderSave.setCreateUserId(SpaceFusionStpUtil.getLoginId());
+        folderSave.setCreateTime(LocalDateTime.now());
+        int insert = ragFolderMapper.insert(folderSave);
+        if (insert != 1) {
+            throw new InvalidParamException("创建文件夹失败");
+        }
+        return folderSave;
+    }
+
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
+    public void deleteFolder(Long datasetId, Long folderId) {
+        BRagFolder ragFolder = this.lambdaQuery().eq(BRagFolder::getId, folderId).one();
+        if (ragFolder == null) {
+            throw new InvalidParamException("文件夹不存在");
+        }
+        if (!ragFolder.getDatasetId().equals(datasetId)) {
+            throw new InvalidParamException("文件夹不属于当前数据集");
+        }
+
+        BRagDataset ragDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getId, datasetId).one();
+        if (ragDataset == null) {
+            throw new InvalidParamException("数据集不存在");
+        }
+        if (ragDataset.getInitStatus() != RagDatasetInitStatusEnum.INIT_COMPLETE) {
+            throw new InvalidParamException("数据集未初始化完成");
+        }
+
+        // 1. 获取所有子文件夹ID（包括自身）
+        List<Long> folderIds = getSubFolderIds(folderId);
+
+        // 2. 获取所有关联文件的外部ID
+        List<String> fileOutIds = ragDatasetFileMapper.getFileOutIdsByFolderIds(folderIds);
+
+        // 3. 删除所有关联文件
+        int deleteByFolderIds = ragDatasetFileMapper.deleteByFolderIds(folderIds);
+        if (deleteByFolderIds != fileOutIds.size()) {
+            throw new InvalidParamException("删除关联文件失败");
+        }
+
+        // 4. 删除所有文件夹
+        int deleteByIds = ragFolderMapper.deleteByIds(folderIds);
+        if (deleteByIds != folderIds.size()) {
+            throw new InvalidParamException("删除文件夹失败");
+        }
+
+        // 5.批量删除远程文件 fileOutIds
+        CommonResponse<?> deleteFilesResponse = ragDatasetFileService.deleteDocuments(ragDataset.getDatasetOutId(), fileOutIds, SpaceFusionStpUtil.getLoginId());
+        if (!deleteFilesResponse.isStatus()) {
+            throw new InvalidParamException("删除远程文件失败");
+        }
+    }
+
+    // 获取所有子文件夹ID（BFS实现）
+    private List<Long> getSubFolderIds(Long folderId) {
+        List<Long> allIds = new ArrayList<>();
+        Queue<Long> queue = new LinkedList<>();
+        queue.offer(folderId);
+
+        while (!queue.isEmpty()) {
+            Long currentId = queue.poll();
+            allIds.add(currentId);
+
+            List<Long> childrenIds = ragFolderMapper.selectChildrenIds(currentId);
+            if (childrenIds != null && !childrenIds.isEmpty()) {
+                queue.addAll(childrenIds);
+            }
+        }
+        return allIds;
+    }
+
+
+
+    // 移动文件夹
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
+    public void moveFolder(Long folderId, Long newParentId) {
+        BRagFolder folder = ragFolderMapper.selectById(folderId);
+        if (folder == null) throw new InvalidParamException("文件夹不存在");
+
+        // 检查新父文件夹是否有效
+        if (newParentId != null) {
+            BRagFolder newParent = ragFolderMapper.selectById(newParentId);
+            if (newParent == null) throw new InvalidParamException("目标文件夹不存在");
+
+            if (!newParent.getDatasetId().equals(folder.getDatasetId())) {
+                throw new InvalidParamException("目标文件夹不属于同一数据集");
+            }
+
+            // 防止循环引用
+            if (isDescendant(newParentId, folderId)) {
+                throw new InvalidParamException("不能将文件夹移动到自己的子文件夹中");
+            }
+        }
+
+        // 更新父文件夹
+        BRagFolder update = new BRagFolder();
+        update.setId(folderId);
+        update.setParentId(newParentId);
+        int updated = ragFolderMapper.updateById(update);
+        if (updated != 1) {
+            throw new InvalidParamException("移动文件夹失败");
+        }
+    }
+
+
+    // 检查是否后代文件夹
+    private boolean isDescendant(Long parentId, Long checkId) {
+        if (parentId == null) return false;
+
+        Set<Long> visited = new HashSet<>();
+        Queue<Long> queue = new LinkedList<>();
+        queue.offer(parentId);
+
+        while (!queue.isEmpty()) {
+            Long currentId = queue.poll();
+            if (currentId.equals(checkId)) return true;
+
+            if (!visited.contains(currentId)) {
+                visited.add(currentId);
+                List<Long> children = ragFolderMapper.selectChildrenIds(currentId);
+                if (children != null && !children.isEmpty()) {
+                    queue.addAll(children);
+                }
+            }
+        }
+        return false;
+    }
+
+    // 构建文件夹树
+    public List<BRagFolder> getFolderTree(Long datasetId) {
+        // 获取该数据集下所有文件夹
+        List<BRagFolder> allFolders = ragFolderMapper.selectList(
+                new QueryWrapper<BRagFolder>().eq("dataset_id", datasetId));
+
+        // 获取该数据集下所有文件
+        List<BRagDatasetFile> allFiles = ragDatasetFileMapper.selectList(
+                new QueryWrapper<BRagDatasetFile>().eq("dataset_id", datasetId));
+
+        // 按文件夹ID分组文件
+        Map<Long, List<BRagDatasetFile>> filesByFolder = allFiles.stream()
+                .collect(Collectors.groupingBy(BRagDatasetFile::getFolderId));
+
+        // 构建树形结构
+        Map<Long, BRagFolder> folderMap = new HashMap<>();
+        List<BRagFolder> rootFolders = new ArrayList<>();
+
+        // 第一遍：创建所有节点的映射
+        for (BRagFolder folder : allFolders) {
+            folder.setChildren(new ArrayList<>());
+            folder.setFiles(filesByFolder.getOrDefault(folder.getId(), Collections.emptyList()));
+            folderMap.put(folder.getId(), folder);
+
+            if (folder.getParentId() == null) {
+                rootFolders.add(folder);
+            }
+        }
+
+        // 第二遍：构建父子关系
+        for (BRagFolder folder : allFolders) {
+            if (folder.getParentId() != null) {
+                BRagFolder parent = folderMap.get(folder.getParentId());
+                if (parent != null) {
+                    parent.getChildren().add(folder);
+                }
+            }
+        }
+
+        // 添加根目录文件（folder_id为null）
+        BRagFolder rootNode = new BRagFolder();
+        rootNode.setId(null);
+        rootNode.setName("根目录");
+        rootNode.setFiles(filesByFolder.getOrDefault(null, Collections.emptyList()));
+        rootFolders.add(0, rootNode);
+
+        return rootFolders;
+    }
+}

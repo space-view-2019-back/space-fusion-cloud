@@ -78,4 +78,9 @@ public class BRagDatasetFile implements Serializable {
      * @see RagDatasetFileTypeEnum
      */
     private RagDatasetFileTypeEnum type;
+
+    /**
+     * 文件夹id
+     */
+    private Long folderId;
 }

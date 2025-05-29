@@ -147,4 +147,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @return 更新结果
      */
     CommonResponse<?> updateDocumentName(String datasetOutId, String fileOutId, String name);
+
+
+    void moveFileToFolder(Long fileOutId, Long folderId);
 }

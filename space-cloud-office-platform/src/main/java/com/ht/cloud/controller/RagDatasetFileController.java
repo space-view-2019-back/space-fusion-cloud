@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dtflys.forest.callback.OnProgress;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -381,5 +383,44 @@ public class RagDatasetFileController {
             log.error("更新文档名称失败", e);
             return CommonResponse.error("更新文档名称失败: " + e.getMessage());
         }
+    }
+
+
+    /**
+     * 移动文件到文件夹
+     * @param fileOutId 外部文件id
+     * @param folderId
+     * @return
+     */
+    @SatPermission(apiDesc = "移动文件到文件夹", satellite = false)
+    @PostMapping("/moveFileToFolder")
+    public CommonResponse<Void> moveFileToFolder(@RequestParam Long fileOutId,
+                            @RequestParam(required = false) Long folderId) {
+        ragDatasetFileService.moveFileToFolder(fileOutId, folderId);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 获取文件夹中的文件
+     * @param folderId
+     * @param datasetId 内部数据集id
+     * @return
+     */
+    @SatPermission(apiDesc = "移动文件到文件夹", satellite = false)
+    @PostMapping("/getFilesInFolder")
+    public CommonResponse<List<BRagDatasetFile>> getFilesInFolder(
+            @RequestParam(required = false) Long folderId,
+            @RequestParam Long datasetId) {
+
+        QueryWrapper<BRagDatasetFile> query = new QueryWrapper<>();
+        query.eq("dataset_id", datasetId);
+
+        if (folderId != null) {
+            query.eq("folder_id", folderId);
+        } else {
+            query.isNull("folder_id");
+        }
+
+        return CommonResponse.success(ragDatasetFileService.list(query));
     }
 }

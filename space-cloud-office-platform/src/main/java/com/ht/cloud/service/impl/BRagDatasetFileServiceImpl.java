@@ -6,6 +6,7 @@ import com.dtflys.forest.callback.OnProgress;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
+import com.ht.cloud.dao.mapper.BRagFolderMapper;
 import com.ht.cloud.enums.RagDatasetFileTypeEnum;
 import com.ht.cloud.enums.RagDatasetInitStatusEnum;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
@@ -13,6 +14,7 @@ import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.BRagDatasetFile;
+import com.ht.cloud.model.entity.BRagFolder;
 import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
@@ -59,6 +61,12 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
 
     @Autowired
     private IBRagDatasetService ragDatasetService;
+
+    @Autowired
+    private BRagFolderMapper ragFolderMapper;
+
+    @Autowired
+    private BRagDatasetFileMapper ragDatasetFileMapper;
     
     /**
      * 使用传统方式上传多个文件（使用临时文件）
@@ -1037,4 +1045,25 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             throw e; // 重新抛出异常以触发事务回滚
         }
     }
+
+    // 移动文件到文件夹
+    public void moveFileToFolder(Long fileOutId, Long folderId) {
+        BRagDatasetFile ragDatasetFile = this.lambdaQuery().eq(BRagDatasetFile::getFileOutId, fileOutId).one();
+        if(Objects.isNull(ragDatasetFile)){
+            throw new InvalidParamException("文件不存在");
+        }
+        Long fileId = ragDatasetFile.getId();
+
+        if (folderId != null) {
+            // 验证文件夹存在
+            BRagFolder folder = ragFolderMapper.selectById(folderId);
+            if (folder == null) throw new InvalidParamException("文件夹不存在");
+        }
+
+        BRagDatasetFile file = new BRagDatasetFile();
+        file.setId(fileId);
+        file.setFolderId(folderId);
+        ragDatasetFileMapper.updateById(file);
+    }
+
 }
