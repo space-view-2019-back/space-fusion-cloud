@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.dtflys.forest.callback.OnProgress;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -686,7 +687,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 文档列表（本地+远程合并数据）
      */
     @Override
-    public com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> localListDocuments(
+    public Page<BRagDatasetFilePageVo> localListDocuments(
             String datasetOutId, String keywords, Integer page, Integer pageSize) {
         log.info("获取本地文档列表，datasetOutId: {}, keywords: {}, page: {}, pageSize: {}", 
                 datasetOutId, keywords, page, pageSize);
@@ -742,8 +743,8 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         
         // 如果远程没有数据，直接返回空列表
         if (remoteDocs.isEmpty()) {
-            com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> emptyPage = 
-                    new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, pageSize);
+            Page<BRagDatasetFilePageVo> emptyPage =
+                    new Page<>(page, pageSize);
             emptyPage.setTotal(0);
             return emptyPage;
         }
@@ -769,8 +770,8 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         }
         
         // 创建返回结果
-        com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> resultPage = 
-                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, pageSize);
+        Page<BRagDatasetFilePageVo> resultPage =
+                new Page<>(page, pageSize);
         
         // 设置分页信息
         resultPage.setTotal(total);

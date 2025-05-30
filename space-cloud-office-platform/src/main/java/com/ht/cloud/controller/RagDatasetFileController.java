@@ -180,7 +180,7 @@ public class RagDatasetFileController {
             @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize) {
         try {
             // 调用service层方法查询本地数据库
-            com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> resultPage = 
+            Page<BRagDatasetFilePageVo> resultPage =
                     ragDatasetFileService.localListDocuments(datasetOutId, keywords, page, pageSize);
             
             return CommonResponse.success(resultPage);

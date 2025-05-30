@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
 import com.ht.cloud.enums.RagDatasetInitStatusEnum;
 import com.ht.cloud.model.dto.rag.SaveRagFolderDTO;
@@ -235,7 +236,7 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         // 获取该数据集下所有文件
 /*        List<BRagDatasetFile> allFiles = ragDatasetFileMapper.selectList(
                 new QueryWrapper<BRagDatasetFile>().eq("dataset_id", datasetId));*/
-        com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> resultPage =
+        Page<BRagDatasetFilePageVo> resultPage =
                 ragDatasetFileService.localListDocuments(ragDataset.getDatasetOutId(), null, 1, 100000000);
 
         List<BRagDatasetFilePageVo> ragDatasetFilePageVoList = resultPage.getRecords();

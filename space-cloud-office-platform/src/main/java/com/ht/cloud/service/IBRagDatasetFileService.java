@@ -1,5 +1,6 @@
 package com.ht.cloud.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.entity.BRagDatasetFile;
@@ -121,7 +122,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param pageSize 每页大小
      * @return 文档列表（本地+远程合并数据）
      */
-    com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> localListDocuments(String datasetOutId, String keywords, Integer page, Integer pageSize);
+    Page<BRagDatasetFilePageVo> localListDocuments(String datasetOutId, String keywords, Integer page, Integer pageSize);
     
     /**
      * 下载文档
