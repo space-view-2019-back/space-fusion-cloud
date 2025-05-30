@@ -38,7 +38,7 @@ public class SaveRagFolderDTO {
     private String name;
 
     /**
-     * 父级id
+     * 父级id 根目录传0
      */
     @NotNull(message = "父级id不能为空")
     private Long parentId;

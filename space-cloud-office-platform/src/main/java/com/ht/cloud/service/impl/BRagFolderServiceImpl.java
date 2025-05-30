@@ -254,14 +254,14 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
             folder.setFiles(filesByFolder.getOrDefault(folder.getId(), Collections.emptyList()));
             folderMap.put(folder.getId(), folder);
 
-            if (folder.getParentId() == null) {
+            if (folder.getParentId() == null || folder.getParentId() == 0L) {
                 rootFolders.add(folder);
             }
         }
 
         // 第二遍：构建父子关系
         for (BRagFolder folder : allFolders) {
-            if (folder.getParentId() != null) {
+            if (folder.getParentId() != null && folder.getParentId() != 0L) {
                 BRagFolder parent = folderMap.get(folder.getParentId());
                 if (parent != null) {
                     parent.getChildren().add(folder);
