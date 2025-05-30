@@ -228,6 +228,9 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
     public List<BRagFolder> getFolderTree(Long datasetId) {
 
         BRagDataset ragDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getId, datasetId).one();
+        if (ragDataset == null) {
+            throw new InvalidParamException("数据集不存在");
+        }
 
         // 获取该数据集下所有文件夹
         List<BRagFolder> allFolders = ragFolderMapper.selectList(

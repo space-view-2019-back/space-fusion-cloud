@@ -80,6 +80,9 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     @Override
     public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long folderId, Long createUserId) {
         try {
+            if(Objects.isNull(folderId)){
+                folderId = 0L;
+            }
             // 校验知识库是否已初始化完毕
             BRagDataset ragDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getDatasetOutId, datasetOutId).one();
             if(Objects.isNull(ragDataset)){

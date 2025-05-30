@@ -76,7 +76,7 @@ public class RagDatasetFileController {
     public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("files") MultipartFile[] files,
-            @RequestParam(value = "folderId") Long folderId) {
+            @RequestParam(value = "folderId",  required = false) Long folderId) {
         return ragDatasetFileService.uploadMultipleFilesLegacy(datasetOutId, files, folderId, getCurrentUserId());
     }
     
