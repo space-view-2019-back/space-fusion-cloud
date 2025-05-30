@@ -246,20 +246,13 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
 
         // 构建树形结构
         Map<Long, BRagFolder> folderMap = new HashMap<>();
-        List<BRagFolder> rootFolders = new ArrayList<>();
-
-        // 第一遍：创建所有节点的映射
         for (BRagFolder folder : allFolders) {
             folder.setChildren(new ArrayList<>());
             folder.setFiles(filesByFolder.getOrDefault(folder.getId(), Collections.emptyList()));
             folderMap.put(folder.getId(), folder);
-
-            if (folder.getParentId() == 0L) {
-                rootFolders.add(folder);
-            }
         }
 
-        // 第二遍：构建父子关系
+        // 构建父子关系
         for (BRagFolder folder : allFolders) {
             if (folder.getParentId() != 0L) {
                 BRagFolder parent = folderMap.get(folder.getParentId());
@@ -269,19 +262,23 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
             }
         }
 
-        // 添加根目录文件（folder_id为null或0）
+        // 构建根节点
         BRagFolder rootNode = new BRagFolder();
         rootNode.setId(0L);
         rootNode.setName("根目录");
-        // 获取父ID为null或0的文件
+        // 根目录下的文件
         List<BRagDatasetFilePageVo> rootFiles = new ArrayList<>();
         if (filesByFolder.containsKey(0L)) {
             rootFiles.addAll(filesByFolder.get(0L));
         }
         rootNode.setFiles(rootFiles);
-        // 根目录节点添加到rootFolders
-        rootFolders.add(0, rootNode);
+        // 根目录下的一级文件夹
+        List<BRagFolder> rootChildren = allFolders.stream()
+                .filter(f -> f.getParentId() == 0L)
+                .collect(Collectors.toList());
+        rootNode.setChildren(rootChildren);
 
-        return rootFolders;
+        // 返回只包含根节点的列表
+        return Collections.singletonList(rootNode);
     }
 }
