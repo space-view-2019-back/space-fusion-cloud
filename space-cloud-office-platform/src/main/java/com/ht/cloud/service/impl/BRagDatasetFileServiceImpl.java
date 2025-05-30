@@ -798,7 +798,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     localFile != null ? localFile.getUpdateUserId() : null,
                     localFile != null ? localFile.getUpdateTime() : null,
                     localFile != null ? localFile.getType() : RagDatasetFileTypeEnum.USER,
-                    localFile != null ? (localFile.getFolderId() == null ? 0L : localFile.getFolderId()) : 0L
+                    localFile != null ? localFile.getFolderId() : 0L
             );
             
             // 复制远程信息到合并对象

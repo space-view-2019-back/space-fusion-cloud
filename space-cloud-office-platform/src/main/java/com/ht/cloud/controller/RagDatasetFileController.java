@@ -420,8 +420,8 @@ public class RagDatasetFileController {
         if (folderId != null) {
             query.eq("folder_id", folderId);
         } else {
-            // 查询根目录文件(folderId为null或0)
-            query.isNull("folder_id").or().eq("folder_id", 0L);
+            // 查询根目录文件(folderId为0)
+            query.eq("folder_id", 0L);
         }
 
         return CommonResponse.success(ragDatasetFileService.list(query));
