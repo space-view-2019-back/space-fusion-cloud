@@ -67,7 +67,7 @@ public class RagDatasetFileController {
      * 上传多个文件到知识库数据集（传统方式，使用临时文件）
      * @param datasetOutId 数据集外部ID
      * @param files 上传的多个文件
-     * @param folderId 文件夹ID
+     * @param folderId 文件夹ID 长传到根目录是0
      * @return 上传结果
      * 可用
      */
@@ -76,7 +76,7 @@ public class RagDatasetFileController {
     public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("files") MultipartFile[] files,
-            @RequestParam(value = "folderId",required = false) Long folderId) {
+            @RequestParam(value = "folderId") Long folderId) {
         return ragDatasetFileService.uploadMultipleFilesLegacy(datasetOutId, files, folderId, getCurrentUserId());
     }
     

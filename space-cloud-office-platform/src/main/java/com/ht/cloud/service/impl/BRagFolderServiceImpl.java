@@ -254,14 +254,14 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
             folder.setFiles(filesByFolder.getOrDefault(folder.getId(), Collections.emptyList()));
             folderMap.put(folder.getId(), folder);
 
-            if (folder.getParentId() == null || folder.getParentId() == 0L) {
+            if (folder.getParentId() == 0L) {
                 rootFolders.add(folder);
             }
         }
 
         // 第二遍：构建父子关系
         for (BRagFolder folder : allFolders) {
-            if (folder.getParentId() != null && folder.getParentId() != 0L) {
+            if (folder.getParentId() != 0L) {
                 BRagFolder parent = folderMap.get(folder.getParentId());
                 if (parent != null) {
                     parent.getChildren().add(folder);
@@ -275,9 +275,6 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         rootNode.setName("根目录");
         // 获取父ID为null或0的文件
         List<BRagDatasetFilePageVo> rootFiles = new ArrayList<>();
-        if (filesByFolder.containsKey(null)) {
-            rootFiles.addAll(filesByFolder.get(null));
-        }
         if (filesByFolder.containsKey(0L)) {
             rootFiles.addAll(filesByFolder.get(0L));
         }
