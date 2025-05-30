@@ -798,7 +798,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     localFile != null ? localFile.getUpdateUserId() : null,
                     localFile != null ? localFile.getUpdateTime() : null,
                     localFile != null ? localFile.getType() : RagDatasetFileTypeEnum.USER,
-                    localFile != null ? localFile.getFolderId() : null
+                    localFile != null ? (localFile.getFolderId() == null ? 0L : localFile.getFolderId()) : 0L
             );
             
             // 复制远程信息到合并对象
@@ -969,7 +969,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         }
         Long fileId = ragDatasetFile.getId();
 
-        if (folderId != null) {
+        if (folderId != 0L) {
             // 验证文件夹存在
             BRagFolder folder = ragFolderMapper.selectById(folderId);
             if (folder == null) throw new InvalidParamException("文件夹不存在");
@@ -978,7 +978,10 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         BRagDatasetFile file = new BRagDatasetFile();
         file.setId(fileId);
         file.setFolderId(folderId);
-        ragDatasetFileMapper.updateById(file);
+        int update = ragDatasetFileMapper.updateById(file);
+        if (update != 1) {
+            throw new InvalidParamException("移动文件到文件夹失败");
+        }
     }
 
 }

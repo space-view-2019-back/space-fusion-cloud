@@ -70,7 +70,7 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         }
 
         // 验证父文件夹是否存在且属于同一数据集
-        if (folder.getParentId() != null) {
+        if (folder.getParentId() != 0L) {
             BRagFolder parent = ragFolderMapper.selectById(folder.getParentId());
             if (parent == null) {
                 throw new InvalidParamException("父文件夹不存在");
@@ -81,7 +81,7 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         }
         BRagFolder folderSave = new BRagFolder();
         folderSave.setName(folder.getName());
-        folderSave.setParentId(folder.getParentId());   // parentId是null就是根目录下的最顶级
+        folderSave.setParentId(folder.getParentId());   // parentId是0就是根目录下的最顶级
         folderSave.setDatasetId(datasetId);
         folderSave.setCreateUserId(SpaceFusionStpUtil.getLoginId());
         folderSave.setCreateTime(LocalDateTime.now());
@@ -94,6 +94,11 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
 
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public void deleteFolder(Long datasetId, Long folderId) {
+        // 根目录是虚拟的，不可删除
+        if (folderId == 0L) {
+            throw new InvalidParamException("根目录不可删除");
+        }
+
         BRagFolder ragFolder = this.lambdaQuery().eq(BRagFolder::getId, folderId).one();
         if (ragFolder == null) {
             throw new InvalidParamException("文件夹不存在");
@@ -158,8 +163,6 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
     // 移动文件夹
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public void moveFolder(Long folderId, Long newParentId) {
-        BRagFolder folder = ragFolderMapper.selectById(folderId);
-        if (folder == null) throw new InvalidParamException("文件夹不存在");
 
         // 检查两个id不能一样
         if (folderId.equals(newParentId)) {
@@ -167,7 +170,10 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         }
 
         // 检查新父文件夹是否有效
-        if (newParentId != null) {
+        if (newParentId != 0L) {
+            BRagFolder folder = ragFolderMapper.selectById(folderId);
+            if (folder == null) throw new InvalidParamException("文件夹不存在");
+
             BRagFolder newParent = ragFolderMapper.selectById(newParentId);
             if (newParent == null) throw new InvalidParamException("目标文件夹不存在");
 
@@ -263,11 +269,20 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
             }
         }
 
-        // 添加根目录文件（folder_id为null）
+        // 添加根目录文件（folder_id为null或0）
         BRagFolder rootNode = new BRagFolder();
-        rootNode.setId(null);
+        rootNode.setId(0L);
         rootNode.setName("根目录");
-        rootNode.setFiles(filesByFolder.getOrDefault(null, Collections.emptyList()));
+        // 获取父ID为null或0的文件
+        List<BRagDatasetFilePageVo> rootFiles = new ArrayList<>();
+        if (filesByFolder.containsKey(null)) {
+            rootFiles.addAll(filesByFolder.get(null));
+        }
+        if (filesByFolder.containsKey(0L)) {
+            rootFiles.addAll(filesByFolder.get(0L));
+        }
+        rootNode.setFiles(rootFiles);
+        // 根目录节点添加到rootFolders
         rootFolders.add(0, rootNode);
 
         return rootFolders;

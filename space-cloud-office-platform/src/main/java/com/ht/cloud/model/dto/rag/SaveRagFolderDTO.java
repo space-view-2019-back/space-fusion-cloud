@@ -40,6 +40,7 @@ public class SaveRagFolderDTO {
     /**
      * 父级id
      */
+    @NotNull(message = "父级id不能为空")
     private Long parentId;
 
     /**

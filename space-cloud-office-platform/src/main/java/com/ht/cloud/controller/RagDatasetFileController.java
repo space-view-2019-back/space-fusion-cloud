@@ -397,7 +397,7 @@ public class RagDatasetFileController {
     @SatPermission(apiDesc = "移动文件到文件夹", satellite = false)
     @PostMapping("/moveFileToFolder")
     public CommonResponse<Void> moveFileToFolder(@RequestParam Long fileOutId,
-                            @RequestParam(required = false) Long folderId) {
+                            @RequestParam Long folderId) {
         ragDatasetFileService.moveFileToFolder(fileOutId, folderId);
         return CommonResponse.success();
     }
@@ -420,7 +420,8 @@ public class RagDatasetFileController {
         if (folderId != null) {
             query.eq("folder_id", folderId);
         } else {
-            query.isNull("folder_id");
+            // 查询根目录文件(folderId为null或0)
+            query.isNull("folder_id").or().eq("folder_id", 0L);
         }
 
         return CommonResponse.success(ragDatasetFileService.list(query));

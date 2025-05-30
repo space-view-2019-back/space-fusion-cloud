@@ -96,7 +96,7 @@ public class RagDatasetFolderController {
     @SatPermission(apiDesc = "移动文件夹", satellite = false)
     @PostMapping("/move")
     public CommonResponse<Void> moveFolder(@RequestParam Long folderId,
-                              @RequestParam(required = false) Long newParentId) {
+                              @RequestParam Long newParentId) {
         ragFolderService.moveFolder(folderId, newParentId);
         return CommonResponse.success();
     }
