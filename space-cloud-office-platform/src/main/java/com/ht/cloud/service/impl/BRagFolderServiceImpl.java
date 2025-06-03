@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
@@ -86,6 +87,8 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         folderSave.setDatasetId(datasetId);
         folderSave.setCreateUserId(SpaceFusionStpUtil.getLoginId());
         folderSave.setCreateTime(LocalDateTime.now());
+        folderSave.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
+        folderSave.setUpdateTime(LocalDateTime.now());
         int insert = ragFolderMapper.insert(folderSave);
         if (insert != 1) {
             throw new InvalidParamException("创建文件夹失败");
@@ -118,14 +121,19 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
 
         // 1. 获取所有子文件夹ID（包括自身）
         List<Long> folderIds = getSubFolderIds(folderId);
+        if (CollectionUtil.isEmpty(folderIds)) {
+            throw new InvalidParamException("文件夹不存在，当前为删除文件夹功能，必须要有一个文件夹!");
+        }
 
         // 2. 获取所有关联文件的外部ID
         List<String> fileOutIds = ragDatasetFileMapper.getFileOutIdsByFolderIds(folderIds);
 
         // 3. 删除所有关联文件
-        int deleteByFolderIds = ragDatasetFileMapper.deleteByFolderIds(folderIds);
-        if (deleteByFolderIds != fileOutIds.size()) {
-            throw new InvalidParamException("删除关联文件失败");
+        if(CollectionUtil.isNotEmpty(fileOutIds)) {
+            int deleteByFolderIds = ragDatasetFileMapper.deleteByFolderIds(folderIds);
+            if (deleteByFolderIds != fileOutIds.size()) {
+                throw new InvalidParamException("删除关联文件失败");
+            }
         }
 
         // 4. 删除所有文件夹
@@ -135,9 +143,11 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         }
 
         // 5.批量删除远程文件 fileOutIds
-        CommonResponse<?> deleteFilesResponse = ragDatasetFileService.deleteDocuments(ragDataset.getDatasetOutId(), fileOutIds, SpaceFusionStpUtil.getLoginId());
-        if (!deleteFilesResponse.isStatus()) {
-            throw new InvalidParamException("删除远程文件失败");
+        if(CollectionUtil.isNotEmpty(fileOutIds)) {
+            CommonResponse<?> deleteFilesResponse = ragDatasetFileService.deleteDocuments(ragDataset.getDatasetOutId(), fileOutIds, SpaceFusionStpUtil.getLoginId());
+            if (!deleteFilesResponse.isStatus()) {
+                throw new InvalidParamException("删除远程文件失败");
+            }
         }
     }
 

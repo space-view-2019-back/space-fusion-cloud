@@ -18,10 +18,8 @@ import java.util.List;
  */
 public interface BRagDatasetFileMapper extends BaseMapper<BRagDatasetFile> {
     // 获取文件夹中的文件外部ID
-    @Select("SELECT file_out_id FROM b_rag_dataset_file WHERE folder_id IN (#{folderIds})")
     List<String> getFileOutIdsByFolderIds(@Param("folderIds") List<Long> folderIds);
 
     // 批量删除文件夹中的文件
-    @Delete("DELETE FROM b_rag_dataset_file WHERE folder_id IN (#{folderIds})")
     int deleteByFolderIds(@Param("folderIds") List<Long> folderIds);
 }

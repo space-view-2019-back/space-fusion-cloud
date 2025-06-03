@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -39,9 +40,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
 import java.net.URLEncoder;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.stream.Collectors;
 
 /**
  * 知识库数据集文件管理控制器
@@ -405,17 +408,17 @@ public class RagDatasetFileController {
     /**
      * 获取文件夹中的文件
      * @param folderId
-     * @param datasetId 内部数据集id
+     * @param datasetOutId 内部数据集外部id
      * @return
      */
     @SatPermission(apiDesc = "获取文件夹中的文件", satellite = false)
     @PostMapping("/getFilesInFolder")
-    public CommonResponse<List<BRagDatasetFile>> getFilesInFolder(
+    public CommonResponse<List<BRagDatasetFilePageVo>> getFilesInFolder(
             @RequestParam(required = false) Long folderId,
-            @RequestParam Long datasetId) {
+            @RequestParam("datasetOutId") String datasetOutId) {
 
         QueryWrapper<BRagDatasetFile> query = new QueryWrapper<>();
-        query.eq("dataset_id", datasetId);
+        query.eq("dataset_out_id", datasetOutId);
 
         if (folderId != null) {
             query.eq("folder_id", folderId);
@@ -423,7 +426,22 @@ public class RagDatasetFileController {
             // 查询根目录文件(folderId为0)
             query.eq("folder_id", 0L);
         }
-
-        return CommonResponse.success(ragDatasetFileService.list(query));
+        List<BRagDatasetFile> ragDatasetFileList = ragDatasetFileService.list(query);
+        if(CollectionUtil.isNotEmpty(ragDatasetFileList)){
+            List<String> ragDatasetFileOutIdList = ragDatasetFileList.stream().map(BRagDatasetFile::getFileOutId).collect(Collectors.toList());
+            Page<BRagDatasetFilePageVo> resultPage =
+                    ragDatasetFileService.localListDocuments(datasetOutId, null, 1, 100000000);
+            List<BRagDatasetFilePageVo> ragDatasetFilePageVoList = resultPage.getRecords();
+            if(CollectionUtil.isNotEmpty(ragDatasetFilePageVoList)){
+                // 筛选数据库查出来的id
+                List<BRagDatasetFilePageVo> ragDatasetFilePageVoNewList = ragDatasetFilePageVoList.stream()
+                        .filter(bRagDatasetFilePageVo -> ragDatasetFileOutIdList.contains(bRagDatasetFilePageVo.getId()))
+                        .collect(Collectors.toList());
+                return CommonResponse.success(ragDatasetFilePageVoNewList);
+            }
+        } else {
+            return CommonResponse.success(new ArrayList<>());
+        }
+        return CommonResponse.success(new ArrayList<>());
     }
 }
