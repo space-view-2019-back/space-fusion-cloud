@@ -1,7 +1,9 @@
 package com.ht.cloud.controller;
 
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dtflys.forest.callback.OnProgress;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -37,9 +40,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
 import java.net.URLEncoder;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.stream.Collectors;
 
 /**
  * 知识库数据集文件管理控制器
@@ -65,6 +70,7 @@ public class RagDatasetFileController {
      * 上传多个文件到知识库数据集（传统方式，使用临时文件）
      * @param datasetOutId 数据集外部ID
      * @param files 上传的多个文件
+     * @param folderId 文件夹ID 长传到根目录是0
      * @return 上传结果
      * 可用
      */
@@ -72,8 +78,9 @@ public class RagDatasetFileController {
     @PostMapping("/uploads/legacy")
     public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(
             @RequestParam("datasetOutId") String datasetOutId,
-            @RequestParam("files") MultipartFile[] files) {
-        return ragDatasetFileService.uploadMultipleFilesLegacy(datasetOutId, files, getCurrentUserId());
+            @RequestParam("files") MultipartFile[] files,
+            @RequestParam(value = "folderId",  required = false) Long folderId) {
+        return ragDatasetFileService.uploadMultipleFilesLegacy(datasetOutId, files, folderId, getCurrentUserId());
     }
     
     /**
@@ -176,7 +183,7 @@ public class RagDatasetFileController {
             @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize) {
         try {
             // 调用service层方法查询本地数据库
-            com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> resultPage = 
+            Page<BRagDatasetFilePageVo> resultPage =
                     ragDatasetFileService.localListDocuments(datasetOutId, keywords, page, pageSize);
             
             return CommonResponse.success(resultPage);
@@ -381,5 +388,60 @@ public class RagDatasetFileController {
             log.error("更新文档名称失败", e);
             return CommonResponse.error("更新文档名称失败: " + e.getMessage());
         }
+    }
+
+
+    /**
+     * 移动文件到文件夹
+     * @param fileOutId 外部文件id
+     * @param folderId
+     * @return
+     */
+    @SatPermission(apiDesc = "移动文件到文件夹", satellite = false)
+    @PostMapping("/moveFileToFolder")
+    public CommonResponse<Void> moveFileToFolder(@RequestParam Long fileOutId,
+                            @RequestParam Long folderId) {
+        ragDatasetFileService.moveFileToFolder(fileOutId, folderId);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 获取文件夹中的文件
+     * @param folderId
+     * @param datasetOutId 内部数据集外部id
+     * @return
+     */
+    @SatPermission(apiDesc = "获取文件夹中的文件", satellite = false)
+    @PostMapping("/getFilesInFolder")
+    public CommonResponse<List<BRagDatasetFilePageVo>> getFilesInFolder(
+            @RequestParam(required = false) Long folderId,
+            @RequestParam("datasetOutId") String datasetOutId) {
+
+        QueryWrapper<BRagDatasetFile> query = new QueryWrapper<>();
+        query.eq("dataset_out_id", datasetOutId);
+
+        if (folderId != null) {
+            query.eq("folder_id", folderId);
+        } else {
+            // 查询根目录文件(folderId为0)
+            query.eq("folder_id", 0L);
+        }
+        List<BRagDatasetFile> ragDatasetFileList = ragDatasetFileService.list(query);
+        if(CollectionUtil.isNotEmpty(ragDatasetFileList)){
+            List<String> ragDatasetFileOutIdList = ragDatasetFileList.stream().map(BRagDatasetFile::getFileOutId).collect(Collectors.toList());
+            Page<BRagDatasetFilePageVo> resultPage =
+                    ragDatasetFileService.localListDocuments(datasetOutId, null, 1, 100000000);
+            List<BRagDatasetFilePageVo> ragDatasetFilePageVoList = resultPage.getRecords();
+            if(CollectionUtil.isNotEmpty(ragDatasetFilePageVoList)){
+                // 筛选数据库查出来的id
+                List<BRagDatasetFilePageVo> ragDatasetFilePageVoNewList = ragDatasetFilePageVoList.stream()
+                        .filter(bRagDatasetFilePageVo -> ragDatasetFileOutIdList.contains(bRagDatasetFilePageVo.getId()))
+                        .collect(Collectors.toList());
+                return CommonResponse.success(ragDatasetFilePageVoNewList);
+            }
+        } else {
+            return CommonResponse.success(new ArrayList<>());
+        }
+        return CommonResponse.success(new ArrayList<>());
     }
 }

@@ -1,11 +1,13 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.dtflys.forest.callback.OnProgress;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
+import com.ht.cloud.dao.mapper.BRagFolderMapper;
 import com.ht.cloud.enums.RagDatasetFileTypeEnum;
 import com.ht.cloud.enums.RagDatasetInitStatusEnum;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
@@ -13,9 +15,11 @@ import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.BRagDatasetFile;
+import com.ht.cloud.model.entity.BRagFolder;
 import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
+import com.ht.cloud.utils.RagFileNameUtil;
 import com.ht.cloud.utils.RagFileUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
@@ -59,6 +63,12 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
 
     @Autowired
     private IBRagDatasetService ragDatasetService;
+
+    @Autowired
+    private BRagFolderMapper ragFolderMapper;
+
+    @Autowired
+    private BRagDatasetFileMapper ragDatasetFileMapper;
     
     /**
      * 使用传统方式上传多个文件（使用临时文件）
@@ -68,8 +78,11 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 上传响应
      */
     @Override
-    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long createUserId) {
+    public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long folderId, Long createUserId) {
         try {
+            if(Objects.isNull(folderId)){
+                folderId = 0L;
+            }
             // 校验知识库是否已初始化完毕
             BRagDataset ragDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getDatasetOutId, datasetOutId).one();
             if(Objects.isNull(ragDataset)){
@@ -128,7 +141,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                             Map<?, ?> map = (Map<?, ?>) data;
                             String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
                             String fileNameOut = map.get("name") != null ? map.get("name").toString() : null;
-                            saveUploadRecord(datasetOutId, fileNameOut, fileOutId, createUserId, RagDatasetFileTypeEnum.USER);
+                            saveUploadRecord(datasetOutId, fileNameOut, fileOutId, folderId, createUserId, RagDatasetFileTypeEnum.USER);
                         }
                     }
                 }
@@ -249,45 +262,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         
         return ragDataset.getId();
     }
-    
-    /**
-     * 保存上传记录
-     * @param datasetOutId 外部数据集ID
-     * @param fileName 文件名
-     * @param response 上传响应
-     * @param createUserId 创建用户ID
-     */
-    private void saveUploadRecord(String datasetOutId, String fileName, DocumentManagementResponse response, Long createUserId) {
-        try {
-            if (response.getData() != null) {
-                // 通常响应中的data字段包含文件信息，如id等
-                Object data = response.getData();
-                String fileOutId = null;
-                
-                // 尝试从响应中获取文件ID
-                if (data instanceof List && !((List<?>) data).isEmpty()) {
-                    Object firstItem = ((List<?>) data).get(0);
-                    if (firstItem instanceof Map) {
-                        Map<?, ?> map = (Map<?, ?>) firstItem;
-                        if (map.get("id") != null) {
-                            fileOutId = map.get("id").toString();
-                        }
-                    }
-                } else if (data instanceof Map) {
-                    Map<?, ?> map = (Map<?, ?>) data;
-                    if (map.get("id") != null) {
-                        fileOutId = map.get("id").toString();
-                    }
-                }
-                
-                if (fileOutId != null) {
-                    saveUploadRecord(datasetOutId, fileName, fileOutId, createUserId, RagDatasetFileTypeEnum.USER);
-                }
-            }
-        } catch (Exception e) {
-            log.error("保存上传记录失败", e);
-        }
-    }
+
     
     /**
      * 保存上传记录
@@ -296,7 +271,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @param fileOutId 外部文件ID
      * @param createUserId 创建用户ID
      */
-    private void saveUploadRecord(String datasetOutId, String fileName, String fileOutId, Long createUserId, RagDatasetFileTypeEnum ragDatasetFileTypeEnum) {
+    private void saveUploadRecord(String datasetOutId, String fileName, String fileOutId, Long folderId, Long createUserId, RagDatasetFileTypeEnum ragDatasetFileTypeEnum) {
         if (fileOutId == null) {
             return;
         }
@@ -314,6 +289,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         record.setUpdateTime(LocalDateTime.now());
         record.setDatasetId(datasetId);
         record.setType(ragDatasetFileTypeEnum);
+        record.setFolderId(folderId);
         
         // 保存记录
         boolean success = save(record);
@@ -618,63 +594,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(String datasetOutId, Map<String, Object> queryParams) {
         return listDocuments(datasetOutId, null, null, null, queryParams);
     }
-    
-    /**
-     * 处理上传响应并保存文件记录
-     * @param datasetOutId 数据集外部ID
-     * @param response 上传响应
-     * @param fileNames 文件名集合
-     * @param createUserId 创建用户ID
-     */
-    private void processUploadResponse(String datasetOutId, DocumentManagementResponse response, 
-                                      Iterable<String> fileNames, Long createUserId) {
-        if (response.getData() != null) {
-            // 响应数据可能有多种形式
-            if (response.getData() instanceof Map) {
-                Map<?, ?> dataMap = (Map<?, ?>) response.getData();
-                
-                // 如果响应中包含fileIds字段
-                if (dataMap.containsKey("fileIds") && dataMap.get("fileIds") instanceof List) {
-                    List<?> fileIds = (List<?>) dataMap.get("fileIds");
-                    List<String> fileNameList = new ArrayList<>();
-                    
-                    // 将文件名集合转为列表，便于按索引访问
-                    for (String fileName : fileNames) {
-                        fileNameList.add(fileName);
-                    }
-                    
-                    // 保存每个文件的记录
-                    for (int i = 0; i < fileIds.size() && i < fileNameList.size(); i++) {
-                        String fileId = String.valueOf(fileIds.get(i));
-                        String fileName = fileNameList.get(i);
-                        saveUploadRecord(datasetOutId, fileName, fileId, createUserId, RagDatasetFileTypeEnum.USER);
-                    }
-                }
-            } else if (response.getData() instanceof List) {
-                // 如果响应数据是列表形式
-                List<?> dataList = (List<?>) response.getData();
-                List<String> fileNameList = new ArrayList<>();
-                
-                // 将文件名集合转为列表，便于按索引访问
-                for (String fileName : fileNames) {
-                    fileNameList.add(fileName);
-                }
-                
-                // 保存每个文件的记录
-                for (int i = 0; i < dataList.size() && i < fileNameList.size(); i++) {
-                    Object data = dataList.get(i);
-                    if (data instanceof Map) {
-                        Map<?, ?> map = (Map<?, ?>) data;
-                        String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
-                        
-                        if (fileOutId != null) {
-                            saveUploadRecord(datasetOutId, fileNameList.get(i), fileOutId, createUserId, RagDatasetFileTypeEnum.USER);
-                        }
-                    }
-                }
-            }
-        }
-    }
+
 
     /**
      * 创建默认临时文件
@@ -738,7 +658,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                             if (fileOutId != null) {
                                 // 使用系统默认账号ID作为创建用户ID
                                 Long systemUserId = 1L; // 系统默认账号ID，可根据实际情况调整
-                                saveUploadRecord(datasetOutId, fileName, fileOutId, systemUserId, RagDatasetFileTypeEnum.DEFAULT);
+                                saveUploadRecord(datasetOutId, fileName, fileOutId, null, systemUserId, RagDatasetFileTypeEnum.DEFAULT);
                                 log.info("保存默认文件上传记录成功，datasetOutId: {}, fileName: {}, fileOutId: {}", 
                                         datasetOutId, fileName, fileOutId);
                             }
@@ -770,7 +690,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @return 文档列表（本地+远程合并数据）
      */
     @Override
-    public com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> localListDocuments(
+    public Page<BRagDatasetFilePageVo> localListDocuments(
             String datasetOutId, String keywords, Integer page, Integer pageSize) {
         log.info("获取本地文档列表，datasetOutId: {}, keywords: {}, page: {}, pageSize: {}", 
                 datasetOutId, keywords, page, pageSize);
@@ -826,8 +746,8 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         
         // 如果远程没有数据，直接返回空列表
         if (remoteDocs.isEmpty()) {
-            com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> emptyPage = 
-                    new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, pageSize);
+            Page<BRagDatasetFilePageVo> emptyPage =
+                    new Page<>(page, pageSize);
             emptyPage.setTotal(0);
             return emptyPage;
         }
@@ -853,8 +773,8 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         }
         
         // 创建返回结果
-        com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> resultPage = 
-                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, pageSize);
+        Page<BRagDatasetFilePageVo> resultPage =
+                new Page<>(page, pageSize);
         
         // 设置分页信息
         resultPage.setTotal(total);
@@ -881,12 +801,13 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     localFile != null ? localFile.getCreateTime() : null,
                     localFile != null ? localFile.getUpdateUserId() : null,
                     localFile != null ? localFile.getUpdateTime() : null,
-                    localFile != null ? localFile.getType() : RagDatasetFileTypeEnum.USER
+                    localFile != null ? localFile.getType() : RagDatasetFileTypeEnum.USER,
+                    localFile != null ? localFile.getFolderId() : 0L
             );
             
             // 复制远程信息到合并对象
             mergedItem.setId(remoteDoc.getId());
-            mergedItem.setName(remoteDoc.getName());
+            mergedItem.setName(RagFileNameUtil.removeFirstBracketPair(remoteDoc.getName()));
             mergedItem.setType(remoteDoc.getType());
             mergedItem.setSize(remoteDoc.getSize());
             mergedItem.setLocation(remoteDoc.getLocation());
@@ -1000,12 +921,18 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             if (name == null || name.trim().isEmpty()) {
                 return CommonResponse.error("文件名称不能为空");
             }
-            
+
+            BRagDataset bRagDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getDatasetOutId, datasetOutId)
+                    .oneOpt()
+                    .orElseThrow(() -> new InvalidParamException("未找到对应知识库！！！"));
+
             // 首先更新本地数据库中的文件名称
             BRagDatasetFile fileRecord = lambdaQuery()
                     .eq(BRagDatasetFile::getFileOutId, fileOutId)
                     .one();
-            
+
+            name = "["+bRagDataset.getName()+"]"+name;
+
             if (fileRecord != null) {
                 fileRecord.setFileName(name);
                 boolean updateResult = updateById(fileRecord);
@@ -1037,4 +964,28 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             throw e; // 重新抛出异常以触发事务回滚
         }
     }
+
+    // 移动文件到文件夹
+    public void moveFileToFolder(Long fileOutId, Long folderId) {
+        BRagDatasetFile ragDatasetFile = this.lambdaQuery().eq(BRagDatasetFile::getFileOutId, fileOutId).one();
+        if(Objects.isNull(ragDatasetFile)){
+            throw new InvalidParamException("文件不存在");
+        }
+        Long fileId = ragDatasetFile.getId();
+
+        if (folderId != 0L) {
+            // 验证文件夹存在
+            BRagFolder folder = ragFolderMapper.selectById(folderId);
+            if (folder == null) throw new InvalidParamException("文件夹不存在");
+        }
+
+        BRagDatasetFile file = new BRagDatasetFile();
+        file.setId(fileId);
+        file.setFolderId(folderId);
+        int update = ragDatasetFileMapper.updateById(file);
+        if (update != 1) {
+            throw new InvalidParamException("移动文件到文件夹失败");
+        }
+    }
+
 }

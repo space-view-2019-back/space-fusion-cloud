@@ -1,5 +1,6 @@
 package com.ht.cloud.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.entity.BRagDatasetFile;
@@ -28,7 +29,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
-    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long createUserId);
+    CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long folderId, Long createUserId);
 
     /**
      * 解析文档（支持多文件）
@@ -121,7 +122,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param pageSize 每页大小
      * @return 文档列表（本地+远程合并数据）
      */
-    com.baomidou.mybatisplus.extension.plugins.pagination.Page<BRagDatasetFilePageVo> localListDocuments(String datasetOutId, String keywords, Integer page, Integer pageSize);
+    Page<BRagDatasetFilePageVo> localListDocuments(String datasetOutId, String keywords, Integer page, Integer pageSize);
     
     /**
      * 下载文档
@@ -147,4 +148,7 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @return 更新结果
      */
     CommonResponse<?> updateDocumentName(String datasetOutId, String fileOutId, String name);
+
+
+    void moveFileToFolder(Long fileOutId, Long folderId);
 }
