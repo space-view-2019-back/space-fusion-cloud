@@ -9,8 +9,8 @@ from utils import get_hotwords
 # 程序入口函数
 def main():
     # 预定义输入文件和输出路径
-    output_dir_path = base_path = Path(r"E:\语音分离测试")
-    audio_file_path = base_path / "星联融合平台-星云办公平台-星云会议系统 业务调研.mp3"
+    output_dir_path = base_path = Path(r"D:\upload\test")
+    audio_file_path = base_path / "office-audio-1555462090354814970-1927920104211185664.wav"
 
     # 获取热词
     get_hotwords()

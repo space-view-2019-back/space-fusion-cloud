@@ -23,7 +23,7 @@ public class ExtractActionItemDTO extends ExtractTimeFormatDTO{
     private String item;
 
     public void setTime(String time) {
-        if(getTIdx() < 0){
+        if (getTimeIdx() < 0) {
             this.time  =  initTimeIex(time);
         }else {
             this.time = time;

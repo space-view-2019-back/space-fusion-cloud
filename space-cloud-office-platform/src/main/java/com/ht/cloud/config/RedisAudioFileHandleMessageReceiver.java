@@ -4,6 +4,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.OaRedisGlobalConstant;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.ht.cloud.service.IBAiMeetingAudioService;
+import com.ht.cloud.service.IBMeetingAudioAnalyzeRecordService;
 import com.ht.cloud.utils.MeetingExtractUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
@@ -28,6 +29,9 @@ public class RedisAudioFileHandleMessageReceiver {
     @Autowired
     private IBAiMeetingAudioService aiMeetingAudioService;
 
+    @Autowired
+    private IBMeetingAudioAnalyzeRecordService meetingAudioAnalyzeRecordService;
+
     public void receiveMessage(String handleFile, String channel) {
 
         Object redObj =  redisService.get(OaRedisGlobalConstant.STR_SMC_OA_OFFICE_AUDIO_HANDLE_QUEUE+handleFile);
@@ -43,6 +47,7 @@ public class RedisAudioFileHandleMessageReceiver {
                 meetingAudio.setHandleEndAt(LocalDateTime.now());
                 meetingAudio.setHandleFilePath(path+handleList.getFirst());
                 meetingAudio.setHandleAiFilePath(path+handleList.getLast());
+                meetingAudioAnalyzeRecordService.saveBatch(MeetingExtractUtil.extMeetingRecprd(meetingAudio.getHandleFilePath(), audioId));
                 MeetingExtractUtil.extract(meetingAudio);
                 aiMeetingAudioService.updateById(meetingAudio);
             });

@@ -29,7 +29,14 @@ public class MeetingAudioVo{
      */
     private String content;
 
-    public MeetingAudioVo(String time, String name, String content) {
+
+    /**
+     * 序号
+     */
+    private Long seq;
+
+    public MeetingAudioVo(Long seq, String time, String name, String content) {
+        this.seq = seq;
         this.time = time;
         this.name = name;
         this.content = content;

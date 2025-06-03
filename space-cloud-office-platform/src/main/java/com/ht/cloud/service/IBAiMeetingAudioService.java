@@ -1,11 +1,11 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.model.dto.meeting.AIMeetingAudioDTO;
-import com.ht.cloud.model.dto.meeting.extract.QueryAiMeetingDTO;
-import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.model.entity.BProcess;
+import com.ht.cloud.model.dto.meeting.extract.QueryAiMeetingDTO;
+import com.ht.cloud.model.dto.meeting.extract.UpdateMeetingContentDTO;
+import com.ht.cloud.model.entity.BAiMeetingAudio;
+import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 
 /**
@@ -23,4 +23,6 @@ public interface IBAiMeetingAudioService extends IService<BAiMeetingAudio> {
     void reExtract(Long audioId);
 
     Page<BAiMeetingAudio> listPage(@Valid QueryAiMeetingDTO queryDto);
+
+    CommonResponse<?> updateContent(@Valid UpdateMeetingContentDTO contentDTO);
 }

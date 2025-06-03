@@ -3,16 +3,13 @@ import com.sf.basic.model.entity.SUser;
 import com.sf.basic.service.feign.SpaceFusionOfficePlatformFeignService;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.dto.rag.AddNewRagAssistantDTO;
-import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -44,5 +41,10 @@ public class TestCreateRagAssistant {
         } catch (Exception e) {
             log.error("调用远程接口新增助手失败", e);
         }
+    }
+
+    @Test
+    public void test2() {
+        System.out.printf("2333333");
     }
 }

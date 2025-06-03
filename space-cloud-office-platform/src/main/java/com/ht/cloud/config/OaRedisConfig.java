@@ -1,10 +1,5 @@
 package com.ht.cloud.config;
 
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
-import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
 import com.ht.cloud.constant.OaRedisGlobalConstant;
 import com.ht.cloud.model.dto.meeting.stream.AudioStreamNotifyDTO;
 import com.sf.core.config.redis.BaseRedisConfig;

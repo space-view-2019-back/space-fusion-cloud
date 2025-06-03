@@ -26,6 +26,7 @@ public class AudioStreamNotifyDTO {
      */
     private String text;
 
+
     public String toJson() {
         return JacksonUtil.toJsonString(this);
     }

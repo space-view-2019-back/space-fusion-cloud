@@ -9,8 +9,10 @@ import threading
 import redis
 import base64
 import queue
+import logging
 
-redis_client = redis.Redis(host='127.0.0.1', port=6379,password='qxsjcloud', decode_responses=True)
+# redis_client = redis.Redis(host='127.0.0.1', port=6379,password='qxsjcloud', decode_responses=True)
+redis_client = redis.Redis(host='10.67.194.2', port=6379,password='sf@2025#$1Redis', decode_responses=True)
 #处理需求接受
 TOPIC_OFFICE_AUDIO_FILE_HANDLE = "TOPIC_OFFICE_AUDIO_FILE_HANDLE"
 #处理结果推送
@@ -274,6 +276,8 @@ def redis_file_handle_subscriber():
 stream_manager = StreamProcessorManager()
 
 def handle_stream_message(message):
+
+    # print(f"[handle_stream_message {time.time_ns() // 1_000_000}")
     """处理音频流消息"""
     try:
         # 解析JSON消息
@@ -283,6 +287,7 @@ def handle_stream_message(message):
         if not all(field in data for field in required_fields):
             print(f"[音频流] 消息格式错误，缺少必需字段: {data}")
             return
+        # print(f"[json.loads {time.time_ns() // 1_000_000}")
 
         stream_id = data['id']
         audio_data = data['data']
@@ -306,6 +311,7 @@ def handle_stream_message(message):
                     # 如果是base64编码的字符串，先解码
                     try:
                         decoded_data = base64.b64decode(audio_data)
+                        # print(f"[decoded_data {time.time_ns() // 1_000_000}")
                     except Exception:
                         # 如果不是base64，假设是直接的字节字符串
                         decoded_data = audio_data.encode('utf-8')
@@ -357,7 +363,10 @@ def cleanup_worker():
 
 if __name__ == '__main__':
 
-    print("启动Redis音频处理服务器...")
+
+    print("启动Redis音频处理服务器..."+time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
+    # 打印一条日志
+    logging.info("这是一条调试日志")
     print(f"文件处理频道: {TOPIC_OFFICE_AUDIO_FILE_HANDLE}")
     print(f"音频流结果频道: {TOPIC_OFFICE_AUDIO_HANDLE_RESULT}")
     print(f"语音转文字推送KEY: {TOPIC_OFFICE_AUDIO_HANDLE_RESULT}")

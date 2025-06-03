@@ -6,7 +6,7 @@
     <select id="listPage" resultType="com.ht.cloud.model.entity.BAiMeetingAudio">
         select
             id,
-            file_name,
+        subject,
             file_path,
             create_at,
             handle_end_at,

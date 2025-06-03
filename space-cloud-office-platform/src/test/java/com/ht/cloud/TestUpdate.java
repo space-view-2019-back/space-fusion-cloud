@@ -15,6 +15,7 @@ public class TestUpdate {
 
     @Test
     public void test(){
+        System.out.printf("11111111111111");
 /*        BMeeting bMeeting = new BMeeting();
         bMeeting.setId(123456L);
         bMeeting.setTopic("ABC112233");

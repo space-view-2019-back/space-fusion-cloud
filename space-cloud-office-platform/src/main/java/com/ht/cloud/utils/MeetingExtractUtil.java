@@ -2,31 +2,32 @@ package com.ht.cloud.utils;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.dtflys.forest.http.ForestHeaderMap;
 import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
+import com.ht.cloud.model.entity.BMeetingAudioAnalyzeRecord;
 import com.ht.cloud.model.vo.meeting.MeetingAudioVo;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.models.*;
-import com.sf.core.utils.FileUtil;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
 public class MeetingExtractUtil {
@@ -41,25 +42,65 @@ public class MeetingExtractUtil {
     public static final String EXT_CONSTANT_ACTION_ITEMS = "ACTION_ITEMS";
     public static final String EXT_CONSTANT_IMPORTANT_INSIGHTS = "IMPORTANT_INSIGHTS";
 
-    public static void extract(BAiMeetingAudio meetingAudio) {
-        if(!FileUtil.exist(meetingAudio.getHandleAiFilePath())){
-            log.error("文件不存在");
-            return;
-        }
+
+    public static void extract(BAiMeetingAudio meetingAudio, boolean removeFile) {
+
         String fileId =  meetingAudio.getQwFileId();
         if(StrUtil.isBlank(fileId)){
+            File aiFile = new File(meetingAudio.getHandleAiFilePath());
+            if (!aiFile.exists() || aiFile.length() < 100) {
+                log.error("文件太小，无需进行提取");
+                return;
+            }
             fileId = callLAiUpload(meetingAudio.getHandleAiFilePath());
             meetingAudio.setQwFileId(fileId);
+            if (removeFile) {
+                aiFile.delete();
+            }
         }
+
+
+        // 1. 把类型常量和提示词路径放进 Map
+        Map<String, String> promptMap = Map.of(
+                EXT_CONSTANT_SUMMARY, "meeting-prompts/全文概要提示词.md",
+                EXT_CONSTANT_KEYWORDS, "meeting-prompts/关键词提取提示词.md",
+                EXT_CONSTANT_CHAPTER_OVERVIEWS, "meeting-prompts/章节速览提示词.md",
+                EXT_CONSTANT_DISCUSSION_POINTS, "meeting-prompts/发言总结提示词.md",
+                EXT_CONSTANT_ACTION_ITEMS, "meeting-prompts/待办事项提示词.md",
+                EXT_CONSTANT_IMPORTANT_INSIGHTS, "meeting-prompts/要点回顾提示词.md"
+        );
+
         MeetingContentExtractDTO meetingContentExtractDTO = new MeetingContentExtractDTO();
-        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_SUMMARY, ResourceFileCacheUtil.getText("meeting-prompts/全文概要提示词.md"));
-        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_KEYWORDS, ResourceFileCacheUtil.getText("meeting-prompts/关键词提取提示词.md"));
-        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_CHAPTER_OVERVIEWS, ResourceFileCacheUtil.getText("meeting-prompts/章节速览提示词.md"));
-        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_DISCUSSION_POINTS, ResourceFileCacheUtil.getText("meeting-prompts/发言总结提示词.md"));
-        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_ACTION_ITEMS, ResourceFileCacheUtil.getText("meeting-prompts/待办事项提示词.md"));
-        handleAiData(meetingContentExtractDTO,fileId,EXT_CONSTANT_IMPORTANT_INSIGHTS, ResourceFileCacheUtil.getText("meeting-prompts/要点回顾提示词.md"));
+        CountDownLatch countDownLatch = new CountDownLatch(promptMap.size());
+
+        // 2. 遍历 map，任务并发处理
+        String finalFileId = fileId;
+        promptMap.forEach((type, promptPath) -> {
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                try {
+                    handleAiData(
+                            meetingContentExtractDTO,
+                            finalFileId,
+                            type,
+                            ResourceFileCacheUtil.getText(promptPath)
+                    );
+                } finally {
+                    countDownLatch.countDown();
+                }
+            });
+        });
+        // 3. 等待所有任务完成
+        try {
+            countDownLatch.await();
+        } catch (InterruptedException e) {
+            log.error("提示词多线程执行失败", e);
+        }
         log.info("{} 提示词回写完成",meetingAudio.getFileName());
         meetingAudio.setExtractResult(JacksonUtil.toJsonString(meetingContentExtractDTO));
+    }
+
+    public static void extract(BAiMeetingAudio meetingAudio) {
+        extract(meetingAudio, Boolean.TRUE);
     }
 
     public static  List<MeetingAudioVo> showMeetingContent(String filePath){
@@ -69,17 +110,46 @@ public class MeetingExtractUtil {
             BufferedReader reader = new BufferedReader(
                     new InputStreamReader(new FileInputStream(filePath), StandardCharsets.UTF_8));
             String line;
+            AtomicLong dataAtomic = new AtomicLong(0);
             while ((line = reader.readLine()) != null) {
                 String[] line1 = line.split("   "); //第1行  时间
                 String line2 = reader.readLine();         //第2行  正文
                 reader.readLine();                        //第3行  换行
-                meetingAudioVos.add(new MeetingAudioVo(line1[1],line1[0],line2))  ;
-
+                Long seq = dataAtomic.addAndGet(3) - 1;
+                meetingAudioVos.add(new MeetingAudioVo(seq, line1[1], line1[0], line2));
             }
         }catch (Exception e){
 
         }
         return meetingAudioVos;
+    }
+
+    public static List<BMeetingAudioAnalyzeRecord> extMeetingRecprd(String filePath, Long audioId) {
+        List<BMeetingAudioAnalyzeRecord> meetingAudioVos = new ArrayList<>();
+        try {
+            BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(new FileInputStream(filePath), StandardCharsets.UTF_8));
+            String line;
+            while (StrUtil.isNotBlank((line = reader.readLine()))) {
+                String[] line1 = line.split("   "); //第1行  时间
+                String line2 = reader.readLine();         //第2行  正文
+                reader.readLine();                        //第3行  换行
+                meetingAudioVos.add(getbMeetingAudioAnalyzeRecord(audioId, line1, line2));
+            }
+        } catch (Exception e) {
+
+        }
+        return meetingAudioVos;
+    }
+
+
+    private static BMeetingAudioAnalyzeRecord getbMeetingAudioAnalyzeRecord(Long audioId, String[] line1, String line2) {
+        BMeetingAudioAnalyzeRecord meetingAudioAnalyzeRecord = new BMeetingAudioAnalyzeRecord(line1[0], line1[1], line2, audioId);
+        meetingAudioAnalyzeRecord.setTimeIdx(Integer.parseInt(meetingAudioAnalyzeRecord.getTime().replaceAll(":", "")));
+        String[] times = meetingAudioAnalyzeRecord.getTime().split(":");
+        String aiTime = String.format("[%s:%s]", Integer.parseInt(times[0]) * 60 + Integer.parseInt(times[1]), Integer.parseInt(times[2]));
+        meetingAudioAnalyzeRecord.setAiTime(aiTime);
+        return meetingAudioAnalyzeRecord;
     }
 
     private  static int maxCallCount = 5;
