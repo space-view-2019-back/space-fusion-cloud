@@ -30,7 +30,7 @@ public class CacheUtil implements CommandLineRunner {
     private static final RequestApi SOCKET_API = new RequestApi(ApiTypeEnum.SOCKET_API);
 
     public RequestApi getCacheApi(String api) {
-        if (api.contains("infoWebSocket")) {
+        if (api.contains("/socket/")) {
             // 前面已经处理过，不需要再处理
             return SOCKET_API;
         }

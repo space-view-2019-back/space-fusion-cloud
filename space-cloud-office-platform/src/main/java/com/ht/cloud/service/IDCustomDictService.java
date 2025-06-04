@@ -18,4 +18,6 @@ public interface IDCustomDictService extends IService<DCustomDict> {
     <T> T getObject(String labelName, Class<T> clazz);
 
     void setValue(String labelName, String value);
+
+    String getName(String labelName);
 }

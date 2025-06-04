@@ -43,6 +43,7 @@
         <!-- common -->
         <sat-common.version>1.0-SNAPSHOT</sat-common.version>
         <common-core.version>1.0-SNAPSHOT</common-core.version>
+        <common-ai.version>1.0-SNAPSHOT</common-ai.version>
         <common-documents.version>1.0-SNAPSHOT</common-documents.version>
         <common-rocketmq.version>1.0-SNAPSHOT</common-rocketmq.version>
 
@@ -79,7 +80,7 @@
         <hutool.version>5.8.29</hutool.version>
         <jackson-datatype.version>2.15.2</jackson-datatype.version>
         <huaweicloud-obs.version>3.23.9</huaweicloud-obs.version>
-        <sa-token.version>1.36.0</sa-token.version>
+        <sa-token.version>1.43.0</sa-token.version>
         <netty-all.version>4.1.72.Final</netty-all.version>
         <aviator.version>5.4.1</aviator.version>
         <caffeine.version>3.1.8</caffeine.version>
@@ -87,7 +88,7 @@
         <jsch.version>0.1.55</jsch.version>
         <commons-math3.version>3.6.1</commons-math3.version>
         <jakarta.validation-api.version>3.0.2</jakarta.validation-api.version>
-        <forest.version>1.5.36</forest.version>
+        <forest.version>1.6.4</forest.version>
 
         <fastjson.version>1.2.83</fastjson.version>
 
@@ -166,6 +167,12 @@
                 <groupId>com.ht.cloud</groupId>
                 <artifactId>common-documents</artifactId>
                 <version>${common-documents.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.ht.cloud</groupId>
+                <artifactId>space-fusion-ai</artifactId>
+                <version>${common-ai.version}</version>
             </dependency>
 
 
@@ -280,17 +287,18 @@
             <dependency>
                 <groupId>cn.dev33</groupId>
                 <artifactId>sa-token-spring-boot3-starter</artifactId>
-                <version>${sa-token.version}</version>
+                <version>1.43.0</version>
             </dependency>
             <dependency>
                 <groupId>cn.dev33</groupId>
                 <artifactId>sa-token-reactor-spring-boot3-starter</artifactId>
-                <version>${sa-token.version}</version>
+<!--                <version>${sa-token.version}</version>-->
+                <version>1.43.0</version>
             </dependency>
             <dependency>
                 <groupId>cn.dev33</groupId>
                 <artifactId>sa-token-redis-jackson</artifactId>
-                <version>1.36.0</version>
+                <version>1.43.0</version>
             </dependency>
 
             <!-- caffeine -->

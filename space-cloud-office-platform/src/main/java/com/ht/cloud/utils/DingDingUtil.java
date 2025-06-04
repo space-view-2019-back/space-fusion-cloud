@@ -8,10 +8,7 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.RandomUtil;
-import com.aliyun.dingtalkcalendar_1_0.models.CreateEventRequest;
-import com.aliyun.dingtalkcalendar_1_0.models.CreateEventResponse;
-import com.aliyun.dingtalkcalendar_1_0.models.PatchEventRequest;
-import com.aliyun.dingtalkcalendar_1_0.models.PatchEventResponse;
+import com.aliyun.dingtalkcalendar_1_0.models.*;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserHeaders;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserResponseBody;
 import com.aliyun.dingtalkim_1_0.models.*;
@@ -237,12 +234,17 @@ public class DingDingUtil {
                     .setId(hostDingUnionId)
                     .setIsOptional(false);
 
+            Map<String, String> extraMap = new HashMap<>();
+            extraMap.put("noChatNotification", "false");
+            extraMap.put("noPushNotification", "false");
+
             // 创建会议
             com.aliyun.dingtalkcalendar_1_0.models.CreateEventRequest createEventRequest = new com.aliyun.dingtalkcalendar_1_0.models.CreateEventRequest()
                     .setSummary(theme)
                     .setDescription(description)
                     .setStart(start)
                     .setEnd(end)
+                    .setExtra(extraMap)
                     .setIsAllDay(false)
                     .setAttendees(Collections.singletonList(attendees))
                     .setUiConfigs(calendarsUiConfigs)
@@ -282,7 +284,6 @@ public class DingDingUtil {
             // 获取access_token
             String accessToken = getAccessToken();
             com.aliyun.dingtalkcalendar_1_0.Client client = createCalendarsClient();
-
             com.aliyun.dingtalkcalendar_1_0.models.PatchEventHeaders createEventHeaders = new com.aliyun.dingtalkcalendar_1_0.models.PatchEventHeaders();
             createEventHeaders.xAcsDingtalkAccessToken = accessToken;
 
@@ -297,12 +298,14 @@ public class DingDingUtil {
             PatchEventRequest.PatchEventRequestStart start = new PatchEventRequest.PatchEventRequestStart()
                     .setDateTime(LocalDateTimeUtil.format(startTime, DatePattern.UTC_SIMPLE_PATTERN) + "+08:00")
                     .setTimeZone("Asia/Shanghai");
-
             // 添加参与人
             PatchEventRequest.PatchEventRequestAttendees attendees = new PatchEventRequest.PatchEventRequestAttendees()
                     .setId(hostDingUnionId)
                     .setIsOptional(false);
 
+            Map<String, String> extraMap = new HashMap<>();
+            extraMap.put("noChatNotification", "false");
+            extraMap.put("noPushNotification", "false");
             // 创建会议
             com.aliyun.dingtalkcalendar_1_0.models.PatchEventRequest createEventRequest = new com.aliyun.dingtalkcalendar_1_0.models.PatchEventRequest()
                     .setId(eventId)
@@ -310,6 +313,7 @@ public class DingDingUtil {
                     .setDescription(description)
                     .setStart(start)
                     .setEnd(end)
+                    .setExtra(extraMap)
                     .setIsAllDay(false)
                     .setAttendees(Collections.singletonList(attendees))
                     .setLocation(locationCfg)
@@ -326,6 +330,62 @@ public class DingDingUtil {
         } catch (Exception e) {
             e.printStackTrace();
             log.error("日程更新失败 {}", theme);
+        }
+        return null;
+    }
+
+    /**
+     *添加日程参与者
+     * @param eventId           事件ID
+     * @param hostDingUnionId   主持人
+     * @param addUnionIdList    添加人列表
+     * @return
+     */
+    public String addCalendarsUser(String eventId, String hostDingUnionId, List<String> addUnionIdList) {
+        try {
+            // 获取access_token
+            String accessToken = getAccessToken();
+            com.aliyun.dingtalkcalendar_1_0.Client client = createCalendarsClient();
+            com.aliyun.dingtalkcalendar_1_0.models.AddAttendeeHeaders addAttendeeHeaders = new com.aliyun.dingtalkcalendar_1_0.models.AddAttendeeHeaders();
+            addAttendeeHeaders.xAcsDingtalkAccessToken = accessToken;
+
+            List<AddAttendeeRequest.AddAttendeeRequestAttendeesToAdd> attendeesToAdd = addUnionIdList.stream().map(item->new AddAttendeeRequest.AddAttendeeRequestAttendeesToAdd()
+                    .setId(item)
+                    .setIsOptional(false)).toList();
+            com.aliyun.dingtalkcalendar_1_0.models.AddAttendeeRequest addAttendeeRequest = new com.aliyun.dingtalkcalendar_1_0.models.AddAttendeeRequest()
+                    .setAttendeesToAdd(attendeesToAdd)
+                    ;
+            client.addAttendeeWithOptions(hostDingUnionId, "primary", eventId, addAttendeeRequest, addAttendeeHeaders, new com.aliyun.teautil.models.RuntimeOptions());
+        } catch (Exception e) {
+            e.printStackTrace();
+            log.error("添加日程参与者失败 {}", eventId);
+
+        }
+        return null;
+    }
+
+    /**
+     *删除日程参与者
+     * @param eventId           事件ID
+     * @param hostDingUnionId   主持人
+     * @param removeUnionIdList    移除人列表
+     * @return
+     */
+    public String removeCalendarsUser(String eventId, String hostDingUnionId, List<String> removeUnionIdList) {
+        try {
+            // 获取access_token
+            String accessToken = getAccessToken();
+            com.aliyun.dingtalkcalendar_1_0.Client client = createCalendarsClient();
+            com.aliyun.dingtalkcalendar_1_0.models.RemoveAttendeeHeaders addAttendeeHeaders = new com.aliyun.dingtalkcalendar_1_0.models.RemoveAttendeeHeaders();
+            addAttendeeHeaders.xAcsDingtalkAccessToken = accessToken;
+            List<RemoveAttendeeRequest.RemoveAttendeeRequestAttendeesToRemove> attendeesToRemove = removeUnionIdList.stream().map(item->new RemoveAttendeeRequest.RemoveAttendeeRequestAttendeesToRemove()
+                    .setId(item)).toList();
+            com.aliyun.dingtalkcalendar_1_0.models.RemoveAttendeeRequest addAttendeeRequest = new com.aliyun.dingtalkcalendar_1_0.models.RemoveAttendeeRequest()
+                    .setAttendeesToRemove(attendeesToRemove) ;
+            client.removeAttendeeWithOptions(hostDingUnionId, "primary", eventId, addAttendeeRequest, addAttendeeHeaders, new com.aliyun.teautil.models.RuntimeOptions());
+        } catch (Exception e) {
+            e.printStackTrace();
+            log.error("删除日程参与者失败 {}", eventId);
         }
         return null;
     }
@@ -353,10 +413,10 @@ public class DingDingUtil {
     }
 
 
-    public static void main2(String[] args_) throws Exception {
+    public static void main(String[] args_) throws Exception {
         DingDingUtil dingDingUtil = new DingDingUtil();
         // dingDingUtil.callbackUrl();
-        dingDingUtil.cancelCalendarsEvents("gKiPRQbBMsl6oJIvjefw7tAiEiE","YVBRdncrZWNyelkrNjdoTUxYa2ZUQT09");
+        dingDingUtil.removeCalendarsUser("bnIvT3BMQjI2cHZHeTdYSjVaUTB0dz09","AwFDTSE3iPk4yPff1CXGckAiEiE",Arrays.asList("hZVdcwCktRtcFw6aTbgkYQiEiE"));
     }
 
     public static com.aliyun.dingtalktodo_1_0.Client createClient() throws Exception {
@@ -366,7 +426,7 @@ public class DingDingUtil {
         return new com.aliyun.dingtalktodo_1_0.Client(config);
     }
 
-    public static void main(String[] args_) throws Exception {
+    public static void main3(String[] args_) throws Exception {
 
         DingDingUtil dingDingUtil = new DingDingUtil();
         com.aliyun.dingtalkim_1_0.Client client = dingDingUtil.createKimClient();
@@ -424,67 +484,75 @@ public class DingDingUtil {
         }
     }
 
-    // public static void main(String[] args_) throws Exception {
-    //     DingDingUtil dingDingUtil = new DingDingUtil();
-    //     com.aliyun.dingtalktodo_1_0.Client client = dingDingUtil.createClient();
-    //
-    //     com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders createPersonalTodoTaskHeaders = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders();
-    //     createPersonalTodoTaskHeaders.xAcsDingtalkAccessToken = dingDingUtil.getAccessToken();
-    //     com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs notifyConfigs = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs()
-    //             .setDingNotify("1");
-    //
-    //     CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList contentFieldList0 = new CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList();
-    //     CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl detailUrl = new CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl()
-    //             .setAppUrl("https://www.dingtalk.com")
-    //             .setPcUrl("https://www.dingtalk.com");
-    //     CreateTodoTaskRequest createTodoTaskRequest = new CreateTodoTaskRequest()
-    //             .setOperatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
-    //             .setSourceId(IdUtil.getSnowflakeNextIdStr())
-    //             .setSubject("应用可以调用该接口发起一个钉钉待办任务应用可以调用该接口发起一个钉钉待办任务")
-    //             .setCreatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
-    //             .setDescription("应用可以调用该接口发起一个钉钉待办任务，该待办事项会出现在钉钉客户端“待办”页面，需要注意的是，通过开放接口发起的待办，目前仅支持直接跳转ISV应用详情页（ISV在调该接口时需传入自身应用详情页链接）。")
-    //             .setDueTime(1744699656000L)
-    //             .setExecutorIds(java.util.Arrays.asList(
-    //                     "iPiS9PothVDiio6hQ0leLCOLgiEiE"
-    //             ))
-    //             .setParticipantIds(java.util.Arrays.asList(
-    //                     "iPiS9PothVDiio6hQ0leLCOLgiEiE"
-    //             ))
-    //             .setDetailUrl(detailUrl)
-    //             .setContentFieldList(java.util.Arrays.asList(
-    //                     contentFieldList0
-    //             ))
-    //             .setIsOnlyShowExecutor(true)
-    //             .setPriority(20)
-    //             .setNotifyConfigs(notifyConfigs);
-    //
-    //     // com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest createPersonalTodoTaskRequest = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest()
-    //     //         .setSubject("待办标题")
-    //     //         .setDescription("待办备注信息")
-    //     //         .setDueTime(1744698756000L)
-    //     //         .setExecutorIds(java.util.Arrays.asList(
-    //     //                 "hZVdcwCktRtcFw6aTbgkYQiEiE"
-    //     //         ))
-    //     //         .setParticipantIds(java.util.Arrays.asList(
-    //     //                 "hZVdcwCktRtcFw6aTbgkYQiEiE"
-    //     //         ))
-    //     //         .setNotifyConfigs(notifyConfigs);
-    //     try {
-    //         // client.createTodoTaskWithOptions("hZVdcwCktRtcFw6aTbgkYQiEiE",createPersonalTodoTaskRequest, createPersonalTodoTaskHeaders, new com.aliyun.teautil.models.RuntimeOptions());
-    //         client.createTodoTaskWithOptions("iPiS9PothVDiio6hQ0leLCOLgiEiE", createTodoTaskRequest, createPersonalTodoTaskHeaders, new RuntimeOptions());
-    //
-    //     } catch (TeaException err) {
-    //         if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-    //             // err 中含有 code 和 message 属性，可帮助开发定位问题
-    //         }
-    //     } catch (Exception _err) {
-    //         TeaException err = new TeaException(_err.getMessage(), _err);
-    //         if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-    //             // err 中含有 code 和 message 属性，可帮助开发定位问题
-    //         }
-    //     }
-    //
-    // }
+
+
+    public static void main4(String[] args_) throws Exception {
+        DingDingUtil dingDingUtil = new DingDingUtil();
+        com.aliyun.dingtalktodo_1_0.Client client = dingDingUtil.createClient();
+
+        com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders createPersonalTodoTaskHeaders = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders();
+        createPersonalTodoTaskHeaders.xAcsDingtalkAccessToken = dingDingUtil.getAccessToken();
+        com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs notifyConfigs = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs()
+                .setDingNotify("1");
+
+        CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList contentFieldList0 = new CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList();
+        CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl detailUrl = new CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl()
+                .setAppUrl("https://www.dingtalk.com")
+                .setPcUrl("https://www.dingtalk.com");
+        CreateTodoTaskRequest createTodoTaskRequest = new CreateTodoTaskRequest()
+                .setOperatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
+                .setSourceId(IdUtil.getSnowflakeNextIdStr())
+                .setSubject("应用可以调用该接口发起一个钉钉待办任务应用可以调用该接口发起一个钉钉待办任务")
+                .setCreatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
+                .setDescription("应用可以调用该接口发起一个钉钉待办任务，该待办事项会出现在钉钉客户端“待办”页面，需要注意的是，通过开放接口发起的待办，目前仅支持直接跳转ISV应用详情页（ISV在调该接口时需传入自身应用详情页链接）。")
+                .setDueTime(1744798756000L)
+                .setExecutorIds(java.util.Arrays.asList(
+                        "hZVdcwCktRtcFw6aTbgkYQiEiE"
+                ))
+                .setParticipantIds(java.util.Arrays.asList(
+                        "hZVdcwCktRtcFw6aTbgkYQiEiE"
+                ))
+                .setDetailUrl(detailUrl)
+                .setContentFieldList(java.util.Arrays.asList(
+                        contentFieldList0
+                ))
+                .setIsOnlyShowExecutor(true)
+                .setPriority(20)
+                .setNotifyConfigs(notifyConfigs);
+
+        CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl createTodoTaskRequestDetailUrl =  new CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl();
+        createTodoTaskRequestDetailUrl.setAppUrl("https://open.dingtalk.com/document/orgapp/new-to-do-items");
+        createTodoTaskRequestDetailUrl.setPcUrl("https://open.dingtalk.com/document/orgapp/new-to-do-items");
+
+        com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest createPersonalTodoTaskRequest = new CreateTodoTaskRequest()
+                .setSubject("待办标题")
+                .setDescription("待办备注信息1111")
+                .setDueTime(1744798756000L)
+                .setDetailUrl(createTodoTaskRequestDetailUrl)
+                .setExecutorIds(java.util.Arrays.asList(
+                        "hZVdcwCktRtcFw6aTbgkYQiEiE"
+                ))
+                .setParticipantIds(java.util.Arrays.asList(
+                        "hZVdcwCktRtcFw6aTbgkYQiEiE"
+                ))
+                .setNotifyConfigs(notifyConfigs);
+        try {
+            // client.createTodoTaskWithOptions("hZVdcwCktRtcFw6aTbgkYQiEiE",createPersonalTodoTaskRequest, createPersonalTodoTaskHeaders, new com.aliyun.teautil.models.RuntimeOptions());
+            //
+            client.createTodoTaskWithOptions("hZVdcwCktRtcFw6aTbgkYQiEiE", createTodoTaskRequest, createPersonalTodoTaskHeaders, new RuntimeOptions());
+
+        } catch (TeaException err) {
+            if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+                // err 中含有 code 和 message 属性，可帮助开发定位问题
+            }
+        } catch (Exception _err) {
+            TeaException err = new TeaException(_err.getMessage(), _err);
+            if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+                // err 中含有 code 和 message 属性，可帮助开发定位问题
+            }
+        }
+
+    }
 
 
 }

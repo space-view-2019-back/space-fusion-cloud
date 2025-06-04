@@ -1,0 +1,69 @@
+from modelscope import snapshot_download
+
+
+def download_models():
+    """
+    下载用于语音处理的各种模型
+    
+    这个函数会依次下载以下模型：
+    1. 自动语音识别(ASR)模型：用于将中文语音转换成文字文本
+    2. 声纹识别(SV)模型：用于识别或验证说话人的身份
+    3. 语音活动检测(VAD)模型：用于检测音频片段中是否包含人的语音
+    4. 标点恢复模型：用于给文本自动添加标点
+    
+    参数:
+        无
+    
+    返回:
+        None: 函数执行完毕后，所有模型将被下载到默认缓存目录
+    """
+    # --- 下载自动语音识别 (Automatic Speech Recognition, ASR) 模型 ---
+    # 模型ID: iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch
+    # 模型地址: https://www.modelscope.cn/models/iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch/summary
+    # 作用: 用于将中文语音转换成文字文本。这是语音转写的核心模型。
+    # 语言: 中文 (zh-cn)
+    # 采样率: 16kHz
+    # 模型结构/特点: Paraformer (一种高效的非自回归模型), Large (大规模模型)
+    print("开始下载自动语音识别 (ASR) 模型...")
+    snapshot_download('iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch')
+    print("自动语音识别 (ASR) 模型下载完成。\n")
+
+    # --- 下载声纹识别 (Speaker Verification, SV) 模型 ---
+    # 模型ID: iic/speech_campplus_sv_zh-cn_16k-common
+    # 模型地址: https://www.modelscope.cn/models/iic/speech_campplus_sv_zh-cn_16k-common
+    # 作用: 用于识别或验证说话人的身份。
+    #       可以判断两段语音是否来自同一个人，或者将语音与已注册声纹比对。
+    # 语言: 中文 (zh-cn)
+    # 采样率: 16kHz
+    # 模型结构/特点: CAM++（基于密集连接时延神经网络）
+    print("开始下载声纹识别 (SV) 模型...")
+    snapshot_download('iic/speech_campplus_sv_zh-cn_16k-common')
+    print("声纹识别 (SV) 模型下载完成。\n")
+
+    # --- 下载语音活动检测 (Voice Activity Detection, VAD) 模型 ---
+    # 模型ID: iic/speech_fsmn_vad_zh-cn-16k-common-pytorch
+    # 模型地址: https://www.modelscope.cn/models/iic/speech_fsmn_vad_zh-cn-16k-common-pytorch
+    # 作用: 用于检测音频片段中是否包含人的语音。
+    #       区分语音段和非语音段（如静音、背景噪音）。
+    # 语言: 中文 (zh-cn)
+    # 采样率: 16kHz
+    # 模型结构/特点: FSMN (Feedforward Sequential Memory Network)
+    print("开始下载语音活动检测 (VAD) 模型...")
+    snapshot_download('iic/speech_fsmn_vad_zh-cn-16k-common-pytorch')
+    print("语音活动检测 (VAD) 模型下载完成。\n")
+
+    # --- 下载标点恢复 (Punctuation Restoration) 模型 ---
+    # 模型ID: iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch
+    # 模型地址: https://www.modelscope.cn/models/iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch
+    # 作用: 用于给没有标点符号的文本（通常是ASR的原始输出）自动添加标点。
+    # 语言: 中文 (zh-cn)
+    # 模型结构/特点: CT-Transformer (Controllable Time-delay Transformer, 基于Transformer)
+    print("开始下载标点恢复模型...")
+    snapshot_download('iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch')
+    print("标点恢复模型下载完成。\n")
+
+
+if __name__ == "__main__":
+    print("准备开始下载所有模型...\n")
+    download_models()
+    print("全部模型下载完成！")

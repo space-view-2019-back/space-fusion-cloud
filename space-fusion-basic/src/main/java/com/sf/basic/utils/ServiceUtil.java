@@ -6,8 +6,10 @@ import cn.hutool.core.util.ObjectUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.sf.basic.model.entity.BDept;
+import com.sf.basic.model.entity.BSystem;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.service.IBDeptService;
+import com.sf.basic.service.IBSystemService;
 import com.sf.basic.service.ISDingTalkLogService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.model.vo.VueSelectVO;
@@ -50,9 +52,14 @@ public class ServiceUtil {
 
     @Autowired
     public IBDeptService deptService;
+
     @Autowired
     public ISUserService userService;
+
+    @Autowired
+    public IBSystemService systemService;
     public String tempPath = "";
+    public Long pubSystemId;
 
     /*=====================用户相关的缓存====================================*/
     private final List<VueSelectVO> deptGroupList = new ArrayList<>();
@@ -77,6 +84,11 @@ public class ServiceUtil {
         instance = this;
         initTempPath();
         initUserSelect();
+        initPublicSystemId();
+    }
+
+    private void initPublicSystemId() {
+       this.pubSystemId = systemService.lambdaQuery().eq(BSystem::getSysCode,"public").one().getId();
     }
 
 

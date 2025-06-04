@@ -68,10 +68,6 @@
         <if test="templateId != null">
             and template_id = #{templateId}
         </if>
-        <if test="type == 3">
-            and type = 1
-        </if>
-
         <if test="@cn.hutool.core.util.StrUtil@isNotBlank(dataKey)">
             and ref_info ~ #{dataKey}
         </if>

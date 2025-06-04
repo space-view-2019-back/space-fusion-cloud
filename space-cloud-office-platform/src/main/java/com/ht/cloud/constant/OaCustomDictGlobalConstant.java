@@ -11,4 +11,10 @@ public class OaCustomDictGlobalConstant {
      */
     public static final String LOCK_MEETING_DING_ROBOT_CONFIG = "LOCK_MEETING_DING_ROBOT_CONFIG";
 
+
+    /**
+     * 视频会议存储路径
+     */
+    public static final String REMOTE_AUDIO_FILE_CFG  =     "REMOTE_AUDIO_FILE_CFG";
+
 }
