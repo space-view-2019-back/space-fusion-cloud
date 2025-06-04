@@ -73,6 +73,10 @@ public class TestRagFile {
                         DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo documentInfo = docs.get(0);
                         ragDatasetFile.setProgress(new BigDecimal(documentInfo.getProgress()));
                         ragDatasetFile.setFileSize(documentInfo.getSize());
+                        ragDatasetFileService.lambdaUpdate().eq(BRagDatasetFile::getId, ragDatasetFile.getId())
+                                .set(BRagDatasetFile::getProgress, ragDatasetFile.getProgress())
+                                .set(BRagDatasetFile::getFileSize, ragDatasetFile.getFileSize())
+                                .update();
                     }
                 }
             });
