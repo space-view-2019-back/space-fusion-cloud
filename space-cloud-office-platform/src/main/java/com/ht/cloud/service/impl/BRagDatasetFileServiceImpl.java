@@ -362,19 +362,29 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 return CommonResponse.error(response.getMessage());
             }
 
-            // 远程拉取解析进度条版本
-            long pullVersion = IdUtil.getSnowflakeNextId();
+            List<BRagDatasetFile> bRagDatasetFileList = fileOutIds.stream().map(fileOutId -> {
+                // 远程拉取解析进度条版本
+                long pullVersion = IdUtil.getSnowflakeNextId();
+                BRagDatasetFile ragDatasetFile = new BRagDatasetFile();
+                ragDatasetFile.setPullVersion(pullVersion);
+                ragDatasetFile.setPullProgressStatus(RagPullFileProgressStatusEnum.PULLING);
+                ragDatasetFile.setProgress(BigDecimal.ZERO);
+                ragDatasetFile.setFileOutId(fileOutId);
+                return ragDatasetFile;
+            }).collect(Collectors.toList());
 
-            // 批量更新拉取状态，进度条重置
-            this.lambdaUpdate().in(BRagDatasetFile::getFileOutId, fileOutIds)
-                    .set(BRagDatasetFile::getPullProgressStatus, RagPullFileProgressStatusEnum.PULLING.getStatus())
-                    .set(BRagDatasetFile::getProgress, BigDecimal.ZERO)
-                    .set(BRagDatasetFile::getPullVersion, pullVersion)
-                    .update();
+            bRagDatasetFileList.forEach(ragDatasetFile -> {
+                // 批量更新拉取状态，进度条重置
+                this.lambdaUpdate().eq(BRagDatasetFile::getFileOutId, ragDatasetFile.getFileOutId())
+                        .set(BRagDatasetFile::getPullProgressStatus, RagPullFileProgressStatusEnum.PULLING.getStatus())
+                        .set(BRagDatasetFile::getProgress, BigDecimal.ZERO)
+                        .set(BRagDatasetFile::getPullVersion, ragDatasetFile.getPullVersion())
+                        .update();
+            });
 
             // 异步开启拉取进度轮询
-            fileOutIds.forEach(fileOutId -> {
-                pollFileStatus(datasetOutId, fileOutId, pullVersion);
+            bRagDatasetFileList.forEach(ragDatasetFile -> {
+                pollFileStatus(datasetOutId, ragDatasetFile.getFileOutId(), ragDatasetFile.getPullVersion());
             });
 
             log.info("文档解析请求成功: {}", fileOutIds);
@@ -1204,9 +1214,6 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         }
     }
 
-    public void makeFolderProgress(List<BRagDatasetFile> files){
-
-    }
 
     public BigDecimal calcProgressMain(List<BRagDatasetFile> files) {
         BigDecimal progress = BigDecimal.ZERO;
