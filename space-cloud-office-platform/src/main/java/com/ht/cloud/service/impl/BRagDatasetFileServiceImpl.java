@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.dtflys.forest.callback.OnProgress;
@@ -10,6 +11,7 @@ import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
 import com.ht.cloud.dao.mapper.BRagFolderMapper;
 import com.ht.cloud.enums.RagDatasetFileTypeEnum;
 import com.ht.cloud.enums.RagDatasetInitStatusEnum;
+import com.ht.cloud.enums.RagPullFileProgressStatusEnum;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
@@ -26,6 +28,7 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ResponseEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,6 +36,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -45,6 +49,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.HashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -69,7 +78,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
 
     @Autowired
     private BRagDatasetFileMapper ragDatasetFileMapper;
-    
+
+    @Autowired
+    @Qualifier("statusPollingPool")
+    private Executor pollingExecutor;
+
+    // 使用ScheduledExecutorService控制轮询节奏
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+
     /**
      * 使用传统方式上传多个文件（使用临时文件）
      * @param datasetOutId 数据集外部ID
@@ -324,6 +340,17 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             if (fileOutIds == null || fileOutIds.isEmpty()) {
                 return CommonResponse.error("文件ID列表不能为空");
             }
+            // 查询是否有正在拉取进度条的文件
+            List<BRagDatasetFile> ragDatasetFiles = lambdaQuery().in(BRagDatasetFile::getFileOutId, fileOutIds).list();
+            List<String> pullingFileNameList =  new ArrayList<>();
+            for (BRagDatasetFile ragDatasetFile : ragDatasetFiles) {
+                if (RagPullFileProgressStatusEnum.PULLING.equals(ragDatasetFile.getPullProgressStatus())) {
+                    pullingFileNameList.add(RagFileNameUtil.removeFirstBracketPair(ragDatasetFile.getFileName()));
+                }
+            }
+            if (!pullingFileNameList.isEmpty()) {
+                return CommonResponse.error("有文件正在解析中，请稍后再试：" + String.join(",", pullingFileNameList));
+            }
             
             // 构建解析请求
             DocumentManagementRequest.ParseDocumentRequest request = new DocumentManagementRequest.ParseDocumentRequest();
@@ -337,7 +364,22 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             if (!response.isSuccess()) {
                 return CommonResponse.error(response.getMessage());
             }
-            
+
+            // 远程拉取解析进度条版本
+            long pullVersion = IdUtil.getSnowflakeNextId();
+
+            // 批量更新拉取状态，进度条重置
+            this.lambdaUpdate().in(BRagDatasetFile::getFileOutId, fileOutIds)
+                    .set(BRagDatasetFile::getPullProgressStatus, RagPullFileProgressStatusEnum.PULLING.getStatus())
+                    .set(BRagDatasetFile::getProgress, BigDecimal.ZERO)
+                    .set(BRagDatasetFile::getPullVersion, pullVersion)
+                    .update();
+
+            // 异步开启拉取进度轮询
+            fileOutIds.forEach(fileOutId -> {
+                pollFileStatus(datasetOutId, fileOutId, pullVersion);
+            });
+
             log.info("文档解析请求成功: {}", fileOutIds);
             
             return CommonResponse.success();
@@ -404,6 +446,15 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             if (!response.isSuccess()) {
                 return CommonResponse.error(response.getMessage());
             }
+
+            fileOutIds.forEach(fileOutId -> {
+                this.lambdaUpdate()
+                        .eq(BRagDatasetFile::getFileOutId, fileOutId)
+                        .set(BRagDatasetFile::getPullProgressStatus, RagPullFileProgressStatusEnum.STOP_PARSE.getStatus())
+                        .set(BRagDatasetFile::getProgress, BigDecimal.ZERO)
+                        .set(BRagDatasetFile::getPullVersion, IdUtil.getSnowflakeNextId())
+                        .update();
+            });
             
             log.info("停止文档解析请求成功: {}", fileOutIds);
             
@@ -986,6 +1037,155 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         if (update != 1) {
             throw new InvalidParamException("移动文件到文件夹失败");
         }
+    }
+
+
+    private void remoteFileCheck(String datasetOutId, String fileOutId) {
+        Map<String, Object> queryParams =  new HashMap<>();
+        queryParams.put("id", fileOutId);
+        boolean isParseSuccess = false;
+        while(!isParseSuccess) {
+            CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocumentsResponseDataCommonResponse = this.listDocuments(datasetOutId, queryParams);
+            if (!listDocumentsResponseDataCommonResponse.isStatus()) {
+                log.error("获取默认文件列表失败！fileOutId：" + fileOutId);
+                return;
+            }
+            DocumentManagementResponse.ListDocumentsResponseData listDocumentsResponseData = listDocumentsResponseDataCommonResponse.getInfo();
+            List<DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo> docs = listDocumentsResponseData.getDocs();
+            // 从docs获取到fileId是DocumentInfo.id的一条
+            if(CollectionUtil.isEmpty(docs)){
+                log.error("获取默认文件列表失败1！请联系管理员！fileOutId：" + fileOutId);
+                return;
+            }
+            DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo documentInfo = docs.get(0);
+            // 是否成功，成功则退出循环
+            Double progress = documentInfo.getProgress();
+            this.lambdaUpdate().eq(BRagDatasetFile::getFileOutId, fileOutId)
+                    .set(BRagDatasetFile::getProgress, new BigDecimal(progress)).update();
+            if(progress.equals(Double.parseDouble("1.0"))){
+                isParseSuccess = true;
+            }
+            // 把调用频率降下来
+            try {
+                Thread.sleep(3000); // 三秒一次
+            } catch (InterruptedException e) {
+                log.error("线程休眠异常", e);
+            }
+        }
+    }
+
+    // 文件状态轮询方法
+    public void pollFileStatus(String datasetOutId, String fileOutId, long pullVersion) {
+        // 初始延迟后开始轮询
+        scheduler.schedule(() -> {
+            pollingExecutor.execute(() -> {
+                processFileStatus(datasetOutId, fileOutId, pullVersion, 0);
+            });
+        }, 1, TimeUnit.SECONDS);  // 1秒后开始第一次查询
+    }
+
+    private void processFileStatus(String datasetOutId, String fileOutId, long pullVersion, int retryCount) {
+        boolean isUserDeleteFile = false;
+        boolean isNewPullVersion = false;
+        try {
+            // 检查文件是否被用户删除
+            BRagDatasetFile ragDatasetFile = this.lambdaQuery().eq(BRagDatasetFile::getFileOutId, fileOutId).one();
+            if (Objects.isNull(ragDatasetFile)) {
+                isUserDeleteFile = true;
+                throw new InvalidParamException("文件已被用户删除");
+            }
+            if (ragDatasetFile.getPullVersion() != pullVersion) {
+                isNewPullVersion = true;
+                throw new InvalidParamException("文件版本不一致");
+            }
+
+            // 1.查询并更新数据
+            boolean isSuccess = remoteFileCheckStatus(datasetOutId, fileOutId, pullVersion);
+
+            // 2. 检查是否完成
+            if (!isSuccess) {
+                // 动态计算下次轮询时间（指数退避）
+                long delay = calculateNextDelay(retryCount);
+
+                // 安排下次轮询（非阻塞方式）
+                scheduler.schedule(() -> {
+                    pollingExecutor.execute(() -> {
+                        processFileStatus(datasetOutId, fileOutId, pullVersion ,retryCount + 1);
+                    });
+                }, delay, TimeUnit.SECONDS);
+            }
+        } catch (Exception e) {
+            if(isUserDeleteFile){
+                log.error("文件状态轮询异常，文件已被用户删除，fileOutId：" + fileOutId, e);
+            } else if(isNewPullVersion){
+                log.error("文件状态轮询结束，文件已被其他操作停止轮训，fileOutId：" + fileOutId, e);
+            } else {
+                // 异常处理（带重试逻辑）
+                log.error("文件状态轮询异常，准备重试，fileOutId：" + fileOutId, e);
+                handlePollingError(datasetOutId, fileOutId, pullVersion, 0, e);
+            }
+        }
+    }
+
+    // 动态延迟计算（指数退避 + 上限）
+    private long calculateNextDelay(int retryCount) {
+        /*long baseDelay = 3;  // 基础间隔
+        long maxDelay = 60;  // 最大间隔
+
+        long delay = baseDelay * (long) Math.pow(2, Math.min(retryCount, 5));
+        return Math.min(delay, maxDelay);*/
+        return 3;
+    }
+
+    // 错误处理（带重试）
+    private void handlePollingError(String datasetOutId, String fileOutId, long pullVersion, int retryCount, Exception e) {
+        if (retryCount < 5) {
+//            long delay = 10 * (retryCount + 1); // 错误重试间隔
+            long delay = 3;
+            scheduler.schedule(() -> {
+                pollingExecutor.execute(() -> {
+                    processFileStatus(datasetOutId, fileOutId, pullVersion, retryCount + 1);
+                });
+            }, delay, TimeUnit.SECONDS);
+        } else {
+            // 超过重试次数，标记为失败
+            this.lambdaUpdate().eq(BRagDatasetFile::getFileOutId, fileOutId).eq(BRagDatasetFile::getPullVersion, pullVersion)
+                    .set(BRagDatasetFile::getPullProgressStatus, RagPullFileProgressStatusEnum.PULL_FAILED.getStatus())
+                    .update();
+        }
+    }
+
+
+    private boolean remoteFileCheckStatus(String datasetOutId, String fileOutId, long pullVersion) {
+        Map<String, Object> queryParams =  new HashMap<>();
+        queryParams.put("id", fileOutId);
+        CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocumentsResponseDataCommonResponse = this.listDocuments(datasetOutId, queryParams);
+        if (!listDocumentsResponseDataCommonResponse.isStatus()) {
+            log.error("获取默认文件列表失败！fileOutId：" + fileOutId);
+            throw new InvalidParamException("获取默认文件列表失败！fileOutId：" + fileOutId);
+        }
+        DocumentManagementResponse.ListDocumentsResponseData listDocumentsResponseData = listDocumentsResponseDataCommonResponse.getInfo();
+        List<DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo> docs = listDocumentsResponseData.getDocs();
+        // 从docs获取到fileId是DocumentInfo.id的一条
+        if(CollectionUtil.isEmpty(docs)){
+            log.error("获取默认文件列表失败1！请联系管理员！fileOutId：" + fileOutId);
+            throw new InvalidParamException("获取默认文件列表失败1！请联系管理员！fileOutId：" + fileOutId);
+        }
+        DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo documentInfo = docs.get(0);
+        // 是否成功，成功则退出循环
+        Double progress = documentInfo.getProgress();
+
+        // 1是解析成功并完成，-1是解析失败（解析失败也是拉取成功）
+        if(progress.equals(Double.parseDouble("1.0")) || progress.equals(Double.parseDouble("-1.0"))){
+            this.lambdaUpdate().eq(BRagDatasetFile::getFileOutId, fileOutId).eq(BRagDatasetFile::getPullVersion, pullVersion)
+                    .set(BRagDatasetFile::getProgress, new BigDecimal(progress))
+                    .set(BRagDatasetFile::getPullProgressStatus, RagPullFileProgressStatusEnum.PULL_COMPLETE).update();
+           return true;
+        } else {
+            this.lambdaUpdate().eq(BRagDatasetFile::getFileOutId, fileOutId).eq(BRagDatasetFile::getPullVersion, pullVersion)
+                    .set(BRagDatasetFile::getProgress, new BigDecimal(progress)).update();
+        }
+        return false;
     }
 
 }
