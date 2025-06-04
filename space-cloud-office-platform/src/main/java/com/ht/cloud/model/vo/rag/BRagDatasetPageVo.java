@@ -11,6 +11,7 @@ import lombok.Setter;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -28,4 +29,9 @@ public class BRagDatasetPageVo extends BRagDataset{
      */
     @TableField(exist = false)
     private Boolean canEdit = false;
+
+    /**
+     * 文件解析进度
+     */
+    private BigDecimal progress;
 }

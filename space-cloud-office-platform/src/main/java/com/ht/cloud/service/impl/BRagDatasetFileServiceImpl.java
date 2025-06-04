@@ -19,6 +19,7 @@ import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.model.entity.BRagFolder;
 import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
+import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.ht.cloud.utils.RagFileNameUtil;
@@ -1186,6 +1187,52 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     .set(BRagDatasetFile::getProgress, new BigDecimal(progress)).update();
         }
         return false;
+    }
+
+    public void makeDatasetProgress(List<BRagDatasetPageVo> ragDatasetPageVoList){
+        if(CollectionUtil.isEmpty(ragDatasetPageVoList)){
+            return;
+        }
+        List<Long> collectDatasetIdList = ragDatasetPageVoList.stream().map(BRagDatasetPageVo::getId).collect(Collectors.toList());
+        List<BRagDatasetFile> ragDatasetFileList = this.lambdaQuery().in(BRagDatasetFile::getDatasetId, collectDatasetIdList).list();
+        if(CollectionUtil.isEmpty(ragDatasetFileList)){
+            return;
+        }
+        Map<Long, List<BRagDatasetFile>> fileGroupMap = ragDatasetFileList.stream().collect(Collectors.groupingBy(BRagDatasetFile::getDatasetId));
+        // 2. 处理每个知识库
+        for (BRagDatasetPageVo dataset : ragDatasetPageVoList) {
+            List<BRagDatasetFile> files = fileGroupMap.getOrDefault(dataset.getId(), Collections.emptyList());
+            BigDecimal progress = BigDecimal.ZERO;
+
+            if (files.isEmpty()) {
+                progress = BigDecimal.ZERO;
+            } else {
+                boolean allDoneOrFailed = files.stream().filter(f -> Objects.nonNull(f.getProgress())).allMatch(f ->
+                        BigDecimal.ONE.compareTo(f.getProgress()) == 0 // progress==1
+                                || BigDecimal.valueOf(-1).compareTo(f.getProgress()) == 0 // progress==-1
+                                || f.getPullProgressStatus() == RagPullFileProgressStatusEnum.STOP_PARSE // 停止解析
+                                || f.getPullProgressStatus() == RagPullFileProgressStatusEnum.PULL_FAILED // 拉取失败
+                );
+                if (allDoneOrFailed) {
+                    progress = BigDecimal.ONE;
+                } else {
+                    // 只统计progress>=0的文件
+                    List<BigDecimal> validProgress = files.stream()
+                            .map(BRagDatasetFile::getProgress)
+                            .filter(Objects::nonNull)
+                            .filter(p -> p.compareTo(BigDecimal.ZERO) >= 0)
+                            .collect(Collectors.toList());
+                    if (!validProgress.isEmpty()) {
+                        BigDecimal sum = validProgress.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+                        progress = sum.divide(BigDecimal.valueOf(validProgress.size()), 4, BigDecimal.ROUND_HALF_UP);
+                    } else {
+                        progress = BigDecimal.ZERO;
+                    }
+                }
+            }
+            // 设置到VO或DTO
+            dataset.setProgress(progress);
+        }
     }
 
 }

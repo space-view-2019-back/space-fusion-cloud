@@ -219,6 +219,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         // 遍历如果是collaboratorIds里面的用户，则有编辑权限
         List<BRagDatasetPageVo> records = pageVoPage.getRecords();
         if(CollectionUtil.isNotEmpty(records)){
+            ragDatasetFileService.makeDatasetProgress(records);
             records.forEach(item -> {
                 String collaboratorIds = item.getCollaboratorIds();
                 List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
