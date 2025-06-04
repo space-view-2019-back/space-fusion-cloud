@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.forest.ragflow.client.ChatAssistantManagementClient;
 import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementRequest;
 import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementResponse;
+import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IRRagUserChatAssistantService;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -45,6 +47,37 @@ public class TestRagFile {
         }
         // 删除本地记录
         ragDatasetFileService.removeByIds(ragDatasetFileList);
+    }
+
+
+    /**
+     * 拉取本地没有的progress和fileSize
+     */
+    @Test
+    public void testUpdateNoData(){
+        // 查询本地文件记录，progress为null或者fileSize为null的
+        List<BRagDatasetFile> ragDatasetFileList = ragDatasetFileService.lambdaQuery()
+                .isNull(BRagDatasetFile::getProgress)
+                .or()
+                .isNull(BRagDatasetFile::getFileSize)
+                .list();
+        if(CollectionUtil.isNotEmpty(ragDatasetFileList)){
+            ragDatasetFileList.forEach(ragDatasetFile -> {
+                Map<String, Object> queryParams =  new HashMap<>();
+                queryParams.put("id", ragDatasetFile.getFileOutId());
+                CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocumentsResponseDataCommonResponse = ragDatasetFileService.listDocuments(ragDatasetFile.getDatasetOutId(), queryParams);
+                if(listDocumentsResponseDataCommonResponse.isStatus()){
+                    DocumentManagementResponse.ListDocumentsResponseData listDocumentsResponseData = listDocumentsResponseDataCommonResponse.getInfo();
+                    List<DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo> docs = listDocumentsResponseData.getDocs();
+                    if(CollectionUtil.isNotEmpty(docs)){
+                        DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo documentInfo = docs.get(0);
+                        ragDatasetFile.setProgress(new BigDecimal(documentInfo.getProgress()));
+                        ragDatasetFile.setFileSize(documentInfo.getSize());
+                    }
+                }
+            });
+
+        }
     }
 
 }
