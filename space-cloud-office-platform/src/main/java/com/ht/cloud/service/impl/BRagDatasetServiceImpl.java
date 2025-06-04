@@ -215,6 +215,10 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
     public CommonResponse<Page<BRagDatasetPageVo>> listPage(QueryRagDatasetDTO queryRagDatasetDTO) {
         Long loginId = SpaceFusionStpUtil.getLoginId();
         queryRagDatasetDTO.setUserId(loginId);
+
+        boolean commonUser = SpaceFusionStpUtil.isCommonUser();
+        queryRagDatasetDTO.setCommonUser(commonUser);
+
         Page<BRagDatasetPageVo> pageVoPage = ragDatasetMapper.listPage(queryRagDatasetDTO);
         // 遍历如果是collaboratorIds里面的用户，则有编辑权限
         List<BRagDatasetPageVo> records = pageVoPage.getRecords();
