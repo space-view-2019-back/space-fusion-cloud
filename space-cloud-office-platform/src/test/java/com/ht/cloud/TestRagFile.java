@@ -114,7 +114,7 @@ public class TestRagFile {
                         RagPullFileProgressStatusEnum ragPullFileProgressStatusEnum = null;
                         if(ragDatasetFile.getProgress().compareTo(BigDecimal.ONE) == 0){
                             ragPullFileProgressStatusEnum = RagPullFileProgressStatusEnum.PULL_COMPLETE;
-                        } else if (ragDatasetFile.getProgress().compareTo(BigDecimal.ONE) < 0){
+                        } else if (ragDatasetFile.getProgress().compareTo(BigDecimal.ONE) < 0 && ragDatasetFile.getProgress().compareTo(BigDecimal.ZERO) >= 0){
                             ragPullFileProgressStatusEnum = RagPullFileProgressStatusEnum.PULLING;
                         } else if (ragDatasetFile.getProgress().compareTo(BigDecimal.ZERO) < 0){
                             ragPullFileProgressStatusEnum = RagPullFileProgressStatusEnum.PULL_FAILED;
@@ -126,6 +126,14 @@ public class TestRagFile {
                                 .set(BRagDatasetFile::getPullProgressStatus, ragPullFileProgressStatusEnum)
                                 .update();
                     }
+                } else {
+                    log.error(ragDatasetFile.getFileOutId()+"，拉取进度失败：{}", listDocumentsResponseDataCommonResponse.getMsg());
+                }
+                // 睡眠
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException e){
+                    log.error("线程休眠异常", e);
                 }
             });
 
