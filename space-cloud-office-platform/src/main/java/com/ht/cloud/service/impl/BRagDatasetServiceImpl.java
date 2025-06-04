@@ -230,6 +230,18 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
                 if(CollectionUtil.isNotEmpty(collaboratorIdList) && collaboratorIdList.contains(loginId)){
                     item.setCanEdit(true);
                 }
+                // 是管理员，需要标记出那些是因为自己是管理员才看到的知识库
+                if(!commonUser){
+                    String viewerIds = item.getViewerIds();
+                    List<Long> viewerIdList = JacksonUtil.jsonToList(viewerIds, Long.class);
+                    // 合并collaboratorIdList和viewerIdList
+                    List<Long> allIds = new ArrayList<>();
+                    allIds.addAll(collaboratorIdList);
+                    allIds.addAll(viewerIdList);
+                    if(allIds.contains(loginId)){
+                        item.setAdminShow(true);
+                    }
+                }
             });
         }
         return CommonResponse.success(pageVoPage);

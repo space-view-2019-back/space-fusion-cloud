@@ -34,4 +34,9 @@ public class BRagDatasetPageVo extends BRagDataset{
      * 文件解析进度
      */
     private BigDecimal progress;
+
+    /**
+     * 是否为因为管理员权限才能查看到的知识库
+     */
+    private Boolean adminShow = false;
 }
