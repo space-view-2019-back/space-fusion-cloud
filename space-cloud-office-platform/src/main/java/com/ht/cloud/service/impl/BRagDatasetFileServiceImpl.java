@@ -1092,6 +1092,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     }
 
     private void processFileStatus(String datasetOutId, String fileOutId, long pullVersion, int retryCount) {
+        log.info("轮询文件状态, fileOutId: {}, pullVersion: {}, retryCount: {}", fileOutId, pullVersion, retryCount);
         boolean isUserDeleteFile = false;
         boolean isNewPullVersion = false;
         try {

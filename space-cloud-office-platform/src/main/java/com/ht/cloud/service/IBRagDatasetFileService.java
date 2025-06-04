@@ -161,4 +161,6 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
     void makeDatasetProgress(List<BRagDatasetPageVo> ragDatasetPageVoList);
 
     BigDecimal calcProgressMain(List<BRagDatasetFile> files);
+
+    void pollFileStatus(String datasetOutId, String fileOutId, long pullVersion);
 }

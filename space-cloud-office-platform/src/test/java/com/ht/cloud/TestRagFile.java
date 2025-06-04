@@ -1,6 +1,8 @@
 package com.ht.cloud;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import com.ht.cloud.enums.RagPullFileProgressStatusEnum;
 import com.ht.cloud.forest.ragflow.client.ChatAssistantManagementClient;
 import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementRequest;
 import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementResponse;
@@ -80,6 +82,78 @@ public class TestRagFile {
                     }
                 }
             });
+
+        }
+    }
+
+
+    /**
+     * 手动拉取progress同步
+     */
+    @Test
+    public void testPullProgress(){
+        // 查询本地文件记录，progress为null或者小于1的数据
+        List<BRagDatasetFile> ragDatasetFileList = ragDatasetFileService.lambdaQuery()
+                .isNull(BRagDatasetFile::getProgress)
+                .or()
+                .lt(BRagDatasetFile::getProgress, new BigDecimal(1))
+                .or()
+                .eq(BRagDatasetFile::getPullProgressStatus,  RagPullFileProgressStatusEnum.PULLING)
+                .list();
+        if(CollectionUtil.isNotEmpty(ragDatasetFileList)){
+            ragDatasetFileList.forEach(ragDatasetFile -> {
+                Map<String, Object> queryParams =  new HashMap<>();
+                queryParams.put("id", ragDatasetFile.getFileOutId());
+                CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocumentsResponseDataCommonResponse = ragDatasetFileService.listDocuments(ragDatasetFile.getDatasetOutId(), queryParams);
+                if(listDocumentsResponseDataCommonResponse.isStatus()){
+                    DocumentManagementResponse.ListDocumentsResponseData listDocumentsResponseData = listDocumentsResponseDataCommonResponse.getInfo();
+                    List<DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo> docs = listDocumentsResponseData.getDocs();
+                    if(CollectionUtil.isNotEmpty(docs)){
+                        DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo documentInfo = docs.get(0);
+                        ragDatasetFile.setProgress(new BigDecimal(documentInfo.getProgress()));
+                        RagPullFileProgressStatusEnum ragPullFileProgressStatusEnum = null;
+                        if(ragDatasetFile.getProgress().compareTo(BigDecimal.ONE) == 0){
+                            ragPullFileProgressStatusEnum = RagPullFileProgressStatusEnum.PULL_COMPLETE;
+                        } else if (ragDatasetFile.getProgress().compareTo(BigDecimal.ONE) < 0){
+                            ragPullFileProgressStatusEnum = RagPullFileProgressStatusEnum.PULLING;
+                        } else if (ragDatasetFile.getProgress().compareTo(BigDecimal.ZERO) < 0){
+                            ragPullFileProgressStatusEnum = RagPullFileProgressStatusEnum.PULL_FAILED;
+                        } else {
+                            ragPullFileProgressStatusEnum = RagPullFileProgressStatusEnum.STOP_PARSE;
+                        }
+                        ragDatasetFileService.lambdaUpdate().eq(BRagDatasetFile::getId, ragDatasetFile.getId())
+                                .set(BRagDatasetFile::getProgress, ragDatasetFile.getProgress())
+                                .set(BRagDatasetFile::getPullProgressStatus, ragPullFileProgressStatusEnum)
+                                .update();
+                    }
+                }
+            });
+
+        }
+    }
+
+    /**
+     * 手动拉取progress异步
+     */
+    @Test
+    public void testPullProgressAsync(){
+        // 查询本地文件记录，progress为null或者fileSize为null的
+        List<BRagDatasetFile> ragDatasetFileList = ragDatasetFileService.lambdaQuery()
+                .eq(BRagDatasetFile::getFileOutId, "abd33232403511f0893912cccde9a668")
+                .list();
+        if(CollectionUtil.isNotEmpty(ragDatasetFileList)){
+            ragDatasetFileList.forEach(ragDatasetFile -> {
+                long pullVersion = IdUtil.getSnowflakeNextId();
+                ragDatasetFile.setPullVersion(pullVersion);
+                ragDatasetFileService.lambdaUpdate().eq(BRagDatasetFile::getFileOutId, ragDatasetFile.getFileOutId())
+                        .set(BRagDatasetFile::getPullProgressStatus, RagPullFileProgressStatusEnum.PULLING.getStatus())
+                        .set(BRagDatasetFile::getProgress, BigDecimal.ZERO)
+                        .set(BRagDatasetFile::getPullVersion, pullVersion)
+                        .update();
+                ragDatasetFileService.pollFileStatus(ragDatasetFile.getDatasetOutId(), ragDatasetFile.getFileOutId(), ragDatasetFile.getPullVersion());
+            });
+        }
+        while(true){
 
         }
     }
