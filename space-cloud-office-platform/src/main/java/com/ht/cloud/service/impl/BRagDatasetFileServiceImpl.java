@@ -1248,4 +1248,8 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         return progress;
     }
 
+
+    public List<BRagDatasetFile> getNeedUpdateProgressFileList() {
+        return ragDatasetFileMapper.getNeedUpdateProgressFileList();
+    }
 }

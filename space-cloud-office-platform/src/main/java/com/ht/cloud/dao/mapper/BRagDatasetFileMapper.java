@@ -22,4 +22,6 @@ public interface BRagDatasetFileMapper extends BaseMapper<BRagDatasetFile> {
 
     // 批量删除文件夹中的文件
     int deleteByFolderIds(@Param("folderIds") List<Long> folderIds);
+
+    List<BRagDatasetFile> getNeedUpdateProgressFileList();
 }

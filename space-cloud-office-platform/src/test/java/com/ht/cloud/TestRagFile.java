@@ -93,13 +93,7 @@ public class TestRagFile {
     @Test
     public void testPullProgress(){
         // 查询本地文件记录，progress为null或者小于1的数据
-        List<BRagDatasetFile> ragDatasetFileList = ragDatasetFileService.lambdaQuery()
-                .isNull(BRagDatasetFile::getProgress)
-                .or()
-                .lt(BRagDatasetFile::getProgress, new BigDecimal(1))
-                .or()
-                .eq(BRagDatasetFile::getPullProgressStatus,  RagPullFileProgressStatusEnum.PULLING)
-                .list();
+        List<BRagDatasetFile> ragDatasetFileList = ragDatasetFileService.getNeedUpdateProgressFileList();
         if(CollectionUtil.isNotEmpty(ragDatasetFileList)){
             ragDatasetFileList.forEach(ragDatasetFile -> {
                 Map<String, Object> queryParams =  new HashMap<>();
