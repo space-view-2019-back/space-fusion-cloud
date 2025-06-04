@@ -150,24 +150,19 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                 }
                 
                 // 保存上传记录（如果有多个文件ID，需要遍历保存）
-                if (response.getData() != null && response.getData() instanceof List) {
-                    List<?> dataList = (List<?>) response.getData();
+                List<DocumentManagementResponse.UploadDocumentResponseData> dataList =
+                        response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
+                if(CollectionUtil.isNotEmpty(dataList)) {
                     for (int i = 0; i < dataList.size() && i < fileNames.size(); i++) {
-                        Object data = dataList.get(i);
-                        if (data instanceof Map) {
-                            Map<?, ?> map = (Map<?, ?>) data;
-                            String fileOutId = map.get("id") != null ? map.get("id").toString() : null;
-                            String fileNameOut = map.get("name") != null ? map.get("name").toString() : null;
-                            saveUploadRecord(datasetOutId, fileNameOut, fileOutId, folderId, createUserId, RagDatasetFileTypeEnum.USER);
-                        }
+                        DocumentManagementResponse.UploadDocumentResponseData data = dataList.get(i);
+                        String fileOutId = data.getId();
+                        String fileNameOut = data.getName();
+                        Long size = data.getSize();
+                        saveUploadRecord(datasetOutId, fileNameOut, fileOutId, folderId, size, createUserId, RagDatasetFileTypeEnum.USER);
                     }
                 }
                 
-                // 转换响应数据并直接返回
-                List<DocumentManagementResponse.UploadDocumentResponseData> uploadResults = 
-                        response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
-                
-                return CommonResponse.success(uploadResults);
+                return CommonResponse.success(dataList);
             } finally {
                 // 删除所有临时文件和目录
                 for (TempFileResult tempResult : tempResults) {
@@ -288,7 +283,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
      * @param fileOutId 外部文件ID
      * @param createUserId 创建用户ID
      */
-    private void saveUploadRecord(String datasetOutId, String fileName, String fileOutId, Long folderId, Long createUserId, RagDatasetFileTypeEnum ragDatasetFileTypeEnum) {
+    private void saveUploadRecord(String datasetOutId, String fileName, String fileOutId, Long folderId, Long size, Long createUserId, RagDatasetFileTypeEnum ragDatasetFileTypeEnum) {
         if (fileOutId == null) {
             return;
         }
@@ -307,6 +302,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         record.setDatasetId(datasetId);
         record.setType(ragDatasetFileTypeEnum);
         record.setFolderId(folderId);
+        record.setFileSize(size);
         
         // 保存记录
         boolean success = save(record);
@@ -710,7 +706,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                             if (fileOutId != null) {
                                 // 使用系统默认账号ID作为创建用户ID
                                 Long systemUserId = 1L; // 系统默认账号ID，可根据实际情况调整
-                                saveUploadRecord(datasetOutId, fileName, fileOutId, null, systemUserId, RagDatasetFileTypeEnum.DEFAULT);
+                                saveUploadRecord(datasetOutId, fileName, fileOutId, null, null, systemUserId, RagDatasetFileTypeEnum.DEFAULT);
                                 log.info("保存默认文件上传记录成功，datasetOutId: {}, fileName: {}, fileOutId: {}", 
                                         datasetOutId, fileName, fileOutId);
                             }
@@ -1202,37 +1198,46 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         // 2. 处理每个知识库
         for (BRagDatasetPageVo dataset : ragDatasetPageVoList) {
             List<BRagDatasetFile> files = fileGroupMap.getOrDefault(dataset.getId(), Collections.emptyList());
-            BigDecimal progress = BigDecimal.ZERO;
-
-            if (files.isEmpty()) {
-                progress = BigDecimal.ZERO;
-            } else {
-                boolean allDoneOrFailed = files.stream().filter(f -> Objects.nonNull(f.getProgress())).allMatch(f ->
-                        BigDecimal.ONE.compareTo(f.getProgress()) == 0 // progress==1
-                                || BigDecimal.valueOf(-1).compareTo(f.getProgress()) == 0 // progress==-1
-                                || f.getPullProgressStatus() == RagPullFileProgressStatusEnum.STOP_PARSE // 停止解析
-                                || f.getPullProgressStatus() == RagPullFileProgressStatusEnum.PULL_FAILED // 拉取失败
-                );
-                if (allDoneOrFailed) {
-                    progress = BigDecimal.ONE;
-                } else {
-                    // 只统计progress>=0的文件
-                    List<BigDecimal> validProgress = files.stream()
-                            .map(BRagDatasetFile::getProgress)
-                            .filter(Objects::nonNull)
-                            .filter(p -> p.compareTo(BigDecimal.ZERO) >= 0)
-                            .collect(Collectors.toList());
-                    if (!validProgress.isEmpty()) {
-                        BigDecimal sum = validProgress.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-                        progress = sum.divide(BigDecimal.valueOf(validProgress.size()), 4, BigDecimal.ROUND_HALF_UP);
-                    } else {
-                        progress = BigDecimal.ZERO;
-                    }
-                }
-            }
+            BigDecimal progress = calcProgressMain(files);
             // 设置到VO或DTO
             dataset.setProgress(progress);
         }
+    }
+
+    public void makeFolderProgress(List<BRagDatasetFile> files){
+
+    }
+
+    public BigDecimal calcProgressMain(List<BRagDatasetFile> files) {
+        BigDecimal progress = BigDecimal.ZERO;
+
+        if (files.isEmpty()) {
+            progress = BigDecimal.ZERO;
+        } else {
+            boolean allDoneOrFailed = files.stream().filter(f -> Objects.nonNull(f.getProgress())).allMatch(f ->
+                    BigDecimal.ONE.compareTo(f.getProgress()) == 0 // progress==1
+                            || BigDecimal.valueOf(-1).compareTo(f.getProgress()) == 0 // progress==-1
+                            || f.getPullProgressStatus() == RagPullFileProgressStatusEnum.STOP_PARSE // 停止解析
+                            || f.getPullProgressStatus() == RagPullFileProgressStatusEnum.PULL_FAILED // 拉取失败
+            );
+            if (allDoneOrFailed) {
+                progress = BigDecimal.ONE;
+            } else {
+                // 只统计progress>=0的文件
+                List<BigDecimal> validProgress = files.stream()
+                        .map(BRagDatasetFile::getProgress)
+                        .filter(Objects::nonNull)
+                        .filter(p -> p.compareTo(BigDecimal.ZERO) >= 0)
+                        .collect(Collectors.toList());
+                if (!validProgress.isEmpty()) {
+                    BigDecimal sum = validProgress.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+                    progress = sum.divide(BigDecimal.valueOf(validProgress.size()), 4, BigDecimal.ROUND_HALF_UP);
+                } else {
+                    progress = BigDecimal.ZERO;
+                }
+            }
+        }
+        return progress;
     }
 
 }

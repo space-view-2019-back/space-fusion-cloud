@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -247,22 +248,22 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
                 new QueryWrapper<BRagFolder>().eq("dataset_id", datasetId));
 
         // 获取该数据集下所有文件
-/*        List<BRagDatasetFile> allFiles = ragDatasetFileMapper.selectList(
-                new QueryWrapper<BRagDatasetFile>().eq("dataset_id", datasetId));*/
-        Page<BRagDatasetFilePageVo> resultPage =
-                ragDatasetFileService.localListDocuments(ragDataset.getDatasetOutId(), null, 1, 100000000);
-
-        List<BRagDatasetFilePageVo> ragDatasetFilePageVoList = resultPage.getRecords();
+        List<BRagDatasetFile> ragDatasetFileList = ragDatasetFileService.lambdaQuery().eq(BRagDatasetFile::getDatasetId, datasetId).list();
 
         // 按文件夹ID分组文件
-        Map<Long, List<BRagDatasetFilePageVo>> filesByFolder = ragDatasetFilePageVoList.stream()
-                .collect(Collectors.groupingBy(BRagDatasetFilePageVo::getFolderId));
+        Map<Long, List<BRagDatasetFile>> filesByFolder = ragDatasetFileList.stream()
+                .collect(Collectors.groupingBy(BRagDatasetFile::getFolderId));
 
         // 构建树形结构
         Map<Long, BRagFolder> folderMap = new HashMap<>();
         for (BRagFolder folder : allFolders) {
             folder.setChildren(new ArrayList<>());
-            folder.setFiles(filesByFolder.getOrDefault(folder.getId(), Collections.emptyList()));
+            List<BRagDatasetFile> files = filesByFolder.getOrDefault(folder.getId(), Collections.emptyList());
+            // 计算文件进度
+            BigDecimal progress = ragDatasetFileService.calcProgressMain(files);
+            // 赋值
+            folder.setFiles(files);
+            folder.setProgress(progress);
             folderMap.put(folder.getId(), folder);
         }
 
@@ -281,7 +282,7 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         rootNode.setId(0L);
         rootNode.setName("根目录");
         // 根目录下的文件
-        List<BRagDatasetFilePageVo> rootFiles = new ArrayList<>();
+        List<BRagDatasetFile> rootFiles = new ArrayList<>();
         if (filesByFolder.containsKey(0L)) {
             rootFiles.addAll(filesByFolder.get(0L));
         }

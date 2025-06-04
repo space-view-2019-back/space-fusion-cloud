@@ -10,6 +10,7 @@ import com.sf.core.model.bo.CommonResponse;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -158,4 +159,6 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
      * @param ragDatasetPageVoList
      */
     void makeDatasetProgress(List<BRagDatasetPageVo> ragDatasetPageVoList);
+
+    BigDecimal calcProgressMain(List<BRagDatasetFile> files);
 }

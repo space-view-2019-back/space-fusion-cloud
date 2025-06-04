@@ -100,4 +100,9 @@ public class BRagDatasetFile implements Serializable {
      * 远程拉取解析进度条版本
      */
     private Long pullVersion;
+
+    /**
+     * 文件大小
+     */
+    private Long fileSize;
 }
