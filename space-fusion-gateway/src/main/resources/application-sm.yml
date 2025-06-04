@@ -20,6 +20,10 @@ spring:
           uri: "ws://127.0.0.1:30008/infoWebSocket"
           predicates:
             - Path=/infoWebSocket/**
+        - id: websocket2
+          uri: "ws://127.0.0.1:8013/socket/office-audio"
+          predicates:
+            - Path=/socket/office-audio/**
   data:
     redis:
       host: 127.0.0.1

@@ -10,7 +10,7 @@ from utils import get_hotwords
 def main():
     # 预定义输入文件和输出路径
     output_dir_path = base_path = Path(r"E:\语音分离测试")
-    audio_file_path = base_path / "新闻联播测试.mp3"
+    audio_file_path = base_path / "星联融合平台-星云办公平台-星云会议系统 业务调研.mp3"
 
     # 获取热词
     get_hotwords()

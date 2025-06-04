@@ -5,18 +5,16 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import java.io.Serializable;
-import java.time.LocalDateTime;
-
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
-import com.ht.cloud.model.dto.meeting.stream.AudioStreamNotifyDTO;
-import com.ht.cloud.model.vo.meeting.MeetingExportToExcelVo;
-import com.ht.cloud.utils.MeetingExtractUtil;
+import com.sf.core.utils.FileUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -108,12 +106,18 @@ public class BAiMeetingAudio implements Serializable {
      */
     private String extractResult;
 
+    /**
+     * 文件主题
+     */
+    private String subject;
+
     @TableField(exist = false)
     private MeetingContentExtractDTO extractResultObj;
 
 
     public BAiMeetingAudio(String fileName, String filePath,Long createBy) {
         this.fileName = fileName;
+        this.subject = FileUtil.getPrefix(fileName);
         this.filePath = filePath;
         this.createAt = LocalDateTime.now();
         this.createBy = createBy;

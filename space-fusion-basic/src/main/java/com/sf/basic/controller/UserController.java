@@ -16,17 +16,20 @@ import com.sf.basic.model.dto.user.*;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
-import com.sf.basic.utils.SmsUtil;
-import com.sf.core.constant.SfCoreDictGlobalConstant;
-import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
-import com.sf.basic.service.*;
+import com.sf.basic.service.IBDeptService;
+import com.sf.basic.service.IDSysDictService;
+import com.sf.basic.service.ISSmsCodeLogService;
+import com.sf.basic.service.ISUserService;
 import com.sf.basic.utils.DingDingUtil;
 import com.sf.basic.utils.ServiceUtil;
+import com.sf.basic.utils.SmsUtil;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.enums.UserRoleEnum;
@@ -39,7 +42,6 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
-import net.sf.jsqlparser.expression.operators.relational.IsDistinctExpression;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
@@ -242,12 +244,15 @@ public class UserController {
     @PostMapping("/reCaptcha")
     public CommonResponse<String> reCaptcha(@RequestBody @Valid UserReCaptchaDto reCaptchaDto) {
         Map<String, Object> paramMap = new HashMap<>();
-        paramMap.put("secret", "6LdNmkcqAAAAAPhNs3reXcJw7fvBDFV5mwiUmqZX");
-        paramMap.put("response", reCaptchaDto.getGoogleResponse());
-        String googleRet = HttpUtil.post("https://recaptcha.net/recaptcha/api/siteverify", paramMap);
-        log.info("googleRet ==>> {}", googleRet);
-        JSONObject googleJson = JSONObject.parseObject(googleRet);
-        Boolean googleSuccess = googleJson.getBoolean("success");
+        Boolean googleSuccess = true;
+        if (!"dev".equals(activeProfile)) {
+            paramMap.put("secret", "6LdNmkcqAAAAAPhNs3reXcJw7fvBDFV5mwiUmqZX");
+            paramMap.put("response", reCaptchaDto.getGoogleResponse());
+            String googleRet = HttpUtil.post("https://recaptcha.net/recaptcha/api/siteverify", paramMap);
+            log.info("googleRet ==>> {}", googleRet);
+            JSONObject googleJson = JSONObject.parseObject(googleRet);
+            googleSuccess = googleJson.getBoolean("success");
+        }
         if (googleSuccess) {
             sendSmsCode(reCaptchaDto.getMobile());
             String authCode = IdUtil.randomUUID();

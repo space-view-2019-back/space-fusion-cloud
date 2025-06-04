@@ -172,24 +172,28 @@ class RealtimeStreamingProcessor:
                 audio_chunk = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32) / 32768.0
             else:
                 audio_chunk = audio_data.astype(np.float32)
-                
+
+            # print(f"[ frombuffer data {time.time_ns() // 1_000_000}")
+
             # 如果需要重采样（暂时不实现，假设输入已经是16kHz）
             if sample_rate and sample_rate != RATE:
                 print(f"警告: 输入采样率({sample_rate})与期望采样率({RATE})不匹配，可能导致处理异常")
-            
-            # 将新的音频数据添加到缓冲区
-            self.audio_buffer = np.concatenate([self.audio_buffer, audio_chunk])
-            
-            # 检查缓冲区是否有足够的数据形成完整的处理块
-            while len(self.audio_buffer) >= self.expected_chunk_samples:
-                # 提取一个完整的块
-                chunk_to_process = self.audio_buffer[:self.expected_chunk_samples]
-                
-                # 推送到处理队列
-                self.audio_chunks_queue.put(chunk_to_process)
-                
-                # 从缓冲区移除已处理的数据
-                self.audio_buffer = self.audio_buffer[self.expected_chunk_samples:]
+
+            # 推送到处理队列
+            self.audio_chunks_queue.put(audio_chunk)
+            # # 将新的音频数据添加到缓冲区
+            # self.audio_buffer = np.concatenate([self.audio_buffer, audio_chunk])
+            #
+            # # 检查缓冲区是否有足够的数据形成完整的处理块
+            # while len(self.audio_buffer) >= self.expected_chunk_samples:
+            #     # 提取一个完整的块
+            #     chunk_to_process = self.audio_buffer[:self.expected_chunk_samples]
+            #
+            #     # 推送到处理队列
+            #     self.audio_chunks_queue.put(chunk_to_process)
+            #
+            #     # 从缓冲区移除已处理的数据
+            #     self.audio_buffer = self.audio_buffer[self.expected_chunk_samples:]
                 # print(f"[Audio Feed] 累积音频块推送到处理队列 (样本数: {len(chunk_to_process)}, 时长: {len(chunk_to_process)/RATE*1000:.1f}ms)", flush=True)
             return True
             

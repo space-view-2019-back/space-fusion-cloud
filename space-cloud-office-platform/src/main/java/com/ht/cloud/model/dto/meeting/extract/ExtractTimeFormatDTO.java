@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ExtractTimeFormatDTO {
 
-    private int tIdx = -1;
+    private int timeIdx = -1;
 
     public String initTimeIex(String time) {
         String[] timeDatas = time.split(":");
@@ -20,7 +20,7 @@ public class ExtractTimeFormatDTO {
             min = min % 60;
         }
         String timeIdxInfo = String.format("%02d:%02d:%02d", hour, min, sec);
-        tIdx = Integer.parseInt(timeIdxInfo.replaceAll(":", "").replaceAll("\\.", ""));
+        timeIdx = Integer.parseInt(timeIdxInfo.replaceAll(":", "").replaceAll("\\.", ""));
         return timeIdxInfo;
     }
 

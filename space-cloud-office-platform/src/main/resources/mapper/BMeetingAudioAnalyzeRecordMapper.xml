@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BMeetingAudioAnalyzeRecordMapper">
+
+    <update id="replaceContent">
+        update b_meeting_audio_analyze_record
+        set content = replace(content, #{srcData}, #{tarData})
+        where audio_id = #{audioId}
+          and content ~ #{srcData}
+    </update>
+</mapper>
