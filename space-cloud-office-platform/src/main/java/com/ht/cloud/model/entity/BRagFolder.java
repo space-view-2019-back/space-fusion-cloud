@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -62,5 +63,11 @@ public class BRagFolder implements Serializable {
     private List<BRagFolder> children;
 
     @TableField(exist = false)
-    private List<BRagDatasetFilePageVo> files;
+    private List<BRagDatasetFile> files;
+
+    /**
+     * 文件夹文件总处理进度
+     */
+    @TableField(exist = false)
+    private BigDecimal progress;
 }

@@ -16,4 +16,16 @@
             #{id}
         </foreach>
     </delete>
+
+    <select id="getNeedUpdateProgressFileList" resultType="com.ht.cloud.model.entity.BRagDatasetFile">
+        SELECT
+            t1.*
+        FROM
+            b_rag_dataset_file t1
+            INNER JOIN b_rag_dataset t2 ON t1.dataset_id = t2.id
+        WHERE
+            t1.progress IS NULL
+            OR t1.progress <![CDATA[ < ]]> 1
+            OR t1.pull_progress_status =  0
+    </select>
 </mapper>

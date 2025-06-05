@@ -37,4 +37,6 @@ public class QueryRagDatasetDTO extends Page<BRagDatasetPageVo> {
      * 登录用户id
      */
     private Long userId;
+
+    private Boolean commonUser;
 }

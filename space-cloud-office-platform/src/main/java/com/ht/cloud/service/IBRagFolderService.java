@@ -1,6 +1,7 @@
 package com.ht.cloud.service;
 
 import com.ht.cloud.model.dto.rag.SaveRagFolderDTO;
+import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.model.entity.BRagFolder;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -22,4 +23,5 @@ public interface IBRagFolderService extends IService<BRagFolder> {
     void moveFolder(Long folderId, Long newParentId);
 
     List<BRagFolder> getFolderTree(Long datasetId);
+
 }

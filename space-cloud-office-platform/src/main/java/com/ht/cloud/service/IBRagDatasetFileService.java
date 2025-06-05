@@ -5,10 +5,12 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
+import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.sf.core.model.bo.CommonResponse;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -151,4 +153,16 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
 
 
     void moveFileToFolder(Long fileOutId, Long folderId);
+
+    /**
+     * 计算数据集进度
+     * @param ragDatasetPageVoList
+     */
+    void makeDatasetProgress(List<BRagDatasetPageVo> ragDatasetPageVoList);
+
+    BigDecimal calcProgressMain(List<BRagDatasetFile> files);
+
+    void pollFileStatus(String datasetOutId, String fileOutId, long pullVersion);
+
+    List<BRagDatasetFile> getNeedUpdateProgressFileList();
 }
