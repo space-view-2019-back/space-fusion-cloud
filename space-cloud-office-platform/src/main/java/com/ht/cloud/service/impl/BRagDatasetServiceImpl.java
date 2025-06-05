@@ -238,7 +238,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
                     List<Long> allIds = new ArrayList<>();
                     allIds.addAll(collaboratorIdList);
                     allIds.addAll(viewerIdList);
-                    if(allIds.contains(loginId)){
+                    if(!allIds.contains(loginId)){
                         item.setAdminShow(true);
                     }
                 }

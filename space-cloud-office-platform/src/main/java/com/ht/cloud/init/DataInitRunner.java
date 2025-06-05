@@ -42,7 +42,7 @@ public class DataInitRunner implements ApplicationRunner {
     }
 
     /**
-     * 初始化没有进度的文件记录
+     * 知识库初始化没有进度的文件记录
      */
     public void initPullProgress(){
         // 查询本地文件记录，progress为null或者小于1的数据
@@ -71,6 +71,7 @@ public class DataInitRunner implements ApplicationRunner {
                         ragDatasetFileService.lambdaUpdate().eq(BRagDatasetFile::getId, ragDatasetFile.getId())
                                 .set(BRagDatasetFile::getProgress, ragDatasetFile.getProgress())
                                 .set(BRagDatasetFile::getPullProgressStatus, ragPullFileProgressStatusEnum)
+                                .set(BRagDatasetFile::getPullVersion, "system_init_pull")
                                 .update();
                     }
                 } else {

@@ -30,6 +30,7 @@ import com.sf.core.model.enums.ResponseEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.scheduling.concurrent.CustomizableThreadFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -52,7 +53,10 @@ import java.util.UUID;
 import java.util.HashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -85,7 +89,20 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     private Executor pollingExecutor;
 
     // 使用ScheduledExecutorService控制轮询节奏
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    private final ScheduledExecutorService scheduler = new ScheduledThreadPoolExecutor(
+            // 核心线程数 = CPU核心数 × 2 (IO密集型场景)
+            Runtime.getRuntime().availableProcessors() * 2,
+            // 使用标准线程工厂（或自定义线程工厂）
+            Executors.defaultThreadFactory(),
+            // 拒绝策略：使用AbortPolicy
+            new ThreadPoolExecutor.AbortPolicy() {
+                @Override
+                public void rejectedExecution(Runnable r, ThreadPoolExecutor e) {
+                    log.warn("轮询任务被拒绝，当前队列大小: {}", e.getQueue().size());
+                    super.rejectedExecution(r, e);
+                }
+            }
+    );
 
     /**
      * 使用传统方式上传多个文件（使用临时文件）

@@ -15,6 +15,7 @@ import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.ht.cloud.service.IBRagFolderService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.utils.RagFileNameUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -249,6 +250,9 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
 
         // 获取该数据集下所有文件
         List<BRagDatasetFile> ragDatasetFileList = ragDatasetFileService.lambdaQuery().eq(BRagDatasetFile::getDatasetId, datasetId).list();
+
+        // 处理掉前缀
+        ragDatasetFileList = ragDatasetFileList.stream().map(ragDatasetFile -> ragDatasetFile.setFileName(RagFileNameUtil.removeFirstBracketPair(ragDatasetFile.getFileName()))).collect(Collectors.toList());
 
         // 按文件夹ID分组文件
         Map<Long, List<BRagDatasetFile>> filesByFolder = ragDatasetFileList.stream()
