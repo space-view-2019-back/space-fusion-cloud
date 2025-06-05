@@ -59,8 +59,6 @@ public class TestRagFile {
     public void testUpdateNoData(){
         // 查询本地文件记录，progress为null或者fileSize为null的
         List<BRagDatasetFile> ragDatasetFileList = ragDatasetFileService.lambdaQuery()
-                .isNull(BRagDatasetFile::getProgress)
-                .or()
                 .isNull(BRagDatasetFile::getFileSize)
                 .list();
         if(CollectionUtil.isNotEmpty(ragDatasetFileList)){
@@ -73,10 +71,8 @@ public class TestRagFile {
                     List<DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo> docs = listDocumentsResponseData.getDocs();
                     if(CollectionUtil.isNotEmpty(docs)){
                         DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo documentInfo = docs.get(0);
-                        ragDatasetFile.setProgress(new BigDecimal(documentInfo.getProgress()));
                         ragDatasetFile.setFileSize(documentInfo.getSize());
                         ragDatasetFileService.lambdaUpdate().eq(BRagDatasetFile::getId, ragDatasetFile.getId())
-                                .set(BRagDatasetFile::getProgress, ragDatasetFile.getProgress())
                                 .set(BRagDatasetFile::getFileSize, ragDatasetFile.getFileSize())
                                 .update();
                     }
