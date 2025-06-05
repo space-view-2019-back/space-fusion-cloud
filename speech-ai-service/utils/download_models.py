@@ -7,9 +7,10 @@ def download_models():
     
     这个函数会依次下载以下模型：
     1. 自动语音识别(ASR)模型：用于将中文语音转换成文字文本
-    2. 声纹识别(SV)模型：用于识别或验证说话人的身份
-    3. 语音活动检测(VAD)模型：用于检测音频片段中是否包含人的语音
-    4. 标点恢复模型：用于给文本自动添加标点
+    2. 流式自动语音识别(Streaming ASR)模型：用于实时流式语音转文字
+    3. 声纹识别(SV)模型：用于识别或验证说话人的身份
+    4. 语音活动检测(VAD)模型：用于检测音频片段中是否包含人的语音
+    5. 标点恢复模型：用于给文本自动添加标点
     
     参数:
         无
@@ -27,6 +28,18 @@ def download_models():
     print("开始下载自动语音识别 (ASR) 模型...")
     snapshot_download('iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch')
     print("自动语音识别 (ASR) 模型下载完成。\n")
+
+    # --- 下载流式自动语音识别 (Streaming ASR) 模型 ---
+    # 模型ID: iic/speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-online
+    # 模型地址: https://modelscope.cn/models/iic/speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-online
+    # 作用: 用于实时流式语音转文字，支持边说边转写，延迟更低
+    # 语言: 中文 (zh-cn)
+    # 采样率: 16kHz
+    # 模型结构/特点: Paraformer Online (流式版本), Large (大规模模型)
+    # 配置特点: 支持chunk_size配置 [5, 10, 5] (600ms chunk)
+    print("开始下载流式自动语音识别 (Streaming ASR) 模型...")
+    snapshot_download('iic/speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-online', revision='v2.0.5')
+    print("流式自动语音识别 (Streaming ASR) 模型下载完成。\n")
 
     # --- 下载声纹识别 (Speaker Verification, SV) 模型 ---
     # 模型ID: iic/speech_campplus_sv_zh-cn_16k-common

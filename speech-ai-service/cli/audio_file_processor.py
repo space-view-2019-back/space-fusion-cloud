@@ -1,24 +1,9 @@
 from pathlib import Path
 
 import numpy as np
-import yaml
-from funasr import AutoModel
-
-with open(Path(__file__).parent.absolute() / "config.yaml", 'r', encoding='utf-8') as f:
-    config = yaml.safe_load(f)
-
-# 提取模型配置
-asr_model_id = config['models']['asr']['id']
-asr_model_revision = config['models']['asr']['revision']
-vad_model_id = config['models']['vad']['id']
-vad_model_revision = config['models']['vad']['revision']
-punc_model_id = config['models']['punc']['id']
-punc_model_revision = config['models']['punc']['revision']
-spk_model_id = config['models']['spk']['id']
-spk_model_revision = config['models']['spk']['revision']
-common_config = config['models']['common']
 
 from models import SpeechSegment
+from object_factory import get_model_pool_manager
 # 导入新的流式处理器
 from utils import AudioUtil, get_hotwords, StringUtil
 
@@ -44,21 +29,21 @@ def process_audio_separation(audio_path: Path, output_dir_path: Path):
         return None
 
     print(f'正在进行说话人分离：{audio_path}')
+
+    # 获取对象池管理器
+    pool_manager = get_model_pool_manager()
+    asr_integrated_pooled_object = None
+
     # 音频预处理
     try:
         audio_bytes = AudioUtil.convert_to_wav(audio_path)
 
-        # 初始化ASR模型
-        model = AutoModel(model=asr_model_id, model_revision=asr_model_revision,
-                          vad_model=vad_model_id, vad_model_revision=vad_model_revision,
-                          vad_kwargs={"max_single_segment_time": 60000},  # VAD模型最大切割音频时长：控制单个语音片段的最大长度，单位为毫秒
-                          punc_model=punc_model_id, punc_model_revision=punc_model_revision,
-                          spk_model=spk_model_id, spk_model_revision=spk_model_revision,
-                          **common_config
-                          )
+        # 从对象池获取ASR一体化模型
+        asr_integrated_pooled_object = pool_manager.get_asr_integrated_model()
+        asr_model = asr_integrated_pooled_object.use()
 
         # 开始处理
-        res = model.generate(
+        res = asr_model.generate(
             input=audio_bytes,  # 输入数据：音频二进制数据，也可以是音频文件路径、音频样本点或特征
             hotword=get_hotwords(),  # 热词文件路径：每行一个热词或短语，提高这些词的识别优先级
             batch_size_s=60,  # 批处理大小：采用动态batch，控制batch中音频总时长的最大值，单位为秒
@@ -100,3 +85,7 @@ def process_audio_separation(audio_path: Path, output_dir_path: Path):
     except Exception as e:
         print(f"转写异常：{e}")
         return None
+    finally:
+        # 归还模型到对象池
+        if asr_integrated_pooled_object is not None:
+            pool_manager.return_asr_integrated_model(asr_integrated_pooled_object)

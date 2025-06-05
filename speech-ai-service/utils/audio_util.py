@@ -68,6 +68,9 @@ class AudioUtil:
         返回:
             str: 时间码字符串，格式为 "HH:MM:SS.mmm"
         """
+        if milliseconds is None:
+            return None
+
         hours = milliseconds // 3600000
         minutes = (milliseconds % 3600000) // 60000
         seconds = (milliseconds % 60000) // 1000
