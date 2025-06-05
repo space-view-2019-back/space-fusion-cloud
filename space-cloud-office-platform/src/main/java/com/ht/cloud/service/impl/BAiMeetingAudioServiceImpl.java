@@ -54,9 +54,14 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
     public void saveAudio(BAiMeetingAudio aiMeetingAudio) {
         //先进行视频会议的保存
         save(aiMeetingAudio);
+        extractAudio(aiMeetingAudio);
+    }
+
+    @Override
+    public void extractAudio(BAiMeetingAudio aiMeetingAudio) {
+        //先进行视频会议的保存
         aiMeetingAudio.setHandleAt(LocalDateTime.now());
         String redisVal = aiMeetingAudio.getFilePath();
-        ServiceUtil.instance.getMeetingAudioFileMap().put(redisVal,aiMeetingAudio.getId());
         //通过redis 推送 到 python AI 进行文件音频流的处理,进行异步处理，
         redisService.convertAndSend(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_FILE_HANDLE,redisVal);
     }

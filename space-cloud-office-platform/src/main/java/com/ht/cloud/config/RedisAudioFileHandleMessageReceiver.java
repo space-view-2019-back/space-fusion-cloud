@@ -3,6 +3,7 @@ package com.ht.cloud.config;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.OaRedisGlobalConstant;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
+import com.ht.cloud.model.entity.BMeetingAudioAnalyzeRecord;
 import com.ht.cloud.service.IBAiMeetingAudioService;
 import com.ht.cloud.service.IBMeetingAudioAnalyzeRecordService;
 import com.ht.cloud.utils.MeetingExtractUtil;
@@ -39,18 +40,21 @@ public class RedisAudioFileHandleMessageReceiver {
             //找到解析后的文件
             List<String> handleList  = JacksonUtil.jsonToList(redObj.toString(),String.class);
             String transHandleFile = handleFile.replaceAll("\\\\\\\\", "\\\\");
-            Long audioId =  ServiceUtil.instance.getMeetingAudioFileMap().get(transHandleFile);
-            VirtualThreadExecutorSingleton.getInstance().execute(()->{
-                //调用AI进行关键词提取
-                BAiMeetingAudio meetingAudio =  aiMeetingAudioService.getById(audioId);
-                String path =  FileUtil.file(transHandleFile).getParent()+ File.separator;
-                meetingAudio.setHandleEndAt(LocalDateTime.now());
-                meetingAudio.setHandleFilePath(path+handleList.getFirst());
-                meetingAudio.setHandleAiFilePath(path+handleList.getLast());
-                meetingAudioAnalyzeRecordService.saveBatch(MeetingExtractUtil.extMeetingRecprd(meetingAudio.getHandleFilePath(), audioId));
-                MeetingExtractUtil.extract(meetingAudio);
-                aiMeetingAudioService.updateById(meetingAudio);
-            });
+            BAiMeetingAudio meetingAudio = aiMeetingAudioService.lambdaQuery().eq(BAiMeetingAudio::getFileName,FileUtil.getName(transHandleFile)).one();
+            if(ObjectUtil.isNotNull(meetingAudio)){
+                VirtualThreadExecutorSingleton.getInstance().execute(()->{
+                    //调用AI进行关键词提取
+//                BAiMeetingAudio meetingAudio =  aiMeetingAudioService.getById(audioId);
+                    String path =  FileUtil.file(transHandleFile).getParent()+ File.separator;
+                    meetingAudio.setHandleEndAt(LocalDateTime.now());
+                    meetingAudio.setHandleFilePath(path+handleList.getFirst());
+                    meetingAudio.setHandleAiFilePath(path+handleList.getLast());
+                    meetingAudioAnalyzeRecordService.lambdaUpdate().eq(BMeetingAudioAnalyzeRecord::getAudioId,meetingAudio.getId()).remove();
+                    meetingAudioAnalyzeRecordService.saveBatch(MeetingExtractUtil.extMeetingRecprd(meetingAudio.getHandleFilePath(), meetingAudio.getId()));
+                    MeetingExtractUtil.extract(meetingAudio);
+                    aiMeetingAudioService.updateById(meetingAudio);
+                });
+            }
         }
     }
 
