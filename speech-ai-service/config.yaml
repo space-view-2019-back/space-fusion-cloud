@@ -8,7 +8,7 @@ models:
     id: "iic/speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-online"
     revision: "v2.0.5"
     config:
-      chunk_size: [5, 10, 5]  # 600ms chunk
+      chunk_size: [ 5, 10, 5 ]  # 600ms chunk
       encoder_chunk_look_back: 4  # encoder self-attention的回看chunk数量
       decoder_chunk_look_back: 1  # decoder cross-attention的回看encoder chunk数量 
   vad:

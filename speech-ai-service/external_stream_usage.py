@@ -1,7 +1,9 @@
-from pathlib import Path
-import numpy as np
-import time
 import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
 from audio_live_stream_processor import RealtimeStreamingProcessor
 
 
@@ -42,7 +44,6 @@ def basic_external_stream_example():
 # 示例2: 从网络流接收音频
 def network_stream_example():
     """网络流音频处理示例"""
-    import socket
 
     processor = RealtimeStreamingProcessor(output_dir=Path("./output"))
 
@@ -171,7 +172,5 @@ if __name__ == "__main__":
         network_stream_example()
     elif choice == "3":
         file_stream_example()
-    elif choice == "4":
-        asyncio.run(websocket_stream_example())
     else:
         print("无效选择")

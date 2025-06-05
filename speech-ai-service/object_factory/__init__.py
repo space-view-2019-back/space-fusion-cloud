@@ -4,11 +4,11 @@
 """
 
 from .asr_factory import AsrModelFactory
-from .asr_streaming_factory import AsrStreamingModelFactory
 from .asr_integrated_factory import AsrIntegratedModelFactory
-from .vad_factory import VadModelFactory
-from .punc_factory import PuncModelFactory
+from .asr_streaming_factory import AsrStreamingModelFactory
 from .model_pool_manager import ModelPoolManager, get_model_pool_manager
+from .punc_factory import PuncModelFactory
+from .vad_factory import VadModelFactory
 
 __all__ = [
     'AsrModelFactory',
@@ -18,4 +18,4 @@ __all__ = [
     'PuncModelFactory',
     'ModelPoolManager',
     'get_model_pool_manager'
-] 
+]
