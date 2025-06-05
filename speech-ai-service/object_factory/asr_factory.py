@@ -2,6 +2,7 @@
 ASR模型对象池工厂
 """
 
+import os
 from pathlib import Path
 
 import yaml
@@ -32,13 +33,35 @@ class AsrModelFactory(PooledObjectFactory):
         self.asr_model_revision = self.config['models']['asr']['revision']
         self.common_config = self.config['models']['common']
 
+        # 构建模型路径
+        cache_dir = self.config['models']['cache_dir']
+        project_root = Path(__file__).parent.parent.absolute()
+
+        # 将相对路径转换为绝对路径
+        if not os.path.isabs(cache_dir):
+            cache_dir = str(project_root / cache_dir)
+
+        # 构建ASR模型的完整路径
+        # 根据实际的缓存结构：cache_dir/{org}/{model_name}
+        model_org, model_name = self.asr_model_id.split('/', 1)
+        self.asr_model_path = os.path.join(
+            cache_dir,
+            model_org,
+            model_name
+        )
+
     def createInstance(self) -> PooledObject:
         """创建ASR模型实例"""
         try:
             print(f"[ASR Pool] 创建ASR模型实例: {self.asr_model_id}")
+            print(f"[ASR Pool] 使用模型路径: {self.asr_model_path}")
+
+            # 优先使用本地路径，如果不存在则使用模型ID
+            model_path = self.asr_model_path if os.path.exists(self.asr_model_path) else self.asr_model_id
+
             asr_model = AutoModel(
-                model=self.asr_model_id,
-                model_revision=self.asr_model_revision,
+                model=model_path,
+                model_revision=self.asr_model_revision if model_path == self.asr_model_id else None,
                 **self.common_config
             )
 

@@ -3,6 +3,7 @@ ASR一体化模型对象池工厂
 集成VAD、ASR、标点符号和说话人识别功能
 """
 
+import os
 from pathlib import Path
 
 import yaml
@@ -39,6 +40,49 @@ class AsrIntegratedModelFactory(PooledObjectFactory):
         self.spk_model_revision = self.config['models']['spk']['revision']
         self.common_config = self.config['models']['common']
 
+        # 构建模型路径
+        cache_dir = self.config['models']['cache_dir']
+        project_root = Path(__file__).parent.parent.absolute()
+
+        # 将相对路径转换为绝对路径
+        if not os.path.isabs(cache_dir):
+            cache_dir = str(project_root / cache_dir)
+
+        # 构建各个模型的完整路径
+        # 根据实际的缓存结构：cache_dir/{org}/{model_name}
+
+        # ASR模型路径
+        asr_org, asr_name = self.asr_model_id.split('/', 1)
+        self.asr_model_path = os.path.join(
+            cache_dir,
+            asr_org,
+            asr_name
+        )
+
+        # VAD模型路径
+        vad_org, vad_name = self.vad_model_id.split('/', 1)
+        self.vad_model_path = os.path.join(
+            cache_dir,
+            vad_org,
+            vad_name
+        )
+
+        # 标点符号模型路径
+        punc_org, punc_name = self.punc_model_id.split('/', 1)
+        self.punc_model_path = os.path.join(
+            cache_dir,
+            punc_org,
+            punc_name
+        )
+
+        # 说话人识别模型路径
+        spk_org, spk_name = self.spk_model_id.split('/', 1)
+        self.spk_model_path = os.path.join(
+            cache_dir,
+            spk_org,
+            spk_name
+        )
+
     def createInstance(self) -> PooledObject:
         """创建ASR一体化模型实例"""
         try:
@@ -47,16 +91,27 @@ class AsrIntegratedModelFactory(PooledObjectFactory):
             print(f"[ASR Integrated Pool] 集成PUNC: {self.punc_model_id}")
             print(f"[ASR Integrated Pool] 集成SPK: {self.spk_model_id}")
 
+            # 优先使用本地路径，如果不存在则使用模型ID
+            asr_model_path = self.asr_model_path if os.path.exists(self.asr_model_path) else self.asr_model_id
+            vad_model_path = self.vad_model_path if os.path.exists(self.vad_model_path) else self.vad_model_id
+            punc_model_path = self.punc_model_path if os.path.exists(self.punc_model_path) else self.punc_model_id
+            spk_model_path = self.spk_model_path if os.path.exists(self.spk_model_path) else self.spk_model_id
+
+            print(f"[ASR Integrated Pool] 使用ASR模型路径: {asr_model_path}")
+            print(f"[ASR Integrated Pool] 使用VAD模型路径: {vad_model_path}")
+            print(f"[ASR Integrated Pool] 使用PUNC模型路径: {punc_model_path}")
+            print(f"[ASR Integrated Pool] 使用SPK模型路径: {spk_model_path}")
+
             asr_integrated_model = AutoModel(
-                model=self.asr_model_id,
-                model_revision=self.asr_model_revision,
-                vad_model=self.vad_model_id,
-                vad_model_revision=self.vad_model_revision,
+                model=asr_model_path,
+                model_revision=self.asr_model_revision if asr_model_path == self.asr_model_id else None,
+                vad_model=vad_model_path,
+                vad_model_revision=self.vad_model_revision if vad_model_path == self.vad_model_id else None,
                 vad_kwargs={"max_single_segment_time": 60000},  # VAD模型最大切割音频时长：控制单个语音片段的最大长度，单位为毫秒
-                punc_model=self.punc_model_id,
-                punc_model_revision=self.punc_model_revision,
-                spk_model=self.spk_model_id,
-                spk_model_revision=self.spk_model_revision,
+                punc_model=punc_model_path,
+                punc_model_revision=self.punc_model_revision if punc_model_path == self.punc_model_id else None,
+                spk_model=spk_model_path,
+                spk_model_revision=self.spk_model_revision if spk_model_path == self.spk_model_id else None,
                 **self.common_config
             )
 

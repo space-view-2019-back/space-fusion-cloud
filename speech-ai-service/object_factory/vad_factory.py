@@ -2,6 +2,7 @@
 VAD模型对象池工厂
 """
 
+import os
 from pathlib import Path
 
 import yaml
@@ -33,13 +34,35 @@ class VadModelFactory(PooledObjectFactory):
         self.vad_config = self.config['models']['vad'].get('config', {})
         self.common_config = self.config['models']['common']
 
+        # 构建模型路径
+        cache_dir = self.config['models']['cache_dir']
+        project_root = Path(__file__).parent.parent.absolute()
+
+        # 将相对路径转换为绝对路径
+        if not os.path.isabs(cache_dir):
+            cache_dir = str(project_root / cache_dir)
+
+        # 构建VAD模型的完整路径
+        # 根据实际的缓存结构：cache_dir/{org}/{model_name}
+        model_org, model_name = self.vad_model_id.split('/', 1)
+        self.vad_model_path = os.path.join(
+            cache_dir,
+            model_org,
+            model_name
+        )
+
     def createInstance(self) -> PooledObject:
         """创建VAD模型实例"""
         try:
             print(f"[VAD Pool] 创建VAD模型实例: {self.vad_model_id}")
+            print(f"[VAD Pool] 使用模型路径: {self.vad_model_path}")
+
+            # 优先使用本地路径，如果不存在则使用模型ID
+            model_path = self.vad_model_path if os.path.exists(self.vad_model_path) else self.vad_model_id
+
             vad_model = AutoModel(
-                model=self.vad_model_id,
-                model_revision=self.vad_model_revision,
+                model=model_path,
+                model_revision=self.vad_model_revision if model_path == self.vad_model_id else None,
                 **{**self.common_config, **self.vad_config}
             )
 
