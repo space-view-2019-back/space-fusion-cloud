@@ -48,7 +48,8 @@ public class MeetingExtractUtil {
         String fileId =  meetingAudio.getQwFileId();
         if(StrUtil.isBlank(fileId)){
             File aiFile = new File(meetingAudio.getHandleAiFilePath());
-            if (!aiFile.exists() || aiFile.length() < 100) {
+            //10KB以下的，不进行提取
+            if (!aiFile.exists() || aiFile.length() < 1024 * 10) {
                 log.error("文件太小，无需进行提取");
                 return;
             }

@@ -20,6 +20,8 @@ public interface IBAiMeetingAudioService extends IService<BAiMeetingAudio> {
 
     void saveAudio(BAiMeetingAudio aiMeetingAudio);
 
+    void extractAudio(BAiMeetingAudio aiMeetingAudio);
+
     void reExtract(Long audioId);
 
     Page<BAiMeetingAudio> listPage(@Valid QueryAiMeetingDTO queryDto);

@@ -183,6 +183,39 @@ public class AiMeetingController {
         return CommonResponse.success(JacksonUtil.parseObject(aiMeetingAudio.getExtractResult(), MeetingContentExtractDTO.class));
     }
 
+    /**
+     * 语音记录删除
+     * @param dataId
+     * @return
+     */
+    @SatPermission(apiDesc = "语音记录删除", satellite = false)
+    @GetMapping("/delete")
+    public CommonResponse<MeetingContentExtractDTO> delete(@RequestParam Long dataId) {
+        aiMeetingAudioService.removeById(dataId);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 语音提取
+     * @param dataId
+     * @return
+     */
+    @SatPermission(apiDesc = "语音提取", satellite = false)
+    @GetMapping("/extractAudio")
+    public CommonResponse<?> extractAudio(@RequestParam Long dataId) {
+        BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(dataId);
+        if(ObjectUtil.isNull(aiMeetingAudio)){
+            return CommonResponse.errorID();
+        }
+        log.info("{}调用语音提取",SpaceFusionStpUtil.getLoginInfo().getUsername());
+        aiMeetingAudioService.extractAudio(aiMeetingAudio);
+        aiMeetingAudioService.lambdaUpdate()
+                .set(BAiMeetingAudio::getHandleAt, aiMeetingAudio.getHandleAt())
+                .set(BAiMeetingAudio::getHandleEndAt, null)
+                .eq(BAiMeetingAudio::getId, dataId).update();
+        return CommonResponse.success();
+    }
+
     @SatPermission(apiDesc = "test", satellite = false,type = ApiTypeEnum.OPEN_API)
     @PostMapping("/test")
     public CommonResponse<?> test() {

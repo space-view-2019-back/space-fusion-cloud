@@ -24,10 +24,6 @@ public class ServiceUtil {
     @Autowired
     private IRedisService redisService;
 
-
-    private Map<String,Long> meetingAudioFileMap = new HashMap<String,Long>();
-
-
     public String tempPath = "";
     public DingRobotNotifyThread dingRobotNotifyThread;
 
