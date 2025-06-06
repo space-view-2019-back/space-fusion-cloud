@@ -161,7 +161,8 @@ public class DatasetManagementRequest {
      */
     @Data
     public static class NaiveParserConfig {
-        private Integer auto_keywords = 0;
+        private Integer auto_keywords = 3;
+        private Double filename_embd_weight = 0.1;
         private Integer auto_questions = 0;
         private Integer chunk_token_num = 512;
         private String delimiter = "\\n";
