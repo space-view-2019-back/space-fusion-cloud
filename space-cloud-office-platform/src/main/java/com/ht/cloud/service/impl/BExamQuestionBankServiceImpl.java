@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
@@ -9,11 +10,13 @@ import com.ht.cloud.model.entity.BExamPaperQuestion;
 import com.ht.cloud.model.entity.BExamQuestion;
 import com.ht.cloud.model.entity.BExamQuestionBank;
 import com.ht.cloud.dao.mapper.BExamQuestionBankMapper;
+import com.ht.cloud.model.entity.BLevelDict;
 import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
 import com.ht.cloud.service.IBExamPaperQuestionService;
 import com.ht.cloud.service.IBExamQuestionBankService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBExamQuestionService;
+import com.ht.cloud.service.IBLevelDictService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -48,6 +51,9 @@ public class BExamQuestionBankServiceImpl extends ServiceImpl<BExamQuestionBankM
     @Autowired
     private IBExamQuestionService examQuestionService;
 
+    @Autowired
+    private IBLevelDictService levelDictService;
+
     /**
      * 保存或更新题库
      * @param saveExamQuestionBankDTO
@@ -64,6 +70,25 @@ public class BExamQuestionBankServiceImpl extends ServiceImpl<BExamQuestionBankM
             BExamQuestionBank examQuestionBankOld = this.lambdaQuery().eq(BExamQuestionBank::getId, saveExamQuestionBankDTO.getId()).eq(BExamQuestionBank::getDeleteFlag, false).one();
             if(examQuestionBankOld == null){
                 throw new InvalidParamException("题库不存在");
+            }
+        }
+
+        BLevelDict category = levelDictService.lambdaQuery().eq(BLevelDict::getId,saveExamQuestionBankDTO.getCategoryId()).eq(BLevelDict::isDelete, false).eq(BLevelDict::getDictType, LevelDictTypeEnum.QUESTION_BANK).one();
+        if(category == null){
+            throw new InvalidParamException("题库分类不存在");
+        }
+
+
+        // 校验题库名称是否存在
+        if(isCreate) {
+            BExamQuestionBank examQuestionBankOld = this.lambdaQuery().eq(BExamQuestionBank::getName, saveExamQuestionBankDTO.getName()).eq(BExamQuestionBank::getDeleteFlag, false).one();
+            if(Objects.nonNull(examQuestionBankOld)){
+                throw new InvalidParamException("题库名称已存在");
+            }
+        } else {
+            BExamQuestionBank examQuestionBankOld = this.lambdaQuery().eq(BExamQuestionBank::getName, saveExamQuestionBankDTO.getName()).eq(BExamQuestionBank::getDeleteFlag, false).ne(BExamQuestionBank::getId, saveExamQuestionBankDTO.getId()).one();
+            if(Objects.nonNull(examQuestionBankOld)){
+                throw new InvalidParamException("题库名称已存在");
             }
         }
 
