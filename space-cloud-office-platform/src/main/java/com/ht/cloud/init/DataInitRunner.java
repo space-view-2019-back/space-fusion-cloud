@@ -71,7 +71,7 @@ public class DataInitRunner implements ApplicationRunner {
                         ragDatasetFileService.lambdaUpdate().eq(BRagDatasetFile::getId, ragDatasetFile.getId())
                                 .set(BRagDatasetFile::getProgress, ragDatasetFile.getProgress())
                                 .set(BRagDatasetFile::getPullProgressStatus, ragPullFileProgressStatusEnum)
-                                .set(BRagDatasetFile::getPullVersion, "system_init_pull")
+                                .set(BRagDatasetFile::getPullVersion,1L)
                                 .update();
                     }
                 } else {
