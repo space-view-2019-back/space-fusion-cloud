@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.ExamQuestionBankDifficultyLevelEnum;
+import com.ht.cloud.enums.ExamQuestionBankStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -52,5 +55,15 @@ public class BExamQuestionBank implements Serializable {
     /**
      * 难易程度
      */
-    private Integer difficultyLevel;
+    private ExamQuestionBankDifficultyLevelEnum difficultyLevel;
+
+    /**
+     * 状态 0禁用 1启用
+     */
+    private ExamQuestionBankStatusEnum status;
+
+    /**
+     *  删除标记
+     */
+    private Boolean deleteFlag;
 }
