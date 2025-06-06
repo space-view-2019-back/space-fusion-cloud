@@ -141,6 +141,10 @@ public class BExamQuestionBankServiceImpl extends ServiceImpl<BExamQuestionBankM
 
     @Override
     public CommonResponse<Page<ExamQuestionBankPageVo>> listPage(QueryExamQuestionBankDTO dto) {
+        // 普通用户只能看自己创建的题库
+        if(SpaceFusionStpUtil.isCommonUser()){
+            dto.setWhetherMyCreate(true);
+        }
         dto.setCurrentUserId(SpaceFusionStpUtil.getLoginId());
         Page<ExamQuestionBankPageVo> examQuestionBankPageVoPage = examQuestionBankMapper.listPage(dto);
         List<ExamQuestionBankPageVo> records = examQuestionBankPageVoPage.getRecords();
