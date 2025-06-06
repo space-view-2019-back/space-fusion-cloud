@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -49,7 +51,7 @@ public class BExamQuestion implements Serializable {
     /**
      * 1-单选 2-多选 3-判断 4-填空
      */
-    private Short type;
+    private ExamQuestionTypeEnum type;
 
     /**
      * JSON格式存储选项

@@ -2,15 +2,17 @@ package com.ht.cloud.controller;
 
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONArray;
+import cn.hutool.json.JSONObject;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.ExamQuestionTypeEnum;
+import com.ht.cloud.model.dto.exam.ExamQuestionImportDTO;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
-import com.ht.cloud.model.dto.meeting.MeetingRoomUseInfoExcelReadDTO;
-import com.ht.cloud.model.entity.BMeetingRoom;
-import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.model.vo.exam.ExamImportQuestionVo;
 import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
 import com.ht.cloud.service.IBExamQuestionBankService;
@@ -57,17 +59,62 @@ public class ExamQuestionController {
     public CommonResponse<List<ExamImportQuestionVo>> importQuestion(@RequestParam("file") MultipartFile file) {
         try (InputStream inputStream = file.getInputStream(); // 自动关闭流
              ExcelReader reader = ExcelUtil.getReader(inputStream)) { // 使用try-with-resources
-            List<MeetingRoomUseInfoExcelReadDTO> dataList = ExcelUtils.readerSheetData(
+            
+            // 读取Excel数据，使用指定的DTO
+            List<ExamQuestionImportDTO> dataList = ExcelUtils.readerSheetData(
                     reader,
-                    "导入题目模板",  // 实际sheet名称
-                    MeetingRoomUseInfoExcelReadDTO.class
+                    "导入题目模板",
+                    ExamQuestionImportDTO.class
             );
-            //数据校验
-            for (int dataIdx = 0; dataIdx < dataList.size(); dataIdx++) {
-                MeetingRoomUseInfoExcelReadDTO data = dataList.get(dataIdx);
-                int sort = dataIdx + 2;
+            
+            if (CollectionUtil.isEmpty(dataList)) {
+                return CommonResponse.error("导入的Excel数据为空");
             }
-
+            
+            List<ExamImportQuestionVo> resultList = new ArrayList<>();
+            
+            // 处理Excel数据，转换成VO对象
+            for (int i = 0; i < dataList.size(); i++) {
+                ExamQuestionImportDTO dto = dataList.get(i);
+                
+                // 数据校验
+                if (StrUtil.isBlank(dto.getType()) || StrUtil.isBlank(dto.getTitle())) {
+                    return CommonResponse.error("第" + (i + 2) + "行数据题目类型或题目标题不能为空");
+                }
+                
+                ExamImportQuestionVo vo = new ExamImportQuestionVo();
+                
+                // 设置题目类型
+                setQuestionType(dto, vo);
+                
+                // 设置题目标题和答案
+                vo.setTitle(dto.getTitle());
+                vo.setAnswer(dto.getAnswer());
+                vo.setAnalysis(dto.getAnalysis());
+                
+                // 处理选项
+                processOptions(dto, vo);
+                
+                // 处理答案关键字
+                if (StrUtil.isNotBlank(dto.getAnswerKeywords())) {
+                    vo.setAnswerKeywords(dto.getAnswerKeywords());
+                }
+                
+                // 处理评分方式
+                if (StrUtil.isNotBlank(dto.getScoreType())) {
+                    vo.setScoreType(dto.getScoreType());
+                }
+                
+                // 处理问答题上传附件
+                if (StrUtil.isNotBlank(dto.getAttachment())) {
+                    vo.setHasAttachment("是".equals(dto.getAttachment()));
+                }
+                
+                resultList.add(vo);
+            }
+            
+            return CommonResponse.success(resultList);
+            
         } catch (IOException e) {
             log.error("文件读取失败", e);
             return CommonResponse.error("文件读取失败：" + e.getMessage());
@@ -75,6 +122,125 @@ public class ExamQuestionController {
             log.error("数据处理异常", e);
             return CommonResponse.error("数据处理失败：" + e.getMessage());
         }
-        return CommonResponse.success();
+    }
+    
+    /**
+     * 设置题目类型
+     */
+    private void setQuestionType(ExamQuestionImportDTO dto, ExamImportQuestionVo vo) {
+        switch (dto.getType()) {
+            case "单选题":
+                vo.setType(ExamQuestionTypeEnum.SINGLE_CHOICE);
+                break;
+            case "多选题":
+                vo.setType(ExamQuestionTypeEnum.MULTIPLE_CHOICE);
+                break;
+            case "判断题":
+                vo.setType(ExamQuestionTypeEnum.JUDGMENT);
+                break;
+            case "填空题":
+                vo.setType(ExamQuestionTypeEnum.FILL_BLANK);
+                break;
+            case "问答题":
+                vo.setType(ExamQuestionTypeEnum.ESSAY);
+                break;
+            default:
+                vo.setType(null);
+                break;
+        }
+    }
+    
+    /**
+     * 处理题目选项
+     */
+    private void processOptions(ExamQuestionImportDTO dto, ExamImportQuestionVo vo) {
+        // 单选题、多选题、判断题需要处理选项
+        if (ExamQuestionTypeEnum.SINGLE_CHOICE.equals(vo.getType()) 
+                || ExamQuestionTypeEnum.MULTIPLE_CHOICE.equals(vo.getType())
+                || ExamQuestionTypeEnum.JUDGMENT.equals(vo.getType())) {
+            
+            JSONArray optionsArray = new JSONArray();
+            
+            // 处理选项A
+            if (StrUtil.isNotBlank(dto.getOptionA())) {
+                JSONObject optionA = new JSONObject();
+                optionA.set("key", "A");
+                optionA.set("value", dto.getOptionA());
+                optionsArray.add(optionA);
+            }
+            
+            // 处理选项B
+            if (StrUtil.isNotBlank(dto.getOptionB())) {
+                JSONObject optionB = new JSONObject();
+                optionB.set("key", "B");
+                optionB.set("value", dto.getOptionB());
+                optionsArray.add(optionB);
+            }
+            
+            // 处理选项C
+            if (StrUtil.isNotBlank(dto.getOptionC())) {
+                JSONObject optionC = new JSONObject();
+                optionC.set("key", "C");
+                optionC.set("value", dto.getOptionC());
+                optionsArray.add(optionC);
+            }
+            
+            // 处理选项D
+            if (StrUtil.isNotBlank(dto.getOptionD())) {
+                JSONObject optionD = new JSONObject();
+                optionD.set("key", "D");
+                optionD.set("value", dto.getOptionD());
+                optionsArray.add(optionD);
+            }
+            
+            if (!optionsArray.isEmpty()) {
+                vo.setOptions(optionsArray.toString());
+            }
+            
+            // 处理答案格式
+            processAnswerFormat(vo);
+        }
+    }
+    
+    /**
+     * 处理答案格式
+     */
+    private void processAnswerFormat(ExamImportQuestionVo vo) {
+        if (vo.getAnswer() == null) {
+            return;
+        }
+        
+        if (ExamQuestionTypeEnum.SINGLE_CHOICE.equals(vo.getType())) {
+            // 单选题答案格式
+            JSONObject answerObj = new JSONObject();
+            answerObj.set("answer", vo.getAnswer());
+            vo.setAnswer(answerObj.toString());
+        } else if (ExamQuestionTypeEnum.MULTIPLE_CHOICE.equals(vo.getType())) {
+            // 多选题答案格式
+            JSONObject answerObj = new JSONObject();
+            JSONArray answerArray = new JSONArray();
+            // 将多选题答案如"ACD"转换为["A", "C", "D"]
+            char[] answers = vo.getAnswer().toCharArray();
+            for (char ans : answers) {
+                answerArray.add(String.valueOf(ans));
+            }
+            answerObj.set("answer", answerArray);
+            vo.setAnswer(answerObj.toString());
+        } else if (ExamQuestionTypeEnum.JUDGMENT.equals(vo.getType())) {
+            // 判断题答案格式
+            JSONObject answerObj = new JSONObject();
+            answerObj.set("answer", "正确".equals(vo.getAnswer()) || "是".equals(vo.getAnswer()) || "A".equals(vo.getAnswer()));
+            vo.setAnswer(answerObj.toString());
+        } else if (ExamQuestionTypeEnum.FILL_BLANK.equals(vo.getType())) {
+            // 填空题答案格式
+            JSONObject answerObj = new JSONObject();
+            String[] answers = vo.getAnswer().split("，");
+            JSONArray answerArray = new JSONArray();
+            for (String ans : answers) {
+                answerArray.add(ans);
+            }
+            answerObj.set("answer", answerArray);
+            vo.setAnswer(answerObj.toString());
+        }
     }
 }
