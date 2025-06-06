@@ -61,7 +61,7 @@ public class ExamQuestionController {
              ExcelReader reader = ExcelUtil.getReader(inputStream)) { // 使用try-with-resources
             
             // 读取Excel数据，使用指定的DTO
-            List<ExamQuestionImportDTO> dataList = ExcelUtils.readerSheetData(
+            List<ExamQuestionImportDTO> dataList = ExcelUtils.readerSheetDataTwoLine(
                     reader,
                     "导入题目模板",
                     ExamQuestionImportDTO.class
