@@ -69,7 +69,7 @@ def record_audio_from_microphone(processor: RealtimeStreamingProcessor):
         p.terminate()
 
         # 标记音频输入结束
-        processor.finish_audio_input()
+        processor.stop()
         print("\n录音线程结束")
 
 
@@ -112,12 +112,12 @@ def simulate_audio_stream_from_file(audio_file: Path, processor: RealtimeStreami
             # 发送给处理器
             processor.add_audio_chunk(audio_chunk)
 
-            # 模拟实时处理的速度，这里不进行等待以加速处理
+            # 模拟实时处理的速度
             chunk_duration = chunk_samples / sample_rate
-            time.sleep(chunk_duration * 0.0)  # 加速处理，不进行等待
+            time.sleep(chunk_duration * 0.01)  # 1/n代表加速倍速
 
             # 定期打印进度
-            if i % 50 == 0:
+            if i % 10 == 0:
                 progress = (i / num_chunks) * 100
                 print(f"\r模拟进度: {progress:.1f}% (块 {i}/{num_chunks})", end="", flush=True)
 
@@ -134,8 +134,6 @@ def simulate_audio_stream_from_file(audio_file: Path, processor: RealtimeStreami
         import traceback
         traceback.print_exc()
     finally:
-        # 标记音频输入结束
-        processor.finish_audio_input()
         print("\n模拟音频流线程结束")
 
 
@@ -143,7 +141,7 @@ def simulate_audio_stream_from_file(audio_file: Path, processor: RealtimeStreami
 def main():
     # 预定义输入文件和输出路径
     output_dir_path = base_path = Path(r"E:\语音分离测试")
-    audio_file_path = base_path / "星联融合平台-星云办公平台-星云会议系统 业务调研.mp3"
+    audio_file_path = base_path / "新闻联播测试.mp3"
 
     # 获取热词
     get_hotwords()
@@ -199,19 +197,27 @@ def main():
         )
         audio_thread.start()
 
-        # 等待处理完成
-        result = processor.wait_for_completion()
+        print("模拟流式转写已开始，按Ctrl+C终止...")
 
-        # 等待音频线程结束
-        if audio_thread.is_alive():
-            audio_thread.join(timeout=2)
+        try:
+            # 等待处理完成
+            result = processor.wait_for_completion()
+        except KeyboardInterrupt:
+            print("\n用户中断，正在停止...")
+        finally:
+            # 标记音频输入结束
+            processor.stop()
 
-        # 计算并显示程序执行时间
-        end_time = time.time()
-        execution_time = end_time - start_time
-        seconds = int(execution_time)
-        milliseconds = int((execution_time - seconds) * 1000)
-        print(f"流式转写测试耗时: {seconds}秒{milliseconds}毫秒")
+            # 等待音频线程结束
+            if audio_thread.is_alive():
+                audio_thread.join(timeout=2)
+
+            # 计算并显示程序执行时间
+            end_time = time.time()
+            execution_time = end_time - start_time
+            seconds = int(execution_time)
+            milliseconds = int((execution_time - seconds) * 1000)
+            print(f"流式转写测试耗时: {seconds}秒{milliseconds}毫秒")
 
     elif choice == "3":
         print("\n" + "=" * 50)
