@@ -125,13 +125,14 @@ class RealtimeAudioStreamingCache:
             time_ms: 要删除的音频数据的结束时间戳(毫秒)
         """
         with self.lock:
-            if time_ms <= self.cache_start_time_ms:
+            if time_ms < self.cache_start_time_ms:
                 return  # 没有需要删除的数据
 
             current_time_ms = self.get_latest_time_ms()
             if time_ms >= current_time_ms:
                 # 删除所有数据
                 self.audio_data.clear()
+                # print(f"[缓存清理] 删除了所有的音频数据，约 {current_time_ms - self.cache_start_time_ms}ms 的音频数据")
                 self.cache_start_time_ms = current_time_ms
                 return
 
@@ -145,8 +146,7 @@ class RealtimeAudioStreamingCache:
                 del self.audio_data[:samples_to_remove]
                 # 更新起始时间
                 self.cache_start_time_ms = time_ms
-                print(f"[缓存清理] 删除了 {samples_to_remove} 个样本，约 {removed_duration_ms:.1f}ms 的音频数据")
-                print("=" * 60)
+                # print(f"[缓存清理] 删除了 约 {removed_duration_ms}ms 的音频数据")
 
 
 class RealtimeStreamingProcessor:
@@ -436,14 +436,12 @@ class RealtimeStreamingProcessor:
             print(f"\rVAD 模型生成错误: {e}", flush=True)
             return
 
-        # 检查VAD结果并处理
-        vad_events_detected = False
+        # 处理VAD检测结果
         if vad_result and isinstance(vad_result, list):
             result_dict = vad_result[0]
             if isinstance(result_dict, dict) and 'value' in result_dict:
                 segments_ms = result_dict['value']
                 if segments_ms:
-                    vad_events_detected = True
                     # 处理每个检测到的语音段
                     for seg_ms in segments_ms:
                         abs_start_ms, abs_end_ms = seg_ms
@@ -473,10 +471,14 @@ class RealtimeStreamingProcessor:
                             end_time_srt = AudioUtil.ms_to_timecode(abs_end_ms)
                             print(f"\r[VAD] 语音结束: {end_time_srt}", flush=True)
 
-        # 如果没有VAD事件但有活跃语音段，持续拉取新音频
-        if not vad_events_detected and self.current_speech_segment is not None:
+        # 根据当前语音段状态决定后续处理
+        if self.current_speech_segment is not None:
+            # 有活跃语音段，持续拉取新音频
             with self.segment_lock:
                 self._update_current_speech_segment_audio()
+        else:
+            # 没有活跃语音段，清理无效数据
+            self.audio_cache.trim_audio_before(self.vad_processed_time_ms)
 
     def _handle_speech_start(self, start_ms):
         """处理语音开始事件"""
@@ -535,12 +537,8 @@ class RealtimeStreamingProcessor:
                 else:
                     print(f"[语音段] 语音结束，但没有收集到音频数据")
 
-                # 完成语音段
+                # 完成语音段（完成后current_speech_segment变为None，下次处理时会自动清理缓存）
                 self._finalize_current_speech_segment()
-
-                # 清理缓存中end_ms之前的音频数据
-                print(f"[缓存清理] 清理 {end_ms}ms 之前的音频数据")
-                self.audio_cache.trim_audio_before(end_ms)
             else:
                 print(f"[VAD警告] 收到语音结束信号，但没有活跃的语音段")
 
