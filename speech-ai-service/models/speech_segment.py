@@ -170,6 +170,9 @@ class SpeechSegment:
             asr_streaming_cache: ASR流式缓存
             is_final: 是否为最终处理
         """
+        if not asr_streaming_model or not punc_model:
+            raise ValueError("流式ASR模型或标点符号模型为空")
+
         try:
             if len(audio_data) == 0:
                 return
@@ -197,27 +200,24 @@ class SpeechSegment:
                         self.streaming_asr_text += clean_text.strip()
                         print(f"\n[实时转写] 新增内容: {clean_text.strip()}")
 
-                        # 对整个streaming_asr_text进行标点补全
-                        if punc_model and self.streaming_asr_text:
-                            punc_result = punc_model.generate(input=self.streaming_asr_text)
-                            if punc_result and len(punc_result) > 0:
-                                self.streaming_punc_text = punc_result[0].get('text', self.streaming_asr_text)
-                                print(f"[实时转写] 累积内容: {self.streaming_punc_text}")
-                            else:
-                                self.streaming_punc_text = self.streaming_asr_text
-                                print(f"[实时转写] 累积内容: {self.streaming_punc_text}")
-                        else:
-                            self.streaming_punc_text = self.streaming_asr_text
-                            print(f"[实时转写] 累积内容: {self.streaming_punc_text}")
-                        print("-" * 60)
+                    # 对整个streaming_asr_text进行标点补全
+                    punc_result = punc_model.generate(input=self.streaming_asr_text)
+                    if punc_result and len(punc_result) > 0:
+                        self.streaming_punc_text = punc_result[0].get('text', self.streaming_asr_text)
+                        print(f"[实时转写] 累积内容: {self.streaming_punc_text}")
+
+                    print("-" * 60)
 
         except Exception as e:
             print(f"[流式ASR错误] {e}")
 
     def _process_final_asr_with_models(self, asr_model, punc_model):
         """使用提供的模型进行最终全量ASR处理"""
+        if not asr_model or not punc_model:
+            raise ValueError("非流式ASR模型或标点符号模型为空")
+
         try:
-            if asr_model and len(self.audio) > 0:
+            if len(self.audio) > 0:
                 # 获取热词
                 from utils import get_hotwords
                 hotwords = get_hotwords()
@@ -238,25 +238,21 @@ class SpeechSegment:
                         from utils import StringUtil
                         self.asr_text = StringUtil.remove_repeated_chinese_chars(segment_text).strip().replace(" ", "")
 
-                        print(f"\n[全量转写] 原始识别结果: {self.asr_text}")
-
                         # 进行标点补全
-                        if punc_model and self.asr_text:
-                            punc_result = punc_model.generate(input=self.asr_text)
-                            if punc_result and len(punc_result) > 0:
-                                self.punc_text = punc_result[0].get('text', self.asr_text)
-                                print(f"[全量转写] 标点补全结果: {self.punc_text}")
-                            else:
-                                self.punc_text = self.asr_text
-                                print(f"[全量转写] 最终结果: {self.punc_text}")
-                        else:
-                            self.punc_text = self.asr_text
-                            print(f"[全量转写] 最终结果: {self.punc_text}")
+                        punc_result = punc_model.generate(input=self.asr_text)
+                        if punc_result and len(punc_result) > 0:
+                            self.punc_text = punc_result[0].get('text', self.asr_text)
+
+                        print(f"[全量转写] 最终转写结果: {self.punc_text}")
 
                         # 对比显示
-                        if self.streaming_punc_text and self.streaming_punc_text != self.punc_text:
+                        if self.streaming_punc_text and self.punc_text != self.streaming_punc_text:
+                            print("*" * 60)
+                            print('实时转写与全量转写结果存在差异')
                             print(f"[对比] 实时转写: {self.streaming_punc_text}")
                             print(f"[对比] 全量转写: {self.punc_text}")
+                            print("*" * 60)
+
                         print("=" * 60)
 
         except Exception as e:

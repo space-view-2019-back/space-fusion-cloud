@@ -1,4 +1,3 @@
-import queue
 import threading
 import time
 from pathlib import Path
@@ -17,38 +16,25 @@ from object_factory import get_model_pool_manager
 # VAD配置
 VAD_CHUNK_SIZE_MS = RECORD_CHUNK_SIZE_MS = config['streaming']['record_chunk_size_ms']  # 录音块大小(毫秒)
 SAMPLE_RATE = config['streaming']['sample_rate']  # 采样率
-MAX_CACHE_DURATION_MS = 5 * 60 * 1000  # 最大缓存时长：5分钟
-STREAMING_ASR_INTERVAL_MS = 600  # 每600ms进行一次流式ASR
 
 
 class RealtimeAudioStreamingCache:
-    """实时音频流缓存类，使用环形缓冲区高效管理音频数据"""
+    """实时音频流缓存类，使用list管理音频数据"""
 
-    def __init__(self, sample_rate: int, max_duration_ms: int = MAX_CACHE_DURATION_MS):
+    def __init__(self):
         """
         初始化实时音频缓存
-        
-        参数:
-            sample_rate: 采样率
-            max_duration_ms: 最大缓存时长(毫秒)
         """
-        self.sample_rate = sample_rate
-        self.max_duration_ms = max_duration_ms
+        self.sample_rate = SAMPLE_RATE
 
-        # 计算缓冲区大小
-        self.buffer_size = int(sample_rate * max_duration_ms / 1000)
-
-        # 环形缓冲区
-        self.audio_buffer = np.zeros(self.buffer_size, dtype=np.float32)
-
-        # 缓存管理
-        self.write_pos = 0  # 当前写入位置
+        # 使用list存储音频数据
+        self.audio_data = []  # 存储音频样本
         self.total_samples_written = 0  # 总共写入的样本数
-        self.cache_start_time_ms = 0  # 缓存开始时间
+        self.cache_start_time_ms = 0  # 缓存数据起始点（毫秒，绝对时间）
 
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
 
-        print(f"音频缓存初始化完成，缓存容量: {max_duration_ms / 1000:.1f}秒 ({self.buffer_size} 样本)")
+        print("音频缓存初始化完成")
 
     def add_audio_chunk(self, audio_chunk: np.ndarray):
         """
@@ -61,36 +47,11 @@ class RealtimeAudioStreamingCache:
             return
 
         with self.lock:
-            chunk_len = len(audio_chunk)
+            # 将音频数据添加到list
+            self.audio_data.extend(audio_chunk)
+            self.total_samples_written += len(audio_chunk)
 
-            # 如果音频块太大，只取末尾部分
-            if chunk_len > self.buffer_size:
-                audio_chunk = audio_chunk[-self.buffer_size:]
-                chunk_len = self.buffer_size
-
-            # 写入环形缓冲区
-            end_pos = self.write_pos + chunk_len
-
-            if end_pos <= self.buffer_size:
-                # 数据不会跨越缓冲区边界
-                self.audio_buffer[self.write_pos:end_pos] = audio_chunk
-            else:
-                # 数据跨越缓冲区边界，需要分两段写入
-                first_part = self.buffer_size - self.write_pos
-                self.audio_buffer[self.write_pos:] = audio_chunk[:first_part]
-                self.audio_buffer[:chunk_len - first_part] = audio_chunk[first_part:]
-
-            # 更新位置
-            self.write_pos = end_pos % self.buffer_size
-            self.total_samples_written += chunk_len
-
-            # 更新缓存开始时间
-            if self.total_samples_written > self.buffer_size:
-                # 计算被覆盖的样本数
-                overwritten_samples = self.total_samples_written - self.buffer_size
-                self.cache_start_time_ms = int(overwritten_samples * 1000 / self.sample_rate)
-
-    def get_audio_range(self, start_ms: int, end_ms: int = None) -> np.ndarray:
+    def get_audio_range(self, start_ms: int, end_ms: int) -> np.ndarray:
         """
         获取指定时间范围的音频数据
         
@@ -102,14 +63,14 @@ class RealtimeAudioStreamingCache:
             指定时间范围的音频数据
         """
         with self.lock:
-            current_time_ms = int(self.total_samples_written * 1000 / self.sample_rate)
+            current_time_ms = self.get_latest_time_ms()
 
-            if end_ms is None:
-                end_ms = current_time_ms
+            if start_ms is None or end_ms is None:
+                print(f"[缓存警告] 请求时间范围 [{start_ms}-{end_ms}]ms 错误，开始时间或结束时间为空！")
+                return np.array([], dtype=np.float32)
 
-            # 检查缓存是否为空
-            if self.total_samples_written == 0:
-                print(f"[缓存警告] 缓存为空，无法获取音频数据 [{start_ms}-{end_ms}]ms")
+            if start_ms > end_ms:
+                print(f"[缓存警告] 请求时间范围 [{start_ms}-{end_ms}]ms 错误，开始时间大于结束时间！")
                 return np.array([], dtype=np.float32)
 
             # 检查时间范围是否在缓存范围内
@@ -118,38 +79,74 @@ class RealtimeAudioStreamingCache:
                     f"[缓存警告] 请求时间范围 [{start_ms}-{end_ms}]ms 超出缓存范围 [{self.cache_start_time_ms}-{current_time_ms}]ms")
                 return np.array([], dtype=np.float32)
 
-            # 转换时间为样本索引（相对于缓存开始）
-            start_sample = int((start_ms - self.cache_start_time_ms) * self.sample_rate / 1000)
-            end_sample = int((end_ms - self.cache_start_time_ms) * self.sample_rate / 1000)
+            # 转换时间为相对于缓存开始的样本索引
+            start_sample = AudioUtil.ms_to_samples(start_ms - self.cache_start_time_ms, self.sample_rate)
+            end_sample = AudioUtil.ms_to_samples(end_ms - self.cache_start_time_ms, self.sample_rate)
 
-            # 计算在环形缓冲区中的实际位置
-            if self.total_samples_written <= self.buffer_size:
-                # 缓冲区还未满，数据从0开始
-                return self.audio_buffer[start_sample:end_sample].copy()
-            else:
-                # 缓冲区已满，需要计算环形位置
-                buffer_start_pos = self.write_pos  # 最旧数据的位置
-                actual_start = (buffer_start_pos + start_sample) % self.buffer_size
-                actual_end = (buffer_start_pos + end_sample) % self.buffer_size
+            # 从list中获取数据
+            return np.array(self.audio_data[start_sample:end_sample], dtype=np.float32)
 
-                if actual_start < actual_end:
-                    # 数据连续
-                    return self.audio_buffer[actual_start:actual_end].copy()
+    def get_vad_audio(self, current_vad_time_ms: int, vad_chunk_duration_ms: int, is_final: bool = False):
+        """
+        获取VAD处理的音频数据
+        
+        参数:
+            current_vad_time_ms: 当前VAD处理的时间戳(毫秒)
+            vad_chunk_duration_ms: VAD处理块大小(毫秒)
+            is_final: 是否为最终处理
+        """
+        with self.lock:
+            current_time_ms = self.get_latest_time_ms()
+            vad_end_time_ms = current_vad_time_ms + vad_chunk_duration_ms
+
+            # 如果是最终处理，返回剩余的所有音频数据
+            if is_final:
+                if current_vad_time_ms < current_time_ms:
+                    return self.get_audio_range(current_vad_time_ms, current_time_ms)
                 else:
-                    # 数据跨越边界
-                    part1 = self.audio_buffer[actual_start:]
-                    part2 = self.audio_buffer[:actual_end]
-                    return np.concatenate([part1, part2])
+                    return np.array([], dtype=np.float32)
+
+            # 正常处理：检查是否有足够的音频数据
+            if vad_end_time_ms > current_time_ms:
+                return None  # 数据不足，等待更多音频数据
+
+            return self.get_audio_range(current_vad_time_ms, vad_end_time_ms)
 
     def get_latest_time_ms(self) -> int:
         """获取缓存中最新的时间戳"""
         with self.lock:
-            return int(self.total_samples_written * 1000 / self.sample_rate)
+            return AudioUtil.samples_to_ms(self.total_samples_written, self.sample_rate)
 
-    def get_cache_start_time_ms(self) -> int:
-        """获取缓存中最早的时间戳"""
+    def trim_audio_before(self, time_ms: int):
+        """
+        删除指定时间之前的音频数据
+        
+        参数:
+            time_ms: 要删除的音频数据的结束时间戳(毫秒)
+        """
         with self.lock:
-            return self.cache_start_time_ms
+            if time_ms < self.cache_start_time_ms:
+                return  # 没有需要删除的数据
+
+            current_time_ms = self.get_latest_time_ms()
+            if time_ms >= current_time_ms:
+                # 删除所有数据
+                self.audio_data.clear()
+                # print(f"[缓存清理] 删除了所有的音频数据，约 {current_time_ms - self.cache_start_time_ms}ms 的音频数据")
+                self.cache_start_time_ms = current_time_ms
+                return
+
+            # 计算要删除的样本数
+            samples_to_remove = AudioUtil.ms_to_samples(time_ms - self.cache_start_time_ms, self.sample_rate)
+            samples_to_remove = min(samples_to_remove, len(self.audio_data))
+
+            if samples_to_remove > 0:
+                # 删除前面的数据
+                removed_duration_ms = AudioUtil.samples_to_ms(samples_to_remove, self.sample_rate)
+                del self.audio_data[:samples_to_remove]
+                # 更新起始时间
+                self.cache_start_time_ms = time_ms
+                # print(f"[缓存清理] 删除了 约 {removed_duration_ms}ms 的音频数据")
 
 
 class RealtimeStreamingProcessor:
@@ -160,9 +157,6 @@ class RealtimeStreamingProcessor:
         初始化流式音频处理器
         """
         self.stop_event = threading.Event()
-
-        # 队列设置
-        self.audio_chunks_queue = queue.Queue()  # 存放原始音频块
 
         # 线程状态
         self.vad_thread = None
@@ -184,10 +178,11 @@ class RealtimeStreamingProcessor:
         self.punc_model = None
 
         # 音频缓存
-        self.audio_cache = RealtimeAudioStreamingCache(
-            sample_rate=SAMPLE_RATE,
-            max_duration_ms=MAX_CACHE_DURATION_MS
-        )
+        self.audio_cache = RealtimeAudioStreamingCache()
+
+        # VAD处理状态
+        self.vad_processed_time_ms = 0  # VAD已处理到的时间位置
+        self.input_finished = False  # 音频输入是否结束标志
 
         # 当前语音段管理
         self.current_speech_segment = None
@@ -213,33 +208,17 @@ class RealtimeStreamingProcessor:
         # 始终重置历史记录
         self.reset_text()
 
-        # 重置 stop_event 和缓冲区以便复用
+        # 重置 stop_event 以便复用
         self.stop_event.clear()
-        self.audio_chunks_queue = queue.Queue()
+
+        # 重置VAD处理状态
+        self.vad_processed_time_ms = 0
 
         # 重置状态
         self.asr_streaming_cache = {}
 
         # 从对象池获取所有需要的模型
-        try:
-            print("从对象池获取模型...")
-            self.vad_pooled_object = self.pool_manager.get_vad_model()
-            self.vad_model = self.vad_pooled_object.use()
-
-            self.asr_pooled_object = self.pool_manager.get_asr_model()
-            self.asr_model = self.asr_pooled_object.use()
-
-            self.asr_streaming_pooled_object = self.pool_manager.get_asr_streaming_model()
-            self.asr_streaming_model = self.asr_streaming_pooled_object.use()
-
-            self.punc_pooled_object = self.pool_manager.get_punc_model()
-            self.punc_model = self.punc_pooled_object.use()
-
-            print("所有模型获取成功")
-        except Exception as e:
-            print(f"获取模型失败: {e}")
-            self._return_all_models()
-            raise
+        self._borrow_all_models()
 
         # 创建并启动VAD处理线程
         self.vad_thread = threading.Thread(
@@ -259,21 +238,13 @@ class RealtimeStreamingProcessor:
 
     def add_audio_chunk(self, audio_chunk: np.ndarray):
         """
-        添加音频块到处理队列和缓存，供VAD线程消费
+        添加音频块到缓存，供VAD线程消费
         
         参数:
             audio_chunk (np.ndarray): 音频块数据，float32类型，归一化到[-1, 1]范围
         """
         if not self.stop_event.is_set():
-            # 同时添加到队列和缓存
-            self.audio_chunks_queue.put(audio_chunk)
             self.audio_cache.add_audio_chunk(audio_chunk)
-
-    def finish_audio_input(self):
-        """
-        标记音频输入结束，通知处理线程停止等待新的音频数据
-        """
-        self.audio_chunks_queue.put(None)  # 哨兵值
 
     def wait_for_completion(self):
         """
@@ -282,14 +253,9 @@ class RealtimeStreamingProcessor:
         返回:
             dict: 处理结果
         """
-        try:
-            # 主线程等待用户中断或处理完成
-            while not self.stop_event.is_set():
-                time.sleep(0.1)
-
-        except KeyboardInterrupt:
-            print("\n检测到用户中断，正在停止...")
-            self.stop()
+        # 主线程等待用户中断或处理完成
+        while not self.stop_event.is_set():
+            time.sleep(0.1)
 
         # 等待VAD线程结束
         if self.vad_thread and self.vad_thread.is_alive():
@@ -317,10 +283,30 @@ class RealtimeStreamingProcessor:
         }
 
     def stop(self):
-        """停止所有处理线程"""
+        """立即停止所有处理线程"""
         self.stop_event.set()
-        # 发送结束标记
-        self.finish_audio_input()
+
+    def _borrow_all_models(self):
+        """从对象池获取所有需要的模型"""
+        try:
+            print("从对象池获取模型...")
+            self.vad_pooled_object = self.pool_manager.get_vad_model()
+            self.vad_model = self.vad_pooled_object.use()
+
+            self.asr_pooled_object = self.pool_manager.get_asr_model()
+            self.asr_model = self.asr_pooled_object.use()
+
+            self.asr_streaming_pooled_object = self.pool_manager.get_asr_streaming_model()
+            self.asr_streaming_model = self.asr_streaming_pooled_object.use()
+
+            self.punc_pooled_object = self.pool_manager.get_punc_model()
+            self.punc_model = self.punc_pooled_object.use()
+
+            print("所有模型获取成功")
+        except Exception as e:
+            print(f"获取模型失败: {e}")
+            self._return_all_models()
+            raise
 
     def _return_all_models(self):
         """归还所有模型到对象池"""
@@ -350,40 +336,77 @@ class RealtimeStreamingProcessor:
             print(f"归还模型异常: {e}")
 
     def _vad_processing_thread(self):
-        """VAD处理线程，检测语音段并创建/管理SpeechSegment对象"""
+        """VAD处理线程，直接从音频缓存中获取数据进行处理"""
         print("VAD处理线程启动")
         vad_cache = {}  # 为当前会话初始化VAD缓存
-        queue_timeout = RECORD_CHUNK_SIZE_MS / 1000  # 预先计算队列超时时间
 
-        while not self.stop_event.is_set():
-            # 从队列获取音频块
+        # 从配置获取VAD处理块大小
+        vad_chunk_duration_ms = VAD_CHUNK_SIZE_MS
+
+        # 计算连续无数据的阈值次数
+        sleep_time_ms = 200
+        no_data_threshold = 2000 // sleep_time_ms
+        consecutive_no_data_count = 0
+
+        while True:
+            should_sleep = True
             try:
-                audio_chunk = self.audio_chunks_queue.get(timeout=queue_timeout)
-
-                # 结束标记
-                if audio_chunk is None:  # 来自录音线程的哨兵值
-                    # 处理可能尚未完成的语音段
-                    self._finalize_current_speech_segment()
-
-                    # 指示VAD模型处理其缓存中所有剩余的音频
-                    self._process_vad_input(
-                        np.array([], dtype=np.float32),
-                        vad_cache,
-                        is_final=True
-                    )
-                    break  # 退出VAD线程循环
-
-                # 处理音频块
-                self._process_vad_input(
-                    audio_chunk,
-                    vad_cache,
+                # 尝试从缓存获取VAD音频数据
+                vad_audio = self.audio_cache.get_vad_audio(
+                    self.vad_processed_time_ms,
+                    vad_chunk_duration_ms,
                     is_final=False
                 )
-            except queue.Empty:
-                continue  # 没有新的音频块，等待
+
+                if vad_audio is not None and len(vad_audio) > 0:
+                    # 获取到VAD数据，正常处理
+                    self._process_vad_input(vad_audio, vad_cache, is_final=False)
+                    # 重置无数据计数器
+                    consecutive_no_data_count = 0
+                    # 有数据时不sleep，立即处理下一块
+                    should_sleep = False
+                else:
+                    # 没有足够的音频数据，累计次数
+                    consecutive_no_data_count += 1
+
+                    # 如果连续无数据次数达到阈值，疑似音频输入结束
+                    if consecutive_no_data_count >= no_data_threshold:
+                        # 使用is_final获取剩余VAD数据并完成本次VAD
+                        remaining_audio = self.audio_cache.get_vad_audio(
+                            self.vad_processed_time_ms,
+                            vad_chunk_duration_ms,
+                            is_final=True
+                        )
+
+                        if remaining_audio is not None and len(remaining_audio) > 0:
+                            print(f"[VAD最终处理] 处理剩余音频数据: {len(remaining_audio)} 样本")
+                            # 既然是最终数据，直接用is_final=True处理
+                            self._process_vad_input(remaining_audio, vad_cache, is_final=True)
+                        elif self.current_speech_segment is not None:
+                            # 没有剩余音频数据，但有活跃语音段时，发送空数据作为结束信号
+                            print(f"[VAD最终处理] 没有剩余音频数据，但存在活跃语音段，发送结束信号")
+                            self._process_vad_input(
+                                np.array([], dtype=np.float32),
+                                vad_cache,
+                                is_final=True
+                            )
+
+                        # 完成当前语音段
+                        self._finalize_current_speech_segment()
+
+                        # 判断是否需要结束循环
+                        if self.stop_event.is_set():
+                            break
+
+                        # 重置计数器，继续等待新的音频输入
+                        consecutive_no_data_count = 0
+
             except Exception as e:
                 print(f"\nVAD处理线程异常: {e}")
-                continue
+            finally:
+                # 统一的时间控制：只有在需要等待时才sleep
+                if should_sleep:
+                    time.sleep(sleep_time_ms / 1000.0)
 
         print("\nVAD处理线程结束")
 
@@ -396,9 +419,10 @@ class RealtimeStreamingProcessor:
             vad_cache: VAD模型缓存
             is_final: 是否为最后一块音频
         """
-        # 如果没有音频数据，直接返回
-        if len(audio_input) == 0:
-            return
+        # 根据实际音频长度更新已处理时间
+        if len(audio_input) > 0:
+            actual_duration_ms = AudioUtil.samples_to_ms(len(audio_input), SAMPLE_RATE)
+            self.vad_processed_time_ms += actual_duration_ms
 
         try:
             # 调用VAD模型进行语音检测
@@ -412,14 +436,12 @@ class RealtimeStreamingProcessor:
             print(f"\rVAD 模型生成错误: {e}", flush=True)
             return
 
-        # 检查VAD结果并处理
-        vad_events_detected = False
+        # 处理VAD检测结果
         if vad_result and isinstance(vad_result, list):
             result_dict = vad_result[0]
             if isinstance(result_dict, dict) and 'value' in result_dict:
                 segments_ms = result_dict['value']
                 if segments_ms:
-                    vad_events_detected = True
                     # 处理每个检测到的语音段
                     for seg_ms in segments_ms:
                         abs_start_ms, abs_end_ms = seg_ms
@@ -449,10 +471,14 @@ class RealtimeStreamingProcessor:
                             end_time_srt = AudioUtil.ms_to_timecode(abs_end_ms)
                             print(f"\r[VAD] 语音结束: {end_time_srt}", flush=True)
 
-        # 如果没有VAD事件但有活跃语音段，持续拉取新音频
-        if not vad_events_detected and self.current_speech_segment is not None:
+        # 根据当前语音段状态决定后续处理
+        if self.current_speech_segment is not None:
+            # 有活跃语音段，持续拉取新音频
             with self.segment_lock:
                 self._update_current_speech_segment_audio()
+        else:
+            # 没有活跃语音段，清理无效数据
+            self.audio_cache.trim_audio_before(self.vad_processed_time_ms)
 
     def _handle_speech_start(self, start_ms):
         """处理语音开始事件"""
@@ -469,7 +495,7 @@ class RealtimeStreamingProcessor:
             self.asr_streaming_cache = {}
 
             # 主动从缓存拉取从开始时间到当前的所有音频数据
-            historical_audio = self.audio_cache.get_audio_range(start_ms)
+            historical_audio = self.audio_cache.get_audio_range(start_ms, self.vad_processed_time_ms)
             if len(historical_audio) > 0:
                 print(f"[语音段] 从缓存拉取历史音频数据: {len(historical_audio)} 样本")
                 self.current_speech_segment.append_audio(
@@ -511,7 +537,7 @@ class RealtimeStreamingProcessor:
                 else:
                     print(f"[语音段] 语音结束，但没有收集到音频数据")
 
-                # 完成语音段
+                # 完成语音段（完成后current_speech_segment变为None，下次处理时会自动清理缓存）
                 self._finalize_current_speech_segment()
             else:
                 print(f"[VAD警告] 收到语音结束信号，但没有活跃的语音段")
@@ -525,7 +551,7 @@ class RealtimeStreamingProcessor:
         current_audio_end_time = self.current_speech_segment.get_current_audio_end_time()
 
         # 获取缓存中的最新时间
-        latest_time = self.audio_cache.get_latest_time_ms()
+        latest_time = self.vad_processed_time_ms
 
         # 如果有新音频可拉取
         if current_audio_end_time < latest_time:
@@ -540,22 +566,23 @@ class RealtimeStreamingProcessor:
 
     def _finalize_current_speech_segment(self):
         """完成当前语音段并添加到完成列表"""
-        if self.current_speech_segment is not None:
-            # 获取识别结果
-            start_time_srt = AudioUtil.ms_to_timecode(self.current_speech_segment.start_ms)
-            end_time_srt = AudioUtil.ms_to_timecode(self.current_speech_segment.end_ms)
-            final_text = self.current_speech_segment.punc_text or self.current_speech_segment.asr_text
+        if self.current_speech_segment is None:
+            return
 
-            if final_text and final_text.strip():
-                print(f"\n[语音段完成] 时间: {start_time_srt} - {end_time_srt}")
-                print(f"[语音段完成] 最终文本: {final_text}")
-                print("=" * 80)
+        # 获取识别结果
+        start_time_srt = AudioUtil.ms_to_timecode(self.current_speech_segment.start_ms)
+        end_time_srt = AudioUtil.ms_to_timecode(self.current_speech_segment.end_ms)
+        final_text = self.current_speech_segment.punc_text
 
-                # 添加到完成列表
-                self.completed_segments.append(self.current_speech_segment)
+        print(f"\n[语音段完成] 时间: {start_time_srt} - {end_time_srt}")
+        print(f"[语音段完成] 最终文本: {final_text}")
+        print("=" * 80)
 
-            # 清空当前语音段
-            self.current_speech_segment = None
+        # 添加到完成列表
+        self.completed_segments.append(self.current_speech_segment)
+
+        # 清空当前语音段
+        self.current_speech_segment = None
 
     # 添加重置识别结果的方法
     def reset_text(self):
