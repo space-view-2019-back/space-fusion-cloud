@@ -5,6 +5,7 @@ import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.entity.BLevelDict;
 import com.sf.core.utils.MenuUtil;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -38,7 +39,7 @@ public class SaveLevelDictDTO {
     /**
      * 字典类型
      */
-    @NotBlank
+    @NotNull(message = "字典类型不能为空！")
     private LevelDictTypeEnum dictType;
 
     public BLevelDict transEty(Long loginId) {
