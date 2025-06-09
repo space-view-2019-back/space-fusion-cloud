@@ -2,9 +2,12 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.RandomUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.exam.ExamPaperBankQuestionPickConfigDTO;
+import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.entity.BExamPaper;
@@ -12,7 +15,9 @@ import com.ht.cloud.dao.mapper.BExamPaperMapper;
 import com.ht.cloud.model.entity.BExamPaperQuestion;
 import com.ht.cloud.model.entity.BExamQuestion;
 import com.ht.cloud.model.entity.BExamQuestionBank;
+import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.model.entity.BLevelDict;
+import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankDetailVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.ht.cloud.service.IBExamPaperQuestionService;
@@ -20,9 +25,11 @@ import com.ht.cloud.service.IBExamPaperService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBExamQuestionBankService;
 import com.ht.cloud.service.IBExamQuestionService;
+import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.IBLevelDictService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +56,9 @@ import java.util.stream.Stream;
 public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPaper> implements IBExamPaperService {
 
     @Autowired
+    private BExamPaperMapper examPaperMapper;
+
+    @Autowired
     private IBExamQuestionBankService examQuestionBankService;
 
     @Autowired
@@ -58,18 +68,29 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
     private IBExamPaperQuestionService examPaperQuestionService;
 
     @Autowired
+    private IBExamRecordService examRecordService;
+
+    @Autowired
     private IBLevelDictService levelDictService;
 
     @Override
     public CommonResponse<List<ExamPaperShowBankVo>> listBankData() {
-
-        List<BExamQuestion> examQuestionList = examQuestionService.lambdaQuery().eq(BExamQuestion::getDeleteFlag, false).list();
-        if(CollectionUtil.isEmpty(examQuestionList)){
-            return CommonResponse.success(new ArrayList<>());
+        // 查询题库
+        QueryWrapper<BExamQuestionBank> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("delete_flag", false);
+        // 普通用户只能获取自己创建的题库
+        if(SpaceFusionStpUtil.isCommonUser()){
+            queryWrapper.eq("create_user_id", SpaceFusionStpUtil.getLoginId());
         }
-        List<Long> bankIdList = examQuestionList.stream().map(BExamQuestion::getBankId).distinct().toList();
-        // 查询题库名称
-        List<BExamQuestionBank> examQuestionBankList = examQuestionBankService.lambdaQuery().in(BExamQuestionBank::getId, bankIdList).list();
+        List<BExamQuestionBank> examQuestionBankList = examQuestionBankService.list(queryWrapper);
+        if(CollectionUtil.isEmpty(examQuestionBankList)){
+            return CommonResponse.error("当前用户还没有可用题库，请前去配置！");
+        }
+        List<Long> bankList = examQuestionBankList.stream().map(BExamQuestionBank::getId).toList();
+        List<BExamQuestion> examQuestionList = examQuestionService.lambdaQuery().in(BExamQuestion::getBankId, bankList).eq(BExamQuestion::getDeleteFlag, false).list();
+        if(CollectionUtil.isEmpty(examQuestionList)){
+            return CommonResponse.error("当前用户的题库还没有可用的试题，请前去配置！");
+        }
         // 题库Map groupBy examQuestionBankList id对应对象
         Map<Long, BExamQuestionBank> bankIdMap = examQuestionBankList.stream().collect(Collectors.toMap(BExamQuestionBank::getId, BExamQuestionBank -> BExamQuestionBank));
         // 题目Map groupBy不同bankId成为map
@@ -117,7 +138,21 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
         if(examQuestionTypeEnumList.size() != bankQuestionPickConfigDTOList.size()){
             throw new InvalidParamException("题库题目类型不能重复！");
         }
-        List<BExamQuestion> examQuestionList = examQuestionService.lambdaQuery().in(BExamQuestion::getType, examQuestionTypeEnumList).eq(BExamQuestion::getDeleteFlag, false).list();
+
+        // 查询题库
+        QueryWrapper<BExamQuestionBank> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("delete_flag", false);
+        // 普通用户只能获取自己创建的题库
+        if(SpaceFusionStpUtil.isCommonUser()){
+            queryWrapper.eq("create_user_id", SpaceFusionStpUtil.getLoginId());
+        }
+        List<BExamQuestionBank> examQuestionBankList = examQuestionBankService.list(queryWrapper);
+        if(CollectionUtil.isEmpty(examQuestionBankList)){
+            throw new InvalidParamException("当前用户查询不到题库");
+        }
+        List<Long> bankList = examQuestionBankList.stream().map(BExamQuestionBank::getId).toList();
+
+        List<BExamQuestion> examQuestionList = examQuestionService.lambdaQuery().in(BExamQuestion::getBankId, bankList).in(BExamQuestion::getType, examQuestionTypeEnumList).eq(BExamQuestion::getDeleteFlag, false).list();
         if(CollectionUtil.isEmpty(examQuestionList)){
             throw new InvalidParamException("所有题库的题目都不存在！请检查！");
         }
@@ -182,7 +217,7 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
             examPaper.setTotalScore(totalScore);
             examPaper.setTotalQuestion(totalQuestion);
             examPaper.setPassScore(passLine);
-            boolean update = lambdaUpdate().update(examPaper);
+            boolean update = lambdaUpdate().eq(BExamPaper::getId, dto.getId()).update(examPaper);
             if(!update){
                 throw new InvalidParamException("更新失败1！");
             }
@@ -198,7 +233,7 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
                 throw new InvalidParamException("更新失败2！");
             }
         }
-        return null;
+        return CommonResponse.success();
     }
 
     @Override
@@ -229,5 +264,29 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
             throw new InvalidParamException("删除失败");
         }
         return CommonResponse.success();
+    }
+
+    @Override
+    public CommonResponse<Page<ExamPaperPageVo>> listPage(QueryExamPaperDTO dto) {
+        // 普通用户只能看自己创建的题库
+        if(SpaceFusionStpUtil.isCommonUser()){
+            dto.setWhetherMyCreate(true);
+        }
+        dto.setCurrentUserId(SpaceFusionStpUtil.getLoginId());
+        Page<ExamPaperPageVo> examPaperPageVoPage = examPaperMapper.listPage(dto);
+        List<ExamPaperPageVo> records = examPaperPageVoPage.getRecords();
+        if(CollectionUtil.isEmpty(records)){
+            return CommonResponse.success(examPaperPageVoPage);
+        }
+        List<Long> paperIdList = records.stream().map(ExamPaperPageVo::getId).toList();
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().in(BExamRecord::getPaperId, paperIdList).list();
+        // 分别统计数量
+        Map<Long, Long> paperIdMap = examRecordList.stream().collect(Collectors.groupingBy(BExamRecord::getPaperId, Collectors.counting()));
+        records.forEach(examPaperPageVo -> {
+            // 统计每组的试卷数量
+            Long examRecordNum = paperIdMap.get(examPaperPageVo.getId());
+            examPaperPageVo.setExamRecordNum(Optional.ofNullable(examRecordNum).orElse(0L));
+        });
+        return CommonResponse.success(examPaperPageVoPage);
     }
 }

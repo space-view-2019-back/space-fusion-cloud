@@ -14,8 +14,9 @@
                 AND t1.category_id = #{categoryId}
             </if>
             <if test="whetherMyCreate != null and whetherMyCreate">
-                AND user_id = #{currentUserId}
+                AND t1.create_user_id = #{currentUserId}
             </if>
+            AND t1.delete_flag = FALSE
         </where>
         ORDER BY t1.create_time DESC
     </select>

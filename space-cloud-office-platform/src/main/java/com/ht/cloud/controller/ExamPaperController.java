@@ -2,11 +2,13 @@ package com.ht.cloud.controller;
 
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
+import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
 import com.ht.cloud.service.IBExamPaperQuestionService;
@@ -85,5 +87,15 @@ public class ExamPaperController {
         return commonResponse;
     }
 
-
+    /**
+     * 试卷列表
+     * @param dto
+     * @return
+     */
+    @SatPermission(apiDesc = "试卷列表", satellite = false)
+    @PostMapping("/listPage")
+    public CommonResponse<Page<ExamPaperPageVo>> listPage(QueryExamPaperDTO dto) {
+        CommonResponse<Page<ExamPaperPageVo>> commonResponse = examPaperService.listPage(dto);
+        return commonResponse;
+    }
 }

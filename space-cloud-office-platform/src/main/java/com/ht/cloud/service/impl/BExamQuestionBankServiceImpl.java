@@ -102,7 +102,7 @@ public class BExamQuestionBankServiceImpl extends ServiceImpl<BExamQuestionBankM
         }else{
             BExamQuestionBank bExamQuestionBank = saveExamQuestionBankDTO.transUpdateEty();
             // 更新
-            boolean update = this.lambdaUpdate().update(bExamQuestionBank);
+            boolean update = this.lambdaUpdate().eq(BExamQuestionBank::getId, saveExamQuestionBankDTO.getId()).update(bExamQuestionBank);
             if(!update){
                 throw new InvalidParamException("更新失败");
             }
@@ -124,10 +124,7 @@ public class BExamQuestionBankServiceImpl extends ServiceImpl<BExamQuestionBankM
             throw new InvalidParamException("删除失败");
         }
         // 删除所有题目
-        boolean updateQuestion = examQuestionService.lambdaUpdate().eq(BExamQuestion::getBankId, id).update(new BExamQuestion().setDeleteFlag(true));
-        if(!updateQuestion){
-            throw new InvalidParamException("删除题库中的题目失败");
-        }
+        examQuestionService.lambdaUpdate().eq(BExamQuestion::getBankId, id).update(new BExamQuestion().setDeleteFlag(true));
         return CommonResponse.success();
     }
 

@@ -63,7 +63,7 @@ public class ExamQuestionController {
              ExcelReader reader = ExcelUtil.getReader(inputStream)) { // 使用try-with-resources
             
             // 读取Excel数据，使用指定的DTO
-            List<ExamQuestionImportDTO> dataList = ExcelUtils.readerSheetDataTwoLine(
+            List<ExamQuestionImportDTO> dataList = ExcelUtils.readerSheetData(
                     reader,
                     "导入题目模板",
                     ExamQuestionImportDTO.class
@@ -181,7 +181,8 @@ public class ExamQuestionController {
         // 单选题、多选题、判断题需要处理选项
         if (ExamQuestionTypeEnum.SINGLE_CHOICE.equals(vo.getType()) 
                 || ExamQuestionTypeEnum.MULTIPLE_CHOICE.equals(vo.getType())
-                || ExamQuestionTypeEnum.JUDGMENT.equals(vo.getType())) {
+                || ExamQuestionTypeEnum.JUDGMENT.equals(vo.getType())
+                || ExamQuestionTypeEnum.FILL_BLANK.equals(vo.getType())) {
             
             JSONArray optionsArray = new JSONArray();
             
@@ -233,38 +234,29 @@ public class ExamQuestionController {
         if (vo.getAnswer() == null) {
             return;
         }
-        
         if (ExamQuestionTypeEnum.SINGLE_CHOICE.equals(vo.getType())) {
             // 单选题答案格式
-            JSONObject answerObj = new JSONObject();
-            answerObj.set("answer", vo.getAnswer());
-            vo.setAnswer(answerObj.toString());
+            vo.setAnswer(vo.getAnswer());
         } else if (ExamQuestionTypeEnum.MULTIPLE_CHOICE.equals(vo.getType())) {
             // 多选题答案格式
-            JSONObject answerObj = new JSONObject();
             JSONArray answerArray = new JSONArray();
             // 将多选题答案如"ACD"转换为["A", "C", "D"]
             char[] answers = vo.getAnswer().toCharArray();
             for (char ans : answers) {
                 answerArray.add(String.valueOf(ans));
             }
-            answerObj.set("answer", answerArray);
-            vo.setAnswer(answerObj.toString());
+            vo.setAnswer(answerArray.toString());
         } else if (ExamQuestionTypeEnum.JUDGMENT.equals(vo.getType())) {
             // 判断题答案格式
-            JSONObject answerObj = new JSONObject();
-            answerObj.set("answer", "正确".equals(vo.getAnswer()) || "是".equals(vo.getAnswer()) || "A".equals(vo.getAnswer()));
-            vo.setAnswer(answerObj.toString());
+            vo.setAnswer(String.valueOf("正确".equals(vo.getAnswer()) || "是".equals(vo.getAnswer()) || "A".equals(vo.getAnswer())));
         } else if (ExamQuestionTypeEnum.FILL_BLANK.equals(vo.getType())) {
             // 填空题答案格式
-            JSONObject answerObj = new JSONObject();
-            String[] answers = vo.getAnswer().split("，");
+            String[] answers = vo.getAnswer().split(",");
             JSONArray answerArray = new JSONArray();
             for (String ans : answers) {
                 answerArray.add(ans);
             }
-            answerObj.set("answer", answerArray);
-            vo.setAnswer(answerObj.toString());
+            vo.setAnswer(answerArray.toString());
         }
     }
 }

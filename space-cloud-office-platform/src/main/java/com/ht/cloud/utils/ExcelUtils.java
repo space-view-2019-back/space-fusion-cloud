@@ -59,41 +59,6 @@ public class ExcelUtils {
         return reader.readAll(cls);
     }
 
-    /**
-     * 从第二行开始解析，且第一行必须有数据
-     * @param reader
-     * @param sheetName
-     * @param cls
-     * @return
-     * @param <T>
-     */
-    public static <T> List<T> readerSheetDataTwoLine(ExcelReader reader, String sheetName, Class<T> cls) {
-        List<Field> fields = new ArrayList<>();
-        fields.addAll(Arrays.stream(cls.getDeclaredFields()).collect(Collectors.toList()));
-        if (ObjectUtil.isNotNull(cls.getSuperclass())) {
-            fields.addAll(Arrays.stream(cls.getSuperclass().getDeclaredFields()).collect(Collectors.toList()));
-        }
-        for (Field filed : fields) {
-            TableField tableField = filed.getAnnotation(TableField.class);
-            if (ObjectUtil.isNotNull(tableField)) {
-                for (String valFiled : tableField.value().split(cn.hutool.core.util.StrUtil.AT)) {
-                    reader.addHeaderAlias(valFiled, filed.getName());
-                }
-            }
-        }
-        reader.setSheet(sheetName);
-        // 校验第一行必须有数据，否则抛出异常
-        List<List<Object>> allRows = reader.read(0, 1, false);
-        if (allRows == null || allRows.isEmpty() || allRows.get(0) == null || allRows.get(0).isEmpty()) {
-            throw new RuntimeException("Excel第一行（表头）必须有数据");
-        }
-        // 跳过第一行，只解析第2行及之后的数据
-        int totalRows = reader.getRowCount();
-        if (totalRows <= 1) {
-            return new ArrayList<>();
-        }
-        return reader.read(1, totalRows, cls);
-    }
 
 
     public static void writerSheetData(File outFile, List<?> dataList, MergeExcelDTO mergeExcelDTO) {
