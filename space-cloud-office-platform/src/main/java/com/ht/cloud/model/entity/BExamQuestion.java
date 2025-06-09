@@ -38,10 +38,6 @@ public class BExamQuestion implements Serializable {
      */
     private Long bankId;
 
-    /**
-     * 关联题目分类
-     */
-    private Long categoryId;
 
     /**
      * 问题标题
