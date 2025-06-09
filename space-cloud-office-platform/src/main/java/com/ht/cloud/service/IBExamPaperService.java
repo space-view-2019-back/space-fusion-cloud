@@ -1,5 +1,6 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
@@ -18,4 +19,6 @@ import java.util.List;
 public interface IBExamPaperService extends IService<BExamPaper> {
 
     CommonResponse<List<ExamPaperShowBankVo>> listBankData();
+
+    CommonResponse<?> saveData(SaveExamPaperDTO dto);
 }

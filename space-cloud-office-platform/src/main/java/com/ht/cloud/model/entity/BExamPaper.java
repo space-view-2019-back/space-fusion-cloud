@@ -6,6 +6,9 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.ExamPaperMultipleQuestionTypeEnum;
+import com.ht.cloud.enums.ExamPaperTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -51,12 +54,12 @@ public class BExamPaper implements Serializable {
     /**
      * 试卷类型
      */
-    private Integer type;
+    private ExamPaperTypeEnum type;
 
     /**
      * 多选题得分设置 0全部正确得分 1部分正确得分
      */
-    private Integer multipleQuestionType;
+    private ExamPaperMultipleQuestionTypeEnum multipleQuestionType;
 
     /**
      * 及格分数
@@ -84,4 +87,9 @@ public class BExamPaper implements Serializable {
      *  删除标记
      */
     private Boolean deleteFlag;
+
+    /**
+     * 及格线
+     */
+    private BigDecimal passLine;
 }

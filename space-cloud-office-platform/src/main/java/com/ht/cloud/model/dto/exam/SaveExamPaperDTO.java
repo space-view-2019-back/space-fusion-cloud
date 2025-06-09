@@ -1,0 +1,109 @@
+package com.ht.cloud.model.dto.exam;
+
+import com.ht.cloud.enums.ExamPaperMultipleQuestionTypeEnum;
+import com.ht.cloud.enums.ExamPaperTypeEnum;
+import com.ht.cloud.model.entity.BExamPaper;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * <p>
+ * 添加考试题库
+ * </p>
+ *
+ * @author Wh
+ * @since 2025-06-06
+ */
+@Data
+@NoArgsConstructor
+public class SaveExamPaperDTO {
+
+    /**
+     * 主键id
+     */
+    private Long id;
+
+    /**
+     * 试卷名称
+     */
+    @NotBlank(message = "试卷名称不能为空")
+    @Size(max = 50, message = "名称长度不能超过50")
+    private String name;
+
+
+    /**
+     * 试卷类型
+     */
+    private ExamPaperTypeEnum type;
+
+    /**
+     * 多选题得分设置 0全部正确得分 1部分正确得分
+     */
+    private ExamPaperMultipleQuestionTypeEnum multipleQuestionType;
+
+
+    /**
+     * 考试时长（秒）
+     */
+    @NotNull(message = "考试时长不能为空")
+    @Min(value = 0, message = "考试时长不能小于0")
+    private Long duration;
+
+    /**
+     * 试卷分类id
+     */
+    @NotNull(message = "试卷分类id不能为空")
+    private Long categoryId;
+
+
+    /**
+     * 及格线
+     */
+    @NotNull(message = "及格线不能为空")
+    @Min(value = 0, message = "及格线不能小于0")
+    private BigDecimal passLine;
+
+
+    /**
+     * 试卷选题类型详情
+     */
+    @NotEmpty(message = "试卷选题类型详情不能为空")
+    @Size(min = 1, message = "试卷选题类型详情最少为一项")
+    List<ExamPaperBankQuestionPickConfigDTO> bankQuestionPickConfigDTOList;
+
+
+    public BExamPaper transEty() {
+        BExamPaper bExamPaper = new BExamPaper();
+        bExamPaper.setName(name);
+        bExamPaper.setCategoryId(categoryId);
+        bExamPaper.setDeleteFlag(false);
+        bExamPaper.setCreateTime(LocalDateTime.now());
+        bExamPaper.setUpdateTime(LocalDateTime.now());
+        bExamPaper.setCreateUserId(SpaceFusionStpUtil.getLoginId());
+        bExamPaper.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
+        bExamPaper.setType(ExamPaperTypeEnum.RANDOM);
+        bExamPaper.setMultipleQuestionType(ExamPaperMultipleQuestionTypeEnum.ALL_CORRECT);
+        return bExamPaper;
+    }
+
+    public BExamPaper transUpdateEty() {
+        BExamPaper bExamPaper = new BExamPaper();
+        bExamPaper.setId(id);
+        bExamPaper.setName(name);
+        bExamPaper.setCategoryId(categoryId);
+        bExamPaper.setUpdateTime(LocalDateTime.now());
+        bExamPaper.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
+        bExamPaper.setDuration(duration);
+        return bExamPaper;
+    }
+}

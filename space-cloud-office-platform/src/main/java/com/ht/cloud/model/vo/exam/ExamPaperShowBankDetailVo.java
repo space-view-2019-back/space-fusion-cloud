@@ -14,6 +14,11 @@ import lombok.experimental.Accessors;
 public class ExamPaperShowBankDetailVo {
 
     /**
+     * 题型
+     */
+    private ExamQuestionTypeEnum questionType;
+
+    /**
      * 数量
      */
     private Long num;

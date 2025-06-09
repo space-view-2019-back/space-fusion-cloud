@@ -3,6 +3,7 @@ package com.ht.cloud.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
+import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
@@ -37,13 +38,25 @@ public class ExamPaperController {
     private IBExamPaperService examPaperService;
 
     /**
-     * 添加试卷题库列表
+     * 添加试卷-展示题库列表
      * @return
      */
-    @SatPermission(apiDesc = "添加试卷题库列表", satellite = false)
+    @SatPermission(apiDesc = "添加试卷-展示题库列表", satellite = false)
     @PostMapping("/listBankData")
     public CommonResponse<List<ExamPaperShowBankVo>> listBankData() {
         CommonResponse<List<ExamPaperShowBankVo>> commonResponse = examPaperService.listBankData();
+        return commonResponse;
+    }
+
+
+    /**
+     * 试卷新增编辑
+     * @return
+     */
+    @SatPermission(apiDesc = "试卷新增编辑", satellite = false)
+    @PostMapping("/save")
+    public CommonResponse<?> save(@Valid @RequestBody SaveExamPaperDTO dto) {
+        CommonResponse<?> commonResponse = examPaperService.saveData(dto);
         return commonResponse;
     }
 

@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.math.BigDecimal;
+
+import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -54,7 +56,7 @@ public class BExamPaperQuestion implements Serializable {
     /**
      * 冗余存储题目类型
      */
-    private Short type;
+    private ExamQuestionTypeEnum type;
 
     /**
      * 冗余存储题目选项
@@ -76,5 +78,4 @@ public class BExamPaperQuestion implements Serializable {
      */
     private String analysis;
 
-    private Long updateUserId;
 }

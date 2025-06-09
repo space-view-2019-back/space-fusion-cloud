@@ -3,6 +3,7 @@ package com.ht.cloud.model.vo.exam;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import lombok.Data;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -22,7 +23,7 @@ public class ExamPaperShowBankVo {
     private String examBankName;
 
     /**
-     * 统计数量map
+     * 题型数量List
      */
-    private Map<ExamQuestionTypeEnum, ExamPaperShowBankDetailVo> examPaperShowBankDetailVoMap = null;
+    private List<ExamPaperShowBankDetailVo> detailVoList = null;
 }
