@@ -123,6 +123,11 @@ public class BExamQuestionBankServiceImpl extends ServiceImpl<BExamQuestionBankM
         if(!update){
             throw new InvalidParamException("删除失败");
         }
+        // 删除所有题目
+        boolean updateQuestion = examQuestionService.lambdaUpdate().eq(BExamQuestion::getBankId, id).update(new BExamQuestion().setDeleteFlag(true));
+        if(!updateQuestion){
+            throw new InvalidParamException("删除题库中的题目失败");
+        }
         return CommonResponse.success();
     }
 
