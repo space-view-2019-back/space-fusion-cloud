@@ -14,12 +14,15 @@ import com.ht.cloud.model.vo.meeting.MeetingAudioVo;
 import com.ht.cloud.service.IBAiMeetingAudioService;
 import com.ht.cloud.service.IBMeetingAudioAnalyzeRecordService;
 import com.ht.cloud.service.IDCustomDictService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.MeetingExtractUtil;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.file.RemoteFileCfg;
 import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.SpringUtil;
@@ -28,12 +31,17 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
+import java.util.Map;
 
 /**
  * AI会议处理
@@ -50,6 +58,9 @@ public class AiMeetingController {
 
     @Autowired
     private IBMeetingAudioAnalyzeRecordService meetingAudioAnalyzeRecordService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     private final List<String> accessSuffix = StrUtil.split("mp3|wav|flac|ogg|m4a|aac|wma|opus|alac|amr|aiff|pcm","|");
 
@@ -103,12 +114,63 @@ public class AiMeetingController {
         }
         String hostPath = SpringUtil.getBean(IDCustomDictService.class).getObject(OaCustomDictGlobalConstant.REMOTE_AUDIO_FILE_CFG, RemoteFileCfg.class).getHostPath();
         Page<BAiMeetingAudio> dataPage = aiMeetingAudioService.listPage(queryDto);
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         dataPage.getRecords().forEach(data -> {
             data.setFilePath(hostPath + data.getFileName());
             data.setExtractResultObj(JacksonUtil.parseObject(data.getExtractResult(), MeetingContentExtractDTO.class));
+            data.setCreatInfo(userBasicInfoVoMap.get(data.getCreateBy()));
+            data.setFileLength(new File(data.getFilePath()).length());
+            data.setFilePath(null);
         });
         return CommonResponse.success(dataPage);
     }
+
+
+    /**
+     *  获取视频流信息
+     * @param dataId 数据ID
+     * @param rangeHeader　范围信息
+     * @return
+     * @throws IOException
+     */
+    @GetMapping("/audio/{dataId}")
+    public ResponseEntity getAudioSteam(
+            @PathVariable Long dataId,
+            @RequestHeader(value = "Range", required = false) String rangeHeader) throws IOException {
+
+        BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(dataId);
+        if(ObjectUtil.isNull(aiMeetingAudio)){
+            throw  new InvalidParamException("error ID");
+        }
+
+        File audioFile = new File(aiMeetingAudio.getFilePath());
+        long fileLength = audioFile.length();
+        long start = 0;
+        long end = fileLength - 1;
+
+        if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+            String[] ranges = rangeHeader.substring(6).split("-");
+            start = Long.parseLong(ranges[0]);
+            if (ranges.length > 1 && !ranges[1].isEmpty()) {
+                end = Long.parseLong(ranges[1]);
+            }
+        }
+
+        long contentLength = end - start + 1;
+        InputStream inputStream = new FileInputStream(audioFile);
+        inputStream.skip(start);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaTypeFactory.getMediaType(audioFile.getName()).orElse(MediaType.APPLICATION_OCTET_STREAM));
+        headers.set("Accept-Ranges", "bytes");
+        headers.set("Content-Range", "bytes " + start + "-" + end + "/" + fileLength);
+        headers.setContentLength(contentLength);
+        return ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
+                .headers(headers)
+                .contentLength(contentLength)
+                .body(new InputStreamResource(inputStream));
+    }
+
 
     /**
      * 文案重提取
@@ -116,9 +178,7 @@ public class AiMeetingController {
     @SatPermission(apiDesc = "文案重提取", satellite = false)
     @GetMapping("/reExtract")
     public CommonResponse<List<MeetingAudioVo>> reExtract(@RequestParam Long dataId) {
-        VirtualThreadExecutorSingleton.getInstance().execute(()->{
-            aiMeetingAudioService.reExtract(dataId);
-        });
+        aiMeetingAudioService.reExtract(dataId);
         return CommonResponse.success();
     }
 

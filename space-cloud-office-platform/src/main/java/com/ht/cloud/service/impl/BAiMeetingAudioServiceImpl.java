@@ -15,6 +15,7 @@ import com.ht.cloud.service.IBMeetingAudioAnalyzeRecordService;
 import com.ht.cloud.utils.MeetingExtractUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.FileUtil;
@@ -71,16 +72,20 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
         if(ObjectUtil.isNull(meetingAudio)){
             throw  new InvalidParamException("ID");
         }
-        extractHandle(meetingAudio);
         lambdaUpdate()
                 .set(BAiMeetingAudio::getExtractResult,meetingAudio.getExtractResult())
+                .set(BAiMeetingAudio::getAiExtractAt,null)
                 .eq(BAiMeetingAudio::getId,meetingAudio.getId())
                 .update();
+        VirtualThreadExecutorSingleton.getInstance().execute(()->{
+            extractHandle(meetingAudio);
+        });
     }
 
     private void extractHandle(BAiMeetingAudio meetingAudio) {
         File aiFile = new File(meetingAudio.getHandleAiFilePath());
-        if (StrUtil.isBlank(meetingAudio.getHandleAiFilePath()) || !aiFile.exists()) {
+        if (StrUtil.isBlank(meetingAudio.getHandleAiFilePath())
+                || !aiFile.exists()) {
             //重新生成文件
             String aiFilePath = ServiceUtil.instance.getTempPath() + FileUtil.getPrefix(meetingAudio.getFileName()) + "ai_optimized.txt";
             List<BMeetingAudioAnalyzeRecord> meetingAudioAnalyzeRecordList = meetingAudioAnalyzeRecordService.lambdaQuery().eq(BMeetingAudioAnalyzeRecord::getAudioId, meetingAudio.getId())
@@ -90,7 +95,6 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
             // 写入文件
             try (BufferedWriter writer = new BufferedWriter(
                     new OutputStreamWriter(new FileOutputStream(aiFilePath), StandardCharsets.UTF_8))) {
-
                 for (BMeetingAudioAnalyzeRecord record : meetingAudioAnalyzeRecordList) {
                     // 写入时间,发言人
                     writer.write(String.format("%s%s：%s", record.getAiTime(), record.getSpeaker(), record.getContent()));
@@ -104,6 +108,10 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
             }
         }
         MeetingExtractUtil.extract(meetingAudio);
+        lambdaUpdate()
+                .set(BAiMeetingAudio::getAiExtractAt,LocalDateTime.now())
+                .eq(BAiMeetingAudio::getId,meetingAudio.getId())
+                .update();
     }
 
     @Override

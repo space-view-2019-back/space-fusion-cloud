@@ -7,7 +7,6 @@ import com.ht.cloud.model.entity.BMeetingAudioAnalyzeRecord;
 import com.ht.cloud.service.IBAiMeetingAudioService;
 import com.ht.cloud.service.IBMeetingAudioAnalyzeRecordService;
 import com.ht.cloud.utils.MeetingExtractUtil;
-import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.FileUtil;
@@ -47,6 +46,7 @@ public class RedisAudioFileHandleMessageReceiver {
 //                BAiMeetingAudio meetingAudio =  aiMeetingAudioService.getById(audioId);
                     String path =  FileUtil.file(transHandleFile).getParent()+ File.separator;
                     meetingAudio.setHandleEndAt(LocalDateTime.now());
+                    meetingAudio.setAiExtractAt(LocalDateTime.now());
                     meetingAudio.setHandleFilePath(path+handleList.getFirst());
                     meetingAudio.setHandleAiFilePath(path+handleList.getLast());
                     meetingAudioAnalyzeRecordService.lambdaUpdate().eq(BMeetingAudioAnalyzeRecord::getAudioId,meetingAudio.getId()).remove();

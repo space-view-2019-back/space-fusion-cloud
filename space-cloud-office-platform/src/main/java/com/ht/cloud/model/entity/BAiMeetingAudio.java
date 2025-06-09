@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.FileUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -43,6 +44,8 @@ public class BAiMeetingAudio implements Serializable {
      * 文件名
      */
     private String fileName;
+
+
 
     /**
      * 文件路径
@@ -107,6 +110,11 @@ public class BAiMeetingAudio implements Serializable {
     private String extractResult;
 
     /**
+     * 文本提取结束时间
+     */
+    private LocalDateTime aiExtractAt;
+
+    /**
      * 文件主题
      */
     private String subject;
@@ -114,6 +122,17 @@ public class BAiMeetingAudio implements Serializable {
     @TableField(exist = false)
     private MeetingContentExtractDTO extractResultObj;
 
+    /**
+     * 创建人
+     */
+    @TableField(exist = false)
+    private UserBasicInfoVo creatInfo;
+
+    /**
+     * 录音文件大小
+     */
+    @TableField(exist = false)
+    private Long fileLength;
 
     public BAiMeetingAudio(String fileName, String filePath,Long createBy) {
         this.fileName = fileName;
@@ -122,7 +141,5 @@ public class BAiMeetingAudio implements Serializable {
         this.createAt = LocalDateTime.now();
         this.createBy = createBy;
     }
-
-
 
 }

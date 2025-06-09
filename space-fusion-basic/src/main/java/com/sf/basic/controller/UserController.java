@@ -21,6 +21,7 @@ import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISSmsCodeLogService;
 import com.sf.basic.service.ISUserService;
+import com.sf.basic.thread.WorkUserSync;
 import com.sf.basic.utils.DingDingUtil;
 import com.sf.basic.utils.ServiceUtil;
 import com.sf.basic.utils.SmsUtil;
@@ -597,6 +598,13 @@ public class UserController {
         }
         roleEnums.add(UserRoleEnum.COMMON);
         return CommonResponse.success(roleEnums.stream().map(item -> new VueSelectVO(item.getDesc(), item.getType())).collect(Collectors.toList()));
+    }
+
+    @SatPermission(apiDesc = "组织架构同步", satellite = false)
+    @GetMapping(value = "/syncUser")
+    public CommonResponse<List<VueSelectVO>> syncUser() {
+            VirtualThreadExecutorSingleton.getInstance().execute(new WorkUserSync());
+        return CommonResponse.success();
     }
 
 }
