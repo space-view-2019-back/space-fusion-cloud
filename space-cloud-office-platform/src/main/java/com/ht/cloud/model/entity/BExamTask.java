@@ -1,0 +1,87 @@
+package com.ht.cloud.model.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.experimental.Accessors;
+
+/**
+ * <p>
+ * 考试任务表
+ * </p>
+ *
+ * @author Wh
+ * @since 2025-06-06
+ */
+@Getter
+@Setter
+@Accessors(chain = true)
+@TableName("b_exam_task")
+public class BExamTask implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * 主键id
+     */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    private Long id;
+
+    /**
+     * 考试标题
+     */
+    private String title;
+
+    /**
+     * 关联试卷
+     */
+    private Long paperId;
+
+    /**
+     * 及格分数
+     */
+    private BigDecimal passScore;
+
+    /**
+     * 考试时长(秒)
+     */
+    private Long duration;
+
+    /**
+     * 考试周期开始时间
+     */
+    private LocalDateTime startTime;
+
+    /**
+     * 考试周期结束时间
+     */
+    private LocalDateTime endTime;
+
+    private Long createUserId;
+
+    private LocalDateTime createTime;
+
+    private LocalDateTime updateTime;
+
+    /**
+     * 0-未发布 1-已发布 2-已结束
+     */
+    private Short status;
+
+    private Long updateUserId;
+
+    /**
+     * 参加考试人员id json数组
+     */
+    private String joinUserIds;
+
+    /**
+     * 提前提醒分钟
+     */
+    private Long beforeNotifyMinute;
+}

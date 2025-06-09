@@ -44,7 +44,7 @@ class AudioUtil:
             raise Exception(f"音频转换过程发生错误: {str(e)}")
 
     @staticmethod
-    def ms_to_samples(ms, sample_rate=16000):
+    def ms_to_samples(ms, sample_rate):
         """
         将毫秒转换为采样点数
 
@@ -55,7 +55,25 @@ class AudioUtil:
         返回:
             int: 采样点数
         """
+        if ms is None or sample_rate is None:
+            raise ValueError("ms 和 sample_rate 不能为空")
         return int(ms / 1000 * sample_rate)
+
+    @staticmethod
+    def samples_to_ms(samples, sample_rate):
+        """
+        将采样点数转换为毫秒
+
+        参数:
+            samples (int): 采样点数
+            sample_rate (int): 采样率，默认16000Hz
+
+        返回:
+            int: 毫秒数
+        """
+        if samples is None or sample_rate is None:
+            raise ValueError("samples 和 sample_rate 不能为空")
+        return int(samples / sample_rate * 1000)
 
     @staticmethod
     def ms_to_timecode(milliseconds):
@@ -68,6 +86,9 @@ class AudioUtil:
         返回:
             str: 时间码字符串，格式为 "HH:MM:SS.mmm"
         """
+        if milliseconds is None:
+            return None
+
         hours = milliseconds // 3600000
         minutes = (milliseconds % 3600000) // 60000
         seconds = (milliseconds % 60000) // 1000

@@ -1,28 +1,29 @@
-from pathlib import Path
-import time
-from audio_file_processor import process_audio_separation
-from audio_live_stream_processor import RealtimeStreamingProcessor
-from models import SpeechSegment
-from utils import get_hotwords
+import base64
 import json
 import threading
-import redis
-import base64
+import time
+from pathlib import Path
 
-redis_client = redis.Redis(host='127.0.0.1', port=6379,password='qxsjcloud', decode_responses=True)
-#处理需求接受
+import redis
+
+from audio_live_stream_processor import RealtimeStreamingProcessor
+from cli.audio_file_processor import process_audio_separation
+from models import SpeechSegment
+from utils import get_hotwords
+
+redis_client = redis.Redis(host='127.0.0.1', port=6379, password='qxsjcloud', decode_responses=True)
+# 处理需求接受
 TOPIC_OFFICE_AUDIO_FILE_HANDLE = "TOPIC_OFFICE_AUDIO_FILE_HANDLE"
-#处理结果推送
+# 处理结果推送
 TOPIC_OFFICE_AUDIO_HANDLE_RESULT = "TOPIC_OFFICE_AUDIO_HANDLE_RESULT"
-#处理成功的消息填写
+# 处理成功的消息填写
 STR_SMC_OA_OFFICE_AUDIO_HANDLE_QUEUE = "SMC:OA:OFFICE_AUDIO_HANDLE_QUEUE:"
 
-#音频流文字接受处理
+# 音频流文字接受处理
 TOPIC_OFFICE_AUDIO_STREAM_NOTIFY = "TOPIC_OFFICE_AUDIO_STREAM_NOTIFY"
 
-#音频流处理推送
+# 音频流处理推送
 TOPIC_OFFICE_AUDIO_STREAM_HANDLE = "TOPIC_OFFICE_AUDIO_STREAM_HANDLE"
-
 
 # 初始化热词
 get_hotwords()
@@ -56,7 +57,7 @@ class StreamProcessorManager:
                     try:
                         # 从segment对象中获取文本内容
                         text = segment.punc_text if segment.punc_text else segment.asr_text
-                        
+
                         # 实时推送识别结果到Redis
                         result_data = {
                             "id": stream_id,
@@ -65,7 +66,8 @@ class StreamProcessorManager:
                         }
                         # 推送到Redis（可选择推送完整的结果数据）
                         redis_client.publish(TOPIC_OFFICE_AUDIO_STREAM_NOTIFY, json.dumps(result_data))
-                        print(f"[流处理器-{stream_id}]  时间段: {segment.start_timecode} --> {segment.end_timecode} 实时识别: {text}")
+                        print(
+                            f"[流处理器-{stream_id}]  时间段: {segment.start_timecode} --> {segment.end_timecode} 实时识别: {text}")
                     except Exception as e:
                         print(f"[流处理器-{stream_id}] 结果回调错误: {e}")
 
@@ -85,8 +87,6 @@ class StreamProcessorManager:
         except Exception as e:
             print(f"[流处理器] 创建处理器失败 {stream_id}: {e}")
             return False
-
-
 
     def feed_data(self, stream_id: str, audio_data: bytes) -> bool:
         """向指定处理器推送音频数据"""
@@ -171,6 +171,7 @@ class StreamProcessorManager:
             print(f"[流处理器] 清理长时间未活动的处理器: {stream_id}")
             self.close_processor(stream_id)
 
+
 # Redis 订阅处理器
 def handle_file_message(message):
     path_message = message.strip('"')  # 去除前后的双引号
@@ -188,13 +189,13 @@ def handle_file_message(message):
     end_time = time.time()
     print(f"[处理完成] 耗时：{end_time - start_time} S")
 
-    stem_name = str( file_path.stem )
+    stem_name = str(file_path.stem)
 
-    #把解析路径放如redis
-    handle_path = str( '"[\\"'+stem_name+'_transcript.txt\\",\\"'+stem_name+'_ai_optimized.txt\\"]"')
+    # 把解析路径放如redis
+    handle_path = str('"[\\"' + stem_name + '_transcript.txt\\",\\"' + stem_name + '_ai_optimized.txt\\"]"')
 
     print(f"推送解析后的文件：{handle_path} ")
-    redis_client.set(STR_SMC_OA_OFFICE_AUDIO_HANDLE_QUEUE+path_message,handle_path)
+    redis_client.set(STR_SMC_OA_OFFICE_AUDIO_HANDLE_QUEUE + path_message, handle_path)
     # 发布消息
     redis_client.publish(TOPIC_OFFICE_AUDIO_HANDLE_RESULT, path_message)
 
@@ -211,6 +212,7 @@ def handle_file_message(message):
     # if "ping" in message:
     #     redis_client.hset(HASH_KEY, "last_ping", message)
 
+
 # Redis 订阅线程
 def redis_file_handle_subscriber():
     pubsub = redis_client.pubsub()
@@ -221,8 +223,10 @@ def redis_file_handle_subscriber():
         if msg['type'] == 'message':
             handle_file_message(msg['data'])
 
+
 # 创建全局流处理器管理器
 stream_manager = StreamProcessorManager()
+
 
 def handle_stream_message(message):
     """处理音频流消息"""
@@ -284,6 +288,7 @@ def handle_stream_message(message):
     except Exception as e:
         print(f"[音频流] 处理音频流消息时发生错误: {e}")
 
+
 def redis_stream_handle_subscriber():
     pubsub = redis_client.pubsub()
     pubsub.subscribe(TOPIC_OFFICE_AUDIO_STREAM_HANDLE)
@@ -304,6 +309,7 @@ def cleanup_worker():
             print(f"[清理任务] 当前活跃处理器数量: {active_count}")
         except Exception as e:
             print(f"[清理任务] 执行清理时发生错误: {e}")
+
 
 if __name__ == '__main__':
 
@@ -334,4 +340,3 @@ if __name__ == '__main__':
         for stream_id in active_processors:
             stream_manager.close_processor(stream_id)
         print("服务器已关闭")
-

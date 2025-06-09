@@ -39,7 +39,7 @@ public class SaveLevelDictDTO {
     /**
      * 字典类型
      */
-    @NotNull
+    @NotNull(message = "字典类型不能为空！")
     private LevelDictTypeEnum dictType;
 
     public BLevelDict transEty(Long loginId) {
