@@ -13,9 +13,11 @@ import com.ht.cloud.model.dto.exam.ExamQuestionImportDTO;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
+import com.ht.cloud.model.dto.exam.SaveExamQuestionDTO;
 import com.ht.cloud.model.vo.exam.ExamImportQuestionVo;
 import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
 import com.ht.cloud.service.IBExamQuestionBankService;
+import com.ht.cloud.service.IBExamQuestionService;
 import com.ht.cloud.utils.ExcelUtils;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
@@ -49,7 +51,7 @@ import java.util.stream.Collectors;
 public class ExamQuestionController {
 
     @Autowired
-    private IBExamQuestionBankService examQuestionBankService;
+    private IBExamQuestionService examQuestionService;
 
     /**
      * 导入试题Excel转换成List对象给前端
@@ -122,6 +124,18 @@ public class ExamQuestionController {
             log.error("数据处理异常", e);
             return CommonResponse.error("数据处理失败：" + e.getMessage());
         }
+    }
+
+    /**
+     * 题目新增编辑
+     * @param dtoList
+     * @return
+     */
+    @SatPermission(apiDesc = "题目新增编辑", satellite = false)
+    @RequestMapping("/save")
+    public CommonResponse<?> save(@Valid @RequestBody List<SaveExamQuestionDTO> dtoList) {
+        CommonResponse<?> commonResponse = examQuestionService.saveData(dtoList);
+        return commonResponse;
     }
     
     /**

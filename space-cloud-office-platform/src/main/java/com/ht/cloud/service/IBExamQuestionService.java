@@ -1,7 +1,11 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.model.dto.exam.SaveExamQuestionDTO;
 import com.ht.cloud.model.entity.BExamQuestion;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.bo.CommonResponse;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +17,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBExamQuestionService extends IService<BExamQuestion> {
 
+    CommonResponse<?> saveData(List<SaveExamQuestionDTO> dtoList);
 }

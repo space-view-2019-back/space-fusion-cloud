@@ -75,4 +75,9 @@ public class BExamQuestion implements Serializable {
     private LocalDateTime updateTime;
 
     private Long updateUserId;
+
+    /**
+     *  删除标记
+     */
+    private Boolean deleteFlag;
 }
