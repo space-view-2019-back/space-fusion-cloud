@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import com.ht.cloud.enums.ExamPaperMultipleQuestionTypeEnum;
+import com.ht.cloud.enums.ExamPaperStatusEnum;
 import com.ht.cloud.enums.ExamPaperTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
@@ -92,4 +93,9 @@ public class BExamPaper implements Serializable {
      * 及格线
      */
     private BigDecimal passLine;
+
+    /**
+     * 状态
+     */
+    private ExamPaperStatusEnum status;
 }

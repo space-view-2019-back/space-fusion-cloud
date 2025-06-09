@@ -6,6 +6,7 @@ import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.exam.ExamPaperBankQuestionPickConfigDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
+import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.ht.cloud.dao.mapper.BExamPaperMapper;
 import com.ht.cloud.model.entity.BExamPaperQuestion;
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -156,8 +158,8 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
                 .map(item -> new BigDecimal(item.getNum()).multiply(item.getOnceQuestionScore())).reduce(BigDecimal.ZERO, BigDecimal::add);
         // 根据bankQuestionPickConfigDTOList计算总题数
         Long totalQuestion = bankQuestionPickConfigDTOList.stream().mapToLong(ExamPaperBankQuestionPickConfigDTO::getNum).sum();
-        // 计算及格分数
-        BigDecimal passLine = totalScore.multiply(dto.getPassLine());
+        // 计算及格分数不保留小数
+        BigDecimal passLine = totalScore.multiply(dto.getPassLine()).setScale(0, RoundingMode.DOWN);
 
         if(isCreate){
             BExamPaper examPaper = dto.transEty();
@@ -197,5 +199,35 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
             }
         }
         return null;
+    }
+
+    @Override
+    public CommonResponse<?> switchStatus(SaveExamPaperSwitchStatusDTO dto) {
+        // 查询是否存在
+        BExamPaper examPaperOld = this.lambdaQuery().eq(BExamPaper::getId, dto.getId()).eq(BExamPaper::getDeleteFlag, false).one();
+        if(examPaperOld == null){
+            throw new InvalidParamException("试卷不存在");
+        }
+        // 更新状态
+        boolean update = lambdaUpdate().eq(BExamPaper::getId, dto.getId()).set(BExamPaper::getStatus, dto.getStatus()).update();
+        if(!update){
+            throw new InvalidParamException("更新失败！");
+        }
+        return CommonResponse.success();
+    }
+
+    @Override
+    public CommonResponse<?> deleteData(Long id) {
+        // 查询是否存在
+        BExamPaper examPaperOld = this.lambdaQuery().eq(BExamPaper::getId, id).eq(BExamPaper::getDeleteFlag, false).one();
+        if(examPaperOld == null){
+            throw new InvalidParamException("试卷不存在");
+        }
+        // 逻辑删除
+        boolean update = lambdaUpdate().eq(BExamPaper::getId, id).set(BExamPaper::getDeleteFlag, true).update();
+        if(!update){
+            throw new InvalidParamException("删除失败");
+        }
+        return CommonResponse.success();
     }
 }

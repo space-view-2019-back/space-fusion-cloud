@@ -4,6 +4,7 @@ package com.ht.cloud.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
+import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
@@ -57,6 +58,30 @@ public class ExamPaperController {
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody SaveExamPaperDTO dto) {
         CommonResponse<?> commonResponse = examPaperService.saveData(dto);
+        return commonResponse;
+    }
+
+    /**
+     * 试卷启用禁用
+     * @param dto
+     * @return
+     */
+    @SatPermission(apiDesc = "题库启用禁用", satellite = false)
+    @PostMapping("/switchStatus")
+    public CommonResponse<?> switchStatus(@Valid @RequestBody SaveExamPaperSwitchStatusDTO dto) {
+        CommonResponse<?> commonResponse = examPaperService.switchStatus(dto);
+        return commonResponse;
+    }
+
+    /**
+     * 试卷删除
+     * @param id
+     * @return
+     */
+    @SatPermission(apiDesc = "试卷删除", satellite = false)
+    @PostMapping("/delete")
+    public CommonResponse<?> delete(@RequestParam("id") Long id) {
+        CommonResponse<?> commonResponse = examPaperService.deleteData(id);
         return commonResponse;
     }
 

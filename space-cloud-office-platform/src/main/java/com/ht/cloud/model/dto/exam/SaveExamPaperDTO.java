@@ -1,6 +1,7 @@
 package com.ht.cloud.model.dto.exam;
 
 import com.ht.cloud.enums.ExamPaperMultipleQuestionTypeEnum;
+import com.ht.cloud.enums.ExamPaperStatusEnum;
 import com.ht.cloud.enums.ExamPaperTypeEnum;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -93,6 +94,9 @@ public class SaveExamPaperDTO {
         bExamPaper.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
         bExamPaper.setType(ExamPaperTypeEnum.RANDOM);
         bExamPaper.setMultipleQuestionType(ExamPaperMultipleQuestionTypeEnum.ALL_CORRECT);
+        bExamPaper.setDuration(duration);
+        bExamPaper.setPassLine(passLine);
+        bExamPaper.setStatus(ExamPaperStatusEnum.ON);
         return bExamPaper;
     }
 
@@ -104,6 +108,7 @@ public class SaveExamPaperDTO {
         bExamPaper.setUpdateTime(LocalDateTime.now());
         bExamPaper.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
         bExamPaper.setDuration(duration);
+        bExamPaper.setPassLine(passLine);
         return bExamPaper;
     }
 }
