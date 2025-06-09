@@ -132,12 +132,22 @@ public class ExamQuestionController {
      * @return
      */
     @SatPermission(apiDesc = "题目新增编辑", satellite = false)
-    @RequestMapping("/save")
+    @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody List<SaveExamQuestionDTO> dtoList) {
         CommonResponse<?> commonResponse = examQuestionService.saveData(dtoList);
         return commonResponse;
     }
-    
+
+    /**
+     * 逻辑删除
+     */
+    @SatPermission(apiDesc = "逻辑删除", satellite = false)
+    @PostMapping("/delete")
+    public CommonResponse<?> delete(@RequestBody List<Long> idList) {
+        CommonResponse<?> commonResponse = examQuestionService.deleteData(idList);
+        return commonResponse;
+    }
+
     /**
      * 设置题目类型
      */

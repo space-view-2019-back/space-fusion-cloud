@@ -18,4 +18,6 @@ import java.util.List;
 public interface IBExamQuestionService extends IService<BExamQuestion> {
 
     CommonResponse<?> saveData(List<SaveExamQuestionDTO> dtoList);
+
+    CommonResponse<?> deleteData(List<Long> idList);
 }

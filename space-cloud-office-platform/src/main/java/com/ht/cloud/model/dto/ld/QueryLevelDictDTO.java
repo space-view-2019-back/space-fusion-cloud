@@ -5,6 +5,7 @@ import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.entity.BLevelDict;
 import com.sf.core.utils.MenuUtil;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -21,7 +22,7 @@ public class QueryLevelDictDTO {
     /**
      * 字典类型
      */
-    @NotBlank
+    @NotNull
     private LevelDictTypeEnum dictType;
 
 }

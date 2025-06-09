@@ -12,6 +12,7 @@ import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -36,7 +37,7 @@ public class ExamQuestionBankController {
      * @return
      */
     @SatPermission(apiDesc = "题库新增编辑", satellite = false)
-    @RequestMapping("/save")
+    @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody SaveExamQuestionBankDTO saveExamQuestionBankDTO) {
         CommonResponse<?> commonResponse = examQuestionBankService.saveData(saveExamQuestionBankDTO);
         return commonResponse;
@@ -48,7 +49,7 @@ public class ExamQuestionBankController {
      * @return
      */
     @SatPermission(apiDesc = "题库删除", satellite = false)
-    @RequestMapping("/delete")
+    @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestParam("id") Long id) {
         CommonResponse<?> commonResponse = examQuestionBankService.deleteData(id);
         return commonResponse;
@@ -60,7 +61,7 @@ public class ExamQuestionBankController {
      * @return
      */
     @SatPermission(apiDesc = "题库列表", satellite = false)
-    @RequestMapping("/listPage")
+    @PostMapping("/listPage")
     public CommonResponse<Page<ExamQuestionBankPageVo>> listPage(QueryExamQuestionBankDTO dto) {
         CommonResponse<Page<ExamQuestionBankPageVo>> commonResponse = examQuestionBankService.listPage(dto);
         return commonResponse;
@@ -72,7 +73,7 @@ public class ExamQuestionBankController {
      * @return
      */
     @SatPermission(apiDesc = "题库启用禁用", satellite = false)
-    @RequestMapping("/switchStatus")
+    @PostMapping("/switchStatus")
     public CommonResponse<?> switchStatus(@Valid @RequestBody SaveExamQuestionBankSwitchStatusDTO dto) {
         CommonResponse<?> commonResponse = examQuestionBankService.switchStatus(dto);
         return commonResponse;

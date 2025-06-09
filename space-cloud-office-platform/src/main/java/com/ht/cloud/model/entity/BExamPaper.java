@@ -74,4 +74,14 @@ public class BExamPaper implements Serializable {
     private Long duration;
 
     private Long updateUserId;
+
+    /**
+     * 试卷分类id
+     */
+    private Long categoryId;
+
+    /**
+     *  删除标记
+     */
+    private Boolean deleteFlag;
 }

@@ -100,4 +100,28 @@ public class BExamQuestionServiceImpl extends ServiceImpl<BExamQuestionMapper, B
         }
         return CommonResponse.success();
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> deleteData(List<Long> idList) {
+        if(CollectionUtil.isEmpty(idList)){
+            throw new InvalidParamException("参数错误");
+        }
+        //校验是否存在
+        List<BExamQuestion> examQuestionList = this.lambdaQuery().in(BExamQuestion::getId, idList).eq(BExamQuestion::getDeleteFlag, false).list();
+        if(CollectionUtil.isEmpty(examQuestionList)){
+            throw new InvalidParamException("删除的所有题目不存在");
+        }
+        if(examQuestionList.size()!= idList.size()){
+            // 找出不存在的id
+            List<Long> notExistId = idList.stream().filter(id -> examQuestionList.stream().noneMatch(examQuestion -> examQuestion.getId().equals(id))).toList();
+            throw new InvalidParamException("删除的题目不存在,id：" + notExistId);
+        }
+        // 逻辑删除
+        boolean update = this.lambdaUpdate().in(BExamQuestion::getId, idList).update(new BExamQuestion().setDeleteFlag(true));
+        if(!update){
+            throw new InvalidParamException("删除失败");
+        }
+        return CommonResponse.success();
+    }
 }
