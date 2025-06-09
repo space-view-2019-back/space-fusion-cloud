@@ -3,7 +3,7 @@
 <mapper namespace="com.ht.cloud.dao.mapper.BLevelDictMapper">
 
     <update id="updateLevelSort">
-        update b_work_type set
+        update b_level_dict set
         <choose>
             <when test='hasTopNode and !moveUp'>
                 sort = sort-1
@@ -21,7 +21,7 @@
             </otherwise>
         </choose>
         and id != #{swapEntity.id}
-        and dict_type = swapEntity.dictType
+        and dict_type = #{swapEntity.dictType}
     </update>
 
     <select id="calcSort" resultType="java.lang.Integer">
