@@ -3,12 +3,16 @@ package com.ht.cloud.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
+import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
+import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
 import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
+import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
+import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamTaskService;
 import com.sf.core.annotation.SatPermission;
@@ -56,6 +60,18 @@ public class ExamTaskController {
     @PostMapping("/updateIng")
     public CommonResponse<?> updateIng(@Valid @RequestBody SaveExamTaskUpdateIngDTO dto) {
         CommonResponse<?> commonResponse = examTaskService.updateIngData(dto);
+        return commonResponse;
+    }
+
+    /**
+     * 考试任务列表
+     * @param dto
+     * @return
+     */
+    @SatPermission(apiDesc = "考试任务列表", satellite = false)
+    @PostMapping("/listPage")
+    public CommonResponse<Page<ExamTaskPageVo>> listPage(QueryExamTaskDTO dto) {
+        CommonResponse<Page<ExamTaskPageVo>> commonResponse = examTaskService.listPage(dto);
         return commonResponse;
     }
 

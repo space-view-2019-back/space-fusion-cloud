@@ -1,8 +1,10 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamTaskStatusEnum;
 import com.ht.cloud.enums.LevelDictTypeEnum;
+import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
 import com.ht.cloud.model.entity.BExamPaper;
@@ -12,6 +14,7 @@ import com.ht.cloud.model.entity.BLevelDict;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.RExamTaskJoinUser;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
+import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamTaskService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -22,6 +25,7 @@ import com.ht.cloud.utils.CheckUserUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -50,6 +54,9 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
 
     @Autowired
     private IRExamTaskJoinUserService examTaskJoinUserService;
+
+    @Autowired
+    private BExamTaskMapper examTaskMapper;
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
@@ -173,6 +180,17 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         // 保存参加考试人
         saveJoinUser(examTask, joinUserIdList);
         return CommonResponse.success();
+    }
+
+    @Override
+    public CommonResponse<Page<ExamTaskPageVo>> listPage(QueryExamTaskDTO dto) {
+        // 普通用户只能看自己创建的题库
+        if(SpaceFusionStpUtil.isCommonUser()){
+            dto.setWhetherMyCreate(true);
+        }
+        dto.setCurrentUserId(SpaceFusionStpUtil.getLoginId());
+        Page<ExamTaskPageVo> examTaskPageVoPage = examTaskMapper.listPage(dto);
+        return CommonResponse.success(examTaskPageVoPage);
     }
 
     private void saveJoinUser(BExamTask examTask, List<Long> joinUserIdList) {
