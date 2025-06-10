@@ -10,8 +10,6 @@ import lombok.NoArgsConstructor;
  * 我的题库，题库分页列表
  */
 @Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class ExamTaskPageVo extends BExamTask {
 
 }
