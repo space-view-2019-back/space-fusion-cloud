@@ -70,9 +70,6 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
     @Autowired
     private IBExamRecordService examRecordService;
 
-    @Autowired
-    private IBLevelDictService levelDictService;
-
     @Override
     public CommonResponse<List<ExamPaperShowBankVo>> listBankData() {
         // 查询题库
@@ -127,11 +124,6 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> saveData(SaveExamPaperDTO dto) {
         boolean isCreate = Objects.isNull(dto.getId());
-
-        BLevelDict category = levelDictService.lambdaQuery().eq(BLevelDict::getId,dto.getCategoryId()).eq(BLevelDict::isDelete, false).eq(BLevelDict::getDictType, LevelDictTypeEnum.EXAM).one();
-        if(category == null){
-            throw new InvalidParamException("试卷分类不存在");
-        }
 
         List<ExamPaperBankQuestionPickConfigDTO> bankQuestionPickConfigDTOList = dto.getBankQuestionPickConfigDTOList();
         List<ExamQuestionTypeEnum> examQuestionTypeEnumList = bankQuestionPickConfigDTOList.stream().map(ExamPaperBankQuestionPickConfigDTO::getQuestionType).distinct().toList();

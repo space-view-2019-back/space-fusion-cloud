@@ -60,12 +60,6 @@ public class SaveExamPaperDTO {
     @Min(value = 0, message = "考试时长不能小于0")
     private Long duration;
 
-    /**
-     * 试卷分类id
-     */
-    @NotNull(message = "试卷分类id不能为空")
-    private Long categoryId;
-
 
     /**
      * 及格线
@@ -86,7 +80,6 @@ public class SaveExamPaperDTO {
     public BExamPaper transEty() {
         BExamPaper bExamPaper = new BExamPaper();
         bExamPaper.setName(name);
-        bExamPaper.setCategoryId(categoryId);
         bExamPaper.setDeleteFlag(false);
         bExamPaper.setCreateTime(LocalDateTime.now());
         bExamPaper.setUpdateTime(LocalDateTime.now());
@@ -104,7 +97,6 @@ public class SaveExamPaperDTO {
         BExamPaper bExamPaper = new BExamPaper();
         bExamPaper.setId(id);
         bExamPaper.setName(name);
-        bExamPaper.setCategoryId(categoryId);
         bExamPaper.setUpdateTime(LocalDateTime.now());
         bExamPaper.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
         bExamPaper.setDuration(duration);

@@ -1,6 +1,7 @@
 package com.ht.cloud.model.dto.exam;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.ExamPaperTypeEnum;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,9 +22,9 @@ public class QueryExamPaperDTO extends Page<Object> {
     private String keywords;
 
     /**
-     * 题库分类id
+     * 试卷类型
      */
-    private Long categoryId;
+    private ExamPaperTypeEnum type;
 
     /**
      * 只看我发布的

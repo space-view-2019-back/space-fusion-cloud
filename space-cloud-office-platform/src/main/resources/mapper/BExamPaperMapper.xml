@@ -10,8 +10,8 @@
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(keywords)">
                 AND t1.name ILIKE '%' || #{keywords} || '%'
             </if>
-            <if test="categoryId != null">
-                AND t1.category_id = #{categoryId}
+            <if test="type != null">
+                AND t1.type = #{type}
             </if>
             <if test="whetherMyCreate != null and whetherMyCreate">
                 AND t1.create_user_id = #{currentUserId}

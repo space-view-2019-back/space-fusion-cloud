@@ -2,17 +2,20 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.enums.ExamTaskStatusEnum;
+import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.dao.mapper.BExamTaskMapper;
+import com.ht.cloud.model.entity.BLevelDict;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.RExamTaskJoinUser;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamTaskService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.service.IBLevelDictService;
 import com.ht.cloud.service.IRExamTaskJoinUserService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.CheckUserUtil;
@@ -51,6 +54,9 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
+    @Autowired
+    private IBLevelDictService levelDictService;
+
     @Override
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public CommonResponse<?> saveData(SaveExamTaskDTO dto) {
@@ -62,6 +68,11 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
 
         // 校验试卷是否存在
         paperValid(dto.getPaperId());
+
+        BLevelDict category = levelDictService.lambdaQuery().eq(BLevelDict::getId,dto.getCategoryId()).eq(BLevelDict::isDelete, false).eq(BLevelDict::getDictType, LevelDictTypeEnum.EXAM).one();
+        if(category == null){
+            throw new InvalidParamException("考试分类不存在");
+        }
 
         // 校验参加考试人
         List<Long> joinUserIdList = dto.getJoinUserIdList();

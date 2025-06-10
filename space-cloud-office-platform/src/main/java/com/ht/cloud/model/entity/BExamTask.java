@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 
 import com.ht.cloud.enums.ExamRepeatScopeTypeEnum;
 import com.ht.cloud.enums.ExamTaskStatusEnum;
+import com.ht.cloud.enums.ExamTaskTypeEnum;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -109,4 +110,14 @@ public class BExamTask implements Serializable {
      * 最多补考次数
      */
     private Long maxRepeatExamCount;
+
+    /**
+     * 考试类型
+     */
+    private ExamTaskTypeEnum type;
+
+    /**
+     * 考试分类id
+     */
+    private Long categoryId;
 }

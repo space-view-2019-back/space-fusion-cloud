@@ -8,6 +8,7 @@ import com.ht.cloud.enums.ExamPaperStatusEnum;
 import com.ht.cloud.enums.ExamPaperTypeEnum;
 import com.ht.cloud.enums.ExamRepeatScopeTypeEnum;
 import com.ht.cloud.enums.ExamTaskStatusEnum;
+import com.ht.cloud.enums.ExamTaskTypeEnum;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.ht.cloud.model.entity.BExamTask;
 import com.sf.core.exception.InvalidParamException;
@@ -99,6 +100,18 @@ public class SaveExamTaskDTO {
     @Min(value = 0, message = "最多补考次数不能小于0")
     private Long maxRepeatExamCount;
 
+    /**
+     * 考试类型
+     */
+    @NotNull(message = "考试类型不能为空")
+    private ExamTaskTypeEnum type;
+
+    /**
+     * 考试分类id
+     */
+    @NotNull(message = "考试分类不能为空")
+    private Long categoryId;
+
     public void validData(){
         if(needRepeatExam){
             if(Objects.isNull(repeatExamScopeType)){
@@ -110,7 +123,10 @@ public class SaveExamTaskDTO {
             if(Objects.isNull(maxRepeatExamCount)){
                 throw new InvalidParamException("最多补考次数不能为空");
             }
-
+        }
+        // 考试类型只支持线上考试
+        if(!ExamTaskTypeEnum.ONLINE_EXAM.equals(type)){
+            throw new InvalidParamException("目前考试类型只支持线上考试");
         }
     }
 
@@ -139,6 +155,7 @@ public class SaveExamTaskDTO {
         bExamTask.setNeedRepeatExam(needRepeatExam);
         bExamTask.setRepeatExamScopeType(repeatExamScopeType);
         bExamTask.setMaxRepeatExamCount(maxRepeatExamCount);
+        bExamTask.setType(type);
         return bExamTask;
     }
 
@@ -165,6 +182,7 @@ public class SaveExamTaskDTO {
         bExamTask.setNeedRepeatExam(needRepeatExam);
         bExamTask.setRepeatExamScopeType(repeatExamScopeType);
         bExamTask.setMaxRepeatExamCount(maxRepeatExamCount);
+        bExamTask.setType(type);
         return bExamTask;
     }
 }
