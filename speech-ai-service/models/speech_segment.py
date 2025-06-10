@@ -330,7 +330,7 @@ class SpeechSegment:
 
         参数:
             segments (List[SpeechSegment]): 语音段列表
-            time_threshold_ms (int): 两个语音段之间的最大时间间隔阈值，单位为毫秒，默认5000ms（5秒）
+            time_threshold_ms (int): 两个语音段之间的最大时间间隔阈值，单位为毫秒，默认60000ms（60秒）
 
         返回:
             List[SpeechSegment]: 合并后的语音段列表
@@ -346,12 +346,23 @@ class SpeechSegment:
         current_segment = sorted_segments[0]
 
         for next_segment in sorted_segments[1:]:
-            # 检查是否为同一说话人且时间间隔小于阈值
+            # 检查是否为同一说话人
             same_speaker = (current_segment.speaker == next_segment.speaker and
                             current_segment.speaker is not None)
+
+            # 检查当前段落是否以逗号结尾（表示句子未完成）
+            current_ends_with_comma = (current_segment.punc_text and
+                                       current_segment.punc_text.strip().endswith('，'))
+            
             time_diff = next_segment.start_ms - current_segment.end_ms
 
-            if same_speaker and time_diff < time_threshold_ms:
+            # 合并条件：
+            # 1. 同一说话人且时间间隔小于阈值
+            # 2. 同一说话人且当前段以逗号结尾（不管时间间隔多长，保证段落完整性）
+            should_merge = (same_speaker and
+                            (time_diff < time_threshold_ms or current_ends_with_comma))
+
+            if should_merge:
                 # 合并两个语音段
                 # 保留较早的开始时间
                 start_ms = current_segment.start_ms
@@ -405,6 +416,9 @@ class SpeechSegment:
             print("没有语音段数据，无法生成转写文件")
             return
 
+        # 合并相邻的语音段
+        speech_segments = SpeechSegment.merge_adjacent_segments(speech_segments, 600)
+
         # 确保输出目录存在
         output_dir_path.mkdir(parents=True, exist_ok=True)
 
@@ -437,6 +451,9 @@ class SpeechSegment:
         if not speech_segments:
             print("没有语音段数据，无法生成转写文件")
             return
+
+        # 合并相邻的语音段
+        speech_segments = SpeechSegment.merge_adjacent_segments(speech_segments)
 
         # 确保输出目录存在
         output_dir_path.mkdir(parents=True, exist_ok=True)

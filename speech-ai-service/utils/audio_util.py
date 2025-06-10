@@ -76,13 +76,14 @@ class AudioUtil:
         return int(samples / sample_rate * 1000)
 
     @staticmethod
-    def ms_to_timecode(milliseconds):
+    def ms_to_timecode(milliseconds, include_milliseconds: bool = False):
         """
         将毫秒时间转换为时间码字符串
 
         参数:
             milliseconds (int): 毫秒时间戳
-
+            include_milliseconds (bool, optional): 控制返回的时间码字符串是否包含毫秒值。
+                                                   默认为 False，不包含。
         返回:
             str: 时间码字符串，格式为 "HH:MM:SS.mmm"
         """
@@ -92,7 +93,11 @@ class AudioUtil:
         hours = milliseconds // 3600000
         minutes = (milliseconds % 3600000) // 60000
         seconds = (milliseconds % 60000) // 1000
-        # ms = milliseconds % 1000
+
+        if include_milliseconds:
+            ms = milliseconds % 1000
+            return f"{hours:02}:{minutes:02}:{seconds:02}.{ms:03d}"
+
         return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
     @staticmethod

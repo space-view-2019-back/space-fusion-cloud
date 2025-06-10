@@ -33,7 +33,7 @@ models:
   common:
     ncpu: 4
     # cuda:0（默认gpu0），使用 GPU 进行推理，指定。如果为cpu，则使用 CPU 进行推理。mps：mac电脑M系列新品试用mps进行推理。xpu：使用英特尔gpu进行推理
-    device: "cuda"
+    device: "cuda:0"
     disable_pbar: true
     disable_log: true
     disable_update: true
