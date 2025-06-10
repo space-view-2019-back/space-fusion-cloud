@@ -6,8 +6,10 @@ import com.ht.cloud.enums.ExamTaskStatusEnum;
 import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
+import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
 import com.ht.cloud.model.entity.BExamPaper;
+import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.dao.mapper.BExamTaskMapper;
 import com.ht.cloud.model.entity.BLevelDict;
@@ -16,6 +18,7 @@ import com.ht.cloud.model.entity.RExamTaskJoinUser;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.service.IBExamPaperService;
+import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.IBExamTaskService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBLevelDictService;
@@ -33,6 +36,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -54,6 +58,9 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
 
     @Autowired
     private IRExamTaskJoinUserService examTaskJoinUserService;
+
+    @Autowired
+    private IBExamRecordService examRecordService;
 
     @Autowired
     private BExamTaskMapper examTaskMapper;
@@ -144,6 +151,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
 
 
     @Override
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public CommonResponse<?> updateIngData(SaveExamTaskUpdateIngDTO dto) {
 
         // 校验参加考试人
@@ -190,10 +198,32 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         }
         dto.setCurrentUserId(SpaceFusionStpUtil.getLoginId());
         Page<ExamTaskPageVo> examTaskPageVoPage = examTaskMapper.listPage(dto);
+        List<ExamTaskPageVo> records = examTaskPageVoPage.getRecords();
+        if(CollectionUtil.isEmpty(records)){
+            return CommonResponse.success(examTaskPageVoPage);
+        }
+        List<Long> examTaskIdList = records.stream().map(ExamTaskPageVo::getId).toList();
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().in(BExamRecord::getExamTaskId, examTaskIdList).list();
+        Map<Long, Long> examTaskUserCountMap = new HashMap<>();
+        if(CollectionUtil.isNotEmpty(examRecordList)){
+            // examRecordList统计每个考试任务下的考试记录数量，每个用户即使有多次记录也算作一个考试记录
+            // 构建考试任务ID到去重用户ID集合的映射
+            examTaskUserCountMap.putAll(examRecordList.stream()
+                    .collect(Collectors.groupingBy(
+                            BExamRecord::getExamTaskId,
+                            Collectors.mapping(BExamRecord::getUserId, Collectors.counting())
+                    )));
+        }
+        // 更新VO数据
+        records.forEach(examTaskPageVo -> {
+            Long count = examTaskUserCountMap.getOrDefault(examTaskPageVo.getId(), 0L);
+            examTaskPageVo.setHadExamUserCount(count);
+        });
         return CommonResponse.success(examTaskPageVoPage);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     public CommonResponse<?> deleteData(Long id) {
         // 校验是否存在
         BExamTask examTask = this.lambdaQuery().eq(BExamTask::getId, id).eq(BExamTask::getDeleteFlag, false).one();
@@ -206,6 +236,33 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 .set(BExamTask::getUpdateUserId, SpaceFusionStpUtil.getLoginId()).update();
         if(!update){
             throw new InvalidParamException("删除失败");
+        }
+        return CommonResponse.success();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
+    public CommonResponse<?> switchStatus(SaveExamTaskSwitchStatusDTO dto) {
+        // 校验是否存在
+        BExamTask examTaskOld = this.lambdaQuery().eq(BExamTask::getId, dto.getId()).eq(BExamTask::getDeleteFlag, false).one();
+        if(Objects.isNull(examTaskOld)){
+            throw new InvalidParamException("考试任务不存在");
+        }
+        // 状态不能更改为已结束
+        if(dto.getStatus() == ExamTaskStatusEnum.END){
+            throw new InvalidParamException("考试任务状态不能更改为已结束");
+        }
+        // 状态和原来不能一致
+        if(examTaskOld.getStatus() == dto.getStatus()){
+            throw new InvalidParamException("考试任务状态已一致");
+        }
+        // 更新数据
+        boolean update = this.lambdaUpdate().eq(BExamTask::getId,dto.getId()).set(BExamTask::getStatus,dto.getStatus())
+                .set(BExamTask::getUpdateTime, LocalDateTime.now())
+                .set(BExamTask::getUpdateUserId, SpaceFusionStpUtil.getLoginId())
+                .update();
+        if(!update){
+            throw new InvalidParamException("更新状态失败");
         }
         return CommonResponse.success();
     }

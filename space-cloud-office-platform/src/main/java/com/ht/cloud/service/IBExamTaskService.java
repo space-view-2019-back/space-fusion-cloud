@@ -3,6 +3,7 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
+import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
 import com.ht.cloud.model.entity.BExamTask;
 import com.baomidou.mybatisplus.extension.service.IService;
@@ -26,4 +27,6 @@ public interface IBExamTaskService extends IService<BExamTask> {
     CommonResponse<Page<ExamTaskPageVo>> listPage(QueryExamTaskDTO dto);
 
     CommonResponse<?> deleteData(Long id);
+
+    CommonResponse<?> switchStatus(SaveExamTaskSwitchStatusDTO dto);
 }

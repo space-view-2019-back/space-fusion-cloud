@@ -7,7 +7,9 @@ import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
+import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
+import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
 import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
@@ -84,6 +86,16 @@ public class ExamTaskController {
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestParam("id") Long id) {
         CommonResponse<?> commonResponse = examTaskService.deleteData(id);
+        return commonResponse;
+    }
+
+    /**
+     * 考试状态切换
+     */
+    @SatPermission(apiDesc = "考试状态切换", satellite = false)
+    @PostMapping("/switchStatus")
+    public CommonResponse<?> switchStatus(@Valid @RequestBody SaveExamTaskSwitchStatusDTO dto) {
+        CommonResponse<?> commonResponse = examTaskService.switchStatus(dto);
         return commonResponse;
     }
 
