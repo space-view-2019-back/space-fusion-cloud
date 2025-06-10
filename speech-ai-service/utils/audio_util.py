@@ -16,31 +16,45 @@ class AudioUtil:
 
         返回:
             bytes: 音频字节数据
-            
+
         异常:
             Exception: 当ffmpeg处理失败时抛出
         """
         try:
-            # 运行ffmpeg命令
+            print(f"ffmpeg开始处理音频文件: {audio_file}")
+
+            # 使用ffmpeg的智能处理：
+            # - 如果输入已经是WAV/PCM_S16LE/16kHz/单声道，ffmpeg会自动检测并快速处理
+            # - 否则进行必要的转换
+            # 设置vn=None来禁用视频流，只处理音频
             audio_bytes, stderr = (
                 ffmpeg.input(audio_file, threads=0)
-                .output("-", format="wav", acodec="pcm_s16le", ac=1, ar=16000)
-                .run(cmd=["ffmpeg", "-nostdin"], capture_stdout=True, capture_stderr=True)
+                .output("-",
+                        format="wav",  # 输出WAV格式
+                        acodec="pcm_s16le",  # PCM 16位编码
+                        ac=1,  # 单声道
+                        ar=16000,  # 16kHz采样率
+                        vn=None)  # 不处理视频流
+                .run(cmd=["ffmpeg", "-nostdin"],
+                     capture_stdout=True,
+                     capture_stderr=True)
             )
 
-            # stderr只用于调试，不用于判断是否出错
+            # 记录处理信息（用于调试）
             if stderr:
-                print(f"ffmpeg输出信息: {stderr.decode('utf-8', errors='replace')}")
+                stderr_text = stderr.decode('utf-8', errors='replace')
+                print(f"ffmpeg处理信息: {stderr_text}")
 
+            print(f"ffmpeg音频处理完成，输出大小: {len(audio_bytes)} bytes")
             return audio_bytes
 
         except ffmpeg.Error as e:
-            # 只有在捕获到ffmpeg.Error异常时才认为处理失败
+            # ffmpeg执行错误
             stderr = e.stderr.decode('utf-8', errors='replace') if hasattr(e, 'stderr') else "未知错误"
             raise Exception(f"音频转换失败: {stderr}")
 
         except Exception as e:
-            # 捕获其他可能的异常
+            # 其他异常
             raise Exception(f"音频转换过程发生错误: {str(e)}")
 
     @staticmethod

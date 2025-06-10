@@ -247,11 +247,10 @@ class SpeechSegment:
 
                         # 对比显示
                         if self.streaming_punc_text and self.punc_text != self.streaming_punc_text:
-                            print("*" * 60)
+                            print("-" * 60)
                             print('实时转写与全量转写结果存在差异')
                             print(f"[对比] 实时转写: {self.streaming_punc_text}")
                             print(f"[对比] 全量转写: {self.punc_text}")
-                            print("*" * 60)
 
                         print("=" * 60)
 
