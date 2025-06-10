@@ -217,6 +217,38 @@ public class ExamQuestionController {
                 optionD.set("value", dto.getOptionD());
                 optionsArray.add(optionD);
             }
+
+            // 处理选项E
+            if (StrUtil.isNotBlank(dto.getOptionE())) {
+                JSONObject optionE = new JSONObject();
+                optionE.set("key", "E");
+                optionE.set("value", dto.getOptionE());
+                optionsArray.add(optionE);
+            }
+
+            // 处理选项F
+            if (StrUtil.isNotBlank(dto.getOptionF())) {
+                JSONObject optionF = new JSONObject();
+                optionF.set("key", "F");
+                optionF.set("value", dto.getOptionF());
+                optionsArray.add(optionF);
+            }
+
+            // 处理选项G
+            if (StrUtil.isNotBlank(dto.getOptionG())) {
+                JSONObject optionG = new JSONObject();
+                optionG.set("key", "G");
+                optionG.set("value", dto.getOptionG());
+                optionsArray.add(optionG);
+            }
+
+            // 处理选项H
+            if (StrUtil.isNotBlank(dto.getOptionH())) {
+                JSONObject optionH = new JSONObject();
+                optionH.set("key", "H");
+                optionH.set("value", dto.getOptionH());
+                optionsArray.add(optionH);
+            }
             
             if (!optionsArray.isEmpty()) {
                 vo.setOptions(optionsArray.toString());
@@ -248,7 +280,7 @@ public class ExamQuestionController {
             vo.setAnswer(answerArray.toString());
         } else if (ExamQuestionTypeEnum.JUDGMENT.equals(vo.getType())) {
             // 判断题答案格式
-            vo.setAnswer(String.valueOf("正确".equals(vo.getAnswer()) || "是".equals(vo.getAnswer()) || "A".equals(vo.getAnswer())));
+            vo.setAnswer(vo.getAnswer());
         } else if (ExamQuestionTypeEnum.FILL_BLANK.equals(vo.getType())) {
             // 填空题答案格式
             String[] answers = vo.getAnswer().split(",");

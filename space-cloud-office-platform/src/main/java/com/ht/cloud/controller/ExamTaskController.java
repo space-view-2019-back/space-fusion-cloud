@@ -1,0 +1,62 @@
+package com.ht.cloud.controller;
+
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
+import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
+import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
+import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
+import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
+import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
+import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
+import com.ht.cloud.service.IBExamPaperService;
+import com.ht.cloud.service.IBExamTaskService;
+import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.bo.CommonResponse;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * 考试任务管理控制器
+ * @author chenpeihua
+ */
+@Slf4j
+@RestController
+@SatPermission(apiDesc = "考试任务管理控制器", satellite = false)
+@RequestMapping("/examTask")
+public class ExamTaskController {
+
+    @Autowired
+    private IBExamTaskService examTaskService;
+
+
+    /**
+     * 考试任务新增编辑
+     * @return
+     */
+    @SatPermission(apiDesc = "考试任务新增编辑", satellite = false)
+    @PostMapping("/save")
+    public CommonResponse<?> save(@Valid @RequestBody SaveExamTaskDTO dto) {
+        CommonResponse<?> commonResponse = examTaskService.saveData(dto);
+        return commonResponse;
+    }
+
+    /**
+     * 进行中任务编辑
+     */
+    @SatPermission(apiDesc = "进行中任务编辑", satellite = false)
+    @PostMapping("/updateIng")
+    public CommonResponse<?> updateIng(@Valid @RequestBody SaveExamTaskUpdateIngDTO dto) {
+        CommonResponse<?> commonResponse = examTaskService.updateIngData(dto);
+        return commonResponse;
+    }
+
+}

@@ -73,4 +73,29 @@ public class ExamQuestionImportDTO {
      */
     @TableField("选项D")
     private String optionD;
+
+    /**
+     * 选项E
+     */
+    @TableField("选项E")
+    private String optionE;
+
+    /**
+     * 选项F
+     */
+    @TableField("选项F")
+    private String optionF;
+
+    /**
+     * 选项G
+     */
+    @TableField("选项G")
+    private String optionG;
+
+
+    /**
+     * 选项H
+     */
+    @TableField("选项H")
+    private String optionH;
 } 

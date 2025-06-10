@@ -6,6 +6,11 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.ExamRepeatScopeTypeEnum;
+import com.ht.cloud.enums.ExamTaskStatusEnum;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -71,7 +76,7 @@ public class BExamTask implements Serializable {
     /**
      * 0-未发布 1-已发布 2-已结束
      */
-    private Short status;
+    private ExamTaskStatusEnum status;
 
     private Long updateUserId;
 
@@ -84,4 +89,24 @@ public class BExamTask implements Serializable {
      * 提前提醒分钟
      */
     private Long beforeNotifyMinute;
+
+    /**
+     *  删除标记
+     */
+    private Boolean deleteFlag;
+
+    /**
+     * 是否需要补考
+     */
+    private Boolean needRepeatExam;
+
+    /**
+     * 补考范围
+     */
+    private ExamRepeatScopeTypeEnum repeatExamScopeType;
+
+    /**
+     * 最多补考次数
+     */
+    private Long maxRepeatExamCount;
 }

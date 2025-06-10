@@ -1,10 +1,35 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
+import com.ht.cloud.enums.ExamTaskStatusEnum;
+import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
+import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
+import com.ht.cloud.model.entity.BExamPaper;
 import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.dao.mapper.BExamTaskMapper;
+import com.ht.cloud.model.entity.BMeeting;
+import com.ht.cloud.model.entity.RExamTaskJoinUser;
+import com.ht.cloud.model.entity.RMeetingJoinUser;
+import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamTaskService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.service.IRExamTaskJoinUserService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.ht.cloud.utils.CheckUserUtil;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -17,4 +42,141 @@ import org.springframework.stereotype.Service;
 @Service
 public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask> implements IBExamTaskService {
 
+    @Autowired
+    private IBExamPaperService examPaperService;
+
+    @Autowired
+    private IRExamTaskJoinUserService examTaskJoinUserService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
+    public CommonResponse<?> saveData(SaveExamTaskDTO dto) {
+
+        // 校验必要数据
+        dto.validData();
+
+        boolean isCreate = Objects.isNull(dto.getId());
+
+        // 校验试卷是否存在
+        paperValid(dto.getPaperId());
+
+        // 校验参加考试人
+        List<Long> joinUserIdList = dto.getJoinUserIdList();
+        CommonResponse<?> joinUserValid = joinUserValid(joinUserIdList);
+        if(!joinUserValid.isStatus()){
+            return joinUserValid;
+        }
+
+        if(!isCreate){
+            // 查询是否存在
+            BExamTask examTaskOld = this.lambdaQuery().eq(BExamTask::getId, dto.getId()).eq(BExamTask::getDeleteFlag, false).one();
+            if(Objects.isNull(examTaskOld)){
+                throw new InvalidParamException("考试任务不存在");
+            }
+            // 校验是否在考试
+            if(!(examTaskOld.getStatus() == ExamTaskStatusEnum.UNPUBLISHED)){
+                // 校验时间是否为考试中或者是已结束
+                LocalDateTime now = LocalDateTime.now();
+                if(now.isAfter(examTaskOld.getStartTime())){
+                    throw new InvalidParamException("考试已开始，无法修改！");
+                }
+            }
+        }
+
+        if(isCreate){
+            BExamTask examTask = dto.transEty();
+            boolean save = save(examTask);
+            if(!save){
+                throw new InvalidParamException("保存失败");
+            }
+            // 保存参加考试人
+            saveJoinUser(examTask, joinUserIdList);
+        } else {
+            BExamTask examTask = dto.transUpdateEty();
+            boolean update = this.lambdaUpdate().eq(BExamTask::getId,dto.getId()).update(examTask);
+            if(!update){
+                throw new InvalidParamException("更新失败");
+            }
+            // 先删除参加考试人
+            examTaskJoinUserService.lambdaUpdate().eq(RExamTaskJoinUser::getExamTaskId, examTask.getId()).remove();
+            // 保存参加考试人
+            saveJoinUser(examTask, joinUserIdList);
+        }
+        return CommonResponse.success();
+    }
+
+    private CommonResponse<?> joinUserValid(List<Long> joinUserIdList) {
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        if(CollectionUtil.isNotEmpty(joinUserIdList)){
+            CommonResponse<Object> exist = CheckUserUtil.checkUserExist(joinUserIdList, userBasicInfoVoMap, "参加考试人");
+            if (!exist.isStatus()) return exist;
+        }
+        return CommonResponse.success();
+    }
+
+    private void paperValid(Long paperId) {
+        BExamPaper examPaper = examPaperService.lambdaQuery().eq(BExamPaper::getId, paperId).eq(BExamPaper::getDeleteFlag, false).one();
+        if(Objects.isNull(examPaper)){
+            throw new InvalidParamException("试卷不存在");
+        }
+    }
+
+
+    @Override
+    public CommonResponse<?> updateIngData(SaveExamTaskUpdateIngDTO dto) {
+
+        // 校验参加考试人
+        List<Long> joinUserIdList = dto.getJoinUserIdList();
+        CommonResponse<?> joinUserValid = joinUserValid(joinUserIdList);
+        if(!joinUserValid.isStatus()){
+            return joinUserValid;
+        }
+
+        // 查询是否存在
+        BExamTask examTaskOld = this.lambdaQuery().eq(BExamTask::getId, dto.getId()).eq(BExamTask::getDeleteFlag, false).one();
+        if(Objects.isNull(examTaskOld)){
+            throw new InvalidParamException("考试任务不存在");
+        }
+
+        // 校验是否在考试
+        if(examTaskOld.getStatus() == ExamTaskStatusEnum.UNPUBLISHED){
+            throw new InvalidParamException("考试任务未发布，无法修改！");
+        }
+        // 校验时间是否不是考试中或者不是已结束
+        LocalDateTime now = LocalDateTime.now();
+        if(!now.isAfter(examTaskOld.getStartTime())){
+            throw new InvalidParamException("考试未开始，无法修改！");
+        }
+
+        // 更新数据
+        BExamTask examTask = dto.transUpdateEty();
+        boolean update = this.lambdaUpdate().eq(BExamTask::getId,dto.getId()).update(examTask);
+        if(!update){
+            throw new InvalidParamException("更新失败");
+        }
+        // 先删除参加考试人
+        examTaskJoinUserService.lambdaUpdate().eq(RExamTaskJoinUser::getExamTaskId, examTask.getId()).remove();
+        // 保存参加考试人
+        saveJoinUser(examTask, joinUserIdList);
+        return CommonResponse.success();
+    }
+
+    private void saveJoinUser(BExamTask examTask, List<Long> joinUserIdList) {
+        if(Objects.isNull(joinUserIdList) || joinUserIdList.isEmpty()){
+            return;
+        }
+        List<RExamTaskJoinUser> rExamTaskJoinUsers = joinUserIdList.stream().map(id -> {
+            RExamTaskJoinUser rExamTaskJoinUser = new RExamTaskJoinUser();
+            rExamTaskJoinUser.setUserId(id);
+            rExamTaskJoinUser.setExamTaskId(examTask.getId());
+            return rExamTaskJoinUser;
+        }).collect(Collectors.toList());
+        boolean saveBatch = examTaskJoinUserService.saveBatch(rExamTaskJoinUsers);
+        if(!saveBatch){
+            throw new InvalidParamException("保存参加考试人信息失败！");
+        }
+    }
 }

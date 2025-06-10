@@ -1,7 +1,10 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
+import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
 import com.ht.cloud.model.entity.BExamTask;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.bo.CommonResponse;
 
 /**
  * <p>
@@ -13,4 +16,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBExamTaskService extends IService<BExamTask> {
 
+    CommonResponse<?> saveData(SaveExamTaskDTO dto);
+
+    CommonResponse<?> updateIngData(SaveExamTaskUpdateIngDTO dto);
 }
