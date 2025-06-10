@@ -22,7 +22,7 @@ import java.util.List;
  */
 public interface IBExamPaperService extends IService<BExamPaper> {
 
-    CommonResponse<List<ExamPaperShowBankVo>> listBankData();
+    CommonResponse<List<ExamPaperShowBankVo>> listBankData(List<Long> bankIdList);
 
     CommonResponse<?> saveData(SaveExamPaperDTO dto);
 

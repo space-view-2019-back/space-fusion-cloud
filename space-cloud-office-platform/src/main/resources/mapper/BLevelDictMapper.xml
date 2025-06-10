@@ -41,6 +41,6 @@
         union all
         select id
         from b_level_dict
-        where path ~ #{id}
+        where path ~ #{id}::text
     </select>
 </mapper>

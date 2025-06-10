@@ -20,4 +20,32 @@
         </where>
         ORDER BY t1.create_time DESC
     </select>
+
+    <select id="listShowPage" resultType="com.ht.cloud.model.vo.exam.ExamTaskShowPageVo">
+        SELECT
+        t1.*
+        FROM
+        b_exam_task t1
+        <where>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(keywords)">
+                AND t1.title ILIKE '%' || #{keywords} || '%'
+            </if>
+            <if test="categoryId != null">
+                AND t1.category_id = #{categoryId}
+            </if>
+            <if test="type != null">
+                AND t1.type = #{type}
+            </if>
+            <if test="status != null">
+                AND t1.status = #{status}
+            </if>
+            AND EXISTS (
+                SELECT 1 FROM r_exam_task_join_user
+                WHERE exam_task_id = t1.id
+                AND user_id = #{currentUserId}
+            )
+            AND t1.delete_flag = FALSE
+        </where>
+        ORDER BY t1.start_time ASC
+    </select>
 </mapper>

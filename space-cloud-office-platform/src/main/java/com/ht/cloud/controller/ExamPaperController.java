@@ -46,8 +46,8 @@ public class ExamPaperController {
      */
     @SatPermission(apiDesc = "添加试卷-展示题库列表", satellite = false)
     @PostMapping("/listBankData")
-    public CommonResponse<List<ExamPaperShowBankVo>> listBankData() {
-        CommonResponse<List<ExamPaperShowBankVo>> commonResponse = examPaperService.listBankData();
+    public CommonResponse<List<ExamPaperShowBankVo>> listBankData(@RequestBody List<Long> bankIdList) {
+        CommonResponse<List<ExamPaperShowBankVo>> commonResponse = examPaperService.listBankData(bankIdList);
         return commonResponse;
     }
 

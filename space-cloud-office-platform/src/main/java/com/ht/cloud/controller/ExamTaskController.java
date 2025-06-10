@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
+import com.ht.cloud.model.dto.exam.QueryExamTaskShowDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
@@ -15,6 +16,7 @@ import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
+import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamTaskService;
 import com.sf.core.annotation.SatPermission;
@@ -96,6 +98,18 @@ public class ExamTaskController {
     @PostMapping("/switchStatus")
     public CommonResponse<?> switchStatus(@Valid @RequestBody SaveExamTaskSwitchStatusDTO dto) {
         CommonResponse<?> commonResponse = examTaskService.switchStatus(dto);
+        return commonResponse;
+    }
+
+    /**
+     * 我的考试任务列表
+     * @param dto
+     * @return
+     */
+    @SatPermission(apiDesc = "我的考试任务列表", satellite = false)
+    @PostMapping("/listShowPage")
+    public CommonResponse<Page<ExamTaskShowPageVo>> listShowPage(QueryExamTaskShowDTO dto) {
+        CommonResponse<Page<ExamTaskShowPageVo>> commonResponse = examTaskService.listShowPage(dto);
         return commonResponse;
     }
 

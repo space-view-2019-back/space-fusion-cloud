@@ -35,7 +35,7 @@ public class BExamRecord implements Serializable {
     /**
      * 关联考试ID
      */
-    private Long examId;
+    private Long examTaskId;
 
     /**
      * 关联试卷ID

@@ -77,6 +77,14 @@ public class SaveExamPaperDTO {
     List<ExamPaperBankQuestionPickConfigDTO> bankQuestionPickConfigDTOList;
 
 
+    /**
+     * 题库idList
+     */
+    @NotEmpty(message = "题库idList不能为空")
+    @Size(min = 1, message = "题库idList最少有一项")
+    List<Long> bankIdList;
+
+
     public BExamPaper transEty() {
         BExamPaper bExamPaper = new BExamPaper();
         bExamPaper.setName(name);

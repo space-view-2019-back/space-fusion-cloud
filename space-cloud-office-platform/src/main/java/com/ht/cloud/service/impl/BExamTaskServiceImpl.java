@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamTaskStatusEnum;
 import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
+import com.ht.cloud.model.dto.exam.QueryExamTaskShowDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
@@ -17,6 +18,7 @@ import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.RExamTaskJoinUser;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
+import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.IBExamTaskService;
@@ -265,6 +267,33 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             throw new InvalidParamException("更新状态失败");
         }
         return CommonResponse.success();
+    }
+
+    @Override
+    public CommonResponse<Page<ExamTaskShowPageVo>> listShowPage(QueryExamTaskShowDTO dto) {
+        dto.setCurrentUserId(SpaceFusionStpUtil.getLoginId());
+        Page<ExamTaskShowPageVo> examTaskShowPageVoPage = examTaskMapper.listShowPage(dto);
+        List<ExamTaskShowPageVo> records = examTaskShowPageVoPage.getRecords();
+        if(CollectionUtil.isEmpty(records)){
+            return CommonResponse.success(examTaskShowPageVoPage);
+        }
+        // 查出关联试卷
+        List<Long> paperIdList = records.stream().map(ExamTaskShowPageVo::getPaperId).toList();
+        Map<Long, BExamPaper> paperMap = new HashMap<>();
+        if(CollectionUtil.isNotEmpty(paperIdList)){
+            // 去重
+            paperIdList = paperIdList.stream().distinct().collect(Collectors.toList());
+            List<BExamPaper> bPaperList = examPaperService.lambdaQuery().in(BExamPaper::getId, paperIdList).list();
+            // 构建试卷ID到试卷VO的映射
+            paperMap.putAll(bPaperList.stream().collect(Collectors.toMap(BExamPaper::getId, v -> v)));
+        }
+        records.forEach(examTaskShowPageVo -> {
+            BExamPaper bExamPaper = paperMap.get(examTaskShowPageVo.getPaperId());
+            examTaskShowPageVo.setDuration(bExamPaper.getDuration());
+            examTaskShowPageVo.setTotalScore(bExamPaper.getTotalScore());
+            examTaskShowPageVo.setPassScore(bExamPaper.getPassScore());
+        });
+        return CommonResponse.success(examTaskShowPageVoPage);
     }
 
     private void saveJoinUser(BExamTask examTask, List<Long> joinUserIdList) {

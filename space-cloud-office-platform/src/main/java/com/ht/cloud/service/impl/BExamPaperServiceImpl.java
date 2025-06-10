@@ -71,15 +71,13 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
     private IBExamRecordService examRecordService;
 
     @Override
-    public CommonResponse<List<ExamPaperShowBankVo>> listBankData() {
-        // 查询题库
-        QueryWrapper<BExamQuestionBank> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("delete_flag", false);
-        // 普通用户只能获取自己创建的题库
-        if(SpaceFusionStpUtil.isCommonUser()){
-            queryWrapper.eq("create_user_id", SpaceFusionStpUtil.getLoginId());
+    public CommonResponse<List<ExamPaperShowBankVo>> listBankData(List<Long> bankIdList) {
+        if(CollectionUtil.isEmpty(bankIdList)){
+            return CommonResponse.error("请选择题库！");
         }
-        List<BExamQuestionBank> examQuestionBankList = examQuestionBankService.list(queryWrapper);
+
+        // 查询题库
+        List<BExamQuestionBank> examQuestionBankList = examQuestionBankService.lambdaQuery().in(BExamQuestionBank::getId, bankIdList).eq(BExamQuestionBank::getDeleteFlag, false).list();
         if(CollectionUtil.isEmpty(examQuestionBankList)){
             return CommonResponse.error("当前用户还没有可用题库，请前去配置！");
         }
@@ -132,13 +130,7 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
         }
 
         // 查询题库
-        QueryWrapper<BExamQuestionBank> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("delete_flag", false);
-        // 普通用户只能获取自己创建的题库
-        if(SpaceFusionStpUtil.isCommonUser()){
-            queryWrapper.eq("create_user_id", SpaceFusionStpUtil.getLoginId());
-        }
-        List<BExamQuestionBank> examQuestionBankList = examQuestionBankService.list(queryWrapper);
+        List<BExamQuestionBank> examQuestionBankList = examQuestionBankService.lambdaQuery().in(BExamQuestionBank::getId, dto.getBankIdList()).eq(BExamQuestionBank::getDeleteFlag, false).list();
         if(CollectionUtil.isEmpty(examQuestionBankList)){
             throw new InvalidParamException("当前用户查询不到题库");
         }
@@ -164,6 +156,9 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
             List<BExamQuestion> questionList = questionIdMap.get(questionType);
             if(CollectionUtil.isNotEmpty(questionList)){
                 Long num = questionPickConfig.getNum();
+                if(questionList.size() < num){
+                    throw new InvalidParamException("类型题库的题目数量不足！请检查！类型是：" + questionType);
+                }
                 List<BExamQuestion> randomQuestionList = RandomUtil.randomEleList(questionList, num.intValue());
                 randomQuestionList.forEach(question -> {
                     BExamPaperQuestion examPaperQuestion = new BExamPaperQuestion();
