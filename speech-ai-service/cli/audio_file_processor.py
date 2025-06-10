@@ -59,7 +59,7 @@ def process_audio_separation(audio_path: Path, output_dir_path: Path):
         # 处理每个语句，直接保存到文件
         speech_segments = []
         for sentence in sentence_info:
-            punc_text = StringUtil.remove_repeated_chinese_chars(sentence['text'])
+            punc_text = StringUtil.remove_all_chinese_repetitions(sentence['text'])
 
             # 创建SpeechSegment对象并直接保存
             segment = SpeechSegment(

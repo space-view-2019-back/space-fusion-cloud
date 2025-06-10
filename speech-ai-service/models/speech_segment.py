@@ -193,7 +193,7 @@ class SpeechSegment:
                 if segment_text:
                     # 去除重复字符
                     from utils import StringUtil
-                    clean_text = StringUtil.remove_repeated_chinese_chars(segment_text)
+                    clean_text = StringUtil.remove_all_chinese_repetitions(segment_text)
 
                     if clean_text.strip():
                         # 追加到流式ASR文本
@@ -236,7 +236,7 @@ class SpeechSegment:
                     if segment_text:
                         # 去除重复字符
                         from utils import StringUtil
-                        self.asr_text = StringUtil.remove_repeated_chinese_chars(segment_text).strip().replace(" ", "")
+                        self.asr_text = StringUtil.remove_all_chinese_repetitions(segment_text).strip().replace(" ", "")
 
                         # 进行标点补全
                         punc_result = punc_model.generate(input=self.asr_text)
