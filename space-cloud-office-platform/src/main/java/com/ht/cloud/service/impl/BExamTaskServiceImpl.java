@@ -193,6 +193,23 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         return CommonResponse.success(examTaskPageVoPage);
     }
 
+    @Override
+    public CommonResponse<?> deleteData(Long id) {
+        // 校验是否存在
+        BExamTask examTask = this.lambdaQuery().eq(BExamTask::getId, id).eq(BExamTask::getDeleteFlag, false).one();
+        if(Objects.isNull(examTask)){
+            throw new InvalidParamException("考试任务不存在");
+        }
+        // 逻辑删除
+        boolean update = this.lambdaUpdate().eq(BExamTask::getId, id).set(BExamTask::getDeleteFlag, true)
+                .set(BExamTask::getUpdateTime, LocalDateTime.now())
+                .set(BExamTask::getUpdateUserId, SpaceFusionStpUtil.getLoginId()).update();
+        if(!update){
+            throw new InvalidParamException("删除失败");
+        }
+        return CommonResponse.success();
+    }
+
     private void saveJoinUser(BExamTask examTask, List<Long> joinUserIdList) {
         if(Objects.isNull(joinUserIdList) || joinUserIdList.isEmpty()){
             return;

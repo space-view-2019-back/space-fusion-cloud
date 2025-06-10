@@ -75,4 +75,16 @@ public class ExamTaskController {
         return commonResponse;
     }
 
+    /**
+     * 考试任务删除
+     * @param id
+     * @return
+     */
+    @SatPermission(apiDesc = "考试任务删除", satellite = false)
+    @PostMapping("/delete")
+    public CommonResponse<?> delete(@RequestParam("id") Long id) {
+        CommonResponse<?> commonResponse = examTaskService.deleteData(id);
+        return commonResponse;
+    }
+
 }

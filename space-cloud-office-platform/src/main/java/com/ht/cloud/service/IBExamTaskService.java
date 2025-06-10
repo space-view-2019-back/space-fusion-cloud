@@ -24,4 +24,6 @@ public interface IBExamTaskService extends IService<BExamTask> {
     CommonResponse<?> updateIngData(SaveExamTaskUpdateIngDTO dto);
 
     CommonResponse<Page<ExamTaskPageVo>> listPage(QueryExamTaskDTO dto);
+
+    CommonResponse<?> deleteData(Long id);
 }
