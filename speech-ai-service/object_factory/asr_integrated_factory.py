@@ -34,6 +34,7 @@ class AsrIntegratedModelFactory(PooledObjectFactory):
         self.asr_model_revision = self.config['models']['asr']['revision']
         self.vad_model_id = self.config['models']['vad']['id']
         self.vad_model_revision = self.config['models']['vad']['revision']
+        self.vad_config = self.config['models']['vad']['config']
         self.punc_model_id = self.config['models']['punc']['id']
         self.punc_model_revision = self.config['models']['punc']['revision']
         self.spk_model_id = self.config['models']['spk']['id']
@@ -107,7 +108,7 @@ class AsrIntegratedModelFactory(PooledObjectFactory):
                 model_revision=self.asr_model_revision if asr_model_path == self.asr_model_id else None,
                 vad_model=vad_model_path,
                 vad_model_revision=self.vad_model_revision if vad_model_path == self.vad_model_id else None,
-                vad_kwargs={"max_single_segment_time": 60000},  # VAD模型最大切割音频时长：控制单个语音片段的最大长度，单位为毫秒
+                vad_kwargs=self.vad_config,
                 punc_model=punc_model_path,
                 punc_model_revision=self.punc_model_revision if punc_model_path == self.punc_model_id else None,
                 spk_model=spk_model_path,
