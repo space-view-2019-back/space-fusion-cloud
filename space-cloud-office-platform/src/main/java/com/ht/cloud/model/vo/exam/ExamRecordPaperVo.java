@@ -88,6 +88,6 @@ public class ExamRecordPaperVo {
     /**
      * 问题列表
      */
-    List<ExamRecordPaperQuestionVo> questionList;
+    List<ExamRecordUserAnswerVo> questionList;
 
 }

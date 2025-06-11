@@ -1,13 +1,12 @@
 package com.ht.cloud.model.vo.exam;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -20,7 +19,7 @@ import java.math.BigDecimal;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class ExamRecordPaperQuestionVo {
+public class ExamRecordUserAnswerVo {
 
     /**
      * 主键id
@@ -28,15 +27,42 @@ public class ExamRecordPaperQuestionVo {
     private Long id;
 
     /**
-     * 试卷id
+     * 关联考试记录
      */
-    private Long paperId;
+    private Long recordId;
+
+    /**
+     * 原题目ID
+     */
+    private Long originQuestionId;
+
+    /**
+     * 试卷题目ID
+     */
+    private Long paperQuestionId;
+
+    /**
+     * JSON格式存储用户答案
+     */
+    private String userAnswer;
 
 
     /**
-     * 冗余存储题目标题
+     * 题目分值
+     */
+    private BigDecimal score;
+
+    /**
+     * 答题时间
+     */
+    private LocalDateTime answerTime;
+
+
+    /**
+     * 问题题目冗余
      */
     private String title;
+
 
     /**
      * 冗余存储题目类型
@@ -48,10 +74,5 @@ public class ExamRecordPaperQuestionVo {
      */
     private String options;
 
-
-    /**
-     * 题目分值
-     */
-    private BigDecimal score;
 
 }
