@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import com.ht.cloud.enums.ExamRecordStatusEnum;
+import com.ht.cloud.enums.ExamRecordTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -92,4 +93,24 @@ public class BExamRecord implements Serializable {
      * 最迟提交时间
      */
     private LocalDateTime maxSubmitTime;
+
+    /**
+     * 考试记录类型 1-正常 2-补考
+     */
+    private ExamRecordTypeEnum type;
+
+    /**
+     * 是否合格
+     */
+    private Boolean whetherPass;
+
+    /**
+     * 总分冗余
+     */
+    private BigDecimal totalScore;
+
+    /**
+     * 及格分数冗余
+     */
+    private BigDecimal passScore;
 }

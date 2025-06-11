@@ -1,5 +1,7 @@
 package com.ht.cloud.model.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import lombok.Getter;
@@ -25,6 +27,7 @@ public class RExamTaskJoinUser implements Serializable {
     /**
      * ID
      */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     /**

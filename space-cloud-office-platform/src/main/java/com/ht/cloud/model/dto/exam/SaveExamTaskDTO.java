@@ -23,6 +23,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -156,6 +157,9 @@ public class SaveExamTaskDTO {
         bExamTask.setRepeatExamScopeType(repeatExamScopeType);
         bExamTask.setMaxRepeatExamCount(maxRepeatExamCount);
         bExamTask.setType(type);
+        bExamTask.setCategoryId(categoryId);
+        // 使用开始和结束时间计算考试时长（分钟）
+        bExamTask.setDuration(Long.valueOf(Duration.between(startTime, endTime).toMinutes()));
         return bExamTask;
     }
 
@@ -173,9 +177,7 @@ public class SaveExamTaskDTO {
         bExamTask.setPaperId(paperId);
         bExamTask.setStartTime(startTime);
         bExamTask.setEndTime(endTime);
-        bExamTask.setCreateTime(LocalDateTime.now());
         bExamTask.setUpdateTime(LocalDateTime.now());
-        bExamTask.setCreateUserId(SpaceFusionStpUtil.getLoginId());
         bExamTask.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
         bExamTask.setBeforeNotifyMinute(beforeNotifyMinute);
         bExamTask.setJoinUserIds(joinUserIds);
@@ -183,6 +185,8 @@ public class SaveExamTaskDTO {
         bExamTask.setRepeatExamScopeType(repeatExamScopeType);
         bExamTask.setMaxRepeatExamCount(maxRepeatExamCount);
         bExamTask.setType(type);
+        bExamTask.setCategoryId(categoryId);
+        bExamTask.setDuration(Long.valueOf(Duration.between(startTime, endTime).toMinutes()));
         return bExamTask;
     }
 }

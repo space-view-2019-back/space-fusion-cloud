@@ -2,6 +2,8 @@ package com.ht.cloud.controller;
 
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.ExamRecordTypeEnum;
+import com.ht.cloud.model.dto.exam.ExamStartDTO;
 import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
@@ -12,6 +14,7 @@ import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
+import com.ht.cloud.model.vo.exam.ExamDetailShowVo;
 import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
@@ -120,10 +123,10 @@ public class ExamTaskController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "考试任务详情", satellite = false)
+    @SatPermission(apiDesc = "考试任务详情-用户考过试的情况下调用", satellite = false)
     @PostMapping("/detailShow")
-    public CommonResponse<?> detailShow(@RequestParam("id") Long id) {
-        CommonResponse<?> commonResponse = examTaskService.detailShow(id);
+    public CommonResponse<ExamDetailShowVo> detailShow(@RequestParam("id") Long id) {
+        CommonResponse<ExamDetailShowVo> commonResponse = examTaskService.detailShow(id);
         return commonResponse;
     }
 
@@ -132,8 +135,8 @@ public class ExamTaskController {
      */
     @SatPermission(apiDesc = "开始考试", satellite = false)
     @PostMapping("/startExam")
-    public CommonResponse<ExamTaskStartVo> startExam(@RequestParam("id") Long id) {
-        CommonResponse<ExamTaskStartVo> commonResponse = examTaskService.startExam(id);
+    public CommonResponse<ExamTaskStartVo> startExam(@Valid @RequestBody ExamStartDTO dto) {
+        CommonResponse<ExamTaskStartVo> commonResponse = examTaskService.startExam(dto);
         return commonResponse;
     }
 
