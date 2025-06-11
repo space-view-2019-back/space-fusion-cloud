@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.ExamRecordStatusEnum;
 import com.ht.cloud.enums.ExamTaskStatusEnum;
 import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
@@ -19,6 +20,7 @@ import com.ht.cloud.model.entity.RExamTaskJoinUser;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
+import com.ht.cloud.model.vo.exam.ExamTaskStartVo;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.IBExamTaskService;
@@ -37,7 +39,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -287,13 +291,83 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             // 构建试卷ID到试卷VO的映射
             paperMap.putAll(bPaperList.stream().collect(Collectors.toMap(BExamPaper::getId, v -> v)));
         }
+        // 查询本人是否已经考试
+        List<Long> examTaskIdList = records.stream().map(ExamTaskShowPageVo::getId).toList();
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getUserId, SpaceFusionStpUtil.getLoginId())
+                .in(BExamRecord::getExamTaskId, examTaskIdList).list();
+        Map<Long, Long> examTaskUserCountMap = new HashMap<>();
+        Map<Long, List<BExamRecord>> examTaskIdMap = new HashMap<>();
+        if(CollectionUtil.isNotEmpty(examRecordList)){
+            // examRecordList统计每个考试任务下的考试记录数量，当前用户即使有多次记录也算作一个考试记录
+            examTaskUserCountMap.putAll(examRecordList.stream().collect(Collectors.groupingBy(BExamRecord::getExamTaskId, Collectors.counting())));
+            examTaskIdMap.putAll(examRecordList.stream().collect(Collectors.groupingBy(BExamRecord::getExamTaskId)));
+        }
         records.forEach(examTaskShowPageVo -> {
             BExamPaper bExamPaper = paperMap.get(examTaskShowPageVo.getPaperId());
-            examTaskShowPageVo.setDuration(bExamPaper.getDuration());
             examTaskShowPageVo.setTotalScore(bExamPaper.getTotalScore());
-            examTaskShowPageVo.setPassScore(bExamPaper.getPassScore());
+            // 查询本人是否已经考试
+            Long count = examTaskUserCountMap.getOrDefault(examTaskShowPageVo.getId(), 0L);
+            examTaskShowPageVo.setHadExam(count > 0);
+            List<BExamRecord> examRecordsIn = examTaskIdMap.get(examTaskShowPageVo.getId());
+            if(CollectionUtil.isNotEmpty(examRecordsIn)){
+                // 获取最后一条考试记录
+                BExamRecord examRecord = examRecordsIn.stream().filter(bExamRecord -> Objects.nonNull(bExamRecord.getSubmitTime())).max(Comparator.comparing(BExamRecord::getSubmitTime)).orElse(null);
+                examTaskShowPageVo.setLastExamScore(examRecord != null ? examRecord.getScore() : null);
+            }
         });
         return CommonResponse.success(examTaskShowPageVoPage);
+    }
+
+    @Override
+    public CommonResponse<?> detailShow(Long id) {
+        // 查询任务是否存在
+        BExamTask examTask = this.lambdaQuery().eq(BExamTask::getId, id).eq(BExamTask::getDeleteFlag, false).one();
+        if(Objects.isNull(examTask)){
+            throw new InvalidParamException("考试任务不存在");
+        }
+        return null;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
+    public CommonResponse<ExamTaskStartVo> startExam(Long id) {
+        BExamTask examTask = this.lambdaQuery().eq(BExamTask::getId, id).eq(BExamTask::getDeleteFlag, false).one();
+        if(Objects.isNull(examTask)){
+            throw new InvalidParamException("考试任务不存在");
+        }
+        if(examTask.getStatus() != ExamTaskStatusEnum.PUBLISHED){
+            throw new InvalidParamException("考试任务未发布或已结束");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if(examTask.getStartTime().isAfter(now)){
+            throw new InvalidParamException("考试任务未开始");
+        }
+        if(examTask.getEndTime().isBefore(now)){
+            throw new InvalidParamException("考试任务已结束");
+        }
+        // 查出试卷
+        BExamPaper examPaper = examPaperService.lambdaQuery().eq(BExamPaper::getId, examTask.getPaperId()).eq(BExamPaper::getDeleteFlag, false).one();
+        if(Objects.isNull(examPaper)){
+            throw new InvalidParamException("考试任务关联的试卷不存在，请联系管理员！");
+        }
+        // 组装考试数据
+        BExamRecord examRecord = new BExamRecord();
+        examRecord.setExamTaskId(examTask.getId());
+        examRecord.setPaperId(examTask.getPaperId());
+        examRecord.setUserId(SpaceFusionStpUtil.getLoginId());
+        examRecord.setStartTime(now);
+        examRecord.setStatus(ExamRecordStatusEnum.ING);
+        examRecord.setTotalQuestion(examPaper.getTotalQuestion());
+        // 根据现在时间加上考试时长，计算最迟提交时间，外加10分钟
+        LocalDateTime maxSubmitTime = now.plusMinutes(examTask.getDuration()).plusMinutes(10);
+        examRecord.setMaxSubmitTime(maxSubmitTime);
+        boolean save = examRecordService.save(examRecord);
+        if(!save){
+            throw new InvalidParamException("考试开始失败！");
+        }
+        ExamTaskStartVo examTaskStartVo = new ExamTaskStartVo();
+        examTaskStartVo.setId(examRecord.getId());
+        return CommonResponse.success(examTaskStartVo);
     }
 
     private void saveJoinUser(BExamTask examTask, List<Long> joinUserIdList) {

@@ -17,7 +17,9 @@ import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
+import com.ht.cloud.model.vo.exam.ExamTaskStartVo;
 import com.ht.cloud.service.IBExamPaperService;
+import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.IBExamTaskService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
@@ -110,6 +112,28 @@ public class ExamTaskController {
     @PostMapping("/listShowPage")
     public CommonResponse<Page<ExamTaskShowPageVo>> listShowPage(QueryExamTaskShowDTO dto) {
         CommonResponse<Page<ExamTaskShowPageVo>> commonResponse = examTaskService.listShowPage(dto);
+        return commonResponse;
+    }
+
+    /**
+     * 考试任务详情
+     * @param id
+     * @return
+     */
+    @SatPermission(apiDesc = "考试任务详情", satellite = false)
+    @PostMapping("/detailShow")
+    public CommonResponse<?> detailShow(@RequestParam("id") Long id) {
+        CommonResponse<?> commonResponse = examTaskService.detailShow(id);
+        return commonResponse;
+    }
+
+    /**
+     * 开始考试
+     */
+    @SatPermission(apiDesc = "开始考试", satellite = false)
+    @PostMapping("/startExam")
+    public CommonResponse<ExamTaskStartVo> startExam(@RequestParam("id") Long id) {
+        CommonResponse<ExamTaskStartVo> commonResponse = examTaskService.startExam(id);
         return commonResponse;
     }
 

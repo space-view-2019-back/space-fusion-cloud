@@ -5,6 +5,7 @@ import com.ht.cloud.enums.ExamPaperStatusEnum;
 import com.ht.cloud.enums.ExamPaperTypeEnum;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -66,6 +67,7 @@ public class SaveExamPaperDTO {
      */
     @NotNull(message = "及格线不能为空")
     @Min(value = 0, message = "及格线不能小于0")
+    @Max(value = 1, message = "及格线不能大于1")
     private BigDecimal passLine;
 
 

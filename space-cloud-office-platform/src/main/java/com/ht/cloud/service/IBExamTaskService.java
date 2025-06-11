@@ -10,6 +10,7 @@ import com.ht.cloud.model.entity.BExamTask;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
+import com.ht.cloud.model.vo.exam.ExamTaskStartVo;
 import com.sf.core.model.bo.CommonResponse;
 
 /**
@@ -33,4 +34,8 @@ public interface IBExamTaskService extends IService<BExamTask> {
     CommonResponse<?> switchStatus(SaveExamTaskSwitchStatusDTO dto);
 
     CommonResponse<Page<ExamTaskShowPageVo>> listShowPage(QueryExamTaskShowDTO dto);
+
+    CommonResponse<?> detailShow(Long id);
+
+    CommonResponse<ExamTaskStartVo> startExam(Long id);
 }

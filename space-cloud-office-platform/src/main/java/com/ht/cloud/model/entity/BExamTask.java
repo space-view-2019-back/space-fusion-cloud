@@ -54,7 +54,7 @@ public class BExamTask implements Serializable {
     private BigDecimal passScore;
 
     /**
-     * 考试时长(秒)
+     * 考试时长(分钟)
      */
     private Long duration;
 

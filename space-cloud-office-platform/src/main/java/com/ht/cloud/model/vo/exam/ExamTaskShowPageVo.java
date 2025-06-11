@@ -12,18 +12,20 @@ import java.math.BigDecimal;
  */
 @Data
 public class ExamTaskShowPageVo extends BExamTask {
-    /**
-     * 考试时长
-     */
-    private BigDecimal duration;
 
     /**
      * 满分分数
      */
     private BigDecimal totalScore;
 
+
     /**
-     * 及格分数
+     * 是否已考试
      */
-    private BigDecimal passScore;
+    private Boolean hadExam;
+
+    /**
+     * 最后一次考试分数
+     */
+    private BigDecimal lastExamScore;
 }
