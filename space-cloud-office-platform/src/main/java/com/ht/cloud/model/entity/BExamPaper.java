@@ -93,4 +93,14 @@ public class BExamPaper implements Serializable {
      * 状态
      */
     private ExamPaperStatusEnum status;
+
+    /**
+     * 选择的题库ids
+     */
+    private String pickBankIds;
+
+    /**
+     * 选择的题库配置
+     */
+    private String pickBankConfig;
 }

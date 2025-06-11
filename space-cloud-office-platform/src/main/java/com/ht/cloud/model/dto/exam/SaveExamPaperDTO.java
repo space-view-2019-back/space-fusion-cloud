@@ -1,9 +1,11 @@
 package com.ht.cloud.model.dto.exam;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.enums.ExamPaperMultipleQuestionTypeEnum;
 import com.ht.cloud.enums.ExamPaperStatusEnum;
 import com.ht.cloud.enums.ExamPaperTypeEnum;
 import com.ht.cloud.model.entity.BExamPaper;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -16,7 +18,9 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -88,6 +92,23 @@ public class SaveExamPaperDTO {
 
 
     public BExamPaper transEty() {
+
+        String bankIds = null;
+        if(CollectionUtil.isNotEmpty(bankIdList)){
+            // 转换成String List
+            bankIds = JacksonUtil.toJsonString(bankIdList.stream().map(String::valueOf).collect(Collectors.toList()));
+        } else {
+            bankIds = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
+        String pickBankConfig = null;
+        if(CollectionUtil.isNotEmpty(bankIdList)){
+            // 转换成String List
+            pickBankConfig = JacksonUtil.toJsonString(bankQuestionPickConfigDTOList);
+        } else {
+            pickBankConfig = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
         BExamPaper bExamPaper = new BExamPaper();
         bExamPaper.setName(name);
         bExamPaper.setDeleteFlag(false);
@@ -100,10 +121,29 @@ public class SaveExamPaperDTO {
         bExamPaper.setDuration(duration);
         bExamPaper.setPassLine(passLine);
         bExamPaper.setStatus(ExamPaperStatusEnum.ON);
+        bExamPaper.setPickBankIds(bankIds);
+        bExamPaper.setPickBankConfig(pickBankConfig);
         return bExamPaper;
     }
 
     public BExamPaper transUpdateEty() {
+
+        String bankIds = null;
+        if(CollectionUtil.isNotEmpty(bankIdList)){
+            // 转换成String List
+            bankIds = JacksonUtil.toJsonString(bankIdList.stream().map(String::valueOf).collect(Collectors.toList()));
+        } else {
+            bankIds = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
+        String pickBankConfig = null;
+        if(CollectionUtil.isNotEmpty(bankIdList)){
+            // 转换成String List
+            pickBankConfig = JacksonUtil.toJsonString(bankQuestionPickConfigDTOList);
+        } else {
+            pickBankConfig = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+
         BExamPaper bExamPaper = new BExamPaper();
         bExamPaper.setId(id);
         bExamPaper.setName(name);
@@ -111,6 +151,8 @@ public class SaveExamPaperDTO {
         bExamPaper.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
         bExamPaper.setDuration(duration);
         bExamPaper.setPassLine(passLine);
+        bExamPaper.setPickBankIds(bankIds);
+        bExamPaper.setPickBankConfig(pickBankConfig);
         return bExamPaper;
     }
 }

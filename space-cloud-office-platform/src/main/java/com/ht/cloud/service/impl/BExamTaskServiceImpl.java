@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamRecordStatusEnum;
 import com.ht.cloud.enums.ExamTaskStatusEnum;
@@ -10,7 +11,9 @@ import com.ht.cloud.model.dto.exam.QueryExamTaskShowDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
+import com.ht.cloud.model.entity.BExamAnswerRecord;
 import com.ht.cloud.model.entity.BExamPaper;
+import com.ht.cloud.model.entity.BExamPaperQuestion;
 import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.dao.mapper.BExamTaskMapper;
@@ -21,6 +24,8 @@ import com.ht.cloud.model.entity.RMeetingJoinUser;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskStartVo;
+import com.ht.cloud.service.IBExamAnswerRecordService;
+import com.ht.cloud.service.IBExamPaperQuestionService;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.IBExamTaskService;
@@ -41,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -67,6 +73,12 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
 
     @Autowired
     private IBExamRecordService examRecordService;
+
+    @Autowired
+    private IBExamAnswerRecordService examAnswerRecordService;
+
+    @Autowired
+    private IBExamPaperQuestionService examPaperQuestionService;
 
     @Autowired
     private BExamTaskMapper examTaskMapper;
@@ -350,8 +362,13 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         if(Objects.isNull(examPaper)){
             throw new InvalidParamException("考试任务关联的试卷不存在，请联系管理员！");
         }
+
+        // 查出试卷题目
+        List<BExamPaperQuestion> examPaperQuestionList = examPaperQuestionService.lambdaQuery().eq(BExamPaperQuestion::getPaperId, examPaper.getId()).list();
+
         // 组装考试数据
         BExamRecord examRecord = new BExamRecord();
+        examRecord.setId(IdUtil.getSnowflakeNextId());
         examRecord.setExamTaskId(examTask.getId());
         examRecord.setPaperId(examTask.getPaperId());
         examRecord.setUserId(SpaceFusionStpUtil.getLoginId());
@@ -361,10 +378,35 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         // 根据现在时间加上考试时长，计算最迟提交时间，外加10分钟
         LocalDateTime maxSubmitTime = now.plusMinutes(examTask.getDuration()).plusMinutes(10);
         examRecord.setMaxSubmitTime(maxSubmitTime);
+
+        // 组装用户答题记录数据
+        List<BExamAnswerRecord> examAnswerRecordList = new ArrayList<>();
+        examPaperQuestionList.forEach(examPaperQuestion -> {
+            BExamAnswerRecord examAnswerRecord = new BExamAnswerRecord();
+            examAnswerRecord.setRecordId(examRecord.getId());
+            examAnswerRecord.setOriginQuestionId(examPaperQuestion.getOriginQuestionId());
+            examAnswerRecord.setPaperQuestionId(examPaperQuestion.getId());
+            examAnswerRecord.setTitle(examPaperQuestion.getTitle());
+            examAnswerRecord.setType(examPaperQuestion.getType());
+            examAnswerRecord.setOptions(examPaperQuestion.getOptions());
+            examAnswerRecord.setScore(examPaperQuestion.getScore());
+            examAnswerRecord.setCorrectAnswer(examPaperQuestion.getAnswer());
+            examAnswerRecord.setAnalysis(examPaperQuestion.getAnalysis());
+            examAnswerRecordList.add(examAnswerRecord);
+        });
+
+        // 保存用户考试记录
         boolean save = examRecordService.save(examRecord);
         if(!save){
             throw new InvalidParamException("考试开始失败！");
         }
+
+        // 保存用户预答题记录
+        boolean saveBatch = examAnswerRecordService.saveBatch(examAnswerRecordList);
+        if(!saveBatch){
+            throw new InvalidParamException("考试开始失败2！");
+        }
+
         ExamTaskStartVo examTaskStartVo = new ExamTaskStartVo();
         examTaskStartVo.setId(examRecord.getId());
         return CommonResponse.success(examTaskStartVo);
