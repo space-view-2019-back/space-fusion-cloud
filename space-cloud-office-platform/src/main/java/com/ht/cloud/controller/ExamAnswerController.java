@@ -1,18 +1,10 @@
 package com.ht.cloud.controller;
 
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
-import com.ht.cloud.model.dto.exam.QueryExamTaskShowDTO;
-import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
-import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
-import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
+import com.ht.cloud.model.dto.exam.ExamUserAnswerDTO;
 import com.ht.cloud.model.vo.exam.ExamRecordPaperVo;
-import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
-import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
-import com.ht.cloud.model.vo.exam.ExamTaskStartVo;
+import com.ht.cloud.service.IBExamAnswerRecordService;
 import com.ht.cloud.service.IBExamRecordService;
-import com.ht.cloud.service.IBExamTaskService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
@@ -25,37 +17,26 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 考试记录管理控制器
+ * 考试答题管理控制器
  * @author chenpeihua
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "考试记录管理控制器", satellite = false)
-@RequestMapping("/examRecord")
-public class ExamRecordController {
+@SatPermission(apiDesc = "考试答题管理控制器", satellite = false)
+@RequestMapping("/examAnswer")
+public class ExamAnswerController {
 
     @Autowired
-    private IBExamRecordService examRecordService;
+    private IBExamAnswerRecordService examAnswerRecordService;
 
-    /**
-     * 查看试卷
-     * @param id
-     * @return
-     */
-    @SatPermission(apiDesc = "查看试卷", satellite = false)
-    @PostMapping("/showRecordPaper")
-    public CommonResponse<ExamRecordPaperVo> showRecordPaper(@RequestParam("id") Long id) {
-        CommonResponse<ExamRecordPaperVo> commonResponse = examRecordService.showRecordPaper(id);
-        return commonResponse;
-    }
 
     /**
      * 答题操作
      */
     @SatPermission(apiDesc = "答题操作", satellite = false)
     @PostMapping("/answer")
-    public CommonResponse<?> answer(@RequestBody String answer) {
-        return examRecordService.answer(answer);
+    public CommonResponse<?> answer(@Valid @RequestBody ExamUserAnswerDTO userAnswerDTO) {
+        return examAnswerRecordService.answer(userAnswerDTO);
     }
 
 

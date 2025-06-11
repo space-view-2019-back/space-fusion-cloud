@@ -1,7 +1,9 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.model.dto.exam.ExamUserAnswerDTO;
 import com.ht.cloud.model.entity.BExamAnswerRecord;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.bo.CommonResponse;
 
 /**
  * <p>
@@ -13,4 +15,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBExamAnswerRecordService extends IService<BExamAnswerRecord> {
 
+    CommonResponse<?> answer(ExamUserAnswerDTO userAnswerDTO);
 }

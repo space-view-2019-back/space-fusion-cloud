@@ -6,7 +6,6 @@ import com.ht.cloud.model.entity.BExamPaper;
 import com.ht.cloud.model.entity.BExamPaperQuestion;
 import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.dao.mapper.BExamRecordMapper;
-import com.ht.cloud.model.vo.exam.ExamRecordPaperQuestionVo;
 import com.ht.cloud.model.vo.exam.ExamRecordPaperVo;
 import com.ht.cloud.model.vo.exam.ExamRecordUserAnswerVo;
 import com.ht.cloud.service.IBExamAnswerRecordService;

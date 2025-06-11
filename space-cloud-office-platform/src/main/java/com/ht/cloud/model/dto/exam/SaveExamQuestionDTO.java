@@ -1,5 +1,7 @@
 package com.ht.cloud.model.dto.exam;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.ht.cloud.enums.ExamQuestionBankDifficultyLevelEnum;
@@ -7,6 +9,7 @@ import com.ht.cloud.enums.ExamQuestionBankStatusEnum;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.model.entity.BExamQuestion;
 import com.ht.cloud.model.entity.BExamQuestionBank;
+import com.ht.cloud.utils.ExamAnswerUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -18,6 +21,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * <p>
@@ -82,7 +86,7 @@ public class SaveExamQuestionDTO {
         bExamQuestion.setCreateUserId(SpaceFusionStpUtil.getLoginId());
         bExamQuestion.setUpdateTime(LocalDateTime.now());
         bExamQuestion.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
-        bExamQuestion.setAnswer(makeAnswer());
+        bExamQuestion.setAnswer(ExamAnswerUtil.makeAnswer(type, answerDTO));
         return bExamQuestion;
     }
 
@@ -96,23 +100,8 @@ public class SaveExamQuestionDTO {
         bExamQuestion.setAnalysis(analysis);
         bExamQuestion.setUpdateTime(LocalDateTime.now());
         bExamQuestion.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
-        bExamQuestion.setAnswer(makeAnswer());
+        bExamQuestion.setAnswer(ExamAnswerUtil.makeAnswer(type, answerDTO));
         return bExamQuestion;
     }
 
-    private String makeAnswer() {
-        switch (type) {
-            case SINGLE_CHOICE:
-                return JacksonUtil.toJsonString(answerDTO.getSingleChoiceAnswer());
-            case MULTIPLE_CHOICE:
-                return JacksonUtil.toJsonString(answerDTO.getMultipleChoiceAnswer());
-            case JUDGMENT:
-                return JacksonUtil.toJsonString(answerDTO.getJudgmentAnswer());
-            case FILL_BLANK:
-                return JacksonUtil.toJsonString(answerDTO.getFillBlankAnswer());
-            case ESSAY:
-                return answerDTO.getEssayAnswer().getAnswer();
-        }
-        throw new InvalidParamException("题型错误！");
-    }
 }
