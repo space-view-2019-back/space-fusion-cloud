@@ -99,6 +99,10 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         Integer durationInt = examRecord.getSubmitTime().getMinute() - examRecord.getStartTime().getMinute();
         Long duration = durationInt.longValue();
 
+        // 是否通过考试
+        BigDecimal passScore = examRecord.getPassScore();
+        boolean whetherPass = userTotalScore.compareTo(passScore) >= 0;
+
         // 更新考试记录
         boolean update = this.lambdaUpdate().eq(BExamRecord::getId, id).eq(BExamRecord::getStatus, ExamRecordStatusEnum.ING)
                 .set(BExamRecord::getStatus, ExamRecordStatusEnum.SUBMIT)
@@ -106,7 +110,8 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
                 .set(BExamRecord::getDuration, duration)
                 .set(BExamRecord::getScore, userTotalScore)
                 .set(BExamRecord::getCorrectCount, correctCount)
-                .set(BExamRecord::getWrongCount, wrongCount).update();
+                .set(BExamRecord::getWrongCount, wrongCount)
+                .set(BExamRecord::getWhetherPass, whetherPass).update();
         if(!update){
             return CommonResponse.error("考试记录提交失败");
         }

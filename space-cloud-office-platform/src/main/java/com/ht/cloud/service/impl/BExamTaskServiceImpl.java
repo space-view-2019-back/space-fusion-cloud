@@ -426,10 +426,51 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             if(CollectionUtil.isNotEmpty(firstExamRecordList) && examRecordType == ExamRecordTypeEnum.FIRST_EXAM){
                 throw new InvalidParamException("您已参与过第一次考试，请勿重复参与！");
             }
-            // 查询补考的记录List
-            List<BExamRecord> repeatExamRecordList = examRecordList.stream().filter(examRecord -> examRecord.getType() == ExamRecordTypeEnum.REPEAT_EXAM).toList();
-            if(CollectionUtil.isNotEmpty(repeatExamRecordList) && examRecordType == ExamRecordTypeEnum.REPEAT_EXAM){
-
+            // 判断是否允许补考
+            if (examRecordType == ExamRecordTypeEnum.REPEAT_EXAM) {
+                // 1. 判断是否需要补考
+                if (!examTask.getNeedRepeatExam()) {
+                    throw new InvalidParamException("该考试任务不允许补考！");
+                }
+                // 2. 判断补考范围
+                // 这里只举例：如果是全员补考或仅未通过可补考，具体根据repeatExamScopeType枚举实现
+                ExamRepeatScopeTypeEnum scopeType = examTask.getRepeatExamScopeType();
+                if (scopeType == ExamRepeatScopeTypeEnum.ONLY_UNQUALIFIED) {
+                    // 仅不合格可补考
+                    boolean hasPass = firstExamRecordList.stream().anyMatch(BExamRecord::getWhetherPass);
+                    if (hasPass) {
+                        throw new InvalidParamException("您已通过考试，无需补考！");
+                    }
+                    if (firstExamRecordList.isEmpty()) {
+                        throw new InvalidParamException("您未参加过第一次考试，不能补考！");
+                    }
+                } else if (scopeType == ExamRepeatScopeTypeEnum.UNQUALIFIED_AND_NOT_PARTICIPATE) {
+                    // 不合格及未参加均可补考
+                    boolean hasPass = firstExamRecordList.stream().anyMatch(BExamRecord::getWhetherPass);
+                    if (hasPass) {
+                        throw new InvalidParamException("您已通过考试，无需补考！");
+                    }
+                    // 未参加和未通过都可以补考，无需额外判断
+                } else if (scopeType == ExamRepeatScopeTypeEnum.ONLY_NOT_PARTICIPATE) {
+                    // 仅未参加可补考
+                    if (!firstExamRecordList.isEmpty()) {
+                        throw new InvalidParamException("您已参加过第一次考试，不能补考！");
+                    }
+                }
+                // 查询补考的记录List
+                List<BExamRecord> repeatExamRecordList = examRecordList.stream().filter(examRecord -> examRecord.getType() == ExamRecordTypeEnum.REPEAT_EXAM).toList();
+                // 3. 判断补考次数
+                if (repeatExamRecordList.size() >= examTask.getMaxRepeatExamCount()) {
+                    throw new InvalidParamException("您的补考次数已用完！");
+                }
+                // 4. 判断是否有补考进行中
+                boolean hasRepeatExamIng = repeatExamRecordList.stream()
+                        .anyMatch(record -> record.getStatus() == ExamRecordStatusEnum.ING);
+                if (hasRepeatExamIng) {
+                    CommonResponse<ExamTaskStartVo> commonResponse = CommonResponse.success();
+                    commonResponse.setMsg("101");
+                    return commonResponse;
+                }
             }
         }
 
