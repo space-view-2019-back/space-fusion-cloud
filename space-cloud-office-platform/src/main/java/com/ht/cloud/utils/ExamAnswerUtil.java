@@ -15,9 +15,8 @@ public class ExamAnswerUtil {
      */
     private static boolean checkSingleChoiceAnswer(String correctAnswer, String userAnswer) {
         try {
-            String correct = JSONObject.parseObject(correctAnswer).getString("answer");
-            String user = JSONObject.parseObject(userAnswer).getString("answer");
-            return correct.equals(user);
+            // 直接比对字符串
+            return correctAnswer.equals(userAnswer);
         } catch (Exception e) {
             log.error("单选题答案比对异常", e);
             return false;
@@ -29,14 +28,15 @@ public class ExamAnswerUtil {
      */
     private static boolean checkMultipleChoiceAnswer(String correctAnswer, String userAnswer) {
         try {
-            JSONArray correctArray = JSONObject.parseObject(correctAnswer).getJSONArray("answer");
-            JSONArray userArray = JSONObject.parseObject(userAnswer).getJSONArray("answer");
+            // 直接解析为JSONArray
+            JSONArray correctArray = JSONArray.parseArray(correctAnswer);
+            JSONArray userArray = JSONArray.parseArray(userAnswer);
 
             if (correctArray.size() != userArray.size()) {
                 return false;
             }
 
-            // 将数组转换为集合进行比较
+            // 转为集合进行无序比对
             Set<String> correctSet = new HashSet<>();
             Set<String> userSet = new HashSet<>();
 
@@ -60,9 +60,8 @@ public class ExamAnswerUtil {
      */
     private static boolean checkJudgmentAnswer(String correctAnswer, String userAnswer) {
         try {
-            Boolean correct = JSONObject.parseObject(correctAnswer).getBoolean("answer");
-            Boolean user = JSONObject.parseObject(userAnswer).getBoolean("answer");
-            return correct.equals(user);
+            // 直接比对字符串
+            return correctAnswer.equals(userAnswer);
         } catch (Exception e) {
             log.error("判断题答案比对异常", e);
             return false;
@@ -74,14 +73,15 @@ public class ExamAnswerUtil {
      */
     private static boolean checkFillBlankAnswer(String correctAnswer, String userAnswer) {
         try {
-            JSONArray correctArray = JSONObject.parseObject(correctAnswer).getJSONArray("answer");
-            JSONArray userArray = JSONObject.parseObject(userAnswer).getJSONArray("answer");
+            // 直接解析为JSONArray
+            JSONArray correctArray = JSONArray.parseArray(correctAnswer);
+            JSONArray userArray = JSONArray.parseArray(userAnswer);
 
             if (correctArray.size() != userArray.size()) {
                 return false;
             }
 
-            // 填空题按顺序比对每个空的答案
+            // 按顺序比对每个空的答案
             for (int i = 0; i < correctArray.size(); i++) {
                 String correct = correctArray.getString(i);
                 String user = userArray.getString(i);
