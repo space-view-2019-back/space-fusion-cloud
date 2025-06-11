@@ -48,6 +48,7 @@ import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -406,7 +407,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             throw new InvalidParamException("考试任务已结束");
         }
         // 查出试卷
-        BExamPaper examPaper = examPaperService.lambdaQuery().eq(BExamPaper::getId, examTask.getPaperId()).eq(BExamPaper::getDeleteFlag, false).one();
+        BExamPaper examPaper = examPaperService.lambdaQuery().eq(BExamPaper::getId, examTask.getPaperId()).one();
         if(Objects.isNull(examPaper)){
             throw new InvalidParamException("考试任务关联的试卷不存在，请联系管理员！");
         }
@@ -478,6 +479,11 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         // 查出试卷题目
         List<BExamPaperQuestion> examPaperQuestionList = examPaperQuestionService.lambdaQuery().eq(BExamPaperQuestion::getPaperId, examPaper.getId()).list();
 
+        /**
+         * 索引已保证
+         * 当type=1时：每个(user_id, exam_task_id)只能有一条记录（无论状态如何）
+         * 当status=0时：每个(user_id, exam_task_id)只能有一条记录（无论type如何）
+         */
         // 组装考试数据
         BExamRecord examRecord = new BExamRecord();
         examRecord.setId(IdUtil.getSnowflakeNextId());
@@ -511,8 +517,19 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         });
 
         // 保存用户考试记录
-        boolean save = examRecordService.save(examRecord);
-        if(!save){
+        try {
+            boolean save = examRecordService.save(examRecord);
+            if (!save) {
+                throw new InvalidParamException("考试开始失败！");
+            }
+        } catch (DuplicateKeyException e){
+            if(ExamRecordTypeEnum.FIRST_EXAM.equals(examRecordType)){
+                throw new InvalidParamException("存在第一次考试，如未考完请去查看并考试，如已考完请去补考！");
+            }
+            if(ExamRecordTypeEnum.REPEAT_EXAM.equals(examRecordType)){
+                throw new InvalidParamException("存在补考正在进行中的考试，请去查看并继续考试！");
+            }
+        } catch (Exception e) {
             throw new InvalidParamException("考试开始失败！");
         }
 
