@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import com.ht.cloud.enums.ExamRecordStatusEnum;
 import com.ht.cloud.model.entity.BExamAnswerRecord;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.ht.cloud.model.entity.BExamPaperQuestion;
@@ -17,9 +18,12 @@ import com.sf.core.model.bo.CommonResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -62,5 +66,50 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         }
         examRecordPaperVo.setQuestionList(questionList);
         return CommonResponse.success(examRecordPaperVo);
+    }
+
+    @Override
+    public CommonResponse<?> submitPaper(Long id) {
+        BExamRecord examRecord = this.lambdaQuery().eq(BExamRecord::getId, id).one();
+        if(Objects.isNull(examRecord)){
+            return CommonResponse.error("考试记录不存在");
+        }
+        if(examRecord.getStatus() == ExamRecordStatusEnum.SUBMIT){
+            return CommonResponse.error("考试记录已提交");
+        }
+        // 校验是否已经超时
+        if(examRecord.getMaxSubmitTime().isBefore(LocalDateTime.now())){
+            return CommonResponse.error("考试已超时！");
+        }
+        // 统计所有用户答题获得的分数
+        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.lambdaQuery().eq(BExamAnswerRecord::getRecordId, id).list();
+        BigDecimal userTotalScore = examAnswerRecordList.stream()
+                .map(BExamAnswerRecord::getUserScore)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // 统计题目总数
+        Long totalQuestion = examAnswerRecordList.stream().count();
+
+        // 统计正确数量
+        Long correctCount = examAnswerRecordList.stream().filter(BExamAnswerRecord::getIsCorrect).count();
+
+        // 计算错题数量
+        Long wrongCount = totalQuestion - correctCount;
+
+        // 计算耗时分钟
+        Integer durationInt = examRecord.getSubmitTime().getMinute() - examRecord.getStartTime().getMinute();
+        Long duration = durationInt.longValue();
+
+        // 更新考试记录
+        boolean update = this.lambdaUpdate().eq(BExamRecord::getId, id).eq(BExamRecord::getStatus, ExamRecordStatusEnum.ING)
+                .set(BExamRecord::getStatus, ExamRecordStatusEnum.SUBMIT)
+                .set(BExamRecord::getSubmitTime, LocalDateTime.now())
+                .set(BExamRecord::getDuration, duration)
+                .set(BExamRecord::getScore, userTotalScore)
+                .set(BExamRecord::getCorrectCount, correctCount)
+                .set(BExamRecord::getWrongCount, wrongCount).update();
+        if(!update){
+            return CommonResponse.error("考试记录提交失败");
+        }
+        return CommonResponse.success();
     }
 }

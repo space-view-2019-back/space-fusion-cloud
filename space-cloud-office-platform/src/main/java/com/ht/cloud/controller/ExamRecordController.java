@@ -38,17 +38,24 @@ public class ExamRecordController {
     private IBExamRecordService examRecordService;
 
     /**
-     * 查看试卷
+     * 查看试卷-开始考试之后调用
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "查看试卷", satellite = false)
+    @SatPermission(apiDesc = "查看试卷-开始考试之后调用", satellite = false)
     @PostMapping("/showRecordPaper")
     public CommonResponse<ExamRecordPaperVo> showRecordPaper(@RequestParam("id") Long id) {
         CommonResponse<ExamRecordPaperVo> commonResponse = examRecordService.showRecordPaper(id);
         return commonResponse;
     }
 
-
+    /**
+     * 提交试卷
+     */
+    @SatPermission(apiDesc = "提交试卷", satellite = false)
+    @PostMapping("/submitPaper")
+    public CommonResponse<?> submitPaper(@RequestParam("id") Long id) {
+        return examRecordService.submitPaper(id);
+    }
 
 }

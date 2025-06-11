@@ -392,6 +392,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             examAnswerRecord.setScore(examPaperQuestion.getScore());
             examAnswerRecord.setCorrectAnswer(examPaperQuestion.getAnswer());
             examAnswerRecord.setAnalysis(examPaperQuestion.getAnalysis());
+            examAnswerRecord.setUserScore(BigDecimal.ZERO);
             examAnswerRecordList.add(examAnswerRecord);
         });
 

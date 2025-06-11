@@ -16,4 +16,6 @@ import com.sf.core.model.bo.CommonResponse;
 public interface IBExamRecordService extends IService<BExamRecord> {
 
     CommonResponse<ExamRecordPaperVo> showRecordPaper(Long id);
+
+    CommonResponse<?> submitPaper(Long id);
 }
