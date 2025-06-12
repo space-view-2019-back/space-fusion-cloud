@@ -140,4 +140,14 @@ public class ExamTaskController {
         return commonResponse;
     }
 
+    /**
+     * 发布考试任务
+     */
+    @SatPermission(apiDesc = "发布考试任务", satellite = false)
+    @PostMapping("/publish")
+    public CommonResponse<?> publish(@RequestParam("id") Long id) {
+        CommonResponse<?> commonResponse = examTaskService.publish(id);
+        return commonResponse;
+    }
+
 }

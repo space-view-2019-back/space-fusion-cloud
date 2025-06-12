@@ -40,4 +40,6 @@ public interface IBExamTaskService extends IService<BExamTask> {
     CommonResponse<ExamDetailShowVo> detailShow(Long id);
 
     CommonResponse<ExamTaskStartVo> startExam(ExamStartDTO dto);
+
+    CommonResponse<?> publish(Long id);
 }

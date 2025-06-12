@@ -415,20 +415,24 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         // 查询用户在当前任务考试记录次数
         List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTask.getId()).eq(BExamRecord::getUserId, SpaceFusionStpUtil.getLoginId()).list();
         if(CollectionUtil.isNotEmpty(examRecordList)){
-            // 存在是否通过为空
-            boolean anyMatchWhetherPassIsNull = examRecordList.stream().anyMatch(examRecord -> examRecord.getWhetherPass() == null);
-            if(anyMatchWhetherPassIsNull){
-                CommonResponse<ExamTaskStartVo> commonResponse = CommonResponse.success();
-                commonResponse.setMsg("101");
-                return commonResponse;
-            }
-            // 查询第一次考试的记录List
-            List<BExamRecord> firstExamRecordList = examRecordList.stream().filter(examRecord -> examRecord.getType() == ExamRecordTypeEnum.FIRST_EXAM).toList();
-            if(CollectionUtil.isNotEmpty(firstExamRecordList) && examRecordType == ExamRecordTypeEnum.FIRST_EXAM){
-                throw new InvalidParamException("您已参与过第一次考试，请勿重复参与！");
+            if(examRecordType == ExamRecordTypeEnum.FIRST_EXAM){
+                // 是否存在第一次考试进行中
+                boolean hasFirstExamIng = examRecordList.stream().filter(examRecord -> examRecord.getType() == ExamRecordTypeEnum.FIRST_EXAM).anyMatch(examRecord -> examRecord.getStatus()  == ExamRecordStatusEnum.ING);
+                if(hasFirstExamIng){
+                    CommonResponse<ExamTaskStartVo> commonResponse = CommonResponse.success();
+                    commonResponse.setMsg("101");
+                    return commonResponse;
+                }
+                // 查询第一次考试的记录List
+                List<BExamRecord> firstExamRecordList = examRecordList.stream().filter(examRecord -> examRecord.getType() == ExamRecordTypeEnum.FIRST_EXAM).toList();
+                if(CollectionUtil.isNotEmpty(firstExamRecordList)){
+                    throw new InvalidParamException("您已参与过第一次考试，请勿重复参与！");
+                }
             }
             // 判断是否允许补考
             if (examRecordType == ExamRecordTypeEnum.REPEAT_EXAM) {
+                // 查询第一次考试的记录List
+                List<BExamRecord> firstExamRecordList = examRecordList.stream().filter(examRecord -> examRecord.getType() == ExamRecordTypeEnum.FIRST_EXAM).toList();
                 // 1. 判断是否需要补考
                 if (!examTask.getNeedRepeatExam()) {
                     throw new InvalidParamException("该考试任务不允许补考！");
@@ -542,6 +546,24 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         ExamTaskStartVo examTaskStartVo = new ExamTaskStartVo();
         examTaskStartVo.setId(examRecord.getId());
         return CommonResponse.success(examTaskStartVo);
+    }
+
+    @Override
+    public CommonResponse<?> publish(Long id) {
+        BExamTask examTask = this.lambdaQuery().eq(BExamTask::getId, id).one();
+        if(Objects.isNull(examTask)){
+            return CommonResponse.error("考试任务不存在");
+        }
+        if(ExamTaskStatusEnum.PUBLISHED.equals(examTask.getStatus())){
+            return CommonResponse.error("考试任务已发布，请勿重复发布！");
+        }
+        boolean update = this.lambdaUpdate().eq(BExamTask::getId, id)
+                .eq(BExamTask::getStatus, ExamTaskStatusEnum.UNPUBLISHED)
+                .set(BExamTask::getStatus, ExamTaskStatusEnum.PUBLISHED).update();
+        if(!update){
+            throw new InvalidParamException("考试任务发布失败！");
+        }
+        return CommonResponse.success();
     }
 
     private void saveJoinUser(BExamTask examTask, List<Long> joinUserIdList) {
