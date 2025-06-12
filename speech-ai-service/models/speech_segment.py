@@ -322,7 +322,7 @@ class SpeechSegment:
         )
 
     @staticmethod
-    def merge_adjacent_segments(segments: List['SpeechSegment'], time_threshold_ms: int = 60000) -> List[
+    def _merge_adjacent_segments(segments: List['SpeechSegment'], time_threshold_ms: int = 60000) -> List[
         'SpeechSegment']:
         """
         合并相邻且属于同一说话人的语音段
@@ -396,6 +396,24 @@ class SpeechSegment:
         return merged_segments
 
     @staticmethod
+    def _finalize_segment_punctuation(segments: List['SpeechSegment']) -> List['SpeechSegment']:
+        """
+        处理语音段列表，将以逗号结尾的句子末尾替换为句号。
+
+        参数:
+            segments (List[SpeechSegment]): 需要处理的语音段列表。
+
+        返回:
+            List[SpeechSegment]: 处理了结尾标点后的语音段列表。
+        """
+        for segment in segments:
+            # 检查punc_text是否存在，并去除首尾空格后判断是否以'，'结尾
+            if segment.punc_text and segment.punc_text.strip().endswith('，'):
+                # 移除字符串末尾的空格，再移除末尾的逗号，最后加上句号
+                segment.punc_text = segment.punc_text.strip()[:-1] + '。'
+        return segments
+
+    @staticmethod
     def save_human_readable_transcript(output_dir_path: Path, audio_name: str,
                                        speech_segments: List['SpeechSegment']) -> None:
         """
@@ -416,7 +434,10 @@ class SpeechSegment:
             return
 
         # 合并相邻的语音段
-        speech_segments = SpeechSegment.merge_adjacent_segments(speech_segments, 600)
+        speech_segments = SpeechSegment._merge_adjacent_segments(speech_segments, 600)
+
+        # 修正结尾标点
+        speech_segments = SpeechSegment._finalize_segment_punctuation(speech_segments)
 
         # 确保输出目录存在
         output_dir_path.mkdir(parents=True, exist_ok=True)
@@ -452,7 +473,10 @@ class SpeechSegment:
             return
 
         # 合并相邻的语音段
-        speech_segments = SpeechSegment.merge_adjacent_segments(speech_segments)
+        speech_segments = SpeechSegment._merge_adjacent_segments(speech_segments)
+
+        # 修正结尾标点
+        speech_segments = SpeechSegment._finalize_segment_punctuation(speech_segments)
 
         # 确保输出目录存在
         output_dir_path.mkdir(parents=True, exist_ok=True)
