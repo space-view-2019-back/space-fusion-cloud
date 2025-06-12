@@ -415,6 +415,14 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         // 查询用户在当前任务考试记录次数
         List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTask.getId()).eq(BExamRecord::getUserId, SpaceFusionStpUtil.getLoginId()).list();
         if(CollectionUtil.isNotEmpty(examRecordList)){
+            // 是否存在考试进行中
+            boolean hasExamIng = examRecordList.stream().anyMatch(examRecord -> examRecord.getStatus()  == ExamRecordStatusEnum.ING);
+            if(hasExamIng){
+                CommonResponse<ExamTaskStartVo> commonResponse = CommonResponse.success();
+                commonResponse.setMsg("101");
+                return commonResponse;
+            }
+
             if(examRecordType == ExamRecordTypeEnum.FIRST_EXAM){
                 // 是否存在第一次考试进行中
                 boolean hasFirstExamIng = examRecordList.stream().filter(examRecord -> examRecord.getType() == ExamRecordTypeEnum.FIRST_EXAM).anyMatch(examRecord -> examRecord.getStatus()  == ExamRecordStatusEnum.ING);
@@ -502,6 +510,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         examRecord.setMaxSubmitTime(maxSubmitTime);
         examRecord.setTotalScore(examPaper.getTotalScore());
         examRecord.setPassScore(examPaper.getPassScore());
+        examRecord.setType(examRecordType);
 
         // 组装用户答题记录数据
         List<BExamAnswerRecord> examAnswerRecordList = new ArrayList<>();
@@ -527,12 +536,10 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 throw new InvalidParamException("考试开始失败！");
             }
         } catch (DuplicateKeyException e){
-            if(ExamRecordTypeEnum.FIRST_EXAM.equals(examRecordType)){
-                throw new InvalidParamException("存在第一次考试，如未考完请去查看并考试，如已考完请去补考！");
-            }
-            if(ExamRecordTypeEnum.REPEAT_EXAM.equals(examRecordType)){
-                throw new InvalidParamException("存在补考正在进行中的考试，请去查看并继续考试！");
-            }
+            log.error("存在正在进行中的考试，请去查看并继续考试！");
+            CommonResponse<ExamTaskStartVo> commonResponseDup = CommonResponse.success();
+            commonResponseDup.setMsg("101");
+            return commonResponseDup;
         } catch (Exception e) {
             throw new InvalidParamException("考试开始失败！");
         }
