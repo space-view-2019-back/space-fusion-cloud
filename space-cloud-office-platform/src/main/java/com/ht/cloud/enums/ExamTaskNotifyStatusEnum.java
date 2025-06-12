@@ -27,6 +27,11 @@ public enum ExamTaskNotifyStatusEnum {
      */
     NOTIFY_FAILED(2, "通知失败"),
 
+    /**
+     * 3 - 处理中
+     */
+    PROCESSING(3, "处理中"),
+
     ;
 
     @EnumValue

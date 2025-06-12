@@ -338,6 +338,11 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 // 获取最后一条考试记录
                 BExamRecord examRecord = examRecordsIn.stream().filter(bExamRecord -> Objects.nonNull(bExamRecord.getSubmitTime())).max(Comparator.comparing(BExamRecord::getSubmitTime)).orElse(null);
                 examTaskShowPageVo.setLastExamScore(examRecord != null ? examRecord.getScore() : null);
+                // 获取最高分
+                BExamRecord maxExamRecord = examRecordsIn.stream().max(Comparator.comparing(BExamRecord::getScore)).orElse(null);
+                examTaskShowPageVo.setMaxScore(maxExamRecord != null ? maxExamRecord.getScore() : null);
+                // 获取考试次数
+                examTaskShowPageVo.setExamCount(Long.valueOf(examRecordsIn.size()));
             }
         });
         return CommonResponse.success(examTaskShowPageVoPage);

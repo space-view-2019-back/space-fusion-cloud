@@ -59,6 +59,9 @@ public class ExamRecordController {
     @PostMapping("/getIngExamRecordId")
     public CommonResponse<Long> getIngExamRecordId(@RequestParam("examTaskId") Long examTaskId) {
         BExamRecord examRecord = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTaskId).eq(BExamRecord::getUserId, SpaceFusionStpUtil.getLoginId()).eq(BExamRecord::getStatus, ExamRecordStatusEnum.ING).one();
+        if (examRecord == null) {
+            return CommonResponse.error("没有正在进行中的考试！！！");
+        }
         return CommonResponse.success(examRecord.getId());
     }
 

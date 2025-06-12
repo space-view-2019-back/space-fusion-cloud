@@ -104,8 +104,9 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         // 计算错题数量
         Long wrongCount = totalQuestion - correctCount;
 
+        LocalDateTime now = LocalDateTime.now();
         // 计算耗时分钟
-        Integer durationInt = examRecord.getSubmitTime().getMinute() - examRecord.getStartTime().getMinute();
+        Integer durationInt = now.getMinute() - examRecord.getStartTime().getMinute();
         Long duration = durationInt.longValue();
 
         // 是否通过考试
@@ -115,7 +116,7 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         // 更新考试记录
         boolean update = this.lambdaUpdate().eq(BExamRecord::getId, id).eq(BExamRecord::getStatus, ExamRecordStatusEnum.ING)
                 .set(BExamRecord::getStatus, ExamRecordStatusEnum.SUBMIT)
-                .set(BExamRecord::getSubmitTime, LocalDateTime.now())
+                .set(BExamRecord::getSubmitTime, now)
                 .set(BExamRecord::getDuration, duration)
                 .set(BExamRecord::getScore, userTotalScore)
                 .set(BExamRecord::getCorrectCount, correctCount)
