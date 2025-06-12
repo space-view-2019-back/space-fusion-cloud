@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.RExamTaskJoinUserMapper">
-
+    <select id="listAllExamUserPage" resultType="com.ht.cloud.model.vo.exam.ExamUserPageVo">
+        SELECT
+        t1.*
+        FROM
+        r_exam_task_join_user t1
+        <where>
+            t1.exam_task_id = #{examTaskId}
+            <if test="userIdList != null and !userIdList.isEmpty()">
+                AND t1.user_id IN
+                <foreach collection="userIdList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+        </where>
+    </select>
 </mapper>

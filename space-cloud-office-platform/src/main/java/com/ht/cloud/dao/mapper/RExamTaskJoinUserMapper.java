@@ -1,7 +1,10 @@
 package com.ht.cloud.dao.mapper;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.exam.QueryExamUserDTO;
 import com.ht.cloud.model.entity.RExamTaskJoinUser;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.model.vo.exam.ExamUserPageVo;
 
 /**
  * <p>
@@ -12,5 +15,5 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  * @since 2025-06-06
  */
 public interface RExamTaskJoinUserMapper extends BaseMapper<RExamTaskJoinUser> {
-
+    Page<ExamUserPageVo> listAllExamUserPage(QueryExamUserDTO dto);
 }

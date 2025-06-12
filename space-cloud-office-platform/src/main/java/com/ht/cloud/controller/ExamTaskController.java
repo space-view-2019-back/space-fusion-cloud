@@ -8,6 +8,7 @@ import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskShowDTO;
+import com.ht.cloud.model.dto.exam.QueryExamUserDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
@@ -21,6 +22,7 @@ import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskStartVo;
+import com.ht.cloud.model.vo.exam.ExamUserPageVo;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.IBExamTaskService;
@@ -147,6 +149,16 @@ public class ExamTaskController {
     @PostMapping("/publish")
     public CommonResponse<?> publish(@RequestParam("id") Long id) {
         CommonResponse<?> commonResponse = examTaskService.publish(id);
+        return commonResponse;
+    }
+
+    /**
+     * 查看全部考试人员
+     */
+    @SatPermission(apiDesc = "查看全部考试人员", satellite = false)
+    @PostMapping("/listAllExamUser")
+    public CommonResponse<Page<ExamUserPageVo>> listAllExamUser(@Valid @RequestBody QueryExamUserDTO dto) {
+        CommonResponse<Page<ExamUserPageVo>> commonResponse = examTaskService.listAllExamUserPage(dto);
         return commonResponse;
     }
 

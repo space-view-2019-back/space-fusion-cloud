@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamRecordStatusEnum;
 import com.ht.cloud.enums.ExamRecordTypeEnum;
@@ -12,6 +13,7 @@ import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.exam.ExamStartDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskShowDTO;
+import com.ht.cloud.model.dto.exam.QueryExamUserDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
@@ -32,6 +34,7 @@ import com.ht.cloud.model.vo.exam.ExamDetailShowVo;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskStartVo;
+import com.ht.cloud.model.vo.exam.ExamUserPageVo;
 import com.ht.cloud.service.IBExamAnswerRecordService;
 import com.ht.cloud.service.IBExamPaperQuestionService;
 import com.ht.cloud.service.IBExamPaperService;
@@ -61,6 +64,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -571,6 +575,62 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             throw new InvalidParamException("考试任务发布失败！");
         }
         return CommonResponse.success();
+    }
+
+    @Override
+    public CommonResponse<Page<ExamUserPageVo>> listAllExamUserPage(QueryExamUserDTO dto) {
+        // 1. 获取考试任务
+        BExamTask examTask = this.lambdaQuery().eq(BExamTask::getId, dto.getExamTaskId()).one();
+        if(Objects.isNull(examTask)){
+            return CommonResponse.error("考试任务不存在！");
+        }
+        if(ExamTaskStatusEnum.UNPUBLISHED.equals(examTask.getStatus())){
+            return CommonResponse.error("考试任务未发布！");
+        }
+        // 从基础服务获取用户信息映射
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        if(StrUtil.isNotBlank(dto.getKeywords())) {
+            // 根据keywords从userBasicInfoVoMap模糊查询用户名称
+            List<UserBasicInfoVo> userBasicInfoVoList = userBasicInfoVoMap.values().stream().filter(userBasicInfoVo -> userBasicInfoVo.getNickname().contains(dto.getKeywords())).collect(Collectors.toList());
+            if (CollectionUtil.isEmpty(userBasicInfoVoList)) {
+                return CommonResponse.success(new Page<>());
+            }
+            List<Long> userIdList = userBasicInfoVoList.stream().map(UserBasicInfoVo::getId).collect(Collectors.toList());
+            dto.setUserIdList(userIdList);
+        }
+        Page<ExamUserPageVo> examUserPage= examTaskJoinUserService.listAllExamUserPage(dto);
+        List<ExamUserPageVo> records = examUserPage.getRecords();
+        if(CollectionUtil.isEmpty(records)){
+            return CommonResponse.success(examUserPage);
+        }
+        List<Long> userIdList = records.stream().map(ExamUserPageVo::getUserId).toList();
+        // 根据userIdList和taskId查询用户考试记录
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTask.getId()).in(BExamRecord::getUserId, userIdList).list();
+        // 根据用户id分组并且是用户已经提交考试，并且得分最高的一条，如果没有则为null
+        Map<Long, BExamRecord> examRecordMap = new HashMap<>();
+        // 先按用户ID分组，取每组中得分最高的记录（可能为Optional.empty()）
+        Map<Long, Optional<BExamRecord>> grouped = examRecordList.stream()
+                .collect(Collectors.groupingBy(
+                        BExamRecord::getUserId,
+                        Collectors.maxBy(Comparator.comparing(BExamRecord::getScore))
+                ));
+        // 将Optional<BExamRecord>转换为实际的BExamRecord或null
+        grouped.forEach((userId, optionalRecord) ->
+                examRecordMap.put(userId, optionalRecord.orElse(null)));
+        records.forEach(examUserPageVo -> {
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(examUserPageVo.getUserId());
+            examUserPageVo.setNickname(Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null);
+            examUserPageVo.setDeptId(Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getRootDeptId() : null);
+            examUserPageVo.setTaskTitle(examTask.getTitle());
+            BExamRecord bExamRecord = examRecordMap.get(examUserPageVo.getUserId());
+            if(Objects.nonNull(bExamRecord)){
+                examUserPageVo.setScore(bExamRecord.getScore());
+                examUserPageVo.setPassScore(bExamRecord.getPassScore());
+                examUserPageVo.setDuration(bExamRecord.getDuration());
+                examUserPageVo.setWhetherPass(bExamRecord.getWhetherPass());
+            }
+        });
+        return CommonResponse.success(examUserPage);
     }
 
     private void saveJoinUser(BExamTask examTask, List<Long> joinUserIdList) {
