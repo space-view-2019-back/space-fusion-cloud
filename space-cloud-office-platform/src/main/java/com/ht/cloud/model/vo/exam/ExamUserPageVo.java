@@ -1,5 +1,6 @@
 package com.ht.cloud.model.vo.exam;
 
+import com.ht.cloud.model.entity.RExamTaskJoinUser;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -9,13 +10,8 @@ import java.util.List;
  * 查看考试人员列表vo
  */
 @Data
-public class ExamUserPageVo {
+public class ExamUserPageVo extends RExamTaskJoinUser {
 
-
-    /**
-     * 用户id
-     */
-    private Long userId;
 
     /**
      * 用户名称
