@@ -58,6 +58,7 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         // 复制examPaper给ExamRecordPaperVo
         ExamRecordPaperVo examRecordPaperVo = new ExamRecordPaperVo();
         BeanUtil.copyProperties(examPaper, examRecordPaperVo);
+        examRecordPaperVo.setExamRecordId(examRecord.getId());
         // 查询答题
         List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.lambdaQuery().eq(BExamAnswerRecord::getRecordId, id).list();
         List<ExamRecordUserAnswerVo> questionList = new ArrayList<>();
