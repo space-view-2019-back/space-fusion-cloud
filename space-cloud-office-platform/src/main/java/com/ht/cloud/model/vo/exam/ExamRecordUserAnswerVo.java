@@ -74,5 +74,8 @@ public class ExamRecordUserAnswerVo {
      */
     private String options;
 
-
+    /**
+     * 填空空格数量(统计)
+     */
+    private Integer fillBlankGridNum;
 }

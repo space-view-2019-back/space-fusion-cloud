@@ -5,6 +5,10 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.ExamTaskNotifyChannelEnum;
+import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
+import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -30,13 +34,13 @@ public class BExamTaskNotify implements Serializable {
 
     private Long examTaskId;
 
-    private Integer notifyType;
+    private ExamTaskNotifyTypeEnum notifyType;
 
     private LocalDateTime notifyTime;
 
-    private Integer status;
+    private ExamTaskNotifyStatusEnum status;
 
-    private Integer notifyChannel;
+    private ExamTaskNotifyChannelEnum notifyChannel;
 
     private LocalDateTime createTime;
 

@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.enums.ExamRecordStatusEnum;
 import com.ht.cloud.model.entity.BExamAnswerRecord;
 import com.ht.cloud.model.entity.BExamPaper;
@@ -15,6 +16,7 @@ import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -62,6 +64,12 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         for (BExamAnswerRecord examAnswerRecord : examAnswerRecordList) {
             ExamRecordUserAnswerVo examRecordUserAnswerVo = new ExamRecordUserAnswerVo();
             BeanUtil.copyProperties(examAnswerRecord, examRecordUserAnswerVo);
+            // 如果当前是填空题，统计当前空格数量
+            if(examAnswerRecord.getType() == ExamQuestionTypeEnum.FILL_BLANK){
+                String correctAnswer = examAnswerRecord.getCorrectAnswer();
+                List<String> correctAnswerList = JacksonUtil.jsonToList(correctAnswer, String.class);
+                examRecordUserAnswerVo.setFillBlankGridNum(correctAnswerList.size());
+            }
             questionList.add(examRecordUserAnswerVo);
         }
         examRecordPaperVo.setQuestionList(questionList);
