@@ -2,6 +2,8 @@ package com.ht.cloud.service;
 
 import com.ht.cloud.model.entity.BExamRecord;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.vo.exam.ExamRecordPaperVo;
+import com.sf.core.model.bo.CommonResponse;
 
 /**
  * <p>
@@ -13,4 +15,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBExamRecordService extends IService<BExamRecord> {
 
+    CommonResponse<ExamRecordPaperVo> showRecordPaper(Long id);
+
+    CommonResponse<?> submitPaper(Long id);
 }

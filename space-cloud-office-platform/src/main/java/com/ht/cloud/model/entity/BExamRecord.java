@@ -6,6 +6,9 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.ExamRecordStatusEnum;
+import com.ht.cloud.enums.ExamRecordTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -29,13 +32,12 @@ public class BExamRecord implements Serializable {
     /**
      * 主键id
      */
-    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
      * 关联考试ID
      */
-    private Long examId;
+    private Long examTaskId;
 
     /**
      * 关联试卷ID
@@ -78,12 +80,37 @@ public class BExamRecord implements Serializable {
     private Integer wrongCount;
 
     /**
-     * 0-进行中 1-已提交 2-批改完成
+     * 考试状态 0-进行中 1-已提交 2-自动提交 3-批改完成
      */
-    private Short status;
+    private ExamRecordStatusEnum status;
 
     /**
      * 总题数
      */
-    private Integer totalCount;
+    private Long totalQuestion;
+
+    /**
+     * 最迟提交时间
+     */
+    private LocalDateTime maxSubmitTime;
+
+    /**
+     * 考试记录类型 1-正常 2-补考
+     */
+    private ExamRecordTypeEnum type;
+
+    /**
+     * 是否合格
+     */
+    private Boolean whetherPass;
+
+    /**
+     * 总分冗余
+     */
+    private BigDecimal totalScore;
+
+    /**
+     * 及格分数冗余
+     */
+    private BigDecimal passScore;
 }

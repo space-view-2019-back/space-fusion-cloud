@@ -477,8 +477,8 @@ class RealtimeStreamingProcessor:
             with self.segment_lock:
                 self._update_current_speech_segment_audio()
         else:
-            # 没有活跃语音段，清理无效数据
-            self.audio_cache.trim_audio_before(self.vad_processed_time_ms)
+            # 没有活跃语音段，清理无效数据，考虑到VAD识别有延迟，保留10s的冗余数据
+            self.audio_cache.trim_audio_before(self.vad_processed_time_ms - 10000)
 
     def _handle_speech_start(self, start_ms):
         """处理语音开始事件"""

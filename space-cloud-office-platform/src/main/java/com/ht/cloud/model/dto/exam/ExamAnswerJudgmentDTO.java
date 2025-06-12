@@ -8,5 +8,5 @@ import java.util.List;
 @Data
 @NoArgsConstructor
 public class ExamAnswerJudgmentDTO {
-    private Boolean answer;
+    private String answer;
 }

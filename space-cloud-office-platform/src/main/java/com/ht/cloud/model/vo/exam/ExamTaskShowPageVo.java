@@ -1,0 +1,31 @@
+package com.ht.cloud.model.vo.exam;
+
+import com.ht.cloud.model.entity.BExamTask;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+
+/**
+ * 我的题库，题库分页列表
+ */
+@Data
+public class ExamTaskShowPageVo extends BExamTask {
+
+    /**
+     * 满分分数
+     */
+    private BigDecimal totalScore;
+
+
+    /**
+     * 是否已考试
+     */
+    private Boolean hadExam;
+
+    /**
+     * 最后一次考试分数
+     */
+    private BigDecimal lastExamScore;
+}

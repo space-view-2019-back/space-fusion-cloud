@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -58,7 +60,7 @@ public class BExamAnswerRecord implements Serializable {
     private Boolean isCorrect;
 
     /**
-     * 得分
+     * 题目分值
      */
     private BigDecimal score;
 
@@ -85,10 +87,15 @@ public class BExamAnswerRecord implements Serializable {
     /**
      * 冗余存储题目类型
      */
-    private Short type;
+    private ExamQuestionTypeEnum type;
 
     /**
      * 冗余存储题目选项
      */
-    private String userOptions;
+    private String options;
+
+    /**
+     * 用户得分
+     */
+    private BigDecimal userScore;
 }

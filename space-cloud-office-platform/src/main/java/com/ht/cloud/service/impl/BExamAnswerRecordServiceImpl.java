@@ -1,10 +1,19 @@
 package com.ht.cloud.service.impl;
 
+import com.ht.cloud.enums.ExamQuestionTypeEnum;
+import com.ht.cloud.model.dto.exam.ExamUserAnswerDTO;
 import com.ht.cloud.model.entity.BExamAnswerRecord;
 import com.ht.cloud.dao.mapper.BExamAnswerRecordMapper;
 import com.ht.cloud.service.IBExamAnswerRecordService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.utils.ExamAnswerUtil;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
 
 /**
  * <p>
@@ -17,4 +26,27 @@ import org.springframework.stereotype.Service;
 @Service
 public class BExamAnswerRecordServiceImpl extends ServiceImpl<BExamAnswerRecordMapper, BExamAnswerRecord> implements IBExamAnswerRecordService {
 
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> answer(ExamUserAnswerDTO userAnswerDTO) {
+        // 获取用户答题记录
+        BExamAnswerRecord examAnswerRecord = this.lambdaQuery().eq(BExamAnswerRecord::getRecordId, userAnswerDTO.getId()).one();
+        if(examAnswerRecord == null){
+            return CommonResponse.errorMsg("用户答题记录不存在！");
+        }
+        ExamQuestionTypeEnum type = userAnswerDTO.getType();
+        String userAnswer = ExamAnswerUtil.makeAnswer(type, userAnswerDTO.getAnswerDTO());
+        String correctAnswer = examAnswerRecord.getCorrectAnswer();
+        boolean isCorrect = ExamAnswerUtil.checkAnswer(type, correctAnswer, userAnswer);
+        boolean update = this.lambdaUpdate().eq(BExamAnswerRecord::getId, examAnswerRecord.getId())
+                .set(BExamAnswerRecord::getUserAnswer, userAnswer)
+                .set(BExamAnswerRecord::getIsCorrect, isCorrect)
+                .set(BExamAnswerRecord::getUserScore, isCorrect ? examAnswerRecord.getScore() : BigDecimal.ZERO)
+                .update();
+        if(!update){
+            throw new InvalidParamException("用户答题失败！");
+        }
+        return CommonResponse.success();
+    }
 }
