@@ -65,7 +65,9 @@ public class ServiceUtil {
     private final List<VueSelectVO> deptGroupList = new ArrayList<>();
     private final Map<Long, List<Long>> userKeyMap = new HashMap<>();
     private final Map<Long, List<Long>> deptKeyMap = new HashMap<>();
+
     private final Map<Long, List<Long>> rootDeptKeyMap = new HashMap<>();
+
     private final List<VueSelectVO> userGroupList = new ArrayList<>();
     private final Map<Long, String> deptNameMap = new HashMap<>();
     private final Map<Long, String> userDingIdMap = new HashMap<>();

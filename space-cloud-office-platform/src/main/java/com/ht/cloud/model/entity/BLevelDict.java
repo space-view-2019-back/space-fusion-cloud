@@ -77,13 +77,20 @@ public class BLevelDict implements Serializable {
      */
     private String path;
 
+    /**
+     * 描述
+     */
+    private String description;
+
+
     private boolean delete;
 
-    public BLevelDict(Long id, Long parenId, String name,LevelDictTypeEnum dictType,Long loginId) {
+    public BLevelDict(Long id, Long parenId, String name,LevelDictTypeEnum dictType,Long loginId,String description) {
         this.id = id;
         this.parentId = parenId;
         this.name = name;
         this.dictType = dictType;
+        this.description = description;
         if (ObjectUtil.isNull(id)) {
             createBy = loginId;
             createAt = LocalDateTime.now();

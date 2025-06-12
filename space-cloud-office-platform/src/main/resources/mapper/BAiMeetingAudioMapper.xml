@@ -7,10 +7,10 @@
             id,
             subject,
             file_path,
+            file_name,
             create_at,
             create_by,
             handle_end_at,
-            handle_file_path,
             ai_extract_at,
             extract_result
         from

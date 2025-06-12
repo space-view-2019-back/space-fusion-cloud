@@ -12,10 +12,9 @@ public class FileUploadConfig {
     @Bean
     public MultipartConfigElement multipartConfigElement() {
         MultipartConfigFactory factory = new MultipartConfigFactory();
-        // 单个数据大小
-        factory.setMaxFileSize(DataSize.ofMegabytes(200)); // KB,MB
-        // 总上传数据大小
-        factory.setMaxRequestSize(DataSize.ofGigabytes(200));
+        // 设置为无限制
+        factory.setMaxFileSize(DataSize.ofBytes(-1));
+        factory.setMaxRequestSize(DataSize.ofBytes(-1));
         return factory.createMultipartConfig();
     }
 

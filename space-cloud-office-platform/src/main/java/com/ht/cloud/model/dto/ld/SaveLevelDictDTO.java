@@ -37,6 +37,11 @@ public class SaveLevelDictDTO {
     private String name;
 
     /**
+     *  描述
+     */
+    private String description;
+
+    /**
      * 字典类型
      */
     @NotNull(message = "字典类型不能为空！")
@@ -44,7 +49,7 @@ public class SaveLevelDictDTO {
 
     public BLevelDict transEty(Long loginId) {
         parentId = ObjectUtil.isNull(parentId) ? MenuUtil.DEF_PARENT_ID : parentId;
-        return new BLevelDict(id, parentId, name,dictType,loginId);
+        return new BLevelDict(id, parentId, name,dictType,loginId,description);
     }
 
 }

@@ -277,7 +277,7 @@ public class UserController {
         Long loginId = SpaceFusionStpUtil.getLoginId();
         //普通资源+公共资源
         addCacheRes(resourceVoList,loginId,systemDTO.getSystemId().toString());
-        // addCacheRes(resourceVoList,loginId,ServiceUtil.instance.getPubSystemId().toString());
+         addCacheRes(resourceVoList,loginId,ServiceUtil.instance.getPubSystemId().toString());
         return CommonResponse.success(resourceVoList);
     }
 

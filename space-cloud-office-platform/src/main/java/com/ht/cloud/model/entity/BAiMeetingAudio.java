@@ -45,8 +45,6 @@ public class BAiMeetingAudio implements Serializable {
      */
     private String fileName;
 
-
-
     /**
      * 文件路径
      */
@@ -129,10 +127,10 @@ public class BAiMeetingAudio implements Serializable {
     private UserBasicInfoVo creatInfo;
 
     /**
-     * 录音文件大小
+     * 删除标记
      */
     @TableField(exist = false)
-    private Long fileLength;
+    private boolean delFlag;
 
     public BAiMeetingAudio(String fileName, String filePath,Long createBy) {
         this.fileName = fileName;

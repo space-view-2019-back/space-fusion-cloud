@@ -107,7 +107,8 @@ public class AiMeetingController {
     @SatPermission(apiDesc = "公文查询-分页", satellite = false)
     @PostMapping("/listPage")
     public CommonResponse<Page<BAiMeetingAudio>> listPage(@RequestBody @Valid QueryAiMeetingDTO queryDto) {
-        if(SpaceFusionStpUtil.isCommonUser()){
+        boolean isCommonUser = SpaceFusionStpUtil.isCommonUser();
+        if(isCommonUser){
             queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
         }else {
             queryDto.setUserId(null);
@@ -116,59 +117,13 @@ public class AiMeetingController {
         Page<BAiMeetingAudio> dataPage = aiMeetingAudioService.listPage(queryDto);
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         dataPage.getRecords().forEach(data -> {
-            data.setFilePath(hostPath + data.getFileName());
             data.setExtractResultObj(JacksonUtil.parseObject(data.getExtractResult(), MeetingContentExtractDTO.class));
             data.setCreatInfo(userBasicInfoVoMap.get(data.getCreateBy()));
-            data.setFileLength(new File(data.getFilePath()).length());
-            data.setFilePath(null);
+            data.setDelFlag(ObjectUtil.isNull(queryDto.getUserId()) || queryDto.getUserId().equals(data.getCreateBy()));
+            data.setFilePath(hostPath + data.getFileName());
+            data.setCreateBy(null);
         });
         return CommonResponse.success(dataPage);
-    }
-
-
-    /**
-     *  获取视频流信息
-     * @param dataId 数据ID
-     * @param rangeHeader　范围信息
-     * @return
-     * @throws IOException
-     */
-    @GetMapping("/audio/{dataId}")
-    public ResponseEntity getAudioSteam(
-            @PathVariable Long dataId,
-            @RequestHeader(value = "Range", required = false) String rangeHeader) throws IOException {
-
-        BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(dataId);
-        if(ObjectUtil.isNull(aiMeetingAudio)){
-            throw  new InvalidParamException("error ID");
-        }
-
-        File audioFile = new File(aiMeetingAudio.getFilePath());
-        long fileLength = audioFile.length();
-        long start = 0;
-        long end = fileLength - 1;
-
-        if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
-            String[] ranges = rangeHeader.substring(6).split("-");
-            start = Long.parseLong(ranges[0]);
-            if (ranges.length > 1 && !ranges[1].isEmpty()) {
-                end = Long.parseLong(ranges[1]);
-            }
-        }
-
-        long contentLength = end - start + 1;
-        InputStream inputStream = new FileInputStream(audioFile);
-        inputStream.skip(start);
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaTypeFactory.getMediaType(audioFile.getName()).orElse(MediaType.APPLICATION_OCTET_STREAM));
-        headers.set("Accept-Ranges", "bytes");
-        headers.set("Content-Range", "bytes " + start + "-" + end + "/" + fileLength);
-        headers.setContentLength(contentLength);
-        return ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
-                .headers(headers)
-                .contentLength(contentLength)
-                .body(new InputStreamResource(inputStream));
     }
 
 
@@ -251,7 +206,10 @@ public class AiMeetingController {
     @SatPermission(apiDesc = "语音记录删除", satellite = false)
     @GetMapping("/delete")
     public CommonResponse<MeetingContentExtractDTO> delete(@RequestParam Long dataId) {
-        aiMeetingAudioService.removeById(dataId);
+        aiMeetingAudioService.lambdaUpdate()
+                .eq(BAiMeetingAudio::getId, dataId)
+                .eq(SpaceFusionStpUtil.isCommonUser(), BAiMeetingAudio::getCreateBy, SpaceFusionStpUtil.getLoginId())
+                .remove();
         return CommonResponse.success();
     }
 

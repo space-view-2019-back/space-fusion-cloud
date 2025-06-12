@@ -1,0 +1,265 @@
+package com.ht.cloud.controller;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.model.dto.kpi.*;
+import com.ht.cloud.model.entity.BKpiIndicator;
+import com.ht.cloud.model.entity.BKpiIndicatorTemplate;
+import com.ht.cloud.service.IBKpiIndicatorService;
+import com.ht.cloud.service.IBKpiIndicatorTemplateService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.DeleteFlagEnum;
+import com.sf.core.utils.EntityValidateUtil;
+import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * KPI绩效考核
+ */
+@Slf4j
+@RestController
+@RequestMapping("/kpiInd")
+@SatPermission(apiDesc = "KPI绩效考核", satellite = false)
+public class KpiIndicatorController {
+
+    @Autowired
+    private IBKpiIndicatorService kpiIndicatorService;
+
+    @Autowired
+    private IBKpiIndicatorTemplateService kpiIndicatorTemplateService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    /**
+     * 文件远程上传
+     *
+     * @param systemId
+     * @param file
+     * @return
+     */
+    @PostMapping("/addRemoteFile")
+    @SatPermission(apiDesc = "远程文件上传", satellite = false)
+    public CommonResponse<String> addFile(
+            @RequestParam Long systemId,
+            @RequestParam MultipartFile file) {
+        //这里后面要根据系统部署在不同位置，要进行不同的存储
+
+        return CommonResponse.success();
+    }
+
+
+    /**
+     * KPI考核指标添加
+     *
+     * @param kpiIndicatorDTO KPI指标数据
+     * @return 添加结果
+     */
+    @SatPermission(apiDesc = "KPI考核指标添加", satellite = false)
+    @PostMapping("/save")
+    public CommonResponse<Long> save(@RequestBody @Valid KpiIndicatorDTO kpiIndicatorDTO) {
+        log.info("添加KPI考核指标: {}", kpiIndicatorDTO);
+        kpiIndicatorService.saveKpiIndicator(kpiIndicatorDTO);
+        return CommonResponse.success();
+    }
+
+    /**
+     * KPI考核指标删除
+     *
+     * @param id KPI指标ID
+     * @return 删除结果
+     */
+    @SatPermission(apiDesc = "KPI考核指标删除", satellite = false)
+    @GetMapping("/remove")
+    public CommonResponse<Boolean> remove(@RequestParam Long id) {
+        log.info("删除KPI考核指标, ID: {}", id);
+        // 执行删除操作
+        boolean result = kpiIndicatorService.lambdaUpdate()
+                .eq(BKpiIndicator::getId, id)
+                .set(BKpiIndicator::getDelFlag, DeleteFlagEnum.REMOVE)
+                .update();
+        if (result) {
+            log.info("KPI考核指标删除成功, ID: {}", id);
+            return CommonResponse.success();
+        } else {
+            log.error("KPI考核指标删除失败, ID: {}", id);
+            return CommonResponse.error("删除失败");
+        }
+    }
+
+    /**
+     * KPI考核指标禁/启用
+     *
+     * @param statusDTO 状态变更数据
+     * @return 操作结果
+     */
+    @SatPermission(apiDesc = "KPI考核指标禁/启用", satellite = false)
+    @PostMapping("/changeStatus")
+    public CommonResponse<Boolean> changeStatus(@RequestBody @Valid KpiIndicatorStatusDTO statusDTO) {
+        log.info("变更KPI考核指标状态: {}", statusDTO);
+        boolean result = kpiIndicatorService.changeIndicatorStatus(statusDTO);
+        if (result) {
+            return CommonResponse.success(true);
+        } else {
+            return CommonResponse.error("变更失败，指标可能不存在");
+        }
+    }
+
+    /**
+     * 分页查询KPI考核指标
+     *
+     * @param queryDto 查询条件，包含分页参数和筛选条件
+     * @return 分页KPI考核指标列表
+     */
+    @SatPermission(apiDesc = "KPI考核指标分页查询", satellite = false)
+    @PostMapping("/listPage")
+    public CommonResponse<Page<BKpiIndicator>> listPage(@RequestBody @Valid QueryKpiIndicatorDTO queryDto) {
+        log.info("分页查询KPI考核指标: {}", queryDto);
+        boolean isCommonUser = SpaceFusionStpUtil.isCommonUser();
+        if(isCommonUser){
+            queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
+        }else {
+            queryDto.setUserId(null);
+        }
+        Page<BKpiIndicator> dataPage = kpiIndicatorService.listPage(queryDto);
+        Map<Long, String> deptNameMap = spaceFusionBasicFeignService.nameMapped().getInfo();
+        dataPage.getRecords().forEach(data -> {
+            data.setDeptList(
+                JacksonUtil.jsonToList(data.getDeptIds(),Long.class).stream().map(deptNameMap::get).toList()
+            );
+        });
+        return CommonResponse.success(dataPage);
+    }
+
+
+    /**
+     * KPI考核模板添加
+     *
+     * @param kpiIndicatorDTO KPI指标数据
+     * @return 添加结果
+     */
+    @SatPermission(apiDesc = "KPI考核模板添加", satellite = false)
+    @PostMapping("/saveTemplate")
+    public CommonResponse<Long> saveTemplate(@RequestBody @Valid KpiIndicatorTemplateDTO kpiIndicatorDTO) {
+        log.info("KPI考核模板添加: {}", kpiIndicatorDTO);
+        if(kpiIndicatorDTO.isIndicatorWeightMustBe100() && kpiIndicatorDTO.isPerCategoryWeightMustBe100()){
+            return CommonResponse.error("不允许【所有指标权重之和为100%】和【每个分类下指标权重之和为100%】同时勾选");
+        }
+        /*这里避免错误数据传入*/
+        if(kpiIndicatorDTO.isCategoryWeightMustBe100() || kpiIndicatorDTO.isPerCategoryWeightMustBe100()){
+            kpiIndicatorDTO.setCategoryWeight(true);
+        }
+        if(kpiIndicatorDTO.isIndicatorWeightMustBe100()){
+            kpiIndicatorDTO.setIndicatorWeight(true);
+        }
+        /*
+         * 这里进行数据校验
+         * 计分方式一共有4种：
+         * 0.Sum(指标分数) 【默认】
+         * 1.Sum(指标分数*指标权重)，选择指标权重设置【显示】
+         * 2.Sum(指标分数*指标所在分类权重)，选择指标分类权重设置【显示】
+         * 3.Sum(指标分数*指标权重*指标所在分类权重)，选择指标分类权重设置【显示】
+         */
+        switch (kpiIndicatorDTO.getScoringMethod()){
+            case INDEX_WEIGHTED_SUM -> {
+                if (!kpiIndicatorDTO.isIndicatorWeight()) {
+                    return CommonResponse.error("当前计分方式需要启用【指标权重设置】");
+                }
+            }
+            case CATEGORY_WEIGHTED_SUM -> {
+                if (!kpiIndicatorDTO.isCategoryWeight()) {
+                    return CommonResponse.error("当前计分方式需要启用【指标分类权重设置】");
+                }
+            }
+            case FULL_WEIGHTED_SUM -> {
+                if (!kpiIndicatorDTO.isIndicatorWeight() || !kpiIndicatorDTO.isCategoryWeight()) {
+                    return CommonResponse.error("当前计分方式需要启用【指标分类权重设置】");
+                }
+            }
+        }
+
+        EntityValidateUtil.valid(kpiIndicatorDTO.getWeightList());
+        kpiIndicatorDTO.getWeightList().forEach(weight -> EntityValidateUtil.valid(weight.getDetailList()));
+
+        if(kpiIndicatorDTO.isIndicatorWeightMustBe100()){
+            AtomicReference<Double> indicatorWeightAtomicReference = new AtomicReference<>(0.0);
+            kpiIndicatorDTO.getWeightList().forEach(weight -> {
+                double categoryWeightSum =  weight.getDetailList().stream().mapToDouble(KpiIndicatorTemplateWeightDTO::getWeight).sum();
+                indicatorWeightAtomicReference.set(indicatorWeightAtomicReference.get()+categoryWeightSum);
+            });
+            if(indicatorWeightAtomicReference.get() != 100.0){
+                return CommonResponse.error("【指标权重】之和应为100，当前:"+indicatorWeightAtomicReference.get());
+            }
+        }
+
+        if(kpiIndicatorDTO.isCategoryWeightMustBe100()){
+          double categoryWeightSum =  kpiIndicatorDTO.getWeightList().stream().mapToDouble(KpiIndicatorTemplateWeightDTO::getWeight).sum();
+          if(categoryWeightSum != 100.0){
+              return CommonResponse.error("【所有分类权重】之和应为100，当前:"+categoryWeightSum);
+          }
+        }
+
+        if(kpiIndicatorDTO.isPerCategoryWeightMustBe100()){
+            kpiIndicatorDTO.getWeightList().forEach(weight -> {
+                double categoryWeightSum =  weight.getDetailList().stream().mapToDouble(KpiIndicatorTemplateWeightDTO::getWeight).sum();
+                if(categoryWeightSum != 100.0){
+                    throw new InvalidParamException("【所有分类权重】之和应为100，当前:"+categoryWeightSum);
+                }
+            });
+        }
+
+        //找到需要删除的分类做物理删除
+        List<Long> removesCategoryIds =  kpiIndicatorDTO.getWeightList().stream().filter(item-> ObjectUtil.isNotNull(item.getId()) &&  DeleteFlagEnum.REMOVE.equals(item.getDelFlag()))
+                .map(KpiIndicatorTemplateWeightDTO::getId).toList();
+        //找到需要删除的指标做物理删除
+        List<Long> removesIndicatorIds =  new ArrayList<>();
+        kpiIndicatorDTO.getWeightList().forEach(weight -> {
+            List<Long> removesIds  = weight.getDetailList().stream().filter(item-> ObjectUtil.isNotNull(item.getId()) &&  DeleteFlagEnum.REMOVE.equals(item.getDelFlag()))
+                    .map(KpiIndicatorTemplateWeightDTO::getId).toList();
+            if(CollectionUtil.isNotEmpty(removesIds)){
+                removesIndicatorIds.addAll(removesIds);
+            }
+        });
+        kpiIndicatorTemplateService.saveTemplate(kpiIndicatorDTO,removesCategoryIds,removesIndicatorIds);
+        return CommonResponse.success();
+    }
+
+    /**
+     * KPI考核模板删除
+     *
+     * @param id KPI指标模板ID
+     * @return 删除结果
+     */
+    @SatPermission(apiDesc = "KPI考核模板删除", satellite = false)
+    @GetMapping("/removeTemplate")
+    public CommonResponse<Boolean> removeTemplate(@RequestParam Long id) {
+        log.info("KPI考核模板删除, ID: {}", id);
+        // 执行删除操作
+        boolean result = kpiIndicatorTemplateService.lambdaUpdate()
+                .eq(BKpiIndicatorTemplate::getId, id)
+                .set(BKpiIndicatorTemplate::getDelFlag, DeleteFlagEnum.REMOVE)
+                .update();
+        if (result) {
+            log.info("KPI考核模板删除成功, ID: {}", id);
+            return CommonResponse.success();
+        } else {
+            log.error("KPI考核模板删除失败, ID: {}", id);
+            return CommonResponse.error("删除失败");
+        }
+    }
+
+}

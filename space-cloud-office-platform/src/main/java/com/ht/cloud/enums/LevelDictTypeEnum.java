@@ -21,7 +21,16 @@ public enum LevelDictTypeEnum {
     /**
      * 1 - 考试
      */
-    EXAM(1);
+    EXAM(1),
+
+    /**
+     * 2 - 绩效分类
+     */
+    PREF_TYPE(2)
+
+    ;
+
+
 
 
     @EnumValue

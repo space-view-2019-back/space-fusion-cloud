@@ -1,4 +1,4 @@
-package com.sf.basic.model.enums;
+package com.sf.core.model.enums;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
