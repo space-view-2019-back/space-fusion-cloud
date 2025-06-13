@@ -7,13 +7,16 @@ import com.ht.cloud.enums.ExamTaskNotifyChannelEnum;
 import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
 import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
 import com.ht.cloud.model.dto.ding.DingRobotConfigDTO;
+import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.model.entity.BExamTaskNotify;
 import com.ht.cloud.model.entity.RExamTaskJoinUser;
+import com.ht.cloud.service.IBExamTaskService;
 import com.ht.cloud.service.impl.BExamTaskNotifyServiceImpl;
 import com.ht.cloud.service.IRExamTaskJoinUserService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -33,6 +36,9 @@ public class ExamTimer {
 
     @Autowired
     private IRExamTaskJoinUserService examTaskJoinUserService;
+
+    @Autowired
+    private IBExamTaskService examTaskService;
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
@@ -75,14 +81,16 @@ public class ExamTimer {
             }
             try {
                 // 获取所有需要通知的用户
-                LambdaQueryWrapper<RExamTaskJoinUser> userQuery = new LambdaQueryWrapper<RExamTaskJoinUser>()
+                /*LambdaQueryWrapper<RExamTaskJoinUser> userQuery = new LambdaQueryWrapper<RExamTaskJoinUser>()
                         .eq(RExamTaskJoinUser::getExamTaskId, notify.getExamTaskId());
-                List<RExamTaskJoinUser> joinUsers = examTaskJoinUserService.list(userQuery);
-                if (CollectionUtil.isEmpty(joinUsers)) {
+                List<RExamTaskJoinUser> joinUsers = examTaskJoinUserService.list(userQuery);*/
+                BExamTask examTask = examTaskService.lambdaQuery().eq(BExamTask::getId, notify.getExamTaskId()).one();
+                String joinUserIds = examTask.getJoinUserIds();
+                List<Long> userIdList = JacksonUtil.jsonToList(joinUserIds, Long.class);
+                if (CollectionUtil.isEmpty(userIdList)) {
                     log.warn("考试任务[{}]无通知用户", notify.getExamTaskId());
                     continue;
                 }
-                List<Long> userIdList = joinUsers.stream().map(RExamTaskJoinUser::getUserId).collect(Collectors.toList());
                 // 获取用户钉钉id
                 CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
                 Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
