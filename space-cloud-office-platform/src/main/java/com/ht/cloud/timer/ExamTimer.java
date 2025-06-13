@@ -7,18 +7,15 @@ import com.ht.cloud.enums.ExamTaskNotifyChannelEnum;
 import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
 import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
 import com.ht.cloud.model.dto.ding.DingRobotConfigDTO;
-import com.ht.cloud.model.dto.ding.DingRobotMessageDTO;
 import com.ht.cloud.model.entity.BExamTaskNotify;
 import com.ht.cloud.model.entity.RExamTaskJoinUser;
 import com.ht.cloud.service.impl.BExamTaskNotifyServiceImpl;
 import com.ht.cloud.service.IRExamTaskJoinUserService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
-import com.ht.cloud.utils.DingTalkUtil;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +26,7 @@ import java.util.stream.Collectors;
 
 @Component
 @Slf4j
-public class ExamTaskNotifyTimer {
+public class ExamTimer {
 
     @Autowired
     private BExamTaskNotifyServiceImpl examTaskNotifyService;
