@@ -10,6 +10,7 @@ import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
 import com.ht.cloud.model.entity.BExamTask;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.vo.exam.ExamDetailShowAfterSubmitVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowVo;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
@@ -42,6 +43,8 @@ public interface IBExamTaskService extends IService<BExamTask> {
     CommonResponse<Page<ExamTaskShowPageVo>> listShowPage(QueryExamTaskShowDTO dto);
 
     CommonResponse<ExamDetailShowVo> detailShow(Long id);
+
+    CommonResponse<ExamDetailShowAfterSubmitVo> detailShowAfterSubmit(Long recordId);
 
     CommonResponse<ExamTaskStartVo> startExam(ExamStartDTO dto);
 

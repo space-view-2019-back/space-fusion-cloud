@@ -15,6 +15,7 @@ import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
+import com.ht.cloud.model.vo.exam.ExamDetailShowAfterSubmitVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowVo;
 import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
@@ -129,6 +130,18 @@ public class ExamTaskController {
     @PostMapping("/detailShow")
     public CommonResponse<ExamDetailShowVo> detailShow(@RequestParam("id") Long id) {
         CommonResponse<ExamDetailShowVo> commonResponse = examTaskService.detailShow(id);
+        return commonResponse;
+    }
+
+    /**
+     * 考试完之后的单个考试详情
+     * @param recordId 考试记录id
+     * @return
+     */
+    @SatPermission(apiDesc = "考试完之后的单个考试详情", satellite = false)
+    @PostMapping("/detailShowAfterSubmit")
+    public CommonResponse<ExamDetailShowAfterSubmitVo> detailShowAfterSubmit(@RequestParam("recordId") Long recordId) {
+        CommonResponse<ExamDetailShowAfterSubmitVo> commonResponse = examTaskService.detailShowAfterSubmit(recordId);
         return commonResponse;
     }
 

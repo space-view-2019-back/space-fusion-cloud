@@ -27,6 +27,7 @@ import com.ht.cloud.model.entity.BLevelDict;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.RExamTaskJoinUser;
 import com.ht.cloud.model.entity.RMeetingJoinUser;
+import com.ht.cloud.model.vo.exam.ExamDetailShowAfterSubmitVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowAnswerRecordVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowRecordVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowTaskVo;
@@ -394,6 +395,46 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         examDetailShowVo.setRecordVoList(recordVoList);
 
         return CommonResponse.success(examDetailShowVo);
+    }
+
+    public CommonResponse<ExamDetailShowAfterSubmitVo> detailShowAfterSubmit(Long recordId) {
+
+        // 查询考试记录
+        BExamRecord examRecord = examRecordService.lambdaQuery().eq(BExamRecord::getId, recordId).one();
+        if(Objects.isNull(examRecord)){
+            throw new InvalidParamException("考试记录不存在");
+        }
+        ExamDetailShowRecordVo examDetailShowRecordVo = new ExamDetailShowRecordVo();
+        BeanUtil.copyProperties(examRecord, examDetailShowRecordVo);
+
+        // 查询任务是否存在
+        BExamTask examTask = this.lambdaQuery().eq(BExamTask::getId, examRecord.getExamTaskId()).eq(BExamTask::getDeleteFlag, false).one();
+        if(Objects.isNull(examTask)){
+            throw new InvalidParamException("考试任务不存在");
+        }
+        ExamDetailShowTaskVo taskVo = new ExamDetailShowTaskVo();
+        BeanUtil.copyProperties(examTask, taskVo);
+
+        // 查询答题记录
+        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.lambdaQuery().eq(BExamAnswerRecord::getRecordId, recordId).list();
+
+        if(CollectionUtil.isNotEmpty(examAnswerRecordList)){
+            examDetailShowRecordVo.setAnswerRecordVoList(examAnswerRecordList.stream().map(examAnswerRecord -> {
+                ExamDetailShowAnswerRecordVo answerRecordVo = new ExamDetailShowAnswerRecordVo();
+                BeanUtil.copyProperties(examAnswerRecord, answerRecordVo);
+                return answerRecordVo;
+            }).toList());
+        } else {
+            examDetailShowRecordVo.setAnswerRecordVoList(new ArrayList<>());
+        }
+
+
+
+        ExamDetailShowAfterSubmitVo examDetailShowAfterSubmitVo = new ExamDetailShowAfterSubmitVo();
+        examDetailShowAfterSubmitVo.setTaskVo(taskVo);
+        examDetailShowAfterSubmitVo.setRecordVo(examDetailShowRecordVo);
+
+        return CommonResponse.success(examDetailShowAfterSubmitVo);
     }
 
     @Override
