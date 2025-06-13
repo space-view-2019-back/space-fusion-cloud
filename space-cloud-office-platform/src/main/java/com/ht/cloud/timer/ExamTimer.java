@@ -3,15 +3,18 @@ package com.ht.cloud.timer;
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.ht.cloud.enums.ExamRecordStatusEnum;
 import com.ht.cloud.enums.ExamTaskNotifyChannelEnum;
 import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
 import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
 import com.ht.cloud.model.dto.ding.DingRobotConfigDTO;
 import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.model.entity.BExamTaskNotify;
+import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.model.entity.RExamTaskJoinUser;
 import com.ht.cloud.service.IBExamTaskNotifyService;
 import com.ht.cloud.service.IBExamTaskService;
+import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.impl.BExamTaskNotifyServiceImpl;
 import com.ht.cloud.service.IRExamTaskJoinUserService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
@@ -40,6 +43,9 @@ public class ExamTimer {
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private IBExamRecordService examRecordService;
 
     /**
      * 每分钟检查并推送考试任务通知，严格幂等
@@ -119,5 +125,32 @@ public class ExamTimer {
                 .set(BExamTaskNotify::getRetryCount, (notify.getRetryCount() == null ? 1 : notify.getRetryCount() + 1))
                 .set(BExamTaskNotify::getSystemRemark, remark);
         examTaskNotifyService.update(finishWrapper);
+    }
+
+    /**
+     * 每分钟检查并自动提交超时未交卷的考试记录
+     */
+//    @Scheduled(cron = "0 * * * * ?")
+    @Transactional(rollbackFor = Exception.class)
+    public void checkAndAutoSubmitTimeoutExamRecord() {
+        LambdaQueryWrapper<BExamRecord> query = new LambdaQueryWrapper<BExamRecord>()
+                .eq(BExamRecord::getStatus, ExamRecordStatusEnum.ING)
+                .lt(BExamRecord::getMaxSubmitTime, LocalDateTime.now());
+        List<BExamRecord> timeoutList = examRecordService.list(query);
+        if (CollectionUtil.isEmpty(timeoutList)) {
+            return;
+        }
+        for (BExamRecord record : timeoutList) {
+            try {
+                record.setSystemRemark("考试任务已超时，系统自动提交");
+                CommonResponse<?> commonResponse = examRecordService.calcAndUpdateExamScore(record);
+                if (!commonResponse.isStatus()) {
+                    log.error("超时考试记录[{}]自动提交失败", record.getId());
+                }
+                log.info("超时考试记录[{}]已自动提交", record.getId());
+            } catch (Exception e) {
+                log.error("超时考试记录[{}]自动提交失败", record.getId(), e);
+            }
+        }
     }
 } 

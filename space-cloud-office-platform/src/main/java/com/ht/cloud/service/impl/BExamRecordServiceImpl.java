@@ -130,7 +130,8 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
                 .set(BExamRecord::getUserScore, userTotalScore)
                 .set(BExamRecord::getCorrectCount, correctCount)
                 .set(BExamRecord::getWrongCount, wrongCount)
-                .set(BExamRecord::getWhetherPass, whetherPass).update();
+                .set(BExamRecord::getWhetherPass, whetherPass)
+                .set(BExamRecord::getSystemRemark, examRecord.getSystemRemark()).update();
         if(!update){
             return CommonResponse.error("考试记录提交失败");
         }
