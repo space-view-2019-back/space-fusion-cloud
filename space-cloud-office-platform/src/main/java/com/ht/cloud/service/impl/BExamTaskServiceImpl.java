@@ -399,8 +399,12 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         }
         ExamDetailShowTaskVo taskVo = new ExamDetailShowTaskVo();
         BeanUtil.copyProperties(examTask, taskVo);
+
+        ExamDetailShowVo examDetailShowVo = new ExamDetailShowVo();
+        examDetailShowVo.setTaskVo(taskVo);
+
         // 查询考试记录
-        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, id).list();
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, id).ne(BExamRecord::getStatus, ExamRecordStatusEnum.ING).list();
         List<ExamDetailShowRecordVo> recordVoList = new ArrayList<>();
         if(CollectionUtil.isNotEmpty(examRecordList)){
             recordVoList = examRecordList.stream().map(examRecord -> {
@@ -408,6 +412,8 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 BeanUtil.copyProperties(examRecord, recordVo);
                 return recordVo;
             }).toList();
+        } else {
+            return CommonResponse.success(examDetailShowVo);
         }
         // 查询答题记录
         if(CollectionUtil.isNotEmpty(examRecordList)){
@@ -431,8 +437,6 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             }
         }
 
-        ExamDetailShowVo examDetailShowVo = new ExamDetailShowVo();
-        examDetailShowVo.setTaskVo(taskVo);
         examDetailShowVo.setRecordVoList(recordVoList);
 
         return CommonResponse.success(examDetailShowVo);
