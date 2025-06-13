@@ -32,19 +32,42 @@ public class BExamTaskNotify implements Serializable {
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
+    /**
+     * 考试任务id
+     */
     private Long examTaskId;
 
+    /**
+     * 通知类型
+     */
     private ExamTaskNotifyTypeEnum notifyType;
 
+    /**
+     * 通知时间
+     */
     private LocalDateTime notifyTime;
 
+    /**
+     * 状态
+     */
     private ExamTaskNotifyStatusEnum status;
 
+    /**
+     * 通知渠道
+     */
     private ExamTaskNotifyChannelEnum notifyChannel;
 
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;
 
+    /**
+     * 重试次数
+     */
     private Long retryCount;
+
+    /**
+     * 系统备注
+     */
+    private String systemRemark;
 }

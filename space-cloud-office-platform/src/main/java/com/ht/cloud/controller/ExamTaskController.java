@@ -3,6 +3,7 @@ package com.ht.cloud.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamRecordTypeEnum;
+import com.ht.cloud.model.dto.exam.ExamSendMsgToUserDTO;
 import com.ht.cloud.model.dto.exam.ExamStartDTO;
 import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
@@ -172,6 +173,16 @@ public class ExamTaskController {
     @PostMapping("/listAllExamUser")
     public CommonResponse<Page<ExamUserPageVo>> listAllExamUser(@Valid @RequestBody QueryExamUserDTO dto) {
         CommonResponse<Page<ExamUserPageVo>> commonResponse = examTaskService.listAllExamUserPage(dto);
+        return commonResponse;
+    }
+
+    /**
+     * 给考试人员补发送消息
+     */
+    @SatPermission(apiDesc = "给考试人员补发送消息", satellite = false)
+    @PostMapping("/reSendMsgToExamUser")
+    public CommonResponse<?> reSendMsgToExamUser(@Valid @RequestBody ExamSendMsgToUserDTO dto) {
+        CommonResponse<?> commonResponse = examTaskService.reSendMsgToExamUser(dto);
         return commonResponse;
     }
 

@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.model.entity.BExamTaskNotify;
 import com.ht.cloud.dao.mapper.BExamTaskNotifyMapper;
 import com.ht.cloud.service.IBExamTaskNotifyService;
@@ -29,14 +30,16 @@ public class BExamTaskNotifyServiceImpl extends ServiceImpl<BExamTaskNotifyMappe
 
     /**
      * 发送钉钉考试卡片通知
-     * @param title 标题
-     * @param content 内容
+     * @param examTask
      * @param dingIdList 钉钉用户id列表
      * @return 是否成功
      */
-    public boolean sendExamNotifyCard(String title, String content, List<String> dingIdList) {
+    public boolean sendExamNotifyCard(BExamTask examTask, List<String> dingIdList) {
         String dingDingExamNotifyId = customDictService.getValue("DingDingExamNotifyId");
         try {
+            // 构造钉钉消息内容
+            String title = "考试提醒";
+            String content = String.format("您有一场考试《%s》即将在%s分钟后开始，请及时参加。", examTask.getTitle(), String.valueOf(examTask.getBeforeNotifyMinute()));
             // 这里假设DingTalkUtil有发送卡片消息的方法，实际可根据你们的实现调整
             // 例如：DingTalkUtil.sendCardMessage(title, content, dingIdList, dingDingExamNotifyId);
             // 这里只做日志演示

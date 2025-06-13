@@ -8,8 +8,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamRecordStatusEnum;
 import com.ht.cloud.enums.ExamRecordTypeEnum;
 import com.ht.cloud.enums.ExamRepeatScopeTypeEnum;
+import com.ht.cloud.enums.ExamTaskNotifyChannelEnum;
+import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
+import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
 import com.ht.cloud.enums.ExamTaskStatusEnum;
 import com.ht.cloud.enums.LevelDictTypeEnum;
+import com.ht.cloud.model.dto.exam.ExamSendMsgToUserDTO;
 import com.ht.cloud.model.dto.exam.ExamStartDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskShowDTO;
@@ -23,6 +27,7 @@ import com.ht.cloud.model.entity.BExamPaperQuestion;
 import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.dao.mapper.BExamTaskMapper;
+import com.ht.cloud.model.entity.BExamTaskNotify;
 import com.ht.cloud.model.entity.BLevelDict;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.RExamTaskJoinUser;
@@ -40,6 +45,7 @@ import com.ht.cloud.service.IBExamAnswerRecordService;
 import com.ht.cloud.service.IBExamPaperQuestionService;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
+import com.ht.cloud.service.IBExamTaskNotifyService;
 import com.ht.cloud.service.IBExamTaskService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBLevelDictService;
@@ -49,6 +55,7 @@ import com.ht.cloud.utils.CheckUserUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,6 +100,9 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
 
     @Autowired
     private IBExamPaperQuestionService examPaperQuestionService;
+
+    @Autowired
+    private IBExamTaskNotifyService examTaskNotifyService;
 
     @Autowired
     private BExamTaskMapper examTaskMapper;
@@ -143,6 +153,18 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             }
         }
 
+        //组装通知数据
+        BExamTaskNotify examTaskNotify = null;
+        if(Objects.nonNull(dto.getBeforeNotifyMinute())){
+            examTaskNotify = new BExamTaskNotify();
+            examTaskNotify.setExamTaskId(dto.getId());
+            examTaskNotify.setNotifyType(ExamTaskNotifyTypeEnum.BEFORE_START);
+            examTaskNotify.setNotifyTime(dto.getStartTime().minusMinutes(dto.getBeforeNotifyMinute()));
+            examTaskNotify.setStatus(ExamTaskNotifyStatusEnum.NOT_NOTIFY);
+            examTaskNotify.setNotifyChannel(ExamTaskNotifyChannelEnum.DING_DING);
+            examTaskNotify.setRetryCount(0L);
+        }
+
         if(isCreate){
             BExamTask examTask = dto.transEty();
             boolean save = save(examTask);
@@ -151,6 +173,14 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             }
             // 保存参加考试人
             saveJoinUser(examTask, joinUserIdList);
+
+            // 保存通知数据
+            if(Objects.nonNull(examTaskNotify)){
+                boolean saveNotify = examTaskNotifyService.save(examTaskNotify);
+                if(!saveNotify){
+                    throw new InvalidParamException("保存提前通知信息失败");
+                }
+            }
         } else {
             BExamTask examTask = dto.transUpdateEty();
             boolean update = this.lambdaUpdate().eq(BExamTask::getId,dto.getId()).update(examTask);
@@ -161,6 +191,17 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             examTaskJoinUserService.lambdaUpdate().eq(RExamTaskJoinUser::getExamTaskId, examTask.getId()).remove();
             // 保存参加考试人
             saveJoinUser(examTask, joinUserIdList);
+
+            // 保存通知数据
+            if(Objects.nonNull(examTaskNotify)){
+                // 先删除
+                examTaskNotifyService.lambdaUpdate().eq(BExamTaskNotify::getExamTaskId, examTask.getId()).remove();
+
+                boolean saveNotify = examTaskNotifyService.save(examTaskNotify);
+                if(!saveNotify){
+                    throw new InvalidParamException("保存提前通知信息失败");
+                }
+            }
         }
         return CommonResponse.success();
     }
@@ -677,6 +718,39 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             }
         });
         return CommonResponse.success(examUserPage);
+    }
+
+    @Override
+    public CommonResponse<?> reSendMsgToExamUser(ExamSendMsgToUserDTO dto) {
+        // 获取任务
+        BExamTask examTask = this.lambdaQuery().eq(BExamTask::getId, dto.getExamTaskId()).one();
+        if(Objects.isNull(examTask)){
+            return CommonResponse.error("考试任务不存在！");
+        }
+        if(ExamTaskStatusEnum.UNPUBLISHED.equals(examTask.getStatus())){
+            return CommonResponse.error("考试任务未发布！");
+        }
+        String joinUserIds = examTask.getJoinUserIds();
+        List<Long> userIdList = JacksonUtil.jsonToList(joinUserIds, Long.class);
+        if (CollectionUtil.isEmpty(userIdList)) {
+            return CommonResponse.error("考试任务无参与用户！");
+        }
+        // 获取用户钉钉id
+        CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
+        List<String> dingIdList = userIdList.stream()
+                .map(userMap::get)
+                .filter(u -> u != null && u.getDingId() != null)
+                .map(UserBasicInfoVo::getDingId)
+                .collect(Collectors.toList());
+        if (CollectionUtil.isEmpty(dingIdList)) {
+            return CommonResponse.error("考试任务无有效钉钉用户，请检查用户是否已离开企业");
+        }
+        boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, dingIdList);
+        if(!success){
+            return CommonResponse.error("发送钉钉卡片消息失败！");
+        }
+        return CommonResponse.success();
     }
 
     private void saveJoinUser(BExamTask examTask, List<Long> joinUserIdList) {
