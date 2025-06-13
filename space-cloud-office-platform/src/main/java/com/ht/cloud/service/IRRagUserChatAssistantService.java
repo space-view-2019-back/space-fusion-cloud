@@ -48,4 +48,6 @@ public interface IRRagUserChatAssistantService extends IService<RRagUserChatAssi
      * @return 聊天助手列表
      */
     CommonResponse<List<ChatAssistantManagementResponse.ListChatAssistantsResponseData>> listChatAssistants(Map<String, Object> queryParams);
+
+    CommonResponse<?> updateAllAssistantsModel();
 }

@@ -195,4 +195,18 @@ public class RagUserChatAssistantController {
             return CommonResponse.error("获取聊天助手列表失败: " + e.getMessage());
         }
     }
+
+    /**
+     * 一键更新模型
+     */
+    @SatPermission(apiDesc = "一键更新模型", satellite = false)
+    @PostMapping("/updateAllAssistantsModel")
+    public CommonResponse<?> updateAllAssistantsModel() {
+        try {
+            return ragUserChatAssistantService.updateAllAssistantsModel();
+        } catch (Exception e) {
+            log.error("一键更新模型失败", e);
+            return CommonResponse.error("一键更新模型失败");
+        }
+    }
 }

@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.enums.RagDatasetInitStatusEnum;
 import com.ht.cloud.model.dto.rag.UpdateRagChatAssistantDatasetDTO;
 import com.ht.cloud.model.entity.BRagDataset;
@@ -68,11 +69,19 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
             return CommonResponse.error(name + "已经创建过聊天助手了!");
         }
 
+        String ragChatAssistantModel = dictService.getValue("RAG_CHAT_ASSISTANT_MODEL");
+        if(StrUtil.isBlank(ragChatAssistantModel)){
+            // 使用r1
+            ragChatAssistantModel = "deepseek-r1";
+        }
+
         // 创建基本请求
         ChatAssistantManagementRequest.CreateChatAssistantRequest request = new ChatAssistantManagementRequest.CreateChatAssistantRequest();
         request.setName(name);
         request.setDataset_ids(datasetOutIds);
-        request.setLlm(new ChatAssistantManagementRequest.LLMConfig());
+        ChatAssistantManagementRequest.LLMConfig llmConfig = new ChatAssistantManagementRequest.LLMConfig();
+        llmConfig.setModel_name(ragChatAssistantModel);
+        request.setLlm(llmConfig);
         ChatAssistantManagementRequest.PromptConfig promptConfig = new ChatAssistantManagementRequest.PromptConfig();
         ChatAssistantManagementRequest.Variable variable = new ChatAssistantManagementRequest.Variable();
         variable.setKey("knowledge");
@@ -303,5 +312,52 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
             log.error("获取聊天助手列表失败", e);
             return CommonResponse.error("获取聊天助手列表失败: " + e.getMessage());
         }
+    }
+
+    @Override
+    public CommonResponse<?> updateAllAssistantsModel() {
+        // 查出所有助手
+        // 参数转换为Map
+        Map<String, Object> queryParams = new HashMap<>();
+        queryParams.put("page", 1);
+        queryParams.put("page_size", 100000);
+        CommonResponse<List<ChatAssistantManagementResponse.ListChatAssistantsResponseData>> listCommonResponse = this.listChatAssistants(queryParams);
+        List<ChatAssistantManagementResponse.ListChatAssistantsResponseData> listCommonResponseInfoList = listCommonResponse.getInfo();
+        List<String> errorMessages = new ArrayList<>();
+        String ragChatAssistantModel = dictService.getValue("RAG_CHAT_ASSISTANT_MODEL");
+        if(StrUtil.isBlank(ragChatAssistantModel)){
+            return CommonResponse.error("请先在字典配置聊天助手模型");
+        }
+        if(CollectionUtil.isNotEmpty(listCommonResponseInfoList)){
+            listCommonResponseInfoList.forEach(item -> {
+                ChatAssistantManagementRequest.UpdateChatAssistantRequest request = new ChatAssistantManagementRequest.UpdateChatAssistantRequest();
+                ChatAssistantManagementRequest.LLMConfig llmConfig = new ChatAssistantManagementRequest.LLMConfig();
+                llmConfig.setModel_name(ragChatAssistantModel);
+                request.setLlm(llmConfig);
+                request.setName(item.getName());
+                request.setLlm(llmConfig);
+                ChatAssistantManagementRequest.PromptConfig promptConfig = new ChatAssistantManagementRequest.PromptConfig();
+                ChatAssistantManagementRequest.Variable variable = new ChatAssistantManagementRequest.Variable();
+                variable.setKey("knowledge");
+                variable.setOptional(false);
+                List<ChatAssistantManagementRequest.Variable> variables = new ArrayList<>();
+                variables.add(variable);
+                promptConfig.setVariables(variables);
+                request.setPrompt(promptConfig);
+                ChatAssistantManagementResponse chatAssistantManagementResponse = chatAssistantManagementClient.updateChatAssistant(item.getId(), request);
+                // 收集更新失败信息
+                if(!chatAssistantManagementResponse.isSuccess()){
+                    String msg = String.format("更新助手失败, 助手ID: %s, 错误信息: %s", item.getId(), chatAssistantManagementResponse.getMessage());
+                    errorMessages.add(msg);
+                    log.error(msg);
+                }
+            });
+        }
+        if(CollectionUtil.isNotEmpty(errorMessages)){
+            // 判断是部分还是全部错误
+            String msgPrefix = errorMessages.size() != listCommonResponseInfoList.size() ? "部分助手更新失败" : "全部助手更新失败";
+            return CommonResponse.error(msgPrefix + String.join("\n", errorMessages));
+        }
+        return CommonResponse.success();
     }
 }
