@@ -12,7 +12,8 @@
             create_by,
             handle_end_at,
             ai_extract_at,
-            extract_result
+            extract_result,
+            (select subject from b_meeting where id = meeting_record_id)  meetingInfo
         from
         b_ai_meeting_audio
         <where>

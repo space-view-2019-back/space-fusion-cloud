@@ -49,4 +49,10 @@ public class MeetingContentExtractDTO {
     @JsonProperty(value = "IMPORTANT_INSIGHTS")
     private List<ExtractImportantInsightsDTO> importantInsights;
 
+    /**
+     * 会议纪要
+     */
+    @JsonProperty(value = "MEETING_SUMMARY")
+    private ExtractMeetingSummaryDTO meetingSummary;
+
 }

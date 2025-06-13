@@ -44,6 +44,11 @@ public class QueryMeetingDTO extends Page<MeetingRoomVo> {
     private LocalDateTime endTime;
 
     /**
+     * 语音会议记录
+     */
+    private boolean audioMeeting;
+
+    /**
      * 是否与我相关
      */
     private Boolean whetherAboutMe = false;

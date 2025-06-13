@@ -1,22 +1,27 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.OaRedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BAiMeetingAudioMapper;
-import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
-import com.ht.cloud.model.dto.meeting.extract.QueryAiMeetingDTO;
-import com.ht.cloud.model.dto.meeting.extract.UpdateMeetingContentDTO;
+import com.ht.cloud.model.dto.meeting.extract.*;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
+import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BMeetingAudioAnalyzeRecord;
+import com.ht.cloud.model.entity.BMeetingRoom;
 import com.ht.cloud.service.IBAiMeetingAudioService;
 import com.ht.cloud.service.IBMeetingAudioAnalyzeRecordService;
+import com.ht.cloud.service.IBMeetingRoomService;
+import com.ht.cloud.service.IBMeetingService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.MeetingExtractUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -29,6 +34,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -50,6 +56,15 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
 
     @Autowired
     private BAiMeetingAudioMapper aiMeetingAudioMapper;
+
+    @Autowired
+    private IBMeetingService meetingService;
+
+    @Autowired
+    private IBMeetingRoomService meetingRoomService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Override
     public void saveAudio(BAiMeetingAudio aiMeetingAudio) {
@@ -73,7 +88,7 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
             throw  new InvalidParamException("ID");
         }
         lambdaUpdate()
-                .set(BAiMeetingAudio::getExtractResult,meetingAudio.getExtractResult())
+                .set(BAiMeetingAudio::getExtractResult,null)
                 .set(BAiMeetingAudio::getAiExtractAt,null)
                 .eq(BAiMeetingAudio::getId,meetingAudio.getId())
                 .update();
@@ -107,12 +122,80 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
                 throw new RuntimeException("写入AI优化文件失败", e);
             }
         }
-        MeetingExtractUtil.extract(meetingAudio);
+        boolean extractMeetingSummary = true;
+        if(StrUtil.isNotBlank(meetingAudio.getMeetingSummaryMd())){
+            extractMeetingSummary = false;
+        }
+        MeetingExtractUtil.extract(meetingAudio,extractMeetingSummary);
         lambdaUpdate()
                 .set(BAiMeetingAudio::getAiExtractAt,LocalDateTime.now())
+                .set(BAiMeetingAudio::getExtractResult,meetingAudio.getExtractResult())
+                .set(extractMeetingSummary,BAiMeetingAudio::getMeetingSummaryMd,generateMeetingSummaryMd(meetingAudio))
                 .eq(BAiMeetingAudio::getId,meetingAudio.getId())
                 .update();
     }
+
+    private String generateMeetingSummaryMd(BAiMeetingAudio meetingAudio){
+        ExtractMeetingSummaryDTO meetingSummary = meetingAudio.getExtractResultObj().getMeetingSummary();
+        if( ObjectUtil.isNull(meetingSummary)){
+            return StrUtil.EMPTY;
+        }
+
+        BMeeting meeting = meetingService.getById(meetingAudio.getMeetingRecordId());
+        if (ObjectUtil.isNull(meeting)) {
+            return StrUtil.EMPTY;
+        }
+        StringBuilder md = new StringBuilder();
+        md.append("# ").append(meeting.getSubject()).append("\n\n");
+        //2025年3月25日9:00-10:30
+        String dataInfo =  LocalDateTimeUtil.format(meeting.getStartTime(),"YYYY年MM月dd日HH:mm")+" - "+LocalDateTimeUtil.format(meeting.getEndTime(),"HH:mm");
+        md.append("- **会议时间**：").append(dataInfo).append("\n");
+
+        BMeetingRoom meetingRoom = meetingRoomService.getById(meeting.getMeetingRoomId());
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+
+        md.append("- **会议地点**：").append(String.format("%s（%s）",meetingRoom.getName(),meetingRoom.getLocation())).append("\n");
+        md.append("- **主持人**：").append(userBasicInfoVoMap.get(meeting.getHostUserId()).getNickname()).append("\n");
+
+
+        String joinUsers =  StrUtil.join("、",JacksonUtil.jsonToList( meeting.getMeetingJoinUserIds(),Long.class).stream().map(item->{
+            //
+            if(userBasicInfoVoMap.containsKey(item)){
+                return userBasicInfoVoMap.get(item).getNickname();
+            }
+            return null;
+        }).filter(StrUtil::isNotBlank).toList()) ;
+        md.append("- **参会人员**：").append(joinUsers).append("\n");
+
+        md.append("- **记录人**：").append("星融联合平台AI助手").append("\n");
+        md.append("\n\n---\n\n");
+        md.append("## 一、会议议题\n\n");
+        for (int i = 0; i < meetingSummary.getAgenda().size(); i++) {
+            md.append((i + 1)).append(". ").append(meetingSummary.getAgenda().get(i)).append("\n");
+        }
+
+        md.append("\n---\n\n");
+        md.append("## 二、会议内容纪要\n\n");
+        for (int i = 0; i < meetingSummary.getContent().size(); i++) {
+            md.append((i + 1)).append(". ").append(meetingSummary.getContent().get(i)).append("\n");
+        }
+
+        md.append("\n---\n\n");
+        md.append("## 三、待办事项\n\n");
+        md.append("| 序号 | 待办事项 | 完成形式 | 责任部门 | 完成时间 |\n");
+        md.append("|------|----------|----------|----------|----------|\n");
+
+        for (int i = 0; i < meetingSummary.getActionItems().size(); i++) {
+            ExtractMeetingSummaryActionItemsDTO item = meetingSummary.getActionItems().get(i);
+            md.append("| ").append(i + 1).append(" | ")
+                    .append(item.getItem()).append(" | ")
+                    .append(item.getForm()).append(" | ")
+                    .append(item.getResponsible_department()).append(" | ")
+                    .append(item.getDeadline()).append(" |\n");
+        }
+        return md.toString();
+    }
+
 
     @Override
     public Page<BAiMeetingAudio> listPage(QueryAiMeetingDTO queryDto) {
@@ -167,6 +250,13 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
                 return CommonResponse.error("不支持的操作类型");
         }
         return CommonResponse.success("更新成功");
+    }
+
+    @Override
+    public void joinMeetingRecord(JoinMeetingRecordDTO joinMeetingRecordDTO) {
+        lambdaUpdate().eq(BAiMeetingAudio::getId,joinMeetingRecordDTO.getAudioId())
+                .set(BAiMeetingAudio::getMeetingRecordId,joinMeetingRecordDTO.getMeetingRecordId())
+                .update();
     }
 
     private void validId(UpdateMeetingContentDTO contentDTO) {
