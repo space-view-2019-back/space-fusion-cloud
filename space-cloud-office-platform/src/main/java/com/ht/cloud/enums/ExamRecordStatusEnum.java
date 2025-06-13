@@ -21,15 +21,6 @@ public enum ExamRecordStatusEnum {
      */
     SUBMIT(1, "已提交"),
 
-    /**
-     * 2 - 超时自动提交
-     */
-    TIMEOUT_SUBMIT(2, "超时自动提交"),
-
-    /**
-     * 3 - 批改完成
-     */
-    FINISH(3, "批改完成"),
 
     ;
 

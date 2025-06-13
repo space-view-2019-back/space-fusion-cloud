@@ -17,6 +17,7 @@ import com.ht.cloud.service.IBExamRecordService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -90,8 +91,16 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         if(examRecord.getMaxSubmitTime().isBefore(LocalDateTime.now())){
             return CommonResponse.error("考试已超时！");
         }
+        CommonResponse<?> commonResponse = calcAndUpdateExamScore(examRecord);
+        if(!commonResponse.isStatus()){
+            return commonResponse;
+        }
+        return CommonResponse.success();
+    }
+
+    public CommonResponse<?> calcAndUpdateExamScore(BExamRecord examRecord) {
         // 统计所有用户答题获得的分数
-        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.lambdaQuery().eq(BExamAnswerRecord::getRecordId, id).list();
+        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.lambdaQuery().eq(BExamAnswerRecord::getRecordId, examRecord.getId()).list();
         BigDecimal userTotalScore = examAnswerRecordList.stream()
                 .map(BExamAnswerRecord::getUserScore)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -114,7 +123,7 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         boolean whetherPass = userTotalScore.compareTo(passScore) >= 0;
 
         // 更新考试记录
-        boolean update = this.lambdaUpdate().eq(BExamRecord::getId, id).eq(BExamRecord::getStatus, ExamRecordStatusEnum.ING)
+        boolean update = this.lambdaUpdate().eq(BExamRecord::getId, examRecord.getId()).eq(BExamRecord::getStatus, ExamRecordStatusEnum.ING)
                 .set(BExamRecord::getStatus, ExamRecordStatusEnum.SUBMIT)
                 .set(BExamRecord::getSubmitTime, now)
                 .set(BExamRecord::getDuration, duration)
