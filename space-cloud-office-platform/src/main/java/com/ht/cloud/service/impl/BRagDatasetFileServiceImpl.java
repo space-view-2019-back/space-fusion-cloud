@@ -24,6 +24,7 @@ import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.ht.cloud.utils.RagFileNameUtil;
 import com.ht.cloud.utils.RagFileUtil;
+import com.ht.cloud.utils.ExcelUtils;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ResponseEnum;
@@ -231,7 +232,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         if (originalFilename == null || originalFilename.isEmpty()) {
             originalFilename = "unknown_file";
         }
-        
+
         // 创建临时目录（添加UUID确保唯一性）
         String tempDirName = "ragflow-upload-" + UUID.randomUUID().toString();
         Path tempDir = Files.createTempDirectory(tempDirName);
@@ -241,10 +242,24 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         // 直接使用知识库名称+ - +原始文件名
         Path tempFilePath = Paths.get(tempDir.toString(), originalFilename);
         File tempFile = tempFilePath.toFile();
-        
+
         // 将MultipartFile写入临时文件
         file.transferTo(tempFile);
-        
+
+        // 判断是否为doc文件
+        if (RagFileUtil.isDoc(originalFilename)) {
+            // 创建转换docx的临时目录
+            String tempDocxDirName = "ragflow-upload-transdoctodocx-" + UUID.randomUUID().toString();
+            Path tempDocxDir = Files.createTempDirectory(tempDocxDirName);
+            // 转换doc为docx
+            File docxFile = ExcelUtils.convertDocToDocx(tempFile, tempDocxDir);
+            String docxFileName = docxFile.getName();
+            TempFileResult tempResultOrigin = new TempFileResult(tempFile, tempDir, originalFilename);
+            deleteTempFileAndDir(tempResultOrigin);
+            // 返回docx文件和docx临时目录
+            return new TempFileResult(docxFile, tempDocxDir, docxFileName);
+        }
+
         return new TempFileResult(tempFile, tempDir, originalFilename);
     }
     

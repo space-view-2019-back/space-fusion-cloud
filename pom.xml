@@ -74,6 +74,7 @@
         <!-- documents -->
         <myexcel.version>4.3.2</myexcel.version>
         <poi-ooxml.version>5.2.3</poi-ooxml.version>
+        <poi-scratchpad.version>5.2.3</poi-scratchpad.version>
         <freemarker.version>2.3.32</freemarker.version>
 
         <!-- tools -->
