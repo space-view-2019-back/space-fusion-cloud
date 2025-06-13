@@ -118,7 +118,7 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
                 .set(BExamRecord::getStatus, ExamRecordStatusEnum.SUBMIT)
                 .set(BExamRecord::getSubmitTime, now)
                 .set(BExamRecord::getDuration, duration)
-                .set(BExamRecord::getScore, userTotalScore)
+                .set(BExamRecord::getUserScore, userTotalScore)
                 .set(BExamRecord::getCorrectCount, correctCount)
                 .set(BExamRecord::getWrongCount, wrongCount)
                 .set(BExamRecord::getWhetherPass, whetherPass).update();

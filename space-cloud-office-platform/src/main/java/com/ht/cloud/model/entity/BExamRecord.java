@@ -67,7 +67,7 @@ public class BExamRecord implements Serializable {
     /**
      * 得分
      */
-    private BigDecimal score;
+    private BigDecimal userScore;
 
     /**
      * 答对题目数

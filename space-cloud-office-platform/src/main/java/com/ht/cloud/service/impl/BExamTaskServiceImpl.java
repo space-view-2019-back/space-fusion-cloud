@@ -338,10 +338,10 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             if(CollectionUtil.isNotEmpty(examRecordsIn)){
                 // 获取最后一条考试记录
                 BExamRecord examRecord = examRecordsIn.stream().filter(bExamRecord -> Objects.nonNull(bExamRecord.getSubmitTime())).max(Comparator.comparing(BExamRecord::getSubmitTime)).orElse(null);
-                examTaskShowPageVo.setLastExamScore(examRecord != null ? examRecord.getScore() : null);
+                examTaskShowPageVo.setLastExamScore(examRecord != null ? examRecord.getUserScore() : null);
                 // 获取最高分
-                BExamRecord maxExamRecord = examRecordsIn.stream().max(Comparator.comparing(BExamRecord::getScore)).orElse(null);
-                examTaskShowPageVo.setMaxScore(maxExamRecord != null ? maxExamRecord.getScore() : null);
+                BExamRecord maxExamRecord = examRecordsIn.stream().max(Comparator.comparing(BExamRecord::getUserScore)).orElse(null);
+                examTaskShowPageVo.setMaxScore(maxExamRecord != null ? maxExamRecord.getUserScore() : null);
                 // 获取考试次数
                 examTaskShowPageVo.setExamCount(Long.valueOf(examRecordsIn.size()));
             }
@@ -658,7 +658,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         Map<Long, Optional<BExamRecord>> grouped = examRecordList.stream()
                 .collect(Collectors.groupingBy(
                         BExamRecord::getUserId,
-                        Collectors.maxBy(Comparator.comparing(BExamRecord::getScore))
+                        Collectors.maxBy(Comparator.comparing(BExamRecord::getUserScore))
                 ));
         // 将Optional<BExamRecord>转换为实际的BExamRecord或null
         grouped.forEach((userId, optionalRecord) ->
@@ -670,7 +670,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             examUserPageVo.setTaskTitle(examTask.getTitle());
             BExamRecord bExamRecord = examRecordMap.get(examUserPageVo.getUserId());
             if(Objects.nonNull(bExamRecord)){
-                examUserPageVo.setScore(bExamRecord.getScore());
+                examUserPageVo.setScore(bExamRecord.getUserScore());
                 examUserPageVo.setPassScore(bExamRecord.getPassScore());
                 examUserPageVo.setDuration(bExamRecord.getDuration());
                 examUserPageVo.setWhetherPass(bExamRecord.getWhetherPass());
