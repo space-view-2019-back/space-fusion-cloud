@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * <p>
@@ -26,6 +27,8 @@ import java.math.BigDecimal;
 @Service
 public class BExamAnswerRecordServiceImpl extends ServiceImpl<BExamAnswerRecordMapper, BExamAnswerRecord> implements IBExamAnswerRecordService {
 
+    @Autowired
+    private BExamAnswerRecordMapper examAnswerRecordMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -48,5 +51,10 @@ public class BExamAnswerRecordServiceImpl extends ServiceImpl<BExamAnswerRecordM
             throw new InvalidParamException("用户答题失败！");
         }
         return CommonResponse.success();
+    }
+
+    @Override
+    public List<BExamAnswerRecord> listSort(Long recordId) {
+        return examAnswerRecordMapper.listSort(recordId);
     }
 }

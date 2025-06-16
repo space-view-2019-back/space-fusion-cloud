@@ -35,7 +35,7 @@ public class BExamTaskNotifyServiceImpl extends ServiceImpl<BExamTaskNotifyMappe
      * @return 是否成功
      */
     public boolean sendExamNotifyCard(BExamTask examTask, List<String> dingIdList) {
-        String dingDingExamNotifyId = customDictService.getValue("DingDingExamNotifyId");
+        String dingDingExamNotifyId = customDictService.getValue("DING_DING_EXAM_NOTIFY_ID");
         try {
             // 构造钉钉消息内容
             String title = "考试提醒";

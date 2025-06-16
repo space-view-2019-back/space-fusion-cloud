@@ -98,4 +98,9 @@ public class BExamAnswerRecord implements Serializable {
      * 用户得分
      */
     private BigDecimal userScore;
+
+    /**
+     * 排序字段，同类型题目下的顺序（冗余paper question sort）
+     */
+    private Integer sort;
 }

@@ -13,6 +13,7 @@ import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.ht.cloud.dao.mapper.BExamPaperMapper;
 import com.ht.cloud.model.entity.BExamPaperQuestion;
+import com.ht.cloud.model.entity.BExamPaperQuestionTypeOrder;
 import com.ht.cloud.model.entity.BExamQuestion;
 import com.ht.cloud.model.entity.BExamQuestionBank;
 import com.ht.cloud.model.entity.BExamRecord;
@@ -21,6 +22,7 @@ import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankDetailVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.ht.cloud.service.IBExamPaperQuestionService;
+import com.ht.cloud.service.IBExamPaperQuestionTypeOrderService;
 import com.ht.cloud.service.IBExamPaperService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBExamQuestionBankService;
@@ -41,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -69,6 +72,9 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
 
     @Autowired
     private IBExamRecordService examRecordService;
+
+    @Autowired
+    private IBExamPaperQuestionTypeOrderService examPaperQuestionTypeOrderService;
 
     @Override
     public CommonResponse<List<ExamPaperShowBankVo>> listBankData(List<Long> bankIdList) {
@@ -160,6 +166,8 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
                     throw new InvalidParamException("类型题库的题目数量不足！请检查！类型是：" + questionType);
                 }
                 List<BExamQuestion> randomQuestionList = RandomUtil.randomEleList(questionList, num.intValue());
+                // 排序，每种类型排一次
+                AtomicInteger sort = new AtomicInteger(1);
                 randomQuestionList.forEach(question -> {
                     BExamPaperQuestion examPaperQuestion = new BExamPaperQuestion();
                     examPaperQuestion.setOriginQuestionId(question.getId());
@@ -171,6 +179,7 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
                     examPaperQuestion.setAnswer(question.getAnswer());
                     examPaperQuestion.setAnalysis(question.getAnalysis());
                     examPaperQuestion.setBankId(question.getBankId());
+                    examPaperQuestion.setSort(sort.getAndIncrement());
                     examPaperQuestionList.add(examPaperQuestion);
                 });
             }
@@ -199,6 +208,12 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
             if(!saveBatch){
                 throw new InvalidParamException("保存失败2！");
             }
+            // 类型排序
+            List<BExamPaperQuestionTypeOrder> defaultTypeOrderDataList = examPaperQuestionTypeOrderService.getDefaultTypeOrderDataList(examPaper.getId());
+            boolean saveBatchData = examPaperQuestionTypeOrderService.saveBatchData(defaultTypeOrderDataList);
+            if(!saveBatchData){
+                throw new InvalidParamException("保存失败3！");
+            }
         } else {
             BExamPaper examPaper = dto.transUpdateEty();
             examPaper.setTotalScore(totalScore);
@@ -218,6 +233,12 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
             boolean saveBatch = examPaperQuestionService.saveBatch(examPaperQuestionList);
             if(!saveBatch){
                 throw new InvalidParamException("更新失败2！");
+            }
+            // 类型排序
+            List<BExamPaperQuestionTypeOrder> defaultTypeOrderDataList = examPaperQuestionTypeOrderService.getDefaultTypeOrderDataList(examPaper.getId());
+            boolean updateData = examPaperQuestionTypeOrderService.updateData(examPaper.getId(), defaultTypeOrderDataList);
+            if(!updateData){
+                throw new InvalidParamException("更新失败3！");
             }
         }
         return CommonResponse.success();
