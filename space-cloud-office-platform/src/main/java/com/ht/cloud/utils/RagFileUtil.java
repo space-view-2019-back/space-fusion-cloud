@@ -48,4 +48,14 @@ public class RagFileUtil {
         return CommonResponse.success();
     }
 
+    // 判断是否为doc文件
+    public static boolean isDoc(String filename) {
+        return filename != null && filename.toLowerCase().endsWith(".doc") && !filename.toLowerCase().endsWith(".docx");
+    }
+
+    // 判断是否为docx文件
+    public static boolean isDocx(String filename) {
+        return filename != null && filename.toLowerCase().endsWith(".docx");
+    }
+
 }

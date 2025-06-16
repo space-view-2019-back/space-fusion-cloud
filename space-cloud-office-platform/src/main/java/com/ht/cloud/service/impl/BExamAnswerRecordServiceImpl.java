@@ -31,7 +31,7 @@ public class BExamAnswerRecordServiceImpl extends ServiceImpl<BExamAnswerRecordM
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> answer(ExamUserAnswerDTO userAnswerDTO) {
         // 获取用户答题记录
-        BExamAnswerRecord examAnswerRecord = this.lambdaQuery().eq(BExamAnswerRecord::getRecordId, userAnswerDTO.getId()).one();
+        BExamAnswerRecord examAnswerRecord = this.lambdaQuery().eq(BExamAnswerRecord::getId, userAnswerDTO.getId()).one();
         if(examAnswerRecord == null){
             return CommonResponse.errorMsg("用户答题记录不存在！");
         }

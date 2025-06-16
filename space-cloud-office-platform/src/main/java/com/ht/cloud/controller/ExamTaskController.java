@@ -3,17 +3,20 @@ package com.ht.cloud.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamRecordTypeEnum;
+import com.ht.cloud.model.dto.exam.ExamSendMsgToUserDTO;
 import com.ht.cloud.model.dto.exam.ExamStartDTO;
 import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskShowDTO;
+import com.ht.cloud.model.dto.exam.QueryExamUserDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
+import com.ht.cloud.model.vo.exam.ExamDetailShowAfterSubmitVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowVo;
 import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
@@ -21,6 +24,7 @@ import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskStartVo;
+import com.ht.cloud.model.vo.exam.ExamUserPageVo;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.IBExamTaskService;
@@ -131,12 +135,54 @@ public class ExamTaskController {
     }
 
     /**
+     * 考试完之后的单个考试详情
+     * @param recordId 考试记录id
+     * @return
+     */
+    @SatPermission(apiDesc = "考试完之后的单个考试详情", satellite = false)
+    @PostMapping("/detailShowAfterSubmit")
+    public CommonResponse<ExamDetailShowAfterSubmitVo> detailShowAfterSubmit(@RequestParam("recordId") Long recordId) {
+        CommonResponse<ExamDetailShowAfterSubmitVo> commonResponse = examTaskService.detailShowAfterSubmit(recordId);
+        return commonResponse;
+    }
+
+    /**
      * 开始考试
      */
     @SatPermission(apiDesc = "开始考试", satellite = false)
     @PostMapping("/startExam")
     public CommonResponse<ExamTaskStartVo> startExam(@Valid @RequestBody ExamStartDTO dto) {
         CommonResponse<ExamTaskStartVo> commonResponse = examTaskService.startExam(dto);
+        return commonResponse;
+    }
+
+    /**
+     * 发布考试任务
+     */
+    @SatPermission(apiDesc = "发布考试任务", satellite = false)
+    @PostMapping("/publish")
+    public CommonResponse<?> publish(@RequestParam("id") Long id) {
+        CommonResponse<?> commonResponse = examTaskService.publish(id);
+        return commonResponse;
+    }
+
+    /**
+     * 查看全部考试人员
+     */
+    @SatPermission(apiDesc = "查看全部考试人员", satellite = false)
+    @PostMapping("/listAllExamUser")
+    public CommonResponse<Page<ExamUserPageVo>> listAllExamUser(@Valid @RequestBody QueryExamUserDTO dto) {
+        CommonResponse<Page<ExamUserPageVo>> commonResponse = examTaskService.listAllExamUserPage(dto);
+        return commonResponse;
+    }
+
+    /**
+     * 给考试人员补发送消息
+     */
+    @SatPermission(apiDesc = "给考试人员补发送消息", satellite = false)
+    @PostMapping("/reSendMsgToExamUser")
+    public CommonResponse<?> reSendMsgToExamUser(@Valid @RequestBody ExamSendMsgToUserDTO dto) {
+        CommonResponse<?> commonResponse = examTaskService.reSendMsgToExamUser(dto);
         return commonResponse;
     }
 

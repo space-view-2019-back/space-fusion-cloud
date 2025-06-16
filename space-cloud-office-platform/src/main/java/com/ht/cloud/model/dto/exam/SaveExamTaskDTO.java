@@ -82,6 +82,7 @@ public class SaveExamTaskDTO {
     /**
      * 提前提醒分钟
      */
+    @Min(value = 0, message = "提前提醒分钟不能小于0")
     private Long beforeNotifyMinute;
 
     /**

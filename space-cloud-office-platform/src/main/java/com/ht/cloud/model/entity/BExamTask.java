@@ -49,11 +49,6 @@ public class BExamTask implements Serializable {
     private Long paperId;
 
     /**
-     * 及格分数
-     */
-    private BigDecimal passScore;
-
-    /**
      * 考试时长(分钟)
      */
     private Long duration;

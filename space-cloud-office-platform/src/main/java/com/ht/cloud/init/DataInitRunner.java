@@ -30,15 +30,15 @@ public class DataInitRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-//        executor.submit(() -> {
-//            try {
-//                initPullProgress();
-//            } catch (Exception e) {
-//                log.error("初始化文件进度失败", e);
-//            } finally {
-//                executor.shutdown();
-//            }
-//        });
+        executor.submit(() -> {
+            try {
+                initPullProgress();
+            } catch (Exception e) {
+                log.error("初始化文件进度失败", e);
+            } finally {
+                executor.shutdown();
+            }
+        });
     }
 
     /**
@@ -71,7 +71,7 @@ public class DataInitRunner implements ApplicationRunner {
                         ragDatasetFileService.lambdaUpdate().eq(BRagDatasetFile::getId, ragDatasetFile.getId())
                                 .set(BRagDatasetFile::getProgress, ragDatasetFile.getProgress())
                                 .set(BRagDatasetFile::getPullProgressStatus, ragPullFileProgressStatusEnum)
-                                .set(BRagDatasetFile::getPullVersion,1L)
+                                .set(BRagDatasetFile::getPullVersion, "system_init_pull")
                                 .update();
                     }
                 } else {

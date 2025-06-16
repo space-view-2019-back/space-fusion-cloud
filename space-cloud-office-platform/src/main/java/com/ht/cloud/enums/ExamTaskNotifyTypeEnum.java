@@ -1,0 +1,37 @@
+package com.ht.cloud.enums;
+
+import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+/**
+ * 试卷任务通知类型枚举
+ */
+@Getter
+@AllArgsConstructor
+public enum ExamTaskNotifyTypeEnum {
+    /**
+     * 开始前
+     */
+    BEFORE_START(1, "开始前")
+    ;
+
+    @EnumValue
+    @JsonValue
+    private final Integer code;
+    
+    private final String desc;
+
+    @JsonCreator
+    public static ExamTaskNotifyTypeEnum getEnum(Integer code) {
+        ExamTaskNotifyTypeEnum[] enums = ExamTaskNotifyTypeEnum.values();
+        for (ExamTaskNotifyTypeEnum anEnum : enums) {
+            if (anEnum.getCode().equals(code)) {
+                return anEnum;
+            }
+        }
+        return null;
+    }
+}

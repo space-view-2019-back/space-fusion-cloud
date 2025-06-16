@@ -90,4 +90,9 @@ public class ExamRecordPaperVo {
      */
     List<ExamRecordUserAnswerVo> questionList;
 
+    /**
+     * 考试记录id
+     */
+    private Long examRecordId;
+
 }

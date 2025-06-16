@@ -18,4 +18,11 @@ public interface IBExamRecordService extends IService<BExamRecord> {
     CommonResponse<ExamRecordPaperVo> showRecordPaper(Long id);
 
     CommonResponse<?> submitPaper(Long id);
+
+    /**
+     * 计算考试分数并更新
+     * @param examRecord
+     * @return
+     */
+    CommonResponse<?> calcAndUpdateExamScore(BExamRecord examRecord);
 }

@@ -28,4 +28,14 @@ public class ExamTaskShowPageVo extends BExamTask {
      * 最后一次考试分数
      */
     private BigDecimal lastExamScore;
+
+    /**
+     * 最高分
+     */
+    private BigDecimal maxScore;
+
+    /**
+     * 考试次数
+     */
+    private Long examCount;
 }

@@ -71,4 +71,13 @@ public class TestCreateRagAssistant {
             System.out.println(chatAssistantManagementResponse);
         }
     }
+
+    /**
+     * 一键更新所有助手的模型
+     */
+    @Test
+    public void testUpdateAllAssistantsModel(){
+        CommonResponse<?> commonResponse = ragUserChatAssistantService.updateAllAssistantsModel();
+        System.out.println(commonResponse);
+    }
 }
