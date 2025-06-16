@@ -453,7 +453,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         BeanUtil.copyProperties(examTask, taskVo);
 
         // 查询答题记录
-        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.lambdaQuery().eq(BExamAnswerRecord::getRecordId, recordId).list();
+        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.listSort(recordId);
 
         if(CollectionUtil.isNotEmpty(examAnswerRecordList)){
             examDetailShowRecordVo.setAnswerRecordVoList(examAnswerRecordList.stream().map(examAnswerRecord -> {

@@ -78,4 +78,8 @@ public class BExamPaperQuestion implements Serializable {
      */
     private String analysis;
 
+    /**
+     * 排序字段，同类型题目下的顺序
+     */
+    private Integer sort;
 }

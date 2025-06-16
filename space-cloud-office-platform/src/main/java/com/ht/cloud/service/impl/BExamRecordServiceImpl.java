@@ -61,7 +61,7 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         BeanUtil.copyProperties(examPaper, examRecordPaperVo);
         examRecordPaperVo.setExamRecordId(examRecord.getId());
         // 查询答题
-        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.lambdaQuery().eq(BExamAnswerRecord::getRecordId, id).list();
+        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.listSort(id);
         List<ExamRecordUserAnswerVo> questionList = new ArrayList<>();
         for (BExamAnswerRecord examAnswerRecord : examAnswerRecordList) {
             ExamRecordUserAnswerVo examRecordUserAnswerVo = new ExamRecordUserAnswerVo();

@@ -2,6 +2,9 @@ package com.ht.cloud.dao.mapper;
 
 import com.ht.cloud.model.entity.BExamAnswerRecord;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +16,5 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  */
 public interface BExamAnswerRecordMapper extends BaseMapper<BExamAnswerRecord> {
 
+    List<BExamAnswerRecord> listSort(@Param("recordId") Long recordId);
 }
