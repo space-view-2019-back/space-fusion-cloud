@@ -1254,20 +1254,34 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         if (files.isEmpty()) {
             progress = BigDecimal.ZERO;
         } else {
-            boolean allDoneOrFailed = files.stream().filter(f -> Objects.nonNull(f.getProgress())).allMatch(f ->
+            boolean allDone = files.stream().allMatch(f ->
                     BigDecimal.ONE.compareTo(f.getProgress()) == 0 // progress==1
-                            || BigDecimal.valueOf(-1).compareTo(f.getProgress()) == 0 // progress==-1
+            );
+            boolean allFailed = files.stream().filter(f -> Objects.nonNull(f.getProgress())).allMatch(f ->
+                    BigDecimal.valueOf(-1).compareTo(f.getProgress()) == 0 // progress==-1
                             || f.getPullProgressStatus() == RagPullFileProgressStatusEnum.STOP_PARSE // 停止解析
                             || f.getPullProgressStatus() == RagPullFileProgressStatusEnum.PULL_FAILED // 拉取失败
             );
-            if (allDoneOrFailed) {
+            if (allDone) {
                 progress = BigDecimal.ONE;
+            } else if(allFailed) {
+                progress = BigDecimal.ZERO;
             } else {
                 // 只统计progress>=0的文件
                 List<BigDecimal> validProgress = files.stream()
-                        .map(BRagDatasetFile::getProgress)
-                        .filter(Objects::nonNull)
-                        .filter(p -> p.compareTo(BigDecimal.ZERO) >= 0)
+                        .map(bRagDatasetFile -> {
+                            if(bRagDatasetFile.getPullProgressStatus() == RagPullFileProgressStatusEnum.STOP_PARSE
+                                 || bRagDatasetFile.getPullProgressStatus() == RagPullFileProgressStatusEnum.PULL_FAILED){
+                                return BigDecimal.ZERO;
+                            }
+                            if(Objects.isNull(bRagDatasetFile.getProgress())){
+                                return BigDecimal.ZERO;
+                            }
+                            if(bRagDatasetFile.getProgress().compareTo(BigDecimal.ZERO) < 0){
+                                return BigDecimal.ZERO;
+                            }
+                            return bRagDatasetFile.getProgress();
+                        })
                         .collect(Collectors.toList());
                 if (!validProgress.isEmpty()) {
                     BigDecimal sum = validProgress.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
