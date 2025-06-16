@@ -153,17 +153,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             }
         }
 
-        //组装通知数据
-        BExamTaskNotify examTaskNotify = null;
-        if(Objects.nonNull(dto.getBeforeNotifyMinute())){
-            examTaskNotify = new BExamTaskNotify();
-            examTaskNotify.setExamTaskId(dto.getId());
-            examTaskNotify.setNotifyType(ExamTaskNotifyTypeEnum.BEFORE_START);
-            examTaskNotify.setNotifyTime(dto.getStartTime().minusMinutes(dto.getBeforeNotifyMinute()));
-            examTaskNotify.setStatus(ExamTaskNotifyStatusEnum.NOT_NOTIFY);
-            examTaskNotify.setNotifyChannel(ExamTaskNotifyChannelEnum.DING_DING);
-            examTaskNotify.setRetryCount(0L);
-        }
+
 
         if(isCreate){
             BExamTask examTask = dto.transEty();
@@ -174,13 +164,6 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             // 保存参加考试人
             saveJoinUser(examTask, joinUserIdList);
 
-            // 保存通知数据
-            if(Objects.nonNull(examTaskNotify)){
-                boolean saveNotify = examTaskNotifyService.save(examTaskNotify);
-                if(!saveNotify){
-                    throw new InvalidParamException("保存提前通知信息失败");
-                }
-            }
         } else {
             BExamTask examTask = dto.transUpdateEty();
             boolean update = this.lambdaUpdate().eq(BExamTask::getId,dto.getId()).update(examTask);
@@ -192,18 +175,26 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             // 保存参加考试人
             saveJoinUser(examTask, joinUserIdList);
 
-            // 保存通知数据
-            if(Objects.nonNull(examTaskNotify)){
-                // 先删除
-                examTaskNotifyService.lambdaUpdate().eq(BExamTaskNotify::getExamTaskId, examTask.getId()).remove();
-
-                boolean saveNotify = examTaskNotifyService.save(examTaskNotify);
-                if(!saveNotify){
-                    throw new InvalidParamException("保存提前通知信息失败");
-                }
-            }
         }
         return CommonResponse.success();
+    }
+
+    public void saveTaskNotify(Long taskId, Long beforeNotifyMinute, LocalDateTime startTime) {
+        // 保存通知数据
+        BExamTaskNotify examTaskNotify = null;
+        if(Objects.nonNull(beforeNotifyMinute)){
+            examTaskNotify = new BExamTaskNotify();
+            examTaskNotify.setExamTaskId(taskId);
+            examTaskNotify.setNotifyType(ExamTaskNotifyTypeEnum.BEFORE_START);
+            examTaskNotify.setNotifyTime(startTime.minusMinutes(beforeNotifyMinute));
+            examTaskNotify.setStatus(ExamTaskNotifyStatusEnum.NOT_NOTIFY);
+            examTaskNotify.setNotifyChannel(ExamTaskNotifyChannelEnum.DING_DING);
+            examTaskNotify.setRetryCount(0L);
+            boolean saveNotify = examTaskNotifyService.save(examTaskNotify);
+            if(!saveNotify){
+                throw new InvalidParamException("保存提前通知信息失败");
+            }
+        }
     }
 
     private CommonResponse<?> joinUserValid(List<Long> joinUserIdList) {
@@ -310,6 +301,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         if(!update){
             throw new InvalidParamException("删除失败");
         }
+        examTaskNotifyService.lambdaUpdate().eq(BExamTaskNotify::getExamTaskId, examTask.getId()).remove();
         return CommonResponse.success();
     }
 
@@ -651,6 +643,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> publish(Long id) {
         BExamTask examTask = this.lambdaQuery().eq(BExamTask::getId, id).one();
         if(Objects.isNull(examTask)){
@@ -665,6 +658,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         if(!update){
             throw new InvalidParamException("考试任务发布失败！");
         }
+        saveTaskNotify(examTask.getId(), examTask.getBeforeNotifyMinute(), examTask.getStartTime());
         return CommonResponse.success();
     }
 
