@@ -32,6 +32,11 @@ public class ExamUserPageVo extends RExamTaskJoinUser {
     private String taskTitle;
 
     /**
+     * 试卷总分
+     */
+    private BigDecimal totalScore;
+
+    /**
      * 成绩
      */
     private BigDecimal score = BigDecimal.ZERO;
