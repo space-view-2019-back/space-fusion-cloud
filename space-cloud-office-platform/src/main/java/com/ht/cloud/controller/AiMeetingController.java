@@ -118,7 +118,7 @@ public class AiMeetingController {
             data.setCreatInfo(userBasicInfoVoMap.get(data.getCreateBy()));
             data.setDelFlag(ObjectUtil.isNull(queryDto.getUserId()) || queryDto.getUserId().equals(data.getCreateBy()));
             data.setFilePath(hostPath + data.getFileName());
-            data.setCreateBy(null);
+//            data.setCreateBy(null);
         });
         return CommonResponse.success(dataPage);
     }
