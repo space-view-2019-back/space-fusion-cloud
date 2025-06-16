@@ -377,9 +377,34 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 examTaskShowPageVo.setMaxScore(maxExamRecord != null ? maxExamRecord.getUserScore() : null);
                 // 获取考试次数
                 examTaskShowPageVo.setExamCount(Long.valueOf(examRecordsIn.size()));
+                // 当前用户是否需要补考，需根据是都需要补考，补考范围判断
+                examTaskShowPageVo.setUserNeedRepeatExam(whetherUserRepeatExam(examTaskShowPageVo.getNeedRepeatExam(), examTaskShowPageVo.getRepeatExamScopeType(), maxExamRecord.getWhetherPass(), examTaskShowPageVo.getHadExam()));
+                // 当前用户补考次数
+                examTaskShowPageVo.setUserRepeatExamCount(examRecordsIn.stream().filter(item -> item.getType() == ExamRecordTypeEnum.REPEAT_EXAM).count());
             }
         });
         return CommonResponse.success(examTaskShowPageVoPage);
+    }
+
+    /**
+     * 当前用户是否需要补考
+     * @return
+     */
+    private boolean whetherUserRepeatExam(Boolean needRepeatExam, ExamRepeatScopeTypeEnum repeatExamScopeType, Boolean whetherPass, Boolean hadExam){
+        if(!needRepeatExam){
+            return false;
+        }
+        if(repeatExamScopeType == ExamRepeatScopeTypeEnum.ONLY_UNQUALIFIED && !whetherPass){
+            return true;
+        }
+        if((repeatExamScopeType == ExamRepeatScopeTypeEnum.UNQUALIFIED_AND_NOT_PARTICIPATE && !whetherPass)
+            || repeatExamScopeType == ExamRepeatScopeTypeEnum.UNQUALIFIED_AND_NOT_PARTICIPATE && !hadExam){
+            return true;
+        }
+        if(repeatExamScopeType == ExamRepeatScopeTypeEnum.ONLY_NOT_PARTICIPATE && hadExam){
+            return true;
+        }
+        return false;
     }
 
     @Override
@@ -559,17 +584,19 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 }
                 // 查询补考的记录List
                 List<BExamRecord> repeatExamRecordList = examRecordList.stream().filter(examRecord -> examRecord.getType() == ExamRecordTypeEnum.REPEAT_EXAM).toList();
-                // 3. 判断补考次数
-                if (repeatExamRecordList.size() >= examTask.getMaxRepeatExamCount()) {
-                    throw new InvalidParamException("您的补考次数已用完！");
-                }
-                // 4. 判断是否有补考进行中
+
+                // 3. 判断是否有补考进行中
                 boolean hasRepeatExamIng = repeatExamRecordList.stream()
                         .anyMatch(record -> record.getStatus() == ExamRecordStatusEnum.ING);
                 if (hasRepeatExamIng) {
                     CommonResponse<ExamTaskStartVo> commonResponse = CommonResponse.success();
                     commonResponse.setMsg("101");
                     return commonResponse;
+                }
+
+                // 4. 判断补考次数
+                if (repeatExamRecordList.size() >= examTask.getMaxRepeatExamCount()) {
+                    throw new InvalidParamException("您的补考次数已用完！");
                 }
             }
         }
