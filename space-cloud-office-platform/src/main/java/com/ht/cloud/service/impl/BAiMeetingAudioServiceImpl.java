@@ -168,19 +168,19 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
         md.append("- **参会人员**：").append(joinUsers).append("\n");
 
         md.append("- **记录人**：").append("星融联合平台AI助手").append("\n");
-        md.append("\n\n---\n\n");
+        md.append("\n");
         md.append("## 一、会议议题\n\n");
         for (int i = 0; i < meetingSummary.getAgenda().size(); i++) {
             md.append((i + 1)).append(". ").append(meetingSummary.getAgenda().get(i)).append("\n");
         }
 
-        md.append("\n---\n\n");
+        md.append("\n");
         md.append("## 二、会议内容纪要\n\n");
         for (int i = 0; i < meetingSummary.getContent().size(); i++) {
             md.append((i + 1)).append(". ").append(meetingSummary.getContent().get(i)).append("\n");
         }
 
-        md.append("\n---\n\n");
+        md.append("\n");
         md.append("## 三、待办事项\n\n");
         md.append("| 序号 | 待办事项 | 完成形式 | 责任部门 | 完成时间 |\n");
         md.append("|------|----------|----------|----------|----------|\n");
