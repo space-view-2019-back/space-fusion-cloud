@@ -25,6 +25,8 @@ public interface IBAiMeetingAudioService extends IService<BAiMeetingAudio> {
 
     void reExtract(Long audioId);
 
+    String generateMeetingSummaryMd(BAiMeetingAudio meetingAudio);
+
     Page<BAiMeetingAudio> listPage(@Valid QueryAiMeetingDTO queryDto);
 
     CommonResponse<?> updateContent(@Valid UpdateMeetingContentDTO contentDTO);

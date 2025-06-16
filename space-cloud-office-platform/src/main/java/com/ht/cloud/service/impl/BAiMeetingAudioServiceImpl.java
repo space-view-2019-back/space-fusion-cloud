@@ -135,7 +135,8 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
                 .update();
     }
 
-    private String generateMeetingSummaryMd(BAiMeetingAudio meetingAudio){
+    @Override
+    public String generateMeetingSummaryMd(BAiMeetingAudio meetingAudio){
         ExtractMeetingSummaryDTO meetingSummary = meetingAudio.getExtractResultObj().getMeetingSummary();
         if( ObjectUtil.isNull(meetingSummary)){
             return StrUtil.EMPTY;

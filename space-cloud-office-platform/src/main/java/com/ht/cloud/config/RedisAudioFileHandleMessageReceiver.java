@@ -52,6 +52,7 @@ public class RedisAudioFileHandleMessageReceiver {
                     meetingAudioAnalyzeRecordService.lambdaUpdate().eq(BMeetingAudioAnalyzeRecord::getAudioId,meetingAudio.getId()).remove();
                     meetingAudioAnalyzeRecordService.saveBatch(MeetingExtractUtil.extMeetingRecprd(meetingAudio.getHandleFilePath(), meetingAudio.getId()));
                     MeetingExtractUtil.extract(meetingAudio);
+                    meetingAudio.setMeetingSummaryMd(aiMeetingAudioService.generateMeetingSummaryMd(meetingAudio));
                     aiMeetingAudioService.updateById(meetingAudio);
                 });
             }
