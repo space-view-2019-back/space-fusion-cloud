@@ -713,6 +713,8 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 examUserPageVo.setPassScore(bExamRecord.getPassScore());
                 examUserPageVo.setDuration(bExamRecord.getDuration());
                 examUserPageVo.setWhetherPass(bExamRecord.getWhetherPass());
+                examUserPageVo.setStartTime(bExamRecord.getStartTime());
+                examUserPageVo.setSubmitTime(bExamRecord.getSubmitTime());
             }
         });
         return CommonResponse.success(examUserPage);

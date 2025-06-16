@@ -4,6 +4,7 @@ import com.ht.cloud.model.entity.RExamTaskJoinUser;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -50,5 +51,15 @@ public class ExamUserPageVo extends RExamTaskJoinUser {
      * 是否及格
      */
     private Boolean whetherPass = false;
+
+    /**
+     * 开始答题时间
+     */
+    private LocalDateTime startTime;
+
+    /**
+     * 提交答题试卷时间
+     */
+    private LocalDateTime submitTime;
 
 }
