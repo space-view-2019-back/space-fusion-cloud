@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.enums.ExamRecordStatusEnum;
+import com.ht.cloud.model.dto.exam.QueryExamAnswerRecordSortDTO;
 import com.ht.cloud.model.entity.BExamAnswerRecord;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.ht.cloud.model.entity.BExamPaperQuestion;
@@ -61,7 +62,9 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         BeanUtil.copyProperties(examPaper, examRecordPaperVo);
         examRecordPaperVo.setExamRecordId(examRecord.getId());
         // 查询答题
-        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.listSort(id);
+        QueryExamAnswerRecordSortDTO queryExamAnswerRecordSortDTO = new QueryExamAnswerRecordSortDTO();
+        queryExamAnswerRecordSortDTO.setRecordId(id);
+        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.listSort(queryExamAnswerRecordSortDTO);
         List<ExamRecordUserAnswerVo> questionList = new ArrayList<>();
         for (BExamAnswerRecord examAnswerRecord : examAnswerRecordList) {
             ExamRecordUserAnswerVo examRecordUserAnswerVo = new ExamRecordUserAnswerVo();

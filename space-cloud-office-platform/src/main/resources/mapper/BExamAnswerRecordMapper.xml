@@ -11,7 +11,16 @@
             WHERE paper_id = t2.paper_id AND type = t2.type
         )
         <where>
-            t1.record_id = #{recordId}
+            <if test="recordId != null">
+                t1.record_id = #{recordId}
+            </if>
+            <if test="recordIdList != null and !recordIdList.isEmpty()">
+                AND t1.record_id IN
+                <foreach collection="recordIdList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
         </where>
         ORDER BY t2.sort ASC, t1.sort ASC
     </select>

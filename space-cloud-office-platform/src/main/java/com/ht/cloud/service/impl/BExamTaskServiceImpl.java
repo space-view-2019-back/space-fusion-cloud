@@ -15,6 +15,7 @@ import com.ht.cloud.enums.ExamTaskStatusEnum;
 import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.exam.ExamSendMsgToUserDTO;
 import com.ht.cloud.model.dto.exam.ExamStartDTO;
+import com.ht.cloud.model.dto.exam.QueryExamAnswerRecordSortDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskShowDTO;
 import com.ht.cloud.model.dto.exam.QueryExamUserDTO;
@@ -478,7 +479,9 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         BeanUtil.copyProperties(examTask, taskVo);
 
         // 查询答题记录
-        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.listSort(recordId);
+        QueryExamAnswerRecordSortDTO queryExamAnswerRecordSortDTO = new QueryExamAnswerRecordSortDTO();
+        queryExamAnswerRecordSortDTO.setRecordId(recordId);
+        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.listSort(queryExamAnswerRecordSortDTO);
 
         if(CollectionUtil.isNotEmpty(examAnswerRecordList)){
             examDetailShowRecordVo.setAnswerRecordVoList(examAnswerRecordList.stream().map(examAnswerRecord -> {
