@@ -39,10 +39,10 @@ public class ExamAnalysisQuestionVo {
     /**
      * 正确人数
      */
-    private Integer correctCount;
+    private Long correctUserCount;
     /**
      * 错误人数
      */
-    private Integer errorCount;
+    private Long errorUserCount;
 
 }

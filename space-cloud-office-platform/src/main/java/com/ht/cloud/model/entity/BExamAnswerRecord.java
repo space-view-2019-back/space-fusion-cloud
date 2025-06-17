@@ -103,4 +103,9 @@ public class BExamAnswerRecord implements Serializable {
      * 排序字段，同类型题目下的顺序（冗余paper question sort）
      */
     private Integer sort;
+
+    /**
+     * 关联用户id
+     */
+    private Long userId;
 }

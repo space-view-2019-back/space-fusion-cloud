@@ -14,8 +14,4 @@ public class ExamAnalysisVo {
      * 题目分析列表
      */
     private List<ExamAnalysisQuestionVo> analysisQuestionVoList;
-    /**
-     * 总体分析
-     */
-    private ExamAnalysisTotalVo analysisTotalVo;
 }

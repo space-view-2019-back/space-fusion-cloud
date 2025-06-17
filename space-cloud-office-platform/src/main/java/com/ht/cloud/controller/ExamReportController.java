@@ -2,34 +2,32 @@ package com.ht.cloud.controller;
 
 
 import cn.hutool.core.collection.CollectionUtil;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.model.dto.exam.QueryExamAnswerRecordSortDTO;
-import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
-import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
-import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
+import com.ht.cloud.model.dto.exam.SaveExamQuestionOptionDTO;
 import com.ht.cloud.model.entity.BExamAnswerRecord;
 import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.model.entity.BExamTask;
+import com.ht.cloud.model.vo.exam.ExamAnalysisOptionVo;
 import com.ht.cloud.model.vo.exam.ExamAnalysisQuestionVo;
 import com.ht.cloud.model.vo.exam.ExamAnalysisVo;
-import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
-import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.ht.cloud.service.IBExamAnswerRecordService;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.IBExamTaskService;
+import com.ht.cloud.utils.ExamAnswerUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
-import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -95,10 +93,85 @@ public class ExamReportController {
             analysisQuestionVo.setCorrectAnswer(examAnswerRecord.getCorrectAnswer());
             analysisQuestionVo.setAnalysis(examAnswerRecord.getAnalysis());
 
-            // 获取所有选项
+            // 获取选项，转换选项
+            String options = examAnswerRecord.getOptions();
+            // 判断单选和判断类型
+            if(examAnswerRecord.getType() == ExamQuestionTypeEnum.SINGLE_CHOICE || examAnswerRecord.getType() == ExamQuestionTypeEnum.JUDGMENT){
+                List<SaveExamQuestionOptionDTO>  saveExamQuestionOptionDTOList = ExamAnswerUtil.parseOptions(examAnswerRecord.getType(), options);
+                // 开始统计单选判断的数据
+                if(CollectionUtil.isNotEmpty(saveExamQuestionOptionDTOList)){
+                    // 单选和判断
+                    List<ExamAnalysisOptionVo> analysisOptionVoList = new ArrayList<>();
+                    for (SaveExamQuestionOptionDTO saveExamQuestionOptionDTO : saveExamQuestionOptionDTOList) {
+                        ExamAnalysisOptionVo analysisOptionVo = new ExamAnalysisOptionVo();
+                        analysisOptionVo.setOptionKey(saveExamQuestionOptionDTO.getKey());
+                        analysisOptionVo.setOptionValue(saveExamQuestionOptionDTO.getValue());
+                        long count = examAnswerRecordListIn.stream().filter(examAnswerRecordIn -> examAnswerRecordIn.getUserAnswer().equals(saveExamQuestionOptionDTO.getKey())).count();
+                        // 统计选择这一选项的数量
+                        analysisOptionVo.setCount(count);
+                        // 计算百分比
+                        BigDecimal percentage = BigDecimal.ZERO;
+                        if(examAnswerRecordListIn.size() != 0) {
+                            percentage = new BigDecimal(analysisOptionVo.getCount()).divide(new BigDecimal(examAnswerRecordListIn.size()), 2, RoundingMode.HALF_UP);
+                        }
+                        analysisOptionVo.setPercentage(percentage);
+                        analysisOptionVoList.add(analysisOptionVo);
+                    }
+                    analysisQuestionVo.setAnalysisOptionVoList(analysisOptionVoList);
+                }
+            }else if(examAnswerRecord.getType() == ExamQuestionTypeEnum.MULTIPLE_CHOICE){ // 判断多选类型
+                List<SaveExamQuestionOptionDTO>  saveExamQuestionOptionDTOList = ExamAnswerUtil.parseOptions(examAnswerRecord.getType(), options);
+                // 开始统计单选判断的数据
+                if(CollectionUtil.isNotEmpty(saveExamQuestionOptionDTOList)){
+                    // 多选
+                    List<ExamAnalysisOptionVo> analysisOptionVoList = new ArrayList<>();
+                    for (SaveExamQuestionOptionDTO saveExamQuestionOptionDTO : saveExamQuestionOptionDTOList) {
+                        ExamAnalysisOptionVo analysisOptionVo = new ExamAnalysisOptionVo();
+                        analysisOptionVo.setOptionKey(saveExamQuestionOptionDTO.getKey());
+                        analysisOptionVo.setOptionValue(saveExamQuestionOptionDTO.getValue());
+                        long count = examAnswerRecordListIn.stream().filter(examAnswerRecordIn -> examAnswerRecordIn.getUserAnswer().contains(saveExamQuestionOptionDTO.getKey())).count();
+                        // 统计选择这一选项的数量
+                        analysisOptionVo.setCount(count);
+                        // 计算百分比
+                        BigDecimal percentage = BigDecimal.ZERO;
+                        if(examAnswerRecordListIn.size() != 0) {
+                            percentage = new BigDecimal(analysisOptionVo.getCount()).divide(new BigDecimal(examAnswerRecordListIn.size()), 2, RoundingMode.HALF_UP);
+                        }
+                        analysisOptionVo.setPercentage(percentage);
+                        analysisOptionVoList.add(analysisOptionVo);
+                    }
+                    analysisQuestionVo.setAnalysisOptionVoList(analysisOptionVoList);
+                }
+            }
+            // 总数
+            long totalCount = examAnswerRecordListIn.size();
+            // 正确总数
+            long correctCount = examAnswerRecordListIn.stream().filter(BExamAnswerRecord::getIsCorrect).count();
+            // 错误总数
+            long errorCount = examAnswerRecordListIn.stream().filter(bExamAnswerRecord -> !bExamAnswerRecord.getIsCorrect()).count();
+            // 正确率
+            BigDecimal correctRate = BigDecimal.ZERO;
+            if(totalCount != 0) {
+                correctRate = new BigDecimal(correctCount).divide(new BigDecimal(totalCount), 2, RoundingMode.HALF_UP);
+            }
+            analysisQuestionVo.setCorrectRate(correctRate);
+            // 错误率
+            BigDecimal errorRate = BigDecimal.ZERO;
+            if(totalCount != 0) {
+                errorRate = new BigDecimal(errorCount).divide(new BigDecimal(totalCount), 2, RoundingMode.HALF_UP);
+            }
+            analysisQuestionVo.setErrorRate(errorRate);
+            // 正确人数
+            long correctUserCount = examAnswerRecordListIn.stream().filter(BExamAnswerRecord::getIsCorrect).map(BExamAnswerRecord::getUserId).distinct().count();
+            analysisQuestionVo.setCorrectUserCount(correctUserCount);
+            // 错误人数
+            long errorUserCount = examAnswerRecordListIn.stream().filter(bExamAnswerRecord -> !bExamAnswerRecord.getIsCorrect()).map(BExamAnswerRecord::getUserId).distinct().count();
+            analysisQuestionVo.setErrorUserCount(errorUserCount);
 
+            analysisQuestionVoList.add(analysisQuestionVo);
         });
-        return null;
+        examAnalysisVo.setAnalysisQuestionVoList(analysisQuestionVoList);
+        return CommonResponse.success(examAnalysisVo);
     }
 
 }
