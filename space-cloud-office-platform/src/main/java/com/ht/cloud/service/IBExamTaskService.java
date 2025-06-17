@@ -3,6 +3,7 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.exam.ExamSendMsgToUserDTO;
 import com.ht.cloud.model.dto.exam.ExamStartDTO;
+import com.ht.cloud.model.dto.exam.QueryExamTaskAnalysisDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskShowDTO;
 import com.ht.cloud.model.dto.exam.QueryExamUserDTO;
@@ -13,6 +14,7 @@ import com.ht.cloud.model.entity.BExamTask;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.vo.exam.ExamDetailShowAfterSubmitVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowVo;
+import com.ht.cloud.model.vo.exam.ExamTaskAnalysisPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskStartVo;
@@ -54,4 +56,6 @@ public interface IBExamTaskService extends IService<BExamTask> {
     CommonResponse<Page<ExamUserPageVo>> listAllExamUserPage(QueryExamUserDTO dto);
 
     CommonResponse<?> reSendMsgToExamUser(ExamSendMsgToUserDTO dto);
+
+    Page<ExamTaskAnalysisPageVo> listAnalysisReportPage(QueryExamTaskAnalysisDTO dto);
 }

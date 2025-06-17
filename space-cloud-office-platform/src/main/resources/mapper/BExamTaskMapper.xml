@@ -48,4 +48,29 @@
         </where>
         ORDER BY t1.start_time ASC
     </select>
+
+    <select id="listAnalysisReportPage" resultType="com.ht.cloud.model.vo.exam.ExamTaskAnalysisPageVo">
+        SELECT
+        t1.*
+        FROM
+        b_exam_task t1
+        <where>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(title)">
+                AND t1.title ILIKE '%' || #{title} || '%'
+            </if>
+            <if test="categoryId != null">
+                AND t1.category_id = #{categoryId}
+            </if>
+            <if test="startTime != null">
+                AND t1.start_time <![CDATA[ >= ]]> #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND t1.endTime <![CDATA[ <= ]]> #{endTime}
+            </if>
+            <if test="noDeleted != null and noDeleted">
+                AND t1.delete_flag = FALSE
+            </if>
+        </where>
+        ORDER BY t1.start_time ASC
+    </select>
 </mapper>

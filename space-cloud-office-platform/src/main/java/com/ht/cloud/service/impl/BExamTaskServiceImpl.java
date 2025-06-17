@@ -16,6 +16,7 @@ import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.exam.ExamSendMsgToUserDTO;
 import com.ht.cloud.model.dto.exam.ExamStartDTO;
 import com.ht.cloud.model.dto.exam.QueryExamAnswerRecordSortDTO;
+import com.ht.cloud.model.dto.exam.QueryExamTaskAnalysisDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskShowDTO;
 import com.ht.cloud.model.dto.exam.QueryExamUserDTO;
@@ -38,6 +39,7 @@ import com.ht.cloud.model.vo.exam.ExamDetailShowAnswerRecordVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowRecordVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowTaskVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowVo;
+import com.ht.cloud.model.vo.exam.ExamTaskAnalysisPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskStartVo;
@@ -784,6 +786,11 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             return CommonResponse.error("发送钉钉卡片消息失败！");
         }
         return CommonResponse.success();
+    }
+
+    @Override
+    public Page<ExamTaskAnalysisPageVo> listAnalysisReportPage(QueryExamTaskAnalysisDTO dto) {
+        return examTaskMapper.listAnalysisReportPage(dto);
     }
 
     private void saveJoinUser(BExamTask examTask, List<Long> joinUserIdList) {

@@ -2,8 +2,10 @@ package com.ht.cloud.controller;
 
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.model.dto.exam.QueryExamAnswerRecordSortDTO;
+import com.ht.cloud.model.dto.exam.QueryExamTaskAnalysisDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionOptionDTO;
 import com.ht.cloud.model.entity.BExamAnswerRecord;
 import com.ht.cloud.model.entity.BExamRecord;
@@ -11,6 +13,7 @@ import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.model.vo.exam.ExamAnalysisOptionVo;
 import com.ht.cloud.model.vo.exam.ExamAnalysisQuestionVo;
 import com.ht.cloud.model.vo.exam.ExamAnalysisVo;
+import com.ht.cloud.model.vo.exam.ExamTaskAnalysisPageVo;
 import com.ht.cloud.service.IBExamAnswerRecordService;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
@@ -19,9 +22,11 @@ import com.ht.cloud.utils.ExamAnswerUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -172,6 +177,63 @@ public class ExamReportController {
         });
         examAnalysisVo.setAnalysisQuestionVoList(analysisQuestionVoList);
         return CommonResponse.success(examAnalysisVo);
+    }
+
+    /**
+     * 考试任务分析
+     */
+    @SatPermission(apiDesc = "考试任务分析", satellite = false)
+    @PostMapping("/taskAnalysisReport")
+    public CommonResponse<Page<ExamTaskAnalysisPageVo>> taskAnalysisReport(@RequestBody QueryExamTaskAnalysisDTO dto) {
+        Page<ExamTaskAnalysisPageVo> examTaskAnalysisPageVoPage = examTaskService.listAnalysisReportPage(dto);
+        List<ExamTaskAnalysisPageVo> records = examTaskAnalysisPageVoPage.getRecords();
+        if(CollectionUtil.isEmpty(records)){
+            return CommonResponse.success(examTaskAnalysisPageVoPage);
+        }
+        List<Long> taskIdList = records.stream().map(ExamTaskAnalysisPageVo::getId).toList();
+        // 查询所有考试记录
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().in(BExamRecord::getExamTaskId, taskIdList).list();
+        if(CollectionUtil.isNotEmpty(examRecordList)){
+            // 考试记录根据任务id进行分组
+            Map<Long, List<BExamRecord>> examRecordMap = examRecordList.stream().collect(Collectors.groupingBy(BExamRecord::getExamTaskId));
+            // 循环考试任务
+            records.forEach(examTaskPageVo -> {
+                List<BExamRecord> examRecordListIn = examRecordMap.get(examTaskPageVo.getId());
+                if(CollectionUtil.isNotEmpty(examRecordListIn)){
+                    // 过滤已及格记录
+                    List<BExamRecord> examRecordListPass = examRecordListIn.stream().filter(BExamRecord::getWhetherPass).toList();
+                    // 统计及格人数
+                    long passedCount = 0L;
+                    if(CollectionUtil.isNotEmpty(examRecordListPass)){
+                        passedCount = examRecordListPass.stream().map(BExamRecord::getUserId).distinct().count();
+                    }
+                    examTaskPageVo.setPassedCount(passedCount);
+                    // 拿出已参加人的userId List
+                    List<Long> userIdList = examRecordListIn.stream().map(BExamRecord::getUserId).distinct().toList();
+                    // 反序列化
+                    String joinUserIds = examTaskPageVo.getJoinUserIds();
+                    List<Long> joinUserIdList = JacksonUtil.jsonToList(joinUserIds, Long.class);
+                    // 计算未参加人数
+                    long incompleteCount = joinUserIdList.stream().filter(userId -> !userIdList.contains(userId)).count();
+                    examTaskPageVo.setIncompleteCount(incompleteCount);
+                    // 获取总参加人数
+                    long joinCount = joinUserIdList.size();
+                    // 计算合格率
+                    BigDecimal passRate = BigDecimal.ZERO;
+                    if(joinCount != 0) {
+                        passRate = new BigDecimal(passedCount).divide(new BigDecimal(joinCount), 2, RoundingMode.HALF_UP);
+                    }
+                    examTaskPageVo.setPassRate(passRate);
+                    // 参加率
+                    BigDecimal joinRate = BigDecimal.ZERO;
+                    if(joinCount != 0) {
+                        joinRate = new BigDecimal(userIdList.size()).divide(new BigDecimal(joinCount), 2, RoundingMode.HALF_UP);
+                    }
+                    examTaskPageVo.setJoinRate(joinRate);
+                }
+            });
+        }
+        return CommonResponse.success(examTaskAnalysisPageVoPage);
     }
 
 }
