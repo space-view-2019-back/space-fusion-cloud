@@ -5,7 +5,7 @@
         SELECT
         t1.*
         FROM
-        b_exam_answer_record t1 LEFT JOIN b_exam_paper_type_order t2
+        b_exam_answer_record t1 LEFT JOIN b_exam_paper_question_type_order t2
             ON t1.paper_question_id IN (
             SELECT id FROM b_exam_paper_question
             WHERE paper_id = t2.paper_id AND type = t2.type
