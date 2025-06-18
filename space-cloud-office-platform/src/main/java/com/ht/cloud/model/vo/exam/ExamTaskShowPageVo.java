@@ -42,10 +42,15 @@ public class ExamTaskShowPageVo extends BExamTask {
     /**
      * 当前用户是否需要补考
      */
-    private Boolean userNeedRepeatExam;
+    private Boolean userNeedRepeatExam = false;
 
     /**
      * 当前用户已补考次数
      */
     private Long userRepeatExamCount;
+
+    /**
+     * 总题数
+     */
+    private Long totalQuestion;
 }

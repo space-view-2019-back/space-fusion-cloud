@@ -14,6 +14,7 @@ import com.ht.cloud.model.entity.BExamTask;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.vo.exam.ExamDetailShowAfterSubmitVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowVo;
+import com.ht.cloud.model.vo.exam.ExamDetailVo;
 import com.ht.cloud.model.vo.exam.ExamTaskAnalysisPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskShowPageVo;
@@ -58,4 +59,6 @@ public interface IBExamTaskService extends IService<BExamTask> {
     CommonResponse<?> reSendMsgToExamUser(ExamSendMsgToUserDTO dto);
 
     Page<ExamTaskAnalysisPageVo> listAnalysisReportPage(QueryExamTaskAnalysisDTO dto);
+
+    CommonResponse<ExamDetailVo> detail(Long id);
 }

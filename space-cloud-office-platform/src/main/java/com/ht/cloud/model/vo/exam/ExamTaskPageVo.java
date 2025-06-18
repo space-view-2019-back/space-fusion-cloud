@@ -17,4 +17,9 @@ public class ExamTaskPageVo extends BExamTask {
      * 已考试人员数量
      */
     private Long hadExamUserCount;
+
+    /**
+     * 总题数
+     */
+    private Long totalQuestion;
 }

@@ -27,4 +27,9 @@ public class SfCoreDictGlobalConstant {
      */
     public static final String OA_WEB_APPLY_DOMAIN = "OA_WEB_APPLY_DOMAIN";
 
+
+    /**
+     * 去考试地址
+     */
+    public static final String OA_TO_EXAM_DOMAIN = "OA_TO_EXAM_DOMAIN";
 }
