@@ -3,12 +3,13 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.experimental.Accessors;
+
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.experimental.Accessors;
 
 /**
  * <p>
@@ -18,8 +19,8 @@ import lombok.experimental.Accessors;
  * @author Wh
  * @since 2025-06-10
  */
-@Getter
-@Setter
+@Data
+@NoArgsConstructor
 @Accessors(chain = true)
 @TableName("b_kpi_examine_plan")
 public class BKpiExaminePlan implements Serializable {
@@ -63,6 +64,21 @@ public class BKpiExaminePlan implements Serializable {
     private LocalDateTime createdAt;
 
     /**
+     * 记录创建人
+     */
+    private Long createdBy;
+
+    /**
+     * 记录更新时间
+     */
+    private LocalDateTime updatedAt;
+
+    /**
+     * 记录更新人
+     */
+    private Long updatedBy;
+
+    /**
      * 评估开始时间
      */
     private LocalDate commentStartDate;
@@ -81,4 +97,13 @@ public class BKpiExaminePlan implements Serializable {
      * 发布状态(0 未发布，1 已发布)
      */
     private Integer pushStatus;
+
+    public BKpiExaminePlan(Long id, String name, String period, LocalDate examStartDate, LocalDate examEndDate, String ownerIds) {
+        this.id = id;
+        this.name = name;
+        this.period = period;
+        this.examStartDate = examStartDate;
+        this.examEndDate = examEndDate;
+        this.ownerIds = ownerIds;
+    }
 }

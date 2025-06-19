@@ -3,8 +3,8 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
-import lombok.Getter;
-import lombok.Setter;
+
+import lombok.*;
 import lombok.experimental.Accessors;
 
 /**
@@ -15,8 +15,9 @@ import lombok.experimental.Accessors;
  * @author Wh
  * @since 2025-06-10
  */
-@Getter
-@Setter
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
 @Accessors(chain = true)
 @TableName("b_kpi_examine_range")
 public class BKpiExamineRange implements Serializable {
@@ -36,7 +37,7 @@ public class BKpiExamineRange implements Serializable {
     /**
      * 用户ID
      */
-    private Long userId;
+    private String assignInfo;
 
     /**
      * 指标模板ID
@@ -48,8 +49,4 @@ public class BKpiExamineRange implements Serializable {
      */
     private Integer sort;
 
-    /**
-     * 创建时间
-     */
-    private LocalDateTime createdAt;
 }
