@@ -23,6 +23,7 @@ import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,7 +51,7 @@ public class ExamTimer {
     /**
      * 每分钟检查并推送考试任务通知，严格幂等
      */
-//    @Scheduled(cron = "0 * * * * ?")
+    @Scheduled(cron = "0 * * * * ?")
     @Transactional(rollbackFor = Exception.class)
     public void checkAndSendExamTaskNotify() {
         // 只查未通知且到点的
@@ -104,7 +105,7 @@ public class ExamTimer {
                     continue;
                 }
                 // 调用ServiceImpl的卡片推送方法
-                boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, dingIdList);
+                boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, dingIdList, notify.getSystemId());
                 // 更新状态
                 String remark = String.format("考试任务[%s]通知发送%s", notify.getExamTaskId(), success ? "成功" : "失败");
                 updateTaskNotify(notify, success, remark);
@@ -130,7 +131,7 @@ public class ExamTimer {
     /**
      * 每分钟检查并自动提交超时未交卷的考试记录
      */
-//    @Scheduled(cron = "0 * * * * ?")
+    @Scheduled(cron = "0 * * * * ?")
     @Transactional(rollbackFor = Exception.class)
     public void checkAndAutoSubmitTimeoutExamRecord() {
         LambdaQueryWrapper<BExamRecord> query = new LambdaQueryWrapper<BExamRecord>()
