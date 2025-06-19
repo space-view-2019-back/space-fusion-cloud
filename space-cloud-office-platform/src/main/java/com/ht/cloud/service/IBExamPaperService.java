@@ -6,6 +6,7 @@ import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.vo.exam.ExamAnalysisVo;
 import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.sf.core.model.bo.CommonResponse;

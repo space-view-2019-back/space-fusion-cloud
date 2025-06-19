@@ -1,7 +1,9 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.model.dto.exam.ExamUserAnswerDTO;
+import com.ht.cloud.model.dto.exam.QueryExamAnswerRecordSortDTO;
 import com.ht.cloud.model.entity.BExamAnswerRecord;
 import com.ht.cloud.dao.mapper.BExamAnswerRecordMapper;
 import com.ht.cloud.service.IBExamAnswerRecordService;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * <p>
@@ -54,7 +57,11 @@ public class BExamAnswerRecordServiceImpl extends ServiceImpl<BExamAnswerRecordM
     }
 
     @Override
-    public List<BExamAnswerRecord> listSort(Long recordId) {
-        return examAnswerRecordMapper.listSort(recordId);
+    public List<BExamAnswerRecord> listSort(QueryExamAnswerRecordSortDTO dto) {
+        // 两个参数必须有一个不为空
+        if(Objects.isNull(dto.getRecordId()) && CollectionUtil.isEmpty(dto.getRecordIdList())){
+            throw new InvalidParamException("参数recordId和recordIdList不能同时为空！");
+        }
+        return examAnswerRecordMapper.listSort(dto);
     }
 }

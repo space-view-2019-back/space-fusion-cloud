@@ -21,7 +21,12 @@
               and  create_at between  #{startTime}  and  #{endTime}
             </if>
             <if test="userId != null">
-                and  create_by =  #{userId}
+                and  (create_by =  #{userId}
+                or EXISTS (
+                    SELECT 1 FROM r_meeting_join_user
+                    WHERE meeting_id = meeting_record_id
+                    AND user_id = #{userId}
+                ))
             </if>
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(fileName)">
                 and  file_name ~  #{fileName}

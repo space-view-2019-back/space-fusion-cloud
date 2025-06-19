@@ -18,6 +18,7 @@ import com.ht.cloud.model.dto.exam.SaveExamTaskSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamTaskUpdateIngDTO;
 import com.ht.cloud.model.vo.exam.ExamDetailShowAfterSubmitVo;
 import com.ht.cloud.model.vo.exam.ExamDetailShowVo;
+import com.ht.cloud.model.vo.exam.ExamDetailVo;
 import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
@@ -123,7 +124,19 @@ public class ExamTaskController {
     }
 
     /**
-     * 考试任务详情
+     * 考试任务详情-不知道用户是否已考过的情况调用
+     * @param id
+     * @return
+     */
+    @SatPermission(apiDesc = "考试任务详情-不知道用户是否已考过的情况调用", satellite = false)
+    @PostMapping("/detail")
+    public CommonResponse<ExamDetailVo> detail(@RequestParam("id") Long id) {
+        CommonResponse<ExamDetailVo> commonResponse = examTaskService.detail(id);
+        return commonResponse;
+    }
+
+    /**
+     * 考试任务详情-用户考过试的情况下调用
      * @param id
      * @return
      */
