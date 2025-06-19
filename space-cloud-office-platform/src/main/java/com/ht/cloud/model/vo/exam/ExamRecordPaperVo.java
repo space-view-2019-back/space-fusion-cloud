@@ -95,4 +95,9 @@ public class ExamRecordPaperVo {
      */
     private Long examRecordId;
 
+    /**
+     * 用户当前考试开始时间
+     */
+    private LocalDateTime userExamStartTime;
+
 }

@@ -115,4 +115,9 @@ public class BExamTask implements Serializable {
      * 考试分类id
      */
     private Long categoryId;
+
+    /**
+     * 考试任务发布人id
+     */
+    private Long publishUserId;
 }

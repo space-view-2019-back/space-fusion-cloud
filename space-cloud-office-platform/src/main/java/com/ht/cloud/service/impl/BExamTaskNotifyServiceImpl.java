@@ -47,7 +47,7 @@ public class BExamTaskNotifyServiceImpl extends ServiceImpl<BExamTaskNotifyMappe
      * @param dingIdList 钉钉用户id列表
      * @return 是否成功
      */
-    public boolean sendExamNotifyCard(BExamTask examTask, List<String> dingIdList) {
+    public boolean sendExamNotifyCard(BExamTask examTask, List<String> dingIdList, Long systemId) {
         String dingDingExamNotifyId = customDictService.getValue("DING_DING_EXAM_NOTIFY_ID");
         try {
             // 构造钉钉消息内容
@@ -63,8 +63,8 @@ public class BExamTaskNotifyServiceImpl extends ServiceImpl<BExamTaskNotifyMappe
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 cardParamMap.put("url",
                         String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
-                                URLEncodeUtil.encode(String.format("%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_TO_EXAM_DOMAIN).getInfo()
-                                        , examTask.getId())))
+                                URLEncodeUtil.encode(String.format("%s/%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_TO_EXAM_DOMAIN).getInfo()
+                                        , systemId, examTask.getId())))
                 );
                 dingDingUtil.sendCardMessage(cardParamMap, dingIdList, dingDingExamNotifyId);
             });

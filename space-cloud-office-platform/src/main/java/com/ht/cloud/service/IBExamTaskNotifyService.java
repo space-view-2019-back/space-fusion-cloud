@@ -15,5 +15,5 @@ import java.util.List;
  * @since 2025-06-12
  */
 public interface IBExamTaskNotifyService extends IService<BExamTaskNotify> {
-    boolean sendExamNotifyCard(BExamTask examTask, List<String> dingIdList);
+    boolean sendExamNotifyCard(BExamTask examTask, List<String> dingIdList, Long systemId);
 }

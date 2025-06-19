@@ -2,6 +2,7 @@ package com.ht.cloud.service.feign;
 
 
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,5 +36,13 @@ public interface SpaceFusionBasicFeignService {
      */
     @GetMapping("/dept/nameMapped")
     CommonResponse<Map<Long, String>> nameMapped();
+
+
+    /**
+     * 获取当前平台应用配置
+     * @return
+     */
+    @GetMapping("/system/platformAppConfig")
+    CommonResponse<SystemApiVo> platformAppConfig(@RequestParam(name = "sysCode") String sysCode);
 
 }

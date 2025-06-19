@@ -23,5 +23,8 @@ public class ExamDetailShowVo {
      */
     private ExamDetailShowTaskVo taskVo;
 
-
+    /**
+     * 用户补考次数
+     */
+    private Long userRepeatExamCount;
 }

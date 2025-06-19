@@ -118,6 +118,13 @@ public class BExamQuestionBankServiceImpl extends ServiceImpl<BExamQuestionBankM
         if(examQuestionBankOld == null){
             throw new InvalidParamException("题库不存在");
         }
+        // 当前用户是创建人或者是管理员才能删除
+        boolean isCreator = SpaceFusionStpUtil.getLoginId().equals(examQuestionBankOld.getCreateUserId());
+        boolean isAdmin = !SpaceFusionStpUtil.isCommonUser();
+
+        if(!isCreator && !isAdmin) {
+            throw new InvalidParamException("无权限删除，必须是创建人或者管理员才能删除！");
+        }
         // 逻辑删除
         boolean update = this.lambdaUpdate().eq(BExamQuestionBank::getId, id).update(new BExamQuestionBank().setDeleteFlag(true));
         if(!update){

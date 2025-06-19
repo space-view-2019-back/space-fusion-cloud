@@ -58,6 +58,7 @@ import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.CheckUserUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -183,7 +184,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         return CommonResponse.success();
     }
 
-    public void saveTaskNotify(Long taskId, Long beforeNotifyMinute, LocalDateTime startTime) {
+    public void saveTaskNotify(Long taskId, Long beforeNotifyMinute, LocalDateTime startTime, Long systemId) {
         // 保存通知数据
         BExamTaskNotify examTaskNotify = null;
         if(Objects.nonNull(beforeNotifyMinute)){
@@ -194,6 +195,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             examTaskNotify.setStatus(ExamTaskNotifyStatusEnum.NOT_NOTIFY);
             examTaskNotify.setNotifyChannel(ExamTaskNotifyChannelEnum.DING_DING);
             examTaskNotify.setRetryCount(0L);
+            examTaskNotify.setSystemId(systemId);
             boolean saveNotify = examTaskNotifyService.save(examTaskNotify);
             if(!saveNotify){
                 throw new InvalidParamException("保存提前通知信息失败");
@@ -439,7 +441,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         examDetailShowVo.setTaskVo(taskVo);
 
         // 查询考试记录
-        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, id).ne(BExamRecord::getStatus, ExamRecordStatusEnum.ING).list();
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, id).eq(BExamRecord::getUserId, SpaceFusionStpUtil.getLoginId()).ne(BExamRecord::getStatus, ExamRecordStatusEnum.ING).list();
         List<ExamDetailShowRecordVo> recordVoList = new ArrayList<>();
         if(CollectionUtil.isNotEmpty(examRecordList)){
             recordVoList = examRecordList.stream().map(examRecord -> {
@@ -448,6 +450,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 return recordVo;
             }).toList();
         } else {
+            // 没有提交考卷记录的，这里都直接返回
             return CommonResponse.success(examDetailShowVo);
         }
         // 查询答题记录
@@ -470,6 +473,10 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                     }
                 });
             }
+
+            // 获取补考次数
+            long repeatCount = examRecordList.stream().filter(examRecord -> ExamRecordTypeEnum.REPEAT_EXAM.equals(examRecord.getType())).count();
+            examDetailShowVo.setUserRepeatExamCount(repeatCount);
         }
 
         examDetailShowVo.setRecordVoList(recordVoList);
@@ -483,6 +490,10 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         BExamRecord examRecord = examRecordService.lambdaQuery().eq(BExamRecord::getId, recordId).one();
         if(Objects.isNull(examRecord)){
             throw new InvalidParamException("考试记录不存在");
+        }
+        // 校验是否为当前用户的考试记录
+        if(!SpaceFusionStpUtil.getLoginId().equals(examRecord.getUserId())){
+            throw new InvalidParamException("考试记录不存在2");
         }
         ExamDetailShowRecordVo examDetailShowRecordVo = new ExamDetailShowRecordVo();
         BeanUtil.copyProperties(examRecord, examDetailShowRecordVo);
@@ -538,6 +549,13 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         if(examTask.getEndTime().isBefore(now)){
             throw new InvalidParamException("考试任务已结束");
         }
+        // 校验当前用户是否为考试任务参与者
+        String joinUserIds = examTask.getJoinUserIds();
+        List<Long> joinUserIdList = JacksonUtil.jsonToList(joinUserIds, Long.class);
+        if(!joinUserIdList.contains(SpaceFusionStpUtil.getLoginId())){
+            throw new InvalidParamException("您没有权限参与该考试任务！");
+        }
+
         // 查出试卷
         BExamPaper examPaper = examPaperService.lambdaQuery().eq(BExamPaper::getId, examTask.getPaperId()).one();
         if(Objects.isNull(examPaper)){
@@ -703,11 +721,17 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         }
         boolean update = this.lambdaUpdate().eq(BExamTask::getId, id)
                 .eq(BExamTask::getStatus, ExamTaskStatusEnum.UNPUBLISHED)
-                .set(BExamTask::getStatus, ExamTaskStatusEnum.PUBLISHED).update();
+                .set(BExamTask::getStatus, ExamTaskStatusEnum.PUBLISHED)
+                .set(BExamTask::getPublishUserId, SpaceFusionStpUtil.getLoginId()).update();
         if(!update){
             throw new InvalidParamException("考试任务发布失败！");
         }
-        saveTaskNotify(examTask.getId(), examTask.getBeforeNotifyMinute(), examTask.getStartTime());
+        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
+        if(!systemApiVoCommonResponse.isStatus()){
+            return CommonResponse.error(systemApiVoCommonResponse.getMsg());
+        }
+        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
+        saveTaskNotify(examTask.getId(), examTask.getBeforeNotifyMinute(), examTask.getStartTime(), systemApiVo.getId());
         return CommonResponse.success();
     }
 
@@ -796,7 +820,12 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         if (CollectionUtil.isEmpty(dingIdList)) {
             return CommonResponse.error("考试任务无有效钉钉用户，请检查用户是否已离开企业");
         }
-        boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, dingIdList);
+        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
+        if(!systemApiVoCommonResponse.isStatus()){
+            return CommonResponse.error(systemApiVoCommonResponse.getMsg());
+        }
+        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
+        boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, dingIdList, systemApiVo.getId());
         if(!success){
             return CommonResponse.error("发送钉钉卡片消息失败！");
         }
@@ -826,7 +855,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         examDetailVo.setPassScore(examPaper.getPassScore());
         examDetailVo.setTotalScore(examPaper.getTotalScore());
         // 查询所有考试
-        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTask.getId()).list();
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTask.getId()).eq(BExamRecord::getUserId, SpaceFusionStpUtil.getLoginId()).list();
         if(CollectionUtil.isNotEmpty(examRecordList)){
             // 获取是否有正在进行的考试
             Optional<BExamRecord> first = examRecordList.stream().filter(examRecord -> ExamRecordStatusEnum.ING.equals(examRecord.getStatus())).findFirst();

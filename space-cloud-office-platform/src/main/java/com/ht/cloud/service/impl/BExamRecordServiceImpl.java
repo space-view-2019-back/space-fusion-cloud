@@ -78,6 +78,7 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
             questionList.add(examRecordUserAnswerVo);
         }
         examRecordPaperVo.setQuestionList(questionList);
+        examRecordPaperVo.setUserExamStartTime(examRecord.getStartTime());
         return CommonResponse.success(examRecordPaperVo);
     }
 

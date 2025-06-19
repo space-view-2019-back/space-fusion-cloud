@@ -70,4 +70,9 @@ public class BExamTaskNotify implements Serializable {
      * 系统备注
      */
     private String systemRemark;
+
+    /**
+     * 平台应用id
+     */
+    private Long systemId;
 }
