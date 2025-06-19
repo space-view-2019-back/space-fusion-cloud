@@ -3,11 +3,13 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import lombok.Getter;
-import lombok.Setter;
+import com.ht.cloud.enums.ExamProcessNodeEnum;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
+
+import java.io.Serializable;
 
 /**
  * <p>
@@ -17,8 +19,9 @@ import lombok.experimental.Accessors;
  * @author Wh
  * @since 2025-06-10
  */
-@Getter
-@Setter
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
 @Accessors(chain = true)
 @TableName("b_kpi_examine_process")
 public class BKpiExamineProcess implements Serializable {
@@ -44,15 +47,12 @@ public class BKpiExamineProcess implements Serializable {
     /**
      * 节点类型（0：自评  | 1：上级评价  | 2：部门负责人）
      */
-    private Integer nodeType;
+    private ExamProcessNodeEnum nodeType;
 
     /**
      * 节点配置（1 直属上级）
      */
-    private String nodeCfg;
+    private Integer nodeCfg;
 
-    /**
-     * 记录创建时间
-     */
-    private LocalDateTime createdAt;
+
 }

@@ -1,27 +1,24 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.constant.OaCustomDictGlobalConstant;
 import com.ht.cloud.model.dto.meeting.extract.*;
-import com.ht.cloud.model.entity.BAiMeetingAudio;
-import com.ht.cloud.model.entity.BMeeting;
-import com.ht.cloud.model.entity.BMeetingAudioAnalyzeRecord;
-import com.ht.cloud.model.entity.RMeetingRoomDevice;
+import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.meeting.MeetingAudioVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.MeetingExtractUtil;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.file.RemoteFileCfg;
+import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
-import com.sf.core.utils.FileUtil;
-import com.sf.core.utils.JacksonUtil;
-import com.sf.core.utils.SpringUtil;
-import com.sf.core.utils.StrUtil;
+import com.sf.core.utils.*;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -46,6 +43,9 @@ public class AiMeetingController {
 
     @Autowired
     private IBAiMeetingAudioService aiMeetingAudioService;
+
+    @Autowired
+    private IBShareUrlService shareUrlService;
 
     @Autowired
     private IBMeetingService meetingService;
@@ -177,10 +177,10 @@ public class AiMeetingController {
      * @param audioId
      * @return
      */
-    @SatPermission(apiDesc = "会议纪要内容回显(md)", satellite = false)
+    @SatPermission(apiDesc = "会议纪要内容回显(md)", satellite = false,type=ApiTypeEnum.WHITE_API)
     @GetMapping("/meetingSummaryMd")
-    public CommonResponse<String> meetingSummaryMd(@RequestParam Long audioId) {
-        BAiMeetingAudio meetingAudio = aiMeetingAudioService.getById(audioId);
+    public CommonResponse<String> meetingSummaryMd(@RequestParam String audioId) {
+        BAiMeetingAudio meetingAudio = aiMeetingAudioService.getById(validDataId(audioId));
         if (ObjectUtil.isNull(meetingAudio)) {
             return CommonResponse.error("audioId");
         }
@@ -225,11 +225,11 @@ public class AiMeetingController {
      * @param dataId
      * @return
      */
-    @SatPermission(apiDesc = "内容显示", satellite = false)
+    @SatPermission(apiDesc = "内容显示", satellite = false,type=ApiTypeEnum.WHITE_API)
     @GetMapping("/audioContent")
-    public CommonResponse<List<BMeetingAudioAnalyzeRecord>> audioContent(@RequestParam Long dataId) {
+    public CommonResponse<List<BMeetingAudioAnalyzeRecord>> audioContent(@RequestParam String dataId) {
         return CommonResponse.success(meetingAudioAnalyzeRecordService.lambdaQuery()
-                .eq(BMeetingAudioAnalyzeRecord::getAudioId, dataId)
+                .eq(BMeetingAudioAnalyzeRecord::getAudioId, validDataId(dataId))
                 .select(BMeetingAudioAnalyzeRecord::getSpeaker
                         , BMeetingAudioAnalyzeRecord::getTime
                         , BMeetingAudioAnalyzeRecord::getTimeIdx
@@ -247,14 +247,34 @@ public class AiMeetingController {
      * @param dataId
      * @return
      */
-    @SatPermission(apiDesc = "原文提取展示", satellite = false)
+    @SatPermission(apiDesc = "原文提取展示", satellite = false,type=ApiTypeEnum.WHITE_API)
     @GetMapping("/extractContent")
-    public CommonResponse<MeetingContentExtractDTO> extractContent(@RequestParam Long dataId) {
-        BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(dataId);
+    public CommonResponse<MeetingContentExtractDTO> extractContent(@RequestParam String dataId) {
+        BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(validDataId(dataId));
         if (ObjectUtil.isNull(aiMeetingAudio)) {
             return CommonResponse.errorID();
         }
         return CommonResponse.success(JacksonUtil.parseObject(aiMeetingAudio.getExtractResult(), MeetingContentExtractDTO.class));
+    }
+
+    private Long validDataId(String dataId){
+        try{
+            StpUtil.checkLogin();
+            try{
+                return Long.parseLong(dataId);
+            }catch (Exception ie){
+                throw  new InvalidParamException("dataID错误");
+            }
+        }catch (Exception e){
+            //如果没有登录，走AES解密
+            BShareUrl shareUrl =   JacksonUtil.parseObject(AESUtil.decrypt(dataId), BShareUrl.class);
+            if(ObjectUtil.isNull(shareUrl)
+                    ||  ObjectUtil.isNull(shareUrl.getId())){
+                throw  new InvalidParamException("dataID异常");
+            }
+            log.info("{}分享的地址请求",shareUrl.getCacheUser());
+            return  shareUrl.getRefId();
+        }
     }
 
     /**
@@ -293,6 +313,25 @@ public class AiMeetingController {
                 .set(BAiMeetingAudio::getHandleEndAt, null)
                 .eq(BAiMeetingAudio::getId, dataId).update();
         return CommonResponse.success();
+    }
+
+    /**
+     * 分享参数形成
+     * @param dataId
+     * @return
+     */
+    @SatPermission(apiDesc = "分享参数形成", satellite = false)
+    @GetMapping("/generateShareParams")
+    public CommonResponse<String> generateShareParams(@RequestParam Long dataId) {
+        BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(dataId);
+        if (ObjectUtil.isNull(aiMeetingAudio)) {
+            return CommonResponse.errorID();
+        }
+        LoginUserInfo user = SpaceFusionStpUtil.getLoginInfo();
+        log.info("{}分享链接 {}", user.getUsername(),aiMeetingAudio.getSubject());
+        BShareUrl shareUrl = new BShareUrl(dataId,user);
+        shareUrlService.save(shareUrl);
+        return CommonResponse.success(shareUrl.generateAesKey());
     }
 
     @SatPermission(apiDesc = "test", satellite = false, type = ApiTypeEnum.OPEN_API)

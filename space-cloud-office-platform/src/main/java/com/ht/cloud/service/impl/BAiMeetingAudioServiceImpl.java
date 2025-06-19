@@ -230,9 +230,14 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
                 extractDTO.getDiscussionPoints().stream().filter(item -> item.getUser().equals(contentDTO.getSrcData())).forEach(item -> {
                     item.setUser(contentDTO.getTarData());
                 });
+                extractDTO.getImportantInsights().stream().filter(item -> item.getUser().equals(contentDTO.getSrcData())).forEach(item -> {
+                    item.setUser(contentDTO.getTarData());
+                });
                 //发言人换了，考虑AI提取的发言总结，也需要替换
                 lambdaUpdate().eq(BAiMeetingAudio::getId, aiMeetingAudio.getId())
-                        .set(BAiMeetingAudio::getExtractResult, JacksonUtil.toJsonString(extractDTO)).update();
+                        .set(BAiMeetingAudio::getExtractResult, JacksonUtil.toJsonString(extractDTO))
+                        .set(BAiMeetingAudio::getQwFileId, null)
+                        .update();
                 break;
             case REPLACE_LINE_CONTENT:
                 validId(contentDTO);

@@ -3,15 +3,14 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.dto.kpi.*;
-import com.ht.cloud.model.entity.BKpiIndicator;
-import com.ht.cloud.model.entity.BKpiIndicatorTemplate;
-import com.ht.cloud.service.IBKpiIndicatorService;
-import com.ht.cloud.service.IBKpiIndicatorTemplateService;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.DeleteFlagEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -41,6 +40,18 @@ public class KpiIndicatorController {
 
     @Autowired
     private IBKpiIndicatorTemplateService kpiIndicatorTemplateService;
+
+    @Autowired
+    private IBKpiExaminePlanService kpiExaminePlanService;
+
+    @Autowired
+    private IBKpiExamineRangeService kpiExamineRangeService;
+
+    @Autowired
+    private IBKpiExamineProcessService kpiExamineProcessService;
+
+    @Autowired
+    private IDCustomDictService customDictService   ;
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
@@ -238,6 +249,7 @@ public class KpiIndicatorController {
         return CommonResponse.success();
     }
 
+
     /**
      * KPI考核模板删除
      *
@@ -260,6 +272,108 @@ public class KpiIndicatorController {
             log.error("KPI考核模板删除失败, ID: {}", id);
             return CommonResponse.error("删除失败");
         }
+    }
+
+
+    /**
+     * KPI考核计划添加
+     *
+     * @param kpiExamPlanDTO KPI考核计划数据
+     * @return 添加结果
+     */
+    @SatPermission(apiDesc = "KPI考核计划添加", satellite = false)
+    @PostMapping("/saveExamPlan")
+    public CommonResponse<Long> saveExamPlan(@RequestBody @Valid KpiExamPlanDTO kpiExamPlanDTO) {
+        log.info("KPI考核计划添加: {}", kpiExamPlanDTO);
+        //找到需要删除的分类做物理删除
+        kpiExamPlanDTO.getOwnerIds().addAll(
+            JacksonUtil.jsonToList(customDictService.getValue("KPI_EXAM_PERSON_USER"),Long.class)
+        );
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        kpiExamPlanDTO.getOwnerIds().forEach(item->{
+          if (!userBasicInfoVoMap.containsKey(item)) {
+              throw new InvalidParamException("异常负责人ID："+item);
+          }
+        });
+        if(ObjectUtil.isNotNull(kpiExamPlanDTO.getId())){
+            BKpiExaminePlan cacheData =  kpiExaminePlanService.getById(kpiExamPlanDTO.getId());
+            if(ObjectUtil.isNull(cacheData) || cacheData.getPushStatus() == 1){
+                return CommonResponse.errorID();
+            }
+        }
+        kpiExaminePlanService.saveOrUpdate(kpiExamPlanDTO.transEty(SpaceFusionStpUtil.getLoginId()));
+        return CommonResponse.success();
+    }
+
+    /**
+     * KPI考核计划范围确定
+     *
+     * @param kpiExamPlanRangeDTO KPI考核计划数据
+     * @return 添加结果
+     */
+    @SatPermission(apiDesc = "KPI考核计划范围确定", satellite = false)
+    @PostMapping("/examPlanRange")
+    public CommonResponse<Long> examPlanRange(@RequestBody @Valid KpiExamPlanRangeDTO kpiExamPlanRangeDTO) {
+        log.info("KPI考核计划范围确定: {}", kpiExamPlanRangeDTO);
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        kpiExamPlanRangeDTO.getExamPlanDetails().forEach(items->{
+            EntityValidateUtil.valid(items);
+            items.getAssignInfo().stream().filter(KpiExamPlanRangeInfoDTO::isUser).map(KpiExamPlanRangeInfoDTO::getDataIds).forEach(dataIds->{
+                dataIds.forEach(userId->{
+                    if (!userBasicInfoVoMap.containsKey(userId)) {
+                        throw new InvalidParamException("异常用户人ID："+userId);
+                    }
+                });
+            });
+        });
+
+        BKpiExaminePlan cacheData =  kpiExaminePlanService.getById(kpiExamPlanRangeDTO.getExamPlanId());
+        if(ObjectUtil.isNull(cacheData)){
+            return CommonResponse.error("考核计划ID");
+        }
+
+        List<Long> updateIds =  kpiExamPlanRangeDTO.getExamPlanDetails().stream().map(KpiExamPlanRangeDetailDTO::getId).filter(ObjectUtil::isNotNull).toList();
+        List<Long> cacheIds = new ArrayList<>(kpiExamineRangeService.lambdaQuery().select(BKpiExamineRange::getId).eq(BKpiExamineRange::getExamPlanId, kpiExamPlanRangeDTO.getExamPlanId()).list().stream().map(BKpiExamineRange::getId).toList());
+        if(CollectionUtil.isNotEmpty(updateIds)){
+            updateIds.forEach(item->{
+                if (!cacheIds.contains(item)) {
+                    throw new InvalidParamException("异常范围ID："+item);
+                }
+            });
+        }
+        cacheIds.removeIf(item->!updateIds.contains(item));
+        kpiExamineRangeService.saveData(kpiExamPlanRangeDTO,cacheIds);
+        return CommonResponse.success();
+    }
+
+    /**
+     * KPI考核计划流程确定
+     *
+     * @param kpiExamPlanProcessDTO KPI考核计划数据
+     * @return 添加结果
+     */
+    @SatPermission(apiDesc = "KPI考核计划流程确定", satellite = false)
+    @PostMapping("/examPlanProcess")
+    public CommonResponse<Long> examPlanProcess(@RequestBody @Valid KpiExamPlanProcessDTO kpiExamPlanProcessDTO) {
+        log.info("KPI考核计划流程确定: {}", kpiExamPlanProcessDTO);
+        kpiExamPlanProcessDTO.getExamPlanDetails().forEach(EntityValidateUtil::valid);
+
+        BKpiExaminePlan cacheData =  kpiExaminePlanService.getById(kpiExamPlanProcessDTO.getExamPlanId());
+        if(ObjectUtil.isNull(cacheData)){
+            return CommonResponse.error("考核计划ID");
+        }
+        List<Long> updateIds =  kpiExamPlanProcessDTO.getExamPlanDetails().stream().map(KpiExamPlanProcessDetailDTO::getId).filter(ObjectUtil::isNotNull).toList();
+        List<Long> cacheIds = new ArrayList<>(kpiExamineProcessService.lambdaQuery().select(BKpiExamineProcess::getId).eq(BKpiExamineProcess::getExamPlanId, kpiExamPlanProcessDTO.getExamPlanId()).list().stream().map(BKpiExamineProcess::getId).toList());
+        if(CollectionUtil.isNotEmpty(updateIds)){
+            updateIds.forEach(item->{
+                if (!cacheIds.contains(item)) {
+                    throw new InvalidParamException("异常范围ID："+item);
+                }
+            });
+        }
+        cacheIds.removeIf(item->!updateIds.contains(item));
+        kpiExamineProcessService.saveData(kpiExamPlanProcessDTO,cacheIds);
+        return CommonResponse.success();
     }
 
 }

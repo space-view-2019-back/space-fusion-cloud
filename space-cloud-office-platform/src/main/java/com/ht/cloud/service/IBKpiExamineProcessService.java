@@ -1,7 +1,11 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.model.dto.kpi.KpiExamPlanProcessDTO;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.baomidou.mybatisplus.extension.service.IService;
+import jakarta.validation.Valid;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +17,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBKpiExamineProcessService extends IService<BKpiExamineProcess> {
 
+    void saveData(@Valid KpiExamPlanProcessDTO kpiExamPlanProcessDTO, List<Long> removeIds);
 }
