@@ -5,6 +5,7 @@ public enum RagFileType {
     DOC("doc"),
     AURAL("audio"),
     VISUAL("image"),
+    SUPPORT("support"),
     OTHER("other");
 
     private final String value;
