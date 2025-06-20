@@ -124,4 +124,10 @@ public class BExamQuestionServiceImpl extends ServiceImpl<BExamQuestionMapper, B
         }
         return CommonResponse.success();
     }
+
+    @Override
+    public CommonResponse<List<BExamQuestion>> questionList(Long bankId) {
+        List<BExamQuestion> list = this.lambdaQuery().eq(BExamQuestion::getBankId, bankId).eq(BExamQuestion::getDeleteFlag, false).list();
+        return CommonResponse.success(list);
+    }
 }

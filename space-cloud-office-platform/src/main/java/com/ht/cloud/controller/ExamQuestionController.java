@@ -14,10 +14,12 @@ import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionDTO;
+import com.ht.cloud.model.entity.BExamQuestion;
 import com.ht.cloud.model.vo.exam.ExamImportQuestionVo;
 import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
 import com.ht.cloud.service.IBExamQuestionBankService;
 import com.ht.cloud.service.IBExamQuestionService;
+import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.utils.ExcelUtils;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
@@ -41,17 +43,20 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 考试题管理控制器
+ * 考试题目管理控制器
  * @author chenpeihua
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "考试题管理控制器", satellite = false)
+@SatPermission(apiDesc = "考试题目管理控制器", satellite = false)
 @RequestMapping("/examQuestion")
 public class ExamQuestionController {
 
     @Autowired
     private IBExamQuestionService examQuestionService;
+
+    @Autowired
+    private IDCustomDictService dictService;
 
     /**
      * 导入试题Excel转换成List对象给前端
@@ -146,6 +151,26 @@ public class ExamQuestionController {
     public CommonResponse<?> delete(@RequestBody List<Long> idList) {
         CommonResponse<?> commonResponse = examQuestionService.deleteData(idList);
         return commonResponse;
+    }
+
+    /**
+     * 题目列表
+     */
+    @SatPermission(apiDesc = "题目列表", satellite = false)
+    @PostMapping("/questionList")
+    public CommonResponse<List<BExamQuestion>> questionList(@RequestParam(name = "bankId") Long bankId) {
+        CommonResponse<List<BExamQuestion>> commonResponse = examQuestionService.questionList(bankId);
+        return commonResponse;
+    }
+
+    /**
+     * 模板下载
+     */
+    @SatPermission(apiDesc = "模板下载", satellite = false)
+    @PostMapping("/templateDownload")
+    public CommonResponse<String> templateDownload() {
+        String examQuestionImportTemplate = dictService.getValue("EXAM_QUESTION_IMPORT_TEMPLATE_URL");
+        return CommonResponse.success(examQuestionImportTemplate);
     }
 
     /**
