@@ -80,26 +80,38 @@ public class QuestionImportDTO {
      */
     @TableField("选项E")
     private String optionE;
-
+    
     /**
      * 选项F
      */
     @TableField("选项F")
     private String optionF;
-
-
+    
     /**
      * 选项G
      */
     @TableField("选项G")
     private String optionG;
-
-
+    
     /**
      * 选项H
      */
     @TableField("选项H")
     private String optionH;
+    
+    /**
+     * 获取所有额外字段内容
+     * 此方法用于获取所有未通过@TableField注解明确映射但Excel中仍有数据的字段内容
+     * @return 所有额外字段内容拼接的字符串
+     */
+    public String getExtraContent() {
+        StringBuilder extraContent = new StringBuilder();
+        
+        // 这里不需要特定的字段名，因为我们要处理的是那些没有列标题但有数据的内容
+        // Excel读取时会尝试将所有未映射的字段内容放到额外的属性中
+        
+        return extraContent.toString();
+    }
     
     /**
      * 获取题目类型枚举

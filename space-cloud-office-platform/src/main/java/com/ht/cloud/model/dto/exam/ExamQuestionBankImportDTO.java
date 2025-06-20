@@ -24,11 +24,11 @@ public class ExamQuestionBankImportDTO {
      */
     @TableField("发布人")
     private String publisher;
-    
+
     /**
-     * 题目分类
+     * 题库分类
      */
-    @TableField("题目分类")
+    @TableField("题库分类")
     private String categoryName;
     
     /**

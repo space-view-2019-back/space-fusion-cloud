@@ -88,7 +88,7 @@ public class TesExamUploadDataFromExcel {
                 "保密类", 
                 "制度类", 
                 "静电防护类", 
-                "AIT工程题题库", 
+                "AIT工程部题库",
                 "总体设计部题库", 
                 "产品中心题库", 
                 "其他题库", 
@@ -103,7 +103,7 @@ public class TesExamUploadDataFromExcel {
         addTimeMap.put("保密类", "2021-08-25 16:01");
         addTimeMap.put("制度类", "2021-08-25 16:01");
         addTimeMap.put("静电防护类", "2021-08-25 16:02");
-        addTimeMap.put("AIT工程题题库", "2021-08-25 16:03");
+        addTimeMap.put("AIT工程部题库", "2021-08-25 16:03");
         addTimeMap.put("总体设计部题库", "2021-08-25 16:03");
         addTimeMap.put("产品中心题库", "2021-08-25 16:04");
         addTimeMap.put("其他题库", "2021-08-25 16:04");
@@ -252,7 +252,7 @@ public class TesExamUploadDataFromExcel {
                 }
                 
                 // 设置一个默认的创建者ID，在实际应用中这应该是当前登录用户的ID
-                Long createUserId = Objects.nonNull(userNameToIdMap.get(dto.getPublisher())) ? userNameToIdMap.get(dto.getPublisher()).getId() : null;
+                Long createUserId = Objects.nonNull(userNameToIdMap.get(dto.getPublisher())) ? userNameToIdMap.get(dto.getPublisher()).getId() : 1L;
                 
                 // 转换成实体
                 BExamQuestionBank bank = dto.transEty(categoryId, createUserId);
@@ -348,39 +348,54 @@ public class TesExamUploadDataFromExcel {
             try (FileInputStream inputStream = new FileInputStream(excelFile);
                  ExcelReader reader = ExcelUtil.getReader(inputStream)) {
                 
+                // 设置是否跳过空行
+                reader.setIgnoreEmptyRow(false);
+                
                 // 读取题目数据，尝试不同的sheet名称
                 List<QuestionImportDTO> questionDataList = null;
                 
                 // 可能的sheet名称列表
                 String[] possibleSheetNames = {"Worksheet","Sheet1", "题目", "题库", bankName};
                 
+                // 用于存储原始Excel数据
+                List<List<Object>> rawExcelData = null;
+                Map<Integer, String> headerMap = new HashMap<>();
+                
                 for (String sheetName : possibleSheetNames) {
                     try {
                         reader.setSheet(sheetName);
-                        questionDataList = ExcelUtils.readerSheetData(reader, sheetName, QuestionImportDTO.class);
-                        if (CollectionUtil.isNotEmpty(questionDataList)) {
-                            log.info("成功从sheet '{}' 读取题目数据", sheetName);
+                        // 使用原始读取方式，获取所有内容，包括无列名数据
+                        List<List<Object>> rawData = reader.read();
+                        if (CollectionUtil.isNotEmpty(rawData) && rawData.size() > 1) {
+                            // 获取表头
+                            List<Object> headerRow = rawData.get(0);
+                            // 记录表头中非空列的索引和列名
+                            for (int i = 0; i < headerRow.size(); i++) {
+                                Object header = headerRow.get(i);
+                                if (header != null && !header.toString().trim().isEmpty()) {
+                                    headerMap.put(i, header.toString());
+                                }
+                            }
+                                
+                            // 保存原始数据，用于后续处理
+                            rawExcelData = rawData;
+                                
+                            // 使用自定义读取方式处理数据
+                            log.info("成功从sheet '{}' 读取题目数据，包含表头 {} 列，实际数据 {} 行", 
+                                     sheetName, headerMap.size(), rawData.size() - 1);
+                                
+                            // 使用标准方式读取映射数据
+                            questionDataList = ExcelUtils.readerSheetData(reader, sheetName, QuestionImportDTO.class);
                             break;
                         }
                     } catch (Exception e) {
                         // 尝试下一个sheet名称
-                        log.debug("无法从sheet '{}' 读取数据", sheetName);
+                        log.debug("无法从sheet '{}' 读取数据: {}", sheetName, e.getMessage());
                     }
                 }
                 
-                // 如果所有sheet名称都失败，尝试使用第一个sheet
-                if (questionDataList == null || questionDataList.isEmpty()) {
-                    try {
-                        reader.setSheet(0);
-                        questionDataList = reader.readAll(QuestionImportDTO.class);
-                    } catch (Exception e) {
-                        log.error("无法读取题库 '{}' 的题目数据", bankName, e);
-                        continue;
-                    }
-                }
-                
-                if (CollectionUtil.isEmpty(questionDataList)) {
-                    log.warn("题库 '{}' 的题目数据为空", bankName);
+                if (CollectionUtil.isEmpty(questionDataList) || rawExcelData == null || rawExcelData.size() <= 1) {
+                    log.warn("题库 '{}' 的题目数据为空或无法读取", bankName);
                     continue;
                 }
                 
@@ -389,7 +404,38 @@ public class TesExamUploadDataFromExcel {
                 // 转换为题目实体对象
                 List<BExamQuestion> examQuestionList = new ArrayList<>();
                 
-                for (QuestionImportDTO dto : questionDataList) {
+                // 遍历处理每个题目
+                for (int rowIndex = 0; rowIndex < questionDataList.size(); rowIndex++) {
+                    QuestionImportDTO dto = questionDataList.get(rowIndex);
+                    
+                    // 获取原始Excel中对应行的数据（注意表头占据第一行，所以索引需要+1）
+                    List<Object> rawRowData = null;
+                    if (rowIndex + 1 < rawExcelData.size()) {
+                        rawRowData = rawExcelData.get(rowIndex + 1);
+                    }
+                    
+                    // 检查是否存在无列名但有数据的单元格
+                    boolean hasDataInNoHeaderColumn = false;
+                    if (rawRowData != null) {
+                        for (int cellIndex = 0; cellIndex < rawRowData.size(); cellIndex++) {
+                            // 如果单元格不在有表头的列中，且有内容
+                            if (!headerMap.containsKey(cellIndex)) {
+                                Object cellValue = rawRowData.get(cellIndex);
+                                if (cellValue != null && !cellValue.toString().trim().isEmpty()) {
+                                    hasDataInNoHeaderColumn = true;
+                                    log.warn("题库 '{}' 中第 {} 行第 {} 列存在无表头数据: {}，将跳过此行", 
+                                            bankName, rowIndex + 2, cellIndex + 1, cellValue);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    
+                    // 如果存在无列名但有数据的单元格，跳过此行
+                    if (hasDataInNoHeaderColumn) {
+                        continue;
+                    }
+                    
                     // 数据校验
                     if (StrUtil.isBlank(dto.getTitle()) || dto.getQuestionType() == null) {
                         log.warn("题库 '{}' 中存在无效题目数据，标题或类型为空", bankName);
@@ -402,6 +448,8 @@ public class TesExamUploadDataFromExcel {
                         question.setBankId(bankId);
                         question.setTitle(dto.getTitle());
                         question.setType(dto.getQuestionType());
+                        
+                        // 设置分析字段
                         question.setAnalysis(dto.getAnalysis());
                         
                         // 处理选项
