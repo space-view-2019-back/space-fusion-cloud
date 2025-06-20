@@ -20,4 +20,6 @@ public interface IBExamQuestionService extends IService<BExamQuestion> {
     CommonResponse<?> saveData(List<SaveExamQuestionDTO> dtoList);
 
     CommonResponse<?> deleteData(List<Long> idList);
+
+    CommonResponse<List<BExamQuestion>> questionList(Long bankId);
 }
