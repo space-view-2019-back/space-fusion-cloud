@@ -74,14 +74,6 @@ public class DatasetManagementRequest {
         private String chunk_method = "naive";
 
         /**
-         * 页面权重
-         * 默认：0
-         * 最小值：0
-         * 最大值：100
-         */
-        private Integer pagerank = 0;
-
-        /**
          * 解析器配置
          * 根据不同的chunk_method有不同的配置参数
          */
