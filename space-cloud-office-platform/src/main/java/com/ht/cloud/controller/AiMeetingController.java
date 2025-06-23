@@ -255,7 +255,9 @@ public class AiMeetingController {
             return CommonResponse.errorID();
         }
         MeetingContentExtractDTO extractDTO =  JacksonUtil.parseObject(aiMeetingAudio.getExtractResult(), MeetingContentExtractDTO.class);
-        extractDTO.setSubject(aiMeetingAudio.getSubject());
+        if(ObjectUtil.isNotNull(extractDTO)){
+            extractDTO.setSubject(aiMeetingAudio.getSubject());
+        }
         return CommonResponse.success(extractDTO);
     }
 

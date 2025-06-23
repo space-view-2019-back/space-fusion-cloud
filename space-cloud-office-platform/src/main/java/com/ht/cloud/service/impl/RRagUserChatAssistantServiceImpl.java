@@ -80,7 +80,7 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
         request.setName(name);
         request.setDataset_ids(datasetOutIds);
         ChatAssistantManagementRequest.LLMConfig llmConfig = new ChatAssistantManagementRequest.LLMConfig();
-        llmConfig.setModel_name(ragChatAssistantModel);
+//        llmConfig.setModel_name(ragChatAssistantModel);
         request.setLlm(llmConfig);
         ChatAssistantManagementRequest.PromptConfig promptConfig = new ChatAssistantManagementRequest.PromptConfig();
         ChatAssistantManagementRequest.Variable variable = new ChatAssistantManagementRequest.Variable();
