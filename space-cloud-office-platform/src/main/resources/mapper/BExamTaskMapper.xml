@@ -44,6 +44,7 @@
                 WHERE exam_task_id = t1.id
                 AND user_id = #{currentUserId}
             )
+            AND t1.status = 1
             AND t1.delete_flag = FALSE
         </where>
         ORDER BY t1.start_time ASC
