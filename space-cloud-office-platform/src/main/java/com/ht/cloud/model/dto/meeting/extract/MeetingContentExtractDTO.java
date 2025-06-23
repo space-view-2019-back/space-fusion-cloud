@@ -55,4 +55,6 @@ public class MeetingContentExtractDTO {
     @JsonProperty(value = "MEETING_SUMMARY")
     private ExtractMeetingSummaryDTO meetingSummary;
 
+    private String subject;
+
 }

@@ -254,7 +254,9 @@ public class AiMeetingController {
         if (ObjectUtil.isNull(aiMeetingAudio)) {
             return CommonResponse.errorID();
         }
-        return CommonResponse.success(JacksonUtil.parseObject(aiMeetingAudio.getExtractResult(), MeetingContentExtractDTO.class));
+        MeetingContentExtractDTO extractDTO =  JacksonUtil.parseObject(aiMeetingAudio.getExtractResult(), MeetingContentExtractDTO.class);
+        extractDTO.setSubject(aiMeetingAudio.getSubject());
+        return CommonResponse.success(extractDTO);
     }
 
     private Long validDataId(String dataId){
