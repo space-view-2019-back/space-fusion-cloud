@@ -48,6 +48,7 @@ public class BExamQuestionServiceImpl extends ServiceImpl<BExamQuestionMapper, B
         }
         List<BExamQuestion> addData = new ArrayList<>();
         List<BExamQuestion> updateData = new ArrayList<>();
+        List<Long> deleteDataIdList = new ArrayList<>();
         //stream校验dtoList里面的所有的bankId是否是一样的
         Long bankIdOne = dtoList.get(0).getBankId();
         if(dtoList.stream().anyMatch(dto -> !dto.getBankId().equals(bankIdOne))){
@@ -61,8 +62,13 @@ public class BExamQuestionServiceImpl extends ServiceImpl<BExamQuestionMapper, B
         if(examQuestionBank.getStatus() != ExamQuestionBankStatusEnum.ON){
             throw new InvalidParamException("题库已禁用");
         }
-
-
+        // 查询旧数据
+        List<BExamQuestion> examQuestionOldList = this.lambdaQuery().eq(BExamQuestion::getBankId, bankIdOne).eq(BExamQuestion::getDeleteFlag, false).list();
+        // 组装旧数据id List
+        if(CollectionUtil.isNotEmpty(examQuestionOldList)) {
+            List<Long> examQuestionOldIdList = examQuestionOldList.stream().map(BExamQuestion::getId).toList();
+            deleteDataIdList = dtoList.stream().filter(dto -> Objects.nonNull(dto.getId()) && !examQuestionOldIdList.contains(dto.getId())).map(SaveExamQuestionDTO::getId).toList();
+        }
         dtoList.forEach(dto -> {
             if(ExamQuestionTypeEnum.ESSAY.equals(dto.getType())){
                 throw new InvalidParamException("暂时不支持问答题！");
@@ -96,6 +102,13 @@ public class BExamQuestionServiceImpl extends ServiceImpl<BExamQuestionMapper, B
             boolean updateBatch = this.updateBatchById(updateData);
             if(!updateBatch){
                 throw new InvalidParamException("保存失败2");
+            }
+        }
+        if(CollectionUtil.isNotEmpty(deleteDataIdList)){
+            // 逻辑删除需要删除的数据
+            boolean delete = this.lambdaUpdate().in(BExamQuestion::getId, deleteDataIdList).update(new BExamQuestion().setDeleteFlag(true));
+            if(!delete){
+                throw new InvalidParamException("删除数据失败");
             }
         }
         return CommonResponse.success();

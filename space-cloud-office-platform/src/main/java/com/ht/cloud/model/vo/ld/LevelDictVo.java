@@ -44,13 +44,19 @@ public class LevelDictVo {
      */
     private String path;
 
+    /**
+     * 描述
+     */
+    private String description;
+
     private List<LevelDictVo> children = new ArrayList<>();
 
-    public LevelDictVo(Long id, Long parentId, String name, Integer sort, Integer level) {
+    public LevelDictVo(Long id, Long parentId, String name, Integer sort, Integer level, String description) {
         this.id = id;
         this.parentId = parentId;
         this.name = name;
         this.sort = sort;
         this.level = level;
+        this.description = description;
     }
 }

@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.model.dto.kpi.*;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.service.*;
@@ -297,7 +298,7 @@ public class KpiIndicatorController {
         });
         if(ObjectUtil.isNotNull(kpiExamPlanDTO.getId())){
             BKpiExaminePlan cacheData =  kpiExaminePlanService.getById(kpiExamPlanDTO.getId());
-            if(ObjectUtil.isNull(cacheData) || cacheData.getPushStatus() == 1){
+            if(ObjectUtil.isNull(cacheData) || cacheData.getPushStatus() == KpiExaminePlanStatusEnum.PUBLISHED){
                 return CommonResponse.errorID();
             }
         }
@@ -358,6 +359,9 @@ public class KpiIndicatorController {
         log.info("KPI考核计划流程确定: {}", kpiExamPlanProcessDTO);
         kpiExamPlanProcessDTO.getExamPlanDetails().forEach(EntityValidateUtil::valid);
 
+        // 业务校验
+        kpiExamPlanProcessDTO.valid();
+
         BKpiExaminePlan cacheData =  kpiExaminePlanService.getById(kpiExamPlanProcessDTO.getExamPlanId());
         if(ObjectUtil.isNull(cacheData)){
             return CommonResponse.error("考核计划ID");
@@ -373,6 +377,14 @@ public class KpiIndicatorController {
         }
         cacheIds.removeIf(item->!updateIds.contains(item));
         kpiExamineProcessService.saveData(kpiExamPlanProcessDTO,cacheIds);
+        // 更新考核计划
+        boolean update = kpiExaminePlanService.lambdaUpdate().eq(BKpiExaminePlan::getId, kpiExamPlanProcessDTO.getExamPlanId())
+                .set(BKpiExaminePlan::getCommentStartDate, kpiExamPlanProcessDTO.getCommentStartDate())
+                .set(BKpiExaminePlan::getCommentEndDate, kpiExamPlanProcessDTO.getCommentEndDate())
+                .set(BKpiExaminePlan::getPushTime, kpiExamPlanProcessDTO.getPushTime()).update();
+        if(!update){
+            throw new InvalidParamException("考核计划更新异常！");
+        }
         return CommonResponse.success();
     }
 

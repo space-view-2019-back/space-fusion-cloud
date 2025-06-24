@@ -3,6 +3,7 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
@@ -89,14 +90,14 @@ public class BKpiExaminePlan implements Serializable {
     private LocalDate commentEndDate;
 
     /**
-     * 发布时间（HH:SS）,15分值 为一间隔，不能小于当前时间，向后取间隔
+     * 发布时间
      */
-    private String pushTime;
+    private LocalDateTime pushTime;
 
     /**
      * 发布状态(0 未发布，1 已发布)
      */
-    private Integer pushStatus;
+    private KpiExaminePlanStatusEnum pushStatus;
 
     public BKpiExaminePlan(Long id, String name, String period, LocalDate examStartDate, LocalDate examEndDate, String ownerIds) {
         this.id = id;

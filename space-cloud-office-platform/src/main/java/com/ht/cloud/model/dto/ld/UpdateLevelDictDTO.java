@@ -23,4 +23,8 @@ public class UpdateLevelDictDTO {
     @NotBlank
     private String name;
 
+    /**
+     * 描述
+     */
+    private String description;
 }

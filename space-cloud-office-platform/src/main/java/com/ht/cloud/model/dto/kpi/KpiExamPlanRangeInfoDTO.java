@@ -15,7 +15,7 @@ import java.util.List;
 public class KpiExamPlanRangeInfoDTO {
 
     /**
-     * 数据ID
+     * 数据ID user=true 就是用户id, user=false 就是部门id
      */
     @NotEmpty
     private List<Long> dataIds;

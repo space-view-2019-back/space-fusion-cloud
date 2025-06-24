@@ -3,6 +3,7 @@ package com.ht.cloud.model.dto.kpi;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.constraints.*;
@@ -55,10 +56,10 @@ public class KpiExamPlanDTO {
 
     public BKpiExaminePlan transEty(Long loginId) {
         BKpiExaminePlan kpiExaminePlan = new BKpiExaminePlan(id, name, period, examStartDate, examEndDate, JacksonUtil.toJsonString(ownerIds));
-        if (ObjectUtil.isNotNull(id)) {
+        if (ObjectUtil.isNull(id)) {
             kpiExaminePlan.setCreatedAt(LocalDateTime.now());
             kpiExaminePlan.setCreatedBy(loginId);
-            kpiExaminePlan.setPushStatus(0);
+            kpiExaminePlan.setPushStatus(KpiExaminePlanStatusEnum.UNPUBLISHED);
         } else {
             kpiExaminePlan.setUpdatedAt(LocalDateTime.now());
             kpiExaminePlan.setUpdatedBy(loginId);
