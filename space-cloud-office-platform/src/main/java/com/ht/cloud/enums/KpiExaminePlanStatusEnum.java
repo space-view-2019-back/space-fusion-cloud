@@ -27,6 +27,15 @@ public enum KpiExaminePlanStatusEnum {
      */
     WITHDRAWN(2),
 
+    /**
+     * 3: 发布中
+     */
+    RELEASING(3),
+
+    /**
+     * 4: 发布失败
+     */
+    RELEASE_FAILED(4),
     ;
 
     @EnumValue

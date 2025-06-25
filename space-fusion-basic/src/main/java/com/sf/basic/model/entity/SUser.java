@@ -187,6 +187,7 @@ public class SUser implements Serializable {
         UserBasicInfoVo userBasicInfoVo = new UserBasicInfoVo(id, nickname, avatar, department, dingId);
         userBasicInfoVo.setDingUnionId(dingUnionId);
         userBasicInfoVo.setRootDeptId(rootDeptId);
+        userBasicInfoVo.setDeptId(deptId);
         return userBasicInfoVo;
     }
 }

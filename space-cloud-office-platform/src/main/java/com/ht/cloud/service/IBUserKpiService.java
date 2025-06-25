@@ -1,7 +1,14 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.model.entity.BKpiExaminePlan;
+import com.ht.cloud.model.entity.BKpiExamineProcess;
+import com.ht.cloud.model.entity.BKpiExamineRange;
 import com.ht.cloud.model.entity.BUserKpi;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -12,5 +19,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @since 2025-06-25
  */
 public interface IBUserKpiService extends IService<BUserKpi> {
-
+    void makeUserData(BKpiExaminePlan kpiExaminePlan, Map<Long, List<BKpiExamineRange>> kpiExamineRangeMap, Map<Long, List<BKpiExamineProcess>> kpiExamineProcessMap, Map<Long, List<UserBasicInfoVo>> deptUserMap);
 }
