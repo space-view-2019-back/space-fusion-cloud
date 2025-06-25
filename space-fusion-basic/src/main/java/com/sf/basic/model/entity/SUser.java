@@ -158,6 +158,12 @@ public class SUser implements Serializable {
      */
     private Long parentId;
 
+    /**
+     * 用户扩展信息
+     */
+    @TableField(exist = false)
+    private SUserExt userExt;
+
     public SUser(String username, String nickname, String password, String avatar, GenderEnum gender, String source, String mobile, Long deptId, String position, UserRoleEnum role, String dingId, Long parentId) {
         this.username = username;
         this.nickname = nickname;

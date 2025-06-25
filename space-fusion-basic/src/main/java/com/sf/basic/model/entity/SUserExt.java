@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDate;
+
+import com.sf.basic.model.enums.UserExtContractTypeEnum;
+import com.sf.basic.model.enums.UserExtEmployeeTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -49,10 +52,10 @@ public class SUserExt implements Serializable {
     /**
      * 合同类型
      */
-    private Integer contractType;
+    private UserExtContractTypeEnum contractType;
 
     /**
      * 员工类型
      */
-    private Integer employe;
+    private UserExtEmployeeTypeEnum employeeType;
 }
