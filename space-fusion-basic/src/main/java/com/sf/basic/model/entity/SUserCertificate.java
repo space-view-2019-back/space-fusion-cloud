@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+
+import com.sf.basic.model.enums.UserCertificateTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -90,5 +92,5 @@ public class SUserCertificate implements Serializable {
     /**
      * 证照类型
      */
-    private Integer type;
+    private UserCertificateTypeEnum type;
 }

@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+
+import com.sf.basic.model.enums.UserExtContractTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -45,7 +47,7 @@ public class SUserContract implements Serializable {
     /**
      * 合同类型
      */
-    private Integer contractType;
+    private UserExtContractTypeEnum contractType;
 
     /**
      * 合同开始日期

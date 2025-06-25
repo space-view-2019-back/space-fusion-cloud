@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+
+import com.sf.basic.model.enums.UserCertificateTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -43,9 +45,9 @@ public class SUserAward implements Serializable {
     private String awardName;
 
     /**
-     * 奖励类别
+     * 奖励类别 用户手输
      */
-    private Integer awardType;
+    private String awardType;
 
     /**
      * 获奖日期
