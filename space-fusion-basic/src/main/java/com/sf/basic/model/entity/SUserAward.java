@@ -83,4 +83,9 @@ public class SUserAward implements Serializable {
      * 更新人
      */
     private Long updateUserId;
+
+    /**
+     *  删除标记
+     */
+    private Boolean deleteFlag;
 }

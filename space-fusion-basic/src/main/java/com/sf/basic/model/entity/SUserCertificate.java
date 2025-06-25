@@ -93,4 +93,9 @@ public class SUserCertificate implements Serializable {
      * 证照类型
      */
     private UserCertificateTypeEnum type;
+
+    /**
+     *  删除标记
+     */
+    private Boolean deleteFlag;
 }
