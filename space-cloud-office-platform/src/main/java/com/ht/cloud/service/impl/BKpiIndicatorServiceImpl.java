@@ -63,11 +63,11 @@ public class BKpiIndicatorServiceImpl extends ServiceImpl<BKpiIndicatorMapper, B
 
     @Override
     public boolean changeIndicatorStatus(KpiIndicatorStatusDTO statusDTO) {
-        lambdaUpdate().eq(BKpiIndicator::getId, statusDTO.getId())
+        boolean update = lambdaUpdate().eq(BKpiIndicator::getId, statusDTO.getId())
                 .eq(BKpiIndicator::getId, statusDTO.getId())
                 .set(BKpiIndicator::getStatus, statusDTO.getStatus())
                 .update();
-        return false;
+        return update;
     }
 
     @Override

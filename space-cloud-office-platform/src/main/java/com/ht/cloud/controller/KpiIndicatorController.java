@@ -96,7 +96,7 @@ public class KpiIndicatorController {
      * @return 删除结果
      */
     @SatPermission(apiDesc = "KPI考核指标删除", satellite = false)
-    @GetMapping("/remove")
+    @PostMapping("/remove")
     public CommonResponse<Boolean> remove(@RequestParam Long id) {
         log.info("删除KPI考核指标, ID: {}", id);
         // 执行删除操作

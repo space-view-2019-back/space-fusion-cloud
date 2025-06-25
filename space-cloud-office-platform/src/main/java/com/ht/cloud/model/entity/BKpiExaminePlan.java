@@ -99,6 +99,11 @@ public class BKpiExaminePlan implements Serializable {
      */
     private KpiExaminePlanStatusEnum pushStatus;
 
+    /**
+     * 系统备注
+     */
+    private String systemRemark;
+
     public BKpiExaminePlan(Long id, String name, String period, LocalDate examStartDate, LocalDate examEndDate, String ownerIds) {
         this.id = id;
         this.name = name;
