@@ -168,8 +168,10 @@ public class KpiIndicatorController {
     @PostMapping("/saveTemplate")
     public CommonResponse<Long> saveTemplate(@RequestBody @Valid KpiIndicatorTemplateDTO kpiIndicatorDTO) {
         log.info("KPI考核模板添加: {}", kpiIndicatorDTO);
-        if(kpiIndicatorDTO.isIndicatorWeightMustBe100() && kpiIndicatorDTO.isPerCategoryWeightMustBe100()){
-            return CommonResponse.error("不允许【所有指标权重之和为100%】和【每个分类下指标权重之和为100%】同时勾选");
+        if(kpiIndicatorDTO.getWeightList().size() > 1){
+            if(kpiIndicatorDTO.isIndicatorWeightMustBe100() && kpiIndicatorDTO.isPerCategoryWeightMustBe100()){
+                return CommonResponse.error("不允许【所有指标权重之和为100%】和【每个分类下指标权重之和为100%】同时勾选");
+            }
         }
         /*这里避免错误数据传入*/
         if(kpiIndicatorDTO.isCategoryWeightMustBe100() || kpiIndicatorDTO.isPerCategoryWeightMustBe100()){
