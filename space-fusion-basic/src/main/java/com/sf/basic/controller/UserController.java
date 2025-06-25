@@ -453,7 +453,10 @@ public class UserController {
         // 查询扩展信息
         List<SUserExt> userExtList = userExtService.lambdaQuery().in(SUserExt::getUserId, userIdList).list();
         // 转换成userId Map
-        Map<Long, SUserExt> userExtMap = userExtList.stream().collect(Collectors.toMap(SUserExt::getUserId, v -> v));
+        Map<Long, SUserExt> userExtMap = new HashMap<>();
+        if(CollectionUtil.isNotEmpty(userExtList)){
+            userExtMap.putAll(userExtList.stream().collect(Collectors.toMap(SUserExt::getUserId, v -> v)));
+        }
         // 设置在线状态
         userList.forEach(user -> {
             if (ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
