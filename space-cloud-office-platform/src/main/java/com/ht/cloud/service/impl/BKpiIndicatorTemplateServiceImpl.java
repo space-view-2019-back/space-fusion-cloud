@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiIndicatorTemplateDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiIndicatorTemplateDTO;
 import com.ht.cloud.model.entity.BKpiIndicatorTemplate;
@@ -70,11 +71,26 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
             List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightListIn = indicatorTemplatesWeightMap.get(kpiIndicatorTemplatePageVo.getId());
             if(CollectionUtil.isNotEmpty(indicatorTemplatesWeightListIn)){
                 // 转换成KpiIndicatorTemplatesWeightVo
-                kpiIndicatorTemplatePageVo.setIndicatorTemplatesWeightVoList(indicatorTemplatesWeightListIn.stream().map(indicatorTemplatesWeight -> {
+                List<KpiIndicatorTemplatesWeightVo> kpiIndicatorTemplatesWeightVoList = indicatorTemplatesWeightListIn.stream().map(indicatorTemplatesWeight -> {
                     KpiIndicatorTemplatesWeightVo kpiIndicatorTemplatesWeightVo = new KpiIndicatorTemplatesWeightVo();
                     BeanUtil.copyProperties(indicatorTemplatesWeight, kpiIndicatorTemplatesWeightVo);
                     return kpiIndicatorTemplatesWeightVo;
-                }).toList());
+                }).toList();
+                // 取出分类权重
+                List<KpiIndicatorTemplatesWeightVo> categoryWeightList = kpiIndicatorTemplatesWeightVoList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_CATEGORY).toList();
+                // 取出指标权重
+                List<KpiIndicatorTemplatesWeightVo> indicatorWeightList = kpiIndicatorTemplatesWeightVoList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL).toList();
+                // 指标权重按照分类id进行分组
+                Map<Long, List<KpiIndicatorTemplatesWeightVo>> indicatorWeightMap = indicatorWeightList.stream().collect(Collectors.groupingBy(KpiIndicatorTemplatesWeightVo::getCategoryId));
+                categoryWeightList.forEach(categoryWeight -> {
+                    List<KpiIndicatorTemplatesWeightVo> indicatorWeightListIn = indicatorWeightMap.get(categoryWeight.getId());
+                    if(CollectionUtil.isNotEmpty(indicatorWeightListIn)){
+                        categoryWeight.setIndicatorTemplatesWeightVoList(indicatorWeightListIn);
+                    } else {
+                        categoryWeight.setIndicatorTemplatesWeightVoList(Collections.emptyList());
+                    }
+                });
+                kpiIndicatorTemplatePageVo.setIndicatorTemplatesWeightVoList(categoryWeightList);
             } else {
                 kpiIndicatorTemplatePageVo.setIndicatorTemplatesWeightVoList(Collections.emptyList());
             }
