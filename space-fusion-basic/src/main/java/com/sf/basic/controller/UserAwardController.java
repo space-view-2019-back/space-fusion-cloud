@@ -1,7 +1,7 @@
 package com.sf.basic.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.sf.basic.model.dto.SUserAwardDTO;
+import com.sf.basic.model.dto.user.UserAwardDTO;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserAward;
 import com.sf.basic.service.ISUserAwardService;
@@ -44,7 +44,7 @@ public class UserAwardController {
      */
     @SatPermission(apiDesc = "荣誉奖励档案新增编辑", satellite = false)
     @PostMapping("/save")
-    public CommonResponse<?> save(@Valid @RequestBody SUserAwardDTO dto) {
+    public CommonResponse<?> save(@Valid @RequestBody UserAwardDTO dto) {
 
         // 查询用户
         SUser sUser = userService.getById(dto.getUserId());

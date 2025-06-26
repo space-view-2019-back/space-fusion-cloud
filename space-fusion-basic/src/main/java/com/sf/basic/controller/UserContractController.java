@@ -1,7 +1,7 @@
 package com.sf.basic.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.sf.basic.model.dto.SUserContractDTO;
+import com.sf.basic.model.dto.user.UserContractDTO;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserContract;
 import com.sf.basic.service.ISUserContractService;
@@ -44,7 +44,7 @@ public class UserContractController {
      */
     @SatPermission(apiDesc = "合同管理档案新增编辑", satellite = false)
     @PostMapping("/save")
-    public CommonResponse<?> save(@Valid @RequestBody SUserContractDTO dto) {
+    public CommonResponse<?> save(@Valid @RequestBody UserContractDTO dto) {
 
         // 查询用户
         SUser sUser = userService.getById(dto.getUserId());

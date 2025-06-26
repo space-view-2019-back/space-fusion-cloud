@@ -1,4 +1,4 @@
-package com.sf.basic.model.dto;
+package com.sf.basic.model.dto.user;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -12,7 +12,7 @@ import java.time.LocalDate;
  * @author Wh
  */
 @Data
-public class SUserAwardDTO {
+public class UserAwardDTO {
     
     /**
      * 主键id
