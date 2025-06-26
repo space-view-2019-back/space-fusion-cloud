@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.model.dto.kpi.*;
 import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatePageVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
@@ -174,9 +175,6 @@ public class KpiIndicatorController {
             }
         }
 
-        // 校验分类和指标
-        kpiIndicatorDTO.validateCategory();
-
         /*这里避免错误数据传入*/
         if(kpiIndicatorDTO.isCategoryWeightMustBe100() || kpiIndicatorDTO.isPerCategoryWeightMustBe100()){
             kpiIndicatorDTO.setCategoryWeight(true);
@@ -212,6 +210,9 @@ public class KpiIndicatorController {
 
         EntityValidateUtil.valid(kpiIndicatorDTO.getWeightList());
         kpiIndicatorDTO.getWeightList().forEach(weight -> EntityValidateUtil.valid(weight.getDetailList()));
+
+        // 校验分类和指标
+        kpiIndicatorDTO.validateCategory();
 
         if(kpiIndicatorDTO.isIndicatorWeightMustBe100()){
             AtomicReference<Double> indicatorWeightAtomicReference = new AtomicReference<>(0.0);
@@ -279,6 +280,21 @@ public class KpiIndicatorController {
             log.error("KPI考核模板删除失败, ID: {}", id);
             return CommonResponse.error("删除失败");
         }
+    }
+
+    /**
+     * KPI考核模板分页查询
+     */
+    @SatPermission(apiDesc = "KPI考核模板分页查询", satellite = false)
+    @PostMapping("/listIndicatorTemplatePage")
+    public CommonResponse<Page<KpiIndicatorTemplatePageVo>> listIndicatorTemplatePage(@RequestBody @Valid QueryKpiIndicatorTemplateDTO queryDto) {
+        boolean isCommonUser = SpaceFusionStpUtil.isCommonUser();
+        if(isCommonUser){
+            queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
+        }else {
+            queryDto.setUserId(null);
+        }
+        return CommonResponse.success(kpiIndicatorTemplateService.listPage(queryDto));
     }
 
 
