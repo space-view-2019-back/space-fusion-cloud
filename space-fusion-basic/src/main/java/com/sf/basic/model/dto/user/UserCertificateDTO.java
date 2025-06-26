@@ -1,4 +1,4 @@
-package com.sf.basic.model.dto;
+package com.sf.basic.model.dto.user;
 
 import com.sf.basic.model.enums.UserCertificateTypeEnum;
 import jakarta.validation.constraints.NotBlank;
@@ -13,7 +13,7 @@ import java.time.LocalDate;
  * @author Wh
  */
 @Data
-public class SUserCertificateDTO {
+public class UserCertificateDTO {
     
     /**
      * 主键id

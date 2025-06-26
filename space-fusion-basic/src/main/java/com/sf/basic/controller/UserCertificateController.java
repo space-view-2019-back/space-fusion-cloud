@@ -1,7 +1,7 @@
 package com.sf.basic.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.sf.basic.model.dto.SUserCertificateDTO;
+import com.sf.basic.model.dto.user.UserCertificateDTO;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserCertificate;
 import com.sf.basic.service.ISUserCertificateService;
@@ -44,7 +44,7 @@ public class UserCertificateController {
      */
     @SatPermission(apiDesc = "员工证书档案新增编辑", satellite = false)
     @PostMapping("/save")
-    public CommonResponse<?> save(@Valid @RequestBody SUserCertificateDTO dto) {
+    public CommonResponse<?> save(@Valid @RequestBody UserCertificateDTO dto) {
         // 查询用户
         SUser sUser = userService.getById(dto.getUserId());
         if (sUser == null) {
