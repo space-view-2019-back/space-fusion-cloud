@@ -22,6 +22,7 @@ import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
+import com.ht.cloud.service.LibreOfficeConversionService;
 import com.ht.cloud.utils.RagFileNameUtil;
 import com.ht.cloud.utils.RagFileUtil;
 import com.ht.cloud.utils.ExcelUtils;
@@ -84,6 +85,9 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
 
     @Autowired
     private BRagDatasetFileMapper ragDatasetFileMapper;
+
+    @Autowired
+    private LibreOfficeConversionService libreOfficeConversionService;
 
     @Autowired
     @Qualifier("statusPollingPool")
@@ -161,7 +165,6 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             try {
                 // 调用RagFlow客户端上传多个文件
                 DocumentManagementResponse response = documentManagementClient.uploadDocuments(datasetOutId, tempFiles);
-                
                 // 如果上传失败，返回错误信息
                 if (!response.isSuccess()) {
                     return CommonResponse.error(response.getMessage());
@@ -247,18 +250,19 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         file.transferTo(tempFile);
 
         // 判断是否为doc文件
-/*        if (RagFileUtil.isDoc(originalFilename)) {
+        if (RagFileUtil.isDoc(originalFilename)) {
             // 创建转换docx的临时目录
             String tempDocxDirName = "ragflow-upload-transdoctodocx-" + UUID.randomUUID().toString();
             Path tempDocxDir = Files.createTempDirectory(tempDocxDirName);
+            String docxFileName = tempFile.getName().replaceAll("\\.doc$", ".docx");
+            File docxFile = new File(tempDocxDirName, docxFileName);
             // 转换doc为docx
-            File docxFile = ExcelUtils.convertDocToDocx(tempFile, tempDocxDir);
-            String docxFileName = docxFile.getName();
+            libreOfficeConversionService.convertFile(tempFile,docxFile);
             TempFileResult tempResultOrigin = new TempFileResult(tempFile, tempDir, originalFilename);
             deleteTempFileAndDir(tempResultOrigin);
             // 返回docx文件和docx临时目录
             return new TempFileResult(docxFile, tempDocxDir, docxFileName);
-        }*/
+        }
 
         return new TempFileResult(tempFile, tempDir, originalFilename);
     }
