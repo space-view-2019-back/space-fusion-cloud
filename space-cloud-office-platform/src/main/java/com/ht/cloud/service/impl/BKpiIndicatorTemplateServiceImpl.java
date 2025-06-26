@@ -63,7 +63,7 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
             return kpiIndicatorTemplatePageVoPage;
         }
         List<Long> templateIdList = records.stream().map(KpiIndicatorTemplatePageVo::getId).toList();
-        List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().eq(RKpiIndicatorTemplatesWeight::getTemplateId, templateIdList).list();
+        List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getTemplateId, templateIdList).list();
         // 按照模板id进行分组
         Map<Long, List<RKpiIndicatorTemplatesWeight>> indicatorTemplatesWeightMap = indicatorTemplatesWeightList.stream().collect(Collectors.groupingBy(RKpiIndicatorTemplatesWeight::getTemplateId));
         records.forEach(kpiIndicatorTemplatePageVo -> {
