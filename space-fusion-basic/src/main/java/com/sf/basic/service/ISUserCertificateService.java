@@ -1,7 +1,10 @@
 package com.sf.basic.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.basic.model.dto.user.QueryUserCertificateDTO;
 import com.sf.basic.model.entity.SUserCertificate;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.basic.model.vo.user.UserCertificatePageVo;
 
 /**
  * <p>
@@ -13,4 +16,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface ISUserCertificateService extends IService<SUserCertificate> {
 
+    Page<UserCertificatePageVo> listPage(QueryUserCertificateDTO dto);
 }
