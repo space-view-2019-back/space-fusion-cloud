@@ -173,6 +173,10 @@ public class KpiIndicatorController {
                 return CommonResponse.error("不允许【所有指标权重之和为100%】和【每个分类下指标权重之和为100%】同时勾选");
             }
         }
+
+        // 校验分类和指标
+        kpiIndicatorDTO.validateCategory();
+
         /*这里避免错误数据传入*/
         if(kpiIndicatorDTO.isCategoryWeightMustBe100() || kpiIndicatorDTO.isPerCategoryWeightMustBe100()){
             kpiIndicatorDTO.setCategoryWeight(true);

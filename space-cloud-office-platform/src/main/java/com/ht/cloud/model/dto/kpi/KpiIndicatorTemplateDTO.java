@@ -7,6 +7,7 @@ import com.ht.cloud.enums.KpiScoreCalcTypeEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.entity.BKpiIndicatorTemplate;
 import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.enums.EnableStatusEnum;
 import jakarta.validation.constraints.*;
@@ -132,5 +133,20 @@ public class KpiIndicatorTemplateDTO {
         entity.setDelFlag(DeleteFlagEnum.NORMAL);
         entity.setStatus(EnableStatusEnum.ENABLE);
         return entity;
+    }
+
+    /**
+     * 校验分类
+     */
+    public void validateCategory() {
+        if (CollectionUtil.isEmpty(weightList)) {
+            throw new InvalidParamException("指标分类不能为空");
+        }
+        weightList.forEach(categoryWeight -> {
+            List<KpiIndicatorTemplateWeightDTO> detailList = categoryWeight.getDetailList();
+            if (CollectionUtil.isEmpty(detailList)) {
+                throw new InvalidParamException("指标分类下的指标不能为空");
+            }
+        });
     }
 }
