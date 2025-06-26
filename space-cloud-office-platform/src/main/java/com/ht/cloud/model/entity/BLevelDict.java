@@ -98,6 +98,6 @@ public class BLevelDict implements Serializable {
     }
 
     public LevelDictVo transShow() {
-        return new LevelDictVo(id, parentId, name, sort, level);
+        return new LevelDictVo(id, parentId, name, sort, level, description);
     }
 }

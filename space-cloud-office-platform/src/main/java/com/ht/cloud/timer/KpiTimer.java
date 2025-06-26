@@ -1,0 +1,137 @@
+package com.ht.cloud.timer;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.ht.cloud.enums.ExamRecordStatusEnum;
+import com.ht.cloud.enums.ExamTaskNotifyChannelEnum;
+import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
+import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
+import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
+import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
+import com.ht.cloud.model.entity.BExamRecord;
+import com.ht.cloud.model.entity.BExamTask;
+import com.ht.cloud.model.entity.BExamTaskNotify;
+import com.ht.cloud.model.entity.BKpiExaminePlan;
+import com.ht.cloud.model.entity.BKpiExamineProcess;
+import com.ht.cloud.model.entity.BKpiExamineRange;
+import com.ht.cloud.model.entity.BUserKpi;
+import com.ht.cloud.model.entity.RUserKpiDetail;
+import com.ht.cloud.service.IBExamRecordService;
+import com.ht.cloud.service.IBExamTaskNotifyService;
+import com.ht.cloud.service.IBExamTaskService;
+import com.ht.cloud.service.IBKpiExaminePlanService;
+import com.ht.cloud.service.IBKpiExamineProcessService;
+import com.ht.cloud.service.IBKpiExamineRangeService;
+import com.ht.cloud.service.IBUserKpiService;
+import com.ht.cloud.service.IRUserKpiDetailService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+@Component
+@Slf4j
+public class KpiTimer {
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private IBKpiExaminePlanService kpiExaminePlanService;
+
+    @Autowired
+    private IBKpiExamineRangeService kpiExamineRangeService;
+
+    @Autowired
+    private IBUserKpiService userKpiService;
+
+    @Autowired
+    private IBKpiExamineProcessService kpiExamineProcessService;
+
+
+    /**
+     * 每分钟查询需要发布的计划，严格幂等
+     */
+//    @Scheduled(cron = "0 * * * * ?")
+    @Transactional(rollbackFor = Exception.class)
+    public void checkAndPublishKpiExaminePlan() {
+        // 只查未通知且到点的
+        LambdaQueryWrapper<BKpiExaminePlan> query = new LambdaQueryWrapper<BKpiExaminePlan>()
+                .eq(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.UNPUBLISHED)
+                .le(BKpiExaminePlan::getPushTime, LocalDateTime.now());
+        List<BKpiExaminePlan> kpiExaminePlanList = kpiExaminePlanService.list(query);
+        if (CollectionUtil.isEmpty(kpiExaminePlanList)) {
+            return;
+        }
+
+        // 获取用户钉钉id
+        CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
+        // 转换成部门对应用户List
+        Map<Long, List<UserBasicInfoVo>> deptUserMap = userMap.values().stream().collect(Collectors.groupingBy(UserBasicInfoVo::getDeptId));
+
+        List<Long> planIdList = kpiExaminePlanList.stream().map(BKpiExaminePlan::getId).toList();
+
+        List<BKpiExamineRange> kpiExamineRangeList = kpiExamineRangeService.lambdaQuery().in(BKpiExamineRange::getExamPlanId, planIdList).list();
+        Map<Long, List<BKpiExamineRange>> kpiExamineRangeMap = new HashMap<>();
+        if(CollectionUtil.isEmpty(kpiExamineRangeList)){
+            // 转换成 planId kpiExamineRangeList group map
+            kpiExamineRangeMap.putAll(kpiExamineRangeList.stream().collect(Collectors.groupingBy(BKpiExamineRange::getExamPlanId)));
+        }
+        List<BKpiExamineProcess> kpiExamineProcessList = kpiExamineProcessService.lambdaQuery().in(BKpiExamineProcess::getExamPlanId, planIdList).list();
+        Map<Long, List<BKpiExamineProcess>> kpiExamineProcessMap = new HashMap<>();
+        if(CollectionUtil.isEmpty(kpiExamineProcessList)){
+            // 转换成 planId kpiExamineProcessList group map
+            kpiExamineProcessMap.putAll(kpiExamineProcessList.stream().collect(Collectors.groupingBy(BKpiExamineProcess::getExamPlanId)));
+        }
+
+        for (BKpiExaminePlan kpiExaminePlan : kpiExaminePlanList) {
+            // 幂等控制：先原子性更新为处理中，防止并发重复处理
+            LambdaUpdateWrapper<BKpiExaminePlan> updateWrapper = new LambdaUpdateWrapper<BKpiExaminePlan>()
+                    .eq(BKpiExaminePlan::getId, kpiExaminePlan.getId())
+                    .eq(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.UNPUBLISHED)
+                    .set(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.RELEASING); // 先占位为处理中
+            boolean locked = kpiExaminePlanService.update(updateWrapper);
+            if (!locked) {
+                // 已被其他任务处理
+                continue;
+            }
+            try {
+                userKpiService.makeUserData(kpiExaminePlan, kpiExamineRangeMap, kpiExamineProcessMap, deptUserMap);
+                updatePublish(kpiExaminePlan, true, "发布处理成功");
+            } catch (InvalidParamException e){
+                updatePublish(kpiExaminePlan, false, e.getMessage());
+            } catch (Exception e) {
+                log.error("处理发布异常：{}", e.getMessage());
+                updatePublish(kpiExaminePlan, false, "处理数据异常，请查看日志！");
+            }
+        }
+    }
+
+    private void updatePublish(BKpiExaminePlan kpiExaminePlan, boolean success, String remark) {
+        LambdaUpdateWrapper<BKpiExaminePlan> finishWrapper = new LambdaUpdateWrapper<BKpiExaminePlan>()
+                .eq(BKpiExaminePlan::getId, kpiExaminePlan.getId())
+                .eq(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.RELEASING)
+                .set(BKpiExaminePlan::getPushStatus, success ? KpiExaminePlanStatusEnum.PUBLISHED : KpiExaminePlanStatusEnum.RELEASE_FAILED)
+                .set(BKpiExaminePlan::getSystemRemark, remark);
+        kpiExaminePlanService.update(finishWrapper);
+    }
+
+} 

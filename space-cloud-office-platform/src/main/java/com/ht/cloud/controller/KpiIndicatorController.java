@@ -2,8 +2,10 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.model.dto.kpi.*;
 import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatePageVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
@@ -95,7 +97,7 @@ public class KpiIndicatorController {
      * @return 删除结果
      */
     @SatPermission(apiDesc = "KPI考核指标删除", satellite = false)
-    @GetMapping("/remove")
+    @PostMapping("/remove")
     public CommonResponse<Boolean> remove(@RequestParam Long id) {
         log.info("删除KPI考核指标, ID: {}", id);
         // 执行删除操作
@@ -167,9 +169,12 @@ public class KpiIndicatorController {
     @PostMapping("/saveTemplate")
     public CommonResponse<Long> saveTemplate(@RequestBody @Valid KpiIndicatorTemplateDTO kpiIndicatorDTO) {
         log.info("KPI考核模板添加: {}", kpiIndicatorDTO);
-        if(kpiIndicatorDTO.isIndicatorWeightMustBe100() && kpiIndicatorDTO.isPerCategoryWeightMustBe100()){
-            return CommonResponse.error("不允许【所有指标权重之和为100%】和【每个分类下指标权重之和为100%】同时勾选");
+        if(kpiIndicatorDTO.getWeightList().size() > 1){
+            if(kpiIndicatorDTO.isIndicatorWeightMustBe100() && kpiIndicatorDTO.isPerCategoryWeightMustBe100()){
+                return CommonResponse.error("不允许【所有指标权重之和为100%】和【每个分类下指标权重之和为100%】同时勾选");
+            }
         }
+
         /*这里避免错误数据传入*/
         if(kpiIndicatorDTO.isCategoryWeightMustBe100() || kpiIndicatorDTO.isPerCategoryWeightMustBe100()){
             kpiIndicatorDTO.setCategoryWeight(true);
@@ -205,6 +210,9 @@ public class KpiIndicatorController {
 
         EntityValidateUtil.valid(kpiIndicatorDTO.getWeightList());
         kpiIndicatorDTO.getWeightList().forEach(weight -> EntityValidateUtil.valid(weight.getDetailList()));
+
+        // 校验分类和指标
+        kpiIndicatorDTO.validateCategory();
 
         if(kpiIndicatorDTO.isIndicatorWeightMustBe100()){
             AtomicReference<Double> indicatorWeightAtomicReference = new AtomicReference<>(0.0);
@@ -274,6 +282,21 @@ public class KpiIndicatorController {
         }
     }
 
+    /**
+     * KPI考核模板分页查询
+     */
+    @SatPermission(apiDesc = "KPI考核模板分页查询", satellite = false)
+    @PostMapping("/listIndicatorTemplatePage")
+    public CommonResponse<Page<KpiIndicatorTemplatePageVo>> listIndicatorTemplatePage(@RequestBody @Valid QueryKpiIndicatorTemplateDTO queryDto) {
+        boolean isCommonUser = SpaceFusionStpUtil.isCommonUser();
+        if(isCommonUser){
+            queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
+        }else {
+            queryDto.setUserId(null);
+        }
+        return CommonResponse.success(kpiIndicatorTemplateService.listPage(queryDto));
+    }
+
 
     /**
      * KPI考核计划添加
@@ -297,7 +320,7 @@ public class KpiIndicatorController {
         });
         if(ObjectUtil.isNotNull(kpiExamPlanDTO.getId())){
             BKpiExaminePlan cacheData =  kpiExaminePlanService.getById(kpiExamPlanDTO.getId());
-            if(ObjectUtil.isNull(cacheData) || cacheData.getPushStatus() == 1){
+            if(ObjectUtil.isNull(cacheData) || cacheData.getPushStatus() == KpiExaminePlanStatusEnum.PUBLISHED){
                 return CommonResponse.errorID();
             }
         }
@@ -358,6 +381,9 @@ public class KpiIndicatorController {
         log.info("KPI考核计划流程确定: {}", kpiExamPlanProcessDTO);
         kpiExamPlanProcessDTO.getExamPlanDetails().forEach(EntityValidateUtil::valid);
 
+        // 业务校验
+        kpiExamPlanProcessDTO.valid();
+
         BKpiExaminePlan cacheData =  kpiExaminePlanService.getById(kpiExamPlanProcessDTO.getExamPlanId());
         if(ObjectUtil.isNull(cacheData)){
             return CommonResponse.error("考核计划ID");
@@ -373,6 +399,14 @@ public class KpiIndicatorController {
         }
         cacheIds.removeIf(item->!updateIds.contains(item));
         kpiExamineProcessService.saveData(kpiExamPlanProcessDTO,cacheIds);
+        // 更新考核计划
+        boolean update = kpiExaminePlanService.lambdaUpdate().eq(BKpiExaminePlan::getId, kpiExamPlanProcessDTO.getExamPlanId())
+                .set(BKpiExaminePlan::getCommentStartDate, kpiExamPlanProcessDTO.getCommentStartDate())
+                .set(BKpiExaminePlan::getCommentEndDate, kpiExamPlanProcessDTO.getCommentEndDate())
+                .set(BKpiExaminePlan::getPushTime, kpiExamPlanProcessDTO.getPushTime()).update();
+        if(!update){
+            throw new InvalidParamException("考核计划更新异常！");
+        }
         return CommonResponse.success();
     }
 

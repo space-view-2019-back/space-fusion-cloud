@@ -1,5 +1,8 @@
 package com.ht.cloud.model.dto.kpi;
 
+import cn.hutool.core.collection.CollectionUtil;
+import com.sf.core.utils.JacksonUtil;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
 import jakarta.validation.constraints.Max;
@@ -7,6 +10,10 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * KPI指标数据传输对象
@@ -65,8 +72,28 @@ public class KpiIndicatorDTO {
     private String deptIds;
 
     /**
+     * 适用范围，部门ID整型列表
+     */
+    @NotEmpty(message = "部门列表不能为空")
+    private List<Long> deptIdList;
+
+    /**
      * 指标说明，描述评分或评估细则
      */
     @Size(max = 1000, message = "指标说明长度不能超过1000个字符")
     private String description;
+
+    /**
+     * 处理数据方法
+     */
+    public void processData() {
+        if(CollectionUtil.isNotEmpty(deptIdList)){
+            // 转换成String List
+            deptIds = JacksonUtil.toJsonString(deptIdList.stream().map(String::valueOf).collect(Collectors.toList()));
+        } else {
+            deptIds = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+    }
+
+
 } 

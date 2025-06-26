@@ -14,12 +14,14 @@ import com.sf.basic.model.bo.user.UserLoginLimit;
 import com.sf.basic.model.bo.user.UserPwdLoginBO;
 import com.sf.basic.model.dto.user.*;
 import com.sf.basic.model.entity.SUser;
+import com.sf.basic.model.entity.SUserExt;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
 import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISSmsCodeLogService;
+import com.sf.basic.service.ISUserExtService;
 import com.sf.basic.service.ISUserService;
 import com.sf.basic.thread.WorkUserSync;
 import com.sf.basic.utils.DingDingUtil;
@@ -70,6 +72,9 @@ public class UserController {
 
     @Autowired
     private IBDeptService deptService;
+
+    @Autowired
+    private ISUserExtService userExtService;
 
     @Autowired
     private ISSmsCodeLogService smsCodeLogService;
@@ -444,12 +449,21 @@ public class UserController {
     @PostMapping(value = "/list")
     public CommonResponse<List<SUser>> list(@RequestBody QueryUserDTO query) {
         List<SUser> userList = userService.queryList(query);
+        List<Long> userIdList = userList.stream().map(SUser::getId).toList();
+        // 查询扩展信息
+        List<SUserExt> userExtList = userExtService.lambdaQuery().in(SUserExt::getUserId, userIdList).list();
+        // 转换成userId Map
+        Map<Long, SUserExt> userExtMap = new HashMap<>();
+        if(CollectionUtil.isNotEmpty(userExtList)){
+            userExtMap.putAll(userExtList.stream().collect(Collectors.toMap(SUserExt::getUserId, v -> v)));
+        }
         // 设置在线状态
         userList.forEach(user -> {
             if (ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
                 user.setOnLine(true);
             }
             user.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()));
+            user.setUserExt(userExtMap.get(user.getId()));
         });
         userList.sort(Comparator.comparing(SUser::isOnLine).reversed().thenComparing(SUser::getNickname));
         return CommonResponse.success(userList);
@@ -499,11 +513,30 @@ public class UserController {
         if (ObjectUtil.isNull(deptService.getById(user.getDeptId()))) {
             return CommonResponse.validateErrorMsg("deptId");
         }
+        // 校验拓展数据的用户id
+        UserExtDTO userExtDTO = userDto.getUserExtDTO();
+        if (ObjectUtil.isNotNull(userExtDTO)) {
+            if (ObjectUtil.isEmpty(userExtDTO.getUserId())) {
+                userExtDTO.setUserId(user.getId());
+            } else if (!userExtDTO.getUserId().equals(user.getId())) {
+                return CommonResponse.error("拓展数据用户id不一致，请联系管理员");
+            }
+        }
+        SUserExt userExtOld = userExtService.lambdaQuery().eq(SUserExt::getUserId, user.getId()).one();
         if (ObjectUtil.isEmpty(userDto.getId())) {
             userService.save(user);
         } else {
             user.setId(userDto.getId());
             userService.updateById(user);
+        }
+        // 处理拓展数据
+        if (ObjectUtil.isNotNull(userExtDTO)) {
+            if(ObjectUtil.isNotNull(userExtOld)){
+                // 根据userId更新
+                userExtService.lambdaUpdate().eq(SUserExt::getUserId, user.getId()).update(userExtDTO.transEty());
+            } else {
+                userExtService.save(userExtDTO.transEty());
+            }
         }
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             ServiceUtil.instance.initUserSelect();

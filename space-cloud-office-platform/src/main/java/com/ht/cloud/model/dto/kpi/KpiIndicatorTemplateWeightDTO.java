@@ -35,7 +35,7 @@ public class KpiIndicatorTemplateWeightDTO {
     @NotNull
     private DeleteFlagEnum delFlag;
 
-    @NotEmpty(message = "指标详情不能为空")
+
     private List<KpiIndicatorTemplateWeightDTO> detailList;
 
 } 

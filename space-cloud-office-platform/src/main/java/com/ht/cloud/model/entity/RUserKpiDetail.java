@@ -3,6 +3,8 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.ExamProcessNodeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -41,7 +43,7 @@ public class RUserKpiDetail implements Serializable {
     /**
      * KPI考核节点类型（缓存）
      */
-    private Integer kpiProcessNodeType;
+    private ExamProcessNodeEnum kpiProcessNodeType;
 
     /**
      * KPI考核节点序号（缓存）

@@ -1,0 +1,67 @@
+package com.sf.basic.model.dto;
+
+import com.sf.basic.model.enums.UserCertificateTypeEnum;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+
+import java.time.LocalDate;
+
+/**
+ * 员工证书档案DTO
+ * 
+ * @author Wh
+ */
+@Data
+public class SUserCertificateDTO {
+    
+    /**
+     * 主键id
+     */
+    private Long id;
+    
+    /**
+     * 用户ID（逻辑外键）
+     */
+    @NotNull(message = "用户ID不能为空")
+    private Long userId;
+    
+    /**
+     * 证书名称
+     */
+    @NotBlank(message = "证书名称不能为空")
+    private String certificateName;
+    
+    /**
+     * 证书编号
+     */
+    private String certificateNo;
+    
+    /**
+     * 发证机构
+     */
+    @NotBlank(message = "发证机构不能为空")
+    private String issueOrg;
+    
+    /**
+     * 发证日期
+     */
+    @NotNull(message = "发证日期不能为空")
+    private LocalDate issueDate;
+    
+    /**
+     * 到期日期
+     */
+    private LocalDate expireDate;
+    
+    /**
+     * 证书描述
+     */
+    private String description;
+    
+    /**
+     * 证照类型
+     */
+    @NotNull(message = "证照类型不能为空")
+    private UserCertificateTypeEnum type;
+} 

@@ -1,5 +1,7 @@
 package com.sf.core.model.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -19,6 +21,8 @@ public enum DeleteFlagEnum {
 
     ;
 
+    @JsonValue
+    @EnumValue
     private Integer code;
 
     public static DeleteFlagEnum getEnumByType(Integer cdoe) {

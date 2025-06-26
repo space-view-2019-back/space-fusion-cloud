@@ -82,7 +82,8 @@ public class LevelDictController {
     @PostMapping(value = "/update")
     @SatPermission(apiDesc = "更新字典", satellite = false)
     public CommonResponse<?> update(@RequestBody @Valid UpdateLevelDictDTO dto) {
-        levelDictService.lambdaUpdate().eq(BLevelDict::getId, dto.getId()).set(BLevelDict::getName, dto.getName()).update();
+        levelDictService.lambdaUpdate().eq(BLevelDict::getId, dto.getId()).set(BLevelDict::getName, dto.getName())
+                .set(BLevelDict::getDescription, dto.getDescription()).update();
         return CommonResponse.success();
     }
 

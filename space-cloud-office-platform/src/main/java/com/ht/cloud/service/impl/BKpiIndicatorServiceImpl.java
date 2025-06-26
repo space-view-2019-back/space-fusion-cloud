@@ -8,6 +8,7 @@ import com.ht.cloud.model.dto.kpi.QueryKpiIndicatorDTO;
 import com.ht.cloud.model.entity.BKpiIndicator;
 import com.ht.cloud.service.IBKpiIndicatorService;
 import com.sf.core.model.enums.DeleteFlagEnum;
+import com.sf.core.model.enums.EnableStatusEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+
+import java.util.Objects;
 
 /**
  * <p>
@@ -39,9 +42,16 @@ public class BKpiIndicatorServiceImpl extends ServiceImpl<BKpiIndicatorMapper, B
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void saveKpiIndicator(KpiIndicatorDTO kpiIndicatorDTO) {
+        // 处理数据
+        kpiIndicatorDTO.processData();
         // DTO转实体
         BKpiIndicator kpiIndicator = new BKpiIndicator();
         BeanUtils.copyProperties(kpiIndicatorDTO, kpiIndicator);
+        Long id = kpiIndicatorDTO.getId();
+        boolean isCreate = Objects.isNull(id);
+        if (isCreate) {
+            kpiIndicator.setStatus(EnableStatusEnum.ENABLE);
+        }
         // 保存实体
         boolean saved = this.saveOrUpdate(kpiIndicator);
         if (saved) {
@@ -53,11 +63,11 @@ public class BKpiIndicatorServiceImpl extends ServiceImpl<BKpiIndicatorMapper, B
 
     @Override
     public boolean changeIndicatorStatus(KpiIndicatorStatusDTO statusDTO) {
-        lambdaUpdate().eq(BKpiIndicator::getId, statusDTO.getId())
+        boolean update = lambdaUpdate().eq(BKpiIndicator::getId, statusDTO.getId())
                 .eq(BKpiIndicator::getId, statusDTO.getId())
                 .set(BKpiIndicator::getStatus, statusDTO.getStatus())
                 .update();
-        return false;
+        return update;
     }
 
     @Override
