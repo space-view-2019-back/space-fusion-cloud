@@ -1,6 +1,7 @@
 package com.ht.cloud.model.dto.meeting.extract;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -54,5 +55,10 @@ public class MeetingContentExtractDTO {
      */
     @JsonProperty(value = "MEETING_SUMMARY")
     private ExtractMeetingSummaryDTO meetingSummary;
+
+    private String subject;
+
+    @NotNull
+    private Long dataId;
 
 }

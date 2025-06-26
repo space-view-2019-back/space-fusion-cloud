@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -98,11 +99,10 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
     }
 
     private void extractHandle(BAiMeetingAudio meetingAudio) {
-        File aiFile = new File(meetingAudio.getHandleAiFilePath());
-        if (StrUtil.isBlank(meetingAudio.getHandleAiFilePath())
-                || !aiFile.exists()) {
+        if (StrUtil.isBlank(meetingAudio.getQwFileId())) {
             //重新生成文件
-            String aiFilePath = ServiceUtil.instance.getTempPath() + FileUtil.getPrefix(meetingAudio.getFileName()) + "ai_optimized.txt";
+            String aiFilePath = ServiceUtil.instance.getTempPath() + IdUtil.getSnowflakeNextId() + "ai_optimized.txt";
+            log.info("重新生成AI文件==》》{}",aiFilePath);
             List<BMeetingAudioAnalyzeRecord> meetingAudioAnalyzeRecordList = meetingAudioAnalyzeRecordService.lambdaQuery().eq(BMeetingAudioAnalyzeRecord::getAudioId, meetingAudio.getId())
                     .select(BMeetingAudioAnalyzeRecord::getSpeaker
                             , BMeetingAudioAnalyzeRecord::getAiTime
@@ -236,7 +236,9 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
                 //发言人换了，考虑AI提取的发言总结，也需要替换
                 lambdaUpdate().eq(BAiMeetingAudio::getId, aiMeetingAudio.getId())
                         .set(BAiMeetingAudio::getExtractResult, JacksonUtil.toJsonString(extractDTO))
+                        .set(BAiMeetingAudio::getExtractResult, JacksonUtil.toJsonString(extractDTO))
                         .set(BAiMeetingAudio::getQwFileId, null)
+                        .set(BAiMeetingAudio::getHandleAiFilePath, null)
                         .update();
                 break;
             case REPLACE_LINE_CONTENT:

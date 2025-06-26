@@ -242,6 +242,25 @@ public class AiMeetingController {
     }
 
     /**
+     * AI总结更新
+     *
+     * @param extractDTO
+     * @return
+     */
+    @SatPermission(apiDesc = "AI总结更新", satellite = false)
+    @PostMapping("/updateExtractContent")
+    public CommonResponse<MeetingContentExtractDTO> extractContent(@RequestBody @Valid MeetingContentExtractDTO extractDTO) {
+        BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(extractDTO.getDataId());
+        if (ObjectUtil.isNull(aiMeetingAudio)) {
+            return CommonResponse.errorID();
+        }
+        aiMeetingAudioService.lambdaUpdate().eq(BAiMeetingAudio::getId,extractDTO.getDataId())
+                .set(BAiMeetingAudio::getExtractResult,JacksonUtil.toJsonString(extractDTO))
+                .update();
+        return CommonResponse.success(extractDTO);
+    }
+
+    /**
      * 原文提取展示
      *
      * @param dataId
@@ -254,8 +273,13 @@ public class AiMeetingController {
         if (ObjectUtil.isNull(aiMeetingAudio)) {
             return CommonResponse.errorID();
         }
-        return CommonResponse.success(JacksonUtil.parseObject(aiMeetingAudio.getExtractResult(), MeetingContentExtractDTO.class));
+        MeetingContentExtractDTO extractDTO =  JacksonUtil.parseObject(aiMeetingAudio.getExtractResult(), MeetingContentExtractDTO.class);
+        if(ObjectUtil.isNotNull(extractDTO)){
+            extractDTO.setSubject(aiMeetingAudio.getSubject());
+        }
+        return CommonResponse.success(extractDTO);
     }
+
 
     private Long validDataId(String dataId){
         try{
@@ -334,11 +358,15 @@ public class AiMeetingController {
         return CommonResponse.success(shareUrl.generateAesKey());
     }
 
+
+    @Autowired
+    private  LibreOfficeConversionService libreOfficeConversionService;
+
     @SatPermission(apiDesc = "test", satellite = false, type = ApiTypeEnum.OPEN_API)
-    @PostMapping("/test")
+    @GetMapping("/test")
     public CommonResponse<?> test() {
-        BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(Long.parseLong("1927923442106433537"));
-        meetingAudioAnalyzeRecordService.saveBatch(MeetingExtractUtil.extMeetingRecprd(aiMeetingAudio.getHandleFilePath(), aiMeetingAudio.getId()));
+        String rootPath = "D:\\document\\satellite\\irss\\" ,filePath1 = rootPath+"IRSS-1卫星遥控指令及发送要求20240925（公开）.doc" ,filePath2 = rootPath+"TRNS_IRSS-1卫星遥控指令及发送要求20240925（公开）.docx";
+        libreOfficeConversionService.convertFile(new File(filePath1), new File(filePath2));
         return CommonResponse.success();
     }
 

@@ -13,21 +13,30 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum LevelDictTypeEnum {
 
-    /**
+    /*
      * 0 - 题库
      */
-    QUESTION_BANK(0),
+    QUESTION_BANK(0)
 
-    /**
+    /*
      * 1 - 考试
      */
-    EXAM(1),
+    ,EXAM(1)
 
-    /**
+    /*
      * 2 - 绩效分类
      */
-    PREF_TYPE(2)
+    ,PREF_TYPE(2)
 
+    /*
+     * 3 - 课程分类
+     */
+    ,COURSE_TYPE(3)
+
+    /*
+     * 4 - 培训分类
+     */
+    ,TRAINING_TYPE(4)
     ;
 
 

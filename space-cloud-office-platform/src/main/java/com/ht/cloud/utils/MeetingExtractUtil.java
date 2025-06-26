@@ -45,12 +45,11 @@ public class MeetingExtractUtil {
 
 
     public static void extract(BAiMeetingAudio meetingAudio, boolean removeFile,boolean extractMeetingSummary) {
-
         String fileId =  meetingAudio.getQwFileId();
         if(StrUtil.isBlank(fileId)){
             File aiFile = new File(meetingAudio.getHandleAiFilePath());
             //10KB以下的，不进行提取
-            if (!aiFile.exists() || aiFile.length() < 1024 * 10) {
+            if (!aiFile.exists() || aiFile.length() < 1024) {
                 log.error("文件太小，无需进行提取");
                 return;
             }
