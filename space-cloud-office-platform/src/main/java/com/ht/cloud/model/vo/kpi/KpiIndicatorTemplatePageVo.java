@@ -15,4 +15,5 @@ public class KpiIndicatorTemplatePageVo extends BKpiIndicatorTemplate {
      * 指标权重列表
      */
     private List<KpiIndicatorTemplatesWeightVo> indicatorTemplatesWeightVoList;
+
 }

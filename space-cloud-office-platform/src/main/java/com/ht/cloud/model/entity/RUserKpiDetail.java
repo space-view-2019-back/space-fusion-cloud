@@ -74,4 +74,21 @@ public class RUserKpiDetail implements Serializable {
      * 创建时间
      */
     private LocalDateTime createdAt;
+
+    /**
+     * 指定评分人
+     */
+    private Long assigneeUserId;
+
+    /**
+     * 处理人
+     */
+    private Long handleBy;
+
+
+    /**
+     * 处理时间
+     */
+    private LocalDateTime handleAt;
+
 }

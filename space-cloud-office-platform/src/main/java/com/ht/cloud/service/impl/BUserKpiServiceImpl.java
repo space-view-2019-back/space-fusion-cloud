@@ -96,6 +96,10 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                 userKpiDetail.setKpiProcessNodeType(kpiExamineProcess.getNodeType());
                 userKpiDetail.setKpiProcessNodeSort(kpiExamineProcess.getSort());
                 userKpiDetail.setExamUserId(userId);
+                if(Integer.valueOf(1).equals(kpiExamineProcess.getSort())){
+                    // 先指定给自己
+                    userKpiDetail.setAssigneeUserId(userId);
+                }
                 userKpiDetailList.add(userKpiDetail);
             });
         });

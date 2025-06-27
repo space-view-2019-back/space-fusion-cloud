@@ -1,7 +1,10 @@
 package com.ht.cloud.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.entity.RUserKpiDetail;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
 
 /**
  * <p>
@@ -13,4 +16,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IRUserKpiDetailService extends IService<RUserKpiDetail> {
 
+    Page<KpiUserKpiDetailPageVo> listPage(QueryKpiUserKpiDetailDTO queryDto);
 }
