@@ -6,11 +6,13 @@ import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.ht.cloud.model.entity.BMeetingAudioAnalyzeRecord;
 import com.ht.cloud.model.vo.meeting.MeetingAudioVo;
+import com.ht.cloud.service.IDCustomDictService;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.models.*;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
@@ -60,18 +62,18 @@ public class MeetingExtractUtil {
             }
         }
 
-
         // 1. 把类型常量和提示词路径放进 Map
         Map<String, String> promptMap = new java.util.HashMap<>(Map.of(
-                EXT_CONSTANT_SUMMARY, "meeting-prompts/全文概要提示词.md",
-                EXT_CONSTANT_KEYWORDS, "meeting-prompts/关键词提取提示词.md",
-                EXT_CONSTANT_CHAPTER_OVERVIEWS, "meeting-prompts/章节速览提示词.md",
-                EXT_CONSTANT_DISCUSSION_POINTS, "meeting-prompts/发言总结提示词.md",
-                EXT_CONSTANT_ACTION_ITEMS, "meeting-prompts/待办事项提示词.md",
-                EXT_CONSTANT_IMPORTANT_INSIGHTS, "meeting-prompts/要点回顾提示词.md"
+                EXT_CONSTANT_SUMMARY, SpringUtil.getBean(IDCustomDictService.class).getPromptsValue(EXT_CONSTANT_SUMMARY),
+                EXT_CONSTANT_KEYWORDS, SpringUtil.getBean(IDCustomDictService.class).getPromptsValue(EXT_CONSTANT_KEYWORDS),
+                EXT_CONSTANT_CHAPTER_OVERVIEWS,  SpringUtil.getBean(IDCustomDictService.class).getPromptsValue(EXT_CONSTANT_CHAPTER_OVERVIEWS),
+                EXT_CONSTANT_DISCUSSION_POINTS,  SpringUtil.getBean(IDCustomDictService.class).getPromptsValue(EXT_CONSTANT_DISCUSSION_POINTS),
+                EXT_CONSTANT_ACTION_ITEMS,  SpringUtil.getBean(IDCustomDictService.class).getPromptsValue(EXT_CONSTANT_ACTION_ITEMS),
+                EXT_CONSTANT_IMPORTANT_INSIGHTS,  SpringUtil.getBean(IDCustomDictService.class).getPromptsValue(EXT_CONSTANT_IMPORTANT_INSIGHTS)
         ));
+
         if(extractMeetingSummary){
-            promptMap.put(EXT_CONSTANT_MEETING_SUMMARY, "meeting-prompts/会议纪要提示词.md");
+            promptMap.put(EXT_CONSTANT_MEETING_SUMMARY,  SpringUtil.getBean(IDCustomDictService.class).getPromptsValue(EXT_CONSTANT_MEETING_SUMMARY));
         }
 
         MeetingContentExtractDTO meetingContentExtractDTO = new MeetingContentExtractDTO();

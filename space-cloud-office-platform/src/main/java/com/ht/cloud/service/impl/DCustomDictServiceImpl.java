@@ -24,6 +24,11 @@ public class DCustomDictServiceImpl extends ServiceImpl<DCustomDictMapper, DCust
     }
 
     @Override
+    public String getPromptsValue(String labelName) {
+        return this.lambdaQuery().eq(DCustomDict::getLabel,"MEETING_PROMPTS_" +labelName).one().getName();
+    }
+
+    @Override
     public <T> T getObject(String labelName, Class<T> clazz) {
         DCustomDict customDict =  this.lambdaQuery().eq(DCustomDict::getLabel, labelName).one();
         if(ObjectUtil.isNull(customDict)
