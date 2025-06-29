@@ -4,7 +4,9 @@ package com.ht.cloud.controller;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
+import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
+import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
@@ -19,6 +21,7 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -90,8 +93,12 @@ public class KpiUserController {
      */
     @SatPermission(apiDesc = "提交评分或者提交草稿", satellite = false)
     @PostMapping("/submit")
-    public CommonResponse<?> submit(@RequestBody KpiCommentVo kpiCommentVo) {
-        return null;
+    public CommonResponse<?> submit(@Valid @RequestBody KpiUserCommentDTO kpiUserCommentDTO) {
+
+        KpiUserKpiDetailStatusEnum status = kpiUserCommentDTO.getStatus();
+        KpiUserKpiDetailStatusEnum.validCommentEvaluate(status);
+
+        return userKpiDetailService.submit(kpiUserCommentDTO);
     }
 
 }
