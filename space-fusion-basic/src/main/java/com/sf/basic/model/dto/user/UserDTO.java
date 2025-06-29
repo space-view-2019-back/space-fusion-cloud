@@ -95,10 +95,6 @@ public class UserDTO {
      */
     private Long parentId;
 
-    /**
-     * 用户拓展数据
-     */
-    private UserExtDTO userExtDTO;
 
     public SUser transEty(Long createAt) {
         SUser sUser = new SUser(username, nickname, password, avatar, gender, source, mobile, deptId, position, role, dingId, parentId);

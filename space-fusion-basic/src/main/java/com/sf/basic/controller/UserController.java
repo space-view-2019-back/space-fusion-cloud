@@ -513,30 +513,11 @@ public class UserController {
         if (ObjectUtil.isNull(deptService.getById(user.getDeptId()))) {
             return CommonResponse.validateErrorMsg("deptId");
         }
-        // 校验拓展数据的用户id
-        UserExtDTO userExtDTO = userDto.getUserExtDTO();
-        if (ObjectUtil.isNotNull(userExtDTO)) {
-            if (ObjectUtil.isEmpty(userExtDTO.getUserId())) {
-                userExtDTO.setUserId(user.getId());
-            } else if (!userExtDTO.getUserId().equals(user.getId())) {
-                return CommonResponse.error("拓展数据用户id不一致，请联系管理员");
-            }
-        }
-        SUserExt userExtOld = userExtService.lambdaQuery().eq(SUserExt::getUserId, user.getId()).one();
         if (ObjectUtil.isEmpty(userDto.getId())) {
             userService.save(user);
         } else {
             user.setId(userDto.getId());
             userService.updateById(user);
-        }
-        // 处理拓展数据
-        if (ObjectUtil.isNotNull(userExtDTO)) {
-            if(ObjectUtil.isNotNull(userExtOld)){
-                // 根据userId更新
-                userExtService.lambdaUpdate().eq(SUserExt::getUserId, user.getId()).update(userExtDTO.transEty());
-            } else {
-                userExtService.save(userExtDTO.transEty());
-            }
         }
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             ServiceUtil.instance.initUserSelect();
