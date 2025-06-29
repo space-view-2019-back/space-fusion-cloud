@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
@@ -23,6 +24,8 @@ import com.sf.core.model.vo.user.UserBasicInfoVo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -65,6 +68,22 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         KpiCommentUserKpiDetailVo userKpiDetailVo = new KpiCommentUserKpiDetailVo();
         BeanUtil.copyProperties(userKpiDetail, userKpiDetailVo);
         kpiCommentVo.setUserKpiDetailVo(userKpiDetailVo);
+
+        // 历史评价
+        List<RUserKpiDetail> userKpiDetailHistoryList = this.lambdaQuery().eq(RUserKpiDetail::getUserKpiId, userKpiDetail.getUserKpiId()).list();
+        // 去掉当前评价数据和序号往后的数据
+        userKpiDetailHistoryList.removeIf(detail -> detail.getId().equals(id));
+        userKpiDetailHistoryList = userKpiDetailHistoryList.stream().filter(userKpiDetailHistory -> userKpiDetailHistory.getKpiProcessNodeSort() < userKpiDetail.getKpiProcessNodeSort()).toList();
+        if(CollectionUtil.isNotEmpty(userKpiDetailHistoryList)){
+            List<KpiCommentUserKpiDetailVo> userKpiDetailHistoryVoList = userKpiDetailHistoryList.stream().map(userKpiDetailHistory -> {
+                KpiCommentUserKpiDetailVo userKpiDetailHistoryVo = new KpiCommentUserKpiDetailVo();
+                BeanUtil.copyProperties(userKpiDetailHistory, userKpiDetailHistoryVo);
+                return userKpiDetailHistoryVo;
+            }).toList();
+            kpiCommentVo.setUserKpiDetailHistoryVoList(userKpiDetailHistoryVoList);
+        } else{
+            kpiCommentVo.setUserKpiDetailHistoryVoList(Collections.emptyList());
+        }
 
         // 从基础服务获取用户信息映射
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();

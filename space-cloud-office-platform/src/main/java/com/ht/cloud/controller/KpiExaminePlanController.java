@@ -10,6 +10,7 @@ import com.ht.cloud.service.IBKpiExaminePlanService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,6 +43,12 @@ public class KpiExaminePlanController {
     @SatPermission(apiDesc = "KPI考核计划分页列表", satellite = false)
     @PostMapping("/listPage")
     public CommonResponse<Page<KpiExaminePlanPageVo>> listPage(@RequestBody QueryKpiExaminePlanDTO dto) {
+        boolean isCommonUser = SpaceFusionStpUtil.isCommonUser();
+        if(isCommonUser){
+            dto.setUserId(SpaceFusionStpUtil.getLoginId());
+        }else {
+            dto.setUserId(null);
+        }
         return CommonResponse.success(kpiExaminePlanService.listPage(dto));
     }
 
