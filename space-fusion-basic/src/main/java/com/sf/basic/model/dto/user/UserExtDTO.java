@@ -23,8 +23,14 @@ import java.time.LocalDate;
 public class UserExtDTO {
 
     /**
+     * id
+     */
+    private Long id;
+
+    /**
      * 用户id
      */
+    @NotNull(message = "用户id不能为空")
     private Long userId;
 
     /**
@@ -35,6 +41,7 @@ public class UserExtDTO {
     /**
      * 入职日期
      */
+
     private LocalDate hireDate;
 
     /**
@@ -49,6 +56,16 @@ public class UserExtDTO {
 
     public SUserExt transEty() {
         return new SUserExt()
+                .setUserId(userId)
+                .setIdNumber(idNumber)
+                .setHireDate(hireDate)
+                .setContractType(contractType)
+                .setEmployeeType(employeeType);
+    }
+
+    public SUserExt transUpdateEty() {
+        return new SUserExt()
+                .setId(id)
                 .setUserId(userId)
                 .setIdNumber(idNumber)
                 .setHireDate(hireDate)
