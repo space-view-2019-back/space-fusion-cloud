@@ -6,6 +6,7 @@ import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.dao.mapper.BKpiExamineProcessMapper;
 import com.ht.cloud.service.IBKpiExamineProcessService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.exception.InvalidParamException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -23,9 +24,15 @@ public class BKpiExamineProcessServiceImpl extends ServiceImpl<BKpiExamineProces
 
     @Override
     public void saveData(KpiExamPlanProcessDTO kpiExamPlanProcessDTO, List<Long> removeIds) {
-        saveOrUpdateBatch(kpiExamPlanProcessDTO.transEntity());
+        boolean saveOrUpdateBatch = saveOrUpdateBatch(kpiExamPlanProcessDTO.transEntity());
+        if (!saveOrUpdateBatch) {
+            throw new InvalidParamException("保存失败1");
+        }
         if (CollectionUtil.isNotEmpty(removeIds)) {
-            removeByIds(removeIds);
+            boolean removeByIds = removeByIds(removeIds);
+            if (!removeByIds) {
+                throw new InvalidParamException("保存失败2");
+            }
         }
     }
 }

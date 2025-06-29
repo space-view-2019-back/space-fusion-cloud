@@ -368,7 +368,10 @@ public class KpiIndicatorController {
             }
         }
         BKpiExaminePlan kpiExaminePlan = kpiExamPlanDTO.transEty(SpaceFusionStpUtil.getLoginId());
-        kpiExaminePlanService.saveOrUpdate(kpiExaminePlan);
+        boolean saveOrUpdate = kpiExaminePlanService.saveOrUpdate(kpiExaminePlan);
+        if(!saveOrUpdate){
+            throw new InvalidParamException("保存失败");
+        }
         return CommonResponse.success(kpiExaminePlan.getId());
     }
 
@@ -408,7 +411,7 @@ public class KpiIndicatorController {
                 }
             });
         }
-        cacheIds.removeIf(item->!updateIds.contains(item));
+        cacheIds.removeIf(item -> updateIds.contains(item));
         kpiExamineRangeService.saveData(kpiExamPlanRangeDTO,cacheIds);
         return CommonResponse.success();
     }
@@ -441,7 +444,7 @@ public class KpiIndicatorController {
                 }
             });
         }
-        cacheIds.removeIf(item->!updateIds.contains(item));
+        cacheIds.removeIf(item -> updateIds.contains(item));
         kpiExamineProcessService.saveData(kpiExamPlanProcessDTO,cacheIds);
         // 更新考核计划
         boolean update = kpiExaminePlanService.lambdaUpdate().eq(BKpiExaminePlan::getId, kpiExamPlanProcessDTO.getExamPlanId())
