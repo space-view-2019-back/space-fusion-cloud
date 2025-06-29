@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
+import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
@@ -100,6 +101,7 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                     // 先指定给自己
                     userKpiDetail.setAssigneeUserId(userId);
                 }
+                userKpiDetail.setStatus(KpiUserKpiDetailStatusEnum.INIT);
                 userKpiDetailList.add(userKpiDetail);
             });
         });

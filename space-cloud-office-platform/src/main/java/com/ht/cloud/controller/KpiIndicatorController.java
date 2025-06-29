@@ -331,6 +331,15 @@ public class KpiIndicatorController {
         return CommonResponse.success(kpiIndicatorTemplateService.listPage(queryDto));
     }
 
+    /**
+     * KPI考核模板分页查询（不区分权限）
+     */
+    @SatPermission(apiDesc = "KPI考核模板分页查询（不区分权限）", satellite = false)
+    @PostMapping("/listIndicatorTemplatePageAllVisit")
+    public CommonResponse<Page<KpiIndicatorTemplatePageVo>> listIndicatorTemplatePageAllVisit(@RequestBody @Valid QueryKpiIndicatorTemplateDTO queryDto) {
+        return CommonResponse.success(kpiIndicatorTemplateService.listPage(queryDto));
+    }
+
 
     /**
      * KPI考核计划添加
@@ -358,8 +367,9 @@ public class KpiIndicatorController {
                 return CommonResponse.errorID();
             }
         }
-        kpiExaminePlanService.saveOrUpdate(kpiExamPlanDTO.transEty(SpaceFusionStpUtil.getLoginId()));
-        return CommonResponse.success();
+        BKpiExaminePlan kpiExaminePlan = kpiExamPlanDTO.transEty(SpaceFusionStpUtil.getLoginId());
+        kpiExaminePlanService.saveOrUpdate(kpiExaminePlan);
+        return CommonResponse.success(kpiExaminePlan.getId());
     }
 
     /**

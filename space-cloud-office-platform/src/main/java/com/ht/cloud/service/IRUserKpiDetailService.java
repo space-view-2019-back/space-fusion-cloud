@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.entity.RUserKpiDetail;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.vo.kpi.KpiCommentVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
+import com.sf.core.model.bo.CommonResponse;
 
 /**
  * <p>
@@ -17,4 +19,6 @@ import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
 public interface IRUserKpiDetailService extends IService<RUserKpiDetail> {
 
     Page<KpiUserKpiDetailPageVo> listPage(QueryKpiUserKpiDetailDTO queryDto);
+
+    CommonResponse<KpiCommentVo> detail(Long id);
 }

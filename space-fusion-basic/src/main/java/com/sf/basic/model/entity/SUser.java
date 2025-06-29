@@ -200,6 +200,8 @@ public class SUser implements Serializable {
         userBasicInfoVo.setDingUnionId(dingUnionId);
         userBasicInfoVo.setRootDeptId(rootDeptId);
         userBasicInfoVo.setDeptId(deptId);
+        userBasicInfoVo.setParentId(parentId);
+        userBasicInfoVo.setPosition(position);
         return userBasicInfoVo;
     }
 }

@@ -14,4 +14,9 @@ public class QueryKpiIndicatorTemplateDTO extends Page<Object> {
      * 创建人
      */
     private Long userId;
+
+    /**
+     * 模板id
+     */
+    private Long id;
 } 

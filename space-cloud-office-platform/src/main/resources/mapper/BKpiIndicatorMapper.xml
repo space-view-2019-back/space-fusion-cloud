@@ -18,7 +18,7 @@
     from b_kpi_indicator
     <where>
         <if test="userId != null">
-            and  create_by =  #{userId}
+            and  created_by =  #{userId}
         </if>
         <if test="categoryId != null">
             and  category_id =  #{categoryId}

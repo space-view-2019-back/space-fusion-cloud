@@ -5,6 +5,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 import com.ht.cloud.enums.ExamProcessNodeEnum;
+import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -90,5 +91,10 @@ public class RUserKpiDetail implements Serializable {
      * 处理时间
      */
     private LocalDateTime handleAt;
+
+    /**
+     * 状态
+     */
+    private KpiUserKpiDetailStatusEnum status;
 
 }
