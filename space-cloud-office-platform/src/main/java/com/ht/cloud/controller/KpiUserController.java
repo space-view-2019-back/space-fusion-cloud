@@ -6,14 +6,19 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
+import com.ht.cloud.model.vo.kpi.KpiCommentVo;
 import com.ht.cloud.model.vo.kpi.KpiExaminePlanPageVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
 import com.ht.cloud.service.IBKpiExaminePlanService;
 import com.ht.cloud.service.IDCustomDictService;
+import com.ht.cloud.service.IRUserKpiDetailService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,6 +44,9 @@ public class KpiUserController {
     @Autowired
     private IDCustomDictService dictService;
 
+    @Autowired
+    private IRUserKpiDetailService userKpiDetailService;
+
 
     /**
      * 查看评分标准
@@ -54,5 +62,36 @@ public class KpiUserController {
         return CommonResponse.success(kpiGradeScaleDTOList);
     }
 
+    /**
+     * 评分列表
+     */
+    @SatPermission(apiDesc = "评分列表", satellite = false)
+    @PostMapping("/listPage")
+    public CommonResponse<Page<KpiUserKpiDetailPageVo>> listPage(@RequestBody QueryKpiUserKpiDetailDTO queryDto) {
+        // 校验
+        queryDto.valid();
+        // 赋值
+        queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
+        Page<KpiUserKpiDetailPageVo> dataPage = userKpiDetailService.listPage(queryDto);
+        return CommonResponse.success(dataPage);
+    }
+
+    /**
+     * 评分详情（去评分）
+     */
+    @SatPermission(apiDesc = "评分详情（去评分）", satellite = false)
+    @PostMapping("/detail")
+    public CommonResponse<KpiCommentVo> detail(@RequestParam("id") Long id) {
+        return userKpiDetailService.detail(id);
+    }
+
+    /**
+     * 提交评分或者提交草稿
+     */
+    @SatPermission(apiDesc = "提交评分或者提交草稿", satellite = false)
+    @PostMapping("/submit")
+    public CommonResponse<?> submit(@RequestBody KpiCommentVo kpiCommentVo) {
+        return null;
+    }
 
 }

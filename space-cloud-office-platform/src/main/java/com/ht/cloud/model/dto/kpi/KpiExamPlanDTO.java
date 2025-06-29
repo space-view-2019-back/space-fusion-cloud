@@ -1,8 +1,10 @@
 package com.ht.cloud.model.dto.kpi;
 
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.sf.core.utils.JacksonUtil;
@@ -40,12 +42,14 @@ public class KpiExamPlanDTO {
      * 考核起始日期
      */
     @NotNull
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate examStartDate;
 
     /**
      * 考核结束日期
      */
     @NotNull
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate examEndDate;
 
     /**

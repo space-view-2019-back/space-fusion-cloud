@@ -1,9 +1,11 @@
 package com.sf.basic.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.basic.model.dto.user.QueryUserAwardDTO;
 import com.sf.basic.model.dto.user.UserAwardDTO;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserAward;
+import com.sf.basic.model.vo.user.UserAwardPageVo;
 import com.sf.basic.service.ISUserAwardService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
@@ -89,20 +91,12 @@ public class UserAwardController {
     }
 
     /**
-     * 荣誉奖励档案查询
-     * @param userId
-     * @return
+     * 荣誉奖励档案分页查询
      */
-    @SatPermission(apiDesc = "荣誉奖励档案查询", satellite = false)
-    @PostMapping("/list")
-    public CommonResponse<Page<SUserAward>> list(@RequestParam("userId") Long userId, 
-                                              @RequestParam(value = "current", defaultValue = "1") Long current,
-                                              @RequestParam(value = "size", defaultValue = "10") Long size) {
-        Page<SUserAward> page = new Page<>(current, size);
-        Page<SUserAward> result = userAwardService.lambdaQuery()
-                .eq(SUserAward::getUserId, userId)
-                .eq(SUserAward::getDeleteFlag, false)
-                .page(page);
-        return CommonResponse.success(result);
+    @SatPermission(apiDesc = "荣誉奖励档案分页查询", satellite = false)
+    @PostMapping("/listPage")
+    public CommonResponse<Page<UserAwardPageVo>> listPage(@RequestBody QueryUserAwardDTO dto) {
+        return CommonResponse.success(userAwardService.listPage(dto));
     }
+
 } 

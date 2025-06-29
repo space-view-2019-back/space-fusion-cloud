@@ -58,6 +58,9 @@ public class KpiIndicatorController {
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
+    @Autowired
+    private IBLevelDictService levelDictService;
+
     /**
      * 文件远程上传
      *
@@ -214,6 +217,37 @@ public class KpiIndicatorController {
         // 校验分类和指标
         kpiIndicatorDTO.validateCategory();
 
+        // 校验传入id
+        List<KpiIndicatorTemplateWeightDTO> allCategoryList = kpiIndicatorDTO.getWeightList();
+        List<KpiIndicatorTemplateWeightDTO> allWeightList = new ArrayList<>();
+        if(CollectionUtil.isNotEmpty(allCategoryList)){
+            List<Long> allLevelDictIdList = allCategoryList.stream().map(KpiIndicatorTemplateWeightDTO::getRefId).distinct().toList();
+            List<BLevelDict> levelDictList = levelDictService.lambdaQuery().in(BLevelDict::getId, allLevelDictIdList).list();
+            // 数量不一致则返回错误
+            if(levelDictList.size() != allLevelDictIdList.size()){
+                // 获取没有的id
+                List<Long> errorIdList = allLevelDictIdList.stream().filter(id -> !levelDictList.stream().map(BLevelDict::getId).toList().contains(id)).toList();
+                log.error("模板中分类id传入错误，不存在的id：{}", CollectionUtil.join(errorIdList, ","));
+                return CommonResponse.error("模板中分类id传入错误，请检查");
+            }
+            allCategoryList.forEach(weight -> {
+                if(CollectionUtil.isNotEmpty(weight.getDetailList())){
+                    allWeightList.addAll(weight.getDetailList());
+                }
+            });
+        }
+        if(CollectionUtil.isNotEmpty(allWeightList)){
+            List<Long> allWeightIdList = allWeightList.stream().map(KpiIndicatorTemplateWeightDTO::getRefId).distinct().toList();
+            List<BKpiIndicator> kpiIndicatorList = kpiIndicatorService.lambdaQuery().in(BKpiIndicator::getId, allWeightIdList).list();
+            // 数量不一致则返回错误
+            if(kpiIndicatorList.size() != allWeightIdList.size()){
+                // 获取没有的id
+                List<Long> errorIdList = allWeightIdList.stream().filter(id -> !kpiIndicatorList.stream().map(BKpiIndicator::getId).toList().contains(id)).toList();
+                log.error("模板中指标id传入错误，不存在的id：{}", CollectionUtil.join(errorIdList, ","));
+                throw new InvalidParamException("模板中指标id传入错误，不存在的id：" + CollectionUtil.join(errorIdList, ","));
+            }
+        }
+
         if(kpiIndicatorDTO.isIndicatorWeightMustBe100()){
             AtomicReference<Double> indicatorWeightAtomicReference = new AtomicReference<>(0.0);
             kpiIndicatorDTO.getWeightList().forEach(weight -> {
@@ -297,6 +331,15 @@ public class KpiIndicatorController {
         return CommonResponse.success(kpiIndicatorTemplateService.listPage(queryDto));
     }
 
+    /**
+     * KPI考核模板分页查询（不区分权限）
+     */
+    @SatPermission(apiDesc = "KPI考核模板分页查询（不区分权限）", satellite = false)
+    @PostMapping("/listIndicatorTemplatePageAllVisit")
+    public CommonResponse<Page<KpiIndicatorTemplatePageVo>> listIndicatorTemplatePageAllVisit(@RequestBody @Valid QueryKpiIndicatorTemplateDTO queryDto) {
+        return CommonResponse.success(kpiIndicatorTemplateService.listPage(queryDto));
+    }
+
 
     /**
      * KPI考核计划添加
@@ -324,8 +367,9 @@ public class KpiIndicatorController {
                 return CommonResponse.errorID();
             }
         }
-        kpiExaminePlanService.saveOrUpdate(kpiExamPlanDTO.transEty(SpaceFusionStpUtil.getLoginId()));
-        return CommonResponse.success();
+        BKpiExaminePlan kpiExaminePlan = kpiExamPlanDTO.transEty(SpaceFusionStpUtil.getLoginId());
+        kpiExaminePlanService.saveOrUpdate(kpiExaminePlan);
+        return CommonResponse.success(kpiExaminePlan.getId());
     }
 
     /**

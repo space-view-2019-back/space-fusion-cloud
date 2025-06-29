@@ -7,8 +7,11 @@
         FROM
         b_kpi_indicator_template t1
         <where>
+            <if test="id != null">
+                and t1.id =  #{id}
+            </if>
             <if test="userId != null">
-                and  create_by =  #{userId}
+                and t1.created_by =  #{userId}
             </if>
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(name)">
                 AND t1.name ILIKE '%' || #{name} || '%'

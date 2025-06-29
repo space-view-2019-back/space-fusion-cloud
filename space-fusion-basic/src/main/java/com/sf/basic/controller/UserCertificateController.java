@@ -1,9 +1,13 @@
 package com.sf.basic.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.basic.model.dto.user.QueryUserAwardDTO;
+import com.sf.basic.model.dto.user.QueryUserCertificateDTO;
 import com.sf.basic.model.dto.user.UserCertificateDTO;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserCertificate;
+import com.sf.basic.model.vo.user.UserAwardPageVo;
+import com.sf.basic.model.vo.user.UserCertificatePageVo;
 import com.sf.basic.service.ISUserCertificateService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
@@ -90,21 +94,13 @@ public class UserCertificateController {
         return result ? CommonResponse.success() : CommonResponse.error("删除失败");
     }
 
+
     /**
-     * 员工证书档案查询
-     * @param userId
-     * @return
+     * 员工证书档案分页查询
      */
-    @SatPermission(apiDesc = "员工证书档案查询", satellite = false)
-    @PostMapping("/list")
-    public CommonResponse<Page<SUserCertificate>> list(@RequestParam("userId") Long userId, 
-                                                    @RequestParam(value = "current", defaultValue = "1") Long current,
-                                                    @RequestParam(value = "size", defaultValue = "10") Long size) {
-        Page<SUserCertificate> page = new Page<>(current, size);
-        Page<SUserCertificate> result = userCertificateService.lambdaQuery()
-                .eq(SUserCertificate::getUserId, userId)
-                .eq(SUserCertificate::getDeleteFlag, false)
-                .page(page);
-        return CommonResponse.success(result);
+    @SatPermission(apiDesc = "荣誉奖励档案分页查询", satellite = false)
+    @PostMapping("/listPage")
+    public CommonResponse<Page<UserCertificatePageVo>> listPage(@RequestBody QueryUserCertificateDTO dto) {
+        return CommonResponse.success(userCertificateService.listPage(dto));
     }
 } 

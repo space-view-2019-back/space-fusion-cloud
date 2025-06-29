@@ -1,7 +1,10 @@
 package com.sf.basic.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.basic.model.dto.user.QueryUserContractDTO;
 import com.sf.basic.model.entity.SUserContract;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.basic.model.vo.user.UserContractPageVo;
 
 /**
  * <p>
@@ -13,4 +16,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface ISUserContractService extends IService<SUserContract> {
 
+    Page<UserContractPageVo> listPage(QueryUserContractDTO dto);
 }

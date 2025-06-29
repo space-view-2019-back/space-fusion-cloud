@@ -1258,6 +1258,12 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         if (files.isEmpty()) {
             progress = BigDecimal.ZERO;
         } else {
+            files.stream().forEach(f -> {
+                if(Objects.isNull(f.getProgress())){
+                    f.setProgress(BigDecimal.ZERO);
+                }
+            });
+
             boolean allDone = files.stream().allMatch(f ->
                     BigDecimal.ONE.compareTo(f.getProgress()) == 0 // progress==1
             );

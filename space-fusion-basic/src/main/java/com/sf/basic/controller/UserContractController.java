@@ -1,9 +1,11 @@
 package com.sf.basic.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.basic.model.dto.user.QueryUserContractDTO;
 import com.sf.basic.model.dto.user.UserContractDTO;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserContract;
+import com.sf.basic.model.vo.user.UserContractPageVo;
 import com.sf.basic.service.ISUserContractService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
@@ -92,20 +94,12 @@ public class UserContractController {
     }
 
     /**
-     * 合同管理档案查询
-     * @param userId
-     * @return
+     * 合同管理档案分页查询
      */
-    @SatPermission(apiDesc = "合同管理档案查询", satellite = false)
-    @PostMapping("/list")
-    public CommonResponse<Page<SUserContract>> list(@RequestParam("userId") Long userId, 
-                                                 @RequestParam(value = "current", defaultValue = "1") Long current,
-                                                 @RequestParam(value = "size", defaultValue = "10") Long size) {
-        Page<SUserContract> page = new Page<>(current, size);
-        Page<SUserContract> result = userContractService.lambdaQuery()
-                .eq(SUserContract::getUserId, userId)
-                .eq(SUserContract::getDeleteFlag, false)
-                .page(page);
-        return CommonResponse.success(result);
+    @SatPermission(apiDesc = "合同管理档案分页查询", satellite = false)
+    @PostMapping("/listPage")
+    public CommonResponse<Page<UserContractPageVo>> listPage(@RequestBody QueryUserContractDTO dto) {
+        Page<UserContractPageVo> page = userContractService.listPage(dto);
+        return CommonResponse.success(page);
     }
 } 

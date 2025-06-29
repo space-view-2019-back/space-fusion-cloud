@@ -89,7 +89,7 @@ public class KpiIndicatorTemplateDTO {
             RKpiIndicatorTemplatesWeight category = new RKpiIndicatorTemplatesWeight();
             category.setWeightType(KpiWeightTypeEnum.INDICATOR_CATEGORY);
             category.setWeightValue(BigDecimal.valueOf(categoryWeight.getWeight()));
-            category.setRefId(categoryWeight.getId());
+            category.setRefId(categoryWeight.getRefId());
             category.setTemplateId(this.id);
             category.setId(categoryWeight.getId());
             result.add(category);
