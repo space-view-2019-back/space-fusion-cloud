@@ -42,12 +42,15 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -95,6 +98,9 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 
     @Autowired
     private IBUserKpiService userKpiService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Autowired
     private RUserKpiDetailMapper userKpiDetailMapper;
@@ -188,6 +194,34 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(userKpiOld == null){
             throw new InvalidParamException("用户绩效考核不存在，请联系管理员！");
         }
+
+        // 查出所有节点
+        List<RUserKpiDetail> userKpiDetailList = this.lambdaQuery().eq(RUserKpiDetail::getUserKpiId, userKpiDetailOld.getUserKpiId()).list();
+        // 获取最大排序序号
+        int maxSort = userKpiDetailList.stream().mapToInt(RUserKpiDetail::getKpiProcessNodeSort).max().orElse(0);
+        Integer currentSort = userKpiDetailOld.getKpiProcessNodeSort();
+        // 判断是否为最后一个节点
+        boolean isLastNode = currentSort.equals(maxSort);
+        // 下一个节点
+        Integer nextSort = isLastNode ? null : currentSort + 1;
+        RUserKpiDetail nextUserKpiDetail = null;
+        Long parentId = null;
+        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(status) && !isLastNode){
+            // 获取下一个节点
+            nextUserKpiDetail = userKpiDetailList.stream().filter(userKpiDetail -> userKpiDetail.getKpiProcessNodeSort().equals(nextSort)).findFirst().orElse(null);
+            if(nextUserKpiDetail == null){
+                throw new InvalidParamException("无法自动指定上级评分人1，请联系管理员！");
+            }
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            // 获取当前被评价人信息
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(userKpiDetailOld.getExamUserId());
+            // 获取上级id
+            parentId = userBasicInfoVo.getParentId();
+            if(parentId == null){
+                throw new InvalidParamException("无法自动指定上级评分人2，请联系管理员！");
+            }
+        }
+
 
 
         List<KpiUserCommentWeightDTO> commentWeightList = kpiUserCommentDTO.getCommentWeightList();
@@ -289,12 +323,14 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             if(!saveOrUpdateBatch){
                 throw new InvalidParamException("保存评分数据失败");
             }
-            // 更新总数据
-/*            RUserKpiDetail userKpiDetail = new RUserKpiDetail();
+            // 更新当前记录数据
+            RUserKpiDetail userKpiDetail = new RUserKpiDetail();
             userKpiDetail.setId(kpiUserCommentDTO.getId());
             userKpiDetail.setScore(totalScore.intValue());
             userKpiDetail.setStatus(status);
             userKpiDetail.setComment(kpiUserCommentDTO.getComment());
+            userKpiDetail.setHandleAt(LocalDateTime.now());
+            userKpiDetail.setHandleBy(SpaceFusionStpUtil.getLoginId());
             List<String> attachmentList = kpiUserCommentDTO.getAttachmentList();
             if(CollectionUtil.isNotEmpty(attachmentList)){
                 userKpiDetail.setAttachments(JacksonUtil.toJsonString(attachmentList));
@@ -305,17 +341,33 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                     .in(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.DRAFT, KpiUserKpiDetailStatusEnum.INIT).update(userKpiDetail);
             if(!update){
                 throw new InvalidParamException("更新总分数据失败");
-            }*/
+            }
         }
         if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(status)){
-            // 更新总分和评级
-            String gradeNameByScore = KpiGradeScaleDTO.getGradeNameByScore(kpiGradeJson, totalScore);
-            boolean update = userKpiService.lambdaUpdate().eq(BUserKpi::getId, userKpiOld.getId())
-                    .set(BUserKpi::getScore, totalScore.intValue())
-                    .set(BUserKpi::getLevel, gradeNameByScore)
-                    .update();
-            if(!update){
-                throw new InvalidParamException("更新总分和评级失败");
+            if (!isLastNode) {
+                // 指定下一个节点的人
+                boolean update = this.lambdaUpdate().eq(RUserKpiDetail::getId, nextUserKpiDetail.getId()).set(RUserKpiDetail::getAssigneeUserId, parentId).update();
+                if(!update){
+                    throw new InvalidParamException("指定下一个节点失败");
+                }
+            }
+
+            // 最后一个节点
+            if(isLastNode) {
+                // 去掉当前评价数据
+                List<RUserKpiDetail> userKpiDetailNotCurrentList = userKpiDetailList.stream().filter(userKpiDetail -> !userKpiDetail.getId().equals(kpiUserCommentDTO.getId())).toList();
+                // 全部分数相加
+                BigDecimal totalScoreBefore = userKpiDetailNotCurrentList.stream().map(rUserKpiDetail -> BigDecimal.valueOf(rUserKpiDetail.getScore())).reduce(BigDecimal.ZERO, BigDecimal::add);
+                totalScore.add(totalScoreBefore);
+                // 更新总分和评级
+                String gradeNameByScore = KpiGradeScaleDTO.getGradeNameByScore(kpiGradeJson, totalScore);
+                boolean update = userKpiService.lambdaUpdate().eq(BUserKpi::getId, userKpiOld.getId())
+                        .set(BUserKpi::getScore, totalScore.intValue())
+                        .set(BUserKpi::getLevel, gradeNameByScore)
+                        .update();
+                if (!update) {
+                    throw new InvalidParamException("更新总分和评级失败");
+                }
             }
 
             // 先删除所有快照数据
