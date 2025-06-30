@@ -57,28 +57,8 @@ public class KpiExaminePlanController {
      */
     @SatPermission(apiDesc = "撤回计划", satellite = false)
     @PostMapping("/revoke")
-    public CommonResponse<Boolean> revoke(@RequestParam(name = "id") Long id) {
-        //查询是否存在
-        BKpiExaminePlan kpiExaminePlanOld = kpiExaminePlanService.lambdaQuery().eq(BKpiExaminePlan::getId, id).one();
-        if (Objects.isNull(kpiExaminePlanOld)) {
-            throw new InvalidParamException("计划不存在");
-        }
-        // 校验状态
-        if (!KpiExaminePlanStatusEnum.PUBLISHED.equals(kpiExaminePlanOld.getPushStatus())) {
-            throw new InvalidParamException("计划未发布");
-        }
-        LocalDate nowDate = LocalDate.now();
-        // 超过评估结束时间不能撤回
-        if (kpiExaminePlanOld.getCommentEndDate().isBefore(nowDate)) {
-            throw new InvalidParamException("计划已结束，无法撤回！");
-        }
-        boolean update = kpiExaminePlanService.lambdaUpdate().eq(BKpiExaminePlan::getId, id)
-                .eq(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.PUBLISHED)
-                .set(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.WITHDRAWN).update();
-        if (!update) {
-            throw new InvalidParamException("计划撤回失败！");
-        }
-        return CommonResponse.success();
+    public CommonResponse<?> revoke(@RequestParam(name = "id") Long id) {
+        return kpiExaminePlanService.revoke(id);
     }
 
 

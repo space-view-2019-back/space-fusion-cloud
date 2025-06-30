@@ -5,6 +5,7 @@ import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.vo.kpi.KpiExaminePlanPageVo;
+import com.sf.core.model.bo.CommonResponse;
 
 /**
  * <p>
@@ -17,4 +18,6 @@ import com.ht.cloud.model.vo.kpi.KpiExaminePlanPageVo;
 public interface IBKpiExaminePlanService extends IService<BKpiExaminePlan> {
 
     Page<KpiExaminePlanPageVo> listPage(QueryKpiExaminePlanDTO dto);
+
+    CommonResponse<?> revoke(Long id);
 }

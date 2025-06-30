@@ -91,4 +91,9 @@ public class RKpiIndicatorTemplatesWeightSnapshot implements Serializable {
      * 用户绩效考核详情指标评分表id
      */
     private Long busUserKpiDetailIndicatorCommentId;
+
+    /**
+     * 用户绩效考核表id
+     */
+    private Long busUserKpiId;
 }

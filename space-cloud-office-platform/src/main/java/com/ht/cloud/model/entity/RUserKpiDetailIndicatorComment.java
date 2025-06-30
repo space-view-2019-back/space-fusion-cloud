@@ -64,4 +64,9 @@ public class RUserKpiDetailIndicatorComment implements Serializable {
      * 快照模板指标id，只有提交了才有快照，草稿没有
      */
     private Long snapshotTemplatesWeightId;
+
+    /**
+     * 用户绩效考核表id
+     */
+    private Long userKpiId;
 }

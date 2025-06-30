@@ -360,6 +360,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 indicatorComment.setAttachments(JacksonUtil.toJsonString(new ArrayList<>()));
             }
             indicatorComment.setUserKpiDetailId(kpiUserCommentDTO.getId());
+            indicatorComment.setUserKpiId(userKpiDetailOld.getUserKpiId());
             indicatorCommentList.add(indicatorComment);
 
             // 计算总分
@@ -386,6 +387,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                     indicatorTemplatesWeightSnapshot.setBusWeightName(bKpiIndicator.getName());
                     indicatorTemplatesWeightSnapshot.setBusWeightDescription(bKpiIndicator.getDescription());
                 }
+                indicatorTemplatesWeightSnapshot.setBusUserKpiId(userKpiDetailOld.getUserKpiId());
                 indicatorTemplatesWeightSnapshotList.add(indicatorTemplatesWeightSnapshot);
             }
         }
