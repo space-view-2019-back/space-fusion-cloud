@@ -21,7 +21,7 @@ public class KpiCommentVo {
     private KpiCommentExaminePlanVo examinePlanVo;
 
     /**
-     * 考核指标信息
+     * 当前考核指标信息
      */
     private KpiCommentUserKpiDetailVo userKpiDetailVo;
 
@@ -29,4 +29,16 @@ public class KpiCommentVo {
      * 考核指标历史信息
      */
     List<KpiCommentUserKpiDetailVo> userKpiDetailHistoryVoList;
+
+    /**
+     * 未提交评估
+     * 指标权重列表
+     */
+    private List<KpiIndicatorTemplatesWeightVo> indicatorTemplatesWeightVoList;
+
+    /**
+     * 已提交评估
+     * 指标权重快照列表
+     */
+    private List<KpiIndicatorTemplatesWeightSnapshotVo> indicatorTemplatesWeightSnapshotList;
 }

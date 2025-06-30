@@ -25,4 +25,5 @@ public class KpiIndicatorTemplatesWeightVo extends RKpiIndicatorTemplatesWeight 
      * 说明
      */
     private String description;
+
 }

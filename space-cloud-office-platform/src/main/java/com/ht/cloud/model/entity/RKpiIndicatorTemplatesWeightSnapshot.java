@@ -75,20 +75,20 @@ public class RKpiIndicatorTemplatesWeightSnapshot implements Serializable {
     /**
      * 原指标名称
      */
-    private String weightName;
+    private String busWeightName;
 
     /**
      * 原指标描述
      */
-    private String weightDescription;
+    private String busWeightDescription;
 
     /**
      * 用户绩效考核详情表id
      */
-    private Long userKpiDetailId;
+    private Long busUserKpiDetailId;
 
     /**
      * 用户绩效考核详情指标评分表id
      */
-    private Long  userKpiDetailIndicatorCommentId;
+    private Long busUserKpiDetailIndicatorCommentId;
 }

@@ -5,6 +5,7 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
+import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoExtDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.BKpiExamineRange;
@@ -25,7 +26,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -59,9 +62,9 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             throw new InvalidParamException("无考核计划流程,处理发布失败！");
         }
         // 查询
-        List<KpiExamPlanRangeInfoDTO> kpiExamPlanRangeInfoDTOList = assignInfoList.stream().map(assignInfo -> {
+        List<KpiExamPlanRangeInfoExtDTO> kpiExamPlanRangeInfoDTOList = assignInfoList.stream().map(assignInfo -> {
             // 反序列化
-            KpiExamPlanRangeInfoDTO kpiExamPlanRangeInfoDTO = JacksonUtil.parseObject(assignInfo, KpiExamPlanRangeInfoDTO.class);
+            KpiExamPlanRangeInfoExtDTO kpiExamPlanRangeInfoDTO = JacksonUtil.parseObject(assignInfo, KpiExamPlanRangeInfoExtDTO.class);
             return kpiExamPlanRangeInfoDTO;
         }).toList();
         // 处理kpiExamPlanRangeInfoDTOList，用户的话获取用户id，部门的话获取部门id
@@ -81,6 +84,35 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         if(CollectionUtil.isEmpty(allUserIds)){
             throw new InvalidParamException("无考核计划范围用户,处理发布失败！");
         }
+
+        // 处理用户对应的模板id
+        // 新建用户-模板映射表
+        Map<Long, Long> userTemplateMap = new HashMap<>();
+        // 处理每个范围定义
+        for (KpiExamPlanRangeInfoExtDTO dto : kpiExamPlanRangeInfoDTOList) {
+            List<Long> userIdsInScope = new ArrayList<>();
+            if (dto.isUser()) {
+                userIdsInScope.addAll(dto.getDataIds());
+            } else {
+                List<Long> deptIdsInScope = dto.getDataIds();
+                List<UserBasicInfoVo> userBasicInfoVoDeptListInScope = deptIdsInScope.stream().map(deptId -> deptUserMap.get(deptId)).flatMap(List::stream).filter(Objects::nonNull).toList();
+                List<Long> allDeptUserIdsInScope = new ArrayList<>();
+                if(CollectionUtil.isNotEmpty(userBasicInfoVoDeptListInScope)){
+                    allDeptUserIdsInScope = userBasicInfoVoDeptListInScope.stream().map(UserBasicInfoVo::getId).toList();
+                }
+                userIdsInScope.addAll(allDeptUserIdsInScope);
+            }
+            for (Long userId : userIdsInScope) {
+                // 支持覆盖策略（最后一个范围定义为准）
+                userTemplateMap.put(userId, dto.getIndicatorTemplateId());
+            }
+        }
+        // 验证所有用户都有模板ID
+        if (userTemplateMap.size() != allUserIds.size()) {
+            throw new InvalidParamException("部分用户未匹配到模板ID");
+        }
+
+        // 保存数据
         List<BUserKpi> userKpiList = new ArrayList<>();
         List<RUserKpiDetail> userKpiDetailList = new ArrayList<>();
         allUserIds.forEach(userId -> {
@@ -97,6 +129,8 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                 userKpiDetail.setKpiProcessNodeType(kpiExamineProcess.getNodeType());
                 userKpiDetail.setKpiProcessNodeSort(kpiExamineProcess.getSort());
                 userKpiDetail.setExamUserId(userId);
+                userKpiDetail.setCreatedAt(LocalDateTime.now());
+                userKpiDetail.setIndicatorTemplateId(userTemplateMap.get(userId));
                 if(Integer.valueOf(1).equals(kpiExamineProcess.getSort())){
                     // 先指定给自己
                     userKpiDetail.setAssigneeUserId(userId);
