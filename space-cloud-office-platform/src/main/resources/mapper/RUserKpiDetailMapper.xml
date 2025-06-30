@@ -21,6 +21,6 @@
                 AND t1.exam_user_id != #{userId}
             </if>
         </where>
-        ORDER BY t1.create_time DESC
+        ORDER BY t1.created_at DESC
     </select>
 </mapper>

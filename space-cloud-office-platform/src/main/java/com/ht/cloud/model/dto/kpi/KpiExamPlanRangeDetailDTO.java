@@ -2,6 +2,7 @@ package com.ht.cloud.model.dto.kpi;
 
 import com.ht.cloud.model.entity.BKpiExamineRange;
 import com.sf.core.utils.JacksonUtil;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -35,6 +36,7 @@ public class KpiExamPlanRangeDetailDTO {
      * 序号
      */
     @NotNull
+    @Min(value = 1, message = "序号不能小于1")
     private Integer sort;
 
     public BKpiExamineRange transEntity(Long examPlanId){

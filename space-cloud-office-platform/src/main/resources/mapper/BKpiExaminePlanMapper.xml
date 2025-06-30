@@ -8,7 +8,7 @@
         b_kpi_examine_plan t1
         <where>
             <if test="userId != null">
-                and  create_by =  #{userId}
+                and  t1.created_by =  #{userId}
             </if>
         </where>
         ORDER BY t1.created_at DESC

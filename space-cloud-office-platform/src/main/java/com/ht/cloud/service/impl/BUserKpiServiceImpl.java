@@ -63,11 +63,14 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             throw new InvalidParamException("无考核计划流程,处理发布失败！");
         }
         // 查询
-        List<KpiExamPlanRangeInfoExtDTO> kpiExamPlanRangeInfoDTOList = assignInfoList.stream().map(assignInfo -> {
+        List<KpiExamPlanRangeInfoExtDTO> kpiExamPlanRangeInfoDTOList = kpiExamineRangeList.stream().map(range -> {
+            String assignInfo = range.getAssignInfo();
+            Long indicatorTemplateId = range.getIndicatorTemplateId();
             // 反序列化
-            KpiExamPlanRangeInfoExtDTO kpiExamPlanRangeInfoDTO = JacksonUtil.parseObject(assignInfo, KpiExamPlanRangeInfoExtDTO.class);
-            return kpiExamPlanRangeInfoDTO;
-        }).toList();
+            List<KpiExamPlanRangeInfoExtDTO> kpiExamPlanRangeInfoDTOIn = JacksonUtil.jsonToList(assignInfo, KpiExamPlanRangeInfoExtDTO.class);
+            kpiExamPlanRangeInfoDTOIn.forEach(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.setIndicatorTemplateId(indicatorTemplateId));
+            return kpiExamPlanRangeInfoDTOIn;
+        }).flatMap(List::stream).toList();
         // 处理kpiExamPlanRangeInfoDTOList，用户的话获取用户id，部门的话获取部门id
         List<Long> userIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
         List<Long> deptIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> !kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
