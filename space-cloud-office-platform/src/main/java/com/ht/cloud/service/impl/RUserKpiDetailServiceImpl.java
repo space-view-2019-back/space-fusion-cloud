@@ -457,4 +457,61 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         }
         return CommonResponse.success();
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> withdraw(Long id) {
+        // 查询数据
+        RUserKpiDetail userKpiDetailOld = this.lambdaQuery().eq(RUserKpiDetail::getId, id).one();
+        if(Objects.isNull(userKpiDetailOld)){
+            throw new InvalidParamException("数据不存在");
+        }
+        // 只有以已评估才能撤回
+        if(!KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailOld.getStatus())){
+            throw new InvalidParamException("只有以已评估才能撤回");
+        }
+        List<RUserKpiDetail> userKpiDetailList = this.lambdaQuery().eq(RUserKpiDetail::getUserKpiId, userKpiDetailOld.getUserKpiId()).list();
+        // 获取最大排序序号
+        int maxSort = userKpiDetailList.stream().mapToInt(RUserKpiDetail::getKpiProcessNodeSort).max().orElse(0);
+        Integer currentSort = userKpiDetailOld.getKpiProcessNodeSort();
+        // 判断是否为最后一个节点
+        boolean isLastNode = currentSort.equals(maxSort);
+
+        List<Long> needWithdrawUserKpiDetailIdList = new ArrayList<>();
+        // 自己
+        needWithdrawUserKpiDetailIdList.add(id);
+
+        if(!isLastNode){
+            // 需要判断所有上级是否已评价，评价了的才能撤回
+            List<RUserKpiDetail> userKpiDetailListParent = userKpiDetailList.stream().filter(userKpiDetail -> userKpiDetail.getKpiProcessNodeSort() > currentSort).toList();
+            List<Long> parentUserKpiDetailIdList = userKpiDetailListParent.stream().filter(userKpiDetail -> KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetail.getStatus())).map(RUserKpiDetail::getId).toList();
+            if(CollectionUtil.isNotEmpty(parentUserKpiDetailIdList)){
+                needWithdrawUserKpiDetailIdList.addAll(parentUserKpiDetailIdList);
+            }
+        }
+
+        // 一次性撤回
+        boolean update = this.lambdaUpdate().in(RUserKpiDetail::getId, needWithdrawUserKpiDetailIdList)
+                .eq(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.EVALUATED)
+                .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.WITHDRAWN)
+                .set(RUserKpiDetail::getHandleBy, null)
+                .set(RUserKpiDetail::getHandleAt, null)
+                .update();
+        if(!update){
+            throw new InvalidParamException("撤回失败1!");
+        }
+        // 删除评价
+        boolean removeComment = userKpiDetailIndicatorCommentService.lambdaUpdate().in(RUserKpiDetailIndicatorComment::getUserKpiDetailId, needWithdrawUserKpiDetailIdList).remove();
+        if(!removeComment){
+            throw new InvalidParamException("撤回失败2!");
+        }
+
+        // 删除快照数据
+        boolean removeSnapshot = kpiIndicatorTemplatesWeightSnapshotService.lambdaUpdate().in(RKpiIndicatorTemplatesWeightSnapshot::getBusUserKpiDetailId, needWithdrawUserKpiDetailIdList).remove();
+        if(!removeSnapshot){
+            throw new InvalidParamException("撤回失败3!");
+        }
+
+        return CommonResponse.success();
+    }
 }

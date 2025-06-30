@@ -24,4 +24,6 @@ public interface IRUserKpiDetailService extends IService<RUserKpiDetail> {
     CommonResponse<KpiCommentVo> detail(Long id);
 
     CommonResponse<?> submit(KpiUserCommentDTO kpiUserCommentDTO);
+
+    CommonResponse<?> withdraw(Long id);
 }

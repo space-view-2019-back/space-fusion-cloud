@@ -101,4 +101,13 @@ public class KpiUserController {
         return userKpiDetailService.submit(kpiUserCommentDTO);
     }
 
+    /**
+     * 撤回评分
+     */
+    @SatPermission(apiDesc = "撤回评分", satellite = false)
+    @PostMapping("/withdraw")
+    public CommonResponse<?> withdraw(@RequestParam("id") Long id) {
+        return userKpiDetailService.withdraw(id);
+    }
+
 }
