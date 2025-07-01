@@ -26,4 +26,12 @@ public class KpiIndicatorTemplatesWeightVo extends RKpiIndicatorTemplatesWeight 
      */
     private String description;
 
+
+    /**
+     * 只有详情才有
+     * 只有草稿数据列表才有
+     * 指标对应的评价信息
+     */
+    private KpiUserKpiDetailIndicatorCommentVo userKpiDetailIndicatorCommentVo;
+
 }
