@@ -5,6 +5,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.KpiScoreCalcTypeEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
@@ -15,6 +16,7 @@ import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.BKpiExamineRange;
 import com.ht.cloud.model.entity.BKpiIndicator;
+import com.ht.cloud.model.entity.BKpiIndicatorTemplate;
 import com.ht.cloud.model.entity.BLevelDict;
 import com.ht.cloud.model.entity.BUserKpi;
 import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
@@ -60,6 +62,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -85,6 +88,9 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 
     @Autowired
     private IBKpiExaminePlanService kpiExaminePlanService;
+
+    @Autowired
+    private IBKpiIndicatorTemplateService kpiIndicatorTemplateService;
 
     @Autowired
     private IRKpiIndicatorTemplatesWeightService kpiIndicatorTemplatesWeightService;
@@ -113,8 +119,6 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
     @Autowired
     private RUserKpiDetailMapper userKpiDetailMapper;
 
-    @Autowired
-    private IBKpiIndicatorTemplateService kpiIndicatorTemplateService;
 
     @Override
     public Page<KpiUserKpiDetailPageVo> listPage(QueryKpiUserKpiDetailDTO queryDto) {
@@ -317,6 +321,12 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             throw new InvalidParamException("用户绩效考核不存在，请联系管理员！");
         }
 
+        // 获取模板信息
+        BKpiIndicatorTemplate kpiIndicatorTemplate = kpiIndicatorTemplateService.lambdaQuery().eq(BKpiIndicatorTemplate::getId, userKpiDetailOld.getIndicatorTemplateId()).one();
+        if(kpiIndicatorTemplate == null){
+            throw new InvalidParamException("用户绩效考核模板不存在，请联系管理员！");
+        }
+
         // 查出所有节点
         List<RUserKpiDetail> userKpiDetailList = this.lambdaQuery().eq(RUserKpiDetail::getUserKpiId, userKpiDetailOld.getUserKpiId()).list();
         // 获取最大排序序号
@@ -392,14 +402,14 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         // 获取指标数据
         List<BKpiIndicator> kpiIndicatorTemplateList = kpiIndicatorService.lambdaQuery().in(BKpiIndicator::getId, indicatorAllIdList).list();
         // 转成id 对象Map
-        Map<Long, BKpiIndicator> kpiIndicatorMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicator::getId, kpiIndicatorTemplate -> kpiIndicatorTemplate));
+        Map<Long, BKpiIndicator> kpiIndicatorMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicator::getId, x -> x));
 
         // 如果是提交
         String kpiGradeJson = null;
         if(status.equals(KpiUserKpiDetailStatusEnum.EVALUATED)){
             kpiGradeJson = customDictService.getValue("KPI_GRADE");
             if(StrUtil.isBlank(kpiGradeJson)){
-                throw new InvalidParamException("请先配置KPI等级！");
+                throw new InvalidParamException("请联系管理员，配置KPI等级！");
             }
         }
 
@@ -439,11 +449,28 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 
                 // 计算总分
                 BigDecimal score = commentWeightDTO.getScore();
-                BigDecimal indicatorMultiplyScore = score.multiply(indicatorTemplatesWeight.getWeightValue());
+
                 Long categoryId = indicatorTemplatesWeight.getCategoryId();
                 RKpiIndicatorTemplatesWeight categoryIn = templatesWeightCategoryMap.get(categoryId);
-                BigDecimal categoryMultiply = indicatorMultiplyScore.multiply(categoryIn.getWeightValue());
-                totalScore.add(categoryMultiply).setScale(0, RoundingMode.DOWN);
+
+                KpiScoreCalcTypeEnum scoringMethod = kpiIndicatorTemplate.getScoringMethod();
+                if(KpiScoreCalcTypeEnum.PURE_SUM.equals(scoringMethod)){
+                    // PURE_SUM 0: Sum(指标分数)，默认方式，不显示权重设置
+                    totalScore.add(score);
+                } else if(KpiScoreCalcTypeEnum.INDEX_WEIGHTED_SUM.equals(scoringMethod)){
+                    // INDEX_WEIGHTED_SUM 1: Sum(指标分数 * 指标权重)，显示指标权重设置
+                    totalScore.add(score.multiply(indicatorTemplatesWeight.getWeightValue()));
+                } else if(KpiScoreCalcTypeEnum.CATEGORY_WEIGHTED_SUM.equals(scoringMethod)){
+                    // CATEGORY_WEIGHTED_SUM 2:  Sum(指标分数 * 指标所在分类权重)，显示分类权重设置
+                    totalScore.add(score.multiply(categoryIn.getWeightValue()));
+                } else if(KpiScoreCalcTypeEnum.FULL_WEIGHTED_SUM.equals(scoringMethod)){
+                    // FULL_WEIGHTED_SUM 3: Sum(指标分数 * 指标权重 * 指标所在分类权重)，显示分类权重设置
+                    BigDecimal indicatorMultiplyScore = score.multiply(indicatorTemplatesWeight.getWeightValue());
+                    BigDecimal categoryMultiply = indicatorMultiplyScore.multiply(categoryIn.getWeightValue());
+                    totalScore.add(categoryMultiply);
+                } else {
+                    throw new InvalidParamException("未知的指标计算方式！");
+                }
             }
 
             // 提交的情况，需要组装快照数据
@@ -468,6 +495,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 indicatorTemplatesWeightSnapshotList.add(indicatorTemplatesWeightSnapshot);
             }
         }
+
+        totalScore.multiply(kpiIndicatorTemplate.getConversionFactor()).setScale(0, RoundingMode.DOWN);
 
         // 提交的情况
         if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(status) || KpiUserKpiDetailStatusEnum.DRAFT.equals(status)){
