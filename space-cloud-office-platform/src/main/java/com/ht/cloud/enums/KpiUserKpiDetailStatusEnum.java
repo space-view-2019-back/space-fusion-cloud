@@ -3,6 +3,7 @@ package com.ht.cloud.enums;
 import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.sf.core.exception.InvalidParamException;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -48,6 +49,15 @@ public enum KpiUserKpiDetailStatusEnum {
             }
         }
         return null;
+    }
+
+    /**
+     * 评估限制校验方法，只能传 1: 草稿 2: 已评估
+     */
+    public static void validCommentEvaluate(KpiUserKpiDetailStatusEnum status) {
+        if (!status.equals(DRAFT) && !status.equals(EVALUATED)) {
+            throw new InvalidParamException("只能草稿或提交，请联系管理员！");
+        }
     }
 
 }

@@ -1,30 +1,68 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
+import com.ht.cloud.enums.KpiWeightTypeEnum;
+import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
+import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
+import com.ht.cloud.model.dto.kpi.KpiUserCommentWeightDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
+import com.ht.cloud.model.entity.BKpiExamineRange;
+import com.ht.cloud.model.entity.BKpiIndicator;
+import com.ht.cloud.model.entity.BLevelDict;
+import com.ht.cloud.model.entity.BUserKpi;
+import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
+import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeightSnapshot;
 import com.ht.cloud.model.entity.RUserKpiDetail;
 import com.ht.cloud.dao.mapper.RUserKpiDetailMapper;
+import com.ht.cloud.model.entity.RUserKpiDetailIndicatorComment;
 import com.ht.cloud.model.vo.kpi.KpiCommentExaminePlanVo;
 import com.ht.cloud.model.vo.kpi.KpiCommentUserDetailVo;
 import com.ht.cloud.model.vo.kpi.KpiCommentUserKpiDetailVo;
 import com.ht.cloud.model.vo.kpi.KpiCommentVo;
+import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatesWeightSnapshotVo;
+import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatesWeightVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailIndicatorCommentVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
 import com.ht.cloud.service.IBKpiExaminePlanService;
 import com.ht.cloud.service.IBKpiExamineProcessService;
+import com.ht.cloud.service.IBKpiExamineRangeService;
+import com.ht.cloud.service.IBKpiIndicatorService;
+import com.ht.cloud.service.IBKpiIndicatorTemplateService;
+import com.ht.cloud.service.IBLevelDictService;
+import com.ht.cloud.service.IBUserKpiService;
+import com.ht.cloud.service.IDCustomDictService;
+import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightService;
+import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightSnapshotService;
+import com.ht.cloud.service.IRUserKpiDetailIndicatorCommentService;
 import com.ht.cloud.service.IRUserKpiDetailService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -47,7 +85,34 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
     private IBKpiExaminePlanService kpiExaminePlanService;
 
     @Autowired
+    private IRKpiIndicatorTemplatesWeightService kpiIndicatorTemplatesWeightService;
+
+    @Autowired
+    private IRUserKpiDetailIndicatorCommentService userKpiDetailIndicatorCommentService;
+
+    @Autowired
+    private IRKpiIndicatorTemplatesWeightSnapshotService kpiIndicatorTemplatesWeightSnapshotService;
+
+    @Autowired
+    private IBLevelDictService levelDictService;
+
+    @Autowired
+    private IBKpiIndicatorService kpiIndicatorService;
+
+    @Autowired
+    private IDCustomDictService customDictService;
+
+    @Autowired
+    private IBUserKpiService userKpiService;
+
+    @Autowired
+    private IBKpiExamineRangeService kpiExamineRangeService;
+
+    @Autowired
     private RUserKpiDetailMapper userKpiDetailMapper;
+
+    @Autowired
+    private IBKpiIndicatorTemplateService kpiIndicatorTemplateService;
 
     @Override
     public Page<KpiUserKpiDetailPageVo> listPage(QueryKpiUserKpiDetailDTO queryDto) {
@@ -65,6 +130,22 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         KpiCommentUserKpiDetailVo userKpiDetailVo = new KpiCommentUserKpiDetailVo();
         BeanUtil.copyProperties(userKpiDetail, userKpiDetailVo);
         kpiCommentVo.setUserKpiDetailVo(userKpiDetailVo);
+
+        // 历史评价
+        List<RUserKpiDetail> userKpiDetailHistoryList = this.lambdaQuery().eq(RUserKpiDetail::getUserKpiId, userKpiDetail.getUserKpiId()).list();
+        // 去掉当前评价数据和序号往后的数据
+        userKpiDetailHistoryList.removeIf(detail -> detail.getId().equals(id));
+        userKpiDetailHistoryList = userKpiDetailHistoryList.stream().filter(userKpiDetailHistory -> userKpiDetailHistory.getKpiProcessNodeSort() < userKpiDetail.getKpiProcessNodeSort()).toList();
+        if(CollectionUtil.isNotEmpty(userKpiDetailHistoryList)){
+            List<KpiCommentUserKpiDetailVo> userKpiDetailHistoryVoList = userKpiDetailHistoryList.stream().map(userKpiDetailHistory -> {
+                KpiCommentUserKpiDetailVo userKpiDetailHistoryVo = new KpiCommentUserKpiDetailVo();
+                BeanUtil.copyProperties(userKpiDetailHistory, userKpiDetailHistoryVo);
+                return userKpiDetailHistoryVo;
+            }).toList();
+            kpiCommentVo.setUserKpiDetailHistoryVoList(userKpiDetailHistoryVoList);
+        } else{
+            kpiCommentVo.setUserKpiDetailHistoryVoList(Collections.emptyList());
+        }
 
         // 从基础服务获取用户信息映射
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
@@ -94,6 +175,343 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         KpiCommentExaminePlanVo examinePlanVo = new KpiCommentExaminePlanVo();
         BeanUtil.copyProperties(kpiExaminePlan, examinePlanVo);
         kpiCommentVo.setExaminePlanVo(examinePlanVo);
+
+        KpiUserKpiDetailStatusEnum userKpiDetailStatus = userKpiDetail.getStatus();
+        if(!KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus)){
+            // 取非快照数据
+            // 查询range
+            List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().eq(RKpiIndicatorTemplatesWeight::getTemplateId, userKpiDetail.getIndicatorTemplateId()).list();
+            // 获取分类的id List
+            List<Long> categoryAllIdList = indicatorTemplatesWeightList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_CATEGORY).map(RKpiIndicatorTemplatesWeight::getRefId).distinct().toList();
+            // 获取指标的id List
+            List<Long> indicatorAllIdList = indicatorTemplatesWeightList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL).map(RKpiIndicatorTemplatesWeight::getRefId).distinct().toList();
+            // 获取分类数据
+            List<BLevelDict> levelDictList = levelDictService.lambdaQuery().in(BLevelDict::getId, categoryAllIdList).list();
+            // 转成id 对象Map
+            Map<Long, BLevelDict> categoryMap = levelDictList.stream().collect(Collectors.toMap(BLevelDict::getId, levelDict -> levelDict));
+            // 获取指标数据
+            List<BKpiIndicator> kpiIndicatorTemplateList = kpiIndicatorService.lambdaQuery().in(BKpiIndicator::getId, indicatorAllIdList).list();
+            // 转成id 对象Map
+            Map<Long, BKpiIndicator> kpiIndicatorMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicator::getId, kpiIndicatorTemplate -> kpiIndicatorTemplate));
+
+            List<KpiIndicatorTemplatesWeightVo> categoryWeightList = kpiIndicatorTemplateService.makeVoTemplateData(indicatorTemplatesWeightList, categoryMap, kpiIndicatorMap);
+            kpiCommentVo.setIndicatorTemplatesWeightVoList(categoryWeightList);
+        } else {
+            // 查询评价数据
+            List<RUserKpiDetailIndicatorComment> userKpiDetailIndicatorCommentList = userKpiDetailIndicatorCommentService.lambdaQuery().eq(RUserKpiDetailIndicatorComment::getUserKpiDetailId, userKpiDetail.getId()).list();
+            List<KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentVoList = userKpiDetailIndicatorCommentList.stream().map(userKpiDetailIndicatorComment -> {
+                KpiUserKpiDetailIndicatorCommentVo userKpiDetailIndicatorCommentVo = new KpiUserKpiDetailIndicatorCommentVo();
+                BeanUtil.copyProperties(userKpiDetailIndicatorComment, userKpiDetailIndicatorCommentVo);
+                return userKpiDetailIndicatorCommentVo;
+            }).toList();
+            // 转换成templatesWeightId -> 单个KpiUserKpiDetailIndicatorCommentVo map
+            Map<Long, KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentVoMap = userKpiDetailIndicatorCommentVoList.stream().collect(Collectors.toMap(KpiUserKpiDetailIndicatorCommentVo::getTemplatesWeightId, userKpiDetailIndicatorCommentVo -> userKpiDetailIndicatorCommentVo));
+
+            List<KpiIndicatorTemplatesWeightSnapshotVo> categoryWeightSnapshotList = new ArrayList<>();
+            // 取快照数据
+            List<RKpiIndicatorTemplatesWeightSnapshot> indicatorTemplatesWeightSnapshotList = kpiIndicatorTemplatesWeightSnapshotService.lambdaQuery().eq(RKpiIndicatorTemplatesWeightSnapshot::getBusUserKpiDetailId, userKpiDetail.getId()).list();
+            // 取出分类权重
+            List<RKpiIndicatorTemplatesWeightSnapshot> categoryWeightList = indicatorTemplatesWeightSnapshotList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_CATEGORY).toList();
+            // 取出指标权重
+            List<RKpiIndicatorTemplatesWeightSnapshot> indicatorWeightList = indicatorTemplatesWeightSnapshotList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL).toList();
+            // 指标权重按照分类id进行分组
+            Map<Long, List<RKpiIndicatorTemplatesWeightSnapshot>> indicatorWeightMap = indicatorWeightList.stream().collect(Collectors.groupingBy(RKpiIndicatorTemplatesWeightSnapshot::getCategoryId));
+            categoryWeightList.forEach(categoryWeight -> {
+                // 分类数据组装
+                KpiIndicatorTemplatesWeightSnapshotVo categoryWeightSnapshot = new KpiIndicatorTemplatesWeightSnapshotVo();
+                BeanUtil.copyProperties(categoryWeight, categoryWeightSnapshot);
+                categoryWeightSnapshotList.add(categoryWeightSnapshot);
+
+                // 指标数据组装
+                List<RKpiIndicatorTemplatesWeightSnapshot> indicatorWeightListIn = indicatorWeightMap.get(categoryWeight.getId());
+                if(CollectionUtil.isNotEmpty(indicatorWeightListIn)){
+                    List<KpiIndicatorTemplatesWeightSnapshotVo> indicatorWeightSnapshotList = new ArrayList<>();
+                    indicatorWeightListIn.forEach(indicatorWeight -> {
+                        KpiIndicatorTemplatesWeightSnapshotVo indicatorWeightSnapshot = new KpiIndicatorTemplatesWeightSnapshotVo();
+                        BeanUtil.copyProperties(indicatorWeight, indicatorWeightSnapshot);
+                        indicatorWeightSnapshotList.add(indicatorWeightSnapshot);
+                        // 指标评价信息
+                        indicatorWeightSnapshot.setUserKpiDetailIndicatorCommentVo(userKpiDetailIndicatorCommentVoMap.get(indicatorWeight.getId()));
+                    });
+                    categoryWeightSnapshot.setIndicatorTemplatesWeightSnapshotVoList(indicatorWeightSnapshotList);
+                } else {
+                    categoryWeightSnapshot.setIndicatorTemplatesWeightSnapshotVoList(Collections.emptyList());
+                }
+            });
+            kpiCommentVo.setIndicatorTemplatesWeightSnapshotList(categoryWeightSnapshotList);
+        }
         return CommonResponse.success(kpiCommentVo);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> submit(KpiUserCommentDTO kpiUserCommentDTO) {
+
+        KpiUserKpiDetailStatusEnum status = kpiUserCommentDTO.getStatus();
+
+        // 查询userKpiDetail是否存在
+        RUserKpiDetail userKpiDetailOld = this.lambdaQuery().eq(RUserKpiDetail::getId, kpiUserCommentDTO.getId()).one();
+        if(userKpiDetailOld == null){
+            throw new InvalidParamException("用户绩效考核详情不存在，请联系管理员！");
+        }
+
+        // 校验原来的状态
+        KpiUserKpiDetailStatusEnum oldStatus = userKpiDetailOld.getStatus();
+        // 如果原来的是已评估，则不能再次评估或者变成草稿
+        if(oldStatus.equals(KpiUserKpiDetailStatusEnum.EVALUATED)){
+           throw new InvalidParamException("用户绩效考核详情已评估，不能再次评估！");
+        }
+
+        // 获取总评记录
+        BUserKpi userKpiOld = userKpiService.lambdaQuery().eq(BUserKpi::getId, userKpiDetailOld.getUserKpiId()).one();
+        // 是否存在
+        if(userKpiOld == null){
+            throw new InvalidParamException("用户绩效考核不存在，请联系管理员！");
+        }
+
+        // 查出所有节点
+        List<RUserKpiDetail> userKpiDetailList = this.lambdaQuery().eq(RUserKpiDetail::getUserKpiId, userKpiDetailOld.getUserKpiId()).list();
+        // 获取最大排序序号
+        int maxSort = userKpiDetailList.stream().mapToInt(RUserKpiDetail::getKpiProcessNodeSort).max().orElse(0);
+        Integer currentSort = userKpiDetailOld.getKpiProcessNodeSort();
+        // 判断是否为最后一个节点
+        boolean isLastNode = currentSort.equals(maxSort);
+        // 下一个节点
+        Integer nextSort = isLastNode ? null : currentSort + 1;
+        RUserKpiDetail nextUserKpiDetail = null;
+        Long parentId = null;
+        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(status) && !isLastNode){
+            // 获取下一个节点
+            nextUserKpiDetail = userKpiDetailList.stream().filter(userKpiDetail -> userKpiDetail.getKpiProcessNodeSort().equals(nextSort)).findFirst().orElse(null);
+            if(nextUserKpiDetail == null){
+                throw new InvalidParamException("无法自动指定上级评分人1，请联系管理员！");
+            }
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            // 获取当前被评价人信息
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(userKpiDetailOld.getExamUserId());
+            // 获取上级id
+            parentId = userBasicInfoVo.getParentId();
+            if(parentId == null){
+                throw new InvalidParamException("无法自动指定上级评分人2，请联系管理员！");
+            }
+        }
+
+
+
+        List<KpiUserCommentWeightDTO> commentWeightList = kpiUserCommentDTO.getCommentWeightList();
+        // 模板idList
+        List<Long> templatesWeightIdList = commentWeightList.stream().map(KpiUserCommentWeightDTO::getTemplatesWeightId).toList();
+        List<RKpiIndicatorTemplatesWeight> templatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getId, templatesWeightIdList).list();
+        // 获取所有的指标分类
+        List<RKpiIndicatorTemplatesWeight> categoryList = templatesWeightList.stream().filter(templatesWeight -> templatesWeight.getWeightType().equals(KpiWeightTypeEnum.INDICATOR_CATEGORY)).toList();
+        // 转成id 对象Map
+        Map<Long, RKpiIndicatorTemplatesWeight> templatesWeightCategoryMap = categoryList.stream().collect(Collectors.toMap(RKpiIndicatorTemplatesWeight::getId, templatesWeight -> templatesWeight));
+        // 获取所有的详细指标
+        List<RKpiIndicatorTemplatesWeight> indicatorList = templatesWeightList.stream().filter(templatesWeight -> templatesWeight.getWeightType().equals(KpiWeightTypeEnum.INDICATOR_DETAIL)).toList();
+        // 转成id 对象Map
+        Map<Long, RKpiIndicatorTemplatesWeight> templatesWeightIndicatorMap = indicatorList.stream().collect(Collectors.toMap(RKpiIndicatorTemplatesWeight::getId, templatesWeight -> templatesWeight));
+
+
+        // 用于组装快照数据
+        // 获取分类的id List
+        List<Long> categoryAllIdList = templatesWeightList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_CATEGORY).map(RKpiIndicatorTemplatesWeight::getRefId).distinct().toList();
+        // 获取指标的id List
+        List<Long> indicatorAllIdList = templatesWeightList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL).map(RKpiIndicatorTemplatesWeight::getRefId).distinct().toList();
+        // 获取分类数据
+        List<BLevelDict> levelDictList = levelDictService.lambdaQuery().in(BLevelDict::getId, categoryAllIdList).list();
+        // 转成id 对象Map
+        Map<Long, BLevelDict> levelDictMap = levelDictList.stream().collect(Collectors.toMap(BLevelDict::getId, levelDict -> levelDict));
+        // 获取指标数据
+        List<BKpiIndicator> kpiIndicatorTemplateList = kpiIndicatorService.lambdaQuery().in(BKpiIndicator::getId, indicatorAllIdList).list();
+        // 转成id 对象Map
+        Map<Long, BKpiIndicator> kpiIndicatorMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicator::getId, kpiIndicatorTemplate -> kpiIndicatorTemplate));
+
+        // 如果是提交
+        String kpiGradeJson = null;
+        if(status.equals(KpiUserKpiDetailStatusEnum.EVALUATED)){
+            kpiGradeJson = customDictService.getValue("KPI_GRADE");
+            if(StrUtil.isBlank(kpiGradeJson)){
+                throw new InvalidParamException("请先配置KPI等级！");
+            }
+        }
+
+        // 循环计算详细指标的权重
+        List<RUserKpiDetailIndicatorComment> indicatorCommentList = new ArrayList<>();
+        // 总分
+        BigDecimal totalScore = BigDecimal.ZERO;
+        // 快照
+        List<RKpiIndicatorTemplatesWeightSnapshot> indicatorTemplatesWeightSnapshotList = new ArrayList<>();
+        for (KpiUserCommentWeightDTO commentWeightDTO : commentWeightList) {
+            RKpiIndicatorTemplatesWeight indicatorTemplatesWeight = templatesWeightIndicatorMap.get(commentWeightDTO.getTemplatesWeightId());
+            RUserKpiDetailIndicatorComment indicatorComment = new RUserKpiDetailIndicatorComment();
+            indicatorComment.setId(commentWeightDTO.getId());
+            // 新增的情况
+            if(Objects.isNull(indicatorComment.getId())){
+                indicatorComment.setId(IdUtil.getSnowflakeNextId());
+            }
+            indicatorComment.setTemplateId(indicatorTemplatesWeight.getTemplateId());
+            indicatorComment.setTemplatesWeightId(indicatorTemplatesWeight.getId());
+            indicatorComment.setScore(commentWeightDTO.getScore());
+            indicatorComment.setCompleteDescription(commentWeightDTO.getCompleteDescription());
+            List<String> attachmentList = commentWeightDTO.getAttachmentList();
+            if(CollectionUtil.isNotEmpty(attachmentList)){
+                indicatorComment.setAttachments(JacksonUtil.toJsonString(attachmentList));
+            } else {
+                indicatorComment.setAttachments(JacksonUtil.toJsonString(new ArrayList<>()));
+            }
+            indicatorComment.setUserKpiDetailId(kpiUserCommentDTO.getId());
+            indicatorComment.setUserKpiId(userKpiDetailOld.getUserKpiId());
+            indicatorCommentList.add(indicatorComment);
+
+            // 计算总分
+            BigDecimal score = commentWeightDTO.getScore();
+            BigDecimal indicatorMultiplyScore = score.multiply(indicatorTemplatesWeight.getWeightValue());
+            Long categoryId = indicatorTemplatesWeight.getCategoryId();
+            RKpiIndicatorTemplatesWeight categoryIn = templatesWeightCategoryMap.get(categoryId);
+            BigDecimal categoryMultiply = indicatorMultiplyScore.multiply(categoryIn.getWeightValue());
+            totalScore.add(categoryMultiply).setScale(0, RoundingMode.DOWN);
+
+            // 提交的情况，需要组装快照数据
+            if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(status)){
+                RKpiIndicatorTemplatesWeightSnapshot indicatorTemplatesWeightSnapshot = new RKpiIndicatorTemplatesWeightSnapshot();
+                indicatorTemplatesWeightSnapshot.setBusUserKpiDetailId(kpiUserCommentDTO.getId());
+                indicatorTemplatesWeightSnapshot.setBusUserKpiDetailIndicatorCommentId(indicatorComment.getId());
+                BeanUtil.copyProperties(indicatorTemplatesWeight, indicatorTemplatesWeightSnapshot);
+                if(indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_CATEGORY){
+                    BLevelDict bLevelDict = levelDictMap.get(indicatorTemplatesWeight.getRefId());
+                    indicatorTemplatesWeightSnapshot.setBusWeightName(bLevelDict.getName());
+                    indicatorTemplatesWeightSnapshot.setBusWeightDescription(bLevelDict.getDescription());
+                }
+                if(indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL){
+                    BKpiIndicator bKpiIndicator = kpiIndicatorMap.get(indicatorTemplatesWeight.getRefId());
+                    indicatorTemplatesWeightSnapshot.setBusWeightName(bKpiIndicator.getName());
+                    indicatorTemplatesWeightSnapshot.setBusWeightDescription(bKpiIndicator.getDescription());
+                }
+                indicatorTemplatesWeightSnapshot.setBusUserKpiId(userKpiDetailOld.getUserKpiId());
+                indicatorTemplatesWeightSnapshotList.add(indicatorTemplatesWeightSnapshot);
+            }
+        }
+
+        // 提交的情况
+        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(status) || KpiUserKpiDetailStatusEnum.DRAFT.equals(status)){
+            // 保存评分数据
+            boolean saveOrUpdateBatch = userKpiDetailIndicatorCommentService.saveOrUpdateBatch(indicatorCommentList);
+            if(!saveOrUpdateBatch){
+                throw new InvalidParamException("保存评分数据失败");
+            }
+            // 更新当前记录数据
+            RUserKpiDetail userKpiDetail = new RUserKpiDetail();
+            userKpiDetail.setId(kpiUserCommentDTO.getId());
+            userKpiDetail.setScore(totalScore.intValue());
+            userKpiDetail.setStatus(status);
+            userKpiDetail.setComment(kpiUserCommentDTO.getComment());
+            userKpiDetail.setHandleAt(LocalDateTime.now());
+            userKpiDetail.setHandleBy(SpaceFusionStpUtil.getLoginId());
+            List<String> attachmentList = kpiUserCommentDTO.getAttachmentList();
+            if(CollectionUtil.isNotEmpty(attachmentList)){
+                userKpiDetail.setAttachments(JacksonUtil.toJsonString(attachmentList));
+            } else {
+                userKpiDetail.setAttachments(JacksonUtil.toJsonString(new ArrayList<>()));
+            }
+            boolean update = this.lambdaUpdate().eq(RUserKpiDetail::getId, kpiUserCommentDTO.getId())
+                    .in(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.DRAFT, KpiUserKpiDetailStatusEnum.INIT).update(userKpiDetail);
+            if(!update){
+                throw new InvalidParamException("更新总分数据失败");
+            }
+        }
+        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(status)){
+            if (!isLastNode) {
+                // 指定下一个节点的人
+                boolean update = this.lambdaUpdate().eq(RUserKpiDetail::getId, nextUserKpiDetail.getId()).set(RUserKpiDetail::getAssigneeUserId, parentId).update();
+                if(!update){
+                    throw new InvalidParamException("指定下一个节点失败");
+                }
+            }
+
+            // 最后一个节点
+            if(isLastNode) {
+                // 去掉当前评价数据
+                List<RUserKpiDetail> userKpiDetailNotCurrentList = userKpiDetailList.stream().filter(userKpiDetail -> !userKpiDetail.getId().equals(kpiUserCommentDTO.getId())).toList();
+                // 全部分数相加
+                BigDecimal totalScoreBefore = userKpiDetailNotCurrentList.stream().map(rUserKpiDetail -> BigDecimal.valueOf(rUserKpiDetail.getScore())).reduce(BigDecimal.ZERO, BigDecimal::add);
+                totalScore.add(totalScoreBefore);
+                // 更新总分和评级
+                String gradeNameByScore = KpiGradeScaleDTO.getGradeNameByScore(kpiGradeJson, totalScore);
+                boolean update = userKpiService.lambdaUpdate().eq(BUserKpi::getId, userKpiOld.getId())
+                        .set(BUserKpi::getScore, totalScore.intValue())
+                        .set(BUserKpi::getLevel, gradeNameByScore)
+                        .update();
+                if (!update) {
+                    throw new InvalidParamException("更新总分和评级失败");
+                }
+            }
+
+            // 先删除所有快照数据
+//            kpiIndicatorTemplatesWeightSnapshotService.lambdaUpdate().eq(RKpiIndicatorTemplatesWeightSnapshot::getUserKpiDetailId, kpiUserCommentDTO.getId()).remove();
+
+            // 保存快照数据
+            boolean saveBatch = kpiIndicatorTemplatesWeightSnapshotService.saveBatch(indicatorTemplatesWeightSnapshotList);
+            if(!saveBatch){
+                throw new InvalidParamException("保存快照数据失败");
+            }
+        }
+        return CommonResponse.success();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> withdraw(Long id) {
+        // 查询数据
+        RUserKpiDetail userKpiDetailOld = this.lambdaQuery().eq(RUserKpiDetail::getId, id).one();
+        if(Objects.isNull(userKpiDetailOld)){
+            throw new InvalidParamException("数据不存在");
+        }
+        // 只有以已评估才能撤回
+        if(!KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailOld.getStatus())){
+            throw new InvalidParamException("只有以已评估才能撤回");
+        }
+        List<RUserKpiDetail> userKpiDetailList = this.lambdaQuery().eq(RUserKpiDetail::getUserKpiId, userKpiDetailOld.getUserKpiId()).list();
+        // 获取最大排序序号
+        int maxSort = userKpiDetailList.stream().mapToInt(RUserKpiDetail::getKpiProcessNodeSort).max().orElse(0);
+        Integer currentSort = userKpiDetailOld.getKpiProcessNodeSort();
+        // 判断是否为最后一个节点
+        boolean isLastNode = currentSort.equals(maxSort);
+
+        List<Long> needWithdrawUserKpiDetailIdList = new ArrayList<>();
+        // 自己
+        needWithdrawUserKpiDetailIdList.add(id);
+
+        if(!isLastNode){
+            // 需要判断所有上级是否已评价，评价了的才能撤回
+            List<RUserKpiDetail> userKpiDetailListParent = userKpiDetailList.stream().filter(userKpiDetail -> userKpiDetail.getKpiProcessNodeSort() > currentSort).toList();
+            List<Long> parentUserKpiDetailIdList = userKpiDetailListParent.stream().filter(userKpiDetail -> KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetail.getStatus())).map(RUserKpiDetail::getId).toList();
+            if(CollectionUtil.isNotEmpty(parentUserKpiDetailIdList)){
+                needWithdrawUserKpiDetailIdList.addAll(parentUserKpiDetailIdList);
+            }
+        }
+
+        // 一次性撤回
+        boolean update = this.lambdaUpdate().in(RUserKpiDetail::getId, needWithdrawUserKpiDetailIdList)
+                .eq(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.EVALUATED)
+                .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.WITHDRAWN)
+                .set(RUserKpiDetail::getHandleBy, null)
+                .set(RUserKpiDetail::getHandleAt, null)
+                .update();
+        if(!update){
+            throw new InvalidParamException("撤回失败1!");
+        }
+        // 删除评价
+        boolean removeComment = userKpiDetailIndicatorCommentService.lambdaUpdate().in(RUserKpiDetailIndicatorComment::getUserKpiDetailId, needWithdrawUserKpiDetailIdList).remove();
+        if(!removeComment){
+            throw new InvalidParamException("撤回失败2!");
+        }
+
+        // 删除快照数据
+        boolean removeSnapshot = kpiIndicatorTemplatesWeightSnapshotService.lambdaUpdate().in(RKpiIndicatorTemplatesWeightSnapshot::getBusUserKpiDetailId, needWithdrawUserKpiDetailIdList).remove();
+        if(!removeSnapshot){
+            throw new InvalidParamException("撤回失败3!");
+        }
+
+        return CommonResponse.success();
     }
 }

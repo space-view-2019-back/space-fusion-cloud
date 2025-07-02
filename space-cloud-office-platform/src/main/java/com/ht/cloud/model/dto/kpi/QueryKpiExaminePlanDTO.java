@@ -12,5 +12,5 @@ import java.util.Objects;
 
 @Data
 public class QueryKpiExaminePlanDTO extends Page<Object> {
-
+    private Long userId;
 } 

@@ -3,12 +3,17 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.kpi.KpiIndicatorTemplateDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiIndicatorTemplateDTO;
+import com.ht.cloud.model.entity.BKpiIndicator;
 import com.ht.cloud.model.entity.BKpiIndicatorTemplate;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.entity.BLevelDict;
+import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
 import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatePageVo;
+import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatesWeightVo;
 import jakarta.validation.Valid;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -23,4 +28,6 @@ public interface IBKpiIndicatorTemplateService extends IService<BKpiIndicatorTem
     void saveTemplate(@Valid KpiIndicatorTemplateDTO kpiIndicatorDTO, List<Long> removesCategoryIds, List<Long> removesIndicatorIds);
 
     Page<KpiIndicatorTemplatePageVo> listPage(QueryKpiIndicatorTemplateDTO queryDto);
+
+    List<KpiIndicatorTemplatesWeightVo> makeVoTemplateData(List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightListIn, Map<Long, BLevelDict> categoryMap, Map<Long, BKpiIndicator> kpiIndicatorMap);
 }

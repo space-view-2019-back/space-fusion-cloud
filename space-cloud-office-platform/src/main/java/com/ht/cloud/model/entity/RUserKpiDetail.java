@@ -97,4 +97,9 @@ public class RUserKpiDetail implements Serializable {
      */
     private KpiUserKpiDetailStatusEnum status;
 
+    /**
+     * 指标模板ID(冗余)
+     */
+    private Long indicatorTemplateId;
+
 }

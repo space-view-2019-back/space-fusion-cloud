@@ -94,43 +94,55 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
         Map<Long, List<RKpiIndicatorTemplatesWeight>> indicatorTemplatesWeightMap = indicatorTemplatesWeightList.stream().collect(Collectors.groupingBy(RKpiIndicatorTemplatesWeight::getTemplateId));
         records.forEach(kpiIndicatorTemplatePageVo -> {
             List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightListIn = indicatorTemplatesWeightMap.get(kpiIndicatorTemplatePageVo.getId());
-            if(CollectionUtil.isNotEmpty(indicatorTemplatesWeightListIn)){
-                // 转换成KpiIndicatorTemplatesWeightVo
-                List<KpiIndicatorTemplatesWeightVo> kpiIndicatorTemplatesWeightVoList = indicatorTemplatesWeightListIn.stream().map(indicatorTemplatesWeight -> {
-                    KpiIndicatorTemplatesWeightVo kpiIndicatorTemplatesWeightVo = new KpiIndicatorTemplatesWeightVo();
-                    BeanUtil.copyProperties(indicatorTemplatesWeight, kpiIndicatorTemplatesWeightVo);
-                    return kpiIndicatorTemplatesWeightVo;
-                }).toList();
-                // 取出分类权重
-                List<KpiIndicatorTemplatesWeightVo> categoryWeightList = kpiIndicatorTemplatesWeightVoList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_CATEGORY).toList();
-                // 取出指标权重
-                List<KpiIndicatorTemplatesWeightVo> indicatorWeightList = kpiIndicatorTemplatesWeightVoList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL).toList();
-                // 指标权重按照分类id进行分组
-                Map<Long, List<KpiIndicatorTemplatesWeightVo>> indicatorWeightMap = indicatorWeightList.stream().collect(Collectors.groupingBy(KpiIndicatorTemplatesWeightVo::getCategoryId));
-                categoryWeightList.forEach(categoryWeight -> {
-                    // 分类数据组装
-                    BLevelDict bLevelDict = categoryMap.get(categoryWeight.getRefId());
-                    categoryWeight.setName(bLevelDict.getName());
-                    categoryWeight.setDescription(bLevelDict.getDescription());
-
-                    // 指标数据组装
-                    List<KpiIndicatorTemplatesWeightVo> indicatorWeightListIn = indicatorWeightMap.get(categoryWeight.getId());
-                    if(CollectionUtil.isNotEmpty(indicatorWeightListIn)){
-                        indicatorWeightListIn.forEach(indicatorWeight -> {
-                            BKpiIndicator kpiIndicatorIn = kpiIndicatorMap.get(indicatorWeight.getRefId());
-                            indicatorWeight.setName(kpiIndicatorIn.getName());
-                            indicatorWeight.setDescription(kpiIndicatorIn.getDescription());
-                        });
-                        categoryWeight.setIndicatorTemplatesWeightVoList(indicatorWeightListIn);
-                    } else {
-                        categoryWeight.setIndicatorTemplatesWeightVoList(Collections.emptyList());
-                    }
-                });
-                kpiIndicatorTemplatePageVo.setIndicatorTemplatesWeightVoList(categoryWeightList);
-            } else {
-                kpiIndicatorTemplatePageVo.setIndicatorTemplatesWeightVoList(Collections.emptyList());
-            }
+            List<KpiIndicatorTemplatesWeightVo> categoryWeightList = makeVoTemplateData(indicatorTemplatesWeightListIn, categoryMap, kpiIndicatorMap);
+            kpiIndicatorTemplatePageVo.setIndicatorTemplatesWeightVoList(categoryWeightList);
         });
         return kpiIndicatorTemplatePageVoPage;
+    }
+
+    /**
+     * 组装分类和分类下指标的信息
+     * @param indicatorTemplatesWeightListIn
+     * @param categoryMap
+     * @param kpiIndicatorMap
+     * @return
+     */
+    public List<KpiIndicatorTemplatesWeightVo> makeVoTemplateData(List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightListIn, Map<Long, BLevelDict> categoryMap, Map<Long, BKpiIndicator> kpiIndicatorMap) {
+        if(CollectionUtil.isNotEmpty(indicatorTemplatesWeightListIn)){
+            // 转换成KpiIndicatorTemplatesWeightVo
+            List<KpiIndicatorTemplatesWeightVo> kpiIndicatorTemplatesWeightVoList = indicatorTemplatesWeightListIn.stream().map(indicatorTemplatesWeight -> {
+                KpiIndicatorTemplatesWeightVo kpiIndicatorTemplatesWeightVo = new KpiIndicatorTemplatesWeightVo();
+                BeanUtil.copyProperties(indicatorTemplatesWeight, kpiIndicatorTemplatesWeightVo);
+                return kpiIndicatorTemplatesWeightVo;
+            }).toList();
+            // 取出分类权重
+            List<KpiIndicatorTemplatesWeightVo> categoryWeightList = kpiIndicatorTemplatesWeightVoList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_CATEGORY).toList();
+            // 取出指标权重
+            List<KpiIndicatorTemplatesWeightVo> indicatorWeightList = kpiIndicatorTemplatesWeightVoList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL).toList();
+            // 指标权重按照分类id进行分组
+            Map<Long, List<KpiIndicatorTemplatesWeightVo>> indicatorWeightMap = indicatorWeightList.stream().collect(Collectors.groupingBy(KpiIndicatorTemplatesWeightVo::getCategoryId));
+            categoryWeightList.forEach(categoryWeight -> {
+                // 分类数据组装
+                BLevelDict bLevelDict = categoryMap.get(categoryWeight.getRefId());
+                categoryWeight.setName(bLevelDict.getName());
+                categoryWeight.setDescription(bLevelDict.getDescription());
+
+                // 指标数据组装
+                List<KpiIndicatorTemplatesWeightVo> indicatorWeightListIn = indicatorWeightMap.get(categoryWeight.getId());
+                if(CollectionUtil.isNotEmpty(indicatorWeightListIn)){
+                    indicatorWeightListIn.forEach(indicatorWeight -> {
+                        BKpiIndicator kpiIndicatorIn = kpiIndicatorMap.get(indicatorWeight.getRefId());
+                        indicatorWeight.setName(kpiIndicatorIn.getName());
+                        indicatorWeight.setDescription(kpiIndicatorIn.getDescription());
+                    });
+                    categoryWeight.setIndicatorTemplatesWeightVoList(indicatorWeightListIn);
+                } else {
+                    categoryWeight.setIndicatorTemplatesWeightVoList(Collections.emptyList());
+                }
+            });
+            return categoryWeightList;
+        } else {
+            return Collections.emptyList();
+        }
     }
 }
