@@ -91,13 +91,13 @@ public class KpiTimer {
 
         List<BKpiExamineRange> kpiExamineRangeList = kpiExamineRangeService.lambdaQuery().in(BKpiExamineRange::getExamPlanId, planIdList).list();
         Map<Long, List<BKpiExamineRange>> kpiExamineRangeMap = new HashMap<>();
-        if(CollectionUtil.isEmpty(kpiExamineRangeList)){
+        if(CollectionUtil.isNotEmpty(kpiExamineRangeList)){
             // 转换成 planId kpiExamineRangeList group map
             kpiExamineRangeMap.putAll(kpiExamineRangeList.stream().collect(Collectors.groupingBy(BKpiExamineRange::getExamPlanId)));
         }
         List<BKpiExamineProcess> kpiExamineProcessList = kpiExamineProcessService.lambdaQuery().in(BKpiExamineProcess::getExamPlanId, planIdList).list();
         Map<Long, List<BKpiExamineProcess>> kpiExamineProcessMap = new HashMap<>();
-        if(CollectionUtil.isEmpty(kpiExamineProcessList)){
+        if(CollectionUtil.isNotEmpty(kpiExamineProcessList)){
             // 转换成 planId kpiExamineProcessList group map
             kpiExamineProcessMap.putAll(kpiExamineProcessList.stream().collect(Collectors.groupingBy(BKpiExamineProcess::getExamPlanId)));
         }
@@ -114,7 +114,7 @@ public class KpiTimer {
                 continue;
             }
             try {
-                userKpiService.makeUserData(kpiExaminePlan, kpiExamineRangeMap, kpiExamineProcessMap, deptUserMap);
+                userKpiService.makeUserData(kpiExaminePlan, kpiExamineRangeMap, kpiExamineProcessMap, deptUserMap, userMap);
                 updatePublish(kpiExaminePlan, true, "发布处理成功");
             } catch (InvalidParamException e){
                 updatePublish(kpiExaminePlan, false, e.getMessage());
