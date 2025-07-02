@@ -90,14 +90,9 @@ public class UserDTO {
     @NotNull
     private UserRoleEnum role;
 
-    /**
-     * 上级id
-     */
-    private Long parentId;
-
 
     public SUser transEty(Long createAt) {
-        SUser sUser = new SUser(username, nickname, password, avatar, gender, source, mobile, deptId, position, role, dingId, parentId);
+        SUser sUser = new SUser(username, nickname, password, avatar, gender, source, mobile, deptId, position, role, dingId);
         sUser.setApplyAt(applyAt);
         sUser.setCreatedBy(createAt);
         return sUser;

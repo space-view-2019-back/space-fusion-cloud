@@ -164,7 +164,7 @@ public class SUser implements Serializable {
     @TableField(exist = false)
     private SUserExt userExt;
 
-    public SUser(String username, String nickname, String password, String avatar, GenderEnum gender, String source, String mobile, Long deptId, String position, UserRoleEnum role, String dingId, Long parentId) {
+    public SUser(String username, String nickname, String password, String avatar, GenderEnum gender, String source, String mobile, Long deptId, String position, UserRoleEnum role, String dingId) {
         this.username = username;
         this.nickname = nickname;
         this.password = password;
@@ -178,7 +178,6 @@ public class SUser implements Serializable {
         this.dingId = dingId;
         this.createTime = LocalDateTime.now();
         this.status = UserStatusEnum.ENABLED;
-        this.parentId = parentId;
     }
 
 

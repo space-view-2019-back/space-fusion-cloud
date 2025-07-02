@@ -17,6 +17,7 @@ import com.sf.basic.model.dto.user.QueryUserDTO;
 import com.sf.basic.model.dto.user.UserDTO;
 import com.sf.basic.model.dto.user.UserExtDTO;
 import com.sf.basic.model.dto.user.UserLoginDto;
+import com.sf.basic.model.dto.user.UserParentDTO;
 import com.sf.basic.model.dto.user.UserReCaptchaDto;
 import com.sf.basic.model.dto.user.UserStatusDTO;
 import com.sf.basic.model.entity.SUser;
@@ -120,5 +121,30 @@ public class UserExtController {
             }
         }
         return CommonResponse.success();
+    }
+
+    /**
+     * 指定用户上级id
+     */
+    @PostMapping(value = "/updateParentId")
+    @SatPermission(apiDesc = "指定用户上级id", satellite = false)
+    public CommonResponse<Object> updateParentId(@Valid @RequestBody UserParentDTO userParentDTO) {
+        // 查询是否存在用户
+        SUser user = userService.lambdaQuery().eq(SUser::getId, userParentDTO.getUserId()).one();
+        if(Objects.isNull(user)){
+            throw new InvalidParamException("用户不存在");
+        }
+        // 查询是否存在上级
+        SUser parent = userService.lambdaQuery().eq(SUser::getId, userParentDTO.getParentId()).one();
+        if(Objects.isNull(parent)){
+            throw new InvalidParamException("上级用户不存在");
+        }
+        // 更新数据
+        boolean updated = userService.lambdaUpdate().eq(SUser::getId, userParentDTO.getUserId()).set(SUser::getParentId, userParentDTO.getParentId()).update();
+        if(!updated){
+            throw new InvalidParamException("更新用户上级id失败");
+        }
+        return CommonResponse.success();
+
     }
 }
