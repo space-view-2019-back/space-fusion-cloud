@@ -11,6 +11,12 @@ public class SfCoreDictGlobalConstant {
      * 远程下载地址
      */
     public static final String REMOTE_FILE_CFG = "REMOTE_FILE_CFG";
+
+    /**
+     * 发布文件上传
+     */
+    public static final String PUSH_FILE_CFG = "PUSH_FILE_CFG";
+
     /**
      * 登录配置
      */

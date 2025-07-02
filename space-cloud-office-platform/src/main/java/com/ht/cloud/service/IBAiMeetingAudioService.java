@@ -2,6 +2,7 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.dto.meeting.extract.AiMeetingReExtDTO;
 import com.ht.cloud.model.dto.meeting.extract.JoinMeetingRecordDTO;
 import com.ht.cloud.model.dto.meeting.extract.QueryAiMeetingDTO;
 import com.ht.cloud.model.dto.meeting.extract.UpdateMeetingContentDTO;
@@ -23,7 +24,7 @@ public interface IBAiMeetingAudioService extends IService<BAiMeetingAudio> {
 
     void extractAudio(BAiMeetingAudio aiMeetingAudio);
 
-    void reExtract(Long audioId);
+    void reExtract(AiMeetingReExtDTO extDTO);
 
     String generateMeetingSummaryMd(BAiMeetingAudio meetingAudio);
 

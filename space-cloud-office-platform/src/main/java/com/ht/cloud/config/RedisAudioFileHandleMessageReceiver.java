@@ -2,6 +2,7 @@ package com.ht.cloud.config;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.OaRedisGlobalConstant;
+import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.ht.cloud.model.entity.BMeetingAudioAnalyzeRecord;
 import com.ht.cloud.service.IBAiMeetingAudioService;
@@ -39,6 +40,7 @@ public class RedisAudioFileHandleMessageReceiver {
             //找到解析后的文件
             List<String> handleList  = JacksonUtil.jsonToList(redObj.toString(),String.class);
             String transHandleFile = handleFile.replaceAll("\\\\\\\\", "\\\\");
+            log.info("Redis 文件订阅信息 {}",transHandleFile);
             BAiMeetingAudio meetingAudio = aiMeetingAudioService.lambdaQuery().eq(BAiMeetingAudio::getFileName,FileUtil.getName(transHandleFile)).one();
             if(ObjectUtil.isNotNull(meetingAudio)){
                 VirtualThreadExecutorSingleton.getInstance().execute(()->{
@@ -51,6 +53,7 @@ public class RedisAudioFileHandleMessageReceiver {
                     meetingAudio.setHandleAiFilePath(path+handleList.getLast());
                     meetingAudioAnalyzeRecordService.lambdaUpdate().eq(BMeetingAudioAnalyzeRecord::getAudioId,meetingAudio.getId()).remove();
                     meetingAudioAnalyzeRecordService.saveBatch(MeetingExtractUtil.extMeetingRecprd(meetingAudio.getHandleFilePath(), meetingAudio.getId()));
+                    meetingAudio.setExtractResultObj(new MeetingContentExtractDTO());
                     MeetingExtractUtil.extract(meetingAudio);
                     meetingAudio.setMeetingSummaryMd(aiMeetingAudioService.generateMeetingSummaryMd(meetingAudio));
                     aiMeetingAudioService.updateById(meetingAudio);
