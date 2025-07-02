@@ -29,5 +29,9 @@ public class QueryKpiUserKpiDetailDTO extends Page<Object> {
         if (whetherCommentSelf && whetherCommentOthers) {
             throw new InvalidParamException("是否评论自己和是否评论别人不能同时为true，请联系管理员！");
         }
+        // 必须有一个是true
+        if (!whetherCommentSelf && !whetherCommentOthers) {
+            throw new InvalidParamException("是否评论自己和是否评论别人不能同时为false，请联系管理员！");
+        }
     }
 } 

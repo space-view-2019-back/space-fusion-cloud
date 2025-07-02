@@ -307,6 +307,12 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             throw new InvalidParamException("用户绩效考核详情不存在，请联系管理员！");
         }
 
+        // 检查是否有权限评价
+        Long assigneeUserId = userKpiDetailOld.getAssigneeUserId();
+        if(!SpaceFusionStpUtil.getLoginId().equals(assigneeUserId)){
+            throw new InvalidParamException("您没有权限评价！");
+        }
+
         // 校验原来的状态
         KpiUserKpiDetailStatusEnum oldStatus = userKpiDetailOld.getStatus();
         // 如果原来的是已评估，则不能再次评估或者变成草稿
@@ -587,6 +593,9 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         // 自己
         needWithdrawUserKpiDetailIdList.add(id);
 
+
+        BUserKpi userKpiOld = userKpiService.lambdaQuery().eq(BUserKpi::getId, userKpiDetailOld.getUserKpiId()).one();
+
         if(!isLastNode){
             // 需要判断所有上级是否已评价，评价了的才能撤回
             List<RUserKpiDetail> userKpiDetailListParent = userKpiDetailList.stream().filter(userKpiDetail -> userKpiDetail.getKpiProcessNodeSort() > currentSort).toList();
@@ -599,7 +608,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         // 一次性撤回
         boolean update = this.lambdaUpdate().in(RUserKpiDetail::getId, needWithdrawUserKpiDetailIdList)
                 .eq(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.EVALUATED)
-                .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.WITHDRAWN)
+                .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.DRAFT)
                 .set(RUserKpiDetail::getHandleBy, null)
                 .set(RUserKpiDetail::getHandleAt, null)
                 .update();
@@ -607,9 +616,16 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             throw new InvalidParamException("撤回失败1!");
         }
         // 删除评价
-        boolean removeComment = userKpiDetailIndicatorCommentService.lambdaUpdate().in(RUserKpiDetailIndicatorComment::getUserKpiDetailId, needWithdrawUserKpiDetailIdList).remove();
+/*        boolean removeComment = userKpiDetailIndicatorCommentService.lambdaUpdate().in(RUserKpiDetailIndicatorComment::getUserKpiDetailId, needWithdrawUserKpiDetailIdList).remove();
         if(!removeComment){
             throw new InvalidParamException("撤回失败2!");
+        }*/
+
+        if(isLastNode){
+            boolean clearUserKpiScoreAndLevel = userKpiService.lambdaUpdate().eq(BUserKpi::getId, userKpiOld.getId()).set(BUserKpi::getScore, null).set(BUserKpi::getLevel, null).update();
+            if(!clearUserKpiScoreAndLevel){
+                throw new InvalidParamException("撤回失败2!");
+            }
         }
 
         // 删除快照数据
