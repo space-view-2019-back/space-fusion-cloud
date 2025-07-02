@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
@@ -17,9 +18,15 @@ import com.ht.cloud.service.IBKpiExamineProcessService;
 import com.ht.cloud.service.IBKpiExamineRangeService;
 import com.ht.cloud.service.IBUserKpiService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.IRUserKpiDetailService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.ht.cloud.utils.DingDingUtil;
+import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,11 +35,14 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -48,8 +58,17 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
     @Autowired
     private IRUserKpiDetailService userKpiDetailService;
 
+    @Autowired
+    private IDCustomDictService customDictService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private DingDingUtil dingDingUtil;
+
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
-    public void makeUserData(BKpiExaminePlan kpiExaminePlan, Map<Long, List<BKpiExamineRange>> kpiExamineRangeMap, Map<Long, List<BKpiExamineProcess>> kpiExamineProcessMap, Map<Long, List<UserBasicInfoVo>> deptUserMap) {
+    public void makeUserData(BKpiExaminePlan kpiExaminePlan, Map<Long, List<BKpiExamineRange>> kpiExamineRangeMap, Map<Long, List<BKpiExamineProcess>> kpiExamineProcessMap, Map<Long, List<UserBasicInfoVo>> deptUserMap, Map<Long, UserBasicInfoVo> userMap) {
         List<BKpiExamineRange> kpiExamineRangeList = kpiExamineRangeMap.get(kpiExaminePlan.getId());
         if(CollectionUtil.isEmpty(kpiExamineRangeList)){
             throw new InvalidParamException("无考核计划范围,处理发布失败！");
@@ -150,6 +169,89 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         boolean saveUserKpiDetail = userKpiDetailService.saveBatch(userKpiDetailList);
         if (!saveUserKpiDetail) {
             throw new InvalidParamException("userKpiDetailList处理发布失败！");
+        }
+
+        // 异步发送卡片消息
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            sendKpiNotifyCard(kpiExaminePlan, userKpiDetailList, userMap);
+        });
+
+    }
+
+
+    /**
+     * 发送钉钉考试卡片通知
+     * @param kpiExaminePlan
+     * @param userKpiDetailList
+     * @param userMap
+     * @return
+     */
+    public boolean sendKpiNotifyCard(BKpiExaminePlan kpiExaminePlan, List<RUserKpiDetail> userKpiDetailList, Map<Long, UserBasicInfoVo> userMap) {
+        String dingDingExamNotifyId = customDictService.getValue("DING_DING_KPI_NOTIFY_ID");
+        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
+        if(!systemApiVoCommonResponse.isStatus()){
+            log.error("获取平台应用配置失败！");
+            return false;
+        }
+        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
+        Long systemId = systemApiVo.getId();
+        try {
+            // 只给第一层节点发送
+            List<RUserKpiDetail> firstNodeUserKpiDetailList = userKpiDetailList.stream().filter(userKpiDetail -> Integer.valueOf(1).equals(userKpiDetail.getKpiProcessNodeSort())).toList();
+
+            // 获取所有需要发送的人
+            List<Long> allUserIds = firstNodeUserKpiDetailList.stream().map(RUserKpiDetail::getAssigneeUserId).collect(Collectors.toList());
+
+            List<UserBasicInfoVo> userBasicInfoList = allUserIds.stream()
+                    .map(userMap::get)
+                    .filter(u -> u != null && u.getDingId() != null)
+                    .collect(Collectors.toList());
+            if (CollectionUtil.isEmpty(userBasicInfoList)) {
+                log.error(String.format("考试任务%s无有效钉钉用户1", kpiExaminePlan.getId()));
+                return false;
+            }
+            // 用户id Map
+            Map<Long, UserBasicInfoVo> userIdUserBasicInfoVoMap = userBasicInfoList.stream().collect(Collectors.toMap(UserBasicInfoVo::getId, u -> u));
+
+            // 发送通知
+            if(CollectionUtil.isNotEmpty(firstNodeUserKpiDetailList)){
+                for(RUserKpiDetail userKpiDetail : firstNodeUserKpiDetailList) {
+                    try {
+                        UserBasicInfoVo userBasicInfoVo = userIdUserBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId());
+                        if (userBasicInfoVo == null) {
+                            log.error(String.format("考试任务%s无有效钉钉用户2，id：%s", kpiExaminePlan.getId(), userKpiDetail.getAssigneeUserId()));
+                            continue;
+                        }
+                        String dingId = userBasicInfoVo.getDingId();
+                        if (StrUtil.isBlank(dingId)) {
+                            log.error(String.format("考试任务%s无有效钉钉用户3，id：%s", kpiExaminePlan.getId(), userKpiDetail.getAssigneeUserId()));
+                            continue;
+                        }
+                        // 构造钉钉消息内容
+                        String title = "您今天还有一个员工需要您的评估！";
+                        Map<String, String> cardParamMap = new HashMap<>();
+                        cardParamMap.put("title", title);
+                        cardParamMap.put("exam_user", userBasicInfoVo.getNickname());
+                        cardParamMap.put("exam_time", kpiExaminePlan.getPeriod());
+                        // 年-月-日 localdate
+                        cardParamMap.put("exam_end_time", kpiExaminePlan.getExamEndDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+                        cardParamMap.put("url",
+                                String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
+                                        URLEncodeUtil.encode(String.format("%s/%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_TO_KPI_COMMENT_DOMAIN).getInfo()
+                                                , systemId, userKpiDetail.getId())))
+                        );
+                        dingDingUtil.sendCardMessage(cardParamMap, Arrays.asList(dingId), dingDingExamNotifyId);
+                    } catch (Exception e) {
+                        log.error("发送钉钉考试卡片通知失败", e);
+                    }
+                }
+            }
+
+
+            return true;
+        } catch (Exception e) {
+            log.error("发送钉钉考试卡片通知失败", e);
+            return false;
         }
     }
 }

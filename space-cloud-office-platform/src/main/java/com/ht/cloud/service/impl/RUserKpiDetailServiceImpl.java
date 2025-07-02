@@ -145,10 +145,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         List<RUserKpiDetail> userKpiDetailPreviousList = userKpiDetailAllList.stream()
                 .filter(userKpiDetailPreviousIn -> userKpiDetailPreviousIn.getKpiProcessNodeSort() <= userKpiDetail.getKpiProcessNodeSort()).collect(Collectors.toList());;
         if(CollectionUtil.isNotEmpty(userKpiDetailPreviousList)){
-            List<KpiCommentUserKpiDetailVo> userKpiDetailPreviousVoList = userKpiDetailPreviousList.stream().map(userKpiDetailHistory -> {
-                KpiCommentUserKpiDetailVo userKpiDetailHistoryVo = new KpiCommentUserKpiDetailVo();
-                BeanUtil.copyProperties(userKpiDetailHistory, userKpiDetailHistoryVo);
-                return userKpiDetailHistoryVo;
+            List<KpiCommentUserKpiDetailVo> userKpiDetailPreviousVoList = userKpiDetailPreviousList.stream().map(userKpiDetailPrevious -> {
+                KpiCommentUserKpiDetailVo userKpiDetailPreviousVo = new KpiCommentUserKpiDetailVo();
+                BeanUtil.copyProperties(userKpiDetailPrevious, userKpiDetailPreviousVo);
+                return userKpiDetailPreviousVo;
             }).collect(Collectors.toList());
             // 正序排序
             userKpiDetailPreviousVoList.sort(Comparator.comparingInt(KpiCommentUserKpiDetailVo::getKpiProcessNodeSort));
@@ -371,7 +371,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             }
             Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
             // 获取当前被评价人信息
-            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(userKpiDetailOld.getExamUserId());
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(userKpiDetailOld.getAssigneeUserId());
             // 获取上级id
             parentId = userBasicInfoVo.getParentId();
             if(parentId == null){
@@ -659,6 +659,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> submitParent(KpiUserCommentParentDTO kpiUserCommentParentDTO) {
 
         KpiUserKpiDetailStatusEnum status = kpiUserCommentParentDTO.getStatus();
@@ -719,7 +720,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             }
             Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
             // 获取当前被评价人信息
-            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(userKpiDetailOld.getExamUserId());
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(userKpiDetailOld.getAssigneeUserId());
             // 获取上级id
             parentId = userBasicInfoVo.getParentId();
             if(parentId == null){

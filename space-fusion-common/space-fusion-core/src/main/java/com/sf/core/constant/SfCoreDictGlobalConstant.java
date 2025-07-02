@@ -32,4 +32,9 @@ public class SfCoreDictGlobalConstant {
      * 去考试地址
      */
     public static final String OA_TO_EXAM_DOMAIN = "OA_TO_EXAM_DOMAIN";
+
+    /**
+     * 去评绩效地址
+     */
+    public static final String OA_TO_KPI_COMMENT_DOMAIN = "OA_TO_KPI_COMMENT_DOMAIN";
 }
