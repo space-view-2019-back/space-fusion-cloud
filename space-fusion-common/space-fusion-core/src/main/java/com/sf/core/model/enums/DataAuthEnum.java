@@ -27,6 +27,16 @@ public enum DataAuthEnum {
      */
     INDICATORS_EXAMINE_PLAN(102),
 
+    /**
+     * 课程 (103)
+     */
+    COURSE(103),
+
+    /**
+     * 课程 (104)
+     */
+    TRAINING(104),
+
     ;
 
     /**
@@ -52,7 +62,16 @@ public enum DataAuthEnum {
         if(!userInfo.isCommonUser()){
             return StrUtil.EMPTY;
         }
-        return String.format(" union all select ref_id from r_data_auth where data_type = %s and user_id = %s ",getType(),userInfo.getUserId());
+        /**
+         * 分配给个人
+         * 分配给部门
+         */
+        return String.format(" union all select distinct(ref_id)  from r_data_auth where data_type = %s and " +
+                        "( " +
+                        "(user_flag = ture and assign_id = %s) " +
+                        " or (user_flag = false and assign_id = %s) " +
+                        ") ",
+                getType(),userInfo.getUserId(),userInfo.getDeptId());
     }
 
 

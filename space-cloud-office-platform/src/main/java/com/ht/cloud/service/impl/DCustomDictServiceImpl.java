@@ -5,7 +5,9 @@ import com.ht.cloud.model.entity.DCustomDict;
 import com.ht.cloud.dao.mapper.DCustomDictMapper;
 import com.ht.cloud.service.IDCustomDictService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.JacksonUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
@@ -16,11 +18,23 @@ import org.springframework.stereotype.Service;
  * @author chenpeihua
  * @since 2025-03-26
  */
+@Slf4j
 @Service
 public class DCustomDictServiceImpl extends ServiceImpl<DCustomDictMapper, DCustomDict> implements IDCustomDictService {
 
     public String getValue(String labelName) {
         return this.lambdaQuery().eq(DCustomDict::getLabel, labelName).one().getValue();
+    }
+
+    @Override
+    public String getPromptsValue(String labelName) {
+        labelName = "MEETING_PROMPTS_" +labelName;
+        log.info("提示词 KEY {}",labelName);
+        DCustomDict customDict = lambdaQuery().eq(DCustomDict::getLabel,labelName).one();
+        if(ObjectUtil.isNull(customDict)){
+            throw  new InvalidParamException("异常提示词代号！！！"+labelName);
+        }
+        return  customDict.getValue();
     }
 
     @Override

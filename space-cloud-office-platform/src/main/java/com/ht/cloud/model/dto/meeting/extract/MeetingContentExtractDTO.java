@@ -61,4 +61,6 @@ public class MeetingContentExtractDTO {
     @NotNull
     private Long dataId;
 
+    private String meetingSummaryMd;
+
 }

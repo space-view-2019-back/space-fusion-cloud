@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BLevelDictMapper;
+import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.ld.SaveLevelDictDTO;
 import com.ht.cloud.model.entity.BLevelDict;
 import com.ht.cloud.service.IBLevelDictService;
@@ -10,6 +11,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -34,6 +37,11 @@ public class BLevelDictServiceImpl extends ServiceImpl<BLevelDictMapper, BLevelD
     @Override
     public List<Long> queryDetailNodes(Long id) {
         return levelDictMapper.queryDetailNodes(id);
+    }
+
+    @Override
+    public Set<Long> allDictId(LevelDictTypeEnum dictType) {
+        return lambdaQuery().eq(BLevelDict::getDictType,dictType).select(BLevelDict::getId).list().stream().map(BLevelDict::getId).collect(Collectors.toSet());
     }
 
     @Override

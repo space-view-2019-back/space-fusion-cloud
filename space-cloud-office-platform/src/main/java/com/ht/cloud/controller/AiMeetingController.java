@@ -10,7 +10,6 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.meeting.MeetingAudioVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
-import com.ht.cloud.utils.MeetingExtractUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
@@ -128,9 +127,9 @@ public class AiMeetingController {
      * 文案重提取
      */
     @SatPermission(apiDesc = "文案重提取", satellite = false)
-    @GetMapping("/reExtract")
-    public CommonResponse<List<MeetingAudioVo>> reExtract(@RequestParam Long dataId) {
-        aiMeetingAudioService.reExtract(dataId);
+    @PostMapping("/reExtract")
+    public CommonResponse<List<MeetingAudioVo>> reExtract(@RequestBody @Valid AiMeetingReExtDTO extDTO) {
+        aiMeetingAudioService.reExtract(extDTO);
         return CommonResponse.success();
     }
 
@@ -276,6 +275,7 @@ public class AiMeetingController {
         MeetingContentExtractDTO extractDTO =  JacksonUtil.parseObject(aiMeetingAudio.getExtractResult(), MeetingContentExtractDTO.class);
         if(ObjectUtil.isNotNull(extractDTO)){
             extractDTO.setSubject(aiMeetingAudio.getSubject());
+            extractDTO.setMeetingSummaryMd(aiMeetingAudio.getMeetingSummaryMd());
         }
         return CommonResponse.success(extractDTO);
     }

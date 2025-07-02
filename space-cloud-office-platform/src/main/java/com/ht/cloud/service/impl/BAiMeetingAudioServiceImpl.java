@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.OaRedisGlobalConstant;
@@ -12,10 +13,7 @@ import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BMeetingAudioAnalyzeRecord;
 import com.ht.cloud.model.entity.BMeetingRoom;
-import com.ht.cloud.service.IBAiMeetingAudioService;
-import com.ht.cloud.service.IBMeetingAudioAnalyzeRecordService;
-import com.ht.cloud.service.IBMeetingRoomService;
-import com.ht.cloud.service.IBMeetingService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.MeetingExtractUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -34,8 +32,10 @@ import org.springframework.stereotype.Service;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * <p>
@@ -65,6 +65,9 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
     private IBMeetingRoomService meetingRoomService;
 
     @Autowired
+    private IDCustomDictService customDictService;
+
+    @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Override
@@ -83,22 +86,38 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
         redisService.convertAndSend(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_FILE_HANDLE,redisVal);
     }
 
-    public void reExtract(Long audioId) {
-        BAiMeetingAudio meetingAudio =  getById(audioId);
+    @Override
+    public void reExtract(AiMeetingReExtDTO extDTO) {
+        BAiMeetingAudio meetingAudio =  getById(extDTO.getDataId());
         if(ObjectUtil.isNull(meetingAudio)){
             throw  new InvalidParamException("ID");
         }
+        List<String> aiExtKey  = new ArrayList<>();
+        String extRet = null;
+        AtomicBoolean refBol = new AtomicBoolean(true);
+        if(StrUtil.isNotBlank(extDTO.getType())){
+            customDictService.getPromptsValue(extDTO.getType());
+            aiExtKey.add(extDTO.getType());
+            if(StrUtil.isNotBlank(meetingAudio.getExtractResult())){
+                JSONObject jsonObject = JSONObject.parseObject(meetingAudio.getExtractResult());
+                jsonObject.remove(extDTO.getType());
+                extRet = jsonObject.toJSONString();
+                meetingAudio.setExtractResultObj(JacksonUtil.parseObject(extRet,MeetingContentExtractDTO.class));
+                refBol.set(MeetingExtractUtil.EXT_CONSTANT_MEETING_SUMMARY.equals(extDTO.getType()));
+            }
+        }
         lambdaUpdate()
-                .set(BAiMeetingAudio::getExtractResult,null)
+                .set(BAiMeetingAudio::getExtractResult,extRet)
                 .set(BAiMeetingAudio::getAiExtractAt,null)
+                .set(refBol.get(),BAiMeetingAudio::getMeetingSummaryMd,null)
                 .eq(BAiMeetingAudio::getId,meetingAudio.getId())
                 .update();
         VirtualThreadExecutorSingleton.getInstance().execute(()->{
-            extractHandle(meetingAudio);
+            extractHandle(meetingAudio,aiExtKey,refBol.get());
         });
     }
 
-    private void extractHandle(BAiMeetingAudio meetingAudio) {
+    private void extractHandle(BAiMeetingAudio meetingAudio,List<String> promptList,boolean extractMeetingSummary) {
         if (StrUtil.isBlank(meetingAudio.getQwFileId())) {
             //重新生成文件
             String aiFilePath = ServiceUtil.instance.getTempPath() + IdUtil.getSnowflakeNextId() + "ai_optimized.txt";
@@ -122,14 +141,15 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
                 throw new RuntimeException("写入AI优化文件失败", e);
             }
         }
-        boolean extractMeetingSummary = true;
-        if(StrUtil.isNotBlank(meetingAudio.getMeetingSummaryMd())){
-            extractMeetingSummary = false;
+
+        if(ObjectUtil.isNull(meetingAudio.getExtractResultObj())){
+            meetingAudio.setExtractResultObj(new MeetingContentExtractDTO());
         }
-        MeetingExtractUtil.extract(meetingAudio,extractMeetingSummary);
+        MeetingExtractUtil.extract(meetingAudio,promptList);
         lambdaUpdate()
                 .set(BAiMeetingAudio::getAiExtractAt,LocalDateTime.now())
                 .set(BAiMeetingAudio::getExtractResult,meetingAudio.getExtractResult())
+                .set(BAiMeetingAudio::getQwFileId,meetingAudio.getQwFileId())
                 .set(extractMeetingSummary,BAiMeetingAudio::getMeetingSummaryMd,generateMeetingSummaryMd(meetingAudio))
                 .eq(BAiMeetingAudio::getId,meetingAudio.getId())
                 .update();
@@ -144,7 +164,7 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
 
         BMeeting meeting = meetingService.getById(meetingAudio.getMeetingRecordId());
         if (ObjectUtil.isNull(meeting)) {
-            return StrUtil.EMPTY;
+            return "请先关联会议信息！！！！";
         }
         StringBuilder md = new StringBuilder();
         md.append("# ").append(meeting.getSubject()).append("\n\n");
@@ -176,14 +196,14 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
         }
 
         md.append("\n");
-        md.append("## 二、会议内容纪要\n\n");
+        md.append("## 二、会议内容\n\n");
         for (int i = 0; i < meetingSummary.getContent().size(); i++) {
             md.append((i + 1)).append(". ").append(meetingSummary.getContent().get(i)).append("\n");
         }
 
         md.append("\n");
         md.append("## 三、待办事项\n\n");
-        md.append("| 序号 | 待办事项 | 完成形式 | 责任部门 | 完成时间 |\n");
+        md.append("| 序号 | 待办事项 | 完成形式 | 责任主体 | 完成时间 |\n");
         md.append("|------|----------|----------|----------|----------|\n");
 
         for (int i = 0; i < meetingSummary.getActionItems().size(); i++) {
@@ -235,7 +255,6 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
                 });
                 //发言人换了，考虑AI提取的发言总结，也需要替换
                 lambdaUpdate().eq(BAiMeetingAudio::getId, aiMeetingAudio.getId())
-                        .set(BAiMeetingAudio::getExtractResult, JacksonUtil.toJsonString(extractDTO))
                         .set(BAiMeetingAudio::getExtractResult, JacksonUtil.toJsonString(extractDTO))
                         .set(BAiMeetingAudio::getQwFileId, null)
                         .set(BAiMeetingAudio::getHandleAiFilePath, null)

@@ -1,10 +1,12 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.ld.SaveLevelDictDTO;
 import com.ht.cloud.model.entity.BLevelDict;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -19,6 +21,8 @@ public interface IBLevelDictService extends IService<BLevelDict> {
     Integer calcSort(SaveLevelDictDTO dto);
 
     List<Long> queryDetailNodes(Long id);
+
+    Set<Long> allDictId(LevelDictTypeEnum dictType);
 
     void updateLevelSort(BLevelDict swapEntity, Integer oldSort, boolean hasTopNode, boolean moveUp);
 }

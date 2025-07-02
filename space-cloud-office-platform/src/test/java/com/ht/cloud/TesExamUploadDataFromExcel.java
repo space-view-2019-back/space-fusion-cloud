@@ -173,7 +173,7 @@ public class TesExamUploadDataFromExcel {
     @Test
     public void testUploadBankData() {
         // 指定Excel文件路径
-        String filePath = "D:\\questionBank\\题库明细xlsx.xlsx";
+        String filePath = "D:\\upload\\audio\\考试导出\\题库\\题库明细.xlsx";
         File excelFile = new File(filePath);
         
         if (!excelFile.exists()) {
@@ -300,7 +300,7 @@ public class TesExamUploadDataFromExcel {
         log.info("获取到 {} 个题库信息", bankList.size());
         
         // 2. 获取D盘中question文件夹下的所有子文件夹
-        File questionRootDir = new File("D:\\question");
+        File questionRootDir = new File("D:\\upload\\audio\\考试导出\\考题");
         if (!questionRootDir.exists() || !questionRootDir.isDirectory()) {
             log.error("题目文件夹不存在：{}", questionRootDir.getAbsolutePath());
             return;

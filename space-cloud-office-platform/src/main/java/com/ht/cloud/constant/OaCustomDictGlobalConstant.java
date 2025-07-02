@@ -17,4 +17,10 @@ public class OaCustomDictGlobalConstant {
      */
     public static final String REMOTE_AUDIO_FILE_CFG  =     "REMOTE_AUDIO_FILE_CFG";
 
+
+    /**
+     * 课程文件存储路径
+     */
+    public static final String REMOTE_COURSE_FILE_CFG  =     "REMOTE_COURSE_FILE_CFG";
+
 }
