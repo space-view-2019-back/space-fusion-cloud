@@ -7,6 +7,7 @@ import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
+import com.ht.cloud.model.dto.kpi.KpiUserCommentParentDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
@@ -89,7 +90,7 @@ public class KpiUserController {
     }
 
     /**
-     * 提交评分或者提交草稿
+     * 第一层节点提交评分或者提交草稿
      */
     @SatPermission(apiDesc = "提交评分或者提交草稿", satellite = false)
     @PostMapping("/submit")
@@ -99,6 +100,19 @@ public class KpiUserController {
         KpiUserKpiDetailStatusEnum.validCommentEvaluate(status);
 
         return userKpiDetailService.submit(kpiUserCommentDTO);
+    }
+
+    /**
+     * 第二层节点以上提交评分或者提交草稿
+     */
+    @SatPermission(apiDesc = "提交评分或者提交草稿", satellite = false)
+    @PostMapping("/submitParent")
+    public CommonResponse<?> submitParent(@Valid @RequestBody KpiUserCommentParentDTO dto) {
+
+        KpiUserKpiDetailStatusEnum status = dto.getStatus();
+        KpiUserKpiDetailStatusEnum.validCommentEvaluate(status);
+
+        return userKpiDetailService.submitParent(dto);
     }
 
     /**

@@ -14,5 +14,5 @@ public class KpiCommentUserKpiDetailVo extends RUserKpiDetail {
      * 已提交评估（历史的都是已提交的）
      * 指标权重快照列表
      */
-    private List<KpiIndicatorTemplatesWeightSnapshotVo> indicatorTemplatesWeightSnapshotList;
+//    private List<KpiIndicatorTemplatesWeightSnapshotVo> indicatorTemplatesWeightSnapshotList;
 }

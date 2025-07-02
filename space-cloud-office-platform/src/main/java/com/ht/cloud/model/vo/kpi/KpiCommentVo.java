@@ -26,9 +26,9 @@ public class KpiCommentVo {
     private KpiCommentUserKpiDetailVo userKpiDetailVo;
 
     /**
-     * 考核指标历史信息
+     * 考核指标历史信息(包含当前节点信息)
      */
-    List<KpiCommentUserKpiDetailVo> userKpiDetailHistoryVoList;
+    List<KpiCommentUserKpiDetailVo> userKpiDetailPreviousList;
 
     /**
      * 未提交评估
