@@ -623,6 +623,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(!KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailOld.getStatus())){
             throw new InvalidParamException("只有以已评估才能撤回");
         }
+        // 只有自己才能撤回
+        if(!SpaceFusionStpUtil.getLoginId().equals(userKpiDetailOld.getAssigneeUserId())){
+            throw new InvalidParamException("没有撤回权限，请联系评分人撤回！");
+        }
         List<RUserKpiDetail> userKpiDetailList = this.lambdaQuery().eq(RUserKpiDetail::getUserKpiId, userKpiDetailOld.getUserKpiId()).list();
         // 获取最大排序序号
         int maxSort = userKpiDetailList.stream().mapToInt(RUserKpiDetail::getKpiProcessNodeSort).max().orElse(0);
