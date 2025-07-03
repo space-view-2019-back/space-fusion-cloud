@@ -48,6 +48,7 @@ import com.ht.cloud.service.IRUserKpiDetailService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
@@ -62,6 +63,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -346,11 +348,21 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             throw new InvalidParamException("用户绩效考核不存在，请联系管理员！");
         }
 
+        // 获取计划信息
+        BKpiExaminePlan kpiExaminePlan = kpiExaminePlanService.lambdaQuery().eq(BKpiExaminePlan::getId, userKpiOld.getKpiPlanId()).one();
+        if(kpiExaminePlan == null){
+            throw new InvalidParamException("用户绩效考核计划不存在，请联系管理员！");
+        }
+
         // 获取模板信息
         BKpiIndicatorTemplate kpiIndicatorTemplate = kpiIndicatorTemplateService.lambdaQuery().eq(BKpiIndicatorTemplate::getId, userKpiDetailOld.getIndicatorTemplateId()).one();
         if(kpiIndicatorTemplate == null){
             throw new InvalidParamException("用户绩效考核模板不存在，请联系管理员！");
         }
+
+        // 获取用户钉钉id
+        CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
 
         // 查出所有节点
         List<RUserKpiDetail> userKpiDetailList = this.lambdaQuery().eq(RUserKpiDetail::getUserKpiId, userKpiDetailOld.getUserKpiId()).list();
@@ -586,6 +598,15 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             if(!saveBatch){
                 throw new InvalidParamException("保存快照数据失败");
             }
+
+            final RUserKpiDetail finalNextUserKpiDetail = nextUserKpiDetail;
+            finalNextUserKpiDetail.setAssigneeUserId(parentId);
+            // 异步发送卡片消息
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                if(!isLastNode){
+                    userKpiService.sendKpiNotifyCard(kpiExaminePlan, Arrays.asList(finalNextUserKpiDetail), userMap);
+                }
+            });
         }
         return CommonResponse.success();
     }
@@ -695,11 +716,21 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             throw new InvalidParamException("用户绩效考核不存在，请联系管理员！");
         }
 
+        // 获取计划信息
+        BKpiExaminePlan kpiExaminePlan = kpiExaminePlanService.lambdaQuery().eq(BKpiExaminePlan::getId, userKpiOld.getKpiPlanId()).one();
+        if(kpiExaminePlan == null){
+            throw new InvalidParamException("用户绩效考核计划不存在，请联系管理员！");
+        }
+
         // 获取模板信息
         BKpiIndicatorTemplate kpiIndicatorTemplate = kpiIndicatorTemplateService.lambdaQuery().eq(BKpiIndicatorTemplate::getId, userKpiDetailOld.getIndicatorTemplateId()).one();
         if(kpiIndicatorTemplate == null){
             throw new InvalidParamException("用户绩效考核模板不存在，请联系管理员！");
         }
+
+        // 获取用户钉钉id
+        CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
 
         // 查出所有节点
         List<RUserKpiDetail> userKpiDetailList = this.lambdaQuery().eq(RUserKpiDetail::getUserKpiId, userKpiDetailOld.getUserKpiId()).list();
@@ -783,6 +814,15 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                     throw new InvalidParamException("更新总分和评级失败");
                 }
             }
+
+            final RUserKpiDetail finalNextUserKpiDetail = nextUserKpiDetail;
+            finalNextUserKpiDetail.setAssigneeUserId(parentId);
+            // 异步发送卡片消息
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                if(!isLastNode){
+                    userKpiService.sendKpiNotifyCard(kpiExaminePlan, Arrays.asList(finalNextUserKpiDetail), userMap);
+                }
+            });
         }
 
         return CommonResponse.success();

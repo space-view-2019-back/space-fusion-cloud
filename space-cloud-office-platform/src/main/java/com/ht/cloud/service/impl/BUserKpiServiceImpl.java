@@ -173,7 +173,9 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
 
         // 异步发送卡片消息
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            sendKpiNotifyCard(kpiExaminePlan, userKpiDetailList, userMap);
+            // 只给第一层节点发送
+            List<RUserKpiDetail> userKpiDetailToSendMsgList = userKpiDetailList.stream().filter(userKpiDetail -> Integer.valueOf(1).equals(userKpiDetail.getKpiProcessNodeSort())).toList();
+            sendKpiNotifyCard(kpiExaminePlan, userKpiDetailToSendMsgList, userMap);
         });
 
     }
@@ -182,11 +184,11 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
     /**
      * 发送钉钉考试卡片通知
      * @param kpiExaminePlan
-     * @param userKpiDetailList
+     * @param userKpiDetailToSendMsgList
      * @param userMap
      * @return
      */
-    public boolean sendKpiNotifyCard(BKpiExaminePlan kpiExaminePlan, List<RUserKpiDetail> userKpiDetailList, Map<Long, UserBasicInfoVo> userMap) {
+    public boolean sendKpiNotifyCard(BKpiExaminePlan kpiExaminePlan, List<RUserKpiDetail> userKpiDetailToSendMsgList, Map<Long, UserBasicInfoVo> userMap) {
         String dingDingExamNotifyId = customDictService.getValue("DING_DING_KPI_NOTIFY_ID");
         CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
         if(!systemApiVoCommonResponse.isStatus()){
@@ -196,11 +198,9 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
         Long systemId = systemApiVo.getId();
         try {
-            // 只给第一层节点发送
-            List<RUserKpiDetail> firstNodeUserKpiDetailList = userKpiDetailList.stream().filter(userKpiDetail -> Integer.valueOf(1).equals(userKpiDetail.getKpiProcessNodeSort())).toList();
 
             // 获取所有需要发送的人
-            List<Long> allUserIds = firstNodeUserKpiDetailList.stream().map(RUserKpiDetail::getAssigneeUserId).collect(Collectors.toList());
+            List<Long> allUserIds = userKpiDetailToSendMsgList.stream().map(RUserKpiDetail::getAssigneeUserId).collect(Collectors.toList());
 
             List<UserBasicInfoVo> userBasicInfoList = allUserIds.stream()
                     .map(userMap::get)
@@ -214,8 +214,8 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             Map<Long, UserBasicInfoVo> userIdUserBasicInfoVoMap = userBasicInfoList.stream().collect(Collectors.toMap(UserBasicInfoVo::getId, u -> u));
 
             // 发送通知
-            if(CollectionUtil.isNotEmpty(firstNodeUserKpiDetailList)){
-                for(RUserKpiDetail userKpiDetail : firstNodeUserKpiDetailList) {
+            if(CollectionUtil.isNotEmpty(userKpiDetailToSendMsgList)){
+                for(RUserKpiDetail userKpiDetail : userKpiDetailToSendMsgList) {
                     try {
                         UserBasicInfoVo userBasicInfoVo = userIdUserBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId());
                         if (userBasicInfoVo == null) {
