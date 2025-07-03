@@ -534,7 +534,12 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             }
         }
 
-        totalScore.multiply(kpiIndicatorTemplate.getConversionFactor()).setScale(0, RoundingMode.DOWN);
+        if(Objects.nonNull(kpiIndicatorTemplate.getConversionFactor()) && kpiIndicatorTemplate.getConversionFactor().compareTo(BigDecimal.ZERO) > 0){
+            totalScore.multiply(kpiIndicatorTemplate.getConversionFactor()).setScale(0, RoundingMode.DOWN);
+        } else {
+            totalScore.setScale(0, RoundingMode.DOWN);
+        }
+
 
         // 提交的情况
         if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(status) || KpiUserKpiDetailStatusEnum.DRAFT.equals(status)){
