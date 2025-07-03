@@ -355,6 +355,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             throw new InvalidParamException("用户绩效考核计划不存在，请联系管理员！");
         }
 
+        // 如果计划已经归档，则不能再提交
+        if(kpiExaminePlan.getPushStatus().equals(KpiExaminePlanStatusEnum.ARCHIVE)){
+            throw new InvalidParamException("用户绩效考核计划已经归档，不能再提交！");
+        }
+
         // 获取模板信息
         BKpiIndicatorTemplate kpiIndicatorTemplate = kpiIndicatorTemplateService.lambdaQuery().eq(BKpiIndicatorTemplate::getId, userKpiDetailOld.getIndicatorTemplateId()).one();
         if(kpiIndicatorTemplate == null){
@@ -644,6 +649,9 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 
         // 查询计划
         BKpiExaminePlan kpiExaminePlan = kpiExaminePlanService.lambdaQuery().eq(BKpiExaminePlan::getId, userKpiOld.getKpiPlanId()).one();
+        if(Objects.isNull(kpiExaminePlan)){
+            throw new InvalidParamException("计划不存在");
+        }
         // 如果已经归档，则不能撤回
         if(KpiExaminePlanStatusEnum.ARCHIVE.equals(kpiExaminePlan.getPushStatus())){
             throw new InvalidParamException("计划已归档，不能撤回");
@@ -745,6 +753,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         BKpiExaminePlan kpiExaminePlan = kpiExaminePlanService.lambdaQuery().eq(BKpiExaminePlan::getId, userKpiOld.getKpiPlanId()).one();
         if(kpiExaminePlan == null){
             throw new InvalidParamException("用户绩效考核计划不存在，请联系管理员！");
+        }
+
+        // 如果计划已经归档，则不能再提交
+        if(kpiExaminePlan.getPushStatus().equals(KpiExaminePlanStatusEnum.ARCHIVE)){
+            throw new InvalidParamException("用户绩效考核计划已经归档，不能再提交！");
         }
 
         // 获取模板信息
