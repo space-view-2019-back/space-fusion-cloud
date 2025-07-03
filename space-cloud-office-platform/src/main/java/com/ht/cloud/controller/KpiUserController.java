@@ -105,7 +105,7 @@ public class KpiUserController {
     /**
      * 第二层节点以上提交评分或者提交草稿
      */
-    @SatPermission(apiDesc = "提交评分或者提交草稿", satellite = false)
+/*    @SatPermission(apiDesc = "提交评分或者提交草稿", satellite = false)
     @PostMapping("/submitParent")
     public CommonResponse<?> submitParent(@Valid @RequestBody KpiUserCommentParentDTO dto) {
 
@@ -113,7 +113,7 @@ public class KpiUserController {
         KpiUserKpiDetailStatusEnum.validCommentEvaluate(status);
 
         return userKpiDetailService.submitParent(dto);
-    }
+    }*/
 
     /**
      * 撤回评分

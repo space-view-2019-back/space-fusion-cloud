@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 
 /**
  * <p>
@@ -54,5 +55,9 @@ public class BKpiExamineProcess implements Serializable {
      */
     private Integer nodeCfg;
 
+    /**
+     * 权重
+     */
+    private BigDecimal weight;
 
 }

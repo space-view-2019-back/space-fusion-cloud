@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 import lombok.NonNull;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -42,8 +43,14 @@ public class KpiExamPlanProcessDetailDTO {
      */
     private Integer nodeCfg;
 
+    /**
+     * 权重
+     */
+    @NotNull
+    private BigDecimal weight;
+
     public BKpiExamineProcess transEntity(Long examPlanId){
-            return new BKpiExamineProcess(id, examPlanId, sort, nodeType, nodeCfg);
+            return new BKpiExamineProcess(id, examPlanId, sort, nodeType, nodeCfg, weight);
     }
 
 }
