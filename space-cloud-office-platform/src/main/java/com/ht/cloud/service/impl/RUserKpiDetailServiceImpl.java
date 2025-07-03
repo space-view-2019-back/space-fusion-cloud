@@ -5,6 +5,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.enums.KpiScoreCalcTypeEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
@@ -639,13 +640,16 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         // 判断是否为最后一个节点
         boolean isLastNode = currentSort.equals(maxSort);
 
-        List<Long> needWithdrawUserKpiDetailIdList = new ArrayList<>();
-        // 自己
-        needWithdrawUserKpiDetailIdList.add(id);
-
-
         BUserKpi userKpiOld = userKpiService.lambdaQuery().eq(BUserKpi::getId, userKpiDetailOld.getUserKpiId()).one();
 
+        // 查询计划
+        BKpiExaminePlan kpiExaminePlan = kpiExaminePlanService.lambdaQuery().eq(BKpiExaminePlan::getId, userKpiOld.getKpiPlanId()).one();
+        // 如果已经归档，则不能撤回
+        if(KpiExaminePlanStatusEnum.ARCHIVE.equals(kpiExaminePlan.getPushStatus())){
+            throw new InvalidParamException("计划已归档，不能撤回");
+        }
+
+        List<Long> needWithdrawUserKpiDetailIdList = new ArrayList<>();
         if(!isLastNode){
             // 需要判断所有上级是否已评价，评价了的才能撤回
             List<RUserKpiDetail> userKpiDetailListParent = userKpiDetailList.stream().filter(userKpiDetail -> userKpiDetail.getKpiProcessNodeSort() > currentSort).toList();
@@ -655,28 +659,40 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             }
         }
 
-        // 一次性撤回
-        boolean update = this.lambdaUpdate().in(RUserKpiDetail::getId, needWithdrawUserKpiDetailIdList)
+        // 先撤回自己
+        boolean updateCurrent = this.lambdaUpdate().eq(RUserKpiDetail::getId, id)
                 .eq(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.EVALUATED)
                 .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.DRAFT)
                 .set(RUserKpiDetail::getHandleBy, null)
                 .set(RUserKpiDetail::getHandleAt, null)
                 .update();
-        if(!update){
-            throw new InvalidParamException("撤回失败1!");
+        if(!updateCurrent){
+            throw new InvalidParamException("撤回失败Current!");
         }
+
+        if(CollectionUtil.isNotEmpty(needWithdrawUserKpiDetailIdList)){
+            // 一次性撤回其他上级
+            boolean update = this.lambdaUpdate().in(RUserKpiDetail::getId, needWithdrawUserKpiDetailIdList)
+                    .eq(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.EVALUATED)
+                    .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.DRAFT)
+                    .set(RUserKpiDetail::getAssigneeUserId, null)
+                    .set(RUserKpiDetail::getHandleBy, null)
+                    .set(RUserKpiDetail::getHandleAt, null)
+                    .update();
+            if(!update){
+                throw new InvalidParamException("撤回失败1!");
+            }
+        }
+
         // 删除评价
 /*        boolean removeComment = userKpiDetailIndicatorCommentService.lambdaUpdate().in(RUserKpiDetailIndicatorComment::getUserKpiDetailId, needWithdrawUserKpiDetailIdList).remove();
         if(!removeComment){
             throw new InvalidParamException("撤回失败2!");
         }*/
 
-        if(isLastNode){
-            boolean clearUserKpiScoreAndLevel = userKpiService.lambdaUpdate().eq(BUserKpi::getId, userKpiOld.getId()).set(BUserKpi::getScore, null).set(BUserKpi::getLevel, null).update();
-            if(!clearUserKpiScoreAndLevel){
-                throw new InvalidParamException("撤回失败2!");
-            }
-        }
+        // 不管谁撤回，删除总分和评级
+        userKpiService.lambdaUpdate().eq(BUserKpi::getId, userKpiOld.getId()).set(BUserKpi::getScore, null).set(BUserKpi::getLevel, null).update();
+
 
         if(userKpiDetailOld.getKpiProcessNodeSort() == 1){
             // 删除快照数据

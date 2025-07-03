@@ -61,5 +61,14 @@ public class KpiExaminePlanController {
         return kpiExaminePlanService.revoke(id);
     }
 
+    /**
+     * 计划归档
+     */
+    @SatPermission(apiDesc = "计划归档", satellite = false)
+    @PostMapping("/archive")
+    public CommonResponse<?> archive(@RequestParam(name = "id") Long id) {
+        return kpiExaminePlanService.archive(id);
+    }
+
 
 }

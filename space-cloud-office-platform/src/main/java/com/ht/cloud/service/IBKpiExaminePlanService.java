@@ -20,4 +20,6 @@ public interface IBKpiExaminePlanService extends IService<BKpiExaminePlan> {
     Page<KpiExaminePlanPageVo> listPage(QueryKpiExaminePlanDTO dto);
 
     CommonResponse<?> revoke(Long id);
+
+    CommonResponse<?> archive(Long id);
 }

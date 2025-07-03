@@ -4,6 +4,7 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
+import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.dao.mapper.BKpiExaminePlanMapper;
@@ -31,6 +32,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -117,6 +119,10 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         if (Objects.isNull(kpiExaminePlanOld)) {
             throw new InvalidParamException("计划不存在");
         }
+        // 已归档不能撤回
+        if (KpiExaminePlanStatusEnum.ARCHIVE.equals(kpiExaminePlanOld.getPushStatus())) {
+            throw new InvalidParamException("计划已归档，无法撤回！");
+        }
         // 校验状态
         if (!KpiExaminePlanStatusEnum.PUBLISHED.equals(kpiExaminePlanOld.getPushStatus())) {
             throw new InvalidParamException("计划未发布");
@@ -152,6 +158,43 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
                 .set(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.WITHDRAWN).update();
         if (!update) {
             throw new InvalidParamException("计划撤回失败！");
+        }
+        return CommonResponse.success();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> archive(Long id) {
+        BKpiExaminePlan kpiExaminePlan = this.lambdaQuery().eq(BKpiExaminePlan::getId, id).one();
+        if(Objects.isNull(kpiExaminePlan)){
+            throw new InvalidParamException("计划不存在");
+        }
+        // 已归档不能归档
+        if(KpiExaminePlanStatusEnum.ARCHIVE.equals(kpiExaminePlan.getPushStatus())){
+            throw new InvalidParamException("计划已归档，无法归档！");
+        }
+        // 未发布不能归档
+        if(!KpiExaminePlanStatusEnum.PUBLISHED.equals(kpiExaminePlan.getPushStatus())){
+            throw new InvalidParamException("计划未发布");
+        }
+        // 查询所有userKpi
+        List<BUserKpi> userKpiList = userKpiService.lambdaQuery().eq(BUserKpi::getKpiPlanId, id).list();
+        // 转换成id
+        List<Long> userKpiIdList = userKpiList.stream().map(BUserKpi::getId).toList();
+        // 查询所有明细
+        List<RUserKpiDetail> userKpiDetailList = userKpiDetailService.lambdaQuery().in(RUserKpiDetail::getUserKpiId, userKpiIdList).list();
+        // 校验是不是所有都提交了stream all
+        boolean allEvaluated = userKpiDetailList.stream().allMatch(detail -> KpiUserKpiDetailStatusEnum.EVALUATED.equals(detail.getStatus()));
+        if(!allEvaluated){
+            throw new InvalidParamException("计划未完成，请等待所有人的计划完成！");
+        }
+        // 归档
+        boolean update = this.lambdaUpdate().eq(BKpiExaminePlan::getId, id).eq(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.PUBLISHED)
+                .set(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.ARCHIVE)
+                .set(BKpiExaminePlan::getUpdatedAt, LocalDateTime.now())
+                .update();
+        if(!update){
+            throw new InvalidParamException("计划归档失败！");
         }
         return CommonResponse.success();
     }
