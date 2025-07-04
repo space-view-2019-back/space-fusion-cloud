@@ -34,6 +34,7 @@ import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatesWeightSnapshotVo;
 import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatesWeightVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailIndicatorCommentVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
+import com.ht.cloud.model.vo.kpi.ScoreTableVoByPerson;
 import com.ht.cloud.service.IBKpiExaminePlanService;
 import com.ht.cloud.service.IBKpiExamineProcessService;
 import com.ht.cloud.service.IBKpiExamineRangeService;
@@ -68,11 +69,14 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.LinkedHashMap;
 
 /**
  * <p>
@@ -274,7 +278,268 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             });
         }
 
+        rowToColumn(userKpiDetail, userKpiDetailVo, kpiCommentVo, userBasicInfoVoMap);
+
         return CommonResponse.success(kpiCommentVo);
+    }
+
+    private void rowToColumn(RUserKpiDetail userKpiDetail, KpiCommentUserKpiDetailVo userKpiDetailVo, KpiCommentVo kpiCommentVo, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
+        // ========== 1. 收集所有节点（当前+历史） ==========
+        List<Map<String, Object>> nodeList = new ArrayList<>();
+        List<String> nodeTitleList = new ArrayList<>();
+        List<String> nodeUserNameList = new ArrayList<>();
+        List<Long> nodeUserKpiDetailIdList = new ArrayList<>();
+
+        // 当前节点
+        Map<String, Object> currentNode = new HashMap<>();
+        currentNode.put("type", userKpiDetail.getKpiProcessNodeType() != null ? userKpiDetail.getKpiProcessNodeType() : "");
+        currentNode.put("userKpiDetail", userKpiDetail != null ? userKpiDetail : new RUserKpiDetail());
+        currentNode.put("userKpiDetailVo", userKpiDetailVo != null ? userKpiDetailVo : new KpiCommentUserKpiDetailVo());
+        currentNode.put("nickname", (userKpiDetail.getAssigneeUserId() != null && userBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId()) != null && userBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId()).getNickname() != null) ? userBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId()).getNickname() : "");
+        currentNode.put("indicatorTemplatesWeightVoList", kpiCommentVo.getIndicatorTemplatesWeightVoList() != null ? kpiCommentVo.getIndicatorTemplatesWeightVoList() : new ArrayList<>());
+        currentNode.put("indicatorTemplatesWeightSnapshotList", kpiCommentVo.getIndicatorTemplatesWeightSnapshotList() != null ? kpiCommentVo.getIndicatorTemplatesWeightSnapshotList() : new ArrayList<>());
+        nodeList.add(currentNode);
+        nodeTitleList.add(userKpiDetail.getKpiProcessNodeType() != null ? userKpiDetail.getKpiProcessNodeType().name() : "自评");
+        nodeUserNameList.add((userKpiDetail.getAssigneeUserId() != null && userBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId()) != null && userBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId()).getNickname() != null) ? userBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId()).getNickname() : "");
+
+        nodeUserKpiDetailIdList.add(userKpiDetail.getId());
+
+        // 历史节点
+        if (CollectionUtil.isNotEmpty(kpiCommentVo.getUserKpiDetailHistoryVoList())) {
+            for (KpiCommentUserKpiDetailVo historyVo : kpiCommentVo.getUserKpiDetailHistoryVoList()) {
+                Map<String, Object> historyNode = new HashMap<>();
+                historyNode.put("type", historyVo.getKpiProcessNodeType() != null ? historyVo.getKpiProcessNodeType() : "");
+                historyNode.put("userKpiDetail", historyVo != null ? historyVo : new KpiCommentUserKpiDetailVo());
+                historyNode.put("userKpiDetailVo", historyVo != null ? historyVo : new KpiCommentUserKpiDetailVo());
+                historyNode.put("nickname", (historyVo.getAssigneeUserId() != null && userBasicInfoVoMap.get(historyVo.getAssigneeUserId()) != null && userBasicInfoVoMap.get(historyVo.getAssigneeUserId()).getNickname() != null) ? userBasicInfoVoMap.get(historyVo.getAssigneeUserId()).getNickname() : "");
+                historyNode.put("indicatorTemplatesWeightVoList", null);
+                historyNode.put("indicatorTemplatesWeightSnapshotList", historyVo.getIndicatorTemplatesWeightSnapshotList() != null ? historyVo.getIndicatorTemplatesWeightSnapshotList() : new ArrayList<>());
+                nodeList.add(historyNode);
+                nodeTitleList.add(historyVo.getKpiProcessNodeType() != null ? historyVo.getKpiProcessNodeType().name() : "上级评价");
+                nodeUserNameList.add((historyVo.getAssigneeUserId() != null && userBasicInfoVoMap.get(historyVo.getAssigneeUserId()) != null && userBasicInfoVoMap.get(historyVo.getAssigneeUserId()).getNickname() != null) ? userBasicInfoVoMap.get(historyVo.getAssigneeUserId()).getNickname() : "");
+                nodeUserKpiDetailIdList.add(historyVo.getId());
+            }
+        }
+
+        // ========== 2. 收集所有出现过的权重ID及基础信息 ==========
+        class IndicatorRowBase {
+            String indicatorName;
+            BigDecimal weightValue;
+            String description;
+            Long weightId;
+        }
+        Map<Long, IndicatorRowBase> indicatorBaseMap = new LinkedHashMap<>();
+        for (Map<String, Object> node : nodeList) {
+            // 非快照
+            List<KpiIndicatorTemplatesWeightVo> categoryList = (List<KpiIndicatorTemplatesWeightVo>) node.get("indicatorTemplatesWeightVoList");
+            if (categoryList != null) {
+                for (KpiIndicatorTemplatesWeightVo category : categoryList) {
+                    if (category.getIndicatorTemplatesWeightVoList() != null) {
+                        for (KpiIndicatorTemplatesWeightVo indicator : category.getIndicatorTemplatesWeightVoList()) {
+                            if (indicator != null && !indicatorBaseMap.containsKey(indicator.getId())) {
+                                IndicatorRowBase base = new IndicatorRowBase();
+                                base.indicatorName = indicator.getName();
+                                base.weightValue = indicator.getWeightValue();
+                                base.description = indicator.getDescription();
+                                base.weightId = indicator.getId();
+                                indicatorBaseMap.put(indicator.getId(), base);
+                            }
+                        }
+                    }
+                }
+            }
+            // 快照
+            List<KpiIndicatorTemplatesWeightSnapshotVo> categorySnapshotList = (List<KpiIndicatorTemplatesWeightSnapshotVo>) node.get("indicatorTemplatesWeightSnapshotList");
+            if (categorySnapshotList != null) {
+                for (KpiIndicatorTemplatesWeightSnapshotVo category : categorySnapshotList) {
+                    if (category.getIndicatorTemplatesWeightSnapshotVoList() != null) {
+                        for (KpiIndicatorTemplatesWeightSnapshotVo indicator : category.getIndicatorTemplatesWeightSnapshotVoList()) {
+                            if (indicator != null && !indicatorBaseMap.containsKey(indicator.getId())) {
+                                IndicatorRowBase base = new IndicatorRowBase();
+                                base.indicatorName = indicator.getBusWeightName();
+                                base.weightValue = indicator.getWeightValue();
+                                base.description = indicator.getBusWeightDescription();
+                                base.weightId = indicator.getId();
+                                indicatorBaseMap.put(indicator.getId(), base);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ========== 3. 组装titleList ==========
+        List<Map<String, Object>> titleList = new ArrayList<>();
+        // 固定列
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "指标名称");
+            m.put("dataIndex", "indicatorName");
+            m.put("width", 200);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            titleList.add(m);
+        }
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "指标权重");
+            m.put("dataIndex", "weightValue");
+            m.put("width", 100);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            titleList.add(m);
+        }
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "指标说明");
+            m.put("dataIndex", "description");
+            m.put("width", 200);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            titleList.add(m);
+        }
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "权重ID");
+            m.put("dataIndex", "weightId");
+            m.put("width", 120);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            titleList.add(m);
+        }
+        // 动态列
+        int colIndex = 1;
+        for (int i = 0; i < nodeList.size(); i++) {
+            String nodeTitle = nodeTitleList.get(i);
+            String userName = nodeUserNameList.get(i);
+            List<Map<String, Object>> children = new ArrayList<>();
+            {
+                Map<String, Object> c = new HashMap<>();
+                c.put("title", userName + "评分");
+                c.put("dataIndex", "score_" + colIndex);
+                c.put("width", 100);
+                c.put("notExist", false);
+                c.put("sorterEnable", false);
+                c.put("sorter", false);
+                c.put("children", null);
+                c.put("attachment", false);
+                children.add(c);
+            }
+            {
+                Map<String, Object> c = new HashMap<>();
+                c.put("title", userName + "完成情况");
+                c.put("dataIndex", "desc_" + colIndex);
+                c.put("width", 150);
+                c.put("notExist", false);
+                c.put("sorterEnable", false);
+                c.put("sorter", false);
+                c.put("children", null);
+                c.put("attachment", false);
+                children.add(c);
+            }
+            {
+                Map<String, Object> c = new HashMap<>();
+                c.put("title", userName + "附件");
+                c.put("dataIndex", "attachments_" + colIndex);
+                c.put("width", 120);
+                c.put("notExist", false);
+                c.put("sorterEnable", false);
+                c.put("sorter", false);
+                c.put("children", null);
+                c.put("attachment", true);
+                children.add(c);
+            }
+            Map<String, Object> parent = new HashMap<>();
+            parent.put("title", nodeTitle + (userName.isEmpty() ? "" : ("(" + userName + ")")));
+            parent.put("dataIndex", "");
+            parent.put("width", null);
+            parent.put("notExist", false);
+            parent.put("sorterEnable", false);
+            parent.put("sorter", false);
+            parent.put("children", children);
+            parent.put("attachment", false);
+            titleList.add(parent);
+            colIndex++;
+        }
+
+        // ========== 4. 组装detailList ==========
+        List<Map<String, Object>> detailList = new ArrayList<>();
+        for (Long weightId : indicatorBaseMap.keySet()) {
+            IndicatorRowBase base = indicatorBaseMap.get(weightId);
+            Map<String, Object> row = new HashMap<>();
+            row.put("indicatorName", base.indicatorName != null ? base.indicatorName : "");
+            row.put("weightValue", base.weightValue != null ? base.weightValue : "");
+            row.put("description", base.description != null ? base.description : "");
+            row.put("weightId", base.weightId != null ? base.weightId : "");
+            int nodeColIndex = 1;
+            for (Map<String, Object> node : nodeList) {
+                // 查找该节点下该权重ID的评分等
+                KpiUserKpiDetailIndicatorCommentVo commentVo = null;
+                // 非快照
+                List<KpiIndicatorTemplatesWeightVo> categoryList = (List<KpiIndicatorTemplatesWeightVo>) node.get("indicatorTemplatesWeightVoList");
+                if (categoryList != null) {
+                    for (KpiIndicatorTemplatesWeightVo category : categoryList) {
+                        if (category.getIndicatorTemplatesWeightVoList() != null) {
+                            for (KpiIndicatorTemplatesWeightVo indicator : category.getIndicatorTemplatesWeightVoList()) {
+                                if (indicator != null && indicator.getId() != null && indicator.getId().equals(weightId)) {
+                                    commentVo = indicator.getUserKpiDetailIndicatorCommentVo();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                // 快照
+                List<KpiIndicatorTemplatesWeightSnapshotVo> categorySnapshotList = (List<KpiIndicatorTemplatesWeightSnapshotVo>) node.get("indicatorTemplatesWeightSnapshotList");
+                if (categorySnapshotList != null) {
+                    for (KpiIndicatorTemplatesWeightSnapshotVo category : categorySnapshotList) {
+                        if (category.getIndicatorTemplatesWeightSnapshotVoList() != null) {
+                            for (KpiIndicatorTemplatesWeightSnapshotVo indicator : category.getIndicatorTemplatesWeightSnapshotVoList()) {
+                                if (indicator != null && indicator.getId() != null && indicator.getId().equals(weightId)) {
+                                    commentVo = indicator.getUserKpiDetailIndicatorCommentVo();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                row.put("score_" + nodeColIndex, commentVo != null ? commentVo.getScore() : null);
+                row.put("desc_" + nodeColIndex, commentVo != null ? commentVo.getCompleteDescription() : null);
+                row.put("attachments_" + nodeColIndex, commentVo != null && commentVo.getAttachments() != null ? JacksonUtil.jsonToList(commentVo.getAttachments(), String.class) : new ArrayList<>());
+                nodeColIndex++;
+            }
+            detailList.add(row);
+        }
+
+        // ========== 5. 组装footList ==========
+        List<String> footList = new ArrayList<>();
+        for (int i = 0; i < nodeList.size(); i++) {
+            Map<String, Object> node = nodeList.get(i);
+            RUserKpiDetail userKpiDetailNode = (RUserKpiDetail) node.get("userKpiDetail");
+            String userName = nodeUserNameList.get(i);
+            String nodeTitle = nodeTitleList.get(i);
+            String comment = userKpiDetailNode.getComment();
+            footList.add(userName + "(" + nodeTitle + ")" + (comment != null ? comment : "-"));
+        }
+
+        // ========== 6. set到KpiCommentVo ==========
+        ScoreTableVoByPerson scoreTableVoByPerson = new ScoreTableVoByPerson();
+        scoreTableVoByPerson.setTitleList(titleList);
+        scoreTableVoByPerson.setDetailList(detailList);
+        scoreTableVoByPerson.setFootList(footList);
+        kpiCommentVo.setScoreTableVoByPerson(scoreTableVoByPerson);
     }
 
     private List<KpiIndicatorTemplatesWeightSnapshotVo> makeVoTemplateData(List<RKpiIndicatorTemplatesWeightSnapshot> indicatorTemplatesWeightSnapshotList, Map<Long, KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentVoMap) {
