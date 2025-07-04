@@ -55,7 +55,7 @@ public class KpiUserCommentDTO {
     private KpiUserKpiDetailStatusEnum status;
 
     /**
-     * 提交评分类型 1: 提交 2: 测试计算
+     * 提交评分类型 0: 提交 1: 测试计算
      */
     private KpiCommentSubmitTypeEnum submitType = KpiCommentSubmitTypeEnum.COMMIT;
 } 

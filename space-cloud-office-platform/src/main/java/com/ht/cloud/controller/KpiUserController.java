@@ -90,7 +90,7 @@ public class KpiUserController {
     }
 
     /**
-     * 第一层节点提交评分或者提交草稿
+     * 提交评分或者提交草稿
      */
     @SatPermission(apiDesc = "提交评分或者提交草稿", satellite = false)
     @PostMapping("/submit")

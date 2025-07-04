@@ -60,4 +60,9 @@ public class BKpiExamineProcess implements Serializable {
      */
     private BigDecimal weight;
 
+    /**
+     * 评估人ID，节点类型为3时，用这个值
+     */
+    private Long assessUserId;
+
 }

@@ -13,22 +13,28 @@ public enum ExamProcessNodeEnum {
     /**
      * 自评
      */
-    SELF_EVALUATION(0),
+    SELF_EVALUATION(0,"员工自评"),
 
     /**
-     * 上级评价
+     * 上级评价（行政）
      */
-    SUPERVISOR_EVALUATION(1),
+    SUPERVISOR_EVALUATION(1,"上级评价(行政)"),
 
     /**
-     * 部门负责人
+     * 上级评价（业务）
      */
-    DEPARTMENT_HEAD(2);
+    BUS_SUPERVISOR_EVALUATION(2,"上级评价(业务)"),
+
+    /**
+     * 指定负责人
+     */
+    ASSESS_USER_ID(3,"指定考评人");
 
 
     @EnumValue
     @JsonValue
     private final Integer status;   // 状态码
+    private final String desc;   //描述
 
 
     @JsonCreator

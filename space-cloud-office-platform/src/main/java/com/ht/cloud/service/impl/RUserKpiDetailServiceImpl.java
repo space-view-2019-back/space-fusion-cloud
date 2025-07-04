@@ -764,11 +764,19 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             throw new InvalidParamException("用户绩效考核模板不存在，请联系管理员！");
         }
 
-        // 找到process
-        BKpiExamineProcess kpiExamineProcess = kpiExamineProcessService.lambdaQuery().eq(BKpiExamineProcess::getId, userKpiDetailOld.getKpiProcessId()).one();
-        if(kpiExamineProcess == null){
-            throw new InvalidParamException("用户绩效考核流程不存在，请联系管理员！");
+        // 根据planId查List
+        List<BKpiExamineProcess> kpiExamineProcessList = kpiExamineProcessService.lambdaQuery().eq(BKpiExamineProcess::getExamPlanId, kpiExaminePlan.getId()).list();
+        if(CollectionUtil.isEmpty(kpiExamineProcessList)){
+            throw new InvalidParamException("用户绩效考核计划流程不存在1，请联系管理员！");
         }
+
+        // 找到process
+//        BKpiExamineProcess kpiExamineProcess = kpiExamineProcessService.lambdaQuery().eq(BKpiExamineProcess::getId, userKpiDetailOld.getKpiProcessId()).one();
+        Optional<BKpiExamineProcess> kpiExamineProcessFirstOptional = kpiExamineProcessList.stream().filter(process -> process.getId().equals(userKpiDetailOld.getKpiProcessId())).findFirst();
+        if(!kpiExamineProcessFirstOptional.isPresent()){
+            throw new InvalidParamException("用户绩效考核计划流程不存在2，请联系管理员！");
+        }
+        BKpiExamineProcess kpiExamineProcess = kpiExamineProcessFirstOptional.get();
 
         // 获取用户钉钉id
         CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
@@ -791,13 +799,41 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             if(nextUserKpiDetail == null){
                 throw new InvalidParamException("无法自动指定上级评分人1，请联系管理员！");
             }
+            // 获取下一节点的process
+            Optional<BKpiExamineProcess> nextKpiExamineProcessOptional = kpiExamineProcessList.stream().filter(process -> process.getSort().equals(nextSort)).findFirst();
+            if(!nextKpiExamineProcessOptional.isPresent()){
+                throw new InvalidParamException("无法自动指定上级评分人2，请联系管理员！");
+            }
+            BKpiExamineProcess nextKpiExamineProcess = nextKpiExamineProcessOptional.get();
             Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
             // 获取当前被评价人信息
-            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(userKpiDetailOld.getAssigneeUserId());
-            // 获取上级id
-            parentId = userBasicInfoVo.getParentId();
-            if(parentId == null){
-                throw new InvalidParamException("无法自动指定上级评分人2，请联系管理员！");
+            UserBasicInfoVo nextUserBasicInfoVo = userBasicInfoVoMap.get(userKpiDetailOld.getAssigneeUserId());
+            // 根据nodeType判断是用什么方式
+            switch (nextKpiExamineProcess.getNodeType()){
+                case SELF_EVALUATION:
+                    throw new InvalidParamException("下一层节点指定类型有误！，请联系管理员！");
+                case SUPERVISOR_EVALUATION:
+                    // 获取上级id
+                    parentId = nextUserBasicInfoVo.getParentId();
+                    if(parentId == null){
+                        throw new InvalidParamException("无法自动指定上级评分人3，请联系管理员！");
+                    }
+                    break;
+                case BUS_SUPERVISOR_EVALUATION:
+                    // 获取上级bu id
+                    parentId = nextUserBasicInfoVo.getBuParentId();
+                    if(parentId == null){
+                        throw new InvalidParamException("无法自动指定上级评分人4，请联系管理员！");
+                    }
+                    break;
+                    case ASSESS_USER_ID:
+                        parentId = nextKpiExamineProcess.getAssessUserId();
+                        if(parentId == null){
+                            throw new InvalidParamException("无法自动指定上级评分人3，请联系管理员！");
+                        }
+                    break;
+                default:
+                    throw new InvalidParamException("无法自动指定上级评分人6，请联系管理员！");
             }
         }
 
