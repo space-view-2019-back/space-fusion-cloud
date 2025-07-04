@@ -545,7 +545,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         }
 
         if(Objects.nonNull(kpiIndicatorTemplate.getConversionFactor()) && kpiIndicatorTemplate.getConversionFactor().compareTo(BigDecimal.ZERO) > 0){
-            totalScore = totalScore.multiply(kpiIndicatorTemplate.getConversionFactor()).setScale(0, RoundingMode.DOWN);
+            totalScore = totalScore.multiply(kpiIndicatorTemplate.getConversionFactor());
         }
 
         BigDecimal processWeight = kpiExamineProcess.getWeight();
