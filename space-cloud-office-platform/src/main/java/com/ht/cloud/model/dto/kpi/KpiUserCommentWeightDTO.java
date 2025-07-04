@@ -17,10 +17,6 @@ import java.util.List;
 @Data
 public class KpiUserCommentWeightDTO {
 
-    /**
-     * 指标id
-     */
-    private Long id;
 
     /**
      * 指标分类权重id

@@ -5,6 +5,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.KpiCommentSubmitTypeEnum;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.enums.KpiScoreCalcTypeEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
@@ -873,11 +874,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             Long indicatorCommentId = null;
             if(KpiWeightTypeEnum.INDICATOR_DETAIL.equals(indicatorTemplatesWeight.getWeightType())){
                 RUserKpiDetailIndicatorComment indicatorComment = new RUserKpiDetailIndicatorComment();
-                indicatorComment.setId(commentWeightDTO.getId());
-                // 新增的情况
-                if(Objects.isNull(indicatorComment.getId())){
-                    indicatorComment.setId(IdUtil.getSnowflakeNextId());
-                }
+
+                // 都是新增，因为先删除再新增
+                indicatorComment.setId(IdUtil.getSnowflakeNextId());
+
                 indicatorCommentId = indicatorComment.getId();
                 indicatorComment.setTemplateId(indicatorTemplatesWeight.getTemplateId());
                 indicatorComment.setTemplatesWeightId(indicatorTemplatesWeight.getId());
@@ -906,14 +906,14 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                     totalScore = totalScore.add(score);
                 } else if(KpiScoreCalcTypeEnum.INDEX_WEIGHTED_SUM.equals(scoringMethod)){
                     // INDEX_WEIGHTED_SUM 1: Sum(指标分数 * 指标权重)，显示指标权重设置
-                    totalScore = totalScore.add(score.multiply(indicatorTemplatesWeight.getWeightValue()));
+                    totalScore = totalScore.add(score.multiply(indicatorTemplatesWeight.getWeightValue().divide(BigDecimal.valueOf(100))));
                 } else if(KpiScoreCalcTypeEnum.CATEGORY_WEIGHTED_SUM.equals(scoringMethod)){
                     // CATEGORY_WEIGHTED_SUM 2:  Sum(指标分数 * 指标所在分类权重)，显示分类权重设置
-                    totalScore = totalScore.add(score.multiply(categoryIn.getWeightValue()));
+                    totalScore = totalScore.add(score.multiply(categoryIn.getWeightValue().divide(BigDecimal.valueOf(100))));
                 } else if(KpiScoreCalcTypeEnum.FULL_WEIGHTED_SUM.equals(scoringMethod)){
                     // FULL_WEIGHTED_SUM 3: Sum(指标分数 * 指标权重 * 指标所在分类权重)，显示分类权重设置
-                    BigDecimal indicatorMultiplyScore = score.multiply(indicatorTemplatesWeight.getWeightValue());
-                    BigDecimal categoryMultiply = indicatorMultiplyScore.multiply(categoryIn.getWeightValue());
+                    BigDecimal indicatorMultiplyScore = score.multiply(indicatorTemplatesWeight.getWeightValue().divide(BigDecimal.valueOf(100)));
+                    BigDecimal categoryMultiply = indicatorMultiplyScore.multiply(categoryIn.getWeightValue().divide(BigDecimal.valueOf(100)));
                     totalScore =totalScore.add(categoryMultiply);
                 } else {
                     throw new InvalidParamException("未知的指标计算方式！");
@@ -947,16 +947,26 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             totalScore = totalScore.multiply(kpiIndicatorTemplate.getConversionFactor());
         }
 
-        BigDecimal processWeight = kpiExamineProcess.getWeight();
+        BigDecimal processWeight = kpiExamineProcess.getWeight().divide(BigDecimal.valueOf(100));
         totalScore = totalScore.multiply(processWeight).setScale(0, RoundingMode.DOWN);
 
+        // 如果是试算，到这里就返回
+        if(kpiUserCommentDTO.getSubmitType() == KpiCommentSubmitTypeEnum.TEST_CALC){
+            return CommonResponse.success(totalScore);
+        }
 
         // 提交的情况
         if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(status) || KpiUserKpiDetailStatusEnum.DRAFT.equals(status)){
+            // 先删除老法人评分数据，再新增
+            boolean remove = userKpiDetailIndicatorCommentService.lambdaUpdate().eq(RUserKpiDetailIndicatorComment::getUserKpiDetailId, kpiUserCommentDTO.getId()).remove();
+            if(!remove){
+                throw new InvalidParamException("保存评分数据失败1");
+            }
+
             // 保存评分数据
-            boolean saveOrUpdateBatch = userKpiDetailIndicatorCommentService.saveOrUpdateBatch(indicatorCommentList);
-            if(!saveOrUpdateBatch){
-                throw new InvalidParamException("保存评分数据失败");
+            boolean saveBatch = userKpiDetailIndicatorCommentService.saveBatch(indicatorCommentList);
+            if(!saveBatch){
+                throw new InvalidParamException("保存评分数据失败2");
             }
             // 更新当前记录数据
             RUserKpiDetail userKpiDetail = new RUserKpiDetail();

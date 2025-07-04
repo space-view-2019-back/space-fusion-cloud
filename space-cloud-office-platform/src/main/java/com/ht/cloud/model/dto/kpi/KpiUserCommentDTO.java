@@ -1,6 +1,7 @@
 package com.ht.cloud.model.dto.kpi;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.ht.cloud.enums.KpiCommentSubmitTypeEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.Valid;
@@ -53,5 +54,8 @@ public class KpiUserCommentDTO {
     @NotNull(message = "评分状态不能为空")
     private KpiUserKpiDetailStatusEnum status;
 
-
+    /**
+     * 提交评分类型 1: 提交 2: 测试计算
+     */
+    private KpiCommentSubmitTypeEnum submitType = KpiCommentSubmitTypeEnum.COMMIT;
 } 
