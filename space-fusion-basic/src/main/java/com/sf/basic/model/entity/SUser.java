@@ -159,6 +159,11 @@ public class SUser implements Serializable {
     private Long parentId;
 
     /**
+     * 业务上级
+     */
+    private Long buParentId;
+
+    /**
      * 用户扩展信息
      */
     @TableField(exist = false)
@@ -201,6 +206,7 @@ public class SUser implements Serializable {
         userBasicInfoVo.setDeptId(deptId);
         userBasicInfoVo.setParentId(parentId);
         userBasicInfoVo.setPosition(position);
+        userBasicInfoVo.setBuParentId(buParentId);
         return userBasicInfoVo;
     }
 }
