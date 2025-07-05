@@ -5,6 +5,7 @@ import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
+import com.ht.cloud.enums.KpiVersionTypeEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoExtDTO;
@@ -119,7 +120,139 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         List<Long> indicatorIds = kpiIndicatorTemplatesWeightListIndicator.stream().map(RKpiIndicatorTemplatesWeight::getRefId).distinct().toList();
         // 获取指标
         List<BKpiIndicator> kpiIndicatorList = kpiIndicatorService.lambdaQuery().in(BKpiIndicator::getId, indicatorIds).list();
+
+        // 复制数据并修改versionType
+        // 1. 创建ID映射关系
+        Map<Long, Long> templateIdMap = new HashMap<>();
+        Map<Long, Long> indicatorIdMap = new HashMap<>();
+        Map<Long, Long> weightIdMap = new HashMap<>();
         
+        // 2. 复制指标模板并设置新ID和versionType
+        List<BKpiIndicatorTemplate> newKpiIndicatorTemplateList = new ArrayList<>();
+        for (BKpiIndicatorTemplate template : kpiIndicatorTemplateList) {
+            // 为原始模板设置versionType为"复制的"
+            template.setVersionType(KpiVersionTypeEnum.COPY);
+            
+            // 复制模板并设置新属性
+            BKpiIndicatorTemplate newTemplate = new BKpiIndicatorTemplate();
+            // 复制所有属性
+            // 这里应该使用适当的方法复制所有属性，例如BeanUtils.copyProperties或手动复制
+            try {
+                org.springframework.beans.BeanUtils.copyProperties(template, newTemplate);
+            } catch (Exception e) {
+                throw new InvalidParamException("复制指标模板失败：" + e.getMessage());
+            }
+            
+            // 设置新ID和versionType
+            Long newTemplateId = IdUtil.getSnowflakeNextId();
+            newTemplate.setId(newTemplateId);
+            newTemplate.setVersionType(KpiVersionTypeEnum.NORMAL);
+            
+            // 记录ID映射关系
+            templateIdMap.put(template.getId(), newTemplateId);
+            
+            newKpiIndicatorTemplateList.add(newTemplate);
+        }
+        
+        // 3. 复制指标并设置新ID和versionType
+        List<BKpiIndicator> newKpiIndicatorList = new ArrayList<>();
+        for (BKpiIndicator indicator : kpiIndicatorList) {
+            // 为原始指标设置versionType为"复制的"
+            indicator.setVersionType(KpiVersionTypeEnum.COPY);
+            
+            // 复制指标并设置新属性
+            BKpiIndicator newIndicator = new BKpiIndicator();
+            try {
+                org.springframework.beans.BeanUtils.copyProperties(indicator, newIndicator);
+            } catch (Exception e) {
+                throw new InvalidParamException("复制指标失败：" + e.getMessage());
+            }
+            
+            // 设置新ID和versionType
+            Long newIndicatorId = IdUtil.getSnowflakeNextId();
+            newIndicator.setId(newIndicatorId);
+            newIndicator.setVersionType(KpiVersionTypeEnum.NORMAL);
+            
+            // 记录ID映射关系
+            indicatorIdMap.put(indicator.getId(), newIndicatorId);
+            
+            newKpiIndicatorList.add(newIndicator);
+        }
+        
+        // 4. 复制权重并设置新ID和关联关系
+        List<RKpiIndicatorTemplatesWeight> newKpiIndicatorTemplatesWeightList = new ArrayList<>();
+        for (RKpiIndicatorTemplatesWeight weight : kpiIndicatorTemplatesWeightList) {
+            // 为原始权重设置versionType为"复制的"
+            weight.setVersionType(KpiVersionTypeEnum.COPY);
+            
+            // 复制权重并设置新属性
+            RKpiIndicatorTemplatesWeight newWeight = new RKpiIndicatorTemplatesWeight();
+            try {
+                org.springframework.beans.BeanUtils.copyProperties(weight, newWeight);
+            } catch (Exception e) {
+                throw new InvalidParamException("复制指标模板权重失败：" + e.getMessage());
+            }
+            
+            // 设置新ID和versionType
+            Long newWeightId = IdUtil.getSnowflakeNextId();
+            newWeight.setId(newWeightId);
+            newWeight.setVersionType(KpiVersionTypeEnum.NORMAL);
+            
+            // 更新关联ID
+            Long oldTemplateId = weight.getTemplateId();
+            if (templateIdMap.containsKey(oldTemplateId)) {
+                newWeight.setTemplateId(templateIdMap.get(oldTemplateId));
+            }
+            
+            // 如果是指标类型权重，更新指标关联ID
+            if (weight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL) {
+                Long oldRefId = weight.getRefId();
+                if (indicatorIdMap.containsKey(oldRefId)) {
+                    newWeight.setRefId(indicatorIdMap.get(oldRefId));
+                }
+            }
+            
+            // 记录ID映射关系
+            weightIdMap.put(weight.getId(), newWeightId);
+            
+            newKpiIndicatorTemplatesWeightList.add(newWeight);
+        }
+
+        // 处理group分类id
+        for (RKpiIndicatorTemplatesWeight weight : newKpiIndicatorTemplatesWeightList) {
+            if (weight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL) {
+                Long groupCategoryId = weight.getCategoryId();
+                weight.setCategoryId(weightIdMap.get(groupCategoryId));
+            }
+        }
+        
+        // 5. 保存新数据到数据库
+        boolean indicatorTemplateUpdate = kpiIndicatorTemplateService.updateBatchById(kpiIndicatorTemplateList);
+        if (!indicatorTemplateUpdate) {
+            throw new InvalidParamException("kpiIndicatorTemplateList保存指标模板失败");
+        }
+        boolean kpiIndicatorTemplatNewSaveBatch = kpiIndicatorTemplateService.saveBatch(newKpiIndicatorTemplateList);
+        if (!kpiIndicatorTemplatNewSaveBatch) {
+            throw new InvalidParamException("newKpiIndicatorTemplateList保存指标模板失败");
+        }
+
+        boolean kpiIndicatorUpdate = kpiIndicatorService.updateBatchById(kpiIndicatorList);
+        if (!kpiIndicatorUpdate) {
+            throw new InvalidParamException("kpiIndicatorList保存指标失败");
+        }
+        boolean kpiIndicatorNewSaveBatch = kpiIndicatorService.saveBatch(newKpiIndicatorList);
+        if (!kpiIndicatorNewSaveBatch) {
+            throw new InvalidParamException("newKpiIndicatorList保存指标失败");
+        }
+        
+        boolean kpiIndicatorTemplatesWeightUpdate = kpiIndicatorTemplatesWeightService.updateBatchById(kpiIndicatorTemplatesWeightList);
+        if (!kpiIndicatorTemplatesWeightUpdate) {
+            throw new InvalidParamException("kpiIndicatorTemplatesWeightList保存指标模板权重失败");
+        }
+        boolean kpiIndicatorTemplatesWeightNewSaveBatch = kpiIndicatorTemplatesWeightService.saveBatch(newKpiIndicatorTemplatesWeightList);
+        if (!kpiIndicatorTemplatesWeightNewSaveBatch) {
+            throw new InvalidParamException("newKpiIndicatorTemplatesWeightList保存指标模板权重失败");
+        }
 
         // 处理kpiExamPlanRangeInfoDTOList，用户的话获取用户id，部门的话获取部门id
         List<Long> userIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
