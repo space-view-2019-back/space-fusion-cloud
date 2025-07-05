@@ -267,6 +267,22 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             userKpiDetailHistoryVoList.forEach(userKpiDetailHistory -> {
                 List<KpiIndicatorTemplatesWeightVo> indicatorTemplatesWeightListIn = kpiCommentVo.getIndicatorTemplatesWeightVoList();
                 Map<Long, KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentMapIn = userKpiDetailIndicatorCommentMap.get(userKpiDetailHistory.getId());
+                // 复制indicatorTemplatesWeightListIn成另一个List
+                indicatorTemplatesWeightListIn = indicatorTemplatesWeightListIn.stream().map(indicatorTemplatesWeight -> {
+                    KpiIndicatorTemplatesWeightVo indicatorTemplatesWeightVo = new KpiIndicatorTemplatesWeightVo();
+                    BeanUtil.copyProperties(indicatorTemplatesWeight, indicatorTemplatesWeightVo);
+                    // 复制下一层
+                    List<KpiIndicatorTemplatesWeightVo> indicatorTemplatesWeightVoList = indicatorTemplatesWeight.getIndicatorTemplatesWeightVoList();
+                    // 复制
+                    List<KpiIndicatorTemplatesWeightVo> collect = indicatorTemplatesWeightVoList.stream().map(indicatorWeight -> {
+                        KpiIndicatorTemplatesWeightVo indicatorWeightVo = new KpiIndicatorTemplatesWeightVo();
+                        BeanUtil.copyProperties(indicatorWeight, indicatorWeightVo);
+                        indicatorWeightVo.setUserKpiDetailIndicatorCommentVo(null);
+                        return indicatorWeightVo;
+                    }).collect(Collectors.toList());
+                    indicatorTemplatesWeightVo.setIndicatorTemplatesWeightVoList(collect);
+                    return indicatorTemplatesWeightVo;
+                }).collect(Collectors.toList());
                 indicatorTemplatesWeightListIn.forEach(categoryWeight -> {
                     List<KpiIndicatorTemplatesWeightVo> indicatorWeightList= categoryWeight.getIndicatorTemplatesWeightVoList();
                     indicatorWeightList.forEach(indicatorWeight -> {
@@ -371,11 +387,34 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         // 按分类ID对指标进行分组
         Map<Long, List<Long>> categoryIndicatorMap = new HashMap<>();
         
-        for (Map<String, Object> node : nodeList) {
-            // 从indicatorTemplatesWeightVoList获取数据
-            List<KpiIndicatorTemplatesWeightVo> categoryList = (List<KpiIndicatorTemplatesWeightVo>) node.get("indicatorTemplatesWeightVoList");
-            if (categoryList != null) {
-                for (KpiIndicatorTemplatesWeightVo category : categoryList) {
+        // 先处理当前节点的数据
+        List<KpiIndicatorTemplatesWeightVo> currentNodeCategoryList = (List<KpiIndicatorTemplatesWeightVo>) nodeList.get(0).get("indicatorTemplatesWeightVoList");
+        if (currentNodeCategoryList != null) {
+            for (KpiIndicatorTemplatesWeightVo category : currentNodeCategoryList) {
+                if (category.getIndicatorTemplatesWeightVoList() != null) {
+                    for (KpiIndicatorTemplatesWeightVo indicator : category.getIndicatorTemplatesWeightVoList()) {
+                        if (indicator != null && !indicatorBaseMap.containsKey(indicator.getId())) {
+                            IndicatorRowBase base = new IndicatorRowBase();
+                            base.indicatorName = indicator.getName();
+                            base.weightValue = indicator.getWeightValue();
+                            base.description = indicator.getDescription();
+                            base.weightId = indicator.getId();
+                            base.categoryName = category.getName(); // 设置分类名称
+                            indicatorBaseMap.put(indicator.getId(), base);
+                            
+                            // 按分类ID收集指标
+                            categoryIndicatorMap.computeIfAbsent(category.getId(), k -> new ArrayList<>()).add(indicator.getId());
+                        }
+                    }
+                }
+            }
+        }
+        
+        // 再处理历史节点的数据
+        for (int i = 1; i < nodeList.size(); i++) {
+            List<KpiIndicatorTemplatesWeightVo> historyNodeCategoryList = (List<KpiIndicatorTemplatesWeightVo>) nodeList.get(i).get("indicatorTemplatesWeightVoList");
+            if (historyNodeCategoryList != null) {
+                for (KpiIndicatorTemplatesWeightVo category : historyNodeCategoryList) {
                     if (category.getIndicatorTemplatesWeightVoList() != null) {
                         for (KpiIndicatorTemplatesWeightVo indicator : category.getIndicatorTemplatesWeightVoList()) {
                             if (indicator != null && !indicatorBaseMap.containsKey(indicator.getId())) {
@@ -575,9 +614,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 row.put("level", 0); // 不再使用层级缩进
                 
                 int nodeColIndex = 1;
-                for (Map<String, Object> node : nodeList) {
+                for (int j = 0; j < nodeList.size(); j++) {
+                    Map<String, Object> node = nodeList.get(j);
                     // 查找该节点下该权重ID的评分等
                     KpiUserKpiDetailIndicatorCommentVo commentVo = null;
+                    
                     // 从indicatorTemplatesWeightVoList获取数据
                     List<KpiIndicatorTemplatesWeightVo> categoryList = (List<KpiIndicatorTemplatesWeightVo>) node.get("indicatorTemplatesWeightVoList");
                     if (categoryList != null) {
@@ -589,6 +630,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                                         break;
                                     }
                                 }
+                                if (commentVo != null) break;
                             }
                         }
                     }
