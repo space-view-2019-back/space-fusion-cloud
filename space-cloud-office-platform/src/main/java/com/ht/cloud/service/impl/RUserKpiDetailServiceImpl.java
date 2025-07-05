@@ -931,20 +931,27 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 RKpiIndicatorTemplatesWeight categoryIn = templatesWeightCategoryMap.get(categoryId);
 
                 KpiScoreCalcTypeEnum scoringMethod = kpiIndicatorTemplate.getScoringMethod();
+                BigDecimal HUNDRED = BigDecimal.valueOf(100);
                 if(KpiScoreCalcTypeEnum.PURE_SUM.equals(scoringMethod)){
                     // PURE_SUM 0: Sum(指标分数)，默认方式，不显示权重设置
                     totalScore = totalScore.add(score);
                 } else if(KpiScoreCalcTypeEnum.INDEX_WEIGHTED_SUM.equals(scoringMethod)){
                     // INDEX_WEIGHTED_SUM 1: Sum(指标分数 * 指标权重)，显示指标权重设置
-                    totalScore = totalScore.add(score.multiply(indicatorTemplatesWeight.getWeightValue().divide(BigDecimal.valueOf(100))));
+                    BigDecimal weighted = indicatorTemplatesWeight.getWeightValue()
+                            .divide(HUNDRED);
+                    totalScore = totalScore.add(score.multiply(weighted));
                 } else if(KpiScoreCalcTypeEnum.CATEGORY_WEIGHTED_SUM.equals(scoringMethod)){
                     // CATEGORY_WEIGHTED_SUM 2:  Sum(指标分数 * 指标所在分类权重)，显示分类权重设置
-                    totalScore = totalScore.add(score.multiply(categoryIn.getWeightValue().divide(BigDecimal.valueOf(100))));
+                    BigDecimal categoryWeight = categoryIn.getWeightValue()
+                            .divide(HUNDRED);
+                    totalScore = totalScore.add(score.multiply(categoryWeight));
                 } else if(KpiScoreCalcTypeEnum.FULL_WEIGHTED_SUM.equals(scoringMethod)){
                     // FULL_WEIGHTED_SUM 3: Sum(指标分数 * 指标权重 * 指标所在分类权重)，显示分类权重设置
-                    BigDecimal indicatorMultiplyScore = score.multiply(indicatorTemplatesWeight.getWeightValue().divide(BigDecimal.valueOf(100)));
-                    BigDecimal categoryMultiply = indicatorMultiplyScore.multiply(categoryIn.getWeightValue().divide(BigDecimal.valueOf(100)));
-                    totalScore =totalScore.add(categoryMultiply);
+                    BigDecimal indicatorWeight = indicatorTemplatesWeight.getWeightValue()
+                            .divide(HUNDRED);
+                    BigDecimal categoryWeight = categoryIn.getWeightValue()
+                            .divide(HUNDRED);
+                    totalScore =totalScore.add(score.multiply(indicatorWeight).multiply(categoryWeight));
                 } else {
                     throw new InvalidParamException("未知的指标计算方式！");
                 }
