@@ -267,9 +267,13 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             userKpiDetailHistoryVoList.forEach(userKpiDetailHistory -> {
                 List<KpiIndicatorTemplatesWeightVo> indicatorTemplatesWeightListIn = kpiCommentVo.getIndicatorTemplatesWeightVoList();
                 Map<Long, KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentMapIn = userKpiDetailIndicatorCommentMap.get(userKpiDetailHistory.getId());
-                indicatorTemplatesWeightListIn.forEach(indicatorWeight -> {
-                    KpiUserKpiDetailIndicatorCommentVo kpiUserKpiDetailIndicatorCommentVo = userKpiDetailIndicatorCommentMapIn.get(indicatorWeight.getId());
-                    indicatorWeight.setUserKpiDetailIndicatorCommentVo(kpiUserKpiDetailIndicatorCommentVo);
+                indicatorTemplatesWeightListIn.forEach(categoryWeight -> {
+                    List<KpiIndicatorTemplatesWeightVo> indicatorWeightList= categoryWeight.getIndicatorTemplatesWeightVoList();
+                    indicatorWeightList.forEach(indicatorWeight -> {
+                        KpiUserKpiDetailIndicatorCommentVo kpiUserKpiDetailIndicatorCommentVo = userKpiDetailIndicatorCommentMapIn.get(indicatorWeight.getId());
+                        indicatorWeight.setUserKpiDetailIndicatorCommentVo(kpiUserKpiDetailIndicatorCommentVo);
+                    });
+
                 });
                 userKpiDetailHistory.setIndicatorTemplatesWeightList(indicatorTemplatesWeightListIn);
             });
