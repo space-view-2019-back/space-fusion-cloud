@@ -5,20 +5,27 @@ import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
+import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoExtDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.BKpiExamineRange;
+import com.ht.cloud.model.entity.BKpiIndicator;
+import com.ht.cloud.model.entity.BKpiIndicatorTemplate;
 import com.ht.cloud.model.entity.BUserKpi;
 import com.ht.cloud.dao.mapper.BUserKpiMapper;
+import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
 import com.ht.cloud.model.entity.RUserKpiDetail;
 import com.ht.cloud.service.IBKpiExaminePlanService;
 import com.ht.cloud.service.IBKpiExamineProcessService;
 import com.ht.cloud.service.IBKpiExamineRangeService;
+import com.ht.cloud.service.IBKpiIndicatorService;
+import com.ht.cloud.service.IBKpiIndicatorTemplateService;
 import com.ht.cloud.service.IBUserKpiService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IDCustomDictService;
+import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightService;
 import com.ht.cloud.service.IRUserKpiDetailService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.DingDingUtil;
@@ -59,6 +66,15 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
     private IRUserKpiDetailService userKpiDetailService;
 
     @Autowired
+    private IBKpiIndicatorService kpiIndicatorService;
+
+    @Autowired
+    private IBKpiIndicatorTemplateService kpiIndicatorTemplateService;
+
+    @Autowired
+    private IRKpiIndicatorTemplatesWeightService kpiIndicatorTemplatesWeightService;
+
+    @Autowired
     private IDCustomDictService customDictService;
 
     @Autowired
@@ -90,6 +106,21 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             kpiExamPlanRangeInfoDTOIn.forEach(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.setIndicatorTemplateId(indicatorTemplateId));
             return kpiExamPlanRangeInfoDTOIn;
         }).flatMap(List::stream).toList();
+
+        // 去复制数据
+        List<Long> templateIds = kpiExamineRangeList.stream().map(BKpiExamineRange::getIndicatorTemplateId).toList();
+        // 获取所有模板template kpiIndicatorTemplateService
+        List<BKpiIndicatorTemplate> kpiIndicatorTemplateList = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getId, templateIds).list();
+        // 查询所有r_kpi_indicator_templates_weight
+        List<RKpiIndicatorTemplatesWeight> kpiIndicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getTemplateId, templateIds).list();
+        // 获取所有类型是指标的权重
+        List<RKpiIndicatorTemplatesWeight> kpiIndicatorTemplatesWeightListIndicator = kpiIndicatorTemplatesWeightList.stream().filter(kpiIndicatorTemplatesWeight -> kpiIndicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL).toList();
+        // 获取指标id
+        List<Long> indicatorIds = kpiIndicatorTemplatesWeightListIndicator.stream().map(RKpiIndicatorTemplatesWeight::getRefId).distinct().toList();
+        // 获取指标
+        List<BKpiIndicator> kpiIndicatorList = kpiIndicatorService.lambdaQuery().in(BKpiIndicator::getId, indicatorIds).list();
+        
+
         // 处理kpiExamPlanRangeInfoDTOList，用户的话获取用户id，部门的话获取部门id
         List<Long> userIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
         List<Long> deptIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> !kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
