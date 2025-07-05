@@ -384,8 +384,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         }
         Map<Long, IndicatorRowBase> indicatorBaseMap = new LinkedHashMap<>();
         
-        // 按分类对指标进行分组
-        Map<String, List<Long>> categoryIndicatorMap = new HashMap<>();
+        // 按分类ID对指标进行分组
+        Map<Long, List<Long>> categoryIndicatorMap = new HashMap<>();
         
         for (Map<String, Object> node : nodeList) {
             // 非快照
@@ -403,8 +403,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                                 base.categoryName = category.getName(); // 设置分类名称
                                 indicatorBaseMap.put(indicator.getId(), base);
                                 
-                                // 按分类收集指标
-                                categoryIndicatorMap.computeIfAbsent(category.getName(), k -> new ArrayList<>()).add(indicator.getId());
+                                // 按分类ID收集指标
+                                categoryIndicatorMap.computeIfAbsent(category.getId(), k -> new ArrayList<>()).add(indicator.getId());
                             }
                         }
                     }
@@ -425,8 +425,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                                 base.categoryName = category.getBusWeightName(); // 设置分类名称
                                 indicatorBaseMap.put(indicator.getId(), base);
                                 
-                                // 按分类收集指标
-                                categoryIndicatorMap.computeIfAbsent(category.getBusWeightName(), k -> new ArrayList<>()).add(indicator.getId());
+                                // 按分类ID收集指标
+                                categoryIndicatorMap.computeIfAbsent(category.getId(), k -> new ArrayList<>()).add(indicator.getId());
                             }
                         }
                     }
@@ -561,27 +561,30 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         // ========== 4. 组装detailList ==========
         List<Map<String, Object>> detailList = new ArrayList<>();
         
-        // 按分类组织数据，先按照分类名称进行排序
-        List<String> sortedCategories = new ArrayList<>(categoryIndicatorMap.keySet());
-        Collections.sort(sortedCategories);
+        // 按分类ID组织数据，先按照分类ID进行排序
+        List<Long> sortedCategoryIds = new ArrayList<>(categoryIndicatorMap.keySet());
+        Collections.sort(sortedCategoryIds);
         
         // 计算每个分类下有多少指标，用于设置rowspan
-        Map<String, Integer> categoryRowspanMap = new HashMap<>();
-        for (String categoryName : sortedCategories) {
-            List<Long> indicatorIds = categoryIndicatorMap.get(categoryName);
-            categoryRowspanMap.put(categoryName, indicatorIds.size());
+        Map<Long, Integer> categoryRowspanMap = new HashMap<>();
+        for (Long categoryId : sortedCategoryIds) {
+            List<Long> indicatorIds = categoryIndicatorMap.get(categoryId);
+            categoryRowspanMap.put(categoryId, indicatorIds.size());
         }
         
-        for (String categoryName : sortedCategories) {
+        for (Long categoryId : sortedCategoryIds) {
             // 获取该分类下的所有指标
-            List<Long> indicatorIds = categoryIndicatorMap.get(categoryName);
-            int rowspan = categoryRowspanMap.get(categoryName);
+            List<Long> indicatorIds = categoryIndicatorMap.get(categoryId);
+            int rowspan = categoryRowspanMap.get(categoryId);
             
             // 为每个指标创建一行
             for (int i = 0; i < indicatorIds.size(); i++) {
                 Long weightId = indicatorIds.get(i);
                 IndicatorRowBase base = indicatorBaseMap.get(weightId);
                 Map<String, Object> row = new HashMap<>();
+                
+                // 获取分类名称
+                String categoryName = base.categoryName;
                 
                 // 只在该分类的第一行显示分类名称
                 if (i == 0) {
@@ -597,6 +600,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 row.put("weightValue", base.weightValue != null ? base.weightValue : "");
                 row.put("description", base.description != null ? base.description : "");
                 row.put("weightId", base.weightId != null ? base.weightId : "");
+                row.put("categoryId", categoryId);
                 
                 // 标记是否为当前节点可编辑的指标
                 boolean isCurrentEditable = currentEditableWeightIds.contains(weightId);
@@ -605,7 +609,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 
                 // 添加样式和层级信息
                 row.put("style", "indicator");
-                row.put("parentCategory", categoryName);
+                row.put("parentCategory", categoryId);
                 row.put("level", 0); // 不再使用层级缩进
                 
                 int nodeColIndex = 1;
@@ -994,10 +998,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         // 提交的情况
         if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(status) || KpiUserKpiDetailStatusEnum.DRAFT.equals(status)){
             // 先删除老法人评分数据，再新增
-            boolean remove = userKpiDetailIndicatorCommentService.lambdaUpdate().eq(RUserKpiDetailIndicatorComment::getUserKpiDetailId, kpiUserCommentDTO.getId()).remove();
-            if(!remove){
-                throw new InvalidParamException("保存评分数据失败1");
-            }
+            userKpiDetailIndicatorCommentService.lambdaUpdate().eq(RUserKpiDetailIndicatorComment::getUserKpiDetailId, kpiUserCommentDTO.getId()).remove();
+
 
             // 保存评分数据
             boolean saveBatch = userKpiDetailIndicatorCommentService.saveBatch(indicatorCommentList);

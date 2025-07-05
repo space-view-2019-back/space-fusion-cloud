@@ -427,6 +427,7 @@ public class KpiIndicatorController {
     public CommonResponse<Long> examPlanProcess(@RequestBody @Valid KpiExamPlanProcessDTO kpiExamPlanProcessDTO) {
         log.info("KPI考核计划流程确定: {}", kpiExamPlanProcessDTO);
         kpiExamPlanProcessDTO.getExamPlanDetails().forEach(EntityValidateUtil::valid);
+        kpiExamPlanProcessDTO.getExamPlanDetails().forEach(KpiExamPlanProcessDetailDTO::valid);
 
         // 业务校验
         kpiExamPlanProcessDTO.valid();
