@@ -138,6 +138,8 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
                         BKpiIndicator kpiIndicatorIn = kpiIndicatorMap.get(indicatorWeight.getRefId());
                         indicatorWeight.setName(kpiIndicatorIn.getName());
                         indicatorWeight.setDescription(kpiIndicatorIn.getDescription());
+                        indicatorWeight.setScoreMin(kpiIndicatorIn.getScoreMin());
+                        indicatorWeight.setScoreMax(kpiIndicatorIn.getScoreMax());
                     });
                     categoryWeight.setIndicatorTemplatesWeightVoList(indicatorWeightListIn);
                 } else {

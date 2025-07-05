@@ -151,7 +151,7 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         userKpiDetailIndicatorCommentService.lambdaUpdate().in(RUserKpiDetailIndicatorComment::getUserKpiDetailId, userKpiIdList).remove();
 
         // 删除r_kpi_indicator_templates_weight_snapshot
-        kpiIndicatorTemplatesWeightSnapshotService.lambdaUpdate().in(RKpiIndicatorTemplatesWeightSnapshot::getBusUserKpiId, userKpiIdList).remove();
+//        kpiIndicatorTemplatesWeightSnapshotService.lambdaUpdate().in(RKpiIndicatorTemplatesWeightSnapshot::getBusUserKpiId, userKpiIdList).remove();
 
         boolean update = this.lambdaUpdate().eq(BKpiExaminePlan::getId, id)
                 .eq(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.PUBLISHED)

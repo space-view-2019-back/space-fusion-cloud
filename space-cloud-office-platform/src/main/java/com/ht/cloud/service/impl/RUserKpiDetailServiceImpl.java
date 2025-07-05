@@ -381,6 +381,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             String description;
             Long weightId;
             String categoryName;  // 新增分类名称
+            Integer scoreMin; // 分值范围下限，默认0
+            Integer scoreMax;  // 分值范围上限，默认100
         }
         Map<Long, IndicatorRowBase> indicatorBaseMap = new LinkedHashMap<>();
         
@@ -400,6 +402,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                             base.description = indicator.getDescription();
                             base.weightId = indicator.getId();
                             base.categoryName = category.getName(); // 设置分类名称
+                            base.scoreMin = indicator.getScoreMin();
+                            base.scoreMax = indicator.getScoreMax();
                             indicatorBaseMap.put(indicator.getId(), base);
                             
                             // 按分类ID收集指标
@@ -424,6 +428,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                                 base.description = indicator.getDescription();
                                 base.weightId = indicator.getId();
                                 base.categoryName = category.getName(); // 设置分类名称
+                                base.scoreMin = indicator.getScoreMin();
+                                base.scoreMax = indicator.getScoreMax();
                                 indicatorBaseMap.put(indicator.getId(), base);
                                 
                                 // 按分类ID收集指标
@@ -602,6 +608,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 row.put("description", base.description != null ? base.description : "");
                 row.put("weightId", base.weightId != null ? base.weightId : "");
                 row.put("categoryId", categoryId);
+                row.put("scoreMax", base.scoreMax != null ? base.scoreMax : "");
+                row.put("scoreMin", base.scoreMin != null ? base.scoreMin : "");
                 
                 // 标记是否为当前节点可编辑的指标
                 boolean isCurrentEditable = currentEditableWeightIds.contains(weightId);
@@ -1155,10 +1163,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 
 
         // 删除快照数据
-        boolean removeSnapshot = kpiIndicatorTemplatesWeightSnapshotService.lambdaUpdate().in(RKpiIndicatorTemplatesWeightSnapshot::getBusUserKpiDetailId, needWithdrawUserKpiDetailIdList).remove();
+/*        boolean removeSnapshot = kpiIndicatorTemplatesWeightSnapshotService.lambdaUpdate().in(RKpiIndicatorTemplatesWeightSnapshot::getBusUserKpiDetailId, needWithdrawUserKpiDetailIdList).remove();
         if(!removeSnapshot){
             throw new InvalidParamException("撤回失败3!");
-        }
+        }*/
 
         return CommonResponse.success();
     }

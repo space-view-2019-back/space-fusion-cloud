@@ -26,6 +26,16 @@ public class KpiIndicatorTemplatesWeightVo extends RKpiIndicatorTemplatesWeight 
      */
     private String description;
 
+    /**
+     * 分值范围下限，默认0
+     */
+    private Integer scoreMin;
+
+    /**
+     * 分值范围上限，默认100
+     */
+    private Integer scoreMax;
+
 
     /**
      * 只有详情才有

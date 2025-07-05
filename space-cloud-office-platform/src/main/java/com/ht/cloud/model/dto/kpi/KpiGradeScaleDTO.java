@@ -45,6 +45,9 @@ public class KpiGradeScaleDTO {
      */
     public boolean isInRange(BigDecimal score) {
         // 左闭右开
+        if(score.compareTo(maxScore) > 0){
+            return true;
+        }
         return (score.compareTo(minScore) >= 0 && score.compareTo(maxScore) <= 0);
     }
 
