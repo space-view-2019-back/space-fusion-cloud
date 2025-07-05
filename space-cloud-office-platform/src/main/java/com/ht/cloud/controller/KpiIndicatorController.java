@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.enums.ExamProcessNodeEnum;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.model.dto.kpi.*;
 import com.ht.cloud.model.entity.*;
@@ -300,20 +301,13 @@ public class KpiIndicatorController {
      */
     @SatPermission(apiDesc = "KPI考核模板删除", satellite = false)
     @GetMapping("/removeTemplate")
-    public CommonResponse<Boolean> removeTemplate(@RequestParam Long id) {
-        log.info("KPI考核模板删除, ID: {}", id);
-        // 执行删除操作
-        boolean result = kpiIndicatorTemplateService.lambdaUpdate()
-                .eq(BKpiIndicatorTemplate::getId, id)
-                .set(BKpiIndicatorTemplate::getDelFlag, DeleteFlagEnum.REMOVE)
-                .update();
-        if (result) {
-            log.info("KPI考核模板删除成功, ID: {}", id);
-            return CommonResponse.success();
-        } else {
-            log.error("KPI考核模板删除失败, ID: {}", id);
-            return CommonResponse.error("删除失败");
+    public CommonResponse<?> removeTemplate(@RequestParam Long id) {
+        // 查询是否存在
+        BKpiIndicatorTemplate kpiIndicatorTemplate = kpiIndicatorTemplateService.lambdaQuery().eq(BKpiIndicatorTemplate::getId, id).eq(BKpiIndicatorTemplate::getDelFlag, DeleteFlagEnum.NORMAL).one();
+        if(kpiIndicatorTemplate == null){
+            return CommonResponse.error("KPI考核模板不存在！");
         }
+        return kpiIndicatorTemplateService.deleteData(id);
     }
 
     /**
@@ -427,7 +421,16 @@ public class KpiIndicatorController {
     public CommonResponse<Long> examPlanProcess(@RequestBody @Valid KpiExamPlanProcessDTO kpiExamPlanProcessDTO) {
         log.info("KPI考核计划流程确定: {}", kpiExamPlanProcessDTO);
         kpiExamPlanProcessDTO.getExamPlanDetails().forEach(EntityValidateUtil::valid);
-        kpiExamPlanProcessDTO.getExamPlanDetails().forEach(KpiExamPlanProcessDetailDTO::valid);
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        kpiExamPlanProcessDTO.getExamPlanDetails().forEach(kpiExamPlanProcessDetailDTO -> {
+            kpiExamPlanProcessDetailDTO.valid();
+            if (kpiExamPlanProcessDetailDTO.getNodeType() == ExamProcessNodeEnum.ASSESS_USER_ID) {
+                UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(kpiExamPlanProcessDetailDTO.getAssessUserId());
+                if (ObjectUtil.isNull(userBasicInfoVo)) {
+                    throw new InvalidParamException("异常AssessUserId用户ID："+kpiExamPlanProcessDetailDTO.getAssessUserId());
+                }
+            }
+        });
 
         // 业务校验
         kpiExamPlanProcessDTO.valid();

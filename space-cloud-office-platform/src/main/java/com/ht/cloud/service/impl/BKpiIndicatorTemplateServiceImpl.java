@@ -18,9 +18,12 @@ import com.ht.cloud.service.IBKpiIndicatorTemplateService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBLevelDictService;
 import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightService;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -145,5 +148,25 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
         } else {
             return Collections.emptyList();
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> deleteData(Long id) {
+        boolean removeTemplate = this.lambdaUpdate()
+                .eq(BKpiIndicatorTemplate::getId, id)
+                .set(BKpiIndicatorTemplate::getDelFlag, DeleteFlagEnum.REMOVE)
+                .update();
+        if(!removeTemplate){
+            throw new InvalidParamException("删除模板失败");
+        }
+        boolean removeTemplateWeight = kpiIndicatorTemplatesWeightService.lambdaUpdate()
+                .eq(RKpiIndicatorTemplatesWeight::getTemplateId, id)
+                .set(RKpiIndicatorTemplatesWeight::getDelFlag, DeleteFlagEnum.REMOVE)
+                .update();
+        if(!removeTemplateWeight){
+            throw new InvalidParamException("删除模板权重失败");
+        }
+        return CommonResponse.success();
     }
 }
