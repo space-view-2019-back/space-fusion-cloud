@@ -18,6 +18,7 @@ import com.ht.cloud.service.IBKpiIndicatorTemplateService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBLevelDictService;
 import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightService;
+import com.sf.core.model.enums.DeleteFlagEnum;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -75,7 +76,7 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
             return kpiIndicatorTemplatePageVoPage;
         }
         List<Long> templateIdList = records.stream().map(KpiIndicatorTemplatePageVo::getId).toList();
-        List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getTemplateId, templateIdList).list();
+        List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getTemplateId, templateIdList).eq(RKpiIndicatorTemplatesWeight::getDelFlag, DeleteFlagEnum.NORMAL).list();
         // 获取分类的id List
         List<Long> categoryAllIdList = indicatorTemplatesWeightList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_CATEGORY).map(RKpiIndicatorTemplatesWeight::getRefId).distinct().toList();
         // 获取指标的id List

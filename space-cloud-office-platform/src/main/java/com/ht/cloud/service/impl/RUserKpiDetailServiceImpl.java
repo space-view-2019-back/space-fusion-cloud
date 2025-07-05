@@ -53,6 +53,7 @@ import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -219,7 +220,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(!KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus)){
             // 取非快照数据
             // 查询range
-            List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().eq(RKpiIndicatorTemplatesWeight::getTemplateId, userKpiDetail.getIndicatorTemplateId()).list();
+            List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().eq(RKpiIndicatorTemplatesWeight::getTemplateId, userKpiDetail.getIndicatorTemplateId()).eq(RKpiIndicatorTemplatesWeight::getDelFlag, DeleteFlagEnum.NORMAL).list();
             // 获取分类的id List
             List<Long> categoryAllIdList = indicatorTemplatesWeightList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_CATEGORY).map(RKpiIndicatorTemplatesWeight::getRefId).distinct().toList();
             // 获取指标的id List
@@ -850,7 +851,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 
         // 校验所有权重
         Long indicatorTemplateId = userKpiDetailOld.getIndicatorTemplateId();
-        List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().eq(RKpiIndicatorTemplatesWeight::getTemplateId, indicatorTemplateId).list();
+        List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().eq(RKpiIndicatorTemplatesWeight::getTemplateId, indicatorTemplateId).eq(RKpiIndicatorTemplatesWeight::getDelFlag, DeleteFlagEnum.NORMAL).list();
         if(CollectionUtil.isEmpty(indicatorTemplatesWeightList)){
             throw new InvalidParamException("用户对应模板绩效指标不存在，请联系管理员！");
         }
@@ -1062,14 +1063,16 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 throw new InvalidParamException("保存快照数据失败");
             }
 
-            final RUserKpiDetail finalNextUserKpiDetail = nextUserKpiDetail;
-            finalNextUserKpiDetail.setAssigneeUserId(parentId);
-            // 异步发送卡片消息
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                if(!isLastNode){
-                    userKpiService.sendKpiNotifyCard(kpiExaminePlan, Arrays.asList(finalNextUserKpiDetail), userMap);
-                }
-            });
+            if(!isLastNode) {
+                final RUserKpiDetail finalNextUserKpiDetail = nextUserKpiDetail;
+                finalNextUserKpiDetail.setAssigneeUserId(parentId);
+                // 异步发送卡片消息
+                VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                    if (!isLastNode) {
+                        userKpiService.sendKpiNotifyCard(kpiExaminePlan, Arrays.asList(finalNextUserKpiDetail), userMap);
+                    }
+                });
+            }
         }
         return CommonResponse.success();
     }
