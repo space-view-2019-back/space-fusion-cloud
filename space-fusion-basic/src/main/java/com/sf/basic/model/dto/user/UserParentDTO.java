@@ -27,8 +27,10 @@ public class UserParentDTO {
     /**
      * 上级id
      */
-    @NotNull(message = "用户id不能为空")
     private Long parentId;
 
-
+    /**
+     * 业务上级id
+     */
+    private Long buParentId;
 }

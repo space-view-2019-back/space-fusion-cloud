@@ -9,6 +9,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import cn.hutool.http.HttpUtil;
 import com.alibaba.fastjson.JSONObject;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.sf.basic.constant.RedisGlobalConstant;
 import com.sf.basic.model.bo.user.UserLoginLimit;
 import com.sf.basic.model.bo.user.UserPwdLoginBO;
@@ -129,19 +130,47 @@ public class UserExtController {
     @PostMapping(value = "/updateParentId")
     @SatPermission(apiDesc = "指定用户上级id", satellite = false)
     public CommonResponse<Object> updateParentId(@Valid @RequestBody UserParentDTO userParentDTO) {
+
+        // 必须传一个
+        if(Objects.isNull(userParentDTO.getParentId()) && Objects.isNull(userParentDTO.getBuParentId())){
+            throw new InvalidParamException("请指定用户上级id或者业务上级id");
+        }
+
         // 查询是否存在用户
         SUser user = userService.lambdaQuery().eq(SUser::getId, userParentDTO.getUserId()).one();
         if(Objects.isNull(user)){
             throw new InvalidParamException("用户不存在");
         }
-        // 查询是否存在上级
-        SUser parent = userService.lambdaQuery().eq(SUser::getId, userParentDTO.getParentId()).one();
-        if(Objects.isNull(parent)){
-            throw new InvalidParamException("上级用户不存在");
+        if(Objects.nonNull(userParentDTO.getParentId())){
+            // 查询是否存在上级
+            SUser parent = userService.lambdaQuery().eq(SUser::getId, userParentDTO.getParentId()).one();
+            if(Objects.isNull(parent)){
+                throw new InvalidParamException("上级用户不存在");
+            }
         }
-        // 更新数据
-        boolean updated = userService.lambdaUpdate().eq(SUser::getId, userParentDTO.getUserId()).set(SUser::getParentId, userParentDTO.getParentId()).update();
-        if(!updated){
+        if(Objects.nonNull(userParentDTO.getBuParentId())){
+            // 查询是否存在上级
+            SUser parent = userService.lambdaQuery().eq(SUser::getId, userParentDTO.getParentId()).one();
+            if(Objects.isNull(parent)){
+                throw new InvalidParamException("业务上级用户不存在");
+            }
+        }
+        // 更新数据（条件更新）
+        LambdaUpdateWrapper<SUser> updateWrapper = new LambdaUpdateWrapper<>();
+        updateWrapper.eq(SUser::getId, userParentDTO.getUserId());
+
+        // 仅当 parentId 存在时更新该字段
+        if (Objects.nonNull(userParentDTO.getParentId())) {
+            updateWrapper.set(SUser::getParentId, userParentDTO.getParentId());
+        }
+
+        // 仅当 buParentId 存在时更新该字段
+        if (Objects.nonNull(userParentDTO.getBuParentId())) {
+            updateWrapper.set(SUser::getBuParentId, userParentDTO.getBuParentId());
+        }
+
+        boolean updated = userService.update(updateWrapper);
+        if (!updated) {
             throw new InvalidParamException("更新用户上级id失败");
         }
         return CommonResponse.success();
