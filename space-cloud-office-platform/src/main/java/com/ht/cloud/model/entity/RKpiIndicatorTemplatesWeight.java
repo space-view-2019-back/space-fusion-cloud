@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.math.BigDecimal;
 
+import com.ht.cloud.enums.KpiVersionTypeEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import lombok.Getter;
@@ -73,4 +74,9 @@ public class RKpiIndicatorTemplatesWeight implements Serializable {
      * 删除标记
      */
     private DeleteFlagEnum delFlag;
+
+    /**
+     * 版本类型
+     */
+    private KpiVersionTypeEnum versionType;
 }
