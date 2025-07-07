@@ -525,7 +525,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             List<Map<String, Object>> children = new ArrayList<>();
             {
                 Map<String, Object> c = new HashMap<>();
-                c.put("title", examUserName + "评分");
+                c.put("title", userName + "评分");
                 c.put("dataIndex", "score_" + colIndex);
                 c.put("dataEditableIndex", "editable_score_" + colIndex);
                 c.put("width", 100);
@@ -538,7 +538,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             }
             {
                 Map<String, Object> c = new HashMap<>();
-                c.put("title", examUserName + "完成情况");
+                c.put("title", userName + "完成情况");
                 c.put("dataIndex", "desc_" + colIndex);
                 c.put("dataEditableIndex", "editable_desc_" + colIndex);
                 c.put("width", 150);
@@ -551,7 +551,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             }
             {
                 Map<String, Object> c = new HashMap<>();
-                c.put("title", examUserName + "附件");
+                c.put("title", userName + "附件");
                 c.put("dataIndex", "attachments_" + colIndex);
                 c.put("dataEditableIndex", "editable_attachments_" + colIndex);
                 c.put("width", 120);
