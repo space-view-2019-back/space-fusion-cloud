@@ -79,4 +79,9 @@ public class RKpiIndicatorTemplatesWeight implements Serializable {
      * 版本类型
      */
     private KpiVersionTypeEnum versionType;
+
+    /**
+     * 源版本的主键id
+     */
+    private Long versionSourceId;
 }

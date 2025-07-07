@@ -110,4 +110,9 @@ public class BKpiIndicatorTemplate implements Serializable {
      */
     private KpiVersionTypeEnum versionType;
 
+    /**
+     * 源版本的主键id
+     */
+    private Long versionSourceId;
+
 }

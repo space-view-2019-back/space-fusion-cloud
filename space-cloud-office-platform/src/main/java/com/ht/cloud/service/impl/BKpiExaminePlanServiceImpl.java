@@ -2,15 +2,20 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
+import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.dao.mapper.BKpiExaminePlanMapper;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.BKpiExamineRange;
+import com.ht.cloud.model.entity.BKpiIndicator;
+import com.ht.cloud.model.entity.BKpiIndicatorTemplate;
 import com.ht.cloud.model.entity.BUserKpi;
+import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
 import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeightSnapshot;
 import com.ht.cloud.model.entity.RUserKpiDetail;
 import com.ht.cloud.model.entity.RUserKpiDetailIndicatorComment;
@@ -21,7 +26,10 @@ import com.ht.cloud.service.IBKpiExaminePlanService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBKpiExamineProcessService;
 import com.ht.cloud.service.IBKpiExamineRangeService;
+import com.ht.cloud.service.IBKpiIndicatorService;
+import com.ht.cloud.service.IBKpiIndicatorTemplateService;
 import com.ht.cloud.service.IBUserKpiService;
+import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightService;
 import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightSnapshotService;
 import com.ht.cloud.service.IRUserKpiDetailIndicatorCommentService;
 import com.ht.cloud.service.IRUserKpiDetailService;
@@ -58,6 +66,15 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
 
     @Autowired
     private IBKpiExamineRangeService kpiExamineRangeService;
+
+    @Autowired
+    private IBKpiIndicatorTemplateService kpiIndicatorTemplateService;
+
+    @Autowired
+    private IRKpiIndicatorTemplatesWeightService kpiIndicatorTemplatesWeightService;
+
+    @Autowired
+    private IBKpiIndicatorService kpiIndicatorService;
 
     @Autowired
     private IBUserKpiService userKpiService;
@@ -136,6 +153,58 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         List<BUserKpi> userKpiList = userKpiService.lambdaQuery().eq(BUserKpi::getKpiPlanId, id).list();
         // 获取所有id
         List<Long> userKpiIdList = userKpiList.stream().map(BUserKpi::getId).toList();
+
+        List<BKpiExamineRange> kpiExamineRangeList = kpiExamineRangeService.lambdaQuery().in(BKpiExamineRange::getExamPlanId, id).list();
+        if(CollectionUtil.isEmpty(kpiExamineRangeList)){
+            throw new InvalidParamException("无考核计划范围,处理发布失败！");
+        }
+        // 获取模板id List
+        List<Long> templateIdList = kpiExamineRangeList.stream().map(BKpiExamineRange::getIndicatorTemplateId).toList();
+        // 查询模板
+        List<BKpiIndicatorTemplate> kpiIndicatorTemplateList = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getId, templateIdList).list();
+        // 获取weight
+        List<RKpiIndicatorTemplatesWeight> kpiIndicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getTemplateId, templateIdList).list();
+        List<Long> weightIdList = kpiIndicatorTemplatesWeightList.stream().map(RKpiIndicatorTemplatesWeight::getId).toList();
+        // 获取indicator
+        List<RKpiIndicatorTemplatesWeight> kpiIndicatorTemplatesWeightListIndicator = kpiIndicatorTemplatesWeightList.stream().filter(kpiIndicatorTemplatesWeight -> KpiWeightTypeEnum.INDICATOR_DETAIL.equals(kpiIndicatorTemplatesWeight.getWeightType())).toList();
+        List<Long> indicatorIdList = kpiIndicatorTemplatesWeightListIndicator.stream().map(RKpiIndicatorTemplatesWeight::getRefId).toList();
+        List<BKpiIndicator> kpiIndicatorList = kpiIndicatorService.lambdaQuery().in(BKpiIndicator::getId, indicatorIdList).list();
+        List<Long> indicatorIds = kpiIndicatorList.stream().map(BKpiIndicator::getId).toList();
+        // 转换成idMap
+        Map<Long, BKpiIndicatorTemplate> templateIdMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicatorTemplate::getId, kpiIndicatorTemplate -> kpiIndicatorTemplate));
+        // 处理kpiExamineRangeList
+        kpiExamineRangeList.forEach(kpiExamineRange -> {
+            BKpiIndicatorTemplate bKpiIndicatorTemplate = templateIdMap.get(kpiExamineRange.getIndicatorTemplateId());
+            if(Objects.isNull(bKpiIndicatorTemplate)){
+                throw new InvalidParamException("源模板匹配失败1！");
+            }
+            if(Objects.isNull(bKpiIndicatorTemplate.getVersionSourceId())){
+                log.error("源模板匹配失败1！templateId:" + bKpiIndicatorTemplate.getId());
+                throw new InvalidParamException("源模板匹配失败2！");
+            }
+            kpiExamineRange.setIndicatorTemplateId(bKpiIndicatorTemplate.getVersionSourceId());
+        });
+
+        // 更新range
+        boolean updateBatchRange = kpiExamineRangeService.updateBatchById(kpiExamineRangeList);
+        if (!updateBatchRange) {
+            throw new InvalidParamException("计划撤回失败range！");
+        }
+        // 删除模板
+        boolean removeIndicatorTemplate = kpiIndicatorTemplateService.removeByIds(templateIdList);
+        if (!removeIndicatorTemplate) {
+            throw new InvalidParamException("计划撤回失败template！");
+        }
+        // 删除weight
+        boolean removeIndicatorTemplatesWeight = kpiIndicatorTemplatesWeightService.removeByIds(weightIdList);
+        if (!removeIndicatorTemplatesWeight) {
+            throw new InvalidParamException("计划撤回失败weight！");
+        }
+        // 删除indicator
+        boolean removeIndicator = kpiIndicatorService.removeByIds(indicatorIds);
+        if (!removeIndicator) {
+            throw new InvalidParamException("计划撤回失败indicator！");
+        }
 
         // 删除b_user_kpi
         boolean removeUserKpi = userKpiService.removeByIds(userKpiIdList);

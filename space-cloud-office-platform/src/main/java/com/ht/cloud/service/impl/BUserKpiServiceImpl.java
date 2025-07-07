@@ -84,6 +84,9 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
     @Autowired
     private DingDingUtil dingDingUtil;
 
+    @Autowired
+    private IBKpiExamineRangeService kpiExamineRangeService;
+
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
     public void makeUserData(BKpiExaminePlan kpiExaminePlan, Map<Long, List<BKpiExamineRange>> kpiExamineRangeMap, Map<Long, List<BKpiExamineProcess>> kpiExamineProcessMap, Map<Long, List<UserBasicInfoVo>> deptUserMap, Map<Long, UserBasicInfoVo> userMap) {
         List<BKpiExamineRange> kpiExamineRangeList = kpiExamineRangeMap.get(kpiExaminePlan.getId());
@@ -98,15 +101,6 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         if(CollectionUtil.isEmpty(kpiExamineProcessList)){
             throw new InvalidParamException("无考核计划流程,处理发布失败！");
         }
-        // 查询
-        List<KpiExamPlanRangeInfoExtDTO> kpiExamPlanRangeInfoDTOList = kpiExamineRangeList.stream().map(range -> {
-            String assignInfo = range.getAssignInfo();
-            Long indicatorTemplateId = range.getIndicatorTemplateId();
-            // 反序列化
-            List<KpiExamPlanRangeInfoExtDTO> kpiExamPlanRangeInfoDTOIn = JacksonUtil.jsonToList(assignInfo, KpiExamPlanRangeInfoExtDTO.class);
-            kpiExamPlanRangeInfoDTOIn.forEach(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.setIndicatorTemplateId(indicatorTemplateId));
-            return kpiExamPlanRangeInfoDTOIn;
-        }).flatMap(List::stream).toList();
 
         // 去复制数据
         List<Long> templateIds = kpiExamineRangeList.stream().map(BKpiExamineRange::getIndicatorTemplateId).toList();
@@ -130,9 +124,6 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         // 2. 复制指标模板并设置新ID和versionType
         List<BKpiIndicatorTemplate> newKpiIndicatorTemplateList = new ArrayList<>();
         for (BKpiIndicatorTemplate template : kpiIndicatorTemplateList) {
-            // 为原始模板设置versionType为"复制的"
-            template.setVersionType(KpiVersionTypeEnum.COPY);
-            
             // 复制模板并设置新属性
             BKpiIndicatorTemplate newTemplate = new BKpiIndicatorTemplate();
             // 复制所有属性
@@ -143,10 +134,11 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                 throw new InvalidParamException("复制指标模板失败：" + e.getMessage());
             }
             
-            // 设置新ID和versionType
+            // 设置新ID、versionType和versionSourceId
             Long newTemplateId = IdUtil.getSnowflakeNextId();
             newTemplate.setId(newTemplateId);
-            newTemplate.setVersionType(KpiVersionTypeEnum.NORMAL);
+            newTemplate.setVersionType(KpiVersionTypeEnum.COPY);
+            newTemplate.setVersionSourceId(template.getId());  // 设置原始模板ID
             
             // 记录ID映射关系
             templateIdMap.put(template.getId(), newTemplateId);
@@ -157,9 +149,6 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         // 3. 复制指标并设置新ID和versionType
         List<BKpiIndicator> newKpiIndicatorList = new ArrayList<>();
         for (BKpiIndicator indicator : kpiIndicatorList) {
-            // 为原始指标设置versionType为"复制的"
-            indicator.setVersionType(KpiVersionTypeEnum.COPY);
-            
             // 复制指标并设置新属性
             BKpiIndicator newIndicator = new BKpiIndicator();
             try {
@@ -168,10 +157,11 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                 throw new InvalidParamException("复制指标失败：" + e.getMessage());
             }
             
-            // 设置新ID和versionType
+            // 设置新ID、versionType和versionSourceId
             Long newIndicatorId = IdUtil.getSnowflakeNextId();
             newIndicator.setId(newIndicatorId);
-            newIndicator.setVersionType(KpiVersionTypeEnum.NORMAL);
+            newIndicator.setVersionType(KpiVersionTypeEnum.COPY);
+            newIndicator.setVersionSourceId(indicator.getId());  // 设置原始指标ID
             
             // 记录ID映射关系
             indicatorIdMap.put(indicator.getId(), newIndicatorId);
@@ -182,9 +172,6 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         // 4. 复制权重并设置新ID和关联关系
         List<RKpiIndicatorTemplatesWeight> newKpiIndicatorTemplatesWeightList = new ArrayList<>();
         for (RKpiIndicatorTemplatesWeight weight : kpiIndicatorTemplatesWeightList) {
-            // 为原始权重设置versionType为"复制的"
-            weight.setVersionType(KpiVersionTypeEnum.COPY);
-            
             // 复制权重并设置新属性
             RKpiIndicatorTemplatesWeight newWeight = new RKpiIndicatorTemplatesWeight();
             try {
@@ -193,10 +180,11 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                 throw new InvalidParamException("复制指标模板权重失败：" + e.getMessage());
             }
             
-            // 设置新ID和versionType
+            // 设置新ID、versionType和versionSourceId
             Long newWeightId = IdUtil.getSnowflakeNextId();
             newWeight.setId(newWeightId);
-            newWeight.setVersionType(KpiVersionTypeEnum.NORMAL);
+            newWeight.setVersionType(KpiVersionTypeEnum.COPY);
+            newWeight.setVersionSourceId(weight.getId());  // 设置原始权重ID
             
             // 更新关联ID
             Long oldTemplateId = weight.getTemplateId();
@@ -222,37 +210,50 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         for (RKpiIndicatorTemplatesWeight weight : newKpiIndicatorTemplatesWeightList) {
             if (weight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL) {
                 Long groupCategoryId = weight.getCategoryId();
-                weight.setCategoryId(weightIdMap.get(groupCategoryId));
+                if (groupCategoryId != null && weightIdMap.containsKey(groupCategoryId)) {
+                    weight.setCategoryId(weightIdMap.get(groupCategoryId));
+                }
             }
         }
         
         // 5. 保存新数据到数据库
-        boolean indicatorTemplateUpdate = kpiIndicatorTemplateService.updateBatchById(kpiIndicatorTemplateList);
-        if (!indicatorTemplateUpdate) {
-            throw new InvalidParamException("kpiIndicatorTemplateList保存指标模板失败");
-        }
         boolean kpiIndicatorTemplatNewSaveBatch = kpiIndicatorTemplateService.saveBatch(newKpiIndicatorTemplateList);
         if (!kpiIndicatorTemplatNewSaveBatch) {
             throw new InvalidParamException("newKpiIndicatorTemplateList保存指标模板失败");
         }
 
-        boolean kpiIndicatorUpdate = kpiIndicatorService.updateBatchById(kpiIndicatorList);
-        if (!kpiIndicatorUpdate) {
-            throw new InvalidParamException("kpiIndicatorList保存指标失败");
-        }
         boolean kpiIndicatorNewSaveBatch = kpiIndicatorService.saveBatch(newKpiIndicatorList);
         if (!kpiIndicatorNewSaveBatch) {
             throw new InvalidParamException("newKpiIndicatorList保存指标失败");
         }
         
-        boolean kpiIndicatorTemplatesWeightUpdate = kpiIndicatorTemplatesWeightService.updateBatchById(kpiIndicatorTemplatesWeightList);
-        if (!kpiIndicatorTemplatesWeightUpdate) {
-            throw new InvalidParamException("kpiIndicatorTemplatesWeightList保存指标模板权重失败");
-        }
         boolean kpiIndicatorTemplatesWeightNewSaveBatch = kpiIndicatorTemplatesWeightService.saveBatch(newKpiIndicatorTemplatesWeightList);
         if (!kpiIndicatorTemplatesWeightNewSaveBatch) {
             throw new InvalidParamException("newKpiIndicatorTemplatesWeightList保存指标模板权重失败");
         }
+
+        // 6. 更新考核范围中的指标模板ID，指向新复制的模板
+        for (BKpiExamineRange examineRange : kpiExamineRangeList) {
+            Long oldTemplateId = examineRange.getIndicatorTemplateId();
+            if (templateIdMap.containsKey(oldTemplateId)) {
+                examineRange.setIndicatorTemplateId(templateIdMap.get(oldTemplateId));
+            }
+        }
+        // 更新考核范围
+        boolean updateExamineRange = kpiExamineRangeService.updateBatchById(kpiExamineRangeList);
+        if (!updateExamineRange) {
+            throw new InvalidParamException("更新考核范围的模板ID失败");
+        }
+
+        // 查询
+        List<KpiExamPlanRangeInfoExtDTO> kpiExamPlanRangeInfoDTOList = kpiExamineRangeList.stream().map(range -> {
+            String assignInfo = range.getAssignInfo();
+            Long indicatorTemplateId = range.getIndicatorTemplateId();
+            // 反序列化
+            List<KpiExamPlanRangeInfoExtDTO> kpiExamPlanRangeInfoDTOIn = JacksonUtil.jsonToList(assignInfo, KpiExamPlanRangeInfoExtDTO.class);
+            kpiExamPlanRangeInfoDTOIn.forEach(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.setIndicatorTemplateId(indicatorTemplateId));
+            return kpiExamPlanRangeInfoDTOIn;
+        }).flatMap(List::stream).toList();
 
         // 处理kpiExamPlanRangeInfoDTOList，用户的话获取用户id，部门的话获取部门id
         List<Long> userIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
