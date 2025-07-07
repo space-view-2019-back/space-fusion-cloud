@@ -34,6 +34,7 @@ import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
@@ -105,15 +106,15 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         // 去复制数据
         List<Long> templateIds = kpiExamineRangeList.stream().map(BKpiExamineRange::getIndicatorTemplateId).toList();
         // 获取所有模板template kpiIndicatorTemplateService
-        List<BKpiIndicatorTemplate> kpiIndicatorTemplateList = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getId, templateIds).list();
+        List<BKpiIndicatorTemplate> kpiIndicatorTemplateList = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getId, templateIds).eq(BKpiIndicatorTemplate::getDelFlag, DeleteFlagEnum.NORMAL).list();
         // 查询所有r_kpi_indicator_templates_weight
-        List<RKpiIndicatorTemplatesWeight> kpiIndicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getTemplateId, templateIds).list();
+        List<RKpiIndicatorTemplatesWeight> kpiIndicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getTemplateId, templateIds).eq(RKpiIndicatorTemplatesWeight::getDelFlag, DeleteFlagEnum.NORMAL).list();
         // 获取所有类型是指标的权重
         List<RKpiIndicatorTemplatesWeight> kpiIndicatorTemplatesWeightListIndicator = kpiIndicatorTemplatesWeightList.stream().filter(kpiIndicatorTemplatesWeight -> kpiIndicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL).toList();
         // 获取指标id
         List<Long> indicatorIds = kpiIndicatorTemplatesWeightListIndicator.stream().map(RKpiIndicatorTemplatesWeight::getRefId).distinct().toList();
         // 获取指标
-        List<BKpiIndicator> kpiIndicatorList = kpiIndicatorService.lambdaQuery().in(BKpiIndicator::getId, indicatorIds).list();
+        List<BKpiIndicator> kpiIndicatorList = kpiIndicatorService.lambdaQuery().in(BKpiIndicator::getId, indicatorIds).eq(BKpiIndicator::getDelFlag, DeleteFlagEnum.NORMAL).list();
 
         // 复制数据并修改versionType
         // 1. 创建ID映射关系
