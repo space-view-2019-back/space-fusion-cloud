@@ -150,7 +150,7 @@ public class UserExtController {
         }
         if(Objects.nonNull(userParentDTO.getBuParentId())){
             // 查询是否存在上级
-            SUser parent = userService.lambdaQuery().eq(SUser::getId, userParentDTO.getParentId()).one();
+            SUser parent = userService.lambdaQuery().eq(SUser::getId, userParentDTO.getBuParentId()).one();
             if(Objects.isNull(parent)){
                 throw new InvalidParamException("业务上级用户不存在");
             }
