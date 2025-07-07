@@ -125,6 +125,11 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         // 2. 复制指标模板并设置新ID和versionType
         List<BKpiIndicatorTemplate> newKpiIndicatorTemplateList = new ArrayList<>();
         for (BKpiIndicatorTemplate template : kpiIndicatorTemplateList) {
+            // 如果源数据是复制数据，直接抛出异常
+            if (template.getVersionType() == KpiVersionTypeEnum.COPY) {
+                throw new InvalidParamException("template复制数据源数据不能是复制的数据！id:"+template.getId());
+            }
+
             // 复制模板并设置新属性
             BKpiIndicatorTemplate newTemplate = new BKpiIndicatorTemplate();
             // 复制所有属性
@@ -150,6 +155,10 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         // 3. 复制指标并设置新ID和versionType
         List<BKpiIndicator> newKpiIndicatorList = new ArrayList<>();
         for (BKpiIndicator indicator : kpiIndicatorList) {
+            // 如果源数据是复制数据，直接抛出异常
+            if (indicator.getVersionType() == KpiVersionTypeEnum.COPY) {
+                throw new InvalidParamException("indicator复制数据源数据不能是复制的数据！id:"+indicator.getId());
+            }
             // 复制指标并设置新属性
             BKpiIndicator newIndicator = new BKpiIndicator();
             try {
@@ -173,6 +182,10 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         // 4. 复制权重并设置新ID和关联关系
         List<RKpiIndicatorTemplatesWeight> newKpiIndicatorTemplatesWeightList = new ArrayList<>();
         for (RKpiIndicatorTemplatesWeight weight : kpiIndicatorTemplatesWeightList) {
+            // 如果源数据是复制数据，直接抛出异常
+            if (weight.getVersionType() == KpiVersionTypeEnum.COPY) {
+                throw new InvalidParamException("weight复制数据源数据不能是复制的数据！id:"+weight.getId());
+            }
             // 复制权重并设置新属性
             RKpiIndicatorTemplatesWeight newWeight = new RKpiIndicatorTemplatesWeight();
             try {
