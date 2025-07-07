@@ -381,6 +381,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             String description;
             Long weightId;
             String categoryName;  // 新增分类名称
+            BigDecimal categoryWeightValue;  // 新增分类权重值
             Integer scoreMin; // 分值范围下限，默认0
             Integer scoreMax;  // 分值范围上限，默认100
         }
@@ -402,6 +403,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                             base.description = indicator.getDescription();
                             base.weightId = indicator.getId();
                             base.categoryName = category.getName(); // 设置分类名称
+                            base.categoryWeightValue = category.getWeightValue();
                             base.scoreMin = indicator.getScoreMin();
                             base.scoreMax = indicator.getScoreMax();
                             indicatorBaseMap.put(indicator.getId(), base);
@@ -428,6 +430,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                                 base.description = indicator.getDescription();
                                 base.weightId = indicator.getId();
                                 base.categoryName = category.getName(); // 设置分类名称
+                                base.categoryWeightValue = category.getWeightValue();
                                 base.scoreMin = indicator.getScoreMin();
                                 base.scoreMax = indicator.getScoreMax();
                                 indicatorBaseMap.put(indicator.getId(), base);
@@ -610,6 +613,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 row.put("categoryId", categoryId);
                 row.put("scoreMax", base.scoreMax != null ? base.scoreMax : "");
                 row.put("scoreMin", base.scoreMin != null ? base.scoreMin : "");
+                row.put("categoryWeightValue", base.categoryWeightValue != null ? base.categoryWeightValue : "");
                 
                 // 标记是否为当前节点可编辑的指标
                 boolean isCurrentEditable = currentEditableWeightIds.contains(weightId);
@@ -715,6 +719,9 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
     @Override
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> submit(KpiUserCommentDTO kpiUserCommentDTO) {
+
+        // 自校验
+        kpiUserCommentDTO.valid();
 
         KpiUserKpiDetailStatusEnum status = kpiUserCommentDTO.getStatus();
 

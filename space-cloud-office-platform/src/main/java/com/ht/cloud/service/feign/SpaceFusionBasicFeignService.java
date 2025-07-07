@@ -7,8 +7,10 @@ import com.sf.core.model.vo.user.UserBasicInfoVo;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.util.List;
 import java.util.Map;
 
 
@@ -44,5 +46,13 @@ public interface SpaceFusionBasicFeignService {
      */
     @GetMapping("/system/platformAppConfig")
     CommonResponse<SystemApiVo> platformAppConfig(@RequestParam(name = "sysCode") String sysCode);
+
+    /**
+     * 根据部门ID列表获取这些部门及其子部门的所有员工
+     * @param deptIds
+     * @return
+     */
+    @PostMapping("/getDeptIdEmployeesInfo")
+    CommonResponse<Map<Long, List<UserBasicInfoVo>>> getDeptIdEmployeesInfo(@RequestBody List<Long> deptIds);
 
 }
