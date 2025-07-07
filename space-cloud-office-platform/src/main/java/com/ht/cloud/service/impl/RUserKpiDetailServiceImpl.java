@@ -305,6 +305,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         List<Map<String, Object>> nodeList = new ArrayList<>();
         List<String> nodeTitleList = new ArrayList<>();
         List<String> nodeUserNameList = new ArrayList<>();
+        List<String> examUserNameList = new ArrayList<>();
         List<Long> nodeUserKpiDetailIdList = new ArrayList<>();
 
         // 记录当前节点可编辑的指标ID集合
@@ -323,6 +324,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         nodeList.add(currentNode);
         nodeTitleList.add(userKpiDetail.getKpiProcessNodeType() != null ? userKpiDetail.getKpiProcessNodeType().name() : "自评");
         nodeUserNameList.add((userKpiDetail.getAssigneeUserId() != null && userBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId()) != null && userBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId()).getNickname() != null) ? userBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId()).getNickname() : "");
+        examUserNameList.add((userKpiDetail.getExamUserId() != null && userBasicInfoVoMap.get(userKpiDetail.getExamUserId()) != null && userBasicInfoVoMap.get(userKpiDetail.getExamUserId()).getNickname() != null) ? userBasicInfoVoMap.get(userKpiDetail.getExamUserId()).getNickname() : "");
 
         nodeUserKpiDetailIdList.add(userKpiDetail.getId());
         
@@ -354,6 +356,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 nodeList.add(historyNode);
                 nodeTitleList.add(historyVo.getKpiProcessNodeType() != null ? historyVo.getKpiProcessNodeType().name() : "上级评价");
                 nodeUserNameList.add((historyVo.getAssigneeUserId() != null && userBasicInfoVoMap.get(historyVo.getAssigneeUserId()) != null && userBasicInfoVoMap.get(historyVo.getAssigneeUserId()).getNickname() != null) ? userBasicInfoVoMap.get(historyVo.getAssigneeUserId()).getNickname() : "");
+                examUserNameList.add((historyVo.getExamUserId() != null && userBasicInfoVoMap.get(historyVo.getExamUserId()) != null && userBasicInfoVoMap.get(historyVo.getExamUserId()).getNickname() != null) ? userBasicInfoVoMap.get(historyVo.getExamUserId()).getNickname() : "");
                 nodeUserKpiDetailIdList.add(historyVo.getId());
                 
                 // 收集历史节点的指标与分类关系
@@ -513,11 +516,12 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         int colIndex = 1;
         for (int i = 0; i < nodeList.size(); i++) {
             String nodeTitle = nodeTitleList.get(i);
-            String userName = nodeUserNameList.get(i);
+            String userName = nodeUserNameList.get(i);  // 输入分数的人
+            String examUserName = examUserNameList.get(i); // 被输入分数的人
             List<Map<String, Object>> children = new ArrayList<>();
             {
                 Map<String, Object> c = new HashMap<>();
-                c.put("title", userName + "评分");
+                c.put("title", examUserName + "评分");
                 c.put("dataIndex", "score_" + colIndex);
                 c.put("dataEditableIndex", "editable_score_" + colIndex);
                 c.put("width", 100);
@@ -530,7 +534,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             }
             {
                 Map<String, Object> c = new HashMap<>();
-                c.put("title", userName + "完成情况");
+                c.put("title", examUserName + "完成情况");
                 c.put("dataIndex", "desc_" + colIndex);
                 c.put("dataEditableIndex", "editable_desc_" + colIndex);
                 c.put("width", 150);
@@ -543,7 +547,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             }
             {
                 Map<String, Object> c = new HashMap<>();
-                c.put("title", userName + "附件");
+                c.put("title", examUserName + "附件");
                 c.put("dataIndex", "attachments_" + colIndex);
                 c.put("dataEditableIndex", "editable_attachments_" + colIndex);
                 c.put("width", 120);
