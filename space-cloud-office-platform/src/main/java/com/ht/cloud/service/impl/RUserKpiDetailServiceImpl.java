@@ -929,7 +929,6 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 }
                 indicatorComment.setUserKpiDetailId(kpiUserCommentDTO.getId());
                 indicatorComment.setUserKpiId(userKpiDetailOld.getUserKpiId());
-                indicatorComment.setSnapshotTemplatesWeightId(indicatorTemplatesWeight.getId()); // 快照id就是原权重id
                 indicatorCommentList.add(indicatorComment);
 
                 // 计算总分
