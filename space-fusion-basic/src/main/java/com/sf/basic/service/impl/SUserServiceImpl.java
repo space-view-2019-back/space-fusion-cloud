@@ -274,6 +274,23 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
 
+    public Map<Long, UserBasicInfoVo> basicInfoMapAll(Collection<?> userColl) {
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
+                .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
+                .list()
+                .stream().peek(item -> {
+                    List<Long> rootDeptIdList = ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId());
+                    if(CollectionUtil.isNotEmpty(rootDeptIdList)){
+                        item.setRootDeptId(ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId()).getFirst());
+                    } else {
+                        item.setRootDeptId(0L);
+                    }
+                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getRootDeptId()));
+                })
+                .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
+    }
+
+
     @Override
     public boolean checkAccount(CheckAccountDTO checkAccountDTO) {
         return lambdaQuery()

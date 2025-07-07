@@ -43,7 +43,7 @@ public class RUserKpiDetailIndicatorComment implements Serializable {
     /**
      * 评分
      */
-    private BigDecimal score;
+    private Integer score;
 
     /**
      * 完成情况描述

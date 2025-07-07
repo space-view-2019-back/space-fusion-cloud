@@ -575,6 +575,12 @@ public class UserController {
         return CommonResponse.success(userService.basicInfoMap(new ArrayList<>()));
     }
 
+    @GetMapping(value = "/getBasicInfoAll")
+    @SatPermission(apiDesc = "获取用户基础信息(包含离职)", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<?> getBasicInfoAll() {
+        return CommonResponse.success(userService.basicInfoMapAll(new ArrayList<>()));
+    }
+
 
     /**
      * 同步用户的钉钉信息。

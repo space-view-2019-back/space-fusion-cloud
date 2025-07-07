@@ -55,4 +55,12 @@ public interface SpaceFusionBasicFeignService {
     @PostMapping("/getDeptIdEmployeesInfo")
     CommonResponse<Map<Long, List<UserBasicInfoVo>>> getDeptIdEmployeesInfo(@RequestBody List<Long> deptIds);
 
+    /**
+     * 用户映射集合（包含离职）非回显勿用
+     *
+     * @return
+     */
+    @GetMapping("/user/getBasicInfoAll")
+    CommonResponse<Map<Long, UserBasicInfoVo>> getBasicInfoAll();
+
 }
