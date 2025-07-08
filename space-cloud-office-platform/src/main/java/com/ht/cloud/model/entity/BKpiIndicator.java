@@ -108,6 +108,11 @@ public class BKpiIndicator implements Serializable {
      */
     private Long versionSourceId;
 
+    /**
+     * 所有分类权重之
+     */
+    private String hrId;
+
     @TableField(exist = false)
     private String categoryName;
 

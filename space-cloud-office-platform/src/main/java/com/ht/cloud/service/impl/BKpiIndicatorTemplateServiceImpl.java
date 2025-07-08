@@ -172,4 +172,9 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
         }
         return CommonResponse.success();
     }
+
+    @Override
+    public Map<String, Long> dataMap() {
+        return lambdaQuery().list().stream().collect(Collectors.toMap(BKpiIndicatorTemplate::getHrId,BKpiIndicatorTemplate::getId,(e1, e2)->e1));
+    }
 }

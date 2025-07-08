@@ -250,19 +250,19 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
         file.transferTo(tempFile);
 
         // 判断是否为doc文件
-        if (RagFileUtil.isDoc(originalFilename)) {
-            // 创建转换docx的临时目录
-            String tempDocxDirName = "ragflow-upload-transdoctodocx-" + UUID.randomUUID().toString();
-            Path tempDocxDir = Files.createTempDirectory(tempDocxDirName);
-            String docxFileName = tempFile.getName().replaceAll("\\.doc$", ".docx");
-            File docxFile = new File(tempDocxDirName, docxFileName);
-            // 转换doc为docx
-            libreOfficeConversionService.convertFile(tempFile,docxFile);
-            TempFileResult tempResultOrigin = new TempFileResult(tempFile, tempDir, originalFilename);
-            deleteTempFileAndDir(tempResultOrigin);
-            // 返回docx文件和docx临时目录
-            return new TempFileResult(docxFile, tempDocxDir, docxFileName);
-        }
+//        if (RagFileUtil.isDoc(originalFilename)) {
+//            // 创建转换docx的临时目录
+//            String tempDocxDirName = "ragflow-upload-transdoctodocx-" + UUID.randomUUID().toString();
+//            Path tempDocxDir = Files.createTempDirectory(tempDocxDirName);
+//            String docxFileName = tempFile.getName().replaceAll("\\.doc$", ".docx");
+//            File docxFile = new File(tempDocxDirName, docxFileName);
+//            // 转换doc为docx
+//            libreOfficeConversionService.convertFile(tempFile,docxFile);
+//            TempFileResult tempResultOrigin = new TempFileResult(tempFile, tempDir, originalFilename);
+//            deleteTempFileAndDir(tempResultOrigin);
+//            // 返回docx文件和docx临时目录
+//            return new TempFileResult(docxFile, tempDocxDir, docxFileName);
+//        }
 
         return new TempFileResult(tempFile, tempDir, originalFilename);
     }

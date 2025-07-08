@@ -143,7 +143,6 @@ public class LevelDictController {
                     appendStr = item.getPath() + StrUtil.DOT;
                 }
                 item.setPath(appendStr + count.incrementAndGet());
-                log.info("===>>>>>>>>> {}", item.getPath());
                 List<LevelDictVo> childrenList = workTypeGroup.get(item.getId());
                 if (CollectionUtil.isNotEmpty(childrenList)) {
                     childrenList.forEach(subItem -> {

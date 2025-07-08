@@ -365,8 +365,8 @@ public class AiMeetingController {
     @SatPermission(apiDesc = "test", satellite = false, type = ApiTypeEnum.OPEN_API)
     @GetMapping("/test")
     public CommonResponse<?> test() {
-        String rootPath = "D:\\document\\satellite\\irss\\" ,filePath1 = rootPath+"IRSS-1卫星遥控指令及发送要求20240925（公开）.doc" ,filePath2 = rootPath+"TRNS_IRSS-1卫星遥控指令及发送要求20240925（公开）.docx";
-        libreOfficeConversionService.convertFile(new File(filePath1), new File(filePath2));
+        String rootPath = "D:\\document\\satellite\\irss\\" ,filePath1 = rootPath+"IRSS-1卫星遥控指令及发送要求20240925（公开）.doc" ,filePath2 = rootPath+"TRNS_IRSS-1卫星遥控指令及发送要求20240925（公开）.pdf";
+        libreOfficeConversionService.convertPdfFile(new File(filePath1), new File(filePath2));
         return CommonResponse.success();
     }
 

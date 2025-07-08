@@ -39,6 +39,12 @@ public interface SpaceFusionBasicFeignService {
     @GetMapping("/dept/nameMapped")
     CommonResponse<Map<Long, String>> nameMapped();
 
+    /**
+     * 部门名称映射集合
+     * @return
+     */
+    @GetMapping("/dept/nameMapped")
+    CommonResponse<Map<String, Long>> deptNameMapped();
 
     /**
      * 获取当前平台应用配置

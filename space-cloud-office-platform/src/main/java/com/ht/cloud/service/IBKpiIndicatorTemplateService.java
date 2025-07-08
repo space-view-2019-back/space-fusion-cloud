@@ -32,5 +32,7 @@ public interface IBKpiIndicatorTemplateService extends IService<BKpiIndicatorTem
 
     List<KpiIndicatorTemplatesWeightVo> makeVoTemplateData(List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightListIn, Map<Long, BLevelDict> categoryMap, Map<Long, BKpiIndicator> kpiIndicatorMap);
 
+    Map<String, Long> dataMap();
+
     CommonResponse<?> deleteData(Long id);
 }

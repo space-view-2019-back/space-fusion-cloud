@@ -255,6 +255,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
 
+
     @Override
     public Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl) {
         return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
@@ -288,6 +289,23 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                     item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getRootDeptId()));
                 })
                 .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
+    }
+
+    @Override
+    public Map<String, Long> basicInfoMap() {
+        return lambdaQuery()
+                .list()
+                .stream()
+                .collect(Collectors.toMap(SUser::getNickname,SUser::getId));
+    }
+
+    @Override
+    public Map<String, Long> basicHrInfoMap() {
+        return lambdaQuery()
+                .isNotNull(SUser::getHrId)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(SUser::getHrId,SUser::getId));
     }
 
 

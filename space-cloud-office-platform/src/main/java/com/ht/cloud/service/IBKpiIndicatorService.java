@@ -8,6 +8,8 @@ import com.ht.cloud.model.entity.BKpiIndicator;
 import com.ht.cloud.model.dto.kpi.QueryKpiIndicatorDTO;
 import jakarta.validation.Valid;
 
+import java.util.Map;
+
 /**
  * <p>
  * 指标信息表 服务类
@@ -28,4 +30,6 @@ public interface IBKpiIndicatorService extends IService<BKpiIndicator> {
     boolean changeIndicatorStatus(KpiIndicatorStatusDTO statusDTO);
 
     Page<BKpiIndicator> listPage(QueryKpiIndicatorDTO queryDto);
+
+    Map<String, Long> dataMap();
 }

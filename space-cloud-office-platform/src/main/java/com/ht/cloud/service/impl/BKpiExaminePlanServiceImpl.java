@@ -269,6 +269,11 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
     }
 
     @Override
+    public Map<String, Long> dataMap() {
+        return lambdaQuery().list().stream().collect(Collectors.toMap(BKpiExaminePlan::getName,BKpiExaminePlan::getId,(e1, e2)->e1));   
+    }
+    
+    
     public CommonResponse<?> copyPlan(Long id) {
         BKpiExaminePlan kpiExaminePlan = this.lambdaQuery().eq(BKpiExaminePlan::getId, id).one();
         if(Objects.isNull(kpiExaminePlan)){

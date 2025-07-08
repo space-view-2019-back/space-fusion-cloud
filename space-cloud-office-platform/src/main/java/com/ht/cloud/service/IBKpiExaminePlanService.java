@@ -7,6 +7,8 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.vo.kpi.KpiExaminePlanPageVo;
 import com.sf.core.model.bo.CommonResponse;
 
+import java.util.Map;
+
 /**
  * <p>
  * 考核计划表 服务类
@@ -24,4 +26,6 @@ public interface IBKpiExaminePlanService extends IService<BKpiExaminePlan> {
     CommonResponse<?> archive(Long id);
 
     CommonResponse<?> copyPlan(Long id);
+
+    Map<String, Long> dataMap();
 }

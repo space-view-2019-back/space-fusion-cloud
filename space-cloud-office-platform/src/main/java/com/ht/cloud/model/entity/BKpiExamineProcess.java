@@ -65,4 +65,7 @@ public class BKpiExamineProcess implements Serializable {
      */
     private Long assessUserId;
 
+    public String mappingType() {
+        return nodeType.getDesc();
+    }
 }

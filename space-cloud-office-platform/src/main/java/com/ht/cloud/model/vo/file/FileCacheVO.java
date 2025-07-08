@@ -1,5 +1,6 @@
 package com.ht.cloud.model.vo.file;
 
+import com.ht.cloud.enums.CourseContentTypeEnum;
 import com.sf.core.utils.AESUtil;
 import com.sf.core.utils.JacksonUtil;
 import lombok.AllArgsConstructor;
@@ -29,9 +30,15 @@ public class FileCacheVO {
 
     private boolean upload;
 
-    public FileCacheVO(String srcName, String storageName, String storagePath) {
+    /**
+     * 视频类型
+     */
+    private CourseContentTypeEnum contentType;
+
+    public FileCacheVO(String srcName, String storageName, String storagePath,CourseContentTypeEnum contentType) {
         this.srcName = srcName;
         this.storageName = storageName;
+        this.contentType = contentType;
         this.storagePath = storagePath;
         this.upload = true;
     }
@@ -42,7 +49,7 @@ public class FileCacheVO {
         this.upload = false;
     }
 
-    private String aesKey() {
+    public String aesKey() {
         return AESUtil.encrypt(JacksonUtil.toJsonString(this));
     }
 

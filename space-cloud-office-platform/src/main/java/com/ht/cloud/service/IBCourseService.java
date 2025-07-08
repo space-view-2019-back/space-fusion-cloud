@@ -19,7 +19,7 @@ import java.util.List;
  */
 public interface IBCourseService extends IService<BCourse> {
 
-    void saveData(@Valid SaveCourseDTO saveCourseDTO, List<Long> removeIds);
+    void saveData(@Valid SaveCourseDTO saveCourseDTO, List<Long> removeIds,String storagePath);
 
     Page<BCourse> listPage(@Valid QueryCourseDTO queryDto);
 }
