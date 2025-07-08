@@ -10,6 +10,8 @@ import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -181,7 +183,7 @@ public class SUser implements Serializable {
      */
     private String hrId;
 
-    public SUser(String username, String nickname, String password, String avatar, GenderEnum gender, String source, String mobile, Long deptId, String position, UserRoleEnum role, String dingId, Long parentId) {
+    public SUser(String username, String nickname, String password, String avatar, GenderEnum gender, String source, String mobile, Long deptId, String position, UserRoleEnum role, String dingId) {
         this.username = username;
         this.nickname = nickname;
         this.password = password;
@@ -195,7 +197,6 @@ public class SUser implements Serializable {
         this.dingId = dingId;
         this.createTime = LocalDateTime.now();
         this.status = UserStatusEnum.ENABLED;
-        this.parentId = parentId;
     }
 
 
@@ -211,6 +212,7 @@ public class SUser implements Serializable {
         this.createTime = LocalDateTime.now();
         this.status = UserStatusEnum.ENABLED;
     }
+
 
     public UserBasicInfoVo transBasic() {
         UserBasicInfoVo userBasicInfoVo = new UserBasicInfoVo(id, nickname, avatar, department, dingId);

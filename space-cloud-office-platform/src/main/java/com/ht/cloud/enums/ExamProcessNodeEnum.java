@@ -36,9 +36,6 @@ public enum ExamProcessNodeEnum {
     private final Integer status;   // 状态码
     private final String desc;   //描述
 
-    private final String desc;   //描述
-
-
     @JsonCreator
     public static ExamProcessNodeEnum getEnum(Integer status) {
         ExamProcessNodeEnum[] enums = ExamProcessNodeEnum.values();
