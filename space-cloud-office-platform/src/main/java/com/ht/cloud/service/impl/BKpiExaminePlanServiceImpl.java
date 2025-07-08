@@ -269,6 +269,13 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         if(!update){
             throw new InvalidParamException("计划归档失败！");
         }
+        boolean updateUserKpiDetail = userKpiDetailService.lambdaUpdate().eq(RUserKpiDetail::getUserKpiId, userKpiIdList)
+                .eq(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.EVALUATED)
+                .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.ARCHIVE)
+                .update();
+        if(!updateUserKpiDetail){
+            throw new InvalidParamException("计划归档失败updateUserKpiDetail！");
+        }
         return CommonResponse.success();
     }
 

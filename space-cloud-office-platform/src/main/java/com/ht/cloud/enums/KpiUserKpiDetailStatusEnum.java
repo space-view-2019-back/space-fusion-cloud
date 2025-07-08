@@ -33,6 +33,11 @@ public enum KpiUserKpiDetailStatusEnum {
      */
     WITHDRAWN(3),
 
+    /**
+     * 5: 已归档
+     */
+    ARCHIVE(5),
+
     ;
 
     @EnumValue

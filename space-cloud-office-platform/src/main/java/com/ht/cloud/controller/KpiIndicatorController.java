@@ -384,6 +384,7 @@ public class KpiIndicatorController {
         kpiExamPlanDTO.getOwnerIds().addAll(
             JacksonUtil.jsonToList(customDictService.getValue("KPI_EXAM_PERSON_USER"),Long.class)
         );
+        kpiExamPlanDTO.setOwnerIds(kpiExamPlanDTO.getOwnerIds().stream().distinct().toList());
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         kpiExamPlanDTO.getOwnerIds().forEach(item->{
           if (!userBasicInfoVoMap.containsKey(item)) {
