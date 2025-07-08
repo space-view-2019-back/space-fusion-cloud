@@ -325,4 +325,11 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         userMapper.batchUpdateUser(updateList);
     }
 
+    public List<UserBasicInfoVo> userListAll() {
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar)
+                .list()
+                .stream()
+                .map(SUser::transBasic).toList();
+    }
+
 }

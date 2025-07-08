@@ -35,6 +35,8 @@ public interface ISUserService extends IService<SUser> {
     void batchUpdateUser(List<SUser> batchUpdateUser);
 
     Map<String, Long> basicInfoMap();
+
+    List<UserBasicInfoVo> userListAll();
 }
 
 

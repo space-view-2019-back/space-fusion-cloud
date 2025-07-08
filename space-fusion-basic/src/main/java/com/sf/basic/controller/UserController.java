@@ -632,4 +632,10 @@ public class UserController {
         return CommonResponse.success();
     }
 
+    @PostMapping(value = "/userListAll")
+    @SatPermission(apiDesc = "获取用户基础信息列表(包含离职)", satellite = false)
+    public CommonResponse<?> userListAll() {
+        return CommonResponse.success(userService.userListAll());
+    }
+
 }
