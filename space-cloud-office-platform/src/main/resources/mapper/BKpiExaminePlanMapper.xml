@@ -11,6 +11,6 @@
                 and  t1.created_by =  #{userId}
             </if>
         </where>
-        ORDER BY t1.comment_start_date ASC
+        ORDER BY t1.comment_start_date DESC
     </select>
 </mapper>
