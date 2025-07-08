@@ -244,12 +244,21 @@ public class KpiIndicatorController {
                 return CommonResponse.error("模板中分类id传入错误，请检查");
             }
             allCategoryList.forEach(weight -> {
+                // id不能等于refId
+                if(weight.getId().equals(weight.getRefId())){
+                    throw new InvalidParamException("模板中分类id不能等于refId，请联系管理员！");
+                }
                 if(CollectionUtil.isNotEmpty(weight.getDetailList())){
                     allWeightList.addAll(weight.getDetailList());
                 }
             });
         }
         if(CollectionUtil.isNotEmpty(allWeightList)){
+            allWeightList.forEach(weight -> {
+                if(weight.getId().equals(weight.getRefId())){
+                    throw new InvalidParamException("模板中指标id不能等于指标refId，请联系管理员！");
+                }
+            });
             List<Long> allWeightIdList = allWeightList.stream().map(KpiIndicatorTemplateWeightDTO::getRefId).distinct().toList();
             List<BKpiIndicator> kpiIndicatorList = kpiIndicatorService.lambdaQuery().in(BKpiIndicator::getId, allWeightIdList).list();
             // 数量不一致则返回错误
@@ -259,6 +268,15 @@ public class KpiIndicatorController {
                 log.error("模板中指标id传入错误，不存在的id：{}", CollectionUtil.join(errorIdList, ","));
                 throw new InvalidParamException("模板中指标id传入错误，不存在的id：" + CollectionUtil.join(errorIdList, ","));
             }
+            kpiIndicatorList.forEach(indicator -> {
+                if(indicator.getDelFlag().equals(DeleteFlagEnum.REMOVE)){
+                    throw new InvalidParamException("模板中指标id传入错误，已删除的指标id：" + indicator.getId());
+                }
+                // 不能是复制的
+                if(indicator.getVersionType().equals(KpiVersionTypeEnum.COPY)){
+                    throw new InvalidParamException("模板中指标id传入错误，复制的指标id：" + indicator.getId());
+                }
+            });
         }
 
         if(kpiIndicatorDTO.isIndicatorWeightMustBe100()){

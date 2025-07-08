@@ -57,6 +57,7 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
 
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void saveTemplate(KpiIndicatorTemplateDTO kpiIndicatorDTO, List<Long> removesCategoryIds, List<Long> removesIndicatorIds) {
         if (CollectionUtil.isNotEmpty(removesCategoryIds)) {
             removesIndicatorIds.addAll(removesCategoryIds);
