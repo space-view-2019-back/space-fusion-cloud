@@ -28,6 +28,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -245,7 +246,7 @@ public class KpiIndicatorController {
             }
             allCategoryList.forEach(weight -> {
                 // id不能等于refId
-                if(weight.getId().equals(weight.getRefId())){
+                if(Objects.nonNull(weight.getId()) && weight.getId().equals(weight.getRefId())){
                     throw new InvalidParamException("模板中分类id不能等于refId，请联系管理员！");
                 }
                 if(CollectionUtil.isNotEmpty(weight.getDetailList())){
@@ -255,7 +256,7 @@ public class KpiIndicatorController {
         }
         if(CollectionUtil.isNotEmpty(allWeightList)){
             allWeightList.forEach(weight -> {
-                if(weight.getId().equals(weight.getRefId())){
+                if(Objects.nonNull(weight.getId()) && weight.getId().equals(weight.getRefId())){
                     throw new InvalidParamException("模板中指标id不能等于指标refId，请联系管理员！");
                 }
             });

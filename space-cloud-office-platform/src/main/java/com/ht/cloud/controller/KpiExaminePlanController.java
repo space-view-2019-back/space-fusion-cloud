@@ -70,5 +70,14 @@ public class KpiExaminePlanController {
         return kpiExaminePlanService.archive(id);
     }
 
+    /**
+     * 复制计划
+     */
+    @SatPermission(apiDesc = "复制计划", satellite = false)
+    @PostMapping("/copyPlan")
+    public CommonResponse<?> copyPlan(@RequestParam(name = "id") Long id) {
+        return kpiExaminePlanService.copyPlan(id);
+    }
+
 
 }

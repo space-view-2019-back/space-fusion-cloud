@@ -267,4 +267,37 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         }
         return CommonResponse.success();
     }
+
+    @Override
+    public CommonResponse<?> copyPlan(Long id) {
+        BKpiExaminePlan kpiExaminePlan = this.lambdaQuery().eq(BKpiExaminePlan::getId, id).one();
+        if(Objects.isNull(kpiExaminePlan)){
+            throw new InvalidParamException("计划不存在");
+        }
+        // 查询process
+        List<BKpiExamineProcess> kpiExamineProcessList = kpiExamineProcessService.lambdaQuery().eq(BKpiExamineProcess::getExamPlanId, kpiExaminePlan.getId()).list();
+        if(CollectionUtil.isEmpty(kpiExamineProcessList)){
+            throw new InvalidParamException("计划无流程");
+        }
+        // 查询range
+        List<BKpiExamineRange> kpiExamineRangeList = kpiExamineRangeService.lambdaQuery().eq(BKpiExamineRange::getExamPlanId, kpiExaminePlan.getId()).list();
+        if(CollectionUtil.isEmpty(kpiExamineRangeList)){
+            throw new InvalidParamException("计划无范围");
+        }
+        // 从范围获取模板id List
+        List<Long> templateIdList = kpiExamineRangeList.stream().map(BKpiExamineRange::getIndicatorTemplateId).toList();
+        // 查询模板
+        List<BKpiIndicatorTemplate> kpiIndicatorTemplateList = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getId, templateIdList).list();
+        if(CollectionUtil.isEmpty(kpiIndicatorTemplateList)){
+            throw new InvalidParamException("计划范围无模板");
+        }
+        // 查询weight
+        List<RKpiIndicatorTemplatesWeight> kpiIndicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getTemplateId, templateIdList).list();
+        if(CollectionUtil.isEmpty(kpiIndicatorTemplatesWeightList)){
+            throw new InvalidParamException("计划无权重");
+        }
+        // 获取所有类型是指标的权重
+        List<RKpiIndicatorTemplatesWeight> kpiIndicatorTemplatesWeightListIndicator = kpiIndicatorTemplatesWeightList.stream().filter(kpiIndicatorTemplatesWeight -> kpiIndicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL).toList();
+        return null;
+    }
 }
