@@ -37,6 +37,7 @@ import com.ht.cloud.service.IRUserKpiDetailIndicatorCommentService;
 import com.ht.cloud.service.IRUserKpiDetailService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,6 +58,7 @@ import java.util.stream.Collectors;
  * @author Wh
  * @since 2025-06-10
  */
+@Slf4j
 @Service
 public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMapper, BKpiExaminePlan> implements IBKpiExaminePlanService {
 
@@ -349,6 +351,7 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
                     kpiExamineRange.setIndicatorTemplateId(bKpiIndicatorTemplateList.get(0).getId());
                 });
             } else {
+                log.error("模板名称不匹配，所以不设置模板 plan id:" + id);
                 kpiExamineRangeListCopy.forEach(kpiExamineRange -> {
                     kpiExamineRange.setIndicatorTemplateId(null);
                 });
