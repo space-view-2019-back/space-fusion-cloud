@@ -70,7 +70,7 @@ public class KpiTimer {
     /**
      * 每分钟查询需要发布的计划，严格幂等
      */
-//    @Scheduled(cron = "0 * * * * ?")
+    @Scheduled(cron = "0 * * * * ?")
     @Transactional(rollbackFor = Exception.class)
     public void checkAndPublishKpiExaminePlan() {
         // 只查未通知且到点的
