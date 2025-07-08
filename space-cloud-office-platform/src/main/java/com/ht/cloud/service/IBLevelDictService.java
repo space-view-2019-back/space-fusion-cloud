@@ -6,6 +6,7 @@ import com.ht.cloud.model.entity.BLevelDict;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -23,6 +24,8 @@ public interface IBLevelDictService extends IService<BLevelDict> {
     List<Long> queryDetailNodes(Long id);
 
     Set<Long> allDictId(LevelDictTypeEnum dictType);
+
+    Map<String,Long> dictMap(LevelDictTypeEnum dictType,boolean dsKey);
 
     void updateLevelSort(BLevelDict swapEntity, Integer oldSort, boolean hasTopNode, boolean moveUp);
 }

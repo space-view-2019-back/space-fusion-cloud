@@ -6,7 +6,9 @@ import com.sf.core.model.enums.DataAuthEnum;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
 
@@ -14,6 +16,8 @@ import java.util.List;
  * KPI考核计划范围数据传输对象
  */
 @Data
+@NoArgsConstructor
+@AllArgsConstructor
 public class KpiExamPlanRangeInfoDTO {
 
     /**

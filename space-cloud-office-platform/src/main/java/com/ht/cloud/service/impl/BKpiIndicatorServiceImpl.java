@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BKpiIndicatorMapper;
 import com.ht.cloud.model.dto.kpi.KpiIndicatorDTO;
@@ -7,17 +8,16 @@ import com.ht.cloud.model.dto.kpi.KpiIndicatorStatusDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiIndicatorDTO;
 import com.ht.cloud.model.entity.BKpiIndicator;
 import com.ht.cloud.service.IBKpiIndicatorService;
-import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.enums.EnableStatusEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import cn.hutool.core.util.StrUtil;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -73,5 +73,10 @@ public class BKpiIndicatorServiceImpl extends ServiceImpl<BKpiIndicatorMapper, B
     @Override
     public Page<BKpiIndicator> listPage(QueryKpiIndicatorDTO queryDto) {
         return bkpiIndicatorMapper.listPage( queryDto);
+    }
+
+    @Override
+    public Map<String, Long> dataMap() {
+        return lambdaQuery().list().stream().collect(Collectors.toMap(BKpiIndicator::getHrId,BKpiIndicator::getId,(e1, e2)->e1));
     }
 }

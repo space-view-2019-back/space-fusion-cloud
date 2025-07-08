@@ -1,13 +1,20 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.date.DatePattern;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.enums.TrainingStatusEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.experimental.Accessors;
+
 import java.io.Serializable;
 import java.time.LocalDateTime;
-
-import lombok.*;
-import lombok.experimental.Accessors;
 
 /**
  * <p>
@@ -45,11 +52,13 @@ public class BTraining implements Serializable {
     /**
      * 培训开始时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDateTime trainStartTime;
 
     /**
      * 培训结束时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDateTime trainEndTime;
 
     /**
@@ -63,7 +72,32 @@ public class BTraining implements Serializable {
     private Long createdBy;
 
     /**
+     * 状态
+     */
+    private TrainingStatusEnum status;
+
+    /**
+     * 分配信息
+     */
+    private String assignInfo;
+
+    /**
      * 创建时间
      */
     private LocalDateTime createdAt;
+
+    /**
+     * 创建人
+     */
+    @TableField(exist = false)
+    private UserBasicInfoVo creatInfo;
+
+    public BTraining(Long id, String title, Long categoryId, LocalDateTime trainStartTime, LocalDateTime trainEndTime, Integer beforeNotifyMinute) {
+        this.id = id;
+        this.title = title;
+        this.categoryId = categoryId;
+        this.trainStartTime = trainStartTime;
+        this.trainEndTime = trainEndTime;
+        this.beforeNotifyMinute = beforeNotifyMinute;
+    }
 }

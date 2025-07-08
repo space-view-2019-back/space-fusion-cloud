@@ -3,35 +3,26 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.constant.OaCustomDictGlobalConstant;
 import com.ht.cloud.enums.LevelDictTypeEnum;
-import com.ht.cloud.model.dto.course.CourseContentDTO;
+import com.ht.cloud.enums.TrainingStatusEnum;
 import com.ht.cloud.model.dto.course.QueryCourseDTO;
-import com.ht.cloud.model.dto.course.SaveCourseDTO;
-import com.ht.cloud.model.entity.BCourse;
-import com.ht.cloud.model.entity.RCourseContent;
-import com.ht.cloud.model.vo.file.FileCacheVO;
-import com.ht.cloud.service.IBCourseService;
-import com.ht.cloud.service.IBLevelDictService;
-import com.ht.cloud.service.IDCustomDictService;
-import com.ht.cloud.service.IRCourseContentService;
+import com.ht.cloud.model.dto.training.PushTrainingDTO;
+import com.ht.cloud.model.dto.training.QueryTrainingDTO;
+import com.ht.cloud.model.dto.training.SaveTrainingDTO;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.bo.file.RemoteFileCfg;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.*;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,11 +38,7 @@ import java.util.Map;
 public class TrainingController {
 
     @Autowired
-    private IBCourseService courseService;
-
-    @Autowired
     private IRCourseContentService courseContentService;
-
 
     @Autowired
     private IBLevelDictService levelDictService;
@@ -59,91 +46,117 @@ public class TrainingController {
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
+    @Autowired
+    private IBTrainingService trainingService;
+
+    @Autowired
+    private IRUserTrainingService userTrainingService;
+
+    @Autowired
+    private IRTrainingCourseContentService trainingCourseContentService;
+
+    @Autowired
+    private IRUserCourseContentService userCourseContentService;
 
     /**
      * 保存培训计划
-     * @param saveCourseDTO
+     *
+     * @param trainingDTO
      * @return
      */
     @PostMapping("/save")
     @SatPermission(apiDesc = "保存培训计划", satellite = false)
-    public CommonResponse<String> save(@RequestBody @Valid SaveCourseDTO saveCourseDTO) {
-        EntityValidateUtil.valid(saveCourseDTO.getCourseContentList());
-        if(!saveCourseDTO.isAssignAll()){
-            EntityValidateUtil.valid(saveCourseDTO.getAssignInfo());
+    public CommonResponse<String> save(@RequestBody @Valid SaveTrainingDTO trainingDTO) {
+        trainingDTO.setUpdatedBy(SpaceFusionStpUtil.getLoginId());
+        if(!trainingDTO.isAssignAll()){
+            EntityValidateUtil.valid(trainingDTO.getAssignInfo());
             //再校验ID是否正确
+        }else{
+            trainingDTO.setAssignInfo(new ArrayList<>());
         }
 
-        if (!levelDictService.allDictId(LevelDictTypeEnum.COURSE_TYPE).contains(saveCourseDTO.getCategoryId())) {
+        if (!levelDictService.allDictId(LevelDictTypeEnum.TRAINING_TYPE).contains(trainingDTO.getCategoryId())) {
             return CommonResponse.error("categoryId");
         }
-
-        String storagePath = SpringUtil.getBean(IDCustomDictService.class).getObject(OaCustomDictGlobalConstant.REMOTE_AUDIO_FILE_CFG, RemoteFileCfg.class).getStoragePath();
-        saveCourseDTO.getCourseContentList().forEach(item -> {
-            try {
-                FileCacheVO fileCacheVO = JacksonUtil.parseObject(AESUtil.decrypt(item.getFileKey()), FileCacheVO.class);
-                if (ObjectUtil.isNull(fileCacheVO)) {
-                    throw new InvalidParamException("fileKey 错误！！： " + item.getFileKey());
-                }
-                if (fileCacheVO.isUpload()) {
-                    //如果是上传，需要处理文件
-                    FileUtil.move(new File(fileCacheVO.getStoragePath(), fileCacheVO.getStorageName()), new File(storagePath, fileCacheVO.getStorageName()), Boolean.TRUE);
-                    item.setFileCache(fileCacheVO);
-                }
-            } catch (Exception e) {
-                throw new InvalidParamException("fileKey 错误！！： " + item.getFileKey());
-            }
-        });
-
         List<Long> cacheIds = new ArrayList<>();
-        if (ObjectUtil.isNotNull(saveCourseDTO.getId())) {
-            if (ObjectUtil.isNull(courseService.getById(saveCourseDTO.getId()))) {
+        if (ObjectUtil.isNotNull(trainingDTO.getId())) {
+            if (ObjectUtil.isNull(trainingService.getById(trainingDTO.getId()))) {
                 return CommonResponse.errorID();
             }
-            cacheIds.addAll(courseContentService.lambdaQuery().select(RCourseContent::getId).eq(RCourseContent::getCourseId, saveCourseDTO.getId()).list().stream().map(RCourseContent::getId).toList());
+            cacheIds.addAll(trainingCourseContentService.lambdaQuery().select(RTrainingCourseContent::getId).eq(RTrainingCourseContent::getTrainingId, trainingDTO.getId()).list().stream().map(RTrainingCourseContent::getCourseContentId).toList());
         }
-
-        List<Long> updateIds = saveCourseDTO.getCourseContentList().stream().map(CourseContentDTO::getSubId).filter(ObjectUtil::isNotNull).toList();
-
+        Long validCount = courseContentService.lambdaQuery().in(RCourseContent::getId, trainingDTO.getCourseContentList()).count();
+        if (validCount.intValue() != trainingDTO.getCourseContentList().size()) {
+            return CommonResponse.error("courseContentList");
+        }
+        List<Long> updateIds = trainingDTO.getCourseContentList();
         if (CollectionUtil.isNotEmpty(updateIds)) {
             updateIds.forEach(item -> {
                 if (!cacheIds.contains(item)) {
-                    throw new InvalidParamException("异常范围ID：" + item);
+                    throw new InvalidParamException("异常课程内容ID：" + item);
                 }
             });
         }
         cacheIds.removeIf(item -> !updateIds.contains(item));
-        courseService.saveData(saveCourseDTO, cacheIds);
+        trainingService.saveData(trainingDTO, cacheIds);
         return CommonResponse.success();
     }
 
     /**
-     * 分页查询课程
+     * 分页培训任务
      *
      * @param queryDto 查询条件，包含分页参数和筛选条件
      * @return 分页查询录音信息列表
      */
     @SatPermission(apiDesc = "课程查询-分页", satellite = false)
     @PostMapping("/listPage")
-    public CommonResponse<Page<BCourse>> listPage(@RequestBody @Valid QueryCourseDTO queryDto) {
-
-        if(!queryDto.isUser()){
+    public CommonResponse<Page<BTraining>> listPage(@RequestBody @Valid QueryTrainingDTO queryDto) {
+        if (!queryDto.isUser()) {
             if (SpaceFusionStpUtil.isCommonUser()) {
                 queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
             } else {
                 queryDto.setUserId(null);
             }
         }
-        Page<BCourse> dataPage = courseService.listPage(queryDto);
+        Page<BTraining> dataPage = trainingService.listPage(queryDto);
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         dataPage.getRecords().forEach(data -> {
             data.setCreatInfo(userBasicInfoVoMap.get(data.getCreatedBy()));
-            if(!queryDto.isUser()){
-                data.setDelBtn(ObjectUtil.isNull(queryDto.getUserId()) || queryDto.getUserId().equals(data.getCreatedBy()));
-            }
+
         });
         return CommonResponse.success(dataPage);
     }
 
+    private void validTraining(BTraining training) {
+        if (TrainingStatusEnum.END.equals(training.getStatus())) {
+            throw new InvalidParamException("当前培训已经结束！！！无法执行相关操作");
+        }
+    }
+
+    /**
+     * 培训发布
+     */
+    @SatPermission(apiDesc = "培训发布", satellite = false)
+    @PostMapping("/push")
+    public CommonResponse<String> push(@RequestBody @Valid PushTrainingDTO trainingDTO) {
+        BTraining training = trainingService.getById(trainingDTO.getId());
+        if (ObjectUtil.isNull(training)) {
+            return CommonResponse.errorID();
+        }
+        validTraining(training);
+        if (!trainingDTO.getStatus().isOperate()) {
+            return CommonResponse.error("当前状态不允许操作");
+        }
+        //这里限定状态
+        if (TrainingStatusEnum.CANCEL.equals(training.getStatus())) {
+            //取消发布 数据清空
+            userTrainingService.lambdaUpdate().eq(RUserTraining::getTrainingId, trainingDTO.getId()).remove();
+            userCourseContentService.lambdaUpdate().eq(RUserCourseContent::getTrainingId, trainingDTO.getId()).remove();
+        } else {
+            //发布生成数据
+            trainingService.saveAssignInfo(training, SpaceFusionStpUtil.getLoginId());
+        }
+        return CommonResponse.success();
+    }
 
 }

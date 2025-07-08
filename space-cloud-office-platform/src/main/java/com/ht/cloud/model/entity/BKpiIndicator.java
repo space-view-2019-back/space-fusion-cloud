@@ -97,6 +97,11 @@ public class BKpiIndicator implements Serializable {
      */
     private EnableStatusEnum status;
 
+    /**
+     * 所有分类权重之
+     */
+    private String hrId;
+
     @TableField(exist = false)
     private String categoryName;
 

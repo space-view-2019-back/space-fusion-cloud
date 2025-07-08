@@ -4,6 +4,6 @@ import java.io.File;
 
 public interface LibreOfficeConversionService {
 
-     void convertFile(File source, File target);
+     void convertPdfFile(File source, File target);
 
 }

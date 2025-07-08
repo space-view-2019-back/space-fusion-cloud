@@ -198,7 +198,9 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
         md.append("\n");
         md.append("## 二、会议内容\n\n");
         for (int i = 0; i < meetingSummary.getContent().size(); i++) {
-            md.append((i + 1)).append(". ").append(meetingSummary.getContent().get(i)).append("\n");
+            md
+//                    .append((i + 1)).append(". ")
+                    .append(meetingSummary.getContent().get(i)).append("\n");
         }
 
         md.append("\n");

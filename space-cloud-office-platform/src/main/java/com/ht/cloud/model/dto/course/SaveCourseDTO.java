@@ -59,6 +59,7 @@ public class SaveCourseDTO {
         if(ObjectUtil.isNull(id)){
             bCourse.setId(IdUtil.getSnowflakeNextId());
             bCourse.setCreatedBy(updatedBy);
+            this.id = bCourse.getId();
         }
         return bCourse;
     }

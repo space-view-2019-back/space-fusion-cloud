@@ -5,11 +5,15 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.constant.OaCustomDictGlobalConstant;
+import com.ht.cloud.enums.CourseContentTypeEnum;
 import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.course.CourseContentDTO;
 import com.ht.cloud.model.dto.course.QueryCourseDTO;
 import com.ht.cloud.model.dto.course.SaveCourseDTO;
+import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.vo.course.ShowCourseContentVO;
+import com.ht.cloud.model.vo.course.ShowCourseDetailVO;
 import com.ht.cloud.model.vo.file.FileCacheVO;
 import com.ht.cloud.model.vo.file.FileShowVO;
 import com.ht.cloud.service.*;
@@ -23,6 +27,7 @@ import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.*;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
+import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -33,6 +38,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 课程API
@@ -50,6 +56,8 @@ public class CourseController {
     @Autowired
     private IRCourseContentService courseContentService;
 
+    @Autowired
+    private IRDataAuthService dataAuthService;
 
     @Autowired
     private IBLevelDictService levelDictService;
@@ -57,8 +65,7 @@ public class CourseController {
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
-    private final List<String> accessSuffix = StrUtil.split("mp3|wav|flac|ogg|m4a|aac|wma|opus|alac|amr|aiff|pcm", "|");
-
+    private final List<String> accessSuffix = StrUtil.split("mp3|wav|flac|ogg|m4a|aac|wma|opus|alac|amr|aiff|pcm|mp4|ppt|pptx|pdf|doc|docx|xls|xlsx", "|");
 
     /**
      * 文件远程上传
@@ -82,7 +89,11 @@ public class CourseController {
         try {
             file.transferTo(tempFile);
             log.info("接收成功 {} ===>> {}", file.getOriginalFilename(), tempFile.getPath());
-            return CommonResponse.success(new FileCacheVO(oldFileName, newFileName, tempDirFile.getPath()).showVO());
+            CourseContentTypeEnum contentType = CourseContentTypeEnum.PPT;
+            if(!"ppt|pptx|pdf|doc|docx|xls|xlsx".contains(prefix)) {
+                contentType = CourseContentTypeEnum.VIDEO;
+            }
+            return CommonResponse.success(new FileCacheVO(oldFileName, newFileName, tempDirFile.getPath(),contentType).showVO());
         } catch (IOException e) {
             log.error("报告课程附件失败！", e);
         }
@@ -91,22 +102,23 @@ public class CourseController {
 
     /**
      * 保存课件
+     *
      * @param saveCourseDTO
      * @return
      */
     @PostMapping("/save")
     @SatPermission(apiDesc = "保存课件", satellite = false)
     public CommonResponse<String> save(@RequestBody @Valid SaveCourseDTO saveCourseDTO) {
+        saveCourseDTO.setUpdatedBy(SpaceFusionStpUtil.getLoginId());
         EntityValidateUtil.valid(saveCourseDTO.getCourseContentList());
-        if(!saveCourseDTO.isAssignAll()){
+        if (!saveCourseDTO.isAssignAll()) {
             EntityValidateUtil.valid(saveCourseDTO.getAssignInfo());
             //再校验ID是否正确
         }
-
+        //用通用的权限校验规则
         if (!levelDictService.allDictId(LevelDictTypeEnum.COURSE_TYPE).contains(saveCourseDTO.getCategoryId())) {
             return CommonResponse.error("categoryId");
         }
-
         String storagePath = SpringUtil.getBean(IDCustomDictService.class).getObject(OaCustomDictGlobalConstant.REMOTE_AUDIO_FILE_CFG, RemoteFileCfg.class).getStoragePath();
         saveCourseDTO.getCourseContentList().forEach(item -> {
             try {
@@ -123,7 +135,6 @@ public class CourseController {
                 throw new InvalidParamException("fileKey 错误！！： " + item.getFileKey());
             }
         });
-
         List<Long> cacheIds = new ArrayList<>();
         if (ObjectUtil.isNotNull(saveCourseDTO.getId())) {
             if (ObjectUtil.isNull(courseService.getById(saveCourseDTO.getId()))) {
@@ -131,9 +142,7 @@ public class CourseController {
             }
             cacheIds.addAll(courseContentService.lambdaQuery().select(RCourseContent::getId).eq(RCourseContent::getCourseId, saveCourseDTO.getId()).list().stream().map(RCourseContent::getId).toList());
         }
-
         List<Long> updateIds = saveCourseDTO.getCourseContentList().stream().map(CourseContentDTO::getSubId).filter(ObjectUtil::isNotNull).toList();
-
         if (CollectionUtil.isNotEmpty(updateIds)) {
             updateIds.forEach(item -> {
                 if (!cacheIds.contains(item)) {
@@ -142,7 +151,7 @@ public class CourseController {
             });
         }
         cacheIds.removeIf(item -> !updateIds.contains(item));
-        courseService.saveData(saveCourseDTO, cacheIds);
+        courseService.saveData(saveCourseDTO, cacheIds,storagePath);
         return CommonResponse.success();
     }
 
@@ -155,8 +164,7 @@ public class CourseController {
     @SatPermission(apiDesc = "课程查询-分页", satellite = false)
     @PostMapping("/listPage")
     public CommonResponse<Page<BCourse>> listPage(@RequestBody @Valid QueryCourseDTO queryDto) {
-
-        if(!queryDto.isUser()){
+        if (!queryDto.isUser()) {
             if (SpaceFusionStpUtil.isCommonUser()) {
                 queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
             } else {
@@ -167,11 +175,33 @@ public class CourseController {
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         dataPage.getRecords().forEach(data -> {
             data.setCreatInfo(userBasicInfoVoMap.get(data.getCreatedBy()));
-            if(!queryDto.isUser()){
-                data.setDelBtn(ObjectUtil.isNull(queryDto.getUserId()) || queryDto.getUserId().equals(data.getCreatedBy()));
-            }
         });
         return CommonResponse.success(dataPage);
+    }
+
+
+    /**
+     * 显示详情
+     *
+     * @return
+     */
+    @SatPermission(apiDesc = "显示详情", satellite = false)
+    @GetMapping("/showDetail")
+    public CommonResponse<ShowCourseDetailVO> showDetail(@RequestParam Long dataId) {
+        if (ObjectUtil.isNull(courseService.getById(dataId))) {
+            return CommonResponse.errorID();
+        }
+        List<ShowCourseContentVO> showCourseContentVOS = courseContentService.lambdaQuery().eq(RCourseContent::getCourseId, dataId).list()
+                .stream().map(item -> new ShowCourseContentVO(item.getId(), item.getSubTitle()
+                        ,new FileCacheVO(item.getFileName(),item.getStorageName()).aesKey()
+                  )).toList();
+        ShowCourseDetailVO showCourseDetailVO = new ShowCourseDetailVO(showCourseContentVOS);
+        List<RDataAuth> rDataAuths = dataAuthService.lambdaQuery().eq(RDataAuth::getRefId, dataId).list();
+        showCourseDetailVO.setAssignAll(rDataAuths.stream().filter(item -> ObjectUtil.isNull(item.getAssignId())).count() == 1);
+        rDataAuths.stream().collect(Collectors.groupingBy(RDataAuth::isUserFlag)).forEach((key, val) -> {
+            showCourseDetailVO.getAssignInfo().add(new KpiExamPlanRangeInfoDTO(val.stream().map(RDataAuth::getAssignId).toList(), key));
+        });
+        return CommonResponse.success(showCourseDetailVO);
     }
 
 

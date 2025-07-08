@@ -11,14 +11,15 @@ import lombok.Getter;
 public enum IndicatorTypeEnum {
 
     /**
-     * 0 - 定性
+     * 0 - 定量
      */
-    QUALITATIVE(0),
+    QUANTITY(0),
+
 
     /**
-     * 1 - 定量
+     * 1 - 定性
      */
-    QUANTITY(1),
+    QUALITATIVE(1),
 
     ;
 

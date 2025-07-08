@@ -73,6 +73,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     private LoginUserInfo userInfo(SUser user) {
         LoginUserInfo  loginUserInfo = new  LoginUserInfo(user.getId(), user.getNickname(), ServiceUtil.instance.getDeptNameMap().get(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()).getFirst()), user.getPosition(), user.getRole());
+        loginUserInfo.setDeptId(user.getDeptId());
         loginUserInfo.setAvatar(user.getAvatar());
         return  loginUserInfo;
     }
@@ -257,15 +258,32 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl) {
-        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition)
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId,  SUser::getPosition)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
                 .isNotNull(SUser::getDingId)
                 .list()
                 .stream().peek(item -> {
-                    item.setRootDeptId(ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId()).getFirst());
-                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getRootDeptId()));
+//                    item.setRootDeptId(ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId()).getFirst());
+//                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getRootDeptId()));
                 })
                 .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
+    }
+
+    @Override
+    public Map<String, Long> basicInfoMap() {
+        return lambdaQuery()
+                .list()
+                .stream()
+                .collect(Collectors.toMap(SUser::getNickname,SUser::getId));
+    }
+
+    @Override
+    public Map<String, Long> basicHrInfoMap() {
+        return lambdaQuery()
+                .isNotNull(SUser::getHrId)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(SUser::getHrId,SUser::getId));
     }
 
 

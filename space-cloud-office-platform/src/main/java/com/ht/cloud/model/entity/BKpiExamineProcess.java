@@ -55,4 +55,7 @@ public class BKpiExamineProcess implements Serializable {
     private Integer nodeCfg;
 
 
+    public String mappingType() {
+        return nodeType.getDesc();
+    }
 }

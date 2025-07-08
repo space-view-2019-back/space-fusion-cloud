@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 
 import com.sf.basic.model.enums.GenderEnum;
 import com.sf.basic.model.enums.UserStatusEnum;
+import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.Data;
@@ -156,13 +157,25 @@ public class SUser implements Serializable {
     /**
      * 上级ID
      */
+    @TableField(exist = false)
     private Long parentId;
+
+
+    /**
+     * 在职状态
+     */
+    private OfficeStatusEnum officeStatus;
 
     /**
      * 用户扩展信息
      */
     @TableField(exist = false)
     private SUserExt userExt;
+
+    /**
+     * 111
+     */
+    private String hrId;
 
     public SUser(String username, String nickname, String password, String avatar, GenderEnum gender, String source, String mobile, Long deptId, String position, UserRoleEnum role, String dingId, Long parentId) {
         this.username = username;

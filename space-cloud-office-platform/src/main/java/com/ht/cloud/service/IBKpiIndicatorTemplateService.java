@@ -30,4 +30,6 @@ public interface IBKpiIndicatorTemplateService extends IService<BKpiIndicatorTem
     Page<KpiIndicatorTemplatePageVo> listPage(QueryKpiIndicatorTemplateDTO queryDto);
 
     List<KpiIndicatorTemplatesWeightVo> makeVoTemplateData(List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightListIn, Map<Long, BLevelDict> categoryMap, Map<Long, BKpiIndicator> kpiIndicatorMap);
+
+    Map<String, Long> dataMap();
 }

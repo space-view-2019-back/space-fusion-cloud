@@ -36,7 +36,7 @@ public class CourseContentDTO {
     private  FileCacheVO fileCache;
 
     public RCourseContent transEty(Long courseId) {
-        return new RCourseContent(subId,courseId,subTitle,fileCache.getStorageName(),fileCache.getSrcName());
+        return new RCourseContent(subId,courseId,subTitle,fileCache);
     }
 
 }

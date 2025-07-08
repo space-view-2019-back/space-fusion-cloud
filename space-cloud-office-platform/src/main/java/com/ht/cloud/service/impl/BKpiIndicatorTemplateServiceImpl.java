@@ -6,11 +6,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiIndicatorTemplateDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiIndicatorTemplateDTO;
-import com.ht.cloud.model.entity.BKpiIndicator;
-import com.ht.cloud.model.entity.BKpiIndicatorTemplate;
+import com.ht.cloud.model.entity.*;
 import com.ht.cloud.dao.mapper.BKpiIndicatorTemplateMapper;
-import com.ht.cloud.model.entity.BLevelDict;
-import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
 import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatePageVo;
 import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatesWeightVo;
 import com.ht.cloud.service.IBKpiIndicatorService;
@@ -144,5 +141,10 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
         } else {
             return Collections.emptyList();
         }
+    }
+
+    @Override
+    public Map<String, Long> dataMap() {
+        return lambdaQuery().list().stream().collect(Collectors.toMap(BKpiIndicatorTemplate::getHrId,BKpiIndicatorTemplate::getId,(e1, e2)->e1));
     }
 }

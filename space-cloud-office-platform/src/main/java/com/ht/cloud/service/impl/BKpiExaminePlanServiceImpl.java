@@ -5,14 +5,8 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
-import com.ht.cloud.model.entity.BKpiExaminePlan;
+import com.ht.cloud.model.entity.*;
 import com.ht.cloud.dao.mapper.BKpiExaminePlanMapper;
-import com.ht.cloud.model.entity.BKpiExamineProcess;
-import com.ht.cloud.model.entity.BKpiExamineRange;
-import com.ht.cloud.model.entity.BUserKpi;
-import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeightSnapshot;
-import com.ht.cloud.model.entity.RUserKpiDetail;
-import com.ht.cloud.model.entity.RUserKpiDetailIndicatorComment;
 import com.ht.cloud.model.vo.kpi.KpiExaminePlanPageProcessVo;
 import com.ht.cloud.model.vo.kpi.KpiExaminePlanPageRangeVo;
 import com.ht.cloud.model.vo.kpi.KpiExaminePlanPageVo;
@@ -154,5 +148,10 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
             throw new InvalidParamException("计划撤回失败！");
         }
         return CommonResponse.success();
+    }
+
+    @Override
+    public Map<String, Long> dataMap() {
+        return lambdaQuery().list().stream().collect(Collectors.toMap(BKpiExaminePlan::getName,BKpiExaminePlan::getId,(e1, e2)->e1));
     }
 }

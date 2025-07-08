@@ -104,5 +104,9 @@ public class BKpiIndicatorTemplate implements Serializable {
      */
     private EnableStatusEnum status;
 
+    /**
+     * 所有分类权重之
+     */
+    private String hrId;
 
 }

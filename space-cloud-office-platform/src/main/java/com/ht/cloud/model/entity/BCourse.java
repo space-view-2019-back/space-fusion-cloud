@@ -72,12 +72,6 @@ public class BCourse implements Serializable {
     @TableField(exist = false)
     private UserBasicInfoVo creatInfo;
 
-    /**
-     * 删除按钮
-     */
-    @TableField(exist = false)
-    private boolean delBtn;
-
 
     public BCourse(Long id, String title, Long categoryId) {
         this.id = id;
@@ -85,6 +79,7 @@ public class BCourse implements Serializable {
         this.categoryId = categoryId;
         this.createdAt = LocalDateTime.now();
         this.delFlag = DeleteFlagEnum.NORMAL;
+        this.status = EnableStatusEnum.ENABLE;
     }
 
 }
