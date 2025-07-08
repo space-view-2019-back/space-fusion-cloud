@@ -68,7 +68,7 @@ public class KpiIndicatorTemplateDTO {
      * 换算系数
      */
     @Min(value = 0, message = "换算系数必须大于0")
-    @Max(value = 100, message = "换算系数必须小于100")
+    @Max(value = 1, message = "换算系数必须小于1")
     private BigDecimal conversionFactor;
 
     @NotEmpty(message = "指标分类不能为空")

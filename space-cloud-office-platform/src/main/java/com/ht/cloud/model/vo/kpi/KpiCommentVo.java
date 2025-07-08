@@ -40,5 +40,12 @@ public class KpiCommentVo {
      * 已提交评估
      * 指标权重快照列表
      */
-    private List<KpiIndicatorTemplatesWeightSnapshotVo> indicatorTemplatesWeightSnapshotList;
+//    private List<KpiIndicatorTemplatesWeightSnapshotVo> indicatorTemplatesWeightSnapshotList;
+
+//    private List<KpiIndicatorTemplatesWeightVo> indicatorTemplatesWeightSnapshotList;
+
+    /**
+     * 行转列结构的评分表
+     */
+    private ScoreTableVoByPerson scoreTableVoByPerson;
 }

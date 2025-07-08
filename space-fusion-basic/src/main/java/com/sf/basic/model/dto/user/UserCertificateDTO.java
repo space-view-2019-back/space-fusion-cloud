@@ -1,5 +1,7 @@
 package com.sf.basic.model.dto.user;
 
+import cn.hutool.core.date.DatePattern;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.sf.basic.model.enums.UserCertificateTypeEnum;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -47,11 +49,13 @@ public class UserCertificateDTO {
      * 发证日期
      */
     @NotNull(message = "发证日期不能为空")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate issueDate;
     
     /**
      * 到期日期
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate expireDate;
     
     /**

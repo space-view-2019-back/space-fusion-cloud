@@ -6,6 +6,8 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -43,7 +45,10 @@ public class KpiGradeScaleDTO {
      */
     public boolean isInRange(BigDecimal score) {
         // 左闭右开
-        return (score.compareTo(minScore) >= 0 && score.compareTo(maxScore) < 0);
+        if(score.compareTo(maxScore) > 0){
+            return true;
+        }
+        return (score.compareTo(minScore) >= 0 && score.compareTo(maxScore) <= 0);
     }
 
 
@@ -58,8 +63,9 @@ public class KpiGradeScaleDTO {
             log.error("getGradeByScore参数错误：gradeScales={}, score={}", gradeScales, score);
             return null;
         }
-
-        return gradeScales.stream()
+        List<KpiGradeScaleDTO> sortedList = new ArrayList<>(gradeScales);
+        sortedList.sort(Comparator.comparing(KpiGradeScaleDTO::getMinScore).reversed());
+        return sortedList.stream()
                 .filter(grade -> grade.isInRange(score))
                 .findFirst()
                 .orElse(null);
@@ -82,6 +88,27 @@ public class KpiGradeScaleDTO {
         } catch (Exception e) {
             log.error("匹配评级异常！！！", e);
             throw new InvalidParamException("匹配评级异常，请联系管理员！！！");
+        }
+    }
+
+
+    // 校验区间是否连续
+    public static void validateGradeScales(List<KpiGradeScaleDTO> scales) {
+        if (scales == null || scales.isEmpty()) return;
+
+        // 检查区间连续性
+        scales.sort(Comparator.comparing(KpiGradeScaleDTO::getMinScore).reversed());
+
+        for (int i = 0; i < scales.size() - 1; i++) {
+            BigDecimal currentMax = scales.get(i).getMaxScore();
+            BigDecimal nextMin = scales.get(i + 1).getMinScore();
+
+            if (currentMax.compareTo(nextMin) < 0) {
+                throw new InvalidParamException("评级区间不连续: "
+                        + scales.get(i).getGradeName() + "(" + currentMax + ")"
+                        + " 与 "
+                        + scales.get(i+1).getGradeName() + "(" + nextMin + ")");
+            }
         }
     }
 }

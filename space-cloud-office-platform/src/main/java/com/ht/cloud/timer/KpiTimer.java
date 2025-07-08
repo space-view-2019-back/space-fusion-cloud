@@ -11,6 +11,7 @@ import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
 import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
+import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoExtDTO;
 import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.model.entity.BExamTaskNotify;
@@ -84,20 +85,30 @@ public class KpiTimer {
         // 获取用户钉钉id
         CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
         Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
-        // 转换成部门对应用户List
-        Map<Long, List<UserBasicInfoVo>> deptUserMap = userMap.values().stream().collect(Collectors.groupingBy(UserBasicInfoVo::getDeptId));
 
         List<Long> planIdList = kpiExaminePlanList.stream().map(BKpiExaminePlan::getId).toList();
 
         List<BKpiExamineRange> kpiExamineRangeList = kpiExamineRangeService.lambdaQuery().in(BKpiExamineRange::getExamPlanId, planIdList).list();
         Map<Long, List<BKpiExamineRange>> kpiExamineRangeMap = new HashMap<>();
-        if(CollectionUtil.isEmpty(kpiExamineRangeList)){
+        if(CollectionUtil.isNotEmpty(kpiExamineRangeList)){
             // 转换成 planId kpiExamineRangeList group map
             kpiExamineRangeMap.putAll(kpiExamineRangeList.stream().collect(Collectors.groupingBy(BKpiExamineRange::getExamPlanId)));
         }
+
+        // 获取部门对应用户数据
+        List<KpiExamPlanRangeInfoExtDTO> kpiExamPlanRangeInfoDTOList = kpiExamineRangeList.stream().map(range -> {
+            String assignInfo = range.getAssignInfo();
+            // 反序列化
+            List<KpiExamPlanRangeInfoExtDTO> kpiExamPlanRangeInfoDTOIn = JacksonUtil.jsonToList(assignInfo, KpiExamPlanRangeInfoExtDTO.class);
+            return kpiExamPlanRangeInfoDTOIn;
+        }).flatMap(List::stream).toList();
+        List<Long> deptIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> !kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
+        CommonResponse<Map<Long, List<UserBasicInfoVo>>> deptIdEmployeesInfo = spaceFusionBasicFeignService.getDeptIdEmployeesInfo(deptIds);
+        Map<Long, List<UserBasicInfoVo>> deptUserMap = deptIdEmployeesInfo.getInfo();
+
         List<BKpiExamineProcess> kpiExamineProcessList = kpiExamineProcessService.lambdaQuery().in(BKpiExamineProcess::getExamPlanId, planIdList).list();
         Map<Long, List<BKpiExamineProcess>> kpiExamineProcessMap = new HashMap<>();
-        if(CollectionUtil.isEmpty(kpiExamineProcessList)){
+        if(CollectionUtil.isNotEmpty(kpiExamineProcessList)){
             // 转换成 planId kpiExamineProcessList group map
             kpiExamineProcessMap.putAll(kpiExamineProcessList.stream().collect(Collectors.groupingBy(BKpiExamineProcess::getExamPlanId)));
         }
@@ -114,7 +125,7 @@ public class KpiTimer {
                 continue;
             }
             try {
-                userKpiService.makeUserData(kpiExaminePlan, kpiExamineRangeMap, kpiExamineProcessMap, deptUserMap);
+                userKpiService.makeUserData(kpiExaminePlan, kpiExamineRangeMap, kpiExamineProcessMap, deptUserMap, userMap);
                 updatePublish(kpiExaminePlan, true, "发布处理成功");
             } catch (InvalidParamException e){
                 updatePublish(kpiExaminePlan, false, e.getMessage());

@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.ht.cloud.enums.KpiScoreCalcTypeEnum;
+import com.ht.cloud.enums.KpiVersionTypeEnum;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.enums.EnableStatusEnum;
 import lombok.Data;
@@ -103,6 +104,16 @@ public class BKpiIndicatorTemplate implements Serializable {
      * 禁用/启用
      */
     private EnableStatusEnum status;
+
+    /**
+     * 版本类型
+     */
+    private KpiVersionTypeEnum versionType;
+
+    /**
+     * 源版本的主键id
+     */
+    private Long versionSourceId;
 
     /**
      * 所有分类权重之

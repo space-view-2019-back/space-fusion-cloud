@@ -10,6 +10,7 @@ import com.ht.cloud.model.entity.BLevelDict;
 import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
 import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatePageVo;
 import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatesWeightVo;
+import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 
 import java.util.List;
@@ -32,4 +33,6 @@ public interface IBKpiIndicatorTemplateService extends IService<BKpiIndicatorTem
     List<KpiIndicatorTemplatesWeightVo> makeVoTemplateData(List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightListIn, Map<Long, BLevelDict> categoryMap, Map<Long, BKpiIndicator> kpiIndicatorMap);
 
     Map<String, Long> dataMap();
+
+    CommonResponse<?> deleteData(Long id);
 }

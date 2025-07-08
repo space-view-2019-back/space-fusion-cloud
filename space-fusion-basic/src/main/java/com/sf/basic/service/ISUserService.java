@@ -28,6 +28,8 @@ public interface ISUserService extends IService<SUser> {
 
     Map<String, Long> basicHrInfoMap();
 
+    Map<Long, UserBasicInfoVo> basicInfoMapAll(Collection<?> userColl);
+
     boolean checkAccount(CheckAccountDTO checkAccountDTO);
 
     void batchUpdateUser(List<SUser> batchUpdateUser);

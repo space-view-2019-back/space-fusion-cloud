@@ -1,5 +1,7 @@
 package com.sf.basic.model.dto.user;
 
+import cn.hutool.core.date.DatePattern;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.sf.basic.model.enums.UserExtContractTypeEnum;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -42,6 +44,7 @@ public class UserContractDTO {
      * 合同开始日期
      */
     @NotNull(message = "合同开始日期不能为空")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate startDate;
     
     /**
@@ -53,11 +56,13 @@ public class UserContractDTO {
      * 合同签订日期
      */
     @NotNull(message = "合同签订日期不能为空")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate signDate;
     
     /**
      * 合同终止日期
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate terminationDate;
     
     /**

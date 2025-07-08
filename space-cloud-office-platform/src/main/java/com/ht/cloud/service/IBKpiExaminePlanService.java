@@ -23,6 +23,8 @@ public interface IBKpiExaminePlanService extends IService<BKpiExaminePlan> {
 
     CommonResponse<?> revoke(Long id);
 
+    CommonResponse<?> archive(Long id);
+
 
     Map<String, Long> dataMap();
 }

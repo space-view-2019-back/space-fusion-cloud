@@ -74,8 +74,7 @@ public class ExamTimer {
             LambdaUpdateWrapper<BExamTaskNotify> updateWrapper = new LambdaUpdateWrapper<BExamTaskNotify>()
                     .eq(BExamTaskNotify::getId, notify.getId())
                     .eq(BExamTaskNotify::getStatus, ExamTaskNotifyStatusEnum.NOT_NOTIFY)
-                    .set(BExamTaskNotify::getStatus, ExamTaskNotifyStatusEnum.PROCESSING) // 先占位为处理中
-                    .set(BExamTaskNotify::getUpdateTime, LocalDateTime.now());
+                    .set(BExamTaskNotify::getStatus, ExamTaskNotifyStatusEnum.PROCESSING); // 先占位为处理中
             boolean locked = examTaskNotifyService.update(updateWrapper);
             if (!locked) {
                 // 已被其他任务处理

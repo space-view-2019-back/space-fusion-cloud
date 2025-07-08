@@ -19,4 +19,9 @@ public class QueryKpiIndicatorTemplateDTO extends Page<Object> {
      * 模板id
      */
     private Long id;
+
+    /**
+     * 是否需要所有数据
+     */
+    private Boolean needAllData =  false;
 } 

@@ -96,4 +96,10 @@ public class RKpiIndicatorTemplatesWeightSnapshot implements Serializable {
      * 用户绩效考核表id
      */
     private Long busUserKpiId;
+
+    /**
+     * 快照表独立主键id
+     */
+    @TableId(value = "snapshot_table_id", type = IdType.ASSIGN_ID)
+    private Long snapshotTableId;
 }

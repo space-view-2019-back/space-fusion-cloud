@@ -1,7 +1,10 @@
 package com.ht.cloud.model.dto.kpi;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
+import com.ht.cloud.enums.KpiCommentSubmitTypeEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -31,7 +34,6 @@ public class KpiUserCommentDTO {
     /**
      * 评语
      */
-    @NotBlank(message = "评语不能为空")
     @Size(max = 1000, message = "评语长度不能超过1000个字符")
     private String comment;
 
@@ -53,5 +55,16 @@ public class KpiUserCommentDTO {
     @NotNull(message = "评分状态不能为空")
     private KpiUserKpiDetailStatusEnum status;
 
+    /**
+     * 提交评分类型 0: 提交 1: 测试计算
+     */
+    private KpiCommentSubmitTypeEnum submitType = KpiCommentSubmitTypeEnum.COMMIT;
 
+    public void valid() {
+        if(KpiCommentSubmitTypeEnum.COMMIT.equals(submitType)){
+            if(StrUtil.isBlank(comment)){
+                throw new InvalidParamException("评语不能为空");
+            }
+        }
+    }
 } 

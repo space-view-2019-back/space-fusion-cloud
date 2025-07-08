@@ -34,6 +34,7 @@ public enum ExamProcessNodeEnum {
     @EnumValue
     @JsonValue
     private final Integer status;   // 状态码
+    private final String desc;   //描述
 
     private final String desc;   //描述
 

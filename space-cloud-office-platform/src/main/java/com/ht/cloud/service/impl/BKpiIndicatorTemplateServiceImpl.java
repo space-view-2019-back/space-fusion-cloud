@@ -6,8 +6,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiIndicatorTemplateDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiIndicatorTemplateDTO;
-import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.entity.BKpiIndicator;
+import com.ht.cloud.model.entity.BKpiIndicatorTemplate;
 import com.ht.cloud.dao.mapper.BKpiIndicatorTemplateMapper;
+import com.ht.cloud.model.entity.BLevelDict;
+import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
 import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatePageVo;
 import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatesWeightVo;
 import com.ht.cloud.service.IBKpiIndicatorService;
@@ -15,8 +18,12 @@ import com.ht.cloud.service.IBKpiIndicatorTemplateService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBLevelDictService;
 import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightService;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.DeleteFlagEnum;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -50,6 +57,7 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
 
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void saveTemplate(KpiIndicatorTemplateDTO kpiIndicatorDTO, List<Long> removesCategoryIds, List<Long> removesIndicatorIds) {
         if (CollectionUtil.isNotEmpty(removesCategoryIds)) {
             removesIndicatorIds.addAll(removesCategoryIds);
@@ -72,7 +80,7 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
             return kpiIndicatorTemplatePageVoPage;
         }
         List<Long> templateIdList = records.stream().map(KpiIndicatorTemplatePageVo::getId).toList();
-        List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getTemplateId, templateIdList).list();
+        List<RKpiIndicatorTemplatesWeight> indicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getTemplateId, templateIdList).eq(RKpiIndicatorTemplatesWeight::getDelFlag, DeleteFlagEnum.NORMAL).list();
         // 获取分类的id List
         List<Long> categoryAllIdList = indicatorTemplatesWeightList.stream().filter(indicatorTemplatesWeight -> indicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_CATEGORY).map(RKpiIndicatorTemplatesWeight::getRefId).distinct().toList();
         // 获取指标的id List
@@ -131,6 +139,8 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
                         BKpiIndicator kpiIndicatorIn = kpiIndicatorMap.get(indicatorWeight.getRefId());
                         indicatorWeight.setName(kpiIndicatorIn.getName());
                         indicatorWeight.setDescription(kpiIndicatorIn.getDescription());
+                        indicatorWeight.setScoreMin(kpiIndicatorIn.getScoreMin());
+                        indicatorWeight.setScoreMax(kpiIndicatorIn.getScoreMax());
                     });
                     categoryWeight.setIndicatorTemplatesWeightVoList(indicatorWeightListIn);
                 } else {
@@ -141,6 +151,26 @@ public class BKpiIndicatorTemplateServiceImpl extends ServiceImpl<BKpiIndicatorT
         } else {
             return Collections.emptyList();
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> deleteData(Long id) {
+        boolean removeTemplate = this.lambdaUpdate()
+                .eq(BKpiIndicatorTemplate::getId, id)
+                .set(BKpiIndicatorTemplate::getDelFlag, DeleteFlagEnum.REMOVE)
+                .update();
+        if(!removeTemplate){
+            throw new InvalidParamException("删除模板失败");
+        }
+        boolean removeTemplateWeight = kpiIndicatorTemplatesWeightService.lambdaUpdate()
+                .eq(RKpiIndicatorTemplatesWeight::getTemplateId, id)
+                .set(RKpiIndicatorTemplatesWeight::getDelFlag, DeleteFlagEnum.REMOVE)
+                .update();
+        if(!removeTemplateWeight){
+            throw new InvalidParamException("删除模板权重失败");
+        }
+        return CommonResponse.success();
     }
 
     @Override

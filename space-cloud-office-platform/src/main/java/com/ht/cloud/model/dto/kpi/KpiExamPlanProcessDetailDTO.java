@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.ExamProcessNodeEnum;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.BKpiExamineRange;
+import com.sf.core.exception.InvalidParamException;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -12,6 +14,7 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 import lombok.NonNull;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -29,6 +32,7 @@ public class KpiExamPlanProcessDetailDTO {
      * 序号
      */
     @NotNull
+    @Min(value = 1, message = "序号不能小于1")
     private Integer sort;
 
     /**
@@ -42,8 +46,30 @@ public class KpiExamPlanProcessDetailDTO {
      */
     private Integer nodeCfg;
 
+    /**
+     * 权重
+     */
+    @NotNull
+    private BigDecimal weight;
+
+    /**
+     * 指定考评人ID
+     */
+    private Long assessUserId;
+
     public BKpiExamineProcess transEntity(Long examPlanId){
-            return new BKpiExamineProcess(id, examPlanId, sort, nodeType, nodeCfg);
+            return new BKpiExamineProcess(id, examPlanId, sort, nodeType, nodeCfg, weight, assessUserId);
+    }
+
+    public void valid() {
+        if (nodeType == null) {
+            throw new InvalidParamException("节点类型不能为空");
+        }
+        if (nodeType == ExamProcessNodeEnum.ASSESS_USER_ID) {
+            if (assessUserId == null) {
+                throw new InvalidParamException("指定考评人不能为空");
+            }
+        }
     }
 
 }

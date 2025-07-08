@@ -36,6 +36,11 @@ public enum KpiExaminePlanStatusEnum {
      * 4: 发布失败
      */
     RELEASE_FAILED(4),
+
+    /**
+     * 5: 已归档
+     */
+    ARCHIVE(5),
     ;
 
     @EnumValue

@@ -1,5 +1,7 @@
 package com.sf.basic.model.dto.user;
 
+import cn.hutool.core.date.DatePattern;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -40,6 +42,7 @@ public class UserAwardDTO {
      * 获奖日期
      */
     @NotNull(message = "获奖日期不能为空")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate awardDate;
     
     /**

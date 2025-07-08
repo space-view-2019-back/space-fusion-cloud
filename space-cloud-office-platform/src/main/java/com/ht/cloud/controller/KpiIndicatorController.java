@@ -2,7 +2,9 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.enums.ExamProcessNodeEnum;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
+import com.ht.cloud.enums.KpiVersionTypeEnum;
 import com.ht.cloud.model.dto.kpi.*;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatePageVo;
@@ -103,6 +105,17 @@ public class KpiIndicatorController {
     @PostMapping("/remove")
     public CommonResponse<Boolean> remove(@RequestParam Long id) {
         log.info("删除KPI考核指标, ID: {}", id);
+        // 先查询
+        BKpiIndicator indicator = kpiIndicatorService.lambdaQuery().eq(BKpiIndicator::getId, id).eq(BKpiIndicator::getDelFlag, false).one();
+        if (indicator == null) {
+            log.error("KPI考核指标不存在, ID: {}", id);
+            return CommonResponse.error("KPI考核指标不存在");
+        }
+        // 复制的数据不能被删除
+        if (KpiVersionTypeEnum.COPY.equals(indicator.getVersionType())) {
+            log.error("KPI考核指标不能被删除, ID: {}", id);
+            return CommonResponse.error("系统复制的KPI考核指标不能被删除");
+        }
         // 执行删除操作
         boolean result = kpiIndicatorService.lambdaUpdate()
                 .eq(BKpiIndicator::getId, id)
@@ -231,12 +244,21 @@ public class KpiIndicatorController {
                 return CommonResponse.error("模板中分类id传入错误，请检查");
             }
             allCategoryList.forEach(weight -> {
+                // id不能等于refId
+                if(weight.getId().equals(weight.getRefId())){
+                    throw new InvalidParamException("模板中分类id不能等于refId，请联系管理员！");
+                }
                 if(CollectionUtil.isNotEmpty(weight.getDetailList())){
                     allWeightList.addAll(weight.getDetailList());
                 }
             });
         }
         if(CollectionUtil.isNotEmpty(allWeightList)){
+            allWeightList.forEach(weight -> {
+                if(weight.getId().equals(weight.getRefId())){
+                    throw new InvalidParamException("模板中指标id不能等于指标refId，请联系管理员！");
+                }
+            });
             List<Long> allWeightIdList = allWeightList.stream().map(KpiIndicatorTemplateWeightDTO::getRefId).distinct().toList();
             List<BKpiIndicator> kpiIndicatorList = kpiIndicatorService.lambdaQuery().in(BKpiIndicator::getId, allWeightIdList).list();
             // 数量不一致则返回错误
@@ -246,6 +268,15 @@ public class KpiIndicatorController {
                 log.error("模板中指标id传入错误，不存在的id：{}", CollectionUtil.join(errorIdList, ","));
                 throw new InvalidParamException("模板中指标id传入错误，不存在的id：" + CollectionUtil.join(errorIdList, ","));
             }
+            kpiIndicatorList.forEach(indicator -> {
+                if(indicator.getDelFlag().equals(DeleteFlagEnum.REMOVE)){
+                    throw new InvalidParamException("模板中指标id传入错误，已删除的指标id：" + indicator.getId());
+                }
+                // 不能是复制的
+                if(indicator.getVersionType().equals(KpiVersionTypeEnum.COPY)){
+                    throw new InvalidParamException("模板中指标id传入错误，复制的指标id：" + indicator.getId());
+                }
+            });
         }
 
         if(kpiIndicatorDTO.isIndicatorWeightMustBe100()){
@@ -300,20 +331,17 @@ public class KpiIndicatorController {
      */
     @SatPermission(apiDesc = "KPI考核模板删除", satellite = false)
     @GetMapping("/removeTemplate")
-    public CommonResponse<Boolean> removeTemplate(@RequestParam Long id) {
-        log.info("KPI考核模板删除, ID: {}", id);
-        // 执行删除操作
-        boolean result = kpiIndicatorTemplateService.lambdaUpdate()
-                .eq(BKpiIndicatorTemplate::getId, id)
-                .set(BKpiIndicatorTemplate::getDelFlag, DeleteFlagEnum.REMOVE)
-                .update();
-        if (result) {
-            log.info("KPI考核模板删除成功, ID: {}", id);
-            return CommonResponse.success();
-        } else {
-            log.error("KPI考核模板删除失败, ID: {}", id);
-            return CommonResponse.error("删除失败");
+    public CommonResponse<?> removeTemplate(@RequestParam Long id) {
+        // 查询是否存在
+        BKpiIndicatorTemplate kpiIndicatorTemplate = kpiIndicatorTemplateService.lambdaQuery().eq(BKpiIndicatorTemplate::getId, id).eq(BKpiIndicatorTemplate::getDelFlag, DeleteFlagEnum.NORMAL).one();
+        if(kpiIndicatorTemplate == null){
+            return CommonResponse.error("KPI考核模板不存在！");
         }
+        // 如果是复制的模板，则不能删除
+        if(KpiVersionTypeEnum.COPY.equals(kpiIndicatorTemplate.getVersionType())){
+            return CommonResponse.error("系统复制的KPI考核模板不能删除！");
+        }
+        return kpiIndicatorTemplateService.deleteData(id);
     }
 
     /**
@@ -386,6 +414,14 @@ public class KpiIndicatorController {
     public CommonResponse<Long> examPlanRange(@RequestBody @Valid KpiExamPlanRangeDTO kpiExamPlanRangeDTO) {
         log.info("KPI考核计划范围确定: {}", kpiExamPlanRangeDTO);
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        List<Long> indicatorTemplateIdList = kpiExamPlanRangeDTO.getExamPlanDetails().stream().map(KpiExamPlanRangeDetailDTO::getIndicatorTemplateId).toList();
+        // 查询模板
+        List<BKpiIndicatorTemplate> kpiIndicatorTemplateList = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getId, indicatorTemplateIdList).list();
+        kpiIndicatorTemplateList.forEach(kpiIndicatorTemplate -> {
+            if(KpiVersionTypeEnum.COPY.equals(kpiIndicatorTemplate.getVersionType())){
+                throw new InvalidParamException("复制的模板，请勿选择，请联系管理员！id:" + kpiIndicatorTemplate.getId());
+            }
+        });
         kpiExamPlanRangeDTO.getExamPlanDetails().forEach(items->{
             EntityValidateUtil.valid(items);
             items.getAssignInfo().stream().filter(KpiExamPlanRangeInfoDTO::isUser).map(KpiExamPlanRangeInfoDTO::getDataIds).forEach(dataIds->{
@@ -427,6 +463,16 @@ public class KpiIndicatorController {
     public CommonResponse<Long> examPlanProcess(@RequestBody @Valid KpiExamPlanProcessDTO kpiExamPlanProcessDTO) {
         log.info("KPI考核计划流程确定: {}", kpiExamPlanProcessDTO);
         kpiExamPlanProcessDTO.getExamPlanDetails().forEach(EntityValidateUtil::valid);
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        kpiExamPlanProcessDTO.getExamPlanDetails().forEach(kpiExamPlanProcessDetailDTO -> {
+            kpiExamPlanProcessDetailDTO.valid();
+            if (kpiExamPlanProcessDetailDTO.getNodeType() == ExamProcessNodeEnum.ASSESS_USER_ID) {
+                UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(kpiExamPlanProcessDetailDTO.getAssessUserId());
+                if (ObjectUtil.isNull(userBasicInfoVo)) {
+                    throw new InvalidParamException("异常AssessUserId用户ID："+kpiExamPlanProcessDetailDTO.getAssessUserId());
+                }
+            }
+        });
 
         // 业务校验
         kpiExamPlanProcessDTO.valid();

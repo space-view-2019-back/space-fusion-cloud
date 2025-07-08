@@ -17,6 +17,9 @@
                 AND t1.name ILIKE '%' || #{name} || '%'
             </if>
             AND t1.del_flag = 0
+            <if test="!needAllData">
+                and t1.version_type = 0
+            </if>
         </where>
         ORDER BY t1.created_at DESC
     </select>

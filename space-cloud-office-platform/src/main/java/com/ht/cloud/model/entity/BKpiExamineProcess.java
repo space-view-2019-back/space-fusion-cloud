@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 
 /**
  * <p>
@@ -54,6 +55,15 @@ public class BKpiExamineProcess implements Serializable {
      */
     private Integer nodeCfg;
 
+    /**
+     * 权重
+     */
+    private BigDecimal weight;
+
+    /**
+     * 评估人ID，节点类型为3时，用这个值
+     */
+    private Long assessUserId;
 
     public String mappingType() {
         return nodeType.getDesc();

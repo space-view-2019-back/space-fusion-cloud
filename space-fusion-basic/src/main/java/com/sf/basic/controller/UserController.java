@@ -450,12 +450,16 @@ public class UserController {
     public CommonResponse<List<SUser>> list(@RequestBody QueryUserDTO query) {
         List<SUser> userList = userService.queryList(query);
         List<Long> userIdList = userList.stream().map(SUser::getId).toList();
-        // 查询扩展信息
-        List<SUserExt> userExtList = userExtService.lambdaQuery().in(SUserExt::getUserId, userIdList).list();
+
         // 转换成userId Map
         Map<Long, SUserExt> userExtMap = new HashMap<>();
-        if(CollectionUtil.isNotEmpty(userExtList)){
-            userExtMap.putAll(userExtList.stream().collect(Collectors.toMap(SUserExt::getUserId, v -> v)));
+
+        // 查询扩展信息
+        if(CollectionUtil.isNotEmpty(userIdList)) {
+            List<SUserExt> userExtList = userExtService.lambdaQuery().in(SUserExt::getUserId, userIdList).list();
+            if (CollectionUtil.isNotEmpty(userExtList)) {
+                userExtMap.putAll(userExtList.stream().collect(Collectors.toMap(SUserExt::getUserId, v -> v)));
+            }
         }
         // 设置在线状态
         userList.forEach(user -> {
@@ -463,7 +467,8 @@ public class UserController {
                 user.setOnLine(true);
             }
             user.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()));
-            user.setUserExt(userExtMap.get(user.getId()));
+            SUserExt sUserExt = userExtMap.get(user.getId());
+            user.setUserExt(sUserExt);
         });
         userList.sort(Comparator.comparing(SUser::isOnLine).reversed().thenComparing(SUser::getNickname));
         return CommonResponse.success(userList);
@@ -568,6 +573,12 @@ public class UserController {
     @SatPermission(apiDesc = "获取用户基础信息", satellite = false, type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> getBasicInfo() {
         return CommonResponse.success(userService.basicInfoMap(new ArrayList<>()));
+    }
+
+    @GetMapping(value = "/getBasicInfoAll")
+    @SatPermission(apiDesc = "获取用户基础信息(包含离职)", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<?> getBasicInfoAll() {
+        return CommonResponse.success(userService.basicInfoMapAll(new ArrayList<>()));
     }
 
 

@@ -43,7 +43,7 @@ public class RUserKpiDetailIndicatorComment implements Serializable {
     /**
      * 评分
      */
-    private BigDecimal score;
+    private Integer score;
 
     /**
      * 完成情况描述
@@ -59,11 +59,6 @@ public class RUserKpiDetailIndicatorComment implements Serializable {
      * 用户绩效考核详情表id
      */
     private Long userKpiDetailId;
-
-    /**
-     * 快照模板指标id，只有提交了才有快照，草稿没有
-     */
-    private Long snapshotTemplatesWeightId;
 
     /**
      * 用户绩效考核表id
