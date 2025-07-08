@@ -2,10 +2,12 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
+import com.ht.cloud.enums.KpiVersionTypeEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
@@ -273,7 +275,8 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         return lambdaQuery().list().stream().collect(Collectors.toMap(BKpiExaminePlan::getName,BKpiExaminePlan::getId,(e1, e2)->e1));   
     }
     
-    
+
+    @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> copyPlan(Long id) {
         BKpiExaminePlan kpiExaminePlan = this.lambdaQuery().eq(BKpiExaminePlan::getId, id).one();
         if(Objects.isNull(kpiExaminePlan)){
@@ -289,20 +292,81 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         if(CollectionUtil.isEmpty(kpiExamineRangeList)){
             throw new InvalidParamException("计划无范围");
         }
-        // 从范围获取模板id List
-        List<Long> templateIdList = kpiExamineRangeList.stream().map(BKpiExamineRange::getIndicatorTemplateId).toList();
-        // 查询模板
-        List<BKpiIndicatorTemplate> kpiIndicatorTemplateList = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getId, templateIdList).list();
-        if(CollectionUtil.isEmpty(kpiIndicatorTemplateList)){
-            throw new InvalidParamException("计划范围无模板");
+
+        // 先复制plan，process，range
+        BKpiExaminePlan kpiExaminePlanCopy = new BKpiExaminePlan();
+        // copy bean
+        BeanUtil.copyProperties(kpiExaminePlan, kpiExaminePlanCopy);
+        // 新雪花id
+        kpiExaminePlanCopy.setId(IdUtil.getSnowflakeNextId());
+        kpiExaminePlanCopy.setName(kpiExaminePlan.getName() + "_复制版");
+        kpiExaminePlanCopy.setPushStatus(KpiExaminePlanStatusEnum.UNPUBLISHED);
+        kpiExaminePlanCopy.setCreatedAt(LocalDateTime.now());
+        kpiExaminePlanCopy.setUpdatedAt(LocalDateTime.now());
+        kpiExaminePlanCopy.setPushTime(null);
+        // 复制process List
+        List<BKpiExamineProcess> kpiExamineProcessListCopy = kpiExamineProcessList.stream().map(kpiExamineProcess -> {
+            BKpiExamineProcess kpiExamineProcessCopy = new BKpiExamineProcess();
+            BeanUtil.copyProperties(kpiExamineProcess, kpiExamineProcessCopy);
+            kpiExamineProcessCopy.setId(IdUtil.getSnowflakeNextId());
+            kpiExamineProcessCopy.setExamPlanId(kpiExaminePlanCopy.getId());
+            return kpiExamineProcessCopy;
+        }).collect(Collectors.toList());
+        // 复制range
+        List<BKpiExamineRange> kpiExamineRangeListCopy = kpiExamineRangeList.stream().map(kpiExamineRange -> {
+            BKpiExamineRange kpiExamineRangeCopy = new BKpiExamineRange();
+            BeanUtil.copyProperties(kpiExamineRange, kpiExamineRangeCopy);
+            kpiExamineRangeCopy.setId(IdUtil.getSnowflakeNextId());
+            kpiExamineRangeCopy.setExamPlanId(kpiExaminePlanCopy.getId());
+            return kpiExamineRangeCopy;
+        }).collect(Collectors.toList());
+
+        List<Long> indicatorTemplateId = kpiExamineRangeList.stream().map(BKpiExamineRange::getIndicatorTemplateId).toList();
+        List<BKpiIndicatorTemplate> kpiIndicatorTemplateList = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getId, indicatorTemplateId).list();
+        // 所有的sourceId不为空的模板
+        boolean allSourceIdNotNull = kpiIndicatorTemplateList.stream().allMatch(kpiIndicatorTemplate -> kpiIndicatorTemplate.getVersionSourceId() != null);
+        if(allSourceIdNotNull && CollectionUtil.isNotEmpty(kpiIndicatorTemplateList) && indicatorTemplateId.size()== kpiIndicatorTemplateList.size()){
+            // 转换成id Map
+            Map<Long, BKpiIndicatorTemplate> kpiIndicatorTemplateMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicatorTemplate::getId, v -> v));
+            kpiExamineRangeListCopy.forEach(kpiExamineRange -> {
+                kpiExamineRange.setIndicatorTemplateId(kpiIndicatorTemplateMap.get(kpiExamineRange.getIndicatorTemplateId()).getVersionSourceId());
+            });
+        } else {
+            // 按名字找
+            List<String> templateNameList = kpiIndicatorTemplateList.stream().map(BKpiIndicatorTemplate::getName).toList();
+            // id 名字 map
+            Map<Long, String> templateIdNameMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicatorTemplate::getId, BKpiIndicatorTemplate::getName));
+            // 按照名字查
+            List<BKpiIndicatorTemplate> kpiIndicatorTemplateListByName = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getName, templateNameList).list();
+            // name List group map
+            Map<String, List<BKpiIndicatorTemplate>> kpiIndicatorTemplateMapByName = kpiIndicatorTemplateListByName.stream().collect(Collectors.groupingBy(BKpiIndicatorTemplate::getName));
+            boolean hadNotMatch = kpiIndicatorTemplateListByName.stream().anyMatch(bKpiIndicatorTemplate -> !templateNameList.contains(bKpiIndicatorTemplate.getName()));
+            if(CollectionUtil.isNotEmpty(kpiIndicatorTemplateListByName) && !hadNotMatch){
+                kpiExamineRangeListCopy.forEach(kpiExamineRange -> {
+                    Long indicatorTemplateIdIn = kpiExamineRange.getIndicatorTemplateId();
+                    String name = templateIdNameMap.get(indicatorTemplateIdIn);
+                    List<BKpiIndicatorTemplate> bKpiIndicatorTemplateList = kpiIndicatorTemplateMapByName.get(name);
+                    kpiExamineRange.setIndicatorTemplateId(bKpiIndicatorTemplateList.get(0).getId());
+                });
+            } else {
+                kpiExamineRangeListCopy.forEach(kpiExamineRange -> {
+                    kpiExamineRange.setIndicatorTemplateId(null);
+                });
+            }
         }
-        // 查询weight
-        List<RKpiIndicatorTemplatesWeight> kpiIndicatorTemplatesWeightList = kpiIndicatorTemplatesWeightService.lambdaQuery().in(RKpiIndicatorTemplatesWeight::getTemplateId, templateIdList).list();
-        if(CollectionUtil.isEmpty(kpiIndicatorTemplatesWeightList)){
-            throw new InvalidParamException("计划无权重");
+        // 保存数据
+        boolean savePlan = this.save(kpiExaminePlanCopy);
+        if(!savePlan){
+            throw new InvalidParamException("保存失败plan");
         }
-        // 获取所有类型是指标的权重
-        List<RKpiIndicatorTemplatesWeight> kpiIndicatorTemplatesWeightListIndicator = kpiIndicatorTemplatesWeightList.stream().filter(kpiIndicatorTemplatesWeight -> kpiIndicatorTemplatesWeight.getWeightType() == KpiWeightTypeEnum.INDICATOR_DETAIL).toList();
-        return null;
+        boolean saveBatchProcess = kpiExamineProcessService.saveBatch(kpiExamineProcessListCopy);
+        if(!saveBatchProcess){
+            throw new InvalidParamException("保存失败process");
+        }
+        boolean saveBatchRange = kpiExamineRangeService.saveBatch(kpiExamineRangeListCopy);
+        if(!saveBatchRange){
+            throw new InvalidParamException("保存失败range");
+        }
+        return CommonResponse.success();
     }
 }
