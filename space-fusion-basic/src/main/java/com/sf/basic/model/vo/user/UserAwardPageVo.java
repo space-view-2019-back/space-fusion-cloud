@@ -20,9 +20,9 @@ public class UserAwardPageVo extends SUserAward {
     private String mobile;
 
     /**
-     * 部门
+     * 部门id
      */
-    private String department;
+    private Long deptId;
 
     /**
      * 职位

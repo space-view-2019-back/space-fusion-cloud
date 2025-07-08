@@ -6,7 +6,7 @@
         t1.*,
         t2.nickname,
         t2.mobile,
-        t2.department,
+        t2.dept_id as deptId,
         t2.position
         FROM
         s_user_award t1 inner join s_user t2 on t2.id = t1.user_id
