@@ -190,7 +190,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             kpiCommentVo.setUserDetailVo(userDetailVo);
         }
         // 获取计划流程信息
-        List<BKpiExamineProcess> kpiExamineProcessList = kpiExamineProcessService.lambdaQuery().eq(BKpiExamineProcess::getId, userKpiDetail.getKpiProcessId()).list();
+        List<BKpiExamineProcess> kpiExamineProcessList = kpiExamineProcessService.lambdaQuery().eq(BKpiExamineProcess::getExamPlanId, userKpi.getKpiPlanId()).list();
         // 按照sort 变成map
         Map<Integer, BKpiExamineProcess> kpiExamineSortProcessMap = kpiExamineProcessList.stream().collect(Collectors.toMap(BKpiExamineProcess::getSort, kpiExamineProcess -> kpiExamineProcess));
 
