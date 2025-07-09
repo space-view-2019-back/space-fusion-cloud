@@ -30,7 +30,9 @@ public class ShowCourseDetailVO {
      */
     private List<KpiExamPlanRangeInfoDTO> assignInfo;
 
-
+    /**
+     * 课程信息
+     */
     private  List<ShowCourseContentVO> courseContentList;
 
     public ShowCourseDetailVO(List<ShowCourseContentVO> courseContentList) {

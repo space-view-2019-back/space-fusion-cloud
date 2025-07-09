@@ -12,6 +12,8 @@ import com.ht.cloud.model.dto.course.QueryCourseDTO;
 import com.ht.cloud.model.dto.course.SaveCourseDTO;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.vo.course.PlayCourseContentVO;
+import com.ht.cloud.model.vo.course.PlayCourseVO;
 import com.ht.cloud.model.vo.course.ShowCourseContentVO;
 import com.ht.cloud.model.vo.course.ShowCourseDetailVO;
 import com.ht.cloud.model.vo.file.FileCacheVO;
@@ -23,6 +25,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.file.RemoteFileCfg;
+import com.sf.core.model.enums.DataAuthEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.*;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -38,6 +41,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -55,6 +59,9 @@ public class CourseController {
 
     @Autowired
     private IRCourseContentService courseContentService;
+
+    @Autowired
+    private IRUserCourseContentService userCourseContentService;
 
     @Autowired
     private IRDataAuthService dataAuthService;
@@ -119,7 +126,7 @@ public class CourseController {
         if (!levelDictService.allDictId(LevelDictTypeEnum.COURSE_TYPE).contains(saveCourseDTO.getCategoryId())) {
             return CommonResponse.error("categoryId");
         }
-        String storagePath = SpringUtil.getBean(IDCustomDictService.class).getObject(OaCustomDictGlobalConstant.REMOTE_AUDIO_FILE_CFG, RemoteFileCfg.class).getStoragePath();
+        String storagePath = SpringUtil.getBean(IDCustomDictService.class).getObject(OaCustomDictGlobalConstant.REMOTE_COURSE_FILE_CFG, RemoteFileCfg.class).getStoragePath();
         saveCourseDTO.getCourseContentList().forEach(item -> {
             try {
                 FileCacheVO fileCacheVO = JacksonUtil.parseObject(AESUtil.decrypt(item.getFileKey()), FileCacheVO.class);
@@ -150,7 +157,7 @@ public class CourseController {
                 }
             });
         }
-        cacheIds.removeIf(item -> !updateIds.contains(item));
+        cacheIds.removeIf(updateIds::contains);
         courseService.saveData(saveCourseDTO, cacheIds,storagePath);
         return CommonResponse.success();
     }
@@ -204,5 +211,30 @@ public class CourseController {
         return CommonResponse.success(showCourseDetailVO);
     }
 
+    @SatPermission(apiDesc = "显示播放详情", satellite = false)
+    @GetMapping("/showPlayDetail")
+    public CommonResponse<PlayCourseVO> showPlayDetail(@RequestParam Long dataId) {
+        BCourse course = courseService.getById(dataId);
+        if (ObjectUtil.isNull(course)) {
+            return CommonResponse.errorID();
+        }
+
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        PlayCourseVO playCourseVO = new PlayCourseVO(course);
+
+        String hostPath = SpringUtil.getBean(IDCustomDictService.class).getObject(OaCustomDictGlobalConstant.REMOTE_COURSE_FILE_CFG, RemoteFileCfg.class).getHostPath();
+        //####后面要鉴权
+//         dataAuthService.lambdaQuery().eq(RDataAuth::getRefId,dataId).eq(RDataAuth::getDataType, DataAuthEnum.COURSE).count();
+
+        List<RCourseContent> rCourseContents = courseContentService.lambdaQuery().eq(RCourseContent::getCourseId, dataId).list();
+        Map<Long, RUserCourseContent> userCourseContentMap = userCourseContentService.lambdaQuery()
+                .eq(RUserCourseContent::getUserId,loginId)
+                .eq(RUserCourseContent::getCourseId,dataId).list().stream().collect(Collectors.toMap(RUserCourseContent::getCourseContentId, Function.identity()));
+
+        playCourseVO.setCourseContents(
+            rCourseContents.stream().map(item->new PlayCourseContentVO(item,hostPath,userCourseContentMap.get(item.getId()))).toList()
+        );
+        return CommonResponse.success(playCourseVO);
+    }
 
 }

@@ -40,7 +40,7 @@ public class PdfConverterUtil {
 
                 ImageIO.write(bim, "png", outputFile);
                 imageFiles.add(outputFile);
-                log.info("成功将第 {}} 页保存为图片:{}", page + 1, outputFile.getAbsolutePath());
+                log.info("成功将第 {} 页保存为图片:{}", page + 1, outputFile.getAbsolutePath());
             }
         }
         return imageFiles;

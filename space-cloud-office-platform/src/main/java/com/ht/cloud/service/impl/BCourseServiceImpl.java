@@ -111,13 +111,15 @@ public class BCourseServiceImpl extends ServiceImpl<BCourseMapper, BCourse> impl
             courseContentService.lambdaUpdate().in(RCourseContent::getId, removeIds).remove();
         }
         dataAuthService.lambdaUpdate().eq(RDataAuth::getRefId, course.getId()).eq(RDataAuth::getDataType, DataAuthEnum.COURSE).remove();
-
-
         if (CollectionUtil.isNotEmpty(saveCourseDTO.getAssignInfo())) {
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 //直接做授权，如果移除吊了用户，这个用户就看不到了
                 List<RDataAuth> dataAuthList = new ArrayList<>();
-                saveCourseDTO.getAssignInfo().forEach(item -> dataAuthList.addAll(item.transEty(DataAuthEnum.COURSE, course.getId())));
+                if(saveCourseDTO.isAssignAll()){
+                    saveCourseDTO.getAssignInfo().forEach(item -> dataAuthList.addAll(item.transEty(DataAuthEnum.COURSE, course.getId())));
+                }else {
+                    dataAuthList.add(new RDataAuth(DataAuthEnum.COURSE,course.getId(),null,false));
+                }
                 dataAuthService.saveBatch(dataAuthList);
             });
         }
