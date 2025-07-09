@@ -156,7 +156,7 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         // 查出所有b_user_kpi
         List<BUserKpi> userKpiList = userKpiService.lambdaQuery().eq(BUserKpi::getKpiPlanId, id).list();
         // 获取所有id
-        List<Long> userKpiIdList = userKpiList.stream().map(BUserKpi::getId).toList();
+        List<Long> userKpiIdList = userKpiList.stream().map(BUserKpi::getId).collect(Collectors.toList());
 
         List<BKpiExamineRange> kpiExamineRangeList = kpiExamineRangeService.lambdaQuery().in(BKpiExamineRange::getExamPlanId, id).list();
         if(CollectionUtil.isEmpty(kpiExamineRangeList)){
@@ -253,7 +253,7 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         // 查询所有userKpi
         List<BUserKpi> userKpiList = userKpiService.lambdaQuery().eq(BUserKpi::getKpiPlanId, id).list();
         // 转换成id
-        List<Long> userKpiIdList = userKpiList.stream().map(BUserKpi::getId).toList();
+        List<Long> userKpiIdList = userKpiList.stream().map(BUserKpi::getId).collect(Collectors.toList());
         // 查询所有明细
         List<RUserKpiDetail> userKpiDetailList = userKpiDetailService.lambdaQuery().in(RUserKpiDetail::getUserKpiId, userKpiIdList).list();
         // 校验是不是所有都提交了stream all
@@ -269,7 +269,7 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         if(!update){
             throw new InvalidParamException("计划归档失败！");
         }
-        boolean updateUserKpiDetail = userKpiDetailService.lambdaUpdate().eq(RUserKpiDetail::getUserKpiId, userKpiIdList)
+        boolean updateUserKpiDetail = userKpiDetailService.lambdaUpdate().in(RUserKpiDetail::getUserKpiId, userKpiIdList)
                 .eq(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.EVALUATED)
                 .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.ARCHIVE)
                 .update();

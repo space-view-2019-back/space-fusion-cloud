@@ -21,6 +21,11 @@ public class KpiCommentVo {
     private KpiCommentExaminePlanVo examinePlanVo;
 
     /**
+     * 用户考核总评信息
+     */
+    private KpiCommentUserKpiVo userKpiVo;
+
+    /**
      * 当前考核指标信息
      */
     private KpiCommentUserKpiDetailVo userKpiDetailVo;
