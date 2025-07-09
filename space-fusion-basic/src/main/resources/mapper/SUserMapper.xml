@@ -27,6 +27,9 @@
             <if test="query.role != null">
                 and role = #{query.role}
             </if>
+            <if test="query.officeStatus != null">
+                and office_status = #{query.officeStatus}
+            </if>
         </where>
         order by nickname desc
     </select>

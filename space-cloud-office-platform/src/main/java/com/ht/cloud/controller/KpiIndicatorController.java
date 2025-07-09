@@ -426,14 +426,64 @@ public class KpiIndicatorController {
         });
         kpiExamPlanRangeDTO.getExamPlanDetails().forEach(items->{
             EntityValidateUtil.valid(items);
+            // 校验用户
             items.getAssignInfo().stream().filter(KpiExamPlanRangeInfoDTO::isUser).map(KpiExamPlanRangeInfoDTO::getDataIds).forEach(dataIds->{
                 dataIds.forEach(userId->{
                     if (!userBasicInfoVoMap.containsKey(userId)) {
                         throw new InvalidParamException("异常用户人ID："+userId);
                     }
                 });
+                List<Long> dataIdsDistinctList = dataIds.stream().distinct().toList();
+                // 判断是否重复id
+                if(dataIdsDistinctList.size() != dataIds.size()){
+                    throw new InvalidParamException("重复用户ID，请联系管理员！");
+                }
+            });
+
+            // 校验部门
+            items.getAssignInfo().stream().filter(kpiExamPlanRangeInfoDTO -> !kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).forEach(dataIds->{
+                List<Long> dataIdsDistinctList = dataIds.stream().distinct().toList();
+                // 判断是否重复id
+                if(dataIdsDistinctList.size() != dataIds.size()){
+                    throw new InvalidParamException("重复的部门id，请联系管理员！");
+                }
             });
         });
+
+        // 校验部门下用户和只是用户的冲突
+        List<KpiExamPlanRangeInfoDTO> kpiExamPlanRangeInfoDTOList = kpiExamPlanRangeDTO.getExamPlanDetails().stream().map(range -> {
+            return range.getAssignInfo();
+        }).flatMap(List::stream).toList();
+        // 处理kpiExamPlanRangeInfoDTOList，用户的话获取用户id，部门的话获取部门id
+        List<Long> userIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
+        List<Long> deptIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> !kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
+        CommonResponse<Map<Long, List<UserBasicInfoVo>>> deptIdEmployeesInfo = spaceFusionBasicFeignService.getDeptIdEmployeesInfo(deptIds);
+        Map<Long, List<UserBasicInfoVo>> deptUserMap = deptIdEmployeesInfo.getInfo();
+        // 根据部门获取所有用户
+        List<UserBasicInfoVo> userBasicInfoVoDeptList = deptIds.stream().map(deptId -> deptUserMap.get(deptId)).flatMap(List::stream).filter(Objects::nonNull).toList();
+        List<Long> allDeptUserIds = new ArrayList<>();
+        if(CollectionUtil.isNotEmpty(userBasicInfoVoDeptList)){
+            allDeptUserIds = userBasicInfoVoDeptList.stream().map(UserBasicInfoVo::getId).toList();
+            allDeptUserIds.forEach(userId->{
+                if (!userBasicInfoVoMap.containsKey(userId)) {
+                    throw new InvalidParamException("部门异常用户人ID："+userId);
+                }
+            });
+            // 检测部门重复用户
+            List<Long> allDeptUserDistinctIds = allDeptUserIds.stream().distinct().toList();
+            if(allDeptUserDistinctIds.size() != allDeptUserIds.size()){
+                throw new InvalidParamException("部门重复用户ID，请检查是否有交叉的部门！");
+            }
+            boolean anyMatchDeptUserHasUser = allDeptUserIds.stream().anyMatch(item -> userIds.contains(item));
+            if(anyMatchDeptUserHasUser){
+                // 获取出包含的用户id
+                List<Long> userIdsInDept = allDeptUserIds.stream().filter(item -> userIds.contains(item)).toList();
+                // 获取名字
+                List<String> userNames = userIdsInDept.stream().map(item -> userBasicInfoVoMap.get(item).getNickname()).toList();
+                String msg = String.format("设置部门之外已有单独设置用户：[%s]", String.join(",", userNames));
+                throw new InvalidParamException(msg);
+            }
+        }
 
         BKpiExaminePlan cacheData =  kpiExaminePlanService.getById(kpiExamPlanRangeDTO.getExamPlanId());
         if(ObjectUtil.isNull(cacheData)){

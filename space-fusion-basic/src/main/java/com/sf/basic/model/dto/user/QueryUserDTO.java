@@ -2,6 +2,7 @@ package com.sf.basic.model.dto.user;
 
 
 import com.sf.basic.model.enums.UserStatusEnum;
+import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.enums.UserRoleEnum;
 import lombok.Data;
 
@@ -29,5 +30,10 @@ public class QueryUserDTO {
      * 角色
      */
     private UserRoleEnum role;
+
+    /**
+     * 在职状态
+     */
+    private OfficeStatusEnum officeStatus;
 
 }
