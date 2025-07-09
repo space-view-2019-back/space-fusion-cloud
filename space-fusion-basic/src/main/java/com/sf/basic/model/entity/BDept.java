@@ -46,6 +46,11 @@ public class BDept implements Serializable {
      */
     private Long parentId;
 
+
+    private Long nodeId;
+
+    private String text;
+
     public BDept(Long id, String deptName, Long parentId) {
         this.id = id;
         this.deptName = deptName;

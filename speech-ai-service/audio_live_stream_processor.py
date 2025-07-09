@@ -1,14 +1,10 @@
-import io
 import queue
 import threading
-import time
-from pathlib import Path
 from enum import Enum
+from pathlib import Path
 from typing import Optional, Union, Callable
 
 import numpy as np
-import pyaudio
-import soundfile as sf
 import yaml
 from funasr import AutoModel
 
@@ -47,11 +43,12 @@ VAD_CHUNK_SIZE_MS = RECORD_CHUNK_SIZE_MS  # VAD
 VAD_CACHE_DURATION_MS = streaming_config['vad_cache_duration_ms']  # 缓存2分钟的音频
 VAD_CACHE_MAX_CHUNKS = VAD_CACHE_DURATION_MS // RECORD_CHUNK_SIZE_MS  # 计算需要缓存的块数
 
+
 class StreamMode(Enum):
     """音频流模式枚举"""
-    MICROPHONE = "microphone"    # 麦克风模式
-    FILE = "file"               # 文件模式  
-    EXTERNAL = "external"       # 外部流模式
+    MICROPHONE = "microphone"  # 麦克风模式
+    FILE = "file"  # 文件模式
+    EXTERNAL = "external"  # 外部流模式
 
 
 class RealtimeStreamingProcessor:
@@ -77,7 +74,7 @@ class RealtimeStreamingProcessor:
         self.recording_thread = None
         self.vad_thread = None
         self.asr_thread = None
-        
+
         # 外部流模式状态
         self.stream_mode = None
         self.external_stream_active = False
@@ -120,17 +117,17 @@ class RealtimeStreamingProcessor:
         注意: 此模式下需要外部调用 feed_audio_data() 方法推送音频数据
         """
         print("启动外部音频流处理模式...")
-        
+
         self.stream_mode = StreamMode.EXTERNAL
         self.result_callback = result_callback
-        
+
         # 重置状态
         self.reset_text()
         self.stop_event.clear()
         self.audio_chunks_queue = queue.Queue()
         self.asr_segments_queue = queue.Queue()
         self.vad_audio_cache.clear()
-        
+
         # 启动处理线程（不启动录音线程）
         self.vad_thread = threading.Thread(
             target=self._vad_processing_thread,
@@ -140,11 +137,11 @@ class RealtimeStreamingProcessor:
             target=self._asr_processing_thread_with_callback,
             daemon=True
         )
-        
+
         self.vad_thread.start()
         self.asr_thread.start()
         self.external_stream_active = True
-        
+
         print("外部音频流处理模式已启动，等待音频数据...")
         # print("请调用 feed_audio_data() 方法推送音频数据")
 
@@ -162,10 +159,10 @@ class RealtimeStreamingProcessor:
         if not self.external_stream_active:
             print("错误: 外部流模式未激活，请先调用 start_processing_external_stream()")
             return False
-            
+
         if self.stop_event.is_set():
             return False
-            
+
         try:
             # 将原始音频字节数据转换为归一化的 float32 类型音频数据
             if isinstance(audio_data, bytes):
@@ -194,9 +191,9 @@ class RealtimeStreamingProcessor:
             #
             #     # 从缓冲区移除已处理的数据
             #     self.audio_buffer = self.audio_buffer[self.expected_chunk_samples:]
-                # print(f"[Audio Feed] 累积音频块推送到处理队列 (样本数: {len(chunk_to_process)}, 时长: {len(chunk_to_process)/RATE*1000:.1f}ms)", flush=True)
+            # print(f"[Audio Feed] 累积音频块推送到处理队列 (样本数: {len(chunk_to_process)}, 时长: {len(chunk_to_process)/RATE*1000:.1f}ms)", flush=True)
             return True
-            
+
         except Exception as e:
             print(f"推送音频数据时发生错误: {e}")
             return False
@@ -211,7 +208,7 @@ class RealtimeStreamingProcessor:
         if not self.external_stream_active:
             print("警告: 外部流模式未激活")
             return {"text": ""}
-            
+
         print("结束外部音频流，等待处理完成...")
 
         # 如果缓冲区还有剩余数据，也推送到处理队列
@@ -220,7 +217,7 @@ class RealtimeStreamingProcessor:
                 f"[Audio Feed] 推送缓冲区剩余音频数据 (样本数: {len(self.audio_buffer)}, 时长: {len(self.audio_buffer) / RATE * 1000:.1f}ms)")
             self.audio_chunks_queue.put(self.audio_buffer)
             self.audio_buffer = np.array([], dtype=np.float32)
-        
+
         # 发送结束信号
         self.audio_chunks_queue.put(None)
         self.external_stream_active = False
@@ -229,25 +226,23 @@ class RealtimeStreamingProcessor:
         self.vad_audio_cache.clear()
         # 清空音频缓冲区
         self.audio_buffer = np.array([], dtype=np.float32)
-        
+
         # 等待处理线程结束
         if self.vad_thread and self.vad_thread.is_alive():
             self.vad_thread.join(timeout=5)
         if self.asr_thread and self.asr_thread.is_alive():
             self.asr_thread.join(timeout=5)
-            
+
         # 获取最终结果
         with self.result_lock:
             final_text = " ".join(self.accumulated_text_segments).strip()
-            
+
         print(f"外部音频流处理完成，最终结果: {final_text}")
         return {"text": final_text}
-
 
     def stop(self):
         """停止所有处理线程"""
         self.stop_event.set()
-
 
     def _vad_processing_thread(self):
         """VAD处理线程，检测语音段并放入队列"""

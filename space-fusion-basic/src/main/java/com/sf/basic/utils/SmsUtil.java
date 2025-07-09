@@ -139,7 +139,7 @@ public class SmsUtil {
     }
 
     public static Boolean sendSms(Integer time, String mobile, String randomCode) {
-        String content = String.format("欢迎登录[星融联合平台]，您的验证码为：%s, 请勿将验证码泄露给他人！%s分钟内有效。如非本人操作请忽略。【东方红卫星】",randomCode,time);
+        String content = String.format("欢迎登录[星融联合平台]，您的验证码为：%s, 请勿将验证码泄露给他人！%s分钟内有效。如非本人操作请忽略。【深圳航天东方红卫星】",randomCode,time);
         String CorpID = "XAJT002371";// 账户名
         String Pwd = "D5C5E2";// 密码
         String send_content = content;// 发送内容
@@ -160,7 +160,7 @@ public class SmsUtil {
         return false;
     }
     public static void main(String[] args) {
-        sendSms(10,"18649808621", RandomUtil.randomNumbers(6));
+        sendSms(10,"13632608221", RandomUtil.randomNumbers(6));
     }
 
     /**

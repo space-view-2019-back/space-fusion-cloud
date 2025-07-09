@@ -24,7 +24,7 @@ public class PostgreSQLGenerator {
      */
     private static final DataSourceConfig.Builder DATA_SOURCE_CONFIG = new DataSourceConfig
             .Builder(
-            "jdbc:postgresql://10.67.206.150:5432/oa-official-manage",
+            "jdbc:postgresql://localhost:5432/oa-official-manage",
             "postgres",
             "123456");
     /**
@@ -38,7 +38,7 @@ public class PostgreSQLGenerator {
     /**
      * 数据库表名
      */
-    private final static String TABLE_NAME = "b_meeting_audio_analyze_record";
+    private final static String TABLE_NAME = "b_level_dict";
 
     public static void main(String[] args) {
         /* 设置输出路径 */

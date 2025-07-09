@@ -1,7 +1,9 @@
 package com.sf.basic.controller;
 
 
+import cn.hutool.core.bean.BeanUtil;
 import com.sf.basic.model.dto.sys.SystemLogsDTO;
+import com.sf.basic.model.entity.BSystem;
 import com.sf.basic.model.vo.system.SystemVo;
 import com.sf.basic.service.IBSystemService;
 import com.sf.basic.service.IDSysDictService;
@@ -10,6 +12,7 @@ import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.file.RemoteFileCfg;
 import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -88,6 +91,18 @@ public class SystemController {
         RemoteFileCfg remoteFileCfg = JacksonUtil.parseObject(sysDictService.getValue(SfCoreDictGlobalConstant.REMOTE_FILE_CFG), RemoteFileCfg.class);
         return new File( remoteFileCfg.getStoragePath()+"system_logs.txt");
 
+    }
+
+    @SatPermission(apiDesc = "获取当前平台应用配置", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @GetMapping("/platformAppConfig")
+    public CommonResponse<SystemApiVo> platformAppConfig(@RequestParam(name = "sysCode") String sysCode) {
+        BSystem system = systemService.lambdaQuery().eq(BSystem::getSysCode, sysCode).one();
+        if (system == null) {
+            return CommonResponse.errorMsg("当前平台应用不存在");
+        }
+        SystemApiVo systemApiVo = new SystemApiVo();
+        BeanUtil.copyProperties(system, systemApiVo);
+        return CommonResponse.success(systemApiVo);
     }
 
 

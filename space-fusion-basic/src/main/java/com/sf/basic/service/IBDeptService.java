@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.basic.model.entity.BDept;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -16,5 +17,9 @@ import java.util.List;
 public interface IBDeptService extends IService<BDept> {
 
     void batchUpdateDept(List<BDept> updateDepts);
+
+     Map<Long,Long> hrDeptMap();
+
+     Map<String,Long> deptNameMap();
 
 }

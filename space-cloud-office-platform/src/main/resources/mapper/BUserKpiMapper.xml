@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BUserKpiMapper">
+    <select id="listPageReport" resultType="com.ht.cloud.model.vo.kpi.KpiUserKpiReportPageVo">
+        SELECT
+        t1.*
+        FROM
+        b_user_kpi t1
+        <where>
+            <if test="kpiPlanId != null">
+                AND t1.kpi_plan_id = #{kpiPlanId}
+            </if>
+        </where>
+    </select>
+</mapper>

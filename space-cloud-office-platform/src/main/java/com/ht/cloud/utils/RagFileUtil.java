@@ -14,6 +14,10 @@ public class RagFileUtil {
 
         filename = filename.toLowerCase();
 
+        if (filename.matches(".*\\.(md|mdx|docx|doc|xlsx|xls|ppt|pdf|txt|jpeg|jpg|png|tif|gif|csv|json|eml|htm)$")) {
+            return RagFileType.SUPPORT;
+        }
+
         if (filename.matches(".*\\.pdf$")) {
             return RagFileType.PDF;
         }
@@ -30,6 +34,8 @@ public class RagFileUtil {
             return RagFileType.VISUAL;
         }
 
+
+
         return RagFileType.OTHER;
     }
 
@@ -38,7 +44,7 @@ public class RagFileUtil {
         List<String> otherFileNameList = CollectionUtil.newArrayList();
         for (String fileName : fileNameList) {
             RagFileType fileType = determineFileType(fileName);
-            if (fileType == RagFileType.OTHER || fileType == RagFileType.AURAL || fileType == RagFileType.VISUAL) {
+            if (fileType != RagFileType.SUPPORT) {
                 otherFileNameList.add(fileName);
             }
         }
@@ -46,6 +52,16 @@ public class RagFileUtil {
             return CommonResponse.errorMsg("文件类型不支持：" + String.join(",", otherFileNameList));
         }
         return CommonResponse.success();
+    }
+
+    // 判断是否为doc文件
+    public static boolean isDoc(String filename) {
+        return filename != null && filename.toLowerCase().endsWith(".doc") && !filename.toLowerCase().endsWith(".docx");
+    }
+
+    // 判断是否为docx文件
+    public static boolean isDocx(String filename) {
+        return filename != null && filename.toLowerCase().endsWith(".docx");
     }
 
 }

@@ -1,0 +1,156 @@
+package com.ht.cloud.timer;
+
+import cn.hutool.core.collection.CollectionUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.ht.cloud.enums.ExamRecordStatusEnum;
+import com.ht.cloud.enums.ExamTaskNotifyChannelEnum;
+import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
+import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
+import com.ht.cloud.model.dto.ding.DingRobotConfigDTO;
+import com.ht.cloud.model.entity.BExamTask;
+import com.ht.cloud.model.entity.BExamTaskNotify;
+import com.ht.cloud.model.entity.BExamRecord;
+import com.ht.cloud.model.entity.RExamTaskJoinUser;
+import com.ht.cloud.service.IBExamTaskNotifyService;
+import com.ht.cloud.service.IBExamTaskService;
+import com.ht.cloud.service.IBExamRecordService;
+import com.ht.cloud.service.impl.BExamTaskNotifyServiceImpl;
+import com.ht.cloud.service.IRExamTaskJoinUserService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Component
+@Slf4j
+public class ExamTimer {
+
+    @Autowired
+    private IBExamTaskNotifyService examTaskNotifyService;
+
+    @Autowired
+    private IBExamTaskService examTaskService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private IBExamRecordService examRecordService;
+
+    /**
+     * 每分钟检查并推送考试任务通知，严格幂等
+     */
+    @Scheduled(cron = "0 * * * * ?")
+    @Transactional(rollbackFor = Exception.class)
+    public void checkAndSendExamTaskNotify() {
+        // 只查未通知且到点的
+        LambdaQueryWrapper<BExamTaskNotify> query = new LambdaQueryWrapper<BExamTaskNotify>()
+                .eq(BExamTaskNotify::getStatus, ExamTaskNotifyStatusEnum.NOT_NOTIFY)
+                .le(BExamTaskNotify::getNotifyTime, LocalDateTime.now())
+                .eq(BExamTaskNotify::getNotifyType, ExamTaskNotifyTypeEnum.BEFORE_START)
+                .eq(BExamTaskNotify::getNotifyChannel, ExamTaskNotifyChannelEnum.DING_DING);
+        List<BExamTaskNotify> notifyList = examTaskNotifyService.list(query);
+        if (CollectionUtil.isEmpty(notifyList)) {
+            return;
+        }
+
+        // 获取用户钉钉id
+        CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
+
+        for (BExamTaskNotify notify : notifyList) {
+            // 幂等控制：先原子性更新为处理中，防止并发重复推送
+            LambdaUpdateWrapper<BExamTaskNotify> updateWrapper = new LambdaUpdateWrapper<BExamTaskNotify>()
+                    .eq(BExamTaskNotify::getId, notify.getId())
+                    .eq(BExamTaskNotify::getStatus, ExamTaskNotifyStatusEnum.NOT_NOTIFY)
+                    .set(BExamTaskNotify::getStatus, ExamTaskNotifyStatusEnum.PROCESSING); // 先占位为处理中
+            boolean locked = examTaskNotifyService.update(updateWrapper);
+            if (!locked) {
+                // 已被其他任务处理
+                continue;
+            }
+            try {
+                // 获取所有需要通知的用户
+                BExamTask examTask = examTaskService.lambdaQuery().eq(BExamTask::getId, notify.getExamTaskId()).one();
+                String joinUserIds = examTask.getJoinUserIds();
+                List<Long> userIdList = JacksonUtil.jsonToList(joinUserIds, Long.class);
+                if (CollectionUtil.isEmpty(userIdList)) {
+                    String remark = String.format("考试任务[%s]无通知用户", notify.getExamTaskId());
+                    log.warn(remark);
+                    updateTaskNotify(notify, false, remark);
+                    continue;
+                }
+
+                List<String> dingIdList = userIdList.stream()
+                        .map(userMap::get)
+                        .filter(u -> u != null && u.getDingId() != null)
+                        .map(UserBasicInfoVo::getDingId)
+                        .collect(Collectors.toList());
+                if (CollectionUtil.isEmpty(dingIdList)) {
+                    String remark = String.format("考试任务[%s]无有效钉钉用户", notify.getExamTaskId());
+                    log.warn(remark);
+                    updateTaskNotify(notify, false, remark);
+                    continue;
+                }
+                // 调用ServiceImpl的卡片推送方法
+                boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, dingIdList, notify.getSystemId());
+                // 更新状态
+                String remark = String.format("考试任务[%s]通知发送%s", notify.getExamTaskId(), success ? "成功" : "失败");
+                updateTaskNotify(notify, success, remark);
+                log.info(remark);
+            } catch (Exception e) {
+                updateTaskNotify(notify, false, "考试任务通知发送异常");
+                log.error("考试任务[{}]通知发送异常", notify.getExamTaskId(), e);
+            }
+        }
+    }
+
+    private void updateTaskNotify(BExamTaskNotify notify, boolean success, String remark) {
+        LambdaUpdateWrapper<BExamTaskNotify> finishWrapper = new LambdaUpdateWrapper<BExamTaskNotify>()
+                .eq(BExamTaskNotify::getId, notify.getId())
+                .eq(BExamTaskNotify::getStatus, ExamTaskNotifyStatusEnum.PROCESSING)
+                .set(BExamTaskNotify::getStatus, success ? ExamTaskNotifyStatusEnum.NOTIFIED : ExamTaskNotifyStatusEnum.NOTIFY_FAILED)
+                .set(BExamTaskNotify::getUpdateTime, LocalDateTime.now())
+                .set(BExamTaskNotify::getRetryCount, (notify.getRetryCount() == null ? 1 : notify.getRetryCount() + 1))
+                .set(BExamTaskNotify::getSystemRemark, remark);
+        examTaskNotifyService.update(finishWrapper);
+    }
+
+    /**
+     * 每分钟检查并自动提交超时未交卷的考试记录
+     */
+    @Scheduled(cron = "0 * * * * ?")
+    @Transactional(rollbackFor = Exception.class)
+    public void checkAndAutoSubmitTimeoutExamRecord() {
+        LambdaQueryWrapper<BExamRecord> query = new LambdaQueryWrapper<BExamRecord>()
+                .eq(BExamRecord::getStatus, ExamRecordStatusEnum.ING)
+                .lt(BExamRecord::getMaxSubmitTime, LocalDateTime.now());
+        List<BExamRecord> timeoutList = examRecordService.list(query);
+        if (CollectionUtil.isEmpty(timeoutList)) {
+            return;
+        }
+        for (BExamRecord record : timeoutList) {
+            try {
+                record.setSystemRemark("考试任务已超时，系统自动提交");
+                CommonResponse<?> commonResponse = examRecordService.calcAndUpdateExamScore(record);
+                if (!commonResponse.isStatus()) {
+                    log.error("超时考试记录[{}]自动提交失败", record.getId());
+                }
+                log.info("超时考试记录[{}]已自动提交", record.getId());
+            } catch (Exception e) {
+                log.error("超时考试记录[{}]自动提交失败", record.getId(), e);
+            }
+        }
+    }
+} 

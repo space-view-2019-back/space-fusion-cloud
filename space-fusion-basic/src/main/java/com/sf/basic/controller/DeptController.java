@@ -14,6 +14,8 @@ import com.sf.basic.model.vo.dept.DeptVo;
 import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -137,5 +139,72 @@ public class DeptController {
     public CommonResponse<?> nameMapped() {
         return CommonResponse.success(ServiceUtil.instance.getDeptNameMap());
     }
+
+    /**
+     * 根据部门ID列表获取这些部门及其子部门的所有员工
+     *
+     * @param deptIds 部门ID列表
+     * @return 部门ID到员工列表的映射
+     */
+    @SatPermission(apiDesc = "根据部门ID列表获取员工", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/getDeptIdEmployeesInfo")
+    public CommonResponse<Map<Long, List<UserBasicInfoVo>>> getDeptIdEmployeesInfo(@RequestBody List<Long> deptIds) {
+        // 获取所有部门列表
+        List<BDept> allDepts = deptService.list();
+        // 构建父部门ID到子部门列表的映射
+        Map<Long, List<BDept>> parentToChildren = allDepts.stream()
+                .collect(Collectors.groupingBy(BDept::getParentId));
+
+        // 存储每个部门ID对应的所有子部门ID（包括自身）
+        Map<Long, Set<Long>> deptIdToAllSubIds = new HashMap<>();
+        for (Long deptId : deptIds) {
+            Set<Long> subDeptIds = new HashSet<>();
+            getAllSubDeptIds(deptId, parentToChildren, subDeptIds);
+            deptIdToAllSubIds.put(deptId, subDeptIds);
+        }
+
+        // 获取所有相关部门的ID（去重）
+        Set<Long> allRelatedDeptIds = deptIdToAllSubIds.values().stream()
+                .flatMap(Set::stream)
+                .collect(Collectors.toSet());
+
+        // 查询这些部门下的所有员工
+        List<SUser> users = userService.lambdaQuery()
+                .in(SUser::getDeptId, allRelatedDeptIds)
+                .isNotNull(SUser::getDingId)
+                .list();
+
+        // 按原始部门ID分组员工
+        Map<Long, List<UserBasicInfoVo>> result = new HashMap<>();
+        for (Long deptId : deptIds) {
+            Set<Long> subIds = deptIdToAllSubIds.get(deptId);
+            List<UserBasicInfoVo> deptUsers = users.stream()
+                    .filter(user -> subIds.contains(user.getDeptId()))
+                    .map(SUser::transBasic)
+                    .collect(Collectors.toList());
+            result.put(deptId, deptUsers);
+        }
+
+        return CommonResponse.success(result);
+    }
+
+    /**
+     * 递归获取指定部门的所有子部门ID（包括自身）
+     *
+     * @param deptId           当前部门ID
+     * @param parentToChildren 父部门ID到子部门列表的映射
+     * @param subDeptIds       存储结果的集合
+     */
+    private void getAllSubDeptIds(Long deptId, Map<Long, List<BDept>> parentToChildren, Set<Long> subDeptIds) {
+        subDeptIds.add(deptId); // 添加自身
+        // 递归添加子部门
+        List<BDept> children = parentToChildren.get(deptId);
+        if (CollectionUtil.isNotEmpty(children)) {
+            for (BDept child : children) {
+                getAllSubDeptIds(child.getId(), parentToChildren, subDeptIds);
+            }
+        }
+    }
+
 
 }

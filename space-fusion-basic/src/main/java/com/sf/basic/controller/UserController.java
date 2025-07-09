@@ -10,17 +10,21 @@ import cn.hutool.crypto.digest.BCrypt;
 import cn.hutool.http.HttpUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.sf.basic.constant.RedisGlobalConstant;
+import com.sf.basic.model.bo.user.SmUserLoginLimit;
 import com.sf.basic.model.bo.user.UserLoginLimit;
 import com.sf.basic.model.bo.user.UserPwdLoginBO;
 import com.sf.basic.model.dto.user.*;
 import com.sf.basic.model.entity.SUser;
+import com.sf.basic.model.entity.SUserExt;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
 import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISSmsCodeLogService;
+import com.sf.basic.service.ISUserExtService;
 import com.sf.basic.service.ISUserService;
+import com.sf.basic.thread.WorkUserSync;
 import com.sf.basic.utils.DingDingUtil;
 import com.sf.basic.utils.ServiceUtil;
 import com.sf.basic.utils.SmsUtil;
@@ -69,6 +73,9 @@ public class UserController {
 
     @Autowired
     private IBDeptService deptService;
+
+    @Autowired
+    private ISUserExtService userExtService;
 
     @Autowired
     private ISSmsCodeLogService smsCodeLogService;
@@ -263,6 +270,44 @@ public class UserController {
     }
 
     /**
+     * 人机校验SM
+     * @param request
+     * @param reCaptchaDto
+     * @return
+     */
+    @SatPermission(apiDesc = "人机校验SM", type = ApiTypeEnum.WHITE_API)
+    @PostMapping("/reCaptchaSm")
+    public CommonResponse<String> reCaptchaSm(HttpServletRequest request, @RequestBody @Valid UserReCaptchaDto reCaptchaDto) {
+        SmUserLoginLimit loginLimit = JacksonUtil.parseObject(sysDictService.getValue(SfCoreDictGlobalConstant.SM_LOGIN_LIMIT_CFG), SmUserLoginLimit.class);
+        //判断IP请求来源，是否为商密网的网段
+        String referer = request.getHeader("referer");
+        if (StrUtil.isBlank(referer)
+                || !referer.contains(loginLimit.getHostIp())) {
+            log.error("referer 异常 {}",referer);
+            return CommonResponse.error("Header 异常。") ;
+        }
+
+        String origin = request.getHeader("Origin");
+        if (StrUtil.isBlank(origin)
+                || !origin.contains(loginLimit.getHostIp())) {
+            log.error("origin 异常 {}",origin);
+            return CommonResponse.error("Header 异常。") ;
+        }
+        //再校验请求IP
+        String loginIp = CommonUtil.getClientIP(request);
+
+        loginLimit.getSmIpList().removeIf(item->!loginIp.contains(item));
+        if(CollectionUtil.isEmpty(loginLimit.getSmIpList())){
+            log.error("IP来源 异常 {}",loginIp);
+            return CommonResponse.error("请求来源 异常。") ;
+        }
+        sendSmsCode(reCaptchaDto.getMobile());
+        String authCode = IdUtil.randomUUID();
+        ServiceUtil.authTokenCache.put(reCaptchaDto.getMobile(), authCode);
+        return CommonResponse.success(authCode);
+    }
+
+    /**
      * 获取用户授权的路由列表。
      * <p>
      * 该方法从 Redis 中获取当前登录用户的路由缓存，并返回包含路由信息的列表。
@@ -276,7 +321,7 @@ public class UserController {
         Long loginId = SpaceFusionStpUtil.getLoginId();
         //普通资源+公共资源
         addCacheRes(resourceVoList,loginId,systemDTO.getSystemId().toString());
-        // addCacheRes(resourceVoList,loginId,ServiceUtil.instance.getPubSystemId().toString());
+         addCacheRes(resourceVoList,loginId,ServiceUtil.instance.getPubSystemId().toString());
         return CommonResponse.success(resourceVoList);
     }
 
@@ -443,12 +488,26 @@ public class UserController {
     @PostMapping(value = "/list")
     public CommonResponse<List<SUser>> list(@RequestBody QueryUserDTO query) {
         List<SUser> userList = userService.queryList(query);
+        List<Long> userIdList = userList.stream().map(SUser::getId).toList();
+
+        // 转换成userId Map
+        Map<Long, SUserExt> userExtMap = new HashMap<>();
+
+        // 查询扩展信息
+        if(CollectionUtil.isNotEmpty(userIdList)) {
+            List<SUserExt> userExtList = userExtService.lambdaQuery().in(SUserExt::getUserId, userIdList).list();
+            if (CollectionUtil.isNotEmpty(userExtList)) {
+                userExtMap.putAll(userExtList.stream().collect(Collectors.toMap(SUserExt::getUserId, v -> v)));
+            }
+        }
         // 设置在线状态
         userList.forEach(user -> {
             if (ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
                 user.setOnLine(true);
             }
             user.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()));
+            SUserExt sUserExt = userExtMap.get(user.getId());
+            user.setUserExt(sUserExt);
         });
         userList.sort(Comparator.comparing(SUser::isOnLine).reversed().thenComparing(SUser::getNickname));
         return CommonResponse.success(userList);
@@ -555,6 +614,12 @@ public class UserController {
         return CommonResponse.success(userService.basicInfoMap(new ArrayList<>()));
     }
 
+    @GetMapping(value = "/getBasicInfoAll")
+    @SatPermission(apiDesc = "获取用户基础信息(包含离职)", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<?> getBasicInfoAll() {
+        return CommonResponse.success(userService.basicInfoMapAll(new ArrayList<>()));
+    }
+
 
     /**
      * 同步用户的钉钉信息。
@@ -597,6 +662,19 @@ public class UserController {
         }
         roleEnums.add(UserRoleEnum.COMMON);
         return CommonResponse.success(roleEnums.stream().map(item -> new VueSelectVO(item.getDesc(), item.getType())).collect(Collectors.toList()));
+    }
+
+    @SatPermission(apiDesc = "组织架构同步", satellite = false)
+    @GetMapping(value = "/syncUser")
+    public CommonResponse<List<VueSelectVO>> syncUser() {
+            VirtualThreadExecutorSingleton.getInstance().execute(new WorkUserSync());
+        return CommonResponse.success();
+    }
+
+    @PostMapping(value = "/userListAll")
+    @SatPermission(apiDesc = "获取用户基础信息列表(包含离职)", satellite = false)
+    public CommonResponse<?> userListAll() {
+        return CommonResponse.success(userService.userListAll());
     }
 
 }

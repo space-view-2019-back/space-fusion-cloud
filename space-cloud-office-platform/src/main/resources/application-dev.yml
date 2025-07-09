@@ -77,7 +77,13 @@ forest:
   log-response-content: true   # 打开/关闭Forest响应内容日志（默认为 false）
   async-mode: platform         # [自v1.5.27版本起可用] 异步模式（默认为 platform）
   variables:
-    ragFlowBaseUrl: http://10.67.232.22:8099
-    ragFlowApiKey: ragflow-BjNmMxNGMwMzIzNDExZjBhY2QwM2U3NG
-#    ragFlowBaseUrl: http://127.0.0.1
-#    ragFlowApiKey: ragflow-ZiOGQ1ZjVhMmVkNzExZjA4ZGU0ZWUzOD
+#    ragFlowBaseUrl: http://10.67.232.22:8099
+#    ragFlowApiKey: ragflow-BjNmMxNGMwMzIzNDExZjBhY2QwM2U3NG
+    ragFlowBaseUrl: http://127.0.0.1
+    ragFlowApiKey: ragflow-ZiOGQ1ZjVhMmVkNzExZjA4ZGU0ZWUzOD
+
+jodconverter:
+  local:
+    enabled: true
+    max-tasks-per-process: 100
+    port-numbers: 2001, 2002,2003,2004,2005

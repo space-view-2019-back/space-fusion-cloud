@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BKpiIndicatorTemplateMapper">
+    <select id="listPage" resultType="com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatePageVo">
+        SELECT
+        t1.*
+        FROM
+        b_kpi_indicator_template t1
+        <where>
+            <if test="id != null">
+                and t1.id =  #{id}
+            </if>
+            <if test="userId != null">
+                and t1.created_by =  #{userId}
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(name)">
+                AND t1.name ILIKE '%' || #{name} || '%'
+            </if>
+            AND t1.del_flag = 0
+            <if test="!needAllData">
+                and t1.version_type = 0
+            </if>
+        </where>
+        ORDER BY t1.created_at DESC
+    </select>
+</mapper>

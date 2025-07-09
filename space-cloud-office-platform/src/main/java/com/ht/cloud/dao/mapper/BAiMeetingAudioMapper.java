@@ -16,4 +16,5 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 public interface BAiMeetingAudioMapper extends BaseMapper<BAiMeetingAudio> {
 
     Page<BAiMeetingAudio> listPage(QueryAiMeetingDTO queryDto);
+
 }

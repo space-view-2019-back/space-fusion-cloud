@@ -1,0 +1,65 @@
+package com.ht.cloud.utils;
+
+import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader; // <--- 注意这里的变化
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.rendering.ImageType;
+import org.apache.pdfbox.rendering.PDFRenderer;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+@Slf4j
+public class PdfConverterUtil {
+
+    /**
+     * 将 PDF 文件的每一页转换为图片 (兼容 PDFBox 3.x)
+     * @param pdfFile 输入的 PDF 文件
+     * @param outputDir 图片输出目录
+     * @param dpi 清晰度，例如 150
+     * @return 返回生成的图片文件路径列表
+     * @throws IOException
+     */
+    public static List<File> convert(File pdfFile, File outputDir, int dpi) throws IOException {
+        List<File> imageFiles = new ArrayList<>();
+        if (!outputDir.exists()) {
+            outputDir.mkdirs();
+        }
+        // --- 这是关键的修改点 ---
+        // 使用 Loader.loadPDF() 而不是 PDDocument.load()
+        try (PDDocument document = Loader.loadPDF(pdfFile)) {
+            PDFRenderer pdfRenderer = new PDFRenderer(document);
+            String outputFileNamePrefix = pdfFile.getName().replace(".pdf", "");
+            for (int page = 0; page < document.getNumberOfPages(); ++page) {
+                BufferedImage bim = pdfRenderer.renderImageWithDPI(page, dpi, ImageType.RGB);
+
+                File outputFile = new File(outputDir, String.format("%s_page_%d.png", outputFileNamePrefix, page + 1));
+
+                ImageIO.write(bim, "png", outputFile);
+                imageFiles.add(outputFile);
+                log.info("成功将第 {} 页保存为图片:{}", page + 1, outputFile.getAbsolutePath());
+            }
+        }
+        return imageFiles;
+    }
+
+    public static void main(String[] args) {
+        String rootPath = "D:\\document\\satellite\\irss\\" ,filePath1 = rootPath+"IRSS-1卫星遥控指令及发送要求20240925（公开）.doc" ,filePath2 = rootPath+"TRNS_IRSS-1卫星遥控指令及发送要求20240925（公开）.pdf";
+        File pdfFile = new File(filePath2);
+        File imageOutputDir = new File(rootPath+"images");
+
+        if (!pdfFile.exists()) {
+            System.err.println("错误: PDF 文件未找到! 请检查路径: " + pdfFile.getAbsolutePath());
+            return;
+        }
+        try {
+            List<File> generatedImages = convert(pdfFile, imageOutputDir, 150);
+            System.out.println("所有图片已生成，共 " + generatedImages.size() + " 张。");
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+}

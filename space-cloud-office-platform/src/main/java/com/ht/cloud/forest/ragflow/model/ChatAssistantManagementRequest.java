@@ -93,7 +93,7 @@ public class ChatAssistantManagementRequest {
          * 模型名称
          * 如果未设置，则使用用户默认的聊天模型
          */
-        private String model_name = "deepseek-r1";
+        private String model_name = null;
         
         /**
          * 温度参数（控制随机性）

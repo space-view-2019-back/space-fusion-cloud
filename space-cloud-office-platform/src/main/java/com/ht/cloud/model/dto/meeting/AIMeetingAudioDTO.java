@@ -2,6 +2,7 @@ package com.ht.cloud.model.dto.meeting;
 
 import com.ht.cloud.model.dto.meeting.stream.AudioStreamNotifyDTO;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
+import com.sf.core.utils.CommonUtil;
 import com.sf.core.utils.FileUtil;
 import jakarta.websocket.Session;
 import lombok.AllArgsConstructor;
@@ -103,7 +104,8 @@ public class AIMeetingAudioDTO {
 
 
     public static AIMeetingAudioDTO  make(String filePath, Long createBy, Session session) {
-       return  new AIMeetingAudioDTO(new File(filePath),new BAiMeetingAudio(FileUtil.getName(filePath),filePath,createBy),session);
+       String meetingRecordId = CommonUtil.httpParamsToMap(session.getQueryString()).get("meetingRecordId");
+       return  new AIMeetingAudioDTO(new File(filePath),new BAiMeetingAudio(FileUtil.getName(filePath),filePath,createBy,meetingRecordId),session);
     }
 
     public AIMeetingAudioDTO(File file,BAiMeetingAudio aiMeetingAudio,Session session) {

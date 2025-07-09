@@ -6,11 +6,13 @@ import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
 import com.ht.cloud.model.entity.BMeetingAudioAnalyzeRecord;
 import com.ht.cloud.model.vo.meeting.MeetingAudioVo;
+import com.ht.cloud.service.IDCustomDictService;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.models.*;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
@@ -24,6 +26,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -41,15 +44,20 @@ public class MeetingExtractUtil {
     public static final String EXT_CONSTANT_DISCUSSION_POINTS = "DISCUSSION_POINTS";
     public static final String EXT_CONSTANT_ACTION_ITEMS = "ACTION_ITEMS";
     public static final String EXT_CONSTANT_IMPORTANT_INSIGHTS = "IMPORTANT_INSIGHTS";
+    public static final String EXT_CONSTANT_MEETING_SUMMARY = "MEETING_SUMMARY";
 
 
-    public static void extract(BAiMeetingAudio meetingAudio, boolean removeFile) {
+    public static void extract(BAiMeetingAudio meetingAudio, boolean removeFile,List<String> promptList) {
+        MeetingContentExtractDTO meetingContentExtractDTO = meetingAudio.getExtractResultObj();
+        meetingAudio.setExtractResultObj(meetingContentExtractDTO);
 
         String fileId =  meetingAudio.getQwFileId();
         if(StrUtil.isBlank(fileId)){
             File aiFile = new File(meetingAudio.getHandleAiFilePath());
-            if (!aiFile.exists() || aiFile.length() < 100) {
+            //10KB以下的，不进行提取
+            if (!aiFile.exists() || aiFile.length() < 1024) {
                 log.error("文件太小，无需进行提取");
+                meetingAudio.setExtractResult(JacksonUtil.toJsonString(meetingContentExtractDTO));
                 return;
             }
             fileId = callLAiUpload(meetingAudio.getHandleAiFilePath());
@@ -59,30 +67,29 @@ public class MeetingExtractUtil {
             }
         }
 
-
-        // 1. 把类型常量和提示词路径放进 Map
-        Map<String, String> promptMap = Map.of(
-                EXT_CONSTANT_SUMMARY, "meeting-prompts/全文概要提示词.md",
-                EXT_CONSTANT_KEYWORDS, "meeting-prompts/关键词提取提示词.md",
-                EXT_CONSTANT_CHAPTER_OVERVIEWS, "meeting-prompts/章节速览提示词.md",
-                EXT_CONSTANT_DISCUSSION_POINTS, "meeting-prompts/发言总结提示词.md",
-                EXT_CONSTANT_ACTION_ITEMS, "meeting-prompts/待办事项提示词.md",
-                EXT_CONSTANT_IMPORTANT_INSIGHTS, "meeting-prompts/要点回顾提示词.md"
-        );
-
-        MeetingContentExtractDTO meetingContentExtractDTO = new MeetingContentExtractDTO();
-        CountDownLatch countDownLatch = new CountDownLatch(promptMap.size());
+        if(CollectionUtil.isEmpty(promptList)){
+            promptList = List.of(
+                    EXT_CONSTANT_SUMMARY,
+                    EXT_CONSTANT_KEYWORDS,
+                    EXT_CONSTANT_CHAPTER_OVERVIEWS,
+                    EXT_CONSTANT_DISCUSSION_POINTS,
+                    EXT_CONSTANT_ACTION_ITEMS,
+                    EXT_CONSTANT_IMPORTANT_INSIGHTS,
+                    EXT_CONSTANT_MEETING_SUMMARY
+            );
+        }
+        CountDownLatch countDownLatch = new CountDownLatch(promptList.size());
 
         // 2. 遍历 map，任务并发处理
         String finalFileId = fileId;
-        promptMap.forEach((type, promptPath) -> {
+        promptList.forEach((promptKey) -> {
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 try {
                     handleAiData(
                             meetingContentExtractDTO,
                             finalFileId,
-                            type,
-                            ResourceFileCacheUtil.getText(promptPath)
+                            promptKey,
+                            SpringUtil.getBean(IDCustomDictService.class).getPromptsValue(promptKey)
                     );
                 } finally {
                     countDownLatch.countDown();
@@ -100,7 +107,11 @@ public class MeetingExtractUtil {
     }
 
     public static void extract(BAiMeetingAudio meetingAudio) {
-        extract(meetingAudio, Boolean.TRUE);
+        extract(meetingAudio, Boolean.TRUE, null);
+    }
+
+    public static void extract(BAiMeetingAudio meetingAudio,List<String> promptList) {
+        extract(meetingAudio, Boolean.TRUE,promptList);
     }
 
     public static  List<MeetingAudioVo> showMeetingContent(String filePath){
@@ -192,6 +203,10 @@ public class MeetingExtractUtil {
                         dto.setImportantInsights(jsonData.getImportantInsights());
                         isSuccess.set(CollectionUtil.isNotEmpty(dto.getImportantInsights()));
                     }
+                    case EXT_CONSTANT_MEETING_SUMMARY -> {
+                        dto.setMeetingSummary(jsonData.getMeetingSummary());
+                        isSuccess.set(ObjectUtil.isNotNull(dto.getMeetingSummary()));
+                    }
                 }
             }
             log.info("{}提取情况{}", type, isSuccess.get());
@@ -201,7 +216,6 @@ public class MeetingExtractUtil {
         if(!isSuccess.get()){
            if( callCount.incrementAndGet() > maxCallCount){
                log.error("{} 超过最大调用次数[{}]",type,maxCallCount);
-               return;
            }else {
                handleAiData(dto, fileId, type, userMessage, callCount);
            }
@@ -264,15 +278,17 @@ public class MeetingExtractUtil {
     }
 
     public static void main(String[] args) {
-        String transcriptPath = "E:\\1\\新闻联播测试_transcript.txt";
+        String transcriptPath = "D:\\upload\\audio\\office-audio-1555462090354814970-1927920104211185664_transcript.txt";
 //        String fileId = callLAiUpload(transcriptPath);
-        String fileId = "file-fe-77e6f5d7d1ba4829969f10ad";
+        String fileId = "file-fe-a44b40f70e184e98aa7c34db";
 //        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/全文概要提示词.md")));
 //        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/关键词提取提示词.md")));
 //        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/发言总结提示词.md")));
 //        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/待办事项提示词.md")));
-        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/章节速览提示词.md")));
+//        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/章节速览提示词.md")));
 //        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/要点回顾提示词.md")));
+//        System.out.println(callLAiModel(fileId, ResourceFileCacheUtil.getText("meeting-prompts/会议纪要提示词.md")));
+           handleAiData(null,fileId,EXT_CONSTANT_SUMMARY, ResourceFileCacheUtil.getText("meeting-prompts/会议纪要提示词.md"));
     }
 
 }

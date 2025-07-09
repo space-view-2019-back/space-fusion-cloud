@@ -1,25 +1,9 @@
 from pathlib import Path
 
 import numpy as np
-import yaml
-from funasr import AutoModel
-
-with open(Path(__file__).parent.absolute() / "config.yaml", 'r', encoding='utf-8') as f:
-    config = yaml.safe_load(f)
-
-# 提取模型配置
-asr_model_id = config['models']['asr']['id']
-asr_model_revision = config['models']['asr']['revision']
-vad_model_id = config['models']['vad']['id']
-vad_model_revision = config['models']['vad']['revision']
-punc_model_id = config['models']['punc']['id']
-punc_model_revision = config['models']['punc']['revision']
-spk_model_id = config['models']['spk']['id']
-spk_model_revision = config['models']['spk']['revision']
-common_config = config['models']['common']
 
 from models import SpeechSegment
-# 导入新的流式处理器
+from object_factory import get_model_pool_manager
 from utils import AudioUtil, get_hotwords, StringUtil
 
 
@@ -44,27 +28,27 @@ def process_audio_separation(audio_path: Path, output_dir_path: Path):
         return None
 
     print(f'正在进行说话人分离：{audio_path}')
+
+    # 获取对象池管理器
+    pool_manager = get_model_pool_manager()
+    asr_integrated_pooled_object = None
+
     # 音频预处理
     try:
         audio_bytes = AudioUtil.convert_to_wav(audio_path)
 
-        # 初始化ASR模型
-        model = AutoModel(model=asr_model_id, model_revision=asr_model_revision,
-                          vad_model=vad_model_id, vad_model_revision=vad_model_revision,
-                          vad_kwargs={"max_single_segment_time": 60000},  # VAD模型最大切割音频时长：控制单个语音片段的最大长度，单位为毫秒
-                          punc_model=punc_model_id, punc_model_revision=punc_model_revision,
-                          spk_model=spk_model_id, spk_model_revision=spk_model_revision,
-                          **common_config
-                          )
+        # 从对象池获取ASR一体化模型
+        asr_integrated_pooled_object = pool_manager.get_asr_integrated_model()
+        asr_model = asr_integrated_pooled_object.use()
 
         # 开始处理
-        res = model.generate(
+        res = asr_model.generate(
             input=audio_bytes,  # 输入数据：音频二进制数据，也可以是音频文件路径、音频样本点或特征
             hotword=get_hotwords(),  # 热词文件路径：每行一个热词或短语，提高这些词的识别优先级
-            batch_size_s=60,  # 批处理大小：采用动态batch，控制batch中音频总时长的最大值，单位为秒
-            batch_size_threshold_s=30,  # 批处理阈值：当VAD切割后的音频片段时长超过此阈值时，将batch_size设为1，单位为秒
+            batch_size_s=300,  # 批处理大小：采用动态batch，控制batch中音频总时长的最大值，单位为秒
+            batch_size_threshold_s=60,  # 批处理阈值：当VAD切割后的音频片段时长超过此阈值时，将batch_size设为1，单位为秒
+            language='zh',  # 语言：指定识别语言，支持多种语言
             is_final=True,  # 最终标志：标记当前是完整的音频片段，会进行最彻底的解码和后处理
-            sentence_timestamp=False  # 句子时间戳：生成句子级别的时间戳信息，用于字幕生成等场景
         )
 
         sentence_info = res[0]['sentence_info']
@@ -75,7 +59,7 @@ def process_audio_separation(audio_path: Path, output_dir_path: Path):
         # 处理每个语句，直接保存到文件
         speech_segments = []
         for sentence in sentence_info:
-            punc_text = StringUtil.remove_repeated_chinese_chars(sentence['text'])
+            punc_text = StringUtil.remove_all_chinese_repetitions(sentence['text'])
 
             # 创建SpeechSegment对象并直接保存
             segment = SpeechSegment(
@@ -88,9 +72,6 @@ def process_audio_separation(audio_path: Path, output_dir_path: Path):
             )
             speech_segments.append(segment)
 
-        # 合并相邻的语音段
-        speech_segments = SpeechSegment.merge_adjacent_segments(speech_segments)
-
         # 生成转写文本
         SpeechSegment.save_human_readable_transcript(output_dir_path, audio_path.stem, speech_segments)
         SpeechSegment.save_ai_optimized_transcript(output_dir_path, audio_path.stem, speech_segments)
@@ -100,3 +81,7 @@ def process_audio_separation(audio_path: Path, output_dir_path: Path):
     except Exception as e:
         print(f"转写异常：{e}")
         return None
+    finally:
+        # 归还模型到对象池
+        if asr_integrated_pooled_object is not None:
+            pool_manager.return_asr_integrated_model(asr_integrated_pooled_object)

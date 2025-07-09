@@ -4,9 +4,11 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import com.ht.cloud.enums.RagDatasetFileTypeEnum;
+import com.ht.cloud.enums.RagPullFileProgressStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -83,4 +85,24 @@ public class BRagDatasetFile implements Serializable {
      * 文件夹id
      */
     private Long folderId;
+
+    /**
+     * 文件解析进度
+     */
+    private BigDecimal progress;
+
+    /**
+     * 远程拉取解析进度条状态
+     */
+    private RagPullFileProgressStatusEnum pullProgressStatus;
+
+    /**
+     * 远程拉取解析进度条版本
+     */
+    private Long pullVersion;
+
+    /**
+     * 文件大小
+     */
+    private Long fileSize;
 }

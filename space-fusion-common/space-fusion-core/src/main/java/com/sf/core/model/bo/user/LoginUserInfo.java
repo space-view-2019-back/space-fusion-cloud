@@ -21,6 +21,8 @@ public class LoginUserInfo {
 
     private String department;
 
+    private Long deptId;
+
     private String position;
 
     private Set<Long> systems;

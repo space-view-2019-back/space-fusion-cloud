@@ -54,6 +54,26 @@ public class UserBasicInfoVo {
      */
     private String dingUnionId;
 
+    /**
+     * 部门id
+     */
+    private Long deptId;
+
+    /**
+     * 职位
+     */
+    private String position;
+
+    /**
+     * 上级
+     */
+    private Long parentId;
+
+    /**
+     * 业务上级
+     */
+    private Long buParentId;
+
     public UserBasicInfoVo(Long id, String nickname, String avatar, String dingId) {
         this.id = id;
         this.nickname = nickname;

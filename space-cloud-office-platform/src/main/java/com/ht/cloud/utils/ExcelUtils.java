@@ -13,6 +13,10 @@ import com.taobao.api.internal.mapping.ApiField;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.hwpf.HWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFRun;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -20,6 +24,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.URLEncoder;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -58,6 +63,7 @@ public class ExcelUtils {
         reader.setSheet(sheetName);
         return reader.readAll(cls);
     }
+
 
 
     public static void writerSheetData(File outFile, List<?> dataList, MergeExcelDTO mergeExcelDTO) {
@@ -107,6 +113,33 @@ public class ExcelUtils {
         } catch (Exception e) {
             log.error("输出文件失败！！！"+tempFile.getName());
         }
+    }
+
+    /**
+     * 将doc文件转换为docx文件，返回转换后的docx文件对象
+     * @param docFile doc文件
+     * @param tempDir 临时目录
+     * @return 转换后的docx文件
+     * @throws IOException IO异常
+     */
+    public static File convertDocToDocx(File docFile, Path tempDir) throws IOException {
+        // 目标docx文件名
+        String docxFileName = docFile.getName().replaceAll("\\.doc$", ".docx");
+        Path docxFilePath = tempDir.resolve(docxFileName);
+        File docxFile = docxFilePath.toFile();
+        // 使用POI进行转换
+        try (java.io.FileInputStream fis = new java.io.FileInputStream(docFile);
+             HWPFDocument doc = new HWPFDocument(fis);
+             java.io.FileOutputStream fos = new java.io.FileOutputStream(docxFile)) {
+            XWPFDocument docx = new XWPFDocument();
+            // 这里只能简单转换文本内容，复杂格式需用第三方库
+            String text = doc.getDocumentText();
+            XWPFParagraph p = docx.createParagraph();
+            XWPFRun run = p.createRun();
+            run.setText(text);
+            docx.write(fos);
+        }
+        return docxFile;
     }
 
 }

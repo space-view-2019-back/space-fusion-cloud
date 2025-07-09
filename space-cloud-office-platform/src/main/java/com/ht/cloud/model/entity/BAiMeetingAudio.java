@@ -7,7 +7,10 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.dto.meeting.extract.MeetingContentExtractDTO;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.FileUtil;
+import com.sf.core.utils.StrUtil;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -107,22 +110,58 @@ public class BAiMeetingAudio implements Serializable {
     private String extractResult;
 
     /**
+     * 文本提取结束时间
+     */
+    private LocalDateTime aiExtractAt;
+
+    /**
      * 文件主题
      */
     private String subject;
 
+    /**
+     * 会议记录ID
+     */
+    private Long meetingRecordId;
+
+
     @TableField(exist = false)
     private MeetingContentExtractDTO extractResultObj;
 
+    /**
+     * 创建人
+     */
+    @TableField(exist = false)
+    private UserBasicInfoVo creatInfo;
 
-    public BAiMeetingAudio(String fileName, String filePath,Long createBy) {
+    /**
+     * 删除标记
+     */
+    @TableField(exist = false)
+    private boolean delFlag;
+
+    /**
+     * 会议纪要MD
+     */
+    private String meetingSummaryMd;
+
+    /**
+     * 删除标记
+     */
+    @TableField(exist = false)
+    private String meetingInfo;
+
+    public BAiMeetingAudio(String fileName, String filePath,Long createBy,String meetingRecordId) {
         this.fileName = fileName;
         this.subject = FileUtil.getPrefix(fileName);
         this.filePath = filePath;
         this.createAt = LocalDateTime.now();
         this.createBy = createBy;
+        if(StrUtil.isNotBlank(meetingRecordId)){
+            try{
+                this.meetingRecordId = Long.valueOf(meetingRecordId);
+            }catch (Exception e){}
+        }
     }
-
-
 
 }

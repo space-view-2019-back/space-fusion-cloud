@@ -15,6 +15,8 @@ public interface IDCustomDictService extends IService<DCustomDict> {
 
     String getValue(String labelName);
 
+    String getPromptsValue(String labelName);
+
     <T> T getObject(String labelName, Class<T> clazz);
 
     void setValue(String labelName, String value);

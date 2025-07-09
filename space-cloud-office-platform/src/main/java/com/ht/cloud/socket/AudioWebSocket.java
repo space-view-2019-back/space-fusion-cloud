@@ -43,6 +43,7 @@ public class AudioWebSocket {
             String filePath = storagePath+String.format("office-audio-%s-%s.wav", loginId, IdUtil.getSnowflakeNextId());
             ServiceUtil.instance.getRedisService().convertAndSend(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_STREAM_HANDLE, AudioStreamHandleDTO.makeStart(loginId));
             log.info("开始实时语音记录{}",filePath);
+
             return AIMeetingAudioDTO.make(filePath,Long.parseLong(loginId),session);
         });
     }

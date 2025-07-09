@@ -255,17 +255,57 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
 
+
     @Override
     public Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl) {
-        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId)
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
                 .isNotNull(SUser::getDingId)
                 .list()
                 .stream().peek(item -> {
-                    item.setRootDeptId(ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId()).getFirst());
+                    List<Long> rootDeptIdList = ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId());
+                    if(CollectionUtil.isNotEmpty(rootDeptIdList)){
+                        item.setRootDeptId(ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId()).getFirst());
+                    } else {
+                        item.setRootDeptId(0L);
+                    }
                     item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getRootDeptId()));
                 })
                 .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
+    }
+
+
+    public Map<Long, UserBasicInfoVo> basicInfoMapAll(Collection<?> userColl) {
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
+                .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
+                .list()
+                .stream().peek(item -> {
+                    List<Long> rootDeptIdList = ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId());
+                    if(CollectionUtil.isNotEmpty(rootDeptIdList)){
+                        item.setRootDeptId(ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId()).getFirst());
+                    } else {
+                        item.setRootDeptId(0L);
+                    }
+                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getRootDeptId()));
+                })
+                .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
+    }
+
+    @Override
+    public Map<String, Long> basicInfoMap() {
+        return lambdaQuery()
+                .list()
+                .stream()
+                .collect(Collectors.toMap(SUser::getNickname,SUser::getId));
+    }
+
+    @Override
+    public Map<String, Long> basicHrInfoMap() {
+        return lambdaQuery()
+                .isNotNull(SUser::getHrId)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(SUser::getHrId,SUser::getId));
     }
 
 
@@ -283,6 +323,13 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Override
     public void batchUpdateUser(List<SUser> updateList) {
         userMapper.batchUpdateUser(updateList);
+    }
+
+    public List<UserBasicInfoVo> userListAll() {
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar)
+                .list()
+                .stream()
+                .map(SUser::transBasic).toList();
     }
 
 }

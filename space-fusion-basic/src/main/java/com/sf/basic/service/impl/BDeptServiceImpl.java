@@ -8,6 +8,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -29,5 +31,15 @@ public class BDeptServiceImpl extends ServiceImpl<BDeptMapper, BDept> implements
     @Override
     public void batchUpdateDept(List<BDept> updateDepts) {
         bDeptMapper.batchUpdateDept(updateDepts);
+    }
+
+    @Override
+    public Map<Long, Long> hrDeptMap() {
+        return lambdaQuery().isNotNull(BDept::getNodeId).list().stream().collect(Collectors.toMap(BDept::getNodeId, BDept::getId));
+    }
+
+    @Override
+    public Map<String, Long> deptNameMap() {
+        return lambdaQuery().isNotNull(BDept::getNodeId).list().stream().collect(Collectors.toMap(BDept::getText, BDept::getId));
     }
 }
