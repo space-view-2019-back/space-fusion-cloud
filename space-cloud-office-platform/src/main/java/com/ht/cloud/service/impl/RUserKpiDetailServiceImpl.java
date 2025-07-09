@@ -285,7 +285,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             // 循环userKpiDetailHistoryList
             userKpiDetailHistoryVoList.forEach(userKpiDetailHistory -> {
                 List<KpiIndicatorTemplatesWeightVo> indicatorTemplatesWeightListIn = kpiCommentVo.getIndicatorTemplatesWeightVoList();
-                Map<Long, KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentMapIn = userKpiDetailIndicatorCommentMap.get(userKpiDetailHistory.getId());
+                Map<Long, KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentMapIn = new HashMap<>();
+                Map<Long, KpiUserKpiDetailIndicatorCommentVo> KpiUserKpiDetailIndicatorCommentVoMapIn = userKpiDetailIndicatorCommentMap.get(userKpiDetailHistory.getId());
+                if(Objects.nonNull(KpiUserKpiDetailIndicatorCommentVoMapIn)){
+                    userKpiDetailIndicatorCommentMapIn.putAll(KpiUserKpiDetailIndicatorCommentVoMapIn);
+                }
                 // 复制indicatorTemplatesWeightListIn成另一个List
                 indicatorTemplatesWeightListIn = indicatorTemplatesWeightListIn.stream().map(indicatorTemplatesWeight -> {
                     KpiIndicatorTemplatesWeightVo indicatorTemplatesWeightVo = new KpiIndicatorTemplatesWeightVo();
