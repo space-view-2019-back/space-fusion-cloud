@@ -778,6 +778,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 
         // 检查是否有权限评价
         Long assigneeUserId = userKpiDetailOld.getAssigneeUserId();
+        // 如果指定用户为空，就是非法操作
+        if(Objects.isNull(assigneeUserId)){
+            throw new InvalidParamException("非法操作！");
+        }
         if(!SpaceFusionStpUtil.getLoginId().equals(assigneeUserId)){
             throw new InvalidParamException("您没有权限评价！");
         }
