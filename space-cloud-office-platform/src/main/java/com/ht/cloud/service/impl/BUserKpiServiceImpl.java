@@ -4,11 +4,13 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.enums.KpiVersionTypeEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoExtDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.BKpiExamineRange;
@@ -18,8 +20,7 @@ import com.ht.cloud.model.entity.BUserKpi;
 import com.ht.cloud.dao.mapper.BUserKpiMapper;
 import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
 import com.ht.cloud.model.entity.RUserKpiDetail;
-import com.ht.cloud.service.IBKpiExaminePlanService;
-import com.ht.cloud.service.IBKpiExamineProcessService;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiReportPageVo;
 import com.ht.cloud.service.IBKpiExamineRangeService;
 import com.ht.cloud.service.IBKpiIndicatorService;
 import com.ht.cloud.service.IBKpiIndicatorTemplateService;
@@ -87,6 +88,9 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
 
     @Autowired
     private IBKpiExamineRangeService kpiExamineRangeService;
+
+    @Autowired
+    private BUserKpiMapper userKpiMapper;
 
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
     public void makeUserData(BKpiExaminePlan kpiExaminePlan, Map<Long, List<BKpiExamineRange>> kpiExamineRangeMap, Map<Long, List<BKpiExamineProcess>> kpiExamineProcessMap, Map<Long, List<UserBasicInfoVo>> deptUserMap, Map<Long, UserBasicInfoVo> userMap) {
@@ -432,5 +436,9 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             log.error("发送钉钉考试卡片通知失败", e);
             return false;
         }
+    }
+
+    public Page<KpiUserKpiReportPageVo> listPageReport(QueryKpiUserDTO dto){
+        return userKpiMapper.listPageReport(dto);
     }
 }

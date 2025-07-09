@@ -190,13 +190,16 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             kpiCommentVo.setUserDetailVo(userDetailVo);
         }
         // 获取计划流程信息
-        BKpiExamineProcess kpiExamineProcess = kpiExamineProcessService.lambdaQuery().eq(BKpiExamineProcess::getId, userKpiDetail.getKpiProcessId())
-                .eq(BKpiExamineProcess::getNodeType, userKpiDetail.getKpiProcessNodeType())
-                .eq(BKpiExamineProcess::getSort, userKpiDetail.getKpiProcessNodeSort()).one();
-        // 是否存在
-        if(Objects.isNull(kpiExamineProcess)){
+        List<BKpiExamineProcess> kpiExamineProcessList = kpiExamineProcessService.lambdaQuery().eq(BKpiExamineProcess::getId, userKpiDetail.getKpiProcessId()).list();
+        // 按照sort 变成map
+        Map<Integer, BKpiExamineProcess> kpiExamineSortProcessMap = kpiExamineProcessList.stream().collect(Collectors.toMap(BKpiExamineProcess::getSort, kpiExamineProcess -> kpiExamineProcess));
+
+        Optional<BKpiExamineProcess> kpiExamineProcessOptional = kpiExamineProcessList.stream().filter(bKpiExamineProcess -> bKpiExamineProcess.getNodeType().equals(userKpiDetail.getKpiProcessNodeType())
+                && bKpiExamineProcess.getSort().equals(userKpiDetail.getKpiProcessNodeSort())).findFirst();
+        if(!kpiExamineProcessOptional.isPresent()){
             return CommonResponse.error("计划流程不存在，请联系管理员！");
         }
+        BKpiExamineProcess kpiExamineProcess = kpiExamineProcessOptional.get();
         // 获取计划信息
         BKpiExaminePlan kpiExaminePlan = kpiExaminePlanService.lambdaQuery().eq(BKpiExaminePlan::getId, kpiExamineProcess.getExamPlanId()).one();
         // 是否存在
@@ -311,12 +314,12 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             });
         }
 
-        rowToColumn(userKpiDetail, userKpiDetailVo, kpiCommentVo, userBasicInfoVoMap);
+        rowToColumn(userKpiDetail, userKpiDetailVo, kpiCommentVo, userBasicInfoVoMap, kpiExamineSortProcessMap);
 
         return CommonResponse.success(kpiCommentVo);
     }
 
-    private void rowToColumn(RUserKpiDetail userKpiDetail, KpiCommentUserKpiDetailVo userKpiDetailVo, KpiCommentVo kpiCommentVo, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
+    private void rowToColumn(RUserKpiDetail userKpiDetail, KpiCommentUserKpiDetailVo userKpiDetailVo, KpiCommentVo kpiCommentVo, Map<Long, UserBasicInfoVo> userBasicInfoVoMap, Map<Integer, BKpiExamineProcess> kpiExamineSortProcessMap) {
         // ========== 1. 收集所有节点（历史+当前） ==========
         List<Map<String, Object>> nodeList = new ArrayList<>();
         List<String> nodeTitleList = new ArrayList<>();
@@ -538,6 +541,15 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             String nodeTitle = nodeTitleList.get(i);
             String userName = nodeUserNameList.get(i);  // 输入分数的人
             String examUserName = examUserNameList.get(i); // 被输入分数的人
+            // 获取节点的权重
+            BKpiExamineProcess bKpiExamineProcess = kpiExamineSortProcessMap.get(i + 1);// sort是从1开始的
+            String nodeWeight = "";
+            if (bKpiExamineProcess != null) {
+                BigDecimal weight = bKpiExamineProcess.getWeight();
+                if(Objects.nonNull(weight)){
+                    nodeWeight = weight.toString();
+                }
+            }
             List<Map<String, Object>> children = new ArrayList<>();
             {
                 Map<String, Object> c = new HashMap<>();
@@ -579,7 +591,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 children.add(c);
             }
             Map<String, Object> parent = new HashMap<>();
-            parent.put("title", nodeTitle + (userName.isEmpty() ? "" : ("(" + userName + ")")));
+            parent.put("title", nodeTitle + (userName.isEmpty() ? "" : ("(" + userName + ")")) + (nodeWeight.isEmpty() ? "" : ("(权重：" + nodeWeight + ")")));
             parent.put("dataIndex", "");
             parent.put("dataEditableIndex", "");
             parent.put("width", null);
@@ -1021,9 +1033,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(Objects.nonNull(kpiIndicatorTemplate.getConversionFactor()) && kpiIndicatorTemplate.getConversionFactor().compareTo(BigDecimal.ZERO) > 0){
             totalScore = totalScore.multiply(kpiIndicatorTemplate.getConversionFactor());
         }
+        totalScore.setScale(0, RoundingMode.DOWN);
 
-        BigDecimal processWeight = kpiExamineProcess.getWeight().divide(BigDecimal.valueOf(100));
-        totalScore = totalScore.multiply(processWeight).setScale(0, RoundingMode.DOWN);
+/*        BigDecimal processWeight = kpiExamineProcess.getWeight().divide(BigDecimal.valueOf(100));
+        totalScore = totalScore.multiply(processWeight).setScale(0, RoundingMode.DOWN);*/
 
         // 如果是试算，到这里就返回
         if(kpiUserCommentDTO.getSubmitType() == KpiCommentSubmitTypeEnum.TEST_CALC){
@@ -1074,9 +1087,25 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             if(isLastNode) {
                 // 去掉当前评价数据
                 List<RUserKpiDetail> userKpiDetailNotCurrentList = userKpiDetailList.stream().filter(userKpiDetail -> !userKpiDetail.getId().equals(kpiUserCommentDTO.getId())).toList();
-                // 全部分数相加
-                BigDecimal totalScoreBefore = userKpiDetailNotCurrentList.stream().map(rUserKpiDetail -> BigDecimal.valueOf(rUserKpiDetail.getScore())).reduce(BigDecimal.ZERO, BigDecimal::add);
-                totalScore.add(totalScoreBefore);
+                // 全部分数分别成以对应节点权重再相加
+//                BigDecimal totalScoreBefore = userKpiDetailNotCurrentList.stream().map(rUserKpiDetail -> BigDecimal.valueOf(rUserKpiDetail.getScore())).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                BigDecimal totalScoreBefore = BigDecimal.ZERO;
+                userKpiDetailNotCurrentList.forEach(rUserKpiDetail -> {
+                    Optional<BKpiExamineProcess> kpiExamineProcessFirstOptionalNotCurrent = kpiExamineProcessList.stream().filter(process -> process.getId().equals(userKpiDetailOld.getKpiProcessId())).findFirst();
+                    if(!kpiExamineProcessFirstOptionalNotCurrent.isPresent()){
+                        throw new InvalidParamException("用户绩效考核计划流程不存在NotCurrent，请联系管理员！userKpiDetailId：" + rUserKpiDetail.getId());
+                    }
+                    BKpiExamineProcess kpiExamineProcessNotCurrent = kpiExamineProcessFirstOptionalNotCurrent.get();
+                    totalScoreBefore.add(BigDecimal.valueOf(rUserKpiDetail.getScore()).multiply(kpiExamineProcessNotCurrent.getWeight().divide(BigDecimal.valueOf(100))));
+                });
+
+
+                // 这一次的需要乘以节点权重
+                BigDecimal processWeight = kpiExamineProcess.getWeight().divide(BigDecimal.valueOf(100));
+                totalScore = totalScore.multiply(processWeight);
+                totalScore.add(totalScoreBefore).setScale(0, RoundingMode.DOWN);
+
                 // 更新总分和评级
                 String gradeNameByScore = KpiGradeScaleDTO.getGradeNameByScore(kpiGradeJson, totalScore);
                 boolean update = userKpiService.lambdaUpdate().eq(BUserKpi::getId, userKpiOld.getId())
