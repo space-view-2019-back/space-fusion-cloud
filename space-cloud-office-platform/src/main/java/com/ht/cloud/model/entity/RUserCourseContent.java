@@ -44,9 +44,14 @@ public class RUserCourseContent implements Serializable {
     private UserCourseStatusEnum status;
 
     /**
-     * 课程ID
+     * 课程内容ID
      */
     private Long courseContentId;
+
+    /**
+     * 课程ID
+     */
+    private Long courseId;
 
     /**
      * 累积观看时长（秒）

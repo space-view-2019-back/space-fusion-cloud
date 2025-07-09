@@ -39,7 +39,7 @@ public class RUserCourse implements Serializable {
     private Long userId;
 
     /**
-     * 学习状态 0 未开始 1 学习中 2 学习结束
+     * 学习状态 0 学习中1 学习结束
      */
     private UserCourseStatusEnum status;
 

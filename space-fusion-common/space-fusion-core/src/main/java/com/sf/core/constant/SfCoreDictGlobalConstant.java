@@ -22,6 +22,11 @@ public class SfCoreDictGlobalConstant {
      */
     public static final String LOGIN_LIMIT_CFG = "LOGIN_LIMIT_CFG";
 
+    /**
+     * 商密网登录配置
+     */
+    public static final String SM_LOGIN_LIMIT_CFG = "SM_LOGIN_LIMIT_CFG";
+
 
     /**
      * 流程回调地址

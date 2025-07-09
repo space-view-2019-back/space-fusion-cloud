@@ -33,7 +33,6 @@ public class CourseStudySocket {
 
     @OnOpen
     public void onOpen(Session session) {
-
         CourseStudySocketSubscribeDTO subscribeDTO = subscribeInfo(session);
         String subKey = subscribeDTO.subscribeKey();
         //判读课程是否由权限，如果由权限，开启访问
