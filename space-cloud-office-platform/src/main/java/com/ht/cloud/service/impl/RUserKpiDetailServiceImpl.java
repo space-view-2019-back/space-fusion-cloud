@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamProcessNodeEnum;
 import com.ht.cloud.enums.KpiCommentSubmitTypeEnum;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
+import com.ht.cloud.enums.KpiQueryUserDetailTypeEnum;
 import com.ht.cloud.enums.KpiScoreCalcTypeEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
@@ -15,6 +16,7 @@ import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentParentDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentWeightDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserDetailDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
@@ -139,7 +141,9 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
     }
 
     @Override
-    public CommonResponse<KpiCommentVo> detail(Long id) {
+    public CommonResponse<KpiCommentVo> detail(QueryKpiUserDetailDTO dto) {
+        Long id = dto.getId();
+        KpiQueryUserDetailTypeEnum queryType = dto.getQueryType();
         // 查询是否存在
         RUserKpiDetail userKpiDetail = this.lambdaQuery().eq(RUserKpiDetail::getId, id).one();
         if(userKpiDetail == null){
@@ -224,7 +228,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 
         // 如果是提交或者是草稿
         Map<Long, KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentVoMap = new HashMap<>();
-        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus) || KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus)
+        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus)
+            || (KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus) && KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)) // 草稿只有评分才看到
             || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(userKpiDetailStatus)) {
             // 查询评价数据
             List<RUserKpiDetailIndicatorComment> userKpiDetailIndicatorCommentList = userKpiDetailIndicatorCommentService.lambdaQuery().eq(RUserKpiDetailIndicatorComment::getUserKpiDetailId, userKpiDetail.getId()).list();
@@ -257,7 +262,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         kpiCommentVo.setIndicatorTemplatesWeightVoList(categoryWeightList);
 
         // 如果是草稿或者评估状态则需要查出评论数据
-        if(KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus) || KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus)
+        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus)
+            || (KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus) && KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)) // 草稿只有评分才看到
             || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(userKpiDetailStatus)){
             categoryWeightList.forEach(categoryWeight -> {
                 List<KpiIndicatorTemplatesWeightVo> indicatorVoList = categoryWeight.getIndicatorTemplatesWeightVoList();
@@ -285,6 +291,13 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             Map<Long, Map<Long, KpiUserKpiDetailIndicatorCommentVo>> userKpiDetailIndicatorCommentMap = userKpiDetailIndicatorCommentVoList.stream().collect(Collectors.groupingBy(KpiUserKpiDetailIndicatorCommentVo::getUserKpiDetailId, Collectors.toMap(KpiUserKpiDetailIndicatorCommentVo::getTemplatesWeightId, x->x)));
             // 循环userKpiDetailHistoryList
             userKpiDetailHistoryVoList.forEach(userKpiDetailHistory -> {
+
+                // 如果不是评分进来，是看不到草稿内容的，所以把分数置成空
+                KpiUserKpiDetailStatusEnum statusHistory = userKpiDetailHistory.getStatus();
+                if(KpiUserKpiDetailStatusEnum.DRAFT.equals(statusHistory) && !KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)){
+                    userKpiDetailHistory.setScore(null);
+                }
+
                 List<KpiIndicatorTemplatesWeightVo> indicatorTemplatesWeightListIn = kpiCommentVo.getIndicatorTemplatesWeightVoList();
                 Map<Long, KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentMapIn = new HashMap<>();
                 Map<Long, KpiUserKpiDetailIndicatorCommentVo> KpiUserKpiDetailIndicatorCommentVoMapIn = userKpiDetailIndicatorCommentMap.get(userKpiDetailHistory.getId());
@@ -311,7 +324,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                     List<KpiIndicatorTemplatesWeightVo> indicatorWeightList= categoryWeight.getIndicatorTemplatesWeightVoList();
                     indicatorWeightList.forEach(indicatorWeight -> {
                         KpiUserKpiDetailIndicatorCommentVo kpiUserKpiDetailIndicatorCommentVo = userKpiDetailIndicatorCommentMapIn.get(indicatorWeight.getId());
-                        indicatorWeight.setUserKpiDetailIndicatorCommentVo(kpiUserKpiDetailIndicatorCommentVo);
+                        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(statusHistory)
+                                || (KpiUserKpiDetailStatusEnum.DRAFT.equals(statusHistory) && KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)) // 草稿只有评分才看到
+                                || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(statusHistory)) {
+                            indicatorWeight.setUserKpiDetailIndicatorCommentVo(kpiUserKpiDetailIndicatorCommentVo);
+                        }
                     });
 
                 });
