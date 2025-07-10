@@ -9,6 +9,7 @@ import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentParentDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserDetailDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.vo.kpi.KpiCommentVo;
@@ -85,8 +86,8 @@ public class KpiUserController {
      */
     @SatPermission(apiDesc = "评分详情（去评分）", satellite = false)
     @PostMapping("/detail")
-    public CommonResponse<KpiCommentVo> detail(@RequestParam("id") Long id) {
-        return userKpiDetailService.detail(id);
+    public CommonResponse<KpiCommentVo> detail(@Valid @RequestBody QueryKpiUserDetailDTO dto) {
+        return userKpiDetailService.detail(dto);
     }
 
     /**

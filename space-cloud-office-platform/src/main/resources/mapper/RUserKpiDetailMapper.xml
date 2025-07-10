@@ -7,10 +7,13 @@
         t3.name as planName,
         t3.comment_start_date,
         t3.comment_end_date,
-        t3.period
+        t3.period,
+        t4.score as userKpiScore,
+        t4.level as userKpiLevel
         FROM
         r_user_kpi_detail t1 inner join b_kpi_examine_process t2 on t2.id = t1.kpi_process_id and t2.node_type = t1.kpi_process_node_type
         and t2.sort = t1.kpi_process_node_sort inner join b_kpi_examine_plan t3 on t3.id = t2.exam_plan_id
+        inner join b_user_kpi t4 on t4.id = t1.user_kpi_id
         <where>
             <if test="whetherCommentSelf != null and whetherCommentSelf">
                 AND t1.exam_user_id = #{userId}

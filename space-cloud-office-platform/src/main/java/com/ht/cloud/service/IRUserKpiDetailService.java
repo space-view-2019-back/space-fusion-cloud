@@ -3,6 +3,7 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentParentDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserDetailDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.entity.RUserKpiDetail;
 import com.baomidou.mybatisplus.extension.service.IService;
@@ -22,7 +23,7 @@ public interface IRUserKpiDetailService extends IService<RUserKpiDetail> {
 
     Page<KpiUserKpiDetailPageVo> listPage(QueryKpiUserKpiDetailDTO queryDto);
 
-    CommonResponse<KpiCommentVo> detail(Long id);
+    CommonResponse<KpiCommentVo> detail(QueryKpiUserDetailDTO dto);
 
     CommonResponse<?> submit(KpiUserCommentDTO kpiUserCommentDTO);
 
