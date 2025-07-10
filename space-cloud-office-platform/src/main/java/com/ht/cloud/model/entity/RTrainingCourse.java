@@ -21,7 +21,7 @@ import lombok.experimental.Accessors;
 @AllArgsConstructor
 @Accessors(chain = true)
 @TableName("r_training_course_content")
-public class RTrainingCourseContent implements Serializable {
+public class RTrainingCourse implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -39,10 +39,10 @@ public class RTrainingCourseContent implements Serializable {
     /**
      * 课程ID
      */
-    private Long courseContentId;
+    private Long courseId;
 
-    public RTrainingCourseContent(Long trainingId, Long courseContentId) {
+    public RTrainingCourse(Long trainingId, Long courseId) {
         this.trainingId = trainingId;
-        this.courseContentId = courseContentId;
+        this.courseId = courseId;
     }
 }

@@ -1,12 +1,16 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
 import com.ht.cloud.enums.UserCourseStatusEnum;
+import com.ht.cloud.service.IRCourseContentService;
+import com.sf.core.utils.SpringUtil;
 import lombok.*;
 import lombok.experimental.Accessors;
 
@@ -39,19 +43,34 @@ public class RUserCourseContent implements Serializable {
     private Long userId;
 
     /**
+     * 课程内容ID
+     */
+    private Long courseContentId;
+
+
+    /**
      * 学习状态 0 - 学习中 | 1 - 学习结束
      */
     private UserCourseStatusEnum status;
 
     /**
-     * 课程内容ID
+     * 是否来自培训
      */
-    private Long courseContentId;
+    private Boolean fromTraining;
 
     /**
-     * 课程ID
+     * 培训： r_user_training 的ID
+     * 课程： r_user_course 的ID
      */
-    private Long courseId;
+    private Long userRefId;
+
+
+    /**
+     * 培训： b_training 的ID
+     * 课程： b_course 的ID
+     */
+    private Long refId;
+
 
     /**
      * 累积观看时长（秒）
@@ -73,26 +92,18 @@ public class RUserCourseContent implements Serializable {
      */
     private LocalDateTime updatedAt ;
 
-    /**
-     * 培训与课程内容关联ID
-     */
-    private Long trainingCourseId;
 
     /**
-     * 是否从培训过来
+     * 原课程信息
      */
-    private Boolean fromTraining;
+    @TableField(exist = false)
+    private RCourseContent courseContent;
 
-    /**
-     * 培训ID
-     */
-    private Long trainingId;
-
-    public RUserCourseContent(Long userId, Long courseContentId, Long trainingCourseId, Long trainingId) {
+    public RUserCourseContent(Long userId, Long courseContentId, Long userTrainingId, Long trainingId) {
         this.userId = userId;
         this.courseContentId = courseContentId;
-        this.trainingCourseId = trainingCourseId;
-        this.trainingId = trainingId;
+        this.userRefId = userTrainingId;
+        this.refId = trainingId;
 
         this.createdAt = LocalDateTime.now();
         this.accumulatedSeconds = 0;
@@ -101,16 +112,32 @@ public class RUserCourseContent implements Serializable {
         this.fromTraining = true;
     }
 
-    public RUserCourseContent(Long userId, Long courseContentId, Long trainingCourseId) {
+    public RUserCourseContent(Long userId, Long courseContentId,Long courseId) {
         this.userId = userId;
         this.courseContentId = courseContentId;
-        this.trainingCourseId = trainingCourseId;
+        this.id = IdUtil.getSnowflakeNextId();
 
-
+        this.refId = courseId;
         this.createdAt = LocalDateTime.now();
         this.accumulatedSeconds = 0;
         this.lastPositionSeconds = 0;
         this.status = UserCourseStatusEnum.ING;
         this.fromTraining = false;
+    }
+
+    public void addStudySec() {
+        addAccStudySec();
+        if(lastPositionSeconds >= courseContent.getDurationSeconds()){
+            if(courseContent.getRequiredViewSeconds() >= accumulatedSeconds){
+                status = UserCourseStatusEnum.END;
+                updatedAt  = LocalDateTime.now();
+            }
+        }else {
+            lastPositionSeconds += 1;
+        }
+    }
+
+    public void addAccStudySec() {
+        accumulatedSeconds += 1;
     }
 }

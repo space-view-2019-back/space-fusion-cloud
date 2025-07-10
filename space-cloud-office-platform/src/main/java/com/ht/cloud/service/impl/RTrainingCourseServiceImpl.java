@@ -1,8 +1,8 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.model.entity.RTrainingCourseContent;
+import com.ht.cloud.model.entity.RTrainingCourse;
 import com.ht.cloud.dao.mapper.RTrainingCourseMapper;
-import com.ht.cloud.service.IRTrainingCourseContentService;
+import com.ht.cloud.service.IRTrainingCourseService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.stereotype.Service;
 
@@ -15,6 +15,6 @@ import org.springframework.stereotype.Service;
  * @since 2025-07-02
  */
 @Service
-public class RTrainingCourseContentServiceImpl extends ServiceImpl<RTrainingCourseMapper, RTrainingCourseContent> implements IRTrainingCourseContentService {
+public class RTrainingCourseServiceImpl extends ServiceImpl<RTrainingCourseMapper, RTrainingCourse> implements IRTrainingCourseService {
 
 }

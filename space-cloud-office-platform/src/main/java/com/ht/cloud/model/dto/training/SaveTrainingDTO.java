@@ -6,7 +6,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.entity.BTraining;
-import com.ht.cloud.model.entity.RTrainingCourseContent;
+import com.ht.cloud.model.entity.RTrainingCourse;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -69,7 +69,7 @@ public class SaveTrainingDTO {
      * 选择的课程信息
      */
     @NotEmpty
-    private  List<Long> courseContentList;
+    private  List<Long> courseList;
 
     /**
      * 分配给全体员工
@@ -92,8 +92,8 @@ public class SaveTrainingDTO {
         return data;
     }
 
-    public List<RTrainingCourseContent> transEnyList() {
-      return   courseContentList.stream().map(cid->new RTrainingCourseContent(id,cid) ).toList();
+    public List<RTrainingCourse> transEnyList() {
+      return   courseList.stream().map(cid->new RTrainingCourse(id,cid) ).toList();
     }
 
 }

@@ -8,7 +8,7 @@
         b_kpi_examine_plan t1
         <where>
             <if test="userId != null">
-                and  t1.created_by =  #{userId}
+                and (t1.created_by =  #{userId}) or (owner_ids ~ concat(#{userId},'"'))
             </if>
         </where>
         ORDER BY t1.comment_start_date DESC

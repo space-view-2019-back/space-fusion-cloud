@@ -5,7 +5,6 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.enums.TrainingStatusEnum;
-import com.ht.cloud.model.dto.course.QueryCourseDTO;
 import com.ht.cloud.model.dto.training.PushTrainingDTO;
 import com.ht.cloud.model.dto.training.QueryTrainingDTO;
 import com.ht.cloud.model.dto.training.SaveTrainingDTO;
@@ -53,7 +52,7 @@ public class TrainingController {
     private IRUserTrainingService userTrainingService;
 
     @Autowired
-    private IRTrainingCourseContentService trainingCourseContentService;
+    private IRTrainingCourseService trainingCourseContentService;
 
     @Autowired
     private IRUserCourseContentService userCourseContentService;
@@ -83,13 +82,13 @@ public class TrainingController {
             if (ObjectUtil.isNull(trainingService.getById(trainingDTO.getId()))) {
                 return CommonResponse.errorID();
             }
-            cacheIds.addAll(trainingCourseContentService.lambdaQuery().select(RTrainingCourseContent::getId).eq(RTrainingCourseContent::getTrainingId, trainingDTO.getId()).list().stream().map(RTrainingCourseContent::getCourseContentId).toList());
+            cacheIds.addAll(trainingCourseContentService.lambdaQuery().select(RTrainingCourse::getId).eq(RTrainingCourse::getTrainingId, trainingDTO.getId()).list().stream().map(RTrainingCourse::getCourseId).toList());
         }
-        Long validCount = courseContentService.lambdaQuery().in(RCourseContent::getId, trainingDTO.getCourseContentList()).count();
-        if (validCount.intValue() != trainingDTO.getCourseContentList().size()) {
+        Long validCount = courseContentService.lambdaQuery().in(RCourseContent::getId, trainingDTO.getCourseList()).count();
+        if (validCount.intValue() != trainingDTO.getCourseList().size()) {
             return CommonResponse.error("courseContentList");
         }
-        List<Long> updateIds = trainingDTO.getCourseContentList();
+        List<Long> updateIds = trainingDTO.getCourseList();
         if (CollectionUtil.isNotEmpty(updateIds)) {
             updateIds.forEach(item -> {
                 if (!cacheIds.contains(item)) {
@@ -151,7 +150,7 @@ public class TrainingController {
         if (TrainingStatusEnum.CANCEL.equals(training.getStatus())) {
             //取消发布 数据清空
             userTrainingService.lambdaUpdate().eq(RUserTraining::getTrainingId, trainingDTO.getId()).remove();
-            userCourseContentService.lambdaUpdate().eq(RUserCourseContent::getTrainingId, trainingDTO.getId()).remove();
+            userCourseContentService.lambdaUpdate().eq(RUserCourseContent::getRefId, trainingDTO.getId()).remove();
         } else {
             //发布生成数据
             trainingService.saveAssignInfo(training, SpaceFusionStpUtil.getLoginId());

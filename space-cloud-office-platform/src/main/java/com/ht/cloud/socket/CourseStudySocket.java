@@ -3,8 +3,10 @@ package com.ht.cloud.socket;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.model.entity.RUserCourse;
+import com.ht.cloud.model.entity.RUserCourseContent;
 import com.ht.cloud.model.socket.CourseStudySocketHandleDTO;
 import com.ht.cloud.model.socket.CourseStudySocketSubscribeDTO;
+import com.ht.cloud.service.IRUserCourseContentService;
 import com.ht.cloud.service.IRUserCourseService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.CommonUtil;
@@ -27,47 +29,31 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 @Slf4j
 public class CourseStudySocket {
-
-
     public static Map<String, CourseStudySocketHandleDTO> USER_SOCKET_DTO_MAP = new ConcurrentHashMap<>();
 
     @OnOpen
     public void onOpen(Session session) {
         CourseStudySocketSubscribeDTO subscribeDTO = subscribeInfo(session);
         String subKey = subscribeDTO.subscribeKey();
-        //判读课程是否由权限，如果由权限，开启访问
-
-        RUserCourse userCourse = SpringUtil.getBean(IRUserCourseService.class).getAssignCourseContent(subscribeDTO);
-
         CourseStudySocketHandleDTO cacheHandleDTO =   USER_SOCKET_DTO_MAP.get(subKey);
         if (ObjectUtil.isNotNull(cacheHandleDTO)) {
             //已经存在唯一订阅，页面多开的情况
             cacheHandleDTO.resetSession(session);
         }else {
-//            USER_SOCKET_DTO_MAP.put(subKey, CourseStudySocketHandleDTO.make(subscribeDTO,session));
+            RUserCourseContent userCourseContent = SpringUtil.getBean(IRUserCourseContentService.class).getAssignCourseContent(subscribeDTO);
+            USER_SOCKET_DTO_MAP.put(subKey, CourseStudySocketHandleDTO.make(subscribeDTO,session,userCourseContent));
         }
-
     }
 
     @OnMessage
     public void onMessage(Session session, String message) throws IOException {
         //更新学习进度
-        USER_SOCKET_DTO_MAP.get(getUserId(session)).write(message);
-    }
-
-    private String validAuthToken(Session session){
-        Map<String,String>  paramMap = CommonUtil.httpParamsToMap(session.getQueryString());
-        String authInfo = paramMap.get("auth");
-        if(StrUtil.isBlank(authInfo)){
-           sendMessage(session,"socket 授权异常");
-        }
-        return authInfo;
+        USER_SOCKET_DTO_MAP.get(subscribeInfo(session).subscribeKey()).write(message);
     }
 
     private CourseStudySocketSubscribeDTO subscribeInfo(Session session) {
         Map<String, String> parasmMap = CommonUtil.httpParamsToMap(session.getQueryString());
         CourseStudySocketSubscribeDTO subscribeInfo = JacksonUtil.parseObject(JacksonUtil.toJsonString(parasmMap), CourseStudySocketSubscribeDTO.class);
-
         try {
             EntityValidateUtil.valid(subscribeInfo);
         } catch (Exception e) {
@@ -86,10 +72,6 @@ public class CourseStudySocket {
         return subscribeInfo(session).getDataId();
     }
 
-//    @OnClose
-//    public void onClose(Session session,CloseReason closeReason) {
-//
-//    }
 
     @OnClose
     public void onClose(Session session) {
@@ -102,6 +84,5 @@ public class CourseStudySocket {
             log.error("发送消息给 session {} 失败: ", session.getId(),e);
         }
     }
-
 
 }

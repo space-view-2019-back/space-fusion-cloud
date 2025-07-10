@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.dao.mapper.RUserCourseMapper;
 import com.ht.cloud.model.entity.RUserCourse;
 import com.ht.cloud.model.socket.CourseStudySocketSubscribeDTO;
@@ -20,13 +21,15 @@ import org.springframework.stereotype.Service;
 public class RUserCourseServiceImpl extends ServiceImpl<RUserCourseMapper, RUserCourse> implements IRUserCourseService {
 
     @Override
-    public RUserCourse getAssignCourseContent(CourseStudySocketSubscribeDTO subscribeDTO) {
-        RUserCourse userCourse =  lambdaQuery()
-                .eq(RUserCourse::getId,subscribeDTO.getDataId())
-                .eq(RUserCourse::getUserId,subscribeDTO.getLoginId())
-                .eq(RUserCourse::getStatus,subscribeDTO.getLoginId())
+    public RUserCourse getAssignCourse(Long userId, Long courseId) {
+        RUserCourse userCourse = lambdaQuery()
+                .eq(RUserCourse::getCourseId,courseId)
+                .eq(RUserCourse::getUserId,userId)
                 .one();
-
-        return null;
+        if(ObjectUtil.isNull(userCourse)){
+            userCourse = new RUserCourse(userId,courseId);
+            saveOrUpdate(userCourse);
+        }
+        return userCourse;
     }
 }

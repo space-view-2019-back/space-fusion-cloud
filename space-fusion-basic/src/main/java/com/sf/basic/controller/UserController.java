@@ -278,29 +278,29 @@ public class UserController {
     @SatPermission(apiDesc = "人机校验SM", type = ApiTypeEnum.WHITE_API)
     @PostMapping("/reCaptchaSm")
     public CommonResponse<String> reCaptchaSm(HttpServletRequest request, @RequestBody @Valid UserReCaptchaDto reCaptchaDto) {
-        SmUserLoginLimit loginLimit = JacksonUtil.parseObject(sysDictService.getValue(SfCoreDictGlobalConstant.SM_LOGIN_LIMIT_CFG), SmUserLoginLimit.class);
-        //判断IP请求来源，是否为商密网的网段
-        String referer = request.getHeader("referer");
-        if (StrUtil.isBlank(referer)
-                || !referer.contains(loginLimit.getHostIp())) {
-            log.error("referer 异常 {}",referer);
-            return CommonResponse.error("Header 异常。") ;
-        }
-
-        String origin = request.getHeader("Origin");
-        if (StrUtil.isBlank(origin)
-                || !origin.contains(loginLimit.getHostIp())) {
-            log.error("origin 异常 {}",origin);
-            return CommonResponse.error("Header 异常。") ;
-        }
-        //再校验请求IP
-        String loginIp = CommonUtil.getClientIP(request);
-
-        loginLimit.getSmIpList().removeIf(item->!loginIp.contains(item));
-        if(CollectionUtil.isEmpty(loginLimit.getSmIpList())){
-            log.error("IP来源 异常 {}",loginIp);
-            return CommonResponse.error("请求来源 异常。") ;
-        }
+//        SmUserLoginLimit loginLimit = JacksonUtil.parseObject(sysDictService.getValue(SfCoreDictGlobalConstant.SM_LOGIN_LIMIT_CFG), SmUserLoginLimit.class);
+//        //判断IP请求来源，是否为商密网的网段
+//        String referer = request.getHeader("referer");
+//        if (StrUtil.isBlank(referer)
+//                || !referer.contains(loginLimit.getHostIp())) {
+//            log.error("referer 异常 {}",referer);
+//            return CommonResponse.error("Header 异常。") ;
+//        }
+//
+//        String origin = request.getHeader("Origin");
+//        if (StrUtil.isBlank(origin)
+//                || !origin.contains(loginLimit.getHostIp())) {
+//            log.error("origin 异常 {}",origin);
+//            return CommonResponse.error("Header 异常。") ;
+//        }
+//        //再校验请求IP
+//        String loginIp = CommonUtil.getClientIP(request);
+//
+//        loginLimit.getSmIpList().removeIf(item->!loginIp.contains(item));
+//        if(CollectionUtil.isEmpty(loginLimit.getSmIpList())){
+//            log.error("IP来源 异常 {}",loginIp);
+//            return CommonResponse.error("请求来源 异常。") ;
+//        }
         sendSmsCode(reCaptchaDto.getMobile());
         String authCode = IdUtil.randomUUID();
         ServiceUtil.authTokenCache.put(reCaptchaDto.getMobile(), authCode);

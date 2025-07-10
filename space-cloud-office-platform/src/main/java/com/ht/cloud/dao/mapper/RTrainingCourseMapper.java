@@ -1,6 +1,6 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.model.entity.RTrainingCourseContent;
+import com.ht.cloud.model.entity.RTrainingCourse;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**
@@ -11,6 +11,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  * @author Wh
  * @since 2025-07-02
  */
-public interface RTrainingCourseMapper extends BaseMapper<RTrainingCourseContent> {
+public interface RTrainingCourseMapper extends BaseMapper<RTrainingCourse> {
 
 }

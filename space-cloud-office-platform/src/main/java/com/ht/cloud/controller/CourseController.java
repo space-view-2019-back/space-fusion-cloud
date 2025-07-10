@@ -211,6 +211,11 @@ public class CourseController {
         return CommonResponse.success(showCourseDetailVO);
     }
 
+    /**
+     * 显示播放详情
+     * @param dataId
+     * @return
+     */
     @SatPermission(apiDesc = "显示播放详情", satellite = false)
     @GetMapping("/showPlayDetail")
     public CommonResponse<PlayCourseVO> showPlayDetail(@RequestParam Long dataId) {
@@ -227,9 +232,10 @@ public class CourseController {
 //         dataAuthService.lambdaQuery().eq(RDataAuth::getRefId,dataId).eq(RDataAuth::getDataType, DataAuthEnum.COURSE).count();
 
         List<RCourseContent> rCourseContents = courseContentService.lambdaQuery().eq(RCourseContent::getCourseId, dataId).list();
+
         Map<Long, RUserCourseContent> userCourseContentMap = userCourseContentService.lambdaQuery()
                 .eq(RUserCourseContent::getUserId,loginId)
-                .eq(RUserCourseContent::getCourseId,dataId).list().stream().collect(Collectors.toMap(RUserCourseContent::getCourseContentId, Function.identity()));
+                .eq(RUserCourseContent::getRefId,dataId).list().stream().collect(Collectors.toMap(RUserCourseContent::getCourseContentId, Function.identity()));
 
         playCourseVO.setCourseContents(
             rCourseContents.stream().map(item->new PlayCourseContentVO(item,hostPath,userCourseContentMap.get(item.getId()))).toList()

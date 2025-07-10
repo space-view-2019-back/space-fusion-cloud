@@ -12,6 +12,7 @@ import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.IBSystemService;
 import com.sf.basic.service.ISDingTalkLogService;
 import com.sf.basic.service.ISUserService;
+import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.service.IRedisService;
 import jakarta.annotation.PostConstruct;
@@ -110,7 +111,8 @@ public class ServiceUtil {
         Map<Long, List<BDept>> deptGroupMap = ServiceUtil.instance.getDeptService()
                 .lambdaQuery().orderByAsc(BDept::getSort).list().stream()
                 .collect(Collectors.groupingBy(BDept::getParentId));
-        List<SUser> userList = ServiceUtil.instance.getUserService().lambdaQuery().select(SUser::getDeptId, SUser::getMobile, SUser::getId, SUser::getDingId, SUser::getNickname, SUser::getAvatar).list();
+        List<SUser> userList = ServiceUtil.instance.getUserService().lambdaQuery().select(SUser::getDeptId, SUser::getMobile, SUser::getId, SUser::getDingId, SUser::getNickname, SUser::getAvatar)
+                .eq(SUser::getOfficeStatus, OfficeStatusEnum.WORK).list();
         Map<Long, List<SUser>> userGroupMap = userList.stream().collect(Collectors.groupingBy(SUser::getDeptId));
         initUserSelect(deptGroupMap, userGroupMap, MenuUtil.DEF_PARENT_ID, null, null);
         new VueSelectVO().removeEmptyNode(ServiceUtil.instance.getUserGroupList());

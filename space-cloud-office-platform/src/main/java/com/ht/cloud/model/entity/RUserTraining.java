@@ -57,6 +57,11 @@ public class RUserTraining implements Serializable {
      */
     private LocalDateTime createdAt;
 
+    /**
+     * 更新时间
+     */
+    private LocalDateTime updatedAt ;
+
     public RUserTraining(Long userId, Long trainingId, Long createdBy) {
         this.userId = userId;
         this.trainingId = trainingId;

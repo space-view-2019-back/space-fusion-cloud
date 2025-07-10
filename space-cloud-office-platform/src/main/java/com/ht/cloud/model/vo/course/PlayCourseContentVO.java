@@ -57,11 +57,6 @@ public class PlayCourseContentVO {
 
     /*============用户关联学习==========*/
     /**
-     *  学习ID
-     */
-    private Long studyId;
-
-    /**
      *  课程内容学习状态 0 - 进行中 1 - 已结束
      */
     private UserCourseStatusEnum contentStatus;
@@ -91,7 +86,6 @@ public class PlayCourseContentVO {
     }
 
     public void setUserInfo( RUserCourseContent userCourseContent) {
-        this.studyId = userCourseContent.getId();
         this.contentStatus = userCourseContent.getStatus();
         this.accumulatedSeconds = userCourseContent.getAccumulatedSeconds();
         this.lastPositionSeconds = userCourseContent.getLastPositionSeconds();
