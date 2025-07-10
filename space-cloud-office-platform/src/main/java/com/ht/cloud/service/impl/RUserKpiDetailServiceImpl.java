@@ -1142,7 +1142,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 // 这一次的需要乘以节点权重
                 BigDecimal processWeight = kpiExamineProcess.getWeight().divide(BigDecimal.valueOf(100));
                 totalScore = totalScore.multiply(processWeight);
-                totalScore.add(totalScoreBefore).setScale(0, RoundingMode.DOWN);
+                totalScore = totalScore.add(totalScoreBefore).setScale(0, RoundingMode.DOWN);
 
                 // 更新总分和评级
                 String gradeNameByScore = KpiGradeScaleDTO.getGradeNameByScore(kpiGradeJson, totalScore);
