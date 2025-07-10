@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
+import com.sf.core.model.enums.DeleteFlagEnum;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
@@ -103,6 +104,11 @@ public class BKpiExaminePlan implements Serializable {
      * 系统备注
      */
     private String systemRemark;
+
+    /**
+     * 删除标记
+     */
+    private DeleteFlagEnum delFlag;
 
 
     public BKpiExaminePlan(Long id, String name, String period, LocalDate examStartDate, LocalDate examEndDate, String ownerIds) {
