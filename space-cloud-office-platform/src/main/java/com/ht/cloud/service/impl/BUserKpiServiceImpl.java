@@ -400,14 +400,14 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             if(CollectionUtil.isNotEmpty(userKpiDetailToSendMsgList)){
                 for(RUserKpiDetail userKpiDetail : userKpiDetailToSendMsgList) {
                     try {
-                        UserBasicInfoVo userBasicInfoVo = userIdUserBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId());
+                        UserBasicInfoVo userBasicInfoVo = userIdUserBasicInfoVoMap.get(userKpiDetail.getExamUserId());
                         if (userBasicInfoVo == null) {
-                            log.error(String.format("考试任务%s无有效钉钉用户2，id：%s", kpiExaminePlan.getId(), userKpiDetail.getAssigneeUserId()));
+                            log.error(String.format("考试任务%s无有效钉钉用户2，id：%s", kpiExaminePlan.getId(), userKpiDetail.getExamUserId()));
                             continue;
                         }
                         String dingId = userBasicInfoVo.getDingId();
                         if (StrUtil.isBlank(dingId)) {
-                            log.error(String.format("考试任务%s无有效钉钉用户3，id：%s", kpiExaminePlan.getId(), userKpiDetail.getAssigneeUserId()));
+                            log.error(String.format("考试任务%s无有效钉钉用户3，id：%s", kpiExaminePlan.getId(), userKpiDetail.getExamUserId()));
                             continue;
                         }
                         // 构造钉钉消息内容
@@ -417,7 +417,7 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                         cardParamMap.put("exam_user", userBasicInfoVo.getNickname());
                         cardParamMap.put("exam_time", kpiExaminePlan.getPeriod());
                         // 年-月-日 localdate
-                        cardParamMap.put("exam_end_time", kpiExaminePlan.getExamEndDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+                        cardParamMap.put("exam_end_time", kpiExaminePlan.getCommentEndDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
                         cardParamMap.put("url",
                                 String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
                                         URLEncodeUtil.encode(String.format("%s/%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_TO_KPI_COMMENT_DOMAIN).getInfo()

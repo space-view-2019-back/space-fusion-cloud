@@ -5,6 +5,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.ExamProcessNodeEnum;
 import com.ht.cloud.enums.KpiCommentSubmitTypeEnum;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.enums.KpiScoreCalcTypeEnum;
@@ -548,6 +549,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             // 获取节点的权重
             BKpiExamineProcess bKpiExamineProcess = kpiExamineSortProcessMap.get(i + 1);// sort是从1开始的
             String nodeWeight = "";
+            ExamProcessNodeEnum nodeType = bKpiExamineProcess.getNodeType();
             if (bKpiExamineProcess != null) {
                 BigDecimal weight = bKpiExamineProcess.getWeight();
                 if(Objects.nonNull(weight)){
@@ -557,7 +559,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             List<Map<String, Object>> children = new ArrayList<>();
             {
                 Map<String, Object> c = new HashMap<>();
-                c.put("title", userName + "评分");
+                c.put("title", "评分");
                 c.put("dataIndex", "score_" + colIndex);
                 c.put("dataEditableIndex", "editable_score_" + colIndex);
                 c.put("width", 100);
@@ -570,7 +572,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             }
             {
                 Map<String, Object> c = new HashMap<>();
-                c.put("title", userName + "完成情况");
+                if(ExamProcessNodeEnum.SELF_EVALUATION.equals(nodeType)){
+                    c.put("title", "完成情况");
+                } else {
+                    c.put("title", "评语");
+                }
                 c.put("dataIndex", "desc_" + colIndex);
                 c.put("dataEditableIndex", "editable_desc_" + colIndex);
                 c.put("width", 150);
