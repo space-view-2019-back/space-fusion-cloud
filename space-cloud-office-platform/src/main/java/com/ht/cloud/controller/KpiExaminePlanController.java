@@ -79,5 +79,14 @@ public class KpiExaminePlanController {
         return kpiExaminePlanService.copyPlan(id);
     }
 
+    /**
+     * 删除计划
+     */
+    @SatPermission(apiDesc = "删除计划", satellite = false)
+    @PostMapping("/delete")
+    public CommonResponse<?> delete(@RequestParam(name = "id") Long id) {
+        return kpiExaminePlanService.deleteData(id);
+    }
+
 
 }
