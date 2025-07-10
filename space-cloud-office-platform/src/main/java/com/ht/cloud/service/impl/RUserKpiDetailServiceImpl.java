@@ -1071,7 +1071,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(Objects.nonNull(kpiIndicatorTemplate.getConversionFactor()) && kpiIndicatorTemplate.getConversionFactor().compareTo(BigDecimal.ZERO) > 0){
             totalScore = totalScore.multiply(kpiIndicatorTemplate.getConversionFactor());
         }
-        totalScore.setScale(0, RoundingMode.DOWN);
+        totalScore = totalScore.setScale(0, RoundingMode.DOWN);
 
 /*        BigDecimal processWeight = kpiExamineProcess.getWeight().divide(BigDecimal.valueOf(100));
         totalScore = totalScore.multiply(processWeight).setScale(0, RoundingMode.DOWN);*/
@@ -1129,13 +1129,13 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 //                BigDecimal totalScoreBefore = userKpiDetailNotCurrentList.stream().map(rUserKpiDetail -> BigDecimal.valueOf(rUserKpiDetail.getScore())).reduce(BigDecimal.ZERO, BigDecimal::add);
 
                 BigDecimal totalScoreBefore = BigDecimal.ZERO;
-                for(RUserKpiDetail rUserKpiDetail : userKpiDetailNotCurrentList){
-                    Optional<BKpiExamineProcess> kpiExamineProcessFirstOptionalNotCurrent = kpiExamineProcessList.stream().filter(process -> process.getId().equals(userKpiDetailOld.getKpiProcessId())).findFirst();
+                for(RUserKpiDetail rUserKpiDetailIn : userKpiDetailNotCurrentList){
+                    Optional<BKpiExamineProcess> kpiExamineProcessFirstOptionalNotCurrent = kpiExamineProcessList.stream().filter(process -> process.getId().equals(rUserKpiDetailIn.getKpiProcessId())).findFirst();
                     if(!kpiExamineProcessFirstOptionalNotCurrent.isPresent()){
-                        throw new InvalidParamException("用户绩效考核计划流程不存在NotCurrent，请联系管理员！userKpiDetailId：" + rUserKpiDetail.getId());
+                        throw new InvalidParamException("用户绩效考核计划流程不存在NotCurrent，请联系管理员！userKpiDetailId：" + rUserKpiDetailIn.getId());
                     }
                     BKpiExamineProcess kpiExamineProcessNotCurrent = kpiExamineProcessFirstOptionalNotCurrent.get();
-                    totalScoreBefore = totalScoreBefore.add(BigDecimal.valueOf(rUserKpiDetail.getScore()).multiply(kpiExamineProcessNotCurrent.getWeight().divide(BigDecimal.valueOf(100))));
+                    totalScoreBefore = totalScoreBefore.add(BigDecimal.valueOf(rUserKpiDetailIn.getScore()).multiply(kpiExamineProcessNotCurrent.getWeight().divide(BigDecimal.valueOf(100))));
                 }
 
 
