@@ -186,8 +186,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(userBasicInfoVo != null){
             KpiCommentUserDetailVo userDetailVo = new KpiCommentUserDetailVo();
             userDetailVo.setNickname(userBasicInfoVo.getNickname());
-            userDetailVo.setDepartment(userBasicInfoVo.getDepartment());
             userDetailVo.setPosition(userBasicInfoVo.getPosition());
+            userDetailVo.setDeptId(userBasicInfoVo.getDeptId());
             kpiCommentVo.setUserDetailVo(userDetailVo);
         }
         // 获取计划流程信息
