@@ -273,6 +273,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 });
             });
         }
+        if((KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus) && !KpiQueryUserDetailTypeEnum.SCORE.equals(queryType))){
+            userKpiDetail.setScore(null);
+            userKpiDetail.setComment(null);
+            userKpiDetail.setAttachments(JacksonUtil.toJsonString(new ArrayList<>()));
+        }
 
 
         // 获取历史的指标和评价数据
@@ -292,10 +297,12 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             // 循环userKpiDetailHistoryList
             userKpiDetailHistoryVoList.forEach(userKpiDetailHistory -> {
 
-                // 如果不是评分进来，是看不到草稿内容的，所以把分数置成空
+                // 如果不是评分进来，是看不到草稿内容的，所以把分数评价和附件都置成空
                 KpiUserKpiDetailStatusEnum statusHistory = userKpiDetailHistory.getStatus();
                 if(KpiUserKpiDetailStatusEnum.DRAFT.equals(statusHistory) && !KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)){
                     userKpiDetailHistory.setScore(null);
+                    userKpiDetailHistory.setComment(null);
+                    userKpiDetailHistory.setAttachments(JacksonUtil.toJsonString(new ArrayList<>()));
                 }
 
                 List<KpiIndicatorTemplatesWeightVo> indicatorTemplatesWeightListIn = kpiCommentVo.getIndicatorTemplatesWeightVoList();
