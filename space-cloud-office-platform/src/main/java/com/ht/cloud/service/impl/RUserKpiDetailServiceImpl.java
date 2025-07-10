@@ -1129,14 +1129,14 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 //                BigDecimal totalScoreBefore = userKpiDetailNotCurrentList.stream().map(rUserKpiDetail -> BigDecimal.valueOf(rUserKpiDetail.getScore())).reduce(BigDecimal.ZERO, BigDecimal::add);
 
                 BigDecimal totalScoreBefore = BigDecimal.ZERO;
-                userKpiDetailNotCurrentList.forEach(rUserKpiDetail -> {
+                for(RUserKpiDetail rUserKpiDetail : userKpiDetailNotCurrentList){
                     Optional<BKpiExamineProcess> kpiExamineProcessFirstOptionalNotCurrent = kpiExamineProcessList.stream().filter(process -> process.getId().equals(userKpiDetailOld.getKpiProcessId())).findFirst();
                     if(!kpiExamineProcessFirstOptionalNotCurrent.isPresent()){
                         throw new InvalidParamException("用户绩效考核计划流程不存在NotCurrent，请联系管理员！userKpiDetailId：" + rUserKpiDetail.getId());
                     }
                     BKpiExamineProcess kpiExamineProcessNotCurrent = kpiExamineProcessFirstOptionalNotCurrent.get();
-                    totalScoreBefore.add(BigDecimal.valueOf(rUserKpiDetail.getScore()).multiply(kpiExamineProcessNotCurrent.getWeight().divide(BigDecimal.valueOf(100))));
-                });
+                    totalScoreBefore = totalScoreBefore.add(BigDecimal.valueOf(rUserKpiDetail.getScore()).multiply(kpiExamineProcessNotCurrent.getWeight().divide(BigDecimal.valueOf(100))));
+                }
 
 
                 // 这一次的需要乘以节点权重
