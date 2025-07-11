@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -141,6 +142,10 @@ public class BExamQuestionServiceImpl extends ServiceImpl<BExamQuestionMapper, B
     @Override
     public CommonResponse<List<BExamQuestion>> questionList(Long bankId) {
         List<BExamQuestion> list = this.lambdaQuery().eq(BExamQuestion::getBankId, bankId).eq(BExamQuestion::getDeleteFlag, false).list();
+        if(CollectionUtil.isNotEmpty(list)){
+            // 按照题型code排序,从小到大
+            list.sort(Comparator.comparingInt(vo -> vo.getType().getCode()));
+        }
         return CommonResponse.success(list);
     }
 }
