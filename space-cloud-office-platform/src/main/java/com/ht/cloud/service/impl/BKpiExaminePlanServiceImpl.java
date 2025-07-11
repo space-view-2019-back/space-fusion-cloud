@@ -389,7 +389,7 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
                 // id 名字 map
                 Map<Long, String> templateIdNameMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicatorTemplate::getId, BKpiIndicatorTemplate::getName));
                 // 按照名字查
-                List<BKpiIndicatorTemplate> kpiIndicatorTemplateListByName = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getName, templateNameList).list();
+                List<BKpiIndicatorTemplate> kpiIndicatorTemplateListByName = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getName, templateNameList).eq(BKpiIndicatorTemplate::getVersionType, KpiVersionTypeEnum.NORMAL).list();
                 // name List group map
                 Map<String, List<BKpiIndicatorTemplate>> kpiIndicatorTemplateMapByName = kpiIndicatorTemplateListByName.stream().collect(Collectors.groupingBy(BKpiIndicatorTemplate::getName));
                 boolean hadNotMatch = kpiIndicatorTemplateListByName.stream().anyMatch(bKpiIndicatorTemplate -> !templateNameList.contains(bKpiIndicatorTemplate.getName()));
