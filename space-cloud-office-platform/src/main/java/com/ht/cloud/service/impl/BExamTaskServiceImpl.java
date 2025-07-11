@@ -322,11 +322,12 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         List<Long> examTaskIdList = records.stream().map(ExamTaskShowPageVo::getId).toList();
         List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getUserId, SpaceFusionStpUtil.getLoginId())
                 .in(BExamRecord::getExamTaskId, examTaskIdList).list();
-        Map<Long, Long> examTaskUserCountMap = new HashMap<>();
+
         Map<Long, List<BExamRecord>> examTaskIdMap = new HashMap<>();
+        Map<Long, Long> examTaskUserSubmitCountMap = new HashMap<>();
         if(CollectionUtil.isNotEmpty(examRecordList)){
             // examRecordList统计每个考试任务下的考试记录数量，当前用户即使有多次记录也算作一个考试记录
-            examTaskUserCountMap.putAll(examRecordList.stream().collect(Collectors.groupingBy(BExamRecord::getExamTaskId, Collectors.counting())));
+            examTaskUserSubmitCountMap.putAll(examRecordList.stream().filter(item -> ExamRecordStatusEnum.SUBMIT.equals(item.getStatus())).collect(Collectors.groupingBy(BExamRecord::getExamTaskId, Collectors.counting())));
             examTaskIdMap.putAll(examRecordList.stream().collect(Collectors.groupingBy(BExamRecord::getExamTaskId)));
         }
         records.forEach(examTaskShowPageVo -> {
@@ -334,7 +335,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             examTaskShowPageVo.setTotalScore(bExamPaper.getTotalScore());
             examTaskShowPageVo.setTotalQuestion(bExamPaper.getTotalQuestion());
             // 查询本人是否已经考试
-            Long count = examTaskUserCountMap.getOrDefault(examTaskShowPageVo.getId(), 0L);
+            Long count = examTaskUserSubmitCountMap.getOrDefault(examTaskShowPageVo.getId(), 0L);
             examTaskShowPageVo.setHadExam(count > 0);
             List<BExamRecord> examRecordsIn = examTaskIdMap.get(examTaskShowPageVo.getId());
             if(CollectionUtil.isNotEmpty(examRecordsIn)){
