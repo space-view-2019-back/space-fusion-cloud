@@ -411,13 +411,13 @@ public class ProcessNoteController {
         if (dataDTO.getAccessStatus().equals(processNode.getAccessStatus())) {
             return CommonResponse.success();
         }
-        int joinCount = nodeJoinService.lambdaQuery().eq(RNodeJoin::getTarNodeId, processNode.getId()).count();
+        long joinCount = nodeJoinService.lambdaQuery().eq(RNodeJoin::getTarNodeId, processNode.getId()).count();
         if (joinCount > 0) {
             return CommonResponse.error("节点已被关联,禁止【取消】接入状态");
         }
         if (!CommonUtil.isAccess(dataDTO.getAccessStatus())
                 && !ProcessNodeTypeEnum.MILEPOST.equals(processNode.getNodeType())) {
-            int checkCount = processNodeService.lambdaQuery()
+            long checkCount = processNodeService.lambdaQuery()
                     .eq(BProcessNode::getProcessId, processNode.getProcessId())
                     .eq(ObjectUtil.isNotNull(processNode.getParentId()), BProcessNode::getParentId, processNode.getParentId())
                     .eq(BProcessNode::getAccessStatus, CommonUtil.ACCESS_CODE).ne(BProcessNode::getNodeType, ProcessNodeTypeEnum.MILEPOST).count();
@@ -657,7 +657,7 @@ public class ProcessNoteController {
             validNodeRemove(handleNode.getId());
             removeList.addAll(removeGroupNodeList);
         } else if (!curNode.isMainNode() && ProcessNodeTypeEnum.MILEPOST.equals(curNode.getNodeType())) {
-            int checkCount = processNodeService.lambdaQuery().eq(BProcessNode::getParentId, curNode.getParentId())
+            long checkCount = processNodeService.lambdaQuery().eq(BProcessNode::getParentId, curNode.getParentId())
                     .eq(BProcessNode::getAccessStatus, CommonUtil.ACCESS_CODE).ne(BProcessNode::getNodeType, ProcessNodeTypeEnum.MILEPOST).count();
             if (checkCount == 1) {
                 return CommonResponse.error("该节点在分支，只剩一个有效节点，不能直接删除");
@@ -815,7 +815,7 @@ public class ProcessNoteController {
     }
 
     private void validNodeRemove(Long nodeId) {
-        int count = nodeJoinService.lambdaQuery().eq(RNodeJoin::getTarNodeId, nodeId).count();
+        long count = nodeJoinService.lambdaQuery().eq(RNodeJoin::getTarNodeId, nodeId).count();
         if (count > 0) {
             throw new InvalidParamException("当前节点已被关联，禁止删除");
         }
@@ -856,7 +856,7 @@ public class ProcessNoteController {
                 return CommonResponse.error("当前节点已关联流程/或其他节点，禁止关联");
             }
             if (!moveNode.isMainNode()) {
-                int checkCount = processNodeService.lambdaQuery().eq(BProcessNode::getParentId, moveNode.getParentId())
+                long checkCount = processNodeService.lambdaQuery().eq(BProcessNode::getParentId, moveNode.getParentId())
                         .eq(BProcessNode::getAccessStatus, CommonUtil.ACCESS_CODE).ne(BProcessNode::getNodeType, ProcessNodeTypeEnum.MILEPOST).count();
                 if (checkCount == 1) {
                     return CommonResponse.error("该节点在分支，只剩一个有效节点，不能直接删除");

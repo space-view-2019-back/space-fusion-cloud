@@ -223,7 +223,7 @@ public class ProcessController {
             return CommonResponse.error(processId + "ID错误");
         }
         if (ProcessNodeStatusEnum.START.equals(statusChangeDTO.getStatus())) {
-            int startCount = processNodeService.lambdaQuery().eq(BProcessNode::getProcessId, statusChangeDTO.getDataId()).ne(BProcessNode::getNodeStatus, ProcessNodeStatusEnum.UN_START).count();
+            Long startCount = processNodeService.lambdaQuery().eq(BProcessNode::getProcessId, statusChangeDTO.getDataId()).ne(BProcessNode::getNodeStatus, ProcessNodeStatusEnum.UN_START).count();
             if (startCount == 0) {
                 statusChangeDTO.setStatus(ProcessNodeStatusEnum.UN_START);
             }

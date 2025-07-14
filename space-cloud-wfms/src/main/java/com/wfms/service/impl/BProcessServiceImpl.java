@@ -71,7 +71,7 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
 
     @Override
     public void validateProcessTime(ValidateProcessDTO processDTO) {
-        int count = lambdaQuery().eq(BProcess::getUpdateTime, processDTO.getProcessTime()).eq(BProcess::getId, processDTO.getProcessId()).count();
+        long count = lambdaQuery().eq(BProcess::getUpdateTime, processDTO.getProcessTime()).eq(BProcess::getId, processDTO.getProcessId()).count();
         if (count < 1) {
             throw new InvalidProcessException();
         }
