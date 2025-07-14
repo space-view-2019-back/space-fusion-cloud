@@ -156,7 +156,7 @@ public class UserController {
                 return CommonResponse.error(errorDesc);
         }
         /* 获取当前登录用户Token，并返还给前端 */
-        return CommonResponse.success(loginSuccess(user, ServletUtil.getClientIP(request, null)));
+        return null;
     }
 
     /**
@@ -274,7 +274,7 @@ public class UserController {
             user.setPosition(updateDto.getPosition());
         }
 
-        int count = userService.lambdaQuery().select(SUser::getMobile).ne(!updateDto.isAdd(), SUser::getId, user.getId()).eq(SUser::getMobile, updateDto.getMobile()).count();
+        long count = userService.lambdaQuery().select(SUser::getMobile).ne(!updateDto.isAdd(), SUser::getId, user.getId()).eq(SUser::getMobile, updateDto.getMobile()).count();
         if (count > 0) {
             return CommonResponse.error("手机号已存在");
         }
@@ -406,7 +406,7 @@ public class UserController {
                 .one();
         if (ObjectUtil.isNotNull(user)) {
             StpUtil.login(user.getId());
-            loginSuccess(user, ServletUtil.getClientIP(request, null));
+//            loginSuccess(user, ServletUtil.getClientIP(request, null));
             state += StpUtil.getTokenInfo().getTokenValue();
         }
         RedirectView redirectView = new RedirectView();

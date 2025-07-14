@@ -18,6 +18,7 @@ import com.wfms.util.JacksonUtil;
 import com.wfms.vo.process.NodeJoinVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -42,10 +43,11 @@ public class RNodeJoinServiceImpl extends ServiceImpl<RNodeJoinMapper, RNodeJoin
     @Autowired
     private RNodeJoinMapper nodeJoinMapper;
 
-
+    @Lazy
     @Autowired
     private IBProcessService processService;
 
+    @Lazy
     @Autowired
     private IBProcessNodeService processNodeService;
 

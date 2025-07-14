@@ -1,3 +1,4 @@
+/*
 package com.wfms.config.swagger;
 
 import com.google.common.base.Predicates;
@@ -36,11 +37,13 @@ public class SpringfoxSwaggerConfig {
                 .build();
     }
 
-    /**
+    */
+/**
      * 自定义API文档基本信息实体
      *
      * @return
-     */
+     *//*
+
     private ApiInfo swaggerDemoApiInfo() {
         //构建联系实体，在UI界面会显示
         Contact contact = new Contact(serverName + " API文档", "qxsj", "qxsj");
@@ -54,4 +57,4 @@ public class SpringfoxSwaggerConfig {
                 .version("1.0.0")
                 .build();
     }
-}
+}*/

@@ -16,12 +16,15 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      url: jdbc:postgresql://116.205.233.38:7432/wfms
-      username: sat-root
-      password: QxsjCloud@2019
+#      url: jdbc:postgresql://116.205.233.38:7432/wfms
+#      username: sat-root
+#      password: QxsjCloud@2019
       #      url: jdbc:postgresql://127.0.0.1:5432/wfms
       #      username: postgres
       #      password: QxsjCloud
+      url: jdbc:postgresql://10.67.206.150:5432/wfms
+      username: postgres
+      password: 123456
       #配置初始化大小/最小/最大
       initial-size: 1
       min-idle: 1
@@ -44,17 +47,20 @@ spring:
         url-pattern: /druid/*
         login-username: admin
         login-password: qxsjcloudadmin
-  redis:
-    host: 127.0.0.1
-    port: 6379
-    password: qxsjcloud
-    lettuce:
-      pool:
-        max-wait: -1
-        max-active: 8
-        max-idle: 8
-        min-idle: 0
-      shutdown-timeout: 100
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: qxsjcloud
+      database: 0
+      timeout: 30000
+      lettuce:
+        pool:
+          max-wait: -1
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+        shutdown-timeout: 100
 
 # Mybatis Plus配置
 mybatis-plus:
@@ -65,11 +71,12 @@ mybatis-plus:
       id-type: auto
   configuration:
     #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
-    default-enum-type-handler: com.baomidou.mybatisplus.extension.handlers.MybatisEnumTypeHandler
+    default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl # 显示生成的 SQL
 qx:
   ding-redirect-url: http://127.0.0.1:8731/user/auth
   #  work-input-url: https://wfs.qxsjcloud.com/#/mobileWorking/
-  work-input-url: http://10.67.206.152:3001/#/mobileWorking/
+  work-input-url: http://10.67.206.152:3000/#/mobileWorking/
   allow-origin: "*"
 sa-token:
   # token名称 (同时也是cookie名称)
@@ -90,3 +97,6 @@ sa-token:
   is-read-cookie: false
   # 是否从head中读取token
   is-read-head: true
+logging:
+  level:
+    com.wfms.dao.mapper: debug # 显示 Mapper 接口扫描日志

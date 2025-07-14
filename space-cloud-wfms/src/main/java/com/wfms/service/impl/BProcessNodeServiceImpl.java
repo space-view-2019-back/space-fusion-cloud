@@ -18,6 +18,7 @@ import com.wfms.util.CommonUtil;
 import com.wfms.vo.process.ProcessNodeNameVo;
 import com.wfms.vo.work.UserUnWriteWorkRecordVO;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -44,6 +45,7 @@ public class BProcessNodeServiceImpl extends ServiceImpl<BProcessNodeMapper, BPr
     @Autowired
     private IRNodeJoinService nodeJoinService;
 
+    @Lazy
     @Autowired
     private IBProcessService processService;
 

@@ -1,3 +1,4 @@
+/*
 package com.wfms.config.satoken;
 
 import cn.dev33.satoken.context.SaHolder;
@@ -23,9 +24,11 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class SaTokenConfigure implements WebMvcConfigurer {
 
-    /**
+    */
+/**
      * 注册 Sa-Token 拦截器打开注解鉴权功能
-     */
+     *//*
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // 注册 Sa-Token 拦截器打开注解鉴权功能
@@ -59,9 +62,11 @@ public class SaTokenConfigure implements WebMvcConfigurer {
 
     }
 
-    /**
+    */
+/**
      * 注册Sa-Token全局过滤器
-     */
+     *//*
+
     @Bean
     public SaServletFilter getSaServletFilter() {
         return new SaServletFilter()
@@ -76,7 +81,9 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                 })
                 // 鉴权方法：每次访问进入
                 .setAuth(obj -> {
-                    /* 放行公开接口 */
+                    */
+/* 放行公开接口 *//*
+
                     SaRouter.match(
                                     "/user/loginByMobile", //手机接口
                                     "/user/sendSmsCode", //发送验证码
@@ -91,11 +98,17 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                                     "/v2/api-docs/**"
                             )
                             .stop();
-                    /* WebSocket鉴权 */
+                    */
+/* WebSocket鉴权 *//*
+
                     SaRouter.match("/socket/**", this::permitWebsocket);
-                    /* 登录校验 -- 拦截所有路由 */
+                    */
+/* 登录校验 -- 拦截所有路由 *//*
+
                     SaRouter.match("/**", r -> {
-                        /* 检查用户登录状态 */
+                        */
+/* 检查用户登录状态 *//*
+
                         StpUtil.checkLogin();
                     });
                 })
@@ -106,20 +119,26 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                 });
     }
 
-    /**
+    */
+/**
      * 允许WebSocket放行
-     */
+     *//*
+
     private void permitWebsocket(SaRouterStaff r) {
         SaRequest request = SaHolder.getRequest();
 //        if (ObjectUtil.isNotNull(request.getHeader("Sec-WebSocket-Protocol"))) {
 //            r.back();
 //        }
         String[] urlSplits = request.getRequestPath().replace("/socket/", "").split("/");
-        /* 校验前端WebSocket传参是否有两个，链接格式：url/uuid/token */
+        */
+/* 校验前端WebSocket传参是否有两个，链接格式：url/uuid/token *//*
+
         if (urlSplits.length != 2) {
             r.back();
         }
-        /* 校验token正确性 */
+        */
+/* 校验token正确性 *//*
+
         Object loginId = StpUtil.getLoginIdByToken(urlSplits[1]);
         if (ObjectUtil.isNull(loginId)) {
             r.back();
@@ -127,9 +146,11 @@ public class SaTokenConfigure implements WebMvcConfigurer {
         r.stop();
     }
 
-    /**
+    */
+/**
      * 允许跨域
-     */
+     *//*
+
     private void allowCors() {
         // 获取origin
         String origin = SaHolder.getRequest().getHeader("Origin");
@@ -148,9 +169,11 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                 .setHeader("Access-Control-Allow-Credentials", "true");
     }
 
-    /**
+    */
+/**
      * 允许预检
-     */
+     *//*
+
     private void allowOptions() {
         // 如果是预检请求，则立即返回到前端
         SaRouter.match(SaHttpMethod.OPTIONS)
@@ -161,3 +184,4 @@ public class SaTokenConfigure implements WebMvcConfigurer {
     }
 
 }
+*/
