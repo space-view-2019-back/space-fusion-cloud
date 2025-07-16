@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.ht.cloud.enums.ExamRecordStatusEnum;
+import com.ht.cloud.enums.ExamRecordTypeEnum;
 import com.ht.cloud.enums.ExamTaskNotifyChannelEnum;
 import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
 import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
@@ -20,6 +21,7 @@ import com.ht.cloud.service.impl.BExamTaskNotifyServiceImpl;
 import com.ht.cloud.service.IRExamTaskJoinUserService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -197,8 +199,18 @@ public class ExamTimer {
         List<BExamTask> examTaskList = examTaskService.lambdaQuery()
                 .eq(BExamTask::getStatus, ExamTaskStatusEnum.PUBLISHED)
                 .gt(BExamTask::getEndTime, LocalDateTime.now())
+                .eq(BExamTask::getDeleteFlag, false)
                 .list();
+        if(CollectionUtil.isEmpty(examTaskList)){
+            return;
+        }
+        // 获取用户钉钉id
+        CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
+
         List<Long> examTaskIdList = examTaskList.stream().map(BExamTask::getId).toList();
+        // taskId Map
+        Map<Long, BExamTask> examTaskMap = examTaskList.stream().collect(Collectors.toMap(BExamTask::getId, v -> v));
         // 查出关联的人
         List<RExamTaskJoinUser> examTaskJoinUserList = examTaskJoinUserService.lambdaQuery()
                 .in(RExamTaskJoinUser::getExamTaskId, examTaskIdList)
@@ -206,8 +218,101 @@ public class ExamTimer {
 
         // 查询所有考试记录
         List<BExamRecord> examRecordList = examRecordService.lambdaQuery().in(BExamRecord::getExamTaskId, examTaskIdList).list();
-        // 按照taskId和userId进行分组 taskId->userId->examRecord map
-        Map<Long, Map<Long, List<BExamRecord>>> examRecordMap = examRecordList.stream().collect(Collectors.groupingBy(BExamRecord::getExamTaskId, Collectors.groupingBy(BExamRecord::getUserId)));
-        
+        // 按照taskId分组，获取每个任务下的应参加用户
+        Map<Long, List<RExamTaskJoinUser>> taskJoinUserMap = examTaskJoinUserList.stream()
+                .collect(Collectors.groupingBy(RExamTaskJoinUser::getExamTaskId));
+        // 按照taskId和userId分组，获取每个任务下每个用户的考试记录
+        Map<Long, Map<Long, List<BExamRecord>>> examRecordMap = examRecordList.stream()
+                .collect(Collectors.groupingBy(BExamRecord::getExamTaskId, Collectors.groupingBy(BExamRecord::getUserId)));
+
+        // 用于收集未参加考试和未及格的用户及其任务
+        // key: examTaskId, value: List<userId>
+        Map<Long, List<Long>> notJoinUserMap = new java.util.HashMap<>();
+        Map<Long, List<Long>> notPassUserMap = new java.util.HashMap<>();
+
+        for (BExamTask examTask : examTaskList) {
+            Long taskId = examTask.getId();
+            List<RExamTaskJoinUser> joinUsers = taskJoinUserMap.getOrDefault(taskId, List.of());
+            Map<Long, List<BExamRecord>> userExamRecords = examRecordMap.getOrDefault(taskId, Map.of());
+
+            for (RExamTaskJoinUser joinUser : joinUsers) {
+                Long userId = joinUser.getUserId();
+                List<BExamRecord> records = userExamRecords.get(userId);
+                if (records == null || records.isEmpty()) {
+                    // 未参加考试
+                    notJoinUserMap.computeIfAbsent(taskId, k -> CollectionUtil.newArrayList()).add(userId);
+                    log.info("用户[{}]未参加考试任务[{}]", userId, taskId);
+                } else {
+                    Boolean needRepeatExam = examTask.getNeedRepeatExam();
+                    if(needRepeatExam){
+                        Long maxRepeatExamCount = examTask.getMaxRepeatExamCount();
+                        List<BExamRecord> repectExamRecordList = records.stream().filter(bExamRecord -> ExamRecordTypeEnum.REPEAT_EXAM.equals(bExamRecord.getType())).collect(Collectors.toList());
+                        if(repectExamRecordList.size() < maxRepeatExamCount){
+                            // 判断是否有及格记录（只要有一条whetherPass==true就算及格）
+                            boolean hasPass = records.stream().anyMatch(r -> Boolean.TRUE.equals(r.getWhetherPass()));
+                            if (!hasPass) {
+                                notPassUserMap.computeIfAbsent(taskId, k -> CollectionUtil.newArrayList()).add(userId);
+                                log.info("用户[{}]参加了考试任务[{}]但未及格", userId, taskId);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
+        if(!systemApiVoCommonResponse.isStatus()){
+            log.error("获取系统配置失败systemApiVoCommonResponse");
+            return;
+        }
+        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
+
+        if(CollectionUtil.isNotEmpty(notJoinUserMap)){
+            // 输出结果示例（可根据实际需求进行后续通知等处理）
+            notJoinUserMap.forEach((taskId, userIds) -> {
+                if (CollectionUtil.isEmpty(userIds)) {
+                    String remark = String.format("notJoinUserMap未参加考试通知，考试任务[%s]无通知用户", taskId);
+                    log.warn(remark);
+                    return;
+                }
+                List<String> dingIdList = userIds.stream()
+                        .map(userMap::get)
+                        .filter(u -> u != null && u.getDingId() != null)
+                        .map(UserBasicInfoVo::getDingId)
+                        .collect(Collectors.toList());
+                if (CollectionUtil.isEmpty(dingIdList)) {
+                    String remark = String.format("notJoinUserMap未参加考试通知，考试任务[%s]无有效钉钉用户", taskId);
+                    log.warn(remark);
+                   return;
+                }
+                log.info("notJoinUserMap考试任务[{}]未参加考试的用户: {}", taskId, userIds);
+                BExamTask bExamTask = examTaskMap.get(taskId);
+                String content = String.format("您有一场考试《%s》未参加，请及时参加。", bExamTask.getTitle());
+                examTaskNotifyService.sendNotExamSuccessNotifyCard(bExamTask, dingIdList, systemApiVo.getId(), content);
+            });
+        }
+        if(CollectionUtil.isNotEmpty(notPassUserMap)) {
+            notPassUserMap.forEach((taskId, userIds) -> {
+                if (CollectionUtil.isEmpty(userIds)) {
+                    String remark = String.format("notPassUserMap未参加考试通知，考试任务[%s]无通知用户", taskId);
+                    log.warn(remark);
+                    return;
+                }
+                List<String> dingIdList = userIds.stream()
+                        .map(userMap::get)
+                        .filter(u -> u != null && u.getDingId() != null)
+                        .map(UserBasicInfoVo::getDingId)
+                        .collect(Collectors.toList());
+                if (CollectionUtil.isEmpty(dingIdList)) {
+                    String remark = String.format("notPassUserMap未参加考试通知，考试任务[%s]无有效钉钉用户", taskId);
+                    log.warn(remark);
+                    return;
+                }
+                log.info("notPassUserMap考试任务[{}]未参加考试的用户: {}", taskId, userIds);
+                BExamTask bExamTask = examTaskMap.get(taskId);
+                String content = String.format("您有一场考试《%s》未及格，请及时考试。", bExamTask.getTitle());
+                examTaskNotifyService.sendNotExamSuccessNotifyCard(bExamTask, dingIdList, systemApiVo.getId(), content);
+            });
+        }
     }
 } 
