@@ -7,6 +7,7 @@ import com.ht.cloud.enums.ExamRecordStatusEnum;
 import com.ht.cloud.enums.ExamTaskNotifyChannelEnum;
 import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
 import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
+import com.ht.cloud.enums.ExamTaskStatusEnum;
 import com.ht.cloud.model.dto.ding.DingRobotConfigDTO;
 import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.model.entity.BExamTaskNotify;
@@ -48,6 +49,9 @@ public class ExamTimer {
 
     @Autowired
     private IBExamRecordService examRecordService;
+
+    @Autowired
+    private IRExamTaskJoinUserService examTaskJoinUserService;
 
     /**
      * 每分钟检查并推送考试任务通知，严格幂等
@@ -181,5 +185,29 @@ public class ExamTimer {
                 log.error("超时考试记录[{}]自动提交失败", record.getId(), e);
             }
         }
+    }
+
+    /**
+     * 每天早上9点通知未参加考试，或者参加考试不及格的用户
+     */
+    @Scheduled(cron = "0 0 9 * * ?")
+    public void checkAndSendExamTaskNoExamOrRepeatUserNotify() {
+        // 不判断节假日
+        // 查询所有正在进行的考试任务
+        List<BExamTask> examTaskList = examTaskService.lambdaQuery()
+                .eq(BExamTask::getStatus, ExamTaskStatusEnum.PUBLISHED)
+                .gt(BExamTask::getEndTime, LocalDateTime.now())
+                .list();
+        List<Long> examTaskIdList = examTaskList.stream().map(BExamTask::getId).toList();
+        // 查出关联的人
+        List<RExamTaskJoinUser> examTaskJoinUserList = examTaskJoinUserService.lambdaQuery()
+                .in(RExamTaskJoinUser::getExamTaskId, examTaskIdList)
+                .list();
+
+        // 查询所有考试记录
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().in(BExamRecord::getExamTaskId, examTaskIdList).list();
+        // 按照taskId和userId进行分组 taskId->userId->examRecord map
+        Map<Long, Map<Long, List<BExamRecord>>> examRecordMap = examRecordList.stream().collect(Collectors.groupingBy(BExamRecord::getExamTaskId, Collectors.groupingBy(BExamRecord::getUserId)));
+        
     }
 } 
