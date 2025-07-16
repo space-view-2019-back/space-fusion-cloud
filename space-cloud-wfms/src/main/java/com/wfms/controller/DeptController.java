@@ -3,6 +3,7 @@ package com.wfms.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.sf.core.annotation.SatPermission;
 import com.wfms.bo.CommonResponse;
 import com.wfms.constant.SystemGlobalConstant;
 import com.wfms.constant.UserRoleGlobalConstant;
@@ -39,7 +40,7 @@ public class DeptController {
 
     @ApiOperation(value = "保存部门信息")
     @PostMapping("/save")
-    @SaCheckPermission(orRole = {UserRoleGlobalConstant.SYS_MANAGE})
+    @SatPermission(apiDesc = "保存部门信息", satellite = false)
     public CommonResponse<String> save(@RequestBody @Valid SaveDeptDto deptDto) {
         if (!deptDto.isAdd()) {
             BDept checkEty = deptService.getById(deptDto.getId());
@@ -61,7 +62,7 @@ public class DeptController {
 
     @ApiOperation(value = "删除部门")
     @PostMapping("/remove")
-    @SaCheckPermission(orRole = {UserRoleGlobalConstant.SYS_MANAGE})
+    @SatPermission(apiDesc = "删除部门", satellite = false)
     public CommonResponse<String> remove(@ApiParam("部门ID") @RequestParam Long dataId) {
         Set<Long> removeIds = deptService.lambdaQuery().eq(BDept::getParentId, dataId).list().stream().map(BDept::getId).collect(Collectors.toSet());
         removeIds.add(dataId);
@@ -72,7 +73,7 @@ public class DeptController {
 
     @ApiOperation(value = "部门列表")
     @PostMapping("/list")
-    @SaCheckPermission(orRole = {UserRoleGlobalConstant.SYS_MANAGE})
+    @SatPermission(apiDesc = "部门列表", satellite = false)
     public CommonResponse<List<DeptVo>> list(boolean filter) {
         List<DeptVo> retList = new ArrayList<>();
         List<BDept> deptList = deptService.list();
@@ -95,7 +96,7 @@ public class DeptController {
 
     @ApiOperation(value = "部门用户列表")
     @PostMapping("/selectList")
-    @SaCheckPermission(orRole = {UserRoleGlobalConstant.SYS_MANAGE, UserRoleGlobalConstant.COMMON_USER})
+    @SatPermission(apiDesc = "部门用户列表", satellite = false)
     public CommonResponse<List<UserSelectVO>> selectList() {
         List<UserSelectVO> retList = new ArrayList<>();
         List<BDept> deptList = deptService.list();

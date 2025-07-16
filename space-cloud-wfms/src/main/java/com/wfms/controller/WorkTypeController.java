@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.sf.core.annotation.SatPermission;
 import com.wfms.bo.CommonResponse;
 import com.wfms.constant.SystemGlobalConstant;
 import com.wfms.constant.UserRoleGlobalConstant;
@@ -46,7 +47,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "保存")
     @PostMapping(value = "/save")
-    @SaCheckPermission(orRole = {UserRoleGlobalConstant.SYS_MANAGE})
+    @SatPermission(apiDesc = "保存", satellite = false)
     public CommonResponse<?> add(@RequestBody @Valid WorkTypeDTO dto) {
 
         BWorkType workType = dto.transEty();
@@ -97,7 +98,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "更新")
     @PostMapping(value = "/update")
-    @SaCheckPermission(orRole = {UserRoleGlobalConstant.SYS_MANAGE})
+    @SatPermission(apiDesc = "更新", satellite = false)
     public CommonResponse<?> update(@RequestBody @Valid UpdateWorkTypeDTO dto) {
         workTypeService.lambdaUpdate().eq(BWorkType::getId, dto.getId()).set(BWorkType::getName, dto.getName()).update();
         return CommonResponse.success();
@@ -105,7 +106,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "删除")
     @PostMapping(value = "/remove")
-    @SaCheckPermission(orRole = {UserRoleGlobalConstant.SYS_MANAGE})
+    @SatPermission(apiDesc = "删除", satellite = false)
     public CommonResponse<?> remove(@ApiParam @RequestParam Long id) {
         List<Long> pathIds = workTypeService.queryDetailNodes(id);
         if (CollectionUtil.isNotEmpty(pathIds)) {
@@ -174,7 +175,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "顺序交换")
     @PostMapping(value = "/sortSwap")
-    @SaCheckPermission(orRole = {UserRoleGlobalConstant.SYS_MANAGE})
+    @SatPermission(apiDesc = "顺序交换", satellite = false)
     public CommonResponse<?> swapWorkTypeSortValues(@Valid @RequestBody WorkTypeSwapDTO dto) {
         // 查询两个工作类型，包括它们的sort值，ID，和parent_id
         // 获取两个工作类型
