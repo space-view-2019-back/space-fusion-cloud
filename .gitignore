@@ -1,14 +1,22 @@
-# 忽略idea文件
-/.idea/
+# 忽略所有 .idea 文件夹（主项目和所有子模块）
+.idea/
+**/.idea/
+
+# 忽略所有 .cursor 文件夹（主项目和所有子模块）
+.cursor/
+**/.cursor/
+
+# 忽略所有 .venv 文件夹（主项目和所有子模块）
+.venv/
+**/.venv/
+
+# 忽略 IntelliJ IDEA 相关文件
 *.iml
 *.ipr
 
-# 忽略程序编译文件
+# 忽略编译输出
+target/
 **/target/
-**/target
 
-# 忽略语音服务的idea文件和语音模型文件
-/speech-ai-service/.idea/
+# 自定义特殊目录
 /speech-ai-service/models_cache/
-/telemetry-analysis-service/.cursor/
-/telemetry-analysis-service/.idea/
