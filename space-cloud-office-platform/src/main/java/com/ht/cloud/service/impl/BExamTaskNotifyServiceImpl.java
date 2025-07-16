@@ -1,6 +1,8 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.net.URLEncodeUtil;
+import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
+import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.model.entity.BExamTaskNotify;
 import com.ht.cloud.dao.mapper.BExamTaskNotifyMapper;
@@ -47,12 +49,17 @@ public class BExamTaskNotifyServiceImpl extends ServiceImpl<BExamTaskNotifyMappe
      * @param dingIdList 钉钉用户id列表
      * @return 是否成功
      */
-    public boolean sendExamNotifyCard(BExamTask examTask, List<String> dingIdList, Long systemId) {
+    public boolean sendExamNotifyCard(BExamTask examTask, BExamRecord examRecord, List<String> dingIdList, Long systemId, ExamTaskNotifyTypeEnum notifyType) {
         String dingDingExamNotifyId = customDictService.getValue("DING_DING_EXAM_NOTIFY_ID");
         try {
             // 构造钉钉消息内容
             String title = "考试通知";
-            String content = String.format("您有一场考试《%s》即将在%s分钟后开始，请及时参加。", examTask.getTitle(), String.valueOf(examTask.getBeforeNotifyMinute()));
+            String content = null;
+            if(ExamTaskNotifyTypeEnum.BEFORE_START.equals(notifyType)) {
+                content = String.format("您有一场考试《%s》即将在%s分钟后开始，请及时参加。", examTask.getTitle(), String.valueOf(examTask.getBeforeNotifyMinute()));
+            } else if (ExamTaskNotifyTypeEnum.BEFORE_END.equals(notifyType)){
+                content = String.format("您有一场考试《%s》即将在5分钟后结束，请及时提交。", examTask.getTitle());
+            }
             // 这里假设DingTalkUtil有发送卡片消息的方法，实际可根据你们的实现调整
             // 例如：DingTalkUtil.sendCardMessage(title, content, dingIdList, dingDingExamNotifyId);
             log.info("发送钉钉考试卡片通知，title={}, content={}, dingIdList={}, templateId={}", title, content, dingIdList, dingDingExamNotifyId);

@@ -75,4 +75,9 @@ public class BExamTaskNotify implements Serializable {
      * 平台应用id
      */
     private Long systemId;
+
+    /**
+     * 考试记录id，如果是结束前通知有值
+     */
+    private Long recordId;
 }

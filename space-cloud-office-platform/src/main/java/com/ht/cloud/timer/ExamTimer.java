@@ -28,6 +28,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -58,7 +59,7 @@ public class ExamTimer {
         LambdaQueryWrapper<BExamTaskNotify> query = new LambdaQueryWrapper<BExamTaskNotify>()
                 .eq(BExamTaskNotify::getStatus, ExamTaskNotifyStatusEnum.NOT_NOTIFY)
                 .le(BExamTaskNotify::getNotifyTime, LocalDateTime.now())
-                .eq(BExamTaskNotify::getNotifyType, ExamTaskNotifyTypeEnum.BEFORE_START)
+                .in(BExamTaskNotify::getNotifyType, Arrays.asList(ExamTaskNotifyTypeEnum.BEFORE_START, ExamTaskNotifyTypeEnum.BEFORE_END))
                 .eq(BExamTaskNotify::getNotifyChannel, ExamTaskNotifyChannelEnum.DING_DING);
         List<BExamTaskNotify> notifyList = examTaskNotifyService.list(query);
         if (CollectionUtil.isEmpty(notifyList)) {
@@ -81,34 +82,62 @@ public class ExamTimer {
                 continue;
             }
             try {
-                // 获取所有需要通知的用户
-                BExamTask examTask = examTaskService.lambdaQuery().eq(BExamTask::getId, notify.getExamTaskId()).one();
-                String joinUserIds = examTask.getJoinUserIds();
-                List<Long> userIdList = JacksonUtil.jsonToList(joinUserIds, Long.class);
-                if (CollectionUtil.isEmpty(userIdList)) {
-                    String remark = String.format("考试任务[%s]无通知用户", notify.getExamTaskId());
-                    log.warn(remark);
-                    updateTaskNotify(notify, false, remark);
-                    continue;
-                }
+                ExamTaskNotifyTypeEnum notifyType = notify.getNotifyType();
+                if(ExamTaskNotifyTypeEnum.BEFORE_START.equals(notifyType)){
+                    // 获取所有需要通知的用户
+                    BExamTask examTask = examTaskService.lambdaQuery().eq(BExamTask::getId, notify.getExamTaskId()).one();
+                    String joinUserIds = examTask.getJoinUserIds();
+                    List<Long> userIdList = JacksonUtil.jsonToList(joinUserIds, Long.class);
+                    if (CollectionUtil.isEmpty(userIdList)) {
+                        String remark = String.format("考试任务[%s]无通知用户", notify.getExamTaskId());
+                        log.warn(remark);
+                        updateTaskNotify(notify, false, remark);
+                        continue;
+                    }
 
-                List<String> dingIdList = userIdList.stream()
-                        .map(userMap::get)
-                        .filter(u -> u != null && u.getDingId() != null)
-                        .map(UserBasicInfoVo::getDingId)
-                        .collect(Collectors.toList());
-                if (CollectionUtil.isEmpty(dingIdList)) {
-                    String remark = String.format("考试任务[%s]无有效钉钉用户", notify.getExamTaskId());
-                    log.warn(remark);
+                    List<String> dingIdList = userIdList.stream()
+                            .map(userMap::get)
+                            .filter(u -> u != null && u.getDingId() != null)
+                            .map(UserBasicInfoVo::getDingId)
+                            .collect(Collectors.toList());
+                    if (CollectionUtil.isEmpty(dingIdList)) {
+                        String remark = String.format("考试任务[%s]无有效钉钉用户", notify.getExamTaskId());
+                        log.warn(remark);
+                        updateTaskNotify(notify, false, remark);
+                        continue;
+                    }
+                    // 调用ServiceImpl的卡片推送方法
+                    boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, null, dingIdList, notify.getSystemId(), notifyType);
+                    // 更新状态
+                    String remark = String.format("考试任务[%s]通知发送%s", notify.getExamTaskId(), success ? "成功" : "失败");
+                    updateTaskNotify(notify, success, remark);
+                    log.info(remark);
+                } else if (ExamTaskNotifyTypeEnum.BEFORE_END.equals(notifyType)){
+                    BExamTask examTask = examTaskService.lambdaQuery().eq(BExamTask::getId, notify.getExamTaskId()).one();
+                    BExamRecord examRecord = examRecordService.lambdaQuery().eq(BExamRecord::getId, notify.getRecordId()).one();
+                    if(examRecord == null){
+                        String remark = String.format("考试任务[%s]无考试记录", notify.getExamTaskId());
+                        updateTaskNotify(notify, false, remark);
+                        continue;
+                    }
+                    UserBasicInfoVo userBasicInfoVo = userMap.get(examRecord.getUserId());
+                    if(userBasicInfoVo == null){
+                        String remark = String.format("考试记录[%s]无通知用户", notify.getRecordId());
+                        updateTaskNotify(notify, false, remark);
+                        continue;
+                    }
+                    String dingId = userBasicInfoVo.getDingId();
+                    boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, examRecord, Arrays.asList(dingId), notify.getSystemId(), notifyType);
+                    // 更新状态
+                    String remark = String.format("考试任务[%s]通知发送%s", notify.getExamTaskId(), success ? "成功" : "失败");
+                    updateTaskNotify(notify, success, remark);
+                    log.info(remark);
+                } else {
+                    // 更新状态
+                    String remark = String.format("考试任务[%s]通知发送%s", notify.getExamTaskId(), false ? "成功" : "失败");
                     updateTaskNotify(notify, false, remark);
-                    continue;
+                    log.info(remark);
                 }
-                // 调用ServiceImpl的卡片推送方法
-                boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, dingIdList, notify.getSystemId());
-                // 更新状态
-                String remark = String.format("考试任务[%s]通知发送%s", notify.getExamTaskId(), success ? "成功" : "失败");
-                updateTaskNotify(notify, success, remark);
-                log.info(remark);
             } catch (Exception e) {
                 updateTaskNotify(notify, false, "考试任务通知发送异常");
                 log.error("考试任务[{}]通知发送异常", notify.getExamTaskId(), e);

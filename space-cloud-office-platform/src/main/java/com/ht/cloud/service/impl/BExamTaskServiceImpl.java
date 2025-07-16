@@ -514,6 +514,12 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             throw new InvalidParamException("考试任务关联的试卷不存在，请联系管理员！");
         }
 
+        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
+        if(!systemApiVoCommonResponse.isStatus()){
+            return CommonResponse.error(systemApiVoCommonResponse.getMsg());
+        }
+        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
+
         // 查询用户在当前任务考试记录次数
         List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTask.getId()).eq(BExamRecord::getUserId, SpaceFusionStpUtil.getLoginId()).list();
         if(CollectionUtil.isNotEmpty(examRecordList)){
@@ -610,7 +616,8 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         examRecord.setStatus(ExamRecordStatusEnum.ING);
         examRecord.setTotalQuestion(examPaper.getTotalQuestion());
         // 根据现在时间加上考试时长，计算最迟提交时间，外加10分钟
-        LocalDateTime maxSubmitTime = now.plusMinutes(examTask.getDuration()).plusMinutes(10);
+        LocalDateTime examEndTime = now.plusMinutes(examTask.getDuration());
+        LocalDateTime maxSubmitTime = examEndTime.plusMinutes(10);
         examRecord.setMaxSubmitTime(maxSubmitTime);
         examRecord.setTotalScore(examPaper.getTotalScore());
         examRecord.setPassScore(examPaper.getPassScore());
@@ -656,9 +663,33 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             throw new InvalidParamException("考试开始失败2！");
         }
 
+        // 组装定时任务数据
+        // 结束前5分钟
+        LocalDateTime beforeEndTime = examEndTime.minusMinutes(5);
+        saveBeforeEndData(examTask.getId(), beforeEndTime, systemApiVo.getId(), examRecord.getId());
+
         ExamTaskStartVo examTaskStartVo = new ExamTaskStartVo();
         examTaskStartVo.setId(examRecord.getId());
         return CommonResponse.success(examTaskStartVo);
+    }
+
+    private void saveBeforeEndData(Long taskId, LocalDateTime beforeEndTime, Long systemId, Long recordId) {
+        // 保存通知数据
+        BExamTaskNotify examTaskNotify = null;
+        examTaskNotify = new BExamTaskNotify();
+        examTaskNotify.setExamTaskId(taskId);
+        examTaskNotify.setNotifyType(ExamTaskNotifyTypeEnum.BEFORE_END);
+        examTaskNotify.setNotifyTime(beforeEndTime);
+        examTaskNotify.setStatus(ExamTaskNotifyStatusEnum.NOT_NOTIFY);
+        examTaskNotify.setNotifyChannel(ExamTaskNotifyChannelEnum.DING_DING);
+        examTaskNotify.setRetryCount(0L);
+        examTaskNotify.setSystemId(systemId);
+        examTaskNotify.setRecordId(recordId);
+        boolean saveNotify = examTaskNotifyService.save(examTaskNotify);
+        if(!saveNotify){
+            throw new InvalidParamException("保存通知信息失败1");
+        }
+
     }
 
     @Override
@@ -777,7 +808,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             return CommonResponse.error(systemApiVoCommonResponse.getMsg());
         }
         SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
-        boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, dingIdList, systemApiVo.getId());
+        boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, null, dingIdList, systemApiVo.getId(), ExamTaskNotifyTypeEnum.BEFORE_START);
         if(!success){
             return CommonResponse.error("发送钉钉卡片消息失败！");
         }
