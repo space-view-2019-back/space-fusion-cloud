@@ -8,6 +8,7 @@ import com.wfms.entity.SUser;
 import com.wfms.entity.SWorkTimeRecord;
 import com.wfms.util.CommonUtil;
 import com.wfms.util.TimeNumberConverUtil;
+import com.wfms.vo.userbusiness.UserBasicInfoBusinessVo;
 import io.swagger.annotations.ApiModelProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -72,7 +73,7 @@ public class WorkTypeReportVo {
         return reportVo;
     }
 
-    public static WorkTypeReportVo userReport(String deptInfo, SUser user, Integer sort) {
+    public static WorkTypeReportVo userReport(String deptInfo, UserBasicInfoBusinessVo user, Integer sort) {
         String[] deptInfos = deptInfo.split("-");
         WorkTypeReportVo reportVo = new WorkTypeReportVo(sort.toString(), deptInfos[0], deptInfos[1], user.getTechGroup());
         reportVo.setUserName(user.getNickname());

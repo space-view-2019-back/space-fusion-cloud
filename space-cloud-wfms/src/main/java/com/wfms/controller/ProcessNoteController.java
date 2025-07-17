@@ -10,6 +10,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.wfms.bo.CommonResponse;
 import com.wfms.bo.ProcessNodeQueueTimeCalc;
 import com.wfms.bo.node.ProcessNodeInfo;
@@ -25,6 +26,7 @@ import com.wfms.enums.*;
 import com.wfms.exception.InvalidParamException;
 import com.wfms.factory.CachedThreadPoolSingleton;
 import com.wfms.service.*;
+import com.wfms.service.feign.SpaceFusionBasicFeignService;
 import com.wfms.util.CommonUtil;
 import com.wfms.util.JacksonUtil;
 import com.wfms.util.QxStpUtil;
@@ -55,8 +57,11 @@ import java.util.stream.Collectors;
 @Api(tags = "流程节点相关接口")
 public class ProcessNoteController {
 
+//    @Autowired
+//    private ISUserService userService;
+
     @Autowired
-    private ISUserService userService;
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Autowired
     private IBProcessService processService;
@@ -315,7 +320,9 @@ public class ProcessNoteController {
         pageDTO.setApply(false);
         pageDTO.setUserId(QxStpUtil.getUserID());
         Page<BProcessNode> processNodeIPage = processNodeService.listPage(pageDTO);
-        List<ShowNodePageVo> showNodePageVos = processNodeIPage.getRecords().stream().map(item -> item.transVo(userService.getUserMap())).collect(Collectors.toList());
+        com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
+        List<ShowNodePageVo> showNodePageVos = processNodeIPage.getRecords().stream().map(item -> item.transVo(userBasicInfoVoMap)).collect(Collectors.toList());
         return CommonResponse.success(CommonUtil.copyPage(processNodeIPage, showNodePageVos));
     }
 
@@ -326,7 +333,9 @@ public class ProcessNoteController {
         pageDTO.setApply(true);
         pageDTO.setUserId(QxStpUtil.getUserID());
         Page<BProcessNode> processNodeIPage = processNodeService.listPage(pageDTO);
-        List<ShowNodePageVo> showNodePageVos = processNodeIPage.getRecords().stream().map(item -> item.transVo(userService.getUserMap())).collect(Collectors.toList());
+        com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
+        List<ShowNodePageVo> showNodePageVos = processNodeIPage.getRecords().stream().map(item -> item.transVo(userBasicInfoVoMap)).collect(Collectors.toList());
         // 可以看到我的分配节点的状态
         return CommonResponse.success(CommonUtil.copyPage(processNodeIPage, showNodePageVos));
     }
@@ -338,7 +347,9 @@ public class ProcessNoteController {
         pageDTO.setComplete(true);
         pageDTO.setUserId(QxStpUtil.getUserID());
         Page<BProcessNode> processNodeIPage = processNodeService.listPage(pageDTO);
-        List<ShowNodePageVo> showNodePageVos = processNodeIPage.getRecords().stream().map(item -> item.transVo(userService.getUserMap())).collect(Collectors.toList());
+        com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
+        List<ShowNodePageVo> showNodePageVos = processNodeIPage.getRecords().stream().map(item -> item.transVo(userBasicInfoVoMap)).collect(Collectors.toList());
         // 可以看到我的分配节点的状态
         return CommonResponse.success(CommonUtil.copyPage(processNodeIPage, showNodePageVos));
     }
@@ -447,9 +458,13 @@ public class ProcessNoteController {
         }
         LocalDateTime now = LocalDateTime.now();
         processNode.setUpdateTime(now);
+
+        com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
+
         List<SProcessNodeLog> processNodeLogList = new ArrayList<>();
         if (ObjectUtil.isNotNull(dataDTO.getDutyUserId())) {
-            SUser dutyUser = userService.getById(dataDTO.getDutyUserId());
+            UserBasicInfoVo dutyUser = userBasicInfoVoMap.get(dataDTO.getDutyUserId());
             if (ObjectUtil.isNull(dutyUser)) {
                 return CommonResponse.error("用户ID错误");
             }
@@ -461,7 +476,7 @@ public class ProcessNoteController {
             processNode.setTechGroup(dataDTO.getTechGroup());
         }
         if (ObjectUtil.isNotNull(dataDTO.getApproveUserId())) {
-            if (ObjectUtil.isNull(userService.getById(dataDTO.getApproveUserId()))) {
+            if (ObjectUtil.isNull(userBasicInfoVoMap.get(dataDTO.getApproveUserId()))) {
                 return CommonResponse.error("用户ID错误");
             }
             if (ObjectUtil.notEqual(dataDTO.getApproveUserId(), processNode.getApplyUserId())) {

@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.wfms.bo.node.ProcessNodeInfo;
 import com.wfms.dto.process.ProcessNodeDataDTO;
 import com.wfms.enums.ProcessNodeGroupTypeEnum;
@@ -298,9 +299,9 @@ public class BProcessNode implements Serializable {
         this.scheduledEndTime = scheduledEndTime;
     }
 
-    public ShowNodePageVo transVo(Map<Long, String> userMap) {
+    public ShowNodePageVo transVo(Map<Long, UserBasicInfoVo> userMap) {
         ShowNodePageVo pageVo = new ShowNodePageVo(id, name, nodeType, nodeStatus, scheduledStartTime, scheduledEndTime, scheduledLastStartTime, scheduledLastEndTime, workDuration, actualStartTime, actualEndTime, actualWorkDuration
-                , userMap.get(handleUserId), userMap.get(applyUserId), delayDescription, description);
+                , userMap.get(handleUserId).getNickname(), userMap.get(applyUserId).getNickname(), delayDescription, description);
         pageVo.setProcessName(techGroup);
         pageVo.setProcessId(processId);
         return pageVo;

@@ -121,6 +121,12 @@ public class UserExtController {
                 throw new InvalidParamException("更新用户扩展数据失败");
             }
         }
+        if(StrUtil.isNotBlank(userExtDTO.getTechGroup())){
+            boolean update = userService.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getTechGroup, userExtDTO.getTechGroup()).update();
+            if(!update){
+                throw new InvalidParamException("更新用户专业组失败");
+            }
+        }
         return CommonResponse.success();
     }
 

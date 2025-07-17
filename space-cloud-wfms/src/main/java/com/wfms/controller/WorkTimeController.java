@@ -6,6 +6,7 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.wfms.bo.CommonResponse;
 import com.wfms.constant.SystemGlobalConstant;
 import com.wfms.dto.CalcTimeDto;
@@ -16,16 +17,19 @@ import com.wfms.enums.NodeJoinType;
 import com.wfms.enums.WorkInputType;
 import com.wfms.enums.WorkRecordType;
 import com.wfms.service.*;
+import com.wfms.service.feign.SpaceFusionBasicFeignService;
 import com.wfms.util.CacheUtil;
 import com.wfms.util.CommonUtil;
 import com.wfms.util.QxStpUtil;
 import com.wfms.util.TimeNumberConverUtil;
 import com.wfms.vo.process.ProcessNodeNameVo;
+import com.wfms.vo.userbusiness.UserBasicInfoBusinessVo;
 import com.wfms.vo.work.*;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -60,10 +64,10 @@ public class WorkTimeController {
     private IBProcessService processService;
 
     @Autowired
-    private ISUserService userService;
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
-    @Autowired
-    private IBDeptService deptService;
+/*    @Autowired
+    private IBDeptService deptService;*/
 
     @Autowired
     private IBDingClockRecordService dingClockRecordService;
@@ -489,8 +493,23 @@ public class WorkTimeController {
             wbsReportVoList.add(wbsReportVoL1);
         });
 
-        List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).in(SUser::getId, userIdSet).orderByAsc(SUser::getNickname).list();
-        //先生成头部信息,并将用户信息打标
+//        List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).in(SUser::getId, userIdSet).orderByAsc(SUser::getNickname).list();
+        com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.getBasicInfoAll();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
+        // 根据userIdSet从userBasicInfoVoMap获取数据
+        List<UserBasicInfoBusinessVo> userList = userIdSet.stream()
+                .map(userId -> {
+                    UserBasicInfoVo vo = userBasicInfoVoMap.get(userId);
+                    UserBasicInfoBusinessVo userBasicInfoBusinessVo = new UserBasicInfoBusinessVo();
+                    BeanUtils.copyProperties(vo, userBasicInfoBusinessVo);
+                    return userBasicInfoBusinessVo;
+                })
+                .filter(Objects::nonNull)
+                .sorted(Comparator.comparing(UserBasicInfoVo::getNickname))
+                .collect(Collectors.toList());
+
+
+                //先生成头部信息,并将用户信息打标
         WorkWbsReportVo headerReportVo = WorkWbsReportVo.headerReport();
         AtomicInteger sortIdxAtomic = new AtomicInteger(0);
         userList.forEach(user -> {
@@ -498,7 +517,7 @@ public class WorkTimeController {
             user.setIndex(sortIdxAtomic.getAndIncrement());
         });
 
-        Map<Long, Integer> userSortMap = userList.stream().collect(Collectors.toMap(SUser::getId, SUser::getIndex));
+        Map<Long, Integer> userSortMap = userList.stream().collect(Collectors.toMap(UserBasicInfoBusinessVo::getId, UserBasicInfoBusinessVo::getIndex));
         AtomicInteger total = new AtomicInteger();
         //统一排序进行列转换
         wbsReportVoList.forEach(wbsReportVoL1 -> {
@@ -628,10 +647,27 @@ public class WorkTimeController {
         //根据用户及记录统计工时
         if (CollectionUtil.isNotEmpty(timeRecordList)) {
             Set<Long> userIdSet = timeRecordList.stream().map(SWorkTimeRecord::getCreateUserId).collect(Collectors.toSet());
-            List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getDeptId, SUser::getTechGroup).in(SUser::getId, userIdSet).orderByAsc(SUser::getNickname).list();
+//            List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getDeptId, SUser::getTechGroup).in(SUser::getId, userIdSet).orderByAsc(SUser::getNickname).list();
 
-            Map<Long, String> deptName = deptService.lambdaQuery().select(BDept::getId, BDept::getDeptInfo).in(BDept::getId, userList.stream().map(SUser::getDeptId).collect(Collectors.toSet()))
-                    .list().stream().collect(Collectors.toMap(BDept::getId, BDept::getDeptInfo));
+            com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.getBasicInfoAll();
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
+            // 根据userIdSet从userBasicInfoVoMap获取数据
+            List<UserBasicInfoBusinessVo> userList = userIdSet.stream()
+                    .map(userId -> {
+                        UserBasicInfoVo vo = userBasicInfoVoMap.get(userId);
+                        UserBasicInfoBusinessVo userBasicInfoBusinessVo = new UserBasicInfoBusinessVo();
+                        BeanUtils.copyProperties(vo, userBasicInfoBusinessVo);
+                        return userBasicInfoBusinessVo;
+                    })
+                    .filter(Objects::nonNull)
+                    .sorted(Comparator.comparing(UserBasicInfoVo::getNickname))
+                    .collect(Collectors.toList());
+
+            com.sf.core.model.bo.CommonResponse<Map<Long, String>> mapCommonResponse = spaceFusionBasicFeignService.nameMapped();
+            Map<Long, String> nameMapped = mapCommonResponse.getInfo();
+
+/*            Map<Long, String> deptName = deptService.lambdaQuery().select(BDept::getId, BDept::getDeptInfo).in(BDept::getId, userList.stream().map(UserBasicInfoBusinessVo::getDeptId).collect(Collectors.toSet()))
+                    .list().stream().collect(Collectors.toMap(BDept::getId, BDept::getDeptInfo));*/
 
             // Map<String,BDingClockRecord> clockRecordMap = dingClockRecordService.lambdaQuery()
             //         .between(BDingClockRecord::getWorkDate, reportDTO.getStartDate(), reportDTO.getEndDate()).list().stream().collect(Collectors.toMap(BDingClockRecord::userDayKey,Function.identity()));
@@ -640,7 +676,7 @@ public class WorkTimeController {
             //型号记录映射
             AtomicInteger userAtomic = new AtomicInteger(1);
             userList.forEach(user -> {
-                WorkTypeReportVo userReportVo = WorkTypeReportVo.userReport(deptName.getOrDefault(user.getDeptId(), "未知-未知"), user, userAtomic.getAndIncrement());
+                WorkTypeReportVo userReportVo = WorkTypeReportVo.userReport(nameMapped.getOrDefault(user.getDeptId(), "未知-未知"), user, userAtomic.getAndIncrement());
                 List<SWorkTimeRecord> userRecordList = userTimeRecordMap.get(user.getId());
                 if (CollectionUtil.isNotEmpty(userRecordList)) {
                     userRecordList.forEach(timeRecord -> {
@@ -676,14 +712,29 @@ public class WorkTimeController {
     @PostMapping(value = "/userWorkTimeReport")
     public CommonResponse<List<WorkUserReportTotalVo>> userWorkTimeReport(@RequestBody @Valid QueryUserWorkReportDTO reportDTO) {
 
-        List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).in(SUser::getId, reportDTO.getUserIds()).orderByAsc(SUser::getNickname).list();
+//        List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).in(SUser::getId, reportDTO.getUserIds()).orderByAsc(SUser::getNickname).list();
+
+        com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.getBasicInfoAll();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
+        // 根据userIdSet从userBasicInfoVoMap获取数据
+        List<UserBasicInfoBusinessVo> userList = reportDTO.getUserIds().stream()
+                .map(userId -> {
+                    UserBasicInfoVo vo = userBasicInfoVoMap.get(userId);
+                    UserBasicInfoBusinessVo userBasicInfoBusinessVo = new UserBasicInfoBusinessVo();
+                    BeanUtils.copyProperties(vo, userBasicInfoBusinessVo);
+                    return userBasicInfoBusinessVo;
+                })
+                .filter(Objects::nonNull)
+                .sorted(Comparator.comparing(UserBasicInfoVo::getNickname))
+                .collect(Collectors.toList());
+
         List<WorkUserReportTotalVo> userReportTotalVos = new ArrayList<>();
 
         if (CollectionUtil.isEmpty(userList)) {
             return CommonResponse.success(userReportTotalVos);
         }
         // 清洗掉异常ID
-        reportDTO.setUserIds(userList.stream().map(SUser::getId).collect(Collectors.toList()));
+        reportDTO.setUserIds(userList.stream().map(UserBasicInfoBusinessVo::getId).collect(Collectors.toList()));
 
         List<LocalDate> dateList = CommonUtil.getDatesBetween(reportDTO.getStartDate(), reportDTO.getEndDate());
 
