@@ -1,6 +1,7 @@
 package com.wfms.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.wfms.dao.mapper.SProcessNodeLogMapper;
 import com.wfms.entity.BProcessNode;
 import com.wfms.entity.SProcessNodeLog;
@@ -30,7 +31,7 @@ public class SProcessNodeLogServiceImpl extends ServiceImpl<SProcessNodeLogMappe
     @Override
     public SProcessNodeLog saveProcessNodeLog(BProcessNode processNode, Long nowValue, ProcessNodeLogTypeEnum logTypeEnum) {
         SProcessNodeLog processNodeLog = SProcessNodeLog.builder().processId(processNode.getProcessId()).nodeId(processNode.getId())
-                .createTime(LocalDateTime.now()).createUserId(QxStpUtil.getUserID())
+                .createTime(LocalDateTime.now()).createUserId(SpaceFusionStpUtil.getLoginId())
                 .nowValue(nowValue)
                 .isDelay(processNode.getIsDelay())
                 .logType(logTypeEnum)

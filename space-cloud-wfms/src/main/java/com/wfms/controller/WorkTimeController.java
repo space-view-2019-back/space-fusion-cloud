@@ -7,6 +7,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.wfms.bo.CommonResponse;
 import com.wfms.constant.SystemGlobalConstant;
 import com.wfms.dto.CalcTimeDto;
@@ -78,7 +79,7 @@ public class WorkTimeController {
     @ApiOperation(value = "修改填报记录")
     @PostMapping(value = "/updateRecord")
     public CommonResponse<?> updateRecord(@RequestBody @Valid WorkRecordDTO recordDTO) {
-        Long loginId = QxStpUtil.getUserID();
+        Long loginId = SpaceFusionStpUtil.getLoginId();
         recordDTO.validSignKey(loginId);
         List<Long> cacheTypeIds = workTimeRecordService.lambdaQuery()
                 .select(SWorkTimeRecord::getId)
@@ -105,7 +106,7 @@ public class WorkTimeController {
     @ApiOperation(value = "删除填报记录")
     @PostMapping(value = "/removeRecord")
     public CommonResponse<?> removeRecord(@ApiParam @RequestParam Long id) {
-        boolean success = workTimeRecordService.lambdaUpdate().eq(SWorkTimeRecord::getId, id).eq(SWorkTimeRecord::getCreateUserId, QxStpUtil.getUserID()).remove();
+        boolean success = workTimeRecordService.lambdaUpdate().eq(SWorkTimeRecord::getId, id).eq(SWorkTimeRecord::getCreateUserId, SpaceFusionStpUtil.getLoginId()).remove();
         if (!success) {
             return CommonResponse.errorId();
         }
@@ -124,7 +125,7 @@ public class WorkTimeController {
         LocalDate endDate = startDate.with(TemporalAdjusters.lastDayOfMonth());
         List<WorkRecordDayTotalVo> totalVoList = new ArrayList<>();
         if (ObjectUtil.isNull(recordDTO.getUserId())) {
-            recordDTO.setUserId(QxStpUtil.getUserID());
+            recordDTO.setUserId(SpaceFusionStpUtil.getLoginId());
         }
         List<SWorkTimeRecord> workTimeRecordList = workTimeRecordService.lambdaQuery()
                 .select(SWorkTimeRecord::getWorkTime,
@@ -231,7 +232,7 @@ public class WorkTimeController {
         if (queryDate.isAfter(curTime)) {
             return CommonResponse.success();
         }
-        Long loginId = QxStpUtil.getUserID();
+        Long loginId = SpaceFusionStpUtil.getLoginId();
         if (ObjectUtil.isNull(recordDTO.getUserId())) {
             recordDTO.setUserId(loginId);
         }

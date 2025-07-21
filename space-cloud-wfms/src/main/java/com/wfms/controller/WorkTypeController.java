@@ -5,6 +5,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.wfms.bo.CommonResponse;
 import com.wfms.constant.SystemGlobalConstant;
 import com.wfms.constant.UserRoleGlobalConstant;
@@ -122,7 +123,7 @@ public class WorkTypeController {
                 .list().stream().map(item -> item.transShow()).collect(Collectors.groupingBy(WorkTypeVo::getParentId));
 //        workTypeGroup(workTypeGroup, null, Boolean.FALSE, null);
         if (dto.isShowHide()) {
-            Long curId = QxStpUtil.getUserID();
+            Long curId = SpaceFusionStpUtil.getLoginId();
             Set<Long> cacheWorks = workTypeConfigService.lambdaQuery().select(RWorkTypeConfig::getWorkId).eq(RWorkTypeConfig::getUserId, curId).list().stream().map(RWorkTypeConfig::getWorkId).collect(Collectors.toSet());
             workTypeGroup(workTypeGroup, SystemGlobalConstant.DEF_PARENT_ID, Boolean.TRUE, cacheWorks);
             List<WorkTypeVo> workTypeVoList = workTypeGroup.get(SystemGlobalConstant.DEF_PARENT_ID).stream().filter(item -> !SystemGlobalConstant.MODEL_PROJECT.equals(item.getName())).collect(Collectors.toList());
@@ -225,7 +226,7 @@ public class WorkTypeController {
         if (dto.isHide()) {
             workTypeConfigService.lambdaUpdate().in(RWorkTypeConfig::getWorkId, dto.getIdList()).remove();
         } else {
-            Long curId = QxStpUtil.getUserID();
+            Long curId = SpaceFusionStpUtil.getLoginId();
             List<BWorkType> workTypeList = workTypeService.lambdaQuery().select(BWorkType::getId, BWorkType::getPath).in(BWorkType::getId, dto.getIdList()).list();
             if (CollectionUtil.isEmpty(workTypeList) || workTypeList.size() != dto.getIdList().size()) {
                 return CommonResponse.errorId();

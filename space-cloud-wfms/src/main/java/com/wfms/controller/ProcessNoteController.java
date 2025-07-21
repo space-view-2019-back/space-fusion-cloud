@@ -11,6 +11,7 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.wfms.bo.CommonResponse;
 import com.wfms.bo.ProcessNodeQueueTimeCalc;
 import com.wfms.bo.node.ProcessNodeInfo;
@@ -208,7 +209,7 @@ public class ProcessNoteController {
     @SatPermission(apiDesc = "添加流程节点", satellite = false)
     public CommonResponse<?> saveNode(@Valid @RequestBody SaveProcessNodeDTO dataDTO) {
         processService.validateProcessTime(new ValidateProcessDTO(dataDTO.getProcessId(), dataDTO.getProcessTime()));
-        Long curUserId = QxStpUtil.getUserID();
+        Long curUserId = SpaceFusionStpUtil.getLoginId();
         LocalDateTime now = LocalDateTime.now().withNano(0);
 
         BProcessNode preNode = null;
@@ -318,7 +319,7 @@ public class ProcessNoteController {
     public CommonResponse<?> assignNode(@RequestBody QueryNodePageDTO pageDTO) {
         // 可以看到我的分配节点的状态
         pageDTO.setApply(false);
-        pageDTO.setUserId(QxStpUtil.getUserID());
+        pageDTO.setUserId(SpaceFusionStpUtil.getLoginId());
         Page<BProcessNode> processNodeIPage = processNodeService.listPage(pageDTO);
         com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
@@ -331,7 +332,7 @@ public class ProcessNoteController {
     @SatPermission(apiDesc = "审批节点", satellite = false)
     public CommonResponse<?> applyNode(@RequestBody QueryNodePageDTO pageDTO) {
         pageDTO.setApply(true);
-        pageDTO.setUserId(QxStpUtil.getUserID());
+        pageDTO.setUserId(SpaceFusionStpUtil.getLoginId());
         Page<BProcessNode> processNodeIPage = processNodeService.listPage(pageDTO);
         com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
@@ -345,7 +346,7 @@ public class ProcessNoteController {
     @SatPermission(apiDesc = "已审批节点", satellite = false)
     public CommonResponse<?> completeNode(@RequestBody QueryNodePageDTO pageDTO) {
         pageDTO.setComplete(true);
-        pageDTO.setUserId(QxStpUtil.getUserID());
+        pageDTO.setUserId(SpaceFusionStpUtil.getLoginId());
         Page<BProcessNode> processNodeIPage = processNodeService.listPage(pageDTO);
         com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();

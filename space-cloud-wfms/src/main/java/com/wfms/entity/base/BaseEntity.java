@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.wfms.util.QxStpUtil;
 
 import java.time.LocalDateTime;
@@ -85,12 +86,12 @@ public class BaseEntity {
 
     public void setCreateInfo() {
         this.createTime = LocalDateTime.now();
-        this.createUserId = QxStpUtil.getUserID();
+        this.createUserId = SpaceFusionStpUtil.getLoginId();
     }
 
     public void setUpdateInfo() {
         this.updateTime = LocalDateTime.now();
-        this.updateUserId = QxStpUtil.getUserID();
+        this.updateUserId = SpaceFusionStpUtil.getLoginId();
     }
 
 }
