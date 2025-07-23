@@ -231,7 +231,9 @@ public class ExamReportController {
     private ExamTaskAnalysisBaseVo makeBaseAnalysisData(List<BExamRecord> examRecordListIn, List<Long> joinUserIdList) {
         ExamTaskAnalysisBaseVo examTaskAnalysisBaseVo = new ExamTaskAnalysisBaseVo();
         // 过滤已及格记录
-        List<BExamRecord> examRecordListPass = examRecordListIn.stream().filter(bExamRecord -> Objects.nonNull(bExamRecord.getWhetherPass()) && bExamRecord.getWhetherPass()).toList();
+        List<BExamRecord> examRecordListPass = examRecordListIn.stream()
+                .filter(bExamRecord -> joinUserIdList.contains(bExamRecord.getUserId()))
+                .filter(bExamRecord -> Objects.nonNull(bExamRecord.getWhetherPass()) && bExamRecord.getWhetherPass()).toList();
         // 统计及格人数
         long passedCount = 0L;
         if(CollectionUtil.isNotEmpty(examRecordListPass)){
@@ -239,7 +241,7 @@ public class ExamReportController {
         }
         examTaskAnalysisBaseVo.setPassedCount(passedCount);
         // 拿出已参加人的userId List
-        List<Long> userIdList = examRecordListIn.stream().map(BExamRecord::getUserId).distinct().toList();
+        List<Long> userIdList = examRecordListIn.stream().filter(bExamRecord -> joinUserIdList.contains(bExamRecord.getUserId())).map(BExamRecord::getUserId).distinct().toList();
 
         // 计算未参加人数
         long incompleteCount = joinUserIdList.stream().filter(userId -> !userIdList.contains(userId)).count();
@@ -307,7 +309,7 @@ public class ExamReportController {
                     examTaskAnalysisByDeptVo.setPassRate(examTaskAnalysisBaseVo.getPassRate());
                     examTaskAnalysisByDeptVo.setJoinRate(examTaskAnalysisBaseVo.getJoinRate());
 
-                    ExamTaskAnalysisBaseByDeptVo examTaskAnalysisBaseByDeptVo = makeExtAnalysisData(userIdListIn, examRecordListIn);
+                    ExamTaskAnalysisBaseByDeptVo examTaskAnalysisBaseByDeptVo = makeExtAnalysisData(userIdListIn, examRecordListIn, joinUserIdList);
 
                     examTaskAnalysisByDeptVo.setVisibleScopeCount(Long.valueOf(joinUserIdList.size()));
                     examTaskAnalysisByDeptVo.setHadJoinExamCount(examTaskAnalysisBaseByDeptVo.getHadJoinExamCount());
@@ -324,7 +326,10 @@ public class ExamReportController {
         return CommonResponse.success(examTaskAnalysisByDeptVoList);
     }
 
-    private ExamTaskAnalysisBaseByDeptVo makeExtAnalysisData(List<Long> userIdListIn, List<BExamRecord> examRecordListIn) {
+    private ExamTaskAnalysisBaseByDeptVo makeExtAnalysisData(List<Long> userIdListIn, List<BExamRecord> examRecordListIn, List<Long> joinUserIdList) {
+        // 先处理examRecordListIn，只有这个部门下面的以及需要参加考试的人才需要
+        examRecordListIn = examRecordListIn.stream().filter(bExamRecord -> joinUserIdList.contains(bExamRecord.getUserId())).toList();
+
         ExamTaskAnalysisBaseByDeptVo examTaskAnalysisBaseByDeptVo = new ExamTaskAnalysisBaseByDeptVo();
         // 可见范围
         examTaskAnalysisBaseByDeptVo.setVisibleScopeCount(Long.valueOf(userIdListIn.size()));

@@ -739,6 +739,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             List<Long> userIdList = userBasicInfoVoList.stream().map(UserBasicInfoVo::getId).collect(Collectors.toList());
             dto.setUserIdList(userIdList);
         }
+        // 用在按部门
         if(Objects.nonNull(dto.getDeptId())){
             CommonResponse<Map<Long, List<UserBasicInfoVo>>> deptIdEmployeesInfoResponse = spaceFusionBasicFeignService.getDeptIdEmployeesInfo(Arrays.asList(dto.getDeptId()));
             Map<Long, List<UserBasicInfoVo>> employeesInfoMap = deptIdEmployeesInfoResponse.getInfo();
@@ -759,6 +760,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         String joinUserIds = examTask.getJoinUserIds();
         List<Long> userIdListFromJson = JacksonUtil.jsonToList(joinUserIds, Long.class);
         List<Long> notJoinUserIdList = userIdListFromJson.stream().filter(userId -> !examUserIdList.contains(userId)).toList();
+        // 用在按部门
         // 主要是前端传参，去处理
         if(ExamQueryExamUserTypeEnum.PARTICIPATE.equals(queryType)){
             if(CollectionUtil.isNotEmpty(dto.getUserIdList())){
@@ -786,7 +788,14 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 dto.setUserIdList(notJoinUserIdList);
             }
         }
-
+        // 用在按部门
+        if((ExamQueryExamUserTypeEnum.VISIBLE_SCOPE.equals(queryType) || ExamQueryExamUserTypeEnum.PARTICIPATE.equals(queryType) || ExamQueryExamUserTypeEnum.PASS.equals(queryType)
+                || ExamQueryExamUserTypeEnum.FAIL.equals(queryType)
+                || ExamQueryExamUserTypeEnum.UNFINISHED.equals(queryType)) && CollectionUtil.isEmpty(dto.getUserIdList())){
+            // 反返回size是0的page
+            return CommonResponse.success(new Page<>(dto.getCurrent(), dto.getSize(), 0L));
+        }
+        // 通用
         Page<ExamUserPageVo> examUserPage= examTaskJoinUserService.listAllExamUserPage(dto);
         List<ExamUserPageVo> records = examUserPage.getRecords();
         if(CollectionUtil.isEmpty(records)){
