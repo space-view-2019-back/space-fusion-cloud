@@ -20,7 +20,7 @@ import lombok.experimental.Accessors;
 @NoArgsConstructor
 @AllArgsConstructor
 @Accessors(chain = true)
-@TableName("r_training_course_content")
+@TableName("r_training_course")
 public class RTrainingCourse implements Serializable {
 
     private static final long serialVersionUID = 1L;

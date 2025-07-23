@@ -21,6 +21,12 @@
             <artifactId>space-fusion-core</artifactId>
         </dependency>
 
+        <!-- sf-rocketmq -->
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>space-fusion-rocketmq</artifactId>
+        </dependency>
+
         <!--钉钉工具包-->
         <dependency>
             <groupId>com.aliyun</groupId>

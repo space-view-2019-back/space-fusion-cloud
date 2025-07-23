@@ -21,17 +21,14 @@ import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.entity.DingCardEntity;
 import com.ht.cloud.model.entity.RProcessNode;
 import com.ht.cloud.dao.mapper.RProcessNodeMapper;
-import com.ht.cloud.service.IBMeetingService;
-import com.ht.cloud.service.IBProcessService;
-import com.ht.cloud.service.IBProcessTemplateService;
-import com.ht.cloud.service.IDCustomDictService;
-import com.ht.cloud.service.IRProcessNodeService;
+import com.ht.cloud.service.*;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.DingDingUtil;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.CommonUtil;
@@ -80,6 +77,9 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
 
     @Autowired
     private IBMeetingService meetingService;
+
+    @Autowired
+    private DynamicServiceCaller dynamicServiceCaller;
 
     /**
      * 更新流程状态并发送通知卡片
@@ -141,6 +141,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 process.setProcessStatus(ProcessStatusEnum.REJECTED);
                 lastNode.set(processNode);
                 updateBProcessSendCard(process, processNode, loginId);
+                handleRejectCallBack(process);
             }
         }
         if((processNode.isSendCard()  && ObjectUtil.isNull(lastNode.get())) ){
@@ -156,32 +157,48 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
     }
 
     private void sendCustomCardMessage(RProcessNode processNode, BProcess process,boolean isComplete) {
-        if(process.getType().equals(TemplateTypeEnum.MEETING)){
-            LambdaUpdateChainWrapper<BMeeting> lambdaUpdateChainWrapper = meetingService.lambdaUpdate();
-            lambdaUpdateChainWrapper.set(BMeeting::getStatus,isComplete ? MeetingStatusEnum.PROCESS_COMPLETED:MeetingStatusEnum.REJECT) ;
-            if(isComplete){
-                MeetingRefInfoDTO meetingRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
-                // 添加日历提醒
-                List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
-                if(CollectionUtil.isNotEmpty(warnWayList)){
-                    Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-                    List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> Objects.requireNonNull(MeetingWarnWayEnum.getEnum(warnWay)).getValue().intValue()).collect(Collectors.toList());
-                    MeetingCalendarUserInfoDTO meetingCalendarUserInfoDTO = meetingService.makeMeetingCalendarUserInfoDTO(meetingRefInfoDTO, basicInfoVoMap);
-                    String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingCalendarUserInfoDTO.getCreateUserIdDingUnionId(), meetingCalendarUserInfoDTO.getMeetingJoinUserIdUnionList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getTopic() + " " + meetingRefInfoDTO.getRemark(), meetingRefInfoDTO.getMeetingRoomName() + "（" +meetingRefInfoDTO.getMeetingRoomLocation() + "）");
-                    if(StrUtil.isNotBlank(addCalendarsEventsId)){
-                        lambdaUpdateChainWrapper.set(BMeeting::getWarnDingCalendarId,addCalendarsEventsId);
-                    } else {
-                        throw new InvalidParamException("会议："+ meetingRefInfoDTO.getSubject() + "添加日历失败！");
+        switch (process.getType()){
+            case MEETING -> {
+                LambdaUpdateChainWrapper<BMeeting> lambdaUpdateChainWrapper = meetingService.lambdaUpdate();
+                lambdaUpdateChainWrapper.set(BMeeting::getStatus,isComplete ? MeetingStatusEnum.PROCESS_COMPLETED:MeetingStatusEnum.REJECT) ;
+                if(isComplete){
+                    MeetingRefInfoDTO meetingRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
+                    // 添加日历提醒
+                    List<Integer> warnWayList = JacksonUtil.jsonToList(meetingRefInfoDTO.getWarnWays(), Integer.class);
+                    if(CollectionUtil.isNotEmpty(warnWayList)){
+                        Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+                        List<Integer> meetingWarnTimeList = warnWayList.stream().map(warnWay -> Objects.requireNonNull(MeetingWarnWayEnum.getEnum(warnWay)).getValue().intValue()).collect(Collectors.toList());
+                        MeetingCalendarUserInfoDTO meetingCalendarUserInfoDTO = meetingService.makeMeetingCalendarUserInfoDTO(meetingRefInfoDTO, basicInfoVoMap);
+                        String addCalendarsEventsId = dingDingUtil.addCalendarsEvents(meetingCalendarUserInfoDTO.getCreateUserIdDingUnionId(), meetingCalendarUserInfoDTO.getMeetingJoinUserIdUnionList(), meetingWarnTimeList, meetingRefInfoDTO.getStartTime(), meetingRefInfoDTO.getEndTime(), meetingRefInfoDTO.getSubject() + "会议提醒", meetingRefInfoDTO.getTopic() + " " + meetingRefInfoDTO.getRemark(), meetingRefInfoDTO.getMeetingRoomName() + "（" +meetingRefInfoDTO.getMeetingRoomLocation() + "）");
+                        if(StrUtil.isNotBlank(addCalendarsEventsId)){
+                            lambdaUpdateChainWrapper.set(BMeeting::getWarnDingCalendarId,addCalendarsEventsId);
+                        } else {
+                            throw new InvalidParamException("会议："+ meetingRefInfoDTO.getSubject() + "添加日历失败！");
+                        }
                     }
+                    // 发送卡片消息
+                    meetingService.sendCardMsg(process, meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
                 }
-                // 发送卡片消息
-                meetingService.sendCardMsg(process, meetingRefInfoDTO, MeetingSendCardTypeEnum.INVITE);
+                lambdaUpdateChainWrapper.eq(BMeeting::getId,process.getRefId()).update();
             }
-            lambdaUpdateChainWrapper.eq(BMeeting::getId,process.getRefId()).update();
+            case PRODUCTION_PLANNING -> {
+                if(isComplete){
+                    SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
+                    dynamicServiceCaller.callService(submitProcessBO,process.getId());
+                }
+            }
         }
     }
 
 
+    private void handleRejectCallBack(BProcess process){
+        switch (process.getType()){
+            case PRODUCTION_PLANNING -> {
+                SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
+                dynamicServiceCaller.callService(submitProcessBO,process.getId(),Boolean.FALSE);
+            }
+        }
+    }
 
 
     /**
@@ -403,13 +420,23 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         List<CustomCardDataDTO> customCardDataDTOS = JacksonUtil.jsonToList(processTemplate.getCardData(), CustomCardDataDTO.class);
         Map<String, CustomCardDataDTO> customCardDataMaps = customCardDataDTOS.stream().collect(Collectors.toMap(CustomCardDataDTO::getValue, Function.identity()));
         customCardDataDTOS.forEach(item->item.setValue(StrUtil.EMPTY));
-        customCardDataDTOS.addFirst(CustomCardDataDTO.makeDTO("icon_file", "主题", process.getSubject()));
-        ((DingCardEntity) Objects.requireNonNull(JacksonUtil.parseObject(process.getRefInfo(), processTemplate.getType().getTClass()))).putCardParams(customCardDataMaps);
-        customCardDataDTOS.removeIf(item-> StrUtil.isBlank(item.getValue()));
-        /* 尾部 */
-        customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", "发起人", basicInfoVoMap.get(process.getCreateBy()).getNickname()));
-        customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_clock", "发起时间", LocalDateTimeUtil.formatNormal(process.getCreateAt())));
-
+        switch (process.getType()){
+            case PRODUCTION_PLANNING -> {
+                //数值转换
+                SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
+                submitProcessBO.getCardInfoMap().forEach((cardKey,cardValue)->{
+                    customCardDataMaps.get(cardKey).setValue(cardValue);
+                });
+            }
+            default -> {
+                customCardDataDTOS.addFirst(CustomCardDataDTO.makeDTO("icon_file", "主题", process.getSubject()));
+                ((DingCardEntity) Objects.requireNonNull(JacksonUtil.parseObject(process.getRefInfo(), processTemplate.getType().getTClass()))).putCardParams(customCardDataMaps);
+                customCardDataDTOS.removeIf(item-> StrUtil.isBlank(item.getValue()));
+                /* 尾部 */
+                customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", "发起人", basicInfoVoMap.get(process.getCreateBy()).getNickname()));
+                customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_clock", "发起时间", LocalDateTimeUtil.formatNormal(process.getCreateAt())));
+            }
+        }
         dingCardMessageDTO.getCardJsonParamsMap().put("dataList", customCardDataDTOS);
         return dingCardMessageDTO;
     }

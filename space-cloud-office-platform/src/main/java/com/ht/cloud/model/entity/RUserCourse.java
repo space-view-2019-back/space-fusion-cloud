@@ -42,6 +42,11 @@ public class RUserCourse implements Serializable {
     private Long userId;
 
     /**
+     * 课程ID
+     */
+    private Long trainingId;
+
+    /**
      * 学习状态 0 学习中  1 学习结束
      */
     private UserCourseStatusEnum status;
@@ -62,10 +67,11 @@ public class RUserCourse implements Serializable {
      */
     private Long  courseId;
 
-    public RUserCourse(Long userId, Long courseId) {
+    public RUserCourse(Long userId, Long courseId,Long trainingId) {
         this.id = IdUtil.getSnowflakeNextId();
         this.userId = userId;
         this.courseId = courseId;
+        this.trainingId = trainingId;
         this.createdAt = LocalDateTime.now();
         this.status = UserCourseStatusEnum.ING;
     }

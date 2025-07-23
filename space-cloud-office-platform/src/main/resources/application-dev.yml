@@ -87,3 +87,23 @@ jodconverter:
     enabled: true
     max-tasks-per-process: 100
     port-numbers: 2001, 2002,2003,2004,2005
+    format-options:
+      pdf:
+        store:
+          TEXT:
+            FilterData:
+              SelectPdfVersion: 2
+              EmbedStandardFonts: true
+              UpdateFields: false
+          DRAWING:
+            FilterData:
+              SelectPdfVersion: 2
+              EmbedStandardFonts: true
+          SPREADSHEET:
+            FilterData:
+              SelectPdfVersion: 2
+              EmbedStandardFonts: true
+          PRESENTATION:
+            FilterData:
+              SelectPdfVersion: 2
+              EmbedStandardFonts: true

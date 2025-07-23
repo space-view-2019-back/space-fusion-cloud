@@ -17,13 +17,17 @@ spring:
           enabled: true
       routes:
         - id: websocket1
-          uri: "ws://127.0.0.1:30008/infoWebSocket"
+          uri: "ws://127.0.0.1:30008/socket/sat-info"
           predicates:
-            - Path=/infoWebSocket/**
+            - Path=/socket/sat-info/**
         - id: websocket2
           uri: "ws://127.0.0.1:8019/socket/office-audio"
           predicates:
             - Path=/socket/office-audio/**
+        - id: websocket3
+          uri: "ws://127.0.0.1:8019/socket/course-study"
+          predicates:
+            - Path=/socket/course-study/**
   data:
     redis:
       host: 127.0.0.1

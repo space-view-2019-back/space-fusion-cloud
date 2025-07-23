@@ -9,6 +9,9 @@ import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.entity.RProcessNode;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.enums.SfNodeApplyEnum;
+import com.sf.core.model.enums.SfNodeInputEnum;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.StrUtil;
@@ -24,7 +27,7 @@ import java.util.Map;
 
 @Data
 @NoArgsConstructor
-public class ProcessNodeVo {
+public class ProcessNodeVo extends SfProcessNodeVo {
 
     /**
      * 节点ID
@@ -53,12 +56,12 @@ public class ProcessNodeVo {
      * 节点输入类型
      */
     @NotNull
-    private NodeInputEnum nodeType;
+    private SfNodeInputEnum nodeType;
 
     /**
      * 审批类型：0-会签 1-或签
      */
-    private NodeApplyEnum applyType;
+    private SfNodeApplyEnum applyType;
 
     /**
      * 序号
@@ -126,7 +129,7 @@ public class ProcessNodeVo {
 
 
 
-    public ProcessNodeVo(Long id, String nodeName, ProcessStatusEnum nodeStatus, NodeApplyEnum applyType,Integer sequence) {
+    public ProcessNodeVo(Long id, String nodeName, ProcessStatusEnum nodeStatus, SfNodeApplyEnum applyType,Integer sequence) {
         this.id = id;
         this.nodeName = nodeName;
         this.nodeStatus = nodeStatus;

@@ -5,10 +5,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
+import com.ht.cloud.model.dto.official.SaveOfficialReleaseDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.ProcessNodeDetailVo;
+import com.ht.cloud.model.vo.ProcessNodeVo;
 import com.ht.cloud.model.vo.ProcessVo;
 import com.ht.cloud.model.vo.UserInfoVo;
 import com.ht.cloud.model.vo.ding.DingProcessVo;
@@ -21,9 +23,13 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.process.ProcessCallbackBO;
+import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
@@ -61,7 +67,7 @@ public class ProcessController {
 
 
     @Autowired
-    private IBProcessTemplateService templateService;
+    private IBProcessTemplateService processTemplateService;
 
     @Autowired
     private IBMeetingService meetingService;
@@ -93,7 +99,7 @@ public class ProcessController {
     @PostMapping("/listPage")
     public CommonResponse<Page<BProcess>> listPage(@RequestBody @Valid QueryProcessDTO queryDto) {
         if (ObjectUtil.isNotNull(queryDto.getTemplateType())) {
-            BProcessTemplate processTemplate = templateService.lambdaQuery().eq(BProcessTemplate::getSystemId, queryDto.getSystemId())
+            BProcessTemplate processTemplate = processTemplateService.lambdaQuery().eq(BProcessTemplate::getSystemId, queryDto.getSystemId())
                     .eq(BProcessTemplate::getType, queryDto.getTemplateType()).last(SfCoreSystemGlobalConstant.LAST_ONE).one();
             if (ObjectUtil.isNull(processTemplate)) {
                 return CommonResponse.errorID();
@@ -240,7 +246,7 @@ public class ProcessController {
         // 构造并返回流程详情VO
         // 将流程引用信息根据流程类型反序列化为对应的类
         return CommonResponse.success(new ProcessVo(
-                JacksonUtil.parseObject(process.getRefInfo(), process.getType().getTClass()),
+                JacksonUtil.jsonToMap(process.getRefInfo(), String.class,Object.class),
                 process.getType(),
                 nodeVoList, applyNode.get(), process.getProcessStatus()
                 , userBasicInfoVoMap.get(process.getCreateBy())
@@ -322,4 +328,27 @@ public class ProcessController {
         return CommonResponse.success();
     }
 
+
+    @SatPermission(apiDesc = "发起审批", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/submit")
+    public CommonResponse<Long> submit(@RequestBody @Valid SubmitProcessBO submitProcessBO) {
+        TemplateTypeEnum templateTypeEnum = TemplateTypeEnum.getEnum(submitProcessBO.getTemplateType());
+        if (ObjectUtil.isNull(templateTypeEnum)) {
+            return CommonResponse.error("模板类型错误！！！");
+        }
+        // 验证节点信息
+        EntityValidateUtil.valid(submitProcessBO.getNodeVos());
+        // 获取并验证流程模板
+        BProcessTemplate processTemplate = processTemplateService.getById(submitProcessBO.getNodeVos().getFirst().getTemplateId());
+        if (ObjectUtil.isNull(processTemplate)) {
+            return CommonResponse.errorID();
+        }
+        // 获取当前登录用户ID
+        Long loginId = submitProcessBO.getLoginId();
+        // 创建流程实体
+        BProcess process = BProcess.makeCallProcess(submitProcessBO, loginId);
+        process.putProcessTemplate(processTemplate);
+        processService.saveProcessInfo(process, processTemplate.getId(), submitProcessBO.getNodeVos(), loginId);
+        return CommonResponse.success(process.getId());
+    }
 }

@@ -14,6 +14,8 @@ public class OaRedisGlobalConstant {
 
     public static final String STR_SMC_OA_OFFICE_AUDIO_HANDLE_QUEUE = "SMC:OA:OFFICE_AUDIO_HANDLE_QUEUE:";
 
+    public static final String LOCK_MEETING_EXTRACT = "SMC:OA:LOCK_MEETING_EXTRACT:";
+
 
     /*
      * ===================== oa-official-manage模块 Redis订阅渠道s========================================

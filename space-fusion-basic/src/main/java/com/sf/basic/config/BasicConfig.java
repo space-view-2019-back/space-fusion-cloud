@@ -1,5 +1,6 @@
 package com.sf.basic.config;
 
+import com.ht.mq.service.impl.IRocketMQServiceImpl;
 import com.sf.core.config.batis.BaseMybatisPlusConfig;
 import com.sf.core.config.exception.GlobalExceptionHandler;
 import com.sf.core.config.json.BaseJacksonConfig;
@@ -22,6 +23,11 @@ public class BasicConfig {
     @Bean
     public GlobalExceptionHandler globalExceptionHandler() {
         return new GlobalExceptionHandler();
+    }
+
+    @Bean
+    public IRocketMQServiceImpl rocketMQService() {
+        return new IRocketMQServiceImpl();
     }
 
 }

@@ -17,6 +17,6 @@ public interface IRUserCourseService extends IService<RUserCourse> {
      * 获取用户的课程消息
      * @return
      */
-    RUserCourse getAssignCourse(Long userId, Long courseId);
+    RUserCourse getAssignCourse(CourseStudySocketSubscribeDTO subscribeDTO, Long courseId);
 
 }

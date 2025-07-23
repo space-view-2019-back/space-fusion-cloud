@@ -9,7 +9,7 @@ import java.util.List;
 public interface IRocketMQService {
     void syncSendOrderly(String destination, Object data);
 
-    void syncBatchSendOrderly(String destination, List<Object> dataList);
+    void syncBatchSendOrderly(String destination, List<?> dataList);
 
     void asyncSend(String destination, Object dara);
 

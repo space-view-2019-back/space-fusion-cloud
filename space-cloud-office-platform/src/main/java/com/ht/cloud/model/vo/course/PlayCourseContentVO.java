@@ -5,6 +5,7 @@ import com.ht.cloud.enums.CourseContentTypeEnum;
 import com.ht.cloud.enums.TransCodingStatusEnum;
 import com.ht.cloud.enums.UserCourseStatusEnum;
 import com.ht.cloud.model.entity.RCourseContent;
+import com.ht.cloud.model.entity.RUserCourse;
 import com.ht.cloud.model.entity.RUserCourseContent;
 import com.sf.core.utils.JacksonUtil;
 import lombok.AllArgsConstructor;
@@ -55,25 +56,26 @@ public class PlayCourseContentVO {
     private List<String> filePath;
 
 
+
     /*============用户关联学习==========*/
     /**
      *  课程内容学习状态 0 - 进行中 1 - 已结束
      */
-    private UserCourseStatusEnum contentStatus;
+    private UserCourseStatusEnum contentStatus =  UserCourseStatusEnum.ING;;
 
     /**
      * 累积观看时长（秒）
      */
-    private Integer accumulatedSeconds;
+    private Integer accumulatedSeconds = 0;
 
     /**
      * 上次观看结束的位置（秒）
      */
-    private Integer lastPositionSeconds;
+    private Integer lastPositionSeconds = 0;
 
-    public PlayCourseContentVO(RCourseContent courseContent,String host,RUserCourseContent userCourseContent) {
+
+    public PlayCourseContentVO(RCourseContent courseContent, String host, RUserCourseContent userCourseContent) {
         this.contentId = courseContent.getId();
-
         this.contentTitle = courseContent.getSubTitle();
         this.durationSeconds = courseContent.getDurationSeconds();
         this.requiredViewSeconds = courseContent.getRequiredViewSeconds();
@@ -89,6 +91,7 @@ public class PlayCourseContentVO {
         this.contentStatus = userCourseContent.getStatus();
         this.accumulatedSeconds = userCourseContent.getAccumulatedSeconds();
         this.lastPositionSeconds = userCourseContent.getLastPositionSeconds();
+
     }
 
 }

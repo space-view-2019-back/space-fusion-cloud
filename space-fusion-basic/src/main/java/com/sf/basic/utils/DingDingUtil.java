@@ -1,13 +1,18 @@
 package com.sf.basic.utils;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.net.URLEncodeUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.RandomUtil;
 import com.aliyun.dingtalkcalendar_1_0.models.CreateEventRequest;
 import com.aliyun.dingtalkcalendar_1_0.models.CreateEventResponse;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserHeaders;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserResponseBody;
+import com.aliyun.dingtalkim_1_0.models.SendInteractiveCardHeaders;
+import com.aliyun.dingtalkim_1_0.models.SendInteractiveCardRequest;
 import com.aliyun.dingtalkoauth2_1_0.models.GetUserTokenRequest;
 import com.aliyun.dingtalkoauth2_1_0.models.GetUserTokenResponse;
 import com.aliyun.teaopenapi.models.Config;
@@ -19,9 +24,13 @@ import com.dingtalk.api.response.*;
 import com.dingtalk.api.response.OapiV2UserGetResponse.UserGetResponse;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.sf.basic.model.entity.BSystem;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
+import com.sf.core.model.bo.ding.DingCardConfigBO;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
 import com.taobao.api.ApiException;
@@ -33,9 +42,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
 @Slf4j
 @Getter
@@ -68,6 +75,10 @@ public class DingDingUtil {
     }
 
     public static void main(String[] args) throws Exception {
+
+        DingDingUtil dingDingUtil = new DingDingUtil();
+
+        dingDingUtil.getDeptUserList(912342267L);
 
     }
 
@@ -208,5 +219,67 @@ public class DingDingUtil {
     }
 
 
+    /**
+     * 发送钉钉卡片通知
+     *
+     */
+    public void sendCardMessage(DingCardNotifyBO dingCardNotifyBO, DingCardConfigBO cardConfigBO) {
+        Map<String,String> cardInfoMap = new HashMap<>(dingCardNotifyBO.getCardInfoMap());
+        if(cardConfigBO.isOpenUrl()){
+            cardInfoMap.put("req_url",
+                    String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
+                            URLEncodeUtil.encode(String.format("%s/%s/%s", cardConfigBO.getRequestUrl()
+                                    , ServiceUtil.instance.getSystemService().lambdaQuery().eq(BSystem::getSysCode,dingCardNotifyBO.getSystemCode()).one().getId(), dingCardNotifyBO.getDataId())))
+            );
+        }else{
+            cardInfoMap.put("req_url",
+                    String.format("dingtalk://dingtalkclient/page/link?pc_slide=true&url=%s",
+                            URLEncodeUtil.encode(String.format("%s/%s", cardConfigBO.getRequestUrl()
+                                    , dingCardNotifyBO.getDataId())) )
+            );
+        }
+        sendCardMessage(cardInfoMap, dingCardNotifyBO.getReceiverDingIds(), cardConfigBO.getTemplateId());
+    }
+
+
+    public void sendCardMessage(Map<String, String> cardParamMap, List<String> receiverUserIdList, String cardTemplateId) {
+        sendCardMessage(cardParamMap, new HashMap<>(), receiverUserIdList, cardTemplateId);
+    }
+
+    public void sendCardMessage(Map<String, String> cardParamMap, Map<String, Object> cardJsonMap, List<String> receiverUserIdList, String cardTemplateId) {
+        if (CollectionUtil.isNotEmpty(cardJsonMap)) {
+            cardParamMap.put("sys_full_json_obj", JacksonUtil.toJsonString(cardJsonMap));
+        }
+        CollectionUtil.split(receiverUserIdList, 20).forEach(list -> {
+            try {
+                com.aliyun.dingtalkim_1_0.Client client = createKimClient();
+                SendInteractiveCardHeaders sendInteractiveCardHeaders = new SendInteractiveCardHeaders();
+                sendInteractiveCardHeaders.xAcsDingtalkAccessToken = getAccessToken();
+                SendInteractiveCardRequest.SendInteractiveCardRequestCardData cardData = new SendInteractiveCardRequest.SendInteractiveCardRequestCardData();
+                cardData.setCardParamMap(cardParamMap);
+                Map<String, Object> cardOptionsMap = new HashMap<>();
+                cardOptionsMap.put("updateCardDataByKey", "true");
+                cardOptionsMap.put("supportForward", Boolean.TRUE);
+                SendInteractiveCardRequest sendInteractiveCardRequest = new SendInteractiveCardRequest()
+                        .setCardTemplateId(cardTemplateId)
+                        .setReceiverUserIdList(list)
+                        .setConversationType(0)
+                        .setCallbackRouteKey("")
+                        .setCardData(cardData)
+                        .setCardOptions(SendInteractiveCardRequest.SendInteractiveCardRequestCardOptions.build(cardOptionsMap))
+                        .setOutTrackId(cardParamMap.getOrDefault("outId", IdUtil.getSnowflakeNextIdStr()));
+                client.sendInteractiveCardWithOptions(sendInteractiveCardRequest, sendInteractiveCardHeaders, new RuntimeOptions());
+            } catch (Exception err) {
+                err.printStackTrace();
+            }
+        });
+    }
+
+    public com.aliyun.dingtalkim_1_0.Client createKimClient() throws Exception {
+        Config config = new Config();
+        config.protocol = "https";
+        config.regionId = "central";
+        return new com.aliyun.dingtalkim_1_0.Client(config);
+    }
 
 }

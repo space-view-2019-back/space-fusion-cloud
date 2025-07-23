@@ -5,6 +5,7 @@ import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.NodeInputEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.model.entity.RProcessNode;
+import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -46,7 +47,7 @@ public class ProcessNodeDetailVo {
      * 审批类型：0-会签 1-或签
      */
     @JsonIgnore
-    private NodeApplyEnum applyType;
+    private SfNodeApplyEnum applyType;
 
     /**
      * 节点确认信息[Json]

@@ -4,21 +4,33 @@
 
     <select id="listPage" resultType="com.ht.cloud.model.entity.BCourse">
         select
-       *
+        bc.*
         from
-        b_course
+        b_course bc
         <where>
             <if test="categoryId != null">
                 and category_id = #{categoryId}
             </if>
-
-            <if test="userId != null">
-                and created_by = #{userId}
-            </if>
-
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(title)">
                 and  title ~  #{title}
             </if>
+            <!-- 这里是将 <if test="user"> 改为 if-else 写法 -->
+            <choose>
+                <when test="user">
+                    and id in (
+                    SELECT DISTINCT(ref_id) FROM r_data_auth
+                    WHERE data_type = 103 and ( assign_id is null or assign_id = #{userId} or assign_id = #{deptId} )
+                    )
+                and EXISTS (select 1 from r_course_content where course_id = bc.id and trans_coding_status = 2)
+                </when>
+                <otherwise>
+                    <if test="userId != null">
+                        and created_by = #{userId}
+                    </if>
+                </otherwise>
+            </choose>
+
+        and del_flag = 0
         </where>
         order by created_at desc
     </select>

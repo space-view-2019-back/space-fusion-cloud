@@ -4,6 +4,7 @@ import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.enums.TrainingStatusEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.entity.BTraining;
 import com.ht.cloud.model.entity.RTrainingCourse;
@@ -62,7 +63,6 @@ public class SaveTrainingDTO {
     /**
      * 授权访问（指定人和部门可见）
      */
-    @NotEmpty
     private List<KpiExamPlanRangeInfoDTO> assignInfo;
 
     /**
@@ -76,7 +76,6 @@ public class SaveTrainingDTO {
      */
     private boolean assignAll;
 
-
     /**
      * 更新人
      */
@@ -87,6 +86,8 @@ public class SaveTrainingDTO {
         if(ObjectUtil.isNull(id)){
             data.setId(IdUtil.getSnowflakeNextId());
             data.setCreatedBy(updatedBy);
+            this.id = data.getId();
+            data.setStatus(TrainingStatusEnum.UNPUBLISHED);
         }
         data.setAssignInfo(JacksonUtil.toJsonString(assignInfo));
         return data;

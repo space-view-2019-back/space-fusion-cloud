@@ -18,7 +18,7 @@ public class PushTrainingDTO {
     private Long id;
 
     /**
-     * 状态操作  1 发布  2 取消
+     * 状态操作  1 发布  3 取消
      */
     @NotNull
     private TrainingStatusEnum status;

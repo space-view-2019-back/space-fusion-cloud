@@ -9,8 +9,6 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 import com.ht.cloud.enums.UserCourseStatusEnum;
-import com.ht.cloud.service.IRCourseContentService;
-import com.sf.core.utils.SpringUtil;
 import lombok.*;
 import lombok.experimental.Accessors;
 
@@ -54,22 +52,20 @@ public class RUserCourseContent implements Serializable {
     private UserCourseStatusEnum status;
 
     /**
-     * 是否来自培训
+     * 培训ID
      */
-    private Boolean fromTraining;
+    private Long trainingId;
 
     /**
-     * 培训： r_user_training 的ID
-     * 课程： r_user_course 的ID
+     *  r_user_course 的ID
      */
-    private Long userRefId;
+    private Long userCourseId;
 
 
     /**
-     * 培训： b_training 的ID
      * 课程： b_course 的ID
      */
-    private Long refId;
+    private Long courseId;
 
 
     /**
@@ -99,17 +95,17 @@ public class RUserCourseContent implements Serializable {
     @TableField(exist = false)
     private RCourseContent courseContent;
 
-    public RUserCourseContent(Long userId, Long courseContentId, Long userTrainingId, Long trainingId) {
+    public RUserCourseContent(Long userId, Long courseContentId, Long userCourseId, Long courseId,Long trainingId) {
         this.userId = userId;
         this.courseContentId = courseContentId;
-        this.userRefId = userTrainingId;
-        this.refId = trainingId;
+        this.userCourseId = userCourseId;
+        this.courseId = courseId;
 
         this.createdAt = LocalDateTime.now();
         this.accumulatedSeconds = 0;
         this.lastPositionSeconds = 0;
         this.status = UserCourseStatusEnum.ING;
-        this.fromTraining = true;
+        this.trainingId = trainingId;
     }
 
     public RUserCourseContent(Long userId, Long courseContentId,Long courseId) {
@@ -117,23 +113,21 @@ public class RUserCourseContent implements Serializable {
         this.courseContentId = courseContentId;
         this.id = IdUtil.getSnowflakeNextId();
 
-        this.refId = courseId;
+        this.courseId = courseId;
         this.createdAt = LocalDateTime.now();
         this.accumulatedSeconds = 0;
         this.lastPositionSeconds = 0;
         this.status = UserCourseStatusEnum.ING;
-        this.fromTraining = false;
     }
 
     public void addStudySec() {
         addAccStudySec();
+        lastPositionSeconds += 1;
         if(lastPositionSeconds >= courseContent.getDurationSeconds()){
-            if(courseContent.getRequiredViewSeconds() >= accumulatedSeconds){
+//            if(accumulatedSeconds >= courseContent.getRequiredViewSeconds()){
                 status = UserCourseStatusEnum.END;
                 updatedAt  = LocalDateTime.now();
-            }
-        }else {
-            lastPositionSeconds += 1;
+//            }
         }
     }
 

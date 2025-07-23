@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.dto.template.QueryProcessTemplateDTO;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.vo.ProcessNodeVo;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
 import jakarta.validation.Valid;
 
 import java.util.List;
@@ -23,7 +24,7 @@ public interface IBProcessTemplateService extends IService<BProcessTemplate> {
 
     List<ProcessNodeVo> emptyTemplateConfig(Long templateId,Long loginId, Map<String, List<Long>> userMaps);
 
-    List<ProcessNodeVo> validTemplateConfig(Long templateId, List<ProcessNodeVo> processNodeVos, Long loginId);
+    List<ProcessNodeVo> validTemplateConfig(Long templateId, List<SfProcessNodeVo> processNodeVos, Long loginId);
 
-    List<ProcessNodeVo> validTemplateConfig(Long templateId, List<ProcessNodeVo> processNodeVos, Long loginId, Map<String,List<Long>> userMaps);
+    List<ProcessNodeVo> validTemplateConfig(Long templateId, List<SfProcessNodeVo> processNodeVos, Long loginId, Map<String,List<Long>> userMaps);
 }
