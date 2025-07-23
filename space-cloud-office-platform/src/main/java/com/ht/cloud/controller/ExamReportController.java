@@ -309,6 +309,7 @@ public class ExamReportController {
 
                     ExamTaskAnalysisBaseByDeptVo examTaskAnalysisBaseByDeptVo = makeExtAnalysisData(userIdListIn, examRecordListIn);
 
+                    examTaskAnalysisByDeptVo.setVisibleScopeCount(Long.valueOf(joinUserIdList.size()));
                     examTaskAnalysisByDeptVo.setHadJoinExamCount(examTaskAnalysisBaseByDeptVo.getHadJoinExamCount());
                     examTaskAnalysisByDeptVo.setUnPassedCount(examTaskAnalysisBaseByDeptVo.getUnPassedCount());
                     examTaskAnalysisByDeptVo.setLowestScore(examTaskAnalysisBaseByDeptVo.getLowestScore());
