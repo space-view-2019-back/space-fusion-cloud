@@ -30,6 +30,7 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
+import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.CommonUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -214,7 +215,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 .eq(RProcessNode::getProcessId, processNode.getProcessId())
                 .ge(RProcessNode::getSequence, processNode.getSequence())
                 .ne(RProcessNode::getNodeStatus, ProcessStatusEnum.COMPLETED)
-                .ne(RProcessNode::getApplyType, NodeApplyEnum.CC)
+                .ne(RProcessNode::getApplyType, SfNodeApplyEnum.CC)
                 .ne(RProcessNode::getId, processNode.getId())
                 .list();
         List<RProcessNode> updateProcessNodeList = new ArrayList<>();
@@ -243,7 +244,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         List<RProcessNode> curSeqProcessNodeList = validSeqProcessNode(processNodeList, processNode.getSequence());
         // 当前节点已经处理完成，或者是或签
         if (CollectionUtil.isEmpty(curSeqProcessNodeList)
-                || NodeApplyEnum.OR_APPLY.equals(processNode.getApplyType())) {
+                || SfNodeApplyEnum.OR_APPLY.equals(processNode.getApplyType())) {
             // 当前序列节点都已完成，处理后续节点
             Set<Integer> seqSet = processNodeList.stream()
                     .map(RProcessNode::getSequence)
@@ -264,7 +265,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                     .filter(item -> item.getSequence().equals(handleSeqAtomic.get())).toList());
             nextSeqProcessNodeList.forEach(item -> {
                 if (item.getHandleBy().equals(loginId)
-                        && (NodeApplyEnum.OR_APPLY.equals(item.getApplyType()) || nextSeqProcessNodeList.size() == 1)
+                        && (SfNodeApplyEnum.OR_APPLY.equals(item.getApplyType()) || nextSeqProcessNodeList.size() == 1)
                         && item.getAutoApply()) {
                     nodeAtomic.set(item.getSequence());
                     lastNode.set(item);
