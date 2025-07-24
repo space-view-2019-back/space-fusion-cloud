@@ -15,15 +15,16 @@ import com.alibaba.fastjson.JSONObject;
 import com.dingtalk.api.response.OapiAttendanceListResponse;
 import com.dingtalk.api.response.OapiV2DepartmentListsubResponse;
 import com.dingtalk.api.response.OapiV2UserListResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.taobao.api.ApiException;
 import com.wfms.constant.SystemGlobalConstant;
-import com.wfms.controller.UserController;
 import com.wfms.entity.*;
 import com.wfms.enums.HolidayType;
 import com.wfms.enums.ProcessNodeTypeEnum;
 import com.wfms.enums.ProcessTechGroupTypeEnum;
 import com.wfms.properties.QxProperties;
 import com.wfms.service.*;
+import com.wfms.service.feign.SpaceFusionBasicFeignService;
 import com.wfms.util.CacheUtil;
 import com.wfms.util.DingDingUtil;
 import com.wfms.vo.WorkInputNotifyVO;
@@ -50,8 +51,6 @@ import java.util.stream.Collectors;
 public class RunAtStart implements ApplicationRunner {
 
 
-    @Autowired
-    private UserController userController;
 
     @Autowired
     private IBDateService dateService;
@@ -63,16 +62,14 @@ public class RunAtStart implements ApplicationRunner {
     private IBProcessService processService;
 
     @Autowired
-    private ISUserService userService;
-
-    @Autowired
     private IBDingClockRecordService dingClockRecordService;
 
-    @Autowired
-    private IBDeptService deptService;
 
     @Autowired
     private QxProperties qxProperties;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Override
     public void run(ApplicationArguments args) throws ApiException {
@@ -81,9 +78,9 @@ public class RunAtStart implements ApplicationRunner {
 
 //        initDingClockRecord("2024-07-21");
 //        syncDingClockRecord(LocalDate.now(),null);
-        initUserSelect();
+//        initUserSelect();
 //        workInputNotify();
-        autoSyncDingUser();
+//        autoSyncDingUser();
     }
 
     private void cacheWorkDate() {
@@ -92,12 +89,12 @@ public class RunAtStart implements ApplicationRunner {
         log.info("初始化工作周期--完成");
     }
 
-    private void initUserSelect() {
+/*    private void initUserSelect() {
         log.info("初始化用户基础信息");
         CacheUtil.instance.getUserGroupList().clear();
         List<SUser> userList = userService.lambdaQuery().select(SUser::getDeptId, SUser::getMobile, SUser::getId, SUser::getDingId, SUser::getNickname).list();
         initUserDingId(userList);
-    }
+    }*/
 
     private void initUserDingId(List<SUser> userList) {
         userList.stream().filter(item -> StrUtil.isNotEmpty(item.getDingId())).forEach(sUser -> {
@@ -106,7 +103,7 @@ public class RunAtStart implements ApplicationRunner {
         });
     }
 
-    private void fixNodeBug() {
+/*    private void fixNodeBug() {
         List<BProcessNode> processNodeList = processNodeService.lambdaQuery().isNotNull(BProcessNode::getHandleUserId).list();
         Map<Long, BProcess> processMap = processService.lambdaQuery().in(BProcess::getId, processNodeList.stream().map(item -> item.getProcessId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(BProcess::getId, e -> e));
         Map<Long, SUser> allUser = userController.getAllUser().getInfo();
@@ -123,7 +120,7 @@ public class RunAtStart implements ApplicationRunner {
             }
         });
         processNodeService.updateBatchById(processNodeList);
-    }
+    }*/
 
     private void initWorkDate(String dateTime) {
         LocalDate localDate = LocalDateTimeUtil.parseDate(dateTime, DatePattern.NORM_DATE_PATTERN);
@@ -161,6 +158,7 @@ public class RunAtStart implements ApplicationRunner {
         dateService.saveBatch(dateList);
     }
 
+/*
     @Scheduled(cron = "0 30 09 * * ?")
     private void autoSyncDingUser() {
         log.info("开始同步钉钉用户");
@@ -192,8 +190,9 @@ public class RunAtStart implements ApplicationRunner {
         }
         initUserSelect();
     }
+*/
 
-    private void initSubDept(Long deptId, Set<String> userMobileSet, List<SUser> batchAddUser, Map<String, Long> userNameMap) throws ApiException {
+/*    private void initSubDept(Long deptId, Set<String> userMobileSet, List<SUser> batchAddUser, Map<String, Long> userNameMap) throws ApiException {
         List<Long> deptBaseResponseList = DingDingUtil.dingUtil.departmentListSubLevel(deptId);
         log.info("查询 {}子部门 {} ", deptId, deptBaseResponseList);
         if (CollectionUtil.isNotEmpty(deptBaseResponseList)) {
@@ -209,9 +208,9 @@ public class RunAtStart implements ApplicationRunner {
                 }
             });
         }
-    }
+    }*/
 
-    private void addDingUser(List<OapiV2UserListResponse.ListUserResponse> userResponseList, Long deptId, Set<String> userMobileSet, List<SUser> batchAddUser, Map<String, Long> userNameMap) {
+/*    private void addDingUser(List<OapiV2UserListResponse.ListUserResponse> userResponseList, Long deptId, Set<String> userMobileSet, List<SUser> batchAddUser, Map<String, Long> userNameMap) {
         if (CollectionUtil.isNotEmpty(userResponseList)) {
             userResponseList.forEach(userInfo -> {
                 SUser addUser = new SUser(userInfo.getName(), userInfo.getAvatar(), userInfo.getMobile(), userInfo.getTitle(), userInfo.getUserid());
@@ -228,7 +227,7 @@ public class RunAtStart implements ApplicationRunner {
                 }
             });
         }
-    }
+    }*/
 
     private String workTimeCardTemplateId = "568807e7-d5c4-400b-8935-29a642c2e437.schema";
 
@@ -373,14 +372,22 @@ public class RunAtStart implements ApplicationRunner {
 
     public void syncDingClockRecord(LocalDate date, List<Long> userIds) {
         String logKey = LocalDateTimeUtil.formatNormal(date);
-        List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getDingId).in(CollectionUtil.isNotEmpty(userIds), SUser::getId, userIds).list();
-        Map<String, Long> dingIdMap = userList.stream().collect(Collectors.toMap(SUser::getDingId, SUser::getId));
+
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        List<UserBasicInfoVo> userList = new ArrayList<>();
+        if(CollectionUtil.isNotEmpty(userIds)){
+            // 从userBasicInfoVoMap筛选出userIds的信息List
+            userList = userIds.stream().map(userId -> userBasicInfoVoMap.get(userId)).collect(Collectors.toList());
+        } else {
+            userList = userBasicInfoVoMap.values().stream().collect(Collectors.toList());
+        }
+        Map<String, Long> dingIdMap = userList.stream().collect(Collectors.toMap(UserBasicInfoVo::getDingId, UserBasicInfoVo::getId));
         //把当天所有人的打卡记录拿下来
         Map<String, BDingClockRecord> dingClockRecordMap = dingClockRecordService.lambdaQuery().eq(BDingClockRecord::getWorkDate, date).list().stream().collect(Collectors.toMap(BDingClockRecord::getDingId, Function.identity()));
         LocalDateTime now = LocalDateTime.now();
         List<BDingClockRecord> updateClockList = new ArrayList<>(), addClockList = new ArrayList<>();
         CollectionUtil.split(userList, 15).forEach(queryUserList -> {
-            List<String> queryDingList = queryUserList.stream().map(SUser::getDingId).collect(Collectors.toList());
+            List<String> queryDingList = queryUserList.stream().map(UserBasicInfoVo::getDingId).collect(Collectors.toList());
             try {
                 List<OapiAttendanceListResponse.Recordresult> recordresultList = DingDingUtil.dingUtil.attendanceList(queryDingList, date);
                 /* 过滤掉未打开的情况 */
