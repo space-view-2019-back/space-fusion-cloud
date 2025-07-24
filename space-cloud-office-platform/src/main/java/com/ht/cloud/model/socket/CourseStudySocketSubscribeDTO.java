@@ -14,9 +14,9 @@ public class CourseStudySocketSubscribeDTO {
 
 
     /**
-     * 数据iD，r_user_course_content的ID
+     * 课程内容ID
      */
-    @NotBlank
+    @NotNull
     private Long dataId;
 
     /**
@@ -25,6 +25,10 @@ public class CourseStudySocketSubscribeDTO {
     @NotBlank
     private String auth;
 
+    /**
+     * 培训ID
+     */
+    private Long trainingId;
 
     /**
      * 当前用户登录的ID

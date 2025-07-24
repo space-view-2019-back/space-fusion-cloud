@@ -14,6 +14,8 @@ public class QueryProcessTemplateDTO {
     @NotNull
     private TemplateTypeEnum templateType;
 
+    private Integer subTemplateType;
+
 
     @NotNull
     private Long systemId;

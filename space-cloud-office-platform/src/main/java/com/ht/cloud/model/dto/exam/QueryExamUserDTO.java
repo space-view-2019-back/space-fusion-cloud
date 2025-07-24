@@ -1,6 +1,7 @@
 package com.ht.cloud.model.dto.exam;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.ExamQueryExamUserTypeEnum;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -32,5 +33,15 @@ public class QueryExamUserDTO extends Page<Object> {
      * 用户idList 前端不传
      */
     private List<Long> userIdList;
+
+    /**
+     * 部门id，按部门统计时候必传
+     */
+    private Long deptId;
+
+    /**
+     * 查询类型
+     */
+    private ExamQueryExamUserTypeEnum queryType = ExamQueryExamUserTypeEnum.ALL;
 
 }

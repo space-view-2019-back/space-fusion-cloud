@@ -28,6 +28,11 @@ public class QueryCourseDTO extends Page<BCourse> {
     private Long userId;
 
     /**
+     * 部门ID
+     */
+    private Long deptId;
+
+    /**
      * 是否来源与用户的课程中心
      */
     private boolean user;

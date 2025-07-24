@@ -8,12 +8,10 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
-import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
+import com.sf.core.model.enums.SfNodeApplyEnum;
 import lombok.Data;
-import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import lombok.experimental.Accessors;
 
 /**
@@ -56,7 +54,7 @@ public class RProcessNode implements Serializable {
     /**
      * 审批类型：0-会签 1-或签
      */
-    private NodeApplyEnum applyType;
+    private SfNodeApplyEnum applyType;
 
     /**
      * 节点确认信息[Json]
@@ -93,7 +91,7 @@ public class RProcessNode implements Serializable {
      */
     private Boolean autoApply;
 
-    public RProcessNode(Long processId, String nodeName,NodeApplyEnum applyType, Integer sequence, Long handleBy) {
+    public RProcessNode(Long processId, String nodeName, SfNodeApplyEnum applyType, Integer sequence, Long handleBy) {
         this.id = IdUtil.getSnowflakeNextId();
         this.processId = processId;
         this.nodeName = nodeName;

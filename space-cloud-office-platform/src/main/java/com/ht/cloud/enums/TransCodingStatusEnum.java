@@ -24,14 +24,13 @@ public enum TransCodingStatusEnum {
     /**
      * 2 - 成功
      */
-    SUCCESS(1),
+    SUCCESS(2),
     ;
 
 
     @EnumValue
     @JsonValue
     private final Integer status;   // 状态码
-
 
     @JsonCreator
     public static TransCodingStatusEnum getEnum(Integer status) {

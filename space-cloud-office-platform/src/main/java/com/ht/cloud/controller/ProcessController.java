@@ -2,7 +2,6 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
@@ -19,11 +18,13 @@ import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
-import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
@@ -61,7 +62,7 @@ public class ProcessController {
 
 
     @Autowired
-    private IBProcessTemplateService templateService;
+    private IBProcessTemplateService processTemplateService;
 
     @Autowired
     private IBMeetingService meetingService;
@@ -93,7 +94,7 @@ public class ProcessController {
     @PostMapping("/listPage")
     public CommonResponse<Page<BProcess>> listPage(@RequestBody @Valid QueryProcessDTO queryDto) {
         if (ObjectUtil.isNotNull(queryDto.getTemplateType())) {
-            BProcessTemplate processTemplate = templateService.lambdaQuery().eq(BProcessTemplate::getSystemId, queryDto.getSystemId())
+            BProcessTemplate processTemplate = processTemplateService.lambdaQuery().eq(BProcessTemplate::getSystemId, queryDto.getSystemId())
                     .eq(BProcessTemplate::getType, queryDto.getTemplateType()).last(SfCoreSystemGlobalConstant.LAST_ONE).one();
             if (ObjectUtil.isNull(processTemplate)) {
                 return CommonResponse.errorID();
@@ -202,14 +203,14 @@ public class ProcessController {
                 .forEach((seq, nodeList) -> {
                     // 生成节点VO对象
                     ProcessNodeDetailVo processNodeVo = ProcessNodeDetailVo.generateVO(nodeList.getFirst());
-                    if(processNodeVo.getApplyType().equals(NodeApplyEnum.AND_APPLY)){
+                    if(processNodeVo.getApplyType().equals(SfNodeApplyEnum.AND_APPLY)){
                         if(nodeList.stream().anyMatch(infoVo -> infoVo.getNodeStatus().equals(ProcessStatusEnum.REJECTED))){
                             nodeList.removeIf(infoVo -> !infoVo.getNodeStatus().isOperate());
                             processNodeVo.setNodeStatus(ProcessStatusEnum.REJECTED);
                         }
                     }
                     //如果是或签，则需要判断是否已经处理过，如果已经处理过，则不显示该节点
-                    if(processNodeVo.getApplyType().equals(NodeApplyEnum.OR_APPLY)){
+                    if(processNodeVo.getApplyType().equals(SfNodeApplyEnum.OR_APPLY)){
                         if(nodeList.stream().anyMatch(infoVo -> infoVo.getNodeStatus().isOperate())){
                             nodeList.removeIf(infoVo -> !infoVo.getNodeStatus().isOperate());
                             processNodeVo.setNodeStatus(nodeList.getFirst().getNodeStatus());
@@ -240,7 +241,7 @@ public class ProcessController {
         // 构造并返回流程详情VO
         // 将流程引用信息根据流程类型反序列化为对应的类
         return CommonResponse.success(new ProcessVo(
-                JacksonUtil.parseObject(process.getRefInfo(), process.getType().getTClass()),
+                JacksonUtil.jsonToMap(process.getRefInfo(), String.class,Object.class),
                 process.getType(),
                 nodeVoList, applyNode.get(), process.getProcessStatus()
                 , userBasicInfoVoMap.get(process.getCreateBy())
@@ -322,4 +323,27 @@ public class ProcessController {
         return CommonResponse.success();
     }
 
+
+    @SatPermission(apiDesc = "发起审批", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/submit")
+    public CommonResponse<Long> submit(@RequestBody @Valid SubmitProcessBO submitProcessBO) {
+        TemplateTypeEnum templateTypeEnum = TemplateTypeEnum.getEnum(submitProcessBO.getTemplateType());
+        if (ObjectUtil.isNull(templateTypeEnum)) {
+            return CommonResponse.error("模板类型错误！！！");
+        }
+        // 验证节点信息
+        EntityValidateUtil.valid(submitProcessBO.getNodeVos());
+        // 获取并验证流程模板
+        BProcessTemplate processTemplate = processTemplateService.getById(submitProcessBO.getNodeVos().getFirst().getTemplateId());
+        if (ObjectUtil.isNull(processTemplate)) {
+            return CommonResponse.errorID();
+        }
+        // 获取当前登录用户ID
+        Long loginId = submitProcessBO.getLoginId();
+        // 创建流程实体
+        BProcess process = BProcess.makeCallProcess(submitProcessBO, loginId);
+        process.putProcessTemplate(processTemplate);
+        processService.saveProcessInfo(process, processTemplate.getId(), submitProcessBO.getNodeVos(), loginId);
+        return CommonResponse.success(process.getId());
+    }
 }

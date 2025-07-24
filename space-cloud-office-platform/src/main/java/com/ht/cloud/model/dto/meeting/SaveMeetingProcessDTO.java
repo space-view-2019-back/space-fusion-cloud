@@ -8,6 +8,7 @@ import com.ht.cloud.model.entity.BOfficialRelease;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.vo.ProcessNodeVo;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -26,7 +27,7 @@ public class SaveMeetingProcessDTO {
     /**
      * 节点列表
      */
-    private List<ProcessNodeVo> nodeVos;
+    private List<SfProcessNodeVo> nodeVos;
 
     /**
      * 是否发送钉钉消息

@@ -103,7 +103,7 @@ public class BExamTaskNotifyServiceImpl extends ServiceImpl<BExamTaskNotifyMappe
             cardParamMap.put("content", content);
             // 异步发送通知
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                cardParamMap.put("url",
+                cardParamMap.put("req_url",
                         String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
                                 URLEncodeUtil.encode(String.format("%s/%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_TO_EXAM_DOMAIN).getInfo()
                                         , systemId, examTask.getId())))

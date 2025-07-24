@@ -49,15 +49,15 @@ public class RTeamMemberServiceImpl extends ServiceImpl<RTeamMemberMapper, RTeam
         Map<Long, UserBasicInfoVo> basicInfoVoMap = userService.basicInfoMap(null);
 
         List<TeamMemberInfoVo> teamMemberVoList = lambdaQuery().eq(RTeamMember::getTeamId, teamMemberDTO.getTeamId()).list()
-                .stream().map(item -> TeamMemberInfoVo.makeMemberVo(basicInfoVoMap.get(item.getUserId()), item)
+                .stream().filter(item-> basicInfoVoMap.containsKey(item.getUserId())).map(item -> TeamMemberInfoVo.makeMemberVo(basicInfoVoMap.get(item.getUserId()), item)
                 ).collect(Collectors.toList());
         Collections.sort(teamMemberVoList, Comparator.comparing(TeamMemberInfoVo::getName));
 
         teamMemberVoList.addAll(
                 teamService.lambdaQuery().eq(BTeam::getParentId, teamMemberDTO.getTeamId()).list().stream().map(item ->
                         TeamMemberInfoVo.makeTeamVo(item,
-                                item.transLeaderIdList().stream().map(userId -> basicInfoVoMap.get(userId)).collect(Collectors.toList())
-                        )).collect(Collectors.toList()));
+                                item.transLeaderIdList().stream().map(basicInfoVoMap::get).filter(ObjectUtil::isNotNull).collect(Collectors.toList())
+                        )).toList());
         LoginUserInfo loginUserInfo = SpaceFusionStpUtil.getLoginInfo();
         if (loginUserInfo.isCommonUser()) {
             // 找出当前用户参与的层级

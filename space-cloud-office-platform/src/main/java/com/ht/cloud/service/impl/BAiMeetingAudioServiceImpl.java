@@ -26,6 +26,8 @@ import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -51,6 +53,9 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
 
     @Autowired
     private IRedisService redisService;
+
+    @Autowired
+    private RedissonClient redissonClient;
 
     @Autowired
     private IBMeetingAudioAnalyzeRecordService meetingAudioAnalyzeRecordService;
@@ -113,7 +118,14 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
                 .eq(BAiMeetingAudio::getId,meetingAudio.getId())
                 .update();
         VirtualThreadExecutorSingleton.getInstance().execute(()->{
-            extractHandle(meetingAudio,aiExtKey,refBol.get());
+            RLock lock = redissonClient.getLock(OaRedisGlobalConstant.LOCK_MEETING_EXTRACT + meetingAudio.getId());
+            if(lock.tryLock()){
+                try{
+                    extractHandle(meetingAudio,aiExtKey,refBol.get());
+                }finally {
+                    lock.unlock();
+                }
+            }
         });
     }
 

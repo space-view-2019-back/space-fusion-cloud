@@ -739,6 +739,63 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             List<Long> userIdList = userBasicInfoVoList.stream().map(UserBasicInfoVo::getId).collect(Collectors.toList());
             dto.setUserIdList(userIdList);
         }
+        // 用在按部门
+        if(Objects.nonNull(dto.getDeptId())){
+            CommonResponse<Map<Long, List<UserBasicInfoVo>>> deptIdEmployeesInfoResponse = spaceFusionBasicFeignService.getDeptIdEmployeesInfo(Arrays.asList(dto.getDeptId()));
+            Map<Long, List<UserBasicInfoVo>> employeesInfoMap = deptIdEmployeesInfoResponse.getInfo();
+            // 获取map中所有用户id
+            List<Long> userIdList = employeesInfoMap.values().stream().flatMap(List::stream).map(UserBasicInfoVo::getId).toList();
+            dto.setUserIdList(userIdList);
+        }
+        // 根据条件传用户id列表
+        List<BExamRecord> examRecordListByTaskId = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTask.getId()).list();
+        ExamQueryExamUserTypeEnum queryType = dto.getQueryType();
+        // 创建一个List，将examRecordList存在的用户放进去，已考试用户列表
+        List<Long> examUserIdList = examRecordListByTaskId.stream().map(BExamRecord::getUserId).distinct().toList();
+        // 创建一个List，将examRecordList存在的，并且是已及格，已及格用户列表
+        List<Long> passedUserIdList = examRecordListByTaskId.stream().filter(examRecord -> Objects.nonNull(examRecord.getWhetherPass()) && examRecord.getWhetherPass()).map(BExamRecord::getUserId).distinct().toList();
+        // 创建一个List，将examRecordList存在的，并且是未及格，未及格用户列表
+        List<Long> failedUserIdList = examRecordListByTaskId.stream().filter(examRecord -> Objects.nonNull(examRecord.getWhetherPass()) && !examRecord.getWhetherPass()).map(BExamRecord::getUserId).distinct().toList();
+        // 创建一个List，将userIdList存在，examRecordList不存在的，未参加考试用户列表
+        String joinUserIds = examTask.getJoinUserIds();
+        List<Long> userIdListFromJson = JacksonUtil.jsonToList(joinUserIds, Long.class);
+        List<Long> notJoinUserIdList = userIdListFromJson.stream().filter(userId -> !examUserIdList.contains(userId)).toList();
+        // 用在按部门
+        // 主要是前端传参，去处理
+        if(ExamQueryExamUserTypeEnum.PARTICIPATE.equals(queryType)){
+            if(CollectionUtil.isNotEmpty(dto.getUserIdList())){
+                // 获取examUserIdList中存在在dto.getUserIdList中的用户
+                dto.setUserIdList(examUserIdList.stream().filter(userId -> dto.getUserIdList().contains(userId)).toList());
+            } else {
+                dto.setUserIdList(examUserIdList);
+            }
+        } else if (ExamQueryExamUserTypeEnum.PASS.equals(queryType)) {
+            if(CollectionUtil.isNotEmpty(dto.getUserIdList())){
+                dto.setUserIdList(passedUserIdList.stream().filter(userId -> dto.getUserIdList().contains(userId)).toList());
+            } else {
+                dto.setUserIdList(passedUserIdList);
+            }
+        } else if (ExamQueryExamUserTypeEnum.FAIL.equals(queryType)) {
+            if(CollectionUtil.isNotEmpty(dto.getUserIdList())){
+                dto.setUserIdList(failedUserIdList.stream().filter(userId -> dto.getUserIdList().contains(userId)).toList());
+            } else {
+                dto.setUserIdList(failedUserIdList);
+            }
+        } else if (ExamQueryExamUserTypeEnum.UNFINISHED.equals(queryType)) {
+            if(CollectionUtil.isNotEmpty(dto.getUserIdList())){
+                dto.setUserIdList(notJoinUserIdList.stream().filter(userId -> dto.getUserIdList().contains(userId)).toList());
+            } else {
+                dto.setUserIdList(notJoinUserIdList);
+            }
+        }
+        // 用在按部门
+        if((ExamQueryExamUserTypeEnum.VISIBLE_SCOPE.equals(queryType) || ExamQueryExamUserTypeEnum.PARTICIPATE.equals(queryType) || ExamQueryExamUserTypeEnum.PASS.equals(queryType)
+                || ExamQueryExamUserTypeEnum.FAIL.equals(queryType)
+                || ExamQueryExamUserTypeEnum.UNFINISHED.equals(queryType)) && CollectionUtil.isEmpty(dto.getUserIdList())){
+            // 反返回size是0的page
+            return CommonResponse.success(new Page<>(dto.getCurrent(), dto.getSize(), 0L));
+        }
+        // 通用
         Page<ExamUserPageVo> examUserPage= examTaskJoinUserService.listAllExamUserPage(dto);
         List<ExamUserPageVo> records = examUserPage.getRecords();
         if(CollectionUtil.isEmpty(records)){
@@ -755,6 +812,15 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                         BExamRecord::getUserId,
                         Collectors.maxBy(Comparator.comparing(BExamRecord::getUserScore))
                 ));
+        // 创建一个新的Map，将examRecordList每个人的补考次数放进去，根据ExamRecordTypeEnum统计,没补考的不用放进去
+        Map<Long, Long> repeatCountMap = new HashMap<>();
+        Map<Long, Long> examCountMap = new HashMap<>();
+        examRecordList.forEach(examRecord -> {
+            if(examRecord.getType().equals(ExamRecordTypeEnum.REPEAT_EXAM)){
+                repeatCountMap.put(examRecord.getUserId(), repeatCountMap.getOrDefault(examRecord.getUserId(), 0L) + 1);
+            }
+            examCountMap.put(examRecord.getUserId(), examCountMap.getOrDefault(examRecord.getUserId(), 0L) + 1);
+        });
         // 将Optional<BExamRecord>转换为实际的BExamRecord或null
         grouped.forEach((userId, optionalRecord) ->
                 examRecordMap.put(userId, optionalRecord.orElse(null)));
@@ -773,6 +839,9 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 examUserPageVo.setSubmitTime(bExamRecord.getSubmitTime());
                 examUserPageVo.setTotalScore(bExamRecord.getTotalScore());
             }
+            Long repeatCount = repeatCountMap.get(examUserPageVo.getUserId());
+            examUserPageVo.setRepeatExamCount(repeatCount == null ? 0L : repeatCount);
+            examUserPageVo.setExamCount(examCountMap.getOrDefault(examUserPageVo.getUserId(), 0L));
         });
         return CommonResponse.success(examUserPage);
     }

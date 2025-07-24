@@ -2,10 +2,14 @@ package com.ht.cloud.model.entity;
 
 import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.enums.UserCourseStatusEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -45,7 +49,7 @@ public class RUserTraining implements Serializable {
     /**
      * 培训状态（0 进行中 1已完成）
      */
-    private Integer status;
+    private UserCourseStatusEnum status;
 
     /**
      * 创建人
@@ -57,11 +61,23 @@ public class RUserTraining implements Serializable {
      */
     private LocalDateTime createdAt;
 
+    /**
+     * 更新时间
+     */
+    private LocalDateTime updatedAt ;
+
+    /**
+     * 创建人
+     */
+    @TableField(exist = false)
+    private UserBasicInfoVo userInfo;
+
     public RUserTraining(Long userId, Long trainingId, Long createdBy) {
         this.userId = userId;
         this.trainingId = trainingId;
         this.createdBy = createdBy;
         this.createdAt = LocalDateTime.now();
         this.id = IdUtil.getSnowflakeNextId();
+        this.status = UserCourseStatusEnum.ING;
     }
 }

@@ -1,4 +1,4 @@
-package com.ht.cloud.enums;
+package com.sf.core.model.enums;
 
 import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -8,7 +8,7 @@ import lombok.Getter;
 
 @Getter
 @AllArgsConstructor
-public enum NodeApplyEnum {
+public enum SfNodeApplyEnum {
 
     /**
      * 0 - 会签
@@ -37,9 +37,9 @@ public enum NodeApplyEnum {
 
 
     @JsonCreator
-    public static NodeApplyEnum getEnum(Integer status) {
-        NodeApplyEnum[] enums = NodeApplyEnum.values();
-        for (NodeApplyEnum temp : enums) {
+    public static SfNodeApplyEnum getEnum(Integer status) {
+        SfNodeApplyEnum[] enums = SfNodeApplyEnum.values();
+        for (SfNodeApplyEnum temp : enums) {
             if (temp.getStatus().equals(status)) {
                 return temp;
             }

@@ -48,7 +48,6 @@ public class SaveCourseDTO {
     /**
      * 授权访问（指定人和部门可见）
      */
-    @NotEmpty
     private List<KpiExamPlanRangeInfoDTO> assignInfo;
 
     @NotEmpty

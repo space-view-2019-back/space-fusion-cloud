@@ -1,4 +1,4 @@
-package com.ht.cloud.enums;
+package com.sf.core.model.enums;
 
 import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -8,7 +8,7 @@ import lombok.Getter;
 
 @Getter
 @AllArgsConstructor
-public enum NodeInputEnum {
+public enum SfNodeInputEnum {
 
     /**
      * 0 - 提交者
@@ -62,9 +62,9 @@ public enum NodeInputEnum {
     private final boolean input;   // 可输入
 
     @JsonCreator
-    public static NodeInputEnum getEnum(Integer type) {
-        NodeInputEnum[] enums = NodeInputEnum.values();
-        for (NodeInputEnum temp : enums) {
+    public static SfNodeInputEnum getEnum(Integer type) {
+        SfNodeInputEnum[] enums = SfNodeInputEnum.values();
+        for (SfNodeInputEnum temp : enums) {
             if (temp.getType().equals(type)) {
                 return temp;
             }
