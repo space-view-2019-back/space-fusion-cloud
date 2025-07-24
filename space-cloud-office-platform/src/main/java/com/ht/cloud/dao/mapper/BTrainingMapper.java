@@ -1,5 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.training.QueryTrainingDTO;
 import com.ht.cloud.model.entity.BTraining;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
@@ -13,4 +15,5 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  */
 public interface BTrainingMapper extends BaseMapper<BTraining> {
 
+    Page<BTraining> listPage(QueryTrainingDTO queryDto);
 }

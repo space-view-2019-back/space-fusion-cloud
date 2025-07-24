@@ -26,7 +26,7 @@ public class PlayCourseVO {
     /**
      *  课程学习状态 0 - 进行中 1 - 已结束
      */
-    private UserCourseStatusEnum courseStatus;
+    private UserCourseStatusEnum courseStatus = UserCourseStatusEnum.ING;
 
     /**
      * 课程内容列表

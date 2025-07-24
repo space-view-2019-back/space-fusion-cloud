@@ -5,6 +5,7 @@ import com.ht.cloud.model.entity.BOfficialReview;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.vo.ProcessNodeVo;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -26,7 +27,7 @@ public class SaveOfficialReviewDTO {
      * 节点列表
      */
     @NotEmpty
-    private List<ProcessNodeVo> nodeVos;
+    private List<SfProcessNodeVo> nodeVos;
 
     /**
      * 是否发送钉钉消息

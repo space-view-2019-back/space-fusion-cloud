@@ -67,4 +67,14 @@ public class ExamUserPageVo extends RExamTaskJoinUser {
      */
     private LocalDateTime submitTime;
 
+    /**
+     * 补考次数
+     */
+    private Long repeatExamCount = 0L;
+
+    /**
+     * 考试次数
+     */
+    private Long examCount = 0L;
+
 }

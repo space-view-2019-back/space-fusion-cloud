@@ -1,0 +1,174 @@
+package com.ht.cloud.service.impl;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.plan.AdjustPlanDTO;
+import com.ht.cloud.model.dto.plan.CompletePlanDTO;
+import com.ht.cloud.model.dto.plan.QueryPlanDTO;
+import com.ht.cloud.model.entity.BAssessmentPlans;
+import com.ht.cloud.dao.mapper.BAssessmentPlansMapper;
+import com.ht.cloud.model.enums.PlanStatusEnum;
+import com.ht.cloud.model.enums.PlanTypeEnum;
+import com.ht.cloud.model.enums.ProcessTypeEnum;
+import com.ht.cloud.service.IBAssessmentPlansService;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.service.IBModelService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.ht.cloud.service.feign.SpaceFusionOfficePlatformFeignService;
+import com.ht.mq.service.IRocketMQService;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.model.bo.process.SubmitProcessBO;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
+import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.StrUtil;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * <p>
+ * 统一考核计划主表 服务实现类
+ * </p>
+ *
+ * @author Wh
+ * @since 2025-07-14
+ */
+@Slf4j
+@Service
+public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMapper, BAssessmentPlans> implements IBAssessmentPlansService {
+
+    @Autowired
+    private BAssessmentPlansMapper assessmentPlansMapper;
+
+
+    @Autowired
+    public IBModelService modelService;
+
+    @Autowired
+    public IRocketMQService rocketMQService;
+
+    @Autowired
+    public SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    public SpaceFusionOfficePlatformFeignService spaceFusionOfficePlatformFeignService;
+
+
+    @Override
+    public void notifyDelayUser(PlanTypeEnum type, LocalDate date, boolean overdue) {
+        List<BAssessmentPlans> assessmentPlansList = lambdaQuery()
+                .eq(BAssessmentPlans::getStatus, overdue ? PlanStatusEnum.OVERDUE : PlanStatusEnum.IN_PROGRESS)
+                .eq(ObjectUtil.isNotNull(type), BAssessmentPlans::getPlanType, type)
+                .gt(BAssessmentPlans::getEndDate, date).list();
+        //卡片通知到负责人，已经逾期了
+        if (CollectionUtil.isNotEmpty(assessmentPlansList)) {
+            if(overdue){
+                assessmentPlansMapper.updateDelayStatus(assessmentPlansList);
+            }
+            sendCardInfo(assessmentPlansList, overdue ? PlanStatusEnum.OVERDUE : PlanStatusEnum.NOT_STARTED);
+        }
+    }
+
+    /**
+     * 发送卡片通知
+     * @param assessmentPlansList
+     * @param planStatus  0 任务下发 1节点提前提醒  2 逾期提醒
+     */
+
+    @Override
+    public void sendCardInfo(List<BAssessmentPlans> assessmentPlansList, PlanStatusEnum planStatus) {
+        List<DingCardNotifyBO> dingCardNotifyBOS = assessmentPlansList.stream().map(item->{
+            Map<String, String> cardMap =  getCardMap(item);
+            cardMap.put("status",planStatus.getDesc());
+            cardMap.put("status_color",planStatus.getColor());
+            return new DingCardNotifyBO();
+        }).toList();
+        //将消息推送只MQ
+        rocketMQService.syncBatchSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBOS);
+    }
+
+    @Override
+    public void generateCallBack(BAssessmentPlans assessmentPlan, AdjustPlanDTO adjustPlanDTO) {
+        generateCallBack(assessmentPlan,ProcessTypeEnum.ADJUST,adjustPlanDTO.getNodeVos(),adjustPlanDTO,null);
+    }
+
+    @Override
+    public void generateCallBack(BAssessmentPlans assessmentPlan, CompletePlanDTO completePlanDTO) {
+        generateCallBack(assessmentPlan,ProcessTypeEnum.COMPLETE,completePlanDTO.getNodeVos(),null,completePlanDTO);
+    }
+
+    @Override
+    public void generateCallBack(BAssessmentPlans assessmentPlan, ProcessTypeEnum processType, List<SfProcessNodeVo> nodeVos){
+        generateCallBack(assessmentPlan,processType,nodeVos,null,null);
+    }
+
+    @Override
+    public Page<BAssessmentPlans> listPage(QueryPlanDTO dataInfo) {
+        return assessmentPlansMapper.listPage(dataInfo);
+    }
+
+    public void generateCallBack(BAssessmentPlans assessmentPlan, ProcessTypeEnum processType,
+                                 List<SfProcessNodeVo> nodeVos
+            , AdjustPlanDTO adjustPlanDTO,CompletePlanDTO completePlanDTO) {
+        Integer TEMPLATE_GROUP_TYPE = 3;
+        SubmitProcessBO submitProcessBO = new SubmitProcessBO(TEMPLATE_GROUP_TYPE, Integer.valueOf(String.format("%s%s%s",TEMPLATE_GROUP_TYPE,assessmentPlan.getPlanType().getTemplateType(),processType.getTemplateSubType())), nodeVos);
+        Map<String, String> cardInfoMap = getCardMap(assessmentPlan);
+        cardInfoMap.put("process_type", processType.getDesc());
+        if(ProcessTypeEnum.ADJUST.equals(processType) && ObjectUtil.isNotNull(adjustPlanDTO)) {
+            cardInfoMap.put("adjust_date_range", LocalDateTimeUtil.formatNormal(adjustPlanDTO.getStartDate()) + " 至 " + LocalDateTimeUtil.formatNormal(adjustPlanDTO.getEndDate()));
+            cardInfoMap.put("adjust_desc", adjustPlanDTO.getDescription());
+        }
+        if(ProcessTypeEnum.COMPLETE.equals(processType) && ObjectUtil.isNotNull(completePlanDTO)) {
+            cardInfoMap.put("delay_type", completePlanDTO.getDelayType().getDesc());
+            if(StrUtil.isNotBlank(completePlanDTO.getDelayDesc())){
+                cardInfoMap.put("delay_desc", completePlanDTO.getDelayDesc());
+            }
+        }
+        submitProcessBO.setDataId(assessmentPlan.getId());
+        submitProcessBO.setCacheData(JacksonUtil.toJsonString(assessmentPlan));
+        submitProcessBO.setCardInfoMap(cardInfoMap);
+        submitProcessBO.setSuccessCallbackUrl("space-fusion-production-planning/assessment-plans/callBack");
+        //目前只有调整，需要做数据回调处理
+        submitProcessBO.setCallbackData(JacksonUtil.toJsonString(adjustPlanDTO));
+        submitProcessBO.setLoginId(assessmentPlan.getHandleUserId());
+
+        JacksonUtil.toJsonString(submitProcessBO);
+        //后面要记录每次请求结果
+        CommonResponse<Long>  response =  spaceFusionOfficePlatformFeignService.processSubmit(submitProcessBO);
+        log.info("远程发起OA调用，返回结果 {}", JacksonUtil.toJsonString(response));
+        if(response.isStatus()){
+            lambdaUpdate()
+                    .eq(BAssessmentPlans::getId, assessmentPlan.getId())
+                    .set(BAssessmentPlans::getProcessId, response.getInfo())
+                    .set(BAssessmentPlans::isProcessLock, Boolean.TRUE)
+                    .update();
+        }
+    }
+
+    private   Map<String, String> getCardMap(BAssessmentPlans assessmentPlan){
+        Map<String, String> cardInfoMap = new HashMap<>();
+//        cardInfoMap.put("title", assessmentPlan.getPlanType().getDesc());
+        switch (assessmentPlan.getPlanType()) {
+            case ANNUAL, MONTHLY, CONTRACT -> cardInfoMap.put("model_code", modelService.getById(assessmentPlan.getModelId()).showCode());
+        }
+        cardInfoMap.put("plane_type", assessmentPlan.getPlanType().getDesc());
+        cardInfoMap.put("plane_content", assessmentPlan.getPlanContent());
+        cardInfoMap.put("plane_date_range", LocalDateTimeUtil.formatNormal(assessmentPlan.getStartDate()) + " 至 " + LocalDateTimeUtil.formatNormal(assessmentPlan.getEndDate()));
+
+        cardInfoMap.put("assign_user", spaceFusionBasicFeignService.userBasicMap().getInfo().get(assessmentPlan.getResponsiblePersonId()).getNickname());
+//        cardInfoMap.put("assign_department", spaceFusionBasicFeignService.nameMapped().getInfo().get(assessmentPlan.getResponsibleDepartmentId()));
+        cardInfoMap.put("assign_department", "XXX部门");
+        return cardInfoMap;
+    }
+
+
+}

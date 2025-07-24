@@ -1,5 +1,6 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -7,7 +8,9 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 import com.ht.cloud.enums.UserCourseStatusEnum;
+import lombok.Data;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 
@@ -19,8 +22,8 @@ import lombok.experimental.Accessors;
  * @author Wh
  * @since 2025-07-02
  */
-@Getter
-@Setter
+@Data
+@NoArgsConstructor
 @Accessors(chain = true)
 @TableName("r_user_course")
 public class RUserCourse implements Serializable {
@@ -39,7 +42,12 @@ public class RUserCourse implements Serializable {
     private Long userId;
 
     /**
-     * 学习状态 0 学习中1 学习结束
+     * 课程ID
+     */
+    private Long trainingId;
+
+    /**
+     * 学习状态 0 学习中  1 学习结束
      */
     private UserCourseStatusEnum status;
 
@@ -54,4 +62,17 @@ public class RUserCourse implements Serializable {
      */
     private LocalDateTime updatedAt ;
 
+    /**
+     * 课程ID
+     */
+    private Long  courseId;
+
+    public RUserCourse(Long userId, Long courseId,Long trainingId) {
+        this.id = IdUtil.getSnowflakeNextId();
+        this.userId = userId;
+        this.courseId = courseId;
+        this.trainingId = trainingId;
+        this.createdAt = LocalDateTime.now();
+        this.status = UserCourseStatusEnum.ING;
+    }
 }

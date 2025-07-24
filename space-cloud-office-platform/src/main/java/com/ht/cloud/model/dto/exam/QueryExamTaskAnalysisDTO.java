@@ -1,5 +1,6 @@
 package com.ht.cloud.model.dto.exam;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -17,7 +18,7 @@ import java.time.LocalDateTime;
  */
 @Data
 @NoArgsConstructor
-public class QueryExamTaskAnalysisDTO {
+public class QueryExamTaskAnalysisDTO extends Page<Object> {
 
     /**
      * 考试任务名称

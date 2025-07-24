@@ -18,7 +18,11 @@
         where template_id = (select id
                              from b_process_template
                              where system_id = #{systemId}
-                               and type = #{templateType})
+                               and type = #{templateType}
+                             <if test="subTemplateType != null">
+                                 and sub_type  = #{subTemplateType}
+                             </if>
+         )
         order by sequence asc
     </select>
 

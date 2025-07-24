@@ -23,6 +23,8 @@ import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.utils.DingDingUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.process.SubmitProcessBO;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
@@ -81,12 +83,12 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
     }
 
     @Override
-    public void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId) {
+    public void saveProcessInfo(BProcess process, Long templateId, List<SfProcessNodeVo> validProcessNodeVos, Long loginId) {
         saveProcessInfo(process,templateId,validProcessNodeVos,loginId,new HashMap<>());
     }
 
     @Override
-    public void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId, Map<String, List<Long>> userMaps) {
+    public void saveProcessInfo(BProcess process, Long templateId, List<SfProcessNodeVo> validProcessNodeVos, Long loginId, Map<String, List<Long>> userMaps) {
         // 验证模板配置并获取处理后的流程节点
         List<ProcessNodeVo> processNodeVos = processTemplateService.validTemplateConfig(templateId, validProcessNodeVos, loginId,userMaps);
         // 构建流程节点列表
@@ -112,6 +114,7 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
         // 完成第一个节点的审批
         processNodeService.applyNode(ApplyProcessNodeDTO.complete(processNodes.getFirst().getId(), loginId));
     }
+
 
     @Override
     public void saveEmptyProcess(BProcess process, Long templateId,  Long loginId, Map<String, List<Long>> userMaps) {

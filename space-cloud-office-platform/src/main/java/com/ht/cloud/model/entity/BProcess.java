@@ -14,7 +14,9 @@ import java.util.Map;
 
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
+import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
@@ -101,6 +103,11 @@ public class BProcess implements Serializable {
      */
     private Long updateBy;
 
+    /**
+     * 回调信息
+     */
+    private String callbackInfo;
+
     /*============自定义字段==========*/
 
     /**
@@ -114,6 +121,7 @@ public class BProcess implements Serializable {
      */
     @TableField(exist = false)
     private UserBasicInfoVo submitUser;
+
 
     /**
      * 自定义传参
@@ -130,10 +138,22 @@ public class BProcess implements Serializable {
         this.createBy = createBy;
     }
 
+    public static BProcess makeCallProcess(SubmitProcessBO submitProcessBO,Long loginId) {
+        BProcess process = new BProcess(submitProcessBO.getDataId(),loginId);
+        process.setRefInfo(submitProcessBO.getCacheData());
+        process.setCallbackInfo(JacksonUtil.toJsonString(submitProcessBO));
+        return process;
+    }
+
     public Map<String, String> generateCardParamMap() {
         Map<String, String> cardParamsMap = new HashMap<>();
         cardParamsMap.put("status", getProcessStatus().getDesc());
         cardParamsMap.put("statusImage", getProcessStatus().imageName());
         return cardParamsMap;
+    }
+    public void putProcessTemplate(BProcessTemplate processTemplate) {
+        setSystemId(processTemplate.getSystemId());
+        setTemplateId(processTemplate.getId());
+        setType(processTemplate.getType());
     }
 }

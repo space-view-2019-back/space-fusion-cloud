@@ -79,6 +79,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public void refreshPermission(SUser loginUser) {
+        log.info("刷新用户权限 {}",loginUser.getNickname());
         LoginUserInfo userInfo = userInfo(loginUser);
         /* 找出所有的用户分配资源菜单 */
         List<SResource> resourceList = resourceService.lambdaQuery().eq(SResource::getStatus, Boolean.TRUE)

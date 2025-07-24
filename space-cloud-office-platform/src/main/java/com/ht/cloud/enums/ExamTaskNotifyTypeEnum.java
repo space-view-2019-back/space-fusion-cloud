@@ -15,7 +15,12 @@ public enum ExamTaskNotifyTypeEnum {
     /**
      * 开始前
      */
-    BEFORE_START(1, "开始前")
+    BEFORE_START(1, "开始前"),
+
+    /**
+     * 结束前
+     */
+    BEFORE_END(2, "结束前"),
     ;
 
     @EnumValue

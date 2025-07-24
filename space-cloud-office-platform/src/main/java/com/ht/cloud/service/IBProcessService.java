@@ -7,6 +7,8 @@ import com.ht.cloud.model.entity.BProcess;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.vo.ProcessNodeVo;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.process.SubmitProcessBO;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import jakarta.validation.Valid;
 
@@ -25,9 +27,9 @@ public interface IBProcessService extends IService<BProcess> {
 
     Page<BProcess> listPage(@Valid QueryProcessDTO queryDto);
 
-    void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId);
+    void saveProcessInfo(BProcess process, Long templateId, List<SfProcessNodeVo> validProcessNodeVos, Long loginId);
 
-    void saveProcessInfo(BProcess process, Long templateId, List<ProcessNodeVo> validProcessNodeVos, Long loginId, Map<String, List<Long>> userMaps);
+    void saveProcessInfo(BProcess process, Long templateId, List<SfProcessNodeVo> validProcessNodeVos, Long loginId, Map<String, List<Long>> userMaps);
 
     void saveEmptyProcess(BProcess process, Long templateId,Long loginId, Map<String, List<Long>> userMaps);
 

@@ -5,6 +5,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.model.dto.exam.QueryExamAnswerRecordSortDTO;
+import com.ht.cloud.model.dto.exam.QueryExamTaskAnalysisByDeptDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskAnalysisDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionOptionDTO;
 import com.ht.cloud.model.entity.BExamAnswerRecord;
@@ -13,17 +14,23 @@ import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.model.vo.exam.ExamAnalysisOptionVo;
 import com.ht.cloud.model.vo.exam.ExamAnalysisQuestionVo;
 import com.ht.cloud.model.vo.exam.ExamAnalysisVo;
+import com.ht.cloud.model.vo.exam.ExamTaskAnalysisBaseByDeptVo;
+import com.ht.cloud.model.vo.exam.ExamTaskAnalysisByDeptVo;
 import com.ht.cloud.model.vo.exam.ExamTaskAnalysisPageVo;
+import com.ht.cloud.model.vo.exam.ExamTaskAnalysisBaseVo;
 import com.ht.cloud.service.IBExamAnswerRecordService;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.IBExamTaskService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.ExamAnswerUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -61,6 +69,9 @@ public class ExamReportController {
     @Autowired
     private IBExamPaperService examPaperService;
 
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
     /**
      * 任务问题分析
      * @return
@@ -78,7 +89,8 @@ public class ExamReportController {
         // 查询所有考试记录
         List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, taskId).list();
         if(CollectionUtil.isEmpty(examRecordList)){
-            return CommonResponse.error("当前考试任务没有考试记录！");
+            examAnalysisVo.setAnalysisQuestionVoList(new ArrayList<>());
+            return CommonResponse.success(examAnalysisVo);
         }
         List<Long> recordIdList = examRecordList.stream().map(BExamRecord::getId).toList();
         List<ExamAnalysisQuestionVo> analysisQuestionVoList = new ArrayList<>();
@@ -111,7 +123,7 @@ public class ExamReportController {
                         ExamAnalysisOptionVo analysisOptionVo = new ExamAnalysisOptionVo();
                         analysisOptionVo.setOptionKey(saveExamQuestionOptionDTO.getKey());
                         analysisOptionVo.setOptionValue(saveExamQuestionOptionDTO.getValue());
-                        long count = examAnswerRecordListIn.stream().filter(examAnswerRecordIn -> examAnswerRecordIn.getUserAnswer().equals(saveExamQuestionOptionDTO.getKey())).count();
+                        long count = examAnswerRecordListIn.stream().filter(examAnswerRecordIn -> saveExamQuestionOptionDTO.getKey().equals(examAnswerRecordIn.getUserAnswer())).count();
                         // 统计选择这一选项的数量
                         analysisOptionVo.setCount(count);
                         // 计算百分比
@@ -200,40 +212,166 @@ public class ExamReportController {
             records.forEach(examTaskPageVo -> {
                 List<BExamRecord> examRecordListIn = examRecordMap.get(examTaskPageVo.getId());
                 if(CollectionUtil.isNotEmpty(examRecordListIn)){
-                    // 过滤已及格记录
-                    List<BExamRecord> examRecordListPass = examRecordListIn.stream().filter(BExamRecord::getWhetherPass).toList();
-                    // 统计及格人数
-                    long passedCount = 0L;
-                    if(CollectionUtil.isNotEmpty(examRecordListPass)){
-                        passedCount = examRecordListPass.stream().map(BExamRecord::getUserId).distinct().count();
-                    }
-                    examTaskPageVo.setPassedCount(passedCount);
-                    // 拿出已参加人的userId List
-                    List<Long> userIdList = examRecordListIn.stream().map(BExamRecord::getUserId).distinct().toList();
                     // 反序列化
                     String joinUserIds = examTaskPageVo.getJoinUserIds();
                     List<Long> joinUserIdList = JacksonUtil.jsonToList(joinUserIds, Long.class);
-                    // 计算未参加人数
-                    long incompleteCount = joinUserIdList.stream().filter(userId -> !userIdList.contains(userId)).count();
-                    examTaskPageVo.setIncompleteCount(incompleteCount);
-                    // 获取总参加人数
-                    long joinCount = joinUserIdList.size();
-                    // 计算合格率
-                    BigDecimal passRate = BigDecimal.ZERO;
-                    if(joinCount != 0) {
-                        passRate = new BigDecimal(passedCount).divide(new BigDecimal(joinCount), 2, RoundingMode.HALF_UP);
-                    }
-                    examTaskPageVo.setPassRate(passRate);
-                    // 参加率
-                    BigDecimal joinRate = BigDecimal.ZERO;
-                    if(joinCount != 0) {
-                        joinRate = new BigDecimal(userIdList.size()).divide(new BigDecimal(joinCount), 2, RoundingMode.HALF_UP);
-                    }
-                    examTaskPageVo.setJoinRate(joinRate);
+
+                    ExamTaskAnalysisBaseVo examTaskAnalysisBaseVo = makeBaseAnalysisData(examRecordListIn, joinUserIdList);
+
+                    examTaskPageVo.setPassedCount(examTaskAnalysisBaseVo.getPassedCount());
+                    examTaskPageVo.setIncompleteCount(examTaskAnalysisBaseVo.getIncompleteCount());
+                    examTaskPageVo.setPassRate(examTaskAnalysisBaseVo.getPassRate());
+                    examTaskPageVo.setJoinRate(examTaskAnalysisBaseVo.getJoinRate());
                 }
             });
         }
         return CommonResponse.success(examTaskAnalysisPageVoPage);
+    }
+
+    private ExamTaskAnalysisBaseVo makeBaseAnalysisData(List<BExamRecord> examRecordListIn, List<Long> joinUserIdList) {
+        ExamTaskAnalysisBaseVo examTaskAnalysisBaseVo = new ExamTaskAnalysisBaseVo();
+        // 过滤已及格记录
+        List<BExamRecord> examRecordListPass = examRecordListIn.stream()
+                .filter(bExamRecord -> joinUserIdList.contains(bExamRecord.getUserId()))
+                .filter(bExamRecord -> Objects.nonNull(bExamRecord.getWhetherPass()) && bExamRecord.getWhetherPass()).toList();
+        // 统计及格人数
+        long passedCount = 0L;
+        if(CollectionUtil.isNotEmpty(examRecordListPass)){
+            passedCount = examRecordListPass.stream().map(BExamRecord::getUserId).distinct().count();
+        }
+        examTaskAnalysisBaseVo.setPassedCount(passedCount);
+        // 拿出已参加人的userId List
+        List<Long> userIdList = examRecordListIn.stream().filter(bExamRecord -> joinUserIdList.contains(bExamRecord.getUserId())).map(BExamRecord::getUserId).distinct().toList();
+
+        // 计算未参加人数
+        long incompleteCount = joinUserIdList.stream().filter(userId -> !userIdList.contains(userId)).count();
+        examTaskAnalysisBaseVo.setIncompleteCount(incompleteCount);
+        // 获取总参加人数
+        long joinCount = joinUserIdList.size();
+        // 计算合格率
+        BigDecimal passRate = BigDecimal.ZERO;
+        if(joinCount != 0) {
+            passRate = new BigDecimal(passedCount).divide(new BigDecimal(joinCount), 2, RoundingMode.HALF_UP);
+        }
+        examTaskAnalysisBaseVo.setPassRate(passRate);
+        // 参加率
+        BigDecimal joinRate = BigDecimal.ZERO;
+        if(joinCount != 0) {
+            joinRate = new BigDecimal(userIdList.size()).divide(new BigDecimal(joinCount), 2, RoundingMode.HALF_UP);
+        }
+        examTaskAnalysisBaseVo.setJoinRate(joinRate);
+        return examTaskAnalysisBaseVo;
+    }
+
+    /**
+     * 对某个考试按部门统计
+     */
+    @SatPermission(apiDesc = "对某个考试按部门统计", satellite = false)
+    @PostMapping("/taskAnalysisReportByDept")
+    public CommonResponse<List<ExamTaskAnalysisByDeptVo>> taskAnalysisReportByDept(@RequestBody QueryExamTaskAnalysisByDeptDTO dto) {
+        List<Long> deptIdList = dto.getDeptIdList();
+        CommonResponse<Map<Long, List<UserBasicInfoVo>>> deptIdEmployeesInfoResponse = spaceFusionBasicFeignService.getDeptIdEmployeesInfo(deptIdList);
+        Map<Long, List<UserBasicInfoVo>> employeesInfoMap = deptIdEmployeesInfoResponse.getInfo();
+        // 获取map中所有用户id
+        List<Long> userIdList = employeesInfoMap.values().stream().flatMap(List::stream).map(UserBasicInfoVo::getId).toList();
+        // 查询所有考试记录
+        Long examTaskId = dto.getExamTaskId();
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery()
+                .eq(BExamRecord::getExamTaskId, examTaskId)
+                .in(BExamRecord::getUserId, userIdList)
+                .list();
+
+        // 查询考试计划
+        BExamTask examTask = examTaskService.lambdaQuery().eq(BExamTask::getId, examTaskId).one();
+
+        List<ExamTaskAnalysisByDeptVo> examTaskAnalysisByDeptVoList = new ArrayList<>();
+        if(CollectionUtil.isNotEmpty(examRecordList)){
+            // 循环employeesInfoMap
+            for (Map.Entry<Long, List<UserBasicInfoVo>> entry : employeesInfoMap.entrySet()) {
+                Long deptId = entry.getKey();
+                List<UserBasicInfoVo> userBasicInfoVoList = entry.getValue();
+                // 从userBasicInfoVoList获取userIdList
+                List<Long> userIdListIn = userBasicInfoVoList.stream().map(UserBasicInfoVo::getId).toList();
+                // 从examRecordList中筛选出userIdListIn的数据
+                List<BExamRecord> examRecordListIn = examRecordList.stream().filter(bExamRecord -> userIdListIn.contains(bExamRecord.getUserId())).toList();
+                if(CollectionUtil.isNotEmpty(examRecordListIn)){
+                    ExamTaskAnalysisByDeptVo examTaskAnalysisByDeptVo = new ExamTaskAnalysisByDeptVo();
+                    // 反序列化
+                    String joinUserIds = examTask.getJoinUserIds();
+                    List<Long> joinUserIdList = JacksonUtil.jsonToList(joinUserIds, Long.class);
+                    // joinUserIdList中筛选出userIdListIn有的用户
+                    joinUserIdList = joinUserIdList.stream().filter(userId -> userIdListIn.contains(userId)).toList();
+
+                    ExamTaskAnalysisBaseVo examTaskAnalysisBaseVo = makeBaseAnalysisData(examRecordListIn, joinUserIdList);
+
+                    examTaskAnalysisByDeptVo.setPassedCount(examTaskAnalysisBaseVo.getPassedCount());
+                    examTaskAnalysisByDeptVo.setIncompleteCount(examTaskAnalysisBaseVo.getIncompleteCount());
+                    examTaskAnalysisByDeptVo.setPassRate(examTaskAnalysisBaseVo.getPassRate());
+                    examTaskAnalysisByDeptVo.setJoinRate(examTaskAnalysisBaseVo.getJoinRate());
+
+                    ExamTaskAnalysisBaseByDeptVo examTaskAnalysisBaseByDeptVo = makeExtAnalysisData(userIdListIn, examRecordListIn, joinUserIdList);
+
+                    examTaskAnalysisByDeptVo.setVisibleScopeCount(Long.valueOf(joinUserIdList.size()));
+                    examTaskAnalysisByDeptVo.setHadJoinExamCount(examTaskAnalysisBaseByDeptVo.getHadJoinExamCount());
+                    examTaskAnalysisByDeptVo.setUnPassedCount(examTaskAnalysisBaseByDeptVo.getUnPassedCount());
+                    examTaskAnalysisByDeptVo.setLowestScore(examTaskAnalysisBaseByDeptVo.getLowestScore());
+                    examTaskAnalysisByDeptVo.setHighestScore(examTaskAnalysisBaseByDeptVo.getHighestScore());
+                    examTaskAnalysisByDeptVo.setAverageScore(examTaskAnalysisBaseByDeptVo.getAverageScore());
+
+                    examTaskAnalysisByDeptVo.setDeptId(deptId);
+                    examTaskAnalysisByDeptVoList.add(examTaskAnalysisByDeptVo);
+                }
+            }
+        }
+        return CommonResponse.success(examTaskAnalysisByDeptVoList);
+    }
+
+    private ExamTaskAnalysisBaseByDeptVo makeExtAnalysisData(List<Long> userIdListIn, List<BExamRecord> examRecordListIn, List<Long> joinUserIdList) {
+        // 先处理examRecordListIn，只有这个部门下面的以及需要参加考试的人才需要
+        examRecordListIn = examRecordListIn.stream().filter(bExamRecord -> joinUserIdList.contains(bExamRecord.getUserId())).toList();
+
+        ExamTaskAnalysisBaseByDeptVo examTaskAnalysisBaseByDeptVo = new ExamTaskAnalysisBaseByDeptVo();
+        // 可见范围
+        examTaskAnalysisBaseByDeptVo.setVisibleScopeCount(Long.valueOf(userIdListIn.size()));
+        // 拿出已参加人的userId List
+        List<Long> userIdJoinList = examRecordListIn.stream().map(BExamRecord::getUserId).distinct().toList();
+        examTaskAnalysisBaseByDeptVo.setHadJoinExamCount(Long.valueOf(userIdJoinList.size()));
+        // 不及格userIdList
+        List<Long> unPassedUserIdList = examRecordListIn.stream().filter(bExamRecord -> Objects.nonNull(bExamRecord.getWhetherPass()) && !bExamRecord.getWhetherPass()).map(BExamRecord::getUserId).distinct().toList();
+        // 及格userIdList
+        List<Long> passedUserIdList = examRecordListIn.stream().filter(bExamRecord -> Objects.nonNull(bExamRecord.getWhetherPass()) && bExamRecord.getWhetherPass()).map(BExamRecord::getUserId).distinct().toList();
+        // unPassedUserIdList去掉passedUserIdList存在的，才是真正不及格人List
+        unPassedUserIdList = unPassedUserIdList.stream().filter(userId -> !passedUserIdList.contains(userId)).toList();
+        examTaskAnalysisBaseByDeptVo.setUnPassedCount(Long.valueOf(unPassedUserIdList.size()));
+        // 获取最高分
+        BExamRecord maxExamRecord = examRecordListIn.stream().filter(bExamRecord -> Objects.nonNull(bExamRecord.getUserScore())).max(Comparator.comparing(BExamRecord::getUserScore)).orElse(null);
+        if(Objects.nonNull(maxExamRecord)){
+            examTaskAnalysisBaseByDeptVo.setHighestScore(maxExamRecord.getUserScore());
+        } else  {
+            examTaskAnalysisBaseByDeptVo.setHighestScore(BigDecimal.ZERO);
+        }
+        // 获取最低分
+        BExamRecord minExamRecord = examRecordListIn.stream().filter(bExamRecord -> Objects.nonNull(bExamRecord.getUserScore())).min(Comparator.comparing(BExamRecord::getUserScore)).orElse(null);
+        if(Objects.nonNull(minExamRecord)){
+            examTaskAnalysisBaseByDeptVo.setLowestScore(minExamRecord.getUserScore());
+        } else  {
+            examTaskAnalysisBaseByDeptVo.setLowestScore(BigDecimal.ZERO);
+        }
+        // 分别获取不同用户的最高分
+        Map<Long, BigDecimal> maxScoreMap = examRecordListIn.stream().filter(bExamRecord -> Objects.nonNull(bExamRecord.getUserScore())).collect(Collectors.toMap(BExamRecord::getUserId, BExamRecord::getUserScore));
+        // 计算平均分（避免空指针和精度问题）
+        BigDecimal averageScore = BigDecimal.ZERO;
+        if (!maxScoreMap.isEmpty()) {
+            BigDecimal sum = maxScoreMap.values().stream()
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            averageScore = sum.divide(
+                    BigDecimal.valueOf(maxScoreMap.size()),
+                    2,
+                    RoundingMode.HALF_UP
+            );
+        }
+        examTaskAnalysisBaseByDeptVo.setAverageScore(averageScore);
+        return examTaskAnalysisBaseByDeptVo;
     }
 
 }

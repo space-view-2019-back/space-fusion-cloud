@@ -8,25 +8,24 @@ import lombok.Getter;
 
 @Getter
 @AllArgsConstructor
-public enum NodeApplyEnum {
+public enum KpiQueryUserDetailTypeEnum {
+
 
     /**
-     * 0 - 会签
-     * 所有审批人同意才通过
+     * 1 - 评分
      */
-    AND_APPLY(0, "与签"),
+    SCORE(1, "评分"),
+
+
 
     /**
-     * 1 - 或签
-     * 其中一名审批人拒绝或拒绝即可
+     * 2 - 统计明细
      */
-    OR_APPLY(1, "或签"),
+    STATISTICS_DETAIL(2, "统计明细"),
 
-    /**
-     * 2 - 抄送
-     * 没有实际愿意，只做展示
-     */
-    CC(2, "抄送"),;
+
+
+    ;
 
 
     @EnumValue
@@ -37,14 +36,15 @@ public enum NodeApplyEnum {
 
 
     @JsonCreator
-    public static NodeApplyEnum getEnum(Integer status) {
-        NodeApplyEnum[] enums = NodeApplyEnum.values();
-        for (NodeApplyEnum temp : enums) {
+    public static KpiQueryUserDetailTypeEnum getEnum(Integer status) {
+        KpiQueryUserDetailTypeEnum[] enums = KpiQueryUserDetailTypeEnum.values();
+        for (KpiQueryUserDetailTypeEnum temp : enums) {
             if (temp.getStatus().equals(status)) {
                 return temp;
             }
         }
         return null;
     }
+
 
 }

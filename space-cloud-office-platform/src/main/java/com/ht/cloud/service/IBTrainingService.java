@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import jakarta.validation.Valid;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -20,6 +21,10 @@ import java.util.List;
 public interface IBTrainingService extends IService<BTraining> {
 
     void saveAssignInfo(BTraining training,Long loginId);
+
+    void cancelTraining(BTraining training, List<Long> userList);
+
+    void completeTraining(BTraining training, Long userId);
 
     void saveData(@Valid SaveTrainingDTO trainingDTO, List<Long> removeIds);
 

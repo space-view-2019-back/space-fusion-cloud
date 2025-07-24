@@ -142,6 +142,10 @@ public class UserExtController {
             throw new InvalidParamException("用户不存在");
         }
         if(Objects.nonNull(userParentDTO.getParentId())){
+            // 上级不能是自己
+            if(user.getId().equals(userParentDTO.getParentId())){
+                throw new InvalidParamException("上级用户不能是自己");
+            }
             // 查询是否存在上级
             SUser parent = userService.lambdaQuery().eq(SUser::getId, userParentDTO.getParentId()).one();
             if(Objects.isNull(parent)){
@@ -149,6 +153,10 @@ public class UserExtController {
             }
         }
         if(Objects.nonNull(userParentDTO.getBuParentId())){
+            // 业务上级不能是自己
+            if(user.getId().equals(userParentDTO.getBuParentId())){
+                throw new InvalidParamException("业务上级用户不能是自己");
+            }
             // 查询是否存在上级
             SUser parent = userService.lambdaQuery().eq(SUser::getId, userParentDTO.getBuParentId()).one();
             if(Objects.isNull(parent)){

@@ -37,6 +37,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -118,6 +119,11 @@ public class ExamQuestionController {
                 }
                 
                 resultList.add(vo);
+            }
+
+            if(CollectionUtil.isNotEmpty(resultList)){
+                // 按照题型code排序,从小到大
+                resultList.sort(Comparator.comparingInt(vo -> vo.getType().getCode()));
             }
             
             return CommonResponse.success(resultList);
