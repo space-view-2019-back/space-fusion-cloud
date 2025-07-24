@@ -3,6 +3,7 @@ package com.wfms.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.wfms.dto.node.QueryNodePageDTO;
 import com.wfms.entity.BProcessNode;
 import com.wfms.entity.SUser;
@@ -49,6 +50,8 @@ public interface IBProcessNodeService extends IService<BProcessNode> {
     Map<Long, List<ProcessNodeNameVo>> getProcessNodeInfoGroup(Set<Long> queryIds);
 
     Map<Long, String> getProcessNodeInfoMap(Set<Long> queryIds);
+
+    void generateCallBack(BProcessNode processNode, List<SfProcessNodeVo> nodeVos);
 
     void updateNodeTimeList(List<BProcessNode> updateList);
 

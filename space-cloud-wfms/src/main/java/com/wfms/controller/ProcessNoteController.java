@@ -10,6 +10,9 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.bo.process.ProcessCallbackBO;
+import com.sf.core.model.bo.process.SubmitProcessBO;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.wfms.bo.CommonResponse;
@@ -28,6 +31,7 @@ import com.wfms.exception.InvalidParamException;
 import com.wfms.factory.CachedThreadPoolSingleton;
 import com.wfms.service.*;
 import com.wfms.service.feign.SpaceFusionBasicFeignService;
+import com.wfms.service.feign.SpaceFusionOfficePlatformFeignService;
 import com.wfms.util.CommonUtil;
 import com.wfms.util.JacksonUtil;
 import com.wfms.util.QxStpUtil;
@@ -81,6 +85,9 @@ public class ProcessNoteController {
 
     @Autowired
     private ISWorkTimeRecordService workTimeRecordService;
+
+    @Autowired
+    private SpaceFusionOfficePlatformFeignService spaceFusionOfficePlatformFeignService;
 
     @PostMapping("/getNodeTime")
     @ApiOperation(value = "获取节点更新时间")
@@ -550,13 +557,14 @@ public class ProcessNoteController {
                     process.setStatus(ProcessNodeStatusEnum.START);
                     processService.updateById(process);
                 }
+                processNodeService.generateCallBack(processNode, dataDTO.getNodeVos());
                 break;
             /*   完成，设置时间结束时间   */
             case COMPLETE:
-                if (isCommon && !ProcessNodeStatusEnum.APPLY.equals(processNode.getNodeStatus())) {
+/*                if (isCommon && !ProcessNodeStatusEnum.APPLY.equals(processNode.getNodeStatus())) {
                     return CommonResponse.error("节点状态为" + processNode.getNodeStatus().getDesc() + "，禁止完成!!!");
                 }
-                /* 如果同级和子级都已经完成，直接修改主流程状态为完成 */
+                *//* 如果同级和子级都已经完成，直接修改主流程状态为完成 *//*
                 // 查询所有CARD类型节点
                 Long processId = processNode.getProcessId();
                 long totalCount = processNodeService.lambdaQuery()
@@ -575,19 +583,19 @@ public class ProcessNoteController {
                         process.setStatus(ProcessNodeStatusEnum.COMPLETE);
                         processService.updateById(process);
                     }
-                }
-                break;
+                }*/
+                throw new InvalidParamException("暂不支持此操作");
             case REJECT:
-                if (isCommon && !ProcessNodeStatusEnum.APPLY.equals(processNode.getNodeStatus())) {
+/*                if (isCommon && !ProcessNodeStatusEnum.APPLY.equals(processNode.getNodeStatus())) {
                     return CommonResponse.error("节点状态为" + processNode.getNodeStatus().getDesc() + "，禁止拒绝!!!");
                 }
                 if (StrUtil.isBlank(dataDTO.getDescription())) {
                     return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED, "节点拒绝的理由必须填写");
                 }
                 processNode.setActualEndTime(null);
-                processNode.setActualWorkDuration(0);
+                processNode.setActualWorkDuration(0);*/
 //                autoNodeStatus = ProcessNodeStatusEnum.START;
-                break;
+                throw new InvalidParamException("暂不支持此操作");
             case DELAY:
                 if (StrUtil.isBlank(dataDTO.getDescription())) {
                     return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED, "节点延迟的理由必须填写");
@@ -614,6 +622,9 @@ public class ProcessNoteController {
                     processNode.setDescription(null);
                     processNode.setDelayDescription(StrUtil.EMPTY);
                 }
+                SubmitProcessBO submitProcessBO = new SubmitProcessBO();
+
+                spaceFusionOfficePlatformFeignService.processSubmit(submitProcessBO);
                 break;
             case UN_START:
                 /* 状态清空 */
@@ -647,6 +658,53 @@ public class ProcessNoteController {
 //            processNodeService.updateById(processNode);
 //        }
         return CommonResponse.success(processNode);
+    }
+
+    // 审批完成回调
+    @PostMapping("/completeCallback")
+    @ApiOperation(value = "审批完成回调")
+    @SatPermission(apiDesc = "审批完成回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<?> completeCallback(@RequestBody ProcessCallbackBO callbackBO) {
+        Long processIdParam = callbackBO.getProcessId();
+        BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getApplyProcessId, processIdParam).one();
+        BProcess process = processService.getById(processNode.getProcessId());
+        /* 如果同级和子级都已经完成，直接修改主流程状态为完成 */
+        // 查询所有CARD类型节点
+        Long processId = processNode.getProcessId();
+        long totalCount = processNodeService.lambdaQuery()
+                .eq(BProcessNode::getProcessId, processId)
+                .eq(BProcessNode::getGroupType, ProcessNodeGroupTypeEnum.CARD)
+                .count();
+
+        if (totalCount > 0) {
+            long completedCount = processNodeService.lambdaQuery()
+                    .eq(BProcessNode::getProcessId, processId)
+                    .eq(BProcessNode::getGroupType, ProcessNodeGroupTypeEnum.CARD)
+                    .eq(BProcessNode::getNodeStatus, ProcessNodeStatusEnum.COMPLETE)
+                    .count();
+            // 因为这里本身是要complete的，所以totalCount-1即可
+            if (completedCount >= (totalCount - 1)) {
+                process.setStatus(ProcessNodeStatusEnum.COMPLETE);
+                processService.updateById(process);
+            }
+        }
+        processNode.setNodeStatus(ProcessNodeStatusEnum.COMPLETE);
+        processNodeService.updateById(processNode);
+        return CommonResponse.success();
+    }
+
+    // 审批拒绝回调
+    @PostMapping("/rejectCallback")
+    @ApiOperation(value = "审批拒绝回调")
+    @SatPermission(apiDesc = "审批拒绝回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<?> rejectCallback(@RequestBody ProcessCallbackBO callbackBO) {
+        Long processIdParam = callbackBO.getProcessId();
+        BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getApplyProcessId, processIdParam).one();
+        processNode.setActualEndTime(null);
+        processNode.setActualWorkDuration(0);
+        processNode.setNodeStatus(ProcessNodeStatusEnum.REJECT);
+        processNodeService.updateById(processNode);
+        return CommonResponse.success();
     }
 
     @PostMapping("/remove")

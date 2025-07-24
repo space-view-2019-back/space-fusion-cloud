@@ -214,6 +214,11 @@ public class BProcessNode implements Serializable {
      */
     private String joinTimeInfo;
 
+    /**
+     * 远程审批流程ID
+     */
+    private Long applyProcessId;
+
 
     /*============虚拟字段============*/
 

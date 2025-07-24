@@ -4,8 +4,13 @@ server:
     context-path:
 spring:
   application:
-    name: wfms-admin-mdp
+    name: space-cloud-wfms
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
   main:
+    allow-circular-references: true
     allow-bean-definition-overriding: true
   datasource:
     name: postgre_datasource
@@ -22,7 +27,7 @@ spring:
       #      url: jdbc:postgresql://127.0.0.1:5432/wfms
       #      username: postgres
       #      password: QxsjCloud
-      url: jdbc:postgresql://10.67.206.150:5432/wfms
+      url: jdbc:postgresql://localhost:5432/space-fusion-wfms
       username: postgres
       password: 123456
       #配置初始化大小/最小/最大
