@@ -7,6 +7,7 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.wfms.bo.CommonResponse;
 import com.wfms.bo.ProcessNodeQueueTimeCalc;
 import com.wfms.constant.UserRoleGlobalConstant;
@@ -119,7 +120,7 @@ public class ProcessController {
         if (ObjectUtil.isNull(dataDTO.getDefApplyUserId())) {
             return CommonResponse.error("用户ID错误");
         }
-        Long curUserId = QxStpUtil.getUserInfo().getId();
+        Long curUserId = SpaceFusionStpUtil.getLoginId();
         String value = enumerateService.getValue("SYSTEM_LIST");
         List<SelectVO> selectVOS = JacksonUtil.jsonToList(value, SelectVO.class);
         Set<String> systemGroupSet = selectVOS.stream().map(SelectVO::getValue).collect(Collectors.toSet());
@@ -243,7 +244,7 @@ public class ProcessController {
         if (ObjectUtil.isEmpty(process)) {
             return CommonResponse.error(dataDTO.getSourceId() + "ID错误");
         }
-        Long curUserId = QxStpUtil.getUserInfo().getId();
+        Long curUserId = SpaceFusionStpUtil.getLoginId();
         LocalDateTime now = LocalDateTime.now();
         /*   状态清空   */
 

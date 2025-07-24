@@ -12,6 +12,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.process.ProcessCallbackBO;
 import com.sf.core.model.bo.process.SubmitProcessBO;
+import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -507,15 +508,15 @@ public class ProcessNoteController {
     @ApiOperation(value = "流程节点操作")
     @SatPermission(apiDesc = "流程节点操作", satellite = false)
     public CommonResponse<?> operation(@Valid @RequestBody ProcessNodeOperationDTO dataDTO) {
-        LoginUserVO user = QxStpUtil.getUserInfo();
-        Long curUserId = user.getId();
+
+        Long curUserId = SpaceFusionStpUtil.getLoginId();
         LocalDateTime now = LocalDateTime.now();
         BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getId, dataDTO.getNodeId()).ne(BProcessNode::getNodeStatus, dataDTO.getNodeStatus()).eq(BProcessNode::getGroupType, ProcessNodeGroupTypeEnum.CARD).last(SystemGlobalConstant.LAST_ONE).one();
         if (ObjectUtil.isEmpty(processNode)) {
             return CommonResponse.error("ID错误");
         }
         /* 先判断权限是否足够 */
-        Boolean isCommon = UserRoleEnum.COMMON_USER.equals(user.getRole());
+        Boolean isCommon = SpaceFusionStpUtil.isCommonUser();
         if (isCommon) {
             if (ProcessNodeStatusEnum.START.equals(dataDTO.getNodeStatus())
                     || ProcessNodeStatusEnum.APPLY.equals(dataDTO.getNodeStatus())) {
