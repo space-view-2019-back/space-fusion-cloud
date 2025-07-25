@@ -1,0 +1,75 @@
+package com.ht.cloud.controller;
+
+import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.htqgkcl.QueryHtqgkclParamDto;
+import com.ht.cloud.model.entity.BHtqgkclParam;
+import com.ht.cloud.service.IBHtqgkclParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.utils.HtqgkclUtil;
+import com.ht.cloud.utils.SatStpUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.sf.core.model.bo.CommonResponse;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import com.ht.cloud.model.entity.BSatellite;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * 天气
+ */
+@Slf4j
+@RestController
+@RequestMapping("htqgkclParam")
+public class HtqgkclParamController {
+
+    @Autowired
+    private IBHtqgkclParamService htqgkclParamService;
+
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    @PostMapping("/parseFile")
+    public CommonResponse<String> parseFile(MultipartFile file) {
+        File tempFile = new File(ServiceUtil.instance.getTempPath() + file.getOriginalFilename());
+        try {
+            file.transferTo(tempFile);
+            String loginUser = SatStpUtil.getLoginInfo().getUsername();
+            log.info("接收成功", file.getOriginalFilename(), tempFile.getPath());
+            // 02_55137_OP_HTQGKCL_B20240619_103106_0001
+            String xmlCatalogNumber = tempFile.getName().split("_")[1];
+
+            BSatellite satellite = satelliteService.lambdaQuery().select(BSatellite::getId).eq(BSatellite::getCatalogNumber, xmlCatalogNumber).one();
+            if (ObjectUtil.isNull(satellite)) {
+                return CommonResponse.errorMsg("不支持的解析:" + tempFile.getName());
+            }
+            List<BHtqgkclParam> htqgkclParamList = HtqgkclUtil.parseXml(tempFile);
+
+            htqgkclParamList.forEach(item -> {
+                item.setImportUser(loginUser);
+                item.setSatelliteId(satellite.getId());
+            });
+            htqgkclParamService.saveBatch(htqgkclParamList);
+            tempFile.delete();
+            return CommonResponse.success(String.format("%s导入成功，共【%s】条", tempFile.getName(), htqgkclParamList.size()));
+        } catch (IOException e) {
+            log.error("报告上传失败！", e);
+        }
+        return CommonResponse.errorMsg("解析失败：" + tempFile.getName());
+    }
+
+
+    @PostMapping("/listPage")
+    public CommonResponse<Page<BHtqgkclParam>> listPage(@RequestBody QueryHtqgkclParamDto dto) {
+        return CommonResponse.success(htqgkclParamService.listPage(dto));
+    }
+
+}

@@ -21,17 +21,18 @@ import java.util.HashMap;
 public class PostgreSQLSumModelGenerator {
     /**
      * 数据源配置
+     *
      */
     private static final DataSourceConfig.Builder DATA_SOURCE_CONFIG = new DataSourceConfig
             .Builder(
             // "jdbc:postgresql://116.205.233.38:7432/sat_prize",
             // "jdbc:postgresql://10.67.206.211:5432/oa-official-manage",
             // "jdbc:postgresql://10.67.206.211:5432/sat_guardian_permission",
-            "jdbc:postgresql://10.67.206.211:5432/space-fusion-baisc",
-            "postgres",
-            "QxsjCloud");
+            "jdbc:postgresql://116.205.233.38:7432/sat_guardian_permission",
+            "sat-root",
+            "QxsjCloud@2019");
 
-    private final static String SYSTEM_MODEL = "space-fusion-sat";
+    private final static String SYSTEM_MODEL = "space-fusion-satellite";
 
     /**
      * 模块名
@@ -45,7 +46,7 @@ public class PostgreSQLSumModelGenerator {
     /**
      * 数据库表名
      */
-    private final static String TABLE_NAME = "d_sys_dict";
+    private final static String TABLE_NAME = "b_anomaly_analyze_task";
 
     public static void main(String[] args) {
         /* 设置输出路径 */

@@ -121,7 +121,7 @@ public class RTeamPermissionServiceImpl extends ServiceImpl<RTeamPermissionMappe
     @Override
     public VueBigSelectVO appendPackagePermission(PermissionHandleDto permissionHandleDto, Long dataId) {
         // BPackage bPackage = ServiceUtil.instance.getPackageMap().get(dataId);
-        // VueBigSelectVO pkgVo = VueBigSelectVO.makeRoot(bPackage);
+//         VueBigSelectVO pkgVo = VueBigSelectVO.makeRoot(bPackage);
         // ServiceUtil.instance.getPackageParamMap().get(bPackage.getId()).forEach(bParam -> {
         //     VueBigSelectVO paramVo = VueBigSelectVO.makeVo(bParam);
         //     pkgVo.getC().add(paramVo);

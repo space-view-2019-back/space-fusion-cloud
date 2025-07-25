@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BAisHistoryMapper">
+
+    <select id="listPage" resultType="com.ht.cloud.model.entity.BAisHistory">
+        SELECT
+        id,
+        satellite_id,
+        file_name,
+        file_size,
+        obs_path,
+        source_type,
+        create_time,
+        last_push_time,
+        valid
+        FROM
+        b_ais_history
+        <where>
+            <if test="query.satelliteIds != null">
+                and satellite_id in
+                <foreach collection='query.satelliteIds' item='id' open='(' separator=',' close=')'>
+                    #{id}
+                </foreach>
+            </if>
+            <if test="query.fileName != null">
+                file_name ~ #{query.fileName}
+            </if>
+            <if test="query.sourceType != null">
+                and source_type = #{query.sourceType}
+            </if>
+            <if test="query.startTime != null and query.endTime != null">
+                and create_time BETWEEN #{query.startTime} and #{query.endTime}
+            </if>
+        </where>
+        order by last_push_time desc
+    </select>
+</mapper>

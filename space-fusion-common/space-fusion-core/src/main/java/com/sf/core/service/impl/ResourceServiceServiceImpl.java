@@ -81,7 +81,7 @@ public class ResourceServiceServiceImpl implements ResourceService {
             // 检查 API 是否具备 @SatPermission 注解（避免接口暴露）
             SatPermission apiPermission = method.getMethodAnnotation(SatPermission.class);
             if (ObjectUtil.isNull(apiPermission)) {
-//                throw  new RuntimeException(info.toString() + "  必须配置【SatPermission】");
+                log.error("{} 必须配置【SatPermission】 ",info.toString());
                 return;
             }
             String requestPath = info.getPathPatternsCondition().getPatterns().stream().findFirst().get().getPatternString(),

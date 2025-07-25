@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BSatelliteMapper">
+
+    <select id="pushHySatelliteMap" resultType="com.ht.cloud.model.entity.BSatellite">
+        SELECT satellite_id AS id,
+        catalog_number
+        FROM b_provider_tcp
+        WHERE provider_id = 3
+        AND TYPE = 1
+    </select>
+
+    <select id="pushEfSatelliteMap" resultType="com.ht.cloud.model.entity.BSatellite">
+        select id,
+        station_catalog_number
+        from b_satellite
+        where id in (select satellite_id
+        from r_user_permission
+        where user_id = (select id
+        from s_user
+        where username = (select "value"
+        from d_enumerate
+        where label = 'PUSH_8511_PARAM_USER'))
+        and modify_type = 1
+        and type_desc = satellite_id)
+    </select>
+
+</mapper>
