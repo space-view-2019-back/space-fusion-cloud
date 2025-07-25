@@ -8,6 +8,8 @@ import com.ht.cloud.model.entity.BInstructionRule;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.service.IBInstructionRuleService;
 import com.ht.cloud.service.IBParamService;
+import com.sf.core.utils.RegexUtil;
+import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

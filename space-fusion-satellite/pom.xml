@@ -18,9 +18,9 @@
         <module>sat-basic</module>
         <module>sat-information</module>
         <module>sat-telemetry</module>
-        <module>sat-data-transmission</module>
+<!--        <module>sat-data-transmission</module>-->
         <module>sat-instruction</module>
-        <module>sat-space-dynamics</module>
+<!--        <module>sat-space-dynamics</module>-->
         <module>sat-ais-monitor</module>
         <module>sat-service-suite</module>
     </modules>

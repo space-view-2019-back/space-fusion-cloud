@@ -15,10 +15,10 @@
     <url>http://maven.apache.org</url>
 
     <modules>
-        <module>sat-image-processor</module>
+<!--        <module>sat-image-processor</module>-->
         <module>sat-data-monitor</module>
         <module>sat-data-forward</module>
-        <module>sat-param-parse-26</module>
+<!--        <module>sat-param-parse-26</module>-->
     </modules>
 
     <dependencies>
