@@ -15,6 +15,7 @@ import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.wfms.bo.CommonResponse;
 import com.wfms.bo.ProcessNodeQueueTimeCalc;
@@ -28,7 +29,7 @@ import com.wfms.dto.user.ValidateProcessDTO;
 import com.wfms.dto.work.QueryNodeListDTO;
 import com.wfms.entity.*;
 import com.wfms.enums.*;
-import com.wfms.exception.InvalidParamException;
+import com.sf.core.exception.InvalidParamException;
 import com.wfms.factory.CachedThreadPoolSingleton;
 import com.wfms.service.*;
 import com.wfms.service.feign.SpaceFusionBasicFeignService;
@@ -541,6 +542,12 @@ public class ProcessNoteController {
                 if (isCommon && !ProcessNodeStatusEnum.UN_START.equals(processNode.getNodeStatus())) {
                     return CommonResponse.error("节点状态为" + processNode.getNodeStatus().getDesc() + "，禁止启动!!!");
                 }
+                // 校验
+                if(CollectionUtil.isEmpty(dataDTO.getNodeVos())){
+                    return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED, "节点配置不能为空");
+                }
+                // 验证节点信息
+                EntityValidateUtil.valid(dataDTO.getNodeVos());
                 processNode.setActualStartTime(now);
                 LocalDateTime scheduledLastStartTimeDayEnd = processNode.getScheduledLastStartTime().toLocalDate().atTime(LocalTime.MAX);
                 if (processNode.getActualStartTime().isAfter(scheduledLastStartTimeDayEnd)) {
@@ -666,6 +673,9 @@ public class ProcessNoteController {
     @ApiOperation(value = "审批完成回调")
     @SatPermission(apiDesc = "审批完成回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> completeCallback(@RequestBody ProcessCallbackBO callbackBO) {
+        if(Objects.isNull(callbackBO.getProcessId())){
+            return CommonResponse.error("OA流程ID不能为null");
+        }
         Long processIdParam = callbackBO.getProcessId();
         BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getApplyProcessId, processIdParam).one();
         BProcess process = processService.getById(processNode.getProcessId());
@@ -699,6 +709,9 @@ public class ProcessNoteController {
     @ApiOperation(value = "审批拒绝回调")
     @SatPermission(apiDesc = "审批拒绝回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> rejectCallback(@RequestBody ProcessCallbackBO callbackBO) {
+        if(Objects.isNull(callbackBO.getProcessId())){
+            return CommonResponse.error("OA流程ID不能为null");
+        }
         Long processIdParam = callbackBO.getProcessId();
         BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getApplyProcessId, processIdParam).one();
         processNode.setActualEndTime(null);

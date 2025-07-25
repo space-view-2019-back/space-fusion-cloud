@@ -2,7 +2,7 @@ package com.wfms.util;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
-import com.wfms.exception.InvalidParamException;
+import com.sf.core.exception.InvalidParamException;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;

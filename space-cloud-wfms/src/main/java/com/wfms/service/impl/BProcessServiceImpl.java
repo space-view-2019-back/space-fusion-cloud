@@ -10,7 +10,7 @@ import com.wfms.dto.user.ValidateProcessDTO;
 import com.wfms.entity.BProcess;
 import com.wfms.entity.BProcessNode;
 import com.wfms.entity.SProcessNodeLog;
-import com.wfms.exception.InvalidParamException;
+import com.sf.core.exception.InvalidParamException;
 import com.wfms.exception.InvalidProcessException;
 import com.wfms.service.IBProcessNodeService;
 import com.wfms.service.IBProcessService;

@@ -4,7 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import com.wfms.entity.SWorkTimeRecord;
 import com.wfms.enums.WorkRecordType;
-import com.wfms.exception.InvalidParamException;
+import com.sf.core.exception.InvalidParamException;
 import com.wfms.util.TimeNumberConverUtil;
 import io.swagger.annotations.ApiModelProperty;
 import lombok.AllArgsConstructor;
