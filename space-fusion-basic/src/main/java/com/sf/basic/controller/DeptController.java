@@ -149,6 +149,10 @@ public class DeptController {
     @SatPermission(apiDesc = "根据部门ID列表获取员工", satellite = false, type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/getDeptIdEmployeesInfo")
     public CommonResponse<Map<Long, List<UserBasicInfoVo>>> getDeptIdEmployeesInfo(@RequestBody List<Long> deptIds) {
+        // 如果 deptIds 为空，则返回一个空的映射
+        if (CollectionUtil.isEmpty(deptIds)) {
+            return CommonResponse.success(new HashMap<>());
+        }
         // 获取所有部门列表
         List<BDept> allDepts = deptService.list();
         // 构建父部门ID到子部门列表的映射
