@@ -2,16 +2,13 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.enums.NodeApplyEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
-import com.ht.cloud.model.dto.official.SaveOfficialReleaseDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.dto.process.QueryProcessCenterDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.ProcessNodeDetailVo;
-import com.ht.cloud.model.vo.ProcessNodeVo;
 import com.ht.cloud.model.vo.ProcessVo;
 import com.ht.cloud.model.vo.UserInfoVo;
 import com.ht.cloud.model.vo.ding.DingProcessVo;
@@ -22,13 +19,11 @@ import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
-import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.bo.process.ProcessCallbackBO;
 import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.enums.ApiTypeEnum;
-import com.sf.core.model.vo.process.SfProcessNodeVo;
+import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -209,14 +204,14 @@ public class ProcessController {
                 .forEach((seq, nodeList) -> {
                     // 生成节点VO对象
                     ProcessNodeDetailVo processNodeVo = ProcessNodeDetailVo.generateVO(nodeList.getFirst());
-                    if(processNodeVo.getApplyType().equals(NodeApplyEnum.AND_APPLY)){
+                    if(processNodeVo.getApplyType().equals(SfNodeApplyEnum.AND_APPLY)){
                         if(nodeList.stream().anyMatch(infoVo -> infoVo.getNodeStatus().equals(ProcessStatusEnum.REJECTED))){
                             nodeList.removeIf(infoVo -> !infoVo.getNodeStatus().isOperate());
                             processNodeVo.setNodeStatus(ProcessStatusEnum.REJECTED);
                         }
                     }
                     //如果是或签，则需要判断是否已经处理过，如果已经处理过，则不显示该节点
-                    if(processNodeVo.getApplyType().equals(NodeApplyEnum.OR_APPLY)){
+                    if(processNodeVo.getApplyType().equals(SfNodeApplyEnum.OR_APPLY)){
                         if(nodeList.stream().anyMatch(infoVo -> infoVo.getNodeStatus().isOperate())){
                             nodeList.removeIf(infoVo -> !infoVo.getNodeStatus().isOperate());
                             processNodeVo.setNodeStatus(nodeList.getFirst().getNodeStatus());
