@@ -29,4 +29,14 @@ public class KpiUserKpiDetailPageVo extends RUserKpiDetail {
      * 评估结束时间
      */
     private LocalDate commentEndDate;
+
+    /**
+     * 最终评分
+     */
+    private Integer userKpiScore;
+
+    /**
+     * 最终评级
+     */
+    private String userKpiLevel;
 }

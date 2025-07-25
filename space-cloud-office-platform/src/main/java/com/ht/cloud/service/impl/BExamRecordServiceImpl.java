@@ -3,12 +3,15 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.enums.ExamRecordStatusEnum;
+import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
+import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
 import com.ht.cloud.model.dto.exam.QueryExamAnswerRecordSortDTO;
 import com.ht.cloud.model.entity.BExamAnswerRecord;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.ht.cloud.model.entity.BExamPaperQuestion;
 import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.dao.mapper.BExamRecordMapper;
+import com.ht.cloud.model.entity.BExamTaskNotify;
 import com.ht.cloud.model.vo.exam.ExamRecordPaperVo;
 import com.ht.cloud.model.vo.exam.ExamRecordUserAnswerVo;
 import com.ht.cloud.service.IBExamAnswerRecordService;
@@ -16,6 +19,7 @@ import com.ht.cloud.service.IBExamPaperQuestionService;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.service.IBExamTaskNotifyService;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
 import org.jetbrains.annotations.Nullable;
@@ -48,6 +52,9 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
 
     @Autowired
     private IBExamAnswerRecordService examAnswerRecordService;
+
+    @Autowired
+    private IBExamTaskNotifyService examTaskNotifyService;
 
     @Override
     public CommonResponse<ExamRecordPaperVo> showRecordPaper(Long id) {
@@ -139,6 +146,11 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         if(!update){
             return CommonResponse.error("考试记录提交失败");
         }
+        // 删除未通知的提前通知准备结束记录
+        examTaskNotifyService.lambdaUpdate().eq(BExamTaskNotify::getRecordId, examRecord.getId())
+                .eq(BExamTaskNotify::getNotifyType, ExamTaskNotifyTypeEnum.BEFORE_END)
+                .eq(BExamTaskNotify::getStatus, ExamTaskNotifyStatusEnum.NOT_NOTIFY)
+                .remove();
         return CommonResponse.success();
     }
 }

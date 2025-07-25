@@ -4,6 +4,7 @@ package com.ht.cloud.controller;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
@@ -251,7 +252,13 @@ public class KpiReportController {
                 List<RUserKpiDetail> userKpiDetailInInList = userKpiDetailListIn.stream().filter(detail -> detail.getKpiProcessNodeType().equals(kpiExamineProcess.getNodeType()) && detail.getKpiProcessNodeSort().equals(kpiExamineProcess.getSort())).collect(Collectors.toList());
                 // 只会有一个
                 RUserKpiDetail userKpiDetailInIn = userKpiDetailInInList.get(0);
-                row.put(kpiExamineProcess.getNodeType().toString() + "_" + kpiExamineProcess.getSort(), Objects.nonNull(userKpiDetailInIn) ? userKpiDetailInIn.getScore() : "");
+                KpiUserKpiDetailStatusEnum userKpiDetailInInStatus = userKpiDetailInIn.getStatus();
+                if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailInInStatus) || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(userKpiDetailInInStatus)){
+                    row.put(kpiExamineProcess.getNodeType().toString() + "_" + kpiExamineProcess.getSort(), Objects.nonNull(userKpiDetailInIn) ? userKpiDetailInIn.getScore() : "");
+                } else {
+                    row.put(kpiExamineProcess.getNodeType().toString() + "_" + kpiExamineProcess.getSort(), "");
+                }
+
             });
             // 动态列结束
             row.put("userKpiScore", record.getScore());

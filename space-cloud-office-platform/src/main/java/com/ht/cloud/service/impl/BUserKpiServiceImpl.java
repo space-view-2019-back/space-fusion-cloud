@@ -393,14 +393,12 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                 log.error(String.format("考试任务%s无有效钉钉用户1", kpiExaminePlan.getId()));
                 return false;
             }
-            // 用户id Map
-            Map<Long, UserBasicInfoVo> userIdUserBasicInfoVoMap = userBasicInfoList.stream().collect(Collectors.toMap(UserBasicInfoVo::getId, u -> u));
 
             // 发送通知
             if(CollectionUtil.isNotEmpty(userKpiDetailToSendMsgList)){
                 for(RUserKpiDetail userKpiDetail : userKpiDetailToSendMsgList) {
                     try {
-                        UserBasicInfoVo userBasicInfoVo = userIdUserBasicInfoVoMap.get(userKpiDetail.getAssigneeUserId());
+                        UserBasicInfoVo userBasicInfoVo = userMap.get(userKpiDetail.getAssigneeUserId());
                         if (userBasicInfoVo == null) {
                             log.error(String.format("考试任务%s无有效钉钉用户2，id：%s", kpiExaminePlan.getId(), userKpiDetail.getAssigneeUserId()));
                             continue;
@@ -410,14 +408,19 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                             log.error(String.format("考试任务%s无有效钉钉用户3，id：%s", kpiExaminePlan.getId(), userKpiDetail.getAssigneeUserId()));
                             continue;
                         }
+                        UserBasicInfoVo userBasicInfoVoExamUser = userMap.get(userKpiDetail.getExamUserId());
+                        if (userBasicInfoVoExamUser == null) {
+                            log.error(String.format("考试任务%s无有效钉钉用户4，id：%s", kpiExaminePlan.getId(), userKpiDetail.getExamUserId()));
+                            continue;
+                        }
                         // 构造钉钉消息内容
                         String title = "您今天还有一个员工需要您的评估！";
                         Map<String, String> cardParamMap = new HashMap<>();
                         cardParamMap.put("title", title);
-                        cardParamMap.put("exam_user", userBasicInfoVo.getNickname());
+                        cardParamMap.put("exam_user", userBasicInfoVoExamUser.getNickname());
                         cardParamMap.put("exam_time", kpiExaminePlan.getPeriod());
                         // 年-月-日 localdate
-                        cardParamMap.put("exam_end_time", kpiExaminePlan.getExamEndDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+                        cardParamMap.put("exam_end_time", kpiExaminePlan.getCommentEndDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
                         cardParamMap.put("url",
                                 String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
                                         URLEncodeUtil.encode(String.format("%s/%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_TO_KPI_COMMENT_DOMAIN).getInfo()

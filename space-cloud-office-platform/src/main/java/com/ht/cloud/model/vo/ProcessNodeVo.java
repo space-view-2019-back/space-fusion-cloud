@@ -3,17 +3,16 @@ package com.ht.cloud.model.vo;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.ht.cloud.enums.NodeApplyEnum;
-import com.ht.cloud.enums.NodeInputEnum;
 import com.ht.cloud.enums.ProcessStatusEnum;
-import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.entity.RProcessNode;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.enums.SfNodeApplyEnum;
+import com.sf.core.model.enums.SfNodeInputEnum;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.StrUtil;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -24,7 +23,7 @@ import java.util.Map;
 
 @Data
 @NoArgsConstructor
-public class ProcessNodeVo {
+public class ProcessNodeVo extends SfProcessNodeVo {
 
     /**
      * 节点ID
@@ -53,12 +52,12 @@ public class ProcessNodeVo {
      * 节点输入类型
      */
     @NotNull
-    private NodeInputEnum nodeType;
+    private SfNodeInputEnum nodeType;
 
     /**
      * 审批类型：0-会签 1-或签
      */
-    private NodeApplyEnum applyType;
+    private SfNodeApplyEnum applyType;
 
     /**
      * 序号
@@ -126,7 +125,7 @@ public class ProcessNodeVo {
 
 
 
-    public ProcessNodeVo(Long id, String nodeName, ProcessStatusEnum nodeStatus, NodeApplyEnum applyType,Integer sequence) {
+    public ProcessNodeVo(Long id, String nodeName, ProcessStatusEnum nodeStatus, SfNodeApplyEnum applyType,Integer sequence) {
         this.id = id;
         this.nodeName = nodeName;
         this.nodeStatus = nodeStatus;
@@ -139,7 +138,7 @@ public class ProcessNodeVo {
 
     public RProcessNode tranEty(boolean isApply, Long processId, Long loginId) {
         RProcessNode processNode =  new RProcessNode(processId, nodeName,applyType, sequence, loginId);
-        processNode.setSendCard(NodeInputEnum.CUSTOM_JOIN_APPLY_NOTIFY.equals(nodeType) || (!isApply &&  processNode.isFirstSeq() &&  "auto".equals(confirmInfo)));
+        processNode.setSendCard(SfNodeInputEnum.CUSTOM_JOIN_APPLY_NOTIFY.equals(nodeType) || (!isApply &&  processNode.isFirstSeq() &&  "auto".equals(confirmInfo)));
         processNode.setConfirmInfo(confirmInfo);
         processNode.setAutoApply(autoApply);
         return processNode;

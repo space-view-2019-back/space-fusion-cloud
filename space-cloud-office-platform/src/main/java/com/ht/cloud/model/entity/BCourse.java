@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+import com.ht.cloud.enums.UserCourseStatusEnum;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.enums.EnableStatusEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
@@ -71,6 +72,12 @@ public class BCourse implements Serializable {
      */
     @TableField(exist = false)
     private UserBasicInfoVo creatInfo;
+
+    /**
+     * 学习状态
+     */
+    @TableField(exist = false)
+    private UserCourseStatusEnum studyStatus;
 
 
     public BCourse(Long id, String title, Long categoryId) {

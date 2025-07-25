@@ -10,6 +10,7 @@ import com.ht.cloud.service.IBProcessTemplateService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -69,11 +70,16 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
                     // 将登录用户添加为提交者
                     processNodeVo.getHandleInfos().add(userBasicInfoVoMap.get(loginId));
                 }
-                case APPLY_DEFAULT -> {
+                case APPLY_DEFAULT,APPLY_MULTIPLE,APPLY_SINGLE -> {
                     // 从handle_by配置中添加默认审批人
-                    Objects.requireNonNull(JacksonUtil.jsonToList(processNodeVo.getHandleBy(), Long.class)).forEach(userId -> {
-                        processNodeVo.getHandleInfos().add(userBasicInfoVoMap.get(userId));
-                    });
+                    if(StrUtil.isNotBlank(processNodeVo.getHandleBy())){
+                        List<Long> userIds =  JacksonUtil.jsonToList(processNodeVo.getHandleBy(), Long.class);
+                        if(CollectionUtil.isNotEmpty(userIds)){
+                            userIds.forEach(userId -> {
+                                processNodeVo.getHandleInfos().add(userBasicInfoVoMap.get(userId));
+                            });
+                        }
+                    }
                 }
 
             }
@@ -90,12 +96,12 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
      * @return 返回验证后的流程节点列表
      */
     @Override
-    public List<ProcessNodeVo> validTemplateConfig(Long templateId, List<ProcessNodeVo> processNodeVos, Long loginId) {
+    public List<ProcessNodeVo> validTemplateConfig(Long templateId, List<SfProcessNodeVo> processNodeVos, Long loginId) {
         return validTemplateConfig(templateId,processNodeVos,loginId,new HashMap<>());
     }
 
     @Override
-    public List<ProcessNodeVo> validTemplateConfig(Long templateId, List<ProcessNodeVo> processNodeVos, Long loginId, Map<String, List<Long>> userMaps) {
+    public List<ProcessNodeVo> validTemplateConfig(Long templateId, List<SfProcessNodeVo> processNodeVos, Long loginId, Map<String, List<Long>> userMaps) {
         // 获取原始模板配置
         List<ProcessNodeVo> processNodeVoConfig = processTemplateMapper.getTemplateConfigById(templateId);
         if (processNodeVos.size() != processNodeVoConfig.size() ) {
@@ -104,10 +110,10 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
         // 重置默认配置，避免传入错误值
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = initTemplate(processNodeVoConfig, loginId);
         // 将待验证的节点转换为Map形式，方便查找
-        Map<Long, ProcessNodeVo> processNodeVoMap = processNodeVos.stream().collect(Collectors.toMap(ProcessNodeVo::getId, Function.identity()));
+        Map<Long, SfProcessNodeVo> processNodeVoMap = processNodeVos.stream().collect(Collectors.toMap(SfProcessNodeVo::getId, Function.identity()));
 
         processNodeVoConfig.stream().filter(item->item.getNodeType().isInput()).forEach(nodeCfg -> {
-            ProcessNodeVo processNodeVo = processNodeVoMap.get(nodeCfg.getId());
+            SfProcessNodeVo processNodeVo = processNodeVoMap.get(nodeCfg.getId());
             if (ObjectUtil.isNull(nodeCfg)) {
                 throw new InvalidParamException(processNodeVo.getNodeName() + "节点配置异常");
             }

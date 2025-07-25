@@ -15,7 +15,6 @@ import lombok.extern.slf4j.Slf4j;
  * @create: 2020-08-03
  **/
 @Slf4j
-
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -62,6 +61,7 @@ public class CommonResponse<T> {
      * @param errorMessage 错误消息
      */
     public static <T> CommonResponse<T> error(String errorMessage) {
+        log.error(errorMessage);
         return new CommonResponse<>(
                 false,
                 ResponseEnum.FAILED,

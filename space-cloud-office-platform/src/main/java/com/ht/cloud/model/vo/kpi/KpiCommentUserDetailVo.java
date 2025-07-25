@@ -19,8 +19,8 @@ public class KpiCommentUserDetailVo {
     private String position;
 
     /**
-     * 部门
+     * 部门id
      */
-    private String department;
+    private Long deptId;
 
 }

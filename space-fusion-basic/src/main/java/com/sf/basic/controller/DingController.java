@@ -3,7 +3,6 @@ package com.sf.basic.controller;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.alibaba.fastjson.JSONObject;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserResponseBody;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.enums.UserStatusEnum;
@@ -14,15 +13,11 @@ import com.sf.basic.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.bo.ding.DingCardNotifyVO;
 import com.sf.core.model.enums.ApiTypeEnum;
-import com.sf.core.utils.AESUtil;
-import com.sf.core.utils.JacksonUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.web.servlet.view.RedirectView;
 
 
@@ -124,13 +119,13 @@ public class DingController {
             return CommonResponse.error("授权码错误");
         }
         SUser user = this.userService.lambdaQuery().eq(SUser::getDingId, dingId).one();
+        /* 获取用户权限 */
+        userService.refreshPermission(user);
         String token = StpUtil.getTokenValueByLoginId(user.getId());
         if (StrUtil.isNotBlank(token)) {
             return CommonResponse.success(token);
         }
         StpUtil.login(user.getId());
-        /* 获取用户权限 */
-        userService.refreshPermission(user);
         return CommonResponse.success(StpUtil.getTokenInfo().getTokenValue());
     }
 

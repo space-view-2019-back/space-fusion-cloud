@@ -5,8 +5,10 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.ExamProcessNodeEnum;
 import com.ht.cloud.enums.KpiCommentSubmitTypeEnum;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
+import com.ht.cloud.enums.KpiQueryUserDetailTypeEnum;
 import com.ht.cloud.enums.KpiScoreCalcTypeEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
@@ -14,6 +16,7 @@ import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentParentDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentWeightDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserDetailDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
@@ -138,7 +141,9 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
     }
 
     @Override
-    public CommonResponse<KpiCommentVo> detail(Long id) {
+    public CommonResponse<KpiCommentVo> detail(QueryKpiUserDetailDTO dto) {
+        Long id = dto.getId();
+        KpiQueryUserDetailTypeEnum queryType = dto.getQueryType();
         // 查询是否存在
         RUserKpiDetail userKpiDetail = this.lambdaQuery().eq(RUserKpiDetail::getId, id).one();
         if(userKpiDetail == null){
@@ -185,12 +190,12 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(userBasicInfoVo != null){
             KpiCommentUserDetailVo userDetailVo = new KpiCommentUserDetailVo();
             userDetailVo.setNickname(userBasicInfoVo.getNickname());
-            userDetailVo.setDepartment(userBasicInfoVo.getDepartment());
             userDetailVo.setPosition(userBasicInfoVo.getPosition());
+            userDetailVo.setDeptId(userBasicInfoVo.getDeptId());
             kpiCommentVo.setUserDetailVo(userDetailVo);
         }
         // 获取计划流程信息
-        List<BKpiExamineProcess> kpiExamineProcessList = kpiExamineProcessService.lambdaQuery().eq(BKpiExamineProcess::getId, userKpiDetail.getKpiProcessId()).list();
+        List<BKpiExamineProcess> kpiExamineProcessList = kpiExamineProcessService.lambdaQuery().eq(BKpiExamineProcess::getExamPlanId, userKpi.getKpiPlanId()).list();
         // 按照sort 变成map
         Map<Integer, BKpiExamineProcess> kpiExamineSortProcessMap = kpiExamineProcessList.stream().collect(Collectors.toMap(BKpiExamineProcess::getSort, kpiExamineProcess -> kpiExamineProcess));
 
@@ -223,7 +228,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 
         // 如果是提交或者是草稿
         Map<Long, KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentVoMap = new HashMap<>();
-        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus) || KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus)
+        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus)
+            || (KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus) && KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)) // 草稿只有评分才看到
             || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(userKpiDetailStatus)) {
             // 查询评价数据
             List<RUserKpiDetailIndicatorComment> userKpiDetailIndicatorCommentList = userKpiDetailIndicatorCommentService.lambdaQuery().eq(RUserKpiDetailIndicatorComment::getUserKpiDetailId, userKpiDetail.getId()).list();
@@ -256,7 +262,8 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         kpiCommentVo.setIndicatorTemplatesWeightVoList(categoryWeightList);
 
         // 如果是草稿或者评估状态则需要查出评论数据
-        if(KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus) || KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus)
+        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus)
+            || (KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus) && KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)) // 草稿只有评分才看到
             || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(userKpiDetailStatus)){
             categoryWeightList.forEach(categoryWeight -> {
                 List<KpiIndicatorTemplatesWeightVo> indicatorVoList = categoryWeight.getIndicatorTemplatesWeightVoList();
@@ -265,6 +272,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                     indicatorWeight.setUserKpiDetailIndicatorCommentVo(userKpiDetailIndicatorCommentVo);
                 });
             });
+        }
+        if((KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus) && !KpiQueryUserDetailTypeEnum.SCORE.equals(queryType))){
+            userKpiDetail.setScore(null);
+            userKpiDetail.setComment(null);
+            userKpiDetail.setAttachments(JacksonUtil.toJsonString(new ArrayList<>()));
         }
 
 
@@ -284,6 +296,15 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             Map<Long, Map<Long, KpiUserKpiDetailIndicatorCommentVo>> userKpiDetailIndicatorCommentMap = userKpiDetailIndicatorCommentVoList.stream().collect(Collectors.groupingBy(KpiUserKpiDetailIndicatorCommentVo::getUserKpiDetailId, Collectors.toMap(KpiUserKpiDetailIndicatorCommentVo::getTemplatesWeightId, x->x)));
             // 循环userKpiDetailHistoryList
             userKpiDetailHistoryVoList.forEach(userKpiDetailHistory -> {
+
+                // 如果不是评分进来，是看不到草稿内容的，所以把分数评价和附件都置成空
+                KpiUserKpiDetailStatusEnum statusHistory = userKpiDetailHistory.getStatus();
+                if(KpiUserKpiDetailStatusEnum.DRAFT.equals(statusHistory) && !KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)){
+                    userKpiDetailHistory.setScore(null);
+                    userKpiDetailHistory.setComment(null);
+                    userKpiDetailHistory.setAttachments(JacksonUtil.toJsonString(new ArrayList<>()));
+                }
+
                 List<KpiIndicatorTemplatesWeightVo> indicatorTemplatesWeightListIn = kpiCommentVo.getIndicatorTemplatesWeightVoList();
                 Map<Long, KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentMapIn = new HashMap<>();
                 Map<Long, KpiUserKpiDetailIndicatorCommentVo> KpiUserKpiDetailIndicatorCommentVoMapIn = userKpiDetailIndicatorCommentMap.get(userKpiDetailHistory.getId());
@@ -310,7 +331,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                     List<KpiIndicatorTemplatesWeightVo> indicatorWeightList= categoryWeight.getIndicatorTemplatesWeightVoList();
                     indicatorWeightList.forEach(indicatorWeight -> {
                         KpiUserKpiDetailIndicatorCommentVo kpiUserKpiDetailIndicatorCommentVo = userKpiDetailIndicatorCommentMapIn.get(indicatorWeight.getId());
-                        indicatorWeight.setUserKpiDetailIndicatorCommentVo(kpiUserKpiDetailIndicatorCommentVo);
+                        if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(statusHistory)
+                                || (KpiUserKpiDetailStatusEnum.DRAFT.equals(statusHistory) && KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)) // 草稿只有评分才看到
+                                || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(statusHistory)) {
+                            indicatorWeight.setUserKpiDetailIndicatorCommentVo(kpiUserKpiDetailIndicatorCommentVo);
+                        }
                     });
 
                 });
@@ -548,6 +573,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             // 获取节点的权重
             BKpiExamineProcess bKpiExamineProcess = kpiExamineSortProcessMap.get(i + 1);// sort是从1开始的
             String nodeWeight = "";
+            ExamProcessNodeEnum nodeType = bKpiExamineProcess.getNodeType();
             if (bKpiExamineProcess != null) {
                 BigDecimal weight = bKpiExamineProcess.getWeight();
                 if(Objects.nonNull(weight)){
@@ -557,7 +583,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             List<Map<String, Object>> children = new ArrayList<>();
             {
                 Map<String, Object> c = new HashMap<>();
-                c.put("title", userName + "评分");
+                c.put("title", "评分");
                 c.put("dataIndex", "score_" + colIndex);
                 c.put("dataEditableIndex", "editable_score_" + colIndex);
                 c.put("width", 100);
@@ -570,7 +596,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             }
             {
                 Map<String, Object> c = new HashMap<>();
-                c.put("title", userName + "完成情况");
+                if(ExamProcessNodeEnum.SELF_EVALUATION.equals(nodeType)){
+                    c.put("title", "完成情况");
+                } else {
+                    c.put("title", "评语");
+                }
                 c.put("dataIndex", "desc_" + colIndex);
                 c.put("dataEditableIndex", "editable_desc_" + colIndex);
                 c.put("width", 150);
@@ -1041,7 +1071,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(Objects.nonNull(kpiIndicatorTemplate.getConversionFactor()) && kpiIndicatorTemplate.getConversionFactor().compareTo(BigDecimal.ZERO) > 0){
             totalScore = totalScore.multiply(kpiIndicatorTemplate.getConversionFactor());
         }
-        totalScore.setScale(0, RoundingMode.DOWN);
+        totalScore = totalScore.setScale(0, RoundingMode.DOWN);
 
 /*        BigDecimal processWeight = kpiExamineProcess.getWeight().divide(BigDecimal.valueOf(100));
         totalScore = totalScore.multiply(processWeight).setScale(0, RoundingMode.DOWN);*/
@@ -1099,20 +1129,20 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 //                BigDecimal totalScoreBefore = userKpiDetailNotCurrentList.stream().map(rUserKpiDetail -> BigDecimal.valueOf(rUserKpiDetail.getScore())).reduce(BigDecimal.ZERO, BigDecimal::add);
 
                 BigDecimal totalScoreBefore = BigDecimal.ZERO;
-                userKpiDetailNotCurrentList.forEach(rUserKpiDetail -> {
-                    Optional<BKpiExamineProcess> kpiExamineProcessFirstOptionalNotCurrent = kpiExamineProcessList.stream().filter(process -> process.getId().equals(userKpiDetailOld.getKpiProcessId())).findFirst();
+                for(RUserKpiDetail rUserKpiDetailIn : userKpiDetailNotCurrentList){
+                    Optional<BKpiExamineProcess> kpiExamineProcessFirstOptionalNotCurrent = kpiExamineProcessList.stream().filter(process -> process.getId().equals(rUserKpiDetailIn.getKpiProcessId())).findFirst();
                     if(!kpiExamineProcessFirstOptionalNotCurrent.isPresent()){
-                        throw new InvalidParamException("用户绩效考核计划流程不存在NotCurrent，请联系管理员！userKpiDetailId：" + rUserKpiDetail.getId());
+                        throw new InvalidParamException("用户绩效考核计划流程不存在NotCurrent，请联系管理员！userKpiDetailId：" + rUserKpiDetailIn.getId());
                     }
                     BKpiExamineProcess kpiExamineProcessNotCurrent = kpiExamineProcessFirstOptionalNotCurrent.get();
-                    totalScoreBefore.add(BigDecimal.valueOf(rUserKpiDetail.getScore()).multiply(kpiExamineProcessNotCurrent.getWeight().divide(BigDecimal.valueOf(100))));
-                });
+                    totalScoreBefore = totalScoreBefore.add(BigDecimal.valueOf(rUserKpiDetailIn.getScore()).multiply(kpiExamineProcessNotCurrent.getWeight().divide(BigDecimal.valueOf(100))));
+                }
 
 
                 // 这一次的需要乘以节点权重
                 BigDecimal processWeight = kpiExamineProcess.getWeight().divide(BigDecimal.valueOf(100));
                 totalScore = totalScore.multiply(processWeight);
-                totalScore.add(totalScoreBefore).setScale(0, RoundingMode.DOWN);
+                totalScore = totalScore.add(totalScoreBefore).setScale(0, RoundingMode.DOWN);
 
                 // 更新总分和评级
                 String gradeNameByScore = KpiGradeScaleDTO.getGradeNameByScore(kpiGradeJson, totalScore);

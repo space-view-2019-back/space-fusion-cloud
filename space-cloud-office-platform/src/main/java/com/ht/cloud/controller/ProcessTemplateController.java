@@ -5,6 +5,7 @@ import com.ht.cloud.model.vo.ProcessNodeVo;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +47,7 @@ public class ProcessTemplateController {
     @SatPermission(apiDesc = "获取流程节点审批模板", satellite = false)
     @PostMapping("/getTemplateConfig")
     public CommonResponse<List<ProcessNodeVo>> getTemplateConfig(@RequestBody @Valid QueryProcessTemplateDTO templateDTO) {
+        templateDTO.setLoginId(SpaceFusionStpUtil.getLoginId());
         return CommonResponse.success(processTemplateService.getTemplateConfig(templateDTO));
     }
 }

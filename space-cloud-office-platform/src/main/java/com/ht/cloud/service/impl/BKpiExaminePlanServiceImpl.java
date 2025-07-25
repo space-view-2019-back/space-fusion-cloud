@@ -37,6 +37,7 @@ import com.ht.cloud.service.IRUserKpiDetailIndicatorCommentService;
 import com.ht.cloud.service.IRUserKpiDetailService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.DeleteFlagEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -136,7 +137,7 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> revoke(Long id) {
         //查询是否存在
-        BKpiExaminePlan kpiExaminePlanOld = this.lambdaQuery().eq(BKpiExaminePlan::getId, id).one();
+        BKpiExaminePlan kpiExaminePlanOld = this.lambdaQuery().eq(BKpiExaminePlan::getId, id).eq(BKpiExaminePlan::getDelFlag, DeleteFlagEnum.NORMAL).one();
         if (Objects.isNull(kpiExaminePlanOld)) {
             throw new InvalidParamException("计划不存在");
         }
@@ -238,7 +239,7 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
     @Override
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> archive(Long id) {
-        BKpiExaminePlan kpiExaminePlan = this.lambdaQuery().eq(BKpiExaminePlan::getId, id).one();
+        BKpiExaminePlan kpiExaminePlan = this.lambdaQuery().eq(BKpiExaminePlan::getId, id).eq(BKpiExaminePlan::getDelFlag, DeleteFlagEnum.NORMAL).one();
         if(Objects.isNull(kpiExaminePlan)){
             throw new InvalidParamException("计划不存在");
         }
@@ -283,11 +284,50 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
     public Map<String, Long> dataMap() {
         return lambdaQuery().list().stream().collect(Collectors.toMap(BKpiExaminePlan::getName,BKpiExaminePlan::getId,(e1, e2)->e1));   
     }
-    
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> deleteData(Long id) {
+        // 查询是否存在
+        BKpiExaminePlan kpiExaminePlan = this.lambdaQuery().eq(BKpiExaminePlan::getId, id).eq(BKpiExaminePlan::getDelFlag, DeleteFlagEnum.NORMAL).one();
+        if(Objects.isNull(kpiExaminePlan)){
+            throw new InvalidParamException("计划不存在");
+        }
+        // 已归档的不能删除
+        if(KpiExaminePlanStatusEnum.ARCHIVE.equals(kpiExaminePlan.getPushStatus())){
+            throw new InvalidParamException("计划已归档，不能删除！");
+        }
+        // 查询userKpi
+        List<BUserKpi> userKpiList = userKpiService.lambdaQuery().eq(BUserKpi::getKpiPlanId, id).list();
+        if(CollectionUtil.isNotEmpty(userKpiList)) {
+            // 根据userKpiId删除detail
+            List<Long> userKpiIdList = userKpiList.stream().map(BUserKpi::getId).collect(Collectors.toList());
+            boolean removeDetail = userKpiDetailService.lambdaUpdate().in(RUserKpiDetail::getUserKpiId, userKpiIdList).remove();
+            if(!removeDetail){
+                throw new InvalidParamException("计划删除失败detail！");
+            }
+            // 根据userKpiId删除comment
+            userKpiDetailIndicatorCommentService.lambdaUpdate().in(RUserKpiDetailIndicatorComment::getUserKpiId, userKpiIdList).remove();
+            // 删除userKpi
+            boolean removeUserKpi = userKpiService.removeByIds(userKpiIdList);
+            if(!removeUserKpi){
+                throw new InvalidParamException("计划删除失败userKpi！");
+            }
+        }
+        // 逻辑删除计划，已归档不能删除
+        boolean updatePlan = this.lambdaUpdate().eq(BKpiExaminePlan::getId, id)
+                .ne(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.ARCHIVE)
+                .set(BKpiExaminePlan::getDelFlag, DeleteFlagEnum.REMOVE).update();
+        if(!updatePlan){
+            throw new InvalidParamException("计划删除失败plan！");
+        }
+        return CommonResponse.success();
+    }
+
 
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> copyPlan(Long id) {
-        BKpiExaminePlan kpiExaminePlan = this.lambdaQuery().eq(BKpiExaminePlan::getId, id).one();
+        BKpiExaminePlan kpiExaminePlan = this.lambdaQuery().eq(BKpiExaminePlan::getId, id).eq(BKpiExaminePlan::getDelFlag, DeleteFlagEnum.NORMAL).one();
         if(Objects.isNull(kpiExaminePlan)){
             throw new InvalidParamException("计划不存在");
         }
@@ -313,6 +353,7 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         kpiExaminePlanCopy.setCreatedAt(LocalDateTime.now());
         kpiExaminePlanCopy.setUpdatedAt(LocalDateTime.now());
         kpiExaminePlanCopy.setPushTime(null);
+        kpiExaminePlanCopy.setSystemRemark(null);
         // 复制process List
         List<BKpiExamineProcess> kpiExamineProcessListCopy = kpiExamineProcessList.stream().map(kpiExamineProcess -> {
             BKpiExamineProcess kpiExamineProcessCopy = new BKpiExamineProcess();
@@ -330,38 +371,41 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
             return kpiExamineRangeCopy;
         }).collect(Collectors.toList());
 
-        List<Long> indicatorTemplateId = kpiExamineRangeList.stream().map(BKpiExamineRange::getIndicatorTemplateId).toList();
-        List<BKpiIndicatorTemplate> kpiIndicatorTemplateList = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getId, indicatorTemplateId).list();
-        // 所有的sourceId不为空的模板
-        boolean allSourceIdNotNull = kpiIndicatorTemplateList.stream().allMatch(kpiIndicatorTemplate -> kpiIndicatorTemplate.getVersionSourceId() != null);
-        if(allSourceIdNotNull && CollectionUtil.isNotEmpty(kpiIndicatorTemplateList) && indicatorTemplateId.size()== kpiIndicatorTemplateList.size()){
-            // 转换成id Map
-            Map<Long, BKpiIndicatorTemplate> kpiIndicatorTemplateMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicatorTemplate::getId, v -> v));
-            kpiExamineRangeListCopy.forEach(kpiExamineRange -> {
-                kpiExamineRange.setIndicatorTemplateId(kpiIndicatorTemplateMap.get(kpiExamineRange.getIndicatorTemplateId()).getVersionSourceId());
-            });
-        } else {
-            // 按名字找
-            List<String> templateNameList = kpiIndicatorTemplateList.stream().map(BKpiIndicatorTemplate::getName).toList();
-            // id 名字 map
-            Map<Long, String> templateIdNameMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicatorTemplate::getId, BKpiIndicatorTemplate::getName));
-            // 按照名字查
-            List<BKpiIndicatorTemplate> kpiIndicatorTemplateListByName = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getName, templateNameList).list();
-            // name List group map
-            Map<String, List<BKpiIndicatorTemplate>> kpiIndicatorTemplateMapByName = kpiIndicatorTemplateListByName.stream().collect(Collectors.groupingBy(BKpiIndicatorTemplate::getName));
-            boolean hadNotMatch = kpiIndicatorTemplateListByName.stream().anyMatch(bKpiIndicatorTemplate -> !templateNameList.contains(bKpiIndicatorTemplate.getName()));
-            if(CollectionUtil.isNotEmpty(kpiIndicatorTemplateListByName) && !hadNotMatch){
+        // 找模板
+        if(!KpiExaminePlanStatusEnum.UNPUBLISHED.equals(kpiExaminePlan.getPushStatus()) && !KpiExaminePlanStatusEnum.RELEASE_FAILED.equals(kpiExaminePlan.getPushStatus())) {
+            List<Long> indicatorTemplateId = kpiExamineRangeList.stream().map(BKpiExamineRange::getIndicatorTemplateId).toList();
+            List<BKpiIndicatorTemplate> kpiIndicatorTemplateList = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getId, indicatorTemplateId).list();
+            // 所有的sourceId不为空的模板
+            boolean allSourceIdNotNull = kpiIndicatorTemplateList.stream().allMatch(kpiIndicatorTemplate -> kpiIndicatorTemplate.getVersionSourceId() != null);
+            if (allSourceIdNotNull && CollectionUtil.isNotEmpty(kpiIndicatorTemplateList) && indicatorTemplateId.size() == kpiIndicatorTemplateList.size()) {
+                // 转换成id Map
+                Map<Long, BKpiIndicatorTemplate> kpiIndicatorTemplateMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicatorTemplate::getId, v -> v));
                 kpiExamineRangeListCopy.forEach(kpiExamineRange -> {
-                    Long indicatorTemplateIdIn = kpiExamineRange.getIndicatorTemplateId();
-                    String name = templateIdNameMap.get(indicatorTemplateIdIn);
-                    List<BKpiIndicatorTemplate> bKpiIndicatorTemplateList = kpiIndicatorTemplateMapByName.get(name);
-                    kpiExamineRange.setIndicatorTemplateId(bKpiIndicatorTemplateList.get(0).getId());
+                    kpiExamineRange.setIndicatorTemplateId(kpiIndicatorTemplateMap.get(kpiExamineRange.getIndicatorTemplateId()).getVersionSourceId());
                 });
             } else {
-                log.error("模板名称不匹配，所以不设置模板 plan id:" + id);
-                kpiExamineRangeListCopy.forEach(kpiExamineRange -> {
-                    kpiExamineRange.setIndicatorTemplateId(null);
-                });
+                // 按名字找
+                List<String> templateNameList = kpiIndicatorTemplateList.stream().map(BKpiIndicatorTemplate::getName).toList();
+                // id 名字 map
+                Map<Long, String> templateIdNameMap = kpiIndicatorTemplateList.stream().collect(Collectors.toMap(BKpiIndicatorTemplate::getId, BKpiIndicatorTemplate::getName));
+                // 按照名字查
+                List<BKpiIndicatorTemplate> kpiIndicatorTemplateListByName = kpiIndicatorTemplateService.lambdaQuery().in(BKpiIndicatorTemplate::getName, templateNameList).eq(BKpiIndicatorTemplate::getVersionType, KpiVersionTypeEnum.NORMAL).list();
+                // name List group map
+                Map<String, List<BKpiIndicatorTemplate>> kpiIndicatorTemplateMapByName = kpiIndicatorTemplateListByName.stream().collect(Collectors.groupingBy(BKpiIndicatorTemplate::getName));
+                boolean hadNotMatch = kpiIndicatorTemplateListByName.stream().anyMatch(bKpiIndicatorTemplate -> !templateNameList.contains(bKpiIndicatorTemplate.getName()));
+                if (CollectionUtil.isNotEmpty(kpiIndicatorTemplateListByName) && !hadNotMatch) {
+                    kpiExamineRangeListCopy.forEach(kpiExamineRange -> {
+                        Long indicatorTemplateIdIn = kpiExamineRange.getIndicatorTemplateId();
+                        String name = templateIdNameMap.get(indicatorTemplateIdIn);
+                        List<BKpiIndicatorTemplate> bKpiIndicatorTemplateList = kpiIndicatorTemplateMapByName.get(name);
+                        kpiExamineRange.setIndicatorTemplateId(bKpiIndicatorTemplateList.get(0).getId());
+                    });
+                } else {
+                    log.error("模板名称不匹配，所以不设置模板 plan id:" + id);
+                    kpiExamineRangeListCopy.forEach(kpiExamineRange -> {
+                        kpiExamineRange.setIndicatorTemplateId(null);
+                    });
+                }
             }
         }
         // 保存数据

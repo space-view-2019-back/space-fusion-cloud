@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.constant.OaCustomDictGlobalConstant;
 import com.ht.cloud.enums.CourseContentTypeEnum;
 import com.ht.cloud.enums.LevelDictTypeEnum;
+import com.ht.cloud.enums.UserCourseStatusEnum;
 import com.ht.cloud.model.dto.course.CourseContentDTO;
 import com.ht.cloud.model.dto.course.QueryCourseDTO;
 import com.ht.cloud.model.dto.course.SaveCourseDTO;
@@ -25,7 +26,9 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.file.RemoteFileCfg;
+import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.DataAuthEnum;
+import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.*;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -60,8 +63,6 @@ public class CourseController {
     @Autowired
     private IRCourseContentService courseContentService;
 
-    @Autowired
-    private IRUserCourseContentService userCourseContentService;
 
     @Autowired
     private IRDataAuthService dataAuthService;
@@ -71,6 +72,9 @@ public class CourseController {
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private IRUserCourseService userCourseService;
 
     private final List<String> accessSuffix = StrUtil.split("mp3|wav|flac|ogg|m4a|aac|wma|opus|alac|amr|aiff|pcm|mp4|ppt|pptx|pdf|doc|docx|xls|xlsx", "|");
 
@@ -97,10 +101,10 @@ public class CourseController {
             file.transferTo(tempFile);
             log.info("接收成功 {} ===>> {}", file.getOriginalFilename(), tempFile.getPath());
             CourseContentTypeEnum contentType = CourseContentTypeEnum.PPT;
-            if(!"ppt|pptx|pdf|doc|docx|xls|xlsx".contains(prefix)) {
+            if (!"ppt|pptx|pdf|doc|docx|xls|xlsx".contains(prefix)) {
                 contentType = CourseContentTypeEnum.VIDEO;
             }
-            return CommonResponse.success(new FileCacheVO(oldFileName, newFileName, tempDirFile.getPath(),contentType).showVO());
+            return CommonResponse.success(new FileCacheVO(oldFileName, newFileName, tempDirFile.getPath(), contentType).showVO());
         } catch (IOException e) {
             log.error("报告课程附件失败！", e);
         }
@@ -149,16 +153,16 @@ public class CourseController {
             }
             cacheIds.addAll(courseContentService.lambdaQuery().select(RCourseContent::getId).eq(RCourseContent::getCourseId, saveCourseDTO.getId()).list().stream().map(RCourseContent::getId).toList());
         }
-        List<Long> updateIds = saveCourseDTO.getCourseContentList().stream().map(CourseContentDTO::getSubId).filter(ObjectUtil::isNotNull).toList();
-        if (CollectionUtil.isNotEmpty(updateIds)) {
-            updateIds.forEach(item -> {
+        List<Long> saveIds = saveCourseDTO.getCourseContentList().stream().map(CourseContentDTO::getSubId).filter(ObjectUtil::isNotNull).toList();
+        if (CollectionUtil.isNotEmpty(saveIds)) {
+            saveIds.forEach(item -> {
                 if (!cacheIds.contains(item)) {
                     throw new InvalidParamException("异常范围ID：" + item);
                 }
             });
         }
-        cacheIds.removeIf(updateIds::contains);
-        courseService.saveData(saveCourseDTO, cacheIds,storagePath);
+        cacheIds.removeIf(saveIds::contains);
+        courseService.saveData(saveCourseDTO, cacheIds, storagePath);
         return CommonResponse.success();
     }
 
@@ -177,12 +181,32 @@ public class CourseController {
             } else {
                 queryDto.setUserId(null);
             }
+        } else {
+            LoginUserInfo loginUserInfo = SpaceFusionStpUtil.getLoginInfo();
+            queryDto.setUserId(loginUserInfo.getUserId());
+            queryDto.setDeptId(loginUserInfo.getDeptId());
         }
         Page<BCourse> dataPage = courseService.listPage(queryDto);
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-        dataPage.getRecords().forEach(data -> {
-            data.setCreatInfo(userBasicInfoVoMap.get(data.getCreatedBy()));
-        });
+
+
+        if (CollectionUtil.isNotEmpty(dataPage.getRecords())) {
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            dataPage.getRecords().forEach(data -> {
+                data.setCreatInfo(userBasicInfoVoMap.get(data.getCreatedBy()));
+            });
+            if (queryDto.isUser()) {
+                Map<Long, UserCourseStatusEnum> userStatusMap = userCourseService.lambdaQuery()
+                        .eq(RUserCourse::getUserId, queryDto.getUserId())
+                        .in(RUserCourse::getCourseId, dataPage.getRecords().stream().map(BCourse::getId).toList())
+                        .isNull(RUserCourse::getTrainingId)
+                        .list().stream().collect(Collectors.toMap(RUserCourse::getCourseId, RUserCourse::getStatus));
+
+                dataPage.getRecords().forEach(data -> {
+                    data.setStudyStatus(userStatusMap.getOrDefault(data.getId(), UserCourseStatusEnum.ING));
+                });
+            }
+        }
+
         return CommonResponse.success(dataPage);
     }
 
@@ -200,8 +224,8 @@ public class CourseController {
         }
         List<ShowCourseContentVO> showCourseContentVOS = courseContentService.lambdaQuery().eq(RCourseContent::getCourseId, dataId).list()
                 .stream().map(item -> new ShowCourseContentVO(item.getId(), item.getSubTitle()
-                        ,new FileCacheVO(item.getFileName(),item.getStorageName()).aesKey()
-                  )).toList();
+                        , new FileCacheVO(item.getFileName(), item.getStorageName()).aesKey()
+                )).toList();
         ShowCourseDetailVO showCourseDetailVO = new ShowCourseDetailVO(showCourseContentVOS);
         List<RDataAuth> rDataAuths = dataAuthService.lambdaQuery().eq(RDataAuth::getRefId, dataId).list();
         showCourseDetailVO.setAssignAll(rDataAuths.stream().filter(item -> ObjectUtil.isNull(item.getAssignId())).count() == 1);
@@ -211,30 +235,30 @@ public class CourseController {
         return CommonResponse.success(showCourseDetailVO);
     }
 
+    /**
+     * 显示播放详情
+     *
+     * @param dataId
+     * @return
+     */
     @SatPermission(apiDesc = "显示播放详情", satellite = false)
     @GetMapping("/showPlayDetail")
     public CommonResponse<PlayCourseVO> showPlayDetail(@RequestParam Long dataId) {
-        BCourse course = courseService.getById(dataId);
-        if (ObjectUtil.isNull(course)) {
-            return CommonResponse.errorID();
-        }
+        return CommonResponse.success(courseService.showPlayDetail(List.of(dataId), null).getFirst());
+    }
 
-        Long loginId = SpaceFusionStpUtil.getLoginId();
-        PlayCourseVO playCourseVO = new PlayCourseVO(course);
 
-        String hostPath = SpringUtil.getBean(IDCustomDictService.class).getObject(OaCustomDictGlobalConstant.REMOTE_COURSE_FILE_CFG, RemoteFileCfg.class).getHostPath();
-        //####后面要鉴权
-//         dataAuthService.lambdaQuery().eq(RDataAuth::getRefId,dataId).eq(RDataAuth::getDataType, DataAuthEnum.COURSE).count();
-
-        List<RCourseContent> rCourseContents = courseContentService.lambdaQuery().eq(RCourseContent::getCourseId, dataId).list();
-        Map<Long, RUserCourseContent> userCourseContentMap = userCourseContentService.lambdaQuery()
-                .eq(RUserCourseContent::getUserId,loginId)
-                .eq(RUserCourseContent::getCourseId,dataId).list().stream().collect(Collectors.toMap(RUserCourseContent::getCourseContentId, Function.identity()));
-
-        playCourseVO.setCourseContents(
-            rCourseContents.stream().map(item->new PlayCourseContentVO(item,hostPath,userCourseContentMap.get(item.getId()))).toList()
-        );
-        return CommonResponse.success(playCourseVO);
+    /**
+     * 删除课程
+     *
+     * @param id
+     * @return
+     */
+    @SatPermission(apiDesc = "删除课程", satellite = false)
+    @PostMapping("/delete")
+    public CommonResponse<?> delete(@RequestParam("id") Long id) {
+        courseService.lambdaUpdate().eq(BCourse::getId, id).set(BCourse::getDelFlag, DeleteFlagEnum.REMOVE).update();
+        return CommonResponse.success();
     }
 
 }

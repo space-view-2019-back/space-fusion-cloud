@@ -1,6 +1,8 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
@@ -39,19 +41,32 @@ public class RUserCourseContent implements Serializable {
     private Long userId;
 
     /**
+     * 课程内容ID
+     */
+    private Long courseContentId;
+
+
+    /**
      * 学习状态 0 - 学习中 | 1 - 学习结束
      */
     private UserCourseStatusEnum status;
 
     /**
-     * 课程内容ID
+     * 培训ID
      */
-    private Long courseContentId;
+    private Long trainingId;
 
     /**
-     * 课程ID
+     *  r_user_course 的ID
+     */
+    private Long userCourseId;
+
+
+    /**
+     * 课程： b_course 的ID
      */
     private Long courseId;
+
 
     /**
      * 累积观看时长（秒）
@@ -73,44 +88,50 @@ public class RUserCourseContent implements Serializable {
      */
     private LocalDateTime updatedAt ;
 
-    /**
-     * 培训与课程内容关联ID
-     */
-    private Long trainingCourseId;
 
     /**
-     * 是否从培训过来
+     * 原课程信息
      */
-    private Boolean fromTraining;
+    @TableField(exist = false)
+    private RCourseContent courseContent;
 
-    /**
-     * 培训ID
-     */
-    private Long trainingId;
-
-    public RUserCourseContent(Long userId, Long courseContentId, Long trainingCourseId, Long trainingId) {
+    public RUserCourseContent(Long userId, Long courseContentId, Long userCourseId, Long courseId,Long trainingId) {
         this.userId = userId;
         this.courseContentId = courseContentId;
-        this.trainingCourseId = trainingCourseId;
-        this.trainingId = trainingId;
+        this.userCourseId = userCourseId;
+        this.courseId = courseId;
 
         this.createdAt = LocalDateTime.now();
         this.accumulatedSeconds = 0;
         this.lastPositionSeconds = 0;
         this.status = UserCourseStatusEnum.ING;
-        this.fromTraining = true;
+        this.trainingId = trainingId;
     }
 
-    public RUserCourseContent(Long userId, Long courseContentId, Long trainingCourseId) {
+    public RUserCourseContent(Long userId, Long courseContentId,Long courseId) {
         this.userId = userId;
         this.courseContentId = courseContentId;
-        this.trainingCourseId = trainingCourseId;
+        this.id = IdUtil.getSnowflakeNextId();
 
-
+        this.courseId = courseId;
         this.createdAt = LocalDateTime.now();
         this.accumulatedSeconds = 0;
         this.lastPositionSeconds = 0;
         this.status = UserCourseStatusEnum.ING;
-        this.fromTraining = false;
+    }
+
+    public void addStudySec() {
+        addAccStudySec();
+        lastPositionSeconds += 1;
+        if(lastPositionSeconds >= courseContent.getDurationSeconds()){
+//            if(accumulatedSeconds >= courseContent.getRequiredViewSeconds()){
+                status = UserCourseStatusEnum.END;
+                updatedAt  = LocalDateTime.now();
+//            }
+        }
+    }
+
+    public void addAccStudySec() {
+        accumulatedSeconds += 1;
     }
 }

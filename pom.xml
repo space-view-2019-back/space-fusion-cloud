@@ -17,6 +17,7 @@
         <module>space-fusion-basic</module>
         <module>space-fusion-satellite</module>
         <module>space-cloud-office-platform</module>
+        <module>space-fusion-production-planning</module>
     </modules>
 
     <parent>

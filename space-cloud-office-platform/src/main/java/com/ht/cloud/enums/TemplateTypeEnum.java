@@ -30,6 +30,11 @@ public enum TemplateTypeEnum {
      * 表示模板类型为会议审批模板。
      */
     MEETING(2, BMeeting.class),
+
+    /**
+     * 3 - 科研生产计划
+     */
+    PRODUCTION_PLANNING(3, BMeeting.class),
     ;
 
     @EnumValue

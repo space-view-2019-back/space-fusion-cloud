@@ -1,12 +1,15 @@
 package com.sf.basic.model.dto.menu;
 
 import com.sf.basic.model.entity.SResource;
+import com.sf.basic.model.enums.LayoutTypeEnum;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.util.Objects;
 
 @Data
 @AllArgsConstructor
@@ -57,8 +60,17 @@ public class ResourceDirDTO {
     @NotNull
     private Long systemId;
 
+    /**
+     * 布局类型
+     */
+    private LayoutTypeEnum layoutType;
+
     public SResource tranEty() {
-        return new SResource(id, parentId, name, icon, sort, status, description, systemId);
+        SResource sResource = new SResource(id, parentId, name, icon, sort, status, description, systemId);
+        if(Objects.nonNull(layoutType)){
+            sResource.setLayoutType(layoutType);
+        }
+        return sResource;
     }
 
 }

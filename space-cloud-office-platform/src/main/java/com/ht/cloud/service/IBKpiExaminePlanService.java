@@ -28,4 +28,6 @@ public interface IBKpiExaminePlanService extends IService<BKpiExaminePlan> {
     CommonResponse<?> copyPlan(Long id);
 
     Map<String, Long> dataMap();
+
+    CommonResponse<?> deleteData(Long id);
 }

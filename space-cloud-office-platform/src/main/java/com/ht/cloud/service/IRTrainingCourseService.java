@@ -1,6 +1,6 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.model.entity.RTrainingCourseContent;
+import com.ht.cloud.model.entity.RTrainingCourse;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**
@@ -11,6 +11,6 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @author Wh
  * @since 2025-07-02
  */
-public interface IRTrainingCourseContentService extends IService<RTrainingCourseContent> {
+public interface IRTrainingCourseService extends IService<RTrainingCourse> {
 
 }
