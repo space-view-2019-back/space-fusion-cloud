@@ -1,4 +1,4 @@
-package com.ht.mq.service.impl;
+package com.sf.mq.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import com.sf.mq.service.IRocketMQService;
