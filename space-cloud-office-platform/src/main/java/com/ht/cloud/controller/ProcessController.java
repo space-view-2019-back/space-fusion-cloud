@@ -7,6 +7,7 @@ import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.dto.official.SaveOfficialReleaseDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
+import com.ht.cloud.model.dto.process.QueryProcessCenterDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.ProcessNodeDetailVo;
@@ -351,4 +352,28 @@ public class ProcessController {
         processService.saveProcessInfo(process, processTemplate.getId(), submitProcessBO.getNodeVos(), loginId);
         return CommonResponse.success(process.getId());
     }
+
+    /**
+     * 审批中心
+     *
+     * @param queryDto 查询条件，包含分页参数和筛选条件
+     * @return 分页后的流程信息列表
+     */
+    @SatPermission(apiDesc = "审批中心-分页", satellite = false)
+    @PostMapping("/centerPage")
+    public CommonResponse<Page<BProcess>> centerPage(@RequestBody @Valid QueryProcessCenterDTO queryDto) {
+
+        queryDto.setLoginId(SpaceFusionStpUtil.getLoginId());
+        // 获取用户基本信息映射，用于填充处理人详情
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        Page<BProcess> processPage = processService.centerPage(queryDto);
+
+        processPage.getRecords().forEach(process -> {
+            process.setSubmitUser(userBasicInfoVoMap.get(process.getCreateBy()));
+            process.setCreateBy(null);
+            process.setRefMap(JacksonUtil.jsonToMap( process.getRefInfo(),String.class,String.class ));
+        });
+        return CommonResponse.success(processPage);
+    }
+
 }
