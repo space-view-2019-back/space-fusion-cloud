@@ -9,6 +9,8 @@ import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.service.*;
 import com.obs.services.model.ObsObject;
+import com.sf.core.service.IRedisService;
+import com.sf.core.utils.HWOBSUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,9 +59,6 @@ public class SatInformationApplicationTests {
 
     @Autowired
     private IBStationService stationService;
-
-    @Autowired
-    private ISUserService userService;
 
     private List<BSatellite> satelliteList;
 
