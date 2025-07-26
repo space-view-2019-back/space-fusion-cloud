@@ -40,7 +40,7 @@ public class AnomalyAnalyzeThread extends Thread {
     private AtomicInteger updateCount;
     private AtomicInteger addCount;
 
-    private final List<BWatchRule> saveWatchRuleList = new ArrayList<>();
+
 
     public AnomalyAnalyzeThread(Long taskId) {
         initThread(taskId);
@@ -63,10 +63,8 @@ public class AnomalyAnalyzeThread extends Thread {
     @Override
     public void run() {
         TaskProcessStatusEnum success = TaskProcessStatusEnum.SUCCESS;
-
         try {
             startHandle();
-
         } catch (Exception e) {
             success = TaskProcessStatusEnum.FAILURE;
         }
@@ -74,12 +72,10 @@ public class AnomalyAnalyzeThread extends Thread {
     }
 
     private void endHandle(TaskProcessStatusEnum success) {
-        anomalyAnalyzeTask.setHandleDesc(String.format("本次任务共推荐 %s 个参数规则的匹配算法，其中新增 %s 个，更新 %s 个", saveWatchRuleList.size(), addCount.get(), updateCount.get()));
+        anomalyAnalyzeTask.setHandleDesc(String.format("本次任务共推荐 %s 个参数规则的匹配算法，其中新增 %s 个，更新 %s 个", addCount.get() + updateCount.get(), addCount.get(), updateCount.get()));
         anomalyAnalyzeTask.setHandleEndTime(LocalDateTime.now());
         anomalyAnalyzeTask.setHandleStatus(success);
-        if (CollectionUtil.isNotEmpty(saveWatchRuleList)) {
-            ServiceUtil.instance.getWatchRuleService().saveOrUpdateBatch(saveWatchRuleList);
-        }
+
         ServiceUtil.instance.getAnomalyAnalyzeTaskService().updateById(anomalyAnalyzeTask);
     }
 
@@ -92,7 +88,9 @@ public class AnomalyAnalyzeThread extends Thread {
                 .list();
 
         anomalyAnalyzeTask.setParamCount(paramLists.size());
-
+        if(CollectionUtil.isEmpty(paramLists)){
+            return;
+        }
         Map<Long, List<BParam>> paramGroupMap = paramLists.stream().collect(Collectors.groupingBy(BParam::getPkgId));
 
         String requestUrl = ServiceUtil.instance.getEnumerateService().getByLabel("ANALYSIS_HUB_URL").getValue();
@@ -105,15 +103,16 @@ public class AnomalyAnalyzeThread extends Thread {
         WatchRuleHandleConfigDTO watchRuleHandleConfigDTO = new WatchRuleHandleConfigDTO();
 
         AiWatchRuleNotifyConfig finalAiWatchRuleNotifyConfig = aiWatchRuleNotifyConfig;
+
         paramGroupMap.forEach((pkgId, paramList) -> {
             try {
+                final List<BWatchRule> saveWatchRuleList = new ArrayList<>();
                 List<Long> paramIds = paramList.stream().map(BParam::getId).toList();
                 QueryParamDataDTO queryParamDataDTO = QueryParamDataDTO.makeQuery(paramIds, anomalyAnalyzeTask.getStartTime(), anomalyAnalyzeTask.getEndTime());
                 List<AnomalyAnalyzeParamVo> paramDataList = ServiceUtil.instance.getSatTelemetryStatisticsFeignService().paramList(queryParamDataDTO).getInfo();
                 if (CollectionUtil.isNotEmpty(paramDataList)) {
                     String retInfo = SatHttpUtil.executePostJson(requestUrl + "anomaly/analyze", paramDataList);
                     if (StrUtil.isNotBlank(retInfo)) {
-
                         Map<Long, AnomalyResult> retMap = JacksonUtil.jsonToMap(retInfo, Long.class, AnomalyResult.class);
                         List<BWatchRule> watchRuleList = ServiceUtil.instance.getWatchRuleService().lambdaQuery()
                                 .eq(BWatchRule::getSatelliteId, anomalyAnalyzeTask.getSatelliteId())
@@ -122,13 +121,14 @@ public class AnomalyAnalyzeThread extends Thread {
                         //找对应的参数规则，需要审批通过的
                         Map<Long, List<BWatchRule>> watchRuleMap = watchRuleList.stream().collect(Collectors.groupingBy(BWatchRule::getTypeId));
                         paramList.stream().filter(param -> retMap.containsKey(param.getId())).forEach(param -> {
-                            anomalyAnalyzeTask.setHandleCount(anomalyAnalyzeTask.getHandleCount() + 1);
                             Long paramId = param.getId();
-
                             AnomalyResult anomalyResultEty = retMap.get(paramId);
+                            if(anomalyResultEty.getNormalRange().isException()){
+                               return;
+                            }
                             anomalyResultEty.setStartTime(anomalyAnalyzeTask.getStartTime());
                             anomalyResultEty.setEndTime(anomalyAnalyzeTask.getEndTime());
-
+                            anomalyAnalyzeTask.setHandleCount(anomalyAnalyzeTask.getHandleCount() + 1);
                             String anomalyResult = JacksonUtil.toJsonString(anomalyResultEty);
                             LocalDateTime anomalyResultTime = LocalDateTime.now();
                             List<BWatchRule> watchRules = watchRuleMap.get(paramId);
@@ -163,8 +163,9 @@ public class AnomalyAnalyzeThread extends Thread {
                                         .anomalyResultTime(anomalyResultTime)
                                         .successHandleConfig(JacksonUtil.toJsonString(watchRuleHandleConfigDTO))
                                         .versionId(IdUtil.getSnowflakeNextId())
-                                        .applyInfo(JacksonUtil.toJsonString(applyInfoDTO))
-                                        .verifyInfo(JacksonUtil.toJsonString(verifyInfoDTO))
+                                        .applyStatus(ApplyStatus.UN_COMMIT)
+                                        .applyInfo(JacksonUtil.toJsonString(List.of(applyInfoDTO)))
+                                        .verifyInfo(JacksonUtil.toJsonString(List.of(verifyInfoDTO)))
                                         .handleFlag(0)
                                         .validCount(3)
                                         .build();
@@ -172,6 +173,9 @@ public class AnomalyAnalyzeThread extends Thread {
                                 addCount.incrementAndGet();
                             }
                         });
+                    }
+                    if (CollectionUtil.isNotEmpty(saveWatchRuleList)) {
+                        ServiceUtil.instance.getWatchRuleService().saveOrUpdateBatch(saveWatchRuleList);
                     }
                 }
             } catch (Exception e) {

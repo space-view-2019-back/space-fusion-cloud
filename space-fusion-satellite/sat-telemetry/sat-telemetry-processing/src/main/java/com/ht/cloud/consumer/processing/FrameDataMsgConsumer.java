@@ -195,6 +195,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
                     /* 遥测数据健康判读 */
                     if (parseConfig.getSendToHealthCheckQueue() && frameUnpackResult != null) {
                         HealthCheckConsumer.consume(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
+
                     }
                 } catch (Exception e) {
                     log.error(String.format("[%s]解析遥测帧异常！MQ MessageId[%s]", CacheManager.getBSatelliteCnName(satelliteId), mqMsgId), e);

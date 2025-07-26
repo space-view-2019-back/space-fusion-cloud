@@ -13,10 +13,7 @@ import com.ht.cloud.model.bo.HealthCheckMessageBO;
 import com.ht.cloud.model.bo.WebSocketMessage;
 import com.ht.cloud.model.bo.watch.DingHandleConfigDTO;
 import com.ht.cloud.model.entity.*;
-import com.ht.cloud.model.enums.DelayFlagEnum;
-import com.ht.cloud.model.enums.DingTalkLogEnum;
-import com.ht.cloud.model.enums.QualityTypeEnum;
-import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
+import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.ParamHealthCheckResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.model.vo.param.PushPackageDataVo;
@@ -136,7 +133,8 @@ public class HealthCheckConsumer {
                 }));
         ThreadUtil.safeAwait(countDownLatch);
 
-        if (errorParamQueue.size() > 0) {
+
+        if(TelemetryTypeEnum.MIXED.equals( message.getFrameData().getTypeEnum()) && errorParamQueue.size() > 0){
             /*写入遥测帧质量总图*/
             CommonUtil.appendQualityInfo(message.getFrameData().getTaskId(), frameInsertTime, QualityTypeEnum.PARAM_EXCEPTION);
         }
@@ -335,7 +333,9 @@ public class HealthCheckConsumer {
      */
     private static void saveFrameData(BFrameData frameData) {
         /* 将frameData置入圈次帧缓存中，用于前端查看实时遥测帧质量图 */
-        CommonUtil.appendQualityInfo(frameData.getTaskId(), frameData.getInsertTime(), QualityTypeEnum.TELEMETRY_FRAME_SUCCESS);
+        if(TelemetryTypeEnum.MIXED.equals(frameData.getTypeEnum())){
+            CommonUtil.appendQualityInfo(frameData.getTaskId(), frameData.getInsertTime(), QualityTypeEnum.TELEMETRY_FRAME_SUCCESS);
+        }
 
         /* 将frameData置入数据同步队列 */
         Timestamp correctedSatelliteTime = frameData.getCorrectedSatelliteTime();

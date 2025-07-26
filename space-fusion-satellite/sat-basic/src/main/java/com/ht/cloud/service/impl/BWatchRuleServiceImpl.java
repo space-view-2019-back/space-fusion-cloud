@@ -280,6 +280,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 }
 
             }
+            ety.setApplyStatus(ApplyStatus.VERIFY);
         }
 
         BWatchRule watchRule = watchRuleList.get(0);
@@ -362,6 +363,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
             BWatchRule firstRule = watchRuleList.getFirst();
             BWatchApplyCache watchApplyCache = applyCacheMap.get(versionId);
             QueryWatchVo addVo = QueryWatchVo.builder()
+                    .watchRuleId(firstRule.getId())
                     .dataId(firstRule.getVersionId())
                     .target(firstRule.getTarget())
                     .disable(firstRule.isDisable())
@@ -373,6 +375,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     .versionId(firstRule.getVersionId())
                     .satelliteId(firstRule.getSatelliteId())
                     .handleFlag(firstRule.getHandleFlag())
+                    .applyStatus(firstRule.getApplyStatus())
                     .build();
             addVo.setWatchMap(watchRuleList.stream().collect(Collectors.toMap(e -> e.getType().getType(), e -> e)));
             if(ObjectUtil.isNotNull(watchApplyCache)){
@@ -500,7 +503,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
 
     @Override
     public void resetVersion(Long ruleId, Long versionId) {
-        lambdaUpdate().eq(BWatchRule::getId, ruleId).set(BWatchRule::getVersionId, versionId).update();
+        lambdaUpdate().eq(BWatchRule::getId, ruleId).set(BWatchRule::getApplyStatus, ApplyStatus.VERIFY).set(BWatchRule::getVersionId, versionId).update();
     }
 
     @Override
@@ -521,6 +524,19 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     @Override
     public void userAnomalyResult(BWatchRule watchRule, NormalRange normalRange) {
         watchRule.setVersionId(IdUtil.getSnowflakeNextId());
+
+        //规则复写 (notBetween(1750408174519513092,-0.1,4.999)&
+        String formula  = String.format("notBetween(%s,%s,%s)",watchRule.getTypeId(),normalRange.getLowerBound(),normalRange.getUpperBound()),
+                chineseFormula = transToChineseExp(formula, watchRule.getSatelliteId()) ;
+        watchRule.setFormula(formula);
+        watchRule.setChineseFormula(chineseFormula);
+        watchRule.setHandleFlag(1);
+        if(!watchRule.getFormulaResult()){
+            watchRule.setFormulaResult(Boolean.TRUE);
+            watchRule.setSuccessHandleConfig(watchRule.getFailHandleConfig());
+        }
+        watchRule.setApplyStatus(ApplyStatus.VERIFY);
+
         OperateType operateType = OperateType.UPDATE;
         BWatchApplyCache watchApplyCache = BWatchApplyCache.newApplyCache(watchRule);
         watchApplyCache.setOperateType(operateType);
@@ -540,20 +556,17 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         log.setDataType(watchRule.getTarget().getDataType());
         log.setDataInfo(watchApplyCache.getTitleInfo());
 
-        //规则复写 (notBetween(1750408174519513092,-0.1,4.999)&
-        String formula  = String.format("notBetween(%s,%s,%s)",watchRule.getTypeId(),normalRange.getLowerBound(),normalRange.getUpperBound()),
-                chineseFormula = transToChineseExp(formula, watchRule.getSatelliteId()) ;
 
-        watchRule.setFormula(formula);
-        watchRule.setChineseFormula(chineseFormula);
-        watchRule.setHandleFlag(1);
-        if(!watchRule.getFormulaResult()){
-            watchRule.setFormulaResult(Boolean.TRUE);
-            watchRule.setSuccessHandleConfig(watchRule.getFailHandleConfig());
-        }
+
+
         updateById(watchRule);
         watchRuleLogService.save(log);
         watchApplyCacheService.save(watchApplyCache);
+    }
+
+    @Override
+    public void updateBatchRule(List<BWatchApplyCache> batchUpdateInsList) {
+            watchRuleMapper.updateBatchRule(batchUpdateInsList);
     }
 
     @Override

@@ -36,10 +36,8 @@ public class RAuthRangeServiceImpl extends ServiceImpl<RAuthRangeMapper, RAuthRa
 
     @Override
     public List<AuthRangeVo> queryList(QueryAuthRangeDto authRangeDto, Long loginId) {
-        // List<String> teamIdList = teamMemberService.getMemberTeamIdList(loginId, authRangeDto.getSatelliteId())
-        //         .stream().map(CommonUtil::getSatelliteReg).toList();
-        // return authRangeMapper.queryList(authRangeDto, loginId, teamIdList);
-        return new ArrayList<>();
+         List<String> teamIdList = new ArrayList<>();
+         return authRangeMapper.queryList(authRangeDto, loginId, teamIdList);
     }
 
 }

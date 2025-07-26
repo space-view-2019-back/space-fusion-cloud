@@ -23,6 +23,7 @@ public enum ParamJudgeTypeEnum {
     NE("阈值类", "不等于", "ne", Arrays.asList(RuleComponentVo.builder().component("input").label("不等于").placeholder("请输入不等于该数值").build()), "!= %s"),
     BETWEEN("阈值类", "在范围内", "between", Arrays.asList(RuleComponentVo.builder().component("input").label("起始值").placeholder("请输入起始值").build(), RuleComponentVo.builder().component("input").label("结束值").placeholder("请输入结束值").build()), "在(%s)内"),
     NOT_BETWEEN("阈值类", "不在范围内", "notBetween", Arrays.asList(RuleComponentVo.builder().component("input").label("起始值").placeholder("请输入起始值").build(), RuleComponentVo.builder().component("input").label("结束值").placeholder("请输入结束值").build()), "不在(%s)内"),
+
     IN("状态类", "在给定值中", "at", Arrays.asList(RuleComponentVo.builder().component("select").label("给定值").placeholder("请输入在该给定值中的数值").build()), "在列表 (%s)中"),
     NOT_IN("状态类", "不在给定值中", "notIn", Arrays.asList(RuleComponentVo.builder().component("select").label("不在给定值中").placeholder("请输入不在该给定值中的数值").build()), "不在列表 (%s)中"),
     INCR("趋势类", "递增", "incr", null, "递增"),
@@ -66,6 +67,44 @@ public enum ParamJudgeTypeEnum {
                 .components(getComponents())
                 .code(getCode()).build();
     }
+
+    /**
+     * 对 "阈值类" 的判断类型进行逻辑取反。
+     * 如果当前枚举不是 "阈值类"，或者没有定义取反逻辑，则返回 Optional.empty()。
+     *
+     * @return 一个包含取反后枚举的 Optional，或者一个空的 Optional。
+     */
+    public ParamJudgeTypeEnum negate() {
+        // 首先检查是否是 "阈值类"
+        if (!"阈值类".equals(this.type)) {
+            return null;
+        }
+        // 使用 switch 语句处理取反逻辑
+        switch (this) {
+            case GT:
+                return LE; // 大于 (>) 的取反是 小于等于 (<=)
+            case LE:
+                return GT; // 小于等于 (<=) 的取反是 大于 (>)
+            case LT:
+                return GE; // 小于 (<) 的取反是 大于等于 (>=)
+            case GE:
+                return LT; // 大于等于 (>=) 的取反是 小于 (<)
+            case EQ:
+                return NE; // 等于 (=) 的取反是 不等于 (!=)
+            case NE:
+                return EQ; // 不等于 (!=) 的取反是 等于 (=)
+
+            case BETWEEN:
+                return NOT_BETWEEN; // 在范围内 的取反是 不在范围内
+            case NOT_BETWEEN:
+                return BETWEEN; // 不在范围内 的取反是 在范围内
+
+            default:
+                // 对于其他 "阈值类"（如果未来有新增但未在此处处理的）或非阈值类，返回空
+                return null;
+        }
+    }
+
 
     public String transMessage(String paramCode, String paramInfo) {
         return paramCode + StrUtil.EMPTY + (StrUtil.isBlank(paramInfo) ? msgFmt : String.format(msgFmt, paramInfo));

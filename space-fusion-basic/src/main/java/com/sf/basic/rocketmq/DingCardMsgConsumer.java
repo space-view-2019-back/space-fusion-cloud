@@ -1,7 +1,7 @@
 package com.sf.basic.rocketmq;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.mq.utils.KryoUtils;
+import com.sf.mq.utils.KryoUtils;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.utils.DingDingUtil;
 import com.sf.basic.utils.ServiceUtil;

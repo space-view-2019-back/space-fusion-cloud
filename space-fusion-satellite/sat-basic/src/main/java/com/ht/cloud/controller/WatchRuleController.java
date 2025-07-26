@@ -9,12 +9,14 @@ import com.ht.cloud.model.bo.watch.GenerateAnomalyAnalyzeTask;
 import com.ht.cloud.model.bo.watch.ResetWatchRule;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
+import com.ht.cloud.model.dto.param.QueryParamWatchRuleDTO;
 import com.ht.cloud.model.dto.rule.*;
 import com.ht.cloud.model.dto.watch.QueryApplyCenterWatchDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.QueryWatchVo;
 import com.ht.cloud.model.vo.rule.RuleCalcExpVo;
+import com.ht.cloud.model.vo.rule.RuleParamVo;
 import com.ht.cloud.model.vo.rule.RuleTypeVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatTelemetryProcessingFeignService;
@@ -64,6 +66,7 @@ public class WatchRuleController {
 
     /**
      * 获取所有参数判读规则类型，并按类型分组。
+     *
      * @return 返回按类型分组的规则类型列表
      */
     @GetMapping(value = "/ruleTypeList")
@@ -78,6 +81,7 @@ public class WatchRuleController {
 
     /**
      * 将规则表达式转换为中文可读格式。
+     *
      * @param expDto 包含表达式信息的请求体
      * @return 返回中文格式的表达式字符串
      */
@@ -94,6 +98,7 @@ public class WatchRuleController {
 
     /**
      * 将中文可读的表达式转换为系统后台表达式。
+     *
      * @param expVo 包含中文表达式信息的请求体
      * @return 返回系统后台表达式字符串
      */
@@ -110,6 +115,7 @@ public class WatchRuleController {
 
     /**
      * 解析给定的表达式，返回其结构化表示。
+     *
      * @param expDto 包含待解析表达式和卫星ID的请求体
      * @return 返回表达式的结构化视图对象
      */
@@ -127,6 +133,7 @@ public class WatchRuleController {
 
     /**
      * 批量保存或更新判读规则配置。
+     *
      * @param configDTOList 包含多个规则配置的列表
      * @return 返回操作结果
      */
@@ -143,6 +150,7 @@ public class WatchRuleController {
 
     /**
      * 对规则进行操作（审批/校验）。
+     *
      * @param dataDto 包含操作信息（如ID列表，是否成功，描述等）的请求体
      * @return 返回操作结果
      */
@@ -164,9 +172,11 @@ public class WatchRuleController {
         dataList.forEach(rule -> {
             normalOperate(rule.getApplyStatus(), curUserId, now, rule, batchUpdateInsList, addLogList);
         });
+
         List<BWatchApplyCache> applyFinishList = dataList.stream().filter(item -> ApplyStatus.APPLY_SUCCESS.equals(item.getApplyStatus())).collect(Collectors.toList());
         if (CollectionUtil.isNotEmpty(batchUpdateInsList)) {
             watchRuleService.updateBatchApply(batchUpdateInsList);
+            watchRuleService.updateBatchRule(batchUpdateInsList);
         }
         if (CollectionUtil.isNotEmpty(applyFinishList)) {
             applySuccess(applyFinishList);
@@ -180,12 +190,13 @@ public class WatchRuleController {
 
     /**
      * 规则操作的通用处理逻辑，用于更新实体和记录日志。
-     * @param applyStatus 申请状态
-     * @param curUserId 当前用户ID
-     * @param now 当前时间
-     * @param watchRule 判读规则缓存实体
+     *
+     * @param applyStatus        申请状态
+     * @param curUserId          当前用户ID
+     * @param now                当前时间
+     * @param watchRule          判读规则缓存实体
      * @param batchUpdateInsList 待批量更新的实体列表
-     * @param addLogList 待批量添加的日志列表
+     * @param addLogList         待批量添加的日志列表
      */
     private void normalOperate(ApplyStatus applyStatus, Long curUserId, LocalDateTime now, BWatchApplyCache watchRule, List<BWatchApplyCache> batchUpdateInsList, List<SWatchRuleLog> addLogList) {
         watchRule.setApplyInfo(JacksonUtil.toJsonString(watchRule.getApplyList()));
@@ -199,11 +210,12 @@ public class WatchRuleController {
 
     /**
      * 设置用户操作信息，如审批/校验状态、时间、描述等。
-     * @param dataList 待操作的判读规则缓存列表
-     * @param success 操作是否成功
+     *
+     * @param dataList  待操作的判读规则缓存列表
+     * @param success   操作是否成功
      * @param curUserId 当前用户ID
-     * @param now 当前时间
-     * @param desc 描述信息
+     * @param now       当前时间
+     * @param desc      描述信息
      */
     private void setUserOperateInfo(List<BWatchApplyCache> dataList, Boolean success, Long curUserId, LocalDateTime now, String desc) {
         dataList.forEach(data -> {
@@ -223,11 +235,12 @@ public class WatchRuleController {
 
     /**
      * 在申请信息列表中，为指定用户更新状态。
+     *
      * @param applyInfoDTOList 申请信息列表
-     * @param userId 用户ID
-     * @param status 目标状态
-     * @param now 当前时间
-     * @param desc 描述
+     * @param userId           用户ID
+     * @param status           目标状态
+     * @param now              当前时间
+     * @param desc             描述
      */
     public void changeApplyStatus(List<InstructionApplyInfoDTO> applyInfoDTOList, Long userId, ApplyStatus status
             , LocalDateTime now, String desc) {
@@ -241,6 +254,7 @@ public class WatchRuleController {
 
     /**
      * 处理规则申请成功后的最终逻辑，如删除、禁用、启用规则，并重置缓存。
+     *
      * @param applyFinishList 已成功完成申请的判读规则缓存列表
      */
     public void applySuccess(List<BWatchApplyCache> applyFinishList) {
@@ -248,7 +262,9 @@ public class WatchRuleController {
         List<BWatchApplyCache> disableList = applyFinishList.stream().filter(item -> OperateType.DISABLE.equals(item.getOperateType())).collect(Collectors.toList());
         List<BWatchApplyCache> enableList = applyFinishList.stream().filter(item -> OperateType.ENABLE.equals(item.getOperateType())).collect(Collectors.toList());
 
-        List<Long> ruleId = applyFinishList.stream().filter(item -> WatchDataType.PARAM.equals(item.getDataType())).map(item -> item.getRuleId()).collect(Collectors.toList());
+        List<Long> ruleIds = applyFinishList.stream().filter(item -> WatchDataType.PARAM.equals(item.getDataType())).map(item -> item.getRuleId()).collect(Collectors.toList());
+
+
 
         /* 删除 */
         if (CollectionUtil.isNotEmpty(removeList)) {
@@ -268,9 +284,9 @@ public class WatchRuleController {
                     .in(BWatchRule::getVersionId, enableList.stream().map(item -> item.getVersionId()).collect(Collectors.toList()))
                     .update();
         }
-        if (CollectionUtil.isNotEmpty(ruleId)) {
+        if (CollectionUtil.isNotEmpty(ruleIds)) {
             try {
-                satTelemetryProcessingFeignService.resetCache(new ResetWatchRule(ruleId));
+                satTelemetryProcessingFeignService.resetCache(new ResetWatchRule(ruleIds));
             } catch (Exception e) {
                 log.error("satTelemetryConsumer 调用失败", e);
             }
@@ -279,6 +295,7 @@ public class WatchRuleController {
 
     /**
      * 根据查询条件分页查询判读规则列表。
+     *
      * @param query 查询条件
      * @return 返回分页的判读规则列表
      */
@@ -291,6 +308,7 @@ public class WatchRuleController {
 
     /**
      * 查询当前登录用户的待处理（待办）规则申请数量。
+     *
      * @param query 查询参数（可能未使用）
      * @return 返回待办数量
      */
@@ -303,6 +321,7 @@ public class WatchRuleController {
 
     /**
      * 提交一个删除判读规则的申请。
+     *
      * @param versionId 要删除规则的版本ID
      * @return 返回操作结果
      */
@@ -311,7 +330,20 @@ public class WatchRuleController {
     public CommonResponse<?> remove(@RequestParam Long versionId) {
         BWatchApplyCache data = watchApplyCacheService.getEditData(versionId);
         if (ObjectUtil.isNull(data)) {
-            return CommonResponse.error("存在不可删除的指令，请检查");
+            //如果存在，说明状态是未提交的，可以直接移除
+            boolean remove = watchRuleService.lambdaUpdate().eq(BWatchRule::getVersionId, versionId).remove();
+            if(remove) {
+                return CommonResponse.success();
+            }
+            return CommonResponse.error("存在不可删除的判读规则，请检查");
+        }else{
+          long count =  watchApplyCacheService.lambdaQuery().eq(BWatchApplyCache::getRuleId, data.getRuleId()).eq(BWatchApplyCache::getApplyStatus,ApplyStatus.APPLY_SUCCESS).count();
+          if(count < 1){
+              boolean remove = watchRuleService.lambdaUpdate().eq(BWatchRule::getVersionId, versionId).remove();
+              if(remove) {
+                  return CommonResponse.success();
+              }
+          }
         }
 
         /* 批量删除指令申请 */
@@ -339,6 +371,7 @@ public class WatchRuleController {
 
     /**
      * 提交一个变更规则状态（启用/禁用）的申请。
+     *
      * @param useStatusDTO 包含版本ID和目标状态的请求体
      * @return 返回操作结果
      */
@@ -374,6 +407,7 @@ public class WatchRuleController {
 
     /**
      * 根据错误ID查询并显示错误的详细信息。
+     *
      * @param errorId 错误ID
      * @return 返回错误的详细信息
      */
@@ -385,6 +419,7 @@ public class WatchRuleController {
 
     /**
      * 撤销一个处于待校验或待审批状态的规则申请。
+     *
      * @param versionId 规则版本ID
      * @return 返回操作结果
      */
@@ -406,7 +441,7 @@ public class WatchRuleController {
 
         watchApplyCache.setOperateType(operateType);
         watchApplyCache.setApplyStatus(ApplyStatus.CANCEL);
-
+        watchRuleService.lambdaUpdate().eq(BWatchRule::getId, watchApplyCache.getRuleId()).eq(BWatchRule::getApplyStatus, ApplyStatus.CANCEL).update();
         watchApplyCacheService.updateById(watchApplyCache);
         watchRuleLogService.save(log);
         return CommonResponse.success();
@@ -414,12 +449,13 @@ public class WatchRuleController {
 
     /**
      * 查询当前登录用户的申请中心（我的待办）列表。
+     *
      * @param query 查询条件
      * @return 返回申请中心列表
      */
     @PostMapping("/applyCenter")
     @SatPermission(apiDesc = "查询申请中心")
-    public CommonResponse<?> applyCenter(@Valid @RequestBody QueryApplyCenterWatchDTO query) {
+    public CommonResponse<Page<BWatchApplyCache>> applyCenter(@Valid @RequestBody QueryApplyCenterWatchDTO query) {
         Long loginId = StpUtil.getLoginIdAsLong();
         query.setLoginId(loginId);
         return CommonResponse.success(watchApplyCacheService.applyCenter(query));
@@ -428,6 +464,7 @@ public class WatchRuleController {
 
     /**
      * 将一个待处理的规则申请转交给其他用户。
+     *
      * @param transmitDTO 包含版本ID、转交用户ID和描述的请求体
      * @return 返回操作结果
      */
@@ -480,11 +517,11 @@ public class WatchRuleController {
     @SatPermission(apiDesc = "异常结果规则应用")
     public CommonResponse<?> useAnomalyResult(@Valid @RequestBody UseAnomalyResultDTO resultDTO) {
         BWatchRule watchRule = watchRuleService.getById(resultDTO.getWatchRuleId());
-        if(ObjectUtil.isNull(watchRule) && watchRule.getHandleFlag().intValue() == 0){
+        if (ObjectUtil.isNull(watchRule) || watchRule.getHandleFlag().intValue() == 1) {
             return CommonResponse.errorID();
         }
         EntityValidateUtil.valid(resultDTO.getNormalRange());
-        watchRuleService.userAnomalyResult(watchRule,resultDTO.getNormalRange());
+        watchRuleService.userAnomalyResult(watchRule, resultDTO.getNormalRange());
         return CommonResponse.success();
     }
 
@@ -494,12 +531,12 @@ public class WatchRuleController {
     @PostMapping(value = "/generateAnomalyResult")
     @SatPermission(apiDesc = "异常结果规则生成")
     public CommonResponse<?> generateAnomalyResult(@Valid @RequestBody GenerateAnomalyAnalyzeTask generateAnomalyAnalyzeTask) {
-        BAnomalyAnalyzeTask anomalyAnalyzeTask =  generateAnomalyAnalyzeTask.makeEty(SpaceFusionStpUtil.getLoginId());
-        long count =  anomalyAnalyzeTaskService.lambdaQuery().eq(BAnomalyAnalyzeTask::getSatelliteId, generateAnomalyAnalyzeTask.getSatelliteId())
-                        .eq(BAnomalyAnalyzeTask::getCreatedBy, anomalyAnalyzeTask.getCreatedBy())
-                        .eq(BAnomalyAnalyzeTask::getHandleStatus,TaskProcessStatusEnum.PENDING)
+        BAnomalyAnalyzeTask anomalyAnalyzeTask = generateAnomalyAnalyzeTask.makeEty(SpaceFusionStpUtil.getLoginId());
+        long count = anomalyAnalyzeTaskService.lambdaQuery().eq(BAnomalyAnalyzeTask::getSatelliteId, generateAnomalyAnalyzeTask.getSatelliteId())
+                .eq(BAnomalyAnalyzeTask::getCreatedBy, anomalyAnalyzeTask.getCreatedBy())
+                .eq(BAnomalyAnalyzeTask::getHandleStatus, TaskProcessStatusEnum.PENDING)
                 .count();
-        if(count > 0){
+        if (count > 0) {
             return CommonResponse.error("当前卫星存在正在生成 异常结果的任务，请稍后尝试！！！");
         }
         anomalyAnalyzeTaskService.save(anomalyAnalyzeTask);
@@ -509,6 +546,7 @@ public class WatchRuleController {
 
     /**
      * 根据版本ID查询规则的申请与操作日志。
+     *
      * @param logDTO 包含版本ID的请求体
      * @return 返回按时间倒序排列的日志列表
      */
@@ -521,9 +559,10 @@ public class WatchRuleController {
 
     /**
      * 在申请信息列表中，将处理人从当前用户变更为另一个用户。
+     *
      * @param applyInfoList 申请信息列表
-     * @param curId 当前用户ID
-     * @param changeId 变更后的用户ID
+     * @param curId         当前用户ID
+     * @param changeId      变更后的用户ID
      */
     private void changeUser(List<InstructionApplyInfoDTO> applyInfoList, Long curId, Long changeId) {
         applyInfoList.stream().filter(item -> item.getUserId().equals(curId)).forEach(item -> {
@@ -531,8 +570,9 @@ public class WatchRuleController {
         });
     }
 
+
     /**
-     * 根据卫星ID获取配置的遥测参数集合。
+     * 根据卫星ID获取配置的遥测参数集合
      * <p>
      * 该方法查询指定卫星下的遥测参数信息，并按参数类型ID进行分组，
      * 返回一个以参数类型ID为键，参数公式列表为值的映射集合。
@@ -546,9 +586,41 @@ public class WatchRuleController {
         Map<Long, List<String>> retMap = new HashMap<>();
         watchRuleService.lambdaQuery().select(BWatchRule::getTypeId, BWatchRule::getChineseFormula)
                 .eq(BWatchRule::getSatelliteId, satelliteDTO.getSatelliteId())
-                .eq(BWatchRule::getType, WatchTypeEnum.TELEMETRY_PARAM).list().stream()
+                .eq(BWatchRule::getType, WatchTypeEnum.TELEMETRY_PARAM)
+                .eq(BWatchRule::getApplyStatus, ApplyStatus.APPLY_SUCCESS)
+                .list().stream()
                 .collect(Collectors.groupingBy(BWatchRule::getTypeId)).forEach((key, valList) -> {
                     retMap.put(key, valList.stream().map(BWatchRule::getChineseFormula).collect(Collectors.toList()));
+                });
+        return CommonResponse.success(retMap);
+    }
+
+    /**
+     * 根据参数ID获取正确的阈值范围
+     * <p>
+     * <p>
+     * *
+     */
+    @PostMapping(value = "/queryByParam")
+    @SatPermission(apiDesc = "根据参数ID获取正确的阈值范围")
+    public CommonResponse<Map<Long, List<RuleParamVo>>> querySatelliteParam(@Valid @RequestBody QueryParamWatchRuleDTO watchRuleDTO) {
+        Map<Long, List<RuleParamVo>> retMap = new HashMap<>();
+        watchRuleService.lambdaQuery().select(BWatchRule::getTypeId, BWatchRule::getFormula, BWatchRule::getFormulaResult)
+                .eq(BWatchRule::getSatelliteId, watchRuleDTO.getSatelliteId())
+                .eq(BWatchRule::getType, WatchTypeEnum.TELEMETRY_PARAM)
+                .eq(BWatchRule::getApplyStatus, ApplyStatus.APPLY_SUCCESS)
+                .in(BWatchRule::getTypeId, watchRuleDTO.getParamIds())
+                .list().stream().forEach(watchRule -> {
+                    RuleCalcExpVo ruleCalcExpVo = watchRuleService.analysisExp(watchRule.getFormula(), watchRule.getSatelliteId());
+                    if (ruleCalcExpVo.getChildren().size() == 1) {
+                        RuleParamVo paramVo = ruleCalcExpVo.getChildren().getFirst().getForm();
+                        if (paramVo.getRuleType().getType().equals("阈值类")) {
+                            if(!watchRule.getFormulaResult()){
+                                paramVo.setRuleType(paramVo.getRuleType().negate());
+                            }
+                            retMap.computeIfAbsent(watchRule.getTypeId(), k -> new ArrayList<>()).add(paramVo);
+                        }
+                    }
                 });
         return CommonResponse.success(retMap);
     }

@@ -52,4 +52,6 @@ public interface IBWatchRuleService extends IService<BWatchRule> {
     List<QueryWatchVo> assignRuleList(Long unitId);
 
     void userAnomalyResult(BWatchRule watchRule, NormalRange normalRange);
+
+    void updateBatchRule(List<BWatchApplyCache> batchUpdateInsList);
 }

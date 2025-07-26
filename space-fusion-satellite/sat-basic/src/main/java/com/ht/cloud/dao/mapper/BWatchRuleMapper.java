@@ -29,4 +29,6 @@ public interface BWatchRuleMapper extends BaseMapper<BWatchRule> {
     Long unHandleCount(@Param("loginId") String loginId);
 
     List<BWatchRule> assignRuleList(@Param("unitId") Long unitId);
+
+    void updateBatchRule(@Param("dataList")  List<BWatchApplyCache> batchUpdateInsList);
 }

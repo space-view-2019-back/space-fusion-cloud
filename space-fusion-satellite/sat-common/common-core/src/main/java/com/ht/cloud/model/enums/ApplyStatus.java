@@ -10,7 +10,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum ApplyStatus {
 
-    UN_COMMIT(-1, "待提交", 0),
+    UN_COMMIT(0, "待提交", 0),
     VERIFY(1, "校验中", 0),
     VERIFY_FAIL(2, "校验失败", 1),
     APPLY(3, "审核中", 1),

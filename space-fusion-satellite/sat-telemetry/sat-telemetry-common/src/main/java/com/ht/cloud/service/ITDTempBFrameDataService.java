@@ -2,6 +2,8 @@ package com.ht.cloud.service;
 
 import com.ht.cloud.model.entity.BFrameData;
 
+import java.util.List;
+
 
 public interface ITDTempBFrameDataService {
 
@@ -10,4 +12,5 @@ public interface ITDTempBFrameDataService {
      */
     BFrameData query(Long satelliteI);
 
+    List<BFrameData> queryByTime(Long satelliteId, Long startTime, Long endTime);
 }

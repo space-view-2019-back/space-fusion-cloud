@@ -23,4 +23,6 @@ import java.util.Set;
 @DS("tempTdMaster")
 public interface TDTempBFrameDataMapper {
     BFrameData query(@Param("satelliteId") Long satelliteId);
+
+    List<BFrameData> queryByTime(@Param("satelliteId") Long satelliteId,@Param("startTime") Long startTime, @Param("endTime") Long endTime);
 }

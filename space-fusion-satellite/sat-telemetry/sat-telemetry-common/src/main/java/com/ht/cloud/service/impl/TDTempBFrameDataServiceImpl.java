@@ -55,4 +55,9 @@ public class TDTempBFrameDataServiceImpl implements ITDTempBFrameDataService {
     public BFrameData query(Long satelliteI) {
         return tdTempBFrameDataMapper.query(satelliteI);
     }
+
+    @Override
+    public List<BFrameData> queryByTime(Long satelliteId, Long startTime, Long endTime) {
+        return tdTempBFrameDataMapper.queryByTime(satelliteId,startTime,endTime);
+    }
 }

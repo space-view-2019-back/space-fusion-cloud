@@ -13,6 +13,14 @@
             where id = #{item.id}
         </foreach>
     </update>
+    <update id="updateBatchRule">
+        <foreach collection="dataList" item="item" separator=";">
+            update b_watch_rule
+            set
+            apply_status =#{item.applyStatus}
+            where id = #{item.ruleId}
+        </foreach>
+    </update>
 
     <select id="queryList" resultType="com.ht.cloud.model.entity.BWatchRule">
         select
@@ -33,7 +41,8 @@
         bwr.handle_flag,
         bwr.anomaly_result,
         bwr.anomaly_result_time,
-        bwr.source
+        bwr.source,
+        bwr.apply_status
         from b_watch_rule bwr
         where bwr.satellite_id = #{query.satelliteId}
         <if test="query.type != null">

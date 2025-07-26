@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.entity.BError;
 import com.ht.cloud.model.entity.BWatchApplyCache;
 import com.ht.cloud.model.entity.BWatchRule;
+import com.ht.cloud.model.enums.ApplyStatus;
 import com.ht.cloud.model.enums.ParamTypeEnum;
 import com.ht.cloud.model.enums.WatchTargetEnum;
 import com.ht.cloud.model.vo.param.AnomalyResult;
@@ -26,6 +27,11 @@ public class QueryWatchVo {
      * 数据ID
      */
     private Long dataId;
+
+    /**
+     * 规则iD
+     */
+    private Long watchRuleId;
 
 
     /**
@@ -111,5 +117,10 @@ public class QueryWatchVo {
      * 参数类型
      */
     private ParamTypeEnum paramType;
+
+    /**
+     * 审批状态
+     */
+    private ApplyStatus applyStatus;
 
 }

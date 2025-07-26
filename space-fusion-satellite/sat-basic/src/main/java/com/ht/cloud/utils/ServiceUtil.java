@@ -133,7 +133,7 @@ public class ServiceUtil {
         ServiceUtil.instance.getPackageParamMap().clear();
         log.info("=========initSatelliteParamCache=====ST====");
         ServiceUtil.instance.setPackageParamMap(ServiceUtil.instance.getParamService().lambdaQuery()
-                .select(BParam::getId, BParam::getPkgId, BParam::getParaCode, BParam::getParaName, BParam::getProcId, BParam::getProcDesc, BParam::getParamType)
+                .select(BParam::getId, BParam::getPkgId, BParam::getParaCode, BParam::getParaName, BParam::getProcId, BParam::getProcDesc, BParam::getParamType, BParam::getSatelliteId)
                 .eq(ObjectUtil.isNotNull(initSatId), BParam::getSatelliteId, initSatId)
                 .list().stream().collect(Collectors.groupingBy(BParam::getPkgId)));
         ServiceUtil.instance.getPackageService().lambdaQuery().select(BPackage::getSatelliteId, BPackage::getId, BPackage::getPkgDesc, BPackage::getPkgCode)

@@ -1,6 +1,6 @@
 package com.ht.cloud.config;
 
-import com.ht.mq.service.impl.IRocketMQServiceImpl;
+import com.sf.mq.service.impl.IRocketMQServiceImpl;
 import com.sf.core.config.exception.GlobalExceptionHandler;
 import com.sf.core.service.ResourceService;
 import com.sf.core.service.impl.ResourceServiceServiceImpl;

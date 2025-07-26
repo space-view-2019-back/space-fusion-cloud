@@ -9,4 +9,14 @@
         FROM  b_frame_data WHERE satellite_id = #{satelliteId}   and type = 5
     </select>
 
+    <select id="queryByTime" resultType="com.ht.cloud.model.entity.BFrameData">
+        SELECT
+            satellite_time,
+            data as base64Data
+        FROM  b_frame_data
+        WHERE satellite_id = #{satelliteId}
+        and satellite_time between #{startTime} and #{endTime}
+        and type in(5,6)
+    </select>
+
 </mapper>

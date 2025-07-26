@@ -49,4 +49,8 @@ public class NormalRange {
     public int hashCode() {
         return Objects.hash(lowerBound, upperBound);
     }
+
+    public boolean isException() {
+        return Double.compare(lowerBound, upperBound) == 0;
+    }
 }

@@ -16,7 +16,7 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.training.PlayTrainingVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
-import com.ht.mq.service.IRocketMQService;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;

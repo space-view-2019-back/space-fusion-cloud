@@ -411,16 +411,24 @@ public class TcpServiceController {
         if (ObjectUtils.isEmpty(satellite)) {
             return CommonResponse.error("卫星ID错误");
         }
-        TelemetryReceiveHandler receiveHandler = NettyHandlerFactory.getClient(SatSystemGlobalConstant.TEMP_FRAME_PRO_ID, satelliteFrameData.getSatelliteId(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
-        if (ObjectUtil.isNull(receiveHandler)) {
-            BProviderTcp providerTcp = providerTcpService.lambdaQuery().eq(BProviderTcp::getType, ProviderTcpTypeEnum.RECEIVE_TELEMETRY)
-                    .eq(BProviderTcp::getProviderId, SatSystemGlobalConstant.TEMP_FRAME_PRO_ID).one();
-            providerTcp.setTcpConfigs(
-                    tcpConfigService.lambdaQuery().eq(RTcpConfig::getTcpId, providerTcp.getId()).list()
-            );
-            NettyHandlerFactory.putClient(providerTcp, ProviderTcpTypeEnum.RECEIVE_TELEMETRY, new TelemetryReceiveHandler(providerTcp));
+        try{
+            TelemetryReceiveHandler receiveHandler = NettyHandlerFactory.getClient(SatSystemGlobalConstant.TEMP_FRAME_PRO_ID, satelliteFrameData.getSatelliteId(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
+            if (ObjectUtil.isNull(receiveHandler)) {
+                BProviderTcp providerTcp = providerTcpService.lambdaQuery().eq(BProviderTcp::getType, ProviderTcpTypeEnum.RECEIVE_TELEMETRY)
+                        .eq(BProviderTcp::getProviderId, SatSystemGlobalConstant.TEMP_FRAME_PRO_ID)
+                        .eq(BProviderTcp::isServer, Boolean.TRUE)
+                        .one();
+                providerTcp.setTcpConfigs(
+                        tcpConfigService.lambdaQuery().eq(RTcpConfig::getTcpId, providerTcp.getId()).list()
+                );
+                providerTcp.setProvider(providerService.getById(providerTcp.getProviderId()));
+                receiveHandler = new TelemetryReceiveHandler(providerTcp);
+                NettyHandlerFactory.putClient(providerTcp, ProviderTcpTypeEnum.RECEIVE_TELEMETRY,receiveHandler);
+            }
+            receiveHandler.channelRead0(null, new NettyMessage(InformationTypeEnum.TELEMETRY, "00", satelliteFrameData.getFrameData(), satellite));
+        }catch (Exception e){
+            log.error("11111111111",e);
         }
-        receiveHandler.channelRead0(null, new NettyMessage(InformationTypeEnum.TELEMETRY, "00", satelliteFrameData.getFrameData(), satellite));
         return CommonResponse.success();
     }
 

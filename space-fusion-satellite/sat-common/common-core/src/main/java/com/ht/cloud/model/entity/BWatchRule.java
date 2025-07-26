@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
+import com.ht.cloud.model.enums.ApplyStatus;
 import com.ht.cloud.model.enums.WatchTargetEnum;
 import com.ht.cloud.model.enums.WatchTypeEnum;
 import com.ht.cloud.model.vo.watch.WatchRuleLogVo;
@@ -156,6 +157,11 @@ public class BWatchRule implements Serializable {
      * 处理标记（0 未处理, 1 已处理，）
      */
     private Integer handleFlag = 1;
+
+    /**
+     * 审批状态
+     */
+    private ApplyStatus applyStatus;
 
     /*========================虚拟字段=======================*/
 

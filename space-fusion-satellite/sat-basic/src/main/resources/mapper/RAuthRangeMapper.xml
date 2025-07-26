@@ -49,28 +49,28 @@
         satellite_id = #{query.satelliteId}
         and auth_type = #{query.authType}
         and auth_range = 1
-        -- 指定项目组的
-        union all
-        -- 指定项目组的
-        select id,
-        auth_name,
-        group_name,
-        auth_range,
-        auth_type,
-        auth_detail,
-        ref_ids,
-        auth_ids,
-        (select nickname from s_user where id = create_at) as createAt,
-        true as edit
-        from r_auth_range
-        where
-        satellite_id = #{query.satelliteId}
-        and auth_type = #{query.authType}
-        and auth_range = 2
-        and
-        <foreach collection='deptIds' item='id' open='(' separator='or' close=')'>
-            (auth_ids ~ #{id})
-        </foreach>
+<!--        &#45;&#45; 指定项目组的-->
+<!--        union all-->
+<!--        &#45;&#45; 指定项目组的-->
+<!--        select id,-->
+<!--        auth_name,-->
+<!--        group_name,-->
+<!--        auth_range,-->
+<!--        auth_type,-->
+<!--        auth_detail,-->
+<!--        ref_ids,-->
+<!--        auth_ids,-->
+<!--        (select nickname from s_user where id = create_at) as createAt,-->
+<!--        true as edit-->
+<!--        from r_auth_range-->
+<!--        where-->
+<!--        satellite_id = #{query.satelliteId}-->
+<!--        and auth_type = #{query.authType}-->
+<!--        and auth_range = 2-->
+<!--        and-->
+<!--        <foreach collection='deptIds' item='id' open='(' separator='or' close=')'>-->
+<!--            (auth_ids ~ #{id})-->
+<!--        </foreach>-->
 
     </select>
 

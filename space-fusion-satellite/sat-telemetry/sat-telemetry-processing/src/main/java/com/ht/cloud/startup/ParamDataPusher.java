@@ -89,7 +89,7 @@ public class ParamDataPusher implements CommandLineRunner {
      * 初始化 HyParam 和 EfParam 推送线程，并将其加入虚拟线程池以执行。
      */
     private void loadingPushThread() {
-//        VirtualThreadExecutorSingleton.getInstance().execute(new TempFrameDataSyncThread());
+        VirtualThreadExecutorSingleton.getInstance().execute(new TempFrameDataSyncThread());
 //        hyParamPushThread = new HyParamPushThread();
 //        VirtualThreadExecutorSingleton.getInstance().execute(hyParamPushThread);
 //        efParamPushThread = new EfParamPushThread();
