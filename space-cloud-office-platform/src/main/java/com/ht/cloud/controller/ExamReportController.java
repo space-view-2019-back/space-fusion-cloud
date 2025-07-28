@@ -360,7 +360,13 @@ public class ExamReportController {
             examTaskAnalysisBaseByDeptVo.setLowestScore(BigDecimal.ZERO);
         }
         // 分别获取不同用户的最高分
-        Map<Long, BigDecimal> maxScoreMap = examRecordListIn.stream().filter(bExamRecord -> Objects.nonNull(bExamRecord.getUserScore())).collect(Collectors.toMap(BExamRecord::getUserId, BExamRecord::getUserScore));
+        Map<Long, BigDecimal> maxScoreMap = examRecordListIn.stream()
+                .filter(bExamRecord -> Objects.nonNull(bExamRecord.getUserScore()))
+                .collect(Collectors.toMap(
+                        BExamRecord::getUserId,
+                        BExamRecord::getUserScore,
+                        (existing, replacement) -> existing.max(replacement) // 保留较高的分数
+                ));
         // 计算平均分（避免空指针和精度问题）
         BigDecimal averageScore = BigDecimal.ZERO;
         if (!maxScoreMap.isEmpty()) {
