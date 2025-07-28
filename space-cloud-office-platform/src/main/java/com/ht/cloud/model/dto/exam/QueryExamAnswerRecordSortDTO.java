@@ -14,8 +14,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@EqualsAndHashCode(callSuper = true)
-public class QueryExamAnswerRecordSortDTO extends Page<Object> {
+public class QueryExamAnswerRecordSortDTO{
 
     /**
      * 记录id

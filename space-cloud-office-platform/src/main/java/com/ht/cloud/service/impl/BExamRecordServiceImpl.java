@@ -71,8 +71,6 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         // 查询答题
         QueryExamAnswerRecordSortDTO queryExamAnswerRecordSortDTO = new QueryExamAnswerRecordSortDTO();
         queryExamAnswerRecordSortDTO.setRecordId(id);
-        queryExamAnswerRecordSortDTO.setCurrent(1);
-        queryExamAnswerRecordSortDTO.setSize(Long.MAX_VALUE);
         List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.listSort(queryExamAnswerRecordSortDTO);
         List<ExamRecordUserAnswerVo> questionList = new ArrayList<>();
         for (BExamAnswerRecord examAnswerRecord : examAnswerRecordList) {

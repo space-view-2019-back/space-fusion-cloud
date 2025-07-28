@@ -97,8 +97,6 @@ public class ExamReportController {
         // 查询所有的回答内容
         QueryExamAnswerRecordSortDTO queryExamAnswerRecordSortDTO = new QueryExamAnswerRecordSortDTO();
         queryExamAnswerRecordSortDTO.setRecordIdList(recordIdList);
-        queryExamAnswerRecordSortDTO.setCurrent(1);
-        queryExamAnswerRecordSortDTO.setSize(Long.MAX_VALUE);
         List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.listSort(queryExamAnswerRecordSortDTO);
         // 按照试卷题目id分组处理
         Map<Long, List<BExamAnswerRecord>> paperQuestionIdListMap = examAnswerRecordList.stream().collect(Collectors.groupingBy(BExamAnswerRecord::getPaperQuestionId));
