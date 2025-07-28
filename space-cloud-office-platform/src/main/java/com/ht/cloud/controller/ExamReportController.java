@@ -146,7 +146,9 @@ public class ExamReportController {
                         ExamAnalysisOptionVo analysisOptionVo = new ExamAnalysisOptionVo();
                         analysisOptionVo.setOptionKey(saveExamQuestionOptionDTO.getKey());
                         analysisOptionVo.setOptionValue(saveExamQuestionOptionDTO.getValue());
-                        long count = examAnswerRecordListIn.stream().filter(examAnswerRecordIn -> examAnswerRecordIn.getUserAnswer().contains(saveExamQuestionOptionDTO.getKey())).count();
+                        long count = examAnswerRecordListIn.stream().filter(examAnswerRecordIn ->
+                                examAnswerRecordIn.getUserAnswer() != null &&
+                                examAnswerRecordIn.getUserAnswer().contains(saveExamQuestionOptionDTO.getKey())).count();
                         // 统计选择这一选项的数量
                         analysisOptionVo.setCount(count);
                         // 计算百分比
