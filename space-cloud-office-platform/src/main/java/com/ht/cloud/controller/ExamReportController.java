@@ -9,6 +9,7 @@ import com.ht.cloud.model.dto.exam.QueryExamTaskAnalysisByDeptDTO;
 import com.ht.cloud.model.dto.exam.QueryExamTaskAnalysisDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionOptionDTO;
 import com.ht.cloud.model.entity.BExamAnswerRecord;
+import com.ht.cloud.model.entity.BExamPaperQuestionTypeOrder;
 import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.model.entity.BExamTask;
 import com.ht.cloud.model.vo.exam.ExamAnalysisOptionVo;
@@ -19,6 +20,7 @@ import com.ht.cloud.model.vo.exam.ExamTaskAnalysisByDeptVo;
 import com.ht.cloud.model.vo.exam.ExamTaskAnalysisPageVo;
 import com.ht.cloud.model.vo.exam.ExamTaskAnalysisBaseVo;
 import com.ht.cloud.service.IBExamAnswerRecordService;
+import com.ht.cloud.service.IBExamPaperQuestionTypeOrderService;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.IBExamTaskService;
@@ -72,6 +74,9 @@ public class ExamReportController {
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
+    @Autowired
+    private IBExamPaperQuestionTypeOrderService examPaperQuestionTypeOrderService;
+
     /**
      * 任务问题分析
      * @return
@@ -100,6 +105,7 @@ public class ExamReportController {
         List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.listSort(queryExamAnswerRecordSortDTO);
         // 按照试卷题目id分组处理
         Map<Long, List<BExamAnswerRecord>> paperQuestionIdListMap = examAnswerRecordList.stream().collect(Collectors.groupingBy(BExamAnswerRecord::getPaperQuestionId));
+
         // forEach
         paperQuestionIdListMap.forEach((paperQuestionId, examAnswerRecordListIn) -> {
             ExamAnalysisQuestionVo analysisQuestionVo = new ExamAnalysisQuestionVo();
@@ -109,6 +115,7 @@ public class ExamReportController {
             analysisQuestionVo.setTitle(examAnswerRecord.getTitle());
             analysisQuestionVo.setCorrectAnswer(examAnswerRecord.getCorrectAnswer());
             analysisQuestionVo.setAnalysis(examAnswerRecord.getAnalysis());
+            analysisQuestionVo.setSort(examAnswerRecord.getSort());
 
             // 获取选项，转换选项
             String options = examAnswerRecord.getOptions();
@@ -189,6 +196,38 @@ public class ExamReportController {
 
             analysisQuestionVoList.add(analysisQuestionVo);
         });
+
+        if(CollectionUtil.isNotEmpty(analysisQuestionVoList)) {
+            List<BExamPaperQuestionTypeOrder> examPaperQuestionTypeOrderList = examPaperQuestionTypeOrderService.lambdaQuery().eq(BExamPaperQuestionTypeOrder::getPaperId, examTask.getPaperId()).list();
+
+            // 添加排序逻辑
+            Map<ExamQuestionTypeEnum, Integer> questionTypeOrderMap = examPaperQuestionTypeOrderList.stream()
+                    .collect(Collectors.toMap(
+                            BExamPaperQuestionTypeOrder::getType,
+                            BExamPaperQuestionTypeOrder::getSort,
+                            (existing, replacement) -> existing
+                    ));
+
+            /* 创建一个 questionTypeOrderMap 映射，将题型类型（ExamQuestionTypeEnum）映射到它在 examPaperQuestionTypeOrderList 中的排序值
+            使用 List.sort() 方法对 analysisQuestionVoList 进行排序：
+            首先按照 examPaperQuestionTypeOrderList 中定义的题型顺序排序
+            如果题型顺序相同，则按照每个题目的 sort 字段排序
+            使用 Comparator.nullsLast() 确保 null 值被放在最后
+            这样就实现了双重排序逻辑。*/
+            analysisQuestionVoList.sort((vo1, vo2) -> {
+                Integer sort1 = questionTypeOrderMap.getOrDefault(vo1.getQuestionType(), Integer.MAX_VALUE);
+                Integer sort2 = questionTypeOrderMap.getOrDefault(vo2.getQuestionType(), Integer.MAX_VALUE);
+
+                int typeOrderComparison = sort1.compareTo(sort2);
+                if (typeOrderComparison != 0) {
+                    return typeOrderComparison;
+                }
+
+                return Comparator.comparing(ExamAnalysisQuestionVo::getSort, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .compare(vo1, vo2);
+            });
+        }
+
         examAnalysisVo.setAnalysisQuestionVoList(analysisQuestionVoList);
         return CommonResponse.success(examAnalysisVo);
     }
