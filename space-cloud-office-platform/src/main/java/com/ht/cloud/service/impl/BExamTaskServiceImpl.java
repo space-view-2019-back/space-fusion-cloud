@@ -728,6 +728,8 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         if(ExamTaskStatusEnum.UNPUBLISHED.equals(examTask.getStatus())){
             return CommonResponse.error("考试任务未发布！");
         }
+        // 查试卷
+        BExamPaper examPaper = examPaperService.lambdaQuery().eq(BExamPaper::getId, examTask.getPaperId()).one();
         // 从基础服务获取用户信息映射
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         if(StrUtil.isNotBlank(dto.getKeywords())) {
@@ -838,6 +840,8 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 examUserPageVo.setStartTime(bExamRecord.getStartTime());
                 examUserPageVo.setSubmitTime(bExamRecord.getSubmitTime());
                 examUserPageVo.setTotalScore(bExamRecord.getTotalScore());
+            } else {
+                examUserPageVo.setTotalScore(examPaper.getTotalScore());
             }
             Long repeatCount = repeatCountMap.get(examUserPageVo.getUserId());
             examUserPageVo.setRepeatExamCount(repeatCount == null ? 0L : repeatCount);
