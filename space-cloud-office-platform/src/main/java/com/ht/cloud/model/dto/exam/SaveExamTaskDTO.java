@@ -159,7 +159,7 @@ public class SaveExamTaskDTO {
         bExamTask.setMaxRepeatExamCount(maxRepeatExamCount);
         bExamTask.setType(type);
         bExamTask.setCategoryId(categoryId);
-        bExamTask.setRepeatExamEndTime(repeatExamEndTime);
+//        bExamTask.setRepeatExamEndTime(repeatExamEndTime);
         // 使用开始和结束时间计算考试时长（分钟）
         bExamTask.setDuration(paperDuration);
         return bExamTask;
@@ -188,7 +188,7 @@ public class SaveExamTaskDTO {
         bExamTask.setMaxRepeatExamCount(maxRepeatExamCount);
         bExamTask.setType(type);
         bExamTask.setCategoryId(categoryId);
-        bExamTask.setRepeatExamEndTime(repeatExamEndTime);
+//        bExamTask.setRepeatExamEndTime(repeatExamEndTime);
         bExamTask.setDuration(paperDuration);
         return bExamTask;
     }
