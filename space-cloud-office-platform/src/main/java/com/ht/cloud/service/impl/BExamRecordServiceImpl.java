@@ -126,7 +126,7 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
 
         LocalDateTime now = LocalDateTime.now();
         // 计算耗时分钟
-        Integer durationInt = now.getMinute() - examRecord.getStartTime().getMinute();
+        Integer durationInt = now.getMinute() - examRecord.getStartTime().getSecond();
         Long duration = durationInt.longValue();
 
         // 是否通过考试

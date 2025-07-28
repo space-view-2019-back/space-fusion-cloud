@@ -133,7 +133,7 @@ public class SaveExamTaskDTO {
     }
 
 
-    public BExamTask transEty() {
+    public BExamTask transEty(Long paperDuration) {
         String joinUserIds = null;
         if(CollectionUtil.isNotEmpty(joinUserIdList)){
             // 转换成String List
@@ -159,12 +159,13 @@ public class SaveExamTaskDTO {
         bExamTask.setMaxRepeatExamCount(maxRepeatExamCount);
         bExamTask.setType(type);
         bExamTask.setCategoryId(categoryId);
+        bExamTask.setRepeatExamEndTime(repeatExamEndTime);
         // 使用开始和结束时间计算考试时长（分钟）
-        bExamTask.setDuration(Long.valueOf(Duration.between(startTime, endTime).toMinutes()));
+        bExamTask.setDuration(paperDuration);
         return bExamTask;
     }
 
-    public BExamTask transUpdateEty() {
+    public BExamTask transUpdateEty(Long paperDuration) {
         String joinUserIds = null;
         if(CollectionUtil.isNotEmpty(joinUserIdList)){
             // 转换成String List
@@ -187,7 +188,8 @@ public class SaveExamTaskDTO {
         bExamTask.setMaxRepeatExamCount(maxRepeatExamCount);
         bExamTask.setType(type);
         bExamTask.setCategoryId(categoryId);
-        bExamTask.setDuration(Long.valueOf(Duration.between(startTime, endTime).toMinutes()));
+        bExamTask.setRepeatExamEndTime(repeatExamEndTime);
+        bExamTask.setDuration(paperDuration);
         return bExamTask;
     }
 }

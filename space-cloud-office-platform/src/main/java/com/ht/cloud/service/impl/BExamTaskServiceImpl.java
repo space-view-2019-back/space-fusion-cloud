@@ -79,7 +79,10 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         boolean isCreate = Objects.isNull(dto.getId());
 
         // 校验试卷是否存在
-        paperValid(dto.getPaperId());
+        BExamPaper examPaper = examPaperService.lambdaQuery().eq(BExamPaper::getId, dto.getPaperId()).eq(BExamPaper::getDeleteFlag, false).one();
+        if(Objects.isNull(examPaper)){
+            throw new InvalidParamException("试卷不存在");
+        }
 
         BLevelDict category = levelDictService.lambdaQuery().eq(BLevelDict::getId,dto.getCategoryId()).eq(BLevelDict::isDelete, false).eq(BLevelDict::getDictType, LevelDictTypeEnum.EXAM).one();
         if(category == null){
@@ -112,7 +115,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
 
 
         if(isCreate){
-            BExamTask examTask = dto.transEty();
+            BExamTask examTask = dto.transEty(examPaper.getDuration());
             boolean save = save(examTask);
             if(!save){
                 throw new InvalidParamException("保存失败");
@@ -121,7 +124,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             saveJoinUser(examTask, joinUserIdList);
 
         } else {
-            BExamTask examTask = dto.transUpdateEty();
+            BExamTask examTask = dto.transUpdateEty(examPaper.getDuration());
             boolean update = this.lambdaUpdate().eq(BExamTask::getId,dto.getId()).update(examTask);
             if(!update){
                 throw new InvalidParamException("更新失败");
@@ -616,7 +619,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         examRecord.setStatus(ExamRecordStatusEnum.ING);
         examRecord.setTotalQuestion(examPaper.getTotalQuestion());
         // 根据现在时间加上考试时长，计算最迟提交时间，外加10分钟
-        LocalDateTime examEndTime = now.plusMinutes(examTask.getDuration());
+        LocalDateTime examEndTime = now.plusSeconds(examTask.getDuration());
         LocalDateTime maxSubmitTime = examEndTime.plusMinutes(10);
         examRecord.setMaxSubmitTime(maxSubmitTime);
         examRecord.setTotalScore(examPaper.getTotalScore());
