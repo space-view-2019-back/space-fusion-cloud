@@ -30,10 +30,12 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.InputStream;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
-import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -150,16 +152,27 @@ public class UserAwardController {
             LocalDateTime now = LocalDateTime.now();
             int rowNum = 2; // Excel首行为表头
             for (UserAwardImportDTO dto : dataList) {
-                // 基本校验：用户ID、奖励名称不能为空
+                // 基本校验：姓名、奖励名称不能为空
                 if (StrUtil.isBlank(dto.getNickname()) || StrUtil.isBlank(dto.getAwardName())) {
                     return CommonResponse.error("第" + rowNum + "行数据用户名称或奖励名称不能为空");
                 }
+
+                // 日期格式转换
+                LocalDate awardDate = null;
+                if (StrUtil.isNotBlank(dto.getAwardDate())) {
+                    try {
+                        awardDate = LocalDate.parse(dto.getAwardDate(), DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+                    } catch (DateTimeParseException e) {
+                        return CommonResponse.error("第" + rowNum + "行获奖日期格式错误，请使用yyyy-MM-dd格式，如：2023-12-01");
+                    }
+                }
+
                 // DTO转实体
                 SUserAward award = new SUserAward();
                 award.setUserId(nicknameMap.get(dto.getNickname()).getId());
                 award.setAwardName(dto.getAwardName());
                 award.setAwardType(dto.getAwardType());
-                award.setAwardDate(dto.getAwardDate());
+                award.setAwardDate(awardDate);
                 award.setIssueOrg(dto.getIssueOrg());
                 award.setDescription(dto.getDescription());
                 // 补充审计字段

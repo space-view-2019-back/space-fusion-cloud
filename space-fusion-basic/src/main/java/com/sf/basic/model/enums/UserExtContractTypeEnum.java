@@ -60,4 +60,22 @@ public enum UserExtContractTypeEnum {
     public Integer getType() {
         return type;
     }
+
+    /**
+     * 根据中文描述获取枚举
+     * @param desc 中文描述
+     * @return 对应的枚举值
+     */
+    public static UserExtContractTypeEnum getEnumByDesc(String desc) {
+        if (desc == null || desc.trim().isEmpty()) {
+            return null;
+        }
+        UserExtContractTypeEnum[] enums = UserExtContractTypeEnum.values();
+        for (UserExtContractTypeEnum temp : enums) {
+            if (temp.getDesc().equals(desc.trim())) {
+                return temp;
+            }
+        }
+        return null;
+    }
 }

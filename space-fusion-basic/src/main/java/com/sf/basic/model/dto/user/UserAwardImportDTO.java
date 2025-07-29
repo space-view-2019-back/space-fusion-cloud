@@ -2,10 +2,10 @@ package com.sf.basic.model.dto.user;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.Data;
-import java.time.LocalDate;
 
 @Data
 public class UserAwardImportDTO {
+    
     @TableField("姓名")
     private String nickname;
 
@@ -16,7 +16,7 @@ public class UserAwardImportDTO {
     private String awardType;
 
     @TableField("获奖日期")
-    private LocalDate awardDate;
+    private String awardDate;
 
     @TableField("颁发机构")
     private String issueOrg;
