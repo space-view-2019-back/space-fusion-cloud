@@ -8,6 +8,7 @@ import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserContract;
 import com.sf.basic.model.enums.UserExtContractTypeEnum;
 import com.sf.basic.model.vo.user.UserContractPageVo;
+import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISUserContractService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
@@ -55,6 +56,9 @@ public class UserContractController {
 
     @Autowired
     private ISUserContractService userContractService;
+
+    @Autowired
+    private IDSysDictService dictService;
 
     /**
      * 合同管理档案新增编辑
@@ -248,5 +252,14 @@ public class UserContractController {
             log.error("数据处理异常", e);
             return CommonResponse.error("数据处理失败：" + e.getMessage());
         }
+    }
+
+    /**
+     * 导入模板下载
+     */
+    @SatPermission(apiDesc = "导入模板下载", satellite = false)
+    @PostMapping("/templateDownload")
+    public CommonResponse<String> templateDownload() {
+        return CommonResponse.success(dictService.getValue("ROSTER_IMPORT_CONTRACT_TEMPLATE_URL"));
     }
 } 

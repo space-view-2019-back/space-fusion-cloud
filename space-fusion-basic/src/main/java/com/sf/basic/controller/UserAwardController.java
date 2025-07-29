@@ -7,6 +7,7 @@ import com.sf.basic.model.dto.user.UserAwardImportDTO;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserAward;
 import com.sf.basic.model.vo.user.UserAwardPageVo;
+import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISUserAwardService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
@@ -54,6 +55,9 @@ public class UserAwardController {
 
     @Autowired
     private ISUserAwardService userAwardService;
+
+    @Autowired
+    private IDSysDictService dictService;
 
     /**
      * 荣誉奖励档案新增编辑
@@ -194,5 +198,14 @@ public class UserAwardController {
             log.error("数据处理异常", e);
             return CommonResponse.error("数据处理失败：" + e.getMessage());
         }
+    }
+
+    /**
+     * 导入模板下载
+     */
+    @SatPermission(apiDesc = "导入模板下载", satellite = false)
+    @PostMapping("/templateDownload")
+    public CommonResponse<String> templateDownload() {
+        return CommonResponse.success(dictService.getValue("ROSTER_IMPORT_AWARD_TEMPLATE_URL"));
     }
 } 

@@ -10,6 +10,7 @@ import com.sf.basic.model.entity.SUserCertificate;
 import com.sf.basic.model.enums.UserCertificateTypeEnum;
 import com.sf.basic.model.vo.user.UserAwardPageVo;
 import com.sf.basic.model.vo.user.UserCertificatePageVo;
+import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISUserCertificateService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
@@ -57,6 +58,9 @@ public class UserCertificateController {
 
     @Autowired
     private ISUserCertificateService userCertificateService;
+
+    @Autowired
+    private IDSysDictService dictService;
 
     /**
      * 员工证书档案新增编辑
@@ -231,5 +235,14 @@ public class UserCertificateController {
             log.error("数据处理异常", e);
             return CommonResponse.error("数据处理失败：" + e.getMessage());
         }
+    }
+
+    /**
+     * 导入模板下载
+     */
+    @SatPermission(apiDesc = "导入模板下载", satellite = false)
+    @PostMapping("/templateDownload")
+    public CommonResponse<String> templateDownload() {
+        return CommonResponse.success(dictService.getValue("ROSTER_IMPORT_CERT_TEMPLATE_URL"));
     }
 } 
