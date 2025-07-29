@@ -149,6 +149,8 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             newTemplate.setId(newTemplateId);
             newTemplate.setVersionType(KpiVersionTypeEnum.COPY);
             newTemplate.setVersionSourceId(template.getId());  // 设置原始模板ID
+            // 置空hr_id
+            newTemplate.setHrId(null);
             
             // 记录ID映射关系
             templateIdMap.put(template.getId(), newTemplateId);
@@ -176,6 +178,8 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             newIndicator.setId(newIndicatorId);
             newIndicator.setVersionType(KpiVersionTypeEnum.COPY);
             newIndicator.setVersionSourceId(indicator.getId());  // 设置原始指标ID
+            // 置空hr_id
+            newIndicator.setHrId(null);
             
             // 记录ID映射关系
             indicatorIdMap.put(indicator.getId(), newIndicatorId);
