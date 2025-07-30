@@ -125,9 +125,9 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         Long wrongCount = totalQuestion - correctCount;
 
         LocalDateTime now = LocalDateTime.now();
-        // 计算耗时分钟
-        Integer durationInt = now.getMinute() - examRecord.getStartTime().getSecond();
-        Long duration = durationInt.longValue();
+        // 计算耗时秒
+        Duration durationObj = Duration.between(examRecord.getStartTime(), now);
+        Long duration = durationObj.getSeconds(); // 获取总秒数
 
         // 是否通过考试
         BigDecimal passScore = examRecord.getPassScore();
