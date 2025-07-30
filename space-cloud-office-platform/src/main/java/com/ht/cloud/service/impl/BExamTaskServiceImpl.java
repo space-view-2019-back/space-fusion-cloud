@@ -403,7 +403,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 ExamDetailShowRecordVo recordVo = new ExamDetailShowRecordVo();
                 BeanUtil.copyProperties(examRecord, recordVo);
                 return recordVo;
-            }).toList();
+            }).collect(Collectors.toList());
         } else {
             // 没有提交考卷记录的，这里都直接返回
             return CommonResponse.success(examDetailShowVo);
@@ -432,6 +432,10 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             // 获取补考次数
             long repeatCount = examRecordList.stream().filter(examRecord -> ExamRecordTypeEnum.REPEAT_EXAM.equals(examRecord.getType())).count();
             examDetailShowVo.setUserRepeatExamCount(repeatCount);
+        }
+        if(CollectionUtil.isNotEmpty(recordVoList)){
+            // 按照提交时间正序
+            recordVoList.sort(Comparator.comparing(BExamRecord::getSubmitTime));
         }
 
         examDetailShowVo.setRecordVoList(recordVoList);
