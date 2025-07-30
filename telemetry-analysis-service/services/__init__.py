@@ -3,10 +3,8 @@
 
 from .b_param_service import BParamService
 from .satellite_manager_service import SatelliteManagementSystemService
-from .mad_anomaly_detector import MADAnomalyDetector
 
 __all__ = [
     "BParamService",
-    "SatelliteManagementSystemService", 
-    "MADAnomalyDetector"
+    "SatelliteManagementSystemService"
 ] 
