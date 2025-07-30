@@ -52,4 +52,14 @@ public class ExamDetailVo extends BExamTask {
      */
     private BigDecimal passScore;
 
+    /**
+     * 是否存在考试进行中
+     */
+    private Boolean hadExamIng = false;
+
+    /**
+     * 是否通过
+     */
+    private Boolean whetherPass;
+
 }

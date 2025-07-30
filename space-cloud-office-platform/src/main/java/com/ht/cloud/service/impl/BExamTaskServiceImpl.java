@@ -67,6 +67,9 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Autowired
+    private IBExamPaperQuestionTypeOrderService examPaperQuestionTypeOrderService;
+
+    @Autowired
     private IBLevelDictService levelDictService;
 
     @Override
@@ -154,6 +157,27 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             if(!saveNotify){
                 throw new InvalidParamException("保存提前通知信息失败");
             }
+        }
+    }
+
+    public void saveTaskNotifyBeforeExamEnd(Long taskId, LocalDateTime endTime, Long systemId) {
+        // 保存通知数据
+        // 结束时间算，结束前4小时，每小时通知一次
+        List<BExamTaskNotify> examTaskNotifyList = new ArrayList<>();
+        for (int i = 1; i <= 4; i++) {
+            BExamTaskNotify examTaskNotify = new BExamTaskNotify();
+            examTaskNotify.setExamTaskId(taskId);
+            examTaskNotify.setNotifyType(ExamTaskNotifyTypeEnum.BEFORE_EXAM_TASK_END);
+            examTaskNotify.setNotifyTime(endTime.minusHours(i));
+            examTaskNotify.setStatus(ExamTaskNotifyStatusEnum.NOT_NOTIFY);
+            examTaskNotify.setNotifyChannel(ExamTaskNotifyChannelEnum.DING_DING);
+            examTaskNotify.setRetryCount(0L);
+            examTaskNotify.setSystemId(systemId);
+            examTaskNotifyList.add(examTaskNotify);
+        }
+        boolean saveNotify = examTaskNotifyService.saveBatch(examTaskNotifyList);
+        if(!saveNotify){
+            throw new InvalidParamException("保存提前通知信息失败2");
         }
     }
 
@@ -350,12 +374,21 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 examTaskShowPageVo.setMaxScore(maxExamRecord != null ? maxExamRecord.getUserScore() : null);
                 // 获取考试次数
                 examTaskShowPageVo.setExamCount(Long.valueOf(examRecordsIn.size()));
+                // 是否存在考试进行中的数据
+                examTaskShowPageVo.setHasInProgressExam(examRecordsIn.stream().anyMatch(bExamRecord -> ExamRecordStatusEnum.ING.equals(bExamRecord.getStatus())));
                 // 当前用户是否需要补考，需根据是都需要补考，补考范围判断
                 if(Objects.nonNull(maxExamRecord)) {
-                    examTaskShowPageVo.setUserNeedRepeatExam(whetherUserRepeatExam(examTaskShowPageVo.getNeedRepeatExam(), examTaskShowPageVo.getRepeatExamScopeType(), maxExamRecord.getWhetherPass(), examTaskShowPageVo.getHadExam(), maxExamRecord.getStatus()));
+                    examTaskShowPageVo.setUserNeedRepeatExam(whetherUserRepeatExam(examTaskShowPageVo.getNeedRepeatExam(), examTaskShowPageVo.getRepeatExamScopeType(), maxExamRecord.getWhetherPass(), examTaskShowPageVo.getHadExam(), maxExamRecord.getStatus(), examTaskShowPageVo.getRepeatExamEndTime()));
+                } else {
+                    examTaskShowPageVo.setUserNeedRepeatExam(whetherUserRepeatExamNoExam(examTaskShowPageVo.getNeedRepeatExam(), examTaskShowPageVo.getRepeatExamScopeType(), examTaskShowPageVo.getEndTime(), examTaskShowPageVo.getRepeatExamEndTime()));
                 }
                 // 当前用户补考次数
                 examTaskShowPageVo.setUserRepeatExamCount(examRecordsIn.stream().filter(item -> item.getType() == ExamRecordTypeEnum.REPEAT_EXAM).count());
+
+                // 查询用户是否已经通过
+                examTaskShowPageVo.setWhetherPass(examRecordsIn.stream().anyMatch(item -> Objects.nonNull(item.getWhetherPass()) && item.getWhetherPass()));
+            } else {
+                examTaskShowPageVo.setUserNeedRepeatExam(whetherUserRepeatExamNoExam(examTaskShowPageVo.getNeedRepeatExam(), examTaskShowPageVo.getRepeatExamScopeType(), examTaskShowPageVo.getEndTime(), examTaskShowPageVo.getRepeatExamEndTime()));
             }
         });
         return CommonResponse.success(examTaskShowPageVoPage);
@@ -365,19 +398,46 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
      * 当前用户是否需要补考
      * @return
      */
-    private boolean whetherUserRepeatExam(Boolean needRepeatExam, ExamRepeatScopeTypeEnum repeatExamScopeType, Boolean whetherPass, Boolean hadExam, ExamRecordStatusEnum status){
+    private boolean whetherUserRepeatExam(Boolean needRepeatExam, ExamRepeatScopeTypeEnum repeatExamScopeType, Boolean whetherPass, Boolean hadExam, ExamRecordStatusEnum status, LocalDateTime repeatExamEndTime){
         if(!needRepeatExam){
             return false;
         }
-        if(repeatExamScopeType == ExamRepeatScopeTypeEnum.ONLY_UNQUALIFIED && ExamRecordStatusEnum.SUBMIT.equals(status) && !whetherPass){
+        // 当前时间已经超过最晚补考时间返回false
+        if(LocalDateTime.now().isAfter(repeatExamEndTime)){
+            return false;
+        }
+        if(repeatExamScopeType == ExamRepeatScopeTypeEnum.ONLY_UNQUALIFIED && ExamRecordStatusEnum.SUBMIT.equals(status) && Objects.nonNull(whetherPass) && !whetherPass){
             return true;
         }
-        if((repeatExamScopeType == ExamRepeatScopeTypeEnum.UNQUALIFIED_AND_NOT_PARTICIPATE && !whetherPass)
+        if((repeatExamScopeType == ExamRepeatScopeTypeEnum.UNQUALIFIED_AND_NOT_PARTICIPATE && Objects.nonNull(whetherPass) && !whetherPass)
             || repeatExamScopeType == ExamRepeatScopeTypeEnum.UNQUALIFIED_AND_NOT_PARTICIPATE && !hadExam){
             return true;
         }
-        if(repeatExamScopeType == ExamRepeatScopeTypeEnum.ONLY_NOT_PARTICIPATE && hadExam){
+        if(repeatExamScopeType == ExamRepeatScopeTypeEnum.ONLY_NOT_PARTICIPATE && !hadExam){
             return true;
+        }
+        return false;
+    }
+
+    /**
+     * 完全没考试记录的当前用户是否需要补考
+     * @return
+     */
+    private boolean whetherUserRepeatExamNoExam(Boolean needRepeatExam, ExamRepeatScopeTypeEnum repeatExamScopeType, LocalDateTime endTime, LocalDateTime repeatExamEndTime){
+        if(!needRepeatExam){
+            return false;
+        }
+        // 当前时间已经超过最晚补考时间返回false
+        if(LocalDateTime.now().isAfter(repeatExamEndTime)){
+            return false;
+        }
+        if(LocalDateTime.now().isAfter(endTime)) {
+            if (repeatExamScopeType == ExamRepeatScopeTypeEnum.UNQUALIFIED_AND_NOT_PARTICIPATE) {
+                return true;
+            }
+            if (repeatExamScopeType == ExamRepeatScopeTypeEnum.ONLY_NOT_PARTICIPATE) {
+                return true;
+            }
         }
         return false;
     }
@@ -410,6 +470,15 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         }
         // 查询答题记录
         if(CollectionUtil.isNotEmpty(examRecordList)){
+            List<BExamPaperQuestionTypeOrder> examPaperQuestionTypeOrderList = examPaperQuestionTypeOrderService.lambdaQuery().eq(BExamPaperQuestionTypeOrder::getPaperId, examTask.getPaperId()).list();
+            // 添加排序逻辑
+            Map<ExamQuestionTypeEnum, Integer> questionTypeOrderMap = examPaperQuestionTypeOrderList.stream()
+                    .collect(Collectors.toMap(
+                            BExamPaperQuestionTypeOrder::getType,
+                            BExamPaperQuestionTypeOrder::getSort,
+                            (existing, replacement) -> existing
+                    ));
+
             List<Long> recordIdList = examRecordList.stream().map(BExamRecord::getId).toList();
             List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.lambdaQuery().in(BExamAnswerRecord::getRecordId, recordIdList).list();
             if(CollectionUtil.isNotEmpty(examAnswerRecordList)){
@@ -422,7 +491,22 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                             ExamDetailShowAnswerRecordVo answerRecordVo = new ExamDetailShowAnswerRecordVo();
                             BeanUtil.copyProperties(examAnswerRecord, answerRecordVo);
                             return answerRecordVo;
-                        }).toList());
+                        }).collect(Collectors.toList()));
+                        // 不为空则排序
+                        if(CollectionUtil.isNotEmpty(examDetailShowRecordVo.getAnswerRecordVoList())){
+                            examDetailShowRecordVo.getAnswerRecordVoList().sort((vo1, vo2) -> {
+                                Integer sort1 = questionTypeOrderMap.getOrDefault(vo1.getType(), Integer.MAX_VALUE);
+                                Integer sort2 = questionTypeOrderMap.getOrDefault(vo2.getType(), Integer.MAX_VALUE);
+
+                                int typeOrderComparison = sort1.compareTo(sort2);
+                                if (typeOrderComparison != 0) {
+                                    return typeOrderComparison;
+                                }
+
+                                return Comparator.comparing(ExamDetailShowAnswerRecordVo::getSort, Comparator.nullsLast(Comparator.naturalOrder()))
+                                        .compare(vo1, vo2);
+                            });
+                        }
                     } else {
                         examDetailShowRecordVo.setAnswerRecordVoList(new ArrayList<>());
                     }
@@ -504,8 +588,39 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         if(examTask.getStartTime().isAfter(now)){
             throw new InvalidParamException("考试任务未开始");
         }
-        if(examTask.getEndTime().isBefore(now)){
-            throw new InvalidParamException("考试任务已结束");
+        // 查询用户在当前任务考试记录次数
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTask.getId()).eq(BExamRecord::getUserId, SpaceFusionStpUtil.getLoginId()).list();
+        if(CollectionUtil.isNotEmpty(examRecordList)){
+            // 是否存在考试进行中
+            boolean hasExamIngOut= examRecordList.stream().anyMatch(examRecord -> examRecord.getStatus()  == ExamRecordStatusEnum.ING);
+            if(hasExamIngOut){
+                CommonResponse<ExamTaskStartVo> commonResponse = CommonResponse.success();
+                commonResponse.setMsg("101");
+                return commonResponse;
+            }
+            boolean hasPassOut = examRecordList.stream()
+                    .filter(bExamRecord -> Objects.nonNull(bExamRecord.getWhetherPass())).anyMatch(BExamRecord::getWhetherPass);
+            if (hasPassOut) {
+                throw new InvalidParamException("您已通过考试，无需再考试！");
+            }
+        }
+
+        if(ExamRecordTypeEnum.FIRST_EXAM.equals(examRecordType)) {
+            if (examTask.getEndTime().isBefore(now)) {
+                throw new InvalidParamException("考试任务已结束");
+            }
+        } else if(ExamRecordTypeEnum.REPEAT_EXAM.equals(examRecordType)) {
+            if(Objects.nonNull(examTask.getRepeatExamEndTime())) {
+                if (examTask.getRepeatExamEndTime().isBefore(now)) {
+                    throw new InvalidParamException("考试任务补考已结束1");
+                }
+            } else {
+                if (examTask.getEndTime().isBefore(now)) {
+                    throw new InvalidParamException("考试任务补考已结束2");
+                }
+            }
+        } else {
+            throw new InvalidParamException("考试类型错误");
         }
         // 校验当前用户是否为考试任务参与者
         String joinUserIds = examTask.getJoinUserIds();
@@ -526,17 +641,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         }
         SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
 
-        // 查询用户在当前任务考试记录次数
-        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTask.getId()).eq(BExamRecord::getUserId, SpaceFusionStpUtil.getLoginId()).list();
         if(CollectionUtil.isNotEmpty(examRecordList)){
-            // 是否存在考试进行中
-            boolean hasExamIng = examRecordList.stream().anyMatch(examRecord -> examRecord.getStatus()  == ExamRecordStatusEnum.ING);
-            if(hasExamIng){
-                CommonResponse<ExamTaskStartVo> commonResponse = CommonResponse.success();
-                commonResponse.setMsg("101");
-                return commonResponse;
-            }
-
             if(examRecordType == ExamRecordTypeEnum.FIRST_EXAM){
                 // 是否存在第一次考试进行中
                 boolean hasFirstExamIng = examRecordList.stream().filter(examRecord -> examRecord.getType() == ExamRecordTypeEnum.FIRST_EXAM).anyMatch(examRecord -> examRecord.getStatus()  == ExamRecordStatusEnum.ING);
@@ -555,6 +660,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             if (examRecordType == ExamRecordTypeEnum.REPEAT_EXAM) {
                 // 查询第一次考试的记录List
                 List<BExamRecord> firstExamRecordList = examRecordList.stream().filter(examRecord -> examRecord.getType() == ExamRecordTypeEnum.FIRST_EXAM).toList();
+
                 // 1. 判断是否需要补考
                 if (!examTask.getNeedRepeatExam()) {
                     throw new InvalidParamException("该考试任务不允许补考！");
@@ -564,7 +670,8 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                 ExamRepeatScopeTypeEnum scopeType = examTask.getRepeatExamScopeType();
                 if (scopeType == ExamRepeatScopeTypeEnum.ONLY_UNQUALIFIED) {
                     // 仅不合格可补考
-                    boolean hasPass = firstExamRecordList.stream().anyMatch(BExamRecord::getWhetherPass);
+                    boolean hasPass = examRecordList.stream()
+                            .filter(bExamRecord -> Objects.nonNull(bExamRecord.getWhetherPass())).anyMatch(BExamRecord::getWhetherPass);
                     if (hasPass) {
                         throw new InvalidParamException("您已通过考试，无需补考！");
                     }
@@ -573,7 +680,8 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                     }
                 } else if (scopeType == ExamRepeatScopeTypeEnum.UNQUALIFIED_AND_NOT_PARTICIPATE) {
                     // 不合格及未参加均可补考
-                    boolean hasPass = firstExamRecordList.stream().anyMatch(BExamRecord::getWhetherPass);
+                    boolean hasPass = examRecordList.stream()
+                            .filter(bExamRecord -> Objects.nonNull(bExamRecord.getWhetherPass())).anyMatch(BExamRecord::getWhetherPass);
                     if (hasPass) {
                         throw new InvalidParamException("您已通过考试，无需补考！");
                     }
@@ -582,6 +690,11 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
                     // 仅未参加可补考
                     if (!firstExamRecordList.isEmpty()) {
                         throw new InvalidParamException("您已参加过第一次考试，不能补考！");
+                    }
+                    boolean hasPass = examRecordList.stream()
+                            .filter(bExamRecord -> Objects.nonNull(bExamRecord.getWhetherPass())).anyMatch(BExamRecord::getWhetherPass);
+                    if (hasPass) {
+                        throw new InvalidParamException("您已通过考试，无需补考！");
                     }
                 }
                 // 查询补考的记录List
@@ -721,6 +834,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         }
         SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
         saveTaskNotify(examTask.getId(), examTask.getBeforeNotifyMinute(), examTask.getStartTime(), systemApiVo.getId());
+        saveTaskNotifyBeforeExamEnd(examTask.getId(), examTask.getEndTime(), systemApiVo.getId());
         return CommonResponse.success();
     }
 
@@ -932,10 +1046,18 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             }
             // 获取最高分
             BExamRecord maxExamRecord = examRecordList.stream().filter(bExamRecord -> Objects.nonNull(bExamRecord.getUserScore())).max(Comparator.comparing(BExamRecord::getUserScore)).orElse(null);
+
+            // 是否已通过
+            examDetailVo.setWhetherPass(examRecordList.stream().anyMatch(bExamRecord -> Objects.nonNull(bExamRecord.getWhetherPass()) && bExamRecord.getWhetherPass()));
+
             // 当前用户是否需要补考，需根据是都需要补考，补考范围判断
             if(Objects.nonNull(maxExamRecord)) {
-                examDetailVo.setUserNeedRepeatExam(whetherUserRepeatExam(examDetailVo.getNeedRepeatExam(), examDetailVo.getRepeatExamScopeType(), maxExamRecord.getWhetherPass(), examDetailVo.getHadExam(), maxExamRecord.getStatus()));
+                examDetailVo.setUserNeedRepeatExam(whetherUserRepeatExam(examDetailVo.getNeedRepeatExam(), examDetailVo.getRepeatExamScopeType(), maxExamRecord.getWhetherPass(), examDetailVo.getHadExam(), maxExamRecord.getStatus(), examDetailVo.getRepeatExamEndTime()));
+            } else {
+                examDetailVo.setUserNeedRepeatExam(whetherUserRepeatExamNoExam(examDetailVo.getNeedRepeatExam(), examDetailVo.getRepeatExamScopeType(), examDetailVo.getEndTime(), examDetailVo.getRepeatExamEndTime()));
             }
+        } else {
+            examDetailVo.setUserNeedRepeatExam(whetherUserRepeatExamNoExam(examDetailVo.getNeedRepeatExam(), examDetailVo.getRepeatExamScopeType(), examDetailVo.getEndTime(), examDetailVo.getRepeatExamEndTime()));
         }
 
         // 获取补考次数

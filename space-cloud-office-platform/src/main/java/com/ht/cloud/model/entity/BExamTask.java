@@ -120,4 +120,9 @@ public class BExamTask implements Serializable {
      * 考试任务发布人id
      */
     private Long publishUserId;
+
+    /**
+     * 补考结束时间
+     */
+    private LocalDateTime repeatExamEndTime;
 }

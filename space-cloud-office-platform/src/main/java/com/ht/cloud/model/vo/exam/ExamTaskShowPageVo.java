@@ -53,4 +53,14 @@ public class ExamTaskShowPageVo extends BExamTask {
      * 总题数
      */
     private Long totalQuestion;
+
+    /**
+     * 是否存在考试进行中
+     */
+    private Boolean hasInProgressExam = false;
+
+    /**
+     * 是否通过
+     */
+    private Boolean whetherPass;
 }
