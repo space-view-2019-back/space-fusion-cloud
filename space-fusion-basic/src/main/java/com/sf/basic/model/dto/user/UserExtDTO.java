@@ -54,10 +54,6 @@ public class UserExtDTO {
      */
     private UserExtEmployeeTypeEnum employeeType;
 
-    /**
-     * 专业组
-     */
-    private String techGroup;
 
     public SUserExt transEty() {
         return new SUserExt()

@@ -21,10 +21,12 @@ import com.sf.basic.model.dto.user.UserLoginDto;
 import com.sf.basic.model.dto.user.UserParentDTO;
 import com.sf.basic.model.dto.user.UserReCaptchaDto;
 import com.sf.basic.model.dto.user.UserStatusDTO;
+import com.sf.basic.model.dto.user.UserTechGroupDTO;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserExt;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
+import com.sf.basic.model.vo.user.UserBuExtVO;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
 import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.IDSysDictService;
@@ -121,12 +123,6 @@ public class UserExtController {
                 throw new InvalidParamException("更新用户扩展数据失败");
             }
         }
-        if(StrUtil.isNotBlank(userExtDTO.getTechGroup())){
-            boolean update = userService.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getTechGroup, userExtDTO.getTechGroup()).update();
-            if(!update){
-                throw new InvalidParamException("更新用户专业组失败");
-            }
-        }
         return CommonResponse.success();
     }
 
@@ -189,5 +185,38 @@ public class UserExtController {
         }
         return CommonResponse.success();
 
+    }
+
+    /**
+     * 查询指定用户业务扩展数据
+     */
+    @PostMapping(value = "/getUserBuExtInfo")
+    @SatPermission(apiDesc = "查询指定用户业务扩展数据", satellite = false)
+    public CommonResponse<UserBuExtVO> getUserBuExtInfo(@RequestParam Long userId) {
+        SUser sUser = userService.lambdaQuery().eq(SUser::getId, userId).one();
+        UserBuExtVO userBuExtVO = new UserBuExtVO();
+        userBuExtVO.setUserId(userId);
+        userBuExtVO.setTechGroup(sUser.getTechGroup());
+        return CommonResponse.success(userBuExtVO);
+    }
+
+    /**
+     * 配置专业组
+     */
+    @PostMapping(value = "/configTechGroup")
+    @SatPermission(apiDesc = "配置专业组", satellite = false)
+    public CommonResponse<?> configTechGroup(@Valid @RequestBody UserTechGroupDTO userTechGroupDTO) {
+        // 校验用户是否存在
+        Long userId = userTechGroupDTO.getUserId();
+        SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
+        if (Objects.isNull(user)) {
+            throw new InvalidParamException("用户不存在");
+        }
+        // 配置
+        boolean update = userService.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getTechGroup, userTechGroupDTO.getTechGroup()).update();
+        if (!update) {
+            throw new InvalidParamException("配置用户专业组失败");
+        }
+        return CommonResponse.success();
     }
 }
