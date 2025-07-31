@@ -78,11 +78,6 @@ mybatis-plus:
     #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
     default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl # 显示生成的 SQL
-qx:
-  ding-redirect-url: http://127.0.0.1:8731/user/auth
-  #  work-input-url: https://wfs.qxsjcloud.com/#/mobileWorking/
-  work-input-url: http://10.67.206.152:3000/#/mobileWorking/
-  allow-origin: "*"
 logging:
   level:
     com.wfms.dao.mapper: debug # 显示 Mapper 接口扫描日志
