@@ -5,6 +5,7 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 
+/*
 @Configuration
 public class PlatWebMvcConfiguration implements WebMvcConfigurer {
 
@@ -16,4 +17,4 @@ public class PlatWebMvcConfiguration implements WebMvcConfigurer {
                 .allowCredentials(true)
                 .maxAge(3600L);
     }
-}
+}*/

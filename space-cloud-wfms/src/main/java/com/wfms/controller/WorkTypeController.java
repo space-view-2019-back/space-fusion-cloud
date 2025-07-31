@@ -6,7 +6,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
-import com.wfms.bo.CommonResponse;
+import com.sf.core.model.bo.CommonResponse;
 import com.wfms.constant.SystemGlobalConstant;
 import com.wfms.constant.UserRoleGlobalConstant;
 import com.wfms.dto.work.*;
@@ -35,6 +35,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/workType")
 @Api(tags = "工作分类接口")
+@SatPermission(apiDesc = "工作分类接口", satellite = false)
 public class WorkTypeController {
 
     @Autowired
@@ -53,7 +54,7 @@ public class WorkTypeController {
 
         BWorkType workType = dto.transEty();
         if (!workType.isAdd() && ObjectUtil.isNull(workTypeService.getById(workType.getId()))) {
-            return CommonResponse.errorId();
+            return CommonResponse.errorID();
         }
         //sort 重新计算
         Integer sort = workTypeService.calcSort(dto);
@@ -118,6 +119,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "列表查询")
     @PostMapping(value = "/list")
+    @SatPermission(apiDesc = "列表查询", satellite = false)
     public CommonResponse<List<WorkTypeVo>> showConfig(@RequestBody @Valid QueryWorkTypeDTO dto) {
         Map<Long, List<WorkTypeVo>> workTypeGroup = workTypeService.lambdaQuery().eq(BWorkType::isDelete, Boolean.FALSE)
                 .list().stream().map(item -> item.transShow()).collect(Collectors.groupingBy(WorkTypeVo::getParentId));
@@ -222,6 +224,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "显示/隐藏(批量)")
     @PostMapping(value = "/showConfig")
+    @SatPermission(apiDesc = "显示/隐藏(批量)", satellite = false)
     public CommonResponse<?> showConfig(@RequestBody @Valid WorkTypeHideDTO dto) {
         if (dto.isHide()) {
             workTypeConfigService.lambdaUpdate().in(RWorkTypeConfig::getWorkId, dto.getIdList()).remove();
@@ -229,7 +232,7 @@ public class WorkTypeController {
             Long curId = SpaceFusionStpUtil.getLoginId();
             List<BWorkType> workTypeList = workTypeService.lambdaQuery().select(BWorkType::getId, BWorkType::getPath).in(BWorkType::getId, dto.getIdList()).list();
             if (CollectionUtil.isEmpty(workTypeList) || workTypeList.size() != dto.getIdList().size()) {
-                return CommonResponse.errorId();
+                return CommonResponse.errorID();
             }
             //追加父级节点用于展示
             Set<Long> appendSet = new HashSet<>();
@@ -254,6 +257,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "型号列表")
     @GetMapping(value = "/modelList")
+    @SatPermission(apiDesc = "型号列表", satellite = false)
     public CommonResponse<List<SelectVO>> modelList() {
         List<BWorkType> workTypeList = workTypeService.getModelProject(SystemGlobalConstant.MODEL_PROJECT);
         if (CollectionUtil.isNotEmpty(workTypeList)) {

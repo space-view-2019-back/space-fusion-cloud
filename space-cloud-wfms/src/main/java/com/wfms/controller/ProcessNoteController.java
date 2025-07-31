@@ -14,10 +14,11 @@ import com.sf.core.model.bo.process.ProcessCallbackBO;
 import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.model.enums.ResponseEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
-import com.wfms.bo.CommonResponse;
+import com.sf.core.model.bo.CommonResponse;
 import com.wfms.bo.ProcessNodeQueueTimeCalc;
 import com.wfms.bo.node.ProcessNodeInfo;
 import com.wfms.bo.node.ProcessNodeLink;
@@ -62,6 +63,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/processNode")
 @Api(tags = "流程节点相关接口")
+@SatPermission(apiDesc = "流程节点相关接口", satellite = false)
 public class ProcessNoteController {
 
 //    @Autowired
@@ -113,13 +115,13 @@ public class ProcessNoteController {
         if (!queryDTO.isNode()) {
             BProcess process = processService.lambdaQuery().select(BProcess::getId).eq(BProcess::getId, queryDTO.getDataId()).one();
             if (ObjectUtil.isNull(process)) {
-                return CommonResponse.errorId();
+                return CommonResponse.errorID();
             }
             processId = process.getId();
         } else {
             BProcessNode processNode = processNodeService.lambdaQuery().select(BProcessNode::getProcessId).eq(BProcessNode::getId, queryDTO.getDataId()).one();
             if (ObjectUtil.isNull(processNode)) {
-                return CommonResponse.errorId();
+                return CommonResponse.errorID();
             }
             processId = processNode.getProcessId();
         }
@@ -300,7 +302,7 @@ public class ProcessNoteController {
                 .list().stream().collect(Collectors.toMap(BProcessNode::getId, e -> e));
         if (CollectionUtil.isEmpty(nodeMap)
                 || nodeMap.size() != 2) {
-            return CommonResponse.errorId();
+            return CommonResponse.errorID();
         }
         BProcessNode mainNode = nodeMap.get(dataDTO.getNodeId());
         if (ProcessNodeStatusEnum.unEdit(mainNode.getNodeStatus())) {
@@ -371,7 +373,7 @@ public class ProcessNoteController {
         BProcessNode processNode = processNodeService.getById(dataDTO.getNodeId());
         if (ObjectUtil.isNull(processNode)) {
             log.info("节点异常");
-            return CommonResponse.errorId();
+            return CommonResponse.errorID();
         }
         if (ProcessNodeStatusEnum.unEdit(processNode.getNodeStatus())) {
             return CommonResponse.errorEdit();
@@ -390,13 +392,13 @@ public class ProcessNoteController {
             }
             if (ObjectUtil.isNotNull(nodeJoin)) {
                 log.info("节点已经绑定节点");
-                return CommonResponse.errorId();
+                return CommonResponse.errorID();
             }
             dataDTO.getProcessData().setJoinUseNodeId(dataDTO.getNodeId());
             dataDTO.getProcessData().setStartTime(processNode.getScheduledStartTime());
             dataDTO.getProcessData().setEndTime(processNode.getScheduledLastEndTime());
             CommonResponse<BProcess> response = processController.saveOrUpdate(dataDTO.getProcessData());
-            if (response.isSuccess()) {
+            if (response.isStatus()) {
                 BProcess joinProcess = response.getInfo();
                 RNodeJoin addNodeJoin = RNodeJoin.makeJoinProcess(processNode.getId(), joinProcess.getId(), processNode.getProcessId());
                 nodeJoinService.save(addNodeJoin);
@@ -427,7 +429,7 @@ public class ProcessNoteController {
         if (ObjectUtil.isNull(processNode)
                 || !ProcessNodeGroupTypeEnum.CARD.equals(processNode.getGroupType())
                 || ProcessNodeTypeEnum.MILEPOST.equals(processNode.getNodeType())) {
-            return CommonResponse.errorId();
+            return CommonResponse.errorID();
         }
         //避免传参错误，进行重复计算
         if (dataDTO.getAccessStatus().equals(processNode.getAccessStatus())) {
@@ -464,7 +466,7 @@ public class ProcessNoteController {
         BProcessNode processNode = processNodeService.lambdaQuery()
                 .eq(BProcessNode::getId, dataDTO.getId()).one();
         if (ObjectUtil.isNull(processNode)) {
-            return CommonResponse.errorId();
+            return CommonResponse.errorID();
         }
         LocalDateTime now = LocalDateTime.now();
         processNode.setUpdateTime(now);
@@ -544,7 +546,7 @@ public class ProcessNoteController {
                 }
                 // 校验
                 if(CollectionUtil.isEmpty(dataDTO.getNodeVos())){
-                    return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED, "节点配置不能为空");
+                    return CommonResponse.error(ResponseEnum.VALIDATE_FAILED, "节点配置不能为空");
                 }
                 // 验证节点信息
                 EntityValidateUtil.valid(dataDTO.getNodeVos());
@@ -552,7 +554,7 @@ public class ProcessNoteController {
                 LocalDateTime scheduledLastStartTimeDayEnd = processNode.getScheduledLastStartTime().toLocalDate().atTime(LocalTime.MAX);
                 if (processNode.getActualStartTime().isAfter(scheduledLastStartTimeDayEnd)) {
                     if (StrUtil.isBlank(dataDTO.getDescription())) {
-                        return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED, "节点延迟的理由必须填写");
+                        return CommonResponse.error(ResponseEnum.VALIDATE_FAILED, "节点延迟的理由必须填写");
                     }
                     processNode.setDelayDescription(dataDTO.getDescription());
                     processNode.setIsDelay(true);
@@ -606,7 +608,7 @@ public class ProcessNoteController {
                 throw new InvalidParamException("暂不支持此操作");
             case DELAY:
                 if (StrUtil.isBlank(dataDTO.getDescription())) {
-                    return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED, "节点延迟的理由必须填写");
+                    return CommonResponse.error(ResponseEnum.VALIDATE_FAILED, "节点延迟的理由必须填写");
                 }
                 processNode.setIsDelay(true);
                 break;
@@ -622,7 +624,7 @@ public class ProcessNoteController {
                 LocalDateTime scheduledLastEndTimeDayEnd = processNode.getScheduledLastEndTime().toLocalDate().atTime(LocalTime.MAX);
                 if (processNode.getActualEndTime().isAfter(scheduledLastEndTimeDayEnd)) {
                     if (StrUtil.isBlank(dataDTO.getDescription())) {
-                        return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED, "节点延迟的理由必须填写");
+                        return CommonResponse.error(ResponseEnum.VALIDATE_FAILED, "节点延迟的理由必须填写");
                     }
                     processNode.setIsDelay(true);
                     processNode.setDelayDescription(dataDTO.getDescription());
@@ -916,7 +918,7 @@ public class ProcessNoteController {
     public CommonResponse<ProcessTimeVo> updateCalcTime(@RequestBody @Valid ProcessCalcTimeDTO calcTimeDTO) {
         BProcessNode processNode = processNodeService.getById(calcTimeDTO.getNodeId());
         if (ObjectUtil.isNull(processNode)) {
-            return CommonResponse.errorId();
+            return CommonResponse.errorID();
         }
         return CommonResponse.success(ProcessNodeQueueTimeCalc.makeCalcHour(calcTimeDTO.getCalcHour(), processNode).startCalc());
     }
@@ -1093,11 +1095,11 @@ public class ProcessNoteController {
         Long dataId = query.getDataId();
         BProcessNode processNode = processNodeService.lambdaQuery().select(BProcessNode::getProcessId).eq(BProcessNode::getId, dataId).one();
         if (ObjectUtil.isNull(processNode)) {
-            return CommonResponse.errorId();
+            return CommonResponse.errorID();
         }
         BProcess process = processService.lambdaQuery().eq(BProcess::getId, processNode.getProcessId()).one();
         if(Objects.isNull(process)){
-            return CommonResponse.errorId();
+            return CommonResponse.errorID();
         }
         return CommonResponse.success(process);
     }

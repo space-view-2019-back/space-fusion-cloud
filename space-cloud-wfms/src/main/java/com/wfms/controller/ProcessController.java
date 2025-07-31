@@ -8,7 +8,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
-import com.wfms.bo.CommonResponse;
+import com.sf.core.model.bo.CommonResponse;
 import com.wfms.bo.ProcessNodeQueueTimeCalc;
 import com.wfms.constant.UserRoleGlobalConstant;
 import com.wfms.dto.process.ProcessCopyDataDTO;
@@ -48,6 +48,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/process")
 @Api(tags = "流程处理相关接口")
+@SatPermission(apiDesc = "流程处理相关接口", satellite = false)
 public class ProcessController {
 
     @Autowired
@@ -63,7 +64,6 @@ public class ProcessController {
      * 获取流程列表
      */
     @PostMapping("/getListPage")
-    @ApiOperation(value = "获取流程列表")
     @SatPermission(apiDesc = "获取流程列表", satellite = false)
     public CommonResponse<Page<ProcessVo>> getListPage(@RequestBody QueryProcessDTO query) {
         Page<ProcessVo> retPage = processService.getListPage(query);
@@ -100,7 +100,7 @@ public class ProcessController {
     public CommonResponse<ProcessTimeVo> getProcessTime(@RequestParam Long processId) {
         BProcess process = processService.lambdaQuery().select(BProcess::getUpdateTime, BProcess::getEndTime).eq(BProcess::getId, processId).one();
         if (ObjectUtil.isNull(process)) {
-            return CommonResponse.errorId();
+            return CommonResponse.errorID();
         }
         return CommonResponse.success(new ProcessTimeVo(process));
     }
@@ -320,7 +320,7 @@ public class ProcessController {
         Long dataId = query.getDataId();
         BProcess process = processService.lambdaQuery().eq(BProcess::getId, dataId).one();
         if(Objects.isNull(process)){
-            return CommonResponse.errorId();
+            return CommonResponse.errorID();
         }
         return CommonResponse.success(process);
     }

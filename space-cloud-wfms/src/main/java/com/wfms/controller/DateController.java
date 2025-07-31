@@ -2,7 +2,8 @@ package com.wfms.controller;
 
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
-import com.wfms.bo.CommonResponse;
+import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.bo.CommonResponse;
 import com.wfms.dto.DateCycle;
 import com.wfms.dto.WageDate;
 import com.wfms.entity.BDate;
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/date")
 @Api(tags = "日期计算接口")
+@SatPermission(apiDesc = "日期计算接口", satellite = false)
 public class DateController {
 
     @Autowired
@@ -41,6 +43,7 @@ public class DateController {
      */
     @PostMapping("/calcCycle")
     @ApiOperation(value = "周期计算")
+    @SatPermission(apiDesc = "周期计算", satellite = false)
     public CommonResponse<LocalDateTime> calcCycle(@Valid @RequestBody DateCycle dateCycle) {
 //        LocalDateTime endDate =  dateCycle.getStartDate().plusHours(dateCycle.getAddHour()),startDate = dateCycle.getStartDate();
 //        int betweenDay =  endDate.getDayOfYear() - startDate.getDayOfYear();
@@ -72,6 +75,7 @@ public class DateController {
 
     @PostMapping("/getUnWageList")
     @ApiOperation(value = "根据时间断的节假日信息")
+    @SatPermission(apiDesc = "根据时间断的节假日信息", satellite = false)
     public CommonResponse<Map<String, HolidayType>> calcCycle(@Valid @RequestBody WageDate wageDate) {
         return CommonResponse.success(dateService.lambdaQuery().between(BDate::getDate, wageDate.getStartDate(), wageDate.getEndDate())
                 .in(BDate::getDayCode, Arrays.asList(HolidayType.HOLIDAY, HolidayType.WEEK_END)).orderByAsc(BDate::getDate).list().stream().collect(Collectors.toMap(e -> LocalDateTimeUtil.format(e.getDate(), DatePattern.NORM_DATE_PATTERN), e -> e.getDayCode())));

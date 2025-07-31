@@ -2,12 +2,13 @@ package com.wfms.controller;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.wfms.bo.CommonResponse;
+import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.bo.CommonResponse;
 import com.wfms.constant.RedisGlobalConstant;
 import com.wfms.constant.SystemGlobalConstant;
 import com.wfms.dto.QueryEnumTO;
 import com.wfms.entity.DEnumerate;
-import com.wfms.enums.ErrorResponseEnum;
+import com.sf.core.model.enums.ResponseEnum;
 import com.wfms.service.IDEnumerateService;
 import com.wfms.service.IRedisService;
 import com.wfms.util.JacksonUtil;
@@ -27,6 +28,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/basic")
 @Api(tags = "基础接口")
+@SatPermission(apiDesc = "基础接口", satellite = false)
 public class BasicController {
 
     @Autowired
@@ -40,6 +42,7 @@ public class BasicController {
      */
     @PostMapping("/getSelectList")
     @ApiOperation(value = "获取选择框")
+    @SatPermission(apiDesc = "获取选择框", satellite = false)
     public CommonResponse<?> getSelectList(@RequestParam String type) {
         try {
             String value = enumerateService.getValue(type);
@@ -54,12 +57,13 @@ public class BasicController {
      */
     @PostMapping("/batchGetSelectList")
     @ApiOperation(value = "批量获取选择框")
+    @SatPermission(apiDesc = "批量获取选择框", satellite = false)
     public CommonResponse<?> batchGetSelectList(@RequestParam List<String> typeList) {
         try {
             return CommonResponse.success(enumerateService.lambdaQuery().in(DEnumerate::getLabel, typeList).list().stream().collect(Collectors.toMap(DEnumerate::getType, DEnumerate::transList)));
         } catch (Exception e) {
         }
-        return CommonResponse.error(ErrorResponseEnum.BAD_REQUEST);
+        return CommonResponse.error(ResponseEnum.FAILED);
     }
 
     /**
@@ -67,18 +71,21 @@ public class BasicController {
      */
     @PostMapping("/getServerTime")
     @ApiOperation(value = "获取系统时间")
+    @SatPermission(apiDesc = "获取系统时间", satellite = false)
     public CommonResponse<?> getServerTime() {
         return CommonResponse.success(LocalDateTimeUtil.formatNormal(LocalDateTime.now()));
     }
 
     @PostMapping("/getEnumList")
     @ApiOperation(value = "获取字典列表")
+    @SatPermission(apiDesc = "获取字典列表", satellite = false)
     public CommonResponse<?> getEnumList(@Valid @RequestBody QueryEnumTO query) {
         return CommonResponse.success(enumerateService.lambdaQuery().eq(DEnumerate::getType, query.getType()).list());
     }
 
     @PostMapping("/updateEnum")
     @ApiOperation(value = "更新字典信息")
+    @SatPermission(apiDesc = "更新字典信息", satellite = false)
     public CommonResponse<?> updateEnum(@RequestBody DEnumerate enumerate) {
         DEnumerate check = enumerateService.lambdaQuery().eq(DEnumerate::getId, enumerate.getId())
                 .eq(DEnumerate::getLabel, enumerate.getLabel()).last(SystemGlobalConstant.LAST_ONE).one();

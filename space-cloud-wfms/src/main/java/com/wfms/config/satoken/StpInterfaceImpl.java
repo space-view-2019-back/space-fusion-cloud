@@ -15,21 +15,21 @@ import java.util.List;
  * @create: 2022-06-10
  **/
 
-@Component
+/*@Component
 public class StpInterfaceImpl implements StpInterface {
-    /**
+    *//**
      * 返回一个账号所拥有的权限码集合
-     */
+     *//*
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
         return new ArrayList<>();
     }
 
-    /**
+    *//**
      * 返回一个账号所拥有的角色标识集合
-     */
+     *//*
     @Override
     public List<String> getRoleList(Object loginId, String loginType) {
         return Arrays.asList(QxStpUtil.getUserRole().getType());
     }
-}
+}*/
