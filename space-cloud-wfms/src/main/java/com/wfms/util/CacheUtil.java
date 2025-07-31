@@ -1,7 +1,7 @@
 package com.wfms.util;
 
 import com.wfms.entity.BDate;
-import com.wfms.service.IRedisService;
+import com.sf.core.service.IRedisService;
 import com.wfms.vo.SelectVO;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;

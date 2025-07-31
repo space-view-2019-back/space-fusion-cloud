@@ -5,7 +5,7 @@ import com.wfms.constant.SystemGlobalConstant;
 import com.wfms.dao.mapper.DEnumerateMapper;
 import com.wfms.entity.DEnumerate;
 import com.wfms.service.IDEnumerateService;
-import com.wfms.service.IRedisService;
+import com.sf.core.service.IRedisService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

@@ -22,7 +22,7 @@ import com.dingtalk.api.response.OapiV2UserGetResponse.UserGetResponse;
 import com.taobao.api.ApiException;
 import com.wfms.constant.RedisGlobalConstant;
 import com.wfms.properties.QxProperties;
-import com.wfms.service.IRedisService;
+import com.sf.core.service.IRedisService;
 import com.wfms.vo.ding.DepartmentInfoVO;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;

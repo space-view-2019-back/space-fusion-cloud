@@ -9,7 +9,7 @@ import com.wfms.dto.WageDate;
 import com.wfms.entity.BDate;
 import com.wfms.enums.HolidayType;
 import com.wfms.service.IBDateService;
-import com.wfms.service.IRedisService;
+import com.sf.core.service.IRedisService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.extern.slf4j.Slf4j;

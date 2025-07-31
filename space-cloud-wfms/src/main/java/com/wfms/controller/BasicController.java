@@ -10,7 +10,7 @@ import com.wfms.dto.QueryEnumTO;
 import com.wfms.entity.DEnumerate;
 import com.sf.core.model.enums.ResponseEnum;
 import com.wfms.service.IDEnumerateService;
-import com.wfms.service.IRedisService;
+import com.sf.core.service.IRedisService;
 import com.wfms.util.JacksonUtil;
 import com.wfms.vo.SelectVO;
 import io.swagger.annotations.Api;

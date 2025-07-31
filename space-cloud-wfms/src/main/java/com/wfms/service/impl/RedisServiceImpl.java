@@ -1,6 +1,7 @@
+/*
 package com.wfms.service.impl;
 
-import com.wfms.service.IRedisService;
+import com.sf.core.service.IRedisService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 
@@ -10,12 +11,14 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 
+*/
 /**
  * @program: sat-manager-cloud
  * @description: redis操作实现类
  * @author: JiachengLai
  * @create: 2021-03-17
- **/
+ **//*
+
 public class RedisServiceImpl implements IRedisService {
 
     @Autowired
@@ -228,3 +231,4 @@ public class RedisServiceImpl implements IRedisService {
 
 
 }
+*/
