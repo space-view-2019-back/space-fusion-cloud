@@ -68,16 +68,16 @@ spring:
         shutdown-timeout: 100
 
 # Mybatis Plus配置
-mybatis-plus:
-  mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径
-  type-aliases-package: com.wfms.entity  # 注意：对应实体类的路径
-  global-config:
-    db-config:
-      id-type: auto
-  configuration:
-    #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
-    default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl # 显示生成的 SQL
+#mybatis-plus:
+#  mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径
+#  type-aliases-package: com.wfms.entity  # 注意：对应实体类的路径
+#  global-config:
+#    db-config:
+#      id-type: auto
+#  configuration:
+#    #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+#    default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
+#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl # 显示生成的 SQL
 logging:
   level:
     com.wfms.dao.mapper: debug # 显示 Mapper 接口扫描日志

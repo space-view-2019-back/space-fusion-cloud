@@ -23,7 +23,8 @@ import java.util.concurrent.TimeUnit;
 @EnableTransactionManagement
 @MapperScans({
         @MapperScan("com.ht.cloud.dao.mapper*"),
-        @MapperScan("com.sf.*.dao.mapper*")
+        @MapperScan("com.sf.*.dao.mapper*"),
+        @MapperScan("com.wfms.dao.mapper*")
 })
 public class BaseMybatisPlusConfig {
     // 静态注入缓存处理类
