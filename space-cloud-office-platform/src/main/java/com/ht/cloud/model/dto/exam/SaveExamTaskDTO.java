@@ -114,16 +114,21 @@ public class SaveExamTaskDTO {
     @NotNull(message = "考试分类不能为空")
     private Long categoryId;
 
+    /**
+     * 补考结束时间
+     */
+    private LocalDateTime repeatExamEndTime;
+
     public void validData(){
         if(needRepeatExam){
             if(Objects.isNull(repeatExamScopeType)){
                 throw new InvalidParamException("补考范围不能为空");
             }
-            if(!ExamRepeatScopeTypeEnum.ONLY_UNQUALIFIED.equals(repeatExamScopeType)){
-                throw new InvalidParamException("目前补考范围只能为仅不合格可补考");
-            }
             if(Objects.isNull(maxRepeatExamCount)){
                 throw new InvalidParamException("最多补考次数不能为空");
+            }
+            if(Objects.isNull(repeatExamEndTime)){
+                throw new InvalidParamException("补考结束时间不能为空");
             }
         }
         // 考试类型只支持线上考试
@@ -133,7 +138,7 @@ public class SaveExamTaskDTO {
     }
 
 
-    public BExamTask transEty() {
+    public BExamTask transEty(Long paperDuration) {
         String joinUserIds = null;
         if(CollectionUtil.isNotEmpty(joinUserIdList)){
             // 转换成String List
@@ -159,12 +164,13 @@ public class SaveExamTaskDTO {
         bExamTask.setMaxRepeatExamCount(maxRepeatExamCount);
         bExamTask.setType(type);
         bExamTask.setCategoryId(categoryId);
+        bExamTask.setRepeatExamEndTime(repeatExamEndTime);
         // 使用开始和结束时间计算考试时长（分钟）
-        bExamTask.setDuration(Long.valueOf(Duration.between(startTime, endTime).toMinutes()));
+        bExamTask.setDuration(paperDuration);
         return bExamTask;
     }
 
-    public BExamTask transUpdateEty() {
+    public BExamTask transUpdateEty(Long paperDuration) {
         String joinUserIds = null;
         if(CollectionUtil.isNotEmpty(joinUserIdList)){
             // 转换成String List
@@ -187,7 +193,8 @@ public class SaveExamTaskDTO {
         bExamTask.setMaxRepeatExamCount(maxRepeatExamCount);
         bExamTask.setType(type);
         bExamTask.setCategoryId(categoryId);
-        bExamTask.setDuration(Long.valueOf(Duration.between(startTime, endTime).toMinutes()));
+        bExamTask.setRepeatExamEndTime(repeatExamEndTime);
+        bExamTask.setDuration(paperDuration);
         return bExamTask;
     }
 }

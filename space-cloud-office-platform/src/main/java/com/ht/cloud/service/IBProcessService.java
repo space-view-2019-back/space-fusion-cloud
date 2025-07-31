@@ -2,6 +2,7 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
+import com.ht.cloud.model.dto.process.QueryProcessCenterDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.BProcess;
 import com.baomidou.mybatisplus.extension.service.IService;
@@ -38,4 +39,6 @@ public interface IBProcessService extends IService<BProcess> {
     BProcess getDetail(Long dataId, Long refId);
 
     void updateProcessInfo(Long processId, MeetingRefInfoDTO meetingProcessRefInfoDTO, boolean isNeedUpdateCalendar, Map<Long, UserBasicInfoVo> userBasicInfoVoMap);
+
+    Page<BProcess> centerPage(QueryProcessCenterDTO queryDto);
 }

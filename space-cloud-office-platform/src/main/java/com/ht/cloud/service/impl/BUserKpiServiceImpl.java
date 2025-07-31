@@ -149,6 +149,8 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             newTemplate.setId(newTemplateId);
             newTemplate.setVersionType(KpiVersionTypeEnum.COPY);
             newTemplate.setVersionSourceId(template.getId());  // 设置原始模板ID
+            // 置空hr_id
+            newTemplate.setHrId(null);
             
             // 记录ID映射关系
             templateIdMap.put(template.getId(), newTemplateId);
@@ -176,6 +178,8 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             newIndicator.setId(newIndicatorId);
             newIndicator.setVersionType(KpiVersionTypeEnum.COPY);
             newIndicator.setVersionSourceId(indicator.getId());  // 设置原始指标ID
+            // 置空hr_id
+            newIndicator.setHrId(null);
             
             // 记录ID映射关系
             indicatorIdMap.put(indicator.getId(), newIndicatorId);
@@ -274,13 +278,13 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         }).flatMap(List::stream).toList();
 
         // 处理kpiExamPlanRangeInfoDTOList，用户的话获取用户id，部门的话获取部门id
-        List<Long> userIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
-        List<Long> deptIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> !kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
+        List<Long> userIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).filter(Objects::nonNull).flatMap(List::stream).toList();
+        List<Long> deptIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> !kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).filter(Objects::nonNull).flatMap(List::stream).toList();
         // 根据部门获取所有用户
-        List<UserBasicInfoVo> userBasicInfoVoDeptList = deptIds.stream().map(deptId -> deptUserMap.get(deptId)).flatMap(List::stream).filter(Objects::nonNull).toList();
+        List<UserBasicInfoVo> userBasicInfoVoDeptList = deptIds.stream().map(deptId -> deptUserMap.get(deptId)).filter(Objects::nonNull).flatMap(List::stream).filter(Objects::nonNull).toList();
         List<Long> allDeptUserIds = new ArrayList<>();
         if(CollectionUtil.isNotEmpty(userBasicInfoVoDeptList)){
-            allDeptUserIds = userBasicInfoVoDeptList.stream().map(UserBasicInfoVo::getId).toList();
+            allDeptUserIds = userBasicInfoVoDeptList.stream().filter(Objects::nonNull).map(UserBasicInfoVo::getId).toList();
         }
         List<Long> allUserIds = new ArrayList<>();
         if(CollectionUtil.isNotEmpty(userIds)){

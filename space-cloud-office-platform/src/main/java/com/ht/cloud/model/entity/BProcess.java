@@ -122,6 +122,13 @@ public class BProcess implements Serializable {
     @TableField(exist = false)
     private UserBasicInfoVo submitUser;
 
+    /**
+     * 参考对象（Map）
+     */
+    @TableField(exist = false)
+    private Map<String,String> refMap;
+
+
 
     /**
      * 自定义传参

@@ -3,9 +3,11 @@ package com.sf.basic.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.basic.model.dto.user.QueryUserAwardDTO;
 import com.sf.basic.model.dto.user.UserAwardDTO;
+import com.sf.basic.model.dto.user.UserAwardImportDTO;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserAward;
 import com.sf.basic.model.vo.user.UserAwardPageVo;
+import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISUserAwardService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
@@ -21,7 +23,22 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.poi.excel.ExcelReader;
+import cn.hutool.poi.excel.ExcelUtil;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.InputStream;
+import java.io.IOException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 荣誉奖励档案控制器
@@ -38,6 +55,9 @@ public class UserAwardController {
 
     @Autowired
     private ISUserAwardService userAwardService;
+
+    @Autowired
+    private IDSysDictService dictService;
 
     /**
      * 荣誉奖励档案新增编辑
@@ -99,4 +119,93 @@ public class UserAwardController {
         return CommonResponse.success(userAwardService.listPage(dto));
     }
 
+    /**
+     * 批量导入荣誉奖励Excel并保存到数据库
+     */
+    @SatPermission(apiDesc = "批量导入荣誉奖励Excel", satellite = false)
+    @PostMapping("/importExcel")
+    public CommonResponse<?> importExcel(@RequestParam("file") MultipartFile file) {
+        try (InputStream inputStream = file.getInputStream();
+             ExcelReader reader = ExcelUtil.getReader(inputStream)) {
+
+            // 使用ExcelUtils工具读取指定sheet和DTO
+            List<UserAwardImportDTO> dataList = com.sf.basic.utils.ExcelUtils.readerSheetData(
+                    reader,
+                    "导入奖励模板",
+                    UserAwardImportDTO.class
+            );
+
+            if (CollectionUtil.isEmpty(dataList)) {
+                return CommonResponse.error("导入的Excel数据为空");
+            }
+            List<String> nickNameList = dataList.stream().map(UserAwardImportDTO::getNickname).distinct().toList();
+            List<SUser> userList = userService.lambdaQuery().in(SUser::getNickname, nickNameList).list();
+            if (CollectionUtil.isEmpty(userList)) {
+                return CommonResponse.error("导入的Excel数据中用户不存在");
+            }
+            // 看看是否前后不一致，如果数据不一致，则拿出不一致的人名
+            List<String> nickNameErrorList = userList.stream().map(SUser::getNickname).filter(nickName -> !nickNameList.contains(nickName)).toList();
+            if (CollectionUtil.isNotEmpty(nickNameErrorList)) {
+                return CommonResponse.error("导入的Excel数据中用户不存在：" + nickNameErrorList + ",请重新导入！");
+            }
+            // userList转成nickname map
+            Map<String, SUser> nicknameMap = userList.stream().collect(Collectors.toMap(SUser::getNickname, v -> v));
+
+            List<SUserAward> validList = new ArrayList<>();
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            LocalDateTime now = LocalDateTime.now();
+            int rowNum = 2; // Excel首行为表头
+            for (UserAwardImportDTO dto : dataList) {
+                // 基本校验：姓名、奖励名称不能为空
+                if (StrUtil.isBlank(dto.getNickname()) || StrUtil.isBlank(dto.getAwardName())) {
+                    return CommonResponse.error("第" + rowNum + "行数据用户名称或奖励名称不能为空");
+                }
+
+                // 日期格式转换
+                LocalDate awardDate = null;
+                if (StrUtil.isNotBlank(dto.getAwardDate())) {
+                    try {
+                        awardDate = LocalDate.parse(dto.getAwardDate(), DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+                    } catch (DateTimeParseException e) {
+                        return CommonResponse.error("第" + rowNum + "行获奖日期格式错误，请使用yyyy-MM-dd格式，如：2023-12-01");
+                    }
+                }
+
+                // DTO转实体
+                SUserAward award = new SUserAward();
+                award.setUserId(nicknameMap.get(dto.getNickname()).getId());
+                award.setAwardName(dto.getAwardName());
+                award.setAwardType(dto.getAwardType());
+                award.setAwardDate(awardDate);
+                award.setIssueOrg(dto.getIssueOrg());
+                award.setDescription(dto.getDescription());
+                // 补充审计字段
+                award.setCreateTime(now);
+                award.setUpdateTime(now);
+                award.setCreateUserId(loginId);
+                award.setUpdateUserId(loginId);
+                award.setDeleteFlag(false);
+                validList.add(award);
+                rowNum++;
+            }
+            // 批量保存
+            boolean result = userAwardService.saveBatch(validList);
+            return result ? CommonResponse.success() : CommonResponse.error("批量保存失败");
+        } catch (IOException e) {
+            log.error("文件读取失败", e);
+            return CommonResponse.error("文件读取失败：" + e.getMessage());
+        } catch (Exception e) {
+            log.error("数据处理异常", e);
+            return CommonResponse.error("数据处理失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 导入模板下载
+     */
+    @SatPermission(apiDesc = "导入模板下载", satellite = false)
+    @PostMapping("/templateDownload")
+    public CommonResponse<String> templateDownload() {
+        return CommonResponse.success(dictService.getValue("ROSTER_IMPORT_AWARD_TEMPLATE_URL"));
+    }
 } 
