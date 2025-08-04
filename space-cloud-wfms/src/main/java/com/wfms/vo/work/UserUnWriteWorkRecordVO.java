@@ -17,21 +17,6 @@ public class UserUnWriteWorkRecordVO implements Serializable {
     private Long id;
 
     /**
-     * 用户名
-     */
-    private String username;
-
-    /**
-     * 用户昵称
-     */
-    private String nickname;
-
-    /**
-     * 钉钉id
-     */
-    private String dingId;
-
-    /**
      * 节点名称s
      */
     private String nodeNames;

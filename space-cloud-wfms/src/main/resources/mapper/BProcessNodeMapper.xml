@@ -93,32 +93,25 @@
 
     <select id="unWriteWorkRecordUser" resultType="com.wfms.vo.work.UserUnWriteWorkRecordVO">
         SELECT
-        su.id,
-        su.username,
-        su.nickname,
-        su.ding_id AS dingId,
+        bpn.handle_user_id AS id,
         STRING_AGG(DISTINCT '【' || bpn.name || '】', '、') AS nodeNames
-        FROM s_user su
-        JOIN (
-        SELECT DISTINCT handle_user_id, name
-        FROM b_process_node
+        FROM b_process_node bpn
         WHERE (
         <!-- 无实际结束时间时，仅需实际开始时间 < 查询日期，也就是查询日期 >= 实际开始时间 -->
-        (actual_end_time IS NULL AND actual_start_time <![CDATA[ < ]]> #{workDate})
+        (bpn.actual_end_time IS NULL AND bpn.actual_start_time <![CDATA[ < ]]> #{workDate})
         OR
         <!-- 有实际结束时间时，查询日期在 [actual_start_time, actual_end_time] 区间内 -->
-        (actual_end_time IS NOT NULL AND #{workDate} BETWEEN actual_start_time AND actual_end_time)
+        (bpn.actual_end_time IS NOT NULL AND #{workDate} BETWEEN bpn.actual_start_time AND bpn.actual_end_time)
         )
-        ) AS bpn ON su.id = bpn.handle_user_id
-        WHERE NOT EXISTS (
+        AND NOT EXISTS (
         SELECT 1
         FROM s_work_time_record sw
-        WHERE sw.create_user_id = su.id
+        WHERE sw.create_user_id = bpn.handle_user_id
         AND sw.work_date = #{workDate}
         AND sw.record_type = 1
         AND sw.work_time > 0
         )
-        GROUP BY su.id, su.username, su.nickname, su.ding_id
+        GROUP BY bpn.handle_user_id
     </select>
 
     <select id="listPage" resultType="com.wfms.entity.BProcessNode">

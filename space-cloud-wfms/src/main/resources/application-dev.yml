@@ -81,3 +81,7 @@ spring:
 logging:
   level:
     com.wfms.dao.mapper: debug # 显示 Mapper 接口扫描日志
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: space-cloud-wfms

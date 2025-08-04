@@ -38,6 +38,10 @@
             <artifactId>space-fusion-core</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>space-fusion-rocketmq</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>

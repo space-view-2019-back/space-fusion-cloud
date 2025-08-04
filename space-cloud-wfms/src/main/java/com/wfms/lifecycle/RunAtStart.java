@@ -15,6 +15,11 @@ import com.alibaba.fastjson.JSONObject;
 import com.dingtalk.api.response.OapiAttendanceListResponse;
 import com.dingtalk.api.response.OapiV2DepartmentListsubResponse;
 import com.dingtalk.api.response.OapiV2UserListResponse;
+import com.ht.mq.service.IRocketMQService;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.model.enums.DingCardTypeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.taobao.api.ApiException;
 import com.wfms.constant.SystemGlobalConstant;
@@ -70,6 +75,9 @@ public class RunAtStart implements ApplicationRunner {
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    public IRocketMQService rocketMQService;
 
     @Override
     public void run(ApplicationArguments args) throws ApiException {
@@ -249,6 +257,10 @@ public class RunAtStart implements ApplicationRunner {
             return;
         }
 
+        CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
+
+
         //获取前一天（非节假日或周末）
         LocalDate yesterdayLocal = now.toLocalDate().minusDays(1);
         while(isNonWorkingDay(yesterdayLocal)){
@@ -257,16 +269,29 @@ public class RunAtStart implements ApplicationRunner {
         final LocalDate yesterdayLocalFinal = yesterdayLocal;
         List<UserUnWriteWorkRecordVO> userList = processNodeService.unWriteWorkRecordUser(yesterdayLocal);
         userList.forEach(user -> {
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(user.getId());
+            if(Objects.isNull(userBasicInfoVo)){
+                log.error("用户{}不存在基础信息", user.getId());
+                return;
+            }
+            String dingId = userBasicInfoVo.getDingId();
+            if(StrUtil.isBlank(dingId)){
+                log.error("用户{}不存在钉钉ID", user.getId());
+                return;
+            }
             Map<String, String> cardParamMap = new HashMap<>();
             cardParamMap.put("url", pushUrl + URLEncodeUtil.encodeQuery(qxProperties.getWorkInputUrl() + new WorkInputNotifyVO(user.getId(), now).toAesMessage()));
             // 格式化yesterdayLocalFinal为年月日
             cardParamMap.put("notify_content", String.format("您于%s还未填报工时，请按时填写！节点是%s 。", yesterdayLocalFinal.format(DateTimeFormatter.ofPattern("yyyy年MM月dd日")), user.getNodeNames()));
             List<String> receiverUserIdList = new ArrayList<>();
-            receiverUserIdList.add(user.getDingId());
+            receiverUserIdList.add(dingId);
             try {
                 DingDingUtil.dingUtil.sendCardMessage(cardParamMap, receiverUserIdList, yesterdayWorkTimeCardTemplateId);
+
+//                rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, DingCardNotifyBO.makeOA(DingCardTypeEnum.DIGITAL_BOARD,cardParamMap,receiverUserIdList,training.getId()));
+
             } catch (ApiException e) {
-                log.error("【{}】 的工作时报填写推送失败", user.getNickname());
+                log.error("【{}】 的工作时报填写推送失败", userBasicInfoVo.getNickname());
             }
         });
     }
@@ -286,18 +311,34 @@ public class RunAtStart implements ApplicationRunner {
             log.info("节假日和双休日，不进行公式填表推送");
             return;
         }
+
+        CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
+
         List<UserUnWriteWorkRecordVO> userList = processNodeService.unWriteWorkRecordUser(now.toLocalDate());
         userList.forEach(user -> {
+
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(user.getId());
+            if(Objects.isNull(userBasicInfoVo)){
+                log.error("用户{}不存在基础信息", user.getId());
+                return;
+            }
+            String dingId = userBasicInfoVo.getDingId();
+            if(StrUtil.isBlank(dingId)){
+                log.error("用户{}不存在钉钉ID", user.getId());
+                return;
+            }
+
             Map<String, String> cardParamMap = new HashMap<>();
             cardParamMap.put("url", pushUrl + URLEncodeUtil.encodeQuery(qxProperties.getWorkInputUrl() + new WorkInputNotifyVO(user.getId(), now).toAesMessage()));
             // 格式化yesterdayLocalFinal为年月日
             cardParamMap.put("notify_content", String.format("您今日还未填报工时，请按时填写！节点是%s 。", user.getNodeNames()));
             List<String> receiverUserIdList = new ArrayList<>();
-            receiverUserIdList.add(user.getDingId());
+            receiverUserIdList.add(dingId);
             try {
                 DingDingUtil.dingUtil.sendCardMessage(cardParamMap, receiverUserIdList, yesterdayWorkTimeCardTemplateId);
             } catch (ApiException e) {
-                log.error("【{}】 的工作时报填写推送失败", user.getNickname());
+                log.error("【{}】 的工作时报填写推送失败", userBasicInfoVo.getNickname());
             }
         });
     }

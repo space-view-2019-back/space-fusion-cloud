@@ -30,6 +30,11 @@ public enum DingCardTypeEnum {
      */
     TRAINING_PLANNING("TRAINING_PLANNING", "培训计划"),
 
+    /**
+     * 数字化看板
+     */
+    DIGITAL_BOARD("DIGITAL_BOARD", "数字化看板"),
+
     ;
 
     @JsonValue
