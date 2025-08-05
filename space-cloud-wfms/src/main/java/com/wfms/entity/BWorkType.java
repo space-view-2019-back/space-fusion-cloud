@@ -1,5 +1,6 @@
 package com.wfms.entity;
 
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.wfms.entity.base.BaseEntity;
 import com.wfms.util.CacheUtil;
 import com.wfms.vo.SelectVO;
@@ -7,6 +8,9 @@ import com.wfms.vo.work.WorkTypeVo;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * <p>
@@ -70,8 +74,13 @@ public class BWorkType extends BaseEntity {
         this.path = path;
     }
 
-    public WorkTypeVo transShow() {
-        return new WorkTypeVo(id, parentId, name, CacheUtil.instance.getUserNameMap().get(createUserId), createTime, sort, level);
+    public WorkTypeVo transShow(Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
+        UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(createUserId);
+        String createUser = null;
+        if (Objects.nonNull(userBasicInfoVo)) {
+            createUser = userBasicInfoVo.getNickname();
+        }
+        return new WorkTypeVo(id, parentId, name, createUser, createTime, sort, level);
     }
 
     public SelectVO transSelect() {

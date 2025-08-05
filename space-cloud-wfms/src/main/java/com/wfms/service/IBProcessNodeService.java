@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.wfms.dto.node.QueryNodePageDTO;
 import com.wfms.entity.BProcessNode;
-import com.wfms.entity.SUser;
 import com.wfms.enums.HolidayType;
 import com.wfms.vo.process.ProcessNodeNameVo;
 import com.wfms.vo.work.UserUnWriteWorkRecordVO;

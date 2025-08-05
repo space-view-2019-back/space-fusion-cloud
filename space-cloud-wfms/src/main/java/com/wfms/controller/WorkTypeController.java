@@ -5,6 +5,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.core.model.bo.CommonResponse;
 import com.wfms.constant.SystemGlobalConstant;
@@ -16,6 +17,7 @@ import com.wfms.entity.SWorkTimeRecord;
 import com.wfms.service.IBWorkTypeService;
 import com.wfms.service.IRWorkTypeConfigService;
 import com.wfms.service.ISWorkTimeRecordService;
+import com.wfms.service.feign.SpaceFusionBasicFeignService;
 import com.wfms.util.QxStpUtil;
 import com.wfms.vo.SelectVO;
 import com.wfms.vo.work.WorkTypeVo;
@@ -46,6 +48,9 @@ public class WorkTypeController {
 
     @Autowired
     private ISWorkTimeRecordService workTimeRecordService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @ApiOperation(value = "保存")
     @PostMapping(value = "/save")
@@ -121,8 +126,12 @@ public class WorkTypeController {
     @PostMapping(value = "/list")
     @SatPermission(apiDesc = "列表查询", satellite = false)
     public CommonResponse<List<WorkTypeVo>> showConfig(@RequestBody @Valid QueryWorkTypeDTO dto) {
+
+        CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.getBasicInfoAll();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
+
         Map<Long, List<WorkTypeVo>> workTypeGroup = workTypeService.lambdaQuery().eq(BWorkType::isDelete, Boolean.FALSE)
-                .list().stream().map(item -> item.transShow()).collect(Collectors.groupingBy(WorkTypeVo::getParentId));
+                .list().stream().map(item -> item.transShow(userBasicInfoVoMap)).collect(Collectors.groupingBy(WorkTypeVo::getParentId));
 //        workTypeGroup(workTypeGroup, null, Boolean.FALSE, null);
         if (dto.isShowHide()) {
             Long curId = SpaceFusionStpUtil.getLoginId();

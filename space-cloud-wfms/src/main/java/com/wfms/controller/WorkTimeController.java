@@ -582,8 +582,11 @@ public class WorkTimeController {
 
         List<BWorkType> workTypeList = workTypeService.lambdaQuery().eq(BWorkType::isDelete, Boolean.FALSE).list();
         appendRemoveWorkType(workTypeList, getRemoveWorkTypeIds(workTypeList, timeRecordList));
+
+        CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.getBasicInfoAll();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
         //表头
-        Map<Long, List<WorkTypeVo>> workTypeGroup = workTypeList.stream().map(item -> item.transShow()).collect(Collectors.groupingBy(WorkTypeVo::getParentId));
+        Map<Long, List<WorkTypeVo>> workTypeGroup = workTypeList.stream().map(item -> item.transShow(userBasicInfoVoMap)).collect(Collectors.groupingBy(WorkTypeVo::getParentId));
         workTypeGroup(workTypeGroup, SystemGlobalConstant.DEF_PARENT_ID);
 
         WorkTypeReportVo reportVoLin1 = WorkTypeReportVo.headerReport();
@@ -661,8 +664,6 @@ public class WorkTimeController {
             Set<Long> userIdSet = timeRecordList.stream().map(SWorkTimeRecord::getCreateUserId).collect(Collectors.toSet());
 //            List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getDeptId, SUser::getTechGroup).in(SUser::getId, userIdSet).orderByAsc(SUser::getNickname).list();
 
-            com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.getBasicInfoAll();
-            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
             // 根据userIdSet从userBasicInfoVoMap获取数据
             List<UserBasicInfoBusinessVo> userList = userIdSet.stream()
                     .map(userId -> {
@@ -727,7 +728,7 @@ public class WorkTimeController {
 
 //        List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).in(SUser::getId, reportDTO.getUserIds()).orderByAsc(SUser::getNickname).list();
 
-        com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.getBasicInfoAll();
+        CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.getBasicInfoAll();
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
         // 根据userIdSet从userBasicInfoVoMap获取数据
         List<UserBasicInfoBusinessVo> userList = reportDTO.getUserIds().stream()
@@ -766,7 +767,7 @@ public class WorkTimeController {
         appendRemoveWorkType(workTypeList, getRemoveWorkTypeIds(workTypeList, timeRecordList));
 
         // 表头
-        Map<Long, List<WorkTypeVo>> workTypeGroup = workTypeList.stream().map(BWorkType::transShow).collect(Collectors.groupingBy(WorkTypeVo::getParentId));
+        Map<Long, List<WorkTypeVo>> workTypeGroup = workTypeList.stream().map(bWorkType -> bWorkType.transShow(userBasicInfoVoMap)).collect(Collectors.groupingBy(WorkTypeVo::getParentId));
 
         workTypeGroup(workTypeGroup, SystemGlobalConstant.DEF_PARENT_ID);
 
