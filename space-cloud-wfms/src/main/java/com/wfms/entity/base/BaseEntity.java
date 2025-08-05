@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
-import com.wfms.util.QxStpUtil;
 
 import java.time.LocalDateTime;
 

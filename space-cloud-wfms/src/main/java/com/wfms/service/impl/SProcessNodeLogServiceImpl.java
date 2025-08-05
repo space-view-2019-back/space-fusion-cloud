@@ -7,7 +7,6 @@ import com.wfms.entity.BProcessNode;
 import com.wfms.entity.SProcessNodeLog;
 import com.wfms.enums.ProcessNodeLogTypeEnum;
 import com.wfms.service.ISProcessNodeLogService;
-import com.wfms.util.QxStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
