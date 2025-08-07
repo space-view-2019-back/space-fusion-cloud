@@ -31,6 +31,11 @@ public enum SystemCodeEnum {
      */
     DIGITAL_BOARD(2,"space-cloud-wfms"),
 
+    /**
+     * 考试
+     */
+    EXAM(3,"space-cloud-office-platform"),
+
 
     ;
 

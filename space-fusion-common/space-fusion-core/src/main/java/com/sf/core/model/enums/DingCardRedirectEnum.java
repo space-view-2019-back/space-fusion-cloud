@@ -51,6 +51,11 @@ public enum DingCardRedirectEnum {
      */
     DIGITAL_BOARD("DIGITAL_BOARD"),
 
+    /**
+     * 考试
+     */
+    EXAM("EXAM"),
+
     ;
 
     @JsonValue

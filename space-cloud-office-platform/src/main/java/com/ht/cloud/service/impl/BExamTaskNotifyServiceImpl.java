@@ -12,12 +12,18 @@ import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.DingDingUtil;
 import com.ht.cloud.utils.DingTalkUtil;
+import com.ht.mq.service.IRocketMQService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.model.enums.DingCardRedirectEnum;
+import com.sf.core.model.enums.SystemCodeEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,17 +49,19 @@ public class BExamTaskNotifyServiceImpl extends ServiceImpl<BExamTaskNotifyMappe
     @Autowired
     private DingDingUtil dingDingUtil;
 
+    @Autowired
+    private IRocketMQService rocketMQService;
+
     /**
      * 发送钉钉考试卡片通知
      * @param examTask
-     * @param dingIdList 钉钉用户id列表
+     * @param userIdList 用户id列表
      * @return 是否成功
      */
-    public boolean sendExamNotifyCard(BExamTask examTask, BExamRecord examRecord, List<String> dingIdList, Long systemId, ExamTaskNotifyTypeEnum notifyType) {
+    public boolean sendExamNotifyCard(BExamTask examTask, BExamRecord examRecord, List<Long> userIdList, ExamTaskNotifyTypeEnum notifyType) {
         String dingDingExamNotifyId = customDictService.getValue("DING_DING_EXAM_NOTIFY_ID");
         try {
             // 构造钉钉消息内容
-            String title = "考试通知";
             String content = null;
             if(ExamTaskNotifyTypeEnum.BEFORE_START.equals(notifyType)) {
                 content = String.format("您有一场考试《%s》即将在%s分钟后开始，请及时参加。", examTask.getTitle(), String.valueOf(examTask.getBeforeNotifyMinute()));
@@ -62,19 +70,10 @@ public class BExamTaskNotifyServiceImpl extends ServiceImpl<BExamTaskNotifyMappe
             }
             // 这里假设DingTalkUtil有发送卡片消息的方法，实际可根据你们的实现调整
             // 例如：DingTalkUtil.sendCardMessage(title, content, dingIdList, dingDingExamNotifyId);
-            log.info("发送钉钉考试卡片通知，title={}, content={}, dingIdList={}, templateId={}", title, content, dingIdList, dingDingExamNotifyId);
-            Map<String, String> cardParamMap = new HashMap<>();
-            cardParamMap.put("title", title);
-            cardParamMap.put("content", content);
-            // 异步发送通知
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                cardParamMap.put("url",
-                        String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
-                                URLEncodeUtil.encode(String.format("%s/%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_TO_EXAM_DOMAIN).getInfo()
-                                        , systemId, examTask.getId())))
-                );
-                dingDingUtil.sendCardMessage(cardParamMap, dingIdList, dingDingExamNotifyId);
-            });
+            log.info("发送钉钉考试卡片通知 content={}, userIdList={}, templateId={}", content, userIdList, dingDingExamNotifyId);
+
+            DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.EXAM, content, userIdList,examTask.getId(), DingCardRedirectEnum.EXAM);
+            rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
 
             return true;
         } catch (Exception e) {
@@ -86,30 +85,19 @@ public class BExamTaskNotifyServiceImpl extends ServiceImpl<BExamTaskNotifyMappe
     /**
      * 发送钉钉考试卡片通知，未考试或者不及格
      * @param examTask
-     * @param dingIdList 钉钉用户id列表
+     * @param userIdList 用户id列表
      * @return 是否成功
      */
-    public boolean sendNotExamSuccessNotifyCard(BExamTask examTask, List<String> dingIdList, Long systemId, String content) {
+    public boolean sendNotExamSuccessNotifyCard(BExamTask examTask, List<Long> userIdList, String content) {
         String dingDingExamNotifyId = customDictService.getValue("DING_DING_EXAM_NOTIFY_ID");
         try {
-            // 构造钉钉消息内容
-            String title = "考试通知";
 
             // 这里假设DingTalkUtil有发送卡片消息的方法，实际可根据你们的实现调整
             // 例如：DingTalkUtil.sendCardMessage(title, content, dingIdList, dingDingExamNotifyId);
-            log.info("发送钉钉考试卡片通知，title={}, content={}, dingIdList={}, templateId={}", title, content, dingIdList, dingDingExamNotifyId);
-            Map<String, String> cardParamMap = new HashMap<>();
-            cardParamMap.put("title", title);
-            cardParamMap.put("content", content);
-            // 异步发送通知
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                cardParamMap.put("url",
-                        String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
-                                URLEncodeUtil.encode(String.format("%s/%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_TO_EXAM_DOMAIN).getInfo()
-                                        , systemId, examTask.getId())))
-                );
-                dingDingUtil.sendCardMessage(cardParamMap, dingIdList, dingDingExamNotifyId);
-            });
+            log.info("发送钉钉考试卡片通知，content={}, userIdList={}, templateId={}", content, userIdList, dingDingExamNotifyId);
+
+            DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.EXAM, content, userIdList,examTask.getId(), DingCardRedirectEnum.EXAM);
+            rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
 
             return true;
         } catch (Exception e) {
