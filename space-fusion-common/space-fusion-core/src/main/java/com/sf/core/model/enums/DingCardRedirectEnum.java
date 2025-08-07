@@ -46,6 +46,11 @@ public enum DingCardRedirectEnum {
      */
     PRODUCTION_PLANNING("PRODUCTION_PLANNING"),
 
+    /**
+     * 数字化看板
+     */
+    DIGITAL_BOARD("DIGITAL_BOARD"),
+
     ;
 
     @JsonValue
