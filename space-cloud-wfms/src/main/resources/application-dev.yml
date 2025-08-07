@@ -5,6 +5,7 @@ server:
 spring:
   application:
     name: space-cloud-wfms
+    group: space-cloud-wfms
   cloud:
     nacos:
       discovery:
