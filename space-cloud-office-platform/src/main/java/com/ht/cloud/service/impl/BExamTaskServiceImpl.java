@@ -141,7 +141,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         return CommonResponse.success();
     }
 
-    public void saveTaskNotify(Long taskId, Long beforeNotifyMinute, LocalDateTime startTime, Long systemId) {
+    public void saveTaskNotify(Long taskId, Long beforeNotifyMinute, LocalDateTime startTime) {
         // 保存通知数据
         BExamTaskNotify examTaskNotify = null;
         if(Objects.nonNull(beforeNotifyMinute)){
@@ -152,7 +152,6 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             examTaskNotify.setStatus(ExamTaskNotifyStatusEnum.NOT_NOTIFY);
             examTaskNotify.setNotifyChannel(ExamTaskNotifyChannelEnum.DING_DING);
             examTaskNotify.setRetryCount(0L);
-            examTaskNotify.setSystemId(systemId);
             boolean saveNotify = examTaskNotifyService.save(examTaskNotify);
             if(!saveNotify){
                 throw new InvalidParamException("保存提前通知信息失败");
@@ -160,7 +159,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         }
     }
 
-    public void saveTaskNotifyBeforeExamEnd(Long taskId, LocalDateTime endTime, Long systemId) {
+    public void saveTaskNotifyBeforeExamEnd(Long taskId, LocalDateTime endTime) {
         // 保存通知数据
         // 结束时间算，结束前4小时，每小时通知一次
         List<BExamTaskNotify> examTaskNotifyList = new ArrayList<>();
@@ -172,7 +171,6 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             examTaskNotify.setStatus(ExamTaskNotifyStatusEnum.NOT_NOTIFY);
             examTaskNotify.setNotifyChannel(ExamTaskNotifyChannelEnum.DING_DING);
             examTaskNotify.setRetryCount(0L);
-            examTaskNotify.setSystemId(systemId);
             examTaskNotifyList.add(examTaskNotify);
         }
         boolean saveNotify = examTaskNotifyService.saveBatch(examTaskNotifyList);
@@ -635,11 +633,6 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             throw new InvalidParamException("考试任务关联的试卷不存在，请联系管理员！");
         }
 
-        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
-        if(!systemApiVoCommonResponse.isStatus()){
-            return CommonResponse.error(systemApiVoCommonResponse.getMsg());
-        }
-        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
 
         if(CollectionUtil.isNotEmpty(examRecordList)){
             if(examRecordType == ExamRecordTypeEnum.FIRST_EXAM){
@@ -785,14 +778,14 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         // 组装定时任务数据
         // 结束前5分钟
         LocalDateTime beforeEndTime = examEndTime.minusMinutes(5);
-        saveBeforeEndData(examTask.getId(), beforeEndTime, systemApiVo.getId(), examRecord.getId());
+        saveBeforeEndData(examTask.getId(), beforeEndTime, examRecord.getId());
 
         ExamTaskStartVo examTaskStartVo = new ExamTaskStartVo();
         examTaskStartVo.setId(examRecord.getId());
         return CommonResponse.success(examTaskStartVo);
     }
 
-    private void saveBeforeEndData(Long taskId, LocalDateTime beforeEndTime, Long systemId, Long recordId) {
+    private void saveBeforeEndData(Long taskId, LocalDateTime beforeEndTime, Long recordId) {
         // 保存通知数据
         BExamTaskNotify examTaskNotify = null;
         examTaskNotify = new BExamTaskNotify();
@@ -802,7 +795,6 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         examTaskNotify.setStatus(ExamTaskNotifyStatusEnum.NOT_NOTIFY);
         examTaskNotify.setNotifyChannel(ExamTaskNotifyChannelEnum.DING_DING);
         examTaskNotify.setRetryCount(0L);
-        examTaskNotify.setSystemId(systemId);
         examTaskNotify.setRecordId(recordId);
         boolean saveNotify = examTaskNotifyService.save(examTaskNotify);
         if(!saveNotify){
@@ -828,13 +820,8 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         if(!update){
             throw new InvalidParamException("考试任务发布失败！");
         }
-        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
-        if(!systemApiVoCommonResponse.isStatus()){
-            return CommonResponse.error(systemApiVoCommonResponse.getMsg());
-        }
-        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
-        saveTaskNotify(examTask.getId(), examTask.getBeforeNotifyMinute(), examTask.getStartTime(), systemApiVo.getId());
-        saveTaskNotifyBeforeExamEnd(examTask.getId(), examTask.getEndTime(), systemApiVo.getId());
+        saveTaskNotify(examTask.getId(), examTask.getBeforeNotifyMinute(), examTask.getStartTime());
+        saveTaskNotifyBeforeExamEnd(examTask.getId(), examTask.getEndTime());
         return CommonResponse.success();
     }
 
