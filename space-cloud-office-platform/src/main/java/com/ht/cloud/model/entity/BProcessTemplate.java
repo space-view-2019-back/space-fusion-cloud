@@ -55,9 +55,9 @@ public class BProcessTemplate implements Serializable {
     private TemplateTypeEnum type;
 
     /**
-     * 钉钉卡片ID
+     * b_ding_card_config的卡片ID
      */
-    private String cardId;
+    private Long cardId;
 
     /**
      * 卡片数据

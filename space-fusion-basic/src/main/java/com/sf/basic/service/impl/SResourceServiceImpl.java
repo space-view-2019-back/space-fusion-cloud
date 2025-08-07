@@ -65,6 +65,7 @@ public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource
                 .eq(SResource::getParentId, resource.getParentId())
                 .eq(SResource::getSort, resource.getSort())
                 .eq(SResource::getName, resource.getName())
+                .eq(SResource::getSystemId, resource.getSystemId())
                 .ne(ObjectUtil.isNotNull(resource.getId()), SResource::getId, resource.getId())
                 .count();
         if (count > 0) {

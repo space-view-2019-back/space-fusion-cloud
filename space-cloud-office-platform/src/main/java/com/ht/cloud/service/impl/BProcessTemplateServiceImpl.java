@@ -6,6 +6,7 @@ import com.ht.cloud.model.dto.template.QueryProcessTemplateDTO;
 import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.dao.mapper.BProcessTemplateMapper;
 import com.ht.cloud.model.vo.ProcessNodeVo;
+import com.ht.cloud.service.DynamicServiceCaller;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
@@ -38,6 +39,9 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
 
     @Autowired
     private BProcessTemplateMapper processTemplateMapper;
+
+    @Autowired
+    private DynamicServiceCaller dynamicServiceCaller;
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
@@ -81,7 +85,6 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
                         }
                     }
                 }
-
             }
         });
         return  userBasicInfoVoMap;
@@ -111,12 +114,14 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = initTemplate(processNodeVoConfig, loginId);
         // 将待验证的节点转换为Map形式，方便查找
         Map<Long, SfProcessNodeVo> processNodeVoMap = processNodeVos.stream().collect(Collectors.toMap(SfProcessNodeVo::getId, Function.identity()));
-
+        processNodeVoConfig.getFirst().setDescription( processNodeVos.getFirst().getDescription());
         processNodeVoConfig.stream().filter(item->item.getNodeType().isInput()).forEach(nodeCfg -> {
             SfProcessNodeVo processNodeVo = processNodeVoMap.get(nodeCfg.getId());
-            if (ObjectUtil.isNull(nodeCfg)) {
+            if (ObjectUtil.isNull(processNodeVo)) {
                 throw new InvalidParamException(processNodeVo.getNodeName() + "节点配置异常");
             }
+            nodeCfg.setDescription(processNodeVo.getDescription());
+            nodeCfg.setHandleInfos(processNodeVo.getHandleInfos());
             nodeCfg.handleJoinInfo(userBasicInfoVoMap,userMaps);
         });
         return processNodeVoConfig.stream().filter(item-> CollectionUtil.isNotEmpty(item.getHandleInfos())).toList();

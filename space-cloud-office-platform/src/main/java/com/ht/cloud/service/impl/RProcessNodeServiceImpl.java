@@ -9,9 +9,7 @@ import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
 import com.ht.cloud.enums.*;
-import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
 import com.ht.cloud.model.dto.ding.DingCardMessageDTO;
-import com.ht.cloud.model.dto.ding.DingPullCardUserDTO;
 import com.ht.cloud.model.dto.meeting.MeetingCalendarUserInfoDTO;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
@@ -25,17 +23,21 @@ import com.ht.cloud.service.*;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.DingDingUtil;
+import com.ht.mq.service.IRocketMQService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.enums.SfNodeApplyEnum;
+import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.CommonUtil;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.poi.util.StringUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -72,6 +74,8 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
     @Autowired
     private RProcessNodeMapper processNodeMapper;
 
+    @Autowired
+    private IRocketMQService rocketMQService;
 
     @Autowired
     private DingDingUtil dingDingUtil;
@@ -142,7 +146,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 process.setProcessStatus(ProcessStatusEnum.REJECTED);
                 lastNode.set(processNode);
                 updateBProcessSendCard(process, processNode, loginId);
-                handleRejectCallBack(process);
+                handleCallBack(process,ProcessStatusEnum.REJECTED);
             }
         }
         if((processNode.isSendCard()  && ObjectUtil.isNull(lastNode.get())) ){
@@ -150,6 +154,9 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         }
         if(ObjectUtil.isNotNull(lastNode.get())){
             sendCustomCardMessage(lastNode.get(),process,isComplete);
+        }
+        if(isComplete){
+            handleCallBack(process,ProcessStatusEnum.COMPLETED);
         }
         if(StrUtil.isNotBlank(validRet) && process.getType().equals(TemplateTypeEnum.MEETING)){
             meetingService.lambdaUpdate().eq(BMeeting::getId,process.getRefId())
@@ -182,21 +189,18 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 }
                 lambdaUpdateChainWrapper.eq(BMeeting::getId,process.getRefId()).update();
             }
-            case PRODUCTION_PLANNING -> {
-                if(isComplete){
-                    SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
-                    dynamicServiceCaller.callService(submitProcessBO,process.getId());
-                }
-            }
+
         }
+
     }
 
 
-    private void handleRejectCallBack(BProcess process){
+    @Override
+    public void handleCallBack(BProcess process,ProcessStatusEnum processStatus){
         switch (process.getType()){
             case PRODUCTION_PLANNING -> {
                 SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
-                dynamicServiceCaller.callService(submitProcessBO,process.getId(),Boolean.FALSE);
+                dynamicServiceCaller.callService(submitProcessBO,process.getId(),processStatus);
             }
         }
     }
@@ -387,10 +391,13 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             throw  new InvalidParamException("流程不存在");
         }
         Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-        List<String> receiverUserIdList = userIdList.stream().map(item -> basicInfoVoMap.get(item).getDingId()).toList();
         BProcessTemplate processTemplate = processTemplateService.getById(process.getTemplateId());
         DingCardMessageDTO dingCardMessageDTO = generateCardParamMap(basicInfoVoMap, process, processTemplate);
-        DingDingUtil.dingUtil.sendCardMessage(dingCardMessageDTO.getCardParamsMap(),dingCardMessageDTO.getCardJsonParamsMap(), receiverUserIdList, processTemplate.getCardId());
+        rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,
+                DingCardNotifyBO.makeCustom(SystemCodeEnum.OFFICE_PLATFORM,
+                        dingCardMessageDTO.getCardParamsMap(),dingCardMessageDTO.getCardJsonParamsMap() ,userIdList
+                        ,process.getId(),processTemplate.getCardId()));
+//        DingDingUtil.dingUtil.sendCardMessage(dingCardMessageDTO.getCardParamsMap(),dingCardMessageDTO.getCardJsonParamsMap(), receiverUserIdList, processTemplate.getCardId());
         if (updateCard) {
             DingDingUtil.dingUtil.updateCardMessage(process.getId().toString(), dingCardMessageDTO.getCardParamsMap());
         }
@@ -407,17 +414,12 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         DingCardMessageDTO dingCardMessageDTO = new DingCardMessageDTO();
         /* 通用参数 */
         Map<String, String> cardParamsMap = dingCardMessageDTO.getCardParamsMap();
-        cardParamsMap.put("outId", process.getId().toString());
+        cardParamsMap.put("out_id", process.getId().toString());
         cardParamsMap.put("system", processTemplate.getSystemName());
-        cardParamsMap.put("notifyType", processTemplate.getName());
+        cardParamsMap.put("notify_type", processTemplate.getName());
         cardParamsMap.put("status", process.getProcessStatus().getDesc());
-        cardParamsMap.put("statusImage", process.getProcessStatus().imageName());
-        cardParamsMap.put("reqUrl",
-                String.format("dingtalk://dingtalkclient/page/link?pc_slide=true&url=%s",
-                        URLEncodeUtil.encode(String.format("%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_WEB_APPLY_DOMAIN).getInfo()
-                                , process.getId()))
-                )
-        );
+        cardParamsMap.put("status_image", process.getProcessStatus().imageName());
+
         List<CustomCardDataDTO> customCardDataDTOS = JacksonUtil.jsonToList(processTemplate.getCardData(), CustomCardDataDTO.class);
         Map<String, CustomCardDataDTO> customCardDataMaps = customCardDataDTOS.stream().collect(Collectors.toMap(CustomCardDataDTO::getValue, Function.identity()));
         customCardDataDTOS.forEach(item->item.setValue(StrUtil.EMPTY));
@@ -426,7 +428,11 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 //数值转换
                 SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
                 submitProcessBO.getCardInfoMap().forEach((cardKey,cardValue)->{
-                    customCardDataMaps.get(cardKey).setValue(cardValue);
+                    try {
+                        customCardDataMaps.get(cardKey).setValue(cardValue);
+                    }catch (Exception e){
+                        log.error("配置异常 {} ",cardKey);
+                    }
                 });
             }
             default -> {
@@ -438,7 +444,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_clock", "发起时间", LocalDateTimeUtil.formatNormal(process.getCreateAt())));
             }
         }
-        dingCardMessageDTO.getCardJsonParamsMap().put("dataList", customCardDataDTOS);
+        dingCardMessageDTO.getCardJsonParamsMap().put("data_list", customCardDataDTOS);
         return dingCardMessageDTO;
     }
 

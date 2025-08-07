@@ -13,22 +13,29 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum DingCardTypeEnum {
 
+
+    /**
+     * 自定义ID卡片
+     */
+    CUSTOM_ID_CARD("CUSTOM_ID_CARD","自定义ID卡片"),
+
+
     /**
      * 流程卡片
      */
-    PROCESS("PROCESS", "流程卡片"),
+    PROCESS_CARD("PROCESS", "流程卡片"),
 
 
     /**
-     * 科研生产计划
+     * (普通)通知卡片
      */
-    PRODUCTION_PLANNING("PRODUCTION_PLANNING", "科研生产计划"),
+    NOTIFY_CARD("NOTIFY_CARD", "通知卡片"),
 
 
     /**
-     * 培训计划
+     * 自定义带状态的卡片通知
      */
-    TRAINING_PLANNING("TRAINING_PLANNING", "培训计划"),
+    STATUS_NOTIFY_CARD("STATUS_NOTIFY_CARD", "自定义带状态的卡片通知"),
 
     /**
      * 数字化看板
@@ -53,6 +60,8 @@ public enum DingCardTypeEnum {
         }
         return null;
     }
+
+
 
 
 }

@@ -12,7 +12,7 @@ import java.util.List;
 
 @Getter
 @AllArgsConstructor
-public enum PermissionTypeEnum {
+public enum ResourcePermissionTypeEnum {
 
     /**
      * 资源
@@ -68,9 +68,9 @@ public enum PermissionTypeEnum {
     private String desc;
 
     @JsonCreator
-    public static PermissionTypeEnum getEnum(Integer type) {
-        PermissionTypeEnum[] enums = PermissionTypeEnum.values();
-        for (PermissionTypeEnum temp : enums) {
+    public static ResourcePermissionTypeEnum getEnum(Integer type) {
+        ResourcePermissionTypeEnum[] enums = ResourcePermissionTypeEnum.values();
+        for (ResourcePermissionTypeEnum temp : enums) {
             if (temp.getType().equals(type)) {
                 return temp;
             }
@@ -78,7 +78,7 @@ public enum PermissionTypeEnum {
         return null;
     }
 
-    public List<PermissionTypeEnum> getQueryType() {
+    public List<ResourcePermissionTypeEnum> getQueryType() {
         switch (this) {
             case PARAM -> {
                 return Arrays.asList(PARAM, PACKAGE, ALL_PARAM);
@@ -93,7 +93,7 @@ public enum PermissionTypeEnum {
         return new ArrayList<>();
     }
 
-    public PermissionTypeEnum getGroupType() {
+    public ResourcePermissionTypeEnum getGroupType() {
         switch (this) {
             case PARAM, PACKAGE, ALL_PARAM -> {
                 return PARAM;

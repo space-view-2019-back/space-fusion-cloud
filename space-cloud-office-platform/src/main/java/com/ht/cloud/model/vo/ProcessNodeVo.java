@@ -94,6 +94,11 @@ public class ProcessNodeVo extends SfProcessNodeVo {
     private Boolean autoApply;
 
     /**
+     * 节点提交描述
+     */
+    protected String description;
+
+    /**
      * 处理人信息
      */
     private List<UserBasicInfoVo> handleInfos = new ArrayList<>();
@@ -141,6 +146,7 @@ public class ProcessNodeVo extends SfProcessNodeVo {
         processNode.setSendCard(SfNodeInputEnum.CUSTOM_JOIN_APPLY_NOTIFY.equals(nodeType) || (!isApply &&  processNode.isFirstSeq() &&  "auto".equals(confirmInfo)));
         processNode.setConfirmInfo(confirmInfo);
         processNode.setAutoApply(autoApply);
+        processNode.setDescription(description);
         return processNode;
     }
 

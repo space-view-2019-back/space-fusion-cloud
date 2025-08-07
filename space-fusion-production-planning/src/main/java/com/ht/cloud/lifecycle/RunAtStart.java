@@ -36,15 +36,22 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 定時執行，判斷計劃是否逾期，並更新執行時間和狀態
      */
-//    @Scheduled(cron = "0/13 * * * * ?")
+    @Scheduled(cron = "0/13 * * * * ?")
     public void autoUpdateStatus() {
         //任务类型 - 提前XX天通知
         LocalDate now = LocalDate.now();
         //状态更新  未启动====》》》》进行中
         assessmentPlansService.lambdaUpdate()
                 .eq(BAssessmentPlans::getStatus, PlanStatusEnum.NOT_STARTED)
-                .gt(BAssessmentPlans::getStartDate, now)
+                .lt(BAssessmentPlans::getStartDate, now)
+                .eq(BAssessmentPlans::isDataLock, Boolean.TRUE)
                 .set(BAssessmentPlans::getStatus, PlanStatusEnum.IN_PROGRESS).update();
+    }
+
+    @Scheduled(cron = "0 30 08 * * ?")
+    public void autoSendNotify() {
+        //任务类型 - 提前XX天通知
+        LocalDate now = LocalDate.now();
         Map<PlanTypeEnum,Integer> planTypeEnumMap = JacksonUtil.jsonToMap(customDictService.getValue("CARD_NOTIFY_CONFIG"),PlanTypeEnum.class,Integer.class);
         //道道逾期阈值，需要通知责任人
         planTypeEnumMap.forEach((key,val)->{

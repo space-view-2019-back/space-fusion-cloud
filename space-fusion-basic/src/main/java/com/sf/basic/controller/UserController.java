@@ -10,7 +10,6 @@ import cn.hutool.crypto.digest.BCrypt;
 import cn.hutool.http.HttpUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.sf.basic.constant.RedisGlobalConstant;
-import com.sf.basic.model.bo.user.SmUserLoginLimit;
 import com.sf.basic.model.bo.user.UserLoginLimit;
 import com.sf.basic.model.bo.user.UserPwdLoginBO;
 import com.sf.basic.model.dto.user.*;
@@ -547,7 +546,7 @@ public class UserController {
     public CommonResponse<Object> saveOrUpdate(@Valid @RequestBody UserDTO userDto) {
         /* 判断是否为新建用户 */
         LoginUserInfo loginUserInfo = SpaceFusionStpUtil.getLoginInfo();
-        if (loginUserInfo.isCommonUser() && !UserRoleEnum.COMMON.equals(userDto.getRole())) {
+        if (loginUserInfo.isSuperAdmin() && !UserRoleEnum.COMMON.equals(userDto.getRole())) {
             return CommonResponse.forbidden();
         }
         if (userService.checkAccount(userDto.checkAccountDTO())) {
@@ -658,7 +657,6 @@ public class UserController {
         List<UserRoleEnum> roleEnums = new ArrayList<>();
         if (!SpaceFusionStpUtil.isCommonUser()) {
             roleEnums.add(UserRoleEnum.ADMIN);
-            roleEnums.add(UserRoleEnum.SUB_ADMIN);
         }
         roleEnums.add(UserRoleEnum.COMMON);
         return CommonResponse.success(roleEnums.stream().map(item -> new VueSelectVO(item.getDesc(), item.getType())).collect(Collectors.toList()));

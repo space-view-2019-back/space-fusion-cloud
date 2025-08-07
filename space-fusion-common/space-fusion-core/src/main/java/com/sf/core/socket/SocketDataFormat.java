@@ -1,6 +1,6 @@
-package com.ht.cloud.model.socket;
+package com.sf.core.socket;
 
-import com.ht.cloud.enums.SocketFormatEnums;
+import com.sf.core.model.enums.SocketFormatEnums;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

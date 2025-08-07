@@ -66,6 +66,12 @@ public class SfProcessNodeVo {
      */
     protected Boolean autoApply;
 
+
+    /**
+     * 节点提交描述
+     */
+    protected String description;
+
     /**
      * 处理人信息
      */

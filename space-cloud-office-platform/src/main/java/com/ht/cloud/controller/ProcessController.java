@@ -48,13 +48,11 @@ import java.util.stream.Collectors;
 @SatPermission(apiDesc = "流程管理", satellite = false)
 @RequestMapping("/process")
 public class ProcessController {
-
     /**
      * 流程服务
      */
     @Autowired
     private IBProcessService processService;
-
     /**
      * 流程节点服务
      */
@@ -138,6 +136,14 @@ public class ProcessController {
         }
         // 需要撤销会议数据
         processService.cancel(dataId, Boolean.TRUE);
+        return CommonResponse.success();
+    }
+
+
+    @SatPermission(apiDesc = "test", satellite = false)
+    @PostMapping("/test")
+    public CommonResponse<?> test(@RequestParam Long dataId,@RequestParam ProcessStatusEnum status) {
+        processNodeService.handleCallBack(processService.getById(dataId),status);
         return CommonResponse.success();
     }
 

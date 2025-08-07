@@ -2,6 +2,7 @@ package com.sf.basic.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.basic.model.entity.BDept;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,9 @@ public interface IBDeptService extends IService<BDept> {
 
      Map<Long,Long> hrDeptMap();
 
+     Map<Long,String> deptMap();
+
      Map<String,Long> deptNameMap();
 
+    Map<Long, List<UserBasicInfoVo>> getDeptIdEmployeesInfo(List<Long> deptIds);
 }

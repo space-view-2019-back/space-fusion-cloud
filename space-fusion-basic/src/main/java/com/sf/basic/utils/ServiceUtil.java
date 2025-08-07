@@ -9,10 +9,7 @@ import com.ht.mq.service.IRocketMQService;
 import com.sf.basic.model.entity.BDept;
 import com.sf.basic.model.entity.BSystem;
 import com.sf.basic.model.entity.SUser;
-import com.sf.basic.service.IBDeptService;
-import com.sf.basic.service.IBSystemService;
-import com.sf.basic.service.ISDingTalkLogService;
-import com.sf.basic.service.ISUserService;
+import com.sf.basic.service.*;
 import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.service.IRedisService;
@@ -28,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 /**
@@ -63,17 +61,25 @@ public class ServiceUtil {
 
     @Autowired
     public IBSystemService systemService;
+
+    @Autowired
+    public IDSysDictService sysDictService;
+
     public String tempPath = "";
     public Long pubSystemId;
 
     /*=====================用户相关的缓存====================================*/
     private final List<VueSelectVO> deptGroupList = new ArrayList<>();
-    private final Map<Long, List<Long>> userKeyMap = new HashMap<>();
+
+    //存放用户所有的部门层级信息
+    private final Map<Long, List<Long>> userDeptPathMap = new HashMap<>();
+
     private final Map<Long, List<Long>> deptKeyMap = new HashMap<>();
 
     private final Map<Long, List<Long>> rootDeptKeyMap = new HashMap<>();
 
     private final List<VueSelectVO> userGroupList = new ArrayList<>();
+
     private final Map<Long, String> deptNameMap = new HashMap<>();
     private final Map<Long, String> userDingIdMap = new HashMap<>();
     private final Map<Long, String> userNameMap = new HashMap<>();
@@ -124,22 +130,26 @@ public class ServiceUtil {
 
     private void initUserSelect(Map<Long, List<BDept>> deptGroupMap, Map<Long, List<SUser>> userGroupMap, Long deptId, VueSelectVO rootVo, VueSelectVO rootDeptVo) {
         List<BDept> rootDeptList = deptGroupMap.get(deptId);
-        if (cn.hutool.core.collection.CollectionUtil.isNotEmpty(rootDeptList)) {
+        AtomicReference<VueSelectVO> refDept = new AtomicReference<>(rootDeptVo);
+        if (CollectionUtil.isNotEmpty(rootDeptList)) {
             rootDeptList.forEach(dept -> {
                 VueSelectVO deptVo = VueSelectVO.makeDtl(dept.getDeptName(), dept.getId());
+                if(deptId.equals(MenuUtil.DEF_PARENT_ID)){
+                    refDept.set(deptVo);
+                }
                 List<SUser> userList = userGroupMap.get(dept.getId());
                 List<Long> deptKeys = ServiceUtil.instance.getDeptKeyMap().getOrDefault(dept.getParentId(), new ArrayList<>());
-                List<Long> addDeptKeys = cn.hutool.core.collection.CollectionUtil.newArrayList(deptKeys);
+                List<Long> addDeptKeys = CollectionUtil.newArrayList(deptKeys);
                 ServiceUtil.instance.getDeptNameMap().put(dept.getId(), dept.getDeptName());
                 addDeptKeys.add(dept.getId());
                 ServiceUtil.instance.getDeptKeyMap().put(dept.getId(), addDeptKeys);
 
                 VueSelectVO deptInfoVo = VueSelectVO.makeDtl();
                 BeanUtil.copyProperties(deptVo, deptInfoVo);
-                if (cn.hutool.core.collection.CollectionUtil.isNotEmpty(userList)) {
+                if (CollectionUtil.isNotEmpty(userList)) {
                     userList.forEach(user -> {
-                        deptVo.getChildren().add(VueSelectVO.makeVo(user.getNickname(), user.getId(), user.getAvatar()));
-                        ServiceUtil.instance.getUserKeyMap().put(user.getId(), addDeptKeys);
+                        deptVo.getChildren().add(VueSelectVO.makeVo(user.getNickname(), user.getId(), user.getAvatar(),refDept.get().getValue()));
+                        ServiceUtil.instance.getUserDeptPathMap().put(user.getId(), addDeptKeys);
                     });
                 }
                 Long initDeptId = null;
@@ -155,8 +165,9 @@ public class ServiceUtil {
                 List<Long> rootAddDeptKeys = CollectionUtil.newArrayList(rootDeptKeys);
                 rootAddDeptKeys.add(dept.getId());
                 ServiceUtil.instance.getRootDeptKeyMap().put(initDeptId, rootAddDeptKeys);
-                initUserSelect(deptGroupMap, userGroupMap, dept.getId(), deptVo, deptInfoVo);
+                initUserSelect(deptGroupMap, userGroupMap, dept.getId(), deptVo, refDept.get());
             });
         }
     }
+
 }

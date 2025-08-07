@@ -1,7 +1,11 @@
 package com.ht.cloud.model.dto.plan;
 
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.util.ObjectUtil;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.enums.PlanDelayType;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
+import com.sf.core.utils.StrUtil;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -10,6 +14,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.apache.poi.util.StringUtil;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Data
@@ -24,8 +29,21 @@ public class CompletePlanDTO {
     @NotNull
     private Long dataId;
 
+    /**
+     * 实际开始实际
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
+    @NotNull
+    private LocalDate startTime;
+
+    /**
+     * 推迟原因分类
+     */
     private PlanDelayType delayType;
 
+    /**
+     * 未完成原因描述
+     */
     private String delayDesc;
     /**
      * 审批节点信息
@@ -34,11 +52,18 @@ public class CompletePlanDTO {
     private List<SfProcessNodeVo> nodeVos;
 
     public String overdueReason() {
-        StringBuilder overdueReason = new StringBuilder();
-        overdueReason.append("延迟原因：").append(delayType.getDesc()).append("\n");
-        if(StringUtil.isNotBlank(delayDesc)){
-            overdueReason.append("\n").append("具体描述：").append(delayDesc).append("\n");
+        if(ObjectUtil.isNotNull(delayType)){
+            StringBuilder overdueReason = new StringBuilder();
+            overdueReason.append("延迟原因：").append(delayType.getDesc());
+            if(StringUtil.isNotBlank(delayDesc)){
+                overdueReason.append("<br />").append("描述：").append(delayDesc).append("<br />");
+            }
+            return overdueReason.toString();
         }
-        return overdueReason.toString();
+        return StrUtil.EMPTY;
+    }
+
+    public void initDescription() {
+        nodeVos.getFirst().setDescription(overdueReason());
     }
 }

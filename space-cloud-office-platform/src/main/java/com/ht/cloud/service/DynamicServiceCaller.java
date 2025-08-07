@@ -9,6 +9,7 @@ package com.ht.cloud.service;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.alibaba.fastjson.JSONObject;
+import com.ht.cloud.enums.ProcessStatusEnum;
 import com.sf.core.model.bo.process.ProcessCallbackBO;
 import com.sf.core.model.bo.process.SubmitProcessBO;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,25 +58,36 @@ public class DynamicServiceCaller {
         return callService(reqUrl,formData);
     }
 
+
+
     /**
      * 动态调用微服务
      *
      * @param submitProcessBO
      * @return
      */
-    public String callService(SubmitProcessBO submitProcessBO,Long processId) {
-        return callService(submitProcessBO,processId,Boolean.TRUE);
-    }
-
-    public String callService(SubmitProcessBO submitProcessBO,Long processId,Boolean isSuccess) {
+    public String callService(SubmitProcessBO submitProcessBO, Long processId, ProcessStatusEnum processStatus) {
         ProcessCallbackBO processCallbackBO = new ProcessCallbackBO(processId,submitProcessBO.getCallbackData());
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         // 这里为了兼容部分接口，把token值传过去
         headers.add("Authorization", StpUtil.getTokenValue());
         HttpEntity<ProcessCallbackBO> request = new HttpEntity<>(processCallbackBO, headers);
+        String serviceUrl  =  null;
+
+        switch (processStatus) {
+            case REVOKED -> {
+                serviceUrl = submitProcessBO.getCancelCallbackUrl();
+            }
+            case COMPLETED -> {
+                serviceUrl = submitProcessBO.getSuccessCallbackUrl();
+            }
+            case REJECTED -> {
+                serviceUrl = submitProcessBO.getFailCallbackUrl();
+            }
+        }
         // 发送POST请求并获取响应
-        String url = "http://" + ( isSuccess ? submitProcessBO.getSuccessCallbackUrl():submitProcessBO.getFailCallbackUrl());
+        String url = "http://" + serviceUrl;
         return restTemplate.postForObject(url, request, String.class);
     }
 

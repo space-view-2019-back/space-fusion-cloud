@@ -10,14 +10,16 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum PlanDelayType {
 
-    TJBDW(1, "输入条件不到位"),
-    ZLWT(2, "质量问题"),
-    ZTZTGG(3, "技术状态更改"),
-    JHSJAPBHL(4, "计划时间安排不合理"),
-    GZLCYQ(5, "工作量超预期"),
-    GZRWCT(6, "工作计划冲突（临时新增其他计划）"),
-    WXWT(7, "外协问题"),
+    INPUT_CONDITION_INCOMPLETE(1, "输入条件不到位"),
+    QUALITY_ISSUE(2, "质量问题"),
+    TECHNICAL_STATUS_CHANGE(3, "技术状态更改"),
+    UNREASONABLE_SCHEDULE(4, "计划时间安排不合理"),
+    WORKLOAD_UNEXPECTED(5, "工作量超预期"),
+    TASK_CONFLICT(6, "工作计划冲突（临时新增其他计划）"),
+    OUTSOURCING_ISSUE(7, "外协问题"),
     OTHER(8, "其他"),
+    ;
+
     ;
 
     @EnumValue

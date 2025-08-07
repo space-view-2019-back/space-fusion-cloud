@@ -1,5 +1,6 @@
 package com.ht.mq.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import com.ht.mq.service.IRocketMQService;
 import com.ht.mq.utils.KryoUtils;
@@ -30,18 +31,23 @@ public class IRocketMQServiceImpl implements IRocketMQService {
 
     @Override
     public void syncSendOrderly(String destination, Object data) {
-        rocketMQTemplate.syncSendOrderly(
+        SendResult sendResult=  rocketMQTemplate.syncSendOrderly(
                 destination,
                 KryoUtils.serialize(data),
                 IdUtil.getSnowflakeNextIdStr());
+        log.info("{} syncSendOrderly 发送结果 {} ",destination,sendResult.getSendStatus());
     }
 
     @Override
     public void syncBatchSendOrderly(String destination, List<?> dataList) {
+        if(CollectionUtil.isEmpty(dataList)){
+            return;
+        }
         try {
-            rocketMQTemplate.syncSendOrderly(destination, dataList.stream()
+            SendResult sendResult=  rocketMQTemplate.syncSendOrderly(destination, dataList.stream()
                     .map(data -> MessageBuilder.withPayload(KryoUtils.serialize(data)).build())
                     .toList(), IdUtil.getSnowflakeNextIdStr());
+            log.info("{} syncBatchSendOrderly 发送结果 {} ",destination,sendResult.getSendStatus());
         } catch (Exception e) {
             String caused = e.getCause().getMessage();
             if (caused.contains("timeout")) {
@@ -57,10 +63,7 @@ public class IRocketMQServiceImpl implements IRocketMQService {
         rocketMQTemplate.asyncSend(destination, KryoUtils.serialize(data), new SendCallback() {
             @Override
             public void onSuccess(SendResult sendResult) {
-                // 发送失败
-                if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
-                    log.error(destination + "发送失败..." + sendResult.getMsgId());
-                }
+                log.info("{} asyncSend 发送结果 {} ",destination,sendResult.getSendStatus());
             }
 
             @Override
@@ -75,11 +78,7 @@ public class IRocketMQServiceImpl implements IRocketMQService {
         rocketMQTemplate.asyncSendOrderly(destination, KryoUtils.serialize(data), IdUtil.getSnowflakeNextIdStr(), new SendCallback() {
             @Override
             public void onSuccess(SendResult sendResult) {
-                log.info("{} 发送结果 {} ",destination,sendResult.getSendStatus());
-                // 发送失败
-                if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
-                    log.error(destination + "发送失败..." + sendResult.getMsgId());
-                }
+                log.info("{} asyncSendOrderly 发送结果 {} ",destination,sendResult.getSendStatus());
             }
 
             @Override

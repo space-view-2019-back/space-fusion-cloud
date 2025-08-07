@@ -22,6 +22,9 @@ import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.bo.process.SubmitProcessBO;
+import com.sf.core.model.enums.DingCardRedirectEnum;
+import com.sf.core.model.enums.SfProcessStatusEnum;
+import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
@@ -81,19 +84,35 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
     /**
      * 发送卡片通知
      * @param assessmentPlansList
-     * @param planStatus  0 任务下发 1节点提前提醒  2 逾期提醒
      */
 
     @Override
     public void sendCardInfo(List<BAssessmentPlans> assessmentPlansList, PlanStatusEnum planStatus) {
-        List<DingCardNotifyBO> dingCardNotifyBOS = assessmentPlansList.stream().map(item->{
-            Map<String, String> cardMap =  getCardMap(item);
-            cardMap.put("status",planStatus.getDesc());
-            cardMap.put("status_color",planStatus.getColor());
-            return new DingCardNotifyBO();
-        }).toList();
-        //将消息推送只MQ
-        rocketMQService.syncBatchSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBOS);
+        assessmentPlansList.forEach(assessmentPlans->{
+            String notifyTitle = null;
+            switch (planStatus) {
+                case IN_PROGRESS -> {
+                    notifyTitle =  String.format("[%s]任务下发: [%s], 时间: %s至%s,请留意！！！",assessmentPlans.getPlanType().getDesc()
+                            ,assessmentPlans.getPlanContent()
+                            ,LocalDateTimeUtil.formatNormal(assessmentPlans.getStartDate())
+                            ,LocalDateTimeUtil.formatNormal(assessmentPlans.getEndDate()));
+                }
+                case OVERDUE -> {
+                    notifyTitle =  String.format("[%s]任务逾期：[%s], 时间: %s至%s,请及时完成！！！",assessmentPlans.getPlanType().getDesc()
+                            ,assessmentPlans.getPlanContent()
+                            ,LocalDateTimeUtil.formatNormal(assessmentPlans.getStartDate())
+                            ,LocalDateTimeUtil.formatNormal(assessmentPlans.getEndDate()));
+                }
+                case NOT_STARTED -> {
+                    notifyTitle =  String.format("[%s]任务即将逾期：[%s], 时间: %s至%s,请及时完成！！！",assessmentPlans.getPlanType().getDesc()
+                            ,assessmentPlans.getPlanContent()
+                            ,LocalDateTimeUtil.formatNormal(assessmentPlans.getStartDate())
+                            ,LocalDateTimeUtil.formatNormal(assessmentPlans.getEndDate()));
+                }
+            }
+            DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.PRODUCTION_PLANNING,notifyTitle,List.of(assessmentPlans.getResponsiblePersonId()),assessmentPlans.getId(), DingCardRedirectEnum.PRODUCTION_PLANNING);
+            rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
+        });
     }
 
     @Override
@@ -123,22 +142,32 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
         SubmitProcessBO submitProcessBO = new SubmitProcessBO(TEMPLATE_GROUP_TYPE, Integer.valueOf(String.format("%s%s%s",TEMPLATE_GROUP_TYPE,assessmentPlan.getPlanType().getTemplateType(),processType.getTemplateSubType())), nodeVos);
         Map<String, String> cardInfoMap = getCardMap(assessmentPlan);
         cardInfoMap.put("process_type", processType.getDesc());
+
         if(ProcessTypeEnum.ADJUST.equals(processType) && ObjectUtil.isNotNull(adjustPlanDTO)) {
             cardInfoMap.put("adjust_date_range", LocalDateTimeUtil.formatNormal(adjustPlanDTO.getStartDate()) + " 至 " + LocalDateTimeUtil.formatNormal(adjustPlanDTO.getEndDate()));
             cardInfoMap.put("adjust_desc", adjustPlanDTO.getDescription());
         }
         if(ProcessTypeEnum.COMPLETE.equals(processType) && ObjectUtil.isNotNull(completePlanDTO)) {
-            cardInfoMap.put("delay_type", completePlanDTO.getDelayType().getDesc());
+            cardInfoMap.put("complete_date_range", LocalDateTimeUtil.formatNormal(completePlanDTO.getStartTime()) + " 至 " + LocalDateTimeUtil.formatNormal(LocalDate.now()));
+            if(ObjectUtil.isNotNull(completePlanDTO.getDelayType())){
+                cardInfoMap.put("delay_type", completePlanDTO.getDelayType().getDesc());
+            }
             if(StrUtil.isNotBlank(completePlanDTO.getDelayDesc())){
                 cardInfoMap.put("delay_desc", completePlanDTO.getDelayDesc());
             }
         }
+        assessmentPlan.setProcessType(processType);
         submitProcessBO.setDataId(assessmentPlan.getId());
         submitProcessBO.setCacheData(JacksonUtil.toJsonString(assessmentPlan));
         submitProcessBO.setCardInfoMap(cardInfoMap);
-        submitProcessBO.setSuccessCallbackUrl("space-fusion-production-planning/assessment-plans/callBack");
+
+        submitProcessBO.setSuccessCallbackUrl("space-fusion-production-planning/assessment-plans/successCallBack");
+        submitProcessBO.setFailCallbackUrl("space-fusion-production-planning/assessment-plans/failCallBack");
+        submitProcessBO.setCancelCallbackUrl("space-fusion-production-planning/assessment-plans/cancelCallBack");
+
         //目前只有调整，需要做数据回调处理
         submitProcessBO.setCallbackData(JacksonUtil.toJsonString(adjustPlanDTO));
+
         submitProcessBO.setLoginId(assessmentPlan.getHandleUserId());
 
         JacksonUtil.toJsonString(submitProcessBO);
@@ -150,6 +179,8 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
                     .eq(BAssessmentPlans::getId, assessmentPlan.getId())
                     .set(BAssessmentPlans::getProcessId, response.getInfo())
                     .set(BAssessmentPlans::isProcessLock, Boolean.TRUE)
+                    .set(BAssessmentPlans::getProcessType, processType)
+                    .set(BAssessmentPlans::getProcessStatus, SfProcessStatusEnum.IN_PROGRESS)
                     .update();
         }
     }
@@ -160,15 +191,11 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
         switch (assessmentPlan.getPlanType()) {
             case ANNUAL, MONTHLY, CONTRACT -> cardInfoMap.put("model_code", modelService.getById(assessmentPlan.getModelId()).showCode());
         }
-        cardInfoMap.put("plane_type", assessmentPlan.getPlanType().getDesc());
         cardInfoMap.put("plane_content", assessmentPlan.getPlanContent());
         cardInfoMap.put("plane_date_range", LocalDateTimeUtil.formatNormal(assessmentPlan.getStartDate()) + " 至 " + LocalDateTimeUtil.formatNormal(assessmentPlan.getEndDate()));
-
         cardInfoMap.put("assign_user", spaceFusionBasicFeignService.userBasicMap().getInfo().get(assessmentPlan.getResponsiblePersonId()).getNickname());
-//        cardInfoMap.put("assign_department", spaceFusionBasicFeignService.nameMapped().getInfo().get(assessmentPlan.getResponsibleDepartmentId()));
-        cardInfoMap.put("assign_department", "XXX部门");
+        cardInfoMap.put("assign_department", spaceFusionBasicFeignService.nameMapped().getInfo().get(assessmentPlan.getResponsibleDepartmentId()));
         return cardInfoMap;
     }
-
 
 }

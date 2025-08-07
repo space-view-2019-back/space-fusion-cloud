@@ -13,7 +13,7 @@ import java.util.List;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class ManageChildTeamDTO extends AssignPermissionDTO {
+public class ManageChildTeamInfoDTO extends AssignPermissionInfoDTO {
 
     /**
      * 主键

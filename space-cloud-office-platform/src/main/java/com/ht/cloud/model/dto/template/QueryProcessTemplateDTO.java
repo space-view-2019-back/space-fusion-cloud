@@ -24,5 +24,4 @@ public class QueryProcessTemplateDTO {
      * 用户(ID)
      */
     private Long loginId;
-
 }
