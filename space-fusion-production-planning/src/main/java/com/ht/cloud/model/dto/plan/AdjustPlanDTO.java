@@ -1,6 +1,7 @@
 package com.ht.cloud.model.dto.plan;
 
 import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import com.sf.core.model.vo.process.SfProcessNodeVo;
@@ -12,7 +13,6 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
@@ -51,6 +51,10 @@ public class AdjustPlanDTO {
      */
     @NotEmpty
     private List<SfProcessNodeVo> nodeVos;
+
+    public void initDescription(){
+        nodeVos.getFirst().setDescription( String.format("时间调整:%s至%s <br /> ,原因: %s", LocalDateTimeUtil.formatNormal(startDate), LocalDateTimeUtil.formatNormal(endDate), description));
+    }
 
 
 }

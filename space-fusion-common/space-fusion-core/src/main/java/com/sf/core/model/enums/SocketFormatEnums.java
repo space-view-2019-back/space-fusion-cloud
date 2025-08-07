@@ -1,4 +1,4 @@
-package com.ht.cloud.enums;
+package com.sf.core.model.enums;
 
 import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonCreator;

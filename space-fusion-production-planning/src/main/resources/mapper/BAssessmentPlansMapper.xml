@@ -19,8 +19,14 @@
         ap.*
         FROM  b_assessment_plans ap
         <where>
+            <if test="modelId != null">
+                AND ap.model_id = #{modelId}
+            </if>
             <if test="planType != null">
                 AND ap.plan_type = #{planType}
+            </if>
+            <if test="status != null">
+                AND ap.status = #{status}
             </if>
             <if test="planContent != null and planContent != ''">
                 AND ap.plan_content ~ #{planContent}
@@ -32,7 +38,7 @@
                 AND ap.end_date <![CDATA[<=]]> #{endDate}
             </if>
             <if test="responsiblePersonId != null">
-                AND ap.responsible_person_id = #{responsiblePersonId}
+                AND ap.responsible_person_id = #{responsiblePersonId} AND created_by = #{loginId}
             </if>
             <if test="responsibleDepartmentId != null">
                 AND ap.responsible_department_id = #{responsibleDepartmentId}
@@ -46,6 +52,7 @@
             <if test="planLevel != null and planLevel != ''">
                 AND ap.plan_level = #{planLevel}
             </if>
+            and (created_by = #{loginId} or responsible_person_id = #{loginId})
             AND ap.del_flag = 0
         </where>
         ORDER BY ap.created_at DESC

@@ -4,9 +4,11 @@ import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.config.valid.ValidPlan;
 import com.ht.cloud.model.entity.BAssessmentPlans;
 import com.ht.cloud.model.entity.BModel;
+import com.ht.cloud.model.enums.PlanStatusEnum;
 import com.ht.cloud.model.enums.PlanTypeEnum;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
 import jakarta.validation.constraints.NotEmpty;
@@ -23,7 +25,7 @@ import java.util.List;
  * 应用了自定义的 @ValidPlan 注解来实现条件校验
  */
 @Data
-public class QueryPlanDTO extends Page<BModel> {
+public class QueryPlanDTO extends Page<BAssessmentPlans> {
 
     /**
      * 计划类型
@@ -72,6 +74,22 @@ public class QueryPlanDTO extends Page<BModel> {
      * 计划级别 (公司级/部门级)
      */
     private String planLevel;
+
+    /**
+     * 型号ID
+     */
+    private  Long modelId;
+
+    /**
+     * 计划状态
+     */
+    private PlanStatusEnum status;
+
+    /**
+     * 用户ID
+     */
+    @JsonIgnore
+    private Long loginId;
 
 }
 

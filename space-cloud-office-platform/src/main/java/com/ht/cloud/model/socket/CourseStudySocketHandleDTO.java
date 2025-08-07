@@ -1,10 +1,11 @@
 package com.ht.cloud.model.socket;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.enums.SocketFormatEnums;
 import com.ht.cloud.enums.UserCourseStatusEnum;
 import com.ht.cloud.model.entity.RUserCourseContent;
 import com.ht.cloud.service.IRUserCourseContentService;
+import com.sf.core.model.enums.SocketFormatEnums;
+import com.sf.core.socket.SocketDataFormat;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.SpringUtil;

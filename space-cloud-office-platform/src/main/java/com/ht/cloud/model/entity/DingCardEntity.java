@@ -1,6 +1,7 @@
 package com.ht.cloud.model.entity;
 
-import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
+
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
 
 import java.util.Map;
 

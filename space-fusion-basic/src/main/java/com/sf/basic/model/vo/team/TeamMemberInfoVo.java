@@ -3,7 +3,8 @@ package com.sf.basic.model.vo.team;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.sf.basic.model.entity.BTeam;
 import com.sf.basic.model.entity.RTeamMember;
-import com.sf.basic.model.enums.PermissionSubjectTypeEnum;
+import com.sf.core.model.enums.TeamMemberPermissionTypeEnum;
+import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -45,19 +46,29 @@ public class TeamMemberInfoVo {
     private String name;
 
     /**
-     * 主题类型
-     */
-    private PermissionSubjectTypeEnum subjectType;
-
-    /**
      * 用户信息
      */
     private UserBasicInfoVo userInfo;
 
     /**
+     * 用户角色
+     */
+    private UserRoleEnum userRole;
+
+    /**
      * 用户列表（项目组）
      */
     private List<UserBasicInfoVo> teamMemberList;
+
+    /**
+     * 权限类型
+     */
+    private TeamMemberPermissionTypeEnum permissionType;
+
+    /**
+     * 主题类型
+     */
+    private TeamMemberPermissionTypeEnum subjectType;
 
     @JsonIgnore
     /**
@@ -65,60 +76,53 @@ public class TeamMemberInfoVo {
      */
     private Integer level = 1;
 
-    /**
-     * 可删除标志
-     */
-    private boolean removeFlag = false;
-
-    /**
-     * 可编辑标志
-     */
-    private boolean editFlag = false;
-
-    /**
-     * 可分配权限标志
-     */
-    private boolean assignFlag = false;
-
-    /**
-     * 可查看标志
-     */
-    private boolean queryFlag = false;
-
     public TeamMemberInfoVo(Long teamId, String name, List<UserBasicInfoVo> teamMemberList) {
         this.teamId = teamId;
         this.name = name;
         this.teamMemberList = teamMemberList;
-        this.subjectType = PermissionSubjectTypeEnum.TEAM;
+        this.subjectType = TeamMemberPermissionTypeEnum.TEAM;
         Collections.sort(teamMemberList, Comparator.comparing(UserBasicInfoVo::getNickname));
     }
-
 
     public TeamMemberInfoVo(UserBasicInfoVo userInfo) {
         this.userInfo = userInfo;
         this.name = userInfo.getNickname();
-        this.subjectType = PermissionSubjectTypeEnum.TEAM_MEMBER;
+        this.subjectType = TeamMemberPermissionTypeEnum.CUSTOM_USER;
+    }
+
+    public TeamMemberInfoVo(String deptName) {
+        this.name = deptName;
+        this.subjectType = TeamMemberPermissionTypeEnum.CUSTOM_DEPT;
     }
 
     public static TeamMemberInfoVo makeTeamVo(BTeam team, List<UserBasicInfoVo> teamMemberList) {
         TeamMemberInfoVo teamMemberInfoVo = new TeamMemberInfoVo(team.getId(), team.getName(), teamMemberList);
         teamMemberInfoVo.setLevel(teamMemberInfoVo.getLevel());
         teamMemberInfoVo.setGroupId(team.getGroupId());
+        teamMemberInfoVo.setPermissionType(TeamMemberPermissionTypeEnum.TEAM);
         return teamMemberInfoVo;
-
     }
 
-    public static TeamMemberInfoVo makeMemberVo(UserBasicInfoVo userInfo, RTeamMember teamMember) {
-        boolean isLeader = teamMember.isLeader();
+    public static TeamMemberInfoVo makeMemberVo( UserBasicInfoVo userInfo, RTeamMember teamMember) {
         TeamMemberInfoVo teamMemberVo = new TeamMemberInfoVo(userInfo);
-        teamMemberVo.setRemoveFlag(!isLeader);
         teamMemberVo.setTeamMemberId(teamMember.getId());
-        teamMemberVo.setEditFlag(!isLeader);
         teamMemberVo.setLevel(teamMember.getLevel());
         teamMemberVo.setTags(teamMember.getTags());
-        userInfo.setLeader(isLeader);
         teamMemberVo.setGroupId(teamMember.getGroupId());
+        teamMemberVo.setUserRole(teamMember.getUserRole());
+        teamMemberVo.setPermissionType(teamMember.getPermissionType());
         return teamMemberVo;
     }
+
+    public static TeamMemberInfoVo makeDeptVo( String deptName, RTeamMember teamMember) {
+        TeamMemberInfoVo teamMemberVo = new TeamMemberInfoVo(deptName);
+        teamMemberVo.setTeamMemberId(teamMember.getId());
+        teamMemberVo.setLevel(teamMember.getLevel());
+        teamMemberVo.setTags(teamMember.getTags());
+        teamMemberVo.setGroupId(teamMember.getGroupId());
+        teamMemberVo.setPermissionType(TeamMemberPermissionTypeEnum.CUSTOM_DEPT);
+        return teamMemberVo;
+    }
+
 
 }

@@ -1,16 +1,14 @@
 package com.sf.basic.controller;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.sf.basic.service.*;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.permission.PermissionHandleDto;
 import com.sf.basic.model.dto.permission.AuthPermissionDTO;
 import com.sf.basic.model.dto.team.*;
-import com.sf.basic.model.enums.PermissionAssignTypeEnum;
-import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.basic.model.vo.team.TeamMemberInfoVo;
-import com.sf.basic.utils.MenuUtil;
 
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
@@ -21,24 +19,20 @@ import com.sf.basic.model.entity.BTeam;
 import com.sf.basic.model.entity.RTeamMember;
 import com.sf.basic.model.entity.RTeamPermission;
 import com.sf.basic.model.entity.SUser;
-import com.sf.basic.model.vo.team.ShowTeamVo;
-import com.sf.basic.service.IBTeamService;
-import com.sf.basic.service.IRTeamMemberService;
-import com.sf.basic.service.IRTeamPermissionService;
-import com.sf.basic.service.ISUserService;
 import com.sf.basic.utils.ServiceUtil;
+import com.sf.core.model.enums.TeamMemberPermissionTypeEnum;
 import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.core.model.vo.VueBigSelectVO;
 import com.sf.core.model.vo.VueSelectVO;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 
@@ -62,19 +56,8 @@ public class TeamController {
     @Autowired
     private ISUserService userService;
 
-
-    /**
-     * 获取项目组列表。
-     * <p>
-     * 获取所有项目组的列表，并返回成功响应。
-     *
-     * @return CommonResponse<List < ShowTeamVo>> 返回包含项目组列表的通用响应对象。
-     */
-    @SatPermission(apiDesc = "项目组列表", satellite = false)
-    @PostMapping("/list")
-    public CommonResponse<List<ShowTeamVo>> list(@RequestBody @Valid QuerySystemDTO systemDTO) {
-        return CommonResponse.success(teamService.teamlist(systemDTO));
-    }
+    @Autowired
+    private IBDeptService deptService;
 
 
     /**
@@ -91,6 +74,20 @@ public class TeamController {
     }
 
     /**
+     * 获取项目组成员列表。
+     * <p>
+     * 根据查询条件获取指定项目组的成员列表，并返回成功响应。
+     *
+     * @param teamMemberDTO QueryTeamMemberDTO 查询条件的传输对象，包含项目组 ID 及其他过滤条件。
+     * @return CommonResponse<List < TeamMemberInfoVo>> 返回包含项目组成员列表的通用响应对象。
+     */
+    @SatPermission(apiDesc = "项目组成员列表", satellite = false)
+    @PostMapping("/teamMemberList")
+    public CommonResponse<List<TeamMemberInfoVo>> teamMemberList(@RequestBody @Valid QueryTeamMemberDTO teamMemberDTO) {
+        return CommonResponse.success(teamMemberService.teamMemberList(teamMemberDTO));
+    }
+
+    /**
      * 删除项目组。
      * <p>
      * 根据提供的项目组ID删除对应的项目组，并返回成功响应。
@@ -101,6 +98,22 @@ public class TeamController {
     @SatPermission(apiDesc = "删除项目组", satellite = false)
     @PostMapping("/remove")
     public CommonResponse<?> remove(@RequestParam Long teamId) {
+        BTeam team = teamService.getById(teamId);
+        if (ObjectUtil.isNull(team)) {
+            return CommonResponse.errorID();
+        }
+        if (team.getLevel().equals(SfCoreSystemGlobalConstant.TOP_LEVEL)) {
+            return CommonResponse.error("禁止删除");
+        }
+        //避免直接删除
+        long teamTotal = teamService.lambdaQuery().eq(BTeam::getParentId, teamId).count();
+        if (teamTotal > 0) {
+            return CommonResponse.error("存在子团队，请先移除");
+        }
+        long teamMemberTotal = teamMemberService.lambdaQuery().eq(RTeamMember::getTeamId, teamId).count();
+        if (teamMemberTotal > 0) {
+            return CommonResponse.error("存在用户，请先移除");
+        }
         teamService.removeTeam(teamId);
         return CommonResponse.success();
     }
@@ -126,142 +139,36 @@ public class TeamController {
 
 
     /**
-     * 移除项目组成员。
-     * <p>
-     * 根据提供的成员ID，删除指定的项目组成员，并返回成功响应。
-     *
-     * @param teamMemberId Long 项目组成员的唯一标识ID，通过请求参数传入。
-     * @return CommonResponse<?> 返回通用成功响应对象。
-     */
-    @SatPermission(apiDesc = "移除项目组成员", satellite = false)
-    @PostMapping("/removeMember")
-    public CommonResponse<?> removeMember(@RequestParam Long teamMemberId) {
-        // 组员和组员的权限删除
-        teamPermissionService.lambdaUpdate().in(RTeamPermission::getSubjectId, teamMemberId).remove();
-        teamMemberService.lambdaUpdate().eq(RTeamMember::getId, teamMemberId).eq(RTeamMember::isLeader, Boolean.FALSE).remove();
-        return CommonResponse.success();
-    }
-
-    /**
-     * 项目组调整操作。
+     * 保存项目组。
      * <p>
      * 处理项目组的新增或更新操作，并返回成功响应。
      *
      * @param teamDTO 项目组的数据传输对象，包含项目组的详细信息。
      * @return CommonResponse<?> 返回操作结果，成功时返回通用响应对象。
      */
-    @SatPermission(apiDesc = "项目组调整", satellite = false)
-    @PostMapping("/manage")
-    public CommonResponse<?> manage(@Valid @RequestBody ManageTeamDTO teamDTO) {
-        if (SpaceFusionStpUtil.isCommonUser()) {
-            return CommonResponse.forbidden();
+    @SatPermission(apiDesc = "保存项目组", satellite = false)
+    @PostMapping("/save")
+    public CommonResponse<?> save(@Valid @RequestBody ManageTeamDTO teamDTO) {
+        BTeam parentTeam = teamService.getById(teamDTO.getParentId());
+        if (ObjectUtil.isNull(parentTeam)) {
+            return CommonResponse.error("parentId");
         }
-
-        validResourceList(teamDTO.getResourceList());
-        Long loginId = SpaceFusionStpUtil.getLoginId();
-        BTeam team = teamDTO.tranEty();
-        team.setParentId(MenuUtil.DEF_PARENT_ID);
-
-        PermissionChangeDTO permissionChangeDTO = teamDTO.permissionChange();
+        BTeam team = teamDTO.tranEty(parentTeam);
         if (ObjectUtil.isNotNull(team.getId())) {
             BTeam dbTeam = teamService.getById(team.getId());
             if (ObjectUtil.isNull(dbTeam)) {
-                return CommonResponse.validateErrorMsg("id");
+                return CommonResponse.errorID();
             }
-            teamMemberService.addTeamLeaderMember(CollUtil.subtract(teamDTO.getLeaderList(), dbTeam.transLeaderIdList()), loginId, team.getId());
-            teamMemberService.removeTeamMember(CollUtil.subtract(dbTeam.transLeaderIdList(), teamDTO.getLeaderList()), team.getId());
-
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                // 看是否有卫星移除，有移除，需要移除相关的权限
-                Collection<Long> diffSatelliteList = CollUtil.subtract(dbTeam.transSatellitedList(), teamDTO.getSatelliteList());
-                if (CollectionUtil.isNotEmpty(diffSatelliteList)) {
-                    // 移除权限
-                    teamPermissionService.lambdaUpdate().eq(RTeamPermission::getGroupId, team.getId()).in(RTeamPermission::getSatelliteId, diffSatelliteList).remove();
-                }
-                if (CollectionUtil.isNotEmpty(permissionChangeDTO.getRemoveList())) {
-                    // 移除
-                    teamPermissionService.removeBatchByIds(permissionChangeDTO.getRemoveList());
-                }
-                if (CollectionUtil.isNotEmpty(permissionChangeDTO.getAddList())) {
-                    // 新增
-                    teamPermissionService.saveBatch(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeam(team.getId(), loginId)).collect(Collectors.toList()));
-                }
-            });
             teamService.updateById(team);
         } else {
+            team.setSystemId(parentTeam.getSystemId());
             team.setId(IdUtil.getSnowflakeNextId());
             team.setGroupId(team.getId());
             teamService.save(team);
-            // 增加默认分组
-            teamMemberService.addTeamLeaderMember(teamDTO.getLeaderList(), loginId, team.getId());
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                if (CollectionUtil.isNotEmpty(permissionChangeDTO.getAddList())) {
-                    // 新增
-                    teamPermissionService.saveBatch(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeam(team.getId(), loginId)).collect(Collectors.toList()));
-                }
-            });
         }
         return CommonResponse.success();
     }
 
-    /**
-     * 项目子组调整。
-     * <p>
-     * 根据请求数据调整项目子组信息，包括创建、更新子组及管理其权限变更。
-     * 如果传入的子组存在，则执行更新操作，并在后台异步处理权限的添加和移除。
-     * 如果子组不存在，则创建新的子组。
-     *
-     * @param teamDTO ManageChildTeamDTO 项目子组的传输对象，包含子组和权限变更的信息。
-     * @return CommonResponse<?> 返回通用响应对象，表示操作结果。
-     */
-    @SatPermission(apiDesc = "项目子组调整", satellite = false)
-    @PostMapping("/manageChild")
-    public CommonResponse<?> manageChild(@Valid @RequestBody ManageChildTeamDTO teamDTO) {
-        validResourceList(teamDTO.getResourceList());
-        Long loginId = SpaceFusionStpUtil.getLoginId();
-        BTeam team = teamDTO.tranEty();
-        if (ObjectUtil.isNull(team.getParentId())) {
-            return CommonResponse.validateErrorMsg("parentId");
-        }
-        BTeam parentTeam = teamService.getById(team.getParentId());
-        if (ObjectUtil.isNull(parentTeam)) {
-            return CommonResponse.validateErrorMsg("parentId");
-        }
-        team.setLevel(parentTeam.getLevel() + 1);
-        team.setGroupId(parentTeam.getGroupId());
-        PermissionChangeDTO permissionChangeDTO = teamDTO.permissionChange();
-        if (ObjectUtil.isNotNull(team.getId())) {
-            BTeam dbTeam = teamService.getById(team.getId());
-            if (ObjectUtil.isNull(dbTeam)) {
-                return CommonResponse.validateErrorMsg("id");
-            }
-            teamMemberService.addTeamLeaderMember(CollUtil.subtract(teamDTO.getLeaderList(), dbTeam.transLeaderIdList()), loginId, team.getId());
-            teamMemberService.removeTeamMember(CollUtil.subtract(dbTeam.transLeaderIdList(), teamDTO.getLeaderList()), team.getId());
-
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                if (CollectionUtil.isNotEmpty(permissionChangeDTO.getRemoveList())) {
-                    // 移除
-                    teamPermissionService.removeBatchByIds(permissionChangeDTO.getRemoveList());
-                }
-                if (CollectionUtil.isNotEmpty(permissionChangeDTO.getAddList())) {
-                    // 新增
-                    teamPermissionService.saveBatch(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeam(team.getId(), loginId)).collect(Collectors.toList()));
-                }
-            });
-            teamService.updateById(team);
-
-        } else {
-            teamService.save(team);
-            teamMemberService.addTeamLeaderMember(teamDTO.getLeaderList(), loginId, team.getId());
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                if (CollectionUtil.isNotEmpty(permissionChangeDTO.getAddList())) {
-                    // 新增
-                    teamPermissionService.saveBatch(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeam(team.getId(), loginId)).collect(Collectors.toList()));
-                }
-            });
-        }
-        return CommonResponse.success();
-    }
 
     /**
      * 添加项目组成员。
@@ -275,57 +182,146 @@ public class TeamController {
     @SatPermission(apiDesc = "添加项目组成员", satellite = false)
     @PostMapping("/addMember")
     public CommonResponse<?> addMember(@Valid @RequestBody AddTeamMemberDTO teamMemberDTO) {
-        validResourceList(teamMemberDTO.getResourceList());
+        EntityValidateUtil.valid(teamMemberDTO.getAssignRangeInfo());
+        BTeam team = teamService.getById(teamMemberDTO.getTeamId());
+        if (ObjectUtil.isNull(team)) {
+            return CommonResponse.errorID();
+        }
+        Set<Long> teamRefSets =  teamMemberService.lambdaQuery().eq(RTeamMember::getGroupId, team.getGroupId()).list().stream().map(RTeamMember::getRefId)
+                .collect(Collectors.toSet());
 
+        List<Long> dataIds  = new ArrayList<>(teamMemberDTO.getAssignRangeInfo().getDataIds());
+        List<Long> mubDataIds  = dataIds.stream().filter( teamRefSets::contains).toList();
+        if (CollectionUtil.isNotEmpty(mubDataIds)) {
+            return CommonResponse.error("当前选项已重复："+JacksonUtil.toJsonString(mubDataIds));
+        }
+
+//        validResourceList(teamMemberDTO.getResourceList());
         Long loginId = SpaceFusionStpUtil.getLoginId();
-
-        List<RTeamMember> teamMemberList = teamMemberDTO.tranEty(loginId);
-
-        teamMemberService.saveBatch(teamMemberList);
-
-        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            PermissionChangeDTO permissionChangeDTO = teamMemberDTO.permissionChange();
-            if (CollectionUtil.isNotEmpty(permissionChangeDTO.getAddList())) {
-                // 为指定成员添加权限
-                teamMemberList.forEach(teamMember -> {
-                    teamPermissionService.saveBatch(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeamMember(teamMember.getUserId(), teamMember.getId(), loginId)).collect(Collectors.toList()));
-                });
-            }
-        });
+        AssignRangeInfoDTO assignRangeInfoDTO = teamMemberDTO.getAssignRangeInfo();
+        if (assignRangeInfoDTO.isUser()) {
+            Map<Long, UserBasicInfoVo> userBasicInfoVos = userService.basicInfoMapAll(new ArrayList<>());
+            assignRangeInfoDTO.getDataIds().removeIf(userBasicInfoVos::containsKey);
+        } else {
+            Map<Long, String> deptMap = deptService.deptMap();
+            assignRangeInfoDTO.getDataIds().removeIf(deptMap::containsKey);
+        }
+        if (CollectionUtil.isNotEmpty(assignRangeInfoDTO.getDataIds())) {
+            throw new InvalidParamException("异常ID：" + JacksonUtil.toJsonString(assignRangeInfoDTO.getDataIds()));
+        }
+        teamMemberDTO.getAssignRangeInfo().setDataIds(dataIds);
+        teamMemberService.saveBatch(teamMemberDTO.tranEty(loginId,team));
         return CommonResponse.success();
     }
 
     /**
-     * 项目组成员权限分配。
+     * 移除项目组成员。
      * <p>
-     * 根据请求数据为指定成员分配或移除权限。
-     * 如果提供了权限变更信息，将批量处理权限的添加和移除。
+     * 根据提供的成员ID，删除指定的项目组成员，并返回成功响应。
      *
-     * @param teamMemberDTO AssignTamMemberPermissionDTO 权限分配的传输对象，包含成员 ID、项目组 ID 和权限变更信息。
-     * @return CommonResponse<?> 返回通用响应对象，表示操作结果。
+     * @param teamMemberId Long 项目组成员的唯一标识ID，通过请求参数传入。
+     * @return CommonResponse<?> 返回通用成功响应对象。
      */
-    @SatPermission(apiDesc = "项目组成员权限分配", satellite = false)
-    @PostMapping("/memberPermissionAssign")
-    public CommonResponse<?> memberPermissionAssign(@Valid @RequestBody AssignTamMemberPermissionDTO teamMemberDTO) {
+    @SatPermission(apiDesc = "移除项目组成员", satellite = false)
+    @PostMapping("/removeMember")
+    public CommonResponse<?> removeMember(@RequestParam Long teamMemberId) {
+        RTeamMember teamMember = teamMemberService.getById(teamMemberId);
+        if (ObjectUtil.isNull(teamMember)) {
+            return CommonResponse.errorID();
+        }
+        // 组员和组员的权限删除
+
+        long permissionCount = teamPermissionService.lambdaQuery().in(RTeamPermission::getSubjectId, teamMemberId).count();
+        teamPermissionService.lambdaUpdate().in(RTeamPermission::getSubjectId, teamMemberId).remove();
+        if (permissionCount > 0) {
+            teamMemberService.refreshPermission(teamMember);
+        }
+        teamMemberService.removeById(teamMemberId);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 分配权限,作用于项目组，自定义权限用户和部门
+     * @param assignTeamPermissionDTO
+     * @return
+     */
+    @SatPermission(apiDesc = "分配权限", satellite = false)
+    @PostMapping("/assignPermission")
+    public CommonResponse<?> assignPermission(@Valid @RequestBody AssignPermissionDTO assignTeamPermissionDTO) {
+        validResourceList(assignTeamPermissionDTO.getResourceList());
+        if(TeamMemberPermissionTypeEnum.TEAM.equals(assignTeamPermissionDTO.getPermissionType()) ){
+            return assignTeamPermission(assignTeamPermissionDTO);
+        }
+        return assignTamMemberPermission(assignTeamPermissionDTO);
+    }
+
+
+    private CommonResponse<?> assignTamMemberPermission(@Valid @RequestBody AssignPermissionDTO teamMemberDTO) {
+        List<RTeamMember> teamMemberList = teamMemberService.lambdaQuery().in(RTeamMember::getId, teamMemberDTO.getPermissionIds()).list();
+        if (teamMemberList.size() != teamMemberDTO.getPermissionIds().size()) {
+            return CommonResponse.error("permissionIds");
+        }
+        Set<Integer> levelSet = teamMemberList.stream().map(RTeamMember::getLevel).collect(Collectors.toSet());
+        if (levelSet.size() != 1) {
+            return CommonResponse.error("permissionIds，不在同一级别");
+        }
         // 验证资源列表的合法性
         validResourceList(teamMemberDTO.getResourceList());
-
         Long loginId = SpaceFusionStpUtil.getLoginId();
 
         // 获取权限变更信息
         PermissionChangeDTO permissionChangeDTO = teamMemberDTO.permissionChange();
         if (CollectionUtil.isNotEmpty(permissionChangeDTO.getRemoveList())) {
-            // 移除指定成员的权限
+            List<RTeamPermission> teamPermissionList = teamPermissionService.lambdaQuery().in(RTeamPermission::getId, permissionChangeDTO.getRemoveList()).list();
+            if (teamPermissionList.size() != permissionChangeDTO.getRemoveList().size()) {
+                return CommonResponse.error("删除节点异常");
+            }
+            // 指定权限
             teamPermissionService.removeBatchByIds(permissionChangeDTO.getRemoveList());
         }
+
         if (CollectionUtil.isNotEmpty(permissionChangeDTO.getAddList())) {
-
-            Long userId = teamMemberService.getById(teamMemberDTO.getUserId()).getUserId();
-
+            List<RTeamPermission> saveList = new ArrayList<>();
+            Long systemId = teamMemberList.getFirst().getSystemId();
+            teamMemberList.forEach(teamMember -> {
+                saveList.addAll(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeamMember(teamMember, loginId,systemId)).collect(Collectors.toList()));
+            });
             // 为指定成员添加权限
-            teamPermissionService.saveBatch(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeamMember(userId, teamMemberDTO.getUserId(), loginId)).collect(Collectors.toList()));
+            teamPermissionService.saveBatch(saveList);
+        }
+        teamPermissionService.refreshTeamMemberPermission(teamMemberDTO.getPermissionIds());
+        return CommonResponse.success();
+    }
+
+    private CommonResponse<?> assignTeamPermission(AssignPermissionDTO assignTeamPermissionDTO) {
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        BTeam team = teamService.getById(assignTeamPermissionDTO.getPermissionIds().getFirst());
+        if (ObjectUtil.isNull(team)) {
+            return CommonResponse.errorID();
+        }
+        PermissionChangeDTO permissionChangeDTO = assignTeamPermissionDTO.permissionChange();
+        if (CollectionUtil.isNotEmpty(permissionChangeDTO.getRemoveList())) {
+            List<RTeamPermission> teamPermissionList = teamPermissionService.lambdaQuery().in(RTeamPermission::getId, permissionChangeDTO.getRemoveList()).list();
+            if (teamPermissionList.size() != permissionChangeDTO.getRemoveList().size()) {
+                return CommonResponse.error("删除节点异常");
+            }
+            //找到下级所有的相关资源ID，都需要移除掉
+            //            List<Long> removeRefIds = teamPermissionList.stream().map(RTeamPermission::getReferenceId).toList();
+            //            List<Long> removeReSubjectIds = teamMemberService.lambdaQuery().eq(RTeamMember::getTeamId, team.getId()).gt(RTeamMember::getLevel, team.getLevel())
+            //                    .select(RTeamMember::getId).list().stream().map(RTeamMember::getTeamId).toList();
+            //            teamPermissionService.lambdaUpdate()
+            //                    .eq(RTeamPermission::getSubjectId, removeReSubjectIds)
+            //                    .in(RTeamPermission::getReferenceId, removeRefIds).remove();
+            // 移除
+            teamPermissionService.removeBatchByIds(permissionChangeDTO.getRemoveList());
         }
 
+        if (CollectionUtil.isNotEmpty(permissionChangeDTO.getAddList())) {
+            // 新增
+            teamPermissionService.saveBatch(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeam(team.getId(), loginId,team.getSystemId())).collect(Collectors.toList()));
+        }
+
+//        VirtualThreadExecutorSingleton.getInstance().execute(() -> teamPermissionService.refreshTeamPermission(team.getId()));
         return CommonResponse.success();
     }
 
@@ -336,19 +332,7 @@ public class TeamController {
         // }
     }
 
-    /**
-     * 获取项目组成员列表。
-     * <p>
-     * 根据查询条件获取指定项目组的成员列表，并返回成功响应。
-     *
-     * @param teamMemberDTO QueryTeamMemberDTO 查询条件的传输对象，包含项目组 ID 及其他过滤条件。
-     * @return CommonResponse<List < TeamMemberInfoVo>> 返回包含项目组成员列表的通用响应对象。
-     */
-    @SatPermission(apiDesc = "项目组成员列表", satellite = false)
-    @PostMapping("/teamMemberList")
-    public CommonResponse<List<TeamMemberInfoVo>> teamMemberList(@RequestBody @Valid QueryTeamMemberDTO teamMemberDTO) {
-        return CommonResponse.success(teamMemberService.teamMemberList(teamMemberDTO));
-    }
+
 
 
     /**
@@ -363,59 +347,74 @@ public class TeamController {
      */
     @SatPermission(apiDesc = "获取权限分配情况", satellite = false)
     @PostMapping("/queryPermission")
-    public CommonResponse<List<VueBigSelectVO>> teamMemberList(@RequestBody @Valid QueryAssignPermissionDTO assignPermissionDTO) {
-        boolean isCommonUser = SpaceFusionStpUtil.isCommonUser();
+    public CommonResponse<List<VueBigSelectVO>> queryPermission(@RequestBody @Valid QueryAssignPermissionDTO assignPermissionDTO) {
         PermissionHandleDto permissionHandleDto = new PermissionHandleDto(assignPermissionDTO.getSystemId()),
                 selectHandleDto = new PermissionHandleDto(assignPermissionDTO.getSystemId());
-        // if (assignPermissionDTO.getPermissionType().equals(PermissionTypeEnum.RESOURCE)
-        //         && CollectionUtil.isEmpty(assignPermissionDTO.getSatelliteIds())) {
-        //     return CommonResponse.validateError("资源必传卫星ID列表");
-        // }
-        switch (assignPermissionDTO.getAssignType()) {
-            case TEAM -> {
-                if (isCommonUser) {
-                    return CommonResponse.forbidden();
-                }
-                teamPermissionService.handleTeam(permissionHandleDto, assignPermissionDTO);
-                if (ObjectUtil.isNotNull(assignPermissionDTO.getTeamId())) {
-                    // 回显选中的参数
-                    teamPermissionService.queryTeamPermission(selectHandleDto, assignPermissionDTO, assignPermissionDTO.getTeamId(), null);
-                }
-            }
-            case TEAM_QUERY -> {
-                teamPermissionService.queryParentTeamPermission(permissionHandleDto, assignPermissionDTO);
-            }
-
-            case CHILD_TEAM, TEAM_MEMBER_LEADER -> {
-                if (ObjectUtil.isNotNull(assignPermissionDTO.getTeamId())) {
-                    // 上级team的权限
-                    teamPermissionService.queryParentTeamPermission(permissionHandleDto, assignPermissionDTO);
-                    // 这种是修改，需要回显选中的参数
-                    teamPermissionService.queryTeamPermission(selectHandleDto, assignPermissionDTO, assignPermissionDTO.getTeamId(), null);
-                } else {
-                    assignPermissionDTO.setAssignType(PermissionAssignTypeEnum.TEAM);
-                    teamPermissionService.queryParentTeamPermission(permissionHandleDto, assignPermissionDTO);
-                }
-            }
-
-            case TEAM_MEMBER -> {
-                if (ObjectUtil.isEmpty(assignPermissionDTO.getUserId())) {
-                    throw new InvalidParamException("userId必传");
-                }
-                assignPermissionDTO.setAssignType(PermissionAssignTypeEnum.CHILD_TEAM);
-                // 上级team的权限
-                teamPermissionService.queryParentTeamPermission(permissionHandleDto, assignPermissionDTO);
-                if (ObjectUtil.isNotNull(assignPermissionDTO.getUserId())) {
-                    // 这种是修改，需要回显选中的参数
-                    assignPermissionDTO.setAssignType(PermissionAssignTypeEnum.TEAM_MEMBER);
-                    teamPermissionService.queryTeamPermission(selectHandleDto, assignPermissionDTO, assignPermissionDTO.getTeamId(), assignPermissionDTO.getUserId());
-                }
-            }
-        }
+        // 上级team的权限
+        teamPermissionService.queryParentTeamPermission(permissionHandleDto, assignPermissionDTO);
+        // 这种是修改，需要回显选中的参数
+        teamPermissionService.queryTeamPermission(selectHandleDto, assignPermissionDTO, assignPermissionDTO.getPermissionId());
         if (CollectionUtil.isNotEmpty(selectHandleDto.getVueBigSelectVOList())) {
             permissionHandleDto.setSelectActive(selectHandleDto);
         }
         return CommonResponse.success(permissionHandleDto.getVueBigSelectVOList());
+    }
+
+    /**
+     * 设置管理员信息，会在普通用户和管理之间互相切换
+     * @param teamMemberId
+     * @return
+     */
+    @SatPermission(apiDesc = "设置管理员", satellite = false)
+    @PostMapping("/setAdmin")
+    public CommonResponse<List<VueSelectVO>> setAdmin(@RequestParam Long teamMemberId) {
+        RTeamMember teamMember = teamMemberService.getById(teamMemberId);
+        if (ObjectUtil.isNull(teamMember)
+            ||  teamMember.getPermissionType().equals(TeamMemberPermissionTypeEnum.CUSTOM_DEPT)) {
+            return CommonResponse.errorID();
+        }
+        UserRoleEnum userRole  = UserRoleEnum.COMMON;
+       if( teamMember.getUserRole().commonRole()){
+           userRole = SfCoreSystemGlobalConstant.TOP_LEVEL.equals(teamMember.getLevel())?UserRoleEnum.ADMIN:UserRoleEnum.SUB_ADMIN;
+       }
+
+        if(teamMember.getPermissionType().equals(TeamMemberPermissionTypeEnum.CUSTOM_USER)){
+            //自定义转组
+            teamPermissionService.lambdaUpdate().eq(RTeamPermission::getSubjectId,teamMemberId).remove();
+        }
+        teamMemberService.lambdaUpdate()
+                .set(RTeamMember::getUserRole, userRole)
+                .set(RTeamMember::getPermissionType, TeamMemberPermissionTypeEnum.TEAM)
+                .eq(RTeamMember::getId, teamMember.getId())
+                .update();
+        return CommonResponse.success();
+    }
+
+    /**
+     * 设置用户权限类型，会在组权限和定义权限互相切换
+     * @param teamMemberId
+     * @return
+     */
+    @SatPermission(apiDesc = "设置用户权限类型", satellite = false)
+    @PostMapping("/setCustomPermission")
+    public CommonResponse<List<VueSelectVO>> setCustomPermission(@RequestParam Long teamMemberId) {
+        RTeamMember teamMember = teamMemberService.getById(teamMemberId);
+        if (ObjectUtil.isNull(teamMember)
+                || teamMember.getPermissionType().equals(TeamMemberPermissionTypeEnum.CUSTOM_DEPT)) {
+            return CommonResponse.errorID();
+        }
+        TeamMemberPermissionTypeEnum permissionType  = TeamMemberPermissionTypeEnum.CUSTOM_USER;
+        if(!teamMember.getPermissionType().equals(TeamMemberPermissionTypeEnum.TEAM)){
+            //自定义转组
+            permissionType = TeamMemberPermissionTypeEnum.TEAM;
+            teamPermissionService.lambdaUpdate().eq(RTeamPermission::getSubjectId,teamMemberId).remove();
+        }
+        teamMemberService.lambdaUpdate()
+                .set(RTeamMember::getPermissionType, permissionType)
+                .set(RTeamMember::getUserRole, UserRoleEnum.COMMON)
+                .eq(RTeamMember::getId, teamMember.getId())
+                .update();
+        return CommonResponse.success();
     }
 
 
@@ -434,7 +433,7 @@ public class TeamController {
         if (ObjectUtil.isNotNull(groupId)) {
             // 清理掉已分配的用户
             Set<String> teamMemberSet = teamMemberService.lambdaQuery()
-                    .select(RTeamMember::getUserId).eq(RTeamMember::getGroupId, groupId).list().stream().map(item -> item.getUserId().toString()).collect(Collectors.toSet());
+                    .select(RTeamMember::getRefId).eq(RTeamMember::getGroupId, groupId).list().stream().map(item -> item.getRefId().toString()).collect(Collectors.toSet());
             // 清理掉非普通用户
             teamMemberSet.addAll(
                     userService.lambdaQuery()
@@ -455,43 +454,6 @@ public class TeamController {
                 }
             });
         }
-    }
-
-
-    /**
-     * 获取项目组选择列表。
-     * <p>
-     * 返回系统中指定项目组的选择列表，并以通用响应的形式返回。
-     *
-     * @param groupId 项目组的唯一标识符，用于获取对应的项目组列表。
-     * @return CommonResponse<List < VueSelectVO>> 返回包含项目组选择列表的通用响应对象。
-     */
-    @SatPermission(apiDesc = "项目组选择列表", satellite = false)
-    @PostMapping("/teamList")
-    public CommonResponse<List<VueSelectVO>> teamList(@RequestParam Long groupId) {
-        return CommonResponse.success(teamMemberService.teamList(groupId));
-    }
-
-    /**
-     * 校验当前用户在指定项目组的创建权限。
-     * <p>
-     * 该方法检查当前登录用户是否在指定项目组中担任组长。对于普通用户，将根据其在项目组中的角色返回是否具备创建权限。
-     * 如果用户是其他类型的用户（如管理员），则默认返回具有创建权限。
-     *
-     * @param groupId 项目组的唯一标识符，用于查询当前用户在该项目组的角色信息。
-     * @return CommonResponse<Boolean> 返回一个通用响应对象，包含用户是否具备项目组创建权限的布尔值。
-     * - 如果用户是普通用户，将返回其是否为组长的权限。
-     * - 如果用户是其他类型的用户，将返回 TRUE，表示具备创建权限。
-     */
-    @SatPermission(apiDesc = "校验当前用户在项目组的创建权限", satellite = false)
-    @PostMapping("/validCreate")
-    public CommonResponse<Boolean> validCreate(@RequestParam Long groupId) {
-        if (SpaceFusionStpUtil.isCommonUser()) {
-            RTeamMember teamMember = teamMemberService.lambdaQuery().eq(RTeamMember::getGroupId, groupId).eq(RTeamMember::getUserId,
-                    SpaceFusionStpUtil.getLoginId()).one();
-            return CommonResponse.success(teamMember.isLeader());
-        }
-        return CommonResponse.success(Boolean.TRUE);
     }
 
 }

@@ -1,6 +1,6 @@
-package com.ht.cloud.model.dto.ding;
+package com.sf.core.model.bo.ding;
 
-import com.sf.core.utils.JacksonUtil;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -29,6 +29,7 @@ public class CustomCardDataDTO {
     /**
      * 值
      */
+    @JsonProperty(value = "value_color")
     private String valueColor = "#9B9B9B";
 
     public CustomCardDataDTO(String icon, String key, String value) {

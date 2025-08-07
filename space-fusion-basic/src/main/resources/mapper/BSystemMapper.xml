@@ -21,4 +21,11 @@
         order by sort desc
     </select>
 
+    <select id="queryAll" resultType="com.sf.basic.model.entity.BSystem">
+        select
+            *
+        from b_system
+        order by  sort asc
+    </select>
+
 </mapper>

@@ -3,8 +3,8 @@ package com.sf.basic.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.sf.basic.model.enums.PermissionSubjectTypeEnum;
-import com.sf.core.model.enums.PermissionTypeEnum;
+import com.sf.core.model.enums.ResourcePermissionTypeEnum;
+import com.sf.core.model.enums.TeamMemberPermissionTypeEnum;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
@@ -32,19 +32,15 @@ public class RTeamPermission implements Serializable {
      */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
-
     /**
-     * 用户id，对应s_user表
+     * 主体类型（1-项目组；2-项目组成员 3 "项目组-部门"）
      */
-    private Long userId;
-
-    /**
-     * 主体类型（1-项目组；2-项目组成员）
-     */
-    private PermissionSubjectTypeEnum subjectType;
+    private TeamMemberPermissionTypeEnum subjectType;
 
     /**
      * 主体类型关联id，根据subject_type指向对应类型的表
+     *      * subjectType=1： 为 teamId
+     *      * subjectType=2 和 3 时： 为 r_team_member 的ID
      */
     private Long subjectId;
 
@@ -61,7 +57,7 @@ public class RTeamPermission implements Serializable {
     /**
      * 权限类型（1-菜单/按钮资源；2-所有参数；3-指定包；4-指定参数；5-所有指令；6-指定指令组；7-指定指令；8-协议配置分系统）
      */
-    private PermissionTypeEnum type;
+    private ResourcePermissionTypeEnum type;
 
     /**
      * 关联id，根据type指向对应类型的表
@@ -74,33 +70,22 @@ public class RTeamPermission implements Serializable {
     private String referenceContent;
 
     /**
-     * 分组ID
+     * 系统ID
      */
-    private Long groupId;
+    private Long systemId;
 
-    public PermissionTypeEnum groupType() {
+    public ResourcePermissionTypeEnum groupType() {
         return type.getGroupType();
     }
 
-    public RTeamPermission(Long userId, PermissionSubjectTypeEnum subjectType, Long subjectId, Long assignedAt, Long satelliteId, PermissionTypeEnum type, Long referenceId, Long groupId) {
-        this.userId = userId;
+    public RTeamPermission(TeamMemberPermissionTypeEnum subjectType, Long subjectId, Long assignedAt, Long satelliteId, ResourcePermissionTypeEnum type, Long referenceId, Long systemId) {
         this.subjectType = subjectType;
         this.subjectId = subjectId;
         this.assignedAt = assignedAt;
         this.satelliteId = satelliteId;
         this.type = type;
         this.referenceId = referenceId;
-        this.groupId = groupId;
+        this.systemId = systemId;
     }
 
-    public RTeamPermission(Long userId, PermissionSubjectTypeEnum subjectType, Long subjectId, Long assignedAt, Long satelliteId, PermissionTypeEnum type, String referenceContent, Long groupId) {
-        this.userId = userId;
-        this.subjectType = subjectType;
-        this.subjectId = subjectId;
-        this.assignedAt = assignedAt;
-        this.satelliteId = satelliteId;
-        this.type = type;
-        this.referenceContent = referenceContent;
-        this.groupId = groupId;
-    }
 }

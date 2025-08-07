@@ -11,15 +11,14 @@ import lombok.NoArgsConstructor;
 public class QueryTeamMemberDTO {
 
     /**
-     * 分组ID
+     * 组ID,为空的花则为第一层项目组
      */
-    @NotNull
-    private Long groupId;
+    private Long teamId;
 
     /**
-     * 组ID
+     * 系统ID
      */
     @NotNull
-    private Long teamId;
+    private Long systemId;
 
 }

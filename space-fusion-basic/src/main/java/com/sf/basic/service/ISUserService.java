@@ -24,6 +24,8 @@ public interface ISUserService extends IService<SUser> {
      */
     void refreshPermission(SUser user);
 
+    void refreshPermission(Long userId);
+
     Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl);
 
     Map<String, Long> basicHrInfoMap();

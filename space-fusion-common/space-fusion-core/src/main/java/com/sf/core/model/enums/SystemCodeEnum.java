@@ -1,0 +1,52 @@
+package com.sf.core.model.enums;
+
+import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+/**
+ * 用户状态Enum
+ */
+@Getter
+@AllArgsConstructor
+
+/*==============这个考虑后面直接从配置文件读取，现在先写死,主要用在钉钉卡片=======================*/
+public enum SystemCodeEnum {
+
+
+    /**
+     * 星云办公
+     */
+    OFFICE_PLATFORM(0,"space-cloud-office-platform"),
+
+    /**
+     * 科研生产计划
+     */
+    PRODUCTION_PLANNING(1,"space-fusion-production-planning"),
+
+
+
+
+    ;
+
+    @JsonValue
+    @EnumValue
+    private Integer type;
+
+    private String code;
+
+    @JsonCreator
+    public static SystemCodeEnum getEnumByType(Integer type) {
+        SystemCodeEnum[] enums = SystemCodeEnum.values();
+        for (SystemCodeEnum temp : enums) {
+            if (temp.type.equals(type)) {
+                return temp;
+            }
+        }
+        return null;
+    }
+
+
+}

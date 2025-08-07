@@ -30,11 +30,6 @@ public class UserBasicInfoVo {
     private String avatar;
 
     /**
-     * 组长标识
-     */
-    private Boolean leader;
-
-    /**
      * 部门
      */
     private String department;

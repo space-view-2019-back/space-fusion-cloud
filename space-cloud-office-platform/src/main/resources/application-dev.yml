@@ -5,6 +5,7 @@ spring:
     allow-circular-references: true
   application:
     name: oa-official-manage
+    group: space-cloud-office-platform
   cloud:
     nacos:
       discovery:
@@ -56,7 +57,7 @@ spring:
 rocketmq:
   name-server: 127.0.0.1:9876
   producer:
-    group: oa-official-manage
+    group: space-fusion-office-platform
 
 # Forest配置
 forest:

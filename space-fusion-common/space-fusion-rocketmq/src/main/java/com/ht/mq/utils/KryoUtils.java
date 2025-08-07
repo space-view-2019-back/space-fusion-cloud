@@ -68,6 +68,18 @@ public class KryoUtils {
     }
 
     /**
+     * 反序列化字节数组为对象
+     *
+     * @param bytes 序列化后的字节数组
+     * @return 反序列化的对象（如果 bytes 为 null 或空，返回 null）
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T deserialize(byte[] bytes,Class<?> clazz) {
+        registerClass(clazz);
+         return   deserialize(bytes);
+    }
+
+    /**
      * 注册类（可选 - 提高已知类的序列化性能）
      *
      * @param clazz 要注册的类
@@ -75,6 +87,18 @@ public class KryoUtils {
     public static void registerClass(Class<?> clazz) {
         if (classCacheMap.contains(clazz.getName())) return;
 
+        register(clazz);
+    }
+
+    public static void registerClass(Class<?> ...  clazzs) {
+        for (Class<?> clazz : clazzs) {
+            if (classCacheMap.contains(clazz.getName())) continue;
+            register(clazz);
+        }
+
+    }
+
+    private static void register(Class<?> clazz) {
         Kryo kryo = kryoThreadLocal.get();
         kryo.register(clazz);
         classCacheMap.put(clazz.getName(), clazz.getName());

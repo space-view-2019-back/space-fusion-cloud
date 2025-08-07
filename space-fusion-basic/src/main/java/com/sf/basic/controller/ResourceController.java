@@ -8,7 +8,9 @@ import com.sf.basic.model.dto.ResourceSortDTO;
 import com.sf.basic.model.dto.menu.ResourceDTO;
 import com.sf.basic.model.dto.menu.ResourceDirDTO;
 import com.sf.basic.model.dto.menu.ResourceMenuDTO;
+import com.sf.basic.model.entity.BSystem;
 import com.sf.basic.model.entity.SResource;
+import com.sf.basic.service.IBSystemService;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.basic.service.ISResourceService;
 import com.sf.basic.utils.MenuUtil;
@@ -47,6 +49,9 @@ public class ResourceController {
 
     @Autowired
     private ISResourceService resourceService;
+
+    @Autowired
+    private IBSystemService systemService;
 
     /**
      * 新增或更新目录。
@@ -220,13 +225,33 @@ public class ResourceController {
      */
     @SatPermission(apiDesc = "获取API列表", satellite = false)
     @GetMapping("/getApiList")
-    public CommonResponse<List<PermissionVo>> getApiList() {
+    public CommonResponse<List<PermissionVo>> getApiList(@RequestParam Long systemId) {
+        BSystem system = systemService.getById(systemId);
+        if(ObjectUtil.isNull(system)) {
+            return CommonResponse.errorID();
+        }
+        String basicServiceName = "space-fusion-basic";
         List<PermissionVo> permissionVoList = new ArrayList<>();
-        Map<Object, Object> resMap = redisService.hGetAll(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_PERMISSION_RESOURCE_MENU);
 
-        resMap.forEach((key, value) -> {
-            permissionVoList.add(new PermissionVo(key.toString(), JacksonUtil.jsonToList(value.toString(), PermissionVo.class)));
-        });
+        if(basicServiceName.equals(system.getSysCode())) {
+            Object cacheObj =  redisService.hGet(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_PERMISSION_RESOURCE_MENU,basicServiceName);
+            permissionVoList.add(new PermissionVo(basicServiceName, JacksonUtil.jsonToList(cacheObj.toString(), PermissionVo.class)));
+        }else{
+            List<Object> serviceList = new ArrayList<>();
+            serviceList.add(basicServiceName);
+            Map<Object, Object> serviceMap =  redisService.hGetAll(String.format(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_MODULE_SERVER, system.getSysCode()));
+            serviceMap.forEach((key, value) -> {
+                serviceList.add(String.valueOf(key));
+            });
+            List<Object> objectList = redisService.hGetBatch(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_PERMISSION_RESOURCE_MENU,serviceList);
+            for (int idx = 0; idx < serviceList.size(); idx++) {
+                String serviceName = (String) serviceList.get(idx);
+                Object cacheObj = objectList.get(idx);
+                if(ObjectUtil.isNotNull(cacheObj)) {
+                    permissionVoList.add(new PermissionVo(serviceName, JacksonUtil.jsonToList(cacheObj.toString(), PermissionVo.class)));
+                }
+            }
+        }
         return CommonResponse.success(permissionVoList);
     }
 
