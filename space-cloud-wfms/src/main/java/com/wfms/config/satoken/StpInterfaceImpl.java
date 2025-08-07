@@ -1,4 +1,4 @@
-package com.wfms.config.satoken;
+/*package com.wfms.config.satoken;
 
 import cn.dev33.satoken.stp.StpInterface;
 import com.wfms.util.QxStpUtil;
@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
+import java.util.List;*/
 
 /**
  * @program: sat-manager-cloud
