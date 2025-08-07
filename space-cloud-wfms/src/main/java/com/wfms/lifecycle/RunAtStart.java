@@ -19,7 +19,9 @@ import com.ht.mq.service.IRocketMQService;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.DingCardTypeEnum;
+import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.taobao.api.ApiException;
 import com.wfms.constant.SystemGlobalConstant;
@@ -246,7 +248,6 @@ public class RunAtStart implements ApplicationRunner {
      */
     @Scheduled(cron = "0 30 8 * * ?")
     public void workInputNotify() {
-        String pushUrl = "dingtalk://dingtalkclient/page/link?pc_slide=true&url=";
         LocalDateTime now = LocalDateTime.now();
 
         BDate bDate = CacheUtil.instance.getDateCacheMap().get(now.toLocalDate());
@@ -257,10 +258,6 @@ public class RunAtStart implements ApplicationRunner {
             return;
         }
 
-        CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
-
-
         //获取前一天（非节假日或周末）
         LocalDate yesterdayLocal = now.toLocalDate().minusDays(1);
         while(isNonWorkingDay(yesterdayLocal)){
@@ -269,29 +266,13 @@ public class RunAtStart implements ApplicationRunner {
         final LocalDate yesterdayLocalFinal = yesterdayLocal;
         List<UserUnWriteWorkRecordVO> userList = processNodeService.unWriteWorkRecordUser(yesterdayLocal);
         userList.forEach(user -> {
-            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(user.getId());
-            if(Objects.isNull(userBasicInfoVo)){
-                log.error("用户{}不存在基础信息", user.getId());
-                return;
-            }
-            String dingId = userBasicInfoVo.getDingId();
-            if(StrUtil.isBlank(dingId)){
-                log.error("用户{}不存在钉钉ID", user.getId());
-                return;
-            }
-            Map<String, String> cardParamMap = new HashMap<>();
-            cardParamMap.put("url", pushUrl + URLEncodeUtil.encodeQuery(qxProperties.getWorkInputUrl() + new WorkInputNotifyVO(user.getId(), now).toAesMessage()));
             // 格式化yesterdayLocalFinal为年月日
-            cardParamMap.put("notify_content", String.format("您于%s还未填报工时，请按时填写！节点是%s 。", yesterdayLocalFinal.format(DateTimeFormatter.ofPattern("yyyy年MM月dd日")), user.getNodeNames()));
-            List<String> receiverUserIdList = new ArrayList<>();
-            receiverUserIdList.add(dingId);
+            String title = String.format("您于%s还未填报工时，请按时填写！节点是%s 。", yesterdayLocalFinal.format(DateTimeFormatter.ofPattern("yyyy年MM月dd日")), user.getNodeNames());
             try {
-                DingDingUtil.dingUtil.sendCardMessage(cardParamMap, receiverUserIdList, yesterdayWorkTimeCardTemplateId);
-
-//                rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, DingCardNotifyBO.makeOA(DingCardTypeEnum.DIGITAL_BOARD,cardParamMap,receiverUserIdList,training.getId()));
-
-            } catch (ApiException e) {
-                log.error("【{}】 的工作时报填写推送失败", userBasicInfoVo.getNickname());
+                DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.DIGITAL_BOARD,title, Arrays.asList(user.getId()),0L, DingCardRedirectEnum.DIGITAL_BOARD);
+                rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
+            } catch (Exception e) {
+                log.error("【{}】 的工作时报填写调用推送MQ失败", user.getId());
             }
         });
     }
@@ -301,7 +282,6 @@ public class RunAtStart implements ApplicationRunner {
      */
     @Scheduled(cron = "0 30 17 * * ?")
     public void workInputNotifyToday() {
-        String pushUrl = "dingtalk://dingtalkclient/page/link?pc_slide=true&url=";
         LocalDateTime now = LocalDateTime.now();
         //判断当前时间是属于工作日还是节假日
         BDate bDate = CacheUtil.instance.getDateCacheMap().get(now.toLocalDate());
@@ -312,33 +292,14 @@ public class RunAtStart implements ApplicationRunner {
             return;
         }
 
-        CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
-
         List<UserUnWriteWorkRecordVO> userList = processNodeService.unWriteWorkRecordUser(now.toLocalDate());
         userList.forEach(user -> {
-
-            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(user.getId());
-            if(Objects.isNull(userBasicInfoVo)){
-                log.error("用户{}不存在基础信息", user.getId());
-                return;
-            }
-            String dingId = userBasicInfoVo.getDingId();
-            if(StrUtil.isBlank(dingId)){
-                log.error("用户{}不存在钉钉ID", user.getId());
-                return;
-            }
-
-            Map<String, String> cardParamMap = new HashMap<>();
-            cardParamMap.put("url", pushUrl + URLEncodeUtil.encodeQuery(qxProperties.getWorkInputUrl() + new WorkInputNotifyVO(user.getId(), now).toAesMessage()));
-            // 格式化yesterdayLocalFinal为年月日
-            cardParamMap.put("notify_content", String.format("您今日还未填报工时，请按时填写！节点是%s 。", user.getNodeNames()));
-            List<String> receiverUserIdList = new ArrayList<>();
-            receiverUserIdList.add(dingId);
+            String title = String.format("您今日还未填报工时，请按时填写！节点是%s 。", user.getNodeNames());
             try {
-                DingDingUtil.dingUtil.sendCardMessage(cardParamMap, receiverUserIdList, yesterdayWorkTimeCardTemplateId);
-            } catch (ApiException e) {
-                log.error("【{}】 的工作时报填写推送失败", userBasicInfoVo.getNickname());
+                DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.DIGITAL_BOARD,title, Arrays.asList(user.getId()),0L, DingCardRedirectEnum.DIGITAL_BOARD);
+                rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
+            } catch (Exception e) {
+                log.error("【{}】 的工作时报填写调用推送MQ失败", user.getId());
             }
         });
     }
