@@ -985,23 +985,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         if (CollectionUtil.isEmpty(userIdList)) {
             return CommonResponse.error("考试任务无参与用户！");
         }
-        // 获取用户钉钉id
-        CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
-        Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
-        List<String> dingIdList = userIdList.stream()
-                .map(userMap::get)
-                .filter(u -> u != null && u.getDingId() != null)
-                .map(UserBasicInfoVo::getDingId)
-                .collect(Collectors.toList());
-        if (CollectionUtil.isEmpty(dingIdList)) {
-            return CommonResponse.error("考试任务无有效钉钉用户，请检查用户是否已离开企业");
-        }
-        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
-        if(!systemApiVoCommonResponse.isStatus()){
-            return CommonResponse.error(systemApiVoCommonResponse.getMsg());
-        }
-        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
-        boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, null, dingIdList, systemApiVo.getId(), ExamTaskNotifyTypeEnum.BEFORE_START);
+        boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, null, userIdList, ExamTaskNotifyTypeEnum.BEFORE_START);
         if(!success){
             return CommonResponse.error("发送钉钉卡片消息失败！");
         }
