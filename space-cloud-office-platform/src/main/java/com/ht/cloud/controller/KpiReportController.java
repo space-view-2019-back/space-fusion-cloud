@@ -39,6 +39,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -293,7 +295,7 @@ public class KpiReportController {
      */
     @SatPermission(apiDesc = "统计计划绩效（所有计划）", satellite = false)
     @PostMapping("/reportPlanAll")
-    public CommonResponse<KpiAllReportPlanPageVo> reportPlan(@RequestBody QueryKpiUserKpiAllReportDTO dto) {
+    public CommonResponse<KpiAllReportPlanPageVo> reportPlanAll(@RequestBody QueryKpiUserKpiAllReportDTO dto) {
 
         CommonResponse<Map<Long, UserBasicInfoVo>> basicInfoAll = spaceFusionBasicFeignService.getBasicInfoAll();
         Map<Long, UserBasicInfoVo> basicInfoMap = basicInfoAll.getInfo();
@@ -361,6 +363,15 @@ public class KpiReportController {
         if(CollectionUtil.isEmpty(kpiExamineProcessList)){
             throw new InvalidParamException("计划无流程");
         }
+        // 按计划分组并为每个计划的流程按 sort 升序
+        Map<Long, List<BKpiExamineProcess>> planIdToProcesses = kpiExamineProcessList.stream()
+                .collect(Collectors.groupingBy(BKpiExamineProcess::getExamPlanId));
+        planIdToProcesses.values().forEach(list -> list.sort(Comparator.comparing(BKpiExamineProcess::getSort)));
+        // 全量流程按 sort、nodeType 排序，用于生成去重后的动态列定义
+        List<BKpiExamineProcess> allSortedProcess = kpiExamineProcessList.stream()
+                .sorted(Comparator.comparing(BKpiExamineProcess::getSort)
+                        .thenComparing(p -> p.getNodeType().toString()))
+                .toList();
 
         List<Long> userKpiIdList = records.stream().map(KpiUserKpiAllReportPageVo::getId).toList();
         // 查询所有评分数据
@@ -368,7 +379,7 @@ public class KpiReportController {
         // 按userKpiId分组
         Map<Long, List<RUserKpiDetail>> userKpiDetailMap = userKpiDetailList.stream().collect(Collectors.groupingBy(RUserKpiDetail::getUserKpiId));
 
-        
+
         // 组装标题
         List<Map<String, Object>> titleList = new ArrayList<>();
         // 固定列 - 三列结构：指标分类、指标名称、指标权重
@@ -436,12 +447,14 @@ public class KpiReportController {
 
         // <---动态列
 
-
-        kpiExamineProcessList.forEach(kpiExamineProcess -> {
-            {
+        // 生成去重且按顺序的动态列（按 sort 升序，其次按 nodeType 名称）
+        Set<String> seenDynamicIdx = new HashSet<>();
+        for (BKpiExamineProcess kpiExamineProcess : allSortedProcess) {
+            String dataIndex = kpiExamineProcess.getNodeType().toString() + "_" + kpiExamineProcess.getSort();
+            if (seenDynamicIdx.add(dataIndex)) {
                 Map<String, Object> m = new HashMap<>();
                 m.put("title", kpiExamineProcess.getNodeType().getDesc());
-                m.put("dataIndex", kpiExamineProcess.getNodeType().toString() + "_" + kpiExamineProcess.getSort());
+                m.put("dataIndex", dataIndex);
                 m.put("width", 200);
                 m.put("notExist", false);
                 m.put("sorterEnable", false);
@@ -451,8 +464,7 @@ public class KpiReportController {
                 m.put("hidden", false);
                 titleList.add(m);
             }
-        });
-
+        }
 
         // 动态列--->
 
@@ -519,21 +531,32 @@ public class KpiReportController {
             row.put("nickname", basicInfoMap.get(record.getUserId()) != null ? basicInfoMap.get(record.getUserId()).getNickname() : "");
             row.put("position", basicInfoMap.get(record.getUserId()) != null ? basicInfoMap.get(record.getUserId()).getPosition() : "");
             row.put("deptId",  basicInfoMap.get(record.getUserId()) != null ? basicInfoMap.get(record.getUserId()).getDeptId() : "");
-            // 动态列
+            // 动态列（仅遍历该记录所属计划的流程）
             List<RUserKpiDetail> userKpiDetailListIn = userKpiDetailMap.get(record.getId());
-            kpiExamineProcessList.forEach(kpiExamineProcess -> {
-                // 获取同顺序
-                List<RUserKpiDetail> userKpiDetailInInList = userKpiDetailListIn.stream().filter(detail -> detail.getKpiProcessNodeType().equals(kpiExamineProcess.getNodeType()) && detail.getKpiProcessNodeSort().equals(kpiExamineProcess.getSort())).collect(Collectors.toList());
-                // 只会有一个
-                RUserKpiDetail userKpiDetailInIn = userKpiDetailInInList.get(0);
-                KpiUserKpiDetailStatusEnum userKpiDetailInInStatus = userKpiDetailInIn.getStatus();
-                if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailInInStatus) || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(userKpiDetailInInStatus)){
-                    row.put(kpiExamineProcess.getNodeType().toString() + "_" + kpiExamineProcess.getSort(), Objects.nonNull(userKpiDetailInIn) ? userKpiDetailInIn.getScore() : "");
-                } else {
-                    row.put(kpiExamineProcess.getNodeType().toString() + "_" + kpiExamineProcess.getSort(), "");
+            if (userKpiDetailListIn == null) {
+                userKpiDetailListIn = new ArrayList<>();
+            }
+            List<BKpiExamineProcess> processOfPlan = planIdToProcesses.get(record.getPlanId());
+            if (CollectionUtil.isNotEmpty(processOfPlan)) {
+                for (BKpiExamineProcess kpiExamineProcess : processOfPlan) {
+                    String dataIndex = kpiExamineProcess.getNodeType().toString() + "_" + kpiExamineProcess.getSort();
+                    List<RUserKpiDetail> matches = userKpiDetailListIn.stream()
+                            .filter(detail -> detail.getKpiProcessNodeType().equals(kpiExamineProcess.getNodeType())
+                                    && detail.getKpiProcessNodeSort().equals(kpiExamineProcess.getSort()))
+                            .collect(Collectors.toList());
+                    if (CollectionUtil.isNotEmpty(matches)) {
+                        RUserKpiDetail detail = matches.get(0);
+                        KpiUserKpiDetailStatusEnum status = detail.getStatus();
+                        if (KpiUserKpiDetailStatusEnum.EVALUATED.equals(status) || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(status)) {
+                            row.put(dataIndex, Objects.nonNull(detail) ? detail.getScore() : "");
+                        } else {
+                            row.put(dataIndex, "");
+                        }
+                    } else {
+                        row.put(dataIndex, "");
+                    }
                 }
-
-            });
+            }
             // 动态列结束
             row.put("userKpiScore", record.getScore());
             row.put("userKpiLevel", record.getLevel());
