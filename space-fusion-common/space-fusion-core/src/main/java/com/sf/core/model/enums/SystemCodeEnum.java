@@ -26,7 +26,15 @@ public enum SystemCodeEnum {
      */
     PRODUCTION_PLANNING(1,"space-fusion-production-planning"),
 
+    /**
+     * 数字化看板
+     */
+    DIGITAL_BOARD(2,"space-cloud-wfms"),
 
+    /**
+     * 考试
+     */
+    EXAM(3,"space-cloud-office-platform"),
 
 
     ;

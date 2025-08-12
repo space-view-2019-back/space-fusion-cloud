@@ -304,7 +304,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl) {
-        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId, SUser::getTechGroup)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
                 .isNotNull(SUser::getDingId)
                 .list()
@@ -322,7 +322,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
 
     public Map<Long, UserBasicInfoVo> basicInfoMapAll(Collection<?> userColl) {
-        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId, SUser::getTechGroup)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
                 .list()
                 .stream().peek(item -> {

@@ -35,6 +35,11 @@ public enum TemplateTypeEnum {
      * 3 - 科研生产计划
      */
     PRODUCTION_PLANNING(3, BMeeting.class),
+
+    /**
+     * 4 - 数字化看板
+     */
+    DIGITAL_BOARD(4, BMeeting.class),
     ;
 
     @EnumValue

@@ -18,6 +18,7 @@ public enum ResponseEnum {
     OPERATION_CONFIRM(50001, "二次确认"),
     VALIDATE_FAILED(90003, "参数校验失败"),
     UPDATE_FAILED(90004, "数据修改失败"),
+    EXPIRE_PROCESS(40002, "流程非最新节点"),
     FAILED(99999, "其他错误");
 
     @JsonValue

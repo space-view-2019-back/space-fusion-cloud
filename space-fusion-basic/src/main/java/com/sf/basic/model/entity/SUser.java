@@ -183,6 +183,11 @@ public class SUser implements Serializable {
      */
     private String hrId;
 
+    /**
+     * 专业组，用在看板
+     */
+    private String techGroup;
+
     public SUser(String username, String nickname, String password, String avatar, GenderEnum gender, String source, String mobile, Long deptId, String position, UserRoleEnum role, String dingId) {
         this.username = username;
         this.nickname = nickname;
@@ -222,6 +227,7 @@ public class SUser implements Serializable {
         userBasicInfoVo.setParentId(parentId);
         userBasicInfoVo.setPosition(position);
         userBasicInfoVo.setBuParentId(buParentId);
+        userBasicInfoVo.setTechGroup(techGroup);
         return userBasicInfoVo;
     }
 }

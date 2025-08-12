@@ -47,8 +47,8 @@ public enum DingCardTypeEnum {
      * 更新卡片，无实际意义
      */
     UPDATE_NOTIFY_CARD("UPDATE_NOTIFY_CARD", "更新卡片"),
-    ;
 
+    ;
 
     @JsonValue
     @EnumValue
@@ -66,6 +66,8 @@ public enum DingCardTypeEnum {
         }
         return null;
     }
+
+
 
 
 }

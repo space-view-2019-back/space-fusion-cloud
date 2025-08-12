@@ -18,6 +18,7 @@
 <!--        <module>space-fusion-sat</module>-->
         <module>space-cloud-office-platform</module>
         <module>space-fusion-production-planning</module>
+        <module>space-cloud-wfms</module>
     </modules>
 
     <parent>

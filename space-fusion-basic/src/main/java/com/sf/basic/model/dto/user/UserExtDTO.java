@@ -54,6 +54,7 @@ public class UserExtDTO {
      */
     private UserExtEmployeeTypeEnum employeeType;
 
+
     public SUserExt transEty() {
         return new SUserExt()
                 .setUserId(userId)
