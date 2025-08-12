@@ -28,6 +28,10 @@ spring:
           uri: "ws://127.0.0.1:8019/socket/course-study"
           predicates:
             - Path=/socket/course-study/**
+        - id: websocket4
+          uri: "ws://127.0.0.1:8092/socket/global"
+          predicates:
+            - Path=/socket/global/**
   data:
     redis:
       host: 127.0.0.1

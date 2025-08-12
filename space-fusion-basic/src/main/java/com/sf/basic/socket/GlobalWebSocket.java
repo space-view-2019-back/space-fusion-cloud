@@ -21,7 +21,6 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class GlobalWebSocket {
 
-
     public static final Map<String, Session> USER_SOCKET_SESSION_MAP = new ConcurrentHashMap<>();
 
     @OnOpen

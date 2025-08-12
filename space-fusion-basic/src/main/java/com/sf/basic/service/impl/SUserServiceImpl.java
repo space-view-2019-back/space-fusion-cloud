@@ -179,9 +179,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         /* 更新session */
         SaSession session = StpUtil.getSessionByLoginId(userInfo.getUserId(), true);
         session.set("userInfo", userInfo);
-
         rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, SendWebSocketMessage.makeVo(WebSocketMsgTypeEnum.PERMISSION_REFRESH,Set.of(String.valueOf(userId))));
-
     }
 
     private void cacheExtPermission(LoginUserInfo userInfo, Map<ResourcePermissionTypeEnum, List<UserPermissionBO>> userPermissionGroup, ResourcePermissionTypeEnum resourcePermissionTypeEnum, String permissionKey) {

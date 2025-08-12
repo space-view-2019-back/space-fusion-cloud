@@ -141,41 +141,7 @@ public class DingDingUtil {
         });
     }
 
-    public void updateCardMessage(String outTrackId, Map<String, String> updateCardParamMap) {
-        try {
-            com.aliyun.dingtalkim_1_0.Client client = createKimClient();
-            UpdateInteractiveCardHeaders updateInteractiveCardHeaders = new UpdateInteractiveCardHeaders();
-            updateInteractiveCardHeaders.xAcsDingtalkAccessToken = getAccessToken();
-            UpdateInteractiveCardRequest.UpdateInteractiveCardRequestCardOptions cardOptions = new UpdateInteractiveCardRequest.UpdateInteractiveCardRequestCardOptions()
-                    .setUpdateCardDataByKey(false)
-                    .setUpdatePrivateDataByKey(true);
 
-            UpdateInteractiveCardRequest.UpdateInteractiveCardRequestCardData cardData = new UpdateInteractiveCardRequest.UpdateInteractiveCardRequestCardData()
-                    .setCardParamMap(updateCardParamMap);
-
-            UpdateInteractiveCardRequest updateInteractiveCardRequest = new UpdateInteractiveCardRequest()
-                    .setOutTrackId(outTrackId)
-                    .setCardData(cardData)
-                    .setUserIdType(1)
-                    .setCardOptions(cardOptions);
-            try {
-                client.updateInteractiveCardWithOptions(updateInteractiveCardRequest, updateInteractiveCardHeaders, new RuntimeOptions());
-            } catch (TeaException err) {
-                if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                    // err 中含有 code 和 message 属性，可帮助开发定位问题
-                }
-            } catch (Exception _err) {
-                TeaException err = new TeaException(_err.getMessage(), _err);
-                if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                    // err 中含有 code 和 message 属性，可帮助开发定位问题
-                }
-
-            }
-        } catch (Exception e) {
-
-        }
-
-    }
 
     public com.aliyun.dingtalkcalendar_1_0.Client createCalendarsClient() throws Exception {
         com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();

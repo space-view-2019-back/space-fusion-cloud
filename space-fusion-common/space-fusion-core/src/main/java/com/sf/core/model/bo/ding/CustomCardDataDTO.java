@@ -38,8 +38,22 @@ public class CustomCardDataDTO {
         this.value = value;
     }
 
+    public CustomCardDataDTO( String key, String value) {
+        this.key = key;
+        this.value = value;
+    }
+
+
     public  static CustomCardDataDTO makeDTO(String icon, String key, String value) {
         return new CustomCardDataDTO(icon, key, value);
+    }
+
+    public  static CustomCardDataDTO makeDTO( String key, String value) {
+        return new CustomCardDataDTO(key, value);
+    }
+
+    public  static CustomCardDataDTO makeColorDTO(String key, String value,String valueColor) {
+        return new CustomCardDataDTO(null,key, value,valueColor);
     }
 
 }
