@@ -341,9 +341,9 @@ public class UserExtController {
      * @param userIds 空就是查所有
      * @return Map<Long, UserInfoVO>
      */
-    @PostMapping("/getExtUserInfoMap")
+    @PostMapping("/getUserInfoMap")
     @SatPermission(apiDesc = "获取指定用户扩展Info信息", satellite = false, type = ApiTypeEnum.SYSTEM_API)
-    public CommonResponse<Map<Long, UserInfoVO>> getExtUserInfoMap(@RequestBody List<Long> userIds) {
-        return userInfoService.getExtUserInfoMap(userIds);
+    public CommonResponse<Map<Long, UserInfoVO>> getUserInfoMap(@RequestBody List<Long> userIds) {
+        return userInfoService.getUserInfoMap(userIds);
     }
 }

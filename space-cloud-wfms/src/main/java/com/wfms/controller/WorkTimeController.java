@@ -663,7 +663,7 @@ public class WorkTimeController {
         if (CollectionUtil.isNotEmpty(timeRecordList)) {
             Set<Long> userIdSet = timeRecordList.stream().map(SWorkTimeRecord::getCreateUserId).collect(Collectors.toSet());
 
-            CommonResponse<Map<Long, UserInfoVO>> extUserInfoMapResponse = spaceFusionBasicFeignService.getExtUserInfoMap(userIdSet.stream().toList());
+            CommonResponse<Map<Long, UserInfoVO>> extUserInfoMapResponse = spaceFusionBasicFeignService.getUserInfoMap(userIdSet.stream().toList());
             Map<Long, UserInfoVO> userInfoVOMap = extUserInfoMapResponse.getInfo();
 //            List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getDeptId, SUser::getTechGroup).in(SUser::getId, userIdSet).orderByAsc(SUser::getNickname).list();
 

@@ -18,5 +18,5 @@ import java.util.Map;
  */
 public interface IBUserInfoService extends IService<BUserInfo> {
 
-    CommonResponse<Map<Long, UserInfoVO>> getExtUserInfoMap(List<Long> userIds);
+    CommonResponse<Map<Long, UserInfoVO>> getUserInfoMap(List<Long> userIds);
 }

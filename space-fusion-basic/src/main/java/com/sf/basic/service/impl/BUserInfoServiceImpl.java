@@ -26,7 +26,7 @@ import java.util.Map;
 public class BUserInfoServiceImpl extends ServiceImpl<BUserInfoMapper, BUserInfo> implements IBUserInfoService {
 
     @Override
-    public CommonResponse<Map<Long, UserInfoVO>> getExtUserInfoMap(List<Long> userIds) {
+    public CommonResponse<Map<Long, UserInfoVO>> getUserInfoMap(List<Long> userIds) {
         List<BUserInfo> userInfoList = this.lambdaQuery().in(CollectionUtil.isNotEmpty(userIds), BUserInfo::getUserId, userIds).list();
         if(CollectionUtil.isEmpty(userInfoList)){
             return CommonResponse.success(new HashMap<>());
