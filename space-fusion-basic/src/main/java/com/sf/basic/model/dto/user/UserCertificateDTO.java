@@ -2,6 +2,7 @@ package com.sf.basic.model.dto.user;
 
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.sf.basic.model.enums.UserCertificateSideTypeEnum;
 import com.sf.basic.model.enums.UserCertificateTypeEnum;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -68,4 +69,19 @@ public class UserCertificateDTO {
      */
     @NotNull(message = "证照类型不能为空")
     private UserCertificateTypeEnum type;
+
+    /**
+     * 附件
+     */
+    private String attachments;
+
+    /**
+     * 内外部类型
+     */
+    private UserCertificateSideTypeEnum sideType;
+
+    /**
+     * 是否需要复审
+     */
+    private Boolean whetherNeedReview;
 } 

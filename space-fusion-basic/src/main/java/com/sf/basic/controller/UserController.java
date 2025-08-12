@@ -495,13 +495,13 @@ public class UserController {
         List<Long> userIdList = userList.stream().map(SUser::getId).toList();
 
         // 转换成userId Map
-        Map<Long, BUserInfo> userExtMap = new HashMap<>();
+        Map<Long, BUserInfo> userInfoMap = new HashMap<>();
 
         // 查询扩展信息
         if(CollectionUtil.isNotEmpty(userIdList)) {
-            List<BUserInfo> userExtList = userInfoService.lambdaQuery().in(BUserInfo::getUserId, userIdList).list();
-            if (CollectionUtil.isNotEmpty(userExtList)) {
-                userExtMap.putAll(userExtList.stream().collect(Collectors.toMap(BUserInfo::getUserId, v -> v)));
+            List<BUserInfo> userInfoList = userInfoService.lambdaQuery().in(BUserInfo::getUserId, userIdList).list();
+            if (CollectionUtil.isNotEmpty(userInfoList)) {
+                userInfoMap.putAll(userInfoList.stream().collect(Collectors.toMap(BUserInfo::getUserId, v -> v)));
             }
         }
         // 设置在线状态
@@ -510,7 +510,8 @@ public class UserController {
                 user.setOnLine(true);
             }
             user.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()));
-            BUserInfo userInfo = userExtMap.get(user.getId());
+            BUserInfo userInfo = userInfoMap.get(user.getId());
+            userInfo.makeIdCardInfoVo();
             user.setUserInfo(userInfo);
         });
         userList.sort(Comparator.comparing(SUser::isOnLine).reversed().thenComparing(SUser::getNickname));
@@ -678,6 +679,15 @@ public class UserController {
     @SatPermission(apiDesc = "获取用户基础信息列表(包含离职)", satellite = false)
     public CommonResponse<?> userListAll() {
         return CommonResponse.success(userService.userListAll());
+    }
+
+    /**
+     * 批量改职位
+     */
+    @PostMapping(value = "/changePosition")
+    @SatPermission(apiDesc = "批量改职位", satellite = false)
+    public CommonResponse<?> changePosition(@RequestBody @Valid UserChangePositionDTO userChangePositionDTO) {
+        return userService.batchChangePosition(userChangePositionDTO);
     }
 
 }

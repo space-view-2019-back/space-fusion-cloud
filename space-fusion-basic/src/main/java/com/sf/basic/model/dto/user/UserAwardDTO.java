@@ -55,4 +55,9 @@ public class UserAwardDTO {
      * 奖励描述
      */
     private String description;
+
+    /**
+     * 附件
+     */
+    private String attachments;
 } 

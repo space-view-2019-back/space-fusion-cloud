@@ -1,9 +1,11 @@
 package com.sf.basic.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.basic.model.dto.user.UserChangePositionDTO;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.dto.user.CheckAccountDTO;
 import com.sf.basic.model.dto.user.QueryUserDTO;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 
 import java.util.Collection;
@@ -39,6 +41,8 @@ public interface ISUserService extends IService<SUser> {
     Map<String, Long> basicInfoMap();
 
     List<UserBasicInfoVo> userListAll();
+
+    CommonResponse<?> batchChangePosition(UserChangePositionDTO userChangePositionDTO);
 }
 
 

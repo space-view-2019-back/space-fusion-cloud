@@ -7,6 +7,7 @@ import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.sf.basic.model.enums.NotifyStatusEnum;
 import com.sf.basic.model.enums.UserExtContractTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
@@ -98,4 +99,19 @@ public class SUserContract implements Serializable {
      *  删除标记
      */
     private Boolean deleteFlag;
+
+    /**
+     * 是否无固定期限劳动合同
+     */
+    private Boolean whetherOpenEnded;
+
+    /**
+     * 通知状态
+     */
+    private NotifyStatusEnum notifyStatus;
+
+    /**
+     * 系统备注
+     */
+    private String systemRemark;
 }

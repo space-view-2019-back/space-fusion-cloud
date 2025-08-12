@@ -11,6 +11,7 @@ import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoExtDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiAllReportDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.BKpiExamineRange;
@@ -20,6 +21,7 @@ import com.ht.cloud.model.entity.BUserKpi;
 import com.ht.cloud.dao.mapper.BUserKpiMapper;
 import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
 import com.ht.cloud.model.entity.RUserKpiDetail;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiAllReportPageVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiReportPageVo;
 import com.ht.cloud.service.IBKpiExamineRangeService;
 import com.ht.cloud.service.IBKpiIndicatorService;
@@ -31,11 +33,16 @@ import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightService;
 import com.ht.cloud.service.IRUserKpiDetailService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.DingDingUtil;
+import com.ht.mq.service.IRocketMQService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.enums.DeleteFlagEnum;
+import com.sf.core.model.enums.DingCardRedirectEnum;
+import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
@@ -454,5 +461,9 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
 
     public Page<KpiUserKpiReportPageVo> listPageReport(QueryKpiUserDTO dto){
         return userKpiMapper.listPageReport(dto);
+    }
+
+    public Page<KpiUserKpiAllReportPageVo> listPageAllReport(QueryKpiUserKpiAllReportDTO dto){
+        return userKpiMapper.listPageAllReport(dto);
     }
 }

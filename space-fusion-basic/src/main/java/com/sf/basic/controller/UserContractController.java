@@ -7,12 +7,14 @@ import com.sf.basic.model.dto.user.UserContractImportDTO;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserContract;
 import com.sf.basic.model.enums.UserExtContractTypeEnum;
+import com.sf.basic.model.vo.dict.SelectOptionVO;
 import com.sf.basic.model.vo.user.UserContractPageVo;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISUserContractService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -68,28 +70,7 @@ public class UserContractController {
     @SatPermission(apiDesc = "合同管理档案新增编辑", satellite = false)
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody UserContractDTO dto) {
-
-        // 查询用户
-        SUser sUser = userService.getById(dto.getUserId());
-        if (sUser == null) {
-            return CommonResponse.error("用户不存在");
-        }
-
-        SUserContract userContract = new SUserContract();
-        BeanUtils.copyProperties(dto, userContract);
-        
-        // 设置审计字段
-        LocalDateTime now = LocalDateTime.now();
-        if (userContract.getId() == null) {
-            userContract.setCreateTime(now);
-            userContract.setDeleteFlag(false);
-            userContract.setCreateUserId(SpaceFusionStpUtil.getLoginId());
-        }
-        userContract.setUpdateTime(now);
-        userContract.setUpdateUserId(SpaceFusionStpUtil.getLoginId());
-        
-        boolean result = userContractService.saveOrUpdate(userContract);
-        return result ? CommonResponse.success() : CommonResponse.error("保存失败");
+        return userContractService.saveData(dto);
     }
 
     /**
@@ -228,7 +209,6 @@ public class UserContractController {
                 contract.setEndDate(endDate);
                 contract.setSignDate(signDate);
                 contract.setTerminationDate(terminationDate);
-                contract.setContractNo(dto.getContractNo());
 
                 // 补充审计字段
                 contract.setCreateTime(now);
@@ -261,5 +241,18 @@ public class UserContractController {
     @PostMapping("/templateDownload")
     public CommonResponse<String> templateDownload() {
         return CommonResponse.success(dictService.getValue("ROSTER_IMPORT_CONTRACT_TEMPLATE_URL"));
+    }
+
+    /**
+     * 获取合同公司下拉列表
+     */
+    @SatPermission(apiDesc = "获取合同公司下拉列表", satellite = false)
+    @PostMapping("/getCompanySelectList")
+    public CommonResponse<List<SelectOptionVO>> getCompanySelectList() {
+        List<SelectOptionVO> list = new ArrayList<>();
+        String contractCompanys = dictService.getValue("CONTRACT_COMPANY_LIST");
+        // 反序列化
+        List<SelectOptionVO> selectOptionVOList = JacksonUtil.jsonToList(contractCompanys, SelectOptionVO.class);
+        return CommonResponse.success(selectOptionVOList);
     }
 } 
