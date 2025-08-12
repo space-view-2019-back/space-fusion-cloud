@@ -2,13 +2,6 @@ package com.sf.basic.model.dto.user;
 
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.sf.basic.model.entity.SUser;
-import com.sf.basic.model.entity.SUserExt;
-import com.sf.basic.model.enums.GenderEnum;
-import com.sf.basic.model.enums.UserExtContractTypeEnum;
-import com.sf.basic.model.enums.UserExtEmployeeTypeEnum;
-import com.sf.core.model.enums.UserRoleEnum;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -22,7 +15,7 @@ import java.time.LocalDate;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class UserExtDTO {
+public class UserInfoDTO {
 
     /**
      * id

@@ -39,6 +39,7 @@ import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.enums.DingCardRedirectEnum;
@@ -386,14 +387,6 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
      * @return
      */
     public boolean sendKpiNotifyCard(BKpiExaminePlan kpiExaminePlan, List<RUserKpiDetail> userKpiDetailToSendMsgList, Map<Long, UserBasicInfoVo> userMap) {
-        String dingDingExamNotifyId = customDictService.getValue("DING_DING_KPI_NOTIFY_ID");
-        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
-        if(!systemApiVoCommonResponse.isStatus()){
-            log.error("获取平台应用配置失败！");
-            return false;
-        }
-        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
-        Long systemId = systemApiVo.getId();
         try {
 
             // 获取所有需要发送的人
@@ -429,22 +422,15 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                         }
                         // 构造钉钉消息内容
                         String title = "您今天还有一个员工需要您的评估！";
-                        Map<String, String> cardParamMap = new HashMap<>();
-                        cardParamMap.put("title", title);
-                        cardParamMap.put("exam_user", userBasicInfoVoExamUser.getNickname());
-                        cardParamMap.put("exam_time", kpiExaminePlan.getPeriod());
-                        // 年-月-日 localdate
-                        cardParamMap.put("exam_end_time", kpiExaminePlan.getCommentEndDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-                        cardParamMap.put("url",
-                                String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
-                                        URLEncodeUtil.encode(String.format("%s/%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_TO_KPI_COMMENT_DOMAIN).getInfo()
-                                                , systemId, userKpiDetail.getId())))
-                        );
-                        dingDingUtil.sendCardMessage(cardParamMap, Arrays.asList(dingId), dingDingExamNotifyId);
 
-//                        DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.KPI, content, userIdList,userKpiDetail.getId(), DingCardRedirectEnum.KPI);
-//                        rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
+                        List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+                        cardDataDTOS.add(CustomCardDataDTO.makeDTO("考核人",userBasicInfoVoExamUser.getNickname()));
+                        cardDataDTOS.add(CustomCardDataDTO.makeDTO("考核期",kpiExaminePlan.getPeriod()));
+                        cardDataDTOS.add(CustomCardDataDTO.makeDTO("评估结束时间",kpiExaminePlan.getCommentEndDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))));
 
+                        DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeStatusNotify("绩效考核",SystemCodeEnum.KPI,title,cardDataDTOS,Arrays.asList(userKpiDetail.getAssigneeUserId())
+                                , DingCardRedirectEnum.KPI,userKpiDetail.getId());
+                        rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
                     } catch (Exception e) {
                         log.error("发送钉钉考试卡片通知失败", e);
                     }

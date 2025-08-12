@@ -10,4 +10,9 @@ public class UserBasicInfoBusinessVo extends UserBasicInfoVo {
      * WBS3级做标记用
      */
     private Integer index;
+
+    /**
+     * 专业组
+     */
+    private String techGroup;
 }
