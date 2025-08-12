@@ -92,6 +92,9 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
     @Autowired
     private BUserKpiMapper userKpiMapper;
 
+    @Autowired
+    private IRocketMQService rocketMQService;
+
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
     public void makeUserData(BKpiExaminePlan kpiExaminePlan, Map<Long, List<BKpiExamineRange>> kpiExamineRangeMap, Map<Long, List<BKpiExamineProcess>> kpiExamineProcessMap, Map<Long, List<UserBasicInfoVo>> deptUserMap, Map<Long, UserBasicInfoVo> userMap) {
         List<BKpiExamineRange> kpiExamineRangeList = kpiExamineRangeMap.get(kpiExaminePlan.getId());
@@ -431,6 +434,10 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                                                 , systemId, userKpiDetail.getId())))
                         );
                         dingDingUtil.sendCardMessage(cardParamMap, Arrays.asList(dingId), dingDingExamNotifyId);
+
+//                        DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.KPI, content, userIdList,userKpiDetail.getId(), DingCardRedirectEnum.KPI);
+//                        rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
+
                     } catch (Exception e) {
                         log.error("发送钉钉考试卡片通知失败", e);
                     }

@@ -36,7 +36,20 @@ public enum SystemCodeEnum {
      */
     EXAM(3,"space-cloud-office-platform"),
 
+    /**
+     * 绩效
+     */
+    KPI(4,"space-cloud-office-platform"),
 
+    /**
+     * 证书复审
+     */
+    CERTIFICATE_REVIEW(5,"space-cloud-office-platform"),
+
+    /**
+     * 劳动合同到期
+     */
+    CONTRACT_EXPIRED(6,"space-cloud-office-platform"),
     ;
 
     @JsonValue
