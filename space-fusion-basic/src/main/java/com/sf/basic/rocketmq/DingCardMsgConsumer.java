@@ -65,35 +65,21 @@ public class DingCardMsgConsumer {
                     KryoUtils.registerClass(DingCardNotifyBO.class,CustomCardDataDTO.class, SystemCodeEnum.class,Map.class,List.class, DingCardRedirectEnum.class);
                     DingCardNotifyBO dingCardNotifyBO = KryoUtils.deserialize(msg.getBody());
                     log.info("dingCardNotifyBO  ===>>> {}", dingCardNotifyBO);
-                    BDingCardConfig dingCardConfig = null;
-                    if(dingCardNotifyBO.getCardType().equals(DingCardTypeEnum.CUSTOM_ID_CARD)){
-                        dingCardConfig = dingCardConfigService.getById(dingCardNotifyBO.getCardId());
+                    if(DingCardTypeEnum.UPDATE_NOTIFY_CARD.equals(dingCardNotifyBO.getCardType())){
+                        DingDingUtil.dingUtil.updateCardMessage(dingCardNotifyBO.getDataId(),dingCardNotifyBO.getCardInfoMap());
                     }else {
-                        dingCardConfig = dingCardConfigService.lambdaQuery().eq(BDingCardConfig::getCardType,dingCardNotifyBO.getCardType()).one();
+                        BDingCardConfig dingCardConfig = null;
+                        if(DingCardTypeEnum.CUSTOM_ID_CARD.equals(dingCardNotifyBO.getCardType())){
+                            dingCardConfig = dingCardConfigService.getById(dingCardNotifyBO.getCardId());
+                        }else {
+                            dingCardConfig = dingCardConfigService.lambdaQuery().eq(BDingCardConfig::getCardType,dingCardNotifyBO.getCardType()).one();
+                        }
+                        if(ObjectUtil.isNull(dingCardConfig)){
+                            log.error("未配【{}】置卡片模板 ",dingCardNotifyBO.getCardType().getDesc());
+                            continue;
+                        }
+                        DingDingUtil.dingUtil.sendCardMessage(dingCardNotifyBO,dingCardConfig);
                     }
-                    if(ObjectUtil.isNull(dingCardConfig)){
-                        log.error("未配【{}】置卡片模板 ",dingCardNotifyBO.getCardType().getDesc());
-                        continue;
-                    }
-                    //配置映射
-                    if(dingCardNotifyBO.getCardType().equals(DingCardTypeEnum.STATUS_NOTIFY_CARD)){
-                        Map<String, Object> cardJsonParamsMap= new HashMap<>();
-                        List<CustomCardDataDTO> customCardDataDTOS = JacksonUtil.jsonToList(dingCardConfig.getCardContentCfg(), CustomCardDataDTO.class);
-                        Map<String, CustomCardDataDTO> customCardDataMaps = customCardDataDTOS.stream().collect(Collectors.toMap(CustomCardDataDTO::getValue, Function.identity()));
-                        customCardDataDTOS.forEach(item->item.setValue(StrUtil.EMPTY));
-
-                        dingCardNotifyBO.getCardInfoMap().forEach((cardKey,cardValue)->{
-                            try {
-                                customCardDataMaps.get(cardKey).setValue(cardValue);
-                            }catch (Exception e){
-                                log.error("配置异常 {} ",cardKey);
-                            }
-                        });
-                        cardJsonParamsMap.put("dataList", customCardDataDTOS);
-                        dingCardNotifyBO.setCardJsonParamsMap(cardJsonParamsMap);
-                    }
-
-                    DingDingUtil.dingUtil.sendCardMessage(dingCardNotifyBO,dingCardConfig);
                 }catch (Exception e){
                     log.error("卡片发送异常！！！！", e);
                     //这里可能网络问题，导致发送失败，在丢回队列里面

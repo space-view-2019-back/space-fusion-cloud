@@ -89,29 +89,29 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
     @Override
     public void sendCardInfo(List<BAssessmentPlans> assessmentPlansList, PlanStatusEnum planStatus) {
         assessmentPlansList.forEach(assessmentPlans->{
-            String notifyTitle = null;
+            String notifyContent = null;
             switch (planStatus) {
                 case IN_PROGRESS -> {
-                    notifyTitle =  String.format("[%s]任务下发: [%s], 时间: %s至%s,请留意！！！",assessmentPlans.getPlanType().getDesc()
+                    notifyContent =  String.format("[%s]任务下发: [%s], 时间: %s至%s,请留意！！！",assessmentPlans.getPlanType().getDesc()
                             ,assessmentPlans.getPlanContent()
                             ,LocalDateTimeUtil.formatNormal(assessmentPlans.getStartDate())
                             ,LocalDateTimeUtil.formatNormal(assessmentPlans.getEndDate()));
                 }
                 case OVERDUE -> {
-                    notifyTitle =  String.format("[%s]任务逾期：[%s], 时间: %s至%s,请及时完成！！！",assessmentPlans.getPlanType().getDesc()
+                    notifyContent =  String.format("[%s]任务逾期：[%s], 时间: %s至%s,请及时完成！！！",assessmentPlans.getPlanType().getDesc()
                             ,assessmentPlans.getPlanContent()
                             ,LocalDateTimeUtil.formatNormal(assessmentPlans.getStartDate())
                             ,LocalDateTimeUtil.formatNormal(assessmentPlans.getEndDate()));
                 }
                 case NOT_STARTED -> {
-                    notifyTitle =  String.format("[%s]任务即将逾期：[%s], 时间: %s至%s,请及时完成！！！",assessmentPlans.getPlanType().getDesc()
+                    notifyContent =  String.format("[%s]任务即将逾期：[%s], 时间: %s至%s,请及时完成！！！",assessmentPlans.getPlanType().getDesc()
                             ,assessmentPlans.getPlanContent()
                             ,LocalDateTimeUtil.formatNormal(assessmentPlans.getStartDate())
                             ,LocalDateTimeUtil.formatNormal(assessmentPlans.getEndDate()));
                 }
             }
-            DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.PRODUCTION_PLANNING,notifyTitle,List.of(assessmentPlans.getResponsiblePersonId()),assessmentPlans.getId(), DingCardRedirectEnum.PRODUCTION_PLANNING);
-            rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
+            DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.PRODUCTION_PLANNING,notifyContent,List.of(assessmentPlans.getResponsiblePersonId()),assessmentPlans.getId(), DingCardRedirectEnum.PRODUCTION_PLANNING);
+            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
         });
     }
 

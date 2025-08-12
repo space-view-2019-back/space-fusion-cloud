@@ -390,16 +390,18 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         if (ObjectUtil.isNull(process)) {
             throw  new InvalidParamException("流程不存在");
         }
-        Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-        BProcessTemplate processTemplate = processTemplateService.getById(process.getTemplateId());
-        DingCardMessageDTO dingCardMessageDTO = generateCardParamMap(basicInfoVoMap, process, processTemplate);
-        rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,
-                DingCardNotifyBO.makeCustom(SystemCodeEnum.OFFICE_PLATFORM,
-                        dingCardMessageDTO.getCardParamsMap(),dingCardMessageDTO.getCardJsonParamsMap() ,userIdList
-                        ,process.getId(),processTemplate.getCardId()));
-//        DingDingUtil.dingUtil.sendCardMessage(dingCardMessageDTO.getCardParamsMap(),dingCardMessageDTO.getCardJsonParamsMap(), receiverUserIdList, processTemplate.getCardId());
         if (updateCard) {
-            DingDingUtil.dingUtil.updateCardMessage(process.getId().toString(), dingCardMessageDTO.getCardParamsMap());
+            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,
+                    DingCardNotifyBO.makeUpdate(Map.of("status", process.getProcessStatus().getDesc(),"statusImage", process.getProcessStatus().imageName()) ,process.getId()));
+        }else{
+            Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            BProcessTemplate processTemplate = processTemplateService.getById(process.getTemplateId());
+            DingCardMessageDTO dingCardMessageDTO = generateCardParamMap(basicInfoVoMap, process, processTemplate);
+
+            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,
+                    DingCardNotifyBO.makeCustom(SystemCodeEnum.OFFICE_PLATFORM,
+                            dingCardMessageDTO.getCardParamsMap(),dingCardMessageDTO.getCardJsonParamsMap() ,userIdList
+                            ,process.getId(),processTemplate.getCardId()));
         }
     }
 

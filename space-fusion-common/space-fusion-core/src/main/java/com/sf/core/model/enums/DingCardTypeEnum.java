@@ -33,14 +33,20 @@ public enum DingCardTypeEnum {
 
 
     /**
-     * 自定义带状态的卡片通知
+     * （普通+标题+状态）通知卡片
      */
     STATUS_NOTIFY_CARD("STATUS_NOTIFY_CARD", "自定义带状态的卡片通知"),
 
+
     /**
-     * 数字化看板
+     * (普通+标题)通知卡片
      */
-    DIGITAL_BOARD("DIGITAL_BOARD", "数字化看板"),
+    TITLE_NOTIFY_CARD("TITLE_NOTIFY_CARD", "通知卡片"),
+
+    /**
+     * 更新卡片，无实际意义
+     */
+    UPDATE_NOTIFY_CARD("UPDATE_NOTIFY_CARD", "更新卡片"),
 
     ;
 

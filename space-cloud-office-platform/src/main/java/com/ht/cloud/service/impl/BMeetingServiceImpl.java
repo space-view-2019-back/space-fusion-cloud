@@ -6,51 +6,27 @@ import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.enums.MeetingRoomLimitTimeTypeEnum;
-import com.ht.cloud.enums.MeetingSendCardTypeEnum;
-import com.ht.cloud.enums.MeetingStatusEnum;
-import com.ht.cloud.enums.MeetingStatusShowEnum;
-import com.ht.cloud.enums.MeetingWarnWayEnum;
-import com.ht.cloud.enums.ProcessStatusEnum;
-import com.ht.cloud.enums.TemplateTypeEnum;
-import com.ht.cloud.model.dto.meeting.MeetingCalendarUserInfoDTO;
-import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
-import com.ht.cloud.model.dto.meeting.QueryMeetingDTO;
-import com.ht.cloud.model.dto.meeting.QueryMeetingExportToSendDTO;
-import com.ht.cloud.model.dto.meeting.QueryMeetingJoinUserConflictDTO;
-import com.ht.cloud.model.dto.meeting.QueryMeetingRoomUseDTO;
-import com.ht.cloud.model.dto.meeting.SaveMeetingDTO;
-import com.ht.cloud.model.dto.meeting.SaveMeetingDraftDTO;
-import com.ht.cloud.model.dto.meeting.SaveMeetingProcessDTO;
-import com.ht.cloud.model.dto.meeting.StartMeetingProcessDTO;
-import com.ht.cloud.model.entity.BMeeting;
-import com.ht.cloud.dao.mapper.BMeetingMapper;
-import com.ht.cloud.model.entity.BMeetingRoom;
-import com.ht.cloud.model.entity.BProcess;
-import com.ht.cloud.model.entity.BProcessTemplate;
-import com.ht.cloud.model.entity.RMeetingJoinUser;
-import com.ht.cloud.model.vo.meeting.MeetingConflictVo;
-import com.ht.cloud.model.vo.meeting.MeetingExportToSendVo;
-import com.ht.cloud.model.vo.meeting.MeetingJoinUserConflictDetailVo;
-import com.ht.cloud.model.vo.meeting.MeetingJoinUserConflictVo;
-import com.ht.cloud.model.vo.meeting.MeetingPageVo;
-import com.ht.cloud.model.vo.meeting.MeetingRoomUseInfoVo;
-import com.ht.cloud.service.IBMeetingRoomService;
-import com.ht.cloud.service.IBMeetingService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.service.IBProcessService;
-import com.ht.cloud.service.IBProcessTemplateService;
-import com.ht.cloud.service.IDCustomDictService;
-import com.ht.cloud.service.IRMeetingJoinUserService;
-import com.ht.cloud.service.IRMeetingWarnTimeService;
+import com.ht.cloud.dao.mapper.BMeetingMapper;
+import com.ht.cloud.enums.*;
+import com.ht.cloud.model.dto.meeting.*;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.vo.meeting.*;
+import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.CompareListUtil;
 import com.ht.cloud.utils.DingDingUtil;
+import com.ht.mq.service.IRocketMQService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.bo.user.LoginUserInfo;
+import com.sf.core.model.enums.DingCardRedirectEnum;
+import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -87,7 +63,6 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     @Autowired
     private IDCustomDictService customDictService;
-
     /**
      * 流程模板服务
      */
@@ -111,6 +86,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
     @Autowired
     private IRMeetingWarnTimeService meetingWarnTimeService;
+
+    @Autowired
+    private IRocketMQService rocketMQService;
 
     @Override
     public CommonResponse<?> saveDraft(SaveMeetingDraftDTO saveMeetingDraftDTO, Long loginId) {
@@ -1244,35 +1222,33 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
      */
     public void sendCardMsg(BProcess process, MeetingRefInfoDTO meetingRefInfoDTO, MeetingSendCardTypeEnum sendCardTypeEnum) {
         // 发送会议邀请通知
-        String dingDingMeetingNotifyId = customDictService.getValue("DingDingMeetingNotifyId");
         Map<String, String> cardParamMap = meetingRefInfoDTO.getCardParamMap();
-        String mettingTitle = cardParamMap.get("meeting_title");
 
-        String titleJoin = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? mettingTitle + "邀请您参加会议，注意协调时间参与" : "会议取消通知！";
-        cardParamMap.put("meeting_title", titleJoin);
-        cardParamMap.put("req_url",
-                String.format("dingtalk://dingtalkclient/page/link?pc_slide=true&url=%s",
-                        URLEncodeUtil.encode(String.format("%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_WEB_APPLY_DOMAIN).getInfo()
-                                , process.getId())) )
-        );
-        // 复制map
-        Map<String, String> cardParamMapSendToInvite = new HashMap<>(cardParamMap);
+        String system = "星云会议";
+        //因为这些都是定制需求，所以直接写死
+        String meetingTitle = cardParamMap.get("meeting_title");
+        String notifyTitle = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? meetingTitle + "邀请您参加会议，注意协调时间参与" : "会议取消通知！";
 
-        // 异步发送通知
-        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            dingDingUtil.sendCardMessage(cardParamMapSendToInvite, meetingRefInfoDTO.getMeetingJoinUserDingIds(), dingDingMeetingNotifyId);
-        });
+        List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议主题",cardParamMap.get("meeting_theme")));
+        if(cardParamMap.containsKey("cancel_user")){
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("取消人",cardParamMap.get("cancel_user")));
+        }
+        cardDataDTOS.add(CustomCardDataDTO.makeColorDTO("会议日期",cardParamMap.get("meeting_date"),"#279bd8"));
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议时间",cardParamMap.get("meeting_date_range")));
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议室",cardParamMap.get("meeting_room")));
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议室位置",cardParamMap.get("meeting_location")));
+
+        DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeStatusNotify(system,SystemCodeEnum.OFFICE_PLATFORM,notifyTitle,cardDataDTOS,JacksonUtil.jsonToList(meetingRefInfoDTO.getMeetingJoinUserIds(),Long.class)
+                , DingCardRedirectEnum.PROCESS_APPLY,process.getId());
+        rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
 
         // 发送给抄送人
         if(CollectionUtil.isNotEmpty(meetingRefInfoDTO.getApplyCopyUserDingIds())){
-            String titleCopy = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? mettingTitle + "发起了会议【"+ meetingRefInfoDTO.getSubject() +"】并抄送给你，点击查看会议信息" : "会议取消通知！";
-            cardParamMap.put("meeting_title", titleCopy);
-            // 复制map
-            Map<String, String> cardParamMapSendToCopy = new HashMap<>(cardParamMap);
-            // 异步发送通知
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                dingDingUtil.sendCardMessage(cardParamMapSendToCopy, meetingRefInfoDTO.getApplyCopyUserDingIds(), dingDingMeetingNotifyId);
-            });
+            String ccNotifyTitle = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? meetingTitle + "发起了会议【"+ meetingRefInfoDTO.getSubject() +"】并抄送给你，点击查看会议信息" : "会议取消通知！";
+            DingCardNotifyBO ccDingCardNotifyBO =  DingCardNotifyBO.makeStatusNotify(system,SystemCodeEnum.OFFICE_PLATFORM,ccNotifyTitle,cardDataDTOS,JacksonUtil.jsonToList( meetingRefInfoDTO.getMeetingJoinUserIds(),Long.class)
+                    , DingCardRedirectEnum.PROCESS_APPLY,process.getId());
+            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,ccDingCardNotifyBO);
         }
 
     }

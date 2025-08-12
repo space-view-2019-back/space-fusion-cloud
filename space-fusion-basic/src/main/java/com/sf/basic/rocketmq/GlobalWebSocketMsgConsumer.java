@@ -1,18 +1,12 @@
 package com.sf.basic.rocketmq;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.ht.mq.utils.KryoUtils;
-import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.socket.GlobalWebSocket;
-import com.sf.basic.utils.DingDingUtil;
 import com.sf.basic.utils.ServiceUtil;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
-import com.sf.core.model.bo.ding.DingCardConfigBO;
-import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.bo.websocket.SendWebSocketMessage;
-import com.sf.core.model.enums.DingCardTypeEnum;
-import com.sf.core.utils.JacksonUtil;
+import com.sf.core.model.bo.websocket.WebSocketMsgTypeEnum;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -23,7 +17,7 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
+import java.util.Set;
 
 /**
  * @author AA
@@ -53,10 +47,10 @@ public class GlobalWebSocketMsgConsumer {
         consumer.subscribe(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, "*");
         consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
             for (Message msg : msgs) {
+                KryoUtils.registerClass(SendWebSocketMessage.class, WebSocketMsgTypeEnum.class, Set.class);
                 SendWebSocketMessage sendWebSocketMessage = KryoUtils.deserialize(msg.getBody(),SendWebSocketMessage.class);
                 try{
                     log.info("sendWebSocketMessage  ===>>> {}", sendWebSocketMessage);
-
                     GlobalWebSocket.sendMessage(sendWebSocketMessage.getUserIds(),sendWebSocketMessage.sendJson());
                 }catch (Exception e){
                     log.error("卡片发送异常！！！！", e);
@@ -73,13 +67,13 @@ public class GlobalWebSocketMsgConsumer {
 
     @PostConstruct
     public void init() throws Exception {
-//        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-//            try {
-//                start();
-//            } catch (Exception e) {
-//                log.info(e.getMessage(), e);
-//            }
-//        });
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            try {
+                start();
+            } catch (Exception e) {
+                log.info(e.getMessage(), e);
+            }
+        });
     }
 
 }
