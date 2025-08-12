@@ -6,6 +6,7 @@ import com.ht.mq.service.IRocketMQService;
 import com.sf.basic.model.entity.SUserCertificate;
 import com.sf.basic.model.entity.SUserContract;
 import com.sf.basic.model.enums.NotifyStatusEnum;
+import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISUserCertificateService;
 import com.sf.basic.service.ISUserContractService;
@@ -38,6 +39,9 @@ public class ContractTimer {
 
     @Autowired
     private ISUserService userService;
+
+    @Autowired
+    private IBDeptService deptService;
 
     @Autowired
     private IDSysDictService dictService;
@@ -95,10 +99,16 @@ public class ContractTimer {
             if(Objects.nonNull(userBasicInfoVo.getParentId())){
                 receiverUserIds.add(userBasicInfoVo.getParentId());
             }
-            String contractCertificateNotifyHrs = dictService.getValue("CONTRACT_CERTIFICATE_NOTIFY_HR_LIST");
-            List<Long> contractCertificateNotifyHrList = JacksonUtil.jsonToList(contractCertificateNotifyHrs, Long.class);
-            if(CollectionUtil.isNotEmpty(contractCertificateNotifyHrList)){
-                receiverUserIds.addAll(contractCertificateNotifyHrList);
+            String contractCertificateNotifyHrDepts = dictService.getValue("CONTRACT_CERTIFICATE_NOTIFY_HR_DEPT_LIST");
+            List<Long> contractCertificateNotifyHrDeptList = JacksonUtil.jsonToList(contractCertificateNotifyHrDepts, Long.class);
+            Map<Long, List<UserBasicInfoVo>> deptIdEmployeesInfo = deptService.getDeptIdEmployeesInfo(contractCertificateNotifyHrDeptList);
+            // 转换成List<UserBasicInfoVo>
+            List<UserBasicInfoVo> contractCertificateNotifyHrListVoList = deptIdEmployeesInfo.values().stream().flatMap(List::stream).toList();
+            // contractCertificateNotifyHrListVoList转换成id List
+            List<Long> contractCertificateNotifyHrUserIdList = contractCertificateNotifyHrListVoList.stream().map(UserBasicInfoVo::getId).distinct().toList();
+
+            if(CollectionUtil.isNotEmpty(contractCertificateNotifyHrUserIdList)){
+                receiverUserIds.addAll(contractCertificateNotifyHrUserIdList);
             }
             // 去重
             receiverUserIds = receiverUserIds.stream().distinct().toList();
