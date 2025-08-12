@@ -1,10 +1,13 @@
 package com.sf.basic.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDate;
+
+import com.sf.basic.model.vo.user.IdCardInfoVo;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -180,4 +183,17 @@ public class BUserInfo implements Serializable {
      * 座机
      */
     private String landline;
+
+    /**
+     * 用户id
+     */
+    private Long userId;
+
+    @TableField(exist = false)
+    private IdCardInfoVo idCardInfoVo;
+
+    public void makeIdCardInfoVo(){
+        this.idCardInfoVo = new IdCardInfoVo();
+        this.idCardInfoVo = IdCardInfoVo.parse(this.idNumber);
+    }
 }

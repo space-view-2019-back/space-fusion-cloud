@@ -13,12 +13,14 @@ import com.sf.basic.constant.RedisGlobalConstant;
 import com.sf.basic.model.bo.user.UserLoginLimit;
 import com.sf.basic.model.bo.user.UserPwdLoginBO;
 import com.sf.basic.model.dto.user.*;
+import com.sf.basic.model.entity.BUserInfo;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserExt;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
 import com.sf.basic.service.IBDeptService;
+import com.sf.basic.service.IBUserInfoService;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISSmsCodeLogService;
 import com.sf.basic.service.ISUserExtService;
@@ -75,6 +77,9 @@ public class UserController {
 
     @Autowired
     private ISUserExtService userExtService;
+
+    @Autowired
+    private IBUserInfoService userInfoService;
 
     @Autowired
     private ISSmsCodeLogService smsCodeLogService;
@@ -490,13 +495,13 @@ public class UserController {
         List<Long> userIdList = userList.stream().map(SUser::getId).toList();
 
         // 转换成userId Map
-        Map<Long, SUserExt> userExtMap = new HashMap<>();
+        Map<Long, BUserInfo> userExtMap = new HashMap<>();
 
         // 查询扩展信息
         if(CollectionUtil.isNotEmpty(userIdList)) {
-            List<SUserExt> userExtList = userExtService.lambdaQuery().in(SUserExt::getUserId, userIdList).list();
+            List<BUserInfo> userExtList = userInfoService.lambdaQuery().in(BUserInfo::getUserId, userIdList).list();
             if (CollectionUtil.isNotEmpty(userExtList)) {
-                userExtMap.putAll(userExtList.stream().collect(Collectors.toMap(SUserExt::getUserId, v -> v)));
+                userExtMap.putAll(userExtList.stream().collect(Collectors.toMap(BUserInfo::getUserId, v -> v)));
             }
         }
         // 设置在线状态
@@ -505,8 +510,8 @@ public class UserController {
                 user.setOnLine(true);
             }
             user.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()));
-            SUserExt sUserExt = userExtMap.get(user.getId());
-            user.setUserExt(sUserExt);
+            BUserInfo userInfo = userExtMap.get(user.getId());
+            user.setUserInfo(userInfo);
         });
         userList.sort(Comparator.comparing(SUser::isOnLine).reversed().thenComparing(SUser::getNickname));
         return CommonResponse.success(userList);

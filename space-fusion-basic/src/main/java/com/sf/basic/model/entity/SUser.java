@@ -176,7 +176,7 @@ public class SUser implements Serializable {
      * 用户扩展信息
      */
     @TableField(exist = false)
-    private SUserExt userExt;
+    private BUserInfo userInfo;
 
     /**
      * 111

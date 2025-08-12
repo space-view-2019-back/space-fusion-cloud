@@ -22,6 +22,8 @@ import com.sf.basic.model.dto.user.UserParentDTO;
 import com.sf.basic.model.dto.user.UserReCaptchaDto;
 import com.sf.basic.model.dto.user.UserStatusDTO;
 import com.sf.basic.model.dto.user.UserTechGroupDTO;
+import com.sf.basic.model.dto.user.BUserInfoImportDTO;
+import com.sf.basic.model.entity.BUserInfo;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserExt;
 import com.sf.basic.model.enums.UserStatusEnum;
@@ -29,6 +31,7 @@ import com.sf.basic.model.vo.resource.ResourceVo;
 import com.sf.basic.model.vo.user.UserBuExtVO;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
 import com.sf.basic.service.IBDeptService;
+import com.sf.basic.service.IBUserInfoService;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISSmsCodeLogService;
 import com.sf.basic.service.ISUserExtService;
@@ -47,6 +50,7 @@ import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.core.model.vo.VueSelectVO;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.CommonUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -55,6 +59,7 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -65,6 +70,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -72,6 +80,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.io.InputStream;
+import java.io.IOException;
+import cn.hutool.poi.excel.ExcelReader;
+import cn.hutool.poi.excel.ExcelUtil;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 用户扩展管理控制器
@@ -87,6 +100,11 @@ public class UserExtController {
     @Autowired
     private ISUserExtService userExtService;
 
+    @Autowired
+    private IBUserInfoService userInfoService;
+
+    @Autowired
+    private IBDeptService deptService;
 
     /**
      * 新增或编辑用户扩展数据
@@ -103,22 +121,27 @@ public class UserExtController {
         boolean isCreate = Objects.isNull(userExtDTO.getId());
         if(!isCreate){
             // 查询是否存在
-            SUserExt userExt = userExtService.lambdaQuery().eq(SUserExt::getId, userExtDTO.getId()).one();
-            if(Objects.isNull(userExt)){
+            BUserInfo userInfo = userInfoService.lambdaQuery().eq(BUserInfo::getId, userExtDTO.getId()).one();
+            if(Objects.isNull(userInfo)){
                 throw new InvalidParamException("编辑的扩展数据不存在");
+            }
+            if(!userId.equals(userInfo.getUserId())){
+                throw new InvalidParamException("用户id不一致");
             }
         }
         if(isCreate){
             // 保存
-            SUserExt userExt = userExtDTO.transEty();
-            boolean saved = userExtService.save(userExt);
+            BUserInfo userInfo = new BUserInfo();
+            BeanUtils.copyProperties(userExtDTO, userInfo);
+            boolean saved = userInfoService.save(userInfo);
             if(!saved){
                 throw new InvalidParamException("保存用户扩展数据失败");
             }
         } else {
             // 更新
-            SUserExt userExt = userExtDTO.transUpdateEty();
-            boolean updated = userExtService.updateById(userExt);
+            BUserInfo userInfo = new BUserInfo();
+            BeanUtils.copyProperties(userExtDTO, userInfo);
+            boolean updated = userInfoService.updateById(userInfo);
             if(!updated){
                 throw new InvalidParamException("更新用户扩展数据失败");
             }
@@ -218,5 +241,141 @@ public class UserExtController {
             throw new InvalidParamException("配置用户专业组失败");
         }
         return CommonResponse.success();
+    }
+
+    /**
+     * 批量导入用户扩展信息Excel并保存到数据库
+     */
+    @PostMapping("/importExcel")
+    @SatPermission(apiDesc = "批量导入用户扩展信息Excel", satellite = false)
+    public CommonResponse<?> importExcel(@RequestParam("file") MultipartFile file) {
+        try (InputStream inputStream = file.getInputStream();
+             ExcelReader reader = ExcelUtil.getReader(inputStream)) {
+
+            // 使用ExcelUtils工具读取指定sheet和DTO
+            List<BUserInfoImportDTO> dataList = com.sf.basic.utils.ExcelUtils.readerSheetData(
+                    reader,
+                    "Sheet1",
+                    BUserInfoImportDTO.class
+            );
+
+            if (CollectionUtil.isEmpty(dataList)) {
+                return CommonResponse.error("导入的Excel数据为空");
+            }
+
+            // TODO: 根据部门名称+姓名获取用户ID的逻辑
+            // 这里需要实现根据部门名称和姓名查询用户ID的逻辑
+            Map<String, Long> userIdMap = getUserIdByDeptAndName();
+            
+            List<BUserInfo> validList = new ArrayList<>();
+            int rowNum = 2; // Excel首行为表头
+
+            for (BUserInfoImportDTO dto : dataList) {
+                // 基本校验：部门名称、姓名不能为空
+                if (StrUtil.isBlank(dto.getDeptName()) || StrUtil.isBlank(dto.getNickname())) {
+                    return CommonResponse.error("第" + rowNum + "行数据部门或姓名不能为空");
+                }
+
+                // 获取用户ID
+                String userKey = dto.getDeptName() + "_" + dto.getNickname();
+                Long userId = userIdMap.get(userKey);
+                if (userId == null) {
+                    return CommonResponse.error("第" + rowNum + "行数据：部门[" + dto.getDeptName() + "]中的用户[" + dto.getNickname() + "]不存在");
+                }
+
+                // 检查该用户是否已存在扩展信息
+                BUserInfo existingUserInfo = userInfoService.lambdaQuery().eq(BUserInfo::getUserId, userId).one();
+                boolean isUpdate = existingUserInfo != null;
+
+                // 日期格式转换
+                LocalDate tenurePeriod = parseDate(dto.getTenurePeriod(), rowNum, "任职时间");
+                LocalDate partyJoinDate = parseDate(dto.getPartyJoinDate(), rowNum, "入党时间");
+                LocalDate workStartDate = parseDate(dto.getWorkStartDate(), rowNum, "参加工作时间");
+                LocalDate highestGradDate = parseDate(dto.getHighestGradDate(), rowNum, "毕业时间");
+                LocalDate secondGradDate = parseDate(dto.getSecondGradDate(), rowNum, "次高学历毕业时间");
+                LocalDate titleEvalDate = parseDate(dto.getTitleEvalDate(), rowNum, "职称评定时间");
+                LocalDate joinCompanyDate = parseDate(dto.getJoinCompanyDate(), rowNum, "入公司时间");
+
+                // DTO转实体
+                BUserInfo userInfo = isUpdate ? existingUserInfo : new BUserInfo();
+                userInfo.setUserId(userId);
+                userInfo.setIdNumber(dto.getIdNumber());
+                userInfo.setJobPosition(dto.getJobPosition());
+                userInfo.setTenurePeriod(tenurePeriod);
+                userInfo.setNativePlace(dto.getNativePlace());
+                userInfo.setBirthplace(dto.getBirthplace());
+                userInfo.setPoliticalStatus(dto.getPoliticalStatus());
+                userInfo.setPartyJoinDate(partyJoinDate);
+                userInfo.setWorkStartDate(workStartDate);
+                userInfo.setHighestSchool(dto.getHighestSchool());
+                userInfo.setHighestDegree(dto.getHighestDegree());
+                userInfo.setHighestEducation(dto.getHighestEducation());
+                userInfo.setHighestGradDate(highestGradDate);
+                userInfo.setHighestMajor(dto.getHighestMajor());
+                userInfo.setSecondSchool(dto.getSecondSchool());
+                userInfo.setSecondMajor(dto.getSecondMajor());
+                userInfo.setSecondGradDate(secondGradDate);
+                userInfo.setProfessionalTitle(dto.getProfessionalTitle());
+                userInfo.setTitleCategory(dto.getTitleCategory());
+                userInfo.setTitleSeries(dto.getTitleSeries());
+                userInfo.setTitleEvalDate(titleEvalDate);
+                userInfo.setEthnicity(dto.getEthnicity());
+                userInfo.setMaritalStatus(dto.getMaritalStatus());
+                userInfo.setJoinCompanyDate(joinCompanyDate);
+                userInfo.setHouseholdRegistration(dto.getHouseholdRegistration());
+                userInfo.setPersonnelCategory1(dto.getPersonnelCategory1());
+                userInfo.setPersonnelCategory2(dto.getPersonnelCategory2());
+                userInfo.setSpecialFlag(dto.getSpecialFlag());
+                userInfo.setPersonnelCategory(dto.getPersonnelCategory());
+                userInfo.setTechnicalLevel(dto.getTechnicalLevel());
+                userInfo.setLandline(dto.getLandline());
+
+                validList.add(userInfo);
+                rowNum++;
+            }
+
+            // 批量保存或更新
+            boolean result = userInfoService.saveOrUpdateBatch(validList);
+            return result ? CommonResponse.success() : CommonResponse.error("批量保存失败");
+
+        } catch (IOException e) {
+            log.error("文件读取失败", e);
+            return CommonResponse.error("文件读取失败：" + e.getMessage());
+        } catch (Exception e) {
+            log.error("数据处理异常", e);
+            return CommonResponse.error("数据处理失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 这个方法需要根据实际的业务逻辑来实现
+     */
+    private Map<String, Long> getUserIdByDeptAndName() {
+        // 示例逻辑：
+        // 1. 获取所有部门名称和姓名
+        // 2. 根据部门名称获取部门ID
+        // 3. 根据部门ID和姓名查询用户
+        // 4. 返回 "部门名称_姓名" -> userId 的映射
+
+        Map<Long,String> deptIdMap = deptService.deptMap();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userService.basicInfoMap(new ArrayList<>());
+        // 转换成deptId_deptName -> UserBasicInfoVo userId map
+        Map<String, Long> deptNameUserBasicInfoVoMap = userBasicInfoVoMap.entrySet()
+                .stream().collect(Collectors.toMap(entry -> deptIdMap.get(entry.getValue().getDeptId()) + "_" + entry.getValue().getNickname(), entry -> entry.getValue().getId()));
+        return deptNameUserBasicInfoVoMap;
+    }
+
+    /**
+     * 解析日期字符串
+     */
+    private LocalDate parseDate(String dateStr, int rowNum, String fieldName) {
+        if (StrUtil.isBlank(dateStr)) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(dateStr, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+        } catch (DateTimeParseException e) {
+            throw new InvalidParamException("第" + rowNum + "行" + fieldName + "格式错误，请使用yyyy-MM-dd格式，如：2023-12-01");
+        }
     }
 }
