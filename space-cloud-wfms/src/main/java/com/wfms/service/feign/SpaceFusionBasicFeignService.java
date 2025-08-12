@@ -75,7 +75,7 @@ public interface SpaceFusionBasicFeignService {
      * @param userIds
      * @return
      */
-    @PostMapping("/userExt/getExtUserInfoMap")
-    CommonResponse<Map<Long, UserInfoVO>> getExtUserInfoMap(@RequestBody List<Long> userIds);
+    @PostMapping("/userExt/getUserInfoMap")
+    CommonResponse<Map<Long, UserInfoVO>> getUserInfoMap(@RequestBody List<Long> userIds);
 
 }
