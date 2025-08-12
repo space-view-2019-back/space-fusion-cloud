@@ -41,6 +41,7 @@ public class UserInfoDTO {
     /**
      * 任职时间（字符串，如2018-2022）
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate tenurePeriod;
 
     /**

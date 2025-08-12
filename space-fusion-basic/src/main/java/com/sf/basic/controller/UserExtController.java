@@ -5,11 +5,11 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.sf.basic.model.dto.user.UserInfoDTO;
 import com.sf.basic.model.dto.user.UserParentDTO;
-import com.sf.basic.model.dto.user.UserTechGroupDTO;
 import com.sf.basic.model.dto.user.BUserInfoImportDTO;
 import com.sf.basic.model.entity.BUserInfo;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.vo.user.UserBuExtVO;
+import com.sf.core.model.vo.user.UserInfoVO;
 import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.IBUserInfoService;
 import com.sf.basic.service.ISUserExtService;
@@ -17,6 +17,7 @@ import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -172,10 +173,10 @@ public class UserExtController {
     @PostMapping(value = "/getUserBuExtInfo")
     @SatPermission(apiDesc = "查询指定用户业务扩展数据", satellite = false)
     public CommonResponse<UserBuExtVO> getUserBuExtInfo(@RequestParam Long userId) {
-        SUser sUser = userService.lambdaQuery().eq(SUser::getId, userId).one();
+        BUserInfo userInfo = userInfoService.lambdaQuery().eq(BUserInfo::getUserId, userId).one();
         UserBuExtVO userBuExtVO = new UserBuExtVO();
         userBuExtVO.setUserId(userId);
-//        userBuExtVO.setTechGroup(sUser.getTechGroup());
+        userBuExtVO.setTechGroup(userInfo.getJobPosition());
         return CommonResponse.success(userBuExtVO);
     }
 
@@ -219,7 +220,7 @@ public class UserExtController {
                 return CommonResponse.error("导入的Excel数据为空");
             }
 
-            // TODO: 根据部门名称+姓名获取用户ID的逻辑
+            // 根据部门名称+姓名获取用户ID的逻辑
             // 这里需要实现根据部门名称和姓名查询用户ID的逻辑
             Map<String, Long> userIdMap = getUserIdByDeptAndName();
             
@@ -333,5 +334,16 @@ public class UserExtController {
         } catch (DateTimeParseException e) {
             throw new InvalidParamException("第" + rowNum + "行" + fieldName + "格式错误，请使用yyyy-MM-dd格式，如：2023-12-01");
         }
+    }
+
+    /**
+     * 获取指定用户扩展Info信息
+     * @param userIds 空就是查所有
+     * @return Map<Long, UserInfoVO>
+     */
+    @PostMapping("/getExtUserInfoMap")
+    @SatPermission(apiDesc = "获取指定用户扩展Info信息", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<Map<Long, UserInfoVO>> getExtUserInfoMap(@RequestBody List<Long> userIds) {
+        return userInfoService.getExtUserInfoMap(userIds);
     }
 }

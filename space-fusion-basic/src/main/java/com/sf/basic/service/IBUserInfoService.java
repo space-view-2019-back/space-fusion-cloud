@@ -2,6 +2,11 @@ package com.sf.basic.service;
 
 import com.sf.basic.model.entity.BUserInfo;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.vo.user.UserInfoVO;
+import com.sf.core.model.bo.CommonResponse;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -13,4 +18,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBUserInfoService extends IService<BUserInfo> {
 
+    CommonResponse<Map<Long, UserInfoVO>> getExtUserInfoMap(List<Long> userIds);
 }

@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapp
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.enums.ResponseEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.model.vo.user.UserInfoVO;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.core.model.bo.CommonResponse;
 import com.wfms.constant.SystemGlobalConstant;
@@ -661,6 +662,9 @@ public class WorkTimeController {
         //根据用户及记录统计工时
         if (CollectionUtil.isNotEmpty(timeRecordList)) {
             Set<Long> userIdSet = timeRecordList.stream().map(SWorkTimeRecord::getCreateUserId).collect(Collectors.toSet());
+
+            CommonResponse<Map<Long, UserInfoVO>> extUserInfoMapResponse = spaceFusionBasicFeignService.getExtUserInfoMap(userIdSet.stream().toList());
+            Map<Long, UserInfoVO> userInfoVOMap = extUserInfoMapResponse.getInfo();
 //            List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getDeptId, SUser::getTechGroup).in(SUser::getId, userIdSet).orderByAsc(SUser::getNickname).list();
 
             // 根据userIdSet从userBasicInfoVoMap获取数据
@@ -669,6 +673,10 @@ public class WorkTimeController {
                         UserBasicInfoVo vo = userBasicInfoVoMap.get(userId);
                         UserBasicInfoBusinessVo userBasicInfoBusinessVo = new UserBasicInfoBusinessVo();
                         BeanUtils.copyProperties(vo, userBasicInfoBusinessVo);
+                        UserInfoVO userInfoVO = userInfoVOMap.get(userId);
+                        if(Objects.nonNull(userInfoVO)){
+                            userBasicInfoBusinessVo.setTechGroup(userInfoVO.getJobPosition());
+                        }
                         return userBasicInfoBusinessVo;
                     })
                     .filter(Objects::nonNull)
