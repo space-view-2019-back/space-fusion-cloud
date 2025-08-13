@@ -173,15 +173,21 @@ public class SUser implements Serializable {
     private OfficeStatusEnum officeStatus;
 
     /**
+     * 111
+     */
+    private String hrId;
+
+    /**
      * 用户扩展信息
      */
     @TableField(exist = false)
     private BUserInfo userInfo;
 
     /**
-     * 111
+     * 教育信息列表
      */
-    private String hrId;
+    @TableField(exist = false)
+    private List<BUserInfoEdu> userInfoEduList;
 
 
     public SUser(String username, String nickname, String password, String avatar, GenderEnum gender, String source, String mobile, Long deptId, String position, UserRoleEnum role, String dingId) {

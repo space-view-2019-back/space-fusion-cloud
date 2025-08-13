@@ -2,12 +2,14 @@ package com.sf.basic.model.dto.user;
 
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 用户扩展信息
@@ -71,47 +73,6 @@ public class UserInfoDTO {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate workStartDate;
 
-    /**
-     * 毕业学校（最高学历的）
-     */
-    private String highestSchool;
-
-    /**
-     * 最高学位
-     */
-    private String highestDegree;
-
-    /**
-     * 最高学历
-     */
-    private String highestEducation;
-
-    /**
-     * 毕业时间（最高学历）
-     */
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
-    private LocalDate highestGradDate;
-
-    /**
-     * 专业（最高学历的）
-     */
-    private String highestMajor;
-
-    /**
-     * 次高学历毕业学校
-     */
-    private String secondSchool;
-
-    /**
-     * 次高学历毕业专业
-     */
-    private String secondMajor;
-
-    /**
-     * 次高学历毕业时间
-     */
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
-    private LocalDate secondGradDate;
 
     /**
      * 职称
@@ -184,5 +145,11 @@ public class UserInfoDTO {
      * 座机
      */
     private String landline;
+
+    /**
+     * 教育信息
+     */
+    @Valid
+    private List<UserInfoEduDTO> userInfoEduList;
 
 }

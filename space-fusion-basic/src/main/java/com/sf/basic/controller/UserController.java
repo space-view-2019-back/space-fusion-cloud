@@ -14,12 +14,14 @@ import com.sf.basic.model.bo.user.UserLoginLimit;
 import com.sf.basic.model.bo.user.UserPwdLoginBO;
 import com.sf.basic.model.dto.user.*;
 import com.sf.basic.model.entity.BUserInfo;
+import com.sf.basic.model.entity.BUserInfoEdu;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserExt;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
 import com.sf.basic.service.IBDeptService;
+import com.sf.basic.service.IBUserInfoEduService;
 import com.sf.basic.service.IBUserInfoService;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISSmsCodeLogService;
@@ -80,6 +82,9 @@ public class UserController {
 
     @Autowired
     private IBUserInfoService userInfoService;
+
+    @Autowired
+    private IBUserInfoEduService userInfoEduService;
 
     @Autowired
     private ISSmsCodeLogService smsCodeLogService;
@@ -496,12 +501,17 @@ public class UserController {
 
         // 转换成userId Map
         Map<Long, BUserInfo> userInfoMap = new HashMap<>();
+        Map<Long, List<BUserInfoEdu>> userInfoEduMap = new HashMap<>();
 
         // 查询扩展信息
         if(CollectionUtil.isNotEmpty(userIdList)) {
             List<BUserInfo> userInfoList = userInfoService.lambdaQuery().in(BUserInfo::getUserId, userIdList).list();
             if (CollectionUtil.isNotEmpty(userInfoList)) {
                 userInfoMap.putAll(userInfoList.stream().collect(Collectors.toMap(BUserInfo::getUserId, v -> v)));
+            }
+            List<BUserInfoEdu> userInfoEduList = userInfoEduService.lambdaQuery().in(BUserInfoEdu::getUserId, userIdList).list();
+            if (CollectionUtil.isNotEmpty(userInfoEduList)) {
+                userInfoEduMap.putAll(userInfoEduList.stream().collect(Collectors.groupingBy(BUserInfoEdu::getUserId)));
             }
         }
         // 设置在线状态
@@ -514,6 +524,14 @@ public class UserController {
             if(Objects.nonNull(userInfo)) {
                 userInfo.makeIdCardInfoVo();
                 user.setUserInfo(userInfo);
+            }
+            List<BUserInfoEdu> userInfoEduList = userInfoEduMap.get(user.getId());
+            // 按毕业时间排倒序
+            if(CollectionUtil.isNotEmpty(userInfoEduList)){
+                userInfoEduList.sort(Comparator.nullsLast(Comparator.comparing(BUserInfoEdu::getGradDate)).reversed());
+                user.setUserInfoEduList(userInfoEduList);
+            } else {
+                user.setUserInfoEduList(new ArrayList<>());
             }
         });
         userList.sort(Comparator.comparing(SUser::isOnLine).reversed().thenComparing(SUser::getNickname));

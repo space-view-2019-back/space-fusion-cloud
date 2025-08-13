@@ -7,6 +7,7 @@ import com.sf.basic.model.dto.user.UserInfoDTO;
 import com.sf.basic.model.dto.user.UserParentDTO;
 import com.sf.basic.model.dto.user.BUserInfoImportDTO;
 import com.sf.basic.model.entity.BUserInfo;
+import com.sf.basic.model.entity.BUserInfoEdu;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.vo.user.UserBuExtVO;
 import com.sf.core.model.vo.user.UserInfoVO;
@@ -69,41 +70,7 @@ public class UserExtController {
     @PostMapping(value = "/saveOrUpdate")
     @SatPermission(apiDesc = "新增或编辑用户扩展数据", satellite = false)
     public CommonResponse<Object> saveOrUpdate(@Valid @RequestBody UserInfoDTO userExtDTO) {
-        // 校验用户是否存在
-        Long userId = userExtDTO.getUserId();
-        SUser user = this.userService.lambdaQuery().eq(SUser::getId, userId).one();
-        if(Objects.isNull(user)){
-            throw new InvalidParamException("用户不存在");
-        }
-        boolean isCreate = Objects.isNull(userExtDTO.getId());
-        if(!isCreate){
-            // 查询是否存在
-            BUserInfo userInfo = userInfoService.lambdaQuery().eq(BUserInfo::getId, userExtDTO.getId()).one();
-            if(Objects.isNull(userInfo)){
-                throw new InvalidParamException("编辑的扩展数据不存在");
-            }
-            if(!userId.equals(userInfo.getUserId())){
-                throw new InvalidParamException("用户id不一致");
-            }
-        }
-        if(isCreate){
-            // 保存
-            BUserInfo userInfo = new BUserInfo();
-            BeanUtils.copyProperties(userExtDTO, userInfo);
-            boolean saved = userInfoService.save(userInfo);
-            if(!saved){
-                throw new InvalidParamException("保存用户扩展数据失败");
-            }
-        } else {
-            // 更新
-            BUserInfo userInfo = new BUserInfo();
-            BeanUtils.copyProperties(userExtDTO, userInfo);
-            boolean updated = userInfoService.updateById(userInfo);
-            if(!updated){
-                throw new InvalidParamException("更新用户扩展数据失败");
-            }
-        }
-        return CommonResponse.success();
+        return userInfoService.saveOrUpdateData(userExtDTO);
     }
 
     /**
@@ -225,6 +192,7 @@ public class UserExtController {
             Map<String, Long> userIdMap = getUserIdByDeptAndName();
             
             List<BUserInfo> validList = new ArrayList<>();
+            List<BUserInfoEdu> validEduList = new ArrayList<>();
             int rowNum = 2; // Excel首行为表头
 
             for (BUserInfoImportDTO dto : dataList) {
@@ -264,14 +232,6 @@ public class UserExtController {
                 userInfo.setPoliticalStatus(dto.getPoliticalStatus());
                 userInfo.setPartyJoinDate(partyJoinDate);
                 userInfo.setWorkStartDate(workStartDate);
-                userInfo.setHighestSchool(dto.getHighestSchool());
-                userInfo.setHighestDegree(dto.getHighestDegree());
-                userInfo.setHighestEducation(dto.getHighestEducation());
-                userInfo.setHighestGradDate(highestGradDate);
-                userInfo.setHighestMajor(dto.getHighestMajor());
-                userInfo.setSecondSchool(dto.getSecondSchool());
-                userInfo.setSecondMajor(dto.getSecondMajor());
-                userInfo.setSecondGradDate(secondGradDate);
                 userInfo.setProfessionalTitle(dto.getProfessionalTitle());
                 userInfo.setTitleCategory(dto.getTitleCategory());
                 userInfo.setTitleSeries(dto.getTitleSeries());
@@ -288,6 +248,25 @@ public class UserExtController {
                 userInfo.setLandline(dto.getLandline());
 
                 validList.add(userInfo);
+
+                // 教育信息
+                if(StrUtil.isNotBlank(dto.getHighestSchool())){
+                    BUserInfoEdu userInfoEdu = new BUserInfoEdu();
+                    userInfoEdu.setUserId(userId);
+                    userInfoEdu.setSchool(dto.getHighestSchool());
+                    userInfoEdu.setDegree(dto.getHighestDegree());
+                    userInfoEdu.setEducation(dto.getHighestEducation());
+                    userInfoEdu.setGradDate(highestGradDate);
+                    userInfoEdu.setMajor(dto.getHighestMajor());
+                    validEduList.add(userInfoEdu);
+                }
+                if(StrUtil.isNotBlank(dto.getSecondSchool())){
+                    BUserInfoEdu userInfoEdu = new BUserInfoEdu();
+                    userInfoEdu.setUserId(userId);
+                    userInfoEdu.setSchool(dto.getSecondSchool());
+                    userInfoEdu.setGradDate(secondGradDate);
+                    validEduList.add(userInfoEdu);
+                }
                 rowNum++;
             }
 

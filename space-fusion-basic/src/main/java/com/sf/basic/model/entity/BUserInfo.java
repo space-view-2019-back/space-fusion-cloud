@@ -75,46 +75,6 @@ public class BUserInfo implements Serializable {
     private LocalDate workStartDate;
 
     /**
-     * 毕业学校（最高学历的）
-     */
-    private String highestSchool;
-
-    /**
-     * 最高学位
-     */
-    private String highestDegree;
-
-    /**
-     * 最高学历
-     */
-    private String highestEducation;
-
-    /**
-     * 毕业时间（最高学历）
-     */
-    private LocalDate highestGradDate;
-
-    /**
-     * 专业（最高学历的）
-     */
-    private String highestMajor;
-
-    /**
-     * 次高学历毕业学校
-     */
-    private String secondSchool;
-
-    /**
-     * 次高学历毕业专业
-     */
-    private String secondMajor;
-
-    /**
-     * 次高学历毕业时间
-     */
-    private LocalDate secondGradDate;
-
-    /**
      * 职称
      */
     private String professionalTitle;
