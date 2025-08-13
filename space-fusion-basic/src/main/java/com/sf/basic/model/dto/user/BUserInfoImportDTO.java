@@ -104,4 +104,7 @@ public class BUserInfoImportDTO {
 
     @TableField("座机")
     private String landline;
+
+    @TableField("具体分类")
+    private String specificCategory;
 } 

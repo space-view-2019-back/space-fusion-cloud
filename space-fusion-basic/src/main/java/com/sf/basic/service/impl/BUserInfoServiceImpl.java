@@ -117,9 +117,11 @@ public class BUserInfoServiceImpl extends ServiceImpl<BUserInfoMapper, BUserInfo
             }
         }
 
-        boolean saveOrUpdateBatch = userInfoEduService.saveOrUpdateBatch(userInfoEduList);
-        if(!saveOrUpdateBatch){
-            throw new InvalidParamException("保存用户学历信息失败");
+        if(CollectionUtil.isNotEmpty(userInfoEduList)) {
+            boolean saveOrUpdateBatch = userInfoEduService.saveOrUpdateBatch(userInfoEduList);
+            if (!saveOrUpdateBatch) {
+                throw new InvalidParamException("保存用户学历信息失败");
+            }
         }
 
         return CommonResponse.success();

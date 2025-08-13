@@ -147,6 +147,11 @@ public class UserInfoDTO {
     private String landline;
 
     /**
+     * 具体分类
+     */
+    private String specificCategory;
+
+    /**
      * 教育信息
      */
     @Valid

@@ -246,6 +246,7 @@ public class UserExtController {
                 userInfo.setPersonnelCategory(dto.getPersonnelCategory());
                 userInfo.setTechnicalLevel(dto.getTechnicalLevel());
                 userInfo.setLandline(dto.getLandline());
+                userInfo.setSpecificCategory(dto.getSpecificCategory());
 
                 validList.add(userInfo);
 

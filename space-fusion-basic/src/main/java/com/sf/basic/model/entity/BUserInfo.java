@@ -149,6 +149,11 @@ public class BUserInfo implements Serializable {
      */
     private Long userId;
 
+    /**
+     * 具体分类
+     */
+    private String specificCategory;
+
     @TableField(exist = false)
     private IdCardInfoVo idCardInfoVo;
 
