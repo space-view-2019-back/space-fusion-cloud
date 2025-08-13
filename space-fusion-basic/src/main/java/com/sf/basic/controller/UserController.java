@@ -511,8 +511,10 @@ public class UserController {
             }
             user.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()));
             BUserInfo userInfo = userInfoMap.get(user.getId());
-            userInfo.makeIdCardInfoVo();
-            user.setUserInfo(userInfo);
+            if(Objects.nonNull(userInfo)) {
+                userInfo.makeIdCardInfoVo();
+                user.setUserInfo(userInfo);
+            }
         });
         userList.sort(Comparator.comparing(SUser::isOnLine).reversed().thenComparing(SUser::getNickname));
         return CommonResponse.success(userList);
