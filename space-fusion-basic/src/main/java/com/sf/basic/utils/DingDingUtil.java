@@ -76,32 +76,35 @@ public class DingDingUtil {
 
         DingDingUtil dingDingUtil = new DingDingUtil();
 
-        dingDingUtil.getDeptUserList(912342267L);
-        Map<String, String> cardParamMap = new HashMap<>();
-        List<String> receiverUserIdList = List.of("012366631420944375");
-        String cardTemplateId = "0d24dd31-4668-4503-a01d-565be94b605b.schema";
+        dingDingUtil.getDingUserInfo("13632608221");
 
-
-
-        List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
-        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议主题","meeting_theme"));
-        if(cardParamMap.containsKey("cancel_user")){
-            cardDataDTOS.add(CustomCardDataDTO.makeDTO("取消人","cancel_user"));
-        }
-        cardDataDTOS.add(CustomCardDataDTO.makeColorDTO("会议日期","meeting_date","#279bd8"));
-        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议时间","meeting_date_range"));
-        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议室","meeting_room"));
-        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议室位置","meeting_location"));
-
-
-        cardParamMap.put("system","测试通知23");
-        cardParamMap.put("status_image","https://common-assets.obs.cn-south-1.myhuaweicloud.com/space-fusion/oa/image/COMPLETED1.png");
-        cardParamMap.put("status","已通过3991");
-
-        cardParamMap.put("out_id","136326082201");
-
-//        dingDingUtil.sendCardMessage(cardParamMap,Map.of("data_list",cardDataDTOS),receiverUserIdList, cardTemplateId);
-        dingDingUtil.updateCardMessage(Long.valueOf(cardParamMap.get("out_id")),Map.of("status_image",cardParamMap.get("status_image"),"status",cardParamMap.get("status"),"system",cardParamMap.get("system")));
+//
+//        dingDingUtil.getDeptUserList(912342267L);
+//        Map<String, String> cardParamMap = new HashMap<>();
+//        List<String> receiverUserIdList = List.of("012366631420944375");
+//        String cardTemplateId = "0d24dd31-4668-4503-a01d-565be94b605b.schema";
+//
+//
+//
+//        List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+//        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议主题","meeting_theme"));
+//        if(cardParamMap.containsKey("cancel_user")){
+//            cardDataDTOS.add(CustomCardDataDTO.makeDTO("取消人","cancel_user"));
+//        }
+//        cardDataDTOS.add(CustomCardDataDTO.makeColorDTO("会议日期","meeting_date","#279bd8"));
+//        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议时间","meeting_date_range"));
+//        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议室","meeting_room"));
+//        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议室位置","meeting_location"));
+//
+//
+//        cardParamMap.put("system","测试通知23");
+//        cardParamMap.put("status_image","https://common-assets.obs.cn-south-1.myhuaweicloud.com/space-fusion/oa/image/COMPLETED1.png");
+//        cardParamMap.put("status","已通过3991");
+//
+//        cardParamMap.put("out_id","136326082201");
+//
+////        dingDingUtil.sendCardMessage(cardParamMap,Map.of("data_list",cardDataDTOS),receiverUserIdList, cardTemplateId);
+//        dingDingUtil.updateCardMessage(Long.valueOf(cardParamMap.get("out_id")),Map.of("status_image",cardParamMap.get("status_image"),"status",cardParamMap.get("status"),"system",cardParamMap.get("system")));
     }
 
     @PostConstruct

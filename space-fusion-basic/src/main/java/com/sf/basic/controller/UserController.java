@@ -504,7 +504,7 @@ public class UserController {
             if (ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
                 user.setOnLine(true);
             }
-            user.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()));
+            user.setDeptPathList(ServiceUtil.instance.getUserDeptPathMap().get(user.getId()));
             SUserExt sUserExt = userExtMap.get(user.getId());
             user.setUserExt(sUserExt);
         });

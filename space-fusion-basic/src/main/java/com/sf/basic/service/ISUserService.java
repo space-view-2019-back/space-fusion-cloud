@@ -1,6 +1,7 @@
 package com.sf.basic.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.basic.model.entity.RUserDept;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.dto.user.CheckAccountDTO;
 import com.sf.basic.model.dto.user.QueryUserDTO;
@@ -39,6 +40,8 @@ public interface ISUserService extends IService<SUser> {
     Map<String, Long> basicInfoMap();
 
     List<UserBasicInfoVo> userListAll();
+
+    void updateDeptRootId(List<RUserDept> userDeptList);
 }
 
 

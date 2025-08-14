@@ -90,4 +90,8 @@ public class VueSelectVO implements Serializable {
         }
     }
 
+    public void appendChildren(VueSelectVO vo) {
+        children.add(vo);
+    }
+
 }

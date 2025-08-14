@@ -5,19 +5,19 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
+import com.sf.basic.constant.SystemGlobalConstant;
 import com.sf.basic.model.enums.GenderEnum;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -146,12 +146,6 @@ public class SUser implements Serializable {
     private String department;
 
     /**
-     * 最顶层部门
-     */
-    @TableField(exist = false)
-    private Long rootDeptId;
-
-    /**
      * 钉钉ID
      */
     private String dingUnionId;
@@ -179,6 +173,12 @@ public class SUser implements Serializable {
     private SUserExt userExt;
 
     /**
+     * 部门Id列表
+     */
+    @TableField(exist = false)
+    private List<Long> deptIdList;
+
+    /**
      * 111
      */
     private String hrId;
@@ -187,6 +187,12 @@ public class SUser implements Serializable {
      * 专业组，用在看板
      */
     private String techGroup;
+
+    /**
+     * 同步时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime syncTime;
 
     public SUser(String username, String nickname, String password, String avatar, GenderEnum gender, String source, String mobile, Long deptId, String position, UserRoleEnum role, String dingId) {
         this.username = username;
@@ -210,24 +216,30 @@ public class SUser implements Serializable {
         this.deptId = deptId;
         this.avatar = avatar;
         this.mobile = mobile;
-        this.source = "公司内部";
+        this.source = SystemGlobalConstant.SYSTEM_COM_SOURCE;
         this.position = position;
         this.dingId = dingId;
         this.role = UserRoleEnum.COMMON;
         this.createTime = LocalDateTime.now();
         this.status = UserStatusEnum.ENABLED;
+        this.officeStatus = OfficeStatusEnum.WORK;
+        this.deptIdList = new ArrayList<>();
+        this.deptIdList.add(deptId);
     }
 
 
     public UserBasicInfoVo transBasic() {
         UserBasicInfoVo userBasicInfoVo = new UserBasicInfoVo(id, nickname, avatar, department, dingId);
         userBasicInfoVo.setDingUnionId(dingUnionId);
-        userBasicInfoVo.setRootDeptId(rootDeptId);
         userBasicInfoVo.setDeptId(deptId);
         userBasicInfoVo.setParentId(parentId);
         userBasicInfoVo.setPosition(position);
         userBasicInfoVo.setBuParentId(buParentId);
         userBasicInfoVo.setTechGroup(techGroup);
         return userBasicInfoVo;
+    }
+
+    public List<RUserDept> transDeptEty() {
+        return deptIdList.stream().map(deptId-> new RUserDept(id,deptId)).toList();
     }
 }

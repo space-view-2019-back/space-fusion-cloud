@@ -1,43 +1,51 @@
 package com.sf.basic.thread;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import com.dingtalk.api.response.OapiV2DepartmentGetResponse;
 import com.dingtalk.api.response.OapiV2DepartmentListsubResponse;
 import com.dingtalk.api.response.OapiV2UserListResponse;
+import com.sf.basic.constant.SystemGlobalConstant;
 import com.sf.basic.model.entity.BDept;
+import com.sf.basic.model.entity.RUserDept;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.service.IBDeptService;
+import com.sf.basic.service.IRUserDeptService;
 import com.sf.basic.service.ISUserService;
 import com.sf.basic.service.feign.SpaceFusionOfficePlatformFeignService;
 import com.sf.basic.utils.DingDingUtil;
 import com.sf.basic.utils.MenuUtil;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.dto.rag.AddNewRagAssistantDTO;
+import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.utils.StrUtil;
+import com.sf.core.utils.ThreadUtil;
 import com.taobao.api.ApiException;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 
 @Slf4j
 public class WorkUserSync extends Thread {
 
-    private ISUserService userService;
-    private IBDeptService deptService;
-    private SpaceFusionOfficePlatformFeignService spaceFusionOfficePlatformFeignService;
-
     @Override
     public void run() {
-        userService = SpringUtil.getBean(ISUserService.class);
-        deptService = SpringUtil.getBean(IBDeptService.class);
-        spaceFusionOfficePlatformFeignService = SpringUtil.getBean(SpaceFusionOfficePlatformFeignService.class);
+        ISUserService userService = SpringUtil.getBean(ISUserService.class);
+        IBDeptService deptService = SpringUtil.getBean(IBDeptService.class);
+        IRUserDeptService userDeptService = SpringUtil.getBean(IRUserDeptService.class);
+        SpaceFusionOfficePlatformFeignService spaceFusionOfficePlatformFeignService = SpringUtil.getBean(SpaceFusionOfficePlatformFeignService.class);
 
-        List<SUser> allUserList = userService.lambdaQuery().isNotNull(SUser::getDingId).list();
-        Map<String, Long> userDingMap = allUserList.stream().filter(item -> StrUtil.isNotBlank(item.getDingId())).collect(Collectors.toMap(SUser::getDingId, SUser::getId));
+        List<SUser> allUserList = userService.lambdaQuery()
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .isNotNull(SUser::getDingId).list();
+
+        Map<String, SUser> userDingMap = allUserList.stream().filter(item -> StrUtil.isNotBlank(item.getDingId())).collect(Collectors.toMap(SUser::getDingId, Function.identity()));
 
         List<SUser> addUsers = new ArrayList<>(), updateUsers = new ArrayList<>();
         List<BDept> addDepts = new ArrayList<>(), updateDepts = new ArrayList<>();
@@ -45,10 +53,12 @@ public class WorkUserSync extends Thread {
         List<BDept> allDeptList = deptService.lambdaQuery().list();
         Set<Long> userDeptSet = allDeptList.stream().map(BDept::getId).collect(Collectors.toSet());
 
+        List<RUserDept> addUserDeptList = new ArrayList<>();
+
         try {
             AtomicInteger sort = new AtomicInteger(0);
             List<OapiV2DepartmentListsubResponse.DeptBaseResponse> deptBaseResponseList = DingDingUtil.dingUtil.departmentListSub();
-            deptBaseResponseList.stream().filter(item -> !item.getName().equals("党政工团")).forEach(deptInfo -> {
+            deptBaseResponseList.stream().forEach(deptInfo -> {
                 try {
                     addDept(deptInfo.getDeptId(), null, userDeptSet, addDepts, updateDepts, MenuUtil.DEF_PARENT_ID, sort.incrementAndGet());
                     log.info("查询{}#{}部门 用户", deptInfo.getName(), deptInfo.getDeptId());
@@ -61,6 +71,9 @@ public class WorkUserSync extends Thread {
             });
             if (CollectionUtil.isNotEmpty(addUsers)) {
                 userService.saveBatch(addUsers);
+                addUsers.forEach(user -> {
+                    addUserDeptList.addAll(user.transDeptEty());
+                });
                 try {
                     // addUsers转换成List map
                     List<AddNewRagAssistantDTO> list = addUsers.stream().map(item -> {
@@ -78,6 +91,9 @@ public class WorkUserSync extends Thread {
             }
             if (CollectionUtil.isNotEmpty(updateUsers)) {
                 userService.batchUpdateUser(updateUsers);
+                updateUsers.forEach(user -> {
+                    addUserDeptList.addAll(user.transDeptEty());
+                });
                 log.info("更新同步完毕，共计更新{}人", updateUsers.size());
             }
             if (CollectionUtil.isNotEmpty(addDepts)) {
@@ -88,25 +104,39 @@ public class WorkUserSync extends Thread {
                 deptService.batchUpdateDept(updateDepts);
                 log.info("架构同步完毕，共计更新{}个", updateDepts.size());
             }
+            userDeptService.lambdaUpdate().remove();
+            userDeptService.saveBatch(addUserDeptList);
+            //延时十秒，进行用户的状态检查
+            ThreadUtil.sleep(10*1000);
+            VirtualThreadExecutorSingleton.getInstance().execute(new WorkUserMonitor());
         } catch (Exception e) {
             log.error("查询部门列表失败》》", e);
         }
     }
 
-    private void addDingUser(List<OapiV2UserListResponse.ListUserResponse> userResponseList, Map<String, Long> userDingMap,
+    private void addDingUser(List<OapiV2UserListResponse.ListUserResponse> userResponseList, Map<String, SUser> userDingMap,
                              List<SUser> addUsers, List<SUser> updateUsers, Long deptId) {
         if (CollectionUtil.isNotEmpty(userResponseList)) {
             userResponseList.forEach(userInfo -> {
-                SUser addUser = new SUser(userInfo.getName(), userInfo.getAvatar(), userInfo.getMobile(), userInfo.getTitle(),
+                SUser cacheUser = userDingMap.get(userInfo.getUserid());
+                SUser transUser = new SUser(userInfo.getName(), userInfo.getAvatar(), userInfo.getMobile(), userInfo.getTitle(),
                         userInfo.getUserid(), deptId);
-                addUser.setDingUnionId(userInfo.getUnionid());
-                addUser.setId(userDingMap.get(addUser.getDingId()));
-                if (ObjectUtil.isNull(addUser.getId())) {
-                    userDingMap.put(userInfo.getUserid(), null);
-                    addUsers.add(addUser);
+
+                if (ObjectUtil.isNull(cacheUser)) {
+                    transUser.setId(IdUtil.getSnowflakeNextId());
+                    addUsers.add(transUser);
+                    log.info("添加用户 {}", transUser.getNickname());
+                    userDingMap.put(transUser.getDingId(), transUser);
                 } else {
-                    log.info("更新用户 {} 的基础信息", addUser.getNickname());
-                    updateUsers.add(addUser);
+                    transUser.setId(cacheUser.getId());
+                    if (CollectionUtil.isEmpty(cacheUser.getDeptIdList())) {
+                        log.info("更新用户 {}", transUser.getNickname());
+                        userDingMap.put(transUser.getDingId(), transUser);
+                        updateUsers.add(transUser);
+                    } else {
+                        log.info("增加更新用户【{}】的部门: {} ", transUser.getNickname(),deptId);
+                        cacheUser.getDeptIdList().add(deptId);
+                    }
                 }
             });
         }
@@ -130,7 +160,7 @@ public class WorkUserSync extends Thread {
 
 
     private void initSubDept(Long deptId
-            , Map<String, Long> userDingMap, List<SUser> addUsers, List<SUser> updateUsers
+            , Map<String, SUser> userDingMap, List<SUser> addUsers, List<SUser> updateUsers
             , Set<Long> userDeptSet, List<BDept> addDepts, List<BDept> updateDepts) throws ApiException {
         List<Long> deptBaseResponseList = DingDingUtil.dingUtil.departmentListSubLevel(deptId);
         log.info("查询 {}子部门 {} ", deptId, deptBaseResponseList);

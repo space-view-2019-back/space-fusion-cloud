@@ -11,6 +11,7 @@ import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoExtDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiAllReportDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.BKpiExamineRange;
@@ -20,6 +21,7 @@ import com.ht.cloud.model.entity.BUserKpi;
 import com.ht.cloud.dao.mapper.BUserKpiMapper;
 import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
 import com.ht.cloud.model.entity.RUserKpiDetail;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiAllReportPageVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiReportPageVo;
 import com.ht.cloud.service.IBKpiExamineRangeService;
 import com.ht.cloud.service.IBKpiIndicatorService;
@@ -385,10 +387,8 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
         Long systemId = systemApiVo.getId();
         try {
-
             // 获取所有需要发送的人
             List<Long> allUserIds = userKpiDetailToSendMsgList.stream().map(RUserKpiDetail::getAssigneeUserId).collect(Collectors.toList());
-
             List<UserBasicInfoVo> userBasicInfoList = allUserIds.stream()
                     .map(userMap::get)
                     .filter(u -> u != null && u.getDingId() != null)
@@ -448,4 +448,10 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
     public Page<KpiUserKpiReportPageVo> listPageReport(QueryKpiUserDTO dto){
         return userKpiMapper.listPageReport(dto);
     }
+
+    @Override
+    public Page<KpiUserKpiAllReportPageVo> listPageAllReport(QueryKpiUserKpiAllReportDTO dto) {
+        return null;
+    }
+
 }

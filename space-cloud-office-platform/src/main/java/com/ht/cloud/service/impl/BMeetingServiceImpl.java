@@ -231,7 +231,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                 return CommonResponse.validateError("流程信息不能为空！");
             }
             // 手动校验流程DTO
-//            EntityValidateUtil.valid(saveMeetingDTO.getProcessDTO());
+            //  EntityValidateUtil.valid(saveMeetingDTO.getProcessDTO());
             // 校验流程中节点的处理人id是否重复
             saveMeetingDTO.getProcessDTO().getNodeVos().forEach(nodeVo -> {
                 List<UserBasicInfoVo> handleInfos = nodeVo.getHandleInfos();

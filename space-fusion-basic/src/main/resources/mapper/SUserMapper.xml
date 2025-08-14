@@ -106,9 +106,23 @@
             dept_id = #{item.deptId},
             avatar = #{item.avatar},
             position = #{item.position},
-            ding_union_id = #{item.dingUnionId}
+            ding_union_id = #{item.dingUnionId},
+            office_status = 0,
+            sync_time = now()
             where
             id = #{item.id}
+        </foreach>
+
+    </update>
+
+    <update id="updateDeptRootId">
+        <foreach collection="dataList" item="item" separator=";">
+            update
+                s_user
+            set
+                dept_id = #{item.deptId}
+            where
+            id = #{item.userId}
         </foreach>
 
     </update>

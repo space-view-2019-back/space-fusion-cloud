@@ -2,6 +2,7 @@ package com.sf.basic.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.sf.basic.model.entity.RTeamMember;
+import com.sf.basic.model.entity.RUserDept;
 import com.sf.core.model.bo.permission.UserPermissionBO;
 import com.sf.basic.model.entity.RTeamPermission;
 import com.sf.basic.model.entity.SUser;
@@ -38,4 +39,6 @@ public interface SUserMapper extends BaseMapper<SUser> {
     void batchUpdateUser(@Param("dataList") List<SUser> updateList);
 
     List<RTeamMember> adminTeamMember(@Param("userId") Long userId);
+
+    void updateDeptRootId(@Param("dataList") List<RUserDept> userDeptList);
 }

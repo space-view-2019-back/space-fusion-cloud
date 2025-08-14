@@ -35,11 +35,6 @@ public class UserBasicInfoVo {
     private String department;
 
     /**
-     * 顶层部门ID
-     */
-    private Long rootDeptId;
-
-    /**
      * 钉钉ID
      */
     private String dingId;

@@ -2,6 +2,10 @@ package com.sf.basic.socket;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.sf.basic.utils.ServiceUtil;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.model.bo.websocket.SendWebSocketMessage;
 import com.sf.core.socket.SocketDataFormat;
 import com.sf.core.utils.CommonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -64,8 +68,10 @@ public class GlobalWebSocket {
     public void onClose(Session session) {
         try {
             String loginId = subscribeInfo(session);
-            log.info("{} 断开链接", loginId);
-            USER_SOCKET_SESSION_MAP.remove(loginId);
+            if(StrUtil.isNotBlank(loginId)){
+                log.info("{} 断开链接", loginId);
+                USER_SOCKET_SESSION_MAP.remove(loginId);
+            }
         } catch (Exception e) {
             log.error("WebSocket连接关闭处理异常: {}", session.getId(), e);
         }
@@ -99,7 +105,6 @@ public class GlobalWebSocket {
                 return loginIdStr;
             } catch (Exception e) {
                 log.error("socket 授权解析异常: {}", session.getId(), e);
-                sendMessage(session, "socket 授权解析异常");
                 return null;
             }
         } catch (Exception e) {
@@ -111,7 +116,11 @@ public class GlobalWebSocket {
 
     public static void sendMessage(Session session, String message) {
         try {
-            if (ObjectUtil.isNotNull(session) && session.isOpen()) {
+            if (ObjectUtil.isNull(session) ) {
+              log.error("当前用户未链接 {}",message);
+              return;
+            }
+            if (session.isOpen()) {
                 session.getBasicRemote().sendText(message);
             } else {
                 log.warn("尝试向已关闭的session发送消息: {}", session.getId());
@@ -119,6 +128,13 @@ public class GlobalWebSocket {
         } catch (IOException e) {
             log.error("发送消息给 session {} 失败: ", session.getId(), e);
         }
+    }
+
+    public static void sendMessage(SendWebSocketMessage sendWebSocketMessage ) {
+        String message =  sendWebSocketMessage.sendJson();
+        sendWebSocketMessage.getUserIds().forEach(userId -> {
+            sendMessage(USER_SOCKET_SESSION_MAP.get(userId), message);
+        });
     }
 
     public static void sendMessage(Set<String> userIds, String message) {

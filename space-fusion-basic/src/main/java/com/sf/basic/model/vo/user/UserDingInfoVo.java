@@ -34,7 +34,7 @@ public class UserDingInfoVo {
     /**
      * 来源
      */
-    private String source = SystemGlobalConstant.SAT_USER;
+    private String source = SystemGlobalConstant.SYSTEM_COM_SOURCE;
 
     /**
      * 用户头像地址，支持OBS/URL

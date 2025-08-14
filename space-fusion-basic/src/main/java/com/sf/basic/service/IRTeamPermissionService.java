@@ -41,4 +41,6 @@ public interface IRTeamPermissionService extends IService<RTeamPermission> {
     void refreshTeamMemberPermission(List<Long> teamMemberIds);
 
     void refreshTeamPermission(Long teamId);
+
+    void refreshTeamPermission(Long teamId,List<Long> removeRefIds);
 }

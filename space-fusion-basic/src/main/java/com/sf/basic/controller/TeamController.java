@@ -289,6 +289,7 @@ public class TeamController {
             // 为指定成员添加权限
             teamPermissionService.saveBatch(saveList);
         }
+
         teamPermissionService.refreshTeamMemberPermission(teamMemberDTO.getPermissionIds());
         return CommonResponse.success();
     }
@@ -306,12 +307,8 @@ public class TeamController {
                 return CommonResponse.error("删除节点异常");
             }
             //找到下级所有的相关资源ID，都需要移除掉
-            //            List<Long> removeRefIds = teamPermissionList.stream().map(RTeamPermission::getReferenceId).toList();
-            //            List<Long> removeReSubjectIds = teamMemberService.lambdaQuery().eq(RTeamMember::getTeamId, team.getId()).gt(RTeamMember::getLevel, team.getLevel())
-            //                    .select(RTeamMember::getId).list().stream().map(RTeamMember::getTeamId).toList();
-            //            teamPermissionService.lambdaUpdate()
-            //                    .eq(RTeamPermission::getSubjectId, removeReSubjectIds)
-            //                    .in(RTeamPermission::getReferenceId, removeRefIds).remove();
+            List<Long> removeRefIds = teamPermissionList.stream().map(RTeamPermission::getReferenceId).toList();
+            teamPermissionService.refreshTeamPermission(team.getId(),removeRefIds);
             // 移除
             teamPermissionService.removeBatchByIds(permissionChangeDTO.getRemoveList());
         }
@@ -321,7 +318,7 @@ public class TeamController {
             teamPermissionService.saveBatch(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeam(team.getId(), loginId,team.getSystemId())).collect(Collectors.toList()));
         }
 
-//        VirtualThreadExecutorSingleton.getInstance().execute(() -> teamPermissionService.refreshTeamPermission(team.getId()));
+       teamPermissionService.refreshTeamPermission(team.getId());
         return CommonResponse.success();
     }
 
@@ -387,6 +384,7 @@ public class TeamController {
                 .set(RTeamMember::getPermissionType, TeamMemberPermissionTypeEnum.TEAM)
                 .eq(RTeamMember::getId, teamMember.getId())
                 .update();
+        teamPermissionService.refreshTeamMemberPermission(List.of(teamMemberId));
         return CommonResponse.success();
     }
 
@@ -414,6 +412,7 @@ public class TeamController {
                 .set(RTeamMember::getUserRole, UserRoleEnum.COMMON)
                 .eq(RTeamMember::getId, teamMember.getId())
                 .update();
+        teamPermissionService.refreshTeamMemberPermission(List.of(teamMemberId));
         return CommonResponse.success();
     }
 

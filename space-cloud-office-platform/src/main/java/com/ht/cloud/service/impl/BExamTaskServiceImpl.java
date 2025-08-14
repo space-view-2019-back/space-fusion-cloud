@@ -936,7 +936,7 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         records.forEach(examUserPageVo -> {
             UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(examUserPageVo.getUserId());
             examUserPageVo.setNickname(Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getNickname() : null);
-            examUserPageVo.setDeptId(Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getRootDeptId() : null);
+            examUserPageVo.setDeptId(Objects.nonNull(userBasicInfoVo) ? userBasicInfoVo.getDeptId() : null);
             examUserPageVo.setTaskTitle(examTask.getTitle());
             BExamRecord bExamRecord = examRecordMap.get(examUserPageVo.getUserId());
             if(Objects.nonNull(bExamRecord)){

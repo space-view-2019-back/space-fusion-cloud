@@ -14,8 +14,11 @@ import com.sf.basic.service.IRTeamPermissionService;
 import com.sf.basic.service.ISResourceService;
 import com.sf.basic.utils.MenuUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.permission.PermissionHandleDto;
 import com.sf.core.model.enums.ResourcePermissionTypeEnum;
+import com.sf.core.model.enums.TeamMemberPermissionTypeEnum;
+import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.core.model.vo.VueBigSelectVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -219,22 +222,61 @@ public class RTeamPermissionServiceImpl extends ServiceImpl<RTeamPermissionMappe
 
     @Override
     public void refreshTeamMemberPermission(List<Long> teamMemberIds) {
-        //刷新
-        List<RTeamMember> teamMemberList = teamMemberService.lambdaQuery().in(RTeamMember::getId, teamMemberIds).list();
-        teamMemberList.forEach(teamMember -> {
-            teamMemberService.refreshPermission(teamMember);
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            //刷新
+            List<RTeamMember> teamMemberList = teamMemberService.lambdaQuery().in(RTeamMember::getId, teamMemberIds).list();
+            teamMemberList.forEach(teamMember -> {
+                teamMemberService.refreshPermission(teamMember);
+            });
         });
     }
 
     @Override
     public void refreshTeamPermission(Long teamId) {
-        //找到项目组下的所有配置信息
-        List<RTeamMember> teamMemberList = teamMemberService.lambdaQuery().eq(RTeamMember::getGroupId, teamId).list();
-        teamMemberList.forEach(teamMember -> {
-            teamMemberService.refreshPermission(teamMember);
-            teamService.lambdaQuery().eq(BTeam::getParentId,teamId).list().forEach(team -> {
-                refreshTeamPermission(team.getId());
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            //找到项目组下的所有配置信息
+            List<RTeamMember> teamMemberList = teamMemberService.lambdaQuery().eq(RTeamMember::getGroupId, teamId).list();
+            teamMemberList.forEach(teamMember -> {
+                teamMemberService.refreshPermission(teamMember);
             });
+        });
+    }
+
+
+    @Override
+    public void refreshTeamPermission(Long teamId, List<Long> removeRefIds) {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            //1.是否有子组权限
+            log.info("{} 是否有子组权限",teamId);
+            List<Long> subTeamList  =  teamService.lambdaQuery().eq(BTeam::getParentId,teamId).list().stream().map(BTeam::getId).toList();
+            if(CollectionUtil.isNotEmpty(subTeamList)){
+                lambdaUpdate().in(RTeamPermission::getSubjectId,subTeamList).in(RTeamPermission::getReferenceId, removeRefIds).remove();
+                subTeamList.forEach(curTeamId->{
+                    refreshTeamPermission(curTeamId);
+                    refreshTeamPermission(curTeamId,removeRefIds);
+                });
+            }
+            log.info("{} 是否有部门权限",teamId);
+            //2.是否有部门权限
+            List<Long> subDeptList   =  teamMemberService.lambdaQuery().eq(RTeamMember::getGroupId,teamId)
+                    .eq(RTeamMember::isUserFlag,Boolean.FALSE)
+                    .eq(RTeamMember::getPermissionType, TeamMemberPermissionTypeEnum.CUSTOM_DEPT)
+                    .list().stream().map(RTeamMember::getId).toList();
+            if(CollectionUtil.isNotEmpty(subDeptList)){
+                lambdaUpdate().in(RTeamPermission::getSubjectId,subDeptList).in(RTeamPermission::getReferenceId, removeRefIds).remove();
+                refreshTeamMemberPermission(subDeptList);
+            }
+            log.info("{} 是否有用户自定义权限",teamId);
+            //3.是否有用户自定义权限
+            List<Long> customUserList   =  teamMemberService.lambdaQuery().eq(RTeamMember::getGroupId,teamId)
+                    .eq(RTeamMember::isUserFlag,Boolean.TRUE)
+                    .eq(RTeamMember::getUserRole, UserRoleEnum.COMMON)
+                    .eq(RTeamMember::getPermissionType, TeamMemberPermissionTypeEnum.CUSTOM_USER)
+                    .list().stream().map(RTeamMember::getId).toList();
+            if(CollectionUtil.isNotEmpty(customUserList)){
+                lambdaUpdate().in(RTeamPermission::getSubjectId,subDeptList).in(RTeamPermission::getReferenceId, removeRefIds).remove();
+                refreshTeamMemberPermission(subDeptList);
+            }
         });
     }
 

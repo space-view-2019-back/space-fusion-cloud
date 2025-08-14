@@ -50,7 +50,6 @@ public class DeptController {
     @SatPermission(apiDesc = "保存部门信息", satellite = false)
     @PostMapping("/save")
     public CommonResponse<String> save(@RequestBody @Valid SaveDeptDto deptDto) {
-
         if (!deptDto.isAdd()) {
             BDept checkEty = deptService.getById(deptDto.getId());
             if (ObjectUtil.isNull(checkEty)) {

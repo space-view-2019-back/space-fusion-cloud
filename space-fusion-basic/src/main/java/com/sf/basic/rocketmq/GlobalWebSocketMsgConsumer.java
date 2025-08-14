@@ -51,12 +51,11 @@ public class GlobalWebSocketMsgConsumer {
                 SendWebSocketMessage sendWebSocketMessage = KryoUtils.deserialize(msg.getBody(),SendWebSocketMessage.class);
                 try{
                     log.info("sendWebSocketMessage  ===>>> {}", sendWebSocketMessage);
-                    GlobalWebSocket.sendMessage(sendWebSocketMessage.getUserIds(),sendWebSocketMessage.sendJson());
+//                    GlobalWebSocket.sendMessage(sendWebSocketMessage.getUserIds(),sendWebSocketMessage.sendJson());
                 }catch (Exception e){
                     log.error("卡片发送异常！！！！", e);
                     //这里可能网络问题，导致发送失败，在丢回队列里面
-                    ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, sendWebSocketMessage);
-
+//                    ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, sendWebSocketMessage);
                 }
             }
             return ConsumeOrderlyStatus.SUCCESS;

@@ -7,12 +7,14 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.mq.service.IRocketMQService;
 import com.sf.basic.constant.RedisGlobalConstant;
+import com.sf.basic.constant.SystemGlobalConstant;
 import com.sf.basic.model.entity.*;
 import com.sf.basic.service.IBSystemService;
-import com.sf.core.constant.SfRocketMQGlobalConstant;
+import com.sf.basic.socket.GlobalWebSocket;
 import com.sf.core.model.bo.permission.UserPermissionBO;
 import com.sf.core.model.bo.websocket.SendWebSocketMessage;
 import com.sf.core.model.bo.websocket.WebSocketMsgTypeEnum;
+import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.enums.ResourcePermissionTypeEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
 import com.sf.basic.dao.mapper.SUserMapper;
@@ -78,7 +80,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
 
     private LoginUserInfo userInfo(SUser user) {
-        LoginUserInfo  loginUserInfo = new  LoginUserInfo(user.getId(), user.getNickname(), ServiceUtil.instance.getDeptNameMap().get(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()).getFirst()), user.getPosition(), user.getRole());
+        LoginUserInfo  loginUserInfo = new  LoginUserInfo(user.getId(), user.getNickname(), ServiceUtil.instance.getDeptNameMap().get(user.getDeptId()), user.getPosition(), user.getRole());
         loginUserInfo.setAvatar(user.getAvatar());
         return  loginUserInfo;
     }
@@ -179,7 +181,8 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         /* 更新session */
         SaSession session = StpUtil.getSessionByLoginId(userInfo.getUserId(), true);
         session.set("userInfo", userInfo);
-        rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, SendWebSocketMessage.makeVo(WebSocketMsgTypeEnum.PERMISSION_REFRESH,Set.of(String.valueOf(userId))));
+//        rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, SendWebSocketMessage.makeVo(WebSocketMsgTypeEnum.PERMISSION_REFRESH,Set.of(String.valueOf(userId))));
+        GlobalWebSocket.sendMessage(SendWebSocketMessage.makeVo(WebSocketMsgTypeEnum.PERMISSION_REFRESH,Set.of(String.valueOf(userId))));
     }
 
     private void cacheExtPermission(LoginUserInfo userInfo, Map<ResourcePermissionTypeEnum, List<UserPermissionBO>> userPermissionGroup, ResourcePermissionTypeEnum resourcePermissionTypeEnum, String permissionKey) {
@@ -304,20 +307,16 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl) {
+
         return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId, SUser::getTechGroup)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
                 .isNotNull(SUser::getDingId)
                 .list()
                 .stream().peek(item -> {
-                    List<Long> rootDeptIdList = ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId());
-                    if(CollectionUtil.isNotEmpty(rootDeptIdList)){
-                        item.setRootDeptId(ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId()).getFirst());
-                    } else {
-                        item.setRootDeptId(0L);
-                    }
-                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getRootDeptId()));
+                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId()));
                 })
                 .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
+
     }
 
 
@@ -326,13 +325,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
                 .list()
                 .stream().peek(item -> {
-                    List<Long> rootDeptIdList = ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId());
-                    if(CollectionUtil.isNotEmpty(rootDeptIdList)){
-                        item.setRootDeptId(ServiceUtil.instance.getDeptKeyMap().get(item.getDeptId()).getFirst());
-                    } else {
-                        item.setRootDeptId(0L);
-                    }
-                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getRootDeptId()));
+                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId()));
                 })
                 .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
     }
@@ -340,6 +333,8 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Override
     public Map<String, Long> basicInfoMap() {
         return lambdaQuery()
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .eq(SUser::getOfficeStatus, OfficeStatusEnum.WORK)
                 .list()
                 .stream()
                 .collect(Collectors.toMap(SUser::getNickname,SUser::getId));
@@ -373,9 +368,15 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     public List<UserBasicInfoVo> userListAll() {
         return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar)
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
                 .list()
                 .stream()
                 .map(SUser::transBasic).toList();
+    }
+
+    @Override
+    public void updateDeptRootId(List<RUserDept> userDeptList) {
+        userMapper.updateDeptRootId(userDeptList);
     }
 
 }
