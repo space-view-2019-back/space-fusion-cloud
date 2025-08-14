@@ -57,12 +57,12 @@ public class DingCardMsgConsumer {
         // 是拉消息本地队列缓存消息最大数
         consumer.setPullThresholdForQueue(2500);
         consumer.subscribe(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, "*");
+        //必须注册所有使用的类
+        KryoUtils.registerClass(DingCardNotifyBO.class,CustomCardDataDTO.class, SystemCodeEnum.class,Map.class,List.class, DingCardRedirectEnum.class);
 
         consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
             for (Message msg : msgs) {
                 try{
-                    //必须注册所有使用的类
-                    KryoUtils.registerClass(DingCardNotifyBO.class,CustomCardDataDTO.class, SystemCodeEnum.class,Map.class,List.class, DingCardRedirectEnum.class);
                     DingCardNotifyBO dingCardNotifyBO = KryoUtils.deserialize(msg.getBody());
                     log.info("dingCardNotifyBO  ===>>> {}", dingCardNotifyBO);
                     if(DingCardTypeEnum.UPDATE_NOTIFY_CARD.equals(dingCardNotifyBO.getCardType())){
