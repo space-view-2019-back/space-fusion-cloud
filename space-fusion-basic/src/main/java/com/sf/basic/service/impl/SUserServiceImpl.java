@@ -12,7 +12,6 @@ import com.sf.basic.model.dto.user.UserChangePositionDTO;
 import com.sf.basic.model.entity.*;
 import com.sf.basic.service.IBSystemService;
 import com.sf.basic.socket.GlobalWebSocket;
-import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.permission.UserPermissionBO;
@@ -312,9 +311,10 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl) {
-
-        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId, SUser::getTechGroup)
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .eq(SUser::getOfficeStatus, OfficeStatusEnum.WORK)
                 .isNotNull(SUser::getDingId)
                 .list()
                 .stream().peek(item -> {
@@ -328,6 +328,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     public Map<Long, UserBasicInfoVo> basicInfoMapAll(Collection<?> userColl) {
         return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
                 .list()
                 .stream().peek(item -> {
                     item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId()));

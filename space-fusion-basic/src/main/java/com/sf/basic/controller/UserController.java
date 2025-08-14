@@ -519,7 +519,7 @@ public class UserController {
             if (ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
                 user.setOnLine(true);
             }
-            user.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()));
+//            user.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()));
             BUserInfo userInfo = userInfoMap.get(user.getId());
             if(Objects.nonNull(userInfo)) {
                 userInfo.makeIdCardInfoVo();

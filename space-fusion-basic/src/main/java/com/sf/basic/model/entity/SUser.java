@@ -160,6 +160,10 @@ public class SUser implements Serializable {
      */
     private Long buParentId;
 
+    /**
+     * 人事ID
+     */
+    private String hrId;
 
     /**
      * 在职状态
