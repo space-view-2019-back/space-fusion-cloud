@@ -8,9 +8,13 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.mq.service.IRocketMQService;
 import com.sf.basic.constant.RedisGlobalConstant;
 import com.sf.basic.constant.SystemGlobalConstant;
+import com.sf.basic.model.dto.user.UserChangePositionDTO;
 import com.sf.basic.model.entity.*;
 import com.sf.basic.service.IBSystemService;
 import com.sf.basic.socket.GlobalWebSocket;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.permission.UserPermissionBO;
 import com.sf.core.model.bo.websocket.SendWebSocketMessage;
 import com.sf.core.model.bo.websocket.WebSocketMsgTypeEnum;
@@ -33,6 +37,7 @@ import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.function.Function;
@@ -321,7 +326,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
 
     public Map<Long, UserBasicInfoVo> basicInfoMapAll(Collection<?> userColl) {
-        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId, SUser::getTechGroup)
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
                 .list()
                 .stream().peek(item -> {
@@ -377,6 +382,22 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Override
     public void updateDeptRootId(List<RUserDept> userDeptList) {
         userMapper.updateDeptRootId(userDeptList);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> batchChangePosition(UserChangePositionDTO userChangePositionDTO) {
+        // 先查询用户
+        List<Long> userIdList = userChangePositionDTO.getUserIdList();
+        List<SUser> userList = lambdaQuery().in(SUser::getId, userIdList).list();
+        if(CollectionUtil.isEmpty(userList)){
+            return CommonResponse.error("用户不存在");
+        }
+        boolean update = this.lambdaUpdate().in(SUser::getId, userIdList).set(SUser::getPosition, userChangePositionDTO.getPosition()).update();
+        if(!update){
+            throw new InvalidParamException("更新用户职位失败");
+        }
+        return CommonResponse.success();
     }
 
 }

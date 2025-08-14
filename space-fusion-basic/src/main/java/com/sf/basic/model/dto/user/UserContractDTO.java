@@ -64,9 +64,15 @@ public class UserContractDTO {
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate terminationDate;
-    
+
+
     /**
      * 合同编号
      */
     private String contractNo;
+
+    /**
+     * 是否无固定期限劳动合同
+     */
+    private Boolean whetherOpenEnded;
 } 

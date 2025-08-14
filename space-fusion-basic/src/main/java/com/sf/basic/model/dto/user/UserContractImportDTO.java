@@ -27,6 +27,4 @@ public class UserContractImportDTO {
     @TableField("合同终止日期")
     private String terminationDate;
 
-    @TableField("合同编号")
-    private String contractNo;
 } 

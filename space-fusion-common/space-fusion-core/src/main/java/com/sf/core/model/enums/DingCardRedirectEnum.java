@@ -56,6 +56,20 @@ public enum DingCardRedirectEnum {
      */
     EXAM("EXAM"),
 
+    /**
+     * 绩效
+     */
+    KPI("KPI"),
+
+    /**
+     * 证书复审
+     */
+    CERTIFICATE_REVIEW("CERTIFICATE_REVIEW"),
+
+    /**
+     * 劳动合同到期
+     */
+    CONTRACT_EXPIRED("CONTRACT_EXPIRED")
     ;
 
     @JsonValue

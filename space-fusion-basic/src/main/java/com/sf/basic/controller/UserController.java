@@ -13,12 +13,16 @@ import com.sf.basic.constant.RedisGlobalConstant;
 import com.sf.basic.model.bo.user.UserLoginLimit;
 import com.sf.basic.model.bo.user.UserPwdLoginBO;
 import com.sf.basic.model.dto.user.*;
+import com.sf.basic.model.entity.BUserInfo;
+import com.sf.basic.model.entity.BUserInfoEdu;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserExt;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
 import com.sf.basic.service.IBDeptService;
+import com.sf.basic.service.IBUserInfoEduService;
+import com.sf.basic.service.IBUserInfoService;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISSmsCodeLogService;
 import com.sf.basic.service.ISUserExtService;
@@ -75,6 +79,12 @@ public class UserController {
 
     @Autowired
     private ISUserExtService userExtService;
+
+    @Autowired
+    private IBUserInfoService userInfoService;
+
+    @Autowired
+    private IBUserInfoEduService userInfoEduService;
 
     @Autowired
     private ISSmsCodeLogService smsCodeLogService;
@@ -490,13 +500,18 @@ public class UserController {
         List<Long> userIdList = userList.stream().map(SUser::getId).toList();
 
         // 转换成userId Map
-        Map<Long, SUserExt> userExtMap = new HashMap<>();
+        Map<Long, BUserInfo> userInfoMap = new HashMap<>();
+        Map<Long, List<BUserInfoEdu>> userInfoEduMap = new HashMap<>();
 
         // 查询扩展信息
         if(CollectionUtil.isNotEmpty(userIdList)) {
-            List<SUserExt> userExtList = userExtService.lambdaQuery().in(SUserExt::getUserId, userIdList).list();
-            if (CollectionUtil.isNotEmpty(userExtList)) {
-                userExtMap.putAll(userExtList.stream().collect(Collectors.toMap(SUserExt::getUserId, v -> v)));
+            List<BUserInfo> userInfoList = userInfoService.lambdaQuery().in(BUserInfo::getUserId, userIdList).list();
+            if (CollectionUtil.isNotEmpty(userInfoList)) {
+                userInfoMap.putAll(userInfoList.stream().collect(Collectors.toMap(BUserInfo::getUserId, v -> v)));
+            }
+            List<BUserInfoEdu> userInfoEduList = userInfoEduService.lambdaQuery().in(BUserInfoEdu::getUserId, userIdList).list();
+            if (CollectionUtil.isNotEmpty(userInfoEduList)) {
+                userInfoEduMap.putAll(userInfoEduList.stream().collect(Collectors.groupingBy(BUserInfoEdu::getUserId)));
             }
         }
         // 设置在线状态
@@ -504,9 +519,20 @@ public class UserController {
             if (ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
                 user.setOnLine(true);
             }
-            user.setDeptPathList(ServiceUtil.instance.getUserDeptPathMap().get(user.getId()));
-            SUserExt sUserExt = userExtMap.get(user.getId());
-            user.setUserExt(sUserExt);
+            user.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()));
+            BUserInfo userInfo = userInfoMap.get(user.getId());
+            if(Objects.nonNull(userInfo)) {
+                userInfo.makeIdCardInfoVo();
+                user.setUserInfo(userInfo);
+            }
+            List<BUserInfoEdu> userInfoEduList = userInfoEduMap.get(user.getId());
+            // 按毕业时间排倒序
+            if(CollectionUtil.isNotEmpty(userInfoEduList)){
+                userInfoEduList.sort(Comparator.nullsLast(Comparator.comparing(BUserInfoEdu::getGradDate)).reversed());
+                user.setUserInfoEduList(userInfoEduList);
+            } else {
+                user.setUserInfoEduList(new ArrayList<>());
+            }
         });
         userList.sort(Comparator.comparing(SUser::isOnLine).reversed().thenComparing(SUser::getNickname));
         return CommonResponse.success(userList);
@@ -673,6 +699,15 @@ public class UserController {
     @SatPermission(apiDesc = "获取用户基础信息列表(包含离职)", satellite = false)
     public CommonResponse<?> userListAll() {
         return CommonResponse.success(userService.userListAll());
+    }
+
+    /**
+     * 批量改职位
+     */
+    @PostMapping(value = "/changePosition")
+    @SatPermission(apiDesc = "批量改职位", satellite = false)
+    public CommonResponse<?> changePosition(@RequestBody @Valid UserChangePositionDTO userChangePositionDTO) {
+        return userService.batchChangePosition(userChangePositionDTO);
     }
 
 }

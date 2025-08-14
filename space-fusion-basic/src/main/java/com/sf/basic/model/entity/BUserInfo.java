@@ -1,10 +1,13 @@
 package com.sf.basic.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDate;
+
+import com.sf.basic.model.vo.user.IdCardInfoVo;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -70,46 +73,6 @@ public class BUserInfo implements Serializable {
      * 参加工作时间
      */
     private LocalDate workStartDate;
-
-    /**
-     * 毕业学校（最高学历的）
-     */
-    private String highestSchool;
-
-    /**
-     * 最高学位
-     */
-    private String highestDegree;
-
-    /**
-     * 最高学历
-     */
-    private String highestEducation;
-
-    /**
-     * 毕业时间（最高学历）
-     */
-    private LocalDate highestGradDate;
-
-    /**
-     * 专业（最高学历的）
-     */
-    private String highestMajor;
-
-    /**
-     * 次高学历毕业学校
-     */
-    private String secondSchool;
-
-    /**
-     * 次高学历毕业专业
-     */
-    private String secondMajor;
-
-    /**
-     * 次高学历毕业时间
-     */
-    private LocalDate secondGradDate;
 
     /**
      * 职称
@@ -180,4 +143,22 @@ public class BUserInfo implements Serializable {
      * 座机
      */
     private String landline;
+
+    /**
+     * 用户id
+     */
+    private Long userId;
+
+    /**
+     * 具体分类
+     */
+    private String specificCategory;
+
+    @TableField(exist = false)
+    private IdCardInfoVo idCardInfoVo;
+
+    public void makeIdCardInfoVo(){
+        this.idCardInfoVo = new IdCardInfoVo();
+        this.idCardInfoVo = IdCardInfoVo.parse(this.idNumber);
+    }
 }

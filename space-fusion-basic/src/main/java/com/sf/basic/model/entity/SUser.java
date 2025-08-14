@@ -170,7 +170,7 @@ public class SUser implements Serializable {
      * 用户扩展信息
      */
     @TableField(exist = false)
-    private SUserExt userExt;
+    private BUserInfo userInfo;
 
     /**
      * 部门Id列表
@@ -179,14 +179,11 @@ public class SUser implements Serializable {
     private List<Long> deptIdList;
 
     /**
-     * 111
+     * 教育信息列表
      */
-    private String hrId;
+    @TableField(exist = false)
+    private List<BUserInfoEdu> userInfoEduList;
 
-    /**
-     * 专业组，用在看板
-     */
-    private String techGroup;
 
     /**
      * 同步时间
@@ -235,7 +232,6 @@ public class SUser implements Serializable {
         userBasicInfoVo.setParentId(parentId);
         userBasicInfoVo.setPosition(position);
         userBasicInfoVo.setBuParentId(buParentId);
-        userBasicInfoVo.setTechGroup(techGroup);
         return userBasicInfoVo;
     }
 

@@ -26,6 +26,7 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -309,14 +310,11 @@ public class KpiReportController {
             // 如果不为空获取userIdList
             if(CollectionUtil.isNotEmpty(userBasicInfoVoList)){
                 List<Long> userIdList = userBasicInfoVoList.stream().map(UserBasicInfoVo::getId).toList();
-                dto.setUserIdList(userIdList);
+                List<Long> userIdListParam = Optional.ofNullable(dto.getUserIdList()).orElse(new ArrayList<>());
+                userIdListParam.addAll(userIdList);
+                dto.setUserIdList(userIdListParam);
             } else {
-                KpiAllReportPlanPageVo kpiAllReportPlanPageVo = new KpiAllReportPlanPageVo();
-                kpiAllReportPlanPageVo.setTitleList(new ArrayList<>());
-                kpiAllReportPlanPageVo.setDetailList(new ArrayList<>());
-                kpiAllReportPlanPageVo.setSize(dto.getSize());
-                kpiAllReportPlanPageVo.setCurrent(dto.getCurrent());
-                kpiAllReportPlanPageVo.setTotal(dto.getTotal());
+                KpiAllReportPlanPageVo kpiAllReportPlanPageVo = emptyPageResult(dto.getSize(), dto.getCurrent(), dto.getTotal());
                 return CommonResponse.success(kpiAllReportPlanPageVo);
             }
         }
@@ -330,14 +328,11 @@ public class KpiReportController {
             List<Long> userIdList = employeesInfoMap.values().stream().flatMap(List::stream).map(UserBasicInfoVo::getId).distinct().toList();
             // 如果不为空获取userIdList
             if(CollectionUtil.isNotEmpty(userIdList)){
-                dto.setUserIdList(userIdList);
+                List<Long> userIdListParam = Optional.ofNullable(dto.getUserIdList()).orElse(new ArrayList<>());
+                userIdListParam.addAll(userIdList);
+                dto.setUserIdList(userIdListParam);
             } else {
-                KpiAllReportPlanPageVo kpiAllReportPlanPageVo = new KpiAllReportPlanPageVo();
-                kpiAllReportPlanPageVo.setTitleList(new ArrayList<>());
-                kpiAllReportPlanPageVo.setDetailList(new ArrayList<>());
-                kpiAllReportPlanPageVo.setSize(dto.getSize());
-                kpiAllReportPlanPageVo.setCurrent(dto.getCurrent());
-                kpiAllReportPlanPageVo.setTotal(dto.getTotal());
+                KpiAllReportPlanPageVo kpiAllReportPlanPageVo = emptyPageResult(dto.getSize(), dto.getCurrent(), dto.getTotal());
                 return CommonResponse.success(kpiAllReportPlanPageVo);
             }
         }
@@ -348,12 +343,7 @@ public class KpiReportController {
         Page<KpiUserKpiAllReportPageVo> kpiUserKpiPageVoPage = userKpiService.listPageAllReport(dto);
         List<KpiUserKpiAllReportPageVo> records = kpiUserKpiPageVoPage.getRecords();
         if(CollectionUtil.isEmpty(records)) {
-            KpiAllReportPlanPageVo kpiAllReportPlanPageVo = new KpiAllReportPlanPageVo();
-            kpiAllReportPlanPageVo.setTitleList(new ArrayList<>());
-            kpiAllReportPlanPageVo.setDetailList(new ArrayList<>());
-            kpiAllReportPlanPageVo.setSize(kpiUserKpiPageVoPage.getSize());
-            kpiAllReportPlanPageVo.setCurrent(kpiUserKpiPageVoPage.getCurrent());
-            kpiAllReportPlanPageVo.setTotal(kpiUserKpiPageVoPage.getTotal());
+            KpiAllReportPlanPageVo kpiAllReportPlanPageVo = emptyPageResult(kpiUserKpiPageVoPage.getSize(), kpiUserKpiPageVoPage.getCurrent(), kpiUserKpiPageVoPage.getTotal());
             return CommonResponse.success(kpiAllReportPlanPageVo);
         }
 
@@ -575,6 +565,16 @@ public class KpiReportController {
         kpiAllReportPlanPageVo.setCurrent(kpiUserKpiPageVoPage.getCurrent());
         kpiAllReportPlanPageVo.setTotal(kpiUserKpiPageVoPage.getTotal());
         return CommonResponse.success(kpiAllReportPlanPageVo);
+    }
+
+    private KpiAllReportPlanPageVo emptyPageResult(long size, long current, long total) {
+        KpiAllReportPlanPageVo kpiAllReportPlanPageVo = new KpiAllReportPlanPageVo();
+        kpiAllReportPlanPageVo.setTitleList(new ArrayList<>());
+        kpiAllReportPlanPageVo.setDetailList(new ArrayList<>());
+        kpiAllReportPlanPageVo.setSize(size);
+        kpiAllReportPlanPageVo.setCurrent(current);
+        kpiAllReportPlanPageVo.setTotal(total);
+        return kpiAllReportPlanPageVo;
     }
 
 

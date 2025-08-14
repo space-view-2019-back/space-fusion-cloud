@@ -64,10 +64,6 @@ public class UserBasicInfoVo {
      */
     private Long buParentId;
 
-    /**
-     * 专业组，用在看板
-     */
-    private String techGroup;
 
     public UserBasicInfoVo(Long id, String nickname, String avatar, String dingId) {
         this.id = id;

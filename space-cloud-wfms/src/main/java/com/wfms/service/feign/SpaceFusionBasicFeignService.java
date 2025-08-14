@@ -4,6 +4,7 @@ package com.wfms.service.feign;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.model.vo.user.UserInfoVO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -68,5 +69,13 @@ public interface SpaceFusionBasicFeignService {
      */
     @GetMapping("/user/getBasicInfoAll")
     CommonResponse<Map<Long, UserBasicInfoVo>> getBasicInfoAll();
+
+    /**
+     * 获取指定用户扩展Info信息
+     * @param userIds
+     * @return
+     */
+    @PostMapping("/userExt/getUserInfoMap")
+    CommonResponse<Map<Long, UserInfoVO>> getUserInfoMap(@RequestBody List<Long> userIds);
 
 }
