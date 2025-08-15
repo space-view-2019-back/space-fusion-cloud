@@ -70,6 +70,9 @@ public class UserCertificateController {
     @SatPermission(apiDesc = "员工证书档案新增编辑", satellite = false)
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody UserCertificateDTO dto) {
+
+        dto.makeData();
+
         // 查询用户
         SUser sUser = userService.getById(dto.getUserId());
         if (sUser == null) {

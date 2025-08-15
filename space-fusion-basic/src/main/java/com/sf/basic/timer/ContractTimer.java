@@ -101,11 +101,14 @@ public class ContractTimer {
             }
             String contractCertificateNotifyHrDepts = dictService.getValue("CONTRACT_CERTIFICATE_NOTIFY_HR_DEPT_LIST");
             List<Long> contractCertificateNotifyHrDeptList = JacksonUtil.jsonToList(contractCertificateNotifyHrDepts, Long.class);
-            Map<Long, List<UserBasicInfoVo>> deptIdEmployeesInfo = deptService.getDeptIdEmployeesInfo(contractCertificateNotifyHrDeptList);
-            // 转换成List<UserBasicInfoVo>
-            List<UserBasicInfoVo> contractCertificateNotifyHrListVoList = deptIdEmployeesInfo.values().stream().flatMap(List::stream).toList();
-            // contractCertificateNotifyHrListVoList转换成id List
-            List<Long> contractCertificateNotifyHrUserIdList = contractCertificateNotifyHrListVoList.stream().map(UserBasicInfoVo::getId).distinct().toList();
+            List<Long> contractCertificateNotifyHrUserIdList = null;
+            if(CollectionUtil.isNotEmpty(contractCertificateNotifyHrDeptList)){
+                Map<Long, List<UserBasicInfoVo>> deptIdEmployeesInfo = deptService.getDeptIdEmployeesInfo(contractCertificateNotifyHrDeptList);
+                // 转换成List<UserBasicInfoVo>
+                List<UserBasicInfoVo> contractCertificateNotifyHrListVoList = deptIdEmployeesInfo.values().stream().flatMap(List::stream).toList();
+                // contractCertificateNotifyHrListVoList转换成id List
+                contractCertificateNotifyHrUserIdList = contractCertificateNotifyHrListVoList.stream().map(UserBasicInfoVo::getId).distinct().toList();
+            }
 
             if(CollectionUtil.isNotEmpty(contractCertificateNotifyHrUserIdList)){
                 receiverUserIds.addAll(contractCertificateNotifyHrUserIdList);

@@ -68,6 +68,8 @@ public class UserAwardController {
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody UserAwardDTO dto) {
 
+        dto.makeData();
+
         // 查询用户
         SUser sUser = userService.getById(dto.getUserId());
         if (sUser == null) {
