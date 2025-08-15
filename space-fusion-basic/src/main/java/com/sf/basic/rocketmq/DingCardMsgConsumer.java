@@ -1,20 +1,14 @@
 package com.sf.basic.rocketmq;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.mq.utils.KryoUtils;
+import com.ht.mq.utils.DslJsonUtil;
 import com.sf.basic.model.entity.BDingCardConfig;
 import com.sf.basic.service.IBDingCardConfigService;
 import com.sf.basic.utils.DingDingUtil;
-import com.sf.basic.utils.ServiceUtil;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
-import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
-import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.DingCardTypeEnum;
-import com.sf.core.model.enums.SystemCodeEnum;
-import com.sf.core.utils.JacksonUtil;
-import com.sf.core.utils.StrUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -24,12 +18,6 @@ import org.apache.rocketmq.common.message.Message;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 
 @Slf4j
@@ -57,13 +45,12 @@ public class DingCardMsgConsumer {
         // 是拉消息本地队列缓存消息最大数
         consumer.setPullThresholdForQueue(2500);
         consumer.subscribe(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, "*");
-        //必须注册所有使用的类
-        KryoUtils.registerClass(DingCardNotifyBO.class,CustomCardDataDTO.class, SystemCodeEnum.class,Map.class,List.class, DingCardRedirectEnum.class);
 
         consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
             for (Message msg : msgs) {
                 try{
-                    DingCardNotifyBO dingCardNotifyBO = KryoUtils.deserialize(msg.getBody());
+                    //必须注册所有使用的类
+                    DingCardNotifyBO dingCardNotifyBO = DslJsonUtil.deserialize(msg.getBody(),DingCardNotifyBO.class);
                     log.info("dingCardNotifyBO  ===>>> {}", dingCardNotifyBO);
                     if(DingCardTypeEnum.UPDATE_NOTIFY_CARD.equals(dingCardNotifyBO.getCardType())){
                         DingDingUtil.dingUtil.updateCardMessage(dingCardNotifyBO.getDataId(),dingCardNotifyBO.getCardInfoMap());
