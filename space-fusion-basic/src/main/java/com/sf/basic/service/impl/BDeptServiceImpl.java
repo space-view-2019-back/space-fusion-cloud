@@ -64,12 +64,18 @@ public class BDeptServiceImpl extends ServiceImpl<BDeptMapper, BDept> implements
     @Override
     public Map<Long, List<UserBasicInfoVo>> getDeptIdEmployeesInfo(List<Long> deptIds) {
         Map<Long, List<UserBasicInfoVo>> result = new HashMap<>();
+        
         // 如果 deptIds 为空，则返回一个空的映射
         if (CollectionUtil.isEmpty(deptIds)) {
             return result;
         }
+        
         // 获取所有部门列表
         List<BDept> allDepts = list();
+        if (CollectionUtil.isEmpty(allDepts)) {
+            return result;
+        }
+        
         // 构建父部门ID到子部门列表的映射
         Map<Long, List<BDept>> parentToChildren = allDepts.stream()
                 .collect(Collectors.groupingBy(BDept::getParentId));
@@ -87,16 +93,25 @@ public class BDeptServiceImpl extends ServiceImpl<BDeptMapper, BDept> implements
                 .flatMap(Set::stream)
                 .collect(Collectors.toSet());
 
-        //存放用户所有的部门信息
+        // 存放用户所有的部门信息
         Map<Long, List<Long>> userDeptPathMap = ServiceUtil.instance.getUserDeptPathMap();
+        if (userDeptPathMap == null) {
+            return result;
+        }
 
-        List<RUserDept> userDeptList = userDeptService.lambdaQuery().in(RUserDept::getDeptId, allRelatedDeptIds).list();
-        Map<Long, List<RUserDept>> deptUserMap = userDeptList.stream().collect(Collectors.groupingBy(RUserDept::getDeptId));
+        List<RUserDept> userDeptList = userDeptService.lambdaQuery()
+                .in(RUserDept::getDeptId, allRelatedDeptIds)
+                .list();
+        
+        if (CollectionUtil.isEmpty(userDeptList)) {
+            return result;
+        }
 
-
-        List<RUserDept> allRelatedUserDeptList = allRelatedDeptIds.stream().map(deptIdIn -> deptUserMap.get(deptIdIn)).filter(Objects::nonNull).flatMap(List::stream).toList();
-        // 获取用户id
-        List<Long> userIds = allRelatedUserDeptList.stream().map(RUserDept::getUserId).toList();
+        // 获取用户id（去重）
+        List<Long> userIds = userDeptList.stream()
+                .map(RUserDept::getUserId)
+                .distinct()
+                .toList();
 
         // 查询这些部门下的所有员工
         List<SUser> users = userService.lambdaQuery()
@@ -110,9 +125,9 @@ public class BDeptServiceImpl extends ServiceImpl<BDeptMapper, BDept> implements
             List<UserBasicInfoVo> deptUsers = users.stream()
                     .filter(user -> {
                         List<Long> deptIdList = userDeptPathMap.get(user.getId());
-//                        subIds.contains(user.getDeptId());
-                        // 如果subIds和deptIdList有相交的地方
-                        return deptIdList != null && deptIdList.stream().anyMatch(subIds::contains);
+                        // 检查用户是否有部门信息，以及是否与目标部门有交集
+                        return CollectionUtil.isNotEmpty(deptIdList) && 
+                               deptIdList.stream().anyMatch(subIds::contains);
                     })
                     .map(SUser::transBasic)
                     .collect(Collectors.toList());
