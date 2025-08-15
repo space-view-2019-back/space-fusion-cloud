@@ -24,21 +24,26 @@ public class PostgreSQLGenerator {
      */
     private static final DataSourceConfig.Builder DATA_SOURCE_CONFIG = new DataSourceConfig
             .Builder(
-            "jdbc:postgresql://localhost:5432/oa-official-manage",
+//            "jdbc:postgresql://localhost:5432/space-fusion-production-planning",
+            "jdbc:postgresql://localhost:5432/space-fusion-baisc",
             "postgres",
             "123456");
+
     /**
      * 模块名
      */
-    private final static String OUTPUT_MODULE_NAME = "space-cloud-office-platform";
+//    private final static String OUTPUT_MODULE_NAME = "space-fusion-production-planning";
+    private final static String OUTPUT_MODULE_NAME = "space-fusion-basic";
+
     /**
      * 包名
      */
-    private final static String PACKAGE_PATH = "com.ht.cloud";
+//    private final static String PACKAGE_PATH = "com.ht.cloud";
+    private final static String PACKAGE_PATH = "com.sf.basic";
     /**
      * 数据库表名
      */
-    private final static String TABLE_NAME = "b_level_dict";
+    private final static String TABLE_NAME = "r_user_dept";
 
     public static void main(String[] args) {
         /* 设置输出路径 */

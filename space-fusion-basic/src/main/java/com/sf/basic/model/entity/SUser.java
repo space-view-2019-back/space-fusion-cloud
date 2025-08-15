@@ -212,7 +212,7 @@ public class SUser implements Serializable {
     }
 
 
-    public SUser(String nickname, String avatar, String mobile, String position, String dingId, Long deptId) {
+    public SUser(String nickname, String avatar, String mobile, String position, String dingId, String dingUnionId, Long deptId) {
         this.nickname = nickname;
         this.deptId = deptId;
         this.avatar = avatar;
@@ -220,6 +220,7 @@ public class SUser implements Serializable {
         this.source = SystemGlobalConstant.SYSTEM_COM_SOURCE;
         this.position = position;
         this.dingId = dingId;
+        this.dingUnionId = dingUnionId;
         this.role = UserRoleEnum.COMMON;
         this.createTime = LocalDateTime.now();
         this.status = UserStatusEnum.ENABLED;

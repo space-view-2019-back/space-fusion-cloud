@@ -120,7 +120,7 @@ public class WorkUserSync extends Thread {
             userResponseList.forEach(userInfo -> {
                 SUser cacheUser = userDingMap.get(userInfo.getUserid());
                 SUser transUser = new SUser(userInfo.getName(), userInfo.getAvatar(), userInfo.getMobile(), userInfo.getTitle(),
-                        userInfo.getUserid(), deptId);
+                        userInfo.getUserid(),userInfo.getUnionid(), deptId);
 
                 if (ObjectUtil.isNull(cacheUser)) {
                     transUser.setId(IdUtil.getSnowflakeNextId());
