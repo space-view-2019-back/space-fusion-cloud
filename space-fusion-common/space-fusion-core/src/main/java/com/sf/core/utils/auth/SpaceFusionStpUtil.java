@@ -44,7 +44,7 @@ public class SpaceFusionStpUtil {
     public static boolean isCommonUser() {
         LoginUserInfo loginUserInfo =  getLoginInfo();
         if(loginUserInfo.isSuperAdmin()){
-            return true;
+            return false;
         }
         return loginUserInfo.getAdminSystemSet().contains(serverGroup);
     }
