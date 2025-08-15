@@ -1,12 +1,8 @@
 package com.sf.basic.rocketmq;
 
-import com.ht.mq.utils.KryoUtils;
-import com.sf.basic.socket.GlobalWebSocket;
-import com.sf.basic.utils.ServiceUtil;
+
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
-import com.sf.core.model.bo.websocket.SendWebSocketMessage;
-import com.sf.core.model.bo.websocket.WebSocketMsgTypeEnum;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -16,8 +12,6 @@ import org.apache.rocketmq.common.message.Message;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
-import java.util.Set;
 
 /**
  * @author AA
@@ -47,16 +41,16 @@ public class GlobalWebSocketMsgConsumer {
         consumer.subscribe(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, "*");
         consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
             for (Message msg : msgs) {
-                KryoUtils.registerClass(SendWebSocketMessage.class, WebSocketMsgTypeEnum.class, Set.class);
-                SendWebSocketMessage sendWebSocketMessage = KryoUtils.deserialize(msg.getBody(),SendWebSocketMessage.class);
-                try{
-                    log.info("sendWebSocketMessage  ===>>> {}", sendWebSocketMessage);
-//                    GlobalWebSocket.sendMessage(sendWebSocketMessage.getUserIds(),sendWebSocketMessage.sendJson());
-                }catch (Exception e){
-                    log.error("卡片发送异常！！！！", e);
-                    //这里可能网络问题，导致发送失败，在丢回队列里面
-//                    ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, sendWebSocketMessage);
-                }
+//                KryoUtils.registerClass(SendWebSocketMessage.class, WebSocketMsgTypeEnum.class, Set.class);
+//                SendWebSocketMessage sendWebSocketMessage = KryoUtils.deserialize(msg.getBody(),SendWebSocketMessage.class);
+//                try{
+//                    log.info("sendWebSocketMessage  ===>>> {}", sendWebSocketMessage);
+////                    GlobalWebSocket.sendMessage(sendWebSocketMessage.getUserIds(),sendWebSocketMessage.sendJson());
+//                }catch (Exception e){
+//                    log.error("卡片发送异常！！！！", e);
+//                    //这里可能网络问题，导致发送失败，在丢回队列里面
+////                    ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, sendWebSocketMessage);
+//                }
             }
             return ConsumeOrderlyStatus.SUCCESS;
         });
