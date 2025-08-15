@@ -8,6 +8,7 @@ import lombok.Data;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 证书档案DTO
@@ -64,4 +65,9 @@ public class QueryUserCertificateDTO extends Page<Object> {
      * 证照类型
      */
     private UserCertificateTypeEnum type;
+
+    /**
+     * 部门id List
+     */
+    private List<Long> deptIdList;
 } 

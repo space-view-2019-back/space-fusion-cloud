@@ -60,4 +60,9 @@ public class BUserInfoEdu implements Serializable {
      * 用户id
      */
     private Long userId;
+
+    /**
+     * 删除标识
+     */
+    private Boolean deleteFlag;
 }

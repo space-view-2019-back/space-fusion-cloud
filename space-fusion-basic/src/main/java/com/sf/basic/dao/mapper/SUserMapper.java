@@ -1,8 +1,10 @@
 package com.sf.basic.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.sf.basic.model.dto.user.QueryRosterUserDTO;
 import com.sf.basic.model.entity.RTeamMember;
 import com.sf.basic.model.entity.RUserDept;
+import com.sf.basic.model.vo.user.RosterSUserVo;
 import com.sf.core.model.bo.permission.UserPermissionBO;
 import com.sf.basic.model.entity.RTeamPermission;
 import com.sf.basic.model.entity.SUser;
@@ -24,6 +26,8 @@ import java.util.List;
 public interface SUserMapper extends BaseMapper<SUser> {
 
     List<SUser> queryList(@Param("query") QueryUserDTO query);
+
+    List<RosterSUserVo> queryRosterList(@Param("query") QueryRosterUserDTO query);
 
     @Select("select distinct(source) from s_user ")
     List<String> getUserSourceList();

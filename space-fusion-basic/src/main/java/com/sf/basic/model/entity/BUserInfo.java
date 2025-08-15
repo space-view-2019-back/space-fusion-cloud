@@ -154,6 +154,11 @@ public class BUserInfo implements Serializable {
      */
     private String specificCategory;
 
+    /**
+     * 附件
+     */
+    private String attachments;
+
     @TableField(exist = false)
     private IdCardInfoVo idCardInfoVo;
 

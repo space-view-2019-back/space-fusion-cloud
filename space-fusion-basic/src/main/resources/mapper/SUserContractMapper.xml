@@ -30,6 +30,17 @@
             <if test="terminationDateEnd != null">
                 AND t1.termination_date <![CDATA[ <= ]]> #{terminationDateEnd}
             </if>
+            <if test="deptIdList != null and !deptIdList.isEmpty()">
+                AND EXISTS (
+                SELECT 1 FROM r_user_dept
+                WHERE user_id = t1.user_id
+                AND dept_id IN
+                <foreach collection="deptIdList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+                )
+            </if>
             AND t1.delete_flag = FALSE
         </where>
         ORDER BY t1.user_id,t1.create_time DESC

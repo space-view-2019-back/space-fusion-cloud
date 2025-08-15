@@ -2,6 +2,7 @@ package com.sf.basic.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.basic.constant.SystemGlobalConstant;
 import com.sf.basic.dao.mapper.BDeptMapper;
 import com.sf.basic.model.entity.BDept;
 import com.sf.basic.model.entity.RUserDept;
@@ -11,6 +12,7 @@ import com.sf.basic.service.IRUserDeptService;
 import com.sf.basic.service.ISUserService;
 import com.sf.basic.utils.ServiceUtil;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -116,6 +118,8 @@ public class BDeptServiceImpl extends ServiceImpl<BDeptMapper, BDept> implements
         // 查询这些部门下的所有员工
         List<SUser> users = userService.lambdaQuery()
                 .in(SUser::getId, userIds)
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .eq(SUser::getOfficeStatus, OfficeStatusEnum.WORK)
                 .isNotNull(SUser::getDingId)
                 .list();
 
