@@ -170,23 +170,12 @@ public class SUser implements Serializable {
      */
     private OfficeStatusEnum officeStatus;
 
-    /**
-     * 用户扩展信息
-     */
-    @TableField(exist = false)
-    private BUserInfo userInfo;
 
     /**
      * 部门Id列表
      */
     @TableField(exist = false)
     private List<Long> deptIdList;
-
-    /**
-     * 教育信息列表
-     */
-    @TableField(exist = false)
-    private List<BUserInfoEdu> userInfoEduList;
 
 
     /**

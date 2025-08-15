@@ -8,8 +8,10 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.mq.service.IRocketMQService;
 import com.sf.basic.constant.RedisGlobalConstant;
 import com.sf.basic.constant.SystemGlobalConstant;
+import com.sf.basic.model.dto.user.QueryRosterUserDTO;
 import com.sf.basic.model.dto.user.UserChangePositionDTO;
 import com.sf.basic.model.entity.*;
+import com.sf.basic.model.vo.user.RosterSUserVo;
 import com.sf.basic.service.IBSystemService;
 import com.sf.basic.socket.GlobalWebSocket;
 import com.sf.core.exception.InvalidParamException;
@@ -75,6 +77,10 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Override
     public List<SUser> queryList(QueryUserDTO query) {
         return userMapper.queryList(query);
+    }
+
+    public List<RosterSUserVo> queryRosterList(QueryRosterUserDTO query) {
+        return userMapper.queryRosterList(query);
     }
 
     @Override

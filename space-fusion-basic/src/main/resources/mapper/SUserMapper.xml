@@ -38,6 +38,34 @@
         order by nickname desc
     </select>
 
+    <select id="queryRosterList" resultType="com.sf.basic.model.vo.user.RosterSUserVo">
+        select
+        *
+        from s_user su
+        <where>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(query.queryKey)">
+                and (nickname like '%'|| #{query.queryKey} ||'%' or mobile like '%'|| #{query.queryKey} ||'%')
+            </if>
+            <if test="query.status != null">
+                and status = #{query.status}
+            </if>
+            <if test="query.deptId != null">
+                AND EXISTS (
+                SELECT 1 FROM r_user_dept
+                WHERE user_id = su.id
+                AND dept_id = #{query.deptId}
+                )
+            </if>
+            <if test="query.role != null">
+                and role = #{query.role}
+            </if>
+            <if test="query.officeStatus != null">
+                and office_status = #{query.officeStatus}
+            </if>
+        </where>
+        order by nickname desc
+    </select>
+
     <select id="commonUserResourcePermission" resultType="com.sf.basic.model.entity.RTeamPermission">
 
     select  reference_id,system_id from r_team_permission where

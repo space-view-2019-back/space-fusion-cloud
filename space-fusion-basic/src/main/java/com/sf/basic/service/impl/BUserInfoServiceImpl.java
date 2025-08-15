@@ -60,6 +60,9 @@ public class BUserInfoServiceImpl extends ServiceImpl<BUserInfoMapper, BUserInfo
     @Override
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<Object> saveOrUpdateData(UserInfoDTO userExtDTO) {
+
+        userExtDTO.makeData();
+
         // 校验用户是否存在
         Long userId = userExtDTO.getUserId();
         SUser user = this.userService.lambdaQuery().eq(SUser::getId, userId).one();
@@ -111,7 +114,7 @@ public class BUserInfoServiceImpl extends ServiceImpl<BUserInfoMapper, BUserInfo
         }
 
         if(CollectionUtil.isNotEmpty(deleteIds)){
-            boolean remove = userInfoEduService.lambdaUpdate().eq(BUserInfoEdu::getUserId, userId).in(BUserInfoEdu::getId, deleteIds).remove();
+            boolean remove = userInfoEduService.lambdaUpdate().eq(BUserInfoEdu::getUserId, userId).in(BUserInfoEdu::getId, deleteIds).set(BUserInfoEdu::getDeleteFlag, true).update();
             if(!remove){
                 throw new InvalidParamException("删除用户学历信息失败");
             }
