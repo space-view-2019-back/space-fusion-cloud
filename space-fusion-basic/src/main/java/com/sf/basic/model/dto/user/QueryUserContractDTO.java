@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.Data;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 合同档案DTO
@@ -47,4 +48,9 @@ public class QueryUserContractDTO extends Page<Object> {
      * 合同终止日期结束
      */
     private LocalDate terminationDateEnd;
+
+    /**
+     * 部门id List
+     */
+    private List<Long> deptIdList;
 } 

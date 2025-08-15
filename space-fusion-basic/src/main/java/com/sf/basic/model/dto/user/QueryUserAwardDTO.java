@@ -48,4 +48,9 @@ public class QueryUserAwardDTO extends Page<Object> {
      * 颁发机构
      */
     private String issueOrg;
+
+    /**
+     * 部门id List
+     */
+    private List<Long> deptIdList;
 } 

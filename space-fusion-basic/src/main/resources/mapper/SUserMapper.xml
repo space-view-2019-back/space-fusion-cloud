@@ -22,7 +22,11 @@
                 and status = #{query.status}
             </if>
             <if test="query.deptId != null">
-                and dept_id = #{query.deptId}
+                AND EXISTS (
+                SELECT 1 FROM r_user_dept
+                WHERE user_id = su.id
+                AND dept_id = #{query.deptId}
+                )
             </if>
             <if test="query.role != null">
                 and role = #{query.role}
