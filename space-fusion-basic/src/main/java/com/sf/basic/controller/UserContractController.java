@@ -249,7 +249,6 @@ public class UserContractController {
     @SatPermission(apiDesc = "获取合同公司下拉列表", satellite = false)
     @PostMapping("/getCompanySelectList")
     public CommonResponse<List<SelectOptionVO>> getCompanySelectList() {
-        List<SelectOptionVO> list = new ArrayList<>();
         String contractCompanys = dictService.getValue("CONTRACT_COMPANY_LIST");
         // 反序列化
         List<SelectOptionVO> selectOptionVOList = JacksonUtil.jsonToList(contractCompanys, SelectOptionVO.class);
