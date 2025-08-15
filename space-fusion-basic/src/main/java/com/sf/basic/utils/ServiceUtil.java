@@ -73,7 +73,7 @@ public class ServiceUtil {
     public Long pubSystemId;
 
     /*=====================用户相关的缓存====================================*/
-    //存放用户所有的部门层级信息
+    //存放用户所有的部门信息 userId -> deptIds
     private final Map<Long, List<Long>> userDeptPathMap = new HashMap<>();
 
     // 存放部门ID的路径， 最顶层的部门ID下所有的子部门ID

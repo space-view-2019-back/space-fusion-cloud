@@ -4,9 +4,12 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.basic.dao.mapper.BDeptMapper;
 import com.sf.basic.model.entity.BDept;
+import com.sf.basic.model.entity.RUserDept;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.service.IBDeptService;
+import com.sf.basic.service.IRUserDeptService;
 import com.sf.basic.service.ISUserService;
+import com.sf.basic.utils.ServiceUtil;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +34,10 @@ public class BDeptServiceImpl extends ServiceImpl<BDeptMapper, BDept> implements
 
     @Autowired
     private ISUserService userService;
+
+    @Autowired
+    private IRUserDeptService userDeptService;
+
     /**
      * @param updateDepts
      */
@@ -80,18 +87,33 @@ public class BDeptServiceImpl extends ServiceImpl<BDeptMapper, BDept> implements
                 .flatMap(Set::stream)
                 .collect(Collectors.toSet());
 
+        //存放用户所有的部门信息
+        Map<Long, List<Long>> userDeptPathMap = ServiceUtil.instance.getUserDeptPathMap();
+
+        List<RUserDept> userDeptList = userDeptService.lambdaQuery().in(RUserDept::getDeptId, allRelatedDeptIds).list();
+        Map<Long, List<RUserDept>> deptUserMap = userDeptList.stream().collect(Collectors.groupingBy(RUserDept::getDeptId));
+
+
+        List<RUserDept> allRelatedUserDeptList = allRelatedDeptIds.stream().map(deptIdIn -> deptUserMap.get(deptIdIn)).filter(Objects::nonNull).flatMap(List::stream).toList();
+        // 获取用户id
+        List<Long> userIds = allRelatedUserDeptList.stream().map(RUserDept::getUserId).toList();
+
         // 查询这些部门下的所有员工
         List<SUser> users = userService.lambdaQuery()
-                .in(SUser::getDeptId, allRelatedDeptIds)
+                .in(SUser::getId, userIds)
                 .isNotNull(SUser::getDingId)
                 .list();
 
         // 按原始部门ID分组员工
-
         for (Long deptId : deptIds) {
             Set<Long> subIds = deptIdToAllSubIds.get(deptId);
             List<UserBasicInfoVo> deptUsers = users.stream()
-                    .filter(user -> subIds.contains(user.getDeptId()))
+                    .filter(user -> {
+                        List<Long> deptIdList = userDeptPathMap.get(user.getId());
+//                        subIds.contains(user.getDeptId());
+                        // 如果subIds和deptIdList有相交的地方
+                        return deptIdList != null && deptIdList.stream().anyMatch(subIds::contains);
+                    })
                     .map(SUser::transBasic)
                     .collect(Collectors.toList());
             result.put(deptId, deptUsers);
