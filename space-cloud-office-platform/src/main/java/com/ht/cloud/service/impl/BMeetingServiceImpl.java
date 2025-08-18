@@ -1245,7 +1245,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
         // 发送给抄送人
         if(CollectionUtil.isNotEmpty(meetingRefInfoDTO.getApplyCopyUserDingIds())){
-            String ccNotifyTitle = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? meetingTitle + "发起了会议【"+ meetingRefInfoDTO.getSubject() +"】并抄送给你，点击查看会议信息" : "会议取消通知！";
+            String ccNotifyTitle = MeetingSendCardTypeEnum.INVITE.equals(sendCardTypeEnum) ? meetingTitle + "发起了会议【"+ meetingRefInfoDTO.getSubject() +"】并抄送给你，点击查看" : "会议取消通知！";
             DingCardNotifyBO ccDingCardNotifyBO =  DingCardNotifyBO.makeStatusNotify(system,SystemCodeEnum.OFFICE_PLATFORM,ccNotifyTitle,cardDataDTOS,JacksonUtil.jsonToList( meetingRefInfoDTO.getMeetingJoinUserIds(),Long.class)
                     , DingCardRedirectEnum.PROCESS_APPLY,process.getId());
             rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,ccDingCardNotifyBO);
