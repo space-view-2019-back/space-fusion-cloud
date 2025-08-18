@@ -70,4 +70,10 @@ public class QueryUserCertificateDTO extends Page<Object> {
      * 部门id List
      */
     private List<Long> deptIdList;
+
+    /**
+     * 用户id List（前端不传）
+     */
+    private List<Long> userIdList;
+
 } 

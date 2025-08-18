@@ -36,16 +36,12 @@
             <if test="type != null">
                 AND t1.type = #{type}
             </if>
-            <if test="deptIdList != null and !deptIdList.isEmpty()">
-                AND EXISTS (
-                SELECT 1 FROM r_user_dept
-                WHERE user_id = t1.user_id
-                AND dept_id IN
-                <foreach collection="deptIdList" item="id"
+            <if test="userIdList != null and !userIdList.isEmpty()">
+                AND t1.user_id IN
+                <foreach collection="userIdList" item="id"
                          open="(" separator="," close=")">
                     #{id}
                 </foreach>
-                )
             </if>
             AND t1.delete_flag = FALSE
         </where>

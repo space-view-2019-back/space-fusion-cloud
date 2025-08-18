@@ -1,5 +1,6 @@
 package com.sf.basic.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.basic.model.dto.dict.SelectOptionDTO;
 import com.sf.basic.model.dto.user.QueryUserContractDTO;
@@ -9,12 +10,14 @@ import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.entity.SUserContract;
 import com.sf.basic.dao.mapper.SUserContractMapper;
 import com.sf.basic.model.vo.user.UserContractPageVo;
+import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISUserContractService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.BeanUtils;
@@ -24,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -40,6 +44,9 @@ public class SUserContractServiceImpl extends ServiceImpl<SUserContractMapper, S
     private ISUserService userService;
 
     @Autowired
+    private IBDeptService deptService;
+
+    @Autowired
     private IDSysDictService dictService;
 
     @Autowired
@@ -47,6 +54,16 @@ public class SUserContractServiceImpl extends ServiceImpl<SUserContractMapper, S
 
     @Override
     public Page<UserContractPageVo> listPage(QueryUserContractDTO dto) {
+        List<Long> deptIdList = dto.getDeptIdList();
+        if(CollectionUtil.isNotEmpty(deptIdList)){
+            Map<Long, List<UserBasicInfoVo>> deptIdEmployeesInfo = deptService.getDeptIdEmployeesInfo(deptIdList);
+            if(CollectionUtil.isEmpty(deptIdEmployeesInfo)){
+                return Page.of(dto.getCurrent(), dto.getSize());
+            }
+            // 根据deptIdEmployeesInfo Map获取所有用户id
+            List<Long> userIdList = deptIdEmployeesInfo.values().stream().flatMap(List::stream).map(UserBasicInfoVo::getId).distinct().toList();
+            dto.setUserIdList(userIdList);
+        }
         return userContractMapper.listPage(dto);
     }
 

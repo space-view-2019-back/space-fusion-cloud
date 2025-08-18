@@ -44,6 +44,7 @@ import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.core.model.vo.VueSelectVO;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.CommonUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -525,6 +526,19 @@ public class UserController {
     @SatPermission(apiDesc = "获取用户列表(花名册)", satellite = false)
     @PostMapping(value = "/rosterList")
     public CommonResponse<List<RosterSUserVo>> rosterList(@RequestBody QueryRosterUserDTO query) {
+
+        Long deptId = query.getDeptId();
+        if(Objects.nonNull(deptId)){
+            Map<Long, List<UserBasicInfoVo>> deptIdEmployeesInfo = deptService.getDeptIdEmployeesInfo(Arrays.asList(deptId));
+            if(CollectionUtil.isEmpty(deptIdEmployeesInfo)){
+                return CommonResponse.success(new ArrayList<>());
+            }
+            // 根据deptIdEmployeesInfo Map获取所有用户id
+            List<Long> userIdList = deptIdEmployeesInfo.values().stream().flatMap(List::stream).map(UserBasicInfoVo::getId).distinct().toList();
+            query.setUserIdList(userIdList);
+        }
+
+
         List<RosterSUserVo> userList = userService.queryRosterList(query);
         List<Long> userIdList = userList.stream().map(RosterSUserVo::getId).toList();
 

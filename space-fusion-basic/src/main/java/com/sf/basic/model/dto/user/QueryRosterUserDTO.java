@@ -6,6 +6,8 @@ import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.enums.UserRoleEnum;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class QueryRosterUserDTO {
 
@@ -35,5 +37,10 @@ public class QueryRosterUserDTO {
      * 在职状态
      */
     private OfficeStatusEnum officeStatus;
+
+    /**
+     * 用户id List
+     */
+    private List<Long> userIdList;
 
 }
