@@ -96,7 +96,7 @@ public class BUserInfoImportDTO {
     @TableField("特殊项标识")
     private String specialFlag;
 
-    @TableField("人员类别")
+    @TableField("类别")
     private String personnelCategory;
 
     @TableField("技术级别")
