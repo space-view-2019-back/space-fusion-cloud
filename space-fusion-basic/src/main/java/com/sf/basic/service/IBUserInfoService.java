@@ -3,6 +3,7 @@ package com.sf.basic.service;
 import com.sf.basic.model.dto.user.UserInfoDTO;
 import com.sf.basic.model.entity.BUserInfo;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.basic.model.entity.BUserInfoEdu;
 import com.sf.core.model.vo.user.UserInfoVO;
 import com.sf.core.model.bo.CommonResponse;
 
@@ -22,4 +23,6 @@ public interface IBUserInfoService extends IService<BUserInfo> {
     CommonResponse<Map<Long, UserInfoVO>> getUserInfoMap(List<Long> userIds);
 
     CommonResponse<Object> saveOrUpdateData(UserInfoDTO userExtDTO);
+
+    CommonResponse importExcelData(List<BUserInfo> validList, List<BUserInfoEdu> validEduList);
 }

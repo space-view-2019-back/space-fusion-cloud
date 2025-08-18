@@ -79,4 +79,10 @@ public class RosterSUserVo extends SUser {
      */
     @TableField(exist = false)
     private Long contractSignCount;
+
+    /**
+     * 最高学历
+     */
+    @TableField(exist = false)
+    private String highestEducation;
 }

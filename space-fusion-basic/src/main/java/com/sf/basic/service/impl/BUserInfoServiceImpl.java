@@ -129,4 +129,24 @@ public class BUserInfoServiceImpl extends ServiceImpl<BUserInfoMapper, BUserInfo
 
         return CommonResponse.success();
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse importExcelData(List<BUserInfo> validList, List<BUserInfoEdu> validEduList) {
+        // 批量保存或更新
+        boolean result = this.saveOrUpdateBatch(validList);
+        if(!result){
+            throw new InvalidParamException("批量保存失败");
+        }
+        if(CollectionUtil.isNotEmpty(validEduList)){
+            // 按用户id删除教育信息
+            List<Long> eduUserIdList = validEduList.stream().map(BUserInfoEdu::getUserId).distinct().toList();
+            userInfoEduService.lambdaUpdate().in(BUserInfoEdu::getUserId, eduUserIdList).set(BUserInfoEdu::getDeleteFlag, true).update();
+            boolean saveOrUpdateBatch = userInfoEduService.saveOrUpdateBatch(validEduList);
+            if(!saveOrUpdateBatch){
+                throw new InvalidParamException("批量保存教育信息失败2");
+            }
+        }
+        return CommonResponse.success();
+    }
 }

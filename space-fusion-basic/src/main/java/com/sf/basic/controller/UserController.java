@@ -577,7 +577,8 @@ public class UserController {
             List<BUserInfoEdu> userInfoEduList = userInfoEduMap.get(user.getId());
             // 按毕业时间排倒序
             if(CollectionUtil.isNotEmpty(userInfoEduList)){
-                userInfoEduList.sort(Comparator.nullsLast(Comparator.comparing(BUserInfoEdu::getGradDate)).reversed());
+                userInfoEduList.sort(Comparator.nullsFirst(Comparator.comparing(BUserInfoEdu::getGradDate)).reversed());
+                user.setHighestEducation(userInfoEduList.get(0).getEducation());
                 user.setUserInfoEduList(userInfoEduList);
             } else {
                 user.setUserInfoEduList(new ArrayList<>());

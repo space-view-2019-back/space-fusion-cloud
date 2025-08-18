@@ -10,6 +10,8 @@ import com.sf.basic.model.entity.BUserInfo;
 import com.sf.basic.model.entity.BUserInfoEdu;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.vo.user.UserBuExtVO;
+import com.sf.basic.service.IBUserInfoEduService;
+import com.sf.basic.service.IDSysDictService;
 import com.sf.core.model.vo.user.UserInfoVO;
 import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.IBUserInfoService;
@@ -62,7 +64,13 @@ public class UserExtController {
     private IBUserInfoService userInfoService;
 
     @Autowired
+    private IBUserInfoEduService userInfoEduService;
+
+    @Autowired
     private IBDeptService deptService;
+
+    @Autowired
+    private IDSysDictService dictService;
 
     /**
      * 新增或编辑用户扩展数据
@@ -179,7 +187,7 @@ public class UserExtController {
             // 使用ExcelUtils工具读取指定sheet和DTO
             List<BUserInfoImportDTO> dataList = com.sf.basic.utils.ExcelUtils.readerSheetData(
                     reader,
-                    "Sheet1",
+                    "花名册",
                     BUserInfoImportDTO.class
             );
 
@@ -218,9 +226,9 @@ public class UserExtController {
                 // 日期格式转换
                 LocalDate tenurePeriod = parseDate(dto.getTenurePeriod(), rowNum, "任职时间");
                 LocalDate partyJoinDate = parseDate(dto.getPartyJoinDate(), rowNum, "入党时间");
-                LocalDate workStartDate = parseDate(dto.getWorkStartDate(), rowNum, "参加工作时间");
-                LocalDate highestGradDate = parseDate(dto.getHighestGradDate(), rowNum, "毕业时间");
-                LocalDate secondGradDate = parseDate(dto.getSecondGradDate(), rowNum, "次高学历毕业时间");
+                LocalDate workStartDate = parseDateChineseYM(dto.getWorkStartDate(), rowNum, "参加工作时间");
+                LocalDate highestGradDate = parseDateChineseYM(dto.getHighestGradDate(), rowNum, "毕业时间");
+                LocalDate secondGradDate = parseDateChineseYM(dto.getSecondGradDate(), rowNum, "次高学历毕业时间");
                 LocalDate titleEvalDate = parseDate(dto.getTitleEvalDate(), rowNum, "职称评定时间");
                 LocalDate joinCompanyDate = parseDate(dto.getJoinCompanyDate(), rowNum, "入公司时间");
 
@@ -273,11 +281,8 @@ public class UserExtController {
                 }
                 rowNum++;
             }
-
-            // 批量保存或更新
-            boolean result = userInfoService.saveOrUpdateBatch(validList);
-            return result ? CommonResponse.success() : CommonResponse.error("批量保存失败");
-
+            CommonResponse response = userInfoService.importExcelData(validList, validEduList);
+            return response;
         } catch (IOException e) {
             log.error("文件读取失败", e);
             return CommonResponse.error("文件读取失败：" + e.getMessage());
@@ -312,12 +317,30 @@ public class UserExtController {
         if (StrUtil.isBlank(dateStr)) {
             return null;
         }
+
         try {
             return LocalDate.parse(dateStr, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
         } catch (DateTimeParseException e) {
             throw new InvalidParamException("第" + rowNum + "行" + fieldName + "格式错误，请使用yyyy-MM-dd格式，如：2023-12-01");
         }
     }
+
+    /**
+     * 解析日期字符串（中文年月）
+     */
+    private LocalDate parseDateChineseYM(String dateStr, int rowNum, String fieldName) {
+        if (StrUtil.isBlank(dateStr)) {
+            return null;
+        }
+        dateStr = dateStr + "01日";
+        try {
+            return LocalDate.parse(dateStr, DateTimeFormatter.ofPattern("yyyy年MM月dd日"));
+        } catch (DateTimeParseException e) {
+            throw new InvalidParamException("第" + rowNum + "行" + fieldName + "格式错误，请使用yyyy年MM月格式，如：2023年12月");
+        }
+    }
+
+
 
     /**
      * 获取指定用户扩展Info信息
@@ -328,5 +351,15 @@ public class UserExtController {
     @SatPermission(apiDesc = "获取指定用户扩展Info信息", satellite = false, type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<Map<Long, UserInfoVO>> getUserInfoMap(@RequestBody List<Long> userIds) {
         return userInfoService.getUserInfoMap(userIds);
+    }
+
+
+    /**
+     * 导入模板下载
+     */
+    @SatPermission(apiDesc = "导入模板下载", satellite = false)
+    @PostMapping("/templateDownload")
+    public CommonResponse<String> templateDownload() {
+        return CommonResponse.success(dictService.getValue("ROSTER_IMPORT_USER_INFO_TEMPLATE_URL"));
     }
 }
