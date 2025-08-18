@@ -197,15 +197,18 @@ public class UserExtController {
 
             for (BUserInfoImportDTO dto : dataList) {
                 // 基本校验：部门名称、姓名不能为空
-                if (StrUtil.isBlank(dto.getDeptName()) || StrUtil.isBlank(dto.getNickname())) {
-                    return CommonResponse.error("第" + rowNum + "行数据部门或姓名不能为空");
+                if (StrUtil.isBlank(dto.getNickname())) {
+                    return CommonResponse.error("第" + rowNum + "行数据姓名不能为空");
+                }
+                if(StrUtil.isBlank(dto.getDeptNameLast())){
+                    return CommonResponse.error("第" + rowNum + "行数据室不能为空");
                 }
 
                 // 获取用户ID
-                String userKey = dto.getDeptName() + "_" + dto.getNickname();
+                String userKey = dto.getDeptNameLast() + "_" + dto.getNickname();
                 Long userId = userIdMap.get(userKey);
                 if (userId == null) {
-                    return CommonResponse.error("第" + rowNum + "行数据：部门[" + dto.getDeptName() + "]中的用户[" + dto.getNickname() + "]不存在");
+                    return CommonResponse.error("第" + rowNum + "行数据：室[" + dto.getDeptNameLast() + "]中的用户[" + dto.getNickname() + "]不存在");
                 }
 
                 // 检查该用户是否已存在扩展信息

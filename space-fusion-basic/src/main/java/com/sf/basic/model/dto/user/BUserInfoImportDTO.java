@@ -11,6 +11,9 @@ public class BUserInfoImportDTO {
 
     @TableField("部门")
     private String deptName;
+
+    @TableField("室")
+    private String deptNameLast;
     
     @TableField("姓名")
     private String nickname;
@@ -39,7 +42,7 @@ public class BUserInfoImportDTO {
     @TableField("参加工作时间")
     private String workStartDate;
 
-    @TableField("毕业学校")
+    @TableField("毕业学校（最高学历的）")
     private String highestSchool;
 
     @TableField("最高学位")
@@ -51,7 +54,7 @@ public class BUserInfoImportDTO {
     @TableField("毕业时间")
     private String highestGradDate;
 
-    @TableField("专业")
+    @TableField("专业（最高学历的）")
     private String highestMajor;
 
     @TableField("次高学历毕业学校")
