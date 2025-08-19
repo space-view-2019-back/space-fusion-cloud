@@ -65,6 +65,9 @@ public class WorkUserMonitor extends Thread {
                         .filter(deptMap::containsKey)
                         .map(deptMap::get) .min(Comparator.comparing(BDept::getSort)).get();
                 userDept  = new RUserDept(userId,dept.getId());
+            } else {
+                Long upDeptId = ServiceUtil.instance.getDeptRootIdMap().get(userDept.getDeptId());
+                userDept = new RUserDept(userId, upDeptId);
             }
             userDeptList.add(userDept);
         });
