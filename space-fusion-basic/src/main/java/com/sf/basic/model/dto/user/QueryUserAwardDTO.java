@@ -58,4 +58,9 @@ public class QueryUserAwardDTO extends Page<Object> {
      * 用户id List（前端不传）
      */
     private List<Long> userIdList;
+
+    /**
+     * 用户id
+     */
+    private Long userId;
 } 

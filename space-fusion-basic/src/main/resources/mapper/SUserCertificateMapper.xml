@@ -43,6 +43,9 @@
                     #{id}
                 </foreach>
             </if>
+            <if test="userId != null">
+                AND t1.user_id = #{userId}
+            </if>
             AND t1.delete_flag = FALSE
         </where>
         ORDER BY t1.user_id,t1.create_time DESC

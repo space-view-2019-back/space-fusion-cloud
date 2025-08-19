@@ -76,4 +76,9 @@ public class QueryUserCertificateDTO extends Page<Object> {
      */
     private List<Long> userIdList;
 
+    /**
+     * 用户id
+     */
+    private Long userId;
+
 } 
