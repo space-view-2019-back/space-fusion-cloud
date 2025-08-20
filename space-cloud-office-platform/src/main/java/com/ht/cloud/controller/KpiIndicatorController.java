@@ -107,7 +107,7 @@ public class KpiIndicatorController {
     public CommonResponse<Boolean> remove(@RequestParam Long id) {
         log.info("删除KPI考核指标, ID: {}", id);
         // 先查询
-        BKpiIndicator indicator = kpiIndicatorService.lambdaQuery().eq(BKpiIndicator::getId, id).eq(BKpiIndicator::getDelFlag, false).one();
+        BKpiIndicator indicator = kpiIndicatorService.lambdaQuery().eq(BKpiIndicator::getId, id).eq(BKpiIndicator::getDelFlag, DeleteFlagEnum.REMOVE).one();
         if (indicator == null) {
             log.error("KPI考核指标不存在, ID: {}", id);
             return CommonResponse.error("KPI考核指标不存在");
