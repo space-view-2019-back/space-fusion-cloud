@@ -46,7 +46,7 @@ public class SpaceFusionStpUtil {
         if(loginUserInfo.isSuperAdmin()){
             return false;
         }
-        return loginUserInfo.getAdminSystemSet().contains(serverGroup);
+        return !loginUserInfo.getAdminSystemSet().contains(serverGroup);
     }
 
     public static Long getLoginId() {

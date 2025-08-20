@@ -2,36 +2,31 @@ package com.sf.basic.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.poi.excel.ExcelReader;
+import cn.hutool.poi.excel.ExcelUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.sf.basic.model.dto.user.BUserInfoImportDTO;
 import com.sf.basic.model.dto.user.UserInfoDTO;
 import com.sf.basic.model.dto.user.UserParentDTO;
-import com.sf.basic.model.dto.user.BUserInfoImportDTO;
 import com.sf.basic.model.entity.BUserInfo;
 import com.sf.basic.model.entity.BUserInfoEdu;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.vo.user.UserBuExtVO;
-import com.sf.basic.service.IBUserInfoEduService;
-import com.sf.basic.service.IDSysDictService;
-import com.sf.core.model.vo.user.UserInfoVO;
-import com.sf.basic.service.IBDeptService;
-import com.sf.basic.service.IBUserInfoService;
-import com.sf.basic.service.ISUserExtService;
-import com.sf.basic.service.ISUserService;
+import com.sf.basic.service.*;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.model.vo.user.UserInfoVO;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -40,11 +35,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import java.io.InputStream;
-import java.io.IOException;
-import cn.hutool.poi.excel.ExcelReader;
-import cn.hutool.poi.excel.ExcelUtil;
-import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 用户扩展管理控制器
@@ -226,9 +216,9 @@ public class UserExtController {
                 // 日期格式转换
                 LocalDate tenurePeriod = parseDate(dto.getTenurePeriod(), rowNum, "任职时间");
                 LocalDate partyJoinDate = parseDate(dto.getPartyJoinDate(), rowNum, "入党时间");
-                LocalDate workStartDate = parseDateChineseYM(dto.getWorkStartDate(), rowNum, "参加工作时间");
-                LocalDate highestGradDate = parseDateChineseYM(dto.getHighestGradDate(), rowNum, "毕业时间");
-                LocalDate secondGradDate = parseDateChineseYM(dto.getSecondGradDate(), rowNum, "次高学历毕业时间");
+                LocalDate workStartDate = parseDate(dto.getWorkStartDate(), rowNum, "参加工作时间");
+                LocalDate highestGradDate = parseDate(dto.getHighestGradDate(), rowNum, "毕业时间");
+                LocalDate secondGradDate = parseDate(dto.getSecondGradDate(), rowNum, "次高学历毕业时间");
                 LocalDate titleEvalDate = parseDate(dto.getTitleEvalDate(), rowNum, "职称评定时间");
                 LocalDate joinCompanyDate = parseDate(dto.getJoinCompanyDate(), rowNum, "入公司时间");
 
@@ -317,11 +307,11 @@ public class UserExtController {
         if (StrUtil.isBlank(dateStr)) {
             return null;
         }
-
         try {
             return LocalDate.parse(dateStr, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
         } catch (DateTimeParseException e) {
-            throw new InvalidParamException("第" + rowNum + "行" + fieldName + "格式错误，请使用yyyy-MM-dd格式，如：2023-12-01");
+            log.error("第{}行 {} 格式错误，请使用yyyy-MM-dd格式，如：2023-12-01",rowNum,fieldName);
+            return   parseDateChineseYM(dateStr, rowNum, fieldName);
         }
     }
 
@@ -332,12 +322,15 @@ public class UserExtController {
         if (StrUtil.isBlank(dateStr)) {
             return null;
         }
-        dateStr = dateStr + "01日";
+        if(!dateStr.contains("日")){
+            dateStr = dateStr + "01日";
+        }
         try {
             return LocalDate.parse(dateStr, DateTimeFormatter.ofPattern("yyyy年MM月dd日"));
         } catch (DateTimeParseException e) {
-            throw new InvalidParamException("第" + rowNum + "行" + fieldName + "格式错误，请使用yyyy年MM月格式，如：2023年12月");
+            log.error("第{}行 {} 格式错误，请使用yyyy年MM月格式，如：2023-12-01",rowNum,fieldName);
         }
+        return null;
     }
 
 

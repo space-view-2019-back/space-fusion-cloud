@@ -1,8 +1,10 @@
 package com.sf.basic.rocketmq;
 
 
+import com.ht.mq.utils.DslJsonUtil;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.websocket.SendWebSocketMessage;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -41,16 +43,16 @@ public class GlobalWebSocketMsgConsumer {
         consumer.subscribe(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, "*");
         consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
             for (Message msg : msgs) {
-//                KryoUtils.registerClass(SendWebSocketMessage.class, WebSocketMsgTypeEnum.class, Set.class);
-//                SendWebSocketMessage sendWebSocketMessage = KryoUtils.deserialize(msg.getBody(),SendWebSocketMessage.class);
-//                try{
-//                    log.info("sendWebSocketMessage  ===>>> {}", sendWebSocketMessage);
-////                    GlobalWebSocket.sendMessage(sendWebSocketMessage.getUserIds(),sendWebSocketMessage.sendJson());
-//                }catch (Exception e){
-//                    log.error("卡片发送异常！！！！", e);
-//                    //这里可能网络问题，导致发送失败，在丢回队列里面
-////                    ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, sendWebSocketMessage);
-//                }
+               String str = new String(msg.getBody());
+                try{
+                    SendWebSocketMessage sendWebSocketMessage = DslJsonUtil.deserialize(msg.getBody(),SendWebSocketMessage.class);
+                    log.info("sendWebSocketMessage  ===>>> {}", sendWebSocketMessage);
+//                    GlobalWebSocket.sendMessage(sendWebSocketMessage.getUserIds(),sendWebSocketMessage.sendJson());
+                }catch (Exception e){
+                    log.error("卡片发送异常！！！！", e);
+                    //这里可能网络问题，导致发送失败，在丢回队列里面
+//                    ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, sendWebSocketMessage);
+                }
             }
             return ConsumeOrderlyStatus.SUCCESS;
         });
