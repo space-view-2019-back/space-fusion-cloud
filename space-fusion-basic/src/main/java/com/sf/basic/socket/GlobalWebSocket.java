@@ -105,6 +105,7 @@ public class GlobalWebSocket {
                 return loginIdStr;
             } catch (Exception e) {
                 log.error("socket 授权解析异常: {}", session.getId(), e);
+                session.close();
                 return null;
             }
         } catch (Exception e) {
