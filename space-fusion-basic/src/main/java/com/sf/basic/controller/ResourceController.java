@@ -83,30 +83,7 @@ public class ResourceController {
     @PostMapping("/manageMenu")
     @SatPermission(apiDesc = "菜单管理", satellite = false)
     public CommonResponse<?> saveOrUpdateMenu(@Valid @RequestBody ResourceMenuDTO menuDTO) {
-        SResource resource = menuDTO.tranEty();
-        SResource parentRes = resourceService.getById(menuDTO.getParentId());
-        if (ObjectUtil.isEmpty(parentRes)) {
-            return CommonResponse.error("parentId");
-        }
-        menuDTO.setSystemId(parentRes.getSystemId());
-        resourceService.validResource(resource);
-        if (ObjectUtil.isNotNull(menuDTO.getId())) {
-            SResource menuResource = resourceService.getById(menuDTO.getId());
-            if (!menuResource.getPermissionCode().equals(menuDTO.getPermissionCode())) {
-                // 下级资源代号替换
-                resourceService.replacePermissionCode(menuDTO.getId(), menuResource.getPermissionCode() + StrUtil.COLON, menuDTO.getPermissionCode() + StrUtil.COLON);
-            }
-            if (!menuResource.getRelatedType().equals(menuDTO.getRelatedType())) {
-                // 关联类型替换
-                resourceService.lambdaUpdate().set(SResource::getRelatedType, menuResource.getRelatedType()).eq(SResource::getParentId, menuDTO.getId()).update();
-            }
-        } else {
-            resource.setId(IdUtil.getSnowflakeNextId());
-            resourceService.save(new SResource(resource.getId(), resource.getRelatedType(), resource.getSystemId()));
-        }
-        resourceService.saveOrUpdate(resource);
-
-        return CommonResponse.success(resource.getId());
+        return resourceService.saveOrUpdateMenu(menuDTO);
     }
 
     /**

@@ -1,9 +1,13 @@
 package com.sf.basic.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.basic.dao.mapper.SResourceMapper;
+import com.sf.basic.model.dto.menu.ResourceMenuDTO;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.permission.PermissionHandleDto;
 import com.sf.basic.model.entity.RTeamPermission;
 import com.sf.basic.model.entity.SResource;
@@ -17,6 +21,7 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.vo.VueBigSelectVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -98,6 +103,57 @@ public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource
         if (CollectionUtil.isNotEmpty(teamPermissionMap)) {
             transAssignPermission(new ArrayList<>(), permissionHandleDto, teamPermissionMap);
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> saveOrUpdateMenu(ResourceMenuDTO menuDTO) {
+        SResource resource = menuDTO.tranEty();
+        SResource parentRes = this.getById(menuDTO.getParentId());
+        if (ObjectUtil.isEmpty(parentRes)) {
+            return CommonResponse.error("parentId");
+        }
+        menuDTO.setSystemId(parentRes.getSystemId());
+        this.validResource(resource);
+        if (ObjectUtil.isNotNull(menuDTO.getId())) {
+            SResource menuResource = this.getById(menuDTO.getId());
+            if (!menuResource.getPermissionCode().equals(menuDTO.getPermissionCode())) {
+                // 下级资源代号替换
+                this.replacePermissionCode(menuDTO.getId(), menuResource.getPermissionCode() + StrUtil.COLON, menuDTO.getPermissionCode() + StrUtil.COLON);
+            }
+/*            if (!menuResource.getRelatedType().equals(menuDTO.getRelatedType())) {
+                // 关联类型替换
+                this.lambdaUpdate().set(SResource::getRelatedType, menuResource.getRelatedType()).eq(SResource::getParentId, menuDTO.getId()).update();
+            }*/
+            // 如果是relatedType变更
+            if (!menuResource.getRelatedType().equals(menuDTO.getRelatedType())) {
+                List<Long> allSubIdList = new ArrayList<>();
+                // 获取下级
+                List<SResource> subResourceList = this.lambdaQuery().eq(SResource::getParentId, menuDTO.getId()).list();
+                // 获取下级的下级
+                if(CollectionUtil.isNotEmpty(subResourceList)){
+                    List<Long> subIdList = subResourceList.stream().map(SResource::getId).toList();
+                    allSubIdList.addAll(subIdList);
+                    List<SResource> subSubResourceList = this.lambdaQuery().in(SResource::getParentId, subIdList).list();
+                    if(CollectionUtil.isNotEmpty(subSubResourceList)){
+                        List<Long> subSubIdList = subSubResourceList.stream().map(SResource::getId).toList();
+                        allSubIdList.addAll(subSubIdList);
+                    }
+                }
+                if(CollectionUtil.isNotEmpty(allSubIdList)){
+                    boolean update = this.lambdaUpdate().set(SResource::getRelatedType, menuDTO.getRelatedType()).in(SResource::getId, allSubIdList).update();
+                    if(!update){
+                        throw new InvalidParamException("更新下级资源关联类型失败");
+                    }
+                }
+            }
+        } else {
+            resource.setId(IdUtil.getSnowflakeNextId());
+            this.save(new SResource(resource.getId(), resource.getRelatedType(), resource.getSystemId()));
+        }
+        this.saveOrUpdate(resource);
+
+        return CommonResponse.success(resource.getId());
     }
 
     private VueBigSelectVO makeRoot(SResource resource) {
