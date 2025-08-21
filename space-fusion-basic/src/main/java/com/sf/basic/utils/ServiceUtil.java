@@ -88,6 +88,9 @@ public class ServiceUtil {
     // 每个部门对应的名字
     private final Map<Long, String> deptNameMap = new HashMap<>();
 
+    // 存放部门id对应的上级部门id列表 deptId -> parentDeptIds
+    private final Map<Long, List<Long>> deptParentPathMap = new HashMap<>();
+
     /**
      * 定义一个缓存对象，用于存储人机token
      * 使用 Caffeine 构建缓存，设置过期时间为10分钟。
@@ -153,6 +156,8 @@ public class ServiceUtil {
         initDeptList( deptGroupMap, MenuUtil.DEF_PARENT_ID,null);
         initUserSelect(deptGroupMap, deptUserMap, userMap, MenuUtil.DEF_PARENT_ID, parentDeptVo);
 
+        initDeptParentPath(deptList);
+
         ServiceUtil.instance.getUserGroupList().clear();
         ServiceUtil.instance.getUserGroupList().addAll(parentDeptVo.getChildren());
     }
@@ -172,6 +177,32 @@ public class ServiceUtil {
                 ServiceUtil.instance.getDeptRootIdMap().put(dept.getId(),calcRootDept.getId());
                 initDeptList(deptGroupMap, dept.getId(),calcRootDept);
             });
+        }
+    }
+
+    /**
+     * 初始化部门上级路径Map
+     * @param deptList 所有部门列表
+     */
+    private void initDeptParentPath(List<BDept> deptList) {
+        Map<Long, BDept> deptMap = deptList.stream().collect(Collectors.toMap(BDept::getId, Function.identity()));
+
+        for (BDept dept : deptList) {
+            List<Long> parentPath = new ArrayList<>();
+            Long currentParentId = dept.getParentId();
+
+            // 向上查找所有上级部门
+            while (currentParentId != null && !MenuUtil.DEF_PARENT_ID.equals(currentParentId)) {
+                BDept parentDept = deptMap.get(currentParentId);
+                if (parentDept != null) {
+                    parentPath.add(currentParentId);
+                    currentParentId = parentDept.getParentId();
+                } else {
+                    break; // 避免无限循环
+                }
+            }
+
+            ServiceUtil.instance.getDeptParentPathMap().put(dept.getId(), parentPath);
         }
     }
 

@@ -19,7 +19,7 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-         workUserSync();
+//         workUserSync();
     }
 
     /**
