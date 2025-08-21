@@ -203,10 +203,10 @@ public class UserExtController {
                 }
 
                 // 获取用户ID
-                String userKey = dto.getDeptNameLast() + "_" + dto.getNickname();
+                String userKey = dto.getDeptName() + "_" + dto.getNickname();
                 Long userId = userIdMap.get(userKey);
                 if (userId == null) {
-                    return CommonResponse.error("第" + rowNum + "行数据：室[" + dto.getDeptNameLast() + "]中的用户[" + dto.getNickname() + "]不存在");
+                    return CommonResponse.error("第" + rowNum + "行数据：部门[" + dto.getDeptName() + "]中的用户[" + dto.getNickname() + "]不存在");
                 }
 
                 // 检查该用户是否已存在扩展信息
