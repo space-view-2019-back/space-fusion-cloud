@@ -53,7 +53,7 @@ public class CertificateTimer {
      * 上午十点通知
      */
     @Transactional(rollbackFor = Exception.class)
-//    @Scheduled(cron = "0 0 10 * * ?")
+    @Scheduled(cron = "0 0 10 * * ?")
     public void certificateReviewNotice() {
         log.info("复审通知定时任务开始执行");
         // 当前日期加一个月
