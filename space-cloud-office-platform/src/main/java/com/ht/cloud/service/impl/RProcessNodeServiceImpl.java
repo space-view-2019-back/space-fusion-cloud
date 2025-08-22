@@ -392,7 +392,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         }
         if (updateCard) {
             rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,
-                    DingCardNotifyBO.makeUpdate(Map.of("status", process.getProcessStatus().getDesc(),"statusImage", process.getProcessStatus().imageName()) ,process.getId()));
+                    DingCardNotifyBO.makeUpdate(Map.of("status", process.getProcessStatus().getDesc(),"status_image", process.getProcessStatus().imageName()) ,process.getId()));
         }else{
             Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
             BProcessTemplate processTemplate = processTemplateService.getById(process.getTemplateId());
