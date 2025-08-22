@@ -187,30 +187,49 @@ public class UserExtController {
 
             // 根据部门名称+姓名获取用户ID的逻辑
             // 这里需要实现根据部门名称和姓名查询用户ID的逻辑
-            Map<String, Long> userIdMap = getUserIdByDeptAndName();
+//            Map<String, Long> userIdMap = getUserIdByDeptAndName();
             
             List<BUserInfo> validList = new ArrayList<>();
             List<BUserInfoEdu> validEduList = new ArrayList<>();
             int rowNum = 2; // Excel首行为表头
+
+            dataList.forEach(bUserInfoImportDTO -> {
+                String nickname = bUserInfoImportDTO.getNickname();
+                if(StrUtil.isNotBlank(nickname)){
+                    bUserInfoImportDTO.setNickname(nickname.trim());
+                }
+            });
+
+            List<String> nikeNameList = dataList.stream().map(BUserInfoImportDTO::getNickname).toList();
+            // 按昵称查出所有用户
+            List<SUser> userList = userService.lambdaQuery().in(SUser::getNickname, nikeNameList).list();
+            if(CollectionUtil.isEmpty(userList)){
+                return CommonResponse.error("未找到任何用户");
+            }
+            // userList转成nickName->userId map
+            Map<String, Long> nickNameMap = userList.stream().collect(Collectors.toMap(SUser::getNickname, v -> v.getId()));
+            List<Long> userIdList = userList.stream().map(SUser::getId).toList();
+
+            List<BUserInfo> userInfoList = userInfoService.lambdaQuery().in(BUserInfo::getUserId, userIdList).list();
+            // 转成userId->userInfo map
+            Map<Long, BUserInfo> userInfoMap = userInfoList.stream().collect(Collectors.toMap(BUserInfo::getUserId, v -> v));
 
             for (BUserInfoImportDTO dto : dataList) {
                 // 基本校验：部门名称、姓名不能为空
                 if (StrUtil.isBlank(dto.getNickname())) {
                     return CommonResponse.error("第" + rowNum + "行数据姓名不能为空");
                 }
-                if(StrUtil.isBlank(dto.getDeptNameLast())){
-                    return CommonResponse.error("第" + rowNum + "行数据室不能为空");
-                }
 
                 // 获取用户ID
-                String userKey = dto.getDeptName() + "_" + dto.getNickname();
-                Long userId = userIdMap.get(userKey);
+                String userKey = dto.getNickname();
+                Long userId = nickNameMap.get(userKey);
                 if (userId == null) {
-                    return CommonResponse.error("第" + rowNum + "行数据：部门[" + dto.getDeptName() + "]中的用户[" + dto.getNickname() + "]不存在");
+                    log.info("第" + rowNum + "行数据姓名查不到用户id，姓名："+userKey);
+                    continue;
                 }
 
                 // 检查该用户是否已存在扩展信息
-                BUserInfo existingUserInfo = userInfoService.lambdaQuery().eq(BUserInfo::getUserId, userId).one();
+                BUserInfo existingUserInfo = userInfoMap.get(userId);
                 boolean isUpdate = existingUserInfo != null;
 
                 // 日期格式转换
@@ -292,11 +311,11 @@ public class UserExtController {
         // 3. 根据部门ID和姓名查询用户
         // 4. 返回 "部门名称_姓名" -> userId 的映射
 
-        Map<Long,String> deptIdMap = deptService.deptMap();
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userService.basicInfoMap(new ArrayList<>());
+//        Map<Long,String> deptIdMap = deptService.deptMap();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userService.basicInfoMapAll(new ArrayList<>());
         // 转换成deptId_deptName -> UserBasicInfoVo userId map
         Map<String, Long> deptNameUserBasicInfoVoMap = userBasicInfoVoMap.entrySet()
-                .stream().collect(Collectors.toMap(entry -> deptIdMap.get(entry.getValue().getDeptId()) + "_" + entry.getValue().getNickname(), entry -> entry.getValue().getId()));
+                .stream().collect(Collectors.toMap(entry -> entry.getValue().getNickname(), entry -> entry.getValue().getId()));
         return deptNameUserBasicInfoVoMap;
     }
 
