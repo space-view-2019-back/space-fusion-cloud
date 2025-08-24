@@ -19,12 +19,12 @@ from schemas.satellite_telemetry import ParamDataQueryConditionDTO
 logger = logging.getLogger(__name__)
 
 
-class SatelliteManagementSystemService:
+class ParamDataService:
     """卫星运管系统 API 调用服务类"""
 
     def __init__(self):
-        self.base_url = settings.external_api_base_url
-        self.system_key = settings.system_key  # 直接从配置读取密钥
+        self.base_url = settings.external_api.base_url
+        self.system_key = settings.external_api.system_key  # 直接从配置读取密钥
         self.timeout = 300.0  # 请求超时时间（秒），5分钟
 
     @staticmethod
@@ -80,7 +80,7 @@ class SatelliteManagementSystemService:
         url = f"{self.base_url}/sat-telemetry/paramData/queryForTable"
 
         if not self.system_key:
-            logger.error("SYSTEM_KEY 未在 .env 文件中配置")
+            logger.error("SYSTEM_KEY 未在 config.yaml 文件中配置")
             return []
 
         headers = {
@@ -169,7 +169,7 @@ class SatelliteManagementSystemService:
         url = f"{self.base_url}/sat-telemetry/paramData/queryForEcharts"
 
         if not self.system_key:
-            logger.error("SYSTEM_KEY 未在 .env 文件中配置")
+            logger.error("SYSTEM_KEY 未在 config.yaml 文件中配置")
             return {}
 
         headers = {

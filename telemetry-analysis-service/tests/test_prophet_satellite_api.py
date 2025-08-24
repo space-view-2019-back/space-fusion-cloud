@@ -16,7 +16,7 @@ from schemas.satellite_telemetry import (
     TimeTypeEnum
 )
 from services.prophet_anomaly_detector import ParamProphetProcessor
-from services.satellite_manager_service import SatelliteManagementSystemService
+from services.satellite_manager_service import ParamDataService
 from utils.param_classifier import ParamClassifier
 
 
@@ -38,7 +38,7 @@ async def main():
         return
 
     # 1. 初始化服务
-    service = SatelliteManagementSystemService()
+    service = ParamDataService()
     print("\n1. 服务初始化完成。")
 
     # 2. 检查.env文件中的SYSTEM_KEY是否配置

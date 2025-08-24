@@ -2,21 +2,26 @@
 name = "telemetry-analysis-service"
 version = "0.1.0"
 description = "Add your description here"
-requires-python = ">=3.11"
+requires-python = "~=3.11.0"
 dependencies = [
     "alembic>=1.16.4",
     "asyncpg>=0.30.0",
-    "cachetools>=6.1.0",
+    "cachetools>=5.5.2",
     "fastapi>=0.116.1",
+    "google-genai>=1.28.0",
     "httpx>=0.28.1",
+    "numba>=0.59.0",
+    "openai>=1.98.0",
     "pandas>=2.3.1",
     "plotly>=6.2.0",
     "prophet>=1.1.7",
     "psycopg2-binary>=2.9.10",
     "pydantic-settings>=2.10.1",
     "pyod>=2.0.5",
+    "python-box>=7.3.2",
     "python-dotenv>=1.1.1",
     "python-multipart>=0.0.20",
+    "pyyaml>=6.0.2",
     "rich>=14.0.0",
     "scipy>=1.16.0",
     "sqlmodel>=0.0.24",

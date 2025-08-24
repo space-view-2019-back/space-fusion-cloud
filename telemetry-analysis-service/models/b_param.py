@@ -14,24 +14,27 @@ class ProcIdEnum(int, Enum):
     处理方法枚举
     - value: 数据库中存储的ID
     - display_name: 用于显示和业务逻辑的中文名称
+    - description: 规则的详细说明
     """
     display_name: str
+    description: str
 
-    def __new__(cls, value: int, display_name: str):
+    def __new__(cls, value: int, display_name: str, description: str):
         obj = int.__new__(cls, value)
         obj._value_ = value
         obj.display_name = display_name
+        obj.description = description
         return obj
 
-    COMPLEMENT = (67, "补码")
-    DOUBLE_PRECISION = (68, "双精度")
-    CURVE = (69, "曲线")
-    FLOAT = (70, "浮点")
-    DESCRIPTION = (77, "描述")
-    DIRECT_READ = (82, "直读")
-    TEMPERATURE = (84, "温度")
-    EXTERNAL_PROCESS = (87, "外挂处理")
-    COMPLEMENT_CURVE = (88, "补码曲线")
+    SIGNED_INTEGER = (67, "有符号整型", "数据首位是符号位，正数直接使用原值，负数需要对其二进制按位取反后加1，得到实际值。")
+    DOUBLE_PRECISION_FLOAT = (68, "双精度浮点数", "原始数据直接转为双精度浮点数格式读取（如 64 位浮点数）。")
+    UNSIGNED_CURVE_MAPPING = (69, "无符号整公式换算", "原始数据先按无符号整数读取，再查表/计算，再查表/计算，映射为实际物理量。")
+    SINGLE_PRECISION_FLOAT = (70, "单精度浮点数", "原始数据直接转为浮点数格式读取（如 IEEE 754 格式）。")
+    STATUS_CODE = (77, "状态码", "数据作为无符号整数使用，根据数值查找对应的文字描述（如状态码对应不同状态名）。")
+    UNSIGNED_INTEGER = (82, "无符号整型", "直接将原始数据当作无符号整数读取，无需转换。")
+    TEMPERATURE_FORMULA = (84, "温度公式换算", "数据先转为无符号整数，再通过专用温度计算公式，转换为实际温度值。")
+    ASCII_DECODING = (87, "ASCII解码", "数据转为无符号整数后，再按照 ASCII 编码表转换为对应字符。")
+    SIGNED_CURVE_MAPPING = (88, "有符号整公式换算", "先将数据按补码方式还原为有符号整数，再查表/计算，映射为实际物理量。")
 
 
 class BParam(SQLModel, table=True):

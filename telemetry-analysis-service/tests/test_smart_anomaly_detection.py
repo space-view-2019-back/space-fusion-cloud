@@ -15,7 +15,7 @@ from schemas.satellite_telemetry import (
     TelemetryTypeEnum,
     TimeTypeEnum
 )
-from services.satellite_manager_service import SatelliteManagementSystemService
+from services.satellite_manager_service import ParamDataService
 from utils.anomaly_detection_tools import AnomalyDetectionAlgorithmEnum
 from utils.param_classifier import ParamClassifier, ParamTypeEnum
 from utils.smart_algorithm_selector import SmartAlgorithmSelector, DistributionAnalysis, AnalysisDetails
@@ -34,7 +34,7 @@ class SmartAnomalyDetectionService:
 
     def __init__(self):
         """初始化智能异常检测服务"""
-        self.satellite_service = SatelliteManagementSystemService()
+        self.satellite_service = ParamDataService()
         self.algorithm_selector = SmartAlgorithmSelector()
         self.param_classifier = ParamClassifier()
 
