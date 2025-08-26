@@ -611,6 +611,12 @@ public class ProcessNoteController {
                 processNode.setIsDelay(true);
                 break;
             case APPLY:
+                // 校验
+                if(CollectionUtil.isEmpty(dataDTO.getNodeVos())){
+                    return CommonResponse.error(ResponseEnum.VALIDATE_FAILED, "节点配置不能为空");
+                }
+                // 验证节点信息
+                EntityValidateUtil.valid(dataDTO.getNodeVos());
                 //必须要有工时填报
                 int totalWorkTime = workTimeRecordService.lambdaQuery().select(SWorkTimeRecord::getWorkTime)
                         .eq(SWorkTimeRecord::getTypeId, processNode.getId()).list().stream().mapToInt(SWorkTimeRecord::getWorkTime).sum();
