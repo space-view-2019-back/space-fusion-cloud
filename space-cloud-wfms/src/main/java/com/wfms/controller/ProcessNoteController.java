@@ -26,6 +26,7 @@ import com.wfms.constant.SystemGlobalConstant;
 import com.wfms.constant.UserRoleGlobalConstant;
 import com.wfms.dto.node.QueryNodePageDTO;
 import com.wfms.dto.process.*;
+import com.wfms.dto.remoteProcess.ProcessCallbackDTO;
 import com.wfms.dto.user.ValidateProcessDTO;
 import com.wfms.dto.work.QueryNodeListDTO;
 import com.wfms.entity.*;
@@ -542,17 +543,16 @@ public class ProcessNoteController {
                 if (isCommon && !ProcessNodeStatusEnum.UN_START.equals(processNode.getNodeStatus())) {
                     return CommonResponse.error("节点状态为" + processNode.getNodeStatus().getDesc() + "，禁止启动!!!");
                 }
-                // 校验
-                if(CollectionUtil.isEmpty(dataDTO.getNodeVos())){
-                    return CommonResponse.error(ResponseEnum.VALIDATE_FAILED, "节点配置不能为空");
-                }
-                // 验证节点信息
-                EntityValidateUtil.valid(dataDTO.getNodeVos());
                 processNode.setActualStartTime(now);
                 LocalDateTime scheduledLastStartTimeDayEnd = processNode.getScheduledLastStartTime().toLocalDate().atTime(LocalTime.MAX);
                 if (processNode.getActualStartTime().isAfter(scheduledLastStartTimeDayEnd)) {
                     if (StrUtil.isBlank(dataDTO.getDescription())) {
-                        return CommonResponse.error(ResponseEnum.VALIDATE_FAILED, "节点延迟的理由必须填写");
+                        return new CommonResponse<>(
+                                false,
+                                ResponseEnum.FAILED,
+                                "节点延迟的理由必须填写",
+                                "needToWriteDelayDescription"
+                        );
                     }
                     processNode.setDelayDescription(dataDTO.getDescription());
                     processNode.setIsDelay(true);
@@ -565,7 +565,6 @@ public class ProcessNoteController {
                     process.setStatus(ProcessNodeStatusEnum.START);
                     processService.updateById(process);
                 }
-                processNodeService.generateCallBack(processNode, dataDTO.getNodeVos());
                 break;
             /*   完成，设置时间结束时间   */
             case COMPLETE:
@@ -606,7 +605,12 @@ public class ProcessNoteController {
                 throw new InvalidParamException("暂不支持此操作");
             case DELAY:
                 if (StrUtil.isBlank(dataDTO.getDescription())) {
-                    return CommonResponse.error(ResponseEnum.VALIDATE_FAILED, "节点延迟的理由必须填写");
+                    return new CommonResponse<>(
+                            false,
+                            ResponseEnum.FAILED,
+                            "节点延迟的理由必须填写",
+                            "needToWriteDelayDescription"
+                    );
                 }
                 processNode.setIsDelay(true);
                 break;
@@ -621,14 +625,24 @@ public class ProcessNoteController {
                 int totalWorkTime = workTimeRecordService.lambdaQuery().select(SWorkTimeRecord::getWorkTime)
                         .eq(SWorkTimeRecord::getTypeId, processNode.getId()).list().stream().mapToInt(SWorkTimeRecord::getWorkTime).sum();
                 if (totalWorkTime <= 1) {
-                    return CommonResponse.error("完成节点前必须填写工时!!!");
+                    return new CommonResponse<>(
+                            false,
+                            ResponseEnum.FAILED,
+                            "完成节点前必须填写工时!!!",
+                            "needToWriteWorkTime"
+                    );
                 }
                 processNode.setActualEndTime(now);
                 processNode.setActualWorkDuration(CommonUtil.calcBetweenHour(processNode.getActualStartTime(), processNode.getActualEndTime()));
                 LocalDateTime scheduledLastEndTimeDayEnd = processNode.getScheduledLastEndTime().toLocalDate().atTime(LocalTime.MAX);
                 if (processNode.getActualEndTime().isAfter(scheduledLastEndTimeDayEnd)) {
                     if (StrUtil.isBlank(dataDTO.getDescription())) {
-                        return CommonResponse.error(ResponseEnum.VALIDATE_FAILED, "节点延迟的理由必须填写");
+                        return new CommonResponse<>(
+                                false,
+                                ResponseEnum.FAILED,
+                                "节点延迟的理由必须填写",
+                                "needToWriteDelayDescription"
+                        );
                     }
                     processNode.setIsDelay(true);
                     processNode.setDelayDescription(dataDTO.getDescription());
@@ -636,9 +650,9 @@ public class ProcessNoteController {
                     processNode.setDescription(null);
                     processNode.setDelayDescription(StrUtil.EMPTY);
                 }
-                SubmitProcessBO submitProcessBO = new SubmitProcessBO();
+               /* SubmitProcessBO submitProcessBO = new SubmitProcessBO();
 
-                spaceFusionOfficePlatformFeignService.processSubmit(submitProcessBO);
+                spaceFusionOfficePlatformFeignService.processSubmit(submitProcessBO);*/
                 break;
             case UN_START:
                 /* 状态清空 */
@@ -646,13 +660,13 @@ public class ProcessNoteController {
                 processNode.setActualEndTime(null);
                 processNode.setActualWorkDuration(0);
                 processNode.setIsDelay(false);
+                processNode.setDelayDescription(StrUtil.EMPTY);
 
                 // 如果状态重置的是卡片节点，则流程状态重置为已启动
                 if(ProcessNodeGroupTypeEnum.CARD.equals(processNode.getGroupType())){
                     process.setStatus(ProcessNodeStatusEnum.START);
                     processService.updateById(process);
                 }
-
                 break;
 //            default:
 //              return  CommonResponse.error("节点状态为"+processNode.getNodeStatus().getDesc()+"，暂不支持!!!");
@@ -663,6 +677,10 @@ public class ProcessNoteController {
         processNodeLogService.save(processNodeLogService.saveProcessNodeLog(processNode, dataDTO.getNodeStatus().getType().longValue(), ProcessNodeLogTypeEnum.NODE_STATUS));
         processNode.setNodeStatus(dataDTO.getNodeStatus());
         processNodeService.updateById(processNode);
+
+        if(ProcessNodeStatusEnum.APPLY.equals(dataDTO.getNodeStatus())) {
+            processNodeService.generateCallBack(processNode, dataDTO.getNodeVos());
+        }
 
 //        if(ObjectUtil.isNotNull(autoNodeStatus)){
 //            processNode.setDescription("系统自动启动");
@@ -679,11 +697,14 @@ public class ProcessNoteController {
     @ApiOperation(value = "审批完成回调")
     @SatPermission(apiDesc = "审批完成回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> completeCallback(@RequestBody ProcessCallbackBO callbackBO) {
-        if(Objects.isNull(callbackBO.getProcessId())){
-            return CommonResponse.error("OA流程ID不能为null");
+        log.info("流程处理回调(成功) {}", callbackBO);
+        String callbackData = callbackBO.getCallbackData();
+        ProcessCallbackDTO processCallbackDTO = JacksonUtil.parseObject(callbackData, ProcessCallbackDTO.class);
+        if(Objects.isNull(processCallbackDTO)){
+            log.error("OA流程回参不能为null");
+            return CommonResponse.error("OA流程回参不能为null");
         }
-        Long processIdParam = callbackBO.getProcessId();
-        BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getApplyProcessId, processIdParam).one();
+        BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getId, processCallbackDTO.getProcessNodeId()).one();
         BProcess process = processService.getById(processNode.getProcessId());
         /* 如果同级和子级都已经完成，直接修改主流程状态为完成 */
         // 查询所有CARD类型节点
@@ -705,7 +726,9 @@ public class ProcessNoteController {
                 processService.updateById(process);
             }
         }
+        processNode.setUpdateTime(LocalDateTime.now());
         processNode.setNodeStatus(ProcessNodeStatusEnum.COMPLETE);
+        processNode.setApplyProcessId(processNode.getApplyProcessId());
         processNodeService.updateById(processNode);
         return CommonResponse.success();
     }
@@ -715,14 +738,52 @@ public class ProcessNoteController {
     @ApiOperation(value = "审批拒绝回调")
     @SatPermission(apiDesc = "审批拒绝回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> rejectCallback(@RequestBody ProcessCallbackBO callbackBO) {
-        if(Objects.isNull(callbackBO.getProcessId())){
-            return CommonResponse.error("OA流程ID不能为null");
+        log.info("流程处理回调(拒绝) {}", callbackBO);
+        String callbackData = callbackBO.getCallbackData();
+        ProcessCallbackDTO processCallbackDTO = JacksonUtil.parseObject(callbackData, ProcessCallbackDTO.class);
+        if(Objects.isNull(processCallbackDTO)){
+            log.error("OA流程回参不能为null");
+            return CommonResponse.error("OA流程回参不能为null");
         }
-        Long processIdParam = callbackBO.getProcessId();
-        BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getApplyProcessId, processIdParam).one();
+        BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getId, processCallbackDTO.getProcessNodeId()).one();
         processNode.setActualEndTime(null);
         processNode.setActualWorkDuration(0);
+        processNode.setUpdateTime(LocalDateTime.now());
         processNode.setNodeStatus(ProcessNodeStatusEnum.REJECT);
+        processNode.setApplyProcessId(processNode.getApplyProcessId());
+        processNodeService.updateById(processNode);
+        return CommonResponse.success();
+    }
+
+    // 审批取消回调
+    @PostMapping("/cancelCallback")
+    @ApiOperation(value = "审批取消回调")
+    @SatPermission(apiDesc = "审批取消回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<?> cancelCallback(@RequestBody ProcessCallbackBO callbackBO) {
+        log.info("流程处理回调(取消) {}", callbackBO);
+        String callbackData = callbackBO.getCallbackData();
+        ProcessCallbackDTO processCallbackDTO = JacksonUtil.parseObject(callbackData, ProcessCallbackDTO.class);
+        if(Objects.isNull(processCallbackDTO)){
+            log.error("OA流程回参不能为null");
+            return CommonResponse.error("OA流程回参不能为null");
+        }
+        BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getApplyProcessId, processCallbackDTO.getProcessNodeId()).one();
+
+        /* 状态清空 */
+        processNode.setActualStartTime(null);
+        processNode.setActualEndTime(null);
+        processNode.setActualWorkDuration(0);
+        processNode.setIsDelay(false);
+
+        // 如果状态重置的是卡片节点，则流程状态重置为已启动
+        if(ProcessNodeGroupTypeEnum.CARD.equals(processNode.getGroupType())){
+            BProcess process = processService.getById(processNode.getProcessId());
+            process.setStatus(ProcessNodeStatusEnum.START);
+            processService.updateById(process);
+        }
+        processNode.setUpdateTime(LocalDateTime.now());
+        processNode.setNodeStatus(ProcessNodeStatusEnum.START);
+        processNode.setApplyProcessId(processNode.getApplyProcessId());
         processNodeService.updateById(processNode);
         return CommonResponse.success();
     }
