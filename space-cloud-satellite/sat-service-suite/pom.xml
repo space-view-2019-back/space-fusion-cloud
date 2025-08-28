@@ -1,0 +1,59 @@
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.ht.cloud</groupId>
+        <artifactId>space-cloud-satellite</artifactId>
+        <version>1.0-SNAPSHOT</version>
+    </parent>
+
+    <groupId>com.ht.cloud</groupId>
+    <artifactId>sat-service-suite</artifactId>
+    <packaging>pom</packaging>
+    <name>sat-service-suite</name>
+    <url>http://maven.apache.org</url>
+
+    <modules>
+<!--        <module>sat-image-processor</module>-->
+        <module>sat-data-monitor</module>
+        <module>sat-data-forward</module>
+<!--        <module>sat-param-parse-26</module>-->
+    </modules>
+
+    <dependencies>
+        <!-- common-core -->
+<!--        <dependency>-->
+<!--            <groupId>com.ht.cloud</groupId>-->
+<!--            <artifactId>common-core</artifactId>-->
+<!--        </dependency>-->
+    </dependencies>
+
+
+    <properties>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <skipTests>true</skipTests>
+    </properties>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.13.0</version>
+                    <configuration>
+                        <source>21</source>
+                        <target>21</target>
+                        <release>21</release>
+                        <encoding>UTF-8</encoding>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+
+</project>
