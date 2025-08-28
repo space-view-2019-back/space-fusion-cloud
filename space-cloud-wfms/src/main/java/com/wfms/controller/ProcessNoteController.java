@@ -365,6 +365,17 @@ public class ProcessNoteController {
         return CommonResponse.success(CommonUtil.copyPage(processNodeIPage, showNodePageVos));
     }
 
+    /**
+     * 节点详情
+     */
+    @PostMapping("/nodeDetail")
+    @ApiOperation(value = "节点详情")
+    @SatPermission(apiDesc = "节点详情", satellite = false)
+    public CommonResponse<BProcessNode> nodeDetail(@RequestParam("processNodeId") Long processNodeId) {
+        BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getId, processNodeId).one();
+        return CommonResponse.success(processNode);
+    }
+
     @PostMapping("/joinProcess")
     @ApiOperation(value = "流程关联")
     @SatPermission(apiDesc = "流程关联", satellite = false)
@@ -728,7 +739,7 @@ public class ProcessNoteController {
         }
         processNode.setUpdateTime(LocalDateTime.now());
         processNode.setNodeStatus(ProcessNodeStatusEnum.COMPLETE);
-        processNode.setApplyProcessId(processNode.getApplyProcessId());
+        processNode.setApplyProcessId(callbackBO.getProcessId());
         processNodeService.updateById(processNode);
         return CommonResponse.success();
     }

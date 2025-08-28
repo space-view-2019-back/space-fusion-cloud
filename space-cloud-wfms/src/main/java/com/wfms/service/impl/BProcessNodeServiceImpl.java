@@ -8,7 +8,9 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
+import com.wfms.constant.SystemConfigInfo;
 import com.wfms.dao.mapper.BProcessNodeMapper;
 import com.wfms.dto.node.QueryNodePageDTO;
 import com.wfms.dto.remoteProcess.ProcessCallbackDTO;
@@ -35,10 +37,12 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -183,14 +187,24 @@ public class BProcessNodeServiceImpl extends ServiceImpl<BProcessNodeMapper, BPr
         submitProcessBO.setDataId(processNode.getId());
         submitProcessBO.setCacheData(JacksonUtil.toJsonString(processNode));
         submitProcessBO.setCardInfoMap(cardInfoMap);
-        submitProcessBO.setSuccessCallbackUrl("space-cloud-wfms/processNode/completeCallback");
-        submitProcessBO.setFailCallbackUrl("space-cloud-wfms/processNode/rejectCallback");
-        submitProcessBO.setCancelCallbackUrl("space-cloud-wfms/processNode/cancelCallback");
+        submitProcessBO.setSuccessCallbackUrl(SystemConfigInfo.instance.getApplicationName() + "/processNode/completeCallback");
+        submitProcessBO.setFailCallbackUrl(SystemConfigInfo.instance.getApplicationName() + "/processNode/rejectCallback");
+        submitProcessBO.setCancelCallbackUrl(SystemConfigInfo.instance.getApplicationName() + "/processNode/cancelCallback");
         ProcessCallbackDTO processCallbackDTO = new ProcessCallbackDTO();
         processCallbackDTO.setProcessNodeId(processNode.getId());
         submitProcessBO.setCallbackData(JacksonUtil.toJsonString(processCallbackDTO));
 
-        submitProcessBO.setLoginId(processNode.getHandleUserId());
+        Optional<SfProcessNodeVo> submitNode = nodeVos.stream().filter(item -> Integer.valueOf(1).equals(item.getSequence())).findFirst();
+        List<UserBasicInfoVo> submitNodeHandleInfos = submitNode.get().getHandleInfos();
+        UserBasicInfoVo submitNodeFirstUser = submitNodeHandleInfos.getFirst();
+        submitProcessBO.setLoginId(submitNodeFirstUser.getId());
+
+        Optional<SfProcessNodeVo> applyNode = nodeVos.stream().filter(item -> Integer.valueOf(2).equals(item.getSequence())).findFirst();
+        List<UserBasicInfoVo> applyNodeHandleInfos = applyNode.get().getHandleInfos();
+        UserBasicInfoVo applyNodeFirstUser = applyNodeHandleInfos.getFirst();
+        Map<String, List<Long>> applyKeyUserMaps = new HashMap<>();
+        applyKeyUserMaps.put("wfms_apply", Arrays.asList(applyNodeFirstUser.getId()));
+        submitProcessBO.setUserMaps(applyKeyUserMaps);
 
 //        JacksonUtil.toJsonString(submitProcessBO);
         //后面要记录每次请求结果
@@ -198,6 +212,11 @@ public class BProcessNodeServiceImpl extends ServiceImpl<BProcessNodeMapper, BPr
         if(!response.isStatus()){
             log.error("流程提交失败，请检查流程模板配置，message："+response.getMsg());
             throw new InvalidParamException("流程提交失败1，请联系管理员！");
+        } else {
+            lambdaUpdate()
+                    .eq(BProcessNode::getId, processNode.getId())
+                    .set(BProcessNode::getApplyProcessId, response.getInfo())
+                    .update();
         }
     }
 
