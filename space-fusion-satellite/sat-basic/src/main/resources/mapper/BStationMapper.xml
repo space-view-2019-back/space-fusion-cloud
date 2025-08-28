@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BStationMapper">
+    <select id="list" resultType="com.ht.cloud.model.vo.StationVO">
+        select bs.id
+        , bs.bit_mark as bitMark
+        , bp.name || '-' || bs.name || '-' || bs.antenna_aperture as name
+        from b_station bs
+        inner join r_satellite_station rs
+        on rs.station_id = bs.id
+        and rs.satellite_id = #{satelliteId}
+        inner join b_provider bp
+        on bs.provider_id = bp.id
+        where bs.status = true
+        order by bs.name desc
+    </select>
+</mapper>

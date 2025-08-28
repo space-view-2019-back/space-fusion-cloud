@@ -1,0 +1,37 @@
+package com.ht.cloud.service;
+
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.vo.satellite.ShowSatelliteVo;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * <p>
+ * 服务类
+ * </p>
+ *
+ * @author LJH
+ * @since 2021-04-30
+ */
+public interface IBSatelliteService extends IService<BSatellite> {
+    BSatellite getSatellite(Long id);
+
+    List<ShowSatelliteVo> getList(Long constellationId, String cnName);
+
+    void updateSatellite(SaveSatelliteVo vo);
+
+    /**
+     * 获取当前用户的授权卫星
+     */
+    Set<Long> getAssignSatelliteId();
+
+    Long getAssignSatellite(String satelliteCode);
+
+    Map<Long, BSatellite> getSatelliteMap();
+
+    Map<String, List<BSatellite>> authMap(boolean commonUser, List<Long> satelliteIds);
+}

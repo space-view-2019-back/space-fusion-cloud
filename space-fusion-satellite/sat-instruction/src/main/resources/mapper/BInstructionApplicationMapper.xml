@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BInstructionApplicationMapper">
+
+    <select id="listPage" resultType="com.ht.cloud.model.entity.BInstructionApplication">
+        select id,
+        template_id,
+        application_id,
+        start_time,
+        task_duration,
+        description,
+        accept_status,
+        accept_desc,
+        template_detail,
+        create_time,
+        satellite_id,
+        handle_user,
+        handle_time,
+        (select cn_name from b_satellite where id = satellite_id) as sateName,
+        (select name from b_instruction_template where id = template_id) as templateName
+        from b_instruction_application
+        <where>
+            <if test="query.satelliteId != null">
+                satellite_id = #{query.satelliteId}
+            </if>
+            <if test="query.templateId != null">
+                and template_id = #{query.templateId}
+            </if>
+
+            <if test="query.handleType == 2">
+                and handle_time is not null
+            </if>
+            <if test="query.handleType == 3">
+                and handle_time is null
+            </if>
+            <if test="query.timeType == 1">
+                and start_time BETWEEN #{query.startTime} and #{query.endTime}
+                order by handle_user desc ,start_time desc
+            </if>
+            <if test="query.timeType == 2">
+                and create_time BETWEEN #{query.startTime} and #{query.endTime}
+                order by create_time desc,handle_user
+            </if>
+        </where>
+
+    </select>
+
+</mapper>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BProviderMapper">
+
+    <select id="getAuthProvider" resultType="com.ht.cloud.model.vo.screen.ScreenProviderVo">
+        select id,name from b_provider bp
+        <where>
+            <if test="@com.ht.cloud.utils.CollectionUtil@isNotEmpty(satelliteIdSet)">
+                bp.id in(
+                select distinct(bs.provider_id) from b_station bs where bs.id in(
+                select distinct(rss.station_id) from r_satellite_station rss where rss.satellite_id in
+                <foreach collection='satelliteIdSet' item='id' open='(' separator=',' close=')'>
+                    #{id}
+                </foreach>
+                )
+                )
+            </if>
+        </where>
+        order by name desc
+    </select>
+</mapper>

@@ -1,0 +1,123 @@
+server:
+  port: 8061
+
+spring:
+  application:
+    name: sat-param-parse-26
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+  datasource:
+    name: datasource
+    dynamic:
+      primary: pgnew
+      strict: true
+      datasource:
+        pgnew:
+          type: com.alibaba.druid.pool.DruidDataSource
+          driver-class-name: org.postgresql.Driver
+          url: jdbc:postgresql://127.0.0.1:5432/satmanager_cloud
+          username: postgres
+          password: QxsjCloud
+          #druid相关配置
+          druid:
+            #监控统计拦截的filters
+            filters: stat
+            #配置初始化大小/最小/最大
+            initial-size: 1
+            min-idle: 1
+            max-active: 35
+            #获取连接等待超时时间
+            max-wait: 60000
+            #间隔多久进行一次检测，检测需要关闭的空闲连接
+            time-between-eviction-runs-millis: 60000
+            #一个连接在池中最小生存的时间
+            min-evictable-idle-time-millis: 300000
+            validation-query: SELECT 'x'
+            test-while-idle: true
+            test-on-borrow: false
+            test-on-return: false
+            #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
+            pool-prepared-statements: false
+            max-pool-prepared-statement-per-connection-size: 35
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password:
+      database: 0
+      timeout: 30000
+      lettuce:
+        pool:
+          max-wait: -1
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+        shutdown-timeout: 100
+
+# RocketMQ配置
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: sat-param-parse-26
+#logging:
+#  level:
+#    com.baomidou.dynamic: debug
+#自定义卫星标签
+satellite:
+  out-path: E:\test_data\
+  satelliteInfos:
+    DSZY_AA_M:
+      driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+      url: jdbc:sqlserver://127.0.0.1;databaseName=DSZY_AA_M
+      username: sa
+      password: QxsjCloud
+      sat-name: DSZY_AA_M
+      sat-header: DSZY_AA_M
+      byte-len: 512
+      bit-rate: 4096
+      regula-mark: 30
+      frame-cfg:
+        sync:
+          name: 帧同步码
+          byte-len: 4
+          role: SynCode
+          value: 1ACFFC1D
+          start-byte: 0
+        mark:
+          name: 卫星识别码
+          byte-len: 2
+          role: SCID
+        regular:
+          name: 固定遥测区
+          byte-len: 24
+          role: InsertZone
+          start-byte: 6
+          end-byte: 29
+        count:
+          name: 帧计数
+          byte-len: 1
+          role: FrameCounter
+        header:
+          name: 主导头
+          byte-len: 1
+        data:
+          name: 帧数据域
+          byte-len: 452
+          role: PacketZone
+        calc:
+          name: 差错控制域
+          byte-len: 2
+          role: CheckZone
+        sign:
+          name: 数字签名序列
+          byte-len: 26
+      package-info:
+        version: 版本号#3
+        type: 类型#1
+        sub-header: 副导头标识#1
+        app-mark: 应用过程标识符#11#包识别符
+        group-mark: 分组标志#2
+        package-count: 源包序列计数#14
+        package-length: 包长#16#包长度@包识别符

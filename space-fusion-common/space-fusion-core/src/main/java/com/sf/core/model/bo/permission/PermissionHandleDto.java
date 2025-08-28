@@ -34,21 +34,7 @@ public class PermissionHandleDto {
         }
     }
 
-    // public VueBigSelectVO getVo(BPackage bPackage) {
-    //     String dataId = bPackage.getId().toString();
-    //     if (!bigSelectVOMap.containsKey(dataId)) {
-    //         return VueBigSelectVO.makeRoot(bPackage);
-    //     }
-    //     return bigSelectVOMap.get(dataId);
-    // }
-    //
-    // public VueBigSelectVO getVo(BInstructionGroup instructionGroup) {
-    //     String dataId = instructionGroup.getId().toString();
-    //     if (!bigSelectVOMap.containsKey(dataId)) {
-    //         return VueBigSelectVO.makeRoot(instructionGroup);
-    //     }
-    //     return bigSelectVOMap.get(dataId);
-    // }
+
 
     public void transMap() {
         appendToMap(vueBigSelectVOList);

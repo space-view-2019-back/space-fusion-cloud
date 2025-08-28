@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BTaskDataMapper">
+    <select id="getFrameInsertTime" resultType="java.time.LocalDateTime">
+        select
+        scheduled_start_time
+        from
+        <choose>
+            <when test="taskType ==1 ">
+                b_telemetry_plan
+            </when>
+            <otherwise>
+                b_data_transmission_task
+            </otherwise>
+        </choose>
+        where id = #{taskId}
+    </select>
+
+</mapper>

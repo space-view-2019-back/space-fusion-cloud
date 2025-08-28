@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.TDBFrameDataMapper">
+    <select id="query" resultType="com.ht.cloud.model.entity.BFrameData">
+        SELECT
+        satellite_time,
+        data as base64Data,
+        seq,
+        valid,
+        insert_time,
+        task_id,
+        satellite_id,
+        type
+        FROM
+        b_frame_data
+        WHERE
+        satellite_id = #{satelliteId}
+        <if test="types != null and types.length > 0">
+            AND
+            type IN
+            <foreach collection="types" item="type" separator="," open="(" close=")">
+                #{type.type}
+            </foreach>
+        </if>
+        AND
+        satellite_time BETWEEN #{startSatelliteTime} AND #{endSatelliteTime}
+        <if test="startInsertTime != null and endInsertTime != null">
+            AND insert_time BETWEEN #{startInsertTime} AND #{endInsertTime}
+        </if>
+        <if test="taskId != null">
+            AND task_id = #{taskId}
+        </if>
+        ORDER BY
+        satellite_time
+    </select>
+
+    <select id="queryByCost" resultType="com.ht.cloud.model.entity.BFrameData">
+        SELECT
+        satellite_time,
+        data as base64Data,
+        seq,
+        valid,
+        insert_time,
+        task_id,
+        satellite_id,
+        type
+        FROM
+        b_frame_data
+        WHERE
+        satellite_id = #{satelliteId}
+        AND type = #{type.type}
+        AND satellite_time BETWEEN #{startTime} AND #{endTime}
+        <if test="taskIds != null">
+            AND task_id in
+            <foreach collection="taskIds" item="taskId" separator="," open="(" close=")">
+                #{taskId}
+            </foreach>
+        </if>
+        and valid = true
+        ORDER BY satellite_time asc
+    </select>
+
+    <select id="queryLatest" resultType="com.ht.cloud.model.entity.BFrameData">
+        SELECT
+        satellite_time,
+        data as base64Data,
+        seq,
+        valid,
+        insert_time,
+        task_id,
+        satellite_id,
+        type
+        FROM
+        b_frame_data
+        WHERE
+        satellite_id = #{satelliteId}
+        <if test="types != null and types.length > 0">
+            AND
+            type IN
+            <foreach collection="types" item="type" separator="," open="(" close=")">
+                #{type.type}
+            </foreach>
+        </if>
+        AND
+        satellite_time <![CDATA[ <= ]]> #{t0}
+        ORDER BY
+        satellite_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="listPage" resultType="com.ht.cloud.model.entity.BFrameData">
+        SELECT
+        satellite_time,
+        data as base64Data,
+        seq,
+        valid,
+        insert_time,
+        task_id,
+        satellite_id,
+        type
+        FROM
+        b_frame_data
+        WHERE
+        satellite_time BETWEEN #{query.satStartTime} AND #{query.satEndTime}
+        and satellite_id in
+        <foreach collection="query.satelliteIds" item="id" separator="," open="(" close=")">
+            #{id}
+        </foreach>
+        <if test="@com.ht.cloud.utils.CollectionUtil@isNotEmpty(query.telemetryTypes)">
+            AND type IN
+            <foreach collection="query.telemetryTypes" item="type" separator="," open="(" close=")">
+                #{type.type}
+            </foreach>
+        </if>
+        <if test="query.insertStartTime != null">
+            AND insert_time BETWEEN #{query.insertStartTime} AND #{query.insertEndTime}
+        </if>
+        ORDER BY satellite_time desc
+    </select>
+</mapper>

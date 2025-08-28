@@ -1,0 +1,5 @@
+pymap3d
+astropy
+scipy
+sklearn
+flask

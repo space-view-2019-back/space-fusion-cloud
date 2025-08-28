@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.TDTempBFrameDataMapper">
+
+    <select id="query" resultType="com.ht.cloud.model.entity.BFrameData">
+        SELECT
+            last(satellite_time) as satelliteTime,
+            last(data) as base64Data
+        FROM  b_frame_data WHERE satellite_id = #{satelliteId}   and type = 5
+    </select>
+
+    <select id="queryByTime" resultType="com.ht.cloud.model.entity.BFrameData">
+        SELECT
+            satellite_time,
+            data as base64Data
+        FROM  b_frame_data
+        WHERE satellite_id = #{satelliteId}
+        and satellite_time between #{startTime} and #{endTime}
+        and type in(5,6)
+    </select>
+
+</mapper>
