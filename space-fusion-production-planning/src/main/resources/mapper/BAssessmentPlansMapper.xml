@@ -52,7 +52,12 @@
             <if test="planLevel != null and planLevel != ''">
                 AND ap.plan_level = #{planLevel}
             </if>
-            and (created_by = #{loginId} or responsible_person_id = #{loginId})
+            <if test="center">
+               and responsible_person_id = #{handleUserId}
+            </if>
+            <if test="!center and loginId != null">
+                and (created_by = #{loginId} or responsible_person_id = #{loginId})
+            </if>
             AND ap.del_flag = 0
         </where>
         ORDER BY ap.created_at DESC

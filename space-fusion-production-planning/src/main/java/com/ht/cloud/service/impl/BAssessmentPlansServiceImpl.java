@@ -33,6 +33,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +70,7 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
     @Override
     public void notifyDelayUser(PlanTypeEnum type, LocalDate date, boolean overdue) {
         List<BAssessmentPlans> assessmentPlansList = lambdaQuery()
-                .eq(BAssessmentPlans::getStatus, overdue ? PlanStatusEnum.OVERDUE : PlanStatusEnum.IN_PROGRESS)
+                .in(BAssessmentPlans::getStatus, Arrays.asList(PlanStatusEnum.IN_PROGRESS,PlanStatusEnum.OVERDUE))
                 .eq(ObjectUtil.isNotNull(type), BAssessmentPlans::getPlanType, type)
                 .gt(BAssessmentPlans::getEndDate, date).list();
         //卡片通知到负责人，已经逾期了

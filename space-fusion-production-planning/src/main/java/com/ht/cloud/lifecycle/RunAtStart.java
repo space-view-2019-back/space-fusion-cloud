@@ -46,6 +46,13 @@ public class RunAtStart implements ApplicationRunner {
                 .lt(BAssessmentPlans::getStartDate, now)
                 .eq(BAssessmentPlans::isDataLock, Boolean.TRUE)
                 .set(BAssessmentPlans::getStatus, PlanStatusEnum.IN_PROGRESS).update();
+
+        //状态更新  进行中====》》》》已逾期
+        assessmentPlansService.lambdaUpdate()
+                .eq(BAssessmentPlans::getStatus, PlanStatusEnum.IN_PROGRESS)
+                .lt(BAssessmentPlans::getEndDate, now)
+                .eq(BAssessmentPlans::isDataLock, Boolean.TRUE)
+                .set(BAssessmentPlans::getStatus, PlanStatusEnum.OVERDUE).update();
     }
 
     @Scheduled(cron = "0 30 08 * * ?")

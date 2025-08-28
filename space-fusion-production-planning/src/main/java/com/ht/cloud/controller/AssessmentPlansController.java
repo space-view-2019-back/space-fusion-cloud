@@ -155,6 +155,7 @@ public class AssessmentPlansController {
             if (ObjectUtil.isNull(cacheData.getProcessId())) {
                 return CommonResponse.error("计划审批中，禁止更新");
             }
+            cacheData.setHandleUserId(data.getHandleUserId());
             assessmentPlansService.updateById(data);
             assessmentPlansService.generateCallBack(cacheData, ProcessTypeEnum.EDIT, dataInfo.getNodeVos());
         } else {
@@ -175,14 +176,24 @@ public class AssessmentPlansController {
     @SatPermission(apiDesc = "计划列表", satellite = false)
     @PostMapping("/listPage")
     public CommonResponse<Page<BAssessmentPlans>> listPage(@Valid @RequestBody QueryPlanDTO dataInfo) {
-        dataInfo.setLoginId(StpUtil.getLoginIdAsLong());
+        if(!SpaceFusionStpUtil.isCommonUser()){
+            dataInfo.setLoginId(StpUtil.getLoginIdAsLong());
+        }
+        if(dataInfo.isCenter()){
+            dataInfo.setPlanType(null);
+            dataInfo.setHandleUserId(StpUtil.getLoginIdAsLong());
+        }else if(ObjectUtil.isNull(dataInfo.getPlanType())){
+            return CommonResponse.error("计划类型必传");
+        }
         Page<BAssessmentPlans> retPage = assessmentPlansService.listPage(dataInfo);
         if (CollectionUtil.isNotEmpty(retPage.getRecords())) {
             Set<Long> modelIdSet = retPage.getRecords().stream().map(BAssessmentPlans::getModelId).filter(ObjectUtil::isNotNull).collect(Collectors.toSet());
-            Map<Long, String> modelNameMap = modelService.lambdaQuery().in(BModel::getId, modelIdSet).list().stream().collect(Collectors.toMap(BModel::getId, BModel::getName));
-            retPage.getRecords().stream().filter(item -> ObjectUtil.isNotNull(item.getModelId())).forEach(item -> {
-                item.setModelName(modelNameMap.get(item.getId()));
-            });
+            if(CollectionUtil.isNotEmpty(modelIdSet)){
+                Map<Long, String> modelNameMap = modelService.lambdaQuery().in(BModel::getId, modelIdSet).list().stream().collect(Collectors.toMap(BModel::getId, BModel::getName));
+                retPage.getRecords().stream().filter(item -> ObjectUtil.isNotNull(item.getModelId())).forEach(item -> {
+                    item.setModelName(modelNameMap.get(item.getId()));
+                });
+            }
         }
         return CommonResponse.success(assessmentPlansService.listPage(dataInfo));
     }
@@ -227,7 +238,7 @@ public class AssessmentPlansController {
         } else {
             assessmentPlansService.lambdaUpdate()
                     .eq(BAssessmentPlans::getId, deletePlanDto.getDataId())
-                    .eq(BAssessmentPlans::getDelFlag, DeleteFlagEnum.REMOVE)
+                    .set(BAssessmentPlans::getDelFlag, DeleteFlagEnum.REMOVE)
                     .update();
         }
         return CommonResponse.success();
@@ -321,18 +332,18 @@ public class AssessmentPlansController {
             case DELETE -> {
                 assessmentPlansService.lambdaUpdate()
                         .eq(BAssessmentPlans::getId, cacheData.getId())
-                        .set(BAssessmentPlans::getDelFlag, Boolean.TRUE)
+                        .set(BAssessmentPlans::getDelFlag, DeleteFlagEnum.REMOVE)
                         .update();
             }
             case COMPLETE -> {
                 assessmentPlansService.lambdaUpdate()
                         .eq(BAssessmentPlans::getId, cacheData.getId())
                         .set(BAssessmentPlans::isProcessLock, Boolean.FALSE)
-                        .set(BAssessmentPlans::getProcessStatus, SfProcessStatusEnum.COMPLETED)
+                        .set(BAssessmentPlans::getProcessStatus,  SfProcessStatusEnum.COMPLETED)
                         .set(BAssessmentPlans::getStatus, PlanStatusEnum.IN_PROGRESS.equals(cacheData.getStatus()) ? PlanStatusEnum.COMPLETED_ON_TIME : PlanStatusEnum.COMPLETED_LATE)
                         .update();
             }
-            case CREATE -> {
+            case CREATE,EDIT -> {
                 assessmentPlansService.lambdaUpdate()
                         .eq(BAssessmentPlans::getId, cacheData.getId())
                         .set(BAssessmentPlans::isDataLock, Boolean.TRUE)

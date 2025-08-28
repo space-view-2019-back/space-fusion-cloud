@@ -30,7 +30,6 @@ public class QueryPlanDTO extends Page<BAssessmentPlans> {
     /**
      * 计划类型
      */
-    @NotNull(message = "计划类型不能为空")
     private PlanTypeEnum planType;
 
     /**
@@ -90,6 +89,10 @@ public class QueryPlanDTO extends Page<BAssessmentPlans> {
      */
     @JsonIgnore
     private Long loginId;
+
+    private boolean center;
+
+    private Long handleUserId;
 
 }
 
