@@ -14,6 +14,7 @@ import java.time.LocalDate;
 public class QueryWorkRecordDTO {
 
     @ApiModelProperty(value = "用户ID，不传默认查询当前登录用户")
+    @NotNull(message = "用户ID")
     private Long userId;
 
 
