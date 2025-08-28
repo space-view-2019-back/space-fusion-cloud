@@ -1,4 +1,4 @@
-package com.ht.mq.utils;
+package com.sf.mq.utils;
 
 import cn.hutool.core.util.ArrayUtil;
 import com.dslplatform.json.DslJson;
