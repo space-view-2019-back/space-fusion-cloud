@@ -350,7 +350,9 @@ public class ProcessController {
         // 创建流程实体
         BProcess process = BProcess.makeCallProcess(submitProcessBO, loginId);
         process.putProcessTemplate(processTemplate);
-        processService.saveProcessInfo(process, processTemplate.getId(), submitProcessBO.getNodeVos(), loginId);
+        Map<String, List<Long>> userMaps = submitProcessBO.getUserMaps();
+        if(userMaps == null) {userMaps = new HashMap<>();}
+        processService.saveProcessInfo(process, processTemplate.getId(), submitProcessBO.getNodeVos(), loginId, userMaps);
         return CommonResponse.success(process.getId());
     }
 
