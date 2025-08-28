@@ -125,11 +125,20 @@ public class ShowNodePageVo implements Serializable {
      */
     private String handleUser;
 
+    /**
+     * 责任人 userId
+     */
+    private Long handleUserId;
 
     /**
      * 审核人
      */
     private String applyUser;
+
+    /**
+     * 审核人 userId
+     */
+    private Long applyUserId;
 
     /**
      * 延迟描述
@@ -147,7 +156,7 @@ public class ShowNodePageVo implements Serializable {
      */
     private Long processId;
 
-    public ShowNodePageVo(Long id, String name, ProcessNodeTypeEnum nodeType, ProcessNodeStatusEnum nodeStatus, LocalDateTime scheduledStartTime, LocalDateTime scheduledEndTime, LocalDateTime scheduledLastStartTime, LocalDateTime scheduledLastEndTime, Integer workDuration, LocalDateTime actualStartTime, LocalDateTime actualEndTime, Integer actualWorkDuration, String handleUser, String applyUser, String delayDescription, String description) {
+    public ShowNodePageVo(Long id, String name, ProcessNodeTypeEnum nodeType, ProcessNodeStatusEnum nodeStatus, LocalDateTime scheduledStartTime, LocalDateTime scheduledEndTime, LocalDateTime scheduledLastStartTime, LocalDateTime scheduledLastEndTime, Integer workDuration, LocalDateTime actualStartTime, LocalDateTime actualEndTime, Integer actualWorkDuration, String handleUser, String applyUser, String delayDescription, String description, Long handleUserId, Long applyUserId) {
         this.id = id;
         this.name = name;
         this.nodeType = nodeType;
@@ -164,5 +173,7 @@ public class ShowNodePageVo implements Serializable {
         this.applyUser = applyUser;
         this.delayDescription = delayDescription;
         this.description = description;
+        this.handleUserId = handleUserId;
+        this.applyUserId = applyUserId;
     }
 }
