@@ -8,6 +8,7 @@ import com.wfms.enums.ProcessNodeGroupTypeEnum;
 import com.wfms.util.CommonUtil;
 import com.wfms.util.JacksonUtil;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
@@ -21,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Data
 @NoArgsConstructor
+@EqualsAndHashCode(exclude = {"processNode"})
 public class ProcessNodeInfo {
 
     private String nodeName;

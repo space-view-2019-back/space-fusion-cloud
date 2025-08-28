@@ -41,7 +41,7 @@ import java.util.stream.Collectors;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@EqualsAndHashCode(callSuper = false)
+@EqualsAndHashCode(callSuper = false, exclude = {"nodeInfo"})
 public class BProcessNode implements Serializable {
 
     private static final long serialVersionUID = 1L;

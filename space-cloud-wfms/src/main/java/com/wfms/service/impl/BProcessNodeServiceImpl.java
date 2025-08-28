@@ -4,12 +4,14 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.utils.JacksonUtil;
 import com.wfms.dao.mapper.BProcessNodeMapper;
 import com.wfms.dto.node.QueryNodePageDTO;
+import com.wfms.dto.remoteProcess.ProcessCallbackDTO;
 import com.wfms.entity.BProcess;
 import com.wfms.entity.BProcessNode;
 import com.wfms.entity.RNodeJoin;
@@ -175,7 +177,7 @@ public class BProcessNodeServiceImpl extends ServiceImpl<BProcessNodeMapper, BPr
 
     public void generateCallBack(BProcessNode processNode, List<SfProcessNodeVo> nodeVos) {
         Integer TEMPLATE_GROUP_TYPE = 4;
-        SubmitProcessBO submitProcessBO = new SubmitProcessBO(TEMPLATE_GROUP_TYPE, null, nodeVos);
+        SubmitProcessBO submitProcessBO = new SubmitProcessBO(TEMPLATE_GROUP_TYPE, 1, nodeVos);
         Map<String, String> cardInfoMap = getCardMap(processNode);
 
         submitProcessBO.setDataId(processNode.getId());
@@ -183,17 +185,19 @@ public class BProcessNodeServiceImpl extends ServiceImpl<BProcessNodeMapper, BPr
         submitProcessBO.setCardInfoMap(cardInfoMap);
         submitProcessBO.setSuccessCallbackUrl("space-cloud-wfms/processNode/completeCallback");
         submitProcessBO.setFailCallbackUrl("space-cloud-wfms/processNode/rejectCallback");
+        submitProcessBO.setCancelCallbackUrl("space-cloud-wfms/processNode/cancelCallback");
+        ProcessCallbackDTO processCallbackDTO = new ProcessCallbackDTO();
+        processCallbackDTO.setProcessNodeId(processNode.getId());
+        submitProcessBO.setCallbackData(JacksonUtil.toJsonString(processCallbackDTO));
 
         submitProcessBO.setLoginId(processNode.getHandleUserId());
 
 //        JacksonUtil.toJsonString(submitProcessBO);
         //后面要记录每次请求结果
         CommonResponse<Long> response =  spaceFusionOfficePlatformFeignService.processSubmit(submitProcessBO);
-        if(response.isStatus()){
-            lambdaUpdate()
-                    .eq(BProcessNode::getId, processNode.getId())
-                    .set(BProcessNode::getApplyProcessId, response.getInfo())
-                    .update();
+        if(!response.isStatus()){
+            log.error("流程提交失败，请检查流程模板配置，message："+response.getMsg());
+            throw new InvalidParamException("流程提交失败1，请联系管理员！");
         }
     }
 
