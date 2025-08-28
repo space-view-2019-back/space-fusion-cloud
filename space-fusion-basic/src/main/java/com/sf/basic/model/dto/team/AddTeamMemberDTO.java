@@ -1,6 +1,8 @@
 package com.sf.basic.model.dto.team;
 
+import com.sf.basic.model.entity.BTeam;
 import com.sf.basic.model.entity.RTeamMember;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -11,24 +13,21 @@ import java.util.stream.Collectors;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class AddTeamMemberDTO extends AssignPermissionDTO {
+public class AddTeamMemberDTO{
 
     /**
      * 项目组id，对应b_team表
      */
+    @NotNull
     private Long teamId;
 
     /**
-     * 用户id列表
+     *  授权信息
      */
-    private List<Long> userList;
+    @NotNull
+    private AssignRangeInfoDTO assignRangeInfo;
 
-    /**
-     * 分组ID
-     */
-    private Long groupId;
-
-    public List<RTeamMember> tranEty(Long loginId) {
-        return userList.stream().map(item -> new RTeamMember(teamId, item, loginId, groupId)).collect(Collectors.toList());
+    public List<RTeamMember> tranEty(Long loginId, BTeam team) {
+        return  assignRangeInfo.getDataIds().stream().map(refId -> new RTeamMember(team, refId, loginId, assignRangeInfo.isUser())).collect(Collectors.toList());
     }
 }

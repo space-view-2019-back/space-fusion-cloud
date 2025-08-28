@@ -88,4 +88,9 @@ public class SUserAward implements Serializable {
      *  删除标记
      */
     private Boolean deleteFlag;
+
+    /**
+     * 附件
+     */
+    private String attachments;
 }

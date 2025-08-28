@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wfms.dao.mapper.BProcessMapper">
+
+    <select id="getListPage" resultType="com.wfms.vo.process.ProcessVo">
+        select
+        bp.*,
+        (select bt.name from b_work_type bt where bt.id = style_id) as styleName
+        from b_process bp
+        <where>
+            <if test='query.name != null'>
+                and name like '%'|| #{query.name} ||'%'
+            </if>
+            <if test='query.styleId != null'>
+                and style_id = #{query.styleId}
+            </if>
+            <if test='query.techGroup != null'>
+                and tech_group = #{query.techGroup}
+            </if>
+            <if test='query.status != null'>
+                and status = #{query.status}
+            </if>
+            <if test='query.queryHolidayCfg != null'>
+                and holiday_cfg = #{query.queryHolidayCfg}
+            </if>
+            and not EXISTS (select 1 from r_node_join where tar_node_id = bp.id and join_type = 1)
+        </where>
+        order by update_time desc
+
+    </select>
+
+
+    <select id="getWbsProgressProcess" resultType="com.wfms.entity.BProcess">
+        SELECT
+            *
+        FROM
+            b_process t1
+        WHERE
+            t1.style_id = #{query.styleId}
+            AND NOT EXISTS ( SELECT 1 FROM r_node_join WHERE tar_node_id = t1.id AND join_type = 1 )
+        ORDER BY t1.start_time ASC
+    </select>
+
+</mapper>

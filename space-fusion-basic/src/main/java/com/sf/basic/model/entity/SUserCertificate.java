@@ -7,6 +7,8 @@ import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.sf.basic.model.enums.NotifyStatusEnum;
+import com.sf.basic.model.enums.UserCertificateSideTypeEnum;
 import com.sf.basic.model.enums.UserCertificateTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
@@ -60,7 +62,7 @@ public class SUserCertificate implements Serializable {
     private LocalDate issueDate;
 
     /**
-     * 到期日期
+     * 到期日期(也是复审时间)
      */
     private LocalDate expireDate;
 
@@ -98,4 +100,29 @@ public class SUserCertificate implements Serializable {
      *  删除标记
      */
     private Boolean deleteFlag;
+
+    /**
+     * 附件
+     */
+    private String attachments;
+
+    /**
+     * 通知状态
+     */
+    private NotifyStatusEnum notifyStatus;
+
+    /**
+     * 系统备注
+     */
+    private String systemRemark;
+
+    /**
+     * 内外部类型
+     */
+    private UserCertificateSideTypeEnum sideType;
+
+    /**
+     * 是否需要复审
+     */
+    private Boolean whetherNeedReview;
 }

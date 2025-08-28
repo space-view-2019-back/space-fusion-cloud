@@ -9,8 +9,39 @@
         FROM
         s_user_contract t1 inner join s_user t2 on t2.id = t1.user_id
         <where>
-            t1.delete_flag = FALSE
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(nickname)">
+                AND t2.nickname ILIKE '%' || #{nickname} || '%'
+            </if>
+            <if test="startDate != null">
+                AND t1.start_date <![CDATA[ >= ]]> #{startDate}
+            </if>
+            <if test="endDate != null">
+                AND t1.end_date <![CDATA[ <= ]]> #{endDate}
+            </if>
+            <if test="signDateStart != null">
+                AND t1.sign_date <![CDATA[ >= ]]> #{signDateStart}
+            </if>
+            <if test="signDateEnd != null">
+                AND t1.sign_date <![CDATA[ <= ]]> #{signDateEnd}
+            </if>
+            <if test="terminationDateStart != null">
+                AND t1.termination_date <![CDATA[ >= ]]> #{terminationDateStart}
+            </if>
+            <if test="terminationDateEnd != null">
+                AND t1.termination_date <![CDATA[ <= ]]> #{terminationDateEnd}
+            </if>
+            <if test="userIdList != null and !userIdList.isEmpty()">
+                AND t1.user_id IN
+                <foreach collection="userIdList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+            <if test="userId != null">
+                AND t1.user_id = #{userId}
+            </if>
+            AND t1.delete_flag = FALSE
         </where>
-        ORDER BY t1.create_time DESC
+        ORDER BY t1.user_id,t1.start_date DESC
     </select>
 </mapper>

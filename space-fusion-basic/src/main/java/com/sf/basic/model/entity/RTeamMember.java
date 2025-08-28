@@ -4,6 +4,8 @@ import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.sf.core.model.enums.TeamMemberPermissionTypeEnum;
+import com.sf.core.model.enums.UserRoleEnum;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
@@ -39,9 +41,30 @@ public class RTeamMember implements Serializable {
     private Long teamId;
 
     /**
-     * 用户id，对应s_user表
+     * user = true ,用户id，对应s_user表
+     * user = false ,部门ID，对应s_dept表
      */
-    private Long userId;
+    private Long refId;
+
+    /**
+     * 对应每个项目组ID
+     */
+    private Long groupId;
+
+    /**
+     * 是否为用户
+     */
+    private boolean userFlag;
+
+    /**
+     * 用户类型
+     */
+    private UserRoleEnum userRole;
+
+    /**
+     * 权限类型
+     */
+    private TeamMemberPermissionTypeEnum permissionType;
 
     /**
      * 项目组成员标签
@@ -59,26 +82,25 @@ public class RTeamMember implements Serializable {
     private Long invitedBy;
 
     /**
-     * 分组ID
-     */
-    private Long groupId;
-
-    /**
-     * 是否为领导
-     */
-    private boolean leader;
-
-    /**
      * 层级（缓存）
      */
     private Integer level = 1;
 
-    public RTeamMember(Long teamId, Long userId, Long invitedBy, Long groupId) {
+    /**
+     * 系统ID
+     */
+    private Long systemId;
+
+    public RTeamMember(BTeam team, Long refId, Long invitedBy,boolean userFlag) {
         this.id = IdUtil.getSnowflakeNextId();
-        this.teamId = teamId;
-        this.userId = userId;
+        this.teamId = team.getId();
+        this.systemId = team.getSystemId();
+        this.groupId = team.getGroupId();
+        this.refId = refId;
+        this.userFlag = userFlag;
         this.invitedBy = invitedBy;
-        this.groupId = groupId;
         this.invitedAt = LocalDateTime.now();
+        this.userRole = UserRoleEnum.COMMON;
+        this.permissionType = userFlag ? TeamMemberPermissionTypeEnum.TEAM:TeamMemberPermissionTypeEnum.CUSTOM_DEPT;
     }
 }

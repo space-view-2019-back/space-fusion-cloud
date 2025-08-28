@@ -161,7 +161,7 @@ public class MeetingRoomUseInfoExcelReadDTO {
         // 这个数据有入库的需要
          addJoinUserList.addAll(
              JacksonUtil.jsonToList( bMeeting.getMeetingJoinUserIds(),Long.class).stream().map(userId-> new RMeetingJoinUser().setMeetingId(bMeeting.getId()).setUserId(userId)).toList());
-        bMeeting.setChargeDeptId(Objects.nonNull(userNameToIdMap.get(booker)) ? userNameToIdMap.get(booker).getRootDeptId() : null);
+        bMeeting.setChargeDeptId(Objects.nonNull(userNameToIdMap.get(booker)) ? userNameToIdMap.get(booker).getDeptId() : null);
         return bMeeting;
     }
 

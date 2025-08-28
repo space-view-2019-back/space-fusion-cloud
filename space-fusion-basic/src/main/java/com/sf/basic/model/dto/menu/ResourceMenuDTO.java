@@ -41,7 +41,6 @@ public class ResourceMenuDTO {
     /**
      * 菜单icon
      */
-    @NotBlank
     private String icon;
 
     /**

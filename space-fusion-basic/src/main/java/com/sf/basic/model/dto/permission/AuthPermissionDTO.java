@@ -1,9 +1,10 @@
 package com.sf.basic.model.dto.permission;
 
+import com.sf.basic.model.entity.RTeamMember;
 import com.sf.basic.model.entity.RTeamPermission;
 import com.sf.basic.model.enums.PermissionChangeTypeEnum;
-import com.sf.basic.model.enums.PermissionSubjectTypeEnum;
-import com.sf.core.model.enums.PermissionTypeEnum;
+import com.sf.core.model.enums.ResourcePermissionTypeEnum;
+import com.sf.core.model.enums.TeamMemberPermissionTypeEnum;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -33,7 +34,7 @@ public class AuthPermissionDTO {
      * 权限类型
      */
     @NotNull
-    private PermissionTypeEnum type;
+    private ResourcePermissionTypeEnum type;
 
     /**
      * 更改类型
@@ -46,20 +47,12 @@ public class AuthPermissionDTO {
      */
     private Long satelliteId;
 
-    public RTeamPermission makeTeam(Long subjectId, Long assignedAt) {
-        // 分系统数据处理
-        if (PermissionTypeEnum.SYSTEM_GROUP.equals(type)) {
-            return new RTeamPermission(null, PermissionSubjectTypeEnum.TEAM, subjectId, assignedAt, satelliteId, type, dataId, subjectId);
-        }
-        return new RTeamPermission(null, PermissionSubjectTypeEnum.TEAM, subjectId, assignedAt, satelliteId, type, Long.valueOf(dataId), subjectId);
+    public RTeamPermission makeTeam(Long subjectId, Long assignedAt,Long systemId) {
+        return new RTeamPermission(TeamMemberPermissionTypeEnum.TEAM, subjectId, assignedAt, satelliteId, type, Long.valueOf(dataId),systemId);
     }
 
-    public RTeamPermission makeTeamMember(Long userId, Long subjectId, Long assignedAt) {
-        // 分系统数据处理
-        if (PermissionTypeEnum.SYSTEM_GROUP.equals(type)) {
-            return new RTeamPermission(userId, PermissionSubjectTypeEnum.TEAM_MEMBER, subjectId, assignedAt, satelliteId, type, dataId, subjectId);
-        }
-        return new RTeamPermission(userId, PermissionSubjectTypeEnum.TEAM_MEMBER, subjectId, assignedAt, satelliteId, type, Long.valueOf(dataId), subjectId);
+    public RTeamPermission makeTeamMember(RTeamMember teamMember, Long assignedAt, Long systemId) {
+        return new RTeamPermission(teamMember.getPermissionType(), teamMember.getId(), assignedAt, satelliteId, type, Long.valueOf(dataId),systemId);
     }
 
 }

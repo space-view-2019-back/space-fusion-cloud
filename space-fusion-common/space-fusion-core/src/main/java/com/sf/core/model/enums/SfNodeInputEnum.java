@@ -53,6 +53,10 @@ public enum SfNodeInputEnum {
      */
     CUSTOM_JOIN_APPLY_NOTIFY(6,Boolean.TRUE),
 
+    /**
+     * 6 - 远程审批人信息获取，通过confirm_info进行远程调用，并获取KEY信息
+     */
+    REMOTE_SERVICE_APPLY_NOTIFY(6,Boolean.TRUE),
     ;
 
     @EnumValue

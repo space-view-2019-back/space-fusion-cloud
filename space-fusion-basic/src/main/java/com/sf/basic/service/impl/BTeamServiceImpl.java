@@ -8,6 +8,7 @@ import com.sf.basic.model.dto.team.QueryMemberListDTO;
 import com.sf.basic.model.entity.BTeam;
 import com.sf.basic.model.entity.RTeamMember;
 import com.sf.basic.model.entity.RTeamPermission;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.basic.model.vo.team.ShowTeamVo;
 import com.sf.basic.service.IBTeamService;
@@ -48,44 +49,8 @@ public class BTeamServiceImpl extends ServiceImpl<BTeamMapper, BTeam> implements
     private IRTeamPermissionService teamPermissionService;
 
     @Override
-    public List<ShowTeamVo> teamlist(QuerySystemDTO systemDTO) {
-        // 普通成员，只可以查看当前参与的项目组
-        List<BTeam> projectGroupList = teamMapper.assignTeamList(SpaceFusionStpUtil.isCommonUser() ? SpaceFusionStpUtil.getLoginId() : null, systemDTO.getSystemId());
-        Set<Long> userSet = projectGroupList.stream().map(BTeam::transLeaderIdList).flatMap(List::stream)
-                .collect(Collectors.toSet());
-
-        Map<Long, UserBasicInfoVo> basicInfoVoMap = userService.basicInfoMap(userSet);
-
-        return projectGroupList.stream().map(item -> {
-            ShowTeamVo showTeamVo = ShowTeamVo.makeVo(item);
-            showTeamVo.setChiefDesignerList(item.transLeaderIdList().stream().map(userId -> basicInfoVoMap.get(userId)).collect(Collectors.toList()));
-            return showTeamVo;
-        }).collect(Collectors.toList());
-    }
-
-    @Override
     public void removeTeam(Long teamId) {
         removeById(teamId);
-        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            // 组员和组员的权限删除
-            List<Long> subMemberList = teamMemberService.lambdaQuery().select(RTeamMember::getId)
-                    .eq(RTeamMember::getTeamId, teamId).eq(RTeamMember::isLeader, Boolean.FALSE).list().stream().map(RTeamMember::getId).collect(Collectors.toList());
-            if (CollectionUtil.isNotEmpty(subMemberList)) {
-                teamMemberService.removeByIds(subMemberList);
-                teamPermissionService.lambdaUpdate().in(RTeamPermission::getSubjectId, subMemberList).remove();
-            }
-            // 组长和组长的权限删除
-            teamPermissionService.lambdaUpdate().in(RTeamPermission::getSubjectId, teamId).remove();
-            teamMemberService.lambdaUpdate().eq(RTeamMember::getTeamId, teamId).eq(RTeamMember::isLeader, Boolean.TRUE).remove();
-
-            // 子组递归删除
-            List<BTeam> subTeamList = lambdaQuery().select(BTeam::getId).eq(BTeam::getParentId, teamId).list();
-            if (CollectionUtil.isNotEmpty(subTeamList)) {
-                subTeamList.forEach(item -> {
-                    removeById(item.getId());
-                });
-            }
-        });
     }
 
     /**
@@ -119,7 +84,7 @@ public class BTeamServiceImpl extends ServiceImpl<BTeamMapper, BTeam> implements
                 nextList = vueSelectVO.getChildren();
             }
             teamMemberGroup.getOrDefault(parentId, new ArrayList<>()).stream().forEach(memberInfo -> {
-                nextList.add(VueSelectVO.makeVo(basicInfoVoMap.get(memberInfo.getUserId()).getNickname(), memberInfo.getUserId()));
+                nextList.add(VueSelectVO.makeVo(basicInfoVoMap.get(memberInfo.getRefId()).getNickname(), memberInfo.getRefId()));
             });
             putChildrenList(nextList, teamGroup, teamMemberGroup, basicInfoVoMap, vueSelectVO, teamInfo.getId());
         });

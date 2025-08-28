@@ -97,6 +97,10 @@ public class ResourceVo {
         return resourceVo;
     }
 
+    public static ResourceVo NULL() {
+       return null;
+    }
+
     public static ResourceVo makeMenu(SResource res) {
         ResourceVo resourceVo = new ResourceVo(res.getName(), res.getSystemId(), res.getType(), res.getRelatedType(), res.getIcon(), res.getPath(), res.getComponent(), res.getLayoutType());
         resourceVo.setButtons(new HashMap<>());

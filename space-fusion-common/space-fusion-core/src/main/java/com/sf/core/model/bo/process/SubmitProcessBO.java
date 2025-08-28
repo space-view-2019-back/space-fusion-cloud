@@ -51,6 +51,12 @@ public class SubmitProcessBO {
     private String failCallbackUrl;
 
     /**
+     * 回调地址 ==>>>服务名 + 路由地址 (sat-information/tcpService/test2/dataId)
+     */
+    @NotBlank
+    private String cancelCallbackUrl;
+
+    /**
      * 审批节点信息
      */
     @NotEmpty

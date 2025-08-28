@@ -22,21 +22,5 @@ public interface IRTeamMemberService extends IService<RTeamMember> {
 
     List<TeamMemberInfoVo> teamMemberList(QueryTeamMemberDTO teamMemberDTO);
 
-    List<VueSelectVO> teamList(Long groupId);
-
-    void addTeamMember(Collection<Long> userList, Long loginId, Long groupId);
-
-    void addTeamLeaderMember(Collection<Long> userList, Long loginId, Long groupId);
-
-    void removeTeamMember(Collection<Long> subtract, Long groupId);
-
-    List<SUser> findOmdTeamUser(Long satelliteId);
-
-    /**
-     * 获取用户在当前卫星的全部项目组ID
-     *
-     * @param loginId
-     * @return
-     */
-    List<Long> getMemberTeamIdList(Long loginId, Long satelliteId);
+    void refreshPermission(RTeamMember teamMember);
 }

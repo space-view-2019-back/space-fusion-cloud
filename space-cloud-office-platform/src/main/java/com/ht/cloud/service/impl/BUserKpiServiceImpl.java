@@ -11,6 +11,7 @@ import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoExtDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiAllReportDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.BKpiExamineRange;
@@ -20,6 +21,7 @@ import com.ht.cloud.model.entity.BUserKpi;
 import com.ht.cloud.dao.mapper.BUserKpiMapper;
 import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
 import com.ht.cloud.model.entity.RUserKpiDetail;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiAllReportPageVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiReportPageVo;
 import com.ht.cloud.service.IBKpiExamineRangeService;
 import com.ht.cloud.service.IBKpiIndicatorService;
@@ -31,11 +33,17 @@ import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightService;
 import com.ht.cloud.service.IRUserKpiDetailService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.DingDingUtil;
+import com.ht.mq.service.IRocketMQService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.enums.DeleteFlagEnum;
+import com.sf.core.model.enums.DingCardRedirectEnum;
+import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
@@ -91,6 +99,9 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
 
     @Autowired
     private BUserKpiMapper userKpiMapper;
+
+    @Autowired
+    private IRocketMQService rocketMQService;
 
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
     public void makeUserData(BKpiExaminePlan kpiExaminePlan, Map<Long, List<BKpiExamineRange>> kpiExamineRangeMap, Map<Long, List<BKpiExamineProcess>> kpiExamineProcessMap, Map<Long, List<UserBasicInfoVo>> deptUserMap, Map<Long, UserBasicInfoVo> userMap) {
@@ -149,6 +160,8 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             newTemplate.setId(newTemplateId);
             newTemplate.setVersionType(KpiVersionTypeEnum.COPY);
             newTemplate.setVersionSourceId(template.getId());  // 设置原始模板ID
+            // 置空hr_id
+            newTemplate.setHrId(null);
             
             // 记录ID映射关系
             templateIdMap.put(template.getId(), newTemplateId);
@@ -176,6 +189,8 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
             newIndicator.setId(newIndicatorId);
             newIndicator.setVersionType(KpiVersionTypeEnum.COPY);
             newIndicator.setVersionSourceId(indicator.getId());  // 设置原始指标ID
+            // 置空hr_id
+            newIndicator.setHrId(null);
             
             // 记录ID映射关系
             indicatorIdMap.put(indicator.getId(), newIndicatorId);
@@ -274,13 +289,13 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         }).flatMap(List::stream).toList();
 
         // 处理kpiExamPlanRangeInfoDTOList，用户的话获取用户id，部门的话获取部门id
-        List<Long> userIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
-        List<Long> deptIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> !kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
+        List<Long> userIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).filter(Objects::nonNull).flatMap(List::stream).toList();
+        List<Long> deptIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> !kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).filter(Objects::nonNull).flatMap(List::stream).toList();
         // 根据部门获取所有用户
-        List<UserBasicInfoVo> userBasicInfoVoDeptList = deptIds.stream().map(deptId -> deptUserMap.get(deptId)).flatMap(List::stream).filter(Objects::nonNull).toList();
+        List<UserBasicInfoVo> userBasicInfoVoDeptList = deptIds.stream().map(deptId -> deptUserMap.get(deptId)).filter(Objects::nonNull).flatMap(List::stream).filter(Objects::nonNull).toList();
         List<Long> allDeptUserIds = new ArrayList<>();
         if(CollectionUtil.isNotEmpty(userBasicInfoVoDeptList)){
-            allDeptUserIds = userBasicInfoVoDeptList.stream().map(UserBasicInfoVo::getId).toList();
+            allDeptUserIds = userBasicInfoVoDeptList.stream().filter(Objects::nonNull).map(UserBasicInfoVo::getId).toList();
         }
         List<Long> allUserIds = new ArrayList<>();
         if(CollectionUtil.isNotEmpty(userIds)){
@@ -372,14 +387,6 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
      * @return
      */
     public boolean sendKpiNotifyCard(BKpiExaminePlan kpiExaminePlan, List<RUserKpiDetail> userKpiDetailToSendMsgList, Map<Long, UserBasicInfoVo> userMap) {
-        String dingDingExamNotifyId = customDictService.getValue("DING_DING_KPI_NOTIFY_ID");
-        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
-        if(!systemApiVoCommonResponse.isStatus()){
-            log.error("获取平台应用配置失败！");
-            return false;
-        }
-        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
-        Long systemId = systemApiVo.getId();
         try {
 
             // 获取所有需要发送的人
@@ -415,18 +422,15 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
                         }
                         // 构造钉钉消息内容
                         String title = "您今天还有一个员工需要您的评估！";
-                        Map<String, String> cardParamMap = new HashMap<>();
-                        cardParamMap.put("title", title);
-                        cardParamMap.put("exam_user", userBasicInfoVoExamUser.getNickname());
-                        cardParamMap.put("exam_time", kpiExaminePlan.getPeriod());
-                        // 年-月-日 localdate
-                        cardParamMap.put("exam_end_time", kpiExaminePlan.getCommentEndDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-                        cardParamMap.put("url",
-                                String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
-                                        URLEncodeUtil.encode(String.format("%s/%s/%s", spaceFusionBasicFeignService.dictGet(SfCoreDictGlobalConstant.OA_TO_KPI_COMMENT_DOMAIN).getInfo()
-                                                , systemId, userKpiDetail.getId())))
-                        );
-                        dingDingUtil.sendCardMessage(cardParamMap, Arrays.asList(dingId), dingDingExamNotifyId);
+
+                        List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+                        cardDataDTOS.add(CustomCardDataDTO.makeDTO("考核人",userBasicInfoVoExamUser.getNickname()));
+                        cardDataDTOS.add(CustomCardDataDTO.makeDTO("考核期",kpiExaminePlan.getPeriod()));
+                        cardDataDTOS.add(CustomCardDataDTO.makeDTO("评估结束时间",kpiExaminePlan.getCommentEndDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))));
+
+                        DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeStatusNotify("绩效考核",SystemCodeEnum.KPI,title,cardDataDTOS,Arrays.asList(userKpiDetail.getAssigneeUserId())
+                                , DingCardRedirectEnum.KPI,userKpiDetail.getId());
+                        rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
                     } catch (Exception e) {
                         log.error("发送钉钉考试卡片通知失败", e);
                     }
@@ -443,5 +447,9 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
 
     public Page<KpiUserKpiReportPageVo> listPageReport(QueryKpiUserDTO dto){
         return userKpiMapper.listPageReport(dto);
+    }
+
+    public Page<KpiUserKpiAllReportPageVo> listPageAllReport(QueryKpiUserKpiAllReportDTO dto){
+        return userKpiMapper.listPageAllReport(dto);
     }
 }

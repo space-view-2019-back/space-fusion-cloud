@@ -6,7 +6,9 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.sf.basic.model.enums.ResourceRelateTypeEnum;
 import com.sf.core.model.enums.BooleanFlagEnum;
 import com.sf.basic.model.enums.SystemStatusEnum;
+import lombok.Data;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 
@@ -21,8 +23,8 @@ import java.time.LocalDateTime;
  * @author wh
  * @since 2025-02-20
  */
-@Getter
-@Setter
+@Data
+@NoArgsConstructor
 @Accessors(chain = true)
 @TableName("b_system")
 public class BSystem implements Serializable {
@@ -58,7 +60,7 @@ public class BSystem implements Serializable {
     /**
      * 系统维护时间（截止）
      */
-    private LocalDateTime maintEndTime;
+    private LocalDateTime maintenanceEndTime;
 
     /**
      * 关联类型（0:未关联,1-卫星；2-卫星分系统,）
@@ -86,5 +88,15 @@ public class BSystem implements Serializable {
      */
     private String sysCode;
 
-
+    public BSystem(Long id, String name, String svg, ResourceRelateTypeEnum relatedType, String description, BooleanFlagEnum pubFlag, String sysCode,Integer sort) {
+        this.id = id;
+        this.name = name;
+        this.svg = svg;
+        this.relatedType = relatedType;
+        this.description = description;
+        this.pubFlag = pubFlag;
+        this.sysCode = sysCode;
+        this.sort = sort;
+        this.status = SystemStatusEnum.RUNNING;
+    }
 }

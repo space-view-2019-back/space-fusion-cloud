@@ -20,6 +20,7 @@ import com.ht.cloud.service.IBExamRecordService;
 import com.ht.cloud.service.impl.BExamTaskNotifyServiceImpl;
 import com.ht.cloud.service.IRExamTaskJoinUserService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
@@ -65,16 +66,15 @@ public class ExamTimer {
         LambdaQueryWrapper<BExamTaskNotify> query = new LambdaQueryWrapper<BExamTaskNotify>()
                 .eq(BExamTaskNotify::getStatus, ExamTaskNotifyStatusEnum.NOT_NOTIFY)
                 .le(BExamTaskNotify::getNotifyTime, LocalDateTime.now())
-                .in(BExamTaskNotify::getNotifyType, Arrays.asList(ExamTaskNotifyTypeEnum.BEFORE_START, ExamTaskNotifyTypeEnum.BEFORE_END))
+                .in(BExamTaskNotify::getNotifyType, Arrays.asList(ExamTaskNotifyTypeEnum.BEFORE_START
+                        , ExamTaskNotifyTypeEnum.BEFORE_END
+                        , ExamTaskNotifyTypeEnum.BEFORE_EXAM_TASK_END))
                 .eq(BExamTaskNotify::getNotifyChannel, ExamTaskNotifyChannelEnum.DING_DING);
         List<BExamTaskNotify> notifyList = examTaskNotifyService.list(query);
         if (CollectionUtil.isEmpty(notifyList)) {
             return;
         }
 
-        // 获取用户钉钉id
-        CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
-        Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
 
         for (BExamTaskNotify notify : notifyList) {
             // 幂等控制：先原子性更新为处理中，防止并发重复推送
@@ -95,48 +95,38 @@ public class ExamTimer {
                     String joinUserIds = examTask.getJoinUserIds();
                     List<Long> userIdList = JacksonUtil.jsonToList(joinUserIds, Long.class);
                     if (CollectionUtil.isEmpty(userIdList)) {
-                        String remark = String.format("考试任务[%s]无通知用户", notify.getExamTaskId());
-                        log.warn(remark);
-                        updateTaskNotify(notify, false, remark);
-                        continue;
-                    }
-
-                    List<String> dingIdList = userIdList.stream()
-                            .map(userMap::get)
-                            .filter(u -> u != null && u.getDingId() != null)
-                            .map(UserBasicInfoVo::getDingId)
-                            .collect(Collectors.toList());
-                    if (CollectionUtil.isEmpty(dingIdList)) {
-                        String remark = String.format("考试任务[%s]无有效钉钉用户", notify.getExamTaskId());
+                        String remark = String.format("[%s]_考试任务[%s]无通知用户", notifyType, notify.getExamTaskId());
                         log.warn(remark);
                         updateTaskNotify(notify, false, remark);
                         continue;
                     }
                     // 调用ServiceImpl的卡片推送方法
-                    boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, null, dingIdList, notify.getSystemId(), notifyType);
+                    boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, null, userIdList, notifyType);
                     // 更新状态
-                    String remark = String.format("考试任务[%s]通知发送%s", notify.getExamTaskId(), success ? "成功" : "失败");
+                    String remark = String.format("[%s]_考试任务[%s]通知发送%s", notifyType, notify.getExamTaskId(), success ? "成功" : "失败");
                     updateTaskNotify(notify, success, remark);
                     log.info(remark);
                 } else if (ExamTaskNotifyTypeEnum.BEFORE_END.equals(notifyType)){
                     BExamTask examTask = examTaskService.lambdaQuery().eq(BExamTask::getId, notify.getExamTaskId()).one();
                     BExamRecord examRecord = examRecordService.lambdaQuery().eq(BExamRecord::getId, notify.getRecordId()).one();
                     if(examRecord == null){
-                        String remark = String.format("考试任务[%s]无考试记录", notify.getExamTaskId());
+                        String remark = String.format("[%s]_考试任务[%s]无考试记录", notify.getExamTaskId());
                         updateTaskNotify(notify, false, remark);
                         continue;
                     }
-                    UserBasicInfoVo userBasicInfoVo = userMap.get(examRecord.getUserId());
-                    if(userBasicInfoVo == null){
-                        String remark = String.format("考试记录[%s]无通知用户", notify.getRecordId());
-                        updateTaskNotify(notify, false, remark);
-                        continue;
-                    }
-                    String dingId = userBasicInfoVo.getDingId();
-                    boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, examRecord, Arrays.asList(dingId), notify.getSystemId(), notifyType);
+                    boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, examRecord, Arrays.asList(examRecord.getUserId()), notifyType);
                     // 更新状态
-                    String remark = String.format("考试任务[%s]通知发送%s", notify.getExamTaskId(), success ? "成功" : "失败");
+                    String remark = String.format("[%s]_考试任务[%s]通知发送%s", notifyType, notify.getExamTaskId(), success ? "成功" : "失败");
                     updateTaskNotify(notify, success, remark);
+                    log.info(remark);
+                } else if (ExamTaskNotifyTypeEnum.BEFORE_EXAM_TASK_END.equals(notifyType)){
+                    VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                        Long appointExamTaskId = notify.getExamTaskId();
+                        checkAndSendExamTaskNoExamOrRepeatUserNotifyMain(appointExamTaskId);
+                    });
+                    // 更新状态
+                    String remark = String.format("[%s]_考试任务[%s]通知发送%s", notifyType, notify.getExamTaskId(), true ? "成功" : "失败");
+                    updateTaskNotify(notify, true, remark);
                     log.info(remark);
                 } else {
                     // 更新状态
@@ -195,18 +185,25 @@ public class ExamTimer {
     @Scheduled(cron = "0 0 9 * * ?")
     public void checkAndSendExamTaskNoExamOrRepeatUserNotify() {
         // 不判断节假日
+        checkAndSendExamTaskNoExamOrRepeatUserNotifyMain(null);
+    }
+
+    private void checkAndSendExamTaskNoExamOrRepeatUserNotifyMain(Long appointExamTaskId) {
         // 查询所有正在进行的考试任务
-        List<BExamTask> examTaskList = examTaskService.lambdaQuery()
+        LambdaQueryWrapper<BExamTask> examTaskQuery = new LambdaQueryWrapper<BExamTask>()
                 .eq(BExamTask::getStatus, ExamTaskStatusEnum.PUBLISHED)
                 .gt(BExamTask::getEndTime, LocalDateTime.now())
-                .eq(BExamTask::getDeleteFlag, false)
-                .list();
+                .eq(BExamTask::getDeleteFlag, false);
+
+        // 如果appointExamTaskId不为null，则加上id等于appointExamTaskId的条件
+        if (appointExamTaskId != null) {
+            examTaskQuery.eq(BExamTask::getId, appointExamTaskId);
+        }
+
+        List<BExamTask> examTaskList = examTaskService.list(examTaskQuery);
         if(CollectionUtil.isEmpty(examTaskList)){
             return;
         }
-        // 获取用户钉钉id
-        CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
-        Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
 
         List<Long> examTaskIdList = examTaskList.stream().map(BExamTask::getId).toList();
         // taskId Map
@@ -260,12 +257,6 @@ public class ExamTimer {
             }
         }
 
-        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig("oa");
-        if(!systemApiVoCommonResponse.isStatus()){
-            log.error("获取系统配置失败systemApiVoCommonResponse");
-            return;
-        }
-        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
 
         if(CollectionUtil.isNotEmpty(notJoinUserMap)){
             // 输出结果示例（可根据实际需求进行后续通知等处理）
@@ -275,20 +266,10 @@ public class ExamTimer {
                     log.warn(remark);
                     return;
                 }
-                List<String> dingIdList = userIds.stream()
-                        .map(userMap::get)
-                        .filter(u -> u != null && u.getDingId() != null)
-                        .map(UserBasicInfoVo::getDingId)
-                        .collect(Collectors.toList());
-                if (CollectionUtil.isEmpty(dingIdList)) {
-                    String remark = String.format("notJoinUserMap未参加考试通知，考试任务[%s]无有效钉钉用户", taskId);
-                    log.warn(remark);
-                   return;
-                }
                 log.info("notJoinUserMap考试任务[{}]未参加考试的用户: {}", taskId, userIds);
                 BExamTask bExamTask = examTaskMap.get(taskId);
                 String content = String.format("您有一场考试《%s》未参加，请及时参加。", bExamTask.getTitle());
-                examTaskNotifyService.sendNotExamSuccessNotifyCard(bExamTask, dingIdList, systemApiVo.getId(), content);
+                examTaskNotifyService.sendNotExamSuccessNotifyCard(bExamTask, userIds, content);
             });
         }
         if(CollectionUtil.isNotEmpty(notPassUserMap)) {
@@ -298,21 +279,11 @@ public class ExamTimer {
                     log.warn(remark);
                     return;
                 }
-                List<String> dingIdList = userIds.stream()
-                        .map(userMap::get)
-                        .filter(u -> u != null && u.getDingId() != null)
-                        .map(UserBasicInfoVo::getDingId)
-                        .collect(Collectors.toList());
-                if (CollectionUtil.isEmpty(dingIdList)) {
-                    String remark = String.format("notPassUserMap未参加考试通知，考试任务[%s]无有效钉钉用户", taskId);
-                    log.warn(remark);
-                    return;
-                }
                 log.info("notPassUserMap考试任务[{}]未参加考试的用户: {}", taskId, userIds);
                 BExamTask bExamTask = examTaskMap.get(taskId);
                 String content = String.format("您有一场考试《%s》未及格，请及时考试。", bExamTask.getTitle());
-                examTaskNotifyService.sendNotExamSuccessNotifyCard(bExamTask, dingIdList, systemApiVo.getId(), content);
+                examTaskNotifyService.sendNotExamSuccessNotifyCard(bExamTask, userIds, content);
             });
         }
     }
-} 
+}

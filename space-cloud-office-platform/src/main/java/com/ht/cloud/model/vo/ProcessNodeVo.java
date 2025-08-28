@@ -94,6 +94,11 @@ public class ProcessNodeVo extends SfProcessNodeVo {
     private Boolean autoApply;
 
     /**
+     * 节点提交描述
+     */
+    protected String description;
+
+    /**
      * 处理人信息
      */
     private List<UserBasicInfoVo> handleInfos = new ArrayList<>();
@@ -106,6 +111,7 @@ public class ProcessNodeVo extends SfProcessNodeVo {
     public void handleJoinInfo( Map<Long, UserBasicInfoVo> userBasicInfoVoMap,Map<String, List<Long>> userMaps){
         // 自定义用户关联
         if(StrUtil.isNotBlank(applyKey)){
+            getHandleInfos().clear();
             List<Long> users =  userMaps.get(applyKey);
             if(CollectionUtil.isNotEmpty(users)){
                 users .forEach(userId -> {
@@ -141,6 +147,7 @@ public class ProcessNodeVo extends SfProcessNodeVo {
         processNode.setSendCard(SfNodeInputEnum.CUSTOM_JOIN_APPLY_NOTIFY.equals(nodeType) || (!isApply &&  processNode.isFirstSeq() &&  "auto".equals(confirmInfo)));
         processNode.setConfirmInfo(confirmInfo);
         processNode.setAutoApply(autoApply);
+        processNode.setDescription(description);
         return processNode;
     }
 

@@ -1,16 +1,14 @@
 package com.sf.basic.rocketmq;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.sf.mq.utils.KryoUtils;
-import com.sf.basic.service.IDSysDictService;
+import com.ht.mq.utils.DslJsonUtil;
+import com.sf.basic.model.entity.BDingCardConfig;
+import com.sf.basic.service.IBDingCardConfigService;
 import com.sf.basic.utils.DingDingUtil;
-import com.sf.basic.utils.ServiceUtil;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
-import com.sf.core.model.bo.ding.DingCardConfigBO;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.enums.DingCardTypeEnum;
-import com.sf.core.utils.JacksonUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -21,12 +19,7 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
 
-/**
- * @author AA
- * @date 2021/05/19
- */
 @Slf4j
 @Component
 public class DingCardMsgConsumer {
@@ -35,7 +28,7 @@ public class DingCardMsgConsumer {
     private RocketMQProperties rocketMqProperties;
 
     @Autowired
-    private IDSysDictService sysDictService;
+    private IBDingCardConfigService dingCardConfigService;
 
     public void start() throws Exception {
 
@@ -51,26 +44,33 @@ public class DingCardMsgConsumer {
         consumer.setConsumeConcurrentlyMaxSpan(5000);
         // 是拉消息本地队列缓存消息最大数
         consumer.setPullThresholdForQueue(2500);
-        KryoUtils.registerClass(DingCardNotifyBO.class);
         consumer.subscribe(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, "*");
+
         consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
             for (Message msg : msgs) {
-
-                DingCardNotifyBO dingCardNotifyBO = KryoUtils.deserialize(msg.getBody());
                 try{
+                    //必须注册所有使用的类
+                    DingCardNotifyBO dingCardNotifyBO = DslJsonUtil.deserialize(msg.getBody(),DingCardNotifyBO.class);
                     log.info("dingCardNotifyBO  ===>>> {}", dingCardNotifyBO);
-                    Map<DingCardTypeEnum, DingCardConfigBO>  cardTypeEnumStringMap = JacksonUtil.jsonToMap( sysDictService.getValue("SYS_DING_CARD_TEMPLATE_CONFIG"),DingCardTypeEnum.class,DingCardConfigBO.class);
-                    DingCardConfigBO cardConfigBO =  cardTypeEnumStringMap.get(dingCardNotifyBO.getCardType());
-                    if(ObjectUtil.isNotNull(cardConfigBO)){
-                        DingDingUtil.dingUtil.sendCardMessage(dingCardNotifyBO,cardConfigBO);
-
-                    }else{
-                        log.error("未配【{}】置卡片模板 ",dingCardNotifyBO.getCardType().getDesc());
+                    if(DingCardTypeEnum.UPDATE_NOTIFY_CARD.equals(dingCardNotifyBO.getCardType())){
+                        DingDingUtil.dingUtil.updateCardMessage(dingCardNotifyBO.getDataId(),dingCardNotifyBO.getCardInfoMap());
+                    }else {
+                        BDingCardConfig dingCardConfig = null;
+                        if(DingCardTypeEnum.CUSTOM_ID_CARD.equals(dingCardNotifyBO.getCardType())){
+                            dingCardConfig = dingCardConfigService.getById(dingCardNotifyBO.getCardId());
+                        }else {
+                            dingCardConfig = dingCardConfigService.lambdaQuery().eq(BDingCardConfig::getCardType,dingCardNotifyBO.getCardType()).one();
+                        }
+                        if(ObjectUtil.isNull(dingCardConfig)){
+                            log.error("未配【{}】置卡片模板 ",dingCardNotifyBO.getCardType().getDesc());
+                            continue;
+                        }
+                        DingDingUtil.dingUtil.sendCardMessage(dingCardNotifyBO,dingCardConfig);
                     }
                 }catch (Exception e){
                     log.error("卡片发送异常！！！！", e);
                     //这里可能网络问题，导致发送失败，在丢回队列里面
-                    ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
+//                    ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
 
                 }
             }

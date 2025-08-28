@@ -204,4 +204,22 @@ public enum UserCertificateTypeEnum {
     public Integer getType() {
         return type;
     }
+
+    /**
+     * 根据中文描述获取枚举
+     * @param desc 中文描述
+     * @return 对应的枚举值
+     */
+    public static UserCertificateTypeEnum getEnumByDesc(String desc) {
+        if (desc == null || desc.trim().isEmpty()) {
+            return null;
+        }
+        UserCertificateTypeEnum[] enums = UserCertificateTypeEnum.values();
+        for (UserCertificateTypeEnum temp : enums) {
+            if (temp.getDesc().equals(desc.trim())) {
+                return temp;
+            }
+        }
+        return null;
+    }
 }

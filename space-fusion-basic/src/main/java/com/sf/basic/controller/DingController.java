@@ -49,7 +49,7 @@ public class DingController {
     public CommonResponse<UserDingInfoVo> getUserDepartmentInfo(@RequestParam(name = "mobile") String mobile) {
         UserDingInfoVo userDingInfoVo = DingDingUtil.dingUtil.getDingUserInfo(mobile);
         if (ObjectUtil.isNotNull(userDingInfoVo)) {
-            userDingInfoVo.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(userDingInfoVo.getDeptId()));
+            userDingInfoVo.setDeptPathList(ServiceUtil.instance.getDeptParenIdMap().get(userDingInfoVo.getDeptId()));
         }
         return CommonResponse.success(userDingInfoVo);
     }

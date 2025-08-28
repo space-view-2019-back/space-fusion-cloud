@@ -1,13 +1,18 @@
 package com.sf.basic.model.dto.user;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.sf.basic.model.enums.UserCertificateSideTypeEnum;
 import com.sf.basic.model.enums.UserCertificateTypeEnum;
+import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 员工证书档案DTO
@@ -68,4 +73,34 @@ public class UserCertificateDTO {
      */
     @NotNull(message = "证照类型不能为空")
     private UserCertificateTypeEnum type;
+
+    /**
+     * 附件列表
+     */
+    private List<String> attachmentList;
+
+    /**
+     * 附件(前端不传)
+     */
+    private String attachments;
+
+    /**
+     * 内外部类型
+     */
+    private UserCertificateSideTypeEnum sideType;
+
+    /**
+     * 是否需要复审
+     */
+    private Boolean whetherNeedReview;
+
+    public void makeData(){
+        this.attachments = null;
+        if(CollectionUtil.isNotEmpty(attachmentList)){
+            // 转换成json
+            this.attachments = JacksonUtil.toJsonString(attachmentList);
+        } else {
+            this.attachments = JacksonUtil.toJsonString(new ArrayList<>());
+        }
+    }
 } 

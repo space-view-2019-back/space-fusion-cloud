@@ -35,7 +35,7 @@ public class SystemApiVo {
     /**
      * 系统维护时间（截止）
      */
-    private LocalDateTime maintEndTime;
+    private LocalDateTime maintenanceEndTime;
 
     /**
      * 描述
@@ -51,4 +51,5 @@ public class SystemApiVo {
      * 路由地址
      */
     private String url;
+
 }

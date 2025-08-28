@@ -44,10 +44,6 @@ public class BTeam implements Serializable {
     private Integer level = 1;
 
     /**
-     * 项目组组长id，使用JSON格式存储，对应s_user表
-     */
-    private String leaderIds;
-    /**
      * 项目关联的卫星ID，使用JSON格式存储多个卫星ID，对应b_satellite表
      */
     private String satelliteIds;
@@ -62,10 +58,6 @@ public class BTeam implements Serializable {
      */
     private Long systemId;
 
-    public List<Long> transLeaderIdList() {
-        return JacksonUtil.jsonToList(leaderIds, Long.class);
-    }
-
     public List<Long> transSatellitedList() {
         return JacksonUtil.jsonToList(satelliteIds, Long.class);
     }
@@ -75,17 +67,27 @@ public class BTeam implements Serializable {
         this.name = name;
     }
 
-    public static BTeam makeTeam(Long id, String name, String satelliteIds, String leaderIds) {
+    public BTeam(Long id, String name, Long parentId, Integer level) {
+        this.id = id;
+        this.name = name;
+        this.parentId = parentId;
+        this.level = level;
+    }
+
+    public static BTeam makeTeam(Long id, String name, String satelliteIds) {
         BTeam team = new BTeam(id, name);
         team.setSatelliteIds(satelliteIds);
-        team.setLeaderIds(leaderIds);
         return team;
     }
+
+    public static BTeam makeTeam(Long id, String name,BTeam parentTeam) {
+        return  new BTeam(id, name,parentTeam.getId(),parentTeam.getLevel()+1);
+    }
+
 
     public static BTeam makeChildTeam(Long id, Long parentId, String name, String leaderIds) {
         BTeam team = new BTeam(id, name);
         team.setParentId(parentId);
-        team.setLeaderIds(leaderIds);
         return team;
     }
 

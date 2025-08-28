@@ -1,13 +1,11 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.entity.BProcess;
 import com.ht.cloud.model.entity.RProcessNode;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
-import jakarta.validation.Valid;
-
-import java.util.List;
 
 /**
  * <p>
@@ -22,6 +20,8 @@ public interface IRProcessNodeService extends IService<RProcessNode> {
     void applyNode(ApplyProcessNodeDTO applyProcessNodeDTO);
 
     // void sendCardMessage(BProcess process, List<Long> userIdList);
+
+    void handleCallBack(BProcess process, ProcessStatusEnum processStatus);
 
     void sendCardMessage(BProcess process, Long userId);
 
