@@ -4,7 +4,8 @@ spring:
   main:
     allow-circular-references: true
   application:
-    name: oa-official-manage
+    name: space-cloud-office-platform
+    group: space-cloud-office-platform
   cloud:
     nacos:
       discovery:
@@ -22,7 +23,7 @@ spring:
 #      url: jdbc:postgresql://10.67.194.2:5432/oa-official-manage
 #      username: sf_admin
 #      password: SfAdmin@2025#$
-      url: jdbc:postgresql://10.67.206.150:5432/oa-official-manage
+      url: jdbc:postgresql://localhost:5432/oa-official-manage
       username: postgres
       password: 123456
       initial-size: 1
@@ -56,7 +57,7 @@ spring:
 rocketmq:
   name-server: 127.0.0.1:9876
   producer:
-    group: oa-official-manage
+    group: space-fusion-office-platform
 
 # Forest配置
 forest:

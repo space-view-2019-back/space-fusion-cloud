@@ -23,7 +23,7 @@
                     </when>
                     <otherwise>
                         <if test="null != userId">
-                            and  created_by ~  #{userId}
+                            and  created_by =   #{userId}
                         </if>
                     </otherwise>
                 </choose>

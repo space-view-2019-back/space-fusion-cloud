@@ -395,9 +395,16 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      */
     public static Long getUnixTime(LocalDateTime dateTime) {
         if (dateTime == null) {
-            return null;
+            return 0L;
         }
         return dateTime.toInstant(ZoneOffset.of("+8")).toEpochMilli();
+    }
+
+    /**
+     * 将LocalDateTime转UnixTimestamp
+     */
+    public static Long getUnixSecTime(LocalDateTime dateTime) {
+        return getUnixTime(dateTime)/1000;
     }
 
     /**

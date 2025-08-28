@@ -1,6 +1,8 @@
 package com.sf.basic.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.basic.model.dto.menu.ResourceMenuDTO;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.permission.PermissionHandleDto;
 import com.sf.basic.model.entity.RTeamPermission;
 import com.sf.basic.model.entity.SResource;
@@ -35,4 +37,6 @@ public interface ISResourceService extends IService<SResource> {
     void transSystemPermission(PermissionHandleDto permissionHandleDto, List<Long> satelliteIds);
 
     void transAssignPermission(PermissionHandleDto permissionHandleDto, Map<Long, List<RTeamPermission>> teamPermissionMap);
+
+    CommonResponse<?> saveOrUpdateMenu(ResourceMenuDTO menuDTO);
 }

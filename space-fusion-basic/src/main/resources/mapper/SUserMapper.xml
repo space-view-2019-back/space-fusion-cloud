@@ -22,7 +22,11 @@
                 and status = #{query.status}
             </if>
             <if test="query.deptId != null">
-                and dept_id = #{query.deptId}
+                AND EXISTS (
+                SELECT 1 FROM r_user_dept
+                WHERE user_id = su.id
+                AND dept_id = #{query.deptId}
+                )
             </if>
             <if test="query.role != null">
                 and role = #{query.role}
@@ -34,20 +38,65 @@
         order by nickname desc
     </select>
 
-    <select id="userResourcePermissionList" resultType="com.sf.basic.model.entity.RTeamPermission">
-        select satellite_id,
-        reference_id
-        from r_team_permission
-        where user_id = #{userId}
-        and type = 0
-        union all
-        select satellite_id,
-        reference_id
-        from r_team_permission
-        where subject_id in (select team_id
+    <select id="queryRosterList" resultType="com.sf.basic.model.vo.user.RosterSUserVo">
+        select
+        *
+        from s_user su
+        <where>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(query.queryKey)">
+                and (nickname like '%'|| #{query.queryKey} ||'%' or mobile like '%'|| #{query.queryKey} ||'%')
+            </if>
+            <if test="query.status != null">
+                and status = #{query.status}
+            </if>
+            <if test="query.role != null">
+                and role = #{query.role}
+            </if>
+            <if test="query.officeStatus != null">
+                and office_status = #{query.officeStatus}
+            </if>
+            <if test="query.userIdList != null and !query.userIdList.isEmpty()">
+                AND id IN
+                <foreach collection="query.userIdList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+        </where>
+        order by nickname desc
+    </select>
+
+    <select id="commonUserResourcePermission" resultType="com.sf.basic.model.entity.RTeamPermission">
+
+    select  reference_id,system_id from r_team_permission where
+
+        subject_id in(
+        <!--个人所在的项目组 -->
+        select group_id as qid
         from r_team_member
-        where user_id = #{userId})
-        and type = 0
+        where ref_id = #{userId}
+        and user_flag = true
+        and permission_type =0
+
+        <!--获取个人的自定义权限 -->
+        union all
+        select id as qid
+        from r_team_member
+        where ref_id = #{userId}
+        and user_flag = true
+        and permission_type =1
+
+        <!--获取项目组的义权限 -->
+        union all
+        select id as qid
+        from r_team_member
+        where ref_id in
+        <foreach collection='deptIds' item='id' open='(' separator=',' close=')'>
+            #{id}
+        </foreach>
+          and user_flag = false
+          and  permission_type =2
+    )
 
     </select>
 
@@ -69,6 +118,15 @@
         from r_team_member
         where user_id = #{userId})
         and type > 0
+
+    </select>
+
+    <select id="adminTeamMember" resultType="com.sf.basic.model.entity.RTeamMember">
+        select * from r_team_member
+         where ref_id  = #{userId}
+        and user_role = 0
+        and user_flag = true
+
     </select>
 
     <update id="batchUpdateUser">
@@ -80,9 +138,23 @@
             dept_id = #{item.deptId},
             avatar = #{item.avatar},
             position = #{item.position},
-            ding_union_id = #{item.dingUnionId}
+            ding_union_id = #{item.dingUnionId},
+            office_status = 0,
+            sync_time = now()
             where
             id = #{item.id}
+        </foreach>
+
+    </update>
+
+    <update id="updateDeptRootId">
+        <foreach collection="dataList" item="item" separator=";">
+            update
+                s_user
+            set
+                dept_id = #{item.deptId}
+            where
+            id = #{item.userId}
         </foreach>
 
     </update>

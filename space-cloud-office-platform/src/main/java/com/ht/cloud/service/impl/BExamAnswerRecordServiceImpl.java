@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -49,6 +50,7 @@ public class BExamAnswerRecordServiceImpl extends ServiceImpl<BExamAnswerRecordM
                 .set(BExamAnswerRecord::getUserAnswer, userAnswer)
                 .set(BExamAnswerRecord::getIsCorrect, isCorrect)
                 .set(BExamAnswerRecord::getUserScore, isCorrect ? examAnswerRecord.getScore() : BigDecimal.ZERO)
+                .set(BExamAnswerRecord::getAnswerTime, LocalDateTime.now())
                 .update();
         if(!update){
             throw new InvalidParamException("用户答题失败！");

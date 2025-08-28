@@ -1,20 +1,15 @@
 package com.sf.basic.utils;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.DatePattern;
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.RandomUtil;
-import com.aliyun.dingtalkcalendar_1_0.models.CreateEventRequest;
-import com.aliyun.dingtalkcalendar_1_0.models.CreateEventResponse;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserHeaders;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserResponseBody;
-import com.aliyun.dingtalkim_1_0.models.SendInteractiveCardHeaders;
-import com.aliyun.dingtalkim_1_0.models.SendInteractiveCardRequest;
+import com.aliyun.dingtalkim_1_0.models.*;
 import com.aliyun.dingtalkoauth2_1_0.models.GetUserTokenRequest;
 import com.aliyun.dingtalkoauth2_1_0.models.GetUserTokenResponse;
+import com.aliyun.tea.TeaException;
 import com.aliyun.teaopenapi.models.Config;
 import com.aliyun.teautil.models.RuntimeOptions;
 import com.dingtalk.api.DefaultDingTalkClient;
@@ -24,12 +19,16 @@ import com.dingtalk.api.response.*;
 import com.dingtalk.api.response.OapiV2UserGetResponse.UserGetResponse;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.sf.basic.model.entity.BDingCardConfig;
 import com.sf.basic.model.entity.BSystem;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.bo.ding.DingCardConfigBO;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.model.enums.DingCardRedirectEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
@@ -41,7 +40,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.*;
 
 @Slf4j
@@ -78,8 +76,35 @@ public class DingDingUtil {
 
         DingDingUtil dingDingUtil = new DingDingUtil();
 
-        dingDingUtil.getDeptUserList(912342267L);
+        dingDingUtil.getDingUserInfo("13632608221");
 
+//
+//        dingDingUtil.getDeptUserList(912342267L);
+//        Map<String, String> cardParamMap = new HashMap<>();
+//        List<String> receiverUserIdList = List.of("012366631420944375");
+//        String cardTemplateId = "0d24dd31-4668-4503-a01d-565be94b605b.schema";
+//
+//
+//
+//        List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+//        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议主题","meeting_theme"));
+//        if(cardParamMap.containsKey("cancel_user")){
+//            cardDataDTOS.add(CustomCardDataDTO.makeDTO("取消人","cancel_user"));
+//        }
+//        cardDataDTOS.add(CustomCardDataDTO.makeColorDTO("会议日期","meeting_date","#279bd8"));
+//        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议时间","meeting_date_range"));
+//        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议室","meeting_room"));
+//        cardDataDTOS.add(CustomCardDataDTO.makeDTO("会议室位置","meeting_location"));
+//
+//
+//        cardParamMap.put("system","测试通知23");
+//        cardParamMap.put("status_image","https://common-assets.obs.cn-south-1.myhuaweicloud.com/space-fusion/oa/image/COMPLETED1.png");
+//        cardParamMap.put("status","已通过3991");
+//
+//        cardParamMap.put("out_id","136326082201");
+//
+////        dingDingUtil.sendCardMessage(cardParamMap,Map.of("data_list",cardDataDTOS),receiverUserIdList, cardTemplateId);
+//        dingDingUtil.updateCardMessage(Long.valueOf(cardParamMap.get("out_id")),Map.of("status_image",cardParamMap.get("status_image"),"status",cardParamMap.get("status"),"system",cardParamMap.get("system")));
     }
 
     @PostConstruct
@@ -221,29 +246,28 @@ public class DingDingUtil {
 
     /**
      * 发送钉钉卡片通知
-     *
      */
-    public void sendCardMessage(DingCardNotifyBO dingCardNotifyBO, DingCardConfigBO cardConfigBO) {
-        Map<String,String> cardInfoMap = new HashMap<>(dingCardNotifyBO.getCardInfoMap());
-        if(cardConfigBO.isOpenUrl()){
+    public void sendCardMessage(DingCardNotifyBO dingCardNotifyBO, BDingCardConfig cardConfigBO) {
+        Map<DingCardRedirectEnum, String> redirectMap = JacksonUtil.jsonToMap(cardConfigBO.getRedirectUrlCfg(), DingCardRedirectEnum.class, String.class);
+        String hostUrl = ServiceUtil.instance.getSysDictService().getValue("PROJECT_ACCESS_ADDRESS") + redirectMap.get(dingCardNotifyBO.getRedirect());
+        Map<String, String> cardInfoMap = new HashMap<>(dingCardNotifyBO.getCardInfoMap());
+        //流程强制使用抽屉打开
+        if (cardConfigBO.getOpenConsole() && !DingCardRedirectEnum.PROCESS_APPLY.equals(dingCardNotifyBO.getRedirect()) ) {
             cardInfoMap.put("req_url",
                     String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
-                            URLEncodeUtil.encode(String.format("%s/%s/%s", cardConfigBO.getRequestUrl()
-                                    , ServiceUtil.instance.getSystemService().lambdaQuery().eq(BSystem::getSysCode,dingCardNotifyBO.getSystemCode()).one().getId(), dingCardNotifyBO.getDataId())))
+                            URLEncodeUtil.encode(String.format("%s/%s/%s", hostUrl
+                                    , ServiceUtil.instance.getSystemService().lambdaQuery().eq(BSystem::getSysCode, dingCardNotifyBO.getSystemCode().getCode()).one().getId(), dingCardNotifyBO.getDataId())))
             );
-        }else{
+        } else {
             cardInfoMap.put("req_url",
                     String.format("dingtalk://dingtalkclient/page/link?pc_slide=true&url=%s",
-                            URLEncodeUtil.encode(String.format("%s/%s", cardConfigBO.getRequestUrl()
-                                    , dingCardNotifyBO.getDataId())) )
+                            URLEncodeUtil.encode(String.format("%s/%s", hostUrl
+                                    , dingCardNotifyBO.getDataId())))
             );
         }
-        sendCardMessage(cardInfoMap, dingCardNotifyBO.getReceiverDingIds(), cardConfigBO.getTemplateId());
-    }
-
-
-    public void sendCardMessage(Map<String, String> cardParamMap, List<String> receiverUserIdList, String cardTemplateId) {
-        sendCardMessage(cardParamMap, new HashMap<>(), receiverUserIdList, cardTemplateId);
+        Map<Long, UserBasicInfoVo> basicInfoVoMap = ServiceUtil.instance.getUserService().basicInfoMap(List.of());
+        List<String> receiverUserIdList = dingCardNotifyBO.getReceiverUserIds().stream().map(item -> basicInfoVoMap.get(item).getDingId()).toList();
+        sendCardMessage(cardInfoMap, dingCardNotifyBO.getCardJsonParamsMap(), receiverUserIdList, cardConfigBO.getTemplateNo());
     }
 
     public void sendCardMessage(Map<String, String> cardParamMap, Map<String, Object> cardJsonMap, List<String> receiverUserIdList, String cardTemplateId) {
@@ -267,12 +291,46 @@ public class DingDingUtil {
                         .setCallbackRouteKey("")
                         .setCardData(cardData)
                         .setCardOptions(SendInteractiveCardRequest.SendInteractiveCardRequestCardOptions.build(cardOptionsMap))
-                        .setOutTrackId(cardParamMap.getOrDefault("outId", IdUtil.getSnowflakeNextIdStr()));
+                        .setOutTrackId(cardParamMap.getOrDefault("out_id", IdUtil.getSnowflakeNextIdStr()));
                 client.sendInteractiveCardWithOptions(sendInteractiveCardRequest, sendInteractiveCardHeaders, new RuntimeOptions());
             } catch (Exception err) {
                 err.printStackTrace();
             }
         });
+    }
+
+    public void updateCardMessage(Long outTrackId, Map<String, String> updateCardParamMap) {
+        try {
+            com.aliyun.dingtalkim_1_0.Client client = createKimClient();
+            UpdateInteractiveCardHeaders updateInteractiveCardHeaders = new UpdateInteractiveCardHeaders();
+            updateInteractiveCardHeaders.xAcsDingtalkAccessToken = getAccessToken();
+
+            UpdateInteractiveCardRequest.UpdateInteractiveCardRequestCardOptions cardOptions = new UpdateInteractiveCardRequest.UpdateInteractiveCardRequestCardOptions()
+                    .setUpdateCardDataByKey(true)
+                    .setUpdatePrivateDataByKey(false);
+
+            UpdateInteractiveCardRequest.UpdateInteractiveCardRequestCardData cardData = new UpdateInteractiveCardRequest.UpdateInteractiveCardRequestCardData()
+                    .setCardParamMap(updateCardParamMap);
+            UpdateInteractiveCardRequest updateInteractiveCardRequest = new UpdateInteractiveCardRequest()
+                    .setOutTrackId(String.valueOf(outTrackId))
+                    .setCardData(cardData)
+                    .setUserIdType(1)
+                    .setCardOptions(cardOptions);
+            try {
+                client.updateInteractiveCardWithOptions(updateInteractiveCardRequest, updateInteractiveCardHeaders, new RuntimeOptions());
+            } catch (TeaException err) {
+                if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+                    // err 中含有 code 和 message 属性，可帮助开发定位问题
+                }
+            } catch (Exception _err) {
+                TeaException err = new TeaException(_err.getMessage(), _err);
+                if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+                    // err 中含有 code 和 message 属性，可帮助开发定位问题
+                }
+            }
+        } catch (Exception e) {
+
+        }
     }
 
     public com.aliyun.dingtalkim_1_0.Client createKimClient() throws Exception {
@@ -281,5 +339,6 @@ public class DingDingUtil {
         config.regionId = "central";
         return new com.aliyun.dingtalkim_1_0.Client(config);
     }
+
 
 }

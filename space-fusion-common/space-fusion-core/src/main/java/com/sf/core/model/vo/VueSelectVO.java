@@ -1,6 +1,7 @@
 package com.sf.core.model.vo;
 
 import cn.hutool.core.collection.CollectionUtil;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -18,6 +19,8 @@ public class VueSelectVO implements Serializable {
 
     private String key;
 
+    private String key1;
+
     private List<VueSelectVO> children;
 
     public VueSelectVO(String label, Object value) {
@@ -29,6 +32,13 @@ public class VueSelectVO implements Serializable {
         this.label = label;
         this.value = value;
         this.key = key;
+    }
+
+    public VueSelectVO(String label, String value, String key,String key1) {
+        this.label = label;
+        this.value = value;
+        this.key = key;
+        this.key1 = key1;
     }
 
     public VueSelectVO(VueSelectVO selectVO) {
@@ -54,6 +64,10 @@ public class VueSelectVO implements Serializable {
         return new VueSelectVO(label, value.toString(), key);
     }
 
+    public static VueSelectVO makeVo(String label, Object value, String key, String key1) {
+        return new VueSelectVO(label, value.toString(), key,key1);
+    }
+
     public VueSelectVO(String value) {
         this.label = value;
         this.value = value;
@@ -74,6 +88,10 @@ public class VueSelectVO implements Serializable {
                 removeNode(item.getChildren());
             });
         }
+    }
+
+    public void appendChildren(VueSelectVO vo) {
+        children.add(vo);
     }
 
 }

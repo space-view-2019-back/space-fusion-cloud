@@ -20,4 +20,5 @@ public interface BSystemMapper extends BaseMapper<BSystem> {
 
     List<SystemVo> assignList(@Param("systems") Set<Long> systems ,@Param("pubFlag") boolean pubFlag);
 
+    List<BSystem> queryAll();
 }

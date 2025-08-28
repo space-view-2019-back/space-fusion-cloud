@@ -18,6 +18,7 @@
         <module>space-fusion-satellite</module>
         <module>space-cloud-office-platform</module>
         <module>space-fusion-production-planning</module>
+        <module>space-cloud-wfms</module>
     </modules>
 
     <parent>
@@ -93,6 +94,7 @@
         <forest.version>1.6.4</forest.version>
 
         <fastjson.version>1.2.83</fastjson.version>
+        <dsl-json.version>2.0.2</dsl-json.version>
 
         <!-- geotools -->
         <geotools.version>31.3</geotools.version>
@@ -221,12 +223,21 @@
                 <artifactId>rocketmq-spring-boot-starter</artifactId>
                 <version>${rocketmq-starter.version}</version>
             </dependency>
+
             <!-- rocketmq-tools -->
             <dependency>
                 <groupId>org.apache.rocketmq</groupId>
                 <artifactId>rocketmq-tools</artifactId>
                 <version>${rocketmq-tools.version}</version>
             </dependency>
+
+            <!-- DSL-JSON 核心库 -->
+            <dependency>
+                <groupId>com.dslplatform</groupId>
+                <artifactId>dsl-json</artifactId>
+                <version>${dsl-json.version}</version>
+            </dependency>
+
             <!-- ===============数据库============= -->
             <!-- Mybatis Plus -->
             <dependency>

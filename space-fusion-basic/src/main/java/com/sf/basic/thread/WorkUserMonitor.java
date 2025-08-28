@@ -1,16 +1,25 @@
 package com.sf.basic.thread;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.spring.SpringUtil;
-import com.dingtalk.api.response.OapiV2DepartmentListsubResponse;
-import com.dingtalk.api.response.OapiV2UserListResponse;
+import com.sf.basic.constant.SystemGlobalConstant;
+import com.sf.basic.model.entity.BDept;
+import com.sf.basic.model.entity.RUserDept;
 import com.sf.basic.model.entity.SUser;
+import com.sf.basic.model.enums.DeptShowTypeEnum;
+import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.basic.service.ISUserService;
-import com.sf.basic.utils.DingDingUtil;
-import com.taobao.api.ApiException;
+import com.sf.basic.utils.MenuUtil;
+import com.sf.basic.utils.ServiceUtil;
+import com.sf.core.model.enums.OfficeStatusEnum;
+import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
+import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 
@@ -19,64 +28,50 @@ public class WorkUserMonitor extends Thread {
     @Override
     public void run() {
         log.info("===========监测离职人员=========");
-        Map<String, SUser> sysUserMap = SpringUtil.getBean(ISUserService.class).lambdaQuery().select(SUser::getNickname, SUser::getMobile).eq(SUser::getSource, "公司内部").list().stream().collect(Collectors.toMap(SUser::getMobile, e -> e));
-        log.info("开始同步钉钉用户");
-        Set<String> dingUserSet = new HashSet<>();
-        try {
-            List<OapiV2DepartmentListsubResponse.DeptBaseResponse> deptBaseResponseList = DingDingUtil.dingUtil.departmentListSub();
-            deptBaseResponseList.stream().filter(item -> !item.getName().equals("党政工团")).forEach(deptInfo -> {
-                try {
-                    log.info("查询{}#{}部门 用户", deptInfo.getName(), deptInfo.getDeptId());
-                    List<OapiV2UserListResponse.ListUserResponse> userResponseList = DingDingUtil.dingUtil.getDeptUserList(deptInfo.getDeptId());
-                    if (CollectionUtil.isNotEmpty(userResponseList)) {
-                        userResponseList.forEach(userInfo -> {
-                            dingUserSet.add(userInfo.getMobile());
-                        });
-                    }
-                    initSubDept(deptInfo.getDeptId(), dingUserSet);
-                } catch (ApiException e) {
-                    log.error("查询 {} 部门列表失败》》", deptInfo.getName(), e);
-                }
-            });
-        } catch (Exception e) {
-            log.error("查询部门列表失败》》", e);
-        }
-        Set<String> sysUserSet = new HashSet<>(sysUserMap.keySet());
-        // 找出在运管系统，但是不止钉钉里面的用户，这些用户可能就是已经离职了
-        Collection<String> hasErrorList = CollectionUtil.subtract(sysUserSet, dingUserSet);
-        if (CollectionUtil.isNotEmpty(hasErrorList)) {
+        //最近2天，没有同步状态的
+        List<SUser> unSyncUserList = SpringUtil.getBean(ISUserService.class).lambdaQuery()
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .le(SUser::getSyncTime, LocalDateTime.now().minusDays(2)).list();
+        if (CollectionUtil.isNotEmpty(unSyncUserList)) {
             StringBuilder stringBuilder = new StringBuilder("用户【");
-            hasErrorList.forEach(userMobile -> {
-                stringBuilder.append(sysUserMap.get(userMobile).getNickname()).append(",");
-            });
-            stringBuilder.append("】可能已离职，请检查");
+            stringBuilder.append(StrUtil.join(",", unSyncUserList.stream().map(SUser::getNickname).toList()))
+                    .append("】可能已离职，请检查");
             log.error("{}", stringBuilder);
-
-            //!!!!!!!
+            //!!!!!!! 后面要推送预警
             // DingTalkMessage dingTalkMsg = new DingTalkMessage(SystemGlobalConstant.SYS_SATELLITE_ID, stringBuilder.toString(), DingTalkLogEnum.DEPART_USER);
             // ServiceUtil.instance.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
-        }
-    }
-
-    private void initSubDept(Long deptId, Set<String> dingUserSet) throws ApiException {
-        List<Long> deptBaseResponseList = DingDingUtil.dingUtil.departmentListSubLevel(deptId);
-        log.info("查询 {}子部门 {} ", deptId, deptBaseResponseList);
-        if (CollectionUtil.isNotEmpty(deptBaseResponseList)) {
-            deptBaseResponseList.forEach(subDeptId -> {
-                try {
-                    Long deptInfo = DingDingUtil.dingUtil.getDeptInfo(subDeptId).getDeptId();
-                    log.info("查询 {}#{}子部门下的用户", deptInfo, subDeptId);
-                    List<OapiV2UserListResponse.ListUserResponse> userResponseList = DingDingUtil.dingUtil.getDeptUserList(subDeptId);
-                    if (CollectionUtil.isNotEmpty(userResponseList)) {
-                        userResponseList.forEach(userInfo -> {
-                            dingUserSet.add(userInfo.getMobile());
-                        });
-                    }
-                    initSubDept(subDeptId, dingUserSet);
-                } catch (ApiException e) {
-                    log.error("查询 {} 部门列表失败》》", subDeptId, e);
-                }
+            //状态重设置
+            unSyncUserList.forEach(item -> {
+                item.setOfficeStatus(OfficeStatusEnum.CHECK_WORK);
+                item.setStatus(UserStatusEnum.RISKY);
+                StpUtil.logout(item.getId());
             });
+            SpringUtil.getBean(ISUserService.class).updateBatchById(unSyncUserList);
         }
+        //找到基础业务ID
+        Map<Long, BDept> deptMap = ServiceUtil.instance.getDeptService().lambdaQuery()
+                .eq(BDept::getParentId, MenuUtil.DEF_PARENT_ID)
+                .eq(BDept::getShowType, DeptShowTypeEnum.BASIC)
+                .orderByAsc(BDept::getSort).list().stream().collect(Collectors.toMap(BDept::getId, Function.identity()));
+        Map<Long, List<BDept>> deptGroupMap =     ServiceUtil.instance.getDeptService().lambdaQuery().orderByAsc(BDept::getSort).list().stream().collect(Collectors.groupingBy(BDept::getParentId));
+        ServiceUtil.instance.initDeptList(deptGroupMap, MenuUtil.DEF_PARENT_ID,null);
+        List<RUserDept> userDeptList = new ArrayList<>();
+        ServiceUtil.instance.getUserDeptService().lambdaQuery().list().stream()
+            .collect(Collectors.groupingBy(RUserDept::getUserId)).forEach((userId, userDepts) -> {
+            RUserDept userDept = userDepts.getFirst();
+            if (userDepts.size() > 1) {
+                BDept dept =  userDepts.stream().map(item -> ServiceUtil.instance.getDeptRootIdMap()
+                                .get(item.getDeptId())).collect(Collectors.toSet()).stream()
+                        .filter(deptMap::containsKey)
+                        .map(deptMap::get) .min(Comparator.comparing(BDept::getSort)).get();
+                userDept  = new RUserDept(userId,dept.getId());
+            } else {
+                Long upDeptId = ServiceUtil.instance.getDeptRootIdMap().get(userDept.getDeptId());
+                userDept = new RUserDept(userId, upDeptId);
+            }
+            userDeptList.add(userDept);
+        });
+        ServiceUtil.instance.getUserService().updateDeptRootId(userDeptList);
+        ServiceUtil.instance.initUserSelect();
     }
 }

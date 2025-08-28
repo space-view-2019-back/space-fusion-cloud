@@ -5,6 +5,7 @@ spring:
     allow-circular-references: true
   application:
     name: space-fusion-basic
+    group: space-fusion-basic
   cloud:
     nacos:
       discovery:

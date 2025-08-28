@@ -1012,8 +1012,18 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 indicatorComment.setUserKpiId(userKpiDetailOld.getUserKpiId());
                 indicatorCommentList.add(indicatorComment);
 
+                BKpiIndicator bKpiIndicatorIn = kpiIndicatorMap.get(indicatorTemplatesWeight.getRefId());
+                Integer scoreMax = bKpiIndicatorIn.getScoreMax();
+                Integer scoreMin = bKpiIndicatorIn.getScoreMin();
+                String bKpiIndicatorInName = bKpiIndicatorIn.getName();
+
                 // 计算总分
                 BigDecimal score = commentWeightDTO.getScore();
+
+                // 先校验必须在范围内
+                if(score.compareTo(BigDecimal.valueOf(scoreMin)) < 0 || score.compareTo(BigDecimal.valueOf(scoreMax)) > 0){
+                    throw new InvalidParamException(bKpiIndicatorInName + "，指标评分必须在" + scoreMin + "~" + scoreMax + "之间");
+                }
 
                 Long categoryId = indicatorTemplatesWeight.getCategoryId();
                 RKpiIndicatorTemplatesWeight categoryIn = templatesWeightCategoryMap.get(categoryId);

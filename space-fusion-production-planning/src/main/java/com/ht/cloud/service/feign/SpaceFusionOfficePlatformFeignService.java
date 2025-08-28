@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 
-@FeignClient("oa-official-manage")
+@FeignClient("space-cloud-office-platform")
 public interface SpaceFusionOfficePlatformFeignService {
 
     /**

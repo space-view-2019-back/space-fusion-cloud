@@ -13,8 +13,6 @@ public class QueryMemberListDTO {
     /**
      * 卫星ID
      */
-
-    @NotNull
     private Long satelliteId;
 
     /**

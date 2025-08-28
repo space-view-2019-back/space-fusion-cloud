@@ -14,7 +14,7 @@ import lombok.Getter;
 public enum UserRoleEnum {
 
     /**
-     * 管理员
+     * 管理员 (作用在用户表上，为角色权限，作用在团队用户上面，标识在当前系统的角色)
      */
     ADMIN(0, "管理员"),
 
@@ -27,7 +27,6 @@ public enum UserRoleEnum {
      * 普通用户
      */
     COMMON(2, "普通用户");
-
     @JsonValue
     @EnumValue
     private Integer type;
@@ -43,6 +42,10 @@ public enum UserRoleEnum {
             }
         }
         return null;
+    }
+
+    public  boolean commonRole() {
+        return COMMON.equals(this);
     }
 
 

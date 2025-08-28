@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.enums.ExamRecordStatusEnum;
 import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
@@ -27,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -102,11 +104,24 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         if(examRecord.getMaxSubmitTime().isBefore(LocalDateTime.now())){
             return CommonResponse.error("考试已超时！");
         }
+
+        // 查询所有题目
+        List<BExamAnswerRecord> examAnswerRecordList = examAnswerRecordService.lambdaQuery().eq(BExamAnswerRecord::getRecordId, id).list();
+        if(CollectionUtil.isEmpty(examAnswerRecordList)){
+            return CommonResponse.error("初始化题目为空");
+        }
+        boolean anyMatchNoAnswer = examAnswerRecordList.stream().anyMatch(examAnswerRecord -> Objects.isNull(examAnswerRecord.getAnswerTime()));
+        if(anyMatchNoAnswer){
+            // 查出没选的题的title
+            List<String> noAnswerQuestionTitleList = examAnswerRecordList.stream().filter(examAnswerRecord -> Objects.isNull(examAnswerRecord.getAnswerTime())).map(BExamAnswerRecord::getTitle).collect(Collectors.toList());
+            return CommonResponse.error("请选择未选择的题目：" + String.join(",", noAnswerQuestionTitleList));
+        }
+
         CommonResponse<?> commonResponse = calcAndUpdateExamScore(examRecord);
         if(!commonResponse.isStatus()){
             return commonResponse;
         }
-        return CommonResponse.success();
+        return CommonResponse.success(examRecord.getId());
     }
 
     public CommonResponse<?> calcAndUpdateExamScore(BExamRecord examRecord) {
@@ -125,9 +140,9 @@ public class BExamRecordServiceImpl extends ServiceImpl<BExamRecordMapper, BExam
         Long wrongCount = totalQuestion - correctCount;
 
         LocalDateTime now = LocalDateTime.now();
-        // 计算耗时分钟
-        Integer durationInt = now.getMinute() - examRecord.getStartTime().getMinute();
-        Long duration = durationInt.longValue();
+        // 计算耗时秒
+        Duration durationObj = Duration.between(examRecord.getStartTime(), now);
+        Long duration = durationObj.getSeconds(); // 获取总秒数
 
         // 是否通过考试
         BigDecimal passScore = examRecord.getPassScore();

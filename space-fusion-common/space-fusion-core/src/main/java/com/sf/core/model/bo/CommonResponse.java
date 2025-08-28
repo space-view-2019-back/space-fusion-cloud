@@ -106,6 +106,15 @@ public class CommonResponse<T> {
         );
     }
 
+    public static <T> CommonResponse<T> errorEdit() {
+        return new CommonResponse<>(
+                false,
+                ResponseEnum.FAILED,
+                "改状态不可编辑",
+                null
+        );
+    }
+
     public static <T> CommonResponse<T> errorMsg(String errorMessage) {
         log.error(errorMessage);
         return new CommonResponse<>(

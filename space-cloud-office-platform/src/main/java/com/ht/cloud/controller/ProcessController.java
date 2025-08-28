@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
+import com.ht.cloud.model.dto.process.QueryProcessCenterDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.ProcessNodeDetailVo;
@@ -47,13 +48,11 @@ import java.util.stream.Collectors;
 @SatPermission(apiDesc = "流程管理", satellite = false)
 @RequestMapping("/process")
 public class ProcessController {
-
     /**
      * 流程服务
      */
     @Autowired
     private IBProcessService processService;
-
     /**
      * 流程节点服务
      */
@@ -137,6 +136,14 @@ public class ProcessController {
         }
         // 需要撤销会议数据
         processService.cancel(dataId, Boolean.TRUE);
+        return CommonResponse.success();
+    }
+
+
+    @SatPermission(apiDesc = "test", satellite = false)
+    @PostMapping("/test")
+    public CommonResponse<?> test(@RequestParam Long dataId,@RequestParam ProcessStatusEnum status) {
+        processNodeService.handleCallBack(processService.getById(dataId),status);
         return CommonResponse.success();
     }
 
@@ -346,4 +353,28 @@ public class ProcessController {
         processService.saveProcessInfo(process, processTemplate.getId(), submitProcessBO.getNodeVos(), loginId);
         return CommonResponse.success(process.getId());
     }
+
+    /**
+     * 审批中心
+     *
+     * @param queryDto 查询条件，包含分页参数和筛选条件
+     * @return 分页后的流程信息列表
+     */
+    @SatPermission(apiDesc = "审批中心-分页", satellite = false)
+    @PostMapping("/centerPage")
+    public CommonResponse<Page<BProcess>> centerPage(@RequestBody @Valid QueryProcessCenterDTO queryDto) {
+
+        queryDto.setLoginId(SpaceFusionStpUtil.getLoginId());
+        // 获取用户基本信息映射，用于填充处理人详情
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        Page<BProcess> processPage = processService.centerPage(queryDto);
+
+        processPage.getRecords().forEach(process -> {
+            process.setSubmitUser(userBasicInfoVoMap.get(process.getCreateBy()));
+            process.setCreateBy(null);
+            process.setRefMap(JacksonUtil.jsonToMap( process.getRefInfo(),String.class,String.class ));
+        });
+        return CommonResponse.success(processPage);
+    }
+
 }

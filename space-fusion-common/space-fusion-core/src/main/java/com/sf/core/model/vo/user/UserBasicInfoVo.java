@@ -30,19 +30,9 @@ public class UserBasicInfoVo {
     private String avatar;
 
     /**
-     * 组长标识
-     */
-    private Boolean leader;
-
-    /**
      * 部门
      */
     private String department;
-
-    /**
-     * 顶层部门ID
-     */
-    private Long rootDeptId;
 
     /**
      * 钉钉ID
@@ -73,6 +63,7 @@ public class UserBasicInfoVo {
      * 业务上级
      */
     private Long buParentId;
+
 
     public UserBasicInfoVo(Long id, String nickname, String avatar, String dingId) {
         this.id = id;

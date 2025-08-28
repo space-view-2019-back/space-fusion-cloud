@@ -14,7 +14,7 @@ import java.util.List;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class ManageTeamDTO extends AssignPermissionDTO {
+public class ManageTeamDTO{
 
     /**
      * 主键
@@ -24,6 +24,7 @@ public class ManageTeamDTO extends AssignPermissionDTO {
     /**
      * 上级ID
      */
+    @NotNull
     private Long parentId;
 
     /**
@@ -32,27 +33,8 @@ public class ManageTeamDTO extends AssignPermissionDTO {
     @NotBlank
     private String name;
 
-    /**
-     * 项目关联的卫星ID，使用JSON格式存储多个卫星ID，对应b_satellite表
-     */
-    // @NotEmpty
-    private List<Long> satelliteList;
 
-    /**
-     * 组管理员
-     */
-    @NotEmpty
-    private List<Long> leaderList;
-
-    /**
-     * 系统ID
-     */
-    @NotNull
-    private Long systemId;
-
-    public BTeam tranEty() {
-        BTeam team = BTeam.makeTeam(id, name, JacksonUtil.toJsonString(satelliteList), JacksonUtil.toJsonString(leaderList));
-        team.setSystemId(systemId);
-        return team;
+    public BTeam tranEty(BTeam parentTeam) {
+        return BTeam.makeTeam(id, name,parentTeam);
     }
 }

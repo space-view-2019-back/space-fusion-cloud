@@ -107,7 +107,7 @@ public class KpiIndicatorController {
     public CommonResponse<Boolean> remove(@RequestParam Long id) {
         log.info("删除KPI考核指标, ID: {}", id);
         // 先查询
-        BKpiIndicator indicator = kpiIndicatorService.lambdaQuery().eq(BKpiIndicator::getId, id).eq(BKpiIndicator::getDelFlag, false).one();
+        BKpiIndicator indicator = kpiIndicatorService.lambdaQuery().eq(BKpiIndicator::getId, id).eq(BKpiIndicator::getDelFlag, DeleteFlagEnum.NORMAL).one();
         if (indicator == null) {
             log.error("KPI考核指标不存在, ID: {}", id);
             return CommonResponse.error("KPI考核指标不存在");
@@ -459,6 +459,18 @@ public class KpiIndicatorController {
         List<Long> deptIds = kpiExamPlanRangeInfoDTOList.stream().filter(kpiExamPlanRangeInfoDTO -> !kpiExamPlanRangeInfoDTO.isUser()).map(KpiExamPlanRangeInfoDTO::getDataIds).flatMap(List::stream).toList();
         CommonResponse<Map<Long, List<UserBasicInfoVo>>> deptIdEmployeesInfo = spaceFusionBasicFeignService.getDeptIdEmployeesInfo(deptIds);
         Map<Long, List<UserBasicInfoVo>> deptUserMap = deptIdEmployeesInfo.getInfo();
+
+        // 先校验用户重复
+        long userCount = userIds.stream().distinct().count();
+        if(userCount != userIds.size()){
+            throw new InvalidParamException("用户重复，请检查！");
+        }
+        // 检查部门重复
+        long deptCount = deptIds.stream().distinct().count();
+        if(deptCount != deptIds.size()){
+            throw new InvalidParamException("部门重复，请检查！");
+        }
+
         // 根据部门获取所有用户
         List<UserBasicInfoVo> userBasicInfoVoDeptList = deptIds.stream().map(deptId -> deptUserMap.get(deptId)).flatMap(List::stream).filter(Objects::nonNull).toList();
         List<Long> allDeptUserIds = new ArrayList<>();

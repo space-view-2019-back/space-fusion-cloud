@@ -5,6 +5,7 @@ spring:
     allow-circular-references: true
   application:
     name: space-fusion-production-planning
+    group: space-fusion-production-planning
   cloud:
     nacos:
       discovery:

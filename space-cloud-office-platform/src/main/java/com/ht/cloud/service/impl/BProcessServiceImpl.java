@@ -3,43 +3,34 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.enums.MeetingSendCardTypeEnum;
-import com.ht.cloud.enums.MeetingStatusEnum;
-import com.ht.cloud.enums.MeetingWarnWayEnum;
-import com.ht.cloud.enums.ProcessStatusEnum;
-import com.ht.cloud.enums.TemplateTypeEnum;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.BProcessMapper;
+import com.ht.cloud.enums.*;
 import com.ht.cloud.model.dto.meeting.MeetingCalendarUserInfoDTO;
 import com.ht.cloud.model.dto.meeting.MeetingRefInfoDTO;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
+import com.ht.cloud.model.dto.process.QueryProcessCenterDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.BProcess;
-import com.ht.cloud.dao.mapper.BProcessMapper;
 import com.ht.cloud.model.entity.RProcessNode;
 import com.ht.cloud.model.vo.ProcessNodeVo;
 import com.ht.cloud.service.IBMeetingService;
 import com.ht.cloud.service.IBProcessService;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.utils.DingDingUtil;
+import com.ht.mq.service.IRocketMQService;
 import com.sf.core.exception.InvalidParamException;
-import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
-import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -70,8 +61,12 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
 
     @Autowired
     private IBMeetingService meetingService;
+
     @Autowired
     private DingDingUtil dingDingUtil;
+
+    @Autowired
+    private IRocketMQService rocketMQService;
 
     /**
      * @param queryDto
@@ -153,17 +148,15 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
         // 查询是否为会议审批
         BProcess process = this.lambdaQuery().eq(BProcess::getId, dataId).one();
         processNodeService.sendCardMessage(process,process.getCreateBy());
-        /* 通用参数 */
-        Map<String, String> cardParamsMap = new HashMap<>();
-        cardParamsMap.put("status", process.getProcessStatus().getDesc());
-        cardParamsMap.put("statusImage", process.getProcessStatus().imageName());
-        DingDingUtil.dingUtil.updateCardMessage(process.getId().toString(),cardParamsMap);
+
         if(TemplateTypeEnum.MEETING.equals(process.getType())){
             // 取消会议状态
             meetingService.cancelMeetingFromProcess(process, isNeedCancelMeetingData);
             // 如果是会议则发送会议钉钉通知
         }
+        processNodeService.handleCallBack(process,ProcessStatusEnum.REVOKED);
     }
+
 
     @Override
     public BProcess getDetail(Long dataId, Long refId) {
@@ -232,6 +225,10 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
             }
         }
 
+    }
 
+    @Override
+    public Page<BProcess> centerPage(QueryProcessCenterDTO queryDto) {
+        return bProcessMapper.centerPage(queryDto);
     }
 }

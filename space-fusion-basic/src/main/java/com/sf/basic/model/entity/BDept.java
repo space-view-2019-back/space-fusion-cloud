@@ -3,6 +3,7 @@ package com.sf.basic.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.sf.basic.model.enums.DeptShowTypeEnum;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
@@ -51,9 +52,12 @@ public class BDept implements Serializable {
 
     private String text;
 
+    private DeptShowTypeEnum showType;
+
     public BDept(Long id, String deptName, Long parentId) {
         this.id = id;
         this.deptName = deptName;
         this.parentId = parentId;
+        this.showType = DeptShowTypeEnum.BASIC;
     }
 }

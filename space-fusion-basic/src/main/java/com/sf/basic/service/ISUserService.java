@@ -1,9 +1,14 @@
 package com.sf.basic.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.basic.model.dto.user.QueryRosterUserDTO;
+import com.sf.basic.model.dto.user.UserChangePositionDTO;
+import com.sf.basic.model.entity.RUserDept;
 import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.dto.user.CheckAccountDTO;
 import com.sf.basic.model.dto.user.QueryUserDTO;
+import com.sf.basic.model.vo.user.RosterSUserVo;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 
 import java.util.Collection;
@@ -15,6 +20,8 @@ public interface ISUserService extends IService<SUser> {
 
     List<SUser> queryList(QueryUserDTO query);
 
+    List<RosterSUserVo> queryRosterList(QueryRosterUserDTO query);
+
     List<String> getSourceList();
 
     /**
@@ -23,6 +30,8 @@ public interface ISUserService extends IService<SUser> {
      * @param user
      */
     void refreshPermission(SUser user);
+
+    void refreshPermission(Long userId);
 
     Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl);
 
@@ -37,6 +46,10 @@ public interface ISUserService extends IService<SUser> {
     Map<String, Long> basicInfoMap();
 
     List<UserBasicInfoVo> userListAll();
+
+    void updateDeptRootId(List<RUserDept> userDeptList);
+
+    CommonResponse<?> batchChangePosition(UserChangePositionDTO userChangePositionDTO);
 }
 
 

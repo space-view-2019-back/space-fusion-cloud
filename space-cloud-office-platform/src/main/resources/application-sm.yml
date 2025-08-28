@@ -4,7 +4,8 @@ spring:
   main:
     allow-circular-references: true
   application:
-    name: oa-official-manage
+    name: space-cloud-office-platform
+    group: space-cloud-office-platform
   cloud:
     nacos:
       discovery:

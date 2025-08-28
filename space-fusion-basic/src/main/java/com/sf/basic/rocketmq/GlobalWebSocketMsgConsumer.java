@@ -1,0 +1,74 @@
+package com.sf.basic.rocketmq;
+
+
+import com.ht.mq.utils.DslJsonUtil;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.websocket.SendWebSocketMessage;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
+import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
+import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
+import org.apache.rocketmq.common.message.Message;
+import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+/**
+ * @author AA
+ * @date 2021/05/19
+ */
+@Slf4j
+@Component
+public class GlobalWebSocketMsgConsumer {
+
+    @Autowired
+    private RocketMQProperties rocketMqProperties;
+
+    public void start() throws Exception {
+
+        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(SfRocketMQGlobalConstant.CONSUMER_GLOBAL_WEBSOCKET_MSG_GROUP);
+        consumer.setNamesrvAddr(rocketMqProperties.getNameServer());
+        // 消费者去broker拉取消息时，一次拉取多少条
+        consumer.setPullBatchSize(1024);
+        // 消费线程数最小大值
+        consumer.setConsumeThreadMin(1);
+        // 消费线程数最大值
+        consumer.setConsumeThreadMax(2);
+        // 单队列并行消费允许的最大跨度取值范围
+        consumer.setConsumeConcurrentlyMaxSpan(5000);
+        // 是拉消息本地队列缓存消息最大数
+        consumer.setPullThresholdForQueue(2500);
+        consumer.subscribe(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, "*");
+        consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
+            for (Message msg : msgs) {
+               String str = new String(msg.getBody());
+                try{
+                    SendWebSocketMessage sendWebSocketMessage = DslJsonUtil.deserialize(msg.getBody(),SendWebSocketMessage.class);
+                    log.info("sendWebSocketMessage  ===>>> {}", sendWebSocketMessage);
+//                    GlobalWebSocket.sendMessage(sendWebSocketMessage.getUserIds(),sendWebSocketMessage.sendJson());
+                }catch (Exception e){
+                    log.error("卡片发送异常！！！！", e);
+                    //这里可能网络问题，导致发送失败，在丢回队列里面
+//                    ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, sendWebSocketMessage);
+                }
+            }
+            return ConsumeOrderlyStatus.SUCCESS;
+        });
+        log.info("【钉钉卡片】消费启动");
+        consumer.start();
+    }
+
+    @PostConstruct
+    public void init() throws Exception {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            try {
+                start();
+            } catch (Exception e) {
+                log.info(e.getMessage(), e);
+            }
+        });
+    }
+
+}

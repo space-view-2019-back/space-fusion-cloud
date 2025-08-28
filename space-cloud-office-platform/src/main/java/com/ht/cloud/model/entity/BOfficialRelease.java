@@ -1,25 +1,18 @@
 package com.ht.cloud.model.entity;
 
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.ht.cloud.enums.UrgencyTypeEnum;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.experimental.Accessors;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-
-import com.ht.cloud.enums.UrgencyTypeEnum;
-import com.ht.cloud.model.dto.ding.CustomCardDataDTO;
-import com.sf.core.model.vo.user.UserBasicInfoVo;
-import lombok.Data;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import lombok.experimental.Accessors;
 
 /**
  * <p>

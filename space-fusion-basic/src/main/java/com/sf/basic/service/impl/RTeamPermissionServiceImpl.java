@@ -4,16 +4,21 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.basic.dao.mapper.RTeamPermissionMapper;
-import com.sf.core.model.bo.permission.PermissionHandleDto;
 import com.sf.basic.model.dto.team.QueryAssignPermissionDTO;
+import com.sf.basic.model.entity.BTeam;
+import com.sf.basic.model.entity.RTeamMember;
 import com.sf.basic.model.entity.RTeamPermission;
-import com.sf.basic.model.enums.PermissionAssignTypeEnum;
-import com.sf.core.model.enums.PermissionTypeEnum;
 import com.sf.basic.service.IBTeamService;
 import com.sf.basic.service.IRTeamMemberService;
 import com.sf.basic.service.IRTeamPermissionService;
 import com.sf.basic.service.ISResourceService;
 import com.sf.basic.utils.MenuUtil;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.permission.PermissionHandleDto;
+import com.sf.core.model.enums.ResourcePermissionTypeEnum;
+import com.sf.core.model.enums.TeamMemberPermissionTypeEnum;
+import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.core.model.vo.VueBigSelectVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,37 +49,43 @@ public class RTeamPermissionServiceImpl extends ServiceImpl<RTeamPermissionMappe
     @Autowired
     private IRTeamMemberService teamMemberService;
 
+
     @Override
     public void queryParentTeamPermission(PermissionHandleDto permissionHandleDto, QueryAssignPermissionDTO assignPermissionDTO) {
-        Long parentTeamId = assignPermissionDTO.getTeamId();
-        switch (assignPermissionDTO.getAssignType()) {
-            case TEAM_QUERY -> {
-                parentTeamId = assignPermissionDTO.getTeamId();
-                log.info("====TEAM_QUERY>>>> {}", assignPermissionDTO.getTeamId(), parentTeamId);
+        Long parentTeamId = assignPermissionDTO.getPermissionId();
+        switch (assignPermissionDTO.getPermissionType()) {
+            case TEAM -> {
+                BTeam team = teamService.getById(assignPermissionDTO.getPermissionId());
+                if(ObjectUtil.isNull(team)) {
+                    throw  new InvalidParamException(assignPermissionDTO.getPermissionType().getDesc()+",异常传值： "+ parentTeamId);
+                }
+                parentTeamId = team.getParentId();
+                log.info("{} ====TEAM_QUERY>>>> {}", assignPermissionDTO.getPermissionId(), parentTeamId);
             }
-            case CHILD_TEAM, TEAM_MEMBER_LEADER -> {
-                parentTeamId = teamService.getById(assignPermissionDTO.getTeamId()).getParentId();
-                log.info("{} ====TEAM_MEMBER_LEADER>>>> {}", assignPermissionDTO.getTeamId(), parentTeamId);
-            }
-            case TEAM_MEMBER -> {
-                parentTeamId = teamMemberService.getById(assignPermissionDTO.getUserId()).getTeamId();
-                log.info("{} ====TEAM_MEMBER>>>> {}", assignPermissionDTO.getTeamId(), parentTeamId);
+            case CUSTOM_DEPT,CUSTOM_USER -> {
+                RTeamMember teamMember = teamMemberService.getById(assignPermissionDTO.getPermissionId());
+                if(ObjectUtil.isNull(teamMember)) {
+                    throw  new InvalidParamException(assignPermissionDTO.getPermissionType().getDesc()+",异常传值： "+ parentTeamId);
+                }
+                parentTeamId = teamMember.getGroupId();
+                log.info("{} ====TEAM_MEMBER>>>> {}", assignPermissionDTO.getPermissionId(), parentTeamId);
             }
         }
-        if (MenuUtil.DEF_PARENT_ID.equals(parentTeamId)) {
+        BTeam parentTeam = teamService.getById(parentTeamId);
+        if (MenuUtil.DEF_PARENT_ID.equals(parentTeam.getParentId())) {
             handleTeam(permissionHandleDto, assignPermissionDTO);
         } else {
-            queryTeamPermission(permissionHandleDto, assignPermissionDTO, parentTeamId, assignPermissionDTO.getUserId());
+            queryTeamPermission(permissionHandleDto, assignPermissionDTO, parentTeamId);
         }
     }
 
     @Override
-    public void queryTeamPermission(PermissionHandleDto permissionHandleDto, QueryAssignPermissionDTO assignPermissionDTO, Long teamId, Long userId) {
-        List<PermissionTypeEnum> queryType = assignPermissionDTO.getPermissionType().getQueryType();
+    public void queryTeamPermission(PermissionHandleDto permissionHandleDto, QueryAssignPermissionDTO assignPermissionDTO, Long subjectId) {
+        List<ResourcePermissionTypeEnum> queryType = assignPermissionDTO.getResourceType().getQueryType();;
         handlePermission(permissionHandleDto,
                 lambdaQuery().select(RTeamPermission::getType, RTeamPermission::getId, RTeamPermission::getReferenceId, RTeamPermission::getSatelliteId)
-                        .eq(RTeamPermission::getSubjectId, PermissionAssignTypeEnum.TEAM_MEMBER.equals(assignPermissionDTO.getAssignType()) ? userId : teamId)
-                        .in(!PermissionTypeEnum.RESOURCE.equals(assignPermissionDTO.getPermissionType()), RTeamPermission::getSatelliteId, assignPermissionDTO.getSatelliteId())
+                        .eq(RTeamPermission::getSubjectId, subjectId)
+//                        .in(!ResourcePermissionTypeEnum.RESOURCE.equals(assignPermissionDTO.getResourceType()), RTeamPermission::getSatelliteId, assignPermissionDTO.getSatelliteId())
                         .in(RTeamPermission::getType, queryType)
                         .list());
     }
@@ -83,10 +94,10 @@ public class RTeamPermissionServiceImpl extends ServiceImpl<RTeamPermissionMappe
         if (CollectionUtil.isEmpty(teamPermissionList)) {
             return;
         }
-        Map<Long, List<RTeamPermission>> teamPermissionMap = teamPermissionList.stream().filter(item -> PermissionTypeEnum.RESOURCE.equals(item.getType())).collect(Collectors.groupingBy(RTeamPermission::getReferenceId));
+        Map<Long, List<RTeamPermission>> teamPermissionMap = teamPermissionList.stream().filter(item -> ResourcePermissionTypeEnum.RESOURCE.equals(item.getType())).collect(Collectors.groupingBy(RTeamPermission::getReferenceId));
         resourceService.transAssignPermission(permissionHandleDto, teamPermissionMap);
 
-        teamPermissionList.stream().filter(item -> !PermissionTypeEnum.RESOURCE.equals(item.getType())).forEach(teamPermission -> {
+        teamPermissionList.stream().filter(item -> !ResourcePermissionTypeEnum.RESOURCE.equals(item.getType())).forEach(teamPermission -> {
             appendPermission(permissionHandleDto, teamPermission);
         });
     }
@@ -192,20 +203,81 @@ public class RTeamPermissionServiceImpl extends ServiceImpl<RTeamPermissionMappe
 
     @Override
     public void handleTeam(PermissionHandleDto permissionHandleDto, QueryAssignPermissionDTO assignPermissionDTO) {
-        switch (assignPermissionDTO.getPermissionType()) {
+        switch (assignPermissionDTO.getResourceType()) {
             case PARAM -> {
-                appendSatelliteParamPermission(permissionHandleDto, assignPermissionDTO.getSatelliteId());
+//                appendSatelliteParamPermission(permissionHandleDto, assignPermissionDTO.getSatelliteId());
             }
             case INSTRUCTION -> {
-                appendSatelliteInstructionPermission(permissionHandleDto, assignPermissionDTO.getSatelliteId());
+//                appendSatelliteInstructionPermission(permissionHandleDto, assignPermissionDTO.getSatelliteId());
             }
             case RESOURCE -> {
-                if (ObjectUtil.isNotNull(assignPermissionDTO.getTeamId())) {
-                    assignPermissionDTO.setSatelliteIds(teamService.getById(assignPermissionDTO.getTeamId()).transSatellitedList());
+                if (ObjectUtil.isNotNull(assignPermissionDTO.getPermissionId())) {
+//                    assignPermissionDTO.setSatelliteIds(teamService.getById(assignPermissionDTO.getPermissionId()).transSatellitedList());
                 }
-                resourceService.transSystemPermission(permissionHandleDto, assignPermissionDTO.getSatelliteIds());
+//                resourceService.transSystemPermission(permissionHandleDto, assignPermissionDTO.getSatelliteIds());
+                resourceService.transSystemPermission(permissionHandleDto, List.of());
             }
         }
+    }
+
+    @Override
+    public void refreshTeamMemberPermission(List<Long> teamMemberIds) {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            //刷新
+            List<RTeamMember> teamMemberList = teamMemberService.lambdaQuery().in(RTeamMember::getId, teamMemberIds).list();
+            teamMemberList.forEach(teamMember -> {
+                teamMemberService.refreshPermission(teamMember);
+            });
+        });
+    }
+
+    @Override
+    public void refreshTeamPermission(Long teamId) {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            //找到项目组下的所有配置信息
+            List<RTeamMember> teamMemberList = teamMemberService.lambdaQuery().eq(RTeamMember::getGroupId, teamId).list();
+            teamMemberList.forEach(teamMember -> {
+                teamMemberService.refreshPermission(teamMember);
+            });
+        });
+    }
+
+
+    @Override
+    public void refreshTeamPermission(Long teamId, List<Long> removeRefIds) {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            //1.是否有子组权限
+            log.info("{} 是否有子组权限",teamId);
+            List<Long> subTeamList  =  teamService.lambdaQuery().eq(BTeam::getParentId,teamId).list().stream().map(BTeam::getId).toList();
+            if(CollectionUtil.isNotEmpty(subTeamList)){
+                lambdaUpdate().in(RTeamPermission::getSubjectId,subTeamList).in(RTeamPermission::getReferenceId, removeRefIds).remove();
+                subTeamList.forEach(curTeamId->{
+                    refreshTeamPermission(curTeamId);
+                    refreshTeamPermission(curTeamId,removeRefIds);
+                });
+            }
+            log.info("{} 是否有部门权限",teamId);
+            //2.是否有部门权限
+            List<Long> subDeptList   =  teamMemberService.lambdaQuery().eq(RTeamMember::getGroupId,teamId)
+                    .eq(RTeamMember::isUserFlag,Boolean.FALSE)
+                    .eq(RTeamMember::getPermissionType, TeamMemberPermissionTypeEnum.CUSTOM_DEPT)
+                    .list().stream().map(RTeamMember::getId).toList();
+            if(CollectionUtil.isNotEmpty(subDeptList)){
+                lambdaUpdate().in(RTeamPermission::getSubjectId,subDeptList).in(RTeamPermission::getReferenceId, removeRefIds).remove();
+                refreshTeamMemberPermission(subDeptList);
+            }
+            log.info("{} 是否有用户自定义权限",teamId);
+            //3.是否有用户自定义权限
+            List<Long> customUserList   =  teamMemberService.lambdaQuery().eq(RTeamMember::getGroupId,teamId)
+                    .eq(RTeamMember::isUserFlag,Boolean.TRUE)
+                    .eq(RTeamMember::getUserRole, UserRoleEnum.COMMON)
+                    .eq(RTeamMember::getPermissionType, TeamMemberPermissionTypeEnum.CUSTOM_USER)
+                    .list().stream().map(RTeamMember::getId).toList();
+            if(CollectionUtil.isNotEmpty(customUserList)){
+                lambdaUpdate().in(RTeamPermission::getSubjectId,subDeptList).in(RTeamPermission::getReferenceId, removeRefIds).remove();
+                refreshTeamMemberPermission(subDeptList);
+            }
+        });
     }
 
 }

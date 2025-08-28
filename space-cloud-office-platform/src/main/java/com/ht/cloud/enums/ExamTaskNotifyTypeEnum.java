@@ -13,14 +13,19 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum ExamTaskNotifyTypeEnum {
     /**
-     * 开始前
+     * 开始前（考试任务开始前）
      */
     BEFORE_START(1, "开始前"),
 
     /**
-     * 结束前
+     * 结束前(单次考试)
      */
     BEFORE_END(2, "结束前"),
+
+    /**
+     * 结束考试任务前
+     */
+    BEFORE_EXAM_TASK_END(3, "结束考试任务前"),
     ;
 
     @EnumValue

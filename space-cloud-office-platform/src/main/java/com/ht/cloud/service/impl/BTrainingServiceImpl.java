@@ -14,7 +14,9 @@ import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.DingCardTypeEnum;
+import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -114,17 +116,8 @@ public class BTrainingServiceImpl extends ServiceImpl<BTrainingMapper, BTraining
 
 
     private void sendDingCard(String content, BTraining training, List<Long> userList){
-        Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         // 构造钉钉消息内容
-        Map<String,String> cardInfoMap = Map.of("title","培训通知","content",content);
-        List<String> dingIdList = userList.stream()
-                .map(basicInfoVoMap::get)
-                .filter(u -> u != null && u.getDingId() != null)
-                .map(UserBasicInfoVo::getDingId)
-                .collect(Collectors.toList());
-        if(CollectionUtil.isNotEmpty(dingIdList)){
-            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, DingCardNotifyBO.makeOA(DingCardTypeEnum.TRAINING_PLANNING,cardInfoMap,dingIdList,training.getId()));
-        }
+        rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, DingCardNotifyBO.makeNotify(SystemCodeEnum.OFFICE_PLATFORM, content,userList,training.getId(), DingCardRedirectEnum.TRAINING));
     }
 
 

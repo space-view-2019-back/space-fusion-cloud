@@ -5,13 +5,8 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.utils.StrUtil;
-import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 
 @Getter
 @AllArgsConstructor
@@ -59,7 +54,7 @@ public enum DataAuthEnum {
     }
 
     public String getAuthSql(LoginUserInfo userInfo) {
-        if(!userInfo.isCommonUser()){
+        if(!userInfo.isSuperAdmin()){
             return StrUtil.EMPTY;
         }
         /**

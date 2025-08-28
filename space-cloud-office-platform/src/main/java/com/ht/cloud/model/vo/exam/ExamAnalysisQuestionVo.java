@@ -45,4 +45,9 @@ public class ExamAnalysisQuestionVo {
      */
     private Long errorUserCount;
 
+    /**
+     * 排序
+     */
+    private Integer sort;
+
 }

@@ -8,10 +8,12 @@ import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.ht.cloud.model.enums.PlanDelayType;
 import com.ht.cloud.model.enums.PlanStatusEnum;
 import com.ht.cloud.model.enums.PlanTypeEnum;
 import com.ht.cloud.model.enums.ProcessTypeEnum;
 import com.sf.core.model.enums.DeleteFlagEnum;
+import com.sf.core.model.enums.SfProcessStatusEnum;
 import lombok.*;
 import lombok.experimental.Accessors;
 
@@ -63,10 +65,27 @@ public class BAssessmentPlans implements Serializable {
      */
     private LocalDate endDate;
 
+
     /**
-     * 完成时间
+     *完成时的开始时间
      */
-    private LocalDateTime completeTime;
+    private LocalDate completeStartDate;
+
+    /**
+     * 完成时的结束时间
+     */
+    private LocalDate completeEndDate;
+
+
+    /**
+     * 推迟原因分类
+     */
+    private PlanDelayType delayType;
+
+    /**
+     * 推迟原因的具体描述
+     */
+    private String delayDesc;
 
     /**
      * 计划状态 (NOT_STARTED, IN_PROGRESS, COMPLETED_ON_TIME, COMPLETED_LATE, OVERDUE)
@@ -176,7 +195,7 @@ public class BAssessmentPlans implements Serializable {
     /**
      * 任务下发后，锁定任务，要删除必须走流程
      */
-    private boolean lock;
+    private boolean dataLock;
 
     /**
      * 任务下发后，锁定任务，要删除必须走流程
@@ -189,6 +208,11 @@ public class BAssessmentPlans implements Serializable {
     private ProcessTypeEnum processType;
 
     /**
+     * 审批状态
+     */
+    private SfProcessStatusEnum processStatus;
+
+    /**
      * 处理用户ID
      */
     @TableField(exist = false)
@@ -199,6 +223,13 @@ public class BAssessmentPlans implements Serializable {
      */
     @TableField(exist = false)
     private String applyUrl;
+
+    /**
+     * 型号名称
+     */
+    @TableField(exist = false)
+    private String modelName;
+
 
 
     public BAssessmentPlans(Long id, PlanTypeEnum planType, Long parentId, String planContent, LocalDate startDate, LocalDate endDate, Long responsiblePersonId, Long responsibleDepartmentId, Long modelId, String completionFormat, String developmentStage, String inputConditions, String projectInfo, String planLabel, String planLevel,  Long completionApproveId) {
