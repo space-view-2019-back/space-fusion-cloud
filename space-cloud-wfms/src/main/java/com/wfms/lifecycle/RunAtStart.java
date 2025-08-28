@@ -15,7 +15,7 @@ import com.alibaba.fastjson.JSONObject;
 import com.dingtalk.api.response.OapiAttendanceListResponse;
 import com.dingtalk.api.response.OapiV2DepartmentListsubResponse;
 import com.dingtalk.api.response.OapiV2UserListResponse;
-import com.ht.mq.service.IRocketMQService;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
