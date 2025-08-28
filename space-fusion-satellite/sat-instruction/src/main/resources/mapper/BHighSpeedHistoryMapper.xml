@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BHighSpeedHistoryMapper">
+
+    <select id="listPage" resultType="com.ht.cloud.model.entity.BHighSpeedHistory">
+        SELECT
+        id,
+        satellite_id,
+        start_time,
+        end_time,
+        status,
+        insert_time,
+        handle_user,
+        handle_time,
+        file_name,
+        file_size,
+        description,
+        download_history_id,
+        upload_history_id,
+        handle_description,
+        ( SELECT cn_name FROM b_satellite WHERE ID = satellite_id ) AS sateName
+        FROM
+        b_high_speed_history
+        <where>
+            <if test="query.satelliteId != null">
+                satellite_id = #{query.satelliteId}
+            </if>
+            <if test="query.startTime != null and query.endTime != null">
+                and insert_time BETWEEN #{query.startTime} and #{query.endTime}
+            </if>
+        </where>
+        order by insert_time desc
+    </select>
+
+
+</mapper>

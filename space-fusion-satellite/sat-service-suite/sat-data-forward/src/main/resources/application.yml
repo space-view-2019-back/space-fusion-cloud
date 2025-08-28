@@ -1,0 +1,41 @@
+server:
+  port: 8001
+spring:
+  application:
+    name: sat-data-forward
+forward-config:
+  #udp 配置
+  udp-config:
+    #本地服务端口
+    server-port: 30000
+    push-port: 29999
+    #log-path 为空不写入落盘文件
+    log-path: D:\S78\logs
+    #udp 正确的数据类型
+    data-type: "00120401"
+  # tcp转发配置
+  tcp-config:
+    port: 30011
+    detailList:
+      # 1. 未来导航卫星标识（小-->大，4字节）
+      # 2. DFH卫星标识（3字节）
+      # 3. 卫星名称
+      - { catalog-number: "FB010000",sat-code: "FB0100",name: CS107 }
+      - { catalog-number: "FC010000",sat-code: "FC0100",name: CS108 }
+      - { catalog-number: "08020000",sat-code: "000208",name: CS201 }
+      - { catalog-number: "09020000",sat-code: "000209",name: CS202 }
+receive-config:
+  #udp转发配置
+  udp-config:
+    - { host: "127.0.0.1",port: 8055 }
+    - { host: "127.0.0.1",port: 8056 }
+  # tcp接收配置
+  tcp-config:
+    host: 123.138.216.2
+    port: 35013
+    detailList:
+      # 1. 未来导航卫星标识（小端，2字节）
+      # 2. 驭星卫星标识（小端，3字节）
+      # 3. 卫星名称
+      - { catalog-number: "0802",sat-code: "000208",name: CS201 }
+      - { catalog-number: "0902",sat-code: "000209",name: CS202 }

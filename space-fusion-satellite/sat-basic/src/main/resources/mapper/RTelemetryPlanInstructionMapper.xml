@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.RTelemetryPlanInstructionMapper">
+
+
+    <select id="queryInsSendLog" resultType="com.ht.cloud.model.vo.ins.InstructionJoinParamVo">
+        select
+        sti.new_desc as send_desc,
+        sti.satellite_time,
+        sti.insert_time,
+        rti.instruction_id as ins_id
+        from
+        s_telemetry_plan_instruction_log sti inner join
+        r_telemetry_plan_instruction rti
+        on sti.instruction_id = rti.id
+        and sti.satellite_time BETWEEN #{startTime} and #{endTime}
+        and rti.instruction_id in
+        <foreach collection='instructionIds' item='id' open='(' separator=',' close=')'>
+            #{id}
+        </foreach>
+        ORDER BY sti.insert_time asc
+    </select>
+
+    <select id="sendList" resultType="com.ht.cloud.model.vo.ins.InstructionRecordVo">
+        select
+        id as insId,
+        description as insInfo,
+        (select nickname from s_user where id = insert_user_id) as sendAt,
+        (select code || '@' || satellite_id from b_telemetry_plan where id = telemetry_plan_id) as telemetryCode
+        from r_telemetry_plan_instruction
+        <where>
+            <choose>
+                <when test="query.systemInstruction">
+                    instruction_id in
+                    <foreach collection='query.instructionIds' item='id' open='(' separator=',' close=')'>
+                        #{id}
+                    </foreach>
+                </when>
+                <otherwise>
+                    id in
+                    <foreach collection='query.instructionIds' item='id' open='(' separator=',' close=')'>
+                        #{id}
+                    </foreach>
+                </otherwise>
+            </choose>
+            and update_time between #{query.startTime} and #{query.endTime}
+            and send_status > 22
+        </where>
+        order by update_time desc
+
+    </select>
+
+    <update id="updateApplicationInfo">
+        update b_instruction_application
+        set accept_status = true,
+        accept_desc=#{updateMsg},
+        handle_time = now(),
+        handle_user = #{handleUser}
+        where id = #{applicationId}
+    </update>
+</mapper>

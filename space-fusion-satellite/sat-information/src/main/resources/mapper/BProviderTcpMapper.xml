@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BProviderTcpMapper">
+
+    <!-- 查询方法 -->
+    <select id="queryProviderTcp" resultMap="tcpResultMap">
+        SELECT
+        tcp.id,
+        tcp.provider_id,
+        tcp.name,
+        tcp.host,
+        tcp.port,
+        tcp.enable,
+        tcp.test,
+        tcp.type,
+        tcp.server,
+        tcp.data_type,
+        tcp.data_handle,
+        cfg.id AS cfg_id,
+        cfg.tcp_id,
+        cfg.satellite_id,
+        cfg.satellite_code
+        FROM
+        b_provider_tcp tcp
+        INNER JOIN
+        r_tcp_config cfg
+        ON tcp.id = cfg.tcp_id
+        <if test="satelliteId != null">
+            AND cfg.satellite_id = #{satelliteId}
+        </if>
+        WHERE
+        tcp.enable = true
+        <if test="providerId != null">
+            AND tcp.provider_id = #{providerId}
+        </if>
+        <if test="type != null">
+            AND tcp.type = #{type}
+        </if>
+        AND tcp.test = #{isTest}
+        ORDER BY
+        tcp.id DESC
+    </select>
+
+    <select id="queryTcpSatellite" resultMap="tcpSatResultMap">
+        SELECT
+        tcp.id,
+        tcp.provider_id,
+        tcp.name,
+        tcp.host,
+        tcp.port,
+        tcp.enable,
+        tcp.test,
+        tcp.type,
+        tcp.server,
+        tcp.data_type,
+        tcp.data_handle,
+        cfg.id AS cfg_id,
+        cfg.tcp_id,
+        cfg.satellite_id,
+        cfg.satellite_code
+        FROM
+        b_provider_tcp tcp
+        INNER JOIN
+        r_tcp_config cfg
+        ON tcp.id = cfg.tcp_id
+        <if test="satelliteId != null">
+            AND cfg.satellite_id = #{satelliteId}
+        </if>
+        WHERE
+        tcp.test = #{test}
+        <if test="providerId != null">
+            AND tcp.provider_id = #{providerId}
+        </if>
+        <if test="enable != null">
+            AND tcp.enable = #{enable}
+        </if>
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(hostInfo)">
+            and (host ~ #{hostInfo} or port || '' ~ #{hostInfo})
+        </if>
+        ORDER BY
+        tcp.id DESC
+    </select>
+
+
+    <resultMap id="tcpSatResultMap" type="com.ht.cloud.vo.tcp.ProviderTcpVo">
+        <!-- tcp 的字段映射 -->
+        <id column="id" property="id"/>
+        <result column="provider_id" property="providerId"/>
+        <result column="host" property="host"/>
+        <result column="port" property="port"/>
+        <result column="enable" property="enable"/>
+        <result column="type" property="type"/>
+        <result column="server" property="server"/>
+        <result column="data_type" property="dataType"/>
+        <result column="data_handle" property="dataHandle"/>
+
+        <!-- cfg 的一对多映射 -->
+        <collection property="tcpConfigs" ofType="com.ht.cloud.vo.tcp.TcpConfigVo">
+            <id column="cfg_id" property="id"/>
+            <result column="tcp_id" property="tcpId"/>
+            <result column="satellite_id" property="satelliteId"/>
+            <result column="satellite_code" property="satelliteCode"/>
+        </collection>
+    </resultMap>
+
+    <!-- 结果映射 -->
+    <resultMap id="tcpResultMap" type="com.ht.cloud.model.entity.BProviderTcp">
+        <!-- tcp 的字段映射 -->
+        <id column="id" property="id"/>
+        <result column="provider_id" property="providerId"/>
+        <result column="name" property="name"/>
+        <result column="host" property="host"/>
+        <result column="port" property="port"/>
+        <result column="enable" property="enable"/>
+        <result column="test" property="test"/>
+        <result column="type" property="type"/>
+        <result column="server" property="server"/>
+        <result column="data_type" property="dataType"/>
+        <result column="data_handle" property="dataHandle"/>
+
+        <!-- cfg 的一对多映射 -->
+        <collection property="tcpConfigs" ofType="com.ht.cloud.model.entity.RTcpConfig">
+            <id column="cfg_id" property="id"/>
+            <result column="tcp_id" property="tcpId"/>
+            <result column="satellite_id" property="satelliteId"/>
+            <result column="satellite_code" property="satelliteCode"/>
+        </collection>
+    </resultMap>
+
+</mapper>

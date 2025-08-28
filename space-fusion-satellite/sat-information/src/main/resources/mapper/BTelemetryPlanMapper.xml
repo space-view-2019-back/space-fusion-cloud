@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BTelemetryPlanMapper">
+
+    <update id="receiveFinish">
+        update b_telemetry_plan
+        set scheduled_end_time = case
+        when coalesce(is_auto_add, true)
+        then #{scheduledEndTime}
+        else scheduled_end_time end,
+        actual_end_time =#{actualEndTime},
+        update_time = #{updateTime}
+        where id = #{id}
+    </update>
+
+</mapper>

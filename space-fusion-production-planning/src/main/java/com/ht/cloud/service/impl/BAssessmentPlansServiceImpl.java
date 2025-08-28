@@ -17,7 +17,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBModelService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.service.feign.SpaceFusionOfficePlatformFeignService;
-import com.ht.mq.service.IRocketMQService;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;

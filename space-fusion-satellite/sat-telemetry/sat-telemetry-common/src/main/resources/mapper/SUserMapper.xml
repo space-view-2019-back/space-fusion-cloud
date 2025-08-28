@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.SUserMapper">
+
+    <select id="queryPushParamSet" resultType="java.lang.Long">
+        select reference_id
+        from r_team_permission
+        where subject_id in (select id
+        from r_team_member
+        where user_id = (select id
+        from s_user
+        where username = (select "value"
+        from d_enumerate
+        where label = #{pushKey})))
+        and subject_type = 2
+        and type in (2, 3)
+    </select>
+
+
+</mapper>

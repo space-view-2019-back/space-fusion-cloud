@@ -1,4 +1,3 @@
-package com.ht.mq.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;

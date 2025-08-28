@@ -11,7 +11,7 @@ import com.ht.cloud.model.dto.training.SaveTrainingDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
-import com.ht.mq.service.IRocketMQService;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.enums.DingCardRedirectEnum;

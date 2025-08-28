@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BParamConditionMapper">
+
+    <select id="getParamConditionList" resultType="com.ht.cloud.model.entity.BParamCondition">
+        select temp.* from (
+        select
+        id,
+        role_group,
+        condition_name,
+        condition_content,
+        create_user_id,
+        condition_type,
+        permission_info,
+        create_time,
+        update_time,
+        permission_type,
+        satellite_id
+        from b_param_condition
+        <where>
+            <if test="satelliteId != null">
+                and ((condition_type = 1 and satellite_id = #{satelliteId}) or (condition_type =2 and satellite_id
+                in(select id from b_satellite where constellation_id = (
+                SELECT constellation_id FROM b_satellite where id = #{satelliteId}))))
+            </if>
+            and id in(
+            select
+            distinct(param_condition_id)
+            from r_param_condition_permission
+            <where>
+                <if test="reportId != null">
+                    and param_condition_id = #{reportId}
+                </if>
+                <if test="assignIdList != null">
+                    and permission_id in
+                    <foreach collection='assignIdList' item='id' open='(' separator=',' close=')'>
+                        #{id}
+                    </foreach>
+                </if>
+            </where>
+            )
+            union all
+            select
+            id,
+            role_group,
+            condition_name,
+            condition_content,
+            create_user_id,
+            condition_type,
+            permission_info,
+            create_time,
+            update_time,
+            permission_type,
+            satellite_id
+            from b_param_condition
+            where permission_type = 2
+            <if test="satelliteId != null">
+                and ((condition_type = 1 and satellite_id = #{satelliteId}) or (condition_type =2 and satellite_id
+                in(select id from b_satellite where constellation_id = (
+                SELECT constellation_id FROM b_satellite where id = #{satelliteId}))))
+            </if>
+        </where>
+        ) temp order by temp.update_time desc
+    </select>
+</mapper>

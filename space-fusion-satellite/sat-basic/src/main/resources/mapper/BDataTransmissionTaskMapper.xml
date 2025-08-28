@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BDataTransmissionTaskMapper">
+    <insert id="batchInsert">
+        insert into
+        b_data_transmission_task(id,scheduled_start_time,scheduled_end_time,scheduled_duration,min_elevation,max_elevation,satellite_id,station_id,actual_start_time,actual_end_time,description,create_time)
+        values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id},#{item.scheduledStartTime},#{item.scheduledEndTime},#{item.scheduledDuration},#{item.minElevation},#{item.maxElevation},#{item.satelliteId},#{item.stationId},#{item.actualStartTime},#{item.actualEndTime},#{item.description},#{item.createTime})
+        </foreach>
+        <!-- 有则更新 -->
+        ON conflict(id) DO UPDATE
+        set(scheduled_start_time,scheduled_end_time,scheduled_duration,min_elevation,max_elevation,satellite_id,station_id,actual_start_time,actual_end_time,description)
+        =
+        (EXCLUDED.scheduled_start_time,EXCLUDED.scheduled_end_time,EXCLUDED.scheduled_duration,EXCLUDED.min_elevation,EXCLUDED.max_elevation,EXCLUDED.satellite_id,EXCLUDED.station_id,EXCLUDED.actual_start_time,EXCLUDED.actual_end_time,EXCLUDED.description)
+    </insert>
+</mapper>

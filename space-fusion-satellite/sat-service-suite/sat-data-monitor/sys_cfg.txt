@@ -1,0 +1,10 @@
+[
+{"fileReNameType":2,"srcFilePath":"/home/ftp/Yuxing/XMU","minFileLength":10240,"satEnName":"XMU1","movePath":"/home/ftp/XMU/XMU","reg":"XMU.*.SC_[0-9]{8}_[0-9]{6}.*.dat","timeType":1},
+{"fileReNameType":0,"srcFilePath":"/home/ftp/Yuxing/MD-1","minFileLength":200,"satEnName":"MD1","movePath":"/home/dat/MD1","reg":"MD.*.SC_[0-9]{8}_[0-9]{6}.*.dat","timeType":1},
+{"fileReNameType":0,"srcFilePath":"/home/ftp/Yuxing/MV/MV03","minFileLength":10240,"satEnName":"MV03","movePath":"/home/dat/MV03","reg":"MV.*.SC_[0-9]{8}_[0-9]{6}.*.dat","timeType":1},
+{"fileReNameType":0,"srcFilePath":"/home/ftp/Yuxing/HN-1/02","minFileLength":10240,"satEnName":"MV04","movePath":"/home/dat/MV04","reg":"HN.*.SC_[0-9]{8}_[0-9]{6}.*.dat","timeType":1},
+{"fileReNameType":0,"srcFilePath":"/home/ftp/Yuxing/HN-1/01","minFileLength":10240,"satEnName":"MV03","movePath":"/home/dat/MV03","reg":"HN.*.SC_[0-9]{8}_[0-9]{6}.*.dat","timeType":1},
+{"fileReNameType":0,"srcFilePath":"/home/ftp/Yuxing/MV/MV04","minFileLength":10240,"satEnName":"MV04","movePath":"/home/dat/MV04","reg":"MV.*.SC_[0-9]{8}_[0-9]{6}.*.dat","timeType":1},
+{"fileReNameType":1,"srcFilePath":"/home/ftp/KTY/HN-1/01/Raw","minFileLength":10240,"satEnName":"MV03","movePath":"/home/dat/MV03","reg":"HN1A_01.*._R0.dat","timeType":2},
+{"fileReNameType":1,"srcFilePath":"/home/ftp/KTY/HN-1/02/Raw","minFileLength":10240,"satEnName":"MV04","movePath":"/home/dat/MV04","reg":"HN1B_01.*._R0.dat","timeType":2}
+]

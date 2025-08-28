@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BSatelliteUnitMapper">
+
+
+    <select id="listPage" resultType="com.ht.cloud.model.entity.BSatelliteUnit">
+        select
+        id,
+        unit_type,
+        sys_code,
+        unit_group,
+        unit_style,
+        device,
+        provider_name,
+        unit_person_info
+        from b_satellite_unit
+        <where>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(satelliteId)">
+                and unit_person_info ~ #{satelliteId}
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(sysCode)">
+                and sys_code = #{sysCode}
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(unitGroup)">
+                and unit_group = #{unitGroup}
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(unitStyle)">
+                and unit_style = #{unitStyle}
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(providerName)">
+                and provider_name = #{providerName}
+            </if>
+        </where>
+
+    </select>
+
+    <select id="queryTotalGroup" resultType="com.ht.cloud.model.entity.BSatelliteUnit">
+        select * from b_satellite_unit where id in (
+        select distinct (id)from b_satellite_unit
+        where
+        <foreach collection='queryList' item='data' open='(' separator='or' close=')'>
+            ( unit_style = #{data.unitStyle} and provider_name = #{data.providerName} and unit_person_info ~
+            #{data.satelliteIdStr})
+        </foreach>
+        )
+    </select>
+
+</mapper>

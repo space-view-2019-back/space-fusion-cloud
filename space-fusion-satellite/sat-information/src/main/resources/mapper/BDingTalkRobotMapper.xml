@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BDingTalkRobotMapper">
+
+    <select id="list" resultMap="dingTalkRobotResultMap">
+        select sdt.id,
+        sdt.name,
+        sdt.webhook,
+        sdt.enable,
+        sdt.test,
+        sdt.sign_key,
+        rdt.id as rid,
+        rdt.satellite_id,
+        rdt.msg_types as msg_cfg
+
+        from b_ding_talk_robot sdt
+        inner join r_satellite_ding_robot rdt
+        on sdt.id = rdt.ding_robot_id
+        <if test="enable">
+            and sdt.enable = #{enable}
+        </if>
+        <if test="satelliteId != null">
+            on rdt.satellite_id = #{satelliteId}
+        </if>
+        where sdt.test = #{test}
+        <if test="sys == null">
+            and sdt.sys = false
+        </if>
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(queryInfo)">
+            and (sdt.name ~ #{queryInfo} or sdt.webhook ~ #{queryInfo} or sdt.sign_key ~ #{queryInfo} )
+        </if>
+    </select>
+
+    <resultMap id="dingTalkRobotResultMap" type="com.ht.cloud.model.vo.ding.DingBootVo">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="webhook" column="webhook"/>
+        <result property="enable" column="enable"/>
+        <result property="signKey" column="sign_key"/>
+
+        <!-- 一对多的映射 -->
+        <collection property="configList" ofType="com.ht.cloud.model.vo.ding.DingMsgConfigVo">
+            <id property="id" column="rid"/>
+            <result property="satelliteId" column="satellite_id"/>
+            <result property="msgCfg" column="msg_cfg"/>
+        </collection>
+    </resultMap>
+
+</mapper>

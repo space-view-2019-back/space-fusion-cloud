@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BTleMapper">
+
+    <select id="getLastNewTle" resultType="com.ht.cloud.model.entity.BTle">
+        select
+        id,
+        name,
+        tle_line1,
+        tle_line2,
+        insert_time,
+        tle_time,
+        satellite_id
+        from b_tle where id in(
+        select "max"(id) from b_tle where satellite_id in
+        <foreach collection='satIdList' item='id' open='(' separator=',' close=')'>#{id}</foreach>
+        group by satellite_id )
+    </select>
+
+</mapper>
