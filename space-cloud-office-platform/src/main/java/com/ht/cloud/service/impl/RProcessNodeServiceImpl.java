@@ -23,7 +23,7 @@ import com.ht.cloud.service.*;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.DingDingUtil;
-import com.ht.mq.service.IRocketMQService;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
@@ -198,7 +198,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
     @Override
     public void handleCallBack(BProcess process,ProcessStatusEnum processStatus){
         switch (process.getType()){
-            case PRODUCTION_PLANNING -> {
+            case PRODUCTION_PLANNING,DIGITAL_BOARD -> {
                 SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
                 dynamicServiceCaller.callService(submitProcessBO,process.getId(),processStatus);
             }
@@ -426,7 +426,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         Map<String, CustomCardDataDTO> customCardDataMaps = customCardDataDTOS.stream().collect(Collectors.toMap(CustomCardDataDTO::getValue, Function.identity()));
         customCardDataDTOS.forEach(item->item.setValue(StrUtil.EMPTY));
         switch (process.getType()){
-            case PRODUCTION_PLANNING -> {
+            case PRODUCTION_PLANNING,DIGITAL_BOARD -> {
                 //数值转换
                 SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
                 submitProcessBO.getCardInfoMap().forEach((cardKey,cardValue)->{

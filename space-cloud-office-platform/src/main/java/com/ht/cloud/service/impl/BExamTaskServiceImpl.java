@@ -970,9 +970,18 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         String joinUserIds = examTask.getJoinUserIds();
         List<Long> userIdList = JacksonUtil.jsonToList(joinUserIds, Long.class);
         if (CollectionUtil.isEmpty(userIdList)) {
-            return CommonResponse.error("考试任务无参与用户！");
+            return CommonResponse.error("考试任务人员范围中无参与用户！");
         }
-        boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, null, userIdList, ExamTaskNotifyTypeEnum.BEFORE_START);
+        List<Long> dtoUserIdList = dto.getUserIdList();
+        // 查找dtoUserIdList在userIdList中不存在的用户
+        List<Long> notJoinUserIdList = userIdList.stream().filter(userId -> !dtoUserIdList.contains(userId)).toList();
+        if(CollectionUtil.isNotEmpty(notJoinUserIdList)){
+            CommonResponse<Map<Long, UserBasicInfoVo>> userBasicAllMapResponse = spaceFusionBasicFeignService.getBasicInfoAll();
+            Map<Long, UserBasicInfoVo> userBasicInfoVoAllMap = userBasicAllMapResponse.getInfo();
+            List<UserBasicInfoVo> notJoinUserList = notJoinUserIdList.stream().map(userId -> userBasicInfoVoAllMap.get(userId)).toList();
+            return CommonResponse.errorMsg(notJoinUserList.stream().map(UserBasicInfoVo::getNickname).collect(Collectors.joining(",")) + "用户不存在当前考试的人员名单范围中！");
+        }
+        boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, null, dtoUserIdList, ExamTaskNotifyTypeEnum.MANUAL_REMIND);
         if(!success){
             return CommonResponse.error("发送钉钉卡片消息失败！");
         }
@@ -1035,6 +1044,44 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
         long repeatCount = examRecordList.stream().filter(examRecord -> ExamRecordTypeEnum.REPEAT_EXAM.equals(examRecord.getType())).count();
         examDetailVo.setUserRepeatExamCount(repeatCount);
         return CommonResponse.success(examDetailVo);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> withdraw(Long id) {
+        // 校验是否存在
+        BExamTask examTask = this.lambdaQuery().eq(BExamTask::getId, id).eq(BExamTask::getDeleteFlag, false).one();
+        if(Objects.isNull(examTask)){
+            throw new InvalidParamException("考试任务不存在");
+        }
+        if(!ExamTaskStatusEnum.PUBLISHED.equals(examTask.getStatus())){
+            throw new InvalidParamException("考试任务未发布，不能撤回");
+        }
+        // 考试任务已结束不能撤回 也就是PUBLISHED和时间已结束的考试
+        if(examTask.getEndTime().isBefore(LocalDateTime.now())){
+            throw new InvalidParamException("考试任务已结束，不能撤回");
+        }
+        // 获取所有的examRecord
+        List<BExamRecord> examRecordList = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTask.getId()).list();
+        // 转成id List
+        List<Long> examRecordIdList = examRecordList.stream().map(BExamRecord::getId).toList();
+        // 撤回
+        boolean withdrawResult = this.lambdaUpdate().eq(BExamTask::getId, id)
+                .eq(BExamTask::getStatus, ExamTaskStatusEnum.PUBLISHED)
+                .set(BExamTask::getStatus, ExamTaskStatusEnum.UNPUBLISHED)
+                .set(BExamTask::getUpdateTime, LocalDateTime.now())
+                .set(BExamTask::getUpdateUserId, SpaceFusionStpUtil.getLoginId()).update();
+        if(!withdrawResult){
+            throw new InvalidParamException("撤回失败");
+        }
+        // 删除用户考试记录
+        examRecordService.lambdaUpdate().eq(BExamRecord::getExamTaskId, examTask.getId()).remove();
+        if(CollectionUtil.isNotEmpty(examRecordIdList)) {
+            examAnswerRecordService.lambdaUpdate().in(BExamAnswerRecord::getRecordId, examRecordIdList).remove();
+        }
+        // 删除考试通知
+        examTaskNotifyService.lambdaUpdate().eq(BExamTaskNotify::getExamTaskId, examTask.getId()).remove();
+        return CommonResponse.success();
     }
 
     private void saveJoinUser(BExamTask examTask, List<Long> joinUserIdList) {

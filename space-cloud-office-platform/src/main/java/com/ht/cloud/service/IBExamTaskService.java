@@ -61,4 +61,6 @@ public interface IBExamTaskService extends IService<BExamTask> {
     Page<ExamTaskAnalysisPageVo> listAnalysisReportPage(QueryExamTaskAnalysisDTO dto);
 
     CommonResponse<ExamDetailVo> detail(Long id);
+
+    CommonResponse<?> withdraw(Long id);
 }

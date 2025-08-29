@@ -1,13 +1,16 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.exam.ExamSyncPaperQuestionContentDTO;
 import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
+import com.ht.cloud.model.dto.exam.QueryExamPaperQuestionSortDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.entity.BExamPaper;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.vo.exam.ExamAnalysisVo;
 import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
+import com.ht.cloud.model.vo.exam.ExamPaperQuestionVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.sf.core.model.bo.CommonResponse;
 
@@ -32,4 +35,8 @@ public interface IBExamPaperService extends IService<BExamPaper> {
     CommonResponse<?> deleteData(Long id);
 
     CommonResponse<Page<ExamPaperPageVo>> listPage(QueryExamPaperDTO dto);
+
+    CommonResponse<List<ExamPaperQuestionVo>> listPaperQuestion(QueryExamPaperQuestionSortDTO dto);
+
+    CommonResponse<?> syncPaperQuestionContent(ExamSyncPaperQuestionContentDTO dto);
 }

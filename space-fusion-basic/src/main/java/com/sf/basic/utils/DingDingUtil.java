@@ -9,6 +9,7 @@ import com.aliyun.dingtalkcontact_1_0.models.GetUserResponseBody;
 import com.aliyun.dingtalkim_1_0.models.*;
 import com.aliyun.dingtalkoauth2_1_0.models.GetUserTokenRequest;
 import com.aliyun.dingtalkoauth2_1_0.models.GetUserTokenResponse;
+import com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest;
 import com.aliyun.tea.TeaException;
 import com.aliyun.teaopenapi.models.Config;
 import com.aliyun.teautil.models.RuntimeOptions;
@@ -27,6 +28,8 @@ import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.bo.ding.DingCardConfigBO;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.model.bo.ding.DingCreateTodoTaskBO;
+import com.sf.core.model.bo.ding.DingCreateTodoTaskContentBO;
 import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
@@ -72,7 +75,7 @@ public class DingDingUtil {
         return new com.aliyun.dingtalkcontact_1_0.Client(config);
     }
 
-    public static void main(String[] args) throws Exception {
+    public static void mainx(String[] args) throws Exception {
 
         DingDingUtil dingDingUtil = new DingDingUtil();
 
@@ -338,6 +341,116 @@ public class DingDingUtil {
         config.protocol = "https";
         config.regionId = "central";
         return new com.aliyun.dingtalkim_1_0.Client(config);
+    }
+
+    public static com.aliyun.dingtalktodo_1_0.Client createClient() throws Exception {
+        com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
+        config.protocol = "https";
+        config.regionId = "central";
+        return new com.aliyun.dingtalktodo_1_0.Client(config);
+    }
+
+    /**
+     * 创建代办
+     * @throws Exception
+     */
+    public static void createTodoTask(DingCreateTodoTaskBO todoTaskBO) throws Exception {
+        DingDingUtil dingDingUtil = new DingDingUtil();
+        com.aliyun.dingtalktodo_1_0.Client client = dingDingUtil.createClient();
+
+        com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders createPersonalTodoTaskHeaders = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskHeaders();
+        createPersonalTodoTaskHeaders.xAcsDingtalkAccessToken = dingDingUtil.getAccessToken();
+        com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs notifyConfigs = new com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest.CreateTodoTaskRequestNotifyConfigs()
+                .setDingNotify("1");
+
+        List<CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList> contentFieldList = new ArrayList<>();
+
+        List<DingCreateTodoTaskContentBO> contentList = todoTaskBO.getContentList();
+        if(CollectionUtil.isNotEmpty(contentList)){
+            // contentListMap转换成contentFieldList
+            contentList.forEach(content -> {
+                CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList contentFieldListItem = new CreateTodoTaskRequest.CreateTodoTaskRequestContentFieldList()
+                        .setFieldKey(content.getKey())
+                        .setFieldValue(content.getValue());
+                contentFieldList.add(contentFieldListItem);
+            });
+        }
+
+        CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl detailUrl = new CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl()
+                .setAppUrl(todoTaskBO.getAppUrl())
+                .setPcUrl(todoTaskBO.getPcUrl());
+        CreateTodoTaskRequest createTodoTaskRequest = new CreateTodoTaskRequest()
+//                .setOperatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
+                .setSourceId(todoTaskBO.getSourceId())
+                .setSubject(todoTaskBO.getSubject())
+//                .setCreatorId("iPiS9PothVDiio6hQ0leLCOLgiEiE")
+                .setDescription(todoTaskBO.getDescription())
+                .setDueTime(todoTaskBO.getDueTime())
+                .setExecutorIds(todoTaskBO.getExecutorIds())
+                .setParticipantIds(todoTaskBO.getParticipantIds())
+                .setDetailUrl(detailUrl)
+                .setContentFieldList(contentFieldList)
+                .setIsOnlyShowExecutor(true)
+                .setPriority(30)
+                .setNotifyConfigs(notifyConfigs);
+
+/*        CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl createTodoTaskRequestDetailUrl = new CreateTodoTaskRequest.CreateTodoTaskRequestDetailUrl();
+        createTodoTaskRequestDetailUrl.setAppUrl("https://open.dingtalk.com/document/orgapp/new-to-do-items");
+        createTodoTaskRequestDetailUrl.setPcUrl("https://open.dingtalk.com/document/orgapp/new-to-do-items");
+
+        com.aliyun.dingtalktodo_1_0.models.CreateTodoTaskRequest createPersonalTodoTaskRequest = new CreateTodoTaskRequest()
+                .setSubject("待办标题")
+                .setDescription("待办备注信息1111")
+                .setDueTime(1744798756000L)
+                .setDetailUrl(createTodoTaskRequestDetailUrl)
+                .setExecutorIds(java.util.Arrays.asList(
+                        "hZVdcwCktRtcFw6aTbgkYQiEiE"
+                ))
+                .setParticipantIds(java.util.Arrays.asList(
+                        "hZVdcwCktRtcFw6aTbgkYQiEiE"
+                ))
+                .setNotifyConfigs(notifyConfigs);*/
+        try {
+            // client.createTodoTaskWithOptions("hZVdcwCktRtcFw6aTbgkYQiEiE",createPersonalTodoTaskRequest, createPersonalTodoTaskHeaders, new com.aliyun.teautil.models.RuntimeOptions());
+            //
+            client.createTodoTaskWithOptions(todoTaskBO.getReceiverUserUnionId(), createTodoTaskRequest, createPersonalTodoTaskHeaders, new RuntimeOptions());
+
+        } catch (TeaException err) {
+            if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+                // err 中含有 code 和 message 属性，可帮助开发定位问题
+            }
+        } catch (Exception _err) {
+            TeaException err = new TeaException(_err.getMessage(), _err);
+            if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+                // err 中含有 code 和 message 属性，可帮助开发定位问题
+            }
+        }
+
+
+    }
+
+    public static void main(String[] args) {
+        try {
+
+            List<DingCreateTodoTaskContentBO> contentList = new ArrayList<>();
+            contentList.add(new DingCreateTodoTaskContentBO().setKey("测试天气预报").setValue("今天多云"));
+            contentList.add(new DingCreateTodoTaskContentBO().setKey("测试天气预报111").setValue("今天多云222"));
+
+            createTodoTask(new DingCreateTodoTaskBO()
+                    .setReceiverUserUnionId("m9nmAj6K5TrgiPZmNzOQWOAiEiE")
+                    .setSubject("测试")
+                    .setDescription("测试")
+                    .setDueTime(System.currentTimeMillis() + 1000 * 60 * 60 * 24)
+                    .setAppUrl("https://www.baidu.com")
+                    .setPcUrl("https://www.baidu.com")
+                    .setExecutorIds(java.util.Arrays.asList("m9nmAj6K5TrgiPZmNzOQWOAiEiE","hZVdcwCktRtcFw6aTbgkYQiEiE"))
+                    .setParticipantIds(java.util.Arrays.asList("m9nmAj6K5TrgiPZmNzOQWOAiEiE","hZVdcwCktRtcFw6aTbgkYQiEiE"))
+                    .setSourceId(IdUtil.getSnowflakeNextIdStr())
+                    .setContentList(contentList)
+            );
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
 

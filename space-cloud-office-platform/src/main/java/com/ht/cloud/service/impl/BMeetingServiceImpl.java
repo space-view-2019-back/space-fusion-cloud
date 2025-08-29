@@ -16,7 +16,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.CompareListUtil;
 import com.ht.cloud.utils.DingDingUtil;
-import com.ht.mq.service.IRocketMQService;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;

@@ -102,6 +102,16 @@ public class ExamTaskController {
     }
 
     /**
+     * 考试任务撤回
+     */
+    @SatPermission(apiDesc = "考试任务撤回", satellite = false)
+    @PostMapping("/withdraw")
+    public CommonResponse<?> withdraw(@RequestParam("id") Long id) {
+        CommonResponse<?> commonResponse = examTaskService.withdraw(id);
+        return commonResponse;
+    }
+
+    /**
      * 考试状态切换
      */
     @SatPermission(apiDesc = "考试状态切换", satellite = false)

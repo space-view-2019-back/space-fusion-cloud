@@ -26,7 +26,7 @@ public class ExamSendMsgToUserDTO {
 
 
     /**
-     * 用户idList 前端不传
+     * 用户idList
      */
     @NotEmpty(message = "用户idList不能为空")
     private List<Long> userIdList;
