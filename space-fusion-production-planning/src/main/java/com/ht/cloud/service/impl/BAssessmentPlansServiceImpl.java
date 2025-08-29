@@ -172,7 +172,30 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
         submitProcessBO.setLoginId(assessmentPlan.getHandleUserId());
 
         JacksonUtil.toJsonString(submitProcessBO);
-        //后面要记录每次请求结果
+//        lambdaUpdate()
+//                .eq(BAssessmentPlans::getId, assessmentPlan.getId())
+//                .set(BAssessmentPlans::isProcessLock, Boolean.TRUE)
+//                .set(BAssessmentPlans::getProcessType, processType)
+//                .set(BAssessmentPlans::getProcessStatus, SfProcessStatusEnum.IN_PROGRESS)
+//                .update();
+//        //后面要记录每次请求结果
+//        CommonResponse<Long>  response =  spaceFusionOfficePlatformFeignService.processSubmit(submitProcessBO);
+//        log.info("远程发起OA调用，返回结果 {}", JacksonUtil.toJsonString(response));
+//        if(!response.isStatus()){
+//            lambdaUpdate()
+//                    .eq(BAssessmentPlans::getId, assessmentPlan.getId())
+//                    .eq(BAssessmentPlans::getProcessStatus, assessmentPlan.getStatus())
+//                    .set(BAssessmentPlans::getProcessId, null)
+//                    .set(BAssessmentPlans::isProcessLock, Boolean.FALSE)
+//                    .update();
+//        }else{
+//            lambdaUpdate()
+//                    .eq(BAssessmentPlans::getId, assessmentPlan.getId())
+//                    .set(BAssessmentPlans::getProcessId, response.getInfo())
+//                    .set(BAssessmentPlans::isProcessLock, Boolean.FALSE)
+//                    .update();
+//        }
+
         CommonResponse<Long>  response =  spaceFusionOfficePlatformFeignService.processSubmit(submitProcessBO);
         log.info("远程发起OA调用，返回结果 {}", JacksonUtil.toJsonString(response));
         if(response.isStatus()){

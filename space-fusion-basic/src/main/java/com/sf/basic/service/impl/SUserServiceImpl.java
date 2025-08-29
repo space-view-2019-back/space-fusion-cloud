@@ -4,8 +4,9 @@ import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.mq.service.IRocketMQService;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.basic.constant.RedisGlobalConstant;
 import com.sf.basic.constant.SystemGlobalConstant;
 import com.sf.basic.model.dto.user.QueryRosterUserDTO;
@@ -246,9 +247,11 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                             switch (resInfo.getRelatedType()) {
                                 case UN_RELATE -> {
                                     dirVo.getButtons().put(resInfo.getPermissionCode(), resInfo.getName());
-                                    JacksonUtil.jsonToList(resInfo.getPath(), String.class).forEach(apiPath -> {
-                                        apiPermissionList.add(apiPath);
-                                    });
+                                    if(StrUtil.isNotBlank(resInfo.getPath())){
+                                        JacksonUtil.jsonToList(resInfo.getPath(), String.class).forEach(apiPath -> {
+                                            apiPermissionList.add(apiPath);
+                                        });
+                                    }
                                 }
                                 case SATELLITE -> {
                                     if(CollectionUtil.isNotEmpty(resourcePermissionGroup)) {

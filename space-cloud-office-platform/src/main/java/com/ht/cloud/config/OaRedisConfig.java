@@ -26,12 +26,14 @@ public class OaRedisConfig extends BaseRedisConfig {
     @Bean
     RedisMessageListenerContainer container(RedisConnectionFactory connectionFactory,
                                             MessageListenerAdapter audioFileListenerAdapter,
-                                            MessageListenerAdapter audioStreamListenerAdapter
+                                            MessageListenerAdapter audioStreamListenerAdapter,
+                                            MessageListenerAdapter fileTransListenerAdapter
                                             ) {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(connectionFactory);
         container.addMessageListener(audioFileListenerAdapter, new PatternTopic(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_HANDLE_RESULT));
         container.addMessageListener(audioStreamListenerAdapter, new PatternTopic(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_STREAM_NOTIFY));
+        container.addMessageListener(fileTransListenerAdapter, new PatternTopic(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_HANDLE_RESULT));
         return container;
     }
 
@@ -58,6 +60,24 @@ public class OaRedisConfig extends BaseRedisConfig {
      */
     @Bean
     public MessageListenerAdapter audioStreamListenerAdapter(RedisAudioStreamNotifyMessageReceiver messageReceiver) {
+        MessageListenerAdapter receiveMessage = new MessageListenerAdapter(messageReceiver, "receiveMessage");
+        // 直接使用简单的Jackson序列化器，不添加类型信息
+        Jackson2JsonRedisSerializer<AudioStreamNotifyDTO> serializer = new Jackson2JsonRedisSerializer<>(AudioStreamNotifyDTO.class);
+        receiveMessage.setSerializer(serializer);
+        return receiveMessage;
+
+    }
+
+    /**
+     * 配置消息监听器适配器
+     * 这个地方是给messageListenerAdapter 传入一个消息接受的处理器，利用反射的方法调用“receiveMessage”
+     * 用于数据推送，运管和查询软件的controller 须保持一致，可以减少逻辑操作
+     *
+     * @param messageReceiver 消息接收器
+     * @return 消息监听器适配器
+     */
+    @Bean
+    public MessageListenerAdapter fileTransListenerAdapter(RedisFileTransMessageReceiver messageReceiver) {
         MessageListenerAdapter receiveMessage = new MessageListenerAdapter(messageReceiver, "receiveMessage");
         // 直接使用简单的Jackson序列化器，不添加类型信息
         Jackson2JsonRedisSerializer<AudioStreamNotifyDTO> serializer = new Jackson2JsonRedisSerializer<>(AudioStreamNotifyDTO.class);

@@ -5,7 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.ht.mq.service.IRocketMQService;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.basic.constant.SystemGlobalConstant;
 import com.sf.basic.model.entity.BDept;
 import com.sf.basic.model.entity.BSystem;

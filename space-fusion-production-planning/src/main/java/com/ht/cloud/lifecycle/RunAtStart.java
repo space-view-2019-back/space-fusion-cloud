@@ -43,7 +43,7 @@ public class RunAtStart implements ApplicationRunner {
         //状态更新  未启动====》》》》进行中
         assessmentPlansService.lambdaUpdate()
                 .eq(BAssessmentPlans::getStatus, PlanStatusEnum.NOT_STARTED)
-                .lt(BAssessmentPlans::getStartDate, now)
+                .le(BAssessmentPlans::getStartDate, now)
                 .eq(BAssessmentPlans::isDataLock, Boolean.TRUE)
                 .set(BAssessmentPlans::getStatus, PlanStatusEnum.IN_PROGRESS).update();
 

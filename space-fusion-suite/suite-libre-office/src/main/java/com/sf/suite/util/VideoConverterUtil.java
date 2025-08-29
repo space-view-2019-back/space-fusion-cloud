@@ -1,5 +1,6 @@
-package com.ht.cloud.utils;
+package com.sf.suite.util;
 
+import cn.hutool.core.util.IdUtil;
 import lombok.extern.slf4j.Slf4j;
 import ws.schild.jave.Encoder;
 import ws.schild.jave.EncoderException;
@@ -20,10 +21,11 @@ public class VideoConverterUtil {
      * 将任意视频格式转换为 H.264 编码的 MP4 格式。
      *
      * @param source 源视频文件
-     * @param target 目标MP4文件
      * @throws EncoderException 如果转码过程中发生错误
      */
-    public static void convertToH264Mp4(File source, File target) throws EncoderException {
+    public static File convertToH264Mp4(File source) throws EncoderException {
+        File target = new File(source.getParent(),  "T"+ IdUtil.getSnowflakeNextIdStr()+"_" + source.getName());
+
         // --- 1. 设置音频属性 ---
         AudioAttributes audio = new AudioAttributes();
         audio.setCodec("aac"); // 音频编码器，MP4 常用的音频编码是 aac
@@ -55,6 +57,8 @@ public class VideoConverterUtil {
             log.error("FFmpeg 编码异常", e);
             throw e;
         }
+
+        return target;
     }
 
     /**
@@ -101,7 +105,7 @@ public class VideoConverterUtil {
 
         try {
             System.out.println("开始视频转码...");
-            convertToH264Mp4(sourceVideo, targetMp4);
+            convertToH264Mp4(sourceVideo);
             System.out.println("视频转码成功！输出文件位于: " + targetMp4.getAbsolutePath());
         } catch (Exception e) {
             log.error("视频转码失败", e);

@@ -1,9 +1,6 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.httpauth.basic.SaHttpBasicUtil;
-import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.lang.hash.Hash;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.LevelDictTypeEnum;
@@ -16,16 +13,12 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.training.PlayTrainingVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
-import com.sf.mq.service.IRocketMQService;
 import com.sf.core.annotation.SatPermission;
-import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.enums.DeleteFlagEnum;
-import com.sf.core.model.enums.DingCardTypeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
-import com.sf.core.utils.*;
+import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +26,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;

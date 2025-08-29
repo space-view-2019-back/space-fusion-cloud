@@ -41,9 +41,6 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
     private BProcessTemplateMapper processTemplateMapper;
 
     @Autowired
-    private DynamicServiceCaller dynamicServiceCaller;
-
-    @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     /**

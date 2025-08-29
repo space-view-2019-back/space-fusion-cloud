@@ -46,3 +46,7 @@ spring:
           max-idle: 8
           min-idle: 0
         shutdown-timeout: 100
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: space-fusion-basic-producer

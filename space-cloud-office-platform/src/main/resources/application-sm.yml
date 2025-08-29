@@ -1,5 +1,5 @@
 server:
-  port: 8013
+  port: 8019
 spring:
   main:
     allow-circular-references: true
@@ -47,6 +47,12 @@ spring:
           min-idle: 0
         shutdown-timeout: 100
 
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: space-fusion-office-platform-producer
+
+
 # Forest配置
 forest:
   backend: okhttp3             # 后端HTTP框架（默认为 okhttp3）
@@ -68,9 +74,3 @@ forest:
   variables:
     ragFlowBaseUrl: http://10.67.232.22:8099
     ragFlowApiKey: ragflow-BjNmMxNGMwMzIzNDExZjBhY2QwM2U3NG
-
-jodconverter:
-  local:
-    enabled: true
-    max-tasks-per-process: 100
-    port-numbers: 2001, 2002,2003,2004,2005

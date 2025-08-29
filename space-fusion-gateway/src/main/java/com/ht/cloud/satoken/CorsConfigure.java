@@ -65,9 +65,9 @@ public class CorsConfigure implements WebMvcConfigurer {
                     // 允许将详情请求暴露给页面
                     .setHeader("Access-Control-Allow-Credentials", "true");
             // 如果是预检请求，则立即返回到前端
-            SaRouter.match(SaHttpMethod.OPTIONS)
-                    .free(r -> System.out.println("--------OPTIONS预检请求，不做处理"))
-                    .back();
+//            SaRouter.match(SaHttpMethod.OPTIONS)
+//                    .free(r -> System.out.println("--------OPTIONS预检请求，不做处理"))
+//                    .back();
         };
     }
 

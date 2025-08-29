@@ -1,10 +1,12 @@
-package com.ht.cloud.utils;
+package com.sf.suite.util;
 
+import com.sf.core.utils.FileUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.pdfbox.Loader; // <--- 注意这里的变化
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
+
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -18,13 +20,13 @@ public class PdfConverterUtil {
     /**
      * 将 PDF 文件的每一页转换为图片 (兼容 PDFBox 3.x)
      * @param pdfFile 输入的 PDF 文件
-     * @param outputDir 图片输出目录
      * @param dpi 清晰度，例如 150
      * @return 返回生成的图片文件路径列表
      * @throws IOException
      */
-    public static List<File> convert(File pdfFile, File outputDir, int dpi) throws IOException {
+    public static File convert(File pdfFile, int dpi) throws IOException {
         List<File> imageFiles = new ArrayList<>();
+        File outputDir = new File(pdfFile.getParent(), FileUtil.getPrefix(pdfFile.getName()));
         if (!outputDir.exists()) {
             outputDir.mkdirs();
         }
@@ -35,15 +37,13 @@ public class PdfConverterUtil {
             String outputFileNamePrefix = pdfFile.getName().replace(".pdf", "");
             for (int page = 0; page < document.getNumberOfPages(); ++page) {
                 BufferedImage bim = pdfRenderer.renderImageWithDPI(page, dpi, ImageType.RGB);
-
                 File outputFile = new File(outputDir, String.format("%s_page_%d.png", outputFileNamePrefix, page + 1));
-
                 ImageIO.write(bim, "png", outputFile);
                 imageFiles.add(outputFile);
                 log.info("成功将第 {} 页保存为图片:{}", page + 1, outputFile.getAbsolutePath());
             }
         }
-        return imageFiles;
+        return outputDir;
     }
 
     public static void main(String[] args) {
@@ -56,8 +56,8 @@ public class PdfConverterUtil {
             return;
         }
         try {
-            List<File> generatedImages = convert(pdfFile, imageOutputDir, 150);
-            System.out.println("所有图片已生成，共 " + generatedImages.size() + " 张。");
+            File file = convert(pdfFile, 150);
+            System.out.println("所有图片已生成，共 " + file.listFiles().length + " 张。");
         } catch (IOException e) {
             e.printStackTrace();
         }

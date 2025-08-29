@@ -1,7 +1,7 @@
 package com.sf.basic.rocketmq;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.mq.utils.DslJsonUtil;
+import com.sf.mq.utils.DslJsonUtil;
 import com.sf.basic.model.entity.BDingCardConfig;
 import com.sf.basic.service.IBDingCardConfigService;
 import com.sf.basic.utils.DingDingUtil;

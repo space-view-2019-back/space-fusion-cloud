@@ -68,7 +68,6 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
         // 当前请求地址，包含微服务名
         String reqUrl = request.getPath().value();
-        log.info("reqUrl:{}", reqUrl);
         RequestApi requestApi = cacheUtil.getCacheApi(reqUrl);
         if (ObjectUtil.isNull(requestApi)) {
             return forbidden(exchange, "异常地址", reqUrl);

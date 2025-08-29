@@ -26,7 +26,7 @@
                 and type = #{type}
             </if>
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(useAccount)">
-                and use_account = #{useAccount}
+                and use_account ~ #{useAccount}
             </if>
             <if test="null != projectUserId">
                 and project_user_id = #{projectUserId}

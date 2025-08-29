@@ -23,7 +23,7 @@ import com.ht.cloud.service.*;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.DingDingUtil;
-import com.ht.mq.service.IRocketMQService;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
@@ -446,6 +446,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
                 customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_clock", "发起时间", LocalDateTimeUtil.formatNormal(process.getCreateAt())));
             }
         }
+        customCardDataDTOS.removeIf(item-> StrUtil.isBlank(item.getValue()));
         dingCardMessageDTO.getCardJsonParamsMap().put("data_list", customCardDataDTOS);
         return dingCardMessageDTO;
     }

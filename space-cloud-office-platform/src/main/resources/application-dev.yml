@@ -57,7 +57,8 @@ spring:
 rocketmq:
   name-server: 127.0.0.1:9876
   producer:
-    group: space-fusion-office-platform
+    group: space-fusion-office-platform-producer
+
 
 # Forest配置
 forest:
@@ -82,29 +83,3 @@ forest:
 #    ragFlowApiKey: ragflow-BjNmMxNGMwMzIzNDExZjBhY2QwM2U3NG
     ragFlowBaseUrl: http://127.0.0.1
     ragFlowApiKey: ragflow-ZiOGQ1ZjVhMmVkNzExZjA4ZGU0ZWUzOD
-
-jodconverter:
-  local:
-    enabled: true
-    max-tasks-per-process: 100
-    port-numbers: 2001, 2002,2003,2004,2005
-    format-options:
-      pdf:
-        store:
-          TEXT:
-            FilterData:
-              SelectPdfVersion: 2
-              EmbedStandardFonts: true
-              UpdateFields: false
-          DRAWING:
-            FilterData:
-              SelectPdfVersion: 2
-              EmbedStandardFonts: true
-          SPREADSHEET:
-            FilterData:
-              SelectPdfVersion: 2
-              EmbedStandardFonts: true
-          PRESENTATION:
-            FilterData:
-              SelectPdfVersion: 2
-              EmbedStandardFonts: true

@@ -1,4 +1,4 @@
-package com.sf.core.model.feign.sat.basic;
+package com.sf.core.model.dto.satellie;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;

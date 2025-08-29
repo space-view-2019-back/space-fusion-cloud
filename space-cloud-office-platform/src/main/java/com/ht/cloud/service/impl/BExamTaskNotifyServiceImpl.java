@@ -12,7 +12,7 @@ import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.DingDingUtil;
 import com.ht.cloud.utils.DingTalkUtil;
-import com.ht.mq.service.IRocketMQService;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;

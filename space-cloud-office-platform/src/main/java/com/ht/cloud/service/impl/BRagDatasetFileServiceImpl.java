@@ -22,7 +22,6 @@ import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
-import com.ht.cloud.service.LibreOfficeConversionService;
 import com.ht.cloud.utils.RagFileNameUtil;
 import com.ht.cloud.utils.RagFileUtil;
 import com.ht.cloud.utils.ExcelUtils;
@@ -86,8 +85,6 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     @Autowired
     private BRagDatasetFileMapper ragDatasetFileMapper;
 
-    @Autowired
-    private LibreOfficeConversionService libreOfficeConversionService;
 
     @Autowired
     @Qualifier("statusPollingPool")

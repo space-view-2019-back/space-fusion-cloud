@@ -13,12 +13,13 @@ import com.ht.cloud.model.vo.course.PlayCourseContentVO;
 import com.ht.cloud.model.vo.course.PlayCourseVO;
 import com.ht.cloud.service.*;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.utils.PdfConverterUtil;
-import com.ht.cloud.utils.VideoConverterUtil;
+import com.sf.core.constant.SfCoreRedisGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.file.RemoteFileCfg;
+import com.sf.core.model.dto.file.FileTransDTO;
 import com.sf.core.model.enums.DataAuthEnum;
+import com.sf.core.service.IRedisService;
 import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.SpringUtil;
@@ -28,7 +29,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import ws.schild.jave.EncoderException;
 
 import java.io.File;
 import java.io.IOException;
@@ -60,13 +60,12 @@ public class BCourseServiceImpl extends ServiceImpl<BCourseMapper, BCourse> impl
     private IRDataAuthService dataAuthService;
 
     @Autowired
-    private LibreOfficeConversionService libreOfficeConversionService;
-
-    @Autowired
     private IRUserCourseContentService userCourseContentService;
 
     @Autowired
     private IRUserCourseService userCourseService;
+    @Autowired
+    private IRedisService redisService;
 
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
     @Override
@@ -77,48 +76,17 @@ public class BCourseServiceImpl extends ServiceImpl<BCourseMapper, BCourse> impl
         if (CollectionUtil.isNotEmpty(saveList)) {
             courseContentService.saveOrUpdateBatch(saveList);
             saveList.stream().filter(item -> item.getFileCache().isUpload()).forEach(item -> {
-                //判断是否有新文件，有新文件要进行转码处理
-                VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                    File srcFile = new File(storagePath, item.getStorageName());
-                    TransCodingStatusEnum transCodingStatus = TransCodingStatusEnum.SUCCESS;
-                    long durationSeconds = 0;
-                    List<String> storagePaths = new ArrayList<>();
-                    switch (item.getContentType()) {
-                        case PPT -> {
-                            try {
-                                String pdfPath = storagePath + FileUtil.getPrefix(srcFile);
-                                File pdfFile = new File(pdfPath + ".pdf"), imageOufFile = new File(pdfPath + File.separator);
-                                libreOfficeConversionService.convertPdfFile(srcFile, pdfFile);
-                                List<File> imageList = PdfConverterUtil.convert(pdfFile, imageOufFile, 240);
-                                durationSeconds = imageList.size();
-                                String httpRootPath = imageOufFile.getName() + File.separator;
-                                storagePaths = imageList.stream().map(itemFile -> httpRootPath + itemFile.getName()).toList();
-                            } catch (IOException e) {
-                                transCodingStatus = TransCodingStatusEnum.FAIL;
-                                log.error("文档转码失败", e);
-                            }
-                        }
-                        case VIDEO -> {
-                            File mp4File = new File(storagePath + "T" + srcFile.getName());
-                            try {
-                                VideoConverterUtil.convertToH264Mp4(srcFile, mp4File);
-                                durationSeconds = VideoConverterUtil.getVideoDuration(mp4File);
-                                storagePaths.add(mp4File.getName());
-                            } catch (EncoderException e) {
-                                transCodingStatus = TransCodingStatusEnum.FAIL;
-                                log.error("视频转码失败", e);
-                            }
-                        }
+                File srcFile = new File(storagePath, item.getStorageName());
+                String redisId = String.valueOf(item.getId());
+                switch (item.getContentType()) {
+                    case PPT -> {
+                        redisService.hSet(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_LIBRE_OFFICE_TRANS,redisId, FileTransDTO.makePdfPng(srcFile.getPath()).toJson());
                     }
-                    courseContentService.lambdaUpdate().eq(RCourseContent::getId, item.getId())
-                            .set(RCourseContent::getTransCodingStatus, transCodingStatus)
-                            .set(RCourseContent::getDurationSeconds, durationSeconds)
-                            .set(RCourseContent::getRequiredViewSeconds, durationSeconds)
-                            .set(RCourseContent::getStoragePath, JacksonUtil.toJsonString(storagePaths))
-                            .update();
-
-                });
-
+                    case VIDEO -> {
+                        redisService.hSet(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_LIBRE_OFFICE_TRANS,redisId, FileTransDTO.makeMp4H264(srcFile.getPath()).toJson());
+                    }
+                }
+                redisService.convertAndSend(SfCoreRedisGlobalConstant.TOPIC_LIBRE_OFFICE_TRANS_HANDLE,redisId);
             });
         }
         if (CollectionUtil.isNotEmpty(removeIds)) {

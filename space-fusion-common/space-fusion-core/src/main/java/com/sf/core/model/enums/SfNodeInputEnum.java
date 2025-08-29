@@ -48,15 +48,15 @@ public enum SfNodeInputEnum {
     CUSTOM_JOIN_APPLY(5,Boolean.TRUE),
 
     /**
-     * 5 - 自定义关联审批通知
+     * 6 - 自定义关联审批通知
      * 当前节点审批人来源于数据关联，并审批通过时的标准，是否需要必填相关信息，该流程会发送卡片通知
      */
     CUSTOM_JOIN_APPLY_NOTIFY(6,Boolean.TRUE),
 
     /**
-     * 6 - 远程审批人信息获取，通过confirm_info进行远程调用，并获取KEY信息
+     * 7 - 远程审批人信息获取，通过applyKey进行远程调用，并获取KEY信息
      */
-    REMOTE_SERVICE_APPLY_NOTIFY(6,Boolean.TRUE),
+    REMOTE_SERVICE_APPLY_NOTIFY(7,Boolean.TRUE),
     ;
 
     @EnumValue

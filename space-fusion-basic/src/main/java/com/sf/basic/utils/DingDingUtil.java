@@ -251,6 +251,7 @@ public class DingDingUtil {
         Map<DingCardRedirectEnum, String> redirectMap = JacksonUtil.jsonToMap(cardConfigBO.getRedirectUrlCfg(), DingCardRedirectEnum.class, String.class);
         String hostUrl = ServiceUtil.instance.getSysDictService().getValue("PROJECT_ACCESS_ADDRESS") + redirectMap.get(dingCardNotifyBO.getRedirect());
         Map<String, String> cardInfoMap = new HashMap<>(dingCardNotifyBO.getCardInfoMap());
+
         //流程强制使用抽屉打开
         if (cardConfigBO.getOpenConsole() && !DingCardRedirectEnum.PROCESS_APPLY.equals(dingCardNotifyBO.getRedirect()) ) {
             cardInfoMap.put("req_url",
@@ -265,6 +266,7 @@ public class DingDingUtil {
                                     , dingCardNotifyBO.getDataId())))
             );
         }
+        log.info("req_url ===>>> {}", cardInfoMap.get("req_url"));
         Map<Long, UserBasicInfoVo> basicInfoVoMap = ServiceUtil.instance.getUserService().basicInfoMap(List.of());
         List<String> receiverUserIdList = dingCardNotifyBO.getReceiverUserIds().stream().map(item -> basicInfoVoMap.get(item).getDingId()).toList();
         sendCardMessage(cardInfoMap, dingCardNotifyBO.getCardJsonParamsMap(), receiverUserIdList, cardConfigBO.getTemplateNo());

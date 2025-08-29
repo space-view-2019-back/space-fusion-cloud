@@ -85,7 +85,7 @@ public class SubmitProcessBO {
     /**
      * 用户审批来源映射（映射apply_key）
      */
-    Map<String, List<Long>> userMaps;
+    private Map<String, List<Long>> userMaps;
 
     public SubmitProcessBO(Integer templateType, Integer templateSubType, List<SfProcessNodeVo> nodeVos) {
         this.templateType = templateType;

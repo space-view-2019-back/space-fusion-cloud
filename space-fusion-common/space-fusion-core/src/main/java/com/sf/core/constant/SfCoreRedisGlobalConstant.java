@@ -29,11 +29,6 @@ public class SfCoreRedisGlobalConstant {
      */
     public static String HASH_SMC_SF_CORE_MODULE_SERVER = "SMC:SF_CORE:MODULE_SERVER:%s";
 
-    /**
-     * 权限API订阅(网关会去处理)
-     */
-    public static final String TOPIC_SF_CORE_PERMISSION_API_SYNC = "TOPIC_SF_CORE_PERMISSION_API_SYNC";
-
 
     /**
      * 请求API地址缓存(网关缓存用)
@@ -45,5 +40,27 @@ public class SfCoreRedisGlobalConstant {
      */
     public static String HASH_SMC_SF_BASIC_USER_PERMISSION_API = "SMC:SF_BASIC:USER_PERMISSION_API";
 
+    /**
+     * 文件转换KEY缓存
+     */
+    public static final String HASH_SMC_SF_CORE_LIBRE_OFFICE_TRANS = "SMC:SF_CORE:LIBRE_OFFICE_TRANS";
+
+
+    /*====================================================*/
+
+    /**
+     * 权限API订阅(网关会去处理)
+     */
+    public static final String TOPIC_SF_CORE_PERMISSION_API_SYNC = "TOPIC_SF_CORE_PERMISSION_API_SYNC";
+
+    /**
+     * 文件转换订阅
+     */
+    public static final String TOPIC_LIBRE_OFFICE_TRANS_HANDLE = "TOPIC_LIBRE_OFFICE_TRANS_HANDLE";
+
+    /**
+     * 文件转换结果订阅
+     */
+    public static final String TOPIC_LIBRE_OFFICE_TRANS_HANDLE_RESULT = "TOPIC_LIBRE_OFFICE_TRANS_HANDLE_RESULT";
 
 }

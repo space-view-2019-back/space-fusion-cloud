@@ -2,7 +2,7 @@ package com.sf.basic.timer;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.ht.mq.service.IRocketMQService;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.basic.model.entity.SUserCertificate;
 import com.sf.basic.model.enums.NotifyStatusEnum;
 import com.sf.basic.service.IBDeptService;

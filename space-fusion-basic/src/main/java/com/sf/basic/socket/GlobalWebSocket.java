@@ -57,7 +57,6 @@ public class GlobalWebSocket {
     public void onMessage(Session session, String message) throws IOException {
         try {
             String loginId = subscribeInfo(session);
-            log.info("{} 接收消息 {}", loginId, message);
         } catch (Exception e) {
             log.error("处理WebSocket消息失败: {}", session.getId(), e);
         }
