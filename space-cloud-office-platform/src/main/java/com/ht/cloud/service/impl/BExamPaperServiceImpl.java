@@ -7,7 +7,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamQuestionTypeEnum;
 import com.ht.cloud.enums.LevelDictTypeEnum;
 import com.ht.cloud.model.dto.exam.ExamPaperBankQuestionPickConfigDTO;
+import com.ht.cloud.model.dto.exam.ExamSyncPaperQuestionContentDTO;
 import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
+import com.ht.cloud.model.dto.exam.QueryExamPaperQuestionSortDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.entity.BExamPaper;
@@ -19,6 +21,7 @@ import com.ht.cloud.model.entity.BExamQuestionBank;
 import com.ht.cloud.model.entity.BExamRecord;
 import com.ht.cloud.model.entity.BLevelDict;
 import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
+import com.ht.cloud.model.vo.exam.ExamPaperQuestionVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankDetailVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.ht.cloud.service.IBExamPaperQuestionService;
@@ -296,5 +299,41 @@ public class BExamPaperServiceImpl extends ServiceImpl<BExamPaperMapper, BExamPa
             examPaperPageVo.setExamRecordNum(Optional.ofNullable(examRecordNum).orElse(0L));
         });
         return CommonResponse.success(examPaperPageVoPage);
+    }
+
+    @Override
+    public CommonResponse<List<ExamPaperQuestionVo>> listPaperQuestion(QueryExamPaperQuestionSortDTO dto) {
+        // 先查询试卷是否存在
+        BExamPaper examPaper = this.lambdaQuery().eq(BExamPaper::getId, dto.getPaperId()).eq(BExamPaper::getDeleteFlag, false).one();
+        if(examPaper == null){
+            throw new InvalidParamException("试卷不存在");
+        }
+        return CommonResponse.success(examPaperQuestionService.listSort(dto));
+    }
+
+    @Override
+    public CommonResponse<?> syncPaperQuestionContent(ExamSyncPaperQuestionContentDTO dto) {
+        BExamPaperQuestion examPaperQuestion = examPaperQuestionService.lambdaQuery().eq(BExamPaperQuestion::getId, dto.getPaperQuestionId())
+                .eq(BExamPaperQuestion::getPaperId, dto.getPaperId()).one();
+        if(examPaperQuestion == null){
+            throw new InvalidParamException("试卷题目不存在");
+        }
+        Long originQuestionId = examPaperQuestion.getOriginQuestionId();
+        // 查询原题
+        BExamQuestion originQuestion = examQuestionService.lambdaQuery().eq(BExamQuestion::getId, originQuestionId).eq(BExamQuestion::getDeleteFlag, false).one();
+        if(originQuestion == null){
+            throw new InvalidParamException("原题不存在，只有是修改的原题才能同步");
+        }
+        examPaperQuestion.setTitle(originQuestion.getTitle());
+        examPaperQuestion.setType(originQuestion.getType());
+        examPaperQuestion.setOptions(originQuestion.getOptions());
+        examPaperQuestion.setAnswer(originQuestion.getAnswer());
+        examPaperQuestion.setAnalysis(originQuestion.getAnalysis());
+        boolean update = examPaperQuestionService.lambdaUpdate().eq(BExamPaperQuestion::getId, dto.getPaperQuestionId())
+                .update(examPaperQuestion);
+        if(!update){
+            throw new InvalidParamException("同步失败");
+        }
+        return CommonResponse.success();
     }
 }

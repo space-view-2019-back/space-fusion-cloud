@@ -26,6 +26,11 @@ public enum ExamTaskNotifyTypeEnum {
      * 结束考试任务前
      */
     BEFORE_EXAM_TASK_END(3, "结束考试任务前"),
+
+    /**
+     * 考试中手动提醒
+     */
+    MANUAL_REMIND(4, "考试中手动提醒"),
     ;
 
     @EnumValue

@@ -306,7 +306,7 @@ public class BProcessNode implements Serializable {
 
     public ShowNodePageVo transVo(Map<Long, UserBasicInfoVo> userMap) {
         ShowNodePageVo pageVo = new ShowNodePageVo(id, name, nodeType, nodeStatus, scheduledStartTime, scheduledEndTime, scheduledLastStartTime, scheduledLastEndTime, workDuration, actualStartTime, actualEndTime, actualWorkDuration
-                , userMap.get(handleUserId).getNickname(), userMap.get(applyUserId).getNickname(), delayDescription, description);
+                , userMap.get(handleUserId).getNickname(), userMap.get(applyUserId).getNickname(), delayDescription, description, handleUserId, applyUserId);
         pageVo.setProcessName(techGroup);
         pageVo.setProcessId(processId);
         return pageVo;

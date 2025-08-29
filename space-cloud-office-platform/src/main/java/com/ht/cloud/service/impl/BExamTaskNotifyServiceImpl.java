@@ -67,6 +67,8 @@ public class BExamTaskNotifyServiceImpl extends ServiceImpl<BExamTaskNotifyMappe
                 content = String.format("您有一场考试《%s》即将在%s分钟后开始，请及时参加。", examTask.getTitle(), String.valueOf(examTask.getBeforeNotifyMinute()));
             } else if (ExamTaskNotifyTypeEnum.BEFORE_END.equals(notifyType)){
                 content = String.format("您有一场考试《%s》即将在5分钟后结束，请及时提交。", examTask.getTitle());
+            } else if(ExamTaskNotifyTypeEnum.MANUAL_REMIND.equals(notifyType)) {
+                content = String.format("您有一场考试《%s》，请及时参加。", examTask.getTitle());
             }
             // 这里假设DingTalkUtil有发送卡片消息的方法，实际可根据你们的实现调整
             // 例如：DingTalkUtil.sendCardMessage(title, content, dingIdList, dingDingExamNotifyId);

@@ -2,18 +2,23 @@ package com.ht.cloud.controller;
 
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.exam.ExamSyncPaperQuestionContentDTO;
 import com.ht.cloud.model.dto.exam.QueryExamPaperDTO;
+import com.ht.cloud.model.dto.exam.QueryExamPaperQuestionSortDTO;
 import com.ht.cloud.model.dto.exam.QueryExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperDTO;
 import com.ht.cloud.model.dto.exam.SaveExamPaperSwitchStatusDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankDTO;
 import com.ht.cloud.model.dto.exam.SaveExamQuestionBankSwitchStatusDTO;
+import com.ht.cloud.model.entity.BExamQuestion;
 import com.ht.cloud.model.vo.exam.ExamPaperPageVo;
+import com.ht.cloud.model.vo.exam.ExamPaperQuestionVo;
 import com.ht.cloud.model.vo.exam.ExamPaperShowBankVo;
 import com.ht.cloud.model.vo.exam.ExamQuestionBankPageVo;
 import com.ht.cloud.service.IBExamPaperQuestionService;
 import com.ht.cloud.service.IBExamPaperService;
 import com.ht.cloud.service.IBExamQuestionBankService;
+import com.ht.cloud.service.IBExamQuestionService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
@@ -39,6 +44,9 @@ public class ExamPaperController {
 
     @Autowired
     private IBExamPaperService examPaperService;
+
+    @Autowired
+    private IBExamQuestionService examQuestionService;
 
     /**
      * 添加试卷-展示题库列表
@@ -97,5 +105,38 @@ public class ExamPaperController {
     public CommonResponse<Page<ExamPaperPageVo>> listPage(QueryExamPaperDTO dto) {
         CommonResponse<Page<ExamPaperPageVo>> commonResponse = examPaperService.listPage(dto);
         return commonResponse;
+    }
+
+    /**
+     * 试卷题目列表
+     */
+    @SatPermission(apiDesc = "试卷题目列表", satellite = false)
+    @PostMapping("/listQuestion")
+    public CommonResponse<List<ExamPaperQuestionVo>> listPaperQuestion(@RequestBody QueryExamPaperQuestionSortDTO dto) {
+        CommonResponse<List<ExamPaperQuestionVo>> commonResponse = examPaperService.listPaperQuestion(dto);
+        return commonResponse;
+    }
+
+    /**
+     * 同步原题内容到试卷题目
+     */
+    @SatPermission(apiDesc = "同步原题内容到试卷题目", satellite = false)
+    @PostMapping("/syncPaperQuestionContent")
+    public CommonResponse<?> syncPaperQuestionContent(@Valid @RequestBody ExamSyncPaperQuestionContentDTO dto) {
+        CommonResponse<?> commonResponse = examPaperService.syncPaperQuestionContent(dto);
+        return commonResponse;
+    }
+
+    /**
+     * 原题目预览
+     */
+    @SatPermission(apiDesc = "原题目预览", satellite = false)
+    @PostMapping("/previewOriginQuestion")
+    public CommonResponse<BExamQuestion> previewOriginQuestion(@RequestParam("originQuestionId") Long originQuestionId) {
+        BExamQuestion examQuestion = examQuestionService.lambdaQuery().eq(BExamQuestion::getId, originQuestionId).eq(BExamQuestion::getDeleteFlag, false).one();
+        if(examQuestion == null){
+            return CommonResponse.errorMsg("原题不存在，请检查是否已被删除！");
+        }
+        return CommonResponse.success(examQuestion);
     }
 }
