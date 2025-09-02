@@ -1327,6 +1327,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                         meetingJoinUserConflictDetailVo.setSubject(meetingConflictVo.getSubject());
                         meetingJoinUserConflictDetailVo.setStartTime(meetingConflictVo.getStartTime());
                         meetingJoinUserConflictDetailVo.setEndTime(meetingConflictVo.getEndTime());
+                        meetingJoinUserConflictDetailVo.setCreateUserId(meetingConflictVo.getCreateUserId());
                         meetingJoinUserConflictDetailVoList.add(meetingJoinUserConflictDetailVo);
                     });
                     meetingJoinUserConflictVo.setMeetingJoinUserConflictDetailVoList(meetingJoinUserConflictDetailVoList);

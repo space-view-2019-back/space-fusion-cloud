@@ -56,6 +56,9 @@ public class MeetingConflictVo implements Serializable {
      */
     private Long meetingJoinUserId;
 
-
+    /**
+     * 创建人id
+     */
+    private Long createUserId;
 
 }

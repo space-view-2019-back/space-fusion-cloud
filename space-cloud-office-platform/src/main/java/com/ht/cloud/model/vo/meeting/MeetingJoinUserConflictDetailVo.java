@@ -44,6 +44,9 @@ public class MeetingJoinUserConflictDetailVo implements Serializable {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime endTime;
 
-
+    /**
+     * 创建人id
+     */
+    private Long createUserId;
 
 }
