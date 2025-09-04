@@ -20,6 +20,7 @@
         <module>space-fusion-production-planning</module>
         <module>space-cloud-wfms</module>
         <module>space-fusion-suite</module>
+        <module>space-cloud-code-wave</module>
     </modules>
 
     <parent>
