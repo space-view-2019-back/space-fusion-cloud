@@ -1,6 +1,7 @@
 package com.sf.form.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
@@ -34,6 +35,7 @@ public class DynamicDataController {
      * 向指定表单插入主表和子表数据
      */
     @PostMapping("/{formId}")
+    @SatPermission(apiDesc = "插入动态表单数据", satellite = false)
     public CommonResponse<Long> insertData(
             @PathVariable Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
@@ -54,6 +56,7 @@ public class DynamicDataController {
      * 更新指定表单的主表和子表数据
      */
     @PutMapping("/{formId}/{dataId}")
+    @SatPermission(apiDesc = "更新动态表单数据", satellite = false)
     public CommonResponse<Boolean> updateData(
             @PathVariable Long formId,
             @PathVariable Long dataId,
@@ -75,6 +78,7 @@ public class DynamicDataController {
      * 逻辑删除指定表单的主表和子表数据
      */
     @DeleteMapping("/{formId}/{dataId}")
+    @SatPermission(apiDesc = "删除动态表单数据", satellite = false)
     public CommonResponse<Boolean> deleteData(
             @PathVariable Long formId,
             @PathVariable Long dataId,
@@ -96,6 +100,7 @@ public class DynamicDataController {
      * 查询指定表单的单条数据，包含主表和子表信息
      */
     @GetMapping("/{formId}/{dataId}")
+    @SatPermission(apiDesc = "根据ID查询动态表单数据详情", satellite = false)
     public CommonResponse<DynamicDataVO> getDataById(
             @PathVariable Long formId,
             @PathVariable Long dataId,
@@ -117,6 +122,7 @@ public class DynamicDataController {
      * 支持条件筛选、排序和连表查询
      */
     @PostMapping("/{formId}/page")
+    @SatPermission(apiDesc = "分页查询动态表单数据", satellite = false)
     public CommonResponse<IPage<DynamicDataVO>> queryDataPage(
             @PathVariable Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
@@ -138,6 +144,7 @@ public class DynamicDataController {
      * GET方式的简化查询接口
      */
     @GetMapping("/{formId}/list")
+    @SatPermission(apiDesc = "简单查询动态表单数据列表", satellite = false)
     public CommonResponse<List<DynamicDataVO>> queryDataList(
             @PathVariable Long formId,
             @RequestParam(required = false) Map<String, Object> queryConditions,
@@ -159,6 +166,7 @@ public class DynamicDataController {
      * 根据条件统计表单数据记录数
      */
     @GetMapping("/{formId}/count")
+    @SatPermission(apiDesc = "统计表单数据总数", satellite = false)
     public CommonResponse<Long> countData(
             @PathVariable Long formId,
             @RequestParam(required = false) Map<String, Object> queryConditions) {
@@ -179,6 +187,7 @@ public class DynamicDataController {
      * 批量逻辑删除多条表单数据
      */
     @DeleteMapping("/{formId}/batch")
+    @SatPermission(apiDesc = "批量删除动态表单数据", satellite = false)
     public CommonResponse<Integer> batchDeleteData(
             @PathVariable Long formId,
             @RequestParam Long[] dataIds,
@@ -200,6 +209,7 @@ public class DynamicDataController {
      * 根据表单配置验证数据的有效性
      */
     @PostMapping("/{formId}/validate")
+    @SatPermission(apiDesc = "验证表单数据", satellite = false)
     public CommonResponse<String> validateData(
             @PathVariable Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
@@ -224,6 +234,7 @@ public class DynamicDataController {
      * 根据查询条件导出表单数据
      */
     @PostMapping("/{formId}/export")
+    @SatPermission(apiDesc = "导出表单数据", satellite = false)
     public CommonResponse<Map<String, Object>> exportData(
             @PathVariable Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
@@ -244,6 +255,7 @@ public class DynamicDataController {
      * 支持复杂查询条件和自定义返回字段
      */
     @PostMapping("/{formId}/advanced-query")
+    @SatPermission(apiDesc = "高级查询接口", satellite = false)
     public CommonResponse<IPage<DynamicDataVO>> advancedQuery(
             @PathVariable Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
@@ -269,6 +281,7 @@ public class DynamicDataController {
      * 返回表单数据的统计信息
      */
     @GetMapping("/{formId}/overview")
+    @SatPermission(apiDesc = "获取表单数据概览", satellite = false)
     public CommonResponse<Map<String, Object>> getDataOverview(@PathVariable Long formId) {
         
         log.debug("获取表单数据概览: formId={}", formId);
