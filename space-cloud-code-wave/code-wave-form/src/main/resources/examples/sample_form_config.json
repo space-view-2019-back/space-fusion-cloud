@@ -1,0 +1,186 @@
+{
+  "formName": "员工信息登记表",
+  "formDescription": "用于员工基本信息和工作经历登记的动态表单",
+  "formStatus": 0,
+  "controlConfigs": [
+    {
+      "controlType": "single_text",
+      "label": "姓名",
+      "fieldName": "employee_name",
+      "dataType": "varchar",
+      "required": true,
+      "visible": true,
+      "mainTableField": true,
+      "fieldLength": 100,
+      "placeholder": "请输入姓名",
+      "sortOrder": 1
+    },
+    {
+      "controlType": "radio",
+      "label": "性别",
+      "fieldName": "gender",
+      "dataType": "varchar",
+      "required": true,
+      "visible": true,
+      "mainTableField": true,
+      "fieldLength": 10,
+      "sortOrder": 2,
+      "options": [
+        {
+          "value": "male",
+          "label": "男",
+          "defaultSelected": false
+        },
+        {
+          "value": "female",
+          "label": "女",
+          "defaultSelected": false
+        }
+      ]
+    },
+    {
+      "controlType": "date",
+      "label": "出生日期",
+      "fieldName": "birth_date",
+      "dataType": "timestamp",
+      "required": true,
+      "visible": true,
+      "mainTableField": true,
+      "sortOrder": 3,
+      "dateConfig": {
+        "format": "yyyy-MM-dd"
+      }
+    },
+    {
+      "controlType": "phone",
+      "label": "联系电话",
+      "fieldName": "phone_number",
+      "dataType": "varchar",
+      "required": true,
+      "visible": true,
+      "mainTableField": true,
+      "fieldLength": 20,
+      "placeholder": "请输入手机号码",
+      "sortOrder": 4
+    },
+    {
+      "controlType": "single_text",
+      "label": "邮箱",
+      "fieldName": "email",
+      "dataType": "varchar",
+      "required": false,
+      "visible": true,
+      "mainTableField": true,
+      "fieldLength": 255,
+      "placeholder": "请输入邮箱地址",
+      "sortOrder": 5
+    },
+    {
+      "controlType": "department",
+      "label": "部门",
+      "fieldName": "department",
+      "dataType": "varchar",
+      "required": true,
+      "visible": true,
+      "mainTableField": true,
+      "fieldLength": 100,
+      "sortOrder": 6
+    },
+    {
+      "controlType": "single_text",
+      "label": "职位",
+      "fieldName": "position",
+      "dataType": "varchar",
+      "required": true,
+      "visible": true,
+      "mainTableField": true,
+      "fieldLength": 100,
+      "placeholder": "请输入职位名称",
+      "sortOrder": 7
+    },
+    {
+      "controlType": "number",
+      "label": "基础工资",
+      "fieldName": "base_salary",
+      "dataType": "int4",
+      "required": false,
+      "visible": false,
+      "mainTableField": true,
+      "placeholder": "请输入基础工资",
+      "sortOrder": 8
+    },
+    {
+      "controlType": "multi_text",
+      "label": "个人简介",
+      "fieldName": "personal_intro",
+      "dataType": "text",
+      "required": false,
+      "visible": false,
+      "mainTableField": true,
+      "placeholder": "请输入个人简介",
+      "sortOrder": 9
+    },
+    {
+      "controlType": "single_text",
+      "label": "工作单位",
+      "fieldName": "company_name",
+      "dataType": "varchar",
+      "required": true,
+      "visible": true,
+      "mainTableField": false,
+      "subTableName": "employee_work_experience",
+      "fieldLength": 200,
+      "placeholder": "请输入工作单位名称",
+      "sortOrder": 1
+    },
+    {
+      "controlType": "single_text",
+      "label": "工作职位",
+      "fieldName": "job_position",
+      "dataType": "varchar",
+      "required": true,
+      "visible": true,
+      "mainTableField": false,
+      "subTableName": "employee_work_experience",
+      "fieldLength": 100,
+      "placeholder": "请输入工作职位",
+      "sortOrder": 2
+    },
+    {
+      "controlType": "date_range",
+      "label": "工作时间",
+      "fieldName": "work_period",
+      "dataType": "text",
+      "required": true,
+      "visible": true,
+      "mainTableField": false,
+      "subTableName": "employee_work_experience",
+      "sortOrder": 3,
+      "dateConfig": {
+        "format": "yyyy-MM-dd",
+        "autoCalculateDuration": true,
+        "durationUnit": "day"
+      }
+    },
+    {
+      "controlType": "multi_text",
+      "label": "工作描述",
+      "fieldName": "work_description",
+      "dataType": "text",
+      "required": false,
+      "visible": false,
+      "mainTableField": false,
+      "subTableName": "employee_work_experience",
+      "placeholder": "请描述主要工作内容",
+      "sortOrder": 4
+    }
+  ],
+  "subTableConfigs": [
+    {
+      "subTableName": "employee_work_experience",
+      "subTableLabel": "工作经历",
+      "relationField": "id",
+      "sortOrder": 1
+    }
+  ]
+} 

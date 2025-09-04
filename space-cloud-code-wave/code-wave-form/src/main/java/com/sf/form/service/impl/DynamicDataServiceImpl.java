@@ -1,0 +1,598 @@
+package com.sf.form.service.impl;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.form.mapper.DynamicDataMapper;
+import com.sf.form.model.dto.DynamicDataInsertDTO;
+import com.sf.form.model.dto.DynamicDataQueryDTO;
+import com.sf.form.model.dto.DynamicFormConfigDTO;
+import com.sf.form.model.dto.FormControlConfigDTO;
+import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.vo.DynamicDataVO;
+import com.sf.form.service.IDynamicDataService;
+import com.sf.form.service.IDynamicFormMetadataService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * 动态数据Service实现类
+ * 实现动态SQL生成和数据CRUD操作的核心逻辑
+ *
+ * @author CodeWave
+ * @since 2024-01-01
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class DynamicDataServiceImpl implements IDynamicDataService {
+
+    private final DynamicDataMapper dynamicDataMapper;
+    private final IDynamicFormMetadataService dynamicFormMetadataService;
+    private final ObjectMapper objectMapper;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public String insertData(String formId, DynamicDataInsertDTO insertDTO) {
+        log.info("开始插入动态表单数据: formId={}", formId);
+
+        // 1. 获取表单配置
+        DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+        if (formMetadata == null) {
+            throw new InvalidParamException("表单不存在: " + formId);
+        }
+
+        DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+        
+        // 2. 数据验证
+        String validationMessage = validateData(formId, insertDTO);
+        if (StringUtils.hasText(validationMessage)) {
+            throw new InvalidParamException(validationMessage);
+        }
+
+        // 3. 生成主键ID
+        String mainId = UUID.randomUUID().toString().replace("-", "");
+
+        try {
+            // 4. 插入主表数据
+            insertMainTableData(formMetadata.getMainTableName(), mainId, insertDTO.getMainData(), 
+                               insertDTO.getOperatorId(), formConfig);
+
+            // 5. 插入子表数据
+            if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
+                insertSubTableData(mainId, insertDTO.getSubDataList(), insertDTO.getOperatorId(), formConfig);
+            }
+
+            log.info("动态表单数据插入成功: formId={}, dataId={}", formId, mainId);
+            return mainId;
+
+        } catch (Exception e) {
+            log.error("插入动态表单数据失败: formId={}", formId, e);
+            throw new InvalidParamException("插入数据失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean updateData(String formId, String dataId, DynamicDataInsertDTO insertDTO) {
+        log.info("开始更新动态表单数据: formId={}, dataId={}", formId, dataId);
+
+        // 1. 获取表单配置
+        DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+        if (formMetadata == null) {
+            throw new InvalidParamException("表单不存在: " + formId);
+        }
+
+        // 2. 检查数据是否存在
+        if (dynamicDataMapper.checkRecordExists(formMetadata.getMainTableName(), dataId) == 0) {
+            throw new InvalidParamException("数据不存在: " + dataId);
+        }
+
+        DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+
+        try {
+            // 3. 更新主表数据
+            updateMainTableData(formMetadata.getMainTableName(), dataId, insertDTO.getMainData(), 
+                               insertDTO.getOperatorId(), formConfig);
+
+            // 4. 更新子表数据（先删除再插入）
+            if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
+                // 删除原有子表数据
+                deleteSubTableData(dataId, insertDTO.getOperatorId(), formConfig);
+                // 插入新的子表数据
+                insertSubTableData(dataId, insertDTO.getSubDataList(), insertDTO.getOperatorId(), formConfig);
+            }
+
+            log.info("动态表单数据更新成功: formId={}, dataId={}", formId, dataId);
+            return true;
+
+        } catch (Exception e) {
+            log.error("更新动态表单数据失败: formId={}, dataId={}", formId, dataId, e);
+            throw new InvalidParamException("更新数据失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteData(String formId, String dataId, String operatorId) {
+        log.info("开始删除动态表单数据: formId={}, dataId={}", formId, dataId);
+
+        // 1. 获取表单配置
+        DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+        if (formMetadata == null) {
+            throw new InvalidParamException("表单不存在: " + formId);
+        }
+
+        try {
+            // 2. 逻辑删除主表数据
+            int mainDeleted = dynamicDataMapper.logicDeleteById(formMetadata.getMainTableName(), dataId, operatorId);
+            
+            // 3. 逻辑删除子表数据
+            DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+            deleteSubTableData(dataId, operatorId, formConfig);
+
+            log.info("动态表单数据删除成功: formId={}, dataId={}, deleted={}", formId, dataId, mainDeleted > 0);
+            return mainDeleted > 0;
+
+        } catch (Exception e) {
+            log.error("删除动态表单数据失败: formId={}, dataId={}", formId, dataId, e);
+            throw new InvalidParamException("删除数据失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public DynamicDataVO getDataById(String formId, String dataId, Boolean includeSubTables) {
+        log.debug("查询动态表单数据详情: formId={}, dataId={}", formId, dataId);
+
+        // 1. 获取表单配置
+        DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+        if (formMetadata == null) {
+            throw new InvalidParamException("表单不存在: " + formId);
+        }
+
+        // 2. 查询主表数据
+        Map<String, Object> mainData = dynamicDataMapper.selectById(formMetadata.getMainTableName(), dataId);
+        if (mainData == null) {
+            throw new InvalidParamException("数据不存在: " + dataId);
+        }
+
+        // 3. 构建返回对象
+        DynamicDataVO dataVO = new DynamicDataVO()
+                .setId(dataId)
+                .setMainData(mainData)
+                .setFormName(formMetadata.getFormName())
+                .setMainTableName(formMetadata.getMainTableName())
+                .setCreateBy((String) mainData.get("create_by"))
+                .setCreateTime((LocalDateTime) mainData.get("create_time"))
+                .setUpdateBy((String) mainData.get("update_by"))
+                .setUpdateTime((LocalDateTime) mainData.get("update_time"));
+
+        // 4. 查询子表数据
+        if (includeSubTables != null && includeSubTables) {
+            DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+            Map<String, List<Map<String, Object>>> subDataMap = querySubTableData(dataId, formConfig);
+            dataVO.setSubDataList(subDataMap);
+        }
+
+        return dataVO;
+    }
+
+    @Override
+    public IPage<DynamicDataVO> queryDataPage(String formId, DynamicDataQueryDTO queryDTO) {
+        log.debug("分页查询动态表单数据: formId={}, page={}/{}", formId, queryDTO.getPageNum(), queryDTO.getPageSize());
+
+        // 1. 获取表单配置
+        DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+        if (formMetadata == null) {
+            throw new InvalidParamException("表单不存在: " + formId);
+        }
+
+        DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+
+        // 2. 构建查询SQL
+        String selectSql = buildSelectSql(formMetadata.getMainTableName(), queryDTO, formConfig);
+        String countSql = buildCountSql(formMetadata.getMainTableName(), queryDTO, formConfig);
+
+        // 3. 执行查询
+        List<Map<String, Object>> resultList = dynamicDataMapper.selectData(selectSql);
+        Long total = dynamicDataMapper.selectDataCount(countSql);
+
+        // 4. 构建分页结果
+        Page<DynamicDataVO> page = new Page<>(queryDTO.getPageNum(), queryDTO.getPageSize(), total);
+        List<DynamicDataVO> voList = resultList.stream().map(data -> {
+            DynamicDataVO vo = convertToDataVO(data, formMetadata);
+            
+            // 查询子表数据
+            if (queryDTO.getIncludeSubTables() != null && queryDTO.getIncludeSubTables()) {
+                Map<String, List<Map<String, Object>>> subDataMap = querySubTableData((String) data.get("id"), formConfig);
+                vo.setSubDataList(subDataMap);
+            }
+            
+            return vo;
+        }).collect(Collectors.toList());
+
+        page.setRecords(voList);
+        return page;
+    }
+
+    @Override
+    public Long countData(String formId, Map<String, Object> queryConditions) {
+        DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+        if (formMetadata == null) {
+            throw new InvalidParamException("表单不存在: " + formId);
+        }
+
+        DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+        
+        DynamicDataQueryDTO queryDTO = new DynamicDataQueryDTO();
+        queryDTO.setQueryConditions(queryConditions);
+        
+        String countSql = buildCountSql(formMetadata.getMainTableName(), queryDTO, formConfig);
+        return dynamicDataMapper.selectDataCount(countSql);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int batchDeleteData(String formId, String[] dataIds, String operatorId) {
+        int successCount = 0;
+        for (String dataId : dataIds) {
+            try {
+                if (deleteData(formId, dataId, operatorId)) {
+                    successCount++;
+                }
+            } catch (Exception e) {
+                log.warn("批量删除数据失败: dataId={}, error={}", dataId, e.getMessage());
+            }
+        }
+        return successCount;
+    }
+
+    @Override
+    public Map<String, Object> exportData(String formId, DynamicDataQueryDTO queryDTO) {
+        // TODO: 实现数据导出功能
+        throw new InvalidParamException("数据导出功能暂未实现");
+    }
+
+    @Override
+    public String validateData(String formId, DynamicDataInsertDTO insertDTO) {
+        try {
+            DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+            if (formMetadata == null) {
+                return "表单不存在";
+            }
+
+            DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+            
+            // 验证主表数据
+            List<FormControlConfigDTO> mainControls = formConfig.getControlConfigs().stream()
+                    .filter(control -> control.getMainTableField() != null && control.getMainTableField())
+                    .collect(Collectors.toList());
+            
+            for (FormControlConfigDTO control : mainControls) {
+                Object value = insertDTO.getMainData().get(control.getFieldName());
+                
+                // 验证必填字段
+                if (control.getRequired() != null && control.getRequired()) {
+                    if (value == null || (value instanceof String && !StringUtils.hasText((String) value))) {
+                        return control.getLabel() + "不能为空";
+                    }
+                }
+                
+                // TODO: 添加更多数据格式验证
+            }
+            
+            return null; // 验证通过
+            
+        } catch (Exception e) {
+            log.error("数据验证失败", e);
+            return "数据验证异常: " + e.getMessage();
+        }
+    }
+
+    @Override
+    public List<DynamicDataVO> queryDataList(String formId, Map<String, Object> queryConditions, Integer limit) {
+        DynamicDataQueryDTO queryDTO = new DynamicDataQueryDTO();
+        queryDTO.setQueryConditions(queryConditions);
+        queryDTO.setPageSize(limit != null ? limit : 100);
+        queryDTO.setPageNum(1);
+        
+        IPage<DynamicDataVO> page = queryDataPage(formId, queryDTO);
+        return page.getRecords();
+    }
+
+    // ============================== 私有方法 ==============================
+
+    /**
+     * 解析表单配置JSON
+     */
+    private DynamicFormConfigDTO parseFormConfig(String formConfigJson) {
+        try {
+            return objectMapper.readValue(formConfigJson, DynamicFormConfigDTO.class);
+        } catch (Exception e) {
+            log.error("解析表单配置失败", e);
+            throw new InvalidParamException("表单配置格式错误");
+        }
+    }
+
+    /**
+     * 插入主表数据
+     */
+    private void insertMainTableData(String tableName, String mainId, Map<String, Object> mainData, 
+                                     String operatorId, DynamicFormConfigDTO formConfig) {
+        StringBuilder sql = new StringBuilder();
+        sql.append("INSERT INTO ").append(tableName).append(" (");
+        
+        List<String> columns = new ArrayList<>();
+        List<String> values = new ArrayList<>();
+        
+        // 添加系统字段
+        columns.add("id");
+        values.add("'" + mainId + "'");
+        
+        if (StringUtils.hasText(operatorId)) {
+            columns.add("create_by");
+            values.add("'" + operatorId + "'");
+        }
+        
+        // 添加业务字段
+        for (Map.Entry<String, Object> entry : mainData.entrySet()) {
+            columns.add(entry.getKey());
+            values.add(formatValue(entry.getValue()));
+        }
+        
+        sql.append(String.join(", ", columns));
+        sql.append(") VALUES (");
+        sql.append(String.join(", ", values));
+        sql.append(")");
+        
+        log.debug("插入主表SQL: {}", sql);
+        dynamicDataMapper.insertData(sql.toString());
+    }
+
+    /**
+     * 更新主表数据
+     */
+    private void updateMainTableData(String tableName, String dataId, Map<String, Object> mainData, 
+                                     String operatorId, DynamicFormConfigDTO formConfig) {
+        StringBuilder sql = new StringBuilder();
+        sql.append("UPDATE ").append(tableName).append(" SET ");
+        
+        List<String> setClauses = new ArrayList<>();
+        
+        // 添加业务字段
+        for (Map.Entry<String, Object> entry : mainData.entrySet()) {
+            setClauses.add(entry.getKey() + " = " + formatValue(entry.getValue()));
+        }
+        
+        // 添加系统字段
+        if (StringUtils.hasText(operatorId)) {
+            setClauses.add("update_by = '" + operatorId + "'");
+        }
+        setClauses.add("update_time = CURRENT_TIMESTAMP");
+        
+        sql.append(String.join(", ", setClauses));
+        sql.append(" WHERE id = '").append(dataId).append("'");
+        
+        log.debug("更新主表SQL: {}", sql);
+        dynamicDataMapper.updateData(sql.toString());
+    }
+
+    /**
+     * 插入子表数据
+     */
+    private void insertSubTableData(String mainId, Map<String, List<Map<String, Object>>> subDataList, 
+                                    String operatorId, DynamicFormConfigDTO formConfig) {
+        for (Map.Entry<String, List<Map<String, Object>>> entry : subDataList.entrySet()) {
+            String subTableName = entry.getKey();
+            List<Map<String, Object>> dataList = entry.getValue();
+            
+            if (!CollectionUtils.isEmpty(dataList)) {
+                for (Map<String, Object> subData : dataList) {
+                    insertSingleSubTableData(subTableName, mainId, subData, operatorId);
+                }
+            }
+        }
+    }
+
+    /**
+     * 插入单条子表数据
+     */
+    private void insertSingleSubTableData(String tableName, String mainId, Map<String, Object> subData, String operatorId) {
+        StringBuilder sql = new StringBuilder();
+        sql.append("INSERT INTO ").append(tableName).append(" (");
+        
+        List<String> columns = new ArrayList<>();
+        List<String> values = new ArrayList<>();
+        
+        // 添加系统字段
+        columns.add("id");
+        values.add("'" + UUID.randomUUID().toString().replace("-", "") + "'");
+        
+        columns.add("main_id");
+        values.add("'" + mainId + "'");
+        
+        if (StringUtils.hasText(operatorId)) {
+            columns.add("create_by");
+            values.add("'" + operatorId + "'");
+        }
+        
+        // 添加业务字段
+        for (Map.Entry<String, Object> entry : subData.entrySet()) {
+            columns.add(entry.getKey());
+            values.add(formatValue(entry.getValue()));
+        }
+        
+        sql.append(String.join(", ", columns));
+        sql.append(") VALUES (");
+        sql.append(String.join(", ", values));
+        sql.append(")");
+        
+        log.debug("插入子表SQL: {}", sql);
+        dynamicDataMapper.insertData(sql.toString());
+    }
+
+    /**
+     * 删除子表数据
+     */
+    private void deleteSubTableData(String mainId, String operatorId, DynamicFormConfigDTO formConfig) {
+        if (CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
+            return;
+        }
+
+        for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : formConfig.getSubTableConfigs()) {
+            dynamicDataMapper.logicDeleteSubDataByMainId(subTableConfig.getSubTableName(), mainId, operatorId);
+        }
+    }
+
+    /**
+     * 查询子表数据
+     */
+    private Map<String, List<Map<String, Object>>> querySubTableData(String mainId, DynamicFormConfigDTO formConfig) {
+        Map<String, List<Map<String, Object>>> subDataMap = new HashMap<>();
+        
+        if (!CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
+            for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : formConfig.getSubTableConfigs()) {
+                List<Map<String, Object>> subDataList = dynamicDataMapper.selectSubDataByMainId(
+                        subTableConfig.getSubTableName(), mainId);
+                subDataMap.put(subTableConfig.getSubTableName(), subDataList);
+            }
+        }
+        
+        return subDataMap;
+    }
+
+    /**
+     * 构建查询SQL
+     */
+    private String buildSelectSql(String mainTableName, DynamicDataQueryDTO queryDTO, DynamicFormConfigDTO formConfig) {
+        StringBuilder sql = new StringBuilder();
+        sql.append("SELECT * FROM ").append(mainTableName);
+        sql.append(" WHERE del_flag = 0");
+        
+        // 添加查询条件
+        if (!CollectionUtils.isEmpty(queryDTO.getQueryConditions())) {
+            for (Map.Entry<String, Object> entry : queryDTO.getQueryConditions().entrySet()) {
+                sql.append(" AND ").append(entry.getKey()).append(" = ").append(formatValue(entry.getValue()));
+            }
+        }
+        
+        // 添加高级查询条件
+        if (!CollectionUtils.isEmpty(queryDTO.getAdvancedConditions())) {
+            for (DynamicDataQueryDTO.QueryCondition condition : queryDTO.getAdvancedConditions()) {
+                sql.append(" ").append(condition.getLogicOperator()).append(" ");
+                sql.append(buildConditionSql(condition));
+            }
+        }
+        
+        // 添加排序
+        if (!CollectionUtils.isEmpty(queryDTO.getSortFields())) {
+            sql.append(" ORDER BY ");
+            List<String> orderClauses = queryDTO.getSortFields().stream()
+                    .map(sort -> sort.getFieldName() + " " + sort.getDirection())
+                    .collect(Collectors.toList());
+            sql.append(String.join(", ", orderClauses));
+        } else {
+            sql.append(" ORDER BY create_time DESC");
+        }
+        
+        // 添加分页
+        int offset = (queryDTO.getPageNum() - 1) * queryDTO.getPageSize();
+        sql.append(" LIMIT ").append(queryDTO.getPageSize()).append(" OFFSET ").append(offset);
+        
+        return sql.toString();
+    }
+
+    /**
+     * 构建统计SQL
+     */
+    private String buildCountSql(String mainTableName, DynamicDataQueryDTO queryDTO, DynamicFormConfigDTO formConfig) {
+        StringBuilder sql = new StringBuilder();
+        sql.append("SELECT COUNT(*) FROM ").append(mainTableName);
+        sql.append(" WHERE del_flag = 0");
+        
+        // 添加查询条件
+        if (!CollectionUtils.isEmpty(queryDTO.getQueryConditions())) {
+            for (Map.Entry<String, Object> entry : queryDTO.getQueryConditions().entrySet()) {
+                sql.append(" AND ").append(entry.getKey()).append(" = ").append(formatValue(entry.getValue()));
+            }
+        }
+        
+        return sql.toString();
+    }
+
+    /**
+     * 构建条件SQL
+     */
+    private String buildConditionSql(DynamicDataQueryDTO.QueryCondition condition) {
+        StringBuilder sql = new StringBuilder();
+        sql.append(condition.getFieldName()).append(" ");
+        
+        switch (condition.getOperator().toUpperCase()) {
+            case "LIKE":
+                sql.append("LIKE '%").append(condition.getValue()).append("%'");
+                break;
+            case "IN":
+                if (condition.getValue() instanceof Collection) {
+                    Collection<?> values = (Collection<?>) condition.getValue();
+                    String inValues = values.stream()
+                            .map(this::formatValue)
+                            .collect(Collectors.joining(", "));
+                    sql.append("IN (").append(inValues).append(")");
+                }
+                break;
+            case "BETWEEN":
+                sql.append("BETWEEN ").append(formatValue(condition.getValue()))
+                   .append(" AND ").append(formatValue(condition.getValue2()));
+                break;
+            default:
+                sql.append(condition.getOperator()).append(" ").append(formatValue(condition.getValue()));
+        }
+        
+        return sql.toString();
+    }
+
+    /**
+     * 格式化值为SQL字符串
+     */
+    private String formatValue(Object value) {
+        if (value == null) {
+            return "NULL";
+        }
+        if (value instanceof String) {
+            return "'" + ((String) value).replace("'", "''") + "'";
+        }
+        if (value instanceof Number) {
+            return value.toString();
+        }
+        if (value instanceof Boolean) {
+            return ((Boolean) value) ? "1" : "0";
+        }
+        // 其他类型转为字符串
+        return "'" + value.toString().replace("'", "''") + "'";
+    }
+
+    /**
+     * 转换为DynamicDataVO
+     */
+    private DynamicDataVO convertToDataVO(Map<String, Object> data, DynamicFormMetadata formMetadata) {
+        return new DynamicDataVO()
+                .setId((String) data.get("id"))
+                .setMainData(data)
+                .setFormName(formMetadata.getFormName())
+                .setMainTableName(formMetadata.getMainTableName())
+                .setCreateBy((String) data.get("create_by"))
+                .setCreateTime((LocalDateTime) data.get("create_time"))
+                .setUpdateBy((String) data.get("update_by"))
+                .setUpdateTime((LocalDateTime) data.get("update_time"));
+    }
+} 
