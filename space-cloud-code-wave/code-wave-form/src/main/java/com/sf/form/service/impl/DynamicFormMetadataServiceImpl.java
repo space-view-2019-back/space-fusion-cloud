@@ -114,7 +114,16 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("表单配置格式错误");
         }
 
-        // 4. 更新表单元数据
+        // 4. 解析旧配置用于表结构对比
+        DynamicFormConfigDTO oldConfigDTO;
+        try {
+            oldConfigDTO = objectMapper.readValue(existingMetadata.getFormConfig(), DynamicFormConfigDTO.class);
+        } catch (JsonProcessingException e) {
+            log.error("解析旧表单配置失败", e);
+            throw new InvalidParamException("旧表单配置格式错误");
+        }
+
+        // 5. 更新表单元数据
         existingMetadata.setFormName(configDTO.getFormName())
                 .setFormDescription(configDTO.getFormDescription())
                 .setFormStatus(configDTO.getFormStatus())
@@ -125,8 +134,24 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("更新表单元数据失败");
         }
 
-        // 5. TODO: 后续版本实现表结构同步更新
-        log.info("表单元数据更新成功，表结构同步暂未实现");
+        // 6. 同步表结构更新
+        try {
+            dynamicTableService.syncTableStructure(existingMetadata.getMainTableName(), oldConfigDTO, configDTO);
+            log.info("表单元数据和表结构更新成功: formId={}, tableName={}", id, existingMetadata.getMainTableName());
+        } catch (Exception e) {
+            log.error("表结构同步失败，回滚元数据更新: formId={}", id, e);
+                         // 回滚元数据更新，恢复原始配置
+             try {
+                 existingMetadata.setFormName(oldConfigDTO.getFormName())
+                         .setFormDescription(oldConfigDTO.getFormDescription())
+                         .setFormStatus(oldConfigDTO.getFormStatus())
+                         .setFormConfig(objectMapper.writeValueAsString(oldConfigDTO));
+                 updateById(existingMetadata);
+             } catch (JsonProcessingException jsonEx) {
+                 log.error("回滚配置时JSON序列化失败", jsonEx);
+             }
+             throw new InvalidParamException("表结构同步失败: " + e.getMessage());
+        }
 
         return convertToVO(existingMetadata);
     }

@@ -1,0 +1,231 @@
+{
+  "description": "表结构同步示例 - 展示如何通过修改表单配置来同步数据库表结构",
+  "scenario": "在已有员工信息表的基础上，添加新字段、修改现有字段、删除无用字段",
+  
+  "originalConfig": {
+    "formName": "员工信息登记表",
+    "formDescription": "用于员工基本信息登记",
+    "formStatus": 1,
+    "controlConfigs": [
+      {
+        "controlType": "SINGLE_TEXT",
+        "label": "姓名",
+        "fieldName": "employee_name",
+        "required": true,
+        "visible": true,
+        "mainTableField": true,
+        "fieldLength": 50,
+        "sortOrder": 1
+      },
+      {
+        "controlType": "RADIO",
+        "label": "性别",
+        "fieldName": "gender",
+        "required": true,
+        "visible": true,
+        "mainTableField": true,
+        "sortOrder": 2,
+        "options": [
+          {"value": "male", "label": "男"},
+          {"value": "female", "label": "女"}
+        ]
+      },
+      {
+        "controlType": "SINGLE_TEXT",
+        "label": "联系电话",
+        "fieldName": "phone_number",
+        "required": true,
+        "visible": true,
+        "mainTableField": true,
+        "fieldLength": 20,
+        "sortOrder": 3
+      },
+      {
+        "controlType": "SINGLE_TEXT",
+        "label": "邮箱地址",
+        "fieldName": "email_address",
+        "required": false,
+        "visible": true,
+        "mainTableField": true,
+        "fieldLength": 100,
+        "sortOrder": 4
+      }
+    ],
+    "subTableConfigs": []
+  },
+  
+  "updatedConfig": {
+    "formName": "员工信息登记表",
+    "formDescription": "用于员工基本信息和工作经历登记",
+    "formStatus": 1,
+    "controlConfigs": [
+      {
+        "controlType": "SINGLE_TEXT",
+        "label": "姓名",
+        "fieldName": "employee_name",
+        "required": true,
+        "visible": true,
+        "mainTableField": true,
+        "fieldLength": 100,
+        "sortOrder": 1,
+        "comment": "字段长度从50扩展到100"
+      },
+      {
+        "controlType": "RADIO",
+        "label": "性别",
+        "fieldName": "gender",
+        "required": false,
+        "visible": true,
+        "mainTableField": true,
+        "sortOrder": 2,
+        "options": [
+          {"value": "male", "label": "男"},
+          {"value": "female", "label": "女"}
+        ],
+        "comment": "修改为非必填"
+      },
+      {
+        "controlType": "SINGLE_TEXT",
+        "label": "手机号码",
+        "fieldName": "phone_number",
+        "required": true,
+        "visible": true,
+        "mainTableField": true,
+        "fieldLength": 20,
+        "sortOrder": 3,
+        "comment": "标签从'联系电话'改为'手机号码'"
+      },
+      {
+        "controlType": "DATE",
+        "label": "出生日期",
+        "fieldName": "birth_date",
+        "required": false,
+        "visible": true,
+        "mainTableField": true,
+        "sortOrder": 4,
+        "dateConfig": {
+          "format": "YYYY-MM-DD",
+          "showTime": false
+        },
+        "comment": "新增字段"
+      },
+      {
+        "controlType": "SINGLE_TEXT",
+        "label": "部门",
+        "fieldName": "department",
+        "required": true,
+        "visible": true,
+        "mainTableField": true,
+        "fieldLength": 50,
+        "sortOrder": 5,
+        "comment": "新增字段"
+      },
+      {
+        "controlType": "SINGLE_TEXT",
+        "label": "工作单位",
+        "fieldName": "company_name",
+        "required": true,
+        "visible": true,
+        "mainTableField": false,
+        "subTableName": "employee_work_experience",
+        "fieldLength": 100,
+        "sortOrder": 1,
+        "comment": "新增子表字段"
+      },
+      {
+        "controlType": "SINGLE_TEXT",
+        "label": "职位",
+        "fieldName": "job_position",
+        "required": true,
+        "visible": true,
+        "mainTableField": false,
+        "subTableName": "employee_work_experience",
+        "fieldLength": 50,
+        "sortOrder": 2,
+        "comment": "新增子表字段"
+      }
+    ],
+    "subTableConfigs": [
+      {
+        "subTableName": "employee_work_experience",
+        "subTableLabel": "工作经历",
+        "relationField": "id",
+        "sortOrder": 1,
+        "comment": "新增子表"
+      }
+    ],
+    "comment": "删除了email_address字段"
+  },
+  
+  "expectedChanges": {
+    "mainTable": {
+      "tableName": "dyn_employee_info_001",
+      "addedColumns": [
+        {
+          "columnName": "birth_date",
+          "dataType": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "comment": "出生日期"
+        },
+        {
+          "columnName": "department",
+          "dataType": "VARCHAR(50)",
+          "nullable": false,
+          "comment": "部门"
+        }
+      ],
+      "modifiedColumns": [
+        {
+          "columnName": "employee_name",
+          "oldDataType": "VARCHAR(50)",
+          "newDataType": "VARCHAR(100)",
+          "change": "扩展字段长度"
+        },
+        {
+          "columnName": "gender",
+          "oldConstraint": "NOT NULL",
+          "newConstraint": "NULL",
+          "change": "修改为可空"
+        },
+        {
+          "columnName": "phone_number",
+          "oldComment": "联系电话",
+          "newComment": "手机号码",
+          "change": "更新注释"
+        }
+      ],
+      "droppedColumns": [
+        {
+          "columnName": "email_address",
+          "reason": "字段已从表单配置中移除"
+        }
+      ]
+    },
+    "subTables": {
+      "created": [
+        {
+          "tableName": "employee_work_experience",
+          "columns": [
+            "id (BIGINT PRIMARY KEY)",
+            "main_id (BIGINT NOT NULL)",
+            "company_name (VARCHAR(100) NOT NULL)",
+            "job_position (VARCHAR(50) NOT NULL)",
+            "create_by (VARCHAR(32))",
+            "create_time (TIMESTAMP WITH TIME ZONE)",
+            "update_by (VARCHAR(32))",
+            "update_time (TIMESTAMP WITH TIME ZONE)",
+            "del_flag (INTEGER DEFAULT 0)"
+          ],
+          "foreignKey": "FOREIGN KEY (main_id) REFERENCES dyn_employee_info_001(id) ON DELETE CASCADE"
+        }
+      ]
+    }
+  },
+  
+  "usage": {
+    "step1": "首次创建表单时，系统会根据originalConfig创建初始表结构",
+    "step2": "调用PUT /api/v1/dynamic-form/{id}接口，传入updatedConfig",
+    "step3": "系统自动比较配置差异，生成并执行相应的ALTER TABLE语句",
+    "step4": "表结构同步完成，无需手动处理数据库变更"
+  }
+} 

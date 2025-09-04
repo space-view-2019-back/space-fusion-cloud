@@ -13,6 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -114,19 +119,244 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         log.info("开始同步表结构: {}", mainTableName);
 
         try {
-            // TODO: 后续版本实现表结构同步逻辑
-            // 1. 比较新旧配置，找出需要添加的字段
-            // 2. 比较新旧配置，找出需要删除的字段
-            // 3. 比较新旧配置，找出需要修改的字段
-            // 4. 执行对应的ALTER TABLE语句
-
-            log.warn("表结构同步功能暂未实现，请删除表后重新创建");
-            throw new InvalidParamException("表结构同步功能暂未实现");
+            // 1. 同步主表结构
+            syncMainTableStructure(mainTableName, oldConfigDTO, newConfigDTO);
+            
+            // 2. 同步子表结构
+            syncSubTableStructure(mainTableName, oldConfigDTO, newConfigDTO);
+            
+            log.info("表结构同步完成: {}", mainTableName);
 
         } catch (Exception e) {
             log.error("同步表结构失败: {}", mainTableName, e);
             throw new Exception("同步表结构失败: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * 同步主表结构
+     */
+    private void syncMainTableStructure(String mainTableName, DynamicFormConfigDTO oldConfigDTO,
+                                        DynamicFormConfigDTO newConfigDTO) throws Exception {
+        log.debug("开始同步主表结构: {}", mainTableName);
+
+        // 获取旧配置中的主表字段
+        List<FormControlConfigDTO> oldMainControls = oldConfigDTO.getControlConfigs().stream()
+                .filter(control -> control.getMainTableField() != null && control.getMainTableField())
+                .collect(Collectors.toList());
+
+        // 获取新配置中的主表字段
+        List<FormControlConfigDTO> newMainControls = newConfigDTO.getControlConfigs().stream()
+                .filter(control -> control.getMainTableField() != null && control.getMainTableField())
+                .collect(Collectors.toList());
+
+        // 比较字段变化并生成DDL
+        compareAndAlterTableFields(mainTableName, oldMainControls, newMainControls);
+    }
+
+    /**
+     * 同步子表结构
+     */
+    private void syncSubTableStructure(String mainTableName, DynamicFormConfigDTO oldConfigDTO,
+                                       DynamicFormConfigDTO newConfigDTO) throws Exception {
+        log.debug("开始同步子表结构");
+
+        // 处理旧子表配置
+        Map<String, List<FormControlConfigDTO>> oldSubTables = new HashMap<>();
+        if (!CollectionUtils.isEmpty(oldConfigDTO.getSubTableConfigs())) {
+            for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : oldConfigDTO.getSubTableConfigs()) {
+                String subTableName = subTableConfig.getSubTableName();
+                List<FormControlConfigDTO> subControls = oldConfigDTO.getControlConfigs().stream()
+                        .filter(control -> control.getMainTableField() != null && !control.getMainTableField()
+                                && subTableName.equals(control.getSubTableName()))
+                        .collect(Collectors.toList());
+                oldSubTables.put(subTableName, subControls);
+            }
+        }
+
+        // 处理新子表配置
+        Map<String, List<FormControlConfigDTO>> newSubTables = new HashMap<>();
+        if (!CollectionUtils.isEmpty(newConfigDTO.getSubTableConfigs())) {
+            for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : newConfigDTO.getSubTableConfigs()) {
+                String subTableName = subTableConfig.getSubTableName();
+                List<FormControlConfigDTO> subControls = newConfigDTO.getControlConfigs().stream()
+                        .filter(control -> control.getMainTableField() != null && !control.getMainTableField()
+                                && subTableName.equals(control.getSubTableName()))
+                        .collect(Collectors.toList());
+                newSubTables.put(subTableName, subControls);
+            }
+        }
+
+        // 处理删除的子表
+        for (String oldSubTableName : oldSubTables.keySet()) {
+            if (!newSubTables.containsKey(oldSubTableName)) {
+                log.info("删除子表: {}", oldSubTableName);
+                dropSubTable(oldSubTableName);
+            }
+        }
+
+        // 处理新增的子表
+        for (Map.Entry<String, List<FormControlConfigDTO>> entry : newSubTables.entrySet()) {
+            String subTableName = entry.getKey();
+            if (!oldSubTables.containsKey(subTableName)) {
+                log.info("创建新子表: {}", subTableName);
+                // 找到子表配置
+                DynamicFormConfigDTO.SubTableConfigDTO subTableConfig = newConfigDTO.getSubTableConfigs().stream()
+                        .filter(config -> config.getSubTableName().equals(subTableName))
+                        .findFirst()
+                        .orElse(null);
+                if (subTableConfig != null) {
+                    createSubTable(mainTableName, subTableConfig, newConfigDTO);
+                }
+            } else {
+                // 同步现有子表的字段变化
+                compareAndAlterTableFields(subTableName, oldSubTables.get(subTableName), entry.getValue());
+            }
+        }
+    }
+
+    /**
+     * 比较字段变化并执行ALTER TABLE语句
+     */
+    private void compareAndAlterTableFields(String tableName, List<FormControlConfigDTO> oldControls,
+                                            List<FormControlConfigDTO> newControls) throws Exception {
+        log.debug("比较表 {} 的字段变化", tableName);
+
+        // 建立旧字段映射
+        Map<String, FormControlConfigDTO> oldFieldMap = oldControls.stream()
+                .collect(Collectors.toMap(FormControlConfigDTO::getFieldName, control -> control));
+
+        // 建立新字段映射
+        Map<String, FormControlConfigDTO> newFieldMap = newControls.stream()
+                .collect(Collectors.toMap(FormControlConfigDTO::getFieldName, control -> control));
+
+        // 1. 找出新增字段
+        for (FormControlConfigDTO newControl : newControls) {
+            if (!oldFieldMap.containsKey(newControl.getFieldName())) {
+                log.info("新增字段: {}.{}", tableName, newControl.getFieldName());
+                addTableColumn(tableName, newControl);
+            }
+        }
+
+        // 2. 找出删除字段
+        for (FormControlConfigDTO oldControl : oldControls) {
+            if (!newFieldMap.containsKey(oldControl.getFieldName())) {
+                log.info("删除字段: {}.{}", tableName, oldControl.getFieldName());
+                dropTableColumn(tableName, oldControl.getFieldName());
+            }
+        }
+
+        // 3. 找出修改字段（字段名相同但类型、长度等属性变化）
+        for (FormControlConfigDTO newControl : newControls) {
+            FormControlConfigDTO oldControl = oldFieldMap.get(newControl.getFieldName());
+            if (oldControl != null && isFieldChanged(oldControl, newControl)) {
+                log.info("修改字段: {}.{}", tableName, newControl.getFieldName());
+                alterTableColumn(tableName, oldControl, newControl);
+            }
+        }
+    }
+
+    /**
+     * 添加表字段
+     */
+    private void addTableColumn(String tableName, FormControlConfigDTO control) throws Exception {
+        StringBuilder sql = new StringBuilder();
+        sql.append("ALTER TABLE ").append(tableName);
+        sql.append(" ADD COLUMN ").append(buildColumnDefinition(control));
+
+        executeDDL(sql.toString());
+
+        // 添加字段注释
+        if (StringUtils.hasText(control.getLabel())) {
+            String commentSql = String.format("COMMENT ON COLUMN %s.%s IS '%s'",
+                    tableName, control.getFieldName(), control.getLabel());
+            executeDDL(commentSql);
+        }
+    }
+
+    /**
+     * 删除表字段
+     */
+    private void dropTableColumn(String tableName, String fieldName) throws Exception {
+        String sql = String.format("ALTER TABLE %s DROP COLUMN IF EXISTS %s CASCADE",
+                tableName, fieldName);
+        executeDDL(sql);
+    }
+
+    /**
+     * 修改表字段
+     */
+    private void alterTableColumn(String tableName, FormControlConfigDTO oldControl,
+                                  FormControlConfigDTO newControl) throws Exception {
+        String fieldName = newControl.getFieldName();
+        String newDataType = getPostgresDataType(newControl.getControlType().getCode(), newControl.getFieldLength());
+
+        // 修改字段类型
+        String alterTypeSql = String.format("ALTER TABLE %s ALTER COLUMN %s TYPE %s",
+                tableName, fieldName, newDataType);
+        executeDDL(alterTypeSql);
+
+        // 修改字段约束（必填/可空）
+        String nullConstraintSql;
+        if (newControl.getRequired() != null && newControl.getRequired()) {
+            nullConstraintSql = String.format("ALTER TABLE %s ALTER COLUMN %s SET NOT NULL",
+                    tableName, fieldName);
+        } else {
+            nullConstraintSql = String.format("ALTER TABLE %s ALTER COLUMN %s DROP NOT NULL",
+                    tableName, fieldName);
+        }
+        
+        try {
+            executeDDL(nullConstraintSql);
+        } catch (Exception e) {
+            log.warn("修改字段约束失败，可能是数据不兼容: {}", e.getMessage());
+        }
+
+        // 更新字段注释
+        if (StringUtils.hasText(newControl.getLabel())) {
+            String commentSql = String.format("COMMENT ON COLUMN %s.%s IS '%s'",
+                    tableName, fieldName, newControl.getLabel());
+            executeDDL(commentSql);
+        }
+    }
+
+    /**
+     * 删除子表
+     */
+    private void dropSubTable(String subTableName) throws Exception {
+        String sql = "DROP TABLE IF EXISTS " + subTableName + " CASCADE";
+        executeDDL(sql);
+    }
+
+    /**
+     * 判断字段是否发生变化
+     */
+    private boolean isFieldChanged(FormControlConfigDTO oldControl, FormControlConfigDTO newControl) {
+        // 比较控件类型
+        if (!oldControl.getControlType().equals(newControl.getControlType())) {
+            return true;
+        }
+
+        // 比较字段长度
+        Integer oldLength = oldControl.getFieldLength();
+        Integer newLength = newControl.getFieldLength();
+        if (!Objects.equals(oldLength, newLength)) {
+            return true;
+        }
+
+        // 比较必填属性
+        Boolean oldRequired = oldControl.getRequired();
+        Boolean newRequired = newControl.getRequired();
+        if (!Objects.equals(oldRequired, newRequired)) {
+            return true;
+        }
+
+        // 比较标签
+        if (!Objects.equals(oldControl.getLabel(), newControl.getLabel())) {
+            return true;
+        }
+
+        return false;
     }
 
     @Override

@@ -12,7 +12,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 动态表单元数据Controller
+ * 动态表单元数据管理
  * 提供动态表单元数据的REST API接口
  *
  * @author CodeWave
@@ -20,7 +20,8 @@ import org.springframework.web.bind.annotation.*;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/v1/dynamic-form")
+@RequestMapping("/dynamic-form")
+@SatPermission(apiDesc = "动态表单元数据管理", satellite = false)
 @RequiredArgsConstructor
 public class DynamicFormMetadataController {
 

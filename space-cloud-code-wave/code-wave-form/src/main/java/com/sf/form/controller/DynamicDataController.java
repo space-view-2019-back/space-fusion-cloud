@@ -24,7 +24,8 @@ import java.util.Map;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/v1/dynamic-data")
+@RequestMapping("/dynamic-data")
+@SatPermission(apiDesc = "动态数据管理", satellite = false)
 @RequiredArgsConstructor
 public class DynamicDataController {
 
