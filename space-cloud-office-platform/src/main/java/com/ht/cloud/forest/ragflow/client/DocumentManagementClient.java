@@ -111,7 +111,9 @@ public interface DocumentManagementClient {
      * DocumentManagementResponse response = client.uploadDocuments("datasetId", files);
      */
     @Post(url = "/api/v1/datasets/{datasetId}/documents",
-            headers = "Content-Type: multipart/form-data")
+            headers = "Content-Type: multipart/form-data",
+            readTimeout = 3600000,
+            connectTimeout = 3600000)
     DocumentManagementResponse uploadDocuments(
         @Var("datasetId") String datasetId,
         @DataFile("file") List<File> files
