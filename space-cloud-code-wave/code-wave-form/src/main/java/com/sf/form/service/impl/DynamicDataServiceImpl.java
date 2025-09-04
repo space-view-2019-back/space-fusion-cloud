@@ -539,7 +539,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         switch (condition.getOperator().toUpperCase()) {
             case "LIKE":
-                sql.append("LIKE '%").append(condition.getValue()).append("%'");
+                // PostgreSQL使用ILIKE进行大小写不敏感查询
+                // 注意：这里应该对值进行安全处理，防止SQL注入
+                String likeValue = condition.getValue().toString().replace("'", "''");
+                sql.append("ILIKE '%").append(likeValue).append("%'");
                 break;
             case "IN":
                 if (condition.getValue() instanceof Collection) {
@@ -563,6 +566,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     /**
      * 格式化值为SQL字符串
+     * PostgreSQL适配版本
      */
     private String formatValue(Object value) {
         if (value == null) {
@@ -575,7 +579,18 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             return value.toString();
         }
         if (value instanceof Boolean) {
-            return ((Boolean) value) ? "1" : "0";
+            // PostgreSQL使用true/false，不是1/0
+            return ((Boolean) value) ? "true" : "false";
+        }
+        // 日期时间类型处理
+        if (value instanceof java.time.LocalDateTime) {
+            return "'" + value.toString() + "'";
+        }
+        if (value instanceof java.time.LocalDate) {
+            return "'" + value.toString() + "'";
+        }
+        if (value instanceof java.sql.Timestamp) {
+            return "'" + value.toString() + "'";
         }
         // 其他类型转为字符串
         return "'" + value.toString().replace("'", "''") + "'";

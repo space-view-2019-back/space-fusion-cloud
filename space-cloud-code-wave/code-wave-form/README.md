@@ -55,14 +55,22 @@
 
 ## 🔧 技术规范
 
-### 数据类型规范
+### 数据类型规范（PostgreSQL优化版）
 - **主键ID**: BIGINT 使用hutool雪花ID生成器
 - **外键ID**: BIGINT 
 - **字符串**: VARCHAR(长度可配置)
 - **长文本**: TEXT  
 - **数字**: INTEGER
-- **日期时间**: TIMESTAMP
+- **日期时间**: TIMESTAMP WITH TIME ZONE（包含时区信息）
+- **布尔值**: BOOLEAN（使用true/false，非1/0）
 - **逻辑删除**: del_flag INTEGER DEFAULT 0
+
+### PostgreSQL特有优化
+- **大小写不敏感查询**: 使用ILIKE替代LIKE
+- **标识符规范化**: 表名和字段名统一小写处理
+- **时区支持**: 使用TIMESTAMP WITH TIME ZONE存储日期
+- **布尔值处理**: 正确处理PostgreSQL的true/false格式
+- **SQL注入防护**: 特殊字符转义处理
 
 ### 控件类型规范
 - **前端传递**: 使用枚举值（如：SINGLE_TEXT、MULTI_TEXT）

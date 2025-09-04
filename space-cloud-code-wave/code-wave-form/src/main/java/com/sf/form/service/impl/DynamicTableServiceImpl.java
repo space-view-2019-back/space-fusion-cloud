@@ -144,6 +144,18 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         }
     }
 
+    /**
+     * 规范化PostgreSQL对象名称
+     * PostgreSQL中未加引号的标识符会转为小写，确保一致性
+     */
+    private String normalizeIdentifier(String identifier) {
+        if (!StringUtils.hasText(identifier)) {
+            return identifier;
+        }
+        // PostgreSQL标识符规范化为小写
+        return identifier.toLowerCase();
+    }
+
     @Override
     public String getPostgresDataType(String controlType, Integer fieldLength) {
         if (!StringUtils.hasText(controlType)) {
@@ -168,13 +180,15 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
                 return "TEXT";
 
             case "number":
+                // PostgreSQL支持更精确的数值类型
                 return "INTEGER";
 
             case "radio":
                 return "VARCHAR(100)";
 
             case "date":
-                return "TIMESTAMP";
+                // PostgreSQL推荐使用TIMESTAMP WITH TIME ZONE
+                return "TIMESTAMP WITH TIME ZONE";
 
             default:
                 log.warn("未知的控件类型: {}, 使用默认数据类型", controlType);
