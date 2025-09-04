@@ -1,4 +1,4 @@
-package com.sf.basic.config;
+package com.sf.form.config;
 
 import jakarta.servlet.MultipartConfigElement;
 import org.springframework.boot.web.servlet.MultipartConfigFactory;

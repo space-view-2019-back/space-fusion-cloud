@@ -1,4 +1,4 @@
-package com.sf.basic.utils;
+package com.sf.form.utils;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.fastjson.JSONObject;

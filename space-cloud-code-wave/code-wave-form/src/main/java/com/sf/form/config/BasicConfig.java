@@ -1,4 +1,4 @@
-package com.sf.basic.config;
+package com.sf.form.config;
 
 import com.sf.core.config.exception.GlobalExceptionHandler;
 import com.sf.core.service.ResourceService;

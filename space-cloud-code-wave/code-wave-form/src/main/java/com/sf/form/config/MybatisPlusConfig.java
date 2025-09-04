@@ -1,4 +1,4 @@
-package com.sf.basic.config;
+package com.sf.form.config;
 
 import com.sf.core.config.batis.BaseMybatisPlusConfig;
 import org.springframework.context.annotation.Configuration;
