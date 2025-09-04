@@ -24,7 +24,7 @@ public interface IDynamicDataService {
      * @param insertDTO 插入数据DTO
      * @return 插入成功的数据ID
      */
-    String insertData(String formId, DynamicDataInsertDTO insertDTO);
+    Long insertData(Long formId, DynamicDataInsertDTO insertDTO);
 
     /**
      * 更新动态表单数据
@@ -35,7 +35,7 @@ public interface IDynamicDataService {
      * @param insertDTO 更新数据DTO
      * @return 是否更新成功
      */
-    boolean updateData(String formId, String dataId, DynamicDataInsertDTO insertDTO);
+    boolean updateData(Long formId, Long dataId, DynamicDataInsertDTO insertDTO);
 
     /**
      * 逻辑删除动态表单数据
@@ -46,7 +46,7 @@ public interface IDynamicDataService {
      * @param operatorId 操作人ID
      * @return 是否删除成功
      */
-    boolean deleteData(String formId, String dataId, String operatorId);
+    boolean deleteData(Long formId, Long dataId, String operatorId);
 
     /**
      * 根据ID查询单条动态表单数据
@@ -57,7 +57,7 @@ public interface IDynamicDataService {
      * @param includeSubTables 是否包含子表数据
      * @return 动态数据VO
      */
-    DynamicDataVO getDataById(String formId, String dataId, Boolean includeSubTables);
+    DynamicDataVO getDataById(Long formId, Long dataId, Boolean includeSubTables);
 
     /**
      * 分页查询动态表单数据
@@ -67,7 +67,7 @@ public interface IDynamicDataService {
      * @param queryDTO 查询条件DTO
      * @return 分页结果
      */
-    IPage<DynamicDataVO> queryDataPage(String formId, DynamicDataQueryDTO queryDTO);
+    IPage<DynamicDataVO> queryDataPage(Long formId, DynamicDataQueryDTO queryDTO);
 
     /**
      * 统计表单数据总数
@@ -76,7 +76,7 @@ public interface IDynamicDataService {
      * @param queryConditions 查询条件（可选）
      * @return 总记录数
      */
-    Long countData(String formId, Map<String, Object> queryConditions);
+    Long countData(Long formId, Map<String, Object> queryConditions);
 
     /**
      * 批量删除动态表单数据
@@ -86,7 +86,7 @@ public interface IDynamicDataService {
      * @param operatorId 操作人ID
      * @return 删除成功的数量
      */
-    int batchDeleteData(String formId, String[] dataIds, String operatorId);
+    int batchDeleteData(Long formId, Long[] dataIds, String operatorId);
 
     /**
      * 导出表单数据
@@ -96,7 +96,7 @@ public interface IDynamicDataService {
      * @param queryDTO 查询条件DTO
      * @return 导出数据Map
      */
-    Map<String, Object> exportData(String formId, DynamicDataQueryDTO queryDTO);
+    Map<String, Object> exportData(Long formId, DynamicDataQueryDTO queryDTO);
 
     /**
      * 验证数据的有效性
@@ -106,7 +106,7 @@ public interface IDynamicDataService {
      * @param insertDTO 待验证的数据
      * @return 验证结果消息，null表示验证通过
      */
-    String validateData(String formId, DynamicDataInsertDTO insertDTO);
+    String validateData(Long formId, DynamicDataInsertDTO insertDTO);
 
     /**
      * 根据条件查询数据列表（不分页）
@@ -117,5 +117,5 @@ public interface IDynamicDataService {
      * @param limit 限制数量
      * @return 数据列表
      */
-    java.util.List<DynamicDataVO> queryDataList(String formId, Map<String, Object> queryConditions, Integer limit);
+    java.util.List<DynamicDataVO> queryDataList(Long formId, Map<String, Object> queryConditions, Integer limit);
 } 

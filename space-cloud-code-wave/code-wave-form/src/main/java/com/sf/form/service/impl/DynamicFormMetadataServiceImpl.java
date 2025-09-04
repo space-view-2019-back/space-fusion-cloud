@@ -93,7 +93,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public DynamicFormMetadataVO updateDynamicForm(String id, DynamicFormConfigDTO configDTO) {
+    public DynamicFormMetadataVO updateDynamicForm(Long id, DynamicFormConfigDTO configDTO) {
         log.info("开始更新动态表单: {}, ID: {}", configDTO.getFormName(), id);
 
         // 1. 查询现有表单
@@ -152,7 +152,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     }
 
     @Override
-    public DynamicFormMetadataVO getFormMetadataById(String id) {
+    public DynamicFormMetadataVO getFormMetadataById(Long id) {
         DynamicFormMetadata metadata = getById(id);
         if (metadata == null) {
             throw new InvalidParamException("表单不存在: " + id);
@@ -162,7 +162,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean deleteDynamicForm(String id) {
+    public boolean deleteDynamicForm(Long id) {
         log.info("开始删除动态表单: {}", id);
 
         DynamicFormMetadata metadata = getById(id);
@@ -189,21 +189,22 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     }
 
     @Override
-    public boolean publishForm(String id) {
+    public boolean publishForm(Long id) {
         return updateFormStatus(id, 1);
     }
 
     @Override
-    public boolean disableForm(String id) {
+    public boolean disableForm(Long id) {
         return updateFormStatus(id, 2);
     }
 
     @Override
-    public boolean checkFormNameExists(String formName, String excludeId) {
+    public boolean checkFormNameExists(String formName, Long excludeId) {
         if (!StringUtils.hasText(formName)) {
             return false;
         }
-        DynamicFormMetadata existing = dynamicFormMetadataMapper.selectByFormNameExcludeId(formName, excludeId);
+        String excludeIdStr = excludeId != null ? excludeId.toString() : null;
+        DynamicFormMetadata existing = dynamicFormMetadataMapper.selectByFormNameExcludeId(formName, excludeIdStr);
         return existing != null;
     }
 
@@ -238,7 +239,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     /**
      * 更新表单状态
      */
-    private boolean updateFormStatus(String id, Integer status) {
+    private boolean updateFormStatus(Long id, Integer status) {
         DynamicFormMetadata metadata = getById(id);
         if (metadata == null) {
             throw new InvalidParamException("表单不存在: " + id);

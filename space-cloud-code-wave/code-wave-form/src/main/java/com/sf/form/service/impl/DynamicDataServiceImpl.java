@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
+import cn.hutool.core.util.IdUtil;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -43,7 +44,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public String insertData(String formId, DynamicDataInsertDTO insertDTO) {
+    public Long insertData(Long formId, DynamicDataInsertDTO insertDTO) {
         log.info("开始插入动态表单数据: formId={}", formId);
 
         // 1. 获取表单配置
@@ -61,7 +62,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
 
         // 3. 生成主键ID
-        String mainId = UUID.randomUUID().toString().replace("-", "");
+        Long mainId = IdUtil.getSnowflakeNextId();
 
         try {
             // 4. 插入主表数据
@@ -84,7 +85,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean updateData(String formId, String dataId, DynamicDataInsertDTO insertDTO) {
+    public boolean updateData(Long formId, Long dataId, DynamicDataInsertDTO insertDTO) {
         log.info("开始更新动态表单数据: formId={}, dataId={}", formId, dataId);
 
         // 1. 获取表单配置
@@ -94,7 +95,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
 
         // 2. 检查数据是否存在
-        if (dynamicDataMapper.checkRecordExists(formMetadata.getMainTableName(), dataId) == 0) {
+        if (dynamicDataMapper.checkRecordExists(formMetadata.getMainTableName(), String.valueOf(dataId)) == 0) {
             throw new InvalidParamException("数据不存在: " + dataId);
         }
 
@@ -124,7 +125,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean deleteData(String formId, String dataId, String operatorId) {
+    public boolean deleteData(Long formId, Long dataId, String operatorId) {
         log.info("开始删除动态表单数据: formId={}, dataId={}", formId, dataId);
 
         // 1. 获取表单配置
@@ -135,7 +136,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
         try {
             // 2. 逻辑删除主表数据
-            int mainDeleted = dynamicDataMapper.logicDeleteById(formMetadata.getMainTableName(), dataId, operatorId);
+            int mainDeleted = dynamicDataMapper.logicDeleteById(formMetadata.getMainTableName(), String.valueOf(dataId), operatorId);
             
             // 3. 逻辑删除子表数据
             DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
@@ -151,7 +152,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     }
 
     @Override
-    public DynamicDataVO getDataById(String formId, String dataId, Boolean includeSubTables) {
+    public DynamicDataVO getDataById(Long formId, Long dataId, Boolean includeSubTables) {
         log.debug("查询动态表单数据详情: formId={}, dataId={}", formId, dataId);
 
         // 1. 获取表单配置
@@ -161,14 +162,14 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
 
         // 2. 查询主表数据
-        Map<String, Object> mainData = dynamicDataMapper.selectById(formMetadata.getMainTableName(), dataId);
+        Map<String, Object> mainData = dynamicDataMapper.selectById(formMetadata.getMainTableName(), String.valueOf(dataId));
         if (mainData == null) {
             throw new InvalidParamException("数据不存在: " + dataId);
         }
 
         // 3. 构建返回对象
         DynamicDataVO dataVO = new DynamicDataVO()
-                .setId(dataId)
+                .setId(String.valueOf(dataId))
                 .setMainData(mainData)
                 .setFormName(formMetadata.getFormName())
                 .setMainTableName(formMetadata.getMainTableName())
@@ -180,7 +181,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         // 4. 查询子表数据
         if (includeSubTables != null && includeSubTables) {
             DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
-            Map<String, List<Map<String, Object>>> subDataMap = querySubTableData(dataId, formConfig);
+            Map<String, List<Map<String, Object>>> subDataMap = querySubTableData(String.valueOf(dataId), formConfig);
             dataVO.setSubDataList(subDataMap);
         }
 
@@ -188,7 +189,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     }
 
     @Override
-    public IPage<DynamicDataVO> queryDataPage(String formId, DynamicDataQueryDTO queryDTO) {
+    public IPage<DynamicDataVO> queryDataPage(Long formId, DynamicDataQueryDTO queryDTO) {
         log.debug("分页查询动态表单数据: formId={}, page={}/{}", formId, queryDTO.getPageNum(), queryDTO.getPageSize());
 
         // 1. 获取表单配置
@@ -226,7 +227,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     }
 
     @Override
-    public Long countData(String formId, Map<String, Object> queryConditions) {
+    public Long countData(Long formId, Map<String, Object> queryConditions) {
         DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
         if (formMetadata == null) {
             throw new InvalidParamException("表单不存在: " + formId);
@@ -243,9 +244,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int batchDeleteData(String formId, String[] dataIds, String operatorId) {
+    public int batchDeleteData(Long formId, Long[] dataIds, String operatorId) {
         int successCount = 0;
-        for (String dataId : dataIds) {
+        for (Long dataId : dataIds) {
             try {
                 if (deleteData(formId, dataId, operatorId)) {
                     successCount++;
@@ -258,13 +259,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     }
 
     @Override
-    public Map<String, Object> exportData(String formId, DynamicDataQueryDTO queryDTO) {
+    public Map<String, Object> exportData(Long formId, DynamicDataQueryDTO queryDTO) {
         // TODO: 实现数据导出功能
         throw new InvalidParamException("数据导出功能暂未实现");
     }
 
     @Override
-    public String validateData(String formId, DynamicDataInsertDTO insertDTO) {
+    public String validateData(Long formId, DynamicDataInsertDTO insertDTO) {
         try {
             DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
             if (formMetadata == null) {
@@ -300,7 +301,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     }
 
     @Override
-    public List<DynamicDataVO> queryDataList(String formId, Map<String, Object> queryConditions, Integer limit) {
+    public List<DynamicDataVO> queryDataList(Long formId, Map<String, Object> queryConditions, Integer limit) {
         DynamicDataQueryDTO queryDTO = new DynamicDataQueryDTO();
         queryDTO.setQueryConditions(queryConditions);
         queryDTO.setPageSize(limit != null ? limit : 100);
@@ -327,7 +328,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 插入主表数据
      */
-    private void insertMainTableData(String tableName, String mainId, Map<String, Object> mainData, 
+    private void insertMainTableData(String tableName, Long mainId, Map<String, Object> mainData, 
                                      String operatorId, DynamicFormConfigDTO formConfig) {
         StringBuilder sql = new StringBuilder();
         sql.append("INSERT INTO ").append(tableName).append(" (");
@@ -337,7 +338,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         // 添加系统字段
         columns.add("id");
-        values.add("'" + mainId + "'");
+        values.add(String.valueOf(mainId));
         
         if (StringUtils.hasText(operatorId)) {
             columns.add("create_by");
@@ -362,7 +363,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 更新主表数据
      */
-    private void updateMainTableData(String tableName, String dataId, Map<String, Object> mainData, 
+    private void updateMainTableData(String tableName, Long dataId, Map<String, Object> mainData, 
                                      String operatorId, DynamicFormConfigDTO formConfig) {
         StringBuilder sql = new StringBuilder();
         sql.append("UPDATE ").append(tableName).append(" SET ");
@@ -381,7 +382,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         setClauses.add("update_time = CURRENT_TIMESTAMP");
         
         sql.append(String.join(", ", setClauses));
-        sql.append(" WHERE id = '").append(dataId).append("'");
+        sql.append(" WHERE id = ").append(dataId);
         
         log.debug("更新主表SQL: {}", sql);
         dynamicDataMapper.updateData(sql.toString());
@@ -390,7 +391,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 插入子表数据
      */
-    private void insertSubTableData(String mainId, Map<String, List<Map<String, Object>>> subDataList, 
+    private void insertSubTableData(Long mainId, Map<String, List<Map<String, Object>>> subDataList, 
                                     String operatorId, DynamicFormConfigDTO formConfig) {
         for (Map.Entry<String, List<Map<String, Object>>> entry : subDataList.entrySet()) {
             String subTableName = entry.getKey();
@@ -407,7 +408,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 插入单条子表数据
      */
-    private void insertSingleSubTableData(String tableName, String mainId, Map<String, Object> subData, String operatorId) {
+    private void insertSingleSubTableData(String tableName, Long mainId, Map<String, Object> subData, String operatorId) {
         StringBuilder sql = new StringBuilder();
         sql.append("INSERT INTO ").append(tableName).append(" (");
         
@@ -416,10 +417,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         // 添加系统字段
         columns.add("id");
-        values.add("'" + UUID.randomUUID().toString().replace("-", "") + "'");
+        values.add(String.valueOf(IdUtil.getSnowflakeNextId()));
         
         columns.add("main_id");
-        values.add("'" + mainId + "'");
+        values.add(String.valueOf(mainId));
         
         if (StringUtils.hasText(operatorId)) {
             columns.add("create_by");
@@ -444,13 +445,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 删除子表数据
      */
-    private void deleteSubTableData(String mainId, String operatorId, DynamicFormConfigDTO formConfig) {
+    private void deleteSubTableData(Long mainId, String operatorId, DynamicFormConfigDTO formConfig) {
         if (CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
             return;
         }
 
         for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : formConfig.getSubTableConfigs()) {
-            dynamicDataMapper.logicDeleteSubDataByMainId(subTableConfig.getSubTableName(), mainId, operatorId);
+            dynamicDataMapper.logicDeleteSubDataByMainId(subTableConfig.getSubTableName(), String.valueOf(mainId), operatorId);
         }
     }
 

@@ -2,7 +2,7 @@
 -- 用于存储动态表单的设计配置和元信息
 
 CREATE TABLE IF NOT EXISTS dynamic_form_metadata (
-    id VARCHAR(32) PRIMARY KEY COMMENT '主键ID',
+    id BIGINT PRIMARY KEY COMMENT '主键ID',
     form_name VARCHAR(255) NOT NULL COMMENT '表单名称',
     form_config TEXT NOT NULL COMMENT '表单配置JSON，存储控件配置信息',
     main_table_name VARCHAR(255) NOT NULL COMMENT '动态生成的主表名称',

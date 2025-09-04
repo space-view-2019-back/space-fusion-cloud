@@ -190,7 +190,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         sql.append("CREATE TABLE ").append(mainTableName).append(" (");
 
         // 添加主键字段
-        sql.append("id VARCHAR(32) PRIMARY KEY, ");
+        sql.append("id BIGINT PRIMARY KEY, ");
         sql.append("create_by VARCHAR(32), ");
         sql.append("create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("update_by VARCHAR(32), ");
@@ -248,8 +248,8 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         sql.append("CREATE TABLE ").append(subTableName).append(" (");
 
         // 添加主键字段
-        sql.append("id VARCHAR(32) PRIMARY KEY, ");
-        sql.append("main_id VARCHAR(32) NOT NULL, ");
+        sql.append("id BIGINT PRIMARY KEY, ");
+        sql.append("main_id BIGINT NOT NULL, ");
         sql.append("create_by VARCHAR(32), ");
         sql.append("create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("update_by VARCHAR(32), ");
@@ -323,7 +323,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         StringBuilder columnDef = new StringBuilder();
 
         columnDef.append(control.getFieldName()).append(" ");
-        columnDef.append(getPostgresDataType(control.getControlType(), control.getFieldLength()));
+        columnDef.append(getPostgresDataType(control.getControlType().getCode(), control.getFieldLength()));
 
         // 是否必填
         if (control.getRequired() != null && control.getRequired()) {

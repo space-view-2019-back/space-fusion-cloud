@@ -48,7 +48,7 @@ public class DynamicFormMetadataController {
      */
     @PutMapping("/{id}")
     public CommonResponse<DynamicFormMetadataVO> updateDynamicForm(
-            @PathVariable String id,
+            @PathVariable Long id,
             @RequestBody @Validated DynamicFormConfigDTO configDTO) {
         
         log.info("接收更新动态表单请求: ID={}, Name={}", id, configDTO.getFormName());
@@ -89,7 +89,7 @@ public class DynamicFormMetadataController {
      * 根据ID查询表单详情
      */
     @GetMapping("/{id}")
-    public CommonResponse<DynamicFormMetadataVO> getFormDetail(@PathVariable String id) {
+    public CommonResponse<DynamicFormMetadataVO> getFormDetail(@PathVariable Long id) {
         
         log.debug("查询表单详情: ID={}", id);
         
@@ -106,7 +106,7 @@ public class DynamicFormMetadataController {
      * 删除动态表单
      */
     @DeleteMapping("/{id}")
-    public CommonResponse<Boolean> deleteDynamicForm(@PathVariable String id) {
+    public CommonResponse<Boolean> deleteDynamicForm(@PathVariable Long id) {
         
         log.info("接收删除动态表单请求: ID={}", id);
         
@@ -123,7 +123,7 @@ public class DynamicFormMetadataController {
      * 发布表单
      */
     @PutMapping("/{id}/publish")
-    public CommonResponse<Boolean> publishForm(@PathVariable String id) {
+    public CommonResponse<Boolean> publishForm(@PathVariable Long id) {
         
         log.info("接收发布表单请求: ID={}", id);
         
@@ -140,7 +140,7 @@ public class DynamicFormMetadataController {
      * 禁用表单
      */
     @PutMapping("/{id}/disable")
-    public CommonResponse<Boolean> disableForm(@PathVariable String id) {
+    public CommonResponse<Boolean> disableForm(@PathVariable Long id) {
         
         log.info("接收禁用表单请求: ID={}", id);
         
@@ -193,7 +193,7 @@ public class DynamicFormMetadataController {
     @GetMapping("/check-name")
     public CommonResponse<Boolean> checkFormNameExists(
             @RequestParam String formName,
-            @RequestParam(required = false) String excludeId) {
+            @RequestParam(required = false) Long excludeId) {
         
         log.debug("检查表单名称: formName={}, excludeId={}", formName, excludeId);
         

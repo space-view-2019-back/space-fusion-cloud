@@ -4,6 +4,7 @@ import lombok.Data;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import com.sf.form.model.enums.FormControlType;
 import java.util.List;
 import java.util.Map;
 
@@ -19,10 +20,10 @@ public class FormControlConfigDTO {
 
     /**
      * 控件类型
-     * 如: single_text, multi_text, number, radio, checkbox, date, date_range等
+     * 枚举值，如: SINGLE_TEXT, MULTI_TEXT, NUMBER等
      */
-    @NotBlank(message = "控件类型不能为空")
-    private String controlType;
+    @NotNull(message = "控件类型不能为空")
+    private FormControlType controlType;
 
     /**
      * 控件标签/显示名称
@@ -35,13 +36,6 @@ public class FormControlConfigDTO {
      */
     @NotBlank(message = "字段名称不能为空")
     private String fieldName;
-
-    /**
-     * 数据类型
-     * 映射PostgreSQL数据类型，如: varchar, int4, timestamp, text等
-     */
-    @NotBlank(message = "数据类型不能为空")
-    private String dataType;
 
     /**
      * 是否必填

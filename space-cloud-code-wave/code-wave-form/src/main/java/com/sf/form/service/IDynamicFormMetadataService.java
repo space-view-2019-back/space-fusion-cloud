@@ -32,7 +32,7 @@ public interface IDynamicFormMetadataService extends IService<DynamicFormMetadat
      * @param configDTO 表单配置DTO
      * @return 表单元数据VO
      */
-    DynamicFormMetadataVO updateDynamicForm(String id, DynamicFormConfigDTO configDTO);
+    DynamicFormMetadataVO updateDynamicForm(Long id, DynamicFormConfigDTO configDTO);
 
     /**
      * 分页查询表单元数据
@@ -51,7 +51,7 @@ public interface IDynamicFormMetadataService extends IService<DynamicFormMetadat
      * @param id 表单ID
      * @return 表单元数据VO
      */
-    DynamicFormMetadataVO getFormMetadataById(String id);
+    DynamicFormMetadataVO getFormMetadataById(Long id);
 
     /**
      * 删除动态表单
@@ -60,7 +60,7 @@ public interface IDynamicFormMetadataService extends IService<DynamicFormMetadat
      * @param id 表单ID
      * @return 是否成功
      */
-    boolean deleteDynamicForm(String id);
+    boolean deleteDynamicForm(Long id);
 
     /**
      * 发布表单
@@ -69,7 +69,7 @@ public interface IDynamicFormMetadataService extends IService<DynamicFormMetadat
      * @param id 表单ID
      * @return 是否成功
      */
-    boolean publishForm(String id);
+    boolean publishForm(Long id);
 
     /**
      * 禁用表单
@@ -78,7 +78,7 @@ public interface IDynamicFormMetadataService extends IService<DynamicFormMetadat
      * @param id 表单ID
      * @return 是否成功
      */
-    boolean disableForm(String id);
+    boolean disableForm(Long id);
 
     /**
      * 检查表单名称是否存在
@@ -87,7 +87,7 @@ public interface IDynamicFormMetadataService extends IService<DynamicFormMetadat
      * @param excludeId 排除的ID（用于更新时检查）
      * @return 是否存在
      */
-    boolean checkFormNameExists(String formName, String excludeId);
+    boolean checkFormNameExists(String formName, Long excludeId);
 
     /**
      * 生成唯一的主表名称

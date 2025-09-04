@@ -37,21 +37,37 @@
 
 ## 📋 支持的控件类型
 
-| 控件类型 | 说明 | PostgreSQL类型 |
-|---------|------|---------------|
-| single_text | 单行输入框 | VARCHAR |
-| multi_text | 多行输入框 | TEXT |
-| number | 数字输入框 | INTEGER |
-| radio | 单选框 | VARCHAR |
-| checkbox | 多选框 | TEXT |
-| date | 日期选择器 | TIMESTAMP |
-| date_range | 日期区间 | TEXT |
-| phone | 电话号码 | VARCHAR |
-| description | 说明文字 | TEXT |
-| department | 部门选择 | VARCHAR |
-| responsible_person | 负责人 | VARCHAR |
-| contact_person | 联系人 | VARCHAR |
-| time_switch | 开关时间 | TEXT |
+| 控件类型（枚举） | 编码 | 说明 | PostgreSQL类型 |
+|-----------|------|------|---------------|
+| SINGLE_TEXT | single_text | 单行输入框 | VARCHAR |
+| MULTI_TEXT | multi_text | 多行输入框 | TEXT |
+| NUMBER | number | 数字输入框 | INTEGER |
+| RADIO | radio | 单选框 | VARCHAR |
+| CHECKBOX | checkbox | 多选框 | TEXT |
+| DATE | date | 日期选择器 | TIMESTAMP |
+| DATE_RANGE | date_range | 日期区间 | TEXT |
+| PHONE | phone | 电话号码 | VARCHAR |
+| DESCRIPTION | description | 说明文字 | TEXT |
+| DEPARTMENT | department | 部门选择 | VARCHAR |
+| RESPONSIBLE_PERSON | responsible_person | 负责人 | VARCHAR |
+| CONTACT_PERSON | contact_person | 联系人 | VARCHAR |
+| TIME_SWITCH | time_switch | 开关时间 | TEXT |
+
+## 🔧 技术规范
+
+### 数据类型规范
+- **主键ID**: BIGINT 使用hutool雪花ID生成器
+- **外键ID**: BIGINT 
+- **字符串**: VARCHAR(长度可配置)
+- **长文本**: TEXT  
+- **数字**: INTEGER
+- **日期时间**: TIMESTAMP
+- **逻辑删除**: del_flag INTEGER DEFAULT 0
+
+### 控件类型规范
+- **前端传递**: 使用枚举值（如：SINGLE_TEXT、MULTI_TEXT）
+- **后端处理**: 自动转换为PostgreSQL数据类型
+- **无需指定**: 不再需要前端传递dataType字段，系统自动映射
 
 ## 🔧 API 接口
 
@@ -212,7 +228,7 @@ Content-Type: application/json
 ### 基础控件配置
 ```json
 {
-  "controlType": "single_text",
+        "controlType": "SINGLE_TEXT",
   "label": "姓名",
   "fieldName": "employee_name",
   "dataType": "varchar",

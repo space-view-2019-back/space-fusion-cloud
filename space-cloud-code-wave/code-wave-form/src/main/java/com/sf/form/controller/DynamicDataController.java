@@ -34,14 +34,14 @@ public class DynamicDataController {
      * 向指定表单插入主表和子表数据
      */
     @PostMapping("/{formId}")
-    public CommonResponse<String> insertData(
-            @PathVariable String formId,
+    public CommonResponse<Long> insertData(
+            @PathVariable Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
         
         log.info("接收插入动态表单数据请求: formId={}", formId);
         
         try {
-            String dataId = dynamicDataService.insertData(formId, insertDTO);
+            Long dataId = dynamicDataService.insertData(formId, insertDTO);
             return CommonResponse.success(dataId);
         } catch (Exception e) {
             log.error("插入动态表单数据失败: formId={}", formId, e);
@@ -55,8 +55,8 @@ public class DynamicDataController {
      */
     @PutMapping("/{formId}/{dataId}")
     public CommonResponse<Boolean> updateData(
-            @PathVariable String formId,
-            @PathVariable String dataId,
+            @PathVariable Long formId,
+            @PathVariable Long dataId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
         
         log.info("接收更新动态表单数据请求: formId={}, dataId={}", formId, dataId);
@@ -76,8 +76,8 @@ public class DynamicDataController {
      */
     @DeleteMapping("/{formId}/{dataId}")
     public CommonResponse<Boolean> deleteData(
-            @PathVariable String formId,
-            @PathVariable String dataId,
+            @PathVariable Long formId,
+            @PathVariable Long dataId,
             @RequestParam(required = false) String operatorId) {
         
         log.info("接收删除动态表单数据请求: formId={}, dataId={}", formId, dataId);
@@ -97,8 +97,8 @@ public class DynamicDataController {
      */
     @GetMapping("/{formId}/{dataId}")
     public CommonResponse<DynamicDataVO> getDataById(
-            @PathVariable String formId,
-            @PathVariable String dataId,
+            @PathVariable Long formId,
+            @PathVariable Long dataId,
             @RequestParam(defaultValue = "true") Boolean includeSubTables) {
         
         log.debug("查询动态表单数据详情: formId={}, dataId={}", formId, dataId);
@@ -118,7 +118,7 @@ public class DynamicDataController {
      */
     @PostMapping("/{formId}/page")
     public CommonResponse<IPage<DynamicDataVO>> queryDataPage(
-            @PathVariable String formId,
+            @PathVariable Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
         
         log.debug("分页查询动态表单数据: formId={}, page={}/{}", 
@@ -139,7 +139,7 @@ public class DynamicDataController {
      */
     @GetMapping("/{formId}/list")
     public CommonResponse<List<DynamicDataVO>> queryDataList(
-            @PathVariable String formId,
+            @PathVariable Long formId,
             @RequestParam(required = false) Map<String, Object> queryConditions,
             @RequestParam(defaultValue = "20") Integer limit) {
         
@@ -160,7 +160,7 @@ public class DynamicDataController {
      */
     @GetMapping("/{formId}/count")
     public CommonResponse<Long> countData(
-            @PathVariable String formId,
+            @PathVariable Long formId,
             @RequestParam(required = false) Map<String, Object> queryConditions) {
         
         log.debug("统计表单数据总数: formId={}", formId);
@@ -180,8 +180,8 @@ public class DynamicDataController {
      */
     @DeleteMapping("/{formId}/batch")
     public CommonResponse<Integer> batchDeleteData(
-            @PathVariable String formId,
-            @RequestParam String[] dataIds,
+            @PathVariable Long formId,
+            @RequestParam Long[] dataIds,
             @RequestParam(required = false) String operatorId) {
         
         log.info("接收批量删除动态表单数据请求: formId={}, count={}", formId, dataIds.length);
@@ -201,7 +201,7 @@ public class DynamicDataController {
      */
     @PostMapping("/{formId}/validate")
     public CommonResponse<String> validateData(
-            @PathVariable String formId,
+            @PathVariable Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
         
         log.debug("验证表单数据: formId={}", formId);
@@ -225,7 +225,7 @@ public class DynamicDataController {
      */
     @PostMapping("/{formId}/export")
     public CommonResponse<Map<String, Object>> exportData(
-            @PathVariable String formId,
+            @PathVariable Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
         
         log.info("接收导出表单数据请求: formId={}", formId);
@@ -245,7 +245,7 @@ public class DynamicDataController {
      */
     @PostMapping("/{formId}/advanced-query")
     public CommonResponse<IPage<DynamicDataVO>> advancedQuery(
-            @PathVariable String formId,
+            @PathVariable Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
         
         log.debug("高级查询动态表单数据: formId={}", formId);
@@ -269,7 +269,7 @@ public class DynamicDataController {
      * 返回表单数据的统计信息
      */
     @GetMapping("/{formId}/overview")
-    public CommonResponse<Map<String, Object>> getDataOverview(@PathVariable String formId) {
+    public CommonResponse<Map<String, Object>> getDataOverview(@PathVariable Long formId) {
         
         log.debug("获取表单数据概览: formId={}", formId);
         

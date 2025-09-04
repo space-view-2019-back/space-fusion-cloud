@@ -24,7 +24,7 @@ public class DynamicFormMetadata {
      * 主键ID
      */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
-    private String id;
+    private Long id;
 
     /**
      * 表单名称
