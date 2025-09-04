@@ -2,7 +2,7 @@ package com.sf.form.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
-import com.sf.form.mapper.DynamicTableMapper;
+import com.sf.form.dao.mapper.DynamicTableMapper;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.service.IDynamicTableService;

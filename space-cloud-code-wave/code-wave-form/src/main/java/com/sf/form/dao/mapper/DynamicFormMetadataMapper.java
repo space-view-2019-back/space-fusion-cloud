@@ -1,4 +1,4 @@
-package com.sf.form.mapper;
+package com.sf.form.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;

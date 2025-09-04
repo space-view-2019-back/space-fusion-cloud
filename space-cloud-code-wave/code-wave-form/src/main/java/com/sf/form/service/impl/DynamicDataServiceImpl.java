@@ -2,10 +2,9 @@ package com.sf.form.service.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
-import com.sf.form.mapper.DynamicDataMapper;
+import com.sf.form.dao.mapper.DynamicDataMapper;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;

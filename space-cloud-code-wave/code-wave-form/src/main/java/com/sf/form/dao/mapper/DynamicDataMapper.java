@@ -1,4 +1,4 @@
-package com.sf.form.mapper;
+package com.sf.form.dao.mapper;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
