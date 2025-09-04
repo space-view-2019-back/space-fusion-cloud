@@ -63,4 +63,9 @@ public class QueryUserContractDTO extends Page<Object> {
      * 用户id
      */
     private Long userId;
+
+    /**
+     * 是否查出即将过期的合同
+     */
+    private Boolean whetherQueryWillExpire;
 } 

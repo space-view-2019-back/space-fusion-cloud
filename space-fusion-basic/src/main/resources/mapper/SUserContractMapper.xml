@@ -40,6 +40,9 @@
             <if test="userId != null">
                 AND t1.user_id = #{userId}
             </if>
+            <if test="whetherQueryWillExpire != null and whetherQueryWillExpire">
+                AND t1.end_date <![CDATA[ >= ]]> CURRENT_DATE AND t1.end_date <![CDATA[ <= ]]> (CURRENT_DATE + INTERVAL '3 months')
+            </if>
             AND t1.delete_flag = FALSE
         </where>
         ORDER BY t1.user_id,t1.start_date DESC
