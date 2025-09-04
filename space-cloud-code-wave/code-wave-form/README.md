@@ -96,7 +96,7 @@
 
 #### 创建动态表单
 ```http
-POST /api/v1/dynamic-form
+POST /dynamic-form
 Content-Type: application/json
 
 {
@@ -110,17 +110,17 @@ Content-Type: application/json
 
 #### 查询表单列表
 ```http
-GET /api/v1/dynamic-form?pageNum=1&pageSize=10&formName=员工&formStatus=1
+GET /dynamic-form?pageNum=1&pageSize=10&formName=员工&formStatus=1
 ```
 
 #### 查询表单详情
 ```http
-GET /api/v1/dynamic-form/{id}
+GET /dynamic-form/{id}
 ```
 
 #### 更新表单配置 ✨**支持表结构同步**
 ```http
-PUT /api/v1/dynamic-form/{id}
+PUT /dynamic-form/{id}
 Content-Type: application/json
 
 {
@@ -137,19 +137,19 @@ Content-Type: application/json
 
 #### 发布表单
 ```http
-PUT /api/v1/dynamic-form/{id}/publish
+PUT /dynamic-form/{id}/publish
 ```
 
 #### 删除表单
 ```http
-DELETE /api/v1/dynamic-form/{id}
+DELETE /dynamic-form/{id}
 ```
 
 ### 动态数据管理
 
 #### 插入表单数据
 ```http
-POST /api/v1/dynamic-data/{formId}
+POST /dynamic-data/{formId}
 Content-Type: application/json
 
 {
@@ -172,7 +172,7 @@ Content-Type: application/json
 
 #### 更新表单数据
 ```http
-PUT /api/v1/dynamic-data/{formId}/{dataId}
+PUT /dynamic-data/{formId}/{dataId}
 Content-Type: application/json
 
 {
@@ -183,12 +183,12 @@ Content-Type: application/json
 
 #### 查询数据详情
 ```http
-GET /api/v1/dynamic-data/{formId}/{dataId}?includeSubTables=true
+GET /dynamic-data/{formId}/{dataId}?includeSubTables=true
 ```
 
 #### 分页查询数据
 ```http
-POST /api/v1/dynamic-data/{formId}/page
+POST /dynamic-data/{formId}/page
 Content-Type: application/json
 
 {
@@ -210,22 +210,22 @@ Content-Type: application/json
 
 #### 删除数据
 ```http
-DELETE /api/v1/dynamic-data/{formId}/{dataId}?operatorId=user123
+DELETE /dynamic-data/{formId}/{dataId}?operatorId=user123
 ```
 
 #### 批量删除数据
 ```http
-DELETE /api/v1/dynamic-data/{formId}/batch?dataIds=id1,id2,id3&operatorId=user123
+DELETE /dynamic-data/{formId}/batch?dataIds=id1,id2,id3&operatorId=user123
 ```
 
 #### 统计数据总数
 ```http
-GET /api/v1/dynamic-data/{formId}/count
+GET /dynamic-data/{formId}/count
 ```
 
 #### 数据验证
 ```http
-POST /api/v1/dynamic-data/{formId}/validate
+POST /dynamic-data/{formId}/validate
 Content-Type: application/json
 
 {
@@ -235,7 +235,7 @@ Content-Type: application/json
 
 #### 高级查询
 ```http
-POST /api/v1/dynamic-data/{formId}/advanced-query
+POST /dynamic-data/{formId}/advanced-query
 Content-Type: application/json
 
 {
@@ -339,7 +339,7 @@ Content-Type: application/json
 
 ### 2. 创建表单
 ```bash
-curl -X POST http://localhost:8080/api/v1/dynamic-form \
+curl -X POST http://localhost:8080/code-wave-form/dynamic-form \
   -H "Content-Type: application/json" \
   -d @src/main/resources/examples/sample_form_config.json
 ```
@@ -352,7 +352,7 @@ curl -X POST http://localhost:8080/api/v1/dynamic-form \
 ### 4. 插入表单数据
 ```bash
 # 假设上一步创建表单返回的ID为 form_123456
-curl -X POST http://localhost:8080/api/v1/dynamic-data/form_123456 \
+curl -X POST http://localhost:8080/code-wave-form/dynamic-data/form_123456 \
   -H "Content-Type: application/json" \
   -d @src/main/resources/examples/sample_data_insert.json
 ```
@@ -360,21 +360,21 @@ curl -X POST http://localhost:8080/api/v1/dynamic-data/form_123456 \
 ### 5. 查询表单数据
 ```bash
 # 分页查询
-curl -X POST http://localhost:8080/api/v1/dynamic-data/form_123456/page \
+curl -X POST http://localhost:8080/code-wave-form/dynamic-data/form_123456/page \
   -H "Content-Type: application/json" \
   -d @src/main/resources/examples/sample_data_query.json
 
 # 查询单条数据详情 (假设数据ID为 data_123456)
-curl -X GET http://localhost:8080/api/v1/dynamic-data/form_123456/data_123456
+curl -X GET http://localhost:8080/dynamic-data/form_123456/data_123456
 ```
 
 ### 6. 统计数据
 ```bash
 # 统计总数
-curl -X GET http://localhost:8080/api/v1/dynamic-data/form_123456/count
+curl -X GET http://localhost:8080/code-wave-form/dynamic-data/form_123456/count
 
 # 获取概览信息
-curl -X GET http://localhost:8080/api/v1/dynamic-data/form_123456/overview
+curl -X GET http://localhost:8080/code-wave-form/dynamic-data/form_123456/overview
 ```
 
 ## 🔧 技术栈
