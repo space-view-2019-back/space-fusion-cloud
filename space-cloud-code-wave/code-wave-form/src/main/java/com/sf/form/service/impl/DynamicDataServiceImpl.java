@@ -13,6 +13,8 @@ import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.vo.DynamicDataVO;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.IDynamicFormMetadataService;
+import com.sf.form.service.IDataValidationService;
+import com.sf.form.service.ITableLinkageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -40,6 +42,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private final DynamicDataMapper dynamicDataMapper;
     private final IDynamicFormMetadataService dynamicFormMetadataService;
     private final ObjectMapper objectMapper;
+    private final IDataValidationService dataValidationService;
+    private final ITableLinkageService tableLinkageService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -55,10 +59,20 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
         
         // 2. 数据验证
-        String validationMessage = validateData(formId, insertDTO);
-        if (StringUtils.hasText(validationMessage)) {
-            throw new InvalidParamException(validationMessage);
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO);
+        if (!validationResult.isValid()) {
+            if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
+                String errorMessage = validationResult.getFieldErrors().entrySet().stream()
+                        .map(entry -> String.format("%s: %s", entry.getKey(), entry.getValue()))
+                        .collect(Collectors.joining("; "));
+                throw new InvalidParamException("数据验证失败: " + errorMessage);
+            } else {
+                throw new InvalidParamException(validationResult.getMessage());
+            }
         }
+
+        // 3. 处理表格字段的联动逻辑
+        processTableLinkageData(formConfig, insertDTO);
 
         // 3. 生成主键ID
         Long mainId = IdUtil.getSnowflakeNextId();
@@ -609,5 +623,91 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 .setCreateTime((LocalDateTime) data.get("create_time"))
                 .setUpdateBy((String) data.get("update_by"))
                 .setUpdateTime((LocalDateTime) data.get("update_time"));
+    }
+
+    /**
+     * 处理表格字段的联动逻辑
+     */
+    private void processTableLinkageData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO) {
+        log.debug("开始处理表格联动数据");
+
+        // 处理主表中的表格字段
+        processMainTableLinkageData(formConfig, insertDTO.getMainData());
+
+        // 处理子表中的表格字段
+        if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
+            for (Map.Entry<String, List<Map<String, Object>>> entry : insertDTO.getSubDataList().entrySet()) {
+                String subTableName = entry.getKey();
+                List<Map<String, Object>> subDataList = entry.getValue();
+                
+                for (Map<String, Object> subData : subDataList) {
+                    processSubTableLinkageData(formConfig, subTableName, subData);
+                }
+            }
+        }
+    }
+
+    /**
+     * 处理主表中的表格联动数据
+     */
+    private void processMainTableLinkageData(DynamicFormConfigDTO formConfig, Map<String, Object> mainData) {
+        if (mainData == null) return;
+
+        List<FormControlConfigDTO> tableControls = formConfig.getControlConfigs().stream()
+                .filter(control -> Boolean.TRUE.equals(control.getMainTableField()) 
+                        && "table".equals(control.getControlType().getCode()))
+                .collect(Collectors.toList());
+
+        for (FormControlConfigDTO tableControl : tableControls) {
+            Object tableValue = mainData.get(tableControl.getFieldName());
+            if (tableValue != null && tableControl.getTableConfig() != null) {
+                try {
+                    @SuppressWarnings("unchecked")
+                    List<Map<String, Object>> tableData = (List<Map<String, Object>>) tableValue;
+                    
+                    List<Map<String, Object>> processedData = tableLinkageService.processTableLinkage(
+                            tableControl.getTableConfig(), tableData);
+                    
+                    mainData.put(tableControl.getFieldName(), processedData);
+                    
+                } catch (Exception e) {
+                    log.warn("处理主表表格联动数据失败: fieldName={}, error={}", 
+                             tableControl.getFieldName(), e.getMessage());
+                }
+            }
+        }
+    }
+
+    /**
+     * 处理子表中的表格联动数据
+     */
+    private void processSubTableLinkageData(DynamicFormConfigDTO formConfig, String subTableName, 
+                                            Map<String, Object> subData) {
+        if (subData == null) return;
+
+        List<FormControlConfigDTO> tableControls = formConfig.getControlConfigs().stream()
+                .filter(control -> Boolean.FALSE.equals(control.getMainTableField()) 
+                        && subTableName.equals(control.getSubTableName())
+                        && "table".equals(control.getControlType().getCode()))
+                .collect(Collectors.toList());
+
+        for (FormControlConfigDTO tableControl : tableControls) {
+            Object tableValue = subData.get(tableControl.getFieldName());
+            if (tableValue != null && tableControl.getTableConfig() != null) {
+                try {
+                    @SuppressWarnings("unchecked")
+                    List<Map<String, Object>> tableData = (List<Map<String, Object>>) tableValue;
+                    
+                    List<Map<String, Object>> processedData = tableLinkageService.processTableLinkage(
+                            tableControl.getTableConfig(), tableData);
+                    
+                    subData.put(tableControl.getFieldName(), processedData);
+                    
+                } catch (Exception e) {
+                    log.warn("处理子表表格联动数据失败: subTable={}, fieldName={}, error={}", 
+                             subTableName, tableControl.getFieldName(), e.getMessage());
+                }
+            }
+        }
     }
 } 

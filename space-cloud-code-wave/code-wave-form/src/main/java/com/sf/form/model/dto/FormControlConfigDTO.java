@@ -71,6 +71,11 @@ public class FormControlConfigDTO {
     private Integer fieldLength;
 
     /**
+     * 数字精度配置（用于NUMBER类型）
+     */
+    private NumberConfigDTO numberConfig;
+
+    /**
      * 默认值
      */
     private String defaultValue;
@@ -94,6 +99,16 @@ public class FormControlConfigDTO {
      * 日期格式配置（用于date类型）
      */
     private DateConfigDTO dateConfig;
+
+    /**
+     * 表格配置（用于TABLE类型）
+     */
+    private TableConfigDTO tableConfig;
+
+    /**
+     * 文件配置（用于IMAGE、ATTACHMENT类型）
+     */
+    private FileConfigDTO fileConfig;
 
     /**
      * 排序号
@@ -135,6 +150,11 @@ public class FormControlConfigDTO {
         private String format;
 
         /**
+         * 是否显示时间
+         */
+        private Boolean showTime;
+
+        /**
          * 是否自动计算时长
          * 仅用于日期区间类型
          */
@@ -145,5 +165,161 @@ public class FormControlConfigDTO {
          * 如: day, hour, minute
          */
         private String durationUnit;
+    }
+
+    /**
+     * 数字配置DTO
+     */
+    @Data
+    public static class NumberConfigDTO {
+        /**
+         * 整数位数（默认10）
+         */
+        private Integer integerDigits;
+
+        /**
+         * 小数位数（默认2）
+         */
+        private Integer decimalDigits;
+
+        /**
+         * 最小值
+         */
+        private Double minValue;
+
+        /**
+         * 最大值
+         */
+        private Double maxValue;
+
+        /**
+         * 步长
+         */
+        private Double step;
+    }
+
+    /**
+     * 表格配置DTO
+     */
+    @Data
+    public static class TableConfigDTO {
+        /**
+         * 表格列配置
+         */
+        private List<TableColumnConfigDTO> columns;
+
+        /**
+         * 是否支持联动
+         */
+        private Boolean enableLinkage;
+
+        /**
+         * 联动配置
+         */
+        private List<TableLinkageConfigDTO> linkageConfigs;
+
+        /**
+         * 最大行数
+         */
+        private Integer maxRows;
+
+        /**
+         * 最小行数
+         */
+        private Integer minRows;
+    }
+
+    /**
+     * 表格列配置DTO
+     */
+    @Data
+    public static class TableColumnConfigDTO {
+        /**
+         * 列名
+         */
+        private String columnName;
+
+        /**
+         * 列标签
+         */
+        private String columnLabel;
+
+        /**
+         * 列类型（text, number, select, date等）
+         */
+        private String columnType;
+
+        /**
+         * 是否必填
+         */
+        private Boolean required;
+
+        /**
+         * 列宽度
+         */
+        private Integer width;
+
+        /**
+         * 选项（用于select类型）
+         */
+        private List<OptionDTO> options;
+    }
+
+    /**
+     * 表格联动配置DTO
+     */
+    @Data
+    public static class TableLinkageConfigDTO {
+        /**
+         * 源列名
+         */
+        private String sourceColumn;
+
+        /**
+         * 目标列名
+         */
+        private String targetColumn;
+
+        /**
+         * 联动类型（value_change, option_filter等）
+         */
+        private String linkageType;
+
+        /**
+         * 联动规则配置
+         */
+        private Map<String, Object> linkageRules;
+    }
+
+    /**
+     * 文件配置DTO
+     */
+    @Data
+    public static class FileConfigDTO {
+        /**
+         * 允许的文件类型
+         * 如: ["jpg", "png", "gif"] 或 ["pdf", "doc", "docx"]
+         */
+        private List<String> allowedFileTypes;
+
+        /**
+         * 最大文件大小（MB）
+         */
+        private Integer maxFileSize;
+
+        /**
+         * 最大文件数量
+         */
+        private Integer maxFileCount;
+
+        /**
+         * 是否支持预览
+         */
+        private Boolean enablePreview;
+
+        /**
+         * 上传路径
+         */
+        private String uploadPath;
     }
 } 

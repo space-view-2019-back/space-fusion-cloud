@@ -34,6 +34,20 @@
 - **分页排序**：完整的分页和多字段排序功能
 - **主子表联查**：自动处理主表与子表的关联查询
 
+### 6. 高级控件功能 🆕
+- **数字精度控制**：支持自定义整数位数、小数位数、数值范围
+- **多选功能**：部门多选、联系人多选，存储为JSON数组
+- **文件上传**：图片、附件上传，支持文件类型、大小、数量限制
+- **表格控件**：内置表格编辑器，支持多种列类型和数据联动
+- **表格联动**：列与列之间的数据联动，动态过滤选项
+- **数据验证**：全面的字段级数据验证，包括格式、范围、必填等
+
+### 7. 表格联动系统 🆕
+- **联动类型**：支持选项过滤、值变更等多种联动方式
+- **联动规则**：基于JSON配置的灵活联动规则定义
+- **实时处理**：数据插入和更新时自动处理联动逻辑
+- **子表支持**：子表中的表格字段同样支持联动功能
+
 ## 🏗️ 系统架构
 
 ```
@@ -50,32 +64,40 @@
 
 ## 📋 支持的控件类型
 
-| 控件类型（枚举） | 编码 | 说明 | PostgreSQL类型 |
-|-----------|------|------|---------------|
-| SINGLE_TEXT | single_text | 单行输入框 | VARCHAR |
-| MULTI_TEXT | multi_text | 多行输入框 | TEXT |
-| NUMBER | number | 数字输入框 | INTEGER |
-| RADIO | radio | 单选框 | VARCHAR |
-| CHECKBOX | checkbox | 多选框 | TEXT |
-| DATE | date | 日期选择器 | TIMESTAMP |
-| DATE_RANGE | date_range | 日期区间 | TEXT |
-| PHONE | phone | 电话号码 | VARCHAR |
-| DESCRIPTION | description | 说明文字 | TEXT |
-| DEPARTMENT | department | 部门选择 | VARCHAR |
-| RESPONSIBLE_PERSON | responsible_person | 负责人 | VARCHAR |
-| CONTACT_PERSON | contact_person | 联系人 | VARCHAR |
-| TIME_SWITCH | time_switch | 开关时间 | TEXT |
+| 控件类型（枚举） | 编码 | 说明 | PostgreSQL类型 | 新增功能 |
+|-----------|------|------|---------------|----------|
+| SINGLE_TEXT | single_text | 单行输入框 | VARCHAR | 长度验证 |
+| MULTI_TEXT | multi_text | 多行输入框 | TEXT | 内容长度限制 |
+| NUMBER | number | 数字输入框 | NUMERIC(precision,scale) | 🆕 **支持小数精度配置** |
+| RADIO | radio | 单选框 | VARCHAR | 选项验证 |
+| CHECKBOX | checkbox | 多选框 | TEXT | 多选值验证 |
+| DATE | date | 日期选择器 | TIMESTAMP WITH TIME ZONE | 格式验证 |
+| DATE_RANGE | date_range | 日期区间 | TEXT | 区间验证 |
+| PHONE | phone | 电话号码 | VARCHAR | 手机号格式验证 |
+| DESCRIPTION | description | 说明文字 | TEXT | 静态内容 |
+| DEPARTMENT | department | 部门单选 | VARCHAR | 单选验证 |
+| **DEPARTMENT_MULTI** | department_multi | 🆕 **部门多选** | TEXT | 🆕 **存储Long数组JSON** |
+| RESPONSIBLE_PERSON | responsible_person | 负责人 | VARCHAR | 用户验证 |
+| CONTACT_PERSON | contact_person | 联系人单选 | VARCHAR | 单选验证 |
+| **CONTACT_PERSON_MULTI** | contact_person_multi | 🆕 **联系人多选** | TEXT | 🆕 **存储Long数组JSON** |
+| TIME_SWITCH | time_switch | 开关时间 | TEXT | 时间范围配置 |
+| **TABLE** | table | 🆕 **表格控件** | TEXT | 🆕 **支持联动、验证** |
+| **IMAGE** | image | 🆕 **图片上传** | TEXT | 🆕 **URL数组JSON** |
+| **ATTACHMENT** | attachment | 🆕 **附件上传** | TEXT | 🆕 **URL数组JSON** |
 
 ## 🔧 技术规范
 
 ### 数据类型规范（PostgreSQL优化版）
 - **主键ID**: BIGINT 使用hutool雪花ID生成器
-- **外键ID**: BIGINT 
+- **外键ID**: BIGINT （使用逻辑外键，提升性能）
 - **字符串**: VARCHAR(长度可配置)
 - **长文本**: TEXT  
-- **数字**: INTEGER
+- **数字**: NUMERIC(precision,scale) 支持自定义精度
 - **日期时间**: TIMESTAMP WITH TIME ZONE（包含时区信息）
 - **布尔值**: BOOLEAN（使用true/false，非1/0）
+- **文件存储**: TEXT 存储URL数组的JSON格式
+- **多选数据**: TEXT 存储ID数组的JSON格式
+- **表格数据**: TEXT 存储表格内容的JSON格式
 - **逻辑删除**: del_flag INTEGER DEFAULT 0
 
 ### PostgreSQL特有优化
@@ -470,14 +492,19 @@ CREATE TABLE employee_work_experience (
 
 ### ✅ 已完成功能
 - [x] 动态表单设计和元数据管理
-- [x] 自动生成PostgreSQL表结构
+- [x] 自动生成PostgreSQL表结构  
 - [x] **表结构同步更新功能** 🆕
 - [x] 动态数据CRUD操作
 - [x] 复杂查询条件支持 
-- [x] 主表和子表关联操作
+- [x] 主表和子表关联操作（逻辑外键）
 - [x] 分页查询和统计
-- [x] 数据验证机制
+- [x] **完整数据验证系统** 🆕
 - [x] 批量操作支持
+- [x] **数字精度控制** 🆕
+- [x] **多选控件支持** 🆕  
+- [x] **文件上传控件** 🆕
+- [x] **表格控件与联动** 🆕
+- [x] **表格数据验证** 🆕
 
 ### 🔮 后续计划
 

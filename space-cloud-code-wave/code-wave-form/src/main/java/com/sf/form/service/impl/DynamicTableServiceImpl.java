@@ -407,11 +407,16 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             case "checkbox":
             case "date_range":
             case "time_switch":
+            case "department_multi":
+            case "contact_person_multi":
+            case "table":
+            case "image":
+            case "attachment":
                 return "TEXT";
 
             case "number":
-                // PostgreSQL支持更精确的数值类型
-                return "INTEGER";
+                // 默认支持小数，10位整数，2位小数
+                return "NUMERIC(12,2)";
 
             case "radio":
                 return "VARCHAR(100)";
@@ -511,15 +516,20 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             sql.append(buildColumnDefinition(control));
         }
 
-        // 添加外键约束
-        sql.append(", CONSTRAINT fk_").append(subTableName).append("_main_id ")
-                .append("FOREIGN KEY (main_id) REFERENCES ").append(mainTableName).append("(id) ON DELETE CASCADE");
+        // 使用逻辑外键，不创建实际的外键约束
+        // sql.append(", CONSTRAINT fk_").append(subTableName).append("_main_id ")
+        //        .append("FOREIGN KEY (main_id) REFERENCES ").append(mainTableName).append("(id) ON DELETE CASCADE");
 
         sql.append(")");
 
         // 执行创建子表的SQL
         log.debug("创建子表SQL: {}", sql.toString());
         executeDDL(sql.toString());
+
+        // 添加索引以提高查询性能
+        String indexSql = String.format("CREATE INDEX idx_%s_main_id ON %s (main_id)", subTableName, subTableName);
+        log.debug("创建子表索引SQL: {}", indexSql);
+        executeDDL(indexSql);
 
         // 添加表注释
         if (StringUtils.hasText(subTableConfig.getSubTableLabel())) {
@@ -530,10 +540,6 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
         // 为字段添加注释
         addColumnComments(subTableName, subTableControls);
-
-        // 创建索引
-        String indexSql = "CREATE INDEX idx_" + subTableName + "_main_id ON " + subTableName + "(main_id)";
-        executeDDL(indexSql);
     }
 
     /**
@@ -567,7 +573,10 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         StringBuilder columnDef = new StringBuilder();
 
         columnDef.append(control.getFieldName()).append(" ");
-        columnDef.append(getPostgresDataType(control.getControlType().getCode(), control.getFieldLength()));
+        
+        // 根据控件类型和配置生成数据类型
+        String dataType = getPostgresDataTypeWithConfig(control);
+        columnDef.append(dataType);
 
         // 是否必填
         if (control.getRequired() != null && control.getRequired()) {
@@ -580,6 +589,28 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         }
 
         return columnDef.toString();
+    }
+
+    /**
+     * 根据控件配置获取PostgreSQL数据类型
+     */
+    private String getPostgresDataTypeWithConfig(FormControlConfigDTO control) {
+        String controlType = control.getControlType().getCode();
+        
+        // 数字类型特殊处理
+        if ("number".equals(controlType.toLowerCase()) && control.getNumberConfig() != null) {
+            FormControlConfigDTO.NumberConfigDTO numberConfig = control.getNumberConfig();
+            Integer integerDigits = numberConfig.getIntegerDigits() != null ? numberConfig.getIntegerDigits() : 10;
+            Integer decimalDigits = numberConfig.getDecimalDigits() != null ? numberConfig.getDecimalDigits() : 2;
+            
+            if (decimalDigits > 0) {
+                return String.format("NUMERIC(%d,%d)", integerDigits + decimalDigits, decimalDigits);
+            } else {
+                return String.format("NUMERIC(%d,0)", integerDigits);
+            }
+        }
+        
+        return getPostgresDataType(controlType, control.getFieldLength());
     }
 
     /**
