@@ -2,13 +2,17 @@ package com.sf.form.service.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.service.IDataValidationService;
 import com.sf.form.service.ITableLinkageService;
+import com.sf.form.service.feign.SpaceFusionBasicFeignService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
@@ -36,6 +40,10 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
     private final ObjectMapper objectMapper;
     private final ITableLinkageService tableLinkageService;
+
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     // 常用正则表达式
     private static final Pattern EMAIL_PATTERN = Pattern.compile(
@@ -277,14 +285,18 @@ public class DataValidationServiceImpl implements IDataValidationService {
      * 验证部门ID是否存在
      */
     private ValidationResult validateDepartmentIds(List<Long> departmentIds) {
+
+        CommonResponse<Map<Long, String>> mapCommonResponse = spaceFusionBasicFeignService.nameMapped();
+        Map<Long, String> nameMappedMap = mapCommonResponse.getInfo();
+
         // 这里可以调用部门服务验证部门ID是否存在
         // 由于没有具体的部门服务，这里做基础验证
         for (Long deptId : departmentIds) {
-            if (deptId > 999999) { // 假设部门ID不会超过6位数
-                return new ValidationResult(false, "部门ID格式错误: " + deptId);
+            // 根据nameMappedMap的key查询是否存在
+            if (!nameMappedMap.containsKey(deptId)) {
+                return new ValidationResult(false, "部门ID不存在: " + deptId);
             }
         }
-        
         log.debug("部门ID验证通过: {}", departmentIds);
         return new ValidationResult(true, "部门ID验证通过");
         
@@ -304,11 +316,16 @@ public class DataValidationServiceImpl implements IDataValidationService {
      * 验证联系人ID是否存在
      */
     private ValidationResult validateContactPersonIds(List<Long> contactIds) {
+
+        CommonResponse<Map<Long, UserBasicInfoVo>> useredBasicMap = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userBasicInfoMap = useredBasicMap.getInfo();
+
         // 这里可以调用用户服务验证用户ID是否存在
         // 由于没有具体的用户服务，这里做基础验证
         for (Long contactId : contactIds) {
-            if (contactId > 999999) { // 假设用户ID不会超过6位数
-                return new ValidationResult(false, "联系人ID格式错误: " + contactId);
+            // 根据userBasicInfoMap的key查询是否存在
+            if (!userBasicInfoMap.containsKey(contactId)) {
+                return new ValidationResult(false, "联系人ID不存在: " + contactId);
             }
         }
         
