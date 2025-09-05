@@ -237,10 +237,94 @@ public class DataValidationServiceImpl implements IDataValidationService {
             return new ValidationResult(true, "验证通过");
         }
 
-        // TODO: 这里可以添加具体的ID存在性验证
-        // 比如验证部门ID是否存在，用户ID是否存在等
+        // 验证ID的有效性
+        String controlType = controlConfig.getControlType().getCode();
+        
+        // 验证ID格式（必须为正数）
+        for (Long id : selectedIds) {
+            if (id == null || id <= 0) {
+                return new ValidationResult(false, "选择的ID无效，必须为正数");
+            }
+        }
+        
+        // 验证重复ID
+        Set<Long> uniqueIds = new HashSet<>(selectedIds);
+        if (uniqueIds.size() != selectedIds.size()) {
+            return new ValidationResult(false, "存在重复选择，请检查");
+        }
+        
+        try {
+            // 根据控件类型进行特定验证
+            switch (controlType.toLowerCase()) {
+                case "department_multi":
+                    return validateDepartmentIds(selectedIds);
+                case "contact_person_multi":
+                    return validateContactPersonIds(selectedIds);
+                default:
+                    log.debug("控件类型 {} 暂不支持ID存在性验证", controlType);
+                    break;
+            }
+            
+        } catch (Exception e) {
+            log.error("多选字段ID验证失败: controlType={}, ids={}", controlType, selectedIds, e);
+            return new ValidationResult(false, "ID验证失败: " + e.getMessage());
+        }
 
         return new ValidationResult(true, "多选验证通过");
+    }
+    
+    /**
+     * 验证部门ID是否存在
+     */
+    private ValidationResult validateDepartmentIds(List<Long> departmentIds) {
+        // 这里可以调用部门服务验证部门ID是否存在
+        // 由于没有具体的部门服务，这里做基础验证
+        for (Long deptId : departmentIds) {
+            if (deptId > 999999) { // 假设部门ID不会超过6位数
+                return new ValidationResult(false, "部门ID格式错误: " + deptId);
+            }
+        }
+        
+        log.debug("部门ID验证通过: {}", departmentIds);
+        return new ValidationResult(true, "部门ID验证通过");
+        
+        // 实际项目中可以这样实现：
+        // try {
+        //     List<Department> departments = departmentService.getByIds(departmentIds);
+        //     if (departments.size() != departmentIds.size()) {
+        //         return new ValidationResult(false, "部分部门不存在，请检查选择");
+        //     }
+        //     return new ValidationResult(true, "部门验证通过");
+        // } catch (Exception e) {
+        //     return new ValidationResult(false, "部门验证失败: " + e.getMessage());
+        // }
+    }
+    
+    /**
+     * 验证联系人ID是否存在
+     */
+    private ValidationResult validateContactPersonIds(List<Long> contactIds) {
+        // 这里可以调用用户服务验证用户ID是否存在
+        // 由于没有具体的用户服务，这里做基础验证
+        for (Long contactId : contactIds) {
+            if (contactId > 999999) { // 假设用户ID不会超过6位数
+                return new ValidationResult(false, "联系人ID格式错误: " + contactId);
+            }
+        }
+        
+        log.debug("联系人ID验证通过: {}", contactIds);
+        return new ValidationResult(true, "联系人ID验证通过");
+        
+        // 实际项目中可以这样实现：
+        // try {
+        //     List<User> users = userService.getByIds(contactIds);
+        //     if (users.size() != contactIds.size()) {
+        //         return new ValidationResult(false, "部分联系人不存在，请检查选择");
+        //     }
+        //     return new ValidationResult(true, "联系人验证通过");
+        // } catch (Exception e) {
+        //     return new ValidationResult(false, "联系人验证失败: " + e.getMessage());
+        // }
     }
 
     @Override

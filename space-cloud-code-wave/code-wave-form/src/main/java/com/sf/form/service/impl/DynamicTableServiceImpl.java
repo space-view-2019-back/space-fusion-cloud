@@ -264,12 +264,14 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         sql.append("ALTER TABLE ").append(tableName);
         sql.append(" ADD COLUMN ").append(buildColumnDefinition(control));
 
+        log.debug("添加字段SQL: {}", sql.toString());
         executeDDL(sql.toString());
 
-        // 添加字段注释
+        // 添加字段注释（buildColumnDefinition中已经包含了注释逻辑，这里保持一致性）
         if (StringUtils.hasText(control.getLabel())) {
             String commentSql = String.format("COMMENT ON COLUMN %s.%s IS '%s'",
                     tableName, control.getFieldName(), control.getLabel());
+            log.debug("添加字段注释SQL: {}", commentSql);
             executeDDL(commentSql);
         }
     }
@@ -289,11 +291,15 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
     private void alterTableColumn(String tableName, FormControlConfigDTO oldControl,
                                   FormControlConfigDTO newControl) throws Exception {
         String fieldName = newControl.getFieldName();
-        String newDataType = getPostgresDataType(newControl.getControlType().getCode(), newControl.getFieldLength());
+        
+        // 🔧 修复：使用与创建表相同的数据类型处理逻辑
+        String newDataType = getPostgresDataTypeWithConfig(newControl);
 
         // 修改字段类型
         String alterTypeSql = String.format("ALTER TABLE %s ALTER COLUMN %s TYPE %s",
                 tableName, fieldName, newDataType);
+        
+        log.debug("修改字段类型SQL: {}", alterTypeSql);
         executeDDL(alterTypeSql);
 
         // 修改字段约束（必填/可空）
@@ -307,16 +313,57 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         }
         
         try {
+            log.debug("修改字段约束SQL: {}", nullConstraintSql);
             executeDDL(nullConstraintSql);
         } catch (Exception e) {
             log.warn("修改字段约束失败，可能是数据不兼容: {}", e.getMessage());
         }
 
+        // 🔧 新增：处理默认值变更
+        handleDefaultValueChange(tableName, fieldName, oldControl, newControl);
+
         // 更新字段注释
         if (StringUtils.hasText(newControl.getLabel())) {
             String commentSql = String.format("COMMENT ON COLUMN %s.%s IS '%s'",
                     tableName, fieldName, newControl.getLabel());
+            log.debug("更新字段注释SQL: {}", commentSql);
             executeDDL(commentSql);
+        }
+    }
+
+    /**
+     * 处理默认值变更
+     */
+    private void handleDefaultValueChange(String tableName, String fieldName, 
+                                         FormControlConfigDTO oldControl, 
+                                         FormControlConfigDTO newControl) throws Exception {
+        
+        String oldDefaultValue = oldControl.getDefaultValue();
+        String newDefaultValue = newControl.getDefaultValue();
+        
+        // 判断默认值是否发生变更
+        boolean defaultValueChanged = !Objects.equals(oldDefaultValue, newDefaultValue);
+        
+        if (defaultValueChanged) {
+            if (StringUtils.hasText(newDefaultValue)) {
+                // 设置新的默认值
+                String setDefaultSql = String.format("ALTER TABLE %s ALTER COLUMN %s SET DEFAULT '%s'",
+                        tableName, fieldName, newDefaultValue.replace("'", "''"));
+                log.debug("设置字段默认值SQL: {}", setDefaultSql);
+                executeDDL(setDefaultSql);
+                
+            } else {
+                // 删除默认值
+                String dropDefaultSql = String.format("ALTER TABLE %s ALTER COLUMN %s DROP DEFAULT",
+                        tableName, fieldName);
+                log.debug("删除字段默认值SQL: {}", dropDefaultSql);
+                
+                try {
+                    executeDDL(dropDefaultSql);
+                } catch (Exception e) {
+                    log.warn("删除字段默认值失败，可能字段本来就没有默认值: {}", e.getMessage());
+                }
+            }
         }
     }
 

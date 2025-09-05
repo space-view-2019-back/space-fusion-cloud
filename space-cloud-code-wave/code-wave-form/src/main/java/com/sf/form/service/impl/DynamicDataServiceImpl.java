@@ -302,7 +302,50 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                     }
                 }
                 
-                // TODO: 添加更多数据格式验证
+                // 数据格式验证
+                if (value != null) {
+                    String validationError = validateFieldValueByType(control, value);
+                    if (validationError != null) {
+                        return control.getLabel() + ": " + validationError;
+                    }
+                }
+            }
+            
+            // 验证子表数据
+            if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
+                for (Map.Entry<String, List<Map<String, Object>>> entry : insertDTO.getSubDataList().entrySet()) {
+                    String subTableName = entry.getKey();
+                    List<Map<String, Object>> subDataList = entry.getValue();
+                    
+                    // 获取子表字段配置
+                    List<FormControlConfigDTO> subControls = formConfig.getControlConfigs().stream()
+                            .filter(control -> Boolean.FALSE.equals(control.getMainTableField()) 
+                                    && subTableName.equals(control.getSubTableName()))
+                            .collect(Collectors.toList());
+                    
+                    for (int i = 0; i < subDataList.size(); i++) {
+                        Map<String, Object> subData = subDataList.get(i);
+                        
+                        for (FormControlConfigDTO control : subControls) {
+                            Object subValue = subData.get(control.getFieldName());
+                            
+                            // 验证必填字段
+                            if (control.getRequired() != null && control.getRequired()) {
+                                if (subValue == null || (subValue instanceof String && !StringUtils.hasText((String) subValue))) {
+                                    return String.format("子表【%s】第%d行的【%s】不能为空", subTableName, i + 1, control.getLabel());
+                                }
+                            }
+                            
+                            // 数据格式验证
+                            if (subValue != null) {
+                                String validationError = validateFieldValueByType(control, subValue);
+                                if (validationError != null) {
+                                    return String.format("子表【%s】第%d行的【%s】: %s", subTableName, i + 1, control.getLabel(), validationError);
+                                }
+                            }
+                        }
+                    }
+                }
             }
             
             return null; // 验证通过
@@ -709,5 +752,193 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 }
             }
         }
+    }
+
+    /**
+     * 根据控件类型验证字段值
+     */
+    private String validateFieldValueByType(FormControlConfigDTO control, Object value) {
+        String controlType = control.getControlType().getCode();
+        
+        try {
+            switch (controlType.toLowerCase()) {
+                case "single_text":
+                    // 验证长度
+                    String text = value.toString();
+                    if (control.getFieldLength() != null && text.length() > control.getFieldLength()) {
+                        return String.format("长度超过限制，最多%d个字符", control.getFieldLength());
+                    }
+                    break;
+                    
+                case "number":
+                    // 验证数字格式
+                    try {
+                        if (value instanceof String) {
+                            Double.parseDouble(value.toString());
+                        } else if (!(value instanceof Number)) {
+                            return "数值格式不正确";
+                        }
+                        
+                        // 验证数字精度（如果有配置）
+                        if (control.getNumberConfig() != null) {
+                            FormControlConfigDTO.NumberConfigDTO numberConfig = control.getNumberConfig();
+                            double doubleValue = Double.parseDouble(value.toString());
+                            
+                            if (numberConfig.getMinValue() != null && doubleValue < numberConfig.getMinValue()) {
+                                return String.format("数值不能小于%s", numberConfig.getMinValue());
+                            }
+                            
+                            if (numberConfig.getMaxValue() != null && doubleValue > numberConfig.getMaxValue()) {
+                                return String.format("数值不能大于%s", numberConfig.getMaxValue());
+                            }
+                        }
+                    } catch (NumberFormatException e) {
+                        return "数值格式不正确";
+                    }
+                    break;
+                    
+                case "phone":
+                    // 验证手机号格式
+                    String phone = value.toString();
+                    if (!phone.matches("^[1][3-9][0-9]{9}$")) {
+                        return "手机号格式不正确";
+                    }
+                    break;
+                    
+                case "date":
+                    // 验证日期格式
+                    if (!(value instanceof java.util.Date) && 
+                        !(value instanceof java.time.LocalDate) && 
+                        !(value instanceof java.time.LocalDateTime)) {
+                        
+                        String dateStr = value.toString();
+                        if (!StringUtils.hasText(dateStr)) {
+                            return "日期格式不正确";
+                        }
+                        
+                        // 简单的日期格式验证
+                        if (!dateStr.matches("\\d{4}-\\d{2}-\\d{2}.*")) {
+                            return "日期格式不正确，请使用yyyy-MM-dd格式";
+                        }
+                    }
+                    break;
+                    
+                case "radio":
+                    // 验证单选选项
+                    if (!CollectionUtils.isEmpty(control.getOptions())) {
+                        String radioValue = value.toString();
+                        boolean validOption = control.getOptions().stream()
+                                .anyMatch(option -> option.getValue().equals(radioValue));
+                        if (!validOption) {
+                            return "选项值不在有效范围内";
+                        }
+                    }
+                    break;
+                    
+                case "checkbox":
+                    // 验证多选选项
+                    if (!CollectionUtils.isEmpty(control.getOptions()) && value instanceof String) {
+                        String checkboxValue = value.toString();
+                        // 假设多选值以逗号分隔
+                        String[] selectedValues = checkboxValue.split(",");
+                        for (String selectedValue : selectedValues) {
+                            boolean validOption = control.getOptions().stream()
+                                    .anyMatch(option -> option.getValue().equals(selectedValue.trim()));
+                            if (!validOption) {
+                                return "选项值不在有效范围内: " + selectedValue.trim();
+                            }
+                        }
+                    }
+                    break;
+                    
+                case "department_multi":
+                case "contact_person_multi":
+                    // 验证多选ID格式
+                    if (value instanceof String) {
+                        String jsonStr = value.toString();
+                        try {
+                            @SuppressWarnings("unchecked")
+                            List<Long> ids = objectMapper.readValue(jsonStr, List.class);
+                            for (Object id : ids) {
+                                if (id == null || !(id instanceof Number) || ((Number) id).longValue() <= 0) {
+                                    return "ID格式不正确，必须为正整数";
+                                }
+                            }
+                        } catch (Exception e) {
+                            return "多选数据格式不正确，应为JSON数组";
+                        }
+                    }
+                    break;
+                    
+                case "image":
+                case "attachment":
+                    // 验证文件URL格式
+                    if (value instanceof String) {
+                        String jsonStr = value.toString();
+                        try {
+                            @SuppressWarnings("unchecked")
+                            List<String> urls = objectMapper.readValue(jsonStr, List.class);
+                            for (String url : urls) {
+                                if (!StringUtils.hasText(url)) {
+                                    return "文件URL不能为空";
+                                }
+                                // 可以添加更多URL格式验证
+                            }
+                            
+                            // 验证文件数量限制
+                            if (control.getFileConfig() != null && control.getFileConfig().getMaxFileCount() != null) {
+                                if (urls.size() > control.getFileConfig().getMaxFileCount()) {
+                                    return String.format("文件数量超过限制，最多%d个", control.getFileConfig().getMaxFileCount());
+                                }
+                            }
+                        } catch (Exception e) {
+                            return "文件数据格式不正确，应为JSON数组";
+                        }
+                    }
+                    break;
+                    
+                case "table":
+                    // 验证表格数据格式
+                    if (value instanceof String) {
+                        String jsonStr = value.toString();
+                        try {
+                            @SuppressWarnings("unchecked")
+                            List<Map<String, Object>> tableData = objectMapper.readValue(jsonStr, List.class);
+                            
+                            // 验证表格行数限制
+                            if (control.getTableConfig() != null) {
+                                FormControlConfigDTO.TableConfigDTO tableConfig = control.getTableConfig();
+                                
+                                if (tableConfig.getMaxRows() != null && tableData.size() > tableConfig.getMaxRows()) {
+                                    return String.format("表格行数超过限制，最多%d行", tableConfig.getMaxRows());
+                                }
+                                
+                                if (tableConfig.getMinRows() != null && tableData.size() < tableConfig.getMinRows()) {
+                                    return String.format("表格行数少于要求，最少%d行", tableConfig.getMinRows());
+                                }
+                            }
+                        } catch (Exception e) {
+                            return "表格数据格式不正确，应为JSON数组";
+                        }
+                    }
+                    break;
+                    
+                default:
+                    // 其他类型的基本验证
+                    if (value instanceof String) {
+                        String stringValue = (String) value;
+                        if (stringValue.length() > 10000) {
+                            return "数据长度过长";
+                        }
+                    }
+                    break;
+            }
+            
+        } catch (Exception e) {
+            log.warn("字段验证异常: controlType={}, value={}, error={}", controlType, value, e.getMessage());
+            return "数据格式验证异常";
+        }
+        
+        return null; // 验证通过
     }
 } 

@@ -14,7 +14,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * @create: 2021-03-15
  **/
 
-@MapperScan("com.sf.form.mapper")
+@MapperScan("com.sf.form.dao.mapper")
 @EnableDiscoveryClient
 @EnableFeignClients
 @SpringBootApplication

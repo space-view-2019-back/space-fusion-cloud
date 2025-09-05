@@ -1,9 +1,14 @@
 package com.sf.form.service.impl;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.form.model.dto.DynamicDataInsertDTO;
+import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
+import com.sf.form.model.vo.DynamicDataVO;
+import com.sf.form.model.vo.DynamicFormMetadataVO;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.ITableLinkageService;
@@ -136,17 +141,90 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
     public List<Map<String, Object>> getSubTableTableData(Long formId, Long mainRecordId,
                                                            String subTableName, String tableFieldName) {
         try {
-            // 通过动态数据服务查询子表数据
-            // 这里需要根据实际的数据结构来实现
             log.debug("获取子表表格数据: formId={}, mainRecordId={}, subTableName={}, tableFieldName={}", 
                       formId, mainRecordId, subTableName, tableFieldName);
             
-            // TODO: 实现具体的子表表格数据查询逻辑
-            // 可以通过dynamicDataService查询子表数据，然后提取表格字段的JSON数据
-            return new ArrayList<>();
+            // 1. 获取表单配置信息
+            DynamicFormMetadataVO formMetadata = formMetadataService.getFormMetadataById(formId);
+            if (formMetadata == null) {
+                log.warn("表单不存在: formId={}", formId);
+                return new ArrayList<>();
+            }
+
+            // 2. 构建子表查询条件
+            DynamicDataQueryDTO queryDTO = new DynamicDataQueryDTO();
+            queryDTO.setPageNum(1);
+            queryDTO.setPageSize(1000); // 设置较大的页面大小，获取所有数据
+            
+                         // 添加查询条件：main_id = mainRecordId
+             DynamicDataQueryDTO.QueryCondition condition = new DynamicDataQueryDTO.QueryCondition();
+             condition.setFieldName("main_id");
+             condition.setOperator("EQ");
+             condition.setValue(mainRecordId);
+             queryDTO.setAdvancedConditions(Arrays.asList(condition));
+            
+            // 设置子表查询
+            queryDTO.setIncludeSubTables(true);
+            queryDTO.setSubTableNames(Arrays.asList(subTableName));
+
+            // 3. 查询子表数据
+            IPage<DynamicDataVO> dataPage = dynamicDataService.queryDataPage(formId, queryDTO);
+            
+            if (dataPage == null || CollectionUtils.isEmpty(dataPage.getRecords())) {
+                log.debug("子表数据为空: subTableName={}", subTableName);
+                return new ArrayList<>();
+            }
+
+            // 4. 提取表格字段的JSON数据
+            List<Map<String, Object>> allTableData = new ArrayList<>();
+            
+                         for (DynamicDataVO dataVO : dataPage.getRecords()) {
+                 if (dataVO.getSubDataList() != null && dataVO.getSubDataList().containsKey(subTableName)) {
+                     List<Map<String, Object>> subTableRecords = dataVO.getSubDataList().get(subTableName);
+                    
+                    for (Map<String, Object> subRecord : subTableRecords) {
+                        Object tableFieldValue = subRecord.get(tableFieldName);
+                        
+                        if (tableFieldValue != null) {
+                            try {
+                                List<Map<String, Object>> tableData;
+                                
+                                if (tableFieldValue instanceof String) {
+                                    // JSON字符串格式
+                                    tableData = objectMapper.readValue((String) tableFieldValue, 
+                                            new TypeReference<List<Map<String, Object>>>() {});
+                                } else if (tableFieldValue instanceof List) {
+                                    // 直接是List格式
+                                    @SuppressWarnings("unchecked")
+                                    List<Map<String, Object>> listValue = (List<Map<String, Object>>) tableFieldValue;
+                                    tableData = listValue;
+                                } else {
+                                    log.warn("表格字段格式不正确: fieldName={}, valueType={}", 
+                                             tableFieldName, tableFieldValue.getClass().getSimpleName());
+                                    continue;
+                                }
+                                
+                                if (!CollectionUtils.isEmpty(tableData)) {
+                                    allTableData.addAll(tableData);
+                                }
+                                
+                            } catch (Exception e) {
+                                log.error("解析表格字段JSON数据失败: fieldName={}, value={}", 
+                                          tableFieldName, tableFieldValue, e);
+                            }
+                        }
+                    }
+                }
+            }
+            
+            log.debug("获取子表表格数据成功: subTableName={}, tableFieldName={}, recordCount={}", 
+                      subTableName, tableFieldName, allTableData.size());
+            
+            return allTableData;
             
         } catch (Exception e) {
-            log.error("获取子表表格数据失败", e);
+            log.error("获取子表表格数据失败: formId={}, mainRecordId={}, subTableName={}, tableFieldName={}", 
+                      formId, mainRecordId, subTableName, tableFieldName, e);
             throw new InvalidParamException("获取子表表格数据失败: " + e.getMessage());
         }
     }
@@ -158,11 +236,96 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
             log.debug("保存子表表格数据: formId={}, mainRecordId={}, subTableName={}, tableFieldName={}", 
                       formId, mainRecordId, subTableName, tableFieldName);
             
-            // TODO: 实现具体的子表表格数据保存逻辑
-            // 将表格数据转换为JSON字符串，保存到子表的对应字段中
+            // 1. 获取表单配置信息
+            DynamicFormMetadataVO formMetadata = formMetadataService.getFormMetadataById(formId);
+            if (formMetadata == null) {
+                log.warn("表单不存在: formId={}", formId);
+                throw new InvalidParamException("表单不存在: " + formId);
+            }
+
+            // 2. 查询子表中已存在的记录
+            DynamicDataQueryDTO queryDTO = new DynamicDataQueryDTO();
+            queryDTO.setPageNum(1);
+            queryDTO.setPageSize(1000);
+            
+            DynamicDataQueryDTO.QueryCondition condition = new DynamicDataQueryDTO.QueryCondition();
+            condition.setFieldName("main_id");
+            condition.setOperator("EQ");
+            condition.setValue(mainRecordId);
+            queryDTO.setAdvancedConditions(Arrays.asList(condition));
+            
+            queryDTO.setIncludeSubTables(true);
+            queryDTO.setSubTableNames(Arrays.asList(subTableName));
+
+            IPage<DynamicDataVO> dataPage = dynamicDataService.queryDataPage(formId, queryDTO);
+            
+            // 3. 将表格数据转换为JSON字符串
+            String tableDataJson;
+            if (CollectionUtils.isEmpty(tableData)) {
+                tableDataJson = "[]";
+            } else {
+                tableDataJson = objectMapper.writeValueAsString(tableData);
+            }
+            
+            // 4. 更新子表记录中的表格字段
+            if (dataPage != null && !CollectionUtils.isEmpty(dataPage.getRecords())) {
+                // 存在记录，更新现有记录
+                for (DynamicDataVO dataVO : dataPage.getRecords()) {
+                    if (dataVO.getSubDataList() != null && dataVO.getSubDataList().containsKey(subTableName)) {
+                        List<Map<String, Object>> subTableRecords = dataVO.getSubDataList().get(subTableName);
+                        
+                        for (Map<String, Object> subRecord : subTableRecords) {
+                            // 更新表格字段
+                            subRecord.put(tableFieldName, tableDataJson);
+                            
+                            // 调用动态数据服务更新记录
+                            String subRecordId = (String) subRecord.get("id");
+                            if (StringUtils.hasText(subRecordId)) {
+                                // 构建更新数据DTO
+                                DynamicDataInsertDTO updateDTO = new DynamicDataInsertDTO();
+                                updateDTO.setMainData(new HashMap<>());
+                                
+                                Map<String, List<Map<String, Object>>> subDataMap = new HashMap<>();
+                                subDataMap.put(subTableName, Arrays.asList(subRecord));
+                                updateDTO.setSubDataList(subDataMap);
+                                
+                                // 执行更新
+                                dynamicDataService.updateData(formId, Long.valueOf(subRecordId), updateDTO);
+                                
+                                log.debug("更新子表记录成功: subRecordId={}, tableFieldName={}", 
+                                          subRecordId, tableFieldName);
+                            }
+                        }
+                    }
+                }
+            } else {
+                // 不存在记录，创建新的子表记录
+                Map<String, Object> newSubRecord = new HashMap<>();
+                newSubRecord.put(tableFieldName, tableDataJson);
+                // 可以添加其他必要的默认字段
+                
+                DynamicDataInsertDTO insertDTO = new DynamicDataInsertDTO();
+                insertDTO.setMainData(new HashMap<>());
+                
+                Map<String, List<Map<String, Object>>> subDataMap = new HashMap<>();
+                subDataMap.put(subTableName, Arrays.asList(newSubRecord));
+                insertDTO.setSubDataList(subDataMap);
+                insertDTO.setOperatorId("system"); // 可以根据实际情况设置操作人
+                
+                // 执行插入
+                Long newRecordId = dynamicDataService.insertData(formId, insertDTO);
+                
+                log.debug("创建子表记录成功: newRecordId={}, tableFieldName={}", 
+                          newRecordId, tableFieldName);
+            }
+            
+            log.info("保存子表表格数据成功: formId={}, mainRecordId={}, subTableName={}, tableFieldName={}, dataSize={}", 
+                     formId, mainRecordId, subTableName, tableFieldName, 
+                     CollectionUtils.isEmpty(tableData) ? 0 : tableData.size());
             
         } catch (Exception e) {
-            log.error("保存子表表格数据失败", e);
+            log.error("保存子表表格数据失败: formId={}, mainRecordId={}, subTableName={}, tableFieldName={}", 
+                      formId, mainRecordId, subTableName, tableFieldName, e);
             throw new InvalidParamException("保存子表表格数据失败: " + e.getMessage());
         }
     }
