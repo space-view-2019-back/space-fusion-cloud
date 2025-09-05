@@ -71,8 +71,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             }
         }
 
-        // 3. 处理表格字段的联动逻辑
-        processTableLinkageData(formConfig, insertDTO);
+        // 3. 根据配置决定是否处理表格字段的联动逻辑
+        if (Boolean.TRUE.equals(insertDTO.getEnableBackendLinkage())) {
+            log.debug("启用后端联动处理");
+            processTableLinkageData(formConfig, insertDTO);
+        } else {
+            log.debug("跳过后端联动处理，联动已在前端完成");
+        }
 
         // 3. 生成主键ID
         Long mainId = IdUtil.getSnowflakeNextId();
