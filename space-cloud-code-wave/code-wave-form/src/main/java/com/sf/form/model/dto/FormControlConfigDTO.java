@@ -271,6 +271,21 @@ public class FormControlConfigDTO {
     @Data
     public static class TableLinkageConfigDTO {
         /**
+         * 联动名称
+         */
+        private String linkageName;
+
+        /**
+         * 联动应用（如：OA审批、ERP系统等）
+         */
+        private String linkageApplication;
+
+        /**
+         * 联动条件描述（如：办公用品申请）
+         */
+        private String linkageCondition;
+
+        /**
          * 源列名
          */
         private String sourceColumn;
@@ -281,14 +296,137 @@ public class FormControlConfigDTO {
         private String targetColumn;
 
         /**
-         * 联动类型（value_change, option_filter等）
+         * 联动类型（option_filter, value_change, data_sync等）
          */
         private String linkageType;
 
         /**
-         * 联动规则配置
+         * 触发条件配置
+         */
+        private List<LinkageTriggerConditionDTO> triggerConditions;
+
+        /**
+         * 联动动作配置
+         */
+        private List<LinkageActionDTO> linkageActions;
+
+        /**
+         * 是否启用子级数据联动
+         */
+        private Boolean enableSubDataLinkage;
+
+        /**
+         * 子级数据联动配置
+         */
+        private List<SubDataLinkageDTO> subDataLinkages;
+
+        /**
+         * 联动规则配置（保持向下兼容）
          */
         private Map<String, Object> linkageRules;
+
+        /**
+         * 是否启用
+         */
+        private Boolean enabled = true;
+
+        /**
+         * 优先级（数值越小优先级越高）
+         */
+        private Integer priority = 1;
+    }
+
+    /**
+     * 联动触发条件DTO
+     */
+    @Data
+    public static class LinkageTriggerConditionDTO {
+        /**
+         * 字段名称
+         */
+        private String fieldName;
+
+        /**
+         * 字段标签
+         */
+        private String fieldLabel;
+
+        /**
+         * 操作符（等于、不等于、包含等）
+         */
+        private String operator;
+
+        /**
+         * 条件值
+         */
+        private Object conditionValue;
+
+        /**
+         * 条件值类型（current_field_value, fixed_value, form_field等）
+         */
+        private String valueType;
+
+        /**
+         * 逻辑连接符（AND, OR）
+         */
+        private String logicOperator = "AND";
+    }
+
+    /**
+     * 联动动作DTO
+     */
+    @Data
+    public static class LinkageActionDTO {
+        /**
+         * 动作类型（filter_options, set_value, show_hide, enable_disable等）
+         */
+        private String actionType;
+
+        /**
+         * 目标字段
+         */
+        private String targetField;
+
+        /**
+         * 动作参数
+         */
+        private Map<String, Object> actionParams;
+
+        /**
+         * 动作描述
+         */
+        private String actionDescription;
+    }
+
+    /**
+     * 子级数据联动DTO
+     */
+    @Data
+    public static class SubDataLinkageDTO {
+        /**
+         * 子级字段名
+         */
+        private String subFieldName;
+
+        /**
+         * 子级字段标签
+         */
+        private String subFieldLabel;
+
+        /**
+         * 联动显示方式（显示值、隐藏、只读等）
+         */
+        private String displayMode;
+
+        /**
+         * 数据来源（API接口、固定数据等）
+         */
+        private String dataSource;
+
+        /**
+         * 数据源配置
+         */
+        private Map<String, Object> dataSourceConfig;
     }
 
     /**

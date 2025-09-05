@@ -123,9 +123,27 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
             return targetOptions;
         }
 
-        String linkageType = linkageConfig.getLinkageType();
-        Map<String, Object> linkageRules = linkageConfig.getLinkageRules();
+        // 检查联动是否启用
+        if (Boolean.FALSE.equals(linkageConfig.getEnabled())) {
+            log.debug("联动配置已禁用: {}", linkageConfig.getLinkageName());
+            return targetOptions;
+        }
 
+        // 验证触发条件
+        if (!evaluateTriggerConditions(linkageConfig.getTriggerConditions(), sourceValue)) {
+            log.debug("触发条件不满足，跳过联动: {}", linkageConfig.getLinkageName());
+            return targetOptions;
+        }
+
+        String linkageType = linkageConfig.getLinkageType();
+        
+        // 优先处理新的联动动作配置
+        if (!CollectionUtils.isEmpty(linkageConfig.getLinkageActions())) {
+            return processLinkageActions(linkageConfig.getLinkageActions(), sourceValue, targetOptions);
+        }
+
+        // 向下兼容：处理原有的linkageRules配置
+        Map<String, Object> linkageRules = linkageConfig.getLinkageRules();
         switch (linkageType) {
             case "option_filter":
                 return filterOptionsByValue(sourceValue, targetOptions, linkageRules);
@@ -135,6 +153,172 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
                 log.warn("未支持的联动类型: {}", linkageType);
                 return targetOptions;
         }
+    }
+
+    /**
+     * 评估触发条件
+     */
+    private boolean evaluateTriggerConditions(List<FormControlConfigDTO.LinkageTriggerConditionDTO> triggerConditions, 
+                                              Object sourceValue) {
+        if (CollectionUtils.isEmpty(triggerConditions)) {
+            return true; // 没有配置触发条件，默认触发
+        }
+
+        boolean result = true;
+        String currentLogicOperator = "AND";
+
+        for (FormControlConfigDTO.LinkageTriggerConditionDTO condition : triggerConditions) {
+            boolean conditionResult = evaluateCondition(condition, sourceValue);
+
+            if ("OR".equalsIgnoreCase(currentLogicOperator)) {
+                result = result || conditionResult;
+            } else {
+                result = result && conditionResult;
+            }
+
+            // 为下次循环准备逻辑操作符
+            currentLogicOperator = StringUtils.hasText(condition.getLogicOperator()) 
+                                  ? condition.getLogicOperator() 
+                                  : "AND";
+        }
+
+        return result;
+    }
+
+    /**
+     * 评估单个条件
+     */
+    private boolean evaluateCondition(FormControlConfigDTO.LinkageTriggerConditionDTO condition, Object sourceValue) {
+        String operator = condition.getOperator();
+        Object conditionValue = condition.getConditionValue();
+        String valueType = condition.getValueType();
+
+        // 处理不同的值类型
+        Object actualConditionValue = conditionValue;
+        if ("current_field_value".equals(valueType)) {
+            actualConditionValue = sourceValue;
+        }
+
+        // 执行条件判断
+        switch (operator.toLowerCase()) {
+            case "equals":
+            case "eq":
+                return Objects.equals(sourceValue, actualConditionValue);
+            case "not_equals":
+            case "ne":
+                return !Objects.equals(sourceValue, actualConditionValue);
+            case "contains":
+                return sourceValue != null && sourceValue.toString().contains(actualConditionValue.toString());
+            case "not_contains":
+                return sourceValue != null && !sourceValue.toString().contains(actualConditionValue.toString());
+            case "in":
+                if (actualConditionValue instanceof List) {
+                    return ((List<?>) actualConditionValue).contains(sourceValue);
+                }
+                return false;
+            case "not_in":
+                if (actualConditionValue instanceof List) {
+                    return !((List<?>) actualConditionValue).contains(sourceValue);
+                }
+                return true;
+            default:
+                log.warn("未支持的条件操作符: {}", operator);
+                return false;
+        }
+    }
+
+    /**
+     * 处理联动动作
+     */
+    private List<FormControlConfigDTO.OptionDTO> processLinkageActions(
+            List<FormControlConfigDTO.LinkageActionDTO> linkageActions,
+            Object sourceValue,
+            List<FormControlConfigDTO.OptionDTO> targetOptions) {
+
+        List<FormControlConfigDTO.OptionDTO> processedOptions = new ArrayList<>(targetOptions);
+
+        for (FormControlConfigDTO.LinkageActionDTO action : linkageActions) {
+            switch (action.getActionType().toLowerCase()) {
+                case "filter_options":
+                    processedOptions = filterOptionsByAction(action, sourceValue, processedOptions);
+                    break;
+                case "set_value":
+                    // 这种动作类型主要在前端处理，后端记录日志
+                    log.debug("联动动作 set_value 被触发，目标字段: {}", action.getTargetField());
+                    break;
+                case "show_hide":
+                    // 显示隐藏逻辑主要在前端处理
+                    log.debug("联动动作 show_hide 被触发，目标字段: {}", action.getTargetField());
+                    break;
+                case "enable_disable":
+                    // 启用禁用逻辑主要在前端处理
+                    log.debug("联动动作 enable_disable 被触发，目标字段: {}", action.getTargetField());
+                    break;
+                default:
+                    log.warn("未支持的联动动作类型: {}", action.getActionType());
+                    break;
+            }
+        }
+
+        return processedOptions;
+    }
+
+    /**
+     * 根据联动动作过滤选项
+     */
+    private List<FormControlConfigDTO.OptionDTO> filterOptionsByAction(
+            FormControlConfigDTO.LinkageActionDTO action,
+            Object sourceValue,
+            List<FormControlConfigDTO.OptionDTO> targetOptions) {
+
+        Map<String, Object> actionParams = action.getActionParams();
+        if (actionParams == null || !actionParams.containsKey("filterRule")) {
+            return targetOptions;
+        }
+
+        Object filterRule = actionParams.get("filterRule");
+        if (!(filterRule instanceof Map)) {
+            return targetOptions;
+        }
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> filterMap = (Map<String, Object>) filterRule;
+
+        // 根据源值查找对应的目标选项
+        Object targetValues = filterMap.get(sourceValue.toString());
+        if (targetValues == null) {
+            return Collections.emptyList();
+        }
+
+        if (targetValues instanceof List) {
+            @SuppressWarnings("unchecked")
+            List<Object> validValues = (List<Object>) targetValues;
+            
+            List<FormControlConfigDTO.OptionDTO> filteredOptions = new ArrayList<>();
+            
+            for (Object validValue : validValues) {
+                if (validValue instanceof Map) {
+                    // 直接配置的选项对象
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> optionMap = (Map<String, Object>) validValue;
+                    FormControlConfigDTO.OptionDTO option = new FormControlConfigDTO.OptionDTO();
+                    option.setValue((String) optionMap.get("value"));
+                    option.setLabel((String) optionMap.get("label"));
+                    filteredOptions.add(option);
+                } else {
+                    // 选项值，需要从原选项列表中查找
+                    String valueStr = validValue.toString();
+                    targetOptions.stream()
+                            .filter(option -> Objects.equals(option.getValue(), valueStr))
+                            .findFirst()
+                            .ifPresent(filteredOptions::add);
+                }
+            }
+            
+            return filteredOptions;
+        }
+
+        return targetOptions;
     }
 
     @Override
