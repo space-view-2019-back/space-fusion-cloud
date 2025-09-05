@@ -59,7 +59,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
         
         // 2. 数据验证
-        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO);
+        boolean skipLinkageValidation = !Boolean.TRUE.equals(insertDTO.getEnableBackendLinkage());
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO, skipLinkageValidation);
         if (!validationResult.isValid()) {
             if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
                 String errorMessage = validationResult.getFieldErrors().entrySet().stream()
