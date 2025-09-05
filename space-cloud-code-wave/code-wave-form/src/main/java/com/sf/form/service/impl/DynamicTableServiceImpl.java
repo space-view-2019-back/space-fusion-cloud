@@ -435,9 +435,9 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
         // 添加主键字段
         sql.append("id BIGINT PRIMARY KEY, ");
-        sql.append("create_by VARCHAR(32), ");
+        sql.append("create_by int8, ");
         sql.append("create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
-        sql.append("update_by VARCHAR(32), ");
+        sql.append("update_by int8, ");
         sql.append("update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("del_flag INTEGER DEFAULT 0");
 
@@ -494,9 +494,9 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         // 添加主键字段
         sql.append("id BIGINT PRIMARY KEY, ");
         sql.append("main_id BIGINT NOT NULL, ");
-        sql.append("create_by VARCHAR(32), ");
+        sql.append("create_by int8, ");
         sql.append("create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
-        sql.append("update_by VARCHAR(32), ");
+        sql.append("update_by int8, ");
         sql.append("update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("del_flag INTEGER DEFAULT 0");
 

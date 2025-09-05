@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.DynamicFormMetadataMapper;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -68,7 +70,9 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
                 .setFormDescription(configDTO.getFormDescription())
                 .setFormStatus(configDTO.getFormStatus() != null ? configDTO.getFormStatus() : 0)
                 .setFormConfig(formConfigJson)
-                .setMainTableName(mainTableName);
+                .setMainTableName(mainTableName)
+                .setCreateBy(SpaceFusionStpUtil.getLoginId())
+                .setCreateTime(LocalDateTime.now());
 
         boolean saved = save(metadata);
         if (!saved) {
@@ -127,7 +131,9 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         existingMetadata.setFormName(configDTO.getFormName())
                 .setFormDescription(configDTO.getFormDescription())
                 .setFormStatus(configDTO.getFormStatus())
-                .setFormConfig(formConfigJson);
+                .setFormConfig(formConfigJson)
+                .setUpdateBy(SpaceFusionStpUtil.getLoginId())
+                .setUpdateTime(LocalDateTime.now());
 
         boolean updated = updateById(existingMetadata);
         if (!updated) {
