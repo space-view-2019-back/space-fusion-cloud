@@ -41,6 +41,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -102,6 +103,14 @@ public class UserContractController {
     @PostMapping("/listPage")
     public CommonResponse<Page<UserContractPageVo>> listPage(@RequestBody QueryUserContractDTO dto) {
         Page<UserContractPageVo> page = userContractService.listPage(dto);
+        Boolean whetherQueryWillExpire = dto.getWhetherQueryWillExpire();
+        if(Objects.nonNull(whetherQueryWillExpire) && whetherQueryWillExpire){
+            List<UserContractPageVo> records = page.getRecords();
+            if(CollectionUtil.isNotEmpty(records)){
+                // 按照结束时间增序
+                records.sort((o1, o2) -> o1.getEndDate().compareTo(o2.getEndDate()));
+            }
+        }
         return CommonResponse.success(page);
     }
 
