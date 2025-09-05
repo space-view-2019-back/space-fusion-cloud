@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
 import com.ht.cloud.enums.RagDatasetInitStatusEnum;
+import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
+import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
+import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
 import com.ht.cloud.model.dto.rag.SaveRagFolderDTO;
 import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.BRagDatasetFile;
@@ -17,10 +20,12 @@ import com.ht.cloud.service.IBRagFolderService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.utils.RagFileNameUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -29,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,6 +54,7 @@ import java.util.stream.Collectors;
  * @author Wh
  * @since 2025-05-29
  */
+@Slf4j
 @Service
 public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFolder> implements IBRagFolderService {
 
@@ -62,6 +69,9 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
 
     @Autowired
     private BRagDatasetFileMapper ragDatasetFileMapper;
+
+    @Autowired
+    private DocumentManagementClient documentManagementClient;
 
     // 创建文件夹
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
@@ -144,13 +154,30 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
             throw new InvalidParamException("删除文件夹失败");
         }
 
-        // 5.批量删除远程文件 fileOutIds
-        if(CollectionUtil.isNotEmpty(fileOutIds)) {
-            CommonResponse<?> deleteFilesResponse = ragDatasetFileService.deleteDocuments(ragDataset.getDatasetOutId(), fileOutIds, SpaceFusionStpUtil.getLoginId());
-            if (!deleteFilesResponse.isStatus()) {
-                throw new InvalidParamException("删除远程文件失败");
-            }
+        // 减少数据集文件计数
+        try {
+            // 文件数减去记录数
+            ragDatasetService.decrFileNum(datasetId, -fileOutIds.size());
+            log.info("减少数据集[{}]文件数成功: {}", datasetId, fileOutIds.size());
+        } catch (Exception e) {
+            log.error("减少数据集文件数量失败", e);
+            throw new InvalidParamException("减少数据集文件数量失败");
         }
+
+        // 异步删除远程文件
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            fileOutIds.forEach(fileOutId -> {
+                // 构建删除文档请求
+                DocumentManagementRequest.DeleteDocumentsRequest request = new DocumentManagementRequest.DeleteDocumentsRequest();
+                request.setIds(Arrays.asList(fileOutId));
+                DocumentManagementResponse response = documentManagementClient.deleteDocuments(ragDataset.getDatasetOutId(), request);
+                // 如果删除失败则返回错误
+                if (!response.isSuccess()) {
+                    log.error("删除远程文档失败: {}", response);
+                    log.error("删除远程文档失败: {}", response.getMessage());
+                }
+            });
+        });
     }
 
     // 获取所有子文件夹ID（BFS实现）
