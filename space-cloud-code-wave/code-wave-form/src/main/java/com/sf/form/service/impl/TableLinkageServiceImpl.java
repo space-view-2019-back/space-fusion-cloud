@@ -9,6 +9,8 @@ import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.ITableLinkageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
@@ -29,8 +31,13 @@ import java.util.stream.Collectors;
 public class TableLinkageServiceImpl implements ITableLinkageService {
 
     private final ObjectMapper objectMapper;
-    private final IDynamicDataService dynamicDataService;
-    private final IDynamicFormMetadataService formMetadataService;
+
+    @Autowired
+    @Lazy
+    private IDynamicDataService dynamicDataService;
+
+    @Autowired
+    private IDynamicFormMetadataService formMetadataService;
 
     @Override
     public List<Map<String, Object>> processTableLinkage(FormControlConfigDTO.TableConfigDTO tableConfig,

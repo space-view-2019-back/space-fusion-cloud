@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 动态数据Controller
+ * 动态数据管理
  * 提供动态表单数据操作的REST API接口
  *
  * @author CodeWave
