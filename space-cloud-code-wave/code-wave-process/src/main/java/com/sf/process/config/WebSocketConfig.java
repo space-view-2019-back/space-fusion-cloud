@@ -1,4 +1,4 @@
-package com.sf.basic.config;
+package com.sf.process.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

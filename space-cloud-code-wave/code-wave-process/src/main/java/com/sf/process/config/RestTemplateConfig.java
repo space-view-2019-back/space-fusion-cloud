@@ -1,4 +1,4 @@
-package com.sf.basic.config;
+package com.sf.process.config;
 
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;

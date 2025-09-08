@@ -1,6 +1,6 @@
 
 
-import com.sf.basic.SpaceFusionCodeWaveProcessApplication;
+import com.sf.process.SpaceFusionCodeWaveProcessApplication;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.test.context.SpringBootTest;
 
