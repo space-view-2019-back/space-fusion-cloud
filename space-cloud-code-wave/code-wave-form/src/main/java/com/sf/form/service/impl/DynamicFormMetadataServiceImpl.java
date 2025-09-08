@@ -11,6 +11,7 @@ import com.sf.form.dao.mapper.DynamicDataMapper;
 import com.sf.form.dao.mapper.DynamicFormMetadataMapper;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
 import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDynamicTableService;
@@ -71,7 +72,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         DynamicFormMetadata metadata = new DynamicFormMetadata()
                 .setFormName(configDTO.getFormName())
                 .setFormDescription(configDTO.getFormDescription())
-                .setFormStatus(configDTO.getFormStatus() != null ? configDTO.getFormStatus() : 0)
+                .setFormStatus(configDTO.getFormStatus() != null ? configDTO.getFormStatus() : FormStatusEnum.DRAFT)
                 .setFormConfig(formConfigJson)
                 .setMainTableName(mainTableName)
                 .setCreateBy(SpaceFusionStpUtil.getLoginId())
@@ -306,12 +307,12 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
 
     @Override
     public boolean publishForm(Long id) {
-        return updateFormStatus(id, 1);
+        return updateFormStatus(id, FormStatusEnum.RELEASED);
     }
 
     @Override
     public boolean disableForm(Long id) {
-        return updateFormStatus(id, 2);
+        return updateFormStatus(id, FormStatusEnum.DISABLED);
     }
 
     @Override
@@ -348,14 +349,14 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     }
 
     @Override
-    public Long countFormsByStatus(Integer formStatus) {
+    public Long countFormsByStatus(FormStatusEnum formStatus) {
         return dynamicFormMetadataMapper.countByFormStatus(formStatus);
     }
 
     /**
      * 更新表单状态
      */
-    private boolean updateFormStatus(Long id, Integer status) {
+    private boolean updateFormStatus(Long id, FormStatusEnum status) {
         DynamicFormMetadata metadata = getById(id);
         if (metadata == null) {
             throw new InvalidParamException("表单不存在: " + id);

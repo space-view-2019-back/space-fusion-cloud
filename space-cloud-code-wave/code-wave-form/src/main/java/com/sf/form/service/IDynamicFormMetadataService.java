@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
 
 /**
@@ -110,5 +111,5 @@ public interface IDynamicFormMetadataService extends IService<DynamicFormMetadat
      * @param formStatus 表单状态（可选）
      * @return 统计数量
      */
-    Long countFormsByStatus(Integer formStatus);
+    Long countFormsByStatus(FormStatusEnum formStatus);
 } 

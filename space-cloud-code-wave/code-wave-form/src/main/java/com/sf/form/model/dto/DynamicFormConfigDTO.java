@@ -1,5 +1,6 @@
 package com.sf.form.model.dto;
 
+import com.sf.form.model.enums.FormStatusEnum;
 import lombok.Data;
 
 import jakarta.validation.Valid;
@@ -32,7 +33,7 @@ public class DynamicFormConfigDTO {
      * 表单状态
      * 0-草稿, 1-已发布, 2-已禁用
      */
-    private Integer formStatus;
+    private FormStatusEnum formStatus;
 
     /**
      * 控件配置列表

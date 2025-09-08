@@ -1,6 +1,7 @@
 package com.sf.form.model.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.sf.form.model.enums.FormStatusEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -54,10 +55,10 @@ public class DynamicFormMetadata {
 
     /**
      * 表单状态
-     * 0-草稿, 1-已发布, 2-已禁用
+     * DRAFT-0-草稿, RELEASED-1-已发布, DISABLED-2-已禁用
      */
     @TableField("form_status")
-    private Integer formStatus;
+    private FormStatusEnum formStatus;
 
     /**
      * 创建人ID
