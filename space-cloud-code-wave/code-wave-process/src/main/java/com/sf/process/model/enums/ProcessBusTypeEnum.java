@@ -11,7 +11,7 @@ import lombok.Getter;
 public enum ProcessBusTypeEnum {
 
     /**
-     * 1 - 低代码业务
+     * 0 - 低代码业务
      */
     LOW_CODE_BUSINESS(0, "低代码业务");
 

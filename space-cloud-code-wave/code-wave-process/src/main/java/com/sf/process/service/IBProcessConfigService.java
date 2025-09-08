@@ -1,11 +1,15 @@
 package com.sf.process.service;
 
-import com.sf.process.model.entity.BProcessConfig;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.process.model.dto.ProcessConvertRequestDTO;
+import com.sf.process.model.dto.ProcessQueryDTO;
+import com.sf.process.model.entity.BProcessConfig;
+import com.sf.process.model.vo.ProcessConvertResponseVO;
 
 /**
  * <p>
- *  服务类
+ * 流程配置服务类
  * </p>
  *
  * @author Wh
@@ -13,4 +17,27 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBProcessConfigService extends IService<BProcessConfig> {
 
+    /**
+     * 转换钉钉流程JSON为BPMN XML
+     *
+     * @param request 转换请求
+     * @return 转换结果
+     */
+    ProcessConvertResponseVO convertDingTalkToBpmn(ProcessConvertRequestDTO request);
+
+    /**
+     * 分页查询转换记录
+     *
+     * @param queryDTO 查询条件
+     * @return 分页结果
+     */
+    IPage<BProcessConfig> queryConversions(ProcessQueryDTO queryDTO);
+
+    /**
+     * 根据ID查询转换记录详情
+     *
+     * @param id 记录ID
+     * @return 转换记录
+     */
+    BProcessConfig getConversionById(Long id);
 }
