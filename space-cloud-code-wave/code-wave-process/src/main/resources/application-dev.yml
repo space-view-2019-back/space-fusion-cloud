@@ -55,6 +55,11 @@ rocketmq:
   producer:
     group: space-fusion-basic-producer
 
+# Flowable 配置
+flowable:
+  database-schema-update: true # 自动更新数据库 schema
+  async-executor-activate: false # 是否异步执行
+
 # MyBatis-Plus 配置
 mybatis-plus:
   # SQL 日志输出
