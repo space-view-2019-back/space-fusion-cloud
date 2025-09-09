@@ -77,5 +77,11 @@ public class DynamicFormConfigDTO {
          * 子表排序号
          */
         private Integer sortOrder;
+
+        /**
+         * 逻辑删除标记
+         * false-正常, true-已删除
+         */
+        private Boolean deleted = false;
     }
 } 

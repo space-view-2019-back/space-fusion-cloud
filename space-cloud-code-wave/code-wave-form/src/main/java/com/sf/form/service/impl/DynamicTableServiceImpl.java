@@ -187,11 +187,14 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             }
         }
 
-        // 处理删除的子表
+        // 处理删除的子表：完全禁用物理删除，所有子表删除都是逻辑删除
         for (String oldSubTableName : oldSubTables.keySet()) {
             if (!newSubTables.containsKey(oldSubTableName)) {
-                log.info("删除子表: {}", oldSubTableName);
-                dropSubTable(oldSubTableName);
+                // ✅ 不再执行物理子表删除，保留所有历史子表和数据
+                log.info("检测到子表从配置中移除，但保留物理结构: {}", oldSubTableName);
+                log.info("子表历史数据和物理结构得到保护，如需恢复请重新添加到配置中");
+                // 注释掉物理删除操作
+                // dropSubTable(oldSubTableName);
             }
         }
 
@@ -217,20 +220,21 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
     /**
      * 比较字段变化并执行ALTER TABLE语句
+     * 注意：逻辑删除的字段不会被物理删除，只有真正从配置中移除的字段才会被物理删除
      */
     private void compareAndAlterTableFields(String tableName, List<FormControlConfigDTO> oldControls,
                                             List<FormControlConfigDTO> newControls) throws Exception {
         log.debug("比较表 {} 的字段变化", tableName);
 
-        // 建立旧字段映射
+        // 建立旧字段映射（包含所有字段，不论是否被逻辑删除）
         Map<String, FormControlConfigDTO> oldFieldMap = oldControls.stream()
                 .collect(Collectors.toMap(FormControlConfigDTO::getFieldName, control -> control));
 
-        // 建立新字段映射
+        // 建立新字段映射（包含所有字段，不论是否被逻辑删除）
         Map<String, FormControlConfigDTO> newFieldMap = newControls.stream()
                 .collect(Collectors.toMap(FormControlConfigDTO::getFieldName, control -> control));
 
-        // 1. 找出新增字段
+        // 1. 找出新增字段（新配置中有，旧配置中没有的字段）
         for (FormControlConfigDTO newControl : newControls) {
             if (!oldFieldMap.containsKey(newControl.getFieldName())) {
                 log.info("新增字段: {}.{}", tableName, newControl.getFieldName());
@@ -238,19 +242,24 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             }
         }
 
-        // 2. 找出删除字段
+        // 2. 字段删除处理：完全禁用物理删除，所有字段删除都是逻辑删除，使用物理删除则抛出异常
         for (FormControlConfigDTO oldControl : oldControls) {
             if (!newFieldMap.containsKey(oldControl.getFieldName())) {
-                log.info("删除字段: {}.{}", tableName, oldControl.getFieldName());
-                dropTableColumn(tableName, oldControl.getFieldName());
+                // ✅ 不再执行物理删除，保留所有历史字段和数据
+                log.info("检测到字段从配置中移除，但保留物理结构: {}.{}", tableName, oldControl.getFieldName());
+                log.info("历史数据和物理字段得到保护，如需恢复请重新添加到配置中");
+                // 注释掉物理删除操作
+                // dropTableColumn(tableName, oldControl.getFieldName());
+                throw new InvalidParamException("当前删除不是使用的标记，请联系管理员！");
             }
         }
 
         // 3. 找出修改字段（字段名相同但类型、长度等属性变化）
+        // 注意：逻辑删除状态的变化不需要修改物理表结构
         for (FormControlConfigDTO newControl : newControls) {
             FormControlConfigDTO oldControl = oldFieldMap.get(newControl.getFieldName());
-            if (oldControl != null && isFieldChanged(oldControl, newControl)) {
-                log.info("修改字段: {}.{}", tableName, newControl.getFieldName());
+            if (oldControl != null && isFieldStructureChanged(oldControl, newControl)) {
+                log.info("修改字段结构: {}.{}", tableName, newControl.getFieldName());
                 alterTableColumn(tableName, oldControl, newControl);
             }
         }
@@ -302,25 +311,8 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         log.debug("修改字段类型SQL: {}", alterTypeSql);
         executeDDL(alterTypeSql);
 
-        // 修改字段约束（必填/可空）
-        String nullConstraintSql;
-        if (newControl.getRequired() != null && newControl.getRequired()) {
-            nullConstraintSql = String.format("ALTER TABLE %s ALTER COLUMN %s SET NOT NULL",
-                    tableName, fieldName);
-        } else {
-            nullConstraintSql = String.format("ALTER TABLE %s ALTER COLUMN %s DROP NOT NULL",
-                    tableName, fieldName);
-        }
-        
-        try {
-            log.debug("修改字段约束SQL: {}", nullConstraintSql);
-            executeDDL(nullConstraintSql);
-        } catch (Exception e) {
-            log.warn("修改字段约束失败，可能是数据不兼容: {}", e.getMessage());
-        }
-
-        // 🔧 新增：处理默认值变更
-        handleDefaultValueChange(tableName, fieldName, oldControl, newControl);
+        // 移除必填约束的设置，现在由数据校验处理
+        // 移除默认值的设置，现在在插入时从元数据获取
 
         // 更新字段注释
         if (StringUtils.hasText(newControl.getLabel())) {
@@ -331,41 +323,8 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         }
     }
 
-    /**
-     * 处理默认值变更
-     */
-    private void handleDefaultValueChange(String tableName, String fieldName, 
-                                         FormControlConfigDTO oldControl, 
-                                         FormControlConfigDTO newControl) throws Exception {
-        
-        String oldDefaultValue = oldControl.getDefaultValue();
-        String newDefaultValue = newControl.getDefaultValue();
-        
-        // 判断默认值是否发生变更
-        boolean defaultValueChanged = !Objects.equals(oldDefaultValue, newDefaultValue);
-        
-        if (defaultValueChanged) {
-            if (StringUtils.hasText(newDefaultValue)) {
-                // 设置新的默认值
-                String setDefaultSql = String.format("ALTER TABLE %s ALTER COLUMN %s SET DEFAULT '%s'",
-                        tableName, fieldName, newDefaultValue.replace("'", "''"));
-                log.debug("设置字段默认值SQL: {}", setDefaultSql);
-                executeDDL(setDefaultSql);
-                
-            } else {
-                // 删除默认值
-                String dropDefaultSql = String.format("ALTER TABLE %s ALTER COLUMN %s DROP DEFAULT",
-                        tableName, fieldName);
-                log.debug("删除字段默认值SQL: {}", dropDefaultSql);
-                
-                try {
-                    executeDDL(dropDefaultSql);
-                } catch (Exception e) {
-                    log.warn("删除字段默认值失败，可能字段本来就没有默认值: {}", e.getMessage());
-                }
-            }
-        }
-    }
+    // 注意：删除了 handleDefaultValueChange 方法
+    // 原因：现在默认值在插入数据时从元数据获取，不在表结构中设置
 
     /**
      * 删除子表
@@ -402,6 +361,42 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         if (!Objects.equals(oldControl.getLabel(), newControl.getLabel())) {
             return true;
         }
+
+        return false;
+    }
+
+    /**
+     * 判断字段结构是否发生变化
+     * 只比较影响物理表结构的属性变化，不包括逻辑删除状态变化
+     */
+    private boolean isFieldStructureChanged(FormControlConfigDTO oldControl, FormControlConfigDTO newControl) {
+        // 比较控件类型（影响字段数据类型）
+        if (!oldControl.getControlType().equals(newControl.getControlType())) {
+            return true;
+        }
+
+        // 比较字段长度（影响字段数据类型）
+        Integer oldLength = oldControl.getFieldLength();
+        Integer newLength = newControl.getFieldLength();
+        if (!Objects.equals(oldLength, newLength)) {
+            return true;
+        }
+
+        // 比较数字精度配置（影响NUMERIC类型的精度和小数位数）
+        if (!Objects.equals(oldControl.getNumberConfig(), newControl.getNumberConfig())) {
+            return true;
+        }
+
+        // 比较标签（影响字段注释）
+        if (!Objects.equals(oldControl.getLabel(), newControl.getLabel())) {
+            return true;
+        }
+
+        // 注意：不比较以下属性，因为它们不影响物理表结构：
+        // - deleted（逻辑删除标记）
+        // - required（必填属性，现在由数据校验处理）
+        // - visible（显示属性）
+        // - defaultValue（默认值，现在在插入时处理）
 
         return false;
     }
@@ -487,6 +482,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
         // 添加主键字段
         sql.append("id BIGINT PRIMARY KEY, ");
+        sql.append("user_id int8 NOT NULL, ");
         sql.append("create_by int8, ");
         sql.append("create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("update_by int8, ");
@@ -545,6 +541,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
         // 添加主键字段
         sql.append("id BIGINT PRIMARY KEY, ");
+        sql.append("user_id int8 NOT NULL, ");
         sql.append("main_id BIGINT NOT NULL, ");
         sql.append("create_by int8, ");
         sql.append("create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");

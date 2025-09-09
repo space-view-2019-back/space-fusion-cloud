@@ -1,0 +1,109 @@
+{
+  "title": "用户数据隔离功能示例",
+  "description": "演示如何通过user_id字段实现用户数据隔离",
+  
+  "数据库表结构变化": {
+    "主表": {
+      "说明": "在建表时已加入user_id字段",
+      "示例SQL": "CREATE TABLE dyn_table_123 (id BIGINT PRIMARY KEY, user_id int8 NOT NULL, textfield_K2AD4O5B VARCHAR(255), create_by int8, create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, update_by int8, update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, del_flag INTEGER DEFAULT 0);"
+    },
+    "子表": {
+      "说明": "子表同样包含user_id字段",
+      "示例SQL": "CREATE TABLE work_experience (id BIGINT PRIMARY KEY, main_id BIGINT NOT NULL, user_id int8 NOT NULL, textarea_X9M3N7Q2 TEXT, textfield_Y5K8P3L9 VARCHAR(255), create_by int8, create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, update_by int8, update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, del_flag INTEGER DEFAULT 0);"
+    }
+  },
+  
+  "插入数据示例": {
+    "请求": {
+      "url": "POST /api/form/data/1",
+      "body": {
+        "mainData": {
+          "textfield-K2AD4O5B": "张三"
+        },
+        "subDataList": {
+          "work_experience": [
+            {
+              "textarea-X9M3N7Q2": "负责系统开发",
+              "textfield-Y5K8P3L9": "阿里巴巴"
+            }
+          ]
+        },
+        "operatorId": "user123"
+      }
+    },
+    "实际执行的SQL": {
+      "主表": "INSERT INTO dyn_table_123 (id, user_id, create_by, textfield_K2AD4O5B) VALUES (123456789, 1001, 'user123', '张三');",
+      "子表": "INSERT INTO work_experience (id, main_id, user_id, create_by, textarea_X9M3N7Q2, textfield_Y5K8P3L9) VALUES (987654321, 123456789, 1001, 'user123', '负责系统开发', '阿里巴巴');"
+    },
+    "说明": "user_id会自动通过SpaceFusionStpUtil.getLoginId()获取当前登录用户ID"
+  },
+  
+  "查询数据示例": {
+    "返回数据": {
+      "id": "123456789",
+      "mainData": {
+        "textfield-K2AD4O5B": "张三",
+        "user_id": 1001,
+        "create_by": "user123",
+        "create_time": "2024-01-01 10:00:00"
+      },
+      "subDataList": {
+        "work_experience": [
+          {
+            "id": "987654321",
+            "main_id": 123456789,
+            "user_id": 1001,
+            "textarea-X9M3N7Q2": "负责系统开发", 
+            "textfield-Y5K8P3L9": "阿里巴巴",
+            "create_by": "user123",
+            "create_time": "2024-01-01 10:00:00"
+          }
+        ]
+      }
+    }
+  },
+  
+  "数据隔离说明": {
+    "用户A": {
+      "user_id": 1001,
+      "数据": "只能看到和操作自己创建的数据（user_id=1001的记录）"
+    },
+    "用户B": {
+      "user_id": 1002, 
+      "数据": "只能看到和操作自己创建的数据（user_id=1002的记录）"
+    },
+    "实现方式": "在查询时添加WHERE user_id = #{currentUserId}条件过滤"
+  },
+  
+  "技术实现要点": {
+    "自动注入用户ID": {
+      "方法": "使用SpaceFusionStpUtil.getLoginId()获取当前登录用户ID",
+      "时机": "在插入主表和子表数据时自动添加",
+      "字段": "user_id int8 NOT NULL"
+    },
+    "数据过滤": {
+      "主表过滤": "系统字段保留user_id，确保返回给前端", 
+      "子表过滤": "子表数据也保留user_id字段",
+      "查询过滤": "需要在查询条件中添加user_id过滤（后续可实现）"
+    },
+    "系统字段": {
+      "保留字段": [
+        "id",
+        "user_id", 
+        "main_id",
+        "create_by",
+        "create_time",
+        "update_by", 
+        "update_time",
+        "del_flag"
+      ]
+    }
+  },
+  
+  "后续建议": {
+    "查询隔离": "在查询接口中添加user_id过滤条件，实现完整的数据隔离",
+    "权限控制": "结合权限系统，管理员可能需要查看所有用户数据",
+    "数据迁移": "现有数据可能需要补充user_id字段",
+    "索引优化": "在user_id字段上建立索引，提高查询性能"
+  }
+} 

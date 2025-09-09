@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import cn.hutool.core.util.IdUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -413,6 +414,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         columns.add("id");
         values.add(String.valueOf(mainId));
         
+        // 添加用户ID字段
+        Long userId = SpaceFusionStpUtil.getLoginId();
+        if (userId != null) {
+            columns.add("user_id");
+            values.add(String.valueOf(userId));
+        }
+        
         if (StringUtils.hasText(operatorId)) {
             columns.add("create_by");
             values.add("'" + operatorId + "'");
@@ -463,17 +471,27 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     /**
      * 插入子表数据
+     * 只插入未被逻辑删除的子表数据
      */
     private void insertSubTableData(Long mainId, Map<String, List<Map<String, Object>>> subDataList, 
                                     String operatorId, DynamicFormConfigDTO formConfig) {
+        // 先过滤出未被逻辑删除的子表配置
+        Set<String> activeSubTableNames = formConfig.getSubTableConfigs().stream()
+                .filter(subTableConfig -> !Boolean.TRUE.equals(subTableConfig.getDeleted()))
+                .map(DynamicFormConfigDTO.SubTableConfigDTO::getSubTableName)
+                .collect(Collectors.toSet());
+                
         for (Map.Entry<String, List<Map<String, Object>>> entry : subDataList.entrySet()) {
             String subTableName = entry.getKey();
             List<Map<String, Object>> dataList = entry.getValue();
             
-            if (!CollectionUtils.isEmpty(dataList)) {
+            // 只处理未被逻辑删除的子表
+            if (activeSubTableNames.contains(subTableName) && !CollectionUtils.isEmpty(dataList)) {
                 for (Map<String, Object> subData : dataList) {
                     insertSingleSubTableData(subTableName, mainId, subData, operatorId);
                 }
+            } else if (!activeSubTableNames.contains(subTableName)) {
+                log.debug("跳过已删除子表的数据插入: {}", subTableName);
             }
         }
     }
@@ -494,6 +512,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         columns.add("main_id");
         values.add(String.valueOf(mainId));
+        
+        // 添加用户ID字段
+        Long userId = SpaceFusionStpUtil.getLoginId();
+        if (userId != null) {
+            columns.add("user_id");
+            values.add(String.valueOf(userId));
+        }
         
         if (StringUtils.hasText(operatorId)) {
             columns.add("create_by");
@@ -517,28 +542,49 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     /**
      * 删除子表数据
+     * 只删除未被逻辑删除的子表数据
      */
     private void deleteSubTableData(Long mainId, String operatorId, DynamicFormConfigDTO formConfig) {
         if (CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
             return;
         }
 
-        for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : formConfig.getSubTableConfigs()) {
+        // 先过滤出未被逻辑删除的子表配置
+        List<DynamicFormConfigDTO.SubTableConfigDTO> activeSubTables = formConfig.getSubTableConfigs().stream()
+                .filter(subTableConfig -> !Boolean.TRUE.equals(subTableConfig.getDeleted()))
+                .collect(Collectors.toList());
+
+        for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : activeSubTables) {
             dynamicDataMapper.logicDeleteSubDataByMainId(subTableConfig.getSubTableName(), String.valueOf(mainId), operatorId);
         }
     }
 
     /**
      * 查询子表数据
+     * 只查询未被逻辑删除的子表数据
      */
     private Map<String, List<Map<String, Object>>> querySubTableData(String mainId, DynamicFormConfigDTO formConfig) {
         Map<String, List<Map<String, Object>>> subDataMap = new HashMap<>();
         
         if (!CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
-            for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : formConfig.getSubTableConfigs()) {
+            // 先过滤出未被逻辑删除的子表配置
+            List<DynamicFormConfigDTO.SubTableConfigDTO> activeSubTables = formConfig.getSubTableConfigs().stream()
+                    .filter(subTableConfig -> !Boolean.TRUE.equals(subTableConfig.getDeleted()))
+                    .collect(Collectors.toList());
+            
+            // 只查询未删除的子表数据
+            for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : activeSubTables) {
                 List<Map<String, Object>> subDataList = dynamicDataMapper.selectSubDataByMainId(
                         subTableConfig.getSubTableName(), mainId);
-                subDataMap.put(subTableConfig.getSubTableName(), subDataList);
+                // 对子表数据进行字段过滤，移除已删除字段的数据
+                List<Map<String, Object>> filteredSubDataList = subDataList.stream()
+                        .map(subDataRow -> filterDeletedFieldSubData(
+                                java.util.Collections.singletonMap(subTableConfig.getSubTableName(), 
+                                        java.util.Collections.singletonList(subDataRow)), formConfig)
+                                .get(subTableConfig.getSubTableName()).get(0))
+                        .collect(Collectors.toList());
+                
+                subDataMap.put(subTableConfig.getSubTableName(), filteredSubDataList);
             }
         }
         
@@ -1027,6 +1073,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     /**
      * 处理子表数据的默认值
+     * 只处理未被逻辑删除的子表数据
      */
     private Map<String, List<Map<String, Object>>> processSubDataWithDefaults(
             Map<String, List<Map<String, Object>>> originalSubData, DynamicFormConfigDTO formConfig) {
@@ -1035,11 +1082,23 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             return originalSubData;
         }
         
+        // 先过滤出未被逻辑删除的子表配置
+        Set<String> activeSubTableNames = formConfig.getSubTableConfigs().stream()
+                .filter(subTableConfig -> !Boolean.TRUE.equals(subTableConfig.getDeleted()))
+                .map(DynamicFormConfigDTO.SubTableConfigDTO::getSubTableName)
+                .collect(Collectors.toSet());
+        
         Map<String, List<Map<String, Object>>> processedSubData = new HashMap<>();
         
         for (Map.Entry<String, List<Map<String, Object>>> entry : originalSubData.entrySet()) {
             String subTableName = entry.getKey();
             List<Map<String, Object>> subDataList = entry.getValue();
+            
+            // 只处理未被逻辑删除的子表
+            if (!activeSubTableNames.contains(subTableName)) {
+                log.debug("跳过已删除子表的数据处理: {}", subTableName);
+                continue;
+            }
             
             List<Map<String, Object>> processedList = new ArrayList<>();
             
@@ -1109,6 +1168,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
         // 保留系统字段
         validFieldNames.add("id");
+        validFieldNames.add("user_id");
         validFieldNames.add("create_by");
         validFieldNames.add("create_time");
         validFieldNames.add("update_by");
@@ -1155,6 +1215,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 保留系统字段
             validFieldNames.add("id");
             validFieldNames.add("main_id");
+            validFieldNames.add("user_id");
             validFieldNames.add("create_by");
             validFieldNames.add("create_time");
             validFieldNames.add("update_by");
