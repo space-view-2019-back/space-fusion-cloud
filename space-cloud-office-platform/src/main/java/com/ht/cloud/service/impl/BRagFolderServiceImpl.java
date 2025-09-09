@@ -32,14 +32,17 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.text.Collator;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
@@ -292,6 +295,9 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
             List<BRagDatasetFile> files = filesByFolder.getOrDefault(folder.getId(), Collections.emptyList());
             // 暂时只计算当前文件夹的文件进度（后面会计算包含子文件夹的总进度）
             BigDecimal currentProgress = ragDatasetFileService.calcProgressMain(files);
+            // 文件按文件名从小到大排序包含英文中文排序
+            files.sort(Comparator.comparing(BRagDatasetFile::getFileName,
+                    Collator.getInstance(Locale.CHINESE)));
             // 赋值
             folder.setFiles(files);
             folder.setProgress(currentProgress);
