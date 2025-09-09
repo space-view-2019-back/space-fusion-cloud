@@ -615,6 +615,8 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
     /**
      * 构建字段定义SQL
+     * 注意：不再根据required设置NOT NULL约束，而是交由数据校验处理
+     * 不再在表定义中设置默认值，而是在插入时从元数据获取
      */
     private String buildColumnDefinition(FormControlConfigDTO control) {
         StringBuilder columnDef = new StringBuilder();
@@ -625,15 +627,8 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         String dataType = getPostgresDataTypeWithConfig(control);
         columnDef.append(dataType);
 
-        // 是否必填
-        if (control.getRequired() != null && control.getRequired()) {
-            columnDef.append(" NOT NULL");
-        }
-
-        // 默认值
-        if (StringUtils.hasText(control.getDefaultValue())) {
-            columnDef.append(" DEFAULT '").append(control.getDefaultValue().replace("'", "''")).append("'");
-        }
+        // 移除NOT NULL约束的设置，交由数据校验处理
+        // 移除默认值的设置，在插入数据时从元数据中获取
 
         return columnDef.toString();
     }

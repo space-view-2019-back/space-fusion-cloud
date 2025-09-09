@@ -107,9 +107,10 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
         Map<String, String> fieldErrors = new HashMap<>();
 
-        // 获取主表字段配置
+        // 获取主表字段配置（排除已删除的字段）
         List<FormControlConfigDTO> mainTableControls = formConfig.getControlConfigs().stream()
                 .filter(control -> Boolean.TRUE.equals(control.getMainTableField()))
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                 .collect(Collectors.toList());
 
         for (FormControlConfigDTO control : mainTableControls) {
@@ -141,10 +142,11 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
         Map<String, String> fieldErrors = new HashMap<>();
 
-        // 获取子表字段配置
+        // 获取子表字段配置（排除已删除的字段）
         List<FormControlConfigDTO> subTableControls = formConfig.getControlConfigs().stream()
                 .filter(control -> Boolean.FALSE.equals(control.getMainTableField()) 
                         && subTableName.equals(control.getSubTableName()))
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                 .collect(Collectors.toList());
 
         if (CollectionUtils.isEmpty(subTableControls)) {

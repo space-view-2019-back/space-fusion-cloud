@@ -15,6 +15,7 @@ import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
 import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDynamicTableService;
+import com.sf.form.utils.FieldNameGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -45,6 +46,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     private final DynamicDataMapper dynamicDataMapper;
     private final ObjectMapper objectMapper;
     private final IDynamicTableService dynamicTableService;
+    private final FieldNameGenerator fieldNameGenerator;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -59,7 +61,10 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         // 2. 生成唯一的主表名称
         String mainTableName = generateUniqueMainTableName();
 
-        // 3. 转换配置为JSON
+        // 3. 为所有控件自动生成字段名（如果没有字段名或字段名为空）
+        processFieldNames(configDTO);
+
+        // 4. 转换配置为JSON
         String formConfigJson;
         try {
             formConfigJson = objectMapper.writeValueAsString(configDTO);
@@ -366,7 +371,35 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         return updateById(metadata);
     }
 
+    /**
+     * 处理控件字段名生成
+     * 为没有字段名或字段名为空的控件自动生成唯一的字段名
+     */
+    private void processFieldNames(DynamicFormConfigDTO configDTO) {
+        if (CollectionUtils.isEmpty(configDTO.getControlConfigs())) {
+            return;
+        }
 
+        // 收集已存在的字段名（包括被标记删除的，确保唯一性）
+        java.util.Set<String> existingFieldNames = new java.util.HashSet<>();
+        
+        // 第一遍扫描：收集已有的字段名
+        for (com.sf.form.model.dto.FormControlConfigDTO control : configDTO.getControlConfigs()) {
+            if (StringUtils.hasText(control.getFieldName())) {
+                existingFieldNames.add(control.getFieldName().toLowerCase());
+            }
+        }
+
+        // 第二遍扫描：为空字段名生成新的字段名
+        for (com.sf.form.model.dto.FormControlConfigDTO control : configDTO.getControlConfigs()) {
+            if (!StringUtils.hasText(control.getFieldName())) {
+                String newFieldName = fieldNameGenerator.generateFieldName(control.getControlType(), existingFieldNames);
+                control.setFieldName(newFieldName);
+                existingFieldNames.add(newFieldName.toLowerCase());
+                log.debug("为控件 {} 生成字段名: {}", control.getLabel(), newFieldName);
+            }
+        }
+    }
 
     /**
      * 转换为VO
