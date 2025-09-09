@@ -1,7 +1,9 @@
 package com.sf.process.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.process.model.dto.ProcessConvertRequestDTO;
 import com.sf.process.model.dto.ProcessQueryDTO;
 import com.sf.process.model.entity.BProcessConfig;
@@ -33,9 +35,10 @@ public class ProcessConvertController {
      * @return 转换结果
      */
     @PostMapping("/convert")
+    @SatPermission(apiDesc = "转换钉钉流程JSON为BPMN XML", satellite = false)
     public CommonResponse<ProcessConvertResponseVO> convertProcess(@RequestBody ProcessConvertRequestDTO request) {
         log.info("收到流程转换请求，业务ID: {}", request.getBusId());
-        
+        request.setCreateBy(SpaceFusionStpUtil.getLoginId());
         ProcessConvertResponseVO response = processConfigService.convertDingTalkToBpmn(request);
         
         if (Boolean.TRUE.equals(response.getSuccess())) {
@@ -52,6 +55,7 @@ public class ProcessConvertController {
      * @return BPMN XML字符串
      */
     @PostMapping(value = "/convert/xml", produces = MediaType.APPLICATION_XML_VALUE)
+    @SatPermission(apiDesc = "获取转换后的BPMN XML（纯文本格式）", satellite = false)
     public String convertToXml(@RequestBody ProcessConvertRequestDTO request) {
         log.info("收到BPMN XML转换请求，业务ID: {}", request.getBusId());
         
@@ -71,6 +75,7 @@ public class ProcessConvertController {
      * @return 分页结果
      */
     @GetMapping("/conversions")
+    @SatPermission(apiDesc = "分页查询转换记录", satellite = false)
     public CommonResponse<IPage<BProcessConfig>> queryConversions(ProcessQueryDTO queryDTO) {
         log.info("查询转换记录，查询条件: {}", queryDTO);
         
@@ -85,6 +90,7 @@ public class ProcessConvertController {
      * @return 转换记录详情
      */
     @GetMapping("/conversions/{id}")
+    @SatPermission(apiDesc = "根据ID查询转换记录详情", satellite = false)
     public CommonResponse<BProcessConfig> getConversionById(@PathVariable Long id) {
         log.info("查询转换记录详情，ID: {}", id);
         
@@ -99,6 +105,7 @@ public class ProcessConvertController {
      * @return BPMN XML字符串
      */
     @GetMapping(value = "/conversions/{id}/xml", produces = MediaType.APPLICATION_XML_VALUE)
+    @SatPermission(apiDesc = "根据ID获取BPMN XML内容", satellite = false)
     public String getBpmnXmlById(@PathVariable Long id) {
         log.info("获取BPMN XML，记录ID: {}", id);
         

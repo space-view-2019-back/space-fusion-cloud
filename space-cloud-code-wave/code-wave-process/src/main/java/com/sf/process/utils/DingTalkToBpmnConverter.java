@@ -6,11 +6,13 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.process.model.bo.DingTalkProcessNode;
 import com.sf.process.model.dto.DingTalkProcessNodeDTO;
 import com.sf.process.model.enums.DingTalkNodeTypeEnum;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * 钉钉流程转BPMN转换器
@@ -21,8 +23,10 @@ import java.util.*;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class DingTalkToBpmnConverter {
 
+    private final DingTalkConditionConverter conditionConverter;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Set<String> processedNodes = new HashSet<>();
     private final Map<String, String> nodeIdMapping = new HashMap<>();
@@ -97,6 +101,7 @@ public class DingTalkToBpmnConverter {
         bpmnXml.append("<bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" ");
         bpmnXml.append("xmlns:bpmndi=\"http://www.omg.org/spec/BPMN/20100524/DI\" ");
         bpmnXml.append("xmlns:dc=\"http://www.omg.org/spec/DD/20100524/DC\" ");
+        bpmnXml.append("xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" ");
         bpmnXml.append("xmlns:flowable=\"http://flowable.org/bpmn\" ");
         bpmnXml.append("id=\"Definitions_").append(IdUtil.getSnowflakeNextIdStr()).append("\" ");
         bpmnXml.append("targetNamespace=\"http://bpmn.io/schema/bpmn\">\n");
@@ -144,6 +149,9 @@ public class DingTalkToBpmnConverter {
                 break;
             case NOTIFIER:
                 buildServiceTask(bpmnXml, node, currentNodeId);
+                break;
+            case AUDIT:
+                buildUserTask(bpmnXml, node, currentNodeId);
                 break;
             default:
                 log.warn("未知节点类型: {}", node.getType());
@@ -228,13 +236,34 @@ public class DingTalkToBpmnConverter {
         
         // 处理审批人配置
         if (node.getProperties() != null) {
+            Map<String, Object> properties = node.getProperties();
+            
             @SuppressWarnings("unchecked")
-            List<Map<String, Object>> actionerRules = (List<Map<String, Object>>) node.getProperties().get("actionerRules");
+            List<Map<String, Object>> actionerRules = (List<Map<String, Object>>) properties.get("actionerRules");
             if (actionerRules != null && !actionerRules.isEmpty()) {
                 String assignee = extractAssignee(actionerRules);
+                String candidateUsers = extractCandidateUsers(actionerRules);
+                String candidateGroups = extractCandidateGroups(actionerRules);
+                
                 if (StringUtils.hasText(assignee)) {
                     bpmnXml.append(" flowable:assignee=\"").append(assignee).append("\"");
+                } else if (StringUtils.hasText(candidateUsers)) {
+                    bpmnXml.append(" flowable:candidateUsers=\"").append(candidateUsers).append("\"");
+                } else if (StringUtils.hasText(candidateGroups)) {
+                    bpmnXml.append(" flowable:candidateGroups=\"").append(candidateGroups).append("\"");
                 }
+            }
+            
+            // 处理激活类型
+            String activateType = (String) properties.get("activateType");
+            if ("ALL".equals(activateType)) {
+                bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances == nrOfActiveInstances}\"");
+            }
+            
+            // 处理审批类型
+            String approvalType = (String) properties.get("approvalType");
+            if (StringUtils.hasText(approvalType)) {
+                bpmnXml.append(" flowable:formKey=\"").append(approvalType.toLowerCase()).append("\"");
             }
         }
         
@@ -286,6 +315,7 @@ public class DingTalkToBpmnConverter {
             case APPROVER -> "UserTask_";
             case ROUTE -> "Gateway_";
             case NOTIFIER -> "ServiceTask_";
+            case AUDIT -> "UserTask_";
             default -> "Task_";
         };
         
@@ -306,13 +336,24 @@ public class DingTalkToBpmnConverter {
         }
 
         @SuppressWarnings("unchecked")
-        List<List<Object>> conditions = (List<List<Object>>) properties.get("conditions");
-        if (conditions == null || conditions.isEmpty() || conditions.get(0).isEmpty()) {
+        List<List<Map<String, Object>>> conditions = (List<List<Map<String, Object>>>) properties.get("conditions");
+        if (conditions == null || conditions.isEmpty()) {
             return "${true}"; // 默认为真
         }
 
-        // 这里可以根据实际需求扩展条件表达式的构建逻辑
-        return "${true}"; // 简化处理
+        try {
+            // 使用条件转换器转换复杂条件
+            String expression = conditionConverter.convertConditions(conditions);
+            String description = conditionConverter.getConditionDescription(conditions);
+            
+            log.debug("节点 {} 的条件描述: {}", conditionNode.getNodeId(), description);
+            log.debug("节点 {} 的条件表达式: {}", conditionNode.getNodeId(), expression);
+            
+            return expression;
+        } catch (Exception e) {
+            log.warn("转换条件表达式失败，使用默认条件: {}", e.getMessage());
+            return "${true}";
+        }
     }
 
     /**
@@ -332,6 +373,57 @@ public class DingTalkToBpmnConverter {
                 return "${initiator}"; // 发起人
             }
         }
-        return "${assignee}"; // 默认审批人变量
+        return null; // 如果没有找到单一审批人，返回null让后续处理候选人
+    }
+
+    /**
+     * 提取候选用户列表
+     */
+    private String extractCandidateUsers(List<Map<String, Object>> actionerRules) {
+        List<String> users = new ArrayList<>();
+        
+        for (Map<String, Object> rule : actionerRules) {
+            String type = (String) rule.get("type");
+            if ("target_approval".equals(type)) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> approvals = (List<Map<String, Object>>) rule.get("approvals");
+                if (approvals != null && approvals.size() > 1) {
+                    // 多个审批人时作为候选用户
+                    for (Map<String, Object> approval : approvals) {
+                        String userId = (String) approval.get("value");
+                        if (StringUtils.hasText(userId)) {
+                            users.add(userId);
+                        }
+                    }
+                }
+            } else if ("target_select".equals(type)) {
+                @SuppressWarnings("unchecked")
+                List<String> select = (List<String>) rule.get("select");
+                if (select != null && select.contains("allStaff")) {
+                    return "${allStaff}"; // 所有员工
+                }
+            }
+        }
+        
+        return users.isEmpty() ? null : String.join(",", users);
+    }
+
+    /**
+     * 提取候选组列表
+     */
+    private String extractCandidateGroups(List<Map<String, Object>> actionerRules) {
+        List<String> groups = new ArrayList<>();
+        
+        for (Map<String, Object> rule : actionerRules) {
+            String type = (String) rule.get("type");
+            if ("target_label".equals(type)) {
+                String labels = (String) rule.get("labels");
+                if (StringUtils.hasText(labels)) {
+                    groups.add(labels);
+                }
+            }
+        }
+        
+        return groups.isEmpty() ? null : String.join(",", groups);
     }
 } 

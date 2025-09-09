@@ -39,7 +39,12 @@ public enum DingTalkNodeTypeEnum {
     /**
      * notifier - 抄送节点
      */
-    NOTIFIER("notifier", "抄送节点");
+    NOTIFIER("notifier", "抄送节点"),
+
+    /**
+     * audit - 办理节点
+     */
+    AUDIT("audit", "办理节点");
 
     @EnumValue
     @JsonValue
