@@ -1,5 +1,6 @@
 package com.sf.form.model.vo;
 
+import com.sf.form.model.enums.FormStatusEnum;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -43,9 +44,9 @@ public class DynamicFormMetadataVO {
 
     /**
      * 表单状态
-     * 0-草稿, 1-已发布, 2-已禁用
+     * DRAFT-草稿, RELEASED-已发布, DISABLED-已禁用
      */
-    private Integer formStatus;
+    private FormStatusEnum formStatus;
 
     /**
      * 表单状态显示文本
@@ -73,25 +74,14 @@ public class DynamicFormMetadataVO {
     private LocalDateTime updateTime;
 
     /**
-     * 根据状态码设置状态文本
+     * 根据状态枚举设置状态文本
      */
-    public DynamicFormMetadataVO setFormStatusWithText(Integer status) {
+    public DynamicFormMetadataVO setFormStatusWithText(FormStatusEnum status) {
         this.formStatus = status;
         if (status != null) {
-            switch (status) {
-                case 0:
-                    this.formStatusText = "草稿";
-                    break;
-                case 1:
-                    this.formStatusText = "已发布";
-                    break;
-                case 2:
-                    this.formStatusText = "已禁用";
-                    break;
-                default:
-                    this.formStatusText = "未知状态";
-                    break;
-            }
+            this.formStatusText = status.getDesc();
+        } else {
+            this.formStatusText = "未知状态";
         }
         return this;
     }

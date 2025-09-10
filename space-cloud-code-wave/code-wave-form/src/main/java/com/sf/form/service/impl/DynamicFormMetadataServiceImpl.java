@@ -6,20 +6,26 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.form.dao.mapper.DynamicDataMapper;
 import com.sf.form.dao.mapper.DynamicFormMetadataMapper;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
 import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDynamicTableService;
+import com.sf.form.utils.FieldNameGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -37,8 +43,10 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         implements IDynamicFormMetadataService {
 
     private final DynamicFormMetadataMapper dynamicFormMetadataMapper;
+    private final DynamicDataMapper dynamicDataMapper;
     private final ObjectMapper objectMapper;
     private final IDynamicTableService dynamicTableService;
+    private final FieldNameGenerator fieldNameGenerator;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -53,7 +61,10 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         // 2. 生成唯一的主表名称
         String mainTableName = generateUniqueMainTableName();
 
-        // 3. 转换配置为JSON
+        // 3. 为所有控件自动生成字段名（如果没有字段名或字段名为空）
+        processFieldNames(configDTO);
+
+        // 4. 转换配置为JSON
         String formConfigJson;
         try {
             formConfigJson = objectMapper.writeValueAsString(configDTO);
@@ -66,9 +77,11 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         DynamicFormMetadata metadata = new DynamicFormMetadata()
                 .setFormName(configDTO.getFormName())
                 .setFormDescription(configDTO.getFormDescription())
-                .setFormStatus(configDTO.getFormStatus() != null ? configDTO.getFormStatus() : 0)
+                .setFormStatus(configDTO.getFormStatus() != null ? configDTO.getFormStatus() : FormStatusEnum.DRAFT)
                 .setFormConfig(formConfigJson)
-                .setMainTableName(mainTableName);
+                .setMainTableName(mainTableName)
+                .setCreateBy(SpaceFusionStpUtil.getLoginId())
+                .setCreateTime(LocalDateTime.now());
 
         boolean saved = save(metadata);
         if (!saved) {
@@ -127,7 +140,9 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         existingMetadata.setFormName(configDTO.getFormName())
                 .setFormDescription(configDTO.getFormDescription())
                 .setFormStatus(configDTO.getFormStatus())
-                .setFormConfig(formConfigJson);
+                .setFormConfig(formConfigJson)
+                .setUpdateBy(SpaceFusionStpUtil.getLoginId())
+                .setUpdateTime(LocalDateTime.now());
 
         boolean updated = updateById(existingMetadata);
         if (!updated) {
@@ -193,32 +208,116 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("表单不存在: " + id);
         }
 
-        // 1. 逻辑删除表单元数据
+        // 1. 先删除相关数据（包括主表和子表数据）
+        try {
+            deleteFormData(id, metadata);
+        } catch (Exception e) {
+            log.warn("删除表单数据失败: formId={}, 原因: {}", id, e.getMessage());
+            // 数据删除失败不影响表结构删除，但需要记录
+        }
+
+        // 2. 物理删除数据库表（包括子表）
+        try {
+            // 解析表单配置，获取子表信息
+            DynamicFormConfigDTO formConfig = parseFormConfig(metadata.getFormConfig());
+            
+            // 删除子表
+            if (!CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
+                for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : formConfig.getSubTableConfigs()) {
+                    try {
+                        String dropSql = "DROP TABLE IF EXISTS " + subTableConfig.getSubTableName() + " CASCADE";
+                        dynamicTableService.executeDDL(dropSql);
+                        log.info("成功删除子表: {}", subTableConfig.getSubTableName());
+                    } catch (Exception e) {
+                        log.warn("删除子表失败: {}, 原因: {}", subTableConfig.getSubTableName(), e.getMessage());
+                        String remark = String.format("删除子表失败: %s", subTableConfig.getSubTableName());
+                        throw new InvalidParamException(remark);
+                    }
+                }
+            }
+            // 删除主表
+            String dropMainTableSql = "DROP TABLE IF EXISTS " + metadata.getMainTableName() + " CASCADE";
+            dynamicTableService.executeDDL(dropMainTableSql);
+            log.info("成功删除动态表及子表: {}", metadata.getMainTableName());
+        } catch (Exception e) {
+            log.warn("删除动态表失败: {}, 原因: {}", metadata.getMainTableName(), e.getMessage());
+            // 表删除失败不影响元数据删除结果，只记录警告日志
+            String remark = String.format("删除动态表失败: %s", metadata.getMainTableName());
+            throw new InvalidParamException(remark);
+        }
+
+        // 3. 逻辑删除表单元数据
         boolean deleted = removeById(id);
         if (!deleted) {
             throw new InvalidParamException("删除表单元数据失败");
         }
 
-        // 2. 物理删除数据库表
-        try {
-            dynamicTableService.dropTable(metadata.getMainTableName());
-            log.info("成功删除动态表: {}", metadata.getMainTableName());
-        } catch (Exception e) {
-            log.warn("删除动态表失败: {}, 原因: {}", metadata.getMainTableName(), e.getMessage());
-            // 表删除失败不影响元数据删除结果，只记录警告日志
-        }
-
         return true;
+    }
+
+    /**
+     * 删除表单相关的所有数据
+     */
+    private void deleteFormData(Long formId, DynamicFormMetadata metadata) {
+        try {
+            log.info("开始清理表单数据: formId={}, mainTable={}", formId, metadata.getMainTableName());
+            
+            // 解析表单配置
+            DynamicFormConfigDTO formConfig = parseFormConfig(metadata.getFormConfig());
+            
+            // 删除子表数据（使用动态SQL逻辑删除）
+            if (!CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
+                for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : formConfig.getSubTableConfigs()) {
+                    String subTableName = subTableConfig.getSubTableName();
+                    try {
+                        String deleteSql = String.format(
+                            "UPDATE %s SET del_flag = 1, update_time = CURRENT_TIMESTAMP WHERE del_flag = 0",
+                            subTableName);
+                        int deletedCount = dynamicDataMapper.updateData(deleteSql);
+                        log.info("逻辑删除子表数据: subTable={}, deletedCount={}", subTableName, deletedCount);
+                    } catch (Exception e) {
+                        log.error("删除子表数据失败: subTable={}", subTableName, e);
+                    }
+                }
+            }
+            
+            // 删除主表数据（使用动态SQL逻辑删除）
+            try {
+                String deleteSql = String.format(
+                    "UPDATE %s SET del_flag = 1, update_time = CURRENT_TIMESTAMP WHERE del_flag = 0",
+                    metadata.getMainTableName());
+                int deletedCount = dynamicDataMapper.updateData(deleteSql);
+                log.info("逻辑删除主表数据: mainTable={}, deletedCount={}", metadata.getMainTableName(), deletedCount);
+            } catch (Exception e) {
+                log.error("删除主表数据失败: mainTable={}", metadata.getMainTableName(), e);
+            }
+            
+        } catch (Exception e) {
+            log.error("清理表单数据失败: formId={}", formId, e);
+            throw e;
+        }
+    }
+
+    /**
+     * 解析表单配置JSON
+     */
+    private DynamicFormConfigDTO parseFormConfig(String formConfigJson) {
+        try {
+            return objectMapper.readValue(formConfigJson, DynamicFormConfigDTO.class);
+        } catch (JsonProcessingException e) {
+            log.error("解析表单配置JSON失败", e);
+            throw new InvalidParamException("表单配置格式错误: " + e.getMessage());
+        }
     }
 
     @Override
     public boolean publishForm(Long id) {
-        return updateFormStatus(id, 1);
+        return updateFormStatus(id, FormStatusEnum.RELEASED);
     }
 
     @Override
     public boolean disableForm(Long id) {
-        return updateFormStatus(id, 2);
+        return updateFormStatus(id, FormStatusEnum.DISABLED);
     }
 
     @Override
@@ -255,14 +354,14 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     }
 
     @Override
-    public Long countFormsByStatus(Integer formStatus) {
+    public Long countFormsByStatus(FormStatusEnum formStatus) {
         return dynamicFormMetadataMapper.countByFormStatus(formStatus);
     }
 
     /**
      * 更新表单状态
      */
-    private boolean updateFormStatus(Long id, Integer status) {
+    private boolean updateFormStatus(Long id, FormStatusEnum status) {
         DynamicFormMetadata metadata = getById(id);
         if (metadata == null) {
             throw new InvalidParamException("表单不存在: " + id);
@@ -272,7 +371,35 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         return updateById(metadata);
     }
 
+    /**
+     * 处理控件字段名生成
+     * 为没有字段名或字段名为空的控件自动生成唯一的字段名
+     */
+    private void processFieldNames(DynamicFormConfigDTO configDTO) {
+        if (CollectionUtils.isEmpty(configDTO.getControlConfigs())) {
+            return;
+        }
 
+        // 收集已存在的字段名（包括被标记删除的，确保唯一性）
+        java.util.Set<String> existingFieldNames = new java.util.HashSet<>();
+        
+        // 第一遍扫描：收集已有的字段名
+        for (com.sf.form.model.dto.FormControlConfigDTO control : configDTO.getControlConfigs()) {
+            if (StringUtils.hasText(control.getFieldName())) {
+                existingFieldNames.add(control.getFieldName().toLowerCase());
+            }
+        }
+
+        // 第二遍扫描：为空字段名生成新的字段名
+        for (com.sf.form.model.dto.FormControlConfigDTO control : configDTO.getControlConfigs()) {
+            if (!StringUtils.hasText(control.getFieldName())) {
+                String newFieldName = fieldNameGenerator.generateFieldName(control.getControlType(), existingFieldNames);
+                control.setFieldName(newFieldName);
+                existingFieldNames.add(newFieldName.toLowerCase());
+                log.debug("为控件 {} 生成字段名: {}", control.getLabel(), newFieldName);
+            }
+        }
+    }
 
     /**
      * 转换为VO

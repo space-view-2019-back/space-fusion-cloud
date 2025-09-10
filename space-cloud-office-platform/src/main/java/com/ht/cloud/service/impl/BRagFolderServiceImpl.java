@@ -32,14 +32,17 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.text.Collator;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
@@ -72,7 +75,6 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
 
     @Autowired
     private DocumentManagementClient documentManagementClient;
-
 
     // 创建文件夹
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRED)
@@ -291,11 +293,14 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         for (BRagFolder folder : allFolders) {
             folder.setChildren(new ArrayList<>());
             List<BRagDatasetFile> files = filesByFolder.getOrDefault(folder.getId(), Collections.emptyList());
-            // 计算文件进度
-            BigDecimal progress = ragDatasetFileService.calcProgressMain(files);
+            // 暂时只计算当前文件夹的文件进度（后面会计算包含子文件夹的总进度）
+            BigDecimal currentProgress = ragDatasetFileService.calcProgressMain(files);
+            // 文件按文件名从小到大排序包含英文中文排序
+            files.sort(Comparator.comparing(BRagDatasetFile::getFileName,
+                    Collator.getInstance(Locale.CHINESE)));
             // 赋值
             folder.setFiles(files);
-            folder.setProgress(progress);
+            folder.setProgress(currentProgress);
             folderMap.put(folder.getId(), folder);
         }
 
@@ -325,7 +330,34 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
                 .collect(Collectors.toList());
         rootNode.setChildren(rootChildren);
 
+        // 递归计算包含所有子文件夹的总进度
+        calculateTotalProgress(rootNode);
+        for (BRagFolder child : rootChildren) {
+            calculateTotalProgress(child);
+        }
+
         // 返回只包含根节点的列表
         return Collections.singletonList(rootNode);
+    }
+
+    /**
+     * 递归计算文件夹的总进度（包含所有子文件夹的进度）
+     * @param folder 文件夹
+     * @return 总进度
+     */
+    private BigDecimal calculateTotalProgress(BRagFolder folder) {
+        BigDecimal totalProgress = folder.getProgress() != null ? folder.getProgress() : BigDecimal.ZERO;
+
+        // 如果有子文件夹，递归计算所有子文件夹的进度
+        if (folder.getChildren() != null && !folder.getChildren().isEmpty()) {
+            for (BRagFolder child : folder.getChildren()) {
+                BigDecimal childProgress = calculateTotalProgress(child);
+                totalProgress = totalProgress.add(childProgress != null ? childProgress : BigDecimal.ZERO);
+            }
+        }
+
+        // 更新当前文件夹的进度为总进度
+        folder.setProgress(totalProgress);
+        return totalProgress;
     }
 }

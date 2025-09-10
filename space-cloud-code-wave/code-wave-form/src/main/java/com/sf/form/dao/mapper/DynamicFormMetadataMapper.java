@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.enums.FormStatusEnum;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -57,5 +58,5 @@ public interface DynamicFormMetadataMapper extends BaseMapper<DynamicFormMetadat
      * @param formStatus 表单状态
      * @return 统计数量
      */
-    Long countByFormStatus(@Param("formStatus") Integer formStatus);
+    Long countByFormStatus(@Param("formStatus") FormStatusEnum formStatus);
 } 

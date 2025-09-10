@@ -187,11 +187,14 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             }
         }
 
-        // 处理删除的子表
+        // 处理删除的子表：完全禁用物理删除，所有子表删除都是逻辑删除
         for (String oldSubTableName : oldSubTables.keySet()) {
             if (!newSubTables.containsKey(oldSubTableName)) {
-                log.info("删除子表: {}", oldSubTableName);
-                dropSubTable(oldSubTableName);
+                // ✅ 不再执行物理子表删除，保留所有历史子表和数据
+                log.info("检测到子表从配置中移除，但保留物理结构: {}", oldSubTableName);
+                log.info("子表历史数据和物理结构得到保护，如需恢复请重新添加到配置中");
+                // 注释掉物理删除操作
+                // dropSubTable(oldSubTableName);
             }
         }
 
@@ -217,20 +220,21 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
     /**
      * 比较字段变化并执行ALTER TABLE语句
+     * 注意：逻辑删除的字段不会被物理删除，只有真正从配置中移除的字段才会被物理删除
      */
     private void compareAndAlterTableFields(String tableName, List<FormControlConfigDTO> oldControls,
                                             List<FormControlConfigDTO> newControls) throws Exception {
         log.debug("比较表 {} 的字段变化", tableName);
 
-        // 建立旧字段映射
+        // 建立旧字段映射（包含所有字段，不论是否被逻辑删除）
         Map<String, FormControlConfigDTO> oldFieldMap = oldControls.stream()
                 .collect(Collectors.toMap(FormControlConfigDTO::getFieldName, control -> control));
 
-        // 建立新字段映射
+        // 建立新字段映射（包含所有字段，不论是否被逻辑删除）
         Map<String, FormControlConfigDTO> newFieldMap = newControls.stream()
                 .collect(Collectors.toMap(FormControlConfigDTO::getFieldName, control -> control));
 
-        // 1. 找出新增字段
+        // 1. 找出新增字段（新配置中有，旧配置中没有的字段）
         for (FormControlConfigDTO newControl : newControls) {
             if (!oldFieldMap.containsKey(newControl.getFieldName())) {
                 log.info("新增字段: {}.{}", tableName, newControl.getFieldName());
@@ -238,19 +242,24 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             }
         }
 
-        // 2. 找出删除字段
+        // 2. 字段删除处理：完全禁用物理删除，所有字段删除都是逻辑删除，使用物理删除则抛出异常
         for (FormControlConfigDTO oldControl : oldControls) {
             if (!newFieldMap.containsKey(oldControl.getFieldName())) {
-                log.info("删除字段: {}.{}", tableName, oldControl.getFieldName());
-                dropTableColumn(tableName, oldControl.getFieldName());
+                // ✅ 不再执行物理删除，保留所有历史字段和数据
+                log.info("检测到字段从配置中移除，但保留物理结构: {}.{}", tableName, oldControl.getFieldName());
+                log.info("历史数据和物理字段得到保护，如需恢复请重新添加到配置中");
+                // 注释掉物理删除操作
+                // dropTableColumn(tableName, oldControl.getFieldName());
+                throw new InvalidParamException("当前删除不是使用的标记，请联系管理员！");
             }
         }
 
         // 3. 找出修改字段（字段名相同但类型、长度等属性变化）
+        // 注意：逻辑删除状态的变化不需要修改物理表结构
         for (FormControlConfigDTO newControl : newControls) {
             FormControlConfigDTO oldControl = oldFieldMap.get(newControl.getFieldName());
-            if (oldControl != null && isFieldChanged(oldControl, newControl)) {
-                log.info("修改字段: {}.{}", tableName, newControl.getFieldName());
+            if (oldControl != null && isFieldStructureChanged(oldControl, newControl)) {
+                log.info("修改字段结构: {}.{}", tableName, newControl.getFieldName());
                 alterTableColumn(tableName, oldControl, newControl);
             }
         }
@@ -264,12 +273,14 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         sql.append("ALTER TABLE ").append(tableName);
         sql.append(" ADD COLUMN ").append(buildColumnDefinition(control));
 
+        log.debug("添加字段SQL: {}", sql.toString());
         executeDDL(sql.toString());
 
-        // 添加字段注释
+        // 添加字段注释（buildColumnDefinition中已经包含了注释逻辑，这里保持一致性）
         if (StringUtils.hasText(control.getLabel())) {
             String commentSql = String.format("COMMENT ON COLUMN %s.%s IS '%s'",
                     tableName, control.getFieldName(), control.getLabel());
+            log.debug("添加字段注释SQL: {}", commentSql);
             executeDDL(commentSql);
         }
     }
@@ -289,36 +300,31 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
     private void alterTableColumn(String tableName, FormControlConfigDTO oldControl,
                                   FormControlConfigDTO newControl) throws Exception {
         String fieldName = newControl.getFieldName();
-        String newDataType = getPostgresDataType(newControl.getControlType().getCode(), newControl.getFieldLength());
+        
+        // 🔧 修复：使用与创建表相同的数据类型处理逻辑
+        String newDataType = getPostgresDataTypeWithConfig(newControl);
 
         // 修改字段类型
         String alterTypeSql = String.format("ALTER TABLE %s ALTER COLUMN %s TYPE %s",
                 tableName, fieldName, newDataType);
+        
+        log.debug("修改字段类型SQL: {}", alterTypeSql);
         executeDDL(alterTypeSql);
 
-        // 修改字段约束（必填/可空）
-        String nullConstraintSql;
-        if (newControl.getRequired() != null && newControl.getRequired()) {
-            nullConstraintSql = String.format("ALTER TABLE %s ALTER COLUMN %s SET NOT NULL",
-                    tableName, fieldName);
-        } else {
-            nullConstraintSql = String.format("ALTER TABLE %s ALTER COLUMN %s DROP NOT NULL",
-                    tableName, fieldName);
-        }
-        
-        try {
-            executeDDL(nullConstraintSql);
-        } catch (Exception e) {
-            log.warn("修改字段约束失败，可能是数据不兼容: {}", e.getMessage());
-        }
+        // 移除必填约束的设置，现在由数据校验处理
+        // 移除默认值的设置，现在在插入时从元数据获取
 
         // 更新字段注释
         if (StringUtils.hasText(newControl.getLabel())) {
             String commentSql = String.format("COMMENT ON COLUMN %s.%s IS '%s'",
                     tableName, fieldName, newControl.getLabel());
+            log.debug("更新字段注释SQL: {}", commentSql);
             executeDDL(commentSql);
         }
     }
+
+    // 注意：删除了 handleDefaultValueChange 方法
+    // 原因：现在默认值在插入数据时从元数据获取，不在表结构中设置
 
     /**
      * 删除子表
@@ -355,6 +361,42 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         if (!Objects.equals(oldControl.getLabel(), newControl.getLabel())) {
             return true;
         }
+
+        return false;
+    }
+
+    /**
+     * 判断字段结构是否发生变化
+     * 只比较影响物理表结构的属性变化，不包括逻辑删除状态变化
+     */
+    private boolean isFieldStructureChanged(FormControlConfigDTO oldControl, FormControlConfigDTO newControl) {
+        // 比较控件类型（影响字段数据类型）
+        if (!oldControl.getControlType().equals(newControl.getControlType())) {
+            return true;
+        }
+
+        // 比较字段长度（影响字段数据类型）
+        Integer oldLength = oldControl.getFieldLength();
+        Integer newLength = newControl.getFieldLength();
+        if (!Objects.equals(oldLength, newLength)) {
+            return true;
+        }
+
+        // 比较数字精度配置（影响NUMERIC类型的精度和小数位数）
+        if (!Objects.equals(oldControl.getNumberConfig(), newControl.getNumberConfig())) {
+            return true;
+        }
+
+        // 比较标签（影响字段注释）
+        if (!Objects.equals(oldControl.getLabel(), newControl.getLabel())) {
+            return true;
+        }
+
+        // 注意：不比较以下属性，因为它们不影响物理表结构：
+        // - deleted（逻辑删除标记）
+        // - required（必填属性，现在由数据校验处理）
+        // - visible（显示属性）
+        // - defaultValue（默认值，现在在插入时处理）
 
         return false;
     }
@@ -407,11 +449,16 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             case "checkbox":
             case "date_range":
             case "time_switch":
+            case "department_multi":
+            case "contact_person_multi":
+            case "table":
+            case "image":
+            case "attachment":
                 return "TEXT";
 
             case "number":
-                // PostgreSQL支持更精确的数值类型
-                return "INTEGER";
+                // 默认支持小数，10位整数，2位小数
+                return "NUMERIC(12,2)";
 
             case "radio":
                 return "VARCHAR(100)";
@@ -435,9 +482,10 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
         // 添加主键字段
         sql.append("id BIGINT PRIMARY KEY, ");
-        sql.append("create_by VARCHAR(32), ");
+        sql.append("user_id int8 NOT NULL, ");
+        sql.append("create_by int8, ");
         sql.append("create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
-        sql.append("update_by VARCHAR(32), ");
+        sql.append("update_by int8, ");
         sql.append("update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("del_flag INTEGER DEFAULT 0");
 
@@ -493,10 +541,11 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
         // 添加主键字段
         sql.append("id BIGINT PRIMARY KEY, ");
+        sql.append("user_id int8 NOT NULL, ");
         sql.append("main_id BIGINT NOT NULL, ");
-        sql.append("create_by VARCHAR(32), ");
+        sql.append("create_by int8, ");
         sql.append("create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
-        sql.append("update_by VARCHAR(32), ");
+        sql.append("update_by int8, ");
         sql.append("update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("del_flag INTEGER DEFAULT 0");
 
@@ -511,15 +560,20 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             sql.append(buildColumnDefinition(control));
         }
 
-        // 添加外键约束
-        sql.append(", CONSTRAINT fk_").append(subTableName).append("_main_id ")
-                .append("FOREIGN KEY (main_id) REFERENCES ").append(mainTableName).append("(id) ON DELETE CASCADE");
+        // 使用逻辑外键，不创建实际的外键约束
+        // sql.append(", CONSTRAINT fk_").append(subTableName).append("_main_id ")
+        //        .append("FOREIGN KEY (main_id) REFERENCES ").append(mainTableName).append("(id) ON DELETE CASCADE");
 
         sql.append(")");
 
         // 执行创建子表的SQL
         log.debug("创建子表SQL: {}", sql.toString());
         executeDDL(sql.toString());
+
+        // 添加索引以提高查询性能
+        String indexSql = String.format("CREATE INDEX idx_%s_main_id ON %s (main_id)", subTableName, subTableName);
+        log.debug("创建子表索引SQL: {}", indexSql);
+        executeDDL(indexSql);
 
         // 添加表注释
         if (StringUtils.hasText(subTableConfig.getSubTableLabel())) {
@@ -530,10 +584,6 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
         // 为字段添加注释
         addColumnComments(subTableName, subTableControls);
-
-        // 创建索引
-        String indexSql = "CREATE INDEX idx_" + subTableName + "_main_id ON " + subTableName + "(main_id)";
-        executeDDL(indexSql);
     }
 
     /**
@@ -562,24 +612,44 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
     /**
      * 构建字段定义SQL
+     * 注意：不再根据required设置NOT NULL约束，而是交由数据校验处理
+     * 不再在表定义中设置默认值，而是在插入时从元数据获取
      */
     private String buildColumnDefinition(FormControlConfigDTO control) {
         StringBuilder columnDef = new StringBuilder();
 
         columnDef.append(control.getFieldName()).append(" ");
-        columnDef.append(getPostgresDataType(control.getControlType().getCode(), control.getFieldLength()));
+        
+        // 根据控件类型和配置生成数据类型
+        String dataType = getPostgresDataTypeWithConfig(control);
+        columnDef.append(dataType);
 
-        // 是否必填
-        if (control.getRequired() != null && control.getRequired()) {
-            columnDef.append(" NOT NULL");
-        }
-
-        // 默认值
-        if (StringUtils.hasText(control.getDefaultValue())) {
-            columnDef.append(" DEFAULT '").append(control.getDefaultValue().replace("'", "''")).append("'");
-        }
+        // 移除NOT NULL约束的设置，交由数据校验处理
+        // 移除默认值的设置，在插入数据时从元数据中获取
 
         return columnDef.toString();
+    }
+
+    /**
+     * 根据控件配置获取PostgreSQL数据类型
+     */
+    private String getPostgresDataTypeWithConfig(FormControlConfigDTO control) {
+        String controlType = control.getControlType().getCode();
+        
+        // 数字类型特殊处理
+        if ("number".equals(controlType.toLowerCase()) && control.getNumberConfig() != null) {
+            FormControlConfigDTO.NumberConfigDTO numberConfig = control.getNumberConfig();
+            Integer integerDigits = numberConfig.getIntegerDigits() != null ? numberConfig.getIntegerDigits() : 10;
+            Integer decimalDigits = numberConfig.getDecimalDigits() != null ? numberConfig.getDecimalDigits() : 2;
+            
+            if (decimalDigits > 0) {
+                return String.format("NUMERIC(%d,%d)", integerDigits + decimalDigits, decimalDigits);
+            } else {
+                return String.format("NUMERIC(%d,0)", integerDigits);
+            }
+        }
+        
+        return getPostgresDataType(controlType, control.getFieldLength());
     }
 
     /**

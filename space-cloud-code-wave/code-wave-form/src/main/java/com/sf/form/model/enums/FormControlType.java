@@ -27,7 +27,7 @@ public enum FormControlType {
     /**
      * 数字输入框
      */
-    NUMBER("number", "数字输入框", "int4"),
+    NUMBER("number", "数字输入框", "decimal"),
 
     /**
      * 单选框
@@ -70,14 +70,39 @@ public enum FormControlType {
     RESPONSIBLE_PERSON("responsible_person", "负责人", "varchar"),
 
     /**
-     * 部门
+     * 部门单选
      */
-    DEPARTMENT("department", "部门", "varchar"),
+    DEPARTMENT("department", "部门单选", "varchar"),
 
     /**
-     * 联系人
+     * 部门多选
      */
-    CONTACT_PERSON("contact_person", "联系人", "varchar");
+    DEPARTMENT_MULTI("department_multi", "部门多选", "text"),
+
+    /**
+     * 联系人单选
+     */
+    CONTACT_PERSON("contact_person", "联系人单选", "varchar"),
+
+    /**
+     * 联系人多选
+     */
+    CONTACT_PERSON_MULTI("contact_person_multi", "联系人多选", "text"),
+
+    /**
+     * 表格控件
+     */
+    TABLE("table", "表格控件", "text"),
+
+    /**
+     * 图片上传
+     */
+    IMAGE("image", "图片上传", "text"),
+
+    /**
+     * 附件上传
+     */
+    ATTACHMENT("attachment", "附件上传", "text");
 
     /**
      * 控件类型代码

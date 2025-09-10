@@ -71,6 +71,11 @@ public class FormControlConfigDTO {
     private Integer fieldLength;
 
     /**
+     * 数字精度配置（用于NUMBER类型）
+     */
+    private NumberConfigDTO numberConfig;
+
+    /**
      * 默认值
      */
     private String defaultValue;
@@ -96,9 +101,25 @@ public class FormControlConfigDTO {
     private DateConfigDTO dateConfig;
 
     /**
+     * 表格配置（用于TABLE类型）
+     */
+    private TableConfigDTO tableConfig;
+
+    /**
+     * 文件配置（用于IMAGE、ATTACHMENT类型）
+     */
+    private FileConfigDTO fileConfig;
+
+    /**
      * 排序号
      */
     private Integer sortOrder;
+
+    /**
+     * 逻辑删除标记
+     * false-正常, true-已删除
+     */
+    private Boolean deleted = false;
 
     /**
      * 选项DTO
@@ -135,6 +156,11 @@ public class FormControlConfigDTO {
         private String format;
 
         /**
+         * 是否显示时间
+         */
+        private Boolean showTime;
+
+        /**
          * 是否自动计算时长
          * 仅用于日期区间类型
          */
@@ -145,5 +171,299 @@ public class FormControlConfigDTO {
          * 如: day, hour, minute
          */
         private String durationUnit;
+    }
+
+    /**
+     * 数字配置DTO
+     */
+    @Data
+    public static class NumberConfigDTO {
+        /**
+         * 整数位数（默认10）
+         */
+        private Integer integerDigits;
+
+        /**
+         * 小数位数（默认2）
+         */
+        private Integer decimalDigits;
+
+        /**
+         * 最小值
+         */
+        private Double minValue;
+
+        /**
+         * 最大值
+         */
+        private Double maxValue;
+
+        /**
+         * 步长
+         */
+        private Double step;
+    }
+
+    /**
+     * 表格配置DTO
+     */
+    @Data
+    public static class TableConfigDTO {
+        /**
+         * 表格列配置
+         */
+        private List<TableColumnConfigDTO> columns;
+
+        /**
+         * 是否支持联动
+         */
+        private Boolean enableLinkage;
+
+        /**
+         * 联动配置
+         */
+        private List<TableLinkageConfigDTO> linkageConfigs;
+
+        /**
+         * 最大行数
+         */
+        private Integer maxRows;
+
+        /**
+         * 最小行数
+         */
+        private Integer minRows;
+    }
+
+    /**
+     * 表格列配置DTO
+     */
+    @Data
+    public static class TableColumnConfigDTO {
+        /**
+         * 列名
+         */
+        private String columnName;
+
+        /**
+         * 列标签
+         */
+        private String columnLabel;
+
+        /**
+         * 列类型（text, number, select, date等）
+         */
+        private String columnType;
+
+        /**
+         * 是否必填
+         */
+        private Boolean required;
+
+        /**
+         * 列宽度
+         */
+        private Integer width;
+
+        /**
+         * 选项（用于select类型）
+         */
+        private List<OptionDTO> options;
+    }
+
+    /**
+     * 表格联动配置DTO
+     */
+    @Data
+    public static class TableLinkageConfigDTO {
+        /**
+         * 联动名称
+         */
+        private String linkageName;
+
+        /**
+         * 联动应用（如：OA审批、ERP系统等）
+         */
+        private String linkageApplication;
+
+        /**
+         * 联动条件描述（如：办公用品申请）
+         */
+        private String linkageCondition;
+
+        /**
+         * 源列名
+         */
+        private String sourceColumn;
+
+        /**
+         * 目标列名
+         */
+        private String targetColumn;
+
+        /**
+         * 联动类型（option_filter, value_change, data_sync等）
+         */
+        private String linkageType;
+
+        /**
+         * 触发条件配置
+         */
+        private List<LinkageTriggerConditionDTO> triggerConditions;
+
+        /**
+         * 联动动作配置
+         */
+        private List<LinkageActionDTO> linkageActions;
+
+        /**
+         * 是否启用子级数据联动
+         */
+        private Boolean enableSubDataLinkage;
+
+        /**
+         * 子级数据联动配置
+         */
+        private List<SubDataLinkageDTO> subDataLinkages;
+
+        /**
+         * 联动规则配置（保持向下兼容）
+         */
+        private Map<String, Object> linkageRules;
+
+        /**
+         * 是否启用
+         */
+        private Boolean enabled = true;
+
+        /**
+         * 优先级（数值越小优先级越高）
+         */
+        private Integer priority = 1;
+    }
+
+    /**
+     * 联动触发条件DTO
+     */
+    @Data
+    public static class LinkageTriggerConditionDTO {
+        /**
+         * 字段名称
+         */
+        private String fieldName;
+
+        /**
+         * 字段标签
+         */
+        private String fieldLabel;
+
+        /**
+         * 操作符（等于、不等于、包含等）
+         */
+        private String operator;
+
+        /**
+         * 条件值
+         */
+        private Object conditionValue;
+
+        /**
+         * 条件值类型（current_field_value, fixed_value, form_field等）
+         */
+        private String valueType;
+
+        /**
+         * 逻辑连接符（AND, OR）
+         */
+        private String logicOperator = "AND";
+    }
+
+    /**
+     * 联动动作DTO
+     */
+    @Data
+    public static class LinkageActionDTO {
+        /**
+         * 动作类型（filter_options, set_value, show_hide, enable_disable等）
+         */
+        private String actionType;
+
+        /**
+         * 目标字段
+         */
+        private String targetField;
+
+        /**
+         * 动作参数
+         */
+        private Map<String, Object> actionParams;
+
+        /**
+         * 动作描述
+         */
+        private String actionDescription;
+    }
+
+    /**
+     * 子级数据联动DTO
+     */
+    @Data
+    public static class SubDataLinkageDTO {
+        /**
+         * 子级字段名
+         */
+        private String subFieldName;
+
+        /**
+         * 子级字段标签
+         */
+        private String subFieldLabel;
+
+        /**
+         * 联动显示方式（显示值、隐藏、只读等）
+         */
+        private String displayMode;
+
+        /**
+         * 数据来源（API接口、固定数据等）
+         */
+        private String dataSource;
+
+        /**
+         * 数据源配置
+         */
+        private Map<String, Object> dataSourceConfig;
+    }
+
+    /**
+     * 文件配置DTO
+     */
+    @Data
+    public static class FileConfigDTO {
+        /**
+         * 允许的文件类型
+         * 如: ["jpg", "png", "gif"] 或 ["pdf", "doc", "docx"]
+         */
+        private List<String> allowedFileTypes;
+
+        /**
+         * 最大文件大小（MB）
+         */
+        private Integer maxFileSize;
+
+        /**
+         * 最大文件数量
+         */
+        private Integer maxFileCount;
+
+        /**
+         * 是否支持预览
+         */
+        private Boolean enablePreview;
+
+        /**
+         * 上传路径
+         */
+        private String uploadPath;
     }
 } 

@@ -1,0 +1,222 @@
+package com.sf.process.controller;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.process.model.dto.ProcessConvertRequestDTO;
+import com.sf.process.model.dto.ProcessQueryDTO;
+import com.sf.process.model.dto.ProcessSaveDTO;
+import com.sf.process.model.dto.ProcessUpdateDTO;
+import com.sf.process.model.entity.BProcessConfig;
+import com.sf.process.model.vo.ProcessConvertResponseVO;
+import com.sf.process.service.IBProcessConfigService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * 流程转换控制器
+ *
+ * @author system
+ * @since 2025-01-15
+ */
+@Slf4j
+@RestController
+@RequestMapping("/api/process")
+@RequiredArgsConstructor
+public class ProcessConvertController {
+
+    private final IBProcessConfigService processConfigService;
+
+    /**
+     * 转换钉钉流程JSON为BPMN XML
+     *
+     * @param request 转换请求
+     * @return 转换结果
+     */
+    @PostMapping("/convert")
+    @SatPermission(apiDesc = "转换钉钉流程JSON为BPMN XML", satellite = false)
+    public CommonResponse<ProcessConvertResponseVO> convertProcess(@RequestBody ProcessConvertRequestDTO request) {
+        log.info("收到流程转换请求，业务ID: {}", request.getBusId());
+        request.setCreateBy(SpaceFusionStpUtil.getLoginId());
+        ProcessConvertResponseVO response = processConfigService.convertDingTalkToBpmn(request);
+        
+        if (Boolean.TRUE.equals(response.getSuccess())) {
+            return CommonResponse.success(response);
+        } else {
+            return CommonResponse.error(response.getMessage());
+        }
+    }
+
+    /**
+     * 获取转换后的BPMN XML（纯文本格式）
+     *
+     * @param request 转换请求
+     * @return BPMN XML字符串
+     */
+    @PostMapping(value = "/convert/xml", produces = MediaType.APPLICATION_XML_VALUE)
+    @SatPermission(apiDesc = "获取转换后的BPMN XML（纯文本格式）", satellite = false)
+    public String convertToXml(@RequestBody ProcessConvertRequestDTO request) {
+        log.info("收到BPMN XML转换请求，业务ID: {}", request.getBusId());
+        
+        ProcessConvertResponseVO response = processConfigService.convertDingTalkToBpmn(request);
+        
+        if (Boolean.TRUE.equals(response.getSuccess())) {
+            return response.getBpmnXml();
+        } else {
+            throw new RuntimeException("转换失败：" + response.getMessage());
+        }
+    }
+
+    /**
+     * 分页查询转换记录
+     *
+     * @param queryDTO 查询条件
+     * @return 分页结果
+     */
+    @GetMapping("/conversions")
+    @SatPermission(apiDesc = "分页查询转换记录", satellite = false)
+    public CommonResponse<IPage<BProcessConfig>> queryConversions(ProcessQueryDTO queryDTO) {
+        log.info("查询转换记录，查询条件: {}", queryDTO);
+        
+        IPage<BProcessConfig> page = processConfigService.queryConversions(queryDTO);
+        return CommonResponse.success(page);
+    }
+
+    /**
+     * 根据ID查询转换记录详情
+     *
+     * @param id 记录ID
+     * @return 转换记录详情
+     */
+    @GetMapping("/conversions/{id}")
+    @SatPermission(apiDesc = "根据ID查询转换记录详情", satellite = false)
+    public CommonResponse<BProcessConfig> getConversionById(@PathVariable Long id) {
+        log.info("查询转换记录详情，ID: {}", id);
+        
+        BProcessConfig processConfig = processConfigService.getConversionById(id);
+        return CommonResponse.success(processConfig);
+    }
+
+    /**
+     * 根据ID获取BPMN XML内容
+     *
+     * @param id 记录ID
+     * @return BPMN XML字符串
+     */
+    @GetMapping(value = "/conversions/{id}/xml", produces = MediaType.APPLICATION_XML_VALUE)
+    @SatPermission(apiDesc = "根据ID获取BPMN XML内容", satellite = false)
+    public String getBpmnXmlById(@PathVariable Long id) {
+        log.info("获取BPMN XML，记录ID: {}", id);
+        
+        BProcessConfig processConfig = processConfigService.getConversionById(id);
+        return processConfig.getConvertedXml();
+    }
+
+    /**
+     * 保存流程配置
+     *
+     * @param saveDTO 保存请求
+     * @return 流程配置ID
+     */
+    @PostMapping("/save")
+    @SatPermission(apiDesc = "保存流程配置", satellite = false)
+    public CommonResponse<Long> saveProcess(@RequestBody ProcessSaveDTO saveDTO) {
+        log.info("收到流程保存请求，业务ID：{}，流程名称：{}", saveDTO.getBusId(), saveDTO.getProcessName());
+        
+        try {
+            Long configId = processConfigService.saveProcess(saveDTO);
+            return CommonResponse.success(configId);
+            
+        } catch (Exception e) {
+            log.error("保存流程配置失败", e);
+            return CommonResponse.error("保存流程配置失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 更新流程配置
+     *
+     * @param updateDTO 更新请求
+     * @return 更新结果
+     */
+    @PostMapping("/update")
+    @SatPermission(apiDesc = "更新流程配置", satellite = false)
+    public CommonResponse<Boolean> updateProcess(@RequestBody ProcessUpdateDTO updateDTO) {
+        log.info("收到流程更新请求，配置ID：{}", updateDTO.getId());
+        
+        try {
+            Boolean result = processConfigService.updateProcess(updateDTO);
+            return CommonResponse.success(result);
+            
+        } catch (Exception e) {
+            log.error("更新流程配置失败", e);
+            return CommonResponse.error("更新流程配置失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 发布流程
+     *
+     * @param id 流程配置ID
+     * @return 发布结果
+     */
+    @PostMapping("/publish/{id}")
+    @SatPermission(apiDesc = "发布流程配置", satellite = false)
+    public CommonResponse<Boolean> publishProcess(@PathVariable Long id) {
+        log.info("收到流程发布请求，配置ID：{}", id);
+        
+        try {
+            Boolean result = processConfigService.publishProcess(id);
+            return CommonResponse.success(result);
+            
+        } catch (Exception e) {
+            log.error("发布流程配置失败", e);
+            return CommonResponse.error("发布流程配置失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 删除流程配置
+     *
+     * @param id 流程配置ID
+     * @return 删除结果
+     */
+    @DeleteMapping("/delete/{id}")
+    @SatPermission(apiDesc = "删除流程配置", satellite = false)
+    public CommonResponse<Boolean> deleteProcess(@PathVariable Long id) {
+        log.info("收到流程删除请求，配置ID：{}", id);
+        
+        try {
+            Boolean result = processConfigService.deleteProcess(id);
+            return CommonResponse.success(result);
+            
+        } catch (Exception e) {
+            log.error("删除流程配置失败", e);
+            return CommonResponse.error("删除流程配置失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 根据业务ID获取流程配置
+     *
+     * @param busId 业务ID
+     * @return 流程配置
+     */
+    @GetMapping("/by-business/{busId}")
+    @SatPermission(apiDesc = "根据业务ID获取流程配置", satellite = false)
+    public CommonResponse<BProcessConfig> getProcessByBusId(@PathVariable Long busId) {
+        log.info("收到根据业务ID查询流程配置请求，业务ID：{}", busId);
+        
+        try {
+            BProcessConfig processConfig = processConfigService.getByBusId(busId);
+            return CommonResponse.success(processConfig);
+            
+        } catch (Exception e) {
+            log.error("查询流程配置失败", e);
+            return CommonResponse.error("查询流程配置失败: " + e.getMessage());
+        }
+    }
+} 

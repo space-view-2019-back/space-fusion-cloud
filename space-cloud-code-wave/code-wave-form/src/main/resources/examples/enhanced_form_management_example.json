@@ -1,0 +1,157 @@
+{
+  "formName": "员工信息管理表单",
+  "formDescription": "演示新功能：控件逻辑删除、自动字段名生成、默认值处理",
+  "formStatus": "DRAFT",
+  "controlConfigs": [
+    {
+      "controlType": "SINGLE_TEXT",
+      "label": "员工姓名",
+      "fieldName": "",
+      "required": true,
+      "visible": true,
+      "mainTableField": true,
+      "deleted": false,
+      "defaultValue": "",
+      "placeholder": "请输入员工姓名",
+      "sortOrder": 1
+    },
+    {
+      "controlType": "SINGLE_TEXT", 
+      "label": "员工工号",
+      "fieldName": "",
+      "required": true,
+      "visible": true,
+      "mainTableField": true,
+      "deleted": false,
+      "defaultValue": "EMP",
+      "placeholder": "请输入员工工号",
+      "sortOrder": 2
+    },
+    {
+      "controlType": "RADIO",
+      "label": "性别",
+      "fieldName": "",
+      "required": true,
+      "visible": true,
+      "mainTableField": true,
+      "deleted": false,
+      "defaultValue": "男",
+      "options": [
+        {
+          "value": "男",
+          "label": "男",
+          "defaultSelected": true
+        },
+        {
+          "value": "女", 
+          "label": "女",
+          "defaultSelected": false
+        }
+      ],
+      "sortOrder": 3
+    },
+    {
+      "controlType": "DATE",
+      "label": "入职日期",
+      "fieldName": "",
+      "required": true,
+      "visible": true,
+      "mainTableField": true,
+      "deleted": false,
+      "defaultValue": "2024-01-01",
+      "dateConfig": {
+        "format": "yyyy-MM-dd",
+        "showTime": false
+      },
+      "sortOrder": 4
+    },
+    {
+      "controlType": "DEPARTMENT",
+      "label": "所属部门",
+      "fieldName": "",
+      "required": true,
+      "visible": true,
+      "mainTableField": true,
+      "deleted": false,
+      "defaultValue": "",
+      "sortOrder": 5
+    },
+    {
+      "controlType": "SINGLE_TEXT",
+      "label": "身份证号",
+      "fieldName": "",
+      "required": false,
+      "visible": false,
+      "mainTableField": true,
+      "deleted": true,
+      "defaultValue": "",
+      "placeholder": "请输入身份证号",
+      "sortOrder": 6
+    },
+    {
+      "controlType": "MULTI_TEXT",
+      "label": "工作经历",
+      "fieldName": "",
+      "required": false,
+      "visible": true,
+      "mainTableField": false,
+      "subTableName": "work_experience",
+      "deleted": false,
+      "defaultValue": "",
+      "placeholder": "请输入工作经历",
+      "sortOrder": 1
+    },
+    {
+      "controlType": "SINGLE_TEXT",
+      "label": "公司名称",
+      "fieldName": "",
+      "required": true,
+      "visible": true,
+      "mainTableField": false,
+      "subTableName": "work_experience", 
+      "deleted": false,
+      "defaultValue": "",
+      "placeholder": "请输入公司名称",
+      "sortOrder": 2
+    },
+    {
+      "controlType": "DATE_RANGE",
+      "label": "工作时间",
+      "fieldName": "",
+      "required": true,
+      "visible": true,
+      "mainTableField": false,
+      "subTableName": "work_experience",
+      "deleted": false,
+      "defaultValue": "",
+      "dateConfig": {
+        "format": "yyyy-MM-dd",
+        "showTime": false,
+        "autoCalculateDuration": true,
+        "durationUnit": "day"
+      },
+      "sortOrder": 3
+    },
+    {
+      "controlType": "SINGLE_TEXT",
+      "label": "离职原因",
+      "fieldName": "",
+      "required": false,
+      "visible": true,
+      "mainTableField": false,
+      "subTableName": "work_experience",
+      "deleted": true,
+      "defaultValue": "",
+      "placeholder": "请输入离职原因",
+      "sortOrder": 4
+    }
+  ],
+  "subTableConfigs": [
+    {
+      "subTableName": "work_experience",
+      "subTableLabel": "工作经历",
+      "relationField": "id",
+      "sortOrder": 1
+    }
+  ]
+} 

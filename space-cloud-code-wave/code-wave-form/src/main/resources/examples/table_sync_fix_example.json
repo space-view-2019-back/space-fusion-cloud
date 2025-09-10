@@ -1,0 +1,120 @@
+{
+  "title": "表结构同步修复示例",
+  "description": "展示修复前后表结构同步的差异，特别是数字精度和默认值的处理",
+  
+  "scenarioDescription": "修改一个已有表单的数字字段精度和默认值",
+  
+  "originalFormConfig": {
+    "formName": "财务报表",
+    "controlConfigs": [
+      {
+        "controlType": "NUMBER",
+        "label": "金额",
+        "fieldName": "amount",
+        "required": true,
+        "mainTableField": true,
+        "numberConfig": {
+          "integerDigits": 6,
+          "decimalDigits": 2,
+          "minValue": 0.01,
+          "maxValue": 999999.99
+        },
+        "defaultValue": "0.00"
+      }
+    ]
+  },
+  
+  "updatedFormConfig": {
+    "formName": "财务报表",
+    "controlConfigs": [
+      {
+        "controlType": "NUMBER",
+        "label": "金额",
+        "fieldName": "amount",
+        "required": true,
+        "mainTableField": true,
+        "numberConfig": {
+          "integerDigits": 8,
+          "decimalDigits": 4,
+          "minValue": 0.0001,
+          "maxValue": 99999999.9999
+        },
+        "defaultValue": "1.0000"
+      }
+    ]
+  },
+  
+  "fixComparison": {
+    "修复前的问题": {
+      "dataTypeHandling": {
+        "问题": "使用 getPostgresDataType()，不支持数字精度配置",
+        "结果": "NUMERIC(8,2) 而不是期望的 NUMERIC(12,4)",
+        "影响": "精度配置丢失，数据可能被截断"
+      },
+      "defaultValueHandling": {
+        "问题": "不处理默认值变更",
+        "结果": "默认值仍然是 '0.00'，而不是期望的 '1.0000'",
+        "影响": "新记录使用错误的默认值"
+      },
+      "generatedSQL": [
+        "ALTER TABLE financial_report ALTER COLUMN amount TYPE NUMERIC(8,2);",
+        "-- 注意：这里精度不对！应该是 NUMERIC(12,4)",
+        "-- 缺失：默认值变更的SQL"
+      ]
+    },
+    
+    "修复后的改进": {
+      "dataTypeHandling": {
+        "改进": "使用 getPostgresDataTypeWithConfig()，完整支持数字精度配置",
+        "结果": "正确生成 NUMERIC(12,4)",
+        "影响": "精度配置正确保留"
+      },
+      "defaultValueHandling": {
+        "改进": "新增 handleDefaultValueChange() 方法",
+        "结果": "正确处理默认值变更",
+        "影响": "默认值同步正确"
+      },
+      "generatedSQL": [
+        "ALTER TABLE financial_report ALTER COLUMN amount TYPE NUMERIC(12,4);",
+        "ALTER TABLE financial_report ALTER COLUMN amount SET DEFAULT '1.0000';",
+        "COMMENT ON COLUMN financial_report.amount IS '金额';"
+      ]
+    }
+  },
+  
+  "testScenarios": [
+    {
+      "scenario": "数字精度扩展",
+      "originalType": "NUMERIC(8,2)",
+      "updatedType": "NUMERIC(12,4)",
+      "expectedSQL": "ALTER TABLE test_table ALTER COLUMN amount TYPE NUMERIC(12,4);"
+    },
+    {
+      "scenario": "默认值变更",
+      "originalDefault": "0.00",
+      "updatedDefault": "1.0000", 
+      "expectedSQL": "ALTER TABLE test_table ALTER COLUMN amount SET DEFAULT '1.0000';"
+    },
+    {
+      "scenario": "移除默认值",
+      "originalDefault": "0.00",
+      "updatedDefault": null,
+      "expectedSQL": "ALTER TABLE test_table ALTER COLUMN amount DROP DEFAULT;"
+    }
+  ],
+  
+  "benefits": [
+    "✅ 数字字段精度配置在表结构同步时正确保留",
+    "✅ 默认值变更得到正确处理",
+    "✅ 与创建表时的处理逻辑完全一致",
+    "✅ 增加了详细的调试日志",
+    "✅ 提高了数据完整性和准确性"
+  ],
+  
+  "impact": {
+    "dataIntegrity": "确保数字精度不会在表结构更新时丢失",
+    "userExperience": "表单配置修改后行为与预期一致",
+    "systemReliability": "减少因精度丢失导致的数据问题",
+    "developmentEfficiency": "调试日志帮助快速定位问题"
+  }
+} 

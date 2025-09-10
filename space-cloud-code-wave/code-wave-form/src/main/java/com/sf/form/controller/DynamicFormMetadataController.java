@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
+import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
 import com.sf.form.service.IDynamicFormMetadataService;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +13,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 动态表单元数据管理
+ * 动态表单管理
  * 提供动态表单元数据的REST API接口
  *
  * @author CodeWave
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
 @Slf4j
 @RestController
 @RequestMapping("/dynamic-form")
-@SatPermission(apiDesc = "动态表单元数据管理", satellite = false)
+@SatPermission(apiDesc = "动态表单管理", satellite = false)
 @RequiredArgsConstructor
 public class DynamicFormMetadataController {
 
@@ -185,7 +186,7 @@ public class DynamicFormMetadataController {
      */
     @GetMapping("/count")
     @SatPermission(apiDesc = "统计表单数量", satellite = false)
-    public CommonResponse<Long> countForms(@RequestParam(required = false) Integer formStatus) {
+    public CommonResponse<Long> countForms(@RequestParam(required = false) FormStatusEnum formStatus) {
         
         log.debug("统计表单数量: formStatus={}", formStatus);
         
