@@ -24,8 +24,7 @@ DingCardMsgConsumer (钉钉消息消费者)
 
 ### 主要组件
 - **流程管理**: FlowableProcessServiceImpl - 流程定义、部署、执行
-- **回调处理**: FlowableCallbackHandlerImpl - 流程事件回调处理
-- **通知服务**: DingTalkNotificationServiceImpl - 钉钉通知和待办管理
+- **通知服务**: ProcessNotificationServiceImpl - 流程状态更新和钉钉配置验证
 - **审批记录**: BProcessApprovalRecordServiceImpl - 审批记录管理
 - **API 接口**: ProcessApprovalController, InternalProcessController - 前后端接口
 
@@ -134,9 +133,8 @@ processExecutionListener.handleProcessStart(processInstanceId, businessKey);
 
 ### Service 层
 - **FlowableProcessServiceImpl** - 流程管理服务
-- **FlowableCallbackHandlerImpl** - 流程回调处理
+- **ProcessNotificationServiceImpl** - 流程通知服务
 - **BProcessApprovalRecordServiceImpl** - 审批记录服务
-- **DingTalkNotificationServiceImpl** - 钉钉通知服务
 - **BProcessConfigServiceImpl** - 流程配置服务
 
 ### Listener 层
@@ -181,8 +179,10 @@ processExecutionListener.handleProcessStart(processInstanceId, businessKey);
 - ✅ 代码清理和优化
 - ✅ 监听器系统完善
 - ✅ 钉钉集成完成
+- ✅ 回调接口清理 (删除重复的HTTP回调接口)
+- ✅ 服务重构 (合并 IFlowableCallbackHandler 和 IDingTalkNotificationService 为 ProcessNotificationService)
 
-**版本**: 6.0.0  
+**版本**: 6.2.0  
 **状态**: 生产就绪 🎉
 
 ## 🔄 后续优化建议

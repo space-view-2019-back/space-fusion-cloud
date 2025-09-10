@@ -11,8 +11,7 @@ import com.sf.process.model.vo.ServiceConfigValidationVO;
 import com.sf.process.model.vo.HealthCheckVO;
 import com.sf.process.model.vo.ServiceInfoVO;
 import com.sf.process.service.IBProcessApprovalRecordService;
-import com.sf.process.service.IFlowableCallbackHandler;
-import com.sf.process.service.IDingTalkNotificationService;
+import com.sf.process.service.IProcessNotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
@@ -37,8 +36,7 @@ import java.util.Map;
 public class InternalProcessController {
 
     private final IBProcessApprovalRecordService approvalRecordService;
-    private final IFlowableCallbackHandler callbackHandler;
-    private final IDingTalkNotificationService dingTalkNotificationService;
+    private final IProcessNotificationService processNotificationService;
 
     /**
      * 内部提交审批流程
@@ -127,7 +125,7 @@ public class InternalProcessController {
                 return CommonResponse.error("无效的状态值: " + status);
             }
             
-            approvalRecordService.updateStatusByProcessInstanceId(processInstanceId, statusEnum, operatorId);
+            processNotificationService.updateApprovalStatus(processInstanceId, statusEnum, operatorId);
             return CommonResponse.success(true);
             
         } catch (Exception e) {
@@ -167,101 +165,6 @@ public class InternalProcessController {
         }
     }
 
-    /**
-     * Flowable引擎回调接口
-     * 接收Flowable引擎的各种事件回调
-     */
-    @PostMapping("/callback/flowable")
-    @SatPermission(apiDesc = "Flowable引擎回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
-    public CommonResponse<String> handleFlowableCallback(@RequestBody Map<String, Object> callbackData) {
-        String eventType = (String) callbackData.get("eventType");
-        log.info("收到Flowable回调，事件类型：{}", eventType);
-        
-        try {
-            switch (eventType) {
-                case "PROCESS_STARTED":
-                    callbackHandler.onProcessStarted(
-                        (String) callbackData.get("processInstanceId"),
-                        (String) callbackData.get("businessKey")
-                    );
-                    break;
-                    
-                case "TASK_CREATED":
-                    callbackHandler.onTaskCreated(
-                        (String) callbackData.get("processInstanceId"),
-                        (String) callbackData.get("taskId"),
-                        (String) callbackData.get("taskName"),
-                        (String) callbackData.get("assignee")
-                    );
-                    break;
-                    
-                case "TASK_COMPLETED":
-                    callbackHandler.onTaskCompleted(
-                        (String) callbackData.get("processInstanceId"),
-                        (String) callbackData.get("taskId"),
-                        (String) callbackData.get("taskName"),
-                        (String) callbackData.get("assignee"),
-                        (String) callbackData.get("outcome")
-                    );
-                    break;
-                    
-                case "PROCESS_COMPLETED":
-                    callbackHandler.onProcessCompleted(
-                        (String) callbackData.get("processInstanceId"),
-                        (String) callbackData.get("businessKey"),
-                        (String) callbackData.get("endState")
-                    );
-                    break;
-                    
-                case "PROCESS_CANCELLED":
-                    callbackHandler.onProcessCancelled(
-                        (String) callbackData.get("processInstanceId"),
-                        (String) callbackData.get("businessKey"),
-                        (String) callbackData.get("reason")
-                    );
-                    break;
-                    
-                case "TASK_TIMEOUT":
-                    callbackHandler.onTaskTimeout(
-                        (String) callbackData.get("processInstanceId"),
-                        (String) callbackData.get("taskId"),
-                        (String) callbackData.get("assignee"),
-                        ((Number) callbackData.get("timeoutMinutes")).longValue()
-                    );
-                    break;
-                    
-                default:
-                    log.warn("未知的回调事件类型：{}", eventType);
-                    break;
-            }
-            
-            return CommonResponse.success("回调处理成功");
-            
-        } catch (Exception e) {
-            log.error("处理Flowable回调失败，事件类型：{}", eventType, e);
-            return CommonResponse.error("处理回调失败: " + e.getMessage());
-        }
-    }
-
-    /**
-     * 钉钉回调接口
-     * 接收钉钉的用户操作回调
-     */
-    @PostMapping("/callback/dingtalk")
-    @SatPermission(apiDesc = "钉钉回调接口", satellite = false, type = ApiTypeEnum.SYSTEM_API)
-    public CommonResponse<Map<String, Object>> handleDingTalkCallback(@RequestBody Map<String, Object> callbackData) {
-        String callbackType = (String) callbackData.get("callbackType");
-        log.info("收到钉钉回调，回调类型：{}", callbackType);
-        
-        try {
-            Map<String, Object> result = dingTalkNotificationService.handleDingTalkCallback(callbackType, callbackData);
-            return CommonResponse.success(result);
-            
-        } catch (Exception e) {
-            log.error("处理钉钉回调失败，回调类型：{}", callbackType, e);
-            return CommonResponse.error("处理钉钉回调失败: " + e.getMessage());
-        }
-    }
 
     /**
      * 健康检查接口
@@ -310,7 +213,7 @@ public class InternalProcessController {
             ServiceConfigValidationVO validationVO = new ServiceConfigValidationVO();
             
             // 验证钉钉配置
-            boolean dingTalkConfigValid = dingTalkNotificationService.validateDingTalkConfiguration();
+            boolean dingTalkConfigValid = processNotificationService.validateDingTalkConfiguration();
             validationVO.setDingTalkConfig(dingTalkConfigValid);
             
             // TODO: 验证Flowable配置
