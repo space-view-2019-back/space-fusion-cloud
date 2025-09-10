@@ -4,8 +4,8 @@ spring:
   main:
     allow-circular-references: true
   application:
-    name: code-wave-form
-    group: code-wave-form
+    name: code-wave-process
+    group: code-wave-process
   cloud:
     nacos:
       discovery:
