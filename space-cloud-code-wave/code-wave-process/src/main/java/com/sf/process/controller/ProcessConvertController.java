@@ -6,6 +6,8 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.process.model.dto.ProcessConvertRequestDTO;
 import com.sf.process.model.dto.ProcessQueryDTO;
+import com.sf.process.model.dto.ProcessSaveDTO;
+import com.sf.process.model.dto.ProcessUpdateDTO;
 import com.sf.process.model.entity.BProcessConfig;
 import com.sf.process.model.vo.ProcessConvertResponseVO;
 import com.sf.process.service.IBProcessConfigService;
@@ -111,5 +113,110 @@ public class ProcessConvertController {
         
         BProcessConfig processConfig = processConfigService.getConversionById(id);
         return processConfig.getConvertedXml();
+    }
+
+    /**
+     * 保存流程配置
+     *
+     * @param saveDTO 保存请求
+     * @return 流程配置ID
+     */
+    @PostMapping("/save")
+    @SatPermission(apiDesc = "保存流程配置", satellite = false)
+    public CommonResponse<Long> saveProcess(@RequestBody ProcessSaveDTO saveDTO) {
+        log.info("收到流程保存请求，业务ID：{}，流程名称：{}", saveDTO.getBusId(), saveDTO.getProcessName());
+        
+        try {
+            Long configId = processConfigService.saveProcess(saveDTO);
+            return CommonResponse.success(configId);
+            
+        } catch (Exception e) {
+            log.error("保存流程配置失败", e);
+            return CommonResponse.error("保存流程配置失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 更新流程配置
+     *
+     * @param updateDTO 更新请求
+     * @return 更新结果
+     */
+    @PostMapping("/update")
+    @SatPermission(apiDesc = "更新流程配置", satellite = false)
+    public CommonResponse<Boolean> updateProcess(@RequestBody ProcessUpdateDTO updateDTO) {
+        log.info("收到流程更新请求，配置ID：{}", updateDTO.getId());
+        
+        try {
+            Boolean result = processConfigService.updateProcess(updateDTO);
+            return CommonResponse.success(result);
+            
+        } catch (Exception e) {
+            log.error("更新流程配置失败", e);
+            return CommonResponse.error("更新流程配置失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 发布流程
+     *
+     * @param id 流程配置ID
+     * @return 发布结果
+     */
+    @PostMapping("/publish/{id}")
+    @SatPermission(apiDesc = "发布流程配置", satellite = false)
+    public CommonResponse<Boolean> publishProcess(@PathVariable Long id) {
+        log.info("收到流程发布请求，配置ID：{}", id);
+        
+        try {
+            Boolean result = processConfigService.publishProcess(id);
+            return CommonResponse.success(result);
+            
+        } catch (Exception e) {
+            log.error("发布流程配置失败", e);
+            return CommonResponse.error("发布流程配置失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 删除流程配置
+     *
+     * @param id 流程配置ID
+     * @return 删除结果
+     */
+    @DeleteMapping("/delete/{id}")
+    @SatPermission(apiDesc = "删除流程配置", satellite = false)
+    public CommonResponse<Boolean> deleteProcess(@PathVariable Long id) {
+        log.info("收到流程删除请求，配置ID：{}", id);
+        
+        try {
+            Boolean result = processConfigService.deleteProcess(id);
+            return CommonResponse.success(result);
+            
+        } catch (Exception e) {
+            log.error("删除流程配置失败", e);
+            return CommonResponse.error("删除流程配置失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 根据业务ID获取流程配置
+     *
+     * @param busId 业务ID
+     * @return 流程配置
+     */
+    @GetMapping("/by-business/{busId}")
+    @SatPermission(apiDesc = "根据业务ID获取流程配置", satellite = false)
+    public CommonResponse<BProcessConfig> getProcessByBusId(@PathVariable Long busId) {
+        log.info("收到根据业务ID查询流程配置请求，业务ID：{}", busId);
+        
+        try {
+            BProcessConfig processConfig = processConfigService.getByBusId(busId);
+            return CommonResponse.success(processConfig);
+            
+        } catch (Exception e) {
+            log.error("查询流程配置失败", e);
+            return CommonResponse.error("查询流程配置失败: " + e.getMessage());
+        }
     }
 } 

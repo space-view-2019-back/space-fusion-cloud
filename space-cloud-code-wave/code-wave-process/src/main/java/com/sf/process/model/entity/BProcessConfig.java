@@ -44,6 +44,21 @@ public class BProcessConfig implements Serializable {
     private ProcessBusTypeEnum busType;
 
     /**
+     * 流程名称
+     */
+    private String processName;
+
+    /**
+     * 流程描述
+     */
+    private String description;
+
+    /**
+     * 是否已发布
+     */
+    private Boolean published;
+
+    /**
      * 流程配置JSON，存储流程节点和规则等
      */
     private String processJson;

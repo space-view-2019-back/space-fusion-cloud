@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.process.model.dto.ProcessConvertRequestDTO;
 import com.sf.process.model.dto.ProcessQueryDTO;
+import com.sf.process.model.dto.ProcessSaveDTO;
+import com.sf.process.model.dto.ProcessUpdateDTO;
 import com.sf.process.model.entity.BProcessConfig;
 import com.sf.process.model.vo.ProcessConvertResponseVO;
 
@@ -48,4 +50,36 @@ public interface IBProcessConfigService extends IService<BProcessConfig> {
      * @return 流程配置
      */
     BProcessConfig getByBusId(Long busId);
+
+    /**
+     * 保存流程配置
+     *
+     * @param saveDTO 保存请求
+     * @return 流程配置ID
+     */
+    Long saveProcess(ProcessSaveDTO saveDTO);
+
+    /**
+     * 更新流程配置
+     *
+     * @param updateDTO 更新请求
+     * @return 是否更新成功
+     */
+    Boolean updateProcess(ProcessUpdateDTO updateDTO);
+
+    /**
+     * 发布流程
+     *
+     * @param id 流程配置ID
+     * @return 是否发布成功
+     */
+    Boolean publishProcess(Long id);
+
+    /**
+     * 删除流程配置
+     *
+     * @param id 流程配置ID
+     * @return 是否删除成功
+     */
+    Boolean deleteProcess(Long id);
 }

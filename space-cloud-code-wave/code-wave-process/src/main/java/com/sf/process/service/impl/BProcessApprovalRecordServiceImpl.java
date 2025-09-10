@@ -2,11 +2,13 @@ package com.sf.process.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.json.JSONUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.process.dao.mapper.BProcessApprovalRecordMapper;
+import com.sf.process.model.dto.DingTalkProcessNodeDTO;
 import com.sf.process.model.dto.ProcessApprovalOperateDTO;
 import com.sf.process.model.dto.ProcessApprovalQueryDTO;
 import com.sf.process.model.dto.ProcessApprovalSubmitDTO;
@@ -42,6 +44,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
 
     private final IFlowableProcessService flowableProcessService;
     private final IDingTalkNotificationService dingTalkNotificationService;
+    private final ObjectMapper objectMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -313,20 +316,42 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
 
     /**
      * 构建refInfo数据
+     * 用于存储审批记录的完整数据信息，供前端回显和流程处理使用
      */
     private Map<String, Object> buildRefInfo(ProcessApprovalSubmitDTO submitDTO) {
         Map<String, Object> refInfo = new HashMap<>();
+        
+        // 基础审批信息
+        refInfo.put("busType", submitDTO.getBusType());
+        refInfo.put("refId", submitDTO.getRefId());
         
         // 主表数据
         refInfo.put("mainTableData", submitDTO.getMainTableData());
         
         // 子表数据
-        if (submitDTO.getSubTableData() != null) {
+        if (submitDTO.getSubTableData() != null && !submitDTO.getSubTableData().isEmpty()) {
             refInfo.put("subTableData", submitDTO.getSubTableData());
         }
         
-        // 流程定义
-        refInfo.put("processDefinitionJson", submitDTO.getProcessDefinitionJson());
+        // 流程定义处理
+        if (StringUtils.hasText(submitDTO.getProcessDefinitionJson())) {
+            try {
+                // 尝试将JSON字符串解析为DingTalkProcessNodeDTO对象
+                DingTalkProcessNodeDTO processNodeDTO = objectMapper.readValue(
+                    submitDTO.getProcessDefinitionJson(), 
+                    DingTalkProcessNodeDTO.class
+                );
+                refInfo.put("processDefinition", processNodeDTO);
+                
+                // 同时保留原始JSON字符串用于兼容性
+                refInfo.put("processDefinitionJson", submitDTO.getProcessDefinitionJson());
+                
+            } catch (Exception e) {
+                log.warn("解析流程定义JSON失败，将保留原始字符串格式: {}", e.getMessage());
+                // 如果解析失败，仍保存原始JSON字符串
+                refInfo.put("processDefinitionJson", submitDTO.getProcessDefinitionJson());
+            }
+        }
         
         // 申请理由
         if (StringUtils.hasText(submitDTO.getReason())) {
@@ -336,10 +361,26 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         // 紧急程度
         refInfo.put("urgencyLevel", submitDTO.getUrgencyLevel());
         
+        // 抄送人员
+        if (submitDTO.getCcUserIds() != null && !submitDTO.getCcUserIds().isEmpty()) {
+            refInfo.put("ccUserIds", submitDTO.getCcUserIds());
+        }
+        
         // 扩展参数
-        if (submitDTO.getExtParams() != null) {
+        if (submitDTO.getExtParams() != null && !submitDTO.getExtParams().isEmpty()) {
             refInfo.put("extParams", submitDTO.getExtParams());
         }
+        
+        // 草稿标识
+        refInfo.put("isDraft", Boolean.TRUE.equals(submitDTO.getIsDraft()));
+        
+        // 定时启动时间
+        if (StringUtils.hasText(submitDTO.getScheduledStartTime())) {
+            refInfo.put("scheduledStartTime", submitDTO.getScheduledStartTime());
+        }
+        
+        // 添加创建时间戳
+        refInfo.put("submitTime", LocalDateTime.now().toString());
         
         return refInfo;
     }

@@ -1,15 +1,20 @@
 package com.sf.process.service.impl;
 
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.process.dao.mapper.BProcessConfigMapper;
 import com.sf.process.model.dto.DingTalkProcessNodeDTO;
 import com.sf.process.model.dto.ProcessConvertRequestDTO;
 import com.sf.process.model.dto.ProcessQueryDTO;
+import com.sf.process.model.dto.ProcessSaveDTO;
+import com.sf.process.model.dto.ProcessUpdateDTO;
 import com.sf.process.model.entity.BProcessConfig;
 import com.sf.process.model.enums.DingTalkNodeTypeEnum;
 import com.sf.process.model.enums.ProcessBusTypeEnum;
@@ -194,6 +199,177 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
         } catch (Exception e) {
             log.error("查询流程配置失败，业务ID：{}", busId, e);
             throw new RuntimeException("查询流程配置失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public Long saveProcess(ProcessSaveDTO saveDTO) {
+        log.info("保存流程配置，业务ID：{}，流程名称：{}", saveDTO.getBusId(), saveDTO.getProcessName());
+        
+        try {
+            // 1. 检查是否已存在相同busId的流程
+            BProcessConfig existingProcess = getByBusId(saveDTO.getBusId());
+            if (existingProcess != null) {
+                throw new InvalidParamException("业务ID为" + saveDTO.getBusId() + "的流程配置已存在");
+            }
+            
+            // 2. 转换钉钉流程为BPMN XML
+            String bpmnXml = null;
+            if (saveDTO.getProcessJson() != null) {
+                bpmnXml = bpmnConverter.convertToBpmn(saveDTO.getProcessJson());
+            }
+            
+            // 3. 创建流程配置记录
+            BProcessConfig processConfig = new BProcessConfig();
+            processConfig.setId(IdUtil.getSnowflakeNextId());
+            processConfig.setBusId(saveDTO.getBusId());
+            processConfig.setBusType(saveDTO.getBusType());
+            processConfig.setProcessName(saveDTO.getProcessName());
+            processConfig.setDescription(saveDTO.getDescription());
+            processConfig.setPublished(Boolean.TRUE.equals(saveDTO.getPublished()));
+            processConfig.setProcessJson(JSONUtil.toJsonStr(saveDTO.getProcessJson()));
+            processConfig.setConvertedXml(bpmnXml);
+            processConfig.setCreateBy(SpaceFusionStpUtil.getLoginId());
+            processConfig.setCreateAt(LocalDateTime.now());
+            processConfig.setUpdateBy(SpaceFusionStpUtil.getLoginId());
+            processConfig.setUpdateAt(LocalDateTime.now());
+            
+            // 4. 保存到数据库
+            this.save(processConfig);
+            
+            log.info("流程配置保存成功，配置ID：{}", processConfig.getId());
+            return processConfig.getId();
+            
+        } catch (Exception e) {
+            log.error("保存流程配置失败", e);
+            throw new RuntimeException("保存流程配置失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public Boolean updateProcess(ProcessUpdateDTO updateDTO) {
+        log.info("更新流程配置，配置ID：{}", updateDTO.getId());
+        
+        try {
+            // 1. 查询现有配置
+            BProcessConfig existingConfig = this.getById(updateDTO.getId());
+            if (existingConfig == null) {
+                throw new InvalidParamException("流程配置不存在，ID：" + updateDTO.getId());
+            }
+            
+            // 2. 更新字段（只更新非空字段）
+            boolean needUpdate = false;
+            
+            if (updateDTO.getBusId() != null) {
+                existingConfig.setBusId(updateDTO.getBusId());
+                needUpdate = true;
+            }
+            
+            if (updateDTO.getBusType() != null) {
+                existingConfig.setBusType(updateDTO.getBusType());
+                needUpdate = true;
+            }
+            
+            if (StringUtils.hasText(updateDTO.getProcessName())) {
+                existingConfig.setProcessName(updateDTO.getProcessName());
+                needUpdate = true;
+            }
+            
+            if (updateDTO.getDescription() != null) {
+                existingConfig.setDescription(updateDTO.getDescription());
+                needUpdate = true;
+            }
+            
+            if (updateDTO.getPublished() != null) {
+                existingConfig.setPublished(updateDTO.getPublished());
+                needUpdate = true;
+            }
+            
+            if (updateDTO.getProcessJson() != null) {
+                // 重新转换BPMN XML
+                String bpmnXml = bpmnConverter.convertToBpmn(updateDTO.getProcessJson());
+                existingConfig.setProcessJson(JSONUtil.toJsonStr(updateDTO.getProcessJson()));
+                existingConfig.setConvertedXml(bpmnXml);
+                needUpdate = true;
+            }
+            
+            if (needUpdate) {
+                existingConfig.setUpdateBy(SpaceFusionStpUtil.getLoginId());
+                existingConfig.setUpdateAt(LocalDateTime.now());
+                this.updateById(existingConfig);
+                
+                log.info("流程配置更新成功，配置ID：{}", updateDTO.getId());
+                return true;
+            } else {
+                log.info("流程配置无需更新，配置ID：{}", updateDTO.getId());
+                return true;
+            }
+            
+        } catch (Exception e) {
+            log.error("更新流程配置失败，配置ID：{}", updateDTO.getId(), e);
+            throw new RuntimeException("更新流程配置失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public Boolean publishProcess(Long id) {
+        log.info("发布流程配置，配置ID：{}", id);
+        
+        try {
+            BProcessConfig processConfig = this.getById(id);
+            if (processConfig == null) {
+                throw new InvalidParamException("流程配置不存在，ID：" + id);
+            }
+            
+            // 更新发布状态
+            processConfig.setPublished(true);
+            processConfig.setUpdateBy(SpaceFusionStpUtil.getLoginId());
+            processConfig.setUpdateAt(LocalDateTime.now());
+            
+            boolean result = this.updateById(processConfig);
+            
+            if (result) {
+                log.info("流程配置发布成功，配置ID：{}", id);
+            } else {
+                log.warn("流程配置发布失败，配置ID：{}", id);
+            }
+            
+            return result;
+            
+        } catch (Exception e) {
+            log.error("发布流程配置失败，配置ID：{}", id, e);
+            throw new RuntimeException("发布流程配置失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public Boolean deleteProcess(Long id) {
+        log.info("删除流程配置，配置ID：{}", id);
+        
+        try {
+            BProcessConfig processConfig = this.getById(id);
+            if (processConfig == null) {
+                throw new InvalidParamException("流程配置不存在，ID：" + id);
+            }
+            
+            // 检查是否已发布
+            if (Boolean.TRUE.equals(processConfig.getPublished())) {
+                throw new InvalidParamException("已发布的流程配置不能删除，请先取消发布");
+            }
+            
+            boolean result = this.removeById(id);
+            
+            if (result) {
+                log.info("流程配置删除成功，配置ID：{}", id);
+            } else {
+                log.warn("流程配置删除失败，配置ID：{}", id);
+            }
+            
+            return result;
+            
+        } catch (Exception e) {
+            log.error("删除流程配置失败，配置ID：{}", id, e);
+            throw new RuntimeException("删除流程配置失败: " + e.getMessage(), e);
         }
     }
 }
