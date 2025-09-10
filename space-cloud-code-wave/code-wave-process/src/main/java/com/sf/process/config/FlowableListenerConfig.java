@@ -1,76 +1,65 @@
 package com.sf.process.config;
 
-import com.sf.process.listener.ProcessExecutionListener;
-import com.sf.process.listener.ProcessTaskListener;
+import com.sf.process.listener.GlobalFlowableEventListener;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.flowable.engine.ProcessEngine;
+import org.flowable.engine.ProcessEngineConfiguration;
+import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
+import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Flowable 监听器配置
- * 注册任务监听器和执行监听器
- * 
- * 注意：由于 Flowable 监听器需要在 BPMN 文件中配置，
- * 这里提供的是配置说明和工具类
+ * Flowable 全局监听器配置
+ * 注册全局事件监听器，监听所有 Flowable 引擎事件
  * 
  * @author system
  * @since 2025-01-01
  */
+@Slf4j
 @Configuration
 @RequiredArgsConstructor
 public class FlowableListenerConfig {
 
-    private final ProcessTaskListener processTaskListener;
-    private final ProcessExecutionListener processExecutionListener;
+    private final GlobalFlowableEventListener globalFlowableEventListener;
 
     /**
-     * 配置流程引擎监听器
-     * 在流程引擎启动后注册监听器
+     * 配置全局监听器
+     * 在应用启动时注册全局事件监听器
      */
     @Bean
-    public ProcessEngineListenerRegistrar processEngineListenerRegistrar(ProcessEngine processEngine) {
-        return new ProcessEngineListenerRegistrar(processEngine, processTaskListener, processExecutionListener);
+    public CommandLineRunner configureGlobalListeners(ProcessEngine processEngine) {
+        return new CommandLineRunner() {
+            @Override
+            public void run(String... args) throws Exception {
+                log.info("开始配置 Flowable 全局监听器...");
+                
+                // 注册全局事件监听器
+                FlowableEventDispatcher eventDispatcher = processEngine.getProcessEngineConfiguration().getEventDispatcher();
+                eventDispatcher.addEventListener(globalFlowableEventListener);
+                
+                log.info("Flowable 全局监听器配置完成");
+            }
+        };
     }
 
     /**
-     * 流程引擎监听器注册器
+     * 配置流程引擎全局监听器
+     * 通过 ProcessEngineConfiguration 直接配置
      */
-    public static class ProcessEngineListenerRegistrar {
-        private final ProcessEngine processEngine;
-        private final ProcessTaskListener processTaskListener;
-        private final ProcessExecutionListener processExecutionListener;
-
-        public ProcessEngineListenerRegistrar(ProcessEngine processEngine, 
-                                            ProcessTaskListener processTaskListener, 
-                                            ProcessExecutionListener processExecutionListener) {
-            this.processEngine = processEngine;
-            this.processTaskListener = processTaskListener;
-            this.processExecutionListener = processExecutionListener;
-        }
-
-        /**
-         * 注册监听器
-         * 这个方法可以在应用启动时调用
-         */
-        public void registerListeners() {
-            // 注意：Flowable 的监听器通常是在流程定义中配置的
-            // 这里提供的是全局监听器的注册方式
-            // 实际使用中，监听器应该在 BPMN 文件中配置，例如：
-            // 
-            // <userTask id="approvalTask" name="审批任务">
-            //   <extensionElements>
-            //     <flowable:taskListener event="create" class="com.sf.process.listener.ProcessTaskListener"/>
-            //     <flowable:taskListener event="complete" class="com.sf.process.listener.ProcessTaskListener"/>
-            //   </extensionElements>
-            // </userTask>
-            // 
-            // <process id="approvalProcess">
-            //   <extensionElements>
-            //     <flowable:executionListener event="start" class="com.sf.process.listener.ProcessExecutionListener"/>
-            //     <flowable:executionListener event="end" class="com.sf.process.listener.ProcessExecutionListener"/>
-            //   </extensionElements>
-            // </process>
-        }
+    @Bean
+    public ProcessEngineConfiguration configureProcessEngineListeners(
+            ProcessEngineConfiguration processEngineConfiguration) {
+        
+        log.info("通过 ProcessEngineConfiguration 配置全局监听器...");
+        
+        // 添加全局事件监听器
+        FlowableEventDispatcher eventDispatcher = processEngineConfiguration.getEventDispatcher();
+        eventDispatcher.addEventListener(globalFlowableEventListener);
+        
+        log.info("ProcessEngineConfiguration 全局监听器配置完成");
+        
+        return processEngineConfiguration;
     }
 }

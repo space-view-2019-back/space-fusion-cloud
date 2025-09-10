@@ -105,7 +105,6 @@ public class ProcessApprovalSubmitDTO {
      * 用于前端回显时显示字段名称和类型信息
      * 从低代码表单设计器中获取的表结构定义
      */
-    @NotEmpty(message = "主表字段定义不能为空")
     private List<FormFieldDefinition> mainTableFieldDefinitions;
 
     /**
@@ -254,6 +253,15 @@ public class ProcessApprovalSubmitDTO {
     public void valid() {
         if(Objects.isNull(this.currentUserId)){
             throw new InvalidParamException("当前用户ID不能为空");
+        }
+        if(ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(this.busType)){
+            // mainTableData和mainTableFieldDefinitions必须不能为空
+            if(this.mainTableData == null || this.mainTableData.isEmpty()){
+                throw new InvalidParamException("表单设计器关联流程，主表数据不能为空");
+            }
+            if(this.mainTableFieldDefinitions == null || this.mainTableFieldDefinitions.isEmpty()){
+                throw new InvalidParamException("表单设计器关联流程，主表字段定义不能为空");
+            }
         }
     }
 } 

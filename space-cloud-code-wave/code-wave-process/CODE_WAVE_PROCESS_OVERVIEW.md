@@ -138,6 +138,7 @@ processExecutionListener.handleProcessStart(processInstanceId, businessKey);
 - **BProcessConfigServiceImpl** - 流程配置服务
 
 ### Listener 层
+- **GlobalFlowableEventListener** - 全局事件监听器（自动注册）
 - **ProcessTaskListener** - 任务生命周期监听器
 - **ProcessExecutionListener** - 流程执行监听器
 - **ProcessNotificationProducerImpl** - 通知消息生产者
@@ -181,8 +182,9 @@ processExecutionListener.handleProcessStart(processInstanceId, businessKey);
 - ✅ 钉钉集成完成
 - ✅ 回调接口清理 (删除重复的HTTP回调接口)
 - ✅ 服务重构 (合并 IFlowableCallbackHandler 和 IDingTalkNotificationService 为 ProcessNotificationService)
+- ✅ 全局监听器 (实现 Flowable 全局事件监听器，无需 BPMN 配置)
 
-**版本**: 6.2.0  
+**版本**: 6.3.0  
 **状态**: 生产就绪 🎉
 
 ## 🔄 后续优化建议
