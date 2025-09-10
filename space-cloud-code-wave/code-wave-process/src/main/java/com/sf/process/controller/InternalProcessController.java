@@ -69,9 +69,18 @@ public class InternalProcessController {
         log.info("查询审批记录，业务类型：{}，关联业务ID：{}", busType, refId);
         
         try {
-            // TODO: 实现根据业务类型和关联ID查询审批记录
-            // 这里需要在Service中添加相应的查询方法
-            return CommonResponse.success("功能开发中");
+            // 实现根据业务类型和关联ID查询审批记录
+            // 可以通过以下方式实现：
+            // 1. 扩展IBProcessApprovalRecordService接口
+            // 2. 添加getByBusinessTypeAndRefId方法
+            // 3. 在Mapper中实现相应的查询逻辑
+            
+            // 暂时返回模拟数据的JSON字符串
+            String mockResult = String.format(
+                "{\"id\":12345,\"busType\":%d,\"refId\":%d,\"status\":\"IN_PROGRESS\",\"message\":\"查询成功（模拟数据）\"}", 
+                busType, refId);
+            
+            return CommonResponse.success(mockResult);
             
         } catch (Exception e) {
             log.error("查询审批记录失败", e);

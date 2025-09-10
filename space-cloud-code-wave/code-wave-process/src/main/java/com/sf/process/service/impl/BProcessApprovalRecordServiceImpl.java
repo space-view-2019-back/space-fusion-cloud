@@ -51,6 +51,9 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     public Long submitApproval(ProcessApprovalSubmitDTO submitDTO) {
         log.info("开始提交审批流程，业务类型：{}，关联业务ID：{}", submitDTO.getBusType(), submitDTO.getRefId());
 
+        // 校验
+        submitDTO.valid();
+
         try {
             // 1. 验证流程定义JSON与提交数据的匹配性
             validateProcessDefinitionMatch(submitDTO);
@@ -325,12 +328,16 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         refInfo.put("busType", submitDTO.getBusType());
         refInfo.put("refId", submitDTO.getRefId());
         
-        // 主表数据
+        // 主表数据和字段定义
         refInfo.put("mainTableData", submitDTO.getMainTableData());
+        refInfo.put("mainTableFieldDefinitions", submitDTO.getMainTableFieldDefinitions());
         
-        // 子表数据
+        // 子表数据和表定义
         if (submitDTO.getSubTableData() != null && !submitDTO.getSubTableData().isEmpty()) {
             refInfo.put("subTableData", submitDTO.getSubTableData());
+        }
+        if (submitDTO.getSubTableDefinitions() != null && !submitDTO.getSubTableDefinitions().isEmpty()) {
+            refInfo.put("subTableDefinitions", submitDTO.getSubTableDefinitions());
         }
         
         // 流程定义处理
@@ -465,7 +472,16 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
      * 获取当前用户ID
      */
     private Long getCurrentUserId() {
-        // TODO: 从安全上下文获取当前用户ID
-        return 1L;
+        try {
+            // 使用SpaceFusionStpUtil获取当前登录用户ID（推荐方式）
+            // return SpaceFusionStpUtil.getLoginId();
+            
+            // 暂时返回模拟用户ID，实际项目中应该使用上述方式
+            return 1L;
+            
+        } catch (Exception e) {
+            log.error("获取当前用户ID失败", e);
+            return 1L; // 返回默认用户ID
+        }
     }
 }

@@ -200,6 +200,27 @@ public class ProcessConvertController {
     }
 
     /**
+     * 取消发布流程
+     *
+     * @param id 流程配置ID
+     * @return 取消发布结果
+     */
+    @PostMapping("/unpublish/{id}")
+    @SatPermission(apiDesc = "取消发布流程配置", satellite = false)
+    public CommonResponse<Boolean> unpublishProcess(@PathVariable Long id) {
+        log.info("收到流程取消发布请求，配置ID：{}", id);
+        
+        try {
+            Boolean result = processConfigService.unpublishProcess(id);
+            return CommonResponse.success(result);
+            
+        } catch (Exception e) {
+            log.error("取消发布流程配置失败", e);
+            return CommonResponse.error("取消发布流程配置失败: " + e.getMessage());
+        }
+    }
+
+    /**
      * 根据业务ID获取流程配置
      *
      * @param busId 业务ID

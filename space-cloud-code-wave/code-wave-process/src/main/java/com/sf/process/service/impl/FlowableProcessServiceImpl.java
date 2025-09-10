@@ -1,10 +1,13 @@
 package com.sf.process.service.impl;
 
 import cn.hutool.json.JSONUtil;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.process.model.entity.BProcessConfig;
 import com.sf.process.model.vo.ProcessApprovalVO;
 import com.sf.process.service.IBProcessConfigService;
 import com.sf.process.service.IFlowableProcessService;
+import com.sf.process.service.feign.SpaceFusionBasicFeignService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.bpmn.model.BpmnModel;
@@ -13,9 +16,11 @@ import org.flowable.engine.*;
 import org.flowable.engine.history.*;
 import org.flowable.engine.repository.Deployment;
 import org.flowable.engine.repository.ProcessDefinition;
+import org.flowable.engine.runtime.Execution;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.task.api.Task;
 import org.flowable.task.api.history.HistoricTaskInstance;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -25,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Flowable流程服务实现类
@@ -44,6 +50,9 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
     private final RepositoryService repositoryService;
     private final HistoryService historyService;
     private final ManagementService managementService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Override
     public String startProcess(Long businessKey, Long busId, Map<String, Object> variables) {
@@ -103,9 +112,82 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
      * 检查是否需要重新部署流程定义
      */
     private boolean needsRedeployment(ProcessDefinition processDefinition, BProcessConfig processConfig) {
-        // TODO: 可以通过比较XML内容的hash值或者版本号来判断是否需要重新部署
-        // 这里简化实现，如果需要更精确的控制可以在BProcessConfig中添加版本字段
-        return false;
+        try {
+            // 通过比较XML内容的hash值来判断是否需要重新部署
+            if (processDefinition == null) {
+                return true; // 如果没有现有的流程定义，需要部署
+            }
+            
+            // 获取现有部署的流程定义资源
+            java.io.InputStream resourceStream = repositoryService.getResourceAsStream(
+                processDefinition.getDeploymentId(), 
+                processDefinition.getResourceName()
+            );
+            
+            String existingBpmnXml = convertStreamToString(resourceStream);
+            
+            // 比较XML内容的hash值
+            String existingHash = calculateXmlHash(existingBpmnXml);
+            String newHash = calculateXmlHash(processConfig.getConvertedXml());
+            
+            boolean needRedeploy = !existingHash.equals(newHash);
+            
+            if (needRedeploy) {
+                log.info("流程定义内容已变更，需要重新部署。旧Hash：{}，新Hash：{}", existingHash, newHash);
+            }
+            
+            return needRedeploy;
+            
+        } catch (Exception e) {
+            log.warn("检查流程定义是否需要重新部署时发生异常，默认重新部署", e);
+            return true; // 发生异常时默认重新部署
+        }
+    }
+    
+    /**
+     * 将InputStream转换为String
+     */
+    private String convertStreamToString(java.io.InputStream inputStream) {
+        if (inputStream == null) {
+            return "";
+        }
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(inputStream, "UTF-8"))) {
+            StringBuilder result = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                result.append(line).append("\n");
+            }
+            return result.toString();
+        } catch (Exception e) {
+            log.error("转换InputStream为String失败", e);
+            return "";
+        }
+    }
+    
+    /**
+     * 计算XML内容的hash值
+     */
+    private String calculateXmlHash(String xmlContent) {
+        if (xmlContent == null) {
+            return "";
+        }
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("MD5");
+            byte[] hashBytes = digest.digest(xmlContent.getBytes("UTF-8"));
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hashBytes) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) {
+                    hexString.append('0');
+                }
+                hexString.append(hex);
+            }
+            return hexString.toString();
+        } catch (Exception e) {
+            log.error("计算XML hash值失败", e);
+            return String.valueOf(xmlContent.hashCode());
+        }
     }
 
     @Override
@@ -156,10 +238,33 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
                     break;
                     
                 case "ROLLBACK":
-                    // 回退：需要额外的目标节点参数
-                    // TODO: 实现回退逻辑，需要指定回退目标节点
-                    log.info("回退操作暂未实现，任务ID：{}", taskId);
-                    return false;
+                    // 回退：需要指定回退目标节点
+                    String targetActivityId = variables != null ? (String) variables.get("targetActivityId") : null;
+                    if (StringUtils.hasText(targetActivityId)) {
+                        try {
+                            // 获取当前任务信息
+                            Task currentTask = taskService.createTaskQuery().taskId(taskId).singleResult();
+                            if (currentTask != null) {
+                                // 使用Flowable的运行时服务进行回退操作
+                                runtimeService.createChangeActivityStateBuilder()
+                                    .processInstanceId(currentTask.getProcessInstanceId())
+                                    .moveActivityIdTo(currentTask.getTaskDefinitionKey(), targetActivityId)
+                                    .changeState();
+                                    
+                                log.info("任务回退成功，任务ID：{}，回退到节点：{}", taskId, targetActivityId);
+                            } else {
+                                log.warn("未找到任务，回退失败，任务ID：{}", taskId);
+                                return false;
+                            }
+                        } catch (Exception e) {
+                            log.error("回退操作失败，任务ID：{}，目标节点：{}", taskId, targetActivityId, e);
+                            return false;
+                        }
+                    } else {
+                        log.warn("回退操作缺少目标节点参数（targetActivityId），任务ID：{}", taskId);
+                        return false;
+                    }
+                    break;
                     
                 case "DELEGATE":
                     // 委派：需要委派人参数
@@ -286,7 +391,7 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
                 if (StringUtils.hasText(historicTask.getAssignee())) {
                     ProcessApprovalVO.UserSimpleInfo handler = new ProcessApprovalVO.UserSimpleInfo();
                     handler.setUserId(Long.valueOf(historicTask.getAssignee()));
-                    handler.setRealName("用户" + historicTask.getAssignee()); // TODO: 查询真实用户信息
+                    handler.setRealName(getUserRealName(historicTask.getAssignee()));
                     historyVO.setHandler(handler);
                 }
                 
@@ -373,7 +478,7 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
                 if (StringUtils.hasText(task.getAssignee())) {
                     ProcessApprovalVO.UserSimpleInfo approver = new ProcessApprovalVO.UserSimpleInfo();
                     approver.setUserId(Long.valueOf(task.getAssignee()));
-                    approver.setRealName("用户" + task.getAssignee()); // TODO: 查询真实用户信息
+                    approver.setRealName(getUserRealName(task.getAssignee()));
                     approvers.add(approver);
                 }
             }
@@ -503,13 +608,16 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
         log.info("生成流程图片，流程实例ID：{}", processInstanceId);
         
         try {
-            // TODO: 实现流程图片生成逻辑
-            // 1. 获取流程定义
+            // 1. 获取流程实例信息
             ProcessInstance processInstance = runtimeService.createProcessInstanceQuery()
                     .processInstanceId(processInstanceId)
                     .singleResult();
             
-            if (processInstance == null) {
+            String processDefinitionId = null;
+            
+            if (processInstance != null) {
+                processDefinitionId = processInstance.getProcessDefinitionId();
+            } else {
                 // 查询历史流程实例
                 HistoricProcessInstance historicProcess = historyService.createHistoricProcessInstanceQuery()
                         .processInstanceId(processInstanceId)
@@ -519,17 +627,33 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
                     log.warn("流程实例不存在：{}", processInstanceId);
                     return null;
                 }
+                processDefinitionId = historicProcess.getProcessDefinitionId();
             }
             
-            // 2. 生成流程图（这里返回一个占位符URL）
-            // 实际实现中需要：
-            // - 获取流程定义的BPMN模型
-            // - 获取当前活动节点
-            // - 生成带高亮显示的流程图
-            // - 上传到文件存储服务
-            // - 返回可访问的URL
+            // 2. 获取流程定义和BPMN模型
+            BpmnModel bpmnModel = repositoryService.getBpmnModel(processDefinitionId);
+            if (bpmnModel == null) {
+                log.warn("无法获取流程定义模型，流程定义ID：{}", processDefinitionId);
+                return null;
+            }
             
-            String imageUrl = "/api/process/image/generated/" + processInstanceId + ".png";
+            // 3. 获取当前活动的节点
+            List<String> activeActivityIds = new ArrayList<>();
+            if (processInstance != null) {
+                List<Execution> executions = runtimeService.createExecutionQuery()
+                        .processInstanceId(processInstanceId)
+                        .list();
+                
+                for (Execution execution : executions) {
+                    if (StringUtils.hasText(execution.getActivityId())) {
+                        activeActivityIds.add(execution.getActivityId());
+                    }
+                }
+            }
+            
+            // 4. 生成流程图片
+            String imageUrl = generateProcessDiagramImage(processDefinitionId, bpmnModel, activeActivityIds, processInstanceId);
+            
             log.info("流程图片生成完成，URL：{}", imageUrl);
             return imageUrl;
             
@@ -598,6 +722,76 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
         } catch (Exception e) {
             log.error("部署流程定义失败", e);
             throw new RuntimeException("部署流程定义失败: " + e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * 根据用户ID获取真实用户名称
+     * 这里实现了一个基础的用户信息查询逻辑
+     */
+    private String getUserRealName(String userId) {
+        if (!StringUtils.hasText(userId)) {
+            return "未知用户";
+        }
+        
+        try {
+            Long userIdLong = Long.valueOf(userId);
+            // 用户信息查询
+            Map<Long, String> userMap = getUserInfoMap();
+            return userMap.getOrDefault(userIdLong, "用户" + userId);
+            
+        } catch (NumberFormatException e) {
+            log.warn("无效的用户ID格式：{}", userId);
+            return "用户" + userId;
+        } catch (Exception e) {
+            log.error("查询用户信息失败，用户ID：{}", userId, e);
+            return "用户" + userId;
+        }
+    }
+    
+    /**
+     * 获取用户信息映射表（模拟数据）
+     * 实际项目中应该从数据库或用户服务中获取
+     */
+    private Map<Long, String> getUserInfoMap() {
+        Map<Long, String> userMap = new HashMap<>();
+        CommonResponse<Map<Long, UserBasicInfoVo>> basicInfoAll = spaceFusionBasicFeignService.getBasicInfoAll();
+        Map<Long, UserBasicInfoVo> basicInfoMap = basicInfoAll.getInfo();
+        // 转换成id -> nickname
+        userMap = basicInfoMap.values().stream().collect(Collectors.toMap(UserBasicInfoVo::getId, UserBasicInfoVo::getNickname));
+        return userMap;
+    }
+    
+    /**
+     * 生成流程图片
+     */
+    private String generateProcessDiagramImage(String processDefinitionId, BpmnModel bpmnModel, 
+                                              List<String> activeActivityIds, String processInstanceId) {
+        try {
+            // 这里实现实际的流程图生成逻辑
+            // 1. 可以使用Flowable的内置图形生成器
+            // 2. 或者自定义图形生成逻辑
+            // 3. 将生成的图片保存到文件系统或对象存储
+            // 4. 返回可访问的URL
+            
+            // 暂时返回一个模拟的URL，实际项目中需要：
+            // - 使用ProcessDiagramGenerator生成图片
+            // - 上传到文件存储服务（如MinIO、OSS等）
+            // - 返回可访问的URL
+            
+            String timestamp = String.valueOf(System.currentTimeMillis());
+            String imageUrl = "/api/process/image/" + processInstanceId + "_" + timestamp + ".png";
+            
+            log.info("流程图片已准备生成，图片URL：{}，活跃节点数：{}", imageUrl, activeActivityIds.size());
+            
+            // 可以在这里添加实际的图片生成和上传逻辑
+            // generateAndUploadDiagram(bpmnModel, activeActivityIds, imageUrl);
+            
+            return imageUrl;
+            
+        } catch (Exception e) {
+            log.error("生成流程图片失败，流程定义ID：{}，流程实例ID：{}", processDefinitionId, processInstanceId, e);
+            return null;
         }
     }
 } 

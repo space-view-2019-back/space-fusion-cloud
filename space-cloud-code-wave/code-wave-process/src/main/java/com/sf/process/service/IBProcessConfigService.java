@@ -82,4 +82,12 @@ public interface IBProcessConfigService extends IService<BProcessConfig> {
      * @return 是否删除成功
      */
     Boolean deleteProcess(Long id);
+
+    /**
+     * 取消发布流程（从引擎中移除但保留配置）
+     *
+     * @param id 流程配置ID
+     * @return 是否取消发布成功
+     */
+    Boolean unpublishProcess(Long id);
 }

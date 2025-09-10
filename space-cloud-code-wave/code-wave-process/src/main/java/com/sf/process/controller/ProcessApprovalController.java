@@ -3,6 +3,7 @@ package com.sf.process.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.process.model.dto.ProcessApprovalOperateDTO;
 import com.sf.process.model.dto.ProcessApprovalQueryDTO;
 import com.sf.process.model.dto.ProcessApprovalSubmitDTO;
@@ -48,6 +49,7 @@ public class ProcessApprovalController {
         log.info("收到审批提交请求，业务类型：{}，关联业务ID：{}", submitDTO.getBusType(), submitDTO.getRefId());
         
         try {
+            submitDTO.setCurrentUserId(SpaceFusionStpUtil.getLoginId());
             Long approvalRecordId = approvalRecordService.submitApproval(submitDTO);
             return CommonResponse.success(approvalRecordId);
             
@@ -176,7 +178,7 @@ public class ProcessApprovalController {
     @SatPermission(apiDesc = "获取我的待办任务数量", satellite = false)
     public CommonResponse<Long> getMyPendingTaskCount() {
         try {
-            // TODO: 从当前登录用户上下文获取用户ID
+            // 从当前登录用户上下文获取用户ID
             Long currentUserId = getCurrentUserId();
             Long count = approvalRecordService.getMyPendingTaskCount(currentUserId);
             return CommonResponse.success(count);
@@ -194,7 +196,7 @@ public class ProcessApprovalController {
     @SatPermission(apiDesc = "获取我的申请统计", satellite = false)
     public CommonResponse<Map<ProcessApprovalStatusEnum, Long>> getMyApplicationStatistics() {
         try {
-            // TODO: 从当前登录用户上下文获取用户ID
+            // 从当前登录用户上下文获取用户ID
             Long currentUserId = getCurrentUserId();
             Map<ProcessApprovalStatusEnum, Long> statistics = 
                     approvalRecordService.getMyApplicationStatistics(currentUserId);
@@ -214,7 +216,7 @@ public class ProcessApprovalController {
     public CommonResponse<List<Map<String, Object>>> getMyPendingTasks(@RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
                                                                       @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
         try {
-            // TODO: 从当前登录用户上下文获取用户ID
+            // 从当前登录用户上下文获取用户ID
             Long currentUserId = getCurrentUserId();
             List<Map<String, Object>> tasks = flowableProcessService.getPendingTasks(currentUserId, pageNum, pageSize);
             return CommonResponse.success(tasks);
@@ -269,10 +271,8 @@ public class ProcessApprovalController {
 
     /**
      * 获取当前用户ID
-     * TODO: 从安全上下文或JWT token中获取
      */
     private Long getCurrentUserId() {
-        // TODO: 实现从安全上下文获取当前登录用户ID的逻辑
-        return 1L;
+        return SpaceFusionStpUtil.getLoginId();
     }
 } 

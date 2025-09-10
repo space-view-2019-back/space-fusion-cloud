@@ -69,6 +69,18 @@ public class BProcessConfig implements Serializable {
     private String convertedXml;
 
     /**
+     * Flowable部署ID
+     * 发布到Flowable引擎后的部署标识
+     */
+    private String deploymentId;
+
+    /**
+     * 流程定义版本
+     * 用于版本管理和回滚
+     */
+    private Integer version = 1;
+
+    /**
      * 创建人用户ID
      */
     private Long createBy;
