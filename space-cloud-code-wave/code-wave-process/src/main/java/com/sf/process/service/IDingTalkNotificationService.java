@@ -14,41 +14,6 @@ import java.util.Map;
  */
 public interface IDingTalkNotificationService {
 
-    /**
-     * 发送流程启动通知
-     * 通知相关审批人有新的审批任务
-     *
-     * @param approvalRecord 审批记录
-     * @param refInfo 业务数据
-     */
-    void sendProcessStartNotification(BProcessApprovalRecord approvalRecord, Map<String, Object> refInfo);
-
-    /**
-     * 发送审批操作通知
-     * 通知流程参与者审批结果
-     *
-     * @param approvalRecord 审批记录
-     * @param operateDTO 操作信息
-     */
-    void sendProcessOperateNotification(BProcessApprovalRecord approvalRecord, ProcessApprovalOperateDTO operateDTO);
-
-    /**
-     * 发送流程完成通知
-     * 通知申请人和相关人员流程已完成
-     *
-     * @param approvalRecord 审批记录
-     * @param finalResult 最终结果（通过/拒绝）
-     */
-    void sendProcessCompleteNotification(BProcessApprovalRecord approvalRecord, String finalResult);
-
-    /**
-     * 发送流程取消通知
-     * 通知相关人员流程已被取消
-     *
-     * @param approvalRecord 审批记录
-     * @param cancelReason 取消理由
-     */
-    void sendProcessCancelNotification(BProcessApprovalRecord approvalRecord, String cancelReason);
 
     /**
      * 发送待办提醒通知

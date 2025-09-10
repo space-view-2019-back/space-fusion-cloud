@@ -3,14 +3,13 @@ package com.sf.process.service.impl;
 import com.sf.process.model.entity.BProcessApprovalRecord;
 import com.sf.process.model.enums.ProcessApprovalStatusEnum;
 import com.sf.process.service.IBProcessApprovalRecordService;
-import com.sf.process.service.IDingTalkNotificationService;
 import com.sf.process.service.IFlowableCallbackHandler;
+import com.sf.process.listener.ProcessTaskListener;
+import com.sf.process.listener.ProcessExecutionListener;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * Flowable回调处理器实现类
@@ -25,7 +24,8 @@ import java.util.Map;
 public class FlowableCallbackHandlerImpl implements IFlowableCallbackHandler {
 
     private final IBProcessApprovalRecordService approvalRecordService;
-    private final IDingTalkNotificationService dingTalkNotificationService;
+    private final ProcessTaskListener processTaskListener;
+    private final ProcessExecutionListener processExecutionListener;
 
     @Override
     public void onProcessStarted(String processInstanceId, String businessKey) {
@@ -38,11 +38,8 @@ public class FlowableCallbackHandlerImpl implements IFlowableCallbackHandler {
             // 实现流程启动后续逻辑
             BProcessApprovalRecord approvalRecord = getApprovalRecordByProcessInstanceId(processInstanceId);
             if (approvalRecord != null) {
-                // 1. 通知首个审批人
-                notifyFirstApprover(approvalRecord);
-                
-                // 2. 记录流程启动日志
-                logProcessEvent(approvalRecord, "PROCESS_STARTED", "流程已启动");
+                // 1. 调用执行监听器处理流程启动
+                processExecutionListener.handleProcessStart(processInstanceId, businessKey);
                 
                 log.info("流程启动后续处理完成，审批记录ID：{}", approvalRecord.getId());
             } else {
@@ -63,16 +60,8 @@ public class FlowableCallbackHandlerImpl implements IFlowableCallbackHandler {
             // 实现任务创建回调逻辑
             BProcessApprovalRecord approvalRecord = getApprovalRecordByProcessInstanceId(processInstanceId);
             if (approvalRecord != null) {
-                // 1. 发送任务通知给分配人
-                sendTaskNotification(approvalRecord, taskId, taskName, assignee, "CREATED");
-                
-                // 2. 创建钉钉待办事项
-                if (assignee != null) {
-                    createDingTalkTodo(approvalRecord, taskId, taskName, Long.valueOf(assignee));
-                }
-                
-                // 3. 记录任务创建日志
-                logProcessEvent(approvalRecord, "TASK_CREATED", "任务已创建：" + taskName);
+                // 1. 调用任务监听器处理任务创建
+                processTaskListener.handleTaskCreated(processInstanceId, taskId, taskName, assignee);
                 
             } else {
                 log.warn("未找到对应的审批记录，流程实例ID：{}", processInstanceId);
@@ -92,17 +81,8 @@ public class FlowableCallbackHandlerImpl implements IFlowableCallbackHandler {
             // 实现任务完成回调逻辑
             BProcessApprovalRecord approvalRecord = getApprovalRecordByProcessInstanceId(processInstanceId);
             if (approvalRecord != null) {
-                // 1. 发送任务完成通知
-                sendTaskNotification(approvalRecord, taskId, taskName, assignee, "COMPLETED");
-                
-                // 2. 更新钉钉待办状态
-                if (assignee != null) {
-                    completeDingTalkTodo(taskId, Long.valueOf(assignee), outcome);
-                }
-                
-                // 3. 记录任务完成日志
-                logProcessEvent(approvalRecord, "TASK_COMPLETED", 
-                    String.format("任务已完成：%s，结果：%s", taskName, outcome));
+                // 1. 调用任务监听器处理任务完成
+                processTaskListener.handleTaskCompleted(processInstanceId, taskId, taskName, assignee, outcome);
                     
             } else {
                 log.warn("未找到对应的审批记录，流程实例ID：{}", processInstanceId);
@@ -128,12 +108,8 @@ public class FlowableCallbackHandlerImpl implements IFlowableCallbackHandler {
             // 实现流程完成回调逻辑
             BProcessApprovalRecord approvalRecord = getApprovalRecordByProcessInstanceId(processInstanceId);
             if (approvalRecord != null) {
-                // 1. 发送流程完成通知给所有参与者
-                Map<String, Object> refInfoMap = parseRefInfo(approvalRecord.getRefInfo());
-                dingTalkNotificationService.sendProcessCompleteNotification(approvalRecord, endState);
-                
-                // 2. 记录流程完成日志
-                logProcessEvent(approvalRecord, "PROCESS_COMPLETED", "流程已完成，结果：" + endState);
+                // 1. 调用执行监听器处理流程结束
+                processExecutionListener.handleProcessEnd(processInstanceId, businessKey, endState);
                 
                 log.info("流程完成处理完毕，审批记录ID：{}，最终状态：{}", approvalRecord.getId(), finalStatus);
             }
@@ -152,10 +128,14 @@ public class FlowableCallbackHandlerImpl implements IFlowableCallbackHandler {
             // 更新审批记录状态为已撤销
             updateApprovalStatus(processInstanceId, ProcessApprovalStatusEnum.CANCELLED, null);
             
-            // TODO: 实现流程取消回调逻辑
-            // 1. 发送取消通知给所有参与者
-            // 2. 清理相关待办事项
-            // 3. 记录取消原因和时间
+            // 实现流程取消回调逻辑
+            BProcessApprovalRecord approvalRecord = getApprovalRecordByProcessInstanceId(processInstanceId);
+            if (approvalRecord != null) {
+                // 1. 调用执行监听器处理流程取消
+                processExecutionListener.handleProcessEnd(processInstanceId, businessKey, "CANCELLED");
+                
+                log.info("流程取消处理完毕，审批记录ID：{}，取消原因：{}", approvalRecord.getId(), reason);
+            }
             
         } catch (Exception e) {
             log.error("处理流程取消回调失败，流程实例ID：{}", processInstanceId, e);
@@ -250,30 +230,6 @@ public class FlowableCallbackHandlerImpl implements IFlowableCallbackHandler {
         }
     }
 
-    /**
-     * 获取业务键对应的审批记录ID
-     */
-    private Long getApprovalRecordId(String businessKey) {
-        try {
-            return Long.valueOf(businessKey);
-        } catch (NumberFormatException e) {
-            log.warn("业务键格式不正确：{}", businessKey);
-            return null;
-        }
-    }
-
-    /**
-     * 发送异步通知
-     */
-    private void sendAsyncNotification(Runnable notificationTask) {
-        try {
-            // TODO: 使用异步执行器执行通知任务
-            // CompletableFuture.runAsync(notificationTask);
-            notificationTask.run();
-        } catch (Exception e) {
-            log.error("发送异步通知失败", e);
-        }
-    }
 
     /**
      * 获取审批记录通过流程实例ID
@@ -287,134 +243,7 @@ public class FlowableCallbackHandlerImpl implements IFlowableCallbackHandler {
         }
     }
     
-    /**
-     * 通知首个审批人
-     */
-    private void notifyFirstApprover(BProcessApprovalRecord approvalRecord) {
-        try {
-            // 解析refInfo获取流程数据
-            Map<String, Object> refInfoMap = parseRefInfo(approvalRecord.getRefInfo());
-            
-            // 发送流程启动通知
-            dingTalkNotificationService.sendProcessStartNotification(approvalRecord, refInfoMap);
-            
-            log.info("已通知首个审批人，审批记录ID：{}", approvalRecord.getId());
-            
-        } catch (Exception e) {
-            log.error("通知首个审批人失败，审批记录ID：{}", approvalRecord.getId(), e);
-        }
-    }
-    
-    /**
-     * 记录流程事件日志
-     */
-    private void logProcessEvent(BProcessApprovalRecord approvalRecord, String eventType, String eventDescription) {
-        try {
-            // 这里可以实现事件日志记录功能
-            // 1. 记录到数据库的流程日志表
-            // 2. 记录到日志文件
-            // 3. 发送到监控系统
-            
-            log.info("流程事件记录 - 审批记录ID：{}，事件类型：{}，描述：{}", 
-                    approvalRecord.getId(), eventType, eventDescription);
-                    
-        } catch (Exception e) {
-            log.error("记录流程事件失败，审批记录ID：{}", approvalRecord.getId(), e);
-        }
-    }
-    
-    /**
-     * 解析refInfo JSON字符串
-     */
-    private Map<String, Object> parseRefInfo(String refInfoJson) {
-        try {
-            // 这里可以使用Jackson或其他JSON库解析
-            // 暂时返回一个空的Map，实际项目中应该解析JSON
-            return new HashMap<>();
-        } catch (Exception e) {
-            log.error("解析refInfo失败：{}", refInfoJson, e);
-            return new HashMap<>();
-        }
-    }
-
-    /**
-     * 记录操作日志
-     */
-    private void logOperation(String operation, String processInstanceId, String details) {
-        // 实现操作日志记录
-        try {
-            // 这里可以实现详细的操作日志记录
-            // 1. 记录到操作日志表
-            // 2. 记录操作人、操作时间、操作内容等
-            // 3. 可以集成到统一的审计日志系统
-            
-            log.info("操作记录 - 操作：{}，流程实例ID：{}，详情：{}", operation, processInstanceId, details);
-            
-            // 可以在这里添加数据库记录逻辑
-            // operationLogService.saveLog(operation, processInstanceId, details, getCurrentUserId());
-            
-        } catch (Exception e) {
-                         log.error("记录操作日志失败，操作：{}，流程实例ID：{}", operation, processInstanceId, e);
-         }
-     }
      
-     /**
-      * 发送任务通知
-      */
-     private void sendTaskNotification(BProcessApprovalRecord approvalRecord, String taskId, String taskName, String assignee, String action) {
-         try {
-             // 解析refInfo获取流程数据
-             Map<String, Object> refInfoMap = parseRefInfo(approvalRecord.getRefInfo());
-             
-             // 根据动作类型发送相应通知
-             if ("CREATED".equals(action)) {
-                 // 发送任务创建通知
-                 log.info("发送任务创建通知，任务ID：{}，分配人：{}", taskId, assignee);
-                 // dingTalkNotificationService.sendTaskCreatedNotification(approvalRecord, taskId, taskName, assignee, refInfoMap);
-             } else if ("COMPLETED".equals(action)) {
-                 // 发送任务完成通知
-                 log.info("发送任务完成通知，任务ID：{}，完成人：{}", taskId, assignee);
-                 // dingTalkNotificationService.sendTaskCompletedNotification(approvalRecord, taskId, taskName, assignee, refInfoMap);
-             }
-             
-         } catch (Exception e) {
-             log.error("发送任务通知失败，任务ID：{}，分配人：{}", taskId, assignee, e);
-         }
-     }
      
-     /**
-      * 创建钉钉待办
-      */
-     private void createDingTalkTodo(BProcessApprovalRecord approvalRecord, String taskId, String taskName, Long assigneeId) {
-         try {
-             Map<String, Object> taskInfo = new HashMap<>();
-             taskInfo.put("taskId", taskId);
-             taskInfo.put("taskName", taskName);
-             taskInfo.put("processInstanceId", approvalRecord.getProcessInstanceId());
-             
-             String todoId = dingTalkNotificationService.createDingTalkTodoItem(assigneeId, approvalRecord, taskInfo);
-             
-             log.info("钉钉待办创建成功，待办ID：{}，任务ID：{}，分配人：{}", todoId, taskId, assigneeId);
-             
-         } catch (Exception e) {
-             log.error("创建钉钉待办失败，任务ID：{}，分配人：{}", taskId, assigneeId, e);
-         }
-     }
      
-     /**
-      * 完成钉钉待办
-      */
-     private void completeDingTalkTodo(String taskId, Long assigneeId, String outcome) {
-         try {
-             // 这里简化处理，实际项目中应该维护taskId与todoId的映射关系
-             String todoId = "todo_" + taskId; // 简化的映射逻辑
-             
-             dingTalkNotificationService.completeDingTalkTodoItem(todoId, assigneeId, outcome);
-             
-             log.info("钉钉待办完成成功，待办ID：{}，任务ID：{}，完成人：{}", todoId, taskId, assigneeId);
-             
-         } catch (Exception e) {
-             log.error("完成钉钉待办失败，任务ID：{}，完成人：{}", taskId, assigneeId, e);
-         }
-     }
 } 

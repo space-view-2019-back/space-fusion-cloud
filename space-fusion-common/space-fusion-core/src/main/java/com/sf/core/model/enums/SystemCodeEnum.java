@@ -50,6 +50,11 @@ public enum SystemCodeEnum {
      * 劳动合同到期
      */
     CONTRACT_EXPIRED(6,"space-cloud-office-platform"),
+
+    /**
+     * 代码波流程审批
+     */
+    CODE_WAVE_PROCESS(7,"space-cloud-code-wave"),
     ;
 
     @JsonValue

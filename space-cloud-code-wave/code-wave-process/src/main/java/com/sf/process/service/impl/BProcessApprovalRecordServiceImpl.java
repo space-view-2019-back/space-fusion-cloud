@@ -17,7 +17,6 @@ import com.sf.process.model.enums.ProcessApprovalStatusEnum;
 import com.sf.process.model.vo.ProcessApprovalVO;
 import com.sf.process.service.IBProcessApprovalRecordService;
 import com.sf.process.service.IFlowableProcessService;
-import com.sf.process.service.IDingTalkNotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,7 +26,6 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -43,7 +41,6 @@ import java.util.stream.Collectors;
 public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessApprovalRecordMapper, BProcessApprovalRecord> implements IBProcessApprovalRecordService {
 
     private final IFlowableProcessService flowableProcessService;
-    private final IDingTalkNotificationService dingTalkNotificationService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -89,8 +86,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
                 record.setStatus(ProcessApprovalStatusEnum.IN_PROGRESS);
                 this.updateById(record);
 
-                // 6. 发送钉钉通知
-                dingTalkNotificationService.sendProcessStartNotification(record, refInfo);
+                // 6. 流程启动通知由 Flowable 监听器自动处理
             }
 
             log.info("审批流程提交成功，记录ID：{}，流程实例ID：{}", record.getId(), record.getProcessInstanceId());
@@ -130,8 +126,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             if (result) {
                 // 4. 更新审批记录状态（Flowable回调会处理）
                 
-                // 5. 发送钉钉通知
-                dingTalkNotificationService.sendProcessOperateNotification(record, operateDTO);
+                // 5. 审批操作通知由 Flowable 监听器自动处理
                 
                 log.info("审批操作处理成功");
                 return true;
@@ -270,8 +265,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             record.setUpdateAt(LocalDateTime.now());
             this.updateById(record);
 
-            // 3. 发送通知
-            dingTalkNotificationService.sendProcessCancelNotification(record, reason);
+            // 3. 流程取消通知由 Flowable 监听器自动处理
 
             log.info("撤销审批流程成功");
             return true;
