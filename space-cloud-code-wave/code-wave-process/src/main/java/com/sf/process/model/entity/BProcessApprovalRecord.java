@@ -7,6 +7,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 import com.sf.process.model.enums.ProcessBusTypeEnum;
+import com.sf.process.model.enums.ProcessApprovalStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -49,9 +50,9 @@ public class BProcessApprovalRecord implements Serializable {
     private String processInstanceId;
 
     /**
-     * 审批状态，根据流程状态更新
+     * 审批状态，根据Flowable流程状态更新
      */
-    private Integer status;
+    private ProcessApprovalStatusEnum status;
 
     /**
      * 具体业务的主键id

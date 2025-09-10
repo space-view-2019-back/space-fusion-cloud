@@ -171,4 +171,29 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
             throw new InvalidParamException("流程JSON根节点必须是start类型");
         }
     }
+
+    @Override
+    public BProcessConfig getByBusId(Long busId) {
+        log.info("根据业务ID查询流程配置，业务ID：{}", busId);
+        
+        try {
+            LambdaQueryWrapper<BProcessConfig> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(BProcessConfig::getBusId, busId);
+            wrapper.orderByDesc(BProcessConfig::getUpdateAt);
+            
+            BProcessConfig processConfig = this.getOne(wrapper);
+            
+            if (processConfig != null) {
+                log.info("找到流程配置，配置ID：{}，业务ID：{}", processConfig.getId(), busId);
+            } else {
+                log.warn("未找到业务ID为{}的流程配置", busId);
+            }
+            
+            return processConfig;
+            
+        } catch (Exception e) {
+            log.error("查询流程配置失败，业务ID：{}", busId, e);
+            throw new RuntimeException("查询流程配置失败: " + e.getMessage(), e);
+        }
+    }
 }

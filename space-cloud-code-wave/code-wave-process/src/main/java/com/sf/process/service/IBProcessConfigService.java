@@ -40,4 +40,12 @@ public interface IBProcessConfigService extends IService<BProcessConfig> {
      * @return 转换记录
      */
     BProcessConfig getConversionById(Long id);
+
+    /**
+     * 根据业务ID获取流程配置
+     *
+     * @param busId 业务ID
+     * @return 流程配置
+     */
+    BProcessConfig getByBusId(Long busId);
 }
