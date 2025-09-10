@@ -41,4 +41,6 @@ public interface IBProcessService extends IService<BProcess> {
     void updateProcessInfo(Long processId, MeetingRefInfoDTO meetingProcessRefInfoDTO, boolean isNeedUpdateCalendar, Map<Long, UserBasicInfoVo> userBasicInfoVoMap);
 
     Page<BProcess> centerPage(QueryProcessCenterDTO queryDto);
+
+    Integer handApplyCount(Long loginId);
 }

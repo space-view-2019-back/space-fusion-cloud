@@ -49,9 +49,11 @@ public class ShowCourseContentVO {
     private String fileKey;
 
 
-    public ShowCourseContentVO(Long subId, String subTitle,String fileKey) {
-        this.subId = subId;
+    public ShowCourseContentVO(RCourseContent courseContent,String fileKey) {
+        this.subId = courseContent.getCourseId();
         this.fileKey = fileKey;
-        this.subTitle = subTitle;
+        this.subTitle = courseContent.getSubTitle();
+        this.contentType = courseContent.getContentType();
     }
+
 }

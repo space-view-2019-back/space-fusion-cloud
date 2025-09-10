@@ -17,8 +17,10 @@
         from r_process_node_template
         where template_id = (select id
                              from b_process_template
-                             where system_id = #{systemId}
-                               and type = #{templateType}
+                             where  type = #{templateType}
+                            <if test="systemId != null">
+                                and system_id = #{systemId}
+                            </if>
                              <if test="subTemplateType != null">
                                  and sub_type  = #{subTemplateType}
                              </if>

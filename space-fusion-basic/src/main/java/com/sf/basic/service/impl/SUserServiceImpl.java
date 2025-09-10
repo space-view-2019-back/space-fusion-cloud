@@ -422,4 +422,16 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         return CommonResponse.success();
     }
 
+    @Override
+    public Map<String, UserBasicInfoVo> getNameMapping(OfficeStatusEnum officeStatus) {
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .eq(ObjectUtil.isNotNull(officeStatus), SUser::getOfficeStatus, officeStatus)
+                .list()
+                .stream().peek(item -> {
+                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId()));
+                })
+                .collect(Collectors.toMap(SUser::getNickname, SUser::transBasic,(e1, e2) -> e1));
+    }
+
 }

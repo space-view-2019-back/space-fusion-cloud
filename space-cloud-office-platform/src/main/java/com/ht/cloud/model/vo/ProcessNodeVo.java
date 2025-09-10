@@ -110,7 +110,7 @@ public class ProcessNodeVo extends SfProcessNodeVo {
 
     public void handleJoinInfo( Map<Long, UserBasicInfoVo> userBasicInfoVoMap,Map<String, List<Long>> userMaps){
         // 自定义用户关联
-        if(StrUtil.isNotBlank(applyKey)){
+        if(StrUtil.isNotBlank(applyKey) &&  !SfNodeInputEnum.REMOTE_SERVICE_APPLY_NOTIFY.equals(nodeType)){
             getHandleInfos().clear();
             List<Long> users =  userMaps.get(applyKey);
             if(CollectionUtil.isNotEmpty(users)){

@@ -14,6 +14,19 @@
         </foreach>
     </update>
 
+    <update id="setOverdueData">
+        update
+            b_assessment_plans
+        set
+            status = 'OVERDUE',
+            overdue_minute= GREATEST(CAST(EXTRACT(EPOCH FROM (NOW() - end_date)) / 60 AS INT), 0) - 1440
+        where
+            status in('IN_PROGRESS','OVERDUE')
+          and data_lock = true
+          and process_lock = false
+          and end_date <![CDATA[<]]> #{now}
+    </update>
+
     <select id="listPage" resultType="com.ht.cloud.model.entity.BAssessmentPlans">
         SELECT
         ap.*
@@ -25,8 +38,12 @@
             <if test="planType != null">
                 AND ap.plan_type = #{planType}
             </if>
-            <if test="status != null">
-                AND ap.status = #{status}
+            <if test="statusList != null and !statusList.isEmpty()">
+                AND ap.status IN
+                <foreach collection="statusList" item="status"
+                         open="(" separator="," close=")">
+                    #{status}
+                </foreach>
             </if>
             <if test="planContent != null and planContent != ''">
                 AND ap.plan_content ~ #{planContent}
@@ -38,7 +55,7 @@
                 AND ap.end_date <![CDATA[<=]]> #{endDate}
             </if>
             <if test="responsiblePersonId != null">
-                AND ap.responsible_person_id = #{responsiblePersonId} AND created_by = #{loginId}
+                AND ap.responsible_person_id = #{responsiblePersonId}
             </if>
             <if test="responsibleDepartmentId != null">
                 AND ap.responsible_department_id = #{responsibleDepartmentId}
@@ -54,13 +71,14 @@
             </if>
             <if test="center">
                and responsible_person_id = #{handleUserId}
+               and data_lock = true
             </if>
             <if test="!center and loginId != null">
                 and (created_by = #{loginId} or responsible_person_id = #{loginId})
             </if>
             AND ap.del_flag = 0
         </where>
-        ORDER BY ap.created_at DESC
+        ORDER BY ap.end_date DESC
     </select>
 
 

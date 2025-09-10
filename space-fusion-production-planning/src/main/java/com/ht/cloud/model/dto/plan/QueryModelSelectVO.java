@@ -1,7 +1,5 @@
 package com.ht.cloud.model.dto.plan;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.model.entity.BModel;
 import com.ht.cloud.model.enums.PlanTypeEnum;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -17,4 +15,9 @@ public class QueryModelSelectVO {
     @NotNull
     private PlanTypeEnum planType;
 
+    private Long modelId;
+
+    public QueryModelSelectVO(PlanTypeEnum planType) {
+        this.planType = planType;
+    }
 }

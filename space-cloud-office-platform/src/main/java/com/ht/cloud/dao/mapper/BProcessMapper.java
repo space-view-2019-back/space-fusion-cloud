@@ -22,4 +22,6 @@ public interface BProcessMapper extends BaseMapper<BProcess> {
     BProcess getDetail(@Param("dataId") Long dataId,@Param("refId") Long refId);
 
     Page<BProcess> centerPage(QueryProcessCenterDTO queryDto);
+
+    Integer handApplyCount(@Param("loginId") Long loginId);
 }

@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 
@@ -42,17 +43,14 @@ public class RunAtStart implements ApplicationRunner {
         LocalDate now = LocalDate.now();
         //状态更新  未启动====》》》》进行中
         assessmentPlansService.lambdaUpdate()
-                .eq(BAssessmentPlans::getStatus, PlanStatusEnum.NOT_STARTED)
+                .in(BAssessmentPlans::getStatus, List.of(PlanStatusEnum.NOT_STARTED,PlanStatusEnum.OVERDUE))
                 .le(BAssessmentPlans::getStartDate, now)
                 .eq(BAssessmentPlans::isDataLock, Boolean.TRUE)
+                .eq(BAssessmentPlans::isProcessLock, Boolean.FALSE)
                 .set(BAssessmentPlans::getStatus, PlanStatusEnum.IN_PROGRESS).update();
 
         //状态更新  进行中====》》》》已逾期
-        assessmentPlansService.lambdaUpdate()
-                .eq(BAssessmentPlans::getStatus, PlanStatusEnum.IN_PROGRESS)
-                .lt(BAssessmentPlans::getEndDate, now)
-                .eq(BAssessmentPlans::isDataLock, Boolean.TRUE)
-                .set(BAssessmentPlans::getStatus, PlanStatusEnum.OVERDUE).update();
+        assessmentPlansService.setOverdueData(now);
     }
 
     @Scheduled(cron = "0 30 08 * * ?")

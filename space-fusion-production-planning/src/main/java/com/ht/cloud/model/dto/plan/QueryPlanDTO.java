@@ -82,7 +82,7 @@ public class QueryPlanDTO extends Page<BAssessmentPlans> {
     /**
      * 计划状态
      */
-    private PlanStatusEnum status;
+    private List<PlanStatusEnum> statusList;
 
     /**
      * 用户ID

@@ -447,6 +447,9 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
             }
         }
         customCardDataDTOS.removeIf(item-> StrUtil.isBlank(item.getValue()));
+        //记录最后一次卡片信息，分别查找问题
+        processService.lambdaUpdate().eq(BProcess::getId,process.getId())
+                        .set(BProcess::getCardData,JacksonUtil.toJsonString(customCardDataDTOS)).update();
         dingCardMessageDTO.getCardJsonParamsMap().put("data_list", customCardDataDTOS);
         return dingCardMessageDTO;
     }

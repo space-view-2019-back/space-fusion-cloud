@@ -1,6 +1,7 @@
 package com.sf.core.model.bo.process;
 
 import com.sf.core.model.vo.process.SfProcessNodeVo;
+import com.sf.core.utils.StrUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -80,7 +81,7 @@ public class SubmitProcessBO {
      * 回调数据(不做处理)
      */
     @NotBlank
-    private String callbackData;
+    private String callbackData = StrUtil.EMPTY_JSON;
 
     /**
      * 用户审批来源映射（映射apply_key）

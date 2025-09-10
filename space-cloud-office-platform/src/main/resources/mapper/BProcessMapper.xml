@@ -87,14 +87,15 @@
     <select id="centerPage" resultType="com.ht.cloud.model.entity.BProcess">
         SELECT
         p.id,
+        p.template_id,
         p.ref_id,
+        p.card_data,
         p.subject,
         p.type,
         p.process_status,
         p.create_at,
-        p.update_at,
         p.create_by,
-        p.update_by,
+        current_node.id as node_id,
         -- 关键优化点1：使用 LEFT JOIN 替代 SELECT 中的相关子查询
         current_node.node_name AS handle_node
         FROM
@@ -106,7 +107,7 @@
             <when test="type == 1">
                 -- 待办：我需要处理的，且正轮到我处理的节点
                 -- 直接 JOIN r_process_node 表进行条件过滤，这是最高效的方式
-                JOIN r_process_node pn ON p.id = pn.process_id
+               INNER JOIN r_process_node pn ON p.id = pn.process_id
                 WHERE
                 p.process_status = 2          -- 流程进行中
                 AND pn.node_status = 2        -- 节点待处理
@@ -150,6 +151,21 @@
             AND p.template_id = #{templateId}
         </if>
         ORDER BY p.update_at DESC
+    </select>
+
+    <select id="handApplyCount" resultType="java.lang.Integer">
+        SELECT
+        count(1)
+        FROM
+        b_process p
+        -- 待办：我需要处理的，且正轮到我处理的节点
+        -- 直接 JOIN r_process_node 表进行条件过滤，这是最高效的方式
+        JOIN r_process_node pn ON p.id = pn.process_id
+        WHERE
+        p.process_status = 2          -- 流程进行中
+        AND pn.node_status = 2        -- 节点待处理
+        AND p.handle_sequence = pn.sequence -- 流程指针指向当前节点
+        AND pn.handle_by = #{loginId} -- 并且处理人是我
     </select>
 
 

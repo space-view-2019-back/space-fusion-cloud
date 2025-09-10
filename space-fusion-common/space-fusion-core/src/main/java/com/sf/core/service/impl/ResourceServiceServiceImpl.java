@@ -93,7 +93,6 @@ public class ResourceServiceServiceImpl implements ResourceService {
                 SatPermission controllerPermission = method.getBeanType().getAnnotation(SatPermission.class);
                 RequestMapping controllerMapping = method.getBeanType().getAnnotation(RequestMapping.class);
                 PermissionVo controllerVo = permissionVoMap.getOrDefault(controllerPermission.apiDesc(), new PermissionVo(controllerMapping.value()[0], controllerPermission.apiDesc()));
-
                 PermissionVo apiVo = new PermissionVo(apiPath, apiPermission.apiDesc(), apiPermission.satellite());
                 controllerVo.getDetailList().add(apiVo);
                 permissionVoMap.put(controllerPermission.apiDesc(), controllerVo);

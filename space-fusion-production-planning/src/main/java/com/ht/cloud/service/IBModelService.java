@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import jakarta.validation.Valid;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -18,4 +19,6 @@ import java.util.List;
 public interface IBModelService extends IService<BModel> {
 
     List<BModel> listPage(@Valid QueryModelPage query);
+
+    Map<String, Long> modelCodeMap();
 }

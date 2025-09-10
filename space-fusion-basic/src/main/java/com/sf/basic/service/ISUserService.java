@@ -9,6 +9,7 @@ import com.sf.basic.model.dto.user.CheckAccountDTO;
 import com.sf.basic.model.dto.user.QueryUserDTO;
 import com.sf.basic.model.vo.user.RosterSUserVo;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 
 import java.util.Collection;
@@ -50,6 +51,8 @@ public interface ISUserService extends IService<SUser> {
     void updateDeptRootId(List<RUserDept> userDeptList);
 
     CommonResponse<?> batchChangePosition(UserChangePositionDTO userChangePositionDTO);
+
+    Map<String, UserBasicInfoVo> getNameMapping(OfficeStatusEnum officeStatus);
 }
 
 

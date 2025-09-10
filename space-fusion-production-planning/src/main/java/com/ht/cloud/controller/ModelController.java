@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.dto.ModelInfoDTO;
 import com.ht.cloud.model.dto.QueryModelPage;
@@ -17,10 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * 型号相关接口
@@ -65,7 +62,7 @@ public class ModelController {
     }
 
     public Map<String,Long> getModelCodeMap(){
-        return modelService.lambdaQuery().select(BModel::getCode,BModel::getId).list().stream().collect(Collectors.toMap(BModel::getCode,BModel::getId));
+        return modelService.modelCodeMap();
     }
 
     private List<VueSelectVO> transMapToSelect(Map<String,Long> dataMap){

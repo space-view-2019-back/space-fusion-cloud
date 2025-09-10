@@ -122,7 +122,7 @@ public class DingCardNotifyBO {
      * @return
      */
     public static DingCardNotifyBO makeNotify(SystemCodeEnum systemCode, String content, List<Long> receiverDingIds, Long dataId,DingCardRedirectEnum redirect) {
-        DingCardNotifyBO dingCardNotifyBO = new DingCardNotifyBO(DingCardTypeEnum.NOTIFY_CARD, Map.of("content", content,"title","星融联合平台"), receiverDingIds, systemCode, dataId,redirect);
+        DingCardNotifyBO dingCardNotifyBO = new DingCardNotifyBO(DingCardTypeEnum.NOTIFY_CARD, Map.of("content", content,"title","星融联合平台","show_dtl",content.contains("已取消")?"false":"true"), receiverDingIds, systemCode, dataId,redirect);
         EntityValidateUtil.valid(dingCardNotifyBO);
         return dingCardNotifyBO;
     }

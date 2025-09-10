@@ -53,3 +53,8 @@ rocketmq:
   name-server: 127.0.0.1:9876
   producer:
     group: space-fusion-production-planning
+
+# Mybatis Plus配置
+#mybatis-plus:
+#  configuration:
+#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl # 显示生成的 SQL

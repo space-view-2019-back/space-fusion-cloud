@@ -154,6 +154,9 @@ public class JacksonUtil {
      * @return 解析后的 List 集合，如果解析失败则返回 null
      */
     public static <T> List<T> jsonToList(String json, Class<T> clazz) {
+        if(StrUtil.isEmpty(json)){
+         return null;
+        }
         List<T> list = null;
         ObjectMapper mapper = ObjectMapperSingleton.getInstance();
         try {

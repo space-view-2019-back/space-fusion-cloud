@@ -22,17 +22,17 @@ import java.time.LocalDateTime;
 public enum PlanTypeEnum {
 
     /**
-     * 合同节点
+     * 合同计划
      */
-    CONTRACT("CONTRACT",1,"合同节点"),
+    CONTRACT("CONTRACT",1,"合同计划"),
     /**
-     * 年度节点
+     * 年度计划
      */
-    ANNUAL("ANNUAL",2,"年度节点"),
+    ANNUAL("ANNUAL",2,"年度计划"),
     /**
-     * 月度节点
+     * 月度计划
      */
-    MONTHLY("MONTHLY",3,"月度节点"),
+    MONTHLY("MONTHLY",3,"月度计划"),
     /**
      * 宇航能力建设计划
      */

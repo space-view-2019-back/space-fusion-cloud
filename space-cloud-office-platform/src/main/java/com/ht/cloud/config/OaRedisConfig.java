@@ -3,6 +3,7 @@ package com.ht.cloud.config;
 import com.ht.cloud.constant.OaRedisGlobalConstant;
 import com.ht.cloud.model.dto.meeting.stream.AudioStreamNotifyDTO;
 import com.sf.core.config.redis.BaseRedisConfig;
+import com.sf.core.constant.SfCoreRedisGlobalConstant;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -33,7 +34,7 @@ public class OaRedisConfig extends BaseRedisConfig {
         container.setConnectionFactory(connectionFactory);
         container.addMessageListener(audioFileListenerAdapter, new PatternTopic(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_HANDLE_RESULT));
         container.addMessageListener(audioStreamListenerAdapter, new PatternTopic(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_STREAM_NOTIFY));
-        container.addMessageListener(fileTransListenerAdapter, new PatternTopic(OaRedisGlobalConstant.TOPIC_OFFICE_AUDIO_HANDLE_RESULT));
+        container.addMessageListener(fileTransListenerAdapter, new PatternTopic(SfCoreRedisGlobalConstant.TOPIC_LIBRE_OFFICE_TRANS_HANDLE_RESULT));
         return container;
     }
 
@@ -78,11 +79,7 @@ public class OaRedisConfig extends BaseRedisConfig {
      */
     @Bean
     public MessageListenerAdapter fileTransListenerAdapter(RedisFileTransMessageReceiver messageReceiver) {
-        MessageListenerAdapter receiveMessage = new MessageListenerAdapter(messageReceiver, "receiveMessage");
-        // 直接使用简单的Jackson序列化器，不添加类型信息
-        Jackson2JsonRedisSerializer<AudioStreamNotifyDTO> serializer = new Jackson2JsonRedisSerializer<>(AudioStreamNotifyDTO.class);
-        receiveMessage.setSerializer(serializer);
-        return receiveMessage;
+        return new MessageListenerAdapter(messageReceiver, "receiveMessage");
 
     }
 

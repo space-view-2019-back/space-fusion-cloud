@@ -30,11 +30,16 @@ public class CompletePlanDTO {
     private Long dataId;
 
     /**
-     * 实际开始实际
+     * 实际开始时间
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
-    @NotNull
     private LocalDate startTime;
+
+    /**
+     * 实际完成时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
+    private LocalDate endTime;
 
     /**
      * 推迟原因分类
@@ -53,12 +58,11 @@ public class CompletePlanDTO {
 
     public String overdueReason() {
         if(ObjectUtil.isNotNull(delayType)){
-            StringBuilder overdueReason = new StringBuilder();
-            overdueReason.append("延迟原因：").append(delayType.getDesc());
-            if(StringUtil.isNotBlank(delayDesc)){
-                overdueReason.append("<br />").append("描述：").append(delayDesc).append("<br />");
-            }
-            return overdueReason.toString();
+            //            if(StringUtil.isNotBlank(delayDesc)){
+//                overdueReason.append("<br />").append("描述：").append(delayDesc).append("<br />");
+//            }
+            return "延迟原因：" + delayType.getDesc()
+                    ;
         }
         return StrUtil.EMPTY;
     }

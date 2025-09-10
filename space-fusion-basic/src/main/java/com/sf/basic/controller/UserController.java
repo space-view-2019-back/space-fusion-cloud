@@ -42,6 +42,7 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
@@ -774,5 +775,17 @@ public class UserController {
     public CommonResponse<?> changePosition(@RequestBody @Valid UserChangePositionDTO userChangePositionDTO) {
         return userService.batchChangePosition(userChangePositionDTO);
     }
+
+    /**
+     * 用户映射集合
+     *
+     * @return
+     */
+    @GetMapping("/nameMapping")
+    public CommonResponse<Map<String, UserBasicInfoVo>> getNameMapping(@RequestParam(name = "officeStatus" ,required = false) OfficeStatusEnum officeStatus){
+        return CommonResponse.success(userService.getNameMapping(officeStatus));
+
+    }
+
 
 }
