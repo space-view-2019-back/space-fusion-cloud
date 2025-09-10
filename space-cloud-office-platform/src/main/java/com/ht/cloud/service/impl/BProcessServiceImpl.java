@@ -231,4 +231,9 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
     public Page<BProcess> centerPage(QueryProcessCenterDTO queryDto) {
         return bProcessMapper.centerPage(queryDto);
     }
+
+    @Override
+    public Integer handApplyCount(Long loginId) {
+        return bProcessMapper.handApplyCount(loginId);
+    }
 }

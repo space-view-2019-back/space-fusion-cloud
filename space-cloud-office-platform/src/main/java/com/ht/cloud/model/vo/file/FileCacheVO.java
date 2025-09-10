@@ -54,7 +54,7 @@ public class FileCacheVO {
     }
 
     public FileShowVO showVO() {
-        return new FileShowVO(srcName, aesKey());
+        return new FileShowVO(srcName,contentType, aesKey());
     }
 
 }

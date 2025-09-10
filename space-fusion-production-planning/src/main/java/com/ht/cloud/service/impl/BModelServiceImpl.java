@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -27,5 +29,10 @@ public class BModelServiceImpl extends ServiceImpl<BModelMapper, BModel> impleme
     @Override
     public List<BModel> listPage(QueryModelPage query) {
         return bModelMapper.listPage(query);
+    }
+
+    @Override
+    public Map<String, Long> modelCodeMap() {
+        return lambdaQuery().select(BModel::getCode,BModel::getId).list().stream().collect(Collectors.toMap(BModel::getCode,BModel::getId));
     }
 }

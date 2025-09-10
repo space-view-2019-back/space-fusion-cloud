@@ -104,12 +104,13 @@ public class CourseController {
             if (!"ppt|pptx|pdf|doc|docx|xls|xlsx".contains(prefix)) {
                 contentType = CourseContentTypeEnum.VIDEO;
             }
-            return CommonResponse.success(new FileCacheVO(oldFileName, newFileName, tempDirFile.getPath(), contentType).showVO());
+            return CommonResponse.success(new FileCacheVO(FileUtil.getPrefix(oldFileName) , newFileName, tempDirFile.getPath(), contentType).showVO());
         } catch (IOException e) {
             log.error("报告课程附件失败！", e);
         }
         return CommonResponse.error("报告课程附件失败");
     }
+
 
     /**
      * 保存课件
@@ -223,8 +224,8 @@ public class CourseController {
             return CommonResponse.errorID();
         }
         List<ShowCourseContentVO> showCourseContentVOS = courseContentService.lambdaQuery().eq(RCourseContent::getCourseId, dataId).list()
-                .stream().map(item -> new ShowCourseContentVO(item.getId(), item.getSubTitle()
-                        , new FileCacheVO(item.getFileName(), item.getStorageName()).aesKey()
+                .stream().map(item -> new ShowCourseContentVO(item
+                        , new FileCacheVO(item.getSubTitle(), item.getStorageName()).aesKey()
                 )).toList();
         ShowCourseDetailVO showCourseDetailVO = new ShowCourseDetailVO(showCourseContentVOS);
         List<RDataAuth> rDataAuths = dataAuthService.lambdaQuery().eq(RDataAuth::getRefId, dataId).list();

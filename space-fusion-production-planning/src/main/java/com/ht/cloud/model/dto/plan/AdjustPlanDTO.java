@@ -53,7 +53,8 @@ public class AdjustPlanDTO {
     private List<SfProcessNodeVo> nodeVos;
 
     public void initDescription(){
-        nodeVos.getFirst().setDescription( String.format("时间调整:%s至%s <br /> ,原因: %s", LocalDateTimeUtil.formatNormal(startDate), LocalDateTimeUtil.formatNormal(endDate), description));
+//        nodeVos.getFirst().setDescription( String.format("时间调整:%s至%s <br /> ,原因: %s", LocalDateTimeUtil.formatNormal(startDate), LocalDateTimeUtil.formatNormal(endDate), description));
+        nodeVos.getFirst().setDescription( String.format("时间调整:%s至%s", LocalDateTimeUtil.formatNormal(startDate), LocalDateTimeUtil.formatNormal(endDate)));
     }
 
 

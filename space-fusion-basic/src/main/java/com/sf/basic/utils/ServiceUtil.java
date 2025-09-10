@@ -217,7 +217,7 @@ public class ServiceUtil {
                 deptUserMap.getOrDefault(dept.getId(), new ArrayList<>()).forEach(userDept -> {
                     SUser user = userMap.get(userDept.getUserId());
                     if (ObjectUtil.isNotNull(user)) {
-                        deptVo.appendChildren(VueSelectVO.makeVo(user.getNickname(), user.getId(), user.getAvatar(), deptVo.getValue()));
+                        deptVo.appendChildren(VueSelectVO.makeVo(user.getNickname(), user.getId(), user.getAvatar(), String.valueOf(user.getDeptId())));
                     }
                 });
                 initUserSelect(deptGroupMap, deptUserMap, userMap, dept.getId(), deptVo);

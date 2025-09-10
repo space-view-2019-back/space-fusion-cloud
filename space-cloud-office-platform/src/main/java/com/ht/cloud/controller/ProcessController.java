@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
@@ -20,10 +21,12 @@ import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.bo.process.SubmitProcessBO;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.enums.SfNodeApplyEnum;
+import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -35,6 +38,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -362,21 +366,37 @@ public class ProcessController {
      * @param queryDto 查询条件，包含分页参数和筛选条件
      * @return 分页后的流程信息列表
      */
-    @SatPermission(apiDesc = "审批中心-分页", satellite = false)
+    @SatPermission(apiDesc = "审批中心-分页", satellite = false,type = ApiTypeEnum.PUBLIC_API)
     @PostMapping("/centerPage")
     public CommonResponse<Page<BProcess>> centerPage(@RequestBody @Valid QueryProcessCenterDTO queryDto) {
-
         queryDto.setLoginId(SpaceFusionStpUtil.getLoginId());
+        Map<Long,BProcessTemplate> templateMap =  processTemplateService.list().stream().collect(Collectors.toMap(BProcessTemplate::getId, Function.identity()));
         // 获取用户基本信息映射，用于填充处理人详情
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         Page<BProcess> processPage = processService.centerPage(queryDto);
-
         processPage.getRecords().forEach(process -> {
             process.setSubmitUser(userBasicInfoVoMap.get(process.getCreateBy()));
             process.setCreateBy(null);
-            process.setRefMap(JacksonUtil.jsonToMap( process.getRefInfo(),String.class,String.class ));
+            BProcessTemplate template =  templateMap.get(process.getTemplateId());
+            if(ObjectUtil.isNotNull(template)) {
+                process.setTitle(template.getDescription());
+                process.setSystemName(template.getSystemName());
+            }
+            process.setCardDataDTOS(JacksonUtil.jsonToList(process.getCardData(), CustomCardDataDTO.class));
+            process.setCardData(null);
         });
         return CommonResponse.success(processPage);
+    }
+
+    /**
+     * 待审批统计
+     *
+     * @return 分页后的流程信息列表
+     */
+    @SatPermission(apiDesc = "待审批统计", satellite = false,type = ApiTypeEnum.PUBLIC_API)
+    @GetMapping("/handApplyCount")
+    public CommonResponse<Integer> handApplyCount() {
+        return CommonResponse.success(processService.handApplyCount(SpaceFusionStpUtil.getLoginId()));
     }
 
 }

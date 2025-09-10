@@ -37,4 +37,8 @@ public interface IBAssessmentPlansService extends IService<BAssessmentPlans> {
     void generateCallBack(BAssessmentPlans assessmentPlan, ProcessTypeEnum processType, List<SfProcessNodeVo> nodeVos);
 
     Page<BAssessmentPlans> listPage(@Valid QueryPlanDTO dataInfo);
+
+    void setOverdueData(LocalDate now);
+
+    void saveExcelList(List<BAssessmentPlans> assessmentPlansList);
 }

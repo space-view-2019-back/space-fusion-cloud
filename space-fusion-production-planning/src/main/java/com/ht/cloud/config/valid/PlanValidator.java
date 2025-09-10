@@ -28,7 +28,7 @@ public class PlanValidator implements ConstraintValidator<ValidPlan, SavePlanDto
         switch (type) {
             case CONTRACT -> isValid &= validateContract(dto, context);
             case MONTHLY -> isValid &= validateMonthly(dto, context);
-            case ANNUAL -> isValid &= validateAnnual(dto, context);
+            case ANNUAL -> isValid &= validateAnnual(dto, context,false);
             case AEROSPACE -> isValid &= validateAerospace(dto, context);
             case DEPARTMENT -> isValid &= validateDepartment(dto, context);
         }
@@ -56,18 +56,23 @@ public class PlanValidator implements ConstraintValidator<ValidPlan, SavePlanDto
     }
 
     private boolean validateMonthly(SavePlanDto dto, ConstraintValidatorContext context) {
-        boolean valid = true;
-        if (ObjectUtil.isNull(dto.getParentId())) {
-            addConstraintViolation(context, "必须关联一个年度节点，父节点ID不能为空", "parentId");
-            valid = false;
-        }
-        return valid & validateAnnual(dto, context); // 月度计划继承年度计划部分字段
+//        boolean valid = true;
+//        if (ObjectUtil.isNull(dto.getParentId())) {
+//            addConstraintViolation(context, "必须关联一个年度节点，父节点ID不能为空", "parentId");
+//            valid = false;
+//        }
+//        return valid & validateAnnual(dto, context); // 月度计划继承年度计划部分字段
+        return  validateAnnual(dto, context,true); // 月度计划继承年度计划部分字段
     }
 
-    private boolean validateAnnual(SavePlanDto dto, ConstraintValidatorContext context) {
+    private boolean validateAnnual(SavePlanDto dto, ConstraintValidatorContext context,boolean isMonthly) {
         boolean valid = true;
         if (ObjectUtil.isNull(dto.getModelId())) {
             addConstraintViolation(context, "所属型号不能为空", "modelId");
+            valid = false;
+        }
+        if (!isMonthly && ObjectUtil.isNull(dto.getParentId())) {
+            addConstraintViolation(context, "合同节点不能为空", "parentId");
             valid = false;
         }
         if (StrUtil.isBlank(dto.getDevelopmentStage())) {

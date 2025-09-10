@@ -156,6 +156,20 @@ public class DeptController {
     }
 
     /**
+     * 获取部门名称映射
+     * @return
+     */
+    @SatPermission(apiDesc = "获取部门名称与ID的映射", satellite = false,type = ApiTypeEnum.SYSTEM_API)
+    @GetMapping("/nameIdMapped")
+    public CommonResponse<?> nameIdMapped() {
+        Map<String,Long> transMap = new HashMap<>();
+        ServiceUtil.instance.getDeptNameMap().forEach((key,val)->{
+            transMap.put(val,key);
+        });
+        return CommonResponse.success(transMap);
+    }
+
+    /**
      * 根据部门ID列表获取这些部门及其子部门的所有员工
      *
      * @param deptIds 部门ID列表

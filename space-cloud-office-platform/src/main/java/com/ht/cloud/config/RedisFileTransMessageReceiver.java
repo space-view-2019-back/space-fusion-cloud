@@ -33,17 +33,21 @@ public class RedisFileTransMessageReceiver {
     private IRCourseContentService courseContentService;
 
     public void receiveMessage(String handleKey, String channel) {
+        handleKey = handleKey.replaceAll("\"","");
         log.info("文件转换结果 {}",handleKey);
             Object redObj =  redisService.hGet(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_LIBRE_OFFICE_TRANS,handleKey);
+        log.info("=========文件换成信息====== \n {} ===============",redObj);
             if(ObjectUtil.isNotNull(redObj)){
                 FileTransDTO fileTransDTO =  JacksonUtil.parseObject(redObj.toString(), FileTransDTO.class);
                 if(ObjectUtil.isNotNull(fileTransDTO)){
                     Long dataId = Long.valueOf(handleKey);
                     File outFIle = new File(fileTransDTO.getOutFile());
                     List<String> storagePaths = new ArrayList<>();
-                    if(outFIle.isDirectory()){
+                    if(!outFIle.isDirectory()){
+                        log.info("=====单文件======");
                         storagePaths.add(outFIle.getName());
                     }else{
+                        log.info("====文件夹====");
                         String rootPath = outFIle.getName()+File.separator;
                         for(File file : Objects.requireNonNull(outFIle.listFiles())){
                             storagePaths.add(rootPath+file.getName());

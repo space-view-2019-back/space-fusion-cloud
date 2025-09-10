@@ -10,11 +10,14 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.ht.cloud.enums.ProcessStatusEnum;
 import com.ht.cloud.enums.TemplateTypeEnum;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.bo.process.SubmitProcessBO;
+import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import lombok.Data;
@@ -108,7 +111,24 @@ public class BProcess implements Serializable {
      */
     private String callbackInfo;
 
+    /**
+     * 卡片信息
+     */
+    private String cardData;
+
     /*============自定义字段==========*/
+
+    /**
+     * 系统名称
+     */
+    @TableField(exist = false)
+    private String systemName;
+
+    /**
+     * 标题
+     */
+    @TableField(exist = false)
+    private String title;
 
     /**
      * 待处理节点名称
@@ -117,18 +137,22 @@ public class BProcess implements Serializable {
     private String handleNode;
 
     /**
+     * 待处理节点ID
+     */
+    @TableField(exist = false)
+    private Long nodeId;
+
+    /**
      * 提交人
      */
     @TableField(exist = false)
     private UserBasicInfoVo submitUser;
 
     /**
-     * 参考对象（Map）
+     * 卡片信息
      */
     @TableField(exist = false)
-    private Map<String,String> refMap;
-
-
+    private List<CustomCardDataDTO> cardDataDTOS;
 
     /**
      * 自定义传参

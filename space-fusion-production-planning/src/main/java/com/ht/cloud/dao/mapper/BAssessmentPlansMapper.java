@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.model.entity.BModel;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -24,4 +25,5 @@ public interface BAssessmentPlansMapper extends BaseMapper<BAssessmentPlans> {
 
     Page<BAssessmentPlans> listPage(QueryPlanDTO dataInfo);
 
+    void setOverdueData(@Param("now")  LocalDate now,@Param("calcDate")  LocalDate calcDate);
 }

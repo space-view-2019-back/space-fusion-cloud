@@ -63,4 +63,9 @@ public class BProcessTemplate implements Serializable {
      * 卡片数据
      */
     private String cardData;
+
+    /**
+     * 描述
+     */
+    private String description;
 }

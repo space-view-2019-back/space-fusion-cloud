@@ -194,7 +194,7 @@ public class TrainingController {
      */
     @SatPermission(apiDesc = "显示播放详情", satellite = false)
     @GetMapping("/showPlayDetail")
-    public CommonResponse<PlayTrainingVO> showPlayDetail(@RequestHeader("referer") String referer, @RequestParam Long dataId) {
+    public CommonResponse<PlayTrainingVO> showPlayDetail(@RequestParam Long dataId) {
         BTraining training = trainingService.getById(dataId);
         if (ObjectUtil.isNull(training)) {
             return CommonResponse.errorID();

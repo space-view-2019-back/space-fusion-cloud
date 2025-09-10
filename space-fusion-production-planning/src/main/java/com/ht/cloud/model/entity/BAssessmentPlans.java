@@ -7,13 +7,16 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
+import com.ht.cloud.model.dto.plan.AdjustPlanDTO;
 import com.ht.cloud.model.enums.PlanDelayType;
 import com.ht.cloud.model.enums.PlanStatusEnum;
 import com.ht.cloud.model.enums.PlanTypeEnum;
 import com.ht.cloud.model.enums.ProcessTypeEnum;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
 import lombok.*;
 import lombok.experimental.Accessors;
 
@@ -213,6 +216,11 @@ public class BAssessmentPlans implements Serializable {
     private SfProcessStatusEnum processStatus;
 
     /**
+     * 逾期时间（分钟），如果未逾期，则是0
+     */
+    private Integer overdueMinute;
+
+    /**
      * 处理用户ID
      */
     @TableField(exist = false)
@@ -230,7 +238,11 @@ public class BAssessmentPlans implements Serializable {
     @TableField(exist = false)
     private String modelName;
 
+    @TableField(exist = false)
+    private Object handleObj;
 
+    @TableField(exist = false)
+    private List<SfProcessNodeVo> processNodeVos;
 
     public BAssessmentPlans(Long id, PlanTypeEnum planType, Long parentId, String planContent, LocalDate startDate, LocalDate endDate, Long responsiblePersonId, Long responsibleDepartmentId, Long modelId, String completionFormat, String developmentStage, String inputConditions, String projectInfo, String planLabel, String planLevel,  Long completionApproveId) {
         this.id = id;
@@ -252,4 +264,6 @@ public class BAssessmentPlans implements Serializable {
         this.delFlag = DeleteFlagEnum.NORMAL;
         this.completionApproveId = completionApproveId;
     }
+
+
 }

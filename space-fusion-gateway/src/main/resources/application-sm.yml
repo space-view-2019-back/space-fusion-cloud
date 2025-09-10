@@ -21,11 +21,11 @@ spring:
           predicates:
             - Path=/socket/sat-info/**
         - id: websocket2
-          uri: "ws://127.0.0.1:8013/socket/office-audio"
+          uri: "ws://127.0.0.1:8019/socket/office-audio"
           predicates:
             - Path=/socket/office-audio/**
         - id: websocket3
-          uri: "ws://127.0.0.1:8013/socket/course-study"
+          uri: "ws://127.0.0.1:8019/socket/course-study"
           predicates:
             - Path=/socket/course-study/**
         - id: websocket4

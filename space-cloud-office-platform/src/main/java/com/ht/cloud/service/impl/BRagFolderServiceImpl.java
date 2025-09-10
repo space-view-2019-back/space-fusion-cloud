@@ -329,7 +329,7 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
                 .filter(f -> f.getParentId() == 0L)
                 .collect(Collectors.toList());
         rootNode.setChildren(rootChildren);
-        
+
         // 递归计算包含所有子文件夹的总进度
         calculateTotalProgress(rootNode);
         for (BRagFolder child : rootChildren) {
@@ -339,7 +339,7 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         // 返回只包含根节点的列表
         return Collections.singletonList(rootNode);
     }
-    
+
     /**
      * 递归计算文件夹的总进度（包含所有子文件夹的进度）
      * @param folder 文件夹
@@ -347,7 +347,7 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
      */
     private BigDecimal calculateTotalProgress(BRagFolder folder) {
         BigDecimal totalProgress = folder.getProgress() != null ? folder.getProgress() : BigDecimal.ZERO;
-        
+
         // 如果有子文件夹，递归计算所有子文件夹的进度
         if (folder.getChildren() != null && !folder.getChildren().isEmpty()) {
             for (BRagFolder child : folder.getChildren()) {
@@ -355,7 +355,7 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
                 totalProgress = totalProgress.add(childProgress != null ? childProgress : BigDecimal.ZERO);
             }
         }
-        
+
         // 更新当前文件夹的进度为总进度
         folder.setProgress(totalProgress);
         return totalProgress;

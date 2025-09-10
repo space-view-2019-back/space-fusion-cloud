@@ -2,6 +2,7 @@ package com.ht.cloud.service.feign;
 
 
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -43,8 +44,8 @@ public interface SpaceFusionBasicFeignService {
      * 部门名称映射集合
      * @return
      */
-    @GetMapping("/dept/nameMapped")
-    CommonResponse<Map<String, Long>> deptNameMapped();
+    @GetMapping("/dept/nameIdMapped")
+    CommonResponse<Map<String, Long>> nameIdMapped();
 
     /**
      * 获取当前平台应用配置
@@ -68,5 +69,14 @@ public interface SpaceFusionBasicFeignService {
      */
     @GetMapping("/user/getBasicInfoAll")
     CommonResponse<Map<Long, UserBasicInfoVo>> getBasicInfoAll();
+
+
+    /**
+     * 用户映射集合
+     *
+     * @return
+     */
+    @GetMapping("/user/nameMapping")
+    CommonResponse<Map<String, UserBasicInfoVo>> getNameMapping(@RequestParam(name = "officeStatus") OfficeStatusEnum officeStatus);
 
 }
