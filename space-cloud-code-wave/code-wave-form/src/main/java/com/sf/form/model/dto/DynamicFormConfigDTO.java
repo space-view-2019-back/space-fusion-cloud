@@ -1,5 +1,8 @@
 package com.sf.form.model.dto;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.form.model.enums.FormStatusEnum;
 import lombok.Data;
 
@@ -83,5 +86,33 @@ public class DynamicFormConfigDTO {
          * false-正常, true-已删除
          */
         private Boolean deleted = false;
+    }
+
+    /**
+     * 校验创建数据
+     */
+    public void validateCreate() {
+        // 创建的数据不得有逻辑删除的数据
+        if (this.controlConfigs.stream().anyMatch(FormControlConfigDTO::getDeleted)) {
+            throw new InvalidParamException("创建数据不得有逻辑删除的数据");
+        }
+        if (this.subTableConfigs != null && this.subTableConfigs.stream().anyMatch(SubTableConfigDTO::getDeleted)) {
+            throw new InvalidParamException("创建数据不得有逻辑删除的数据");
+        }
+        if(CollectionUtil.isNotEmpty(this.controlConfigs)){
+            this.controlConfigs.forEach(formControlConfigDTO -> {
+                Boolean mainTableField = formControlConfigDTO.getMainTableField();
+                if(mainTableField != null && mainTableField){
+                    if(formControlConfigDTO.getSubTableName() != null){
+                        throw new InvalidParamException("主表字段不能设置子表名称");
+                    }
+                }
+                if(mainTableField != null && !mainTableField){
+                    if(StrUtil.isBlank(formControlConfigDTO.getSubTableName())){
+                        throw new InvalidParamException("子表字段必须设置子表名称");
+                    }
+                }
+            });
+        }
     }
 } 

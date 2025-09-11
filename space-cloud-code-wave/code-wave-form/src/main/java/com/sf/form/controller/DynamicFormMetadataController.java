@@ -37,7 +37,7 @@ public class DynamicFormMetadataController {
             @RequestBody @Validated DynamicFormConfigDTO configDTO) {
         
         log.info("接收创建动态表单请求: {}", configDTO.getFormName());
-        
+        configDTO.validateCreate();
         try {
             DynamicFormMetadataVO result = dynamicFormMetadataService.createDynamicForm(configDTO);
             return CommonResponse.success(result);
@@ -218,4 +218,41 @@ public class DynamicFormMetadataController {
             return CommonResponse.error(e.getMessage());
         }
     }
+
+    /**
+     * 检查子表名称是否存在
+     */
+    @GetMapping("/check-sub-table-name")
+    @SatPermission(apiDesc = "检查子表名称是否存在", satellite = false)
+    public CommonResponse<Boolean> checkSubTableNameExists(@RequestParam String subTableName) {
+        
+        log.debug("检查子表名称: subTableName={}", subTableName);
+        
+        try {
+            boolean exists = dynamicFormMetadataService.checkSubTableNameExists(subTableName);
+            return CommonResponse.success(exists);
+        } catch (Exception e) {
+            log.error("检查子表名称失败", e);
+            return CommonResponse.error(e.getMessage());
+        }
+    }
+
+    /**
+     * 生成新的子表名称
+     */
+    @GetMapping("/generate-sub-table-name")
+    @SatPermission(apiDesc = "生成新的子表名称", satellite = false)
+    public CommonResponse<String> generateNewSubTableName() {
+        
+        log.debug("生成新的子表名称");
+        
+        try {
+            String subTableName = dynamicFormMetadataService.generateNewSubTableName();
+            return CommonResponse.success(subTableName);
+        } catch (Exception e) {
+            log.error("生成子表名称失败", e);
+            return CommonResponse.error(e.getMessage());
+        }
+    }
+
 } 

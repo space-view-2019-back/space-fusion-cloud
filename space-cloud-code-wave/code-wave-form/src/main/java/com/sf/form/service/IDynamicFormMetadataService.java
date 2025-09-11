@@ -112,4 +112,19 @@ public interface IDynamicFormMetadataService extends IService<DynamicFormMetadat
      * @return 统计数量
      */
     Long countFormsByStatus(FormStatusEnum formStatus);
+
+    /**
+     * 检查子表名称是否存在
+     *
+     * @param subTableName 子表名称
+     * @return 是否存在
+     */
+    boolean checkSubTableNameExists(String subTableName);
+
+    /**
+     * 生成新的子表名称
+     *
+     * @return 新的子表名称
+     */
+    String generateNewSubTableName();
 } 

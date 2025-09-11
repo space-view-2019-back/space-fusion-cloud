@@ -34,7 +34,6 @@ public class FormControlConfigDTO {
     /**
      * 字段名称（数据库字段名）
      */
-    @NotBlank(message = "字段名称不能为空")
     private String fieldName;
 
     /**

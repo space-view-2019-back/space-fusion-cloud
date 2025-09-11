@@ -9,6 +9,7 @@
             form_name,
             form_config,
             main_table_name,
+            sub_table_names,
             form_description,
             form_status,
             create_by,
@@ -33,6 +34,7 @@
             form_name,
             form_config,
             main_table_name,
+            sub_table_names,
             form_description,
             form_status,
             create_by,
@@ -55,6 +57,7 @@
             form_name,
             form_config,
             main_table_name,
+            sub_table_names,
             form_description,
             form_status,
             create_by,
@@ -76,5 +79,16 @@
             AND form_status = #{formStatus}
         </if>
     </select>
+
+    <!-- 检查子表名称是否存在 -->
+    <select id="checkSubTableNameExists" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM dynamic_form_metadata
+        WHERE del_flag = 0
+            AND sub_table_names IS NOT NULL
+            AND sub_table_names != '[]'
+            AND sub_table_names LIKE CONCAT('%"', #{subTableName}, '"%')
+    </select>
+
 
 </mapper> 

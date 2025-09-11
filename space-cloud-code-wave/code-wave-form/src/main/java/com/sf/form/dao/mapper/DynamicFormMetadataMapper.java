@@ -59,4 +59,13 @@ public interface DynamicFormMetadataMapper extends BaseMapper<DynamicFormMetadat
      * @return 统计数量
      */
     Long countByFormStatus(@Param("formStatus") FormStatusEnum formStatus);
+
+    /**
+     * 检查子表名称是否存在
+     *
+     * @param subTableName 子表名称
+     * @return 是否存在
+     */
+    Long checkSubTableNameExists(@Param("subTableName") String subTableName);
+
 } 

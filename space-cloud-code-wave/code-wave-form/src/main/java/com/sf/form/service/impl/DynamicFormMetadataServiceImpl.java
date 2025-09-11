@@ -73,13 +73,17 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("表单配置格式错误");
         }
 
-        // 4. 创建表单元数据
+        // 5. 生成子表名称JSON数组
+        String subTableNamesJson = generateSubTableNamesJson(configDTO);
+
+        // 6. 创建表单元数据
         DynamicFormMetadata metadata = new DynamicFormMetadata()
                 .setFormName(configDTO.getFormName())
                 .setFormDescription(configDTO.getFormDescription())
                 .setFormStatus(configDTO.getFormStatus() != null ? configDTO.getFormStatus() : FormStatusEnum.DRAFT)
                 .setFormConfig(formConfigJson)
                 .setMainTableName(mainTableName)
+                .setSubTableNames(subTableNamesJson)
                 .setCreateBy(SpaceFusionStpUtil.getLoginId())
                 .setCreateTime(LocalDateTime.now());
 
@@ -93,6 +97,9 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             dynamicTableService.createTable(mainTableName, configDTO);
             log.info("成功创建动态表: {}", mainTableName);
         } catch (Exception e) {
+            // 手动回滚的根本原因是 DDL 操作无法参与事务管理，一旦 DDL 执行成功就无法回滚。
+            // 为了保证业务数据的一致性，必须在 DDL 操作失败时手动清理已保存的元数据。
+            // 这是数据库 DDL 操作本身的限制，不是 Spring 事务管理的问题。
             log.error("创建动态表失败: {}", mainTableName, e);
             // 回滚数据，删除已保存的元数据
             removeById(metadata.getId());
@@ -136,11 +143,15 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("旧表单配置格式错误");
         }
 
-        // 5. 更新表单元数据
+        // 5. 生成子表名称JSON数组
+        String subTableNamesJson = generateSubTableNamesJson(configDTO);
+
+        // 6. 更新表单元数据
         existingMetadata.setFormName(configDTO.getFormName())
                 .setFormDescription(configDTO.getFormDescription())
                 .setFormStatus(configDTO.getFormStatus())
                 .setFormConfig(formConfigJson)
+                .setSubTableNames(subTableNamesJson)
                 .setUpdateBy(SpaceFusionStpUtil.getLoginId())
                 .setUpdateTime(LocalDateTime.now());
 
@@ -155,7 +166,10 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             log.info("表单元数据和表结构更新成功: formId={}, tableName={}", id, existingMetadata.getMainTableName());
         } catch (Exception e) {
             log.error("表结构同步失败，回滚元数据更新: formId={}", id, e);
-                         // 回滚元数据更新，恢复原始配置
+             // 回滚元数据更新，恢复原始配置
+            // 手动回滚的根本原因是 DDL 操作无法参与事务管理，一旦 DDL 执行成功就无法回滚。
+            // 为了保证业务数据的一致性，必须在 DDL 操作失败时手动清理已保存的元数据。
+            // 这是数据库 DDL 操作本身的限制，不是 Spring 事务管理的问题。
              try {
                  existingMetadata.setFormName(oldConfigDTO.getFormName())
                          .setFormDescription(oldConfigDTO.getFormDescription())
@@ -344,6 +358,19 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         return tableName;
     }
 
+    public String generateUniqueSubTableName() {
+        String basePrefix = "dyn_sub_";
+        String suffix;
+        String tableName;
+
+        do {
+            suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+            tableName = basePrefix + suffix;
+        } while (dynamicFormMetadataMapper.checkSubTableNameExists(tableName) > 0);
+
+        return tableName;
+    }
+
     @Override
     public DynamicFormMetadataVO getFormByMainTableName(String mainTableName) {
         DynamicFormMetadata metadata = dynamicFormMetadataMapper.selectByMainTableName(mainTableName);
@@ -357,6 +384,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     public Long countFormsByStatus(FormStatusEnum formStatus) {
         return dynamicFormMetadataMapper.countByFormStatus(formStatus);
     }
+
 
     /**
      * 更新表单状态
@@ -402,6 +430,28 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     }
 
     /**
+     * 生成子表名称JSON数组
+     */
+    private String generateSubTableNamesJson(DynamicFormConfigDTO configDTO) {
+        if (CollectionUtils.isEmpty(configDTO.getSubTableConfigs())) {
+            return "[]";
+        }
+
+        try {
+            java.util.List<String> subTableNames = configDTO.getSubTableConfigs().stream()
+                    .filter(subTable -> !subTable.getDeleted()) // 只包含未删除的子表
+                    .map(DynamicFormConfigDTO.SubTableConfigDTO::getSubTableName)
+                    .filter(StringUtils::hasText)
+                    .collect(Collectors.toList());
+
+            return objectMapper.writeValueAsString(subTableNames);
+        } catch (JsonProcessingException e) {
+            log.error("子表名称JSON序列化失败", e);
+            return "[]";
+        }
+    }
+
+    /**
      * 转换为VO
      */
     private DynamicFormMetadataVO convertToVO(DynamicFormMetadata metadata) {
@@ -409,4 +459,19 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         BeanUtils.copyProperties(metadata, vo);
         return vo.setFormStatusWithText(metadata.getFormStatus());
     }
+
+    @Override
+    public boolean checkSubTableNameExists(String subTableName) {
+        if (!StringUtils.hasText(subTableName)) {
+            return false;
+        }
+        Long count = dynamicFormMetadataMapper.checkSubTableNameExists(subTableName);
+        return count != null && count > 0;
+    }
+
+    @Override
+    public String generateNewSubTableName() {
+        return generateUniqueSubTableName();
+    }
+
 } 

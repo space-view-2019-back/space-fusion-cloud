@@ -48,6 +48,13 @@ public class DynamicFormMetadata {
     private String mainTableName;
 
     /**
+     * 子表名称列表（JSON数组格式）
+     * 存储所有子表的名称，如：["dyn_sub_1", "dyn_sub_2"]
+     */
+    @TableField("sub_table_names")
+    private String subTableNames;
+
+    /**
      * 表单描述
      */
     @TableField("form_description")
