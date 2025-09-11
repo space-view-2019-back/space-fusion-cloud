@@ -17,9 +17,9 @@ import com.sf.process.model.dto.ProcessSaveDTO;
 import com.sf.process.model.dto.ProcessUpdateDTO;
 import com.sf.process.model.entity.BProcessConfig;
 import com.sf.process.model.enums.DingTalkNodeTypeEnum;
-import com.sf.process.model.enums.ProcessBusTypeEnum;
 import com.sf.process.model.vo.ProcessConvertResponseVO;
 import com.sf.process.service.IBProcessConfigService;
+import com.sf.process.service.IFlowableProcessService;
 import com.sf.process.utils.DingTalkToBpmnConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +28,6 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
-import java.util.Map;
 
 /**
  * <p>
@@ -45,6 +44,7 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
 
     private final DingTalkToBpmnConverter bpmnConverter;
     private final ObjectMapper objectMapper;
+    private final IFlowableProcessService flowableProcessService;
 
     @Override
     public ProcessConvertResponseVO convertDingTalkToBpmn(ProcessConvertRequestDTO request) {
@@ -227,7 +227,7 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
             processConfig.setBusType(saveDTO.getBusType());
             processConfig.setProcessName(saveDTO.getProcessName());
             processConfig.setDescription(saveDTO.getDescription());
-            processConfig.setPublished(Boolean.TRUE.equals(saveDTO.getPublished()));
+            processConfig.setPublished(false);
             processConfig.setProcessJson(JSONUtil.toJsonStr(saveDTO.getProcessJson()));
             processConfig.setConvertedXml(bpmnXml);
             processConfig.setCreateBy(SpaceFusionStpUtil.getLoginId());
@@ -503,11 +503,18 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
                 try {
                     log.info("从Flowable引擎删除流程部署，部署ID：{}", processConfig.getDeploymentId());
                     
-                    // 集成FlowableProcessService进行实际删除
-                    // 这里需要调用FlowableProcessService来删除Flowable引擎中的部署
-                    // flowableProcessService.deleteProcessDeployment(processConfig.getDeploymentId());
-                    log.info("模拟删除流程部署，部署ID：{}", processConfig.getDeploymentId());
-                    // 实际项目中应该检查删除结果并处理异常情况
+                    // 检查是否有活跃的流程实例
+                    boolean hasActiveInstances = flowableProcessService.hasActiveProcessInstances(processConfig.getBusId());
+                    if (hasActiveInstances) {
+                        log.warn("检测到活跃的流程实例，将使用级联删除模式，业务ID：{}", processConfig.getBusId());
+                        // 使用级联删除，会同时删除相关的流程实例
+                        flowableProcessService.deleteProcessDeployment(processConfig.getDeploymentId(), true);
+                    } else {
+                        // 没有活跃实例，直接删除部署
+                        flowableProcessService.deleteProcessDeployment(processConfig.getDeploymentId(), false);
+                    }
+                    
+                    log.info("流程部署删除成功，部署ID：{}", processConfig.getDeploymentId());
                     
                 } catch (Exception e) {
                     log.error("从Flowable引擎删除流程部署失败，部署ID：{}", processConfig.getDeploymentId(), e);
@@ -563,11 +570,21 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
                 try {
                     log.info("从Flowable引擎删除流程部署，部署ID：{}", processConfig.getDeploymentId());
                     
-                    // TODO: 集成FlowableProcessService
-                    // flowableProcessService.deleteProcessDeployment(processConfig.getDeploymentId());
+                    // 检查是否有活跃的流程实例
+                    boolean hasActiveInstances = flowableProcessService.hasActiveProcessInstances(processConfig.getBusId());
+                    if (hasActiveInstances) {
+                        log.warn("检测到活跃的流程实例，将使用级联删除模式，业务ID：{}", processConfig.getBusId());
+                        // 使用级联删除，会同时删除相关的流程实例
+                        flowableProcessService.deleteProcessDeployment(processConfig.getDeploymentId(), true);
+                    } else {
+                        // 没有活跃实例，直接删除部署
+                        flowableProcessService.deleteProcessDeployment(processConfig.getDeploymentId(), false);
+                    }
+                    
+                    log.info("流程部署删除成功，部署ID：{}", processConfig.getDeploymentId());
                     
                 } catch (Exception e) {
-                    log.error("从Flowable引擎删除流程部署失败", e);
+                    log.error("从Flowable引擎删除流程部署失败，部署ID：{}", processConfig.getDeploymentId(), e);
                     throw new RuntimeException("取消发布失败，无法从引擎中删除部署: " + e.getMessage(), e);
                 }
             }
@@ -597,19 +614,10 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
      */
     private boolean checkActiveProcessInstances(Long busId) {
         try {
-            // 这里应该调用FlowableProcessService或直接查询Flowable数据库
-            // 检查是否有正在运行的流程实例
-            
-            // 暂时返回false，表示没有活跃实例
-            // 实际项目中应该：
-            // 1. 根据busId查询所有相关的流程实例
-            // 2. 检查这些实例的状态
-            // 3. 返回是否有正在运行的实例
-            
             log.debug("检查活跃流程实例，业务ID：{}", busId);
             
-            // return flowableProcessService.hasActiveProcessInstances(busId);
-            return false; // 模拟返回
+            // 使用FlowableProcessService检查活跃实例
+            return flowableProcessService.hasActiveProcessInstances(busId);
             
         } catch (Exception e) {
             log.error("检查活跃流程实例失败，业务ID：{}", busId, e);

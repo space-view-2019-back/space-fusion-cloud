@@ -794,4 +794,108 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
             return null;
         }
     }
+
+    @Override
+    public boolean deleteProcessDeployment(String deploymentId, boolean cascade) {
+        log.info("删除流程部署，部署ID：{}，级联删除：{}", deploymentId, cascade);
+        
+        try {
+            if (!StringUtils.hasText(deploymentId)) {
+                log.warn("部署ID为空，无法删除");
+                return false;
+            }
+            
+            // 1. 检查部署是否存在
+            Deployment deployment = repositoryService.createDeploymentQuery()
+                    .deploymentId(deploymentId)
+                    .singleResult();
+            
+            if (deployment == null) {
+                log.warn("部署不存在，部署ID：{}", deploymentId);
+                return false;
+            }
+            
+            // 2. 如果级联删除，先检查是否有活跃的流程实例
+            if (cascade) {
+                List<ProcessInstance> activeInstances = runtimeService.createProcessInstanceQuery()
+                        .deploymentId(deploymentId)
+                        .list();
+                
+                if (!activeInstances.isEmpty()) {
+                    log.info("发现{}个活跃的流程实例，将一并删除", activeInstances.size());
+                    
+                    // 删除所有活跃的流程实例
+                    for (ProcessInstance instance : activeInstances) {
+                        try {
+                            runtimeService.deleteProcessInstance(instance.getId(), "部署删除时级联删除");
+                            log.info("删除流程实例：{}", instance.getId());
+                        } catch (Exception e) {
+                            log.error("删除流程实例失败：{}", instance.getId(), e);
+                        }
+                    }
+                }
+            } else {
+                // 3. 非级联删除时，检查是否有活跃实例
+                List<ProcessInstance> activeInstances = runtimeService.createProcessInstanceQuery()
+                        .deploymentId(deploymentId)
+                        .list();
+                
+                if (!activeInstances.isEmpty()) {
+                    log.warn("部署下存在{}个活跃的流程实例，无法删除部署。部署ID：{}", 
+                            activeInstances.size(), deploymentId);
+                    throw new RuntimeException("部署下存在活跃的流程实例，无法删除。请先完成或取消相关流程实例，或使用级联删除");
+                }
+            }
+            
+            // 4. 删除部署
+            repositoryService.deleteDeployment(deploymentId, cascade);
+            
+            log.info("流程部署删除成功，部署ID：{}，级联删除：{}", deploymentId, cascade);
+            return true;
+            
+        } catch (Exception e) {
+            log.error("删除流程部署失败，部署ID：{}，级联删除：{}", deploymentId, cascade, e);
+            throw new RuntimeException("删除流程部署失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public boolean hasActiveProcessInstances(Long busId) {
+        log.debug("检查活跃流程实例，业务ID：{}", busId);
+        
+        try {
+            if (busId == null) {
+                return false;
+            }
+            
+            // 1. 根据业务ID查询流程配置
+            BProcessConfig processConfig = processConfigService.getByBusId(busId);
+            if (processConfig == null) {
+                log.debug("未找到业务ID为{}的流程配置", busId);
+                return false;
+            }
+            
+            // 2. 如果流程配置已发布，检查是否有活跃实例
+            if (Boolean.TRUE.equals(processConfig.getPublished()) && 
+                StringUtils.hasText(processConfig.getDeploymentId())) {
+                
+                String processDefinitionKey = "process_" + busId;
+                List<ProcessInstance> activeInstances = runtimeService.createProcessInstanceQuery()
+                        .processDefinitionKey(processDefinitionKey)
+                        .active()
+                        .list();
+                
+                boolean hasActive = !activeInstances.isEmpty();
+                log.debug("业务ID：{}，活跃流程实例数量：{}", busId, activeInstances.size());
+                return hasActive;
+            }
+            
+            return false;
+            
+        } catch (Exception e) {
+            log.error("检查活跃流程实例失败，业务ID：{}", busId, e);
+            // 发生异常时保守处理，假定有活跃实例
+            return true;
+        }
+    }
 } 
