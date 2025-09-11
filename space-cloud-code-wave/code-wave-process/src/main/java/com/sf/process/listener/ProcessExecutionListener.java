@@ -1,21 +1,17 @@
 package com.sf.process.listener;
 
-import com.sf.core.constant.SfRocketMQGlobalConstant;
-import com.sf.core.model.bo.ding.DingCardNotifyBO;
-import com.sf.core.model.enums.DingCardRedirectEnum;
-import com.sf.core.model.enums.SystemCodeEnum;
-import com.sf.mq.service.IRocketMQService;
 import com.sf.process.model.entity.BProcessApprovalRecord;
+import com.sf.process.model.entity.BProcessConfig;
 import com.sf.process.model.enums.ProcessApprovalStatusEnum;
 import com.sf.process.service.IBProcessApprovalRecordService;
+import com.sf.process.service.IBProcessConfigService;
+import com.sf.process.service.ProcessCardMessageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 流程执行监听器
@@ -33,7 +29,8 @@ import java.util.Map;
 public class ProcessExecutionListener {
 
     private final IBProcessApprovalRecordService approvalRecordService;
-    private final IRocketMQService rocketMQService;
+    private final IBProcessConfigService processConfigService;
+    private final ProcessCardMessageService cardMessageService;
 
     /**
      * 处理流程开始事件
@@ -50,13 +47,21 @@ public class ProcessExecutionListener {
                 return;
             }
 
-            // 2. 更新审批记录状态为进行中
+            // 2. 获取流程配置
+            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            if (processConfig == null) {
+                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                return;
+            }
+
+            // 3. 更新审批记录状态为进行中
             approvalRecordService.updateStatusByProcessInstanceId(processInstanceId, ProcessApprovalStatusEnum.IN_PROGRESS, null);
 
-            // 3. 发送流程启动通知
-            sendProcessNotification(approvalRecord, "PROCESS_STARTED", "流程已启动");
+            // 4. 发送流程启动通知卡片
+            List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, "PROCESS_STARTED");
+            cardMessageService.sendProcessNotificationCard(approvalRecord, processConfig, receiverUserIds, "PROCESS_STARTED", "流程已启动");
 
-            // 4. 记录流程启动日志
+            // 5. 记录流程启动日志
             logProcessEvent(approvalRecord, "PROCESS_STARTED", "流程实例已启动");
 
         } catch (Exception e) {
@@ -79,17 +84,28 @@ public class ProcessExecutionListener {
                 return;
             }
 
-            // 2. 确定流程结束状态
+            // 2. 获取流程配置
+            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            if (processConfig == null) {
+                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                return;
+            }
+
+            // 3. 确定流程结束状态
             ProcessApprovalStatusEnum finalStatus = determineProcessEndStatus(endState);
             
-            // 3. 更新审批记录状态
+            // 4. 更新审批记录状态
             approvalRecordService.updateStatusByProcessInstanceId(processInstanceId, finalStatus, null);
 
-            // 4. 发送流程结束通知
-            String endMessage = buildProcessEndMessage(finalStatus);
-            sendProcessNotification(approvalRecord, "PROCESS_ENDED", endMessage);
+            // 5. 发送流程状态更新卡片
+            cardMessageService.sendProcessStatusUpdateCard(processInstanceId, finalStatus);
 
-            // 5. 记录流程结束日志
+            // 6. 发送流程结束通知卡片
+            String endMessage = buildProcessEndMessage(finalStatus);
+            List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, "PROCESS_ENDED");
+            cardMessageService.sendProcessNotificationCard(approvalRecord, processConfig, receiverUserIds, "PROCESS_ENDED", endMessage);
+
+            // 7. 记录流程结束日志
             logProcessEvent(approvalRecord, "PROCESS_ENDED", "流程实例已结束，最终状态：" + finalStatus);
 
         } catch (Exception e) {
@@ -112,22 +128,35 @@ public class ProcessExecutionListener {
                 return;
             }
 
-            // 2. 根据活动类型发送相应通知
-            if (isUserTask(activityId)) {
-                // 用户任务节点
-                sendActivityNotification(approvalRecord, activityId, activityName, "USER_TASK_ENTERED");
-            } else if (isServiceTask(activityId)) {
-                // 服务任务节点
-                sendActivityNotification(approvalRecord, activityId, activityName, "SERVICE_TASK_ENTERED");
-            } else if (isGateway(activityId)) {
-                // 网关节点
-                sendActivityNotification(approvalRecord, activityId, activityName, "GATEWAY_ENTERED");
-            } else {
-                // 其他节点
-                sendActivityNotification(approvalRecord, activityId, activityName, "ACTIVITY_ENTERED");
+            // 2. 获取流程配置
+            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            if (processConfig == null) {
+                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                return;
             }
 
-            // 3. 记录活动流转日志
+            // 3. 根据活动类型发送相应通知
+            String eventType;
+            if (isUserTask(activityId)) {
+                // 用户任务节点
+                eventType = "USER_TASK_ENTERED";
+            } else if (isServiceTask(activityId)) {
+                // 服务任务节点
+                eventType = "SERVICE_TASK_ENTERED";
+            } else if (isGateway(activityId)) {
+                // 网关节点
+                eventType = "GATEWAY_ENTERED";
+            } else {
+                // 其他节点
+                eventType = "ACTIVITY_ENTERED";
+            }
+
+            // 4. 发送活动通知卡片
+            List<Long> receiverUserIds = determineActivityReceivers(approvalRecord, activityId, eventType);
+            cardMessageService.sendProcessNotificationCard(approvalRecord, processConfig, receiverUserIds, eventType, 
+                String.format("流程进入活动：%s", activityName));
+
+            // 5. 记录活动流转日志
             logProcessEvent(approvalRecord, "ACTIVITY_TAKE", 
                 String.format("流程进入活动：%s (%s)", activityName, activityId));
 
@@ -136,97 +165,6 @@ public class ProcessExecutionListener {
         }
     }
 
-    /**
-     * 发送流程通知
-     */
-    private void sendProcessNotification(BProcessApprovalRecord approvalRecord, String eventType, String message) {
-        try {
-            // 构建通知内容
-            String title = "流程状态通知";
-            String content = buildProcessNotificationContent(approvalRecord, eventType, message);
-            
-            // 确定接收人
-            List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, eventType);
-            
-            if (receiverUserIds.isEmpty()) {
-                log.warn("没有找到接收人，跳过发送通知");
-                return;
-            }
-
-            // 构建钉钉卡片通知
-            Map<String, String> cardInfoMap = new HashMap<>();
-            cardInfoMap.put("title", title);
-            cardInfoMap.put("content", content);
-            cardInfoMap.put("event_type", eventType);
-            cardInfoMap.put("process_id", approvalRecord.getProcessInstanceId());
-            cardInfoMap.put("business_type", String.valueOf(approvalRecord.getBusType()));
-
-            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeNotify(
-                SystemCodeEnum.CODE_WAVE_PROCESS, 
-                content, 
-                receiverUserIds, 
-                approvalRecord.getId(), 
-                DingCardRedirectEnum.PROCESS_APPLY
-            );
-
-            // 发送MQ消息
-            rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
-            
-            log.info("流程通知发送成功，流程实例ID：{}，事件类型：{}，接收人数：{}", 
-                    approvalRecord.getProcessInstanceId(), eventType, receiverUserIds.size());
-
-        } catch (Exception e) {
-            log.error("发送流程通知失败，流程实例ID：{}，事件类型：{}", 
-                    approvalRecord.getProcessInstanceId(), eventType, e);
-        }
-    }
-
-    /**
-     * 发送活动通知
-     */
-    private void sendActivityNotification(BProcessApprovalRecord approvalRecord, String activityId, 
-                                        String activityName, String eventType) {
-        try {
-            // 构建通知内容
-            String title = "流程节点通知";
-            String content = buildActivityNotificationContent(approvalRecord, activityName, eventType);
-            
-            // 确定接收人
-            List<Long> receiverUserIds = determineActivityReceivers(approvalRecord, activityId, eventType);
-            
-            if (receiverUserIds.isEmpty()) {
-                log.debug("活动通知没有接收人，跳过发送，活动ID：{}", activityId);
-                return;
-            }
-
-            // 构建钉钉卡片通知
-            Map<String, String> cardInfoMap = new HashMap<>();
-            cardInfoMap.put("title", title);
-            cardInfoMap.put("content", content);
-            cardInfoMap.put("event_type", eventType);
-            cardInfoMap.put("activity_id", activityId);
-            cardInfoMap.put("activity_name", activityName);
-            cardInfoMap.put("process_id", approvalRecord.getProcessInstanceId());
-
-            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeNotify(
-                SystemCodeEnum.CODE_WAVE_PROCESS, 
-                content, 
-                receiverUserIds, 
-                approvalRecord.getId(), 
-                DingCardRedirectEnum.PROCESS_APPLY
-            );
-
-            // 发送MQ消息
-            rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
-            
-            log.info("活动通知发送成功，流程实例ID：{}，活动ID：{}，事件类型：{}，接收人数：{}", 
-                    approvalRecord.getProcessInstanceId(), activityId, eventType, receiverUserIds.size());
-
-        } catch (Exception e) {
-            log.error("发送活动通知失败，流程实例ID：{}，活动ID：{}，事件类型：{}", 
-                    approvalRecord.getProcessInstanceId(), activityId, eventType, e);
-        }
-    }
 
     /**
      * 确定流程结束状态
@@ -262,57 +200,6 @@ public class ProcessExecutionListener {
         }
     }
 
-    /**
-     * 构建流程通知内容
-     */
-    private String buildProcessNotificationContent(BProcessApprovalRecord approvalRecord, String eventType, String message) {
-        StringBuilder content = new StringBuilder();
-        
-        switch (eventType) {
-            case "PROCESS_STARTED":
-                content.append("流程审批已启动");
-                break;
-            case "PROCESS_ENDED":
-                content.append("流程审批已结束：").append(message);
-                break;
-            default:
-                content.append("流程状态变更：").append(message);
-                break;
-        }
-        
-        content.append("\n流程实例ID：").append(approvalRecord.getProcessInstanceId());
-        content.append("\n业务类型：").append(approvalRecord.getBusType());
-        content.append("\n申请时间：").append(approvalRecord.getCreateAt());
-        
-        return content.toString();
-    }
-
-    /**
-     * 构建活动通知内容
-     */
-    private String buildActivityNotificationContent(BProcessApprovalRecord approvalRecord, String activityName, String eventType) {
-        StringBuilder content = new StringBuilder();
-        
-        switch (eventType) {
-            case "USER_TASK_ENTERED":
-                content.append("流程进入审批节点：").append(activityName);
-                break;
-            case "SERVICE_TASK_ENTERED":
-                content.append("流程进入服务节点：").append(activityName);
-                break;
-            case "GATEWAY_ENTERED":
-                content.append("流程进入网关节点：").append(activityName);
-                break;
-            default:
-                content.append("流程进入节点：").append(activityName);
-                break;
-        }
-        
-        content.append("\n流程实例ID：").append(approvalRecord.getProcessInstanceId());
-        content.append("\n业务类型：").append(approvalRecord.getBusType());
-        
-        return content.toString();
-    }
 
     /**
      * 确定流程通知接收人

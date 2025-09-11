@@ -19,6 +19,8 @@ import com.sf.process.service.IBProcessApprovalRecordService;
 import com.sf.process.service.IFlowableProcessService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -40,7 +42,10 @@ import java.util.*;
 @RequiredArgsConstructor
 public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessApprovalRecordMapper, BProcessApprovalRecord> implements IBProcessApprovalRecordService {
 
-    private final IFlowableProcessService flowableProcessService;
+    @Autowired
+    @Lazy
+    private IFlowableProcessService flowableProcessService;
+
     private final ObjectMapper objectMapper;
 
     @Override

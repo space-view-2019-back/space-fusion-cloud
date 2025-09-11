@@ -23,6 +23,8 @@ import com.sf.process.service.IFlowableProcessService;
 import com.sf.process.utils.DingTalkToBpmnConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -44,7 +46,10 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
 
     private final DingTalkToBpmnConverter bpmnConverter;
     private final ObjectMapper objectMapper;
-    private final IFlowableProcessService flowableProcessService;
+
+    @Autowired
+    @Lazy
+    private IFlowableProcessService flowableProcessService;
 
     @Override
     public ProcessConvertResponseVO convertDingTalkToBpmn(ProcessConvertRequestDTO request) {

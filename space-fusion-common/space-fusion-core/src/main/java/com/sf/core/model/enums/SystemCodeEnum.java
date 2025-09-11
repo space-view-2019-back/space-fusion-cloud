@@ -52,7 +52,7 @@ public enum SystemCodeEnum {
     CONTRACT_EXPIRED(6,"space-cloud-office-platform"),
 
     /**
-     * 代码波流程审批
+     * 低代码流程审批
      */
     CODE_WAVE_PROCESS(7,"space-cloud-code-wave"),
     ;

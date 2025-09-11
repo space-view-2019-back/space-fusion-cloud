@@ -3,6 +3,7 @@ package com.sf.process.model.enums;
 import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.sf.core.model.enums.SfProcessStatusEnum;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -161,5 +162,75 @@ public enum ProcessApprovalStatusEnum {
      */
     public boolean canResume() {
         return this == SUSPENDED;
+    }
+
+    /**
+     * 映射到 SfProcessStatusEnum
+     * 
+     * @return 对应的业务状态枚举
+     */
+    public SfProcessStatusEnum toProcessStatus() {
+        switch (this) {
+            case DRAFT:
+                // 草稿状态 -> 未开始
+                return SfProcessStatusEnum.UN_START;
+                
+            case STARTED:
+            case IN_PROGRESS:
+            case WAITING_CONDITION:
+            case WAITING_SIGNAL:
+            case WAITING_MESSAGE:
+            case WAITING_TIMER:
+                // 各种进行中状态 -> 流程中
+                return SfProcessStatusEnum.IN_PROGRESS;
+                
+            case COMPLETED:
+                // 已完成 -> 已通过
+                return SfProcessStatusEnum.COMPLETED;
+                
+            case REJECTED:
+                // 已拒绝 -> 已拒绝
+                return SfProcessStatusEnum.REJECTED;
+                
+            case CANCELLED:
+            case TERMINATED:
+                // 已撤销、异常终止 -> 已撤销
+                return SfProcessStatusEnum.REVOKED;
+                
+            case SUSPENDED:
+            case ROLLBACK:
+                // 已暂停、已回退 -> 流程中（暂停状态仍算流程中）
+                return SfProcessStatusEnum.IN_PROGRESS;
+                
+            default:
+                return SfProcessStatusEnum.UN_START;
+        }
+    }
+
+    /**
+     * 获取业务状态描述
+     * 
+     * @return 业务状态描述
+     */
+    public String getProcessStatusDesc() {
+        return toProcessStatus().getDesc();
+    }
+
+    /**
+     * 获取业务状态图片URL
+     * 
+     * @return 业务状态图片URL
+     */
+    public String getProcessStatusImageUrl() {
+        return toProcessStatus().imageName();
+    }
+
+    /**
+     * 获取状态对应的图片名称
+     * 用于钉钉卡片显示
+     * 现在通过ProcessStatusEnum映射获取
+     */
+    public String imageName() {
+        return toProcessStatus().imageName();
     }
 } 

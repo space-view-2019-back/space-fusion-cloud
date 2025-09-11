@@ -1,24 +1,10 @@
 package com.sf.process.listener;
 
-import com.sf.core.constant.SfRocketMQGlobalConstant;
-import com.sf.core.model.bo.ding.DingCardNotifyBO;
-import com.sf.core.model.enums.DingCardRedirectEnum;
-import com.sf.core.model.enums.SystemCodeEnum;
-import com.sf.mq.service.IRocketMQService;
-import com.sf.process.model.entity.BProcessApprovalRecord;
-import com.sf.process.model.enums.ProcessApprovalStatusEnum;
-import com.sf.process.service.IBProcessApprovalRecordService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.common.engine.api.delegate.event.FlowableEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEventListener;
-import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Flowable 全局事件监听器
@@ -32,8 +18,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class GlobalFlowableEventListener implements FlowableEventListener {
 
-    private final IBProcessApprovalRecordService approvalRecordService;
-    private final IRocketMQService rocketMQService;
     private final ProcessTaskListener processTaskListener;
     private final ProcessExecutionListener processExecutionListener;
 

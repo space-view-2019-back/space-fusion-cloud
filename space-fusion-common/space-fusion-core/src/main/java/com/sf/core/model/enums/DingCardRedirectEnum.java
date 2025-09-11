@@ -69,7 +69,12 @@ public enum DingCardRedirectEnum {
     /**
      * 劳动合同到期
      */
-    CONTRACT_EXPIRED("CONTRACT_EXPIRED")
+    CONTRACT_EXPIRED("CONTRACT_EXPIRED"),
+
+    /**
+     * 低代码流程审批
+     */
+    CODE_WAVE_PROCESS("CODE_WAVE_PROCESS"),
     ;
 
     @JsonValue

@@ -1,20 +1,16 @@
 package com.sf.process.listener;
 
-import com.sf.core.constant.SfRocketMQGlobalConstant;
-import com.sf.core.model.bo.ding.DingCardNotifyBO;
-import com.sf.core.model.enums.DingCardRedirectEnum;
-import com.sf.core.model.enums.SystemCodeEnum;
-import com.sf.mq.service.IRocketMQService;
 import com.sf.process.model.entity.BProcessApprovalRecord;
+import com.sf.process.model.entity.BProcessConfig;
 import com.sf.process.service.IBProcessApprovalRecordService;
+import com.sf.process.service.IBProcessConfigService;
+import com.sf.process.service.ProcessCardMessageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 流程任务监听器
@@ -32,7 +28,8 @@ import java.util.Map;
 public class ProcessTaskListener {
 
     private final IBProcessApprovalRecordService approvalRecordService;
-    private final IRocketMQService rocketMQService;
+    private final IBProcessConfigService processConfigService;
+    private final ProcessCardMessageService cardMessageService;
 
     /**
      * 处理任务创建事件
@@ -49,10 +46,18 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 发送钉钉通知
-            sendTaskNotification(approvalRecord, taskId, taskName, assignee, "TASK_CREATED");
+            // 2. 获取流程配置
+            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            if (processConfig == null) {
+                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                return;
+            }
+
+            // 3. 发送任务通知卡片
+            List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, "TASK_CREATED");
+            cardMessageService.sendTaskNotificationCard(approvalRecord, processConfig, receiverUserIds, taskId, taskName, "TASK_CREATED");
             
-            // 3. 创建钉钉待办（如果有分配人）
+            // 4. 创建钉钉待办（如果有分配人）
             if (assignee != null && !assignee.trim().isEmpty()) {
                 createDingTalkTodo(approvalRecord, taskId, taskName, Long.valueOf(assignee));
             }
@@ -77,10 +82,18 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 发送任务完成通知
-            sendTaskNotification(approvalRecord, taskId, taskName, assignee, "TASK_COMPLETED");
+            // 2. 获取流程配置
+            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            if (processConfig == null) {
+                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                return;
+            }
+
+            // 3. 发送任务完成通知卡片
+            List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, "TASK_COMPLETED");
+            cardMessageService.sendTaskNotificationCard(approvalRecord, processConfig, receiverUserIds, taskId, taskName, "TASK_COMPLETED");
             
-            // 3. 完成钉钉待办
+            // 4. 完成钉钉待办
             if (assignee != null && !assignee.trim().isEmpty()) {
                 completeDingTalkTodo(taskId, Long.valueOf(assignee), outcome);
             }
@@ -105,10 +118,18 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 发送任务分配变更通知
-            sendTaskNotification(approvalRecord, taskId, taskName, newAssignee, "TASK_ASSIGNMENT");
+            // 2. 获取流程配置
+            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            if (processConfig == null) {
+                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                return;
+            }
+
+            // 3. 发送任务分配变更通知卡片
+            List<Long> receiverUserIds = determineReceivers(approvalRecord, newAssignee, "TASK_ASSIGNMENT");
+            cardMessageService.sendTaskNotificationCard(approvalRecord, processConfig, receiverUserIds, taskId, taskName, "TASK_ASSIGNMENT");
             
-            // 3. 重新创建钉钉待办给新分配人
+            // 4. 重新创建钉钉待办给新分配人
             if (newAssignee != null && !newAssignee.trim().isEmpty()) {
                 createDingTalkTodo(approvalRecord, taskId, taskName, Long.valueOf(newAssignee));
             }
@@ -133,10 +154,18 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 发送任务删除通知
-            sendTaskNotification(approvalRecord, taskId, taskName, assignee, "TASK_DELETED");
+            // 2. 获取流程配置
+            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            if (processConfig == null) {
+                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                return;
+            }
+
+            // 3. 发送任务删除通知卡片
+            List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, "TASK_DELETED");
+            cardMessageService.sendTaskNotificationCard(approvalRecord, processConfig, receiverUserIds, taskId, taskName, "TASK_DELETED");
             
-            // 3. 取消钉钉待办
+            // 4. 取消钉钉待办
             if (assignee != null && !assignee.trim().isEmpty()) {
                 cancelDingTalkTodo(taskId, Long.valueOf(assignee));
             }
@@ -146,51 +175,6 @@ public class ProcessTaskListener {
         }
     }
 
-    /**
-     * 发送任务通知
-     */
-    private void sendTaskNotification(BProcessApprovalRecord approvalRecord, String taskId, String taskName, 
-                                    String assignee, String eventType) {
-        try {
-            // 构建通知内容
-            String title = "流程审批通知";
-            String content = buildTaskNotificationContent(approvalRecord, taskName, assignee, eventType);
-            
-            // 确定接收人
-            List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, eventType);
-            
-            if (receiverUserIds.isEmpty()) {
-                log.warn("没有找到接收人，跳过发送通知");
-                return;
-            }
-
-            // 构建钉钉卡片通知
-            Map<String, String> cardInfoMap = new HashMap<>();
-            cardInfoMap.put("title", title);
-            cardInfoMap.put("content", content);
-            cardInfoMap.put("task_name", taskName);
-            cardInfoMap.put("event_type", eventType);
-            cardInfoMap.put("process_id", approvalRecord.getProcessInstanceId());
-            cardInfoMap.put("task_id", taskId);
-
-            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeNotify(
-                SystemCodeEnum.CODE_WAVE_PROCESS, 
-                content, 
-                receiverUserIds, 
-                approvalRecord.getId(), 
-                DingCardRedirectEnum.PROCESS_APPLY
-            );
-
-            // 发送MQ消息
-            rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
-            
-            log.info("任务通知发送成功，任务ID：{}，事件类型：{}，接收人数：{}", 
-                    taskId, eventType, receiverUserIds.size());
-
-        } catch (Exception e) {
-            log.error("发送任务通知失败，任务ID：{}，事件类型：{}", taskId, eventType, e);
-        }
-    }
 
     /**
      * 创建钉钉待办
@@ -248,37 +232,6 @@ public class ProcessTaskListener {
         }
     }
 
-    /**
-     * 构建任务通知内容
-     */
-    private String buildTaskNotificationContent(BProcessApprovalRecord approvalRecord, String taskName, 
-                                              String assignee, String eventType) {
-        StringBuilder content = new StringBuilder();
-        
-        switch (eventType) {
-            case "TASK_CREATED":
-                content.append("您有新的审批任务：").append(taskName);
-                break;
-            case "TASK_COMPLETED":
-                content.append("审批任务已完成：").append(taskName);
-                break;
-            case "TASK_ASSIGNMENT":
-                content.append("审批任务已转交给您：").append(taskName);
-                break;
-            case "TASK_DELETED":
-                content.append("审批任务已取消：").append(taskName);
-                break;
-            default:
-                content.append("审批任务状态变更：").append(taskName);
-                break;
-        }
-        
-        content.append("\n流程实例ID：").append(approvalRecord.getProcessInstanceId());
-        content.append("\n业务类型：").append(approvalRecord.getBusType());
-        content.append("\n申请时间：").append(approvalRecord.getCreateAt());
-        
-        return content.toString();
-    }
 
     /**
      * 确定接收人
