@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/process")
 @RequiredArgsConstructor
+@SatPermission(apiDesc = "流程转换控制器", satellite = false)
 public class ProcessConvertController {
 
     private final IBProcessConfigService processConfigService;

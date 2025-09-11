@@ -34,6 +34,7 @@ import java.util.Map;
 @RequestMapping("/process/approval")
 @RequiredArgsConstructor
 @Validated
+@SatPermission(apiDesc = "流程审批控制器", satellite = false)
 public class ProcessApprovalController {
 
     private final IBProcessApprovalRecordService approvalRecordService;

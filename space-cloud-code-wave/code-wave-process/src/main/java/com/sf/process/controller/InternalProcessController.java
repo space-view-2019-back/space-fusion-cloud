@@ -33,6 +33,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/internal/process")
 @RequiredArgsConstructor
+@SatPermission(apiDesc = "内部流程控制器", satellite = false)
 public class InternalProcessController {
 
     private final IBProcessApprovalRecordService approvalRecordService;
