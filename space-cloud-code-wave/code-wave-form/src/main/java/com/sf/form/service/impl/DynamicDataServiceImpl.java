@@ -24,6 +24,7 @@ import org.springframework.util.StringUtils;
 import cn.hutool.core.util.IdUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -50,6 +51,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     @Transactional(rollbackFor = Exception.class)
     public Long insertData(Long formId, DynamicDataInsertDTO insertDTO) {
         log.info("开始插入动态表单数据: formId={}", formId);
+
+        insertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
 
         // 1. 获取表单配置
         DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
@@ -117,7 +120,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
 
         // 2. 检查数据是否存在
-        if (dynamicDataMapper.checkRecordExists(formMetadata.getMainTableName(), String.valueOf(dataId)) == 0) {
+        if (dynamicDataMapper.checkRecordExists(formMetadata.getMainTableName(), dataId) == 0) {
             throw new InvalidParamException("数据不存在: " + dataId);
         }
 
@@ -147,7 +150,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean deleteData(Long formId, Long dataId, String operatorId) {
+    public boolean deleteData(Long formId, Long dataId, Long operatorId) {
         log.info("开始删除动态表单数据: formId={}, dataId={}", formId, dataId);
 
         // 1. 获取表单配置
@@ -158,7 +161,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
         try {
             // 2. 逻辑删除主表数据
-            int mainDeleted = dynamicDataMapper.logicDeleteById(formMetadata.getMainTableName(), String.valueOf(dataId), operatorId);
+            int mainDeleted = dynamicDataMapper.logicDeleteById(formMetadata.getMainTableName(), dataId, operatorId);
             
             // 3. 逻辑删除子表数据
             DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
@@ -187,7 +190,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
 
         // 3. 查询主表数据
-        Map<String, Object> mainData = dynamicDataMapper.selectById(formMetadata.getMainTableName(), String.valueOf(dataId));
+        Map<String, Object> mainData = dynamicDataMapper.selectById(formMetadata.getMainTableName(), dataId);
         if (mainData == null) {
             throw new InvalidParamException("数据不存在: " + dataId);
         }
@@ -195,20 +198,22 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         // 4. 过滤已删除字段的数据
         Map<String, Object> filteredMainData = filterDeletedFieldData(mainData, formConfig, true);
 
+        Timestamp createTime = (Timestamp) mainData.get("create_time");
+        Timestamp updateTime = (Timestamp) mainData.get("update_time");
         // 5. 构建返回对象
         DynamicDataVO dataVO = new DynamicDataVO()
-                .setId(String.valueOf(dataId))
+                .setId(dataId)
                 .setMainData(filteredMainData)
                 .setFormName(formMetadata.getFormName())
                 .setMainTableName(formMetadata.getMainTableName())
-                .setCreateBy((String) mainData.get("create_by"))
-                .setCreateTime((LocalDateTime) mainData.get("create_time"))
-                .setUpdateBy((String) mainData.get("update_by"))
-                .setUpdateTime((LocalDateTime) mainData.get("update_time"));
+                .setCreateBy((Long) mainData.get("create_by"))
+                .setCreateTime(createTime != null ? createTime.toLocalDateTime() : null)
+                .setUpdateBy((Long) mainData.get("update_by"))
+                .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null));
 
         // 6. 查询子表数据
         if (includeSubTables != null && includeSubTables) {
-            Map<String, List<Map<String, Object>>> subDataMap = querySubTableData(String.valueOf(dataId), formConfig);
+            Map<String, List<Map<String, Object>>> subDataMap = querySubTableData(dataId, formConfig);
             // 过滤子表数据中的已删除字段
             Map<String, List<Map<String, Object>>> filteredSubDataMap = filterDeletedFieldSubData(subDataMap, formConfig);
             dataVO.setSubDataList(filteredSubDataMap);
@@ -244,7 +249,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             
             // 查询子表数据
             if (queryDTO.getIncludeSubTables() != null && queryDTO.getIncludeSubTables()) {
-                Map<String, List<Map<String, Object>>> subDataMap = querySubTableData((String) data.get("id"), formConfig);
+                Map<String, List<Map<String, Object>>> subDataMap = querySubTableData((Long) data.get("id"), formConfig);
                 // 过滤子表数据中的已删除字段
                 Map<String, List<Map<String, Object>>> filteredSubDataMap = filterDeletedFieldSubData(subDataMap, formConfig);
                 vo.setSubDataList(filteredSubDataMap);
@@ -275,7 +280,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int batchDeleteData(Long formId, Long[] dataIds, String operatorId) {
+    public int batchDeleteData(Long formId, Long[] dataIds, Long operatorId) {
         int successCount = 0;
         for (Long dataId : dataIds) {
             try {
@@ -403,7 +408,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 插入主表数据
      */
     private void insertMainTableData(String tableName, Long mainId, Map<String, Object> mainData, 
-                                     String operatorId, DynamicFormConfigDTO formConfig) {
+                                     Long operatorId, DynamicFormConfigDTO formConfig) {
         StringBuilder sql = new StringBuilder();
         sql.append("INSERT INTO ").append(tableName).append(" (");
         
@@ -421,7 +426,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             values.add(String.valueOf(userId));
         }
         
-        if (StringUtils.hasText(operatorId)) {
+        if (Objects.nonNull(operatorId)) {
             columns.add("create_by");
             values.add("'" + operatorId + "'");
         }
@@ -445,7 +450,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 更新主表数据
      */
     private void updateMainTableData(String tableName, Long dataId, Map<String, Object> mainData, 
-                                     String operatorId, DynamicFormConfigDTO formConfig) {
+                                     Long operatorId, DynamicFormConfigDTO formConfig) {
         StringBuilder sql = new StringBuilder();
         sql.append("UPDATE ").append(tableName).append(" SET ");
         
@@ -457,7 +462,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
         
         // 添加系统字段
-        if (StringUtils.hasText(operatorId)) {
+        if (Objects.nonNull(operatorId)) {
             setClauses.add("update_by = '" + operatorId + "'");
         }
         setClauses.add("update_time = CURRENT_TIMESTAMP");
@@ -474,7 +479,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 只插入未被逻辑删除的子表数据
      */
     private void insertSubTableData(Long mainId, Map<String, List<Map<String, Object>>> subDataList, 
-                                    String operatorId, DynamicFormConfigDTO formConfig) {
+                                    Long operatorId, DynamicFormConfigDTO formConfig) {
         // 先过滤出未被逻辑删除的子表配置
         Set<String> activeSubTableNames = formConfig.getSubTableConfigs().stream()
                 .filter(subTableConfig -> !Boolean.TRUE.equals(subTableConfig.getDeleted()))
@@ -499,7 +504,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 插入单条子表数据
      */
-    private void insertSingleSubTableData(String tableName, Long mainId, Map<String, Object> subData, String operatorId) {
+    private void insertSingleSubTableData(String tableName, Long mainId, Map<String, Object> subData, Long operatorId) {
         StringBuilder sql = new StringBuilder();
         sql.append("INSERT INTO ").append(tableName).append(" (");
         
@@ -520,7 +525,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             values.add(String.valueOf(userId));
         }
         
-        if (StringUtils.hasText(operatorId)) {
+        if (Objects.nonNull(operatorId)) {
             columns.add("create_by");
             values.add("'" + operatorId + "'");
         }
@@ -544,7 +549,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 删除子表数据
      * 只删除未被逻辑删除的子表数据
      */
-    private void deleteSubTableData(Long mainId, String operatorId, DynamicFormConfigDTO formConfig) {
+    private void deleteSubTableData(Long mainId, Long operatorId, DynamicFormConfigDTO formConfig) {
         if (CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
             return;
         }
@@ -555,7 +560,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 .collect(Collectors.toList());
 
         for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : activeSubTables) {
-            dynamicDataMapper.logicDeleteSubDataByMainId(subTableConfig.getSubTableName(), String.valueOf(mainId), operatorId);
+            dynamicDataMapper.logicDeleteSubDataByMainId(subTableConfig.getSubTableName(), mainId, operatorId);
         }
     }
 
@@ -563,7 +568,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 查询子表数据
      * 只查询未被逻辑删除的子表数据
      */
-    private Map<String, List<Map<String, Object>>> querySubTableData(String mainId, DynamicFormConfigDTO formConfig) {
+    private Map<String, List<Map<String, Object>>> querySubTableData(Long mainId, DynamicFormConfigDTO formConfig) {
         Map<String, List<Map<String, Object>>> subDataMap = new HashMap<>();
         
         if (!CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
@@ -720,15 +725,17 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 转换为DynamicDataVO
      */
     private DynamicDataVO convertToDataVO(Map<String, Object> data, DynamicFormMetadata formMetadata) {
+        Timestamp createTime = (Timestamp) data.get("create_time");
+        Timestamp updateTime = (Timestamp) data.get("update_time");
         return new DynamicDataVO()
-                .setId((String) data.get("id"))
+                .setId((Long) data.get("id"))
                 .setMainData(data)
                 .setFormName(formMetadata.getFormName())
                 .setMainTableName(formMetadata.getMainTableName())
-                .setCreateBy((String) data.get("create_by"))
-                .setCreateTime((LocalDateTime) data.get("create_time"))
-                .setUpdateBy((String) data.get("update_by"))
-                .setUpdateTime((LocalDateTime) data.get("update_time"));
+                .setCreateBy((Long) data.get("create_by"))
+                .setCreateTime(createTime != null ? createTime.toLocalDateTime() : null)
+                .setUpdateBy((Long) data.get("update_by"))
+                .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null));
     }
 
     /**
@@ -737,16 +744,17 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private DynamicDataVO convertToDataVO(Map<String, Object> data, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig) {
         // 过滤已删除字段的数据
         Map<String, Object> filteredData = filterDeletedFieldData(data, formConfig, true);
-        
+        Timestamp createTime = (Timestamp) data.get("create_time");
+        Timestamp updateTime = (Timestamp) data.get("update_time");
         return new DynamicDataVO()
-                .setId((String) data.get("id"))
+                .setId((Long) data.get("id"))
                 .setMainData(filteredData)
                 .setFormName(formMetadata.getFormName())
                 .setMainTableName(formMetadata.getMainTableName())
-                .setCreateBy((String) data.get("create_by"))
-                .setCreateTime((LocalDateTime) data.get("create_time"))
-                .setUpdateBy((String) data.get("update_by"))
-                .setUpdateTime((LocalDateTime) data.get("update_time"));
+                .setCreateBy((Long) data.get("create_by"))
+                .setCreateTime(createTime != null ? createTime.toLocalDateTime() : null)
+                .setUpdateBy((Long) data.get("update_by"))
+                .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null));
     }
 
     /**

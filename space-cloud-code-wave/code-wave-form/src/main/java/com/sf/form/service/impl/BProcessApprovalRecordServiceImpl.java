@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.BProcessApprovalRecordMapper;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
 import com.sf.form.model.dto.ProcessApprovalOperateDTO;
@@ -71,7 +72,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             record.setBusType(submitDTO.getBusType());
             record.setRefId(submitDTO.getRefId());
             record.setRefInfo(JSONUtil.toJsonStr(refInfo));
-            record.setCreateBy(getCurrentUserId());
+            record.setCreateBy(submitDTO.getCurrentUserId());
             record.setCreateAt(LocalDateTime.now());
             
             // 设置初始状态
@@ -177,7 +178,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         }
 
         if (Boolean.TRUE.equals(queryDTO.getMyApplication())) {
-            wrapper.eq(BProcessApprovalRecord::getCreateBy, getCurrentUserId());
+            wrapper.eq(BProcessApprovalRecord::getCreateBy, SpaceFusionStpUtil.getLoginId());
         }
 
         if (queryDTO.getCreateStartTime() != null) {
@@ -269,7 +270,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
 
             // 2. 更新记录状态
             record.setStatus(ProcessApprovalStatusEnum.CANCELLED);
-            record.setUpdateBy(getCurrentUserId());
+            record.setUpdateBy(SpaceFusionStpUtil.getLoginId());
             record.setUpdateAt(LocalDateTime.now());
             this.updateById(record);
 
@@ -473,7 +474,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     /**
      * 获取当前用户ID
      */
-    private Long getCurrentUserId() {
+/*    private Long getCurrentUserId() {
         try {
             // 使用SpaceFusionStpUtil获取当前登录用户ID（推荐方式）
             // return SpaceFusionStpUtil.getLoginId();
@@ -485,5 +486,5 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             log.error("获取当前用户ID失败", e);
             return 1L; // 返回默认用户ID
         }
-    }
+    }*/
 }

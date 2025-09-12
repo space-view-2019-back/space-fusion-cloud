@@ -32,7 +32,7 @@ public class DynamicDataInsertDTO {
     /**
      * 操作人ID
      */
-    private String operatorId;
+    private Long operatorId;
 
     /**
      * 是否启用后端联动处理

@@ -494,7 +494,7 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
                 Map<String, List<Map<String, Object>>> subDataMap = new HashMap<>();
                 subDataMap.put(subTableName, Arrays.asList(newSubRecord));
                 insertDTO.setSubDataList(subDataMap);
-                insertDTO.setOperatorId("system"); // 可以根据实际情况设置操作人
+                insertDTO.setOperatorId(-1L); // 可以根据实际情况设置操作人
                 
                 // 执行插入
                 Long newRecordId = dynamicDataService.insertData(formId, insertDTO);

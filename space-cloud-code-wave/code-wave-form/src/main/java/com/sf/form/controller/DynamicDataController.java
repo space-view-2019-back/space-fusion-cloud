@@ -3,6 +3,7 @@ package com.sf.form.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.vo.DynamicDataVO;
@@ -87,11 +88,10 @@ public class DynamicDataController {
     @SatPermission(apiDesc = "删除动态表单数据", satellite = false)
     public CommonResponse<Boolean> deleteData(
             @RequestParam Long formId,
-            @RequestParam Long dataId,
-            @RequestParam(required = false) String operatorId) {
+            @RequestParam Long dataId) {
         
         log.info("接收删除动态表单数据请求: formId={}, dataId={}", formId, dataId);
-        
+        Long operatorId = SpaceFusionStpUtil.getLoginId();
         try {
             boolean success = dynamicDataService.deleteData(formId, dataId, operatorId);
             return CommonResponse.success(success);
@@ -196,11 +196,10 @@ public class DynamicDataController {
     @SatPermission(apiDesc = "批量删除动态表单数据", satellite = false)
     public CommonResponse<Integer> batchDeleteData(
             @RequestParam Long formId,
-            @RequestParam Long[] dataIds,
-            @RequestParam(required = false) String operatorId) {
+            @RequestParam Long[] dataIds) {
         
         log.info("接收批量删除动态表单数据请求: formId={}, count={}", formId, dataIds.length);
-        
+        Long operatorId = SpaceFusionStpUtil.getLoginId();
         try {
             int successCount = dynamicDataService.batchDeleteData(formId, dataIds, operatorId);
             return CommonResponse.success(successCount);
