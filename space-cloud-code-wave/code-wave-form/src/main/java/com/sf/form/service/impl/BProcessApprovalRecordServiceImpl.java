@@ -75,7 +75,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             record.setCreateAt(LocalDateTime.now());
             
             // 设置初始状态
-            record.setStatus(Boolean.TRUE.equals(submitDTO.getIsDraft()) ? 
+            record.setStatus(Boolean.TRUE.equals(submitDTO.getIsDraft()) ?
                            ProcessApprovalStatusEnum.DRAFT : ProcessApprovalStatusEnum.STARTED);
 
             this.save(record);
@@ -85,6 +85,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
                 String processInstanceId = flowableProcessService.startProcess(
                     record.getId(), 
                     submitDTO.getRefId(),  // 使用refId作为busId查询流程配置
+                    submitDTO.getBusType().getType(), // 添加busType参数，转换为Integer
                     refInfo
                 );
                 

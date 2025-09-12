@@ -6,7 +6,9 @@ import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.form.model.entity.BProcessConfig;
 import com.sf.form.model.vo.ProcessApprovalVO;
 import com.sf.form.service.IBProcessConfigService;
+import com.sf.form.service.IBProcessDefinitionService;
 import com.sf.form.service.IFlowableProcessService;
+import com.sf.form.model.vo.ProcessConfigInfo;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +51,7 @@ import java.util.stream.Collectors;
 public class FlowableProcessServiceImpl implements IFlowableProcessService {
 
     private final IBProcessConfigService processConfigService;
+    private final IBProcessDefinitionService processDefinitionService;
     private final RuntimeService runtimeService;
     private final TaskService taskService;
     private final RepositoryService repositoryService;
@@ -63,14 +66,33 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
         log.info("启动流程实例，业务键：{}，业务ID：{}", businessKey, busId);
         
         try {
-            // 1. 根据busId查询流程配置
-            BProcessConfig processConfig = processConfigService.getByBusId(busId);
+            // 1. 根据busId查询流程配置（需要从ProcessApprovalSubmitDTO中获取busType）
+            // 这里需要修改方法签名来接收busType参数
+            throw new UnsupportedOperationException("此方法已废弃，请使用startProcess(Long businessKey, Long busId, Integer busType, Map<String, Object> variables)");
+            
+        } catch (Exception e) {
+            log.error("启动流程实例失败，业务键：{}，业务ID：{}", businessKey, busId, e);
+            throw new RuntimeException("启动流程实例失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public String startProcess(Long businessKey, Long busId, Integer busType, Map<String, Object> variables) {
+        log.info("启动流程实例，业务键：{}，业务ID：{}，业务类型：{}", businessKey, busId, busType);
+        
+        try {
+            // 1. 根据busId和busType获取流程配置
+            ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(busId, busType);
             if (processConfig == null) {
-                throw new RuntimeException("未找到业务ID为" + busId + "的流程配置");
+                throw new RuntimeException("未找到业务ID为" + busId + "，业务类型为" + busType + "的流程配置");
+            }
+            
+            if (!processConfig.getHasPublishedVersion()) {
+                throw new RuntimeException("流程定义尚未发布，无法启动流程实例");
             }
             
             // 2. 检查是否已有部署的流程定义
-            String processDefinitionKey = "process_" + busId;
+            String processDefinitionKey = processConfig.getProcessDefinitionKey();
             ProcessDefinition processDefinition = repositoryService.createProcessDefinitionQuery()
                     .processDefinitionKey(processDefinitionKey)
                     .latestVersion()
@@ -78,12 +100,12 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
             
             // 3. 如果没有部署或BPMN XML有更新，重新部署
             if (processDefinition == null || needsRedeployment(processDefinition, processConfig)) {
-                log.info("部署流程定义，业务ID：{}", busId);
+                log.info("部署流程定义，业务ID：{}，业务类型：{}", busId, busType);
                 
-                String deploymentName = "流程部署_" + busId + "_" + System.currentTimeMillis();
+                String deploymentName = "流程部署_" + busId + "_" + busType + "_" + System.currentTimeMillis();
                 Deployment deployment = repositoryService.createDeployment()
                         .name(deploymentName)
-                        .addString(processDefinitionKey + ".bpmn20.xml", processConfig.getConvertedXml())
+                        .addString(processDefinitionKey + ".bpmn20.xml", processConfig.getBpmnXml())
                         .deploy();
                 
                 log.info("流程定义部署成功，部署ID：{}", deployment.getId());
@@ -107,7 +129,7 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
             return processInstance.getId();
             
         } catch (Exception e) {
-            log.error("启动流程实例失败，业务键：{}，业务ID：{}", businessKey, busId, e);
+            log.error("启动流程实例失败，业务键：{}，业务ID：{}，业务类型：{}", businessKey, busId, busType, e);
             throw new RuntimeException("启动流程实例失败: " + e.getMessage(), e);
         }
     }
@@ -115,7 +137,7 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
     /**
      * 检查是否需要重新部署流程定义
      */
-    private boolean needsRedeployment(ProcessDefinition processDefinition, BProcessConfig processConfig) {
+    private boolean needsRedeployment(ProcessDefinition processDefinition, ProcessConfigInfo processConfig) {
         try {
             // 通过比较XML内容的hash值来判断是否需要重新部署
             if (processDefinition == null) {
@@ -132,7 +154,7 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
             
             // 比较XML内容的hash值
             String existingHash = calculateXmlHash(existingBpmnXml);
-            String newHash = calculateXmlHash(processConfig.getConvertedXml());
+            String newHash = calculateXmlHash(processConfig.getBpmnXml());
             
             boolean needRedeploy = !existingHash.equals(newHash);
             

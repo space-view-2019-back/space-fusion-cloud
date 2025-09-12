@@ -6,6 +6,7 @@ import com.sf.form.model.dto.ProcessVersionQueryDTO;
 import com.sf.form.model.entity.BProcessDefinition;
 import com.sf.form.model.vo.ProcessDefinitionVO;
 import com.sf.form.model.vo.ProcessVersionVO;
+import com.sf.form.model.vo.ProcessConfigInfo;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 import java.util.List;
@@ -68,4 +69,13 @@ public interface IBProcessDefinitionService extends IService<BProcessDefinition>
      * @return 最新已发布版本
      */
     ProcessVersionVO getLatestPublishedVersion(Long processDefinitionId);
+
+    /**
+     * 根据业务ID和业务类型获取流程配置（包含流程定义和最新已发布版本）
+     *
+     * @param busId 业务ID
+     * @param busType 业务类型
+     * @return 流程配置信息，包含流程定义和最新已发布版本
+     */
+    ProcessConfigInfo getProcessConfigByBusIdAndType(Long busId, Integer busType);
 }

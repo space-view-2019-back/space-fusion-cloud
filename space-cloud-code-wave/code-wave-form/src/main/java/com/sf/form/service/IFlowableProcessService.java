@@ -15,14 +15,27 @@ import java.util.Map;
 public interface IFlowableProcessService {
 
     /**
-     * 启动流程实例
+     * 启动流程实例（旧版本，已废弃）
      *
      * @param businessKey 业务主键
      * @param busId 业务ID，用于查询流程配置
      * @param variables 流程变量
      * @return 流程实例ID
+     * @deprecated 请使用 startProcess(Long businessKey, Long busId, Integer busType, Map<String, Object> variables)
      */
+    @Deprecated
     String startProcess(Long businessKey, Long busId, Map<String, Object> variables);
+
+    /**
+     * 启动流程实例（新版本，支持busId+busType）
+     *
+     * @param businessKey 业务主键
+     * @param busId 业务ID
+     * @param busType 业务类型
+     * @param variables 流程变量
+     * @return 流程实例ID
+     */
+    String startProcess(Long businessKey, Long busId, Integer busType, Map<String, Object> variables);
 
     /**
      * 处理任务

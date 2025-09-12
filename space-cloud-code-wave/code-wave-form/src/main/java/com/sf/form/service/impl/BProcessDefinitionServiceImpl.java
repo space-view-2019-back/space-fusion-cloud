@@ -11,6 +11,7 @@ import com.sf.form.model.dto.ProcessVersionQueryDTO;
 import com.sf.form.model.entity.BProcessDefinition;
 import com.sf.form.model.vo.ProcessDefinitionVO;
 import com.sf.form.model.vo.ProcessVersionVO;
+import com.sf.form.model.vo.ProcessConfigInfo;
 import com.sf.form.service.IBProcessDefinitionService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
@@ -91,5 +92,41 @@ public class BProcessDefinitionServiceImpl extends ServiceImpl<BProcessDefinitio
     @Override
     public ProcessVersionVO getLatestPublishedVersion(Long processDefinitionId) {
         return baseMapper.getLatestPublishedVersion(processDefinitionId);
+    }
+
+    @Override
+    public ProcessConfigInfo getProcessConfigByBusIdAndType(Long busId, Integer busType) {
+        log.info("根据业务ID和业务类型获取流程配置，业务ID：{}，业务类型：{}", busId, busType);
+        
+        // 1. 根据busId和busType获取流程定义
+        BProcessDefinition processDefinition = getByBusIdAndType(busId, busType);
+        if (processDefinition == null) {
+            log.warn("未找到对应的流程定义，业务ID：{}，业务类型：{}", busId, busType);
+            return null;
+        }
+        
+        // 2. 获取最新已发布版本
+        ProcessVersionVO latestPublishedVersion = getLatestPublishedVersion(processDefinition.getId());
+        
+        // 3. 构建流程配置信息
+        ProcessConfigInfo configInfo = new ProcessConfigInfo();
+        configInfo.setProcessDefinition(processDefinition);
+        configInfo.setLatestPublishedVersion(latestPublishedVersion);
+        configInfo.setHasPublishedVersion(latestPublishedVersion != null);
+        
+        // 4. 生成流程定义键
+        String processDefinitionKey = "process_" + busId + "_" + busType;
+        configInfo.setProcessDefinitionKey(processDefinitionKey);
+        
+        // 5. 如果有已发布版本，设置BPMN XML和流程JSON
+        if (latestPublishedVersion != null) {
+            configInfo.setBpmnXml(latestPublishedVersion.getConvertedXml());
+            configInfo.setProcessJson(latestPublishedVersion.getProcessJson());
+        }
+        
+        log.info("获取流程配置成功，流程定义ID：{}，是否有已发布版本：{}", 
+                processDefinition.getId(), configInfo.getHasPublishedVersion());
+        
+        return configInfo;
     }
 }
