@@ -15,6 +15,8 @@ import com.sf.process.model.dto.ProcessConvertRequestDTO;
 import com.sf.process.model.dto.ProcessQueryDTO;
 import com.sf.process.model.dto.ProcessSaveDTO;
 import com.sf.process.model.dto.ProcessUpdateDTO;
+import com.sf.process.model.dto.ProcessBasicInfoDTO;
+import com.sf.process.model.dto.ProcessDataDTO;
 import com.sf.process.model.entity.BProcessConfig;
 import com.sf.process.model.enums.DingTalkNodeTypeEnum;
 import com.sf.process.model.vo.ProcessConvertResponseVO;
@@ -26,6 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -492,6 +495,7 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean deleteProcess(Long id) {
         log.info("删除流程配置及引擎部署，配置ID：{}", id);
         
@@ -524,18 +528,18 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
                 } catch (Exception e) {
                     log.error("从Flowable引擎删除流程部署失败，部署ID：{}", processConfig.getDeploymentId(), e);
                     // 根据业务需求决定是否继续删除数据库记录
-                    throw new RuntimeException("删除引擎中的流程部署失败，请先停用相关流程实例: " + e.getMessage(), e);
+                    throw new InvalidParamException("删除引擎中的流程部署失败，请先停用相关流程实例: " + e.getMessage(), e);
                 }
             }
             
             // 2. 检查是否有正在运行的流程实例
             // 检查是否有活动的流程实例
-            boolean hasActiveInstances = checkActiveProcessInstances(processConfig.getBusId());
+/*            boolean hasActiveInstances = checkActiveProcessInstances(processConfig.getBusId());
             if (hasActiveInstances) {
                 log.warn("检测到活跃的流程实例，建议等待流程完成后再删除，配置ID：{}", id);
                 // 根据业务需求决定是否阻止删除
                 // throw new InvalidParamException("该流程配置下存在正在运行的流程实例，无法删除");
-            }
+            }*/
             
             // 3. 删除数据库记录
             boolean result = this.removeById(id);
@@ -544,13 +548,14 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
                 log.info("流程配置删除成功，配置ID：{}，业务ID：{}", id, processConfig.getBusId());
             } else {
                 log.warn("流程配置删除失败，配置ID：{}", id);
+                throw new InvalidParamException("删除流程配置数据失败:");
             }
             
             return result;
             
         } catch (Exception e) {
             log.error("删除流程配置失败，配置ID：{}", id, e);
-            throw new RuntimeException("删除流程配置失败: " + e.getMessage(), e);
+            throw new InvalidParamException("删除流程配置失败: " + e.getMessage(), e);
         }
     }
 
@@ -627,6 +632,117 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
         } catch (Exception e) {
             log.error("检查活跃流程实例失败，业务ID：{}", busId, e);
             // 发生异常时保守处理，假定有活跃实例
+            return true;
+        }
+    }
+
+    @Override
+    public Long saveProcessBasicInfo(ProcessBasicInfoDTO basicInfoDTO) {
+        log.info("保存流程基本信息，业务ID：{}，流程名称：{}", basicInfoDTO.getBusId(), basicInfoDTO.getProcessName());
+        
+        try {
+            // 1. 检查是否已存在相同busId的流程
+            BProcessConfig existingProcess = getByBusId(basicInfoDTO.getBusId());
+            if (existingProcess != null) {
+                throw new InvalidParamException("业务ID为" + basicInfoDTO.getBusId() + "的流程配置已存在");
+            }
+            
+            // 2. 创建流程配置记录（只保存基本信息）
+            BProcessConfig processConfig = new BProcessConfig();
+            processConfig.setId(IdUtil.getSnowflakeNextId());
+            processConfig.setBusId(basicInfoDTO.getBusId());
+            processConfig.setBusType(basicInfoDTO.getBusType());
+            processConfig.setProcessName(basicInfoDTO.getProcessName());
+            processConfig.setDescription(basicInfoDTO.getDescription());
+            processConfig.setPublished(false);
+            // 不设置processJson和convertedXml，等待第二步保存
+            processConfig.setCreateBy(SpaceFusionStpUtil.getLoginId());
+            processConfig.setCreateAt(LocalDateTime.now());
+            processConfig.setUpdateBy(SpaceFusionStpUtil.getLoginId());
+            processConfig.setUpdateAt(LocalDateTime.now());
+            
+            // 3. 保存到数据库
+            this.save(processConfig);
+            
+            log.info("流程基本信息保存成功，配置ID：{}", processConfig.getId());
+            return processConfig.getId();
+            
+        } catch (Exception e) {
+            log.error("保存流程基本信息失败", e);
+            throw new RuntimeException("保存流程基本信息失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public Boolean saveProcessData(ProcessDataDTO dataDTO) {
+        log.info("保存流程数据，配置ID：{}", dataDTO.getConfigId());
+        
+        try {
+            // 1. 检查流程配置是否存在
+            BProcessConfig processConfig = this.getById(dataDTO.getConfigId());
+            if (processConfig == null) {
+                throw new InvalidParamException("流程配置不存在，ID：" + dataDTO.getConfigId());
+            }
+            
+            // 2. 转换钉钉流程为BPMN XML
+            String bpmnXml = null;
+            if (dataDTO.getProcessJson() != null) {
+                bpmnXml = bpmnConverter.convertToBpmn(dataDTO.getProcessJson());
+            }
+            
+            // 3. 更新流程数据
+            processConfig.setProcessJson(JSONUtil.toJsonStr(dataDTO.getProcessJson()));
+            processConfig.setConvertedXml(bpmnXml);
+            processConfig.setUpdateBy(SpaceFusionStpUtil.getLoginId());
+            processConfig.setUpdateAt(LocalDateTime.now());
+            
+            // 4. 保存到数据库
+            boolean result = this.updateById(processConfig);
+            
+            if (result) {
+                log.info("流程数据保存成功，配置ID：{}", dataDTO.getConfigId());
+            } else {
+                log.warn("流程数据保存失败，配置ID：{}", dataDTO.getConfigId());
+            }
+            
+            return result;
+            
+        } catch (Exception e) {
+            log.error("保存流程数据失败", e);
+            throw new RuntimeException("保存流程数据失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public Boolean hasRelatedProcesses(Long configId) {
+        log.info("检查是否有相关流程实例，配置ID：{}", configId);
+        
+        try {
+            BProcessConfig processConfig = this.getById(configId);
+            if (processConfig == null) {
+                return false;
+            }
+            
+            // 1. 检查是否有已发布的流程（在引擎中）
+            if (Boolean.TRUE.equals(processConfig.getPublished())) {
+                // 检查是否有活跃的流程实例
+                boolean hasActiveInstances = checkActiveProcessInstances(processConfig.getBusId());
+                if (hasActiveInstances) {
+                    log.info("检测到活跃的流程实例，配置ID：{}", configId);
+                    return true;
+                }
+            }
+            
+            // 2. 检查是否有未完成的流程实例（即使未发布）
+            // 这里可以根据业务需求添加更多的检查逻辑
+            // 例如：检查是否有草稿状态的流程实例等
+            
+            log.info("未检测到相关流程实例，配置ID：{}", configId);
+            return false;
+            
+        } catch (Exception e) {
+            log.error("检查相关流程实例失败，配置ID：{}", configId, e);
+            // 如果检查失败，为了安全起见，返回true（认为有相关流程）
             return true;
         }
     }

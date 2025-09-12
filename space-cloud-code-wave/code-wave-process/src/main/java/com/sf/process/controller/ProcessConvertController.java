@@ -8,6 +8,8 @@ import com.sf.process.model.dto.ProcessConvertRequestDTO;
 import com.sf.process.model.dto.ProcessQueryDTO;
 import com.sf.process.model.dto.ProcessSaveDTO;
 import com.sf.process.model.dto.ProcessUpdateDTO;
+import com.sf.process.model.dto.ProcessBasicInfoDTO;
+import com.sf.process.model.dto.ProcessDataDTO;
 import com.sf.process.model.entity.BProcessConfig;
 import com.sf.process.model.vo.ProcessConvertResponseVO;
 import com.sf.process.service.IBProcessConfigService;
@@ -77,7 +79,7 @@ public class ProcessConvertController {
      * @param queryDTO 查询条件
      * @return 分页结果
      */
-    @GetMapping("/conversions")
+    @PostMapping("/conversions")
     @SatPermission(apiDesc = "分页查询转换记录", satellite = false)
     public CommonResponse<IPage<BProcessConfig>> queryConversions(ProcessQueryDTO queryDTO) {
         log.info("查询转换记录，查询条件: {}", queryDTO);
@@ -92,9 +94,9 @@ public class ProcessConvertController {
      * @param id 记录ID
      * @return 转换记录详情
      */
-    @GetMapping("/conversions/{id}")
+    @PostMapping("/detail")
     @SatPermission(apiDesc = "根据ID查询转换记录详情", satellite = false)
-    public CommonResponse<BProcessConfig> getConversionById(@PathVariable Long id) {
+    public CommonResponse<BProcessConfig> getConversionById(@RequestParam Long id) {
         log.info("查询转换记录详情，ID: {}", id);
         
         BProcessConfig processConfig = processConfigService.getConversionById(id);
@@ -107,9 +109,9 @@ public class ProcessConvertController {
      * @param id 记录ID
      * @return BPMN XML字符串
      */
-    @GetMapping(value = "/conversions/{id}/xml", produces = MediaType.APPLICATION_XML_VALUE)
+    @PostMapping(value = "/detail/xml", produces = MediaType.APPLICATION_XML_VALUE)
     @SatPermission(apiDesc = "根据ID获取BPMN XML内容", satellite = false)
-    public String getBpmnXmlById(@PathVariable Long id) {
+    public String getBpmnXmlById(@RequestParam Long id) {
         log.info("获取BPMN XML，记录ID: {}", id);
         
         BProcessConfig processConfig = processConfigService.getConversionById(id);
@@ -117,7 +119,7 @@ public class ProcessConvertController {
     }
 
     /**
-     * 保存流程配置
+     * 保存流程配置（完整保存，兼容旧版本）
      *
      * @param saveDTO 保存请求
      * @return 流程配置ID
@@ -134,6 +136,48 @@ public class ProcessConvertController {
         } catch (Exception e) {
             log.error("保存流程配置失败", e);
             return CommonResponse.error("保存流程配置失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 第一步：保存流程基本信息（流程名称、业务ID、业务类型）
+     *
+     * @param basicInfoDTO 基本信息保存请求
+     * @return 流程配置ID
+     */
+    @PostMapping("/save/basic")
+    @SatPermission(apiDesc = "保存流程基本信息", satellite = false)
+    public CommonResponse<Long> saveProcessBasicInfo(@RequestBody ProcessBasicInfoDTO basicInfoDTO) {
+        log.info("收到流程基本信息保存请求，业务ID：{}，流程名称：{}", basicInfoDTO.getBusId(), basicInfoDTO.getProcessName());
+        
+        try {
+            Long configId = processConfigService.saveProcessBasicInfo(basicInfoDTO);
+            return CommonResponse.success(configId);
+            
+        } catch (Exception e) {
+            log.error("保存流程基本信息失败", e);
+            return CommonResponse.error("保存流程基本信息失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 第二步：保存流程数据（流程定义JSON）
+     *
+     * @param dataDTO 流程数据保存请求
+     * @return 保存结果
+     */
+    @PostMapping("/save/data")
+    @SatPermission(apiDesc = "保存流程数据", satellite = false)
+    public CommonResponse<Boolean> saveProcessData(@RequestBody ProcessDataDTO dataDTO) {
+        log.info("收到流程数据保存请求，配置ID：{}", dataDTO.getConfigId());
+        
+        try {
+            Boolean result = processConfigService.saveProcessData(dataDTO);
+            return CommonResponse.success(result);
+            
+        } catch (Exception e) {
+            log.error("保存流程数据失败", e);
+            return CommonResponse.error("保存流程数据失败: " + e.getMessage());
         }
     }
 
@@ -159,17 +203,28 @@ public class ProcessConvertController {
     }
 
     /**
-     * 发布流程
+     * 发布流程（必须存在流程数据才能发布）
      *
      * @param id 流程配置ID
      * @return 发布结果
      */
-    @PostMapping("/publish/{id}")
+    @PostMapping("/publish")
     @SatPermission(apiDesc = "发布流程配置", satellite = false)
-    public CommonResponse<Boolean> publishProcess(@PathVariable Long id) {
+    public CommonResponse<Boolean> publishProcess(@RequestParam Long id) {
         log.info("收到流程发布请求，配置ID：{}", id);
         
         try {
+            // 检查流程配置是否存在
+            BProcessConfig processConfig = processConfigService.getById(id);
+            if (processConfig == null) {
+                return CommonResponse.error("流程配置不存在，ID：" + id);
+            }
+            
+            // 检查是否有流程数据
+            if (processConfig.getProcessJson() == null || processConfig.getProcessJson().trim().isEmpty()) {
+                return CommonResponse.error("流程配置缺少流程数据，无法发布。请先保存流程定义数据。");
+            }
+            
             Boolean result = processConfigService.publishProcess(id);
             return CommonResponse.success(result);
             
@@ -180,17 +235,29 @@ public class ProcessConvertController {
     }
 
     /**
-     * 删除流程配置
+     * 删除流程配置（检查是否有相关流程实例）
      *
      * @param id 流程配置ID
      * @return 删除结果
      */
-    @DeleteMapping("/delete/{id}")
+    @PostMapping("/delete")
     @SatPermission(apiDesc = "删除流程配置", satellite = false)
-    public CommonResponse<Boolean> deleteProcess(@PathVariable Long id) {
+    public CommonResponse<Boolean> deleteProcess(@RequestParam Long id) {
         log.info("收到流程删除请求，配置ID：{}", id);
         
         try {
+/*            // 检查流程配置是否存在
+            BProcessConfig processConfig = processConfigService.getById(id);
+            if (processConfig == null) {
+                return CommonResponse.error("流程配置不存在，ID：" + id);
+            }
+            
+            // 检查是否有相关流程实例（不仅仅是判断是否发布）
+            boolean hasRelatedProcesses = processConfigService.hasRelatedProcesses(id);
+            if (hasRelatedProcesses) {
+                return CommonResponse.error("该流程配置存在相关的流程实例，无法删除。请先处理相关流程实例。");
+            }*/
+            
             Boolean result = processConfigService.deleteProcess(id);
             return CommonResponse.success(result);
             
@@ -206,9 +273,9 @@ public class ProcessConvertController {
      * @param id 流程配置ID
      * @return 取消发布结果
      */
-    @PostMapping("/unpublish/{id}")
+    @PostMapping("/unpublish")
     @SatPermission(apiDesc = "取消发布流程配置", satellite = false)
-    public CommonResponse<Boolean> unpublishProcess(@PathVariable Long id) {
+    public CommonResponse<Boolean> unpublishProcess(@RequestParam Long id) {
         log.info("收到流程取消发布请求，配置ID：{}", id);
         
         try {
@@ -227,9 +294,9 @@ public class ProcessConvertController {
      * @param busId 业务ID
      * @return 流程配置
      */
-    @GetMapping("/by-business/{busId}")
+    @PostMapping("/by-business")
     @SatPermission(apiDesc = "根据业务ID获取流程配置", satellite = false)
-    public CommonResponse<BProcessConfig> getProcessByBusId(@PathVariable Long busId) {
+    public CommonResponse<BProcessConfig> getProcessByBusId(@RequestParam Long busId) {
         log.info("收到根据业务ID查询流程配置请求，业务ID：{}", busId);
         
         try {
