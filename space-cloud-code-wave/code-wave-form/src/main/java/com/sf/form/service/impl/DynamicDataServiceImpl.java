@@ -113,6 +113,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     public boolean updateData(Long formId, Long dataId, DynamicDataInsertDTO insertDTO) {
         log.info("开始更新动态表单数据: formId={}, dataId={}", formId, dataId);
 
+        insertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
+
         // 1. 获取表单配置
         DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
         if (formMetadata == null) {
