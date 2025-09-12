@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.BProcessConfigMapper;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
@@ -236,7 +237,7 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
             processConfig.setProcessName(saveDTO.getProcessName());
             processConfig.setDescription(saveDTO.getDescription());
             processConfig.setPublished(false);
-            processConfig.setProcessJson(JSONUtil.toJsonStr(saveDTO.getProcessJson()));
+            processConfig.setProcessJson(JacksonUtil.toJsonString(saveDTO.getProcessJson()));
             processConfig.setConvertedXml(bpmnXml);
             processConfig.setCreateBy(SpaceFusionStpUtil.getLoginId());
             processConfig.setCreateAt(LocalDateTime.now());
@@ -271,7 +272,7 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
             
             // 2. 检查是否修改了流程定义
             if (updateDTO.getProcessJson() != null) {
-                String newProcessJson = JSONUtil.toJsonStr(updateDTO.getProcessJson());
+                String newProcessJson = JacksonUtil.toJsonString(updateDTO.getProcessJson());
                 if (!newProcessJson.equals(existingConfig.getProcessJson())) {
                     processDefinitionChanged = true;
                     log.info("检测到流程定义变更，配置ID：{}", updateDTO.getId());
@@ -691,7 +692,7 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
             }
             
             // 3. 更新流程数据
-            processConfig.setProcessJson(JSONUtil.toJsonStr(dataDTO.getProcessJson()));
+            processConfig.setProcessJson(JacksonUtil.toJsonString(dataDTO.getProcessJson()));
             processConfig.setConvertedXml(bpmnXml);
             processConfig.setUpdateBy(SpaceFusionStpUtil.getLoginId());
             processConfig.setUpdateAt(LocalDateTime.now());
