@@ -1,0 +1,488 @@
+package com.sf.form.service.impl;
+
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.json.JSONUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sf.form.dao.mapper.BProcessApprovalRecordMapper;
+import com.sf.form.model.dto.DingTalkProcessNodeDTO;
+import com.sf.form.model.dto.ProcessApprovalOperateDTO;
+import com.sf.form.model.dto.ProcessApprovalQueryDTO;
+import com.sf.form.model.dto.ProcessApprovalSubmitDTO;
+import com.sf.form.model.entity.BProcessApprovalRecord;
+import com.sf.form.model.enums.ProcessApprovalStatusEnum;
+import com.sf.form.model.vo.ProcessApprovalVO;
+import com.sf.form.service.IBProcessApprovalRecordService;
+import com.sf.form.service.IFlowableProcessService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * <p>
+ * 业务流程主表 服务实现类
+ * </p>
+ *
+ * @author Wh
+ * @since 2025-09-10
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessApprovalRecordMapper, BProcessApprovalRecord> implements IBProcessApprovalRecordService {
+
+    @Autowired
+    @Lazy
+    private IFlowableProcessService flowableProcessService;
+
+    private final ObjectMapper objectMapper;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long submitApproval(ProcessApprovalSubmitDTO submitDTO) {
+        log.info("开始提交审批流程，业务类型：{}，关联业务ID：{}", submitDTO.getBusType(), submitDTO.getRefId());
+
+        // 校验
+        submitDTO.valid();
+
+        try {
+            // 1. 验证流程定义JSON与提交数据的匹配性
+            validateProcessDefinitionMatch(submitDTO);
+
+            // 2. 构建refInfo（包含主表和子表所有数据）
+            Map<String, Object> refInfo = buildRefInfo(submitDTO);
+
+            // 3. 创建审批记录
+            BProcessApprovalRecord record = new BProcessApprovalRecord();
+            record.setId(IdUtil.getSnowflakeNextId());
+            record.setBusType(submitDTO.getBusType());
+            record.setRefId(submitDTO.getRefId());
+            record.setRefInfo(JSONUtil.toJsonStr(refInfo));
+            record.setCreateBy(getCurrentUserId());
+            record.setCreateAt(LocalDateTime.now());
+            
+            // 设置初始状态
+            record.setStatus(Boolean.TRUE.equals(submitDTO.getIsDraft()) ? 
+                           ProcessApprovalStatusEnum.DRAFT : ProcessApprovalStatusEnum.STARTED);
+
+            this.save(record);
+
+            // 4. 如果不是草稿模式，启动Flowable流程
+            if (!Boolean.TRUE.equals(submitDTO.getIsDraft())) {
+                String processInstanceId = flowableProcessService.startProcess(
+                    record.getId(), 
+                    submitDTO.getRefId(),  // 使用refId作为busId查询流程配置
+                    refInfo
+                );
+                
+                // 5. 更新流程实例ID
+                record.setProcessInstanceId(processInstanceId);
+                record.setStatus(ProcessApprovalStatusEnum.IN_PROGRESS);
+                this.updateById(record);
+
+                // 6. 流程启动通知由 Flowable 监听器自动处理
+            }
+
+            log.info("审批流程提交成功，记录ID：{}，流程实例ID：{}", record.getId(), record.getProcessInstanceId());
+            return record.getId();
+
+        } catch (Exception e) {
+            log.error("提交审批流程失败", e);
+            throw new RuntimeException("提交审批流程失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean processApproval(ProcessApprovalOperateDTO operateDTO) {
+        log.info("开始处理审批操作，记录ID：{}，操作类型：{}", 
+                operateDTO.getApprovalRecordId(), operateDTO.getOperationType());
+
+        try {
+            // 1. 查询审批记录
+            BProcessApprovalRecord record = this.getById(operateDTO.getApprovalRecordId());
+            if (record == null) {
+                throw new RuntimeException("审批记录不存在");
+            }
+
+            // 2. 验证操作权限和状态
+            validateOperationPermission(record, operateDTO);
+
+            // 3. 执行Flowable操作
+            boolean result = flowableProcessService.processTask(
+                operateDTO.getProcessInstanceId(),
+                operateDTO.getTaskId(),
+                operateDTO.getOperationType(),
+                operateDTO.getComment(),
+                operateDTO.getProcessVariables()
+            );
+
+            if (result) {
+                // 4. 更新审批记录状态（Flowable回调会处理）
+                
+                // 5. 审批操作通知由 Flowable 监听器自动处理
+                
+                log.info("审批操作处理成功");
+                return true;
+            } else {
+                log.warn("审批操作处理失败");
+                return false;
+            }
+
+        } catch (Exception e) {
+            log.error("处理审批操作失败", e);
+            throw new RuntimeException("处理审批操作失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public IPage<ProcessApprovalVO> queryApprovalPage(ProcessApprovalQueryDTO queryDTO) {
+        log.info("开始分页查询审批记录，查询条件：{}", queryDTO);
+
+        // 1. 构建查询条件
+        LambdaQueryWrapper<BProcessApprovalRecord> wrapper = new LambdaQueryWrapper<>();
+        
+        if (queryDTO.getBusType() != null) {
+            wrapper.eq(BProcessApprovalRecord::getBusType, queryDTO.getBusType());
+        }
+        
+        if (queryDTO.getRefId() != null) {
+            wrapper.eq(BProcessApprovalRecord::getRefId, queryDTO.getRefId());
+        }
+        
+        if (StringUtils.hasText(queryDTO.getProcessInstanceId())) {
+            wrapper.eq(BProcessApprovalRecord::getProcessInstanceId, queryDTO.getProcessInstanceId());
+        }
+        
+        if (!CollectionUtils.isEmpty(queryDTO.getStatusList())) {
+            wrapper.in(BProcessApprovalRecord::getStatus, queryDTO.getStatusList());
+        }
+        
+        if (queryDTO.getCreateBy() != null) {
+            wrapper.eq(BProcessApprovalRecord::getCreateBy, queryDTO.getCreateBy());
+        }
+
+        if (Boolean.TRUE.equals(queryDTO.getMyApplication())) {
+            wrapper.eq(BProcessApprovalRecord::getCreateBy, getCurrentUserId());
+        }
+
+        if (queryDTO.getCreateStartTime() != null) {
+            wrapper.ge(BProcessApprovalRecord::getCreateAt, queryDTO.getCreateStartTime());
+        }
+
+        if (queryDTO.getCreateEndTime() != null) {
+            wrapper.le(BProcessApprovalRecord::getCreateAt, queryDTO.getCreateEndTime());
+        }
+
+        // 排序
+        wrapper.orderByDesc(BProcessApprovalRecord::getCreateAt);
+
+        // 2. 执行分页查询
+        Page<BProcessApprovalRecord> page = new Page<>(queryDTO.getPageNum(), queryDTO.getPageSize());
+        IPage<BProcessApprovalRecord> recordPage = this.page(page, wrapper);
+
+        // 3. 转换为VO
+        IPage<ProcessApprovalVO> voPage = recordPage.convert(this::convertToVO);
+
+        log.info("分页查询审批记录完成，总记录数：{}", voPage.getTotal());
+        return voPage;
+    }
+
+    @Override
+    public ProcessApprovalVO getApprovalDetail(Long id) {
+        log.info("开始获取审批详情，记录ID：{}", id);
+
+        BProcessApprovalRecord record = this.getById(id);
+        if (record == null) {
+            throw new RuntimeException("审批记录不存在");
+        }
+
+        ProcessApprovalVO vo = convertToVO(record);
+        
+        // 获取审批历史记录
+        if (StringUtils.hasText(record.getProcessInstanceId())) {
+            vo.setApprovalHistory(flowableProcessService.getProcessHistory(record.getProcessInstanceId()));
+            vo.setCurrentNodeName(flowableProcessService.getCurrentNodeName(record.getProcessInstanceId()));
+            vo.setCurrentApprovers(flowableProcessService.getCurrentApprovers(record.getProcessInstanceId()));
+        }
+
+        log.info("获取审批详情成功");
+        return vo;
+    }
+
+    @Override
+    public BProcessApprovalRecord getByProcessInstanceId(String processInstanceId) {
+        LambdaQueryWrapper<BProcessApprovalRecord> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(BProcessApprovalRecord::getProcessInstanceId, processInstanceId);
+        return this.getOne(wrapper);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateStatusByProcessInstanceId(String processInstanceId, ProcessApprovalStatusEnum status, Long operatorId) {
+        log.info("Flowable回调更新审批状态，流程实例ID：{}，新状态：{}", processInstanceId, status);
+
+        LambdaQueryWrapper<BProcessApprovalRecord> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(BProcessApprovalRecord::getProcessInstanceId, processInstanceId);
+        
+        BProcessApprovalRecord record = new BProcessApprovalRecord();
+        record.setStatus(status);
+        record.setUpdateBy(operatorId);
+        record.setUpdateAt(LocalDateTime.now());
+        
+        this.update(record, wrapper);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean cancelApproval(Long id, String reason) {
+        log.info("开始撤销审批流程，记录ID：{}，理由：{}", id, reason);
+
+        BProcessApprovalRecord record = this.getById(id);
+        if (record == null) {
+            throw new RuntimeException("审批记录不存在");
+        }
+
+        if (!record.getStatus().canCancel()) {
+            throw new RuntimeException("当前状态不允许撤销");
+        }
+
+        try {
+            // 1. 取消Flowable流程
+            if (StringUtils.hasText(record.getProcessInstanceId())) {
+                flowableProcessService.cancelProcess(record.getProcessInstanceId(), reason);
+            }
+
+            // 2. 更新记录状态
+            record.setStatus(ProcessApprovalStatusEnum.CANCELLED);
+            record.setUpdateBy(getCurrentUserId());
+            record.setUpdateAt(LocalDateTime.now());
+            this.updateById(record);
+
+            // 3. 流程取消通知由 Flowable 监听器自动处理
+
+            log.info("撤销审批流程成功");
+            return true;
+
+        } catch (Exception e) {
+            log.error("撤销审批流程失败", e);
+            throw new RuntimeException("撤销审批流程失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public Boolean suspendApproval(Long id, String reason) {
+        // TODO: 实现暂停逻辑
+        return true;
+    }
+
+    @Override
+    public Boolean resumeApproval(Long id, String reason) {
+        // TODO: 实现恢复逻辑
+        return true;
+    }
+
+    @Override
+    public Long getMyPendingTaskCount(Long userId) {
+        // TODO: 调用Flowable服务获取待办任务数量
+        return flowableProcessService.getPendingTaskCount(userId);
+    }
+
+    @Override
+    public Map<ProcessApprovalStatusEnum, Long> getMyApplicationStatistics(Long userId) {
+        // TODO: 实现我的申请统计
+        return new HashMap<>();
+    }
+
+    /**
+     * 验证流程定义与提交数据的匹配性
+     */
+    private void validateProcessDefinitionMatch(ProcessApprovalSubmitDTO submitDTO) {
+        // TODO: 实现流程定义JSON与表单字段的匹配验证
+        // 1. 解析流程定义JSON
+        // 2. 提取需要的字段定义
+        // 3. 验证提交的主表和子表数据是否包含所需字段
+        // 4. 验证字段类型和格式是否匹配
+    }
+
+    /**
+     * 构建refInfo数据
+     * 用于存储审批记录的完整数据信息，供前端回显和流程处理使用
+     */
+    private Map<String, Object> buildRefInfo(ProcessApprovalSubmitDTO submitDTO) {
+        Map<String, Object> refInfo = new HashMap<>();
+        
+        // 基础审批信息
+        refInfo.put("busType", submitDTO.getBusType());
+        refInfo.put("refId", submitDTO.getRefId());
+        
+        // 主表数据和字段定义
+        refInfo.put("mainTableData", submitDTO.getMainTableData());
+        refInfo.put("mainTableFieldDefinitions", submitDTO.getMainTableFieldDefinitions());
+        
+        // 子表数据和表定义
+        if (submitDTO.getSubTableData() != null && !submitDTO.getSubTableData().isEmpty()) {
+            refInfo.put("subTableData", submitDTO.getSubTableData());
+        }
+        if (submitDTO.getSubTableDefinitions() != null && !submitDTO.getSubTableDefinitions().isEmpty()) {
+            refInfo.put("subTableDefinitions", submitDTO.getSubTableDefinitions());
+        }
+        
+        // 流程定义处理
+        if (StringUtils.hasText(submitDTO.getProcessDefinitionJson())) {
+            try {
+                // 尝试将JSON字符串解析为DingTalkProcessNodeDTO对象
+                DingTalkProcessNodeDTO processNodeDTO = objectMapper.readValue(
+                    submitDTO.getProcessDefinitionJson(), 
+                    DingTalkProcessNodeDTO.class
+                );
+                refInfo.put("processDefinition", processNodeDTO);
+                
+                // 同时保留原始JSON字符串用于兼容性
+                refInfo.put("processDefinitionJson", submitDTO.getProcessDefinitionJson());
+                
+            } catch (Exception e) {
+                log.warn("解析流程定义JSON失败，将保留原始字符串格式: {}", e.getMessage());
+                // 如果解析失败，仍保存原始JSON字符串
+                refInfo.put("processDefinitionJson", submitDTO.getProcessDefinitionJson());
+            }
+        }
+        
+        // 申请理由
+        if (StringUtils.hasText(submitDTO.getReason())) {
+            refInfo.put("reason", submitDTO.getReason());
+        }
+        
+        // 紧急程度
+        refInfo.put("urgencyLevel", submitDTO.getUrgencyLevel());
+        
+        // 抄送人员
+        if (submitDTO.getCcUserIds() != null && !submitDTO.getCcUserIds().isEmpty()) {
+            refInfo.put("ccUserIds", submitDTO.getCcUserIds());
+        }
+        
+        // 扩展参数
+        if (submitDTO.getExtParams() != null && !submitDTO.getExtParams().isEmpty()) {
+            refInfo.put("extParams", submitDTO.getExtParams());
+        }
+        
+        // 草稿标识
+        refInfo.put("isDraft", Boolean.TRUE.equals(submitDTO.getIsDraft()));
+        
+        // 定时启动时间
+        if (StringUtils.hasText(submitDTO.getScheduledStartTime())) {
+            refInfo.put("scheduledStartTime", submitDTO.getScheduledStartTime());
+        }
+        
+        // 添加创建时间戳
+        refInfo.put("submitTime", LocalDateTime.now().toString());
+        
+        return refInfo;
+    }
+
+    /**
+     * 验证操作权限
+     */
+    private void validateOperationPermission(BProcessApprovalRecord record, ProcessApprovalOperateDTO operateDTO) {
+        // TODO: 实现权限验证逻辑
+        // 1. 验证操作人是否为当前任务的处理人
+        // 2. 验证当前状态是否允许该操作
+        // 3. 验证业务规则
+    }
+
+    /**
+     * 转换为VO对象
+     */
+    private ProcessApprovalVO convertToVO(BProcessApprovalRecord record) {
+        ProcessApprovalVO vo = new ProcessApprovalVO();
+        vo.setId(record.getId());
+        vo.setBusType(record.getBusType());
+        vo.setBusTypeDesc(record.getBusType().getDesc());
+        vo.setRefId(record.getRefId());
+        vo.setProcessInstanceId(record.getProcessInstanceId());
+        vo.setStatus(record.getStatus());
+        vo.setStatusDesc(record.getStatus().getDesc());
+        vo.setCreateAt(record.getCreateAt());
+        vo.setUpdateAt(record.getUpdateAt());
+
+        // 解析refInfo
+        if (StringUtils.hasText(record.getRefInfo())) {
+            try {
+                Map<String, Object> refInfo = JSONUtil.toBean(record.getRefInfo(), Map.class);
+                vo.setRefData(refInfo);
+                
+                // 提取主表和子表数据
+                if (refInfo.containsKey("mainTableData")) {
+                    vo.setMainTableData((Map<String, Object>) refInfo.get("mainTableData"));
+                }
+                if (refInfo.containsKey("subTableData")) {
+                    vo.setSubTableData((Map<String, List<Map<String, Object>>>) refInfo.get("subTableData"));
+                }
+                if (refInfo.containsKey("reason")) {
+                    vo.setReason((String) refInfo.get("reason"));
+                }
+                if (refInfo.containsKey("urgencyLevel")) {
+                    vo.setUrgencyLevel((Integer) refInfo.get("urgencyLevel"));
+                }
+                
+                // 设置紧急程度描述
+                Integer urgencyLevel = vo.getUrgencyLevel();
+                if (urgencyLevel != null) {
+                    switch (urgencyLevel) {
+                        case 1: vo.setUrgencyLevelDesc("普通"); break;
+                        case 2: vo.setUrgencyLevelDesc("紧急"); break;
+                        case 3: vo.setUrgencyLevelDesc("非常紧急"); break;
+                        default: vo.setUrgencyLevelDesc("普通"); break;
+                    }
+                }
+                
+            } catch (Exception e) {
+                log.warn("解析refInfo失败，记录ID：{}", record.getId(), e);
+            }
+        }
+
+        // 设置操作权限
+        vo.setCanCancel(record.getStatus().canCancel());
+        vo.setCanOperate(isCurrentUserCanOperate(record));
+
+        return vo;
+    }
+
+    /**
+     * 判断当前用户是否可以操作
+     */
+    private Boolean isCurrentUserCanOperate(BProcessApprovalRecord record) {
+        // TODO: 实现权限判断逻辑
+        return false;
+    }
+
+    /**
+     * 获取当前用户ID
+     */
+    private Long getCurrentUserId() {
+        try {
+            // 使用SpaceFusionStpUtil获取当前登录用户ID（推荐方式）
+            // return SpaceFusionStpUtil.getLoginId();
+            
+            // 暂时返回模拟用户ID，实际项目中应该使用上述方式
+            return 1L;
+            
+        } catch (Exception e) {
+            log.error("获取当前用户ID失败", e);
+            return 1L; // 返回默认用户ID
+        }
+    }
+}
