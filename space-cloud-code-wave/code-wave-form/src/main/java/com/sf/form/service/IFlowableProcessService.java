@@ -130,11 +130,12 @@ public interface IFlowableProcessService {
     /**
      * 部署流程定义
      *
-     * @param processName 流程名称
-     * @param processDefinitionJson 流程定义JSON
+     * @param deploymentName 部署名称
+     * @param processDefinitionKey 流程定义键
+     * @param bpmnXml BPMN XML内容
      * @return 部署ID
      */
-    String deployProcessDefinition(String processName, String processDefinitionJson);
+    String deployProcessDefinition(String deploymentName, String processDefinitionKey, String bpmnXml);
 
     /**
      * 删除流程部署

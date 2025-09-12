@@ -709,19 +709,33 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
     }
 
     @Override
-    public String deployProcessDefinition(String processName, String processDefinitionJson) {
-        log.info("部署流程定义，流程名称：{}，JSON长度：{}", processName,
-                processDefinitionJson != null ? processDefinitionJson.length() : 0);
+    public String deployProcessDefinition(String deploymentName, String processDefinitionKey, String bpmnXml) {
+        log.info("部署流程定义，部署名称：{}，流程定义键：{}，BPMN XML长度：{}", 
+                deploymentName, processDefinitionKey, bpmnXml != null ? bpmnXml.length() : 0);
         
         try {
-            // 注意：此方法已不需要实现具体的JSON转BPMN逻辑
-            // 因为转换工作已经在ProcessConvertController中完成
-            // 这里只是为了保持接口完整性的占位实现
+            // 1. 验证参数
+            if (!StringUtils.hasText(deploymentName)) {
+                throw new IllegalArgumentException("部署名称不能为空");
+            }
+            if (!StringUtils.hasText(processDefinitionKey)) {
+                throw new IllegalArgumentException("流程定义键不能为空");
+            }
+            if (!StringUtils.hasText(bpmnXml)) {
+                throw new IllegalArgumentException("BPMN XML不能为空");
+            }
             
-            log.warn("此方法已废弃，请使用ProcessConvertController进行流程定义转换和部署");
+            // 2. 使用Flowable RepositoryService进行部署
+            Deployment deployment = repositoryService.createDeployment()
+                    .name(deploymentName)
+                    .key(processDefinitionKey)
+                    .addString(processDefinitionKey + ".bpmn20.xml", bpmnXml)
+                    .deploy();
             
-            // 返回一个占位符部署ID
-            return "deprecated_deployment_" + System.currentTimeMillis();
+            String deploymentId = deployment.getId();
+            log.info("流程定义部署成功，部署ID：{}，流程定义键：{}", deploymentId, processDefinitionKey);
+            
+            return deploymentId;
             
         } catch (Exception e) {
             log.error("部署流程定义失败", e);

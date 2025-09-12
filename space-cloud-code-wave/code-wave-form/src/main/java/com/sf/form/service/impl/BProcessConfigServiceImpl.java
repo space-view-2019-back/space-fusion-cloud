@@ -340,7 +340,7 @@ public class BProcessConfigServiceImpl extends ServiceImpl<BProcessConfigMapper,
                 try {
                     // 重新转换BPMN XML
                     String bpmnXml = bpmnConverter.convertToBpmn(updateDTO.getProcessJson());
-                    existingConfig.setProcessJson(JSONUtil.toJsonStr(updateDTO.getProcessJson()));
+                    existingConfig.setProcessJson(JacksonUtil.toJsonString(updateDTO.getProcessJson()));
                     existingConfig.setConvertedXml(bpmnXml);
                     needUpdate = true;
                     
