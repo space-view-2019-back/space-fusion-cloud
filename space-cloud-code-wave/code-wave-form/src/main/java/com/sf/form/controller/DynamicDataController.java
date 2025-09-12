@@ -40,10 +40,10 @@ public class DynamicDataController {
      * 插入动态表单数据
      * 向指定表单插入主表和子表数据
      */
-    @PostMapping("/{formId}")
+    @PostMapping("/insertData")
     @SatPermission(apiDesc = "插入动态表单数据", satellite = false)
     public CommonResponse<Long> insertData(
-            @PathVariable Long formId,
+            @RequestParam Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
         
         log.info("接收插入动态表单数据请求: formId={}, enableBackendLinkage={}", formId, insertDTO.getEnableBackendLinkage());
@@ -61,11 +61,11 @@ public class DynamicDataController {
      * 更新动态表单数据
      * 更新指定表单的主表和子表数据
      */
-    @PutMapping("/{formId}/{dataId}")
+    @PostMapping("/updateData")
     @SatPermission(apiDesc = "更新动态表单数据", satellite = false)
     public CommonResponse<Boolean> updateData(
-            @PathVariable Long formId,
-            @PathVariable Long dataId,
+            @RequestParam Long formId,
+            @RequestParam Long dataId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
         
         log.info("接收更新动态表单数据请求: formId={}, dataId={}", formId, dataId);
@@ -83,11 +83,11 @@ public class DynamicDataController {
      * 删除动态表单数据
      * 逻辑删除指定表单的主表和子表数据
      */
-    @DeleteMapping("/{formId}/{dataId}")
+    @PostMapping("/deleteData")
     @SatPermission(apiDesc = "删除动态表单数据", satellite = false)
     public CommonResponse<Boolean> deleteData(
-            @PathVariable Long formId,
-            @PathVariable Long dataId,
+            @RequestParam Long formId,
+            @RequestParam Long dataId,
             @RequestParam(required = false) String operatorId) {
         
         log.info("接收删除动态表单数据请求: formId={}, dataId={}", formId, dataId);
@@ -105,11 +105,11 @@ public class DynamicDataController {
      * 根据ID查询动态表单数据详情
      * 查询指定表单的单条数据，包含主表和子表信息
      */
-    @GetMapping("/{formId}/{dataId}")
+    @PostMapping("/getDataById")
     @SatPermission(apiDesc = "根据ID查询动态表单数据详情", satellite = false)
     public CommonResponse<DynamicDataVO> getDataById(
-            @PathVariable Long formId,
-            @PathVariable Long dataId,
+            @RequestParam Long formId,
+            @RequestParam Long dataId,
             @RequestParam(defaultValue = "true") Boolean includeSubTables) {
         
         log.debug("查询动态表单数据详情: formId={}, dataId={}", formId, dataId);
@@ -127,10 +127,10 @@ public class DynamicDataController {
      * 分页查询动态表单数据
      * 支持条件筛选、排序和连表查询
      */
-    @PostMapping("/{formId}/page")
+    @PostMapping("/page")
     @SatPermission(apiDesc = "分页查询动态表单数据", satellite = false)
     public CommonResponse<IPage<DynamicDataVO>> queryDataPage(
-            @PathVariable Long formId,
+            @RequestParam Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
         
         log.debug("分页查询动态表单数据: formId={}, page={}/{}", 
@@ -149,10 +149,10 @@ public class DynamicDataController {
      * 简单查询动态表单数据列表
      * GET方式的简化查询接口
      */
-    @GetMapping("/{formId}/list")
+    @PostMapping("/queryDataList")
     @SatPermission(apiDesc = "简单查询动态表单数据列表", satellite = false)
     public CommonResponse<List<DynamicDataVO>> queryDataList(
-            @PathVariable Long formId,
+            @RequestParam Long formId,
             @RequestParam(required = false) Map<String, Object> queryConditions,
             @RequestParam(defaultValue = "20") Integer limit) {
         
@@ -171,10 +171,10 @@ public class DynamicDataController {
      * 统计表单数据总数
      * 根据条件统计表单数据记录数
      */
-    @GetMapping("/{formId}/count")
+    @PostMapping("/countData")
     @SatPermission(apiDesc = "统计表单数据总数", satellite = false)
     public CommonResponse<Long> countData(
-            @PathVariable Long formId,
+            @RequestParam Long formId,
             @RequestParam(required = false) Map<String, Object> queryConditions) {
         
         log.debug("统计表单数据总数: formId={}", formId);
@@ -192,10 +192,10 @@ public class DynamicDataController {
      * 批量删除动态表单数据
      * 批量逻辑删除多条表单数据
      */
-    @DeleteMapping("/{formId}/batch")
+    @PostMapping("/batchDeleteData")
     @SatPermission(apiDesc = "批量删除动态表单数据", satellite = false)
     public CommonResponse<Integer> batchDeleteData(
-            @PathVariable Long formId,
+            @RequestParam Long formId,
             @RequestParam Long[] dataIds,
             @RequestParam(required = false) String operatorId) {
         
@@ -214,10 +214,10 @@ public class DynamicDataController {
      * 验证表单数据
      * 根据表单配置验证数据的有效性
      */
-    @PostMapping("/{formId}/validate")
+    @PostMapping("/validateData")
     @SatPermission(apiDesc = "验证表单数据", satellite = false)
     public CommonResponse<String> validateData(
-            @PathVariable Long formId,
+            @RequestParam Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
         
         log.debug("验证表单数据: formId={}", formId);
@@ -239,10 +239,10 @@ public class DynamicDataController {
      * 导出表单数据
      * 根据查询条件导出表单数据
      */
-    @PostMapping("/{formId}/export")
+    @PostMapping("/exportData")
     @SatPermission(apiDesc = "导出表单数据", satellite = false)
     public CommonResponse<Map<String, Object>> exportData(
-            @PathVariable Long formId,
+            @RequestParam Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
         
         log.info("接收导出表单数据请求: formId={}", formId);
@@ -260,10 +260,10 @@ public class DynamicDataController {
      * 高级查询接口
      * 支持复杂查询条件和自定义返回字段
      */
-    @PostMapping("/{formId}/advanced-query")
+    @PostMapping("/advancedQuery")
     @SatPermission(apiDesc = "高级查询接口", satellite = false)
     public CommonResponse<IPage<DynamicDataVO>> advancedQuery(
-            @PathVariable Long formId,
+            @RequestParam Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
         
         log.debug("高级查询动态表单数据: formId={}", formId);
@@ -286,9 +286,9 @@ public class DynamicDataController {
      * 获取表单数据概览
      * 返回表单数据的统计信息
      */
-    @GetMapping("/{formId}/overview")
+    @PostMapping("/overview")
     @SatPermission(apiDesc = "获取表单数据概览", satellite = false)
-    public CommonResponse<Map<String, Object>> getDataOverview(@PathVariable Long formId) {
+    public CommonResponse<Map<String, Object>> getDataOverview(@RequestParam Long formId) {
         
         log.debug("获取表单数据概览: formId={}", formId);
         
@@ -338,13 +338,13 @@ public class DynamicDataController {
      * 获取子表中表格字段的数据
      * 用于前端获取子表中的表格数据
      */
-    @GetMapping("/linkage/{formId}/{mainRecordId}/sub-table/{subTableName}/table-field/{tableFieldName}")
+    @PostMapping("/getSubTableTableData")
     @SatPermission(apiDesc = "获取子表表格字段数据", satellite = false)
     public CommonResponse<List<Map<String, Object>>> getSubTableTableData(
-            @PathVariable Long formId,
-            @PathVariable Long mainRecordId,
-            @PathVariable String subTableName,
-            @PathVariable String tableFieldName) {
+            @RequestParam Long formId,
+            @RequestParam Long mainRecordId,
+            @RequestParam String subTableName,
+            @RequestParam String tableFieldName) {
         
         try {
             List<Map<String, Object>> result = tableLinkageService.getSubTableTableData(
@@ -360,13 +360,13 @@ public class DynamicDataController {
      * 保存子表中表格字段的数据
      * 用于前端保存经过联动处理的表格数据
      */
-    @PostMapping("/linkage/{formId}/{mainRecordId}/sub-table/{subTableName}/table-field/{tableFieldName}")
+    @PostMapping("saveSubTableTableData")
     @SatPermission(apiDesc = "保存子表表格字段数据", satellite = false)
     public CommonResponse<Boolean> saveSubTableTableData(
-            @PathVariable Long formId,
-            @PathVariable Long mainRecordId,
-            @PathVariable String subTableName,
-            @PathVariable String tableFieldName,
+            @RequestParam Long formId,
+            @RequestParam Long mainRecordId,
+            @RequestParam String subTableName,
+            @RequestParam String tableFieldName,
             @RequestBody List<Map<String, Object>> tableData) {
         
         try {

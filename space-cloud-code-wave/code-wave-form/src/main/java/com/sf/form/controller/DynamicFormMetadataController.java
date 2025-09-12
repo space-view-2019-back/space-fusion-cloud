@@ -50,10 +50,10 @@ public class DynamicFormMetadataController {
     /**
      * 更新动态表单
      */
-    @PutMapping("/{id}")
+    @PostMapping("/updateDynamicForm")
     @SatPermission(apiDesc = "更新动态表单", satellite = false)
     public CommonResponse<DynamicFormMetadataVO> updateDynamicForm(
-            @PathVariable Long id,
+            @RequestParam Long id,
             @RequestBody @Validated DynamicFormConfigDTO configDTO) {
         
         log.info("接收更新动态表单请求: ID={}, Name={}", id, configDTO.getFormName());
@@ -94,9 +94,9 @@ public class DynamicFormMetadataController {
     /**
      * 根据ID查询表单详情
      */
-    @GetMapping("/{id}")
+    @PostMapping("/detail")
     @SatPermission(apiDesc = "根据ID查询表单详情", satellite = false)
-    public CommonResponse<DynamicFormMetadataVO> getFormDetail(@PathVariable Long id) {
+    public CommonResponse<DynamicFormMetadataVO> detail(@RequestParam Long id) {
         
         log.debug("查询表单详情: ID={}", id);
         
@@ -112,9 +112,9 @@ public class DynamicFormMetadataController {
     /**
      * 删除动态表单
      */
-    @DeleteMapping("/{id}")
+    @PostMapping("/delete")
     @SatPermission(apiDesc = "删除动态表单", satellite = false)
-    public CommonResponse<Boolean> deleteDynamicForm(@PathVariable Long id) {
+    public CommonResponse<Boolean> deleteDynamicForm(@RequestParam Long id) {
         
         log.info("接收删除动态表单请求: ID={}", id);
         
@@ -130,9 +130,9 @@ public class DynamicFormMetadataController {
     /**
      * 发布表单
      */
-    @PutMapping("/{id}/publish")
+    @PostMapping("/publish")
     @SatPermission(apiDesc = "发布表单", satellite = false)
-    public CommonResponse<Boolean> publishForm(@PathVariable Long id) {
+    public CommonResponse<Boolean> publishForm(@RequestParam Long id) {
         
         log.info("接收发布表单请求: ID={}", id);
         
@@ -148,9 +148,9 @@ public class DynamicFormMetadataController {
     /**
      * 禁用表单
      */
-    @PutMapping("/{id}/disable")
+    @PostMapping("/disable")
     @SatPermission(apiDesc = "禁用表单", satellite = false)
-    public CommonResponse<Boolean> disableForm(@PathVariable Long id) {
+    public CommonResponse<Boolean> disableForm(@RequestParam Long id) {
         
         log.info("接收禁用表单请求: ID={}", id);
         
@@ -166,9 +166,9 @@ public class DynamicFormMetadataController {
     /**
      * 根据主表名称查询表单
      */
-    @GetMapping("/by-table/{mainTableName}")
+    @PostMapping("/by-table")
     @SatPermission(apiDesc = "根据主表名称查询表单", satellite = false)
-    public CommonResponse<DynamicFormMetadataVO> getFormByTableName(@PathVariable String mainTableName) {
+    public CommonResponse<DynamicFormMetadataVO> getFormByTableName(@RequestParam String mainTableName) {
         
         log.debug("根据主表名查询表单: {}", mainTableName);
         
@@ -184,7 +184,7 @@ public class DynamicFormMetadataController {
     /**
      * 统计表单数量
      */
-    @GetMapping("/count")
+    @PostMapping("/count")
     @SatPermission(apiDesc = "统计表单数量", satellite = false)
     public CommonResponse<Long> countForms(@RequestParam(required = false) FormStatusEnum formStatus) {
         
@@ -202,7 +202,7 @@ public class DynamicFormMetadataController {
     /**
      * 检查表单名称是否存在
      */
-    @GetMapping("/check-name")
+    @PostMapping("/check-name")
     @SatPermission(apiDesc = "检查表单名称是否存在", satellite = false)
     public CommonResponse<Boolean> checkFormNameExists(
             @RequestParam String formName,
@@ -222,7 +222,7 @@ public class DynamicFormMetadataController {
     /**
      * 检查子表名称是否存在
      */
-    @GetMapping("/check-sub-table-name")
+    @PostMapping("/check-sub-table-name")
     @SatPermission(apiDesc = "检查子表名称是否存在", satellite = false)
     public CommonResponse<Boolean> checkSubTableNameExists(@RequestParam String subTableName) {
         
@@ -240,7 +240,7 @@ public class DynamicFormMetadataController {
     /**
      * 生成新的子表名称
      */
-    @GetMapping("/generate-sub-table-name")
+    @PostMapping("/generate-sub-table-name")
     @SatPermission(apiDesc = "生成新的子表名称", satellite = false)
     public CommonResponse<String> generateNewSubTableName() {
         
