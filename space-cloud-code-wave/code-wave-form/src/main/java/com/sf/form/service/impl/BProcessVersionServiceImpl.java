@@ -21,6 +21,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -108,14 +110,26 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
         }
         
         // 保存版本
-        boolean result = this.save(processVersion);
-        if (!result) {
-            throw new InvalidParamException("创建流程版本失败");
+        // 1.捕捉重复异常
+        // 2.捕抓异常
+        try {
+            boolean result = this.save(processVersion);
+            if (!result) {
+                throw new InvalidParamException("创建流程版本失败");
+            }
+        } catch (DuplicateKeyException e){
+            throw new InvalidParamException("创建流程版本失败，请确保没有人在同时操作当前业务的设计流程！", e);
+        } catch (DataIntegrityViolationException e) {
+            throw new InvalidParamException("创建流程版本失败，请确保没有人在同时操作当前业务的设计流程！", e);
+        } catch (InvalidParamException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new InvalidParamException("保存会议异常，请联系管理员！", e);
         }
         
         // 更新其他版本为非最新版本
         baseMapper.updateOtherVersionsToNotLatest(createDTO.getProcessDefinitionId(), processVersion.getId());
-        
+
         log.info("流程版本创建成功，版本ID：{}，版本号：{}", processVersion.getId(), nextVersion);
         return processVersion.getId();
     }

@@ -42,7 +42,7 @@
                 AND pv.is_latest = #{query.isLatest}
             </if>
         </where>
-        ORDER BY pv.create_at DESC
+        ORDER BY pv.version DESC
     </select>
 
     <!-- 获取流程版本详情 -->
