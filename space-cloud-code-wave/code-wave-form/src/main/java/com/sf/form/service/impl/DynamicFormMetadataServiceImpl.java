@@ -125,6 +125,9 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("表单名称已存在: " + configDTO.getFormName());
         }
 
+        // 3. 为所有控件自动生成字段名（如果没有字段名或字段名为空）
+        processFieldNames(configDTO);
+
         // 3. 转换配置为JSON
         String formConfigJson;
         try {
@@ -339,8 +342,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         if (!StringUtils.hasText(formName)) {
             return false;
         }
-        String excludeIdStr = excludeId != null ? excludeId.toString() : null;
-        DynamicFormMetadata existing = dynamicFormMetadataMapper.selectByFormNameExcludeId(formName, excludeIdStr);
+        DynamicFormMetadata existing = dynamicFormMetadataMapper.selectByFormNameExcludeId(formName, excludeId);
         return existing != null;
     }
 

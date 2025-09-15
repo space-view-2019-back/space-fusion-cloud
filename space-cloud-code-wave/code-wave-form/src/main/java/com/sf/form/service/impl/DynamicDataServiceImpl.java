@@ -10,6 +10,7 @@ import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.vo.DynamicDataVO;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.IDynamicFormMetadataService;
@@ -1189,6 +1190,20 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         // 移除已删除字段的数据
         filteredData.entrySet().removeIf(entry -> !validFieldNames.contains(entry.getKey()));
 
+        // formConfig.getControlConfigs()转成字段名->字段类型的Map
+        Map<String, FormControlType> fieldControlTypeMap = formConfig.getControlConfigs().stream()
+                .filter(control -> Boolean.TRUE.equals(control.getMainTableField()) == isMainTable)
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 排除已删除字段
+                .collect(Collectors.toMap(FormControlConfigDTO::getFieldName, FormControlConfigDTO::getControlType));
+        if(!CollectionUtils.isEmpty(fieldControlTypeMap)){
+            // 遍历
+            filteredData.forEach((fieldName, fieldValue) -> {
+                FormControlType controlType = fieldControlTypeMap.get(fieldName);
+                if(controlType != null){
+                    filteredData.put(fieldName, FormControlType.objConvertToFront(controlType, fieldValue));
+                }
+            });
+        }
         return filteredData;
     }
 
@@ -1232,11 +1247,27 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             validFieldNames.add("update_time");
             validFieldNames.add("del_flag");
 
+            // formConfig.getControlConfigs()转成字段名->字段类型的Map
+            Map<String, FormControlType> fieldControlTypeMap = formConfig.getControlConfigs().stream()
+                    .filter(control -> Boolean.FALSE.equals(control.getMainTableField()))
+                    .filter(control -> subTableName.equals(control.getSubTableName()))
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 排除已删除字段
+                    .collect(Collectors.toMap(FormControlConfigDTO::getFieldName, FormControlConfigDTO::getControlType));
+
             List<Map<String, Object>> filteredList = new ArrayList<>();
             
             for (Map<String, Object> subDataRow : subDataList) {
                 Map<String, Object> filteredRow = new HashMap<>(subDataRow);
                 filteredRow.entrySet().removeIf(e -> !validFieldNames.contains(e.getKey()));
+                if(!CollectionUtils.isEmpty(fieldControlTypeMap)){
+                    // 遍历
+                    filteredRow.forEach((fieldName, fieldValue) -> {
+                        FormControlType controlType = fieldControlTypeMap.get(fieldName);
+                        if(controlType != null){
+                            filteredRow.put(fieldName, FormControlType.objConvertToFront(controlType, fieldValue));
+                        }
+                    });
+                }
                 filteredList.add(filteredRow);
             }
 

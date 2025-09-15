@@ -2,11 +2,13 @@ package com.sf.form.service.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
+import com.sf.form.model.enums.FormControlType;
 import com.sf.form.service.IDataValidationService;
 import com.sf.form.service.ITableLinkageService;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
@@ -193,34 +195,98 @@ public class DataValidationServiceImpl implements IDataValidationService {
         }
 
         // 根据控件类型进行特定验证
-        String controlType = controlConfig.getControlType().getCode();
+        FormControlType controlType = controlConfig.getControlType();
         
-        switch (controlType.toLowerCase()) {
-            case "single_text":
+        switch (controlType) {
+            case SINGLE_TEXT:
                 return validateSingleTextField(controlConfig, fieldValue);
-            case "multi_text":
+            case MULTI_TEXT:
                 return validateMultiTextFieldValue(controlConfig, fieldValue);
-            case "number":
+            case NUMBER:
                 return validateNumberFieldValue(controlConfig, fieldValue);
-            case "phone":
+            case PHONE:
                 return validatePhoneField(controlConfig, fieldValue);
-            case "date":
+            case DATE:
                 return validateDateField(controlConfig, fieldValue);
-            case "radio":
-            case "checkbox":
+            case RADIO:
+            case CHECKBOX:
                 return validateOptionField(controlConfig, fieldValue);
-            case "department_multi":
-            case "contact_person_multi":
+            case DEPARTMENT_MULTI:
+            case CONTACT_PERSON_MULTI:
                 return validateMultiSelectFieldValue(controlConfig, fieldValue);
-            case "table":
+            case TABLE:
                 return validateTableFieldValue(controlConfig, fieldValue, skipLinkageValidation);
-            case "image":
-            case "attachment":
+            case IMAGE:
+            case ATTACHMENT:
                 return validateFileFieldValue(controlConfig, fieldValue);
+            case DATE_RANGE:
+                return validateDateRangeField(controlConfig, fieldValue);
             default:
                 return new FieldValidationResult(true, "验证通过");
         }
     }
+
+    /**
+     * 验证日期范围字段
+     */
+    private FieldValidationResult validateDateRangeField(FormControlConfigDTO controlConfig, Object fieldValue) {
+        try {
+            if (fieldValue == null) {
+                return new FieldValidationResult(false, "日期范围不能为空");
+            }
+
+            List<String> dateRange;
+            if (fieldValue instanceof String) {
+                // JSON字符串格式
+                dateRange = objectMapper.readValue((String) fieldValue, new TypeReference<List<String>>() {});
+            } else if (fieldValue instanceof List) {
+                // 直接是List格式
+                @SuppressWarnings("unchecked")
+                List<String> temp = (List<String>) fieldValue;
+                dateRange = temp;
+            } else {
+                return new FieldValidationResult(false, "日期范围字段格式不正确");
+            }
+
+            // 验证日期范围必须包含两个值
+            if (dateRange == null || dateRange.size() != 2) {
+                return new FieldValidationResult(false, "日期范围必须包含开始时间和结束时间");
+            }
+
+            String startDateStr = dateRange.get(0);
+            String endDateStr = dateRange.get(1);
+
+            // 验证开始时间和结束时间都不能为空
+            if (!StringUtils.hasText(startDateStr) || !StringUtils.hasText(endDateStr)) {
+                return new FieldValidationResult(false, "开始时间和结束时间都不能为空");
+            }
+
+            // 解析日期时间格式
+            DateTimeFormatter formatter;
+            if (controlConfig.getDateConfig() != null && StringUtils.hasText(controlConfig.getDateConfig().getFormat())) {
+                formatter = DateTimeFormatter.ofPattern(controlConfig.getDateConfig().getFormat());
+            } else {
+                // 默认使用ISO格式
+                formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+            }
+
+            LocalDateTime startDateTime = LocalDateTime.parse(startDateStr, formatter);
+            LocalDateTime endDateTime = LocalDateTime.parse(endDateStr, formatter);
+
+            // 验证开始时间不能在结束时间之后
+            if (startDateTime.isAfter(endDateTime)) {
+                return new FieldValidationResult(false, "开始时间不能晚于结束时间");
+            }
+
+            return new FieldValidationResult(true, "验证通过");
+
+        } catch (DateTimeParseException e) {
+            return new FieldValidationResult(false, "日期时间格式不正确");
+        } catch (Exception e) {
+            return new FieldValidationResult(false, "日期范围字段解析失败: " + e.getMessage());
+        }
+    }
+
 
     @Override
     public ValidationResult validateFileField(FormControlConfigDTO controlConfig, List<String> fileUrls) {
@@ -513,17 +579,39 @@ public class DataValidationServiceImpl implements IDataValidationService {
      */
     private FieldValidationResult validateOptionField(FormControlConfigDTO controlConfig, Object fieldValue) {
         if (CollectionUtils.isEmpty(controlConfig.getOptions())) {
-            return new FieldValidationResult(true, "无选项配置，跳过验证");
+            return new FieldValidationResult(true, "[validateOptionField]无选项配置，跳过验证");
         }
 
         String value = fieldValue.toString();
-        boolean validOption = controlConfig.getOptions().stream()
-                .anyMatch(option -> Objects.equals(option.getValue(), value));
+        FormControlType controlType = controlConfig.getControlType();
+        if(FormControlType.RADIO.equals(controlType)){
+            boolean validOption = controlConfig.getOptions().stream()
+                    .anyMatch(option -> Objects.equals(option.getValue(), value));
 
-        if (!validOption) {
-            return new FieldValidationResult(false, "选项值不在有效范围内");
+            if (!validOption) {
+                return new FieldValidationResult(false, "[validateOptionField]选项值不在有效范围内");
+            }
+        } else if(FormControlType.CHECKBOX.equals(controlType)){
+            String jsonStr = fieldValue.toString();
+            try {
+                @SuppressWarnings("unchecked")
+                List<String> keys = objectMapper.readValue(jsonStr, List.class);
+                if(CollectionUtils.isEmpty(keys)){
+                    return new FieldValidationResult(false, "[validateOptionField]选项数据不能为空");
+                }
+                for (String key : keys) {
+                    boolean validOption = controlConfig.getOptions().stream()
+                            .anyMatch(option -> Objects.equals(option.getValue(), key));
+                    if (!validOption) {
+                        return new FieldValidationResult(false, "[validateOptionField]选项值不在有效范围内2");
+                    }
+                }
+            } catch (Exception e) {
+                return new FieldValidationResult(false, "[validateOptionField]多选数据格式不正确，应为JSON数组");
+            }
+        } else {
+            throw new InvalidParamException("[validateOptionField]不支持的控件类型");
         }
-
         return new FieldValidationResult(true, "验证通过");
     }
 

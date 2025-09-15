@@ -41,7 +41,7 @@ public interface DynamicFormMetadataMapper extends BaseMapper<DynamicFormMetadat
      */
     DynamicFormMetadata selectByFormNameExcludeId(
             @Param("formName") String formName,
-            @Param("excludeId") String excludeId
+            @Param("excludeId") Long excludeId
     );
 
     /**

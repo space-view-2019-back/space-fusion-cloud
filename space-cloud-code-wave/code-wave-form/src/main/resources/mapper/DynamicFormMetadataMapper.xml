@@ -44,7 +44,7 @@
         FROM dynamic_form_metadata
         WHERE del_flag = 0
             AND form_name = #{formName}
-        <if test="excludeId != null and excludeId != ''">
+        <if test="excludeId != null">
             AND id != #{excludeId}
         </if>
         LIMIT 1

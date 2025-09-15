@@ -1,7 +1,11 @@
 package com.sf.form.model.enums;
 
+import com.alibaba.fastjson.JSONArray;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import reactor.core.scheduler.NonBlocking;
+
+import java.util.Objects;
 
 /**
  * 表单控件类型枚举
@@ -129,5 +133,34 @@ public enum FormControlType {
             }
         }
         return null;
+    }
+
+    /**
+     * 类型数据转换给前端
+     */
+    public static Object objConvertToFront(FormControlType controlType, Object obj) {
+        switch (controlType)
+        {
+            case CHECKBOX:
+            case DATE_RANGE:
+            case CONTACT_PERSON_MULTI:
+            case IMAGE:
+            case ATTACHMENT:
+                if(Objects.nonNull(obj)){
+                    try {
+                        // 先解析JSON对象
+                        Object parsedObj = JSONArray.parse(obj.toString());
+                        // 判断是否为JSONArray类型
+                        if (parsedObj instanceof JSONArray) {
+                            return parsedObj;
+                        }
+                    } catch (Exception e) {
+                        // JSON解析失败，返回默认值
+                        return obj;
+                    }
+                }
+                return obj;
+            default: return obj;
+        }
     }
 } 
