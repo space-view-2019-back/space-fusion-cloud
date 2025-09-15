@@ -15,6 +15,10 @@ import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
 import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDynamicTableService;
+import com.sf.form.service.IBDynamicFormInitiatorPermissionsService;
+import com.sf.form.service.IBDynamicFormAdminPermissionsService;
+import com.sf.form.model.dto.DynamicFormInitiatorPermissionsDTO;
+import com.sf.form.model.dto.BDynamicFormAdminPermissionsDTO;
 import com.sf.form.utils.FieldNameGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,6 +51,8 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     private final ObjectMapper objectMapper;
     private final IDynamicTableService dynamicTableService;
     private final FieldNameGenerator fieldNameGenerator;
+    private final IBDynamicFormInitiatorPermissionsService initiatorPermissionsService;
+    private final IBDynamicFormAdminPermissionsService adminPermissionsService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -84,6 +90,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
                 .setFormConfig(formConfigJson)
                 .setMainTableName(mainTableName)
                 .setSubTableNames(subTableNamesJson)
+                .setGroupId(configDTO.getGroupId())
                 .setCreateBy(SpaceFusionStpUtil.getLoginId())
                 .setCreateTime(LocalDateTime.now());
 
@@ -92,7 +99,10 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("保存表单元数据失败");
         }
 
-        // 5. 创建数据库表
+        // 7. 保存权限配置
+        saveFormPermissions(metadata.getId(), configDTO);
+
+        // 8. 创建数据库表
         try {
             dynamicTableService.createTable(mainTableName, configDTO);
             log.info("成功创建动态表: {}", mainTableName);
@@ -155,6 +165,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
                 .setFormStatus(configDTO.getFormStatus())
                 .setFormConfig(formConfigJson)
                 .setSubTableNames(subTableNamesJson)
+                .setGroupId(configDTO.getGroupId())
                 .setUpdateBy(SpaceFusionStpUtil.getLoginId())
                 .setUpdateTime(LocalDateTime.now());
 
@@ -163,7 +174,10 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("更新表单元数据失败");
         }
 
-        // 6. 同步表结构更新
+        // 7. 更新权限配置
+        updateFormPermissions(id, configDTO);
+
+        // 8. 同步表结构更新
         try {
             dynamicTableService.syncTableStructure(existingMetadata.getMainTableName(), oldConfigDTO, configDTO);
             log.info("表单元数据和表结构更新成功: formId={}, tableName={}", id, existingMetadata.getMainTableName());
@@ -474,6 +488,40 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     @Override
     public String generateNewSubTableName() {
         return generateUniqueSubTableName();
+    }
+
+    /**
+     * 保存表单权限配置
+     */
+    private void saveFormPermissions(Long formId, DynamicFormConfigDTO configDTO) {
+        // 保存发起权限
+        if (configDTO.getInitiatorPermissions() != null) {
+            DynamicFormInitiatorPermissionsDTO initiatorPerm = configDTO.getInitiatorPermissions();
+            initiatorPermissionsService.save(initiatorPerm.convertToEntity(formId));
+        }
+
+        // 保存管理员权限
+        if (configDTO.getAdminPermissions() != null) {
+            BDynamicFormAdminPermissionsDTO adminPerm = configDTO.getAdminPermissions();
+            adminPermissionsService.save(adminPerm.convertToEntity(formId));
+        }
+    }
+
+    /**
+     * 更新表单权限配置
+     */
+    private void updateFormPermissions(Long formId, DynamicFormConfigDTO configDTO) {
+        // 删除现有权限配置
+        initiatorPermissionsService.lambdaUpdate()
+                .eq(com.sf.form.model.entity.BDynamicFormInitiatorPermissions::getFormId, formId)
+                .remove();
+        
+        adminPermissionsService.lambdaUpdate()
+                .eq(com.sf.form.model.entity.BDynamicFormAdminPermissions::getFormId, formId)
+                .remove();
+
+        // 保存新的权限配置
+        saveFormPermissions(formId, configDTO);
     }
 
 } 

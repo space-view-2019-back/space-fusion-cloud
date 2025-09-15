@@ -1,0 +1,27 @@
+package com.sf.form.model.dto;
+
+import lombok.Data;
+import jakarta.validation.constraints.NotBlank;
+
+/**
+ * 创建动态表单分组DTO
+ */
+@Data
+public class CreateDynamicFormGroupDTO {
+    
+    /**
+     * 分组名称
+     */
+    @NotBlank(message = "分组名称不能为空")
+    private String groupName;
+    
+    /**
+     * 分组描述
+     */
+    private String description;
+    
+    /**
+     * 排序号
+     */
+    private Integer sortOrder;
+}

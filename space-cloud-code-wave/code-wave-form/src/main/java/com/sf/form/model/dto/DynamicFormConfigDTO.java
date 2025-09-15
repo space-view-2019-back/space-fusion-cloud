@@ -53,6 +53,21 @@ public class DynamicFormConfigDTO {
     private List<SubTableConfigDTO> subTableConfigs;
 
     /**
+     * 分组ID
+     */
+    private Long groupId;
+
+    /**
+     * 发起权限配置
+     */
+    private DynamicFormInitiatorPermissionsDTO initiatorPermissions;
+
+    /**
+     * 管理员权限配置
+     */
+    private BDynamicFormAdminPermissionsDTO adminPermissions;
+
+    /**
      * 子表配置DTO
      */
     @Data

@@ -1,10 +1,13 @@
 package com.sf.form.service.impl;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.form.model.entity.BDynamicFormGroup;
 import com.sf.form.dao.mapper.BDynamicFormGroupMapper;
 import com.sf.form.service.IBDynamicFormGroupService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 /**
  * <p>
@@ -16,5 +19,16 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class BDynamicFormGroupServiceImpl extends ServiceImpl<BDynamicFormGroupMapper, BDynamicFormGroup> implements IBDynamicFormGroupService {
+
+    @Override
+    public IPage<BDynamicFormGroup> queryGroupPage(Integer pageNum, Integer pageSize, String groupName) {
+        Page<BDynamicFormGroup> page = new Page<>(pageNum, pageSize);
+        
+        return lambdaQuery()
+                .eq(BDynamicFormGroup::getDelFlag, 0)
+                .like(StringUtils.hasText(groupName), BDynamicFormGroup::getGroupName, groupName)
+                .orderByAsc(BDynamicFormGroup::getCreateTime)
+                .page(page);
+    }
 
 }
