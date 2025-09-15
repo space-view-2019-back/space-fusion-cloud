@@ -233,7 +233,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             // 数据删除失败不影响表结构删除，但需要记录
         }
 
-        // 2. 物理删除数据库表（包括子表）
+/*        // 2. 物理删除数据库表（包括子表）
         try {
             // 解析表单配置，获取子表信息
             DynamicFormConfigDTO formConfig = parseFormConfig(metadata.getFormConfig());
@@ -261,7 +261,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             // 表删除失败不影响元数据删除结果，只记录警告日志
             String remark = String.format("删除动态表失败: %s", metadata.getMainTableName());
             throw new InvalidParamException(remark);
-        }
+        }*/
 
         // 3. 逻辑删除表单元数据
         boolean deleted = removeById(id);
