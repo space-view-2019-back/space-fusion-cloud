@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.form.model.enums.FormStatusEnum;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import jakarta.validation.Valid;
@@ -55,16 +56,19 @@ public class DynamicFormConfigDTO {
     /**
      * 分组ID
      */
+    @NotNull(message = "分组ID不能为空")
     private Long groupId;
 
     /**
      * 发起权限配置
      */
+    @NotEmpty(message = "发起权限配置不能为空")
     private DynamicFormInitiatorPermissionsDTO initiatorPermissions;
 
     /**
      * 管理员权限配置
      */
+    @NotEmpty(message = "管理员权限配置不能为空")
     private BDynamicFormAdminPermissionsDTO adminPermissions;
 
     /**

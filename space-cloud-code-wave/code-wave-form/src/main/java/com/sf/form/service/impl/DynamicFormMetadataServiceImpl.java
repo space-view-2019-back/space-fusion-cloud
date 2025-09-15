@@ -108,9 +108,13 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             log.info("成功创建动态表: {}", mainTableName);
         } catch (Exception e) {
             // 手动回滚的根本原因是 DDL 操作无法参与事务管理，一旦 DDL 执行成功就无法回滚。
-            // 为了保证业务数据的一致性，必须在 DDL 操作失败时手动清理已保存的元数据。
+            // 为了保证业务数据的一致性，必须在 DDL 操作失败时手动清理已保存的元数据和权限配置。
             // 这是数据库 DDL 操作本身的限制，不是 Spring 事务管理的问题。
             log.error("创建动态表失败: {}", mainTableName, e);
+            
+            // 回滚权限配置
+            rollbackFormPermissions(metadata.getId());
+            
             // 回滚数据，删除已保存的元数据
             removeById(metadata.getId());
             throw new InvalidParamException("创建数据库表失败: " + e.getMessage());
@@ -182,21 +186,26 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             dynamicTableService.syncTableStructure(existingMetadata.getMainTableName(), oldConfigDTO, configDTO);
             log.info("表单元数据和表结构更新成功: formId={}, tableName={}", id, existingMetadata.getMainTableName());
         } catch (Exception e) {
-            log.error("表结构同步失败，回滚元数据更新: formId={}", id, e);
-             // 回滚元数据更新，恢复原始配置
+            log.error("表结构同步失败，回滚元数据和权限配置更新: formId={}", id, e);
+            
             // 手动回滚的根本原因是 DDL 操作无法参与事务管理，一旦 DDL 执行成功就无法回滚。
-            // 为了保证业务数据的一致性，必须在 DDL 操作失败时手动清理已保存的元数据。
+            // 为了保证业务数据的一致性，必须在 DDL 操作失败时手动清理已保存的元数据和权限配置。
             // 这是数据库 DDL 操作本身的限制，不是 Spring 事务管理的问题。
-             try {
-                 existingMetadata.setFormName(oldConfigDTO.getFormName())
-                         .setFormDescription(oldConfigDTO.getFormDescription())
-                         .setFormStatus(oldConfigDTO.getFormStatus())
-                         .setFormConfig(objectMapper.writeValueAsString(oldConfigDTO));
-                 updateById(existingMetadata);
-             } catch (JsonProcessingException jsonEx) {
-                 log.error("回滚配置时JSON序列化失败", jsonEx);
-             }
-             throw new InvalidParamException("表结构同步失败: " + e.getMessage());
+            
+            // 回滚权限配置到原始状态
+            rollbackFormPermissionsToOriginal(id, oldConfigDTO);
+            
+            // 回滚元数据更新，恢复原始配置
+            try {
+                existingMetadata.setFormName(oldConfigDTO.getFormName())
+                        .setFormDescription(oldConfigDTO.getFormDescription())
+                        .setFormStatus(oldConfigDTO.getFormStatus())
+                        .setFormConfig(objectMapper.writeValueAsString(oldConfigDTO));
+                updateById(existingMetadata);
+            } catch (JsonProcessingException jsonEx) {
+                log.error("回滚配置时JSON序列化失败", jsonEx);
+            }
+            throw new InvalidParamException("表结构同步失败: " + e.getMessage());
         }
 
         return convertToVO(existingMetadata);
@@ -522,6 +531,58 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
 
         // 保存新的权限配置
         saveFormPermissions(formId, configDTO);
+    }
+
+    /**
+     * 回滚表单权限配置（用于创建失败时的回滚）
+     */
+    private void rollbackFormPermissions(Long formId) {
+        try {
+            log.info("开始回滚表单权限配置: formId={}", formId);
+            
+            // 删除已保存的发起权限配置
+            initiatorPermissionsService.lambdaUpdate()
+                    .eq(com.sf.form.model.entity.BDynamicFormInitiatorPermissions::getFormId, formId)
+                    .remove();
+            
+            // 删除已保存的管理员权限配置
+            adminPermissionsService.lambdaUpdate()
+                    .eq(com.sf.form.model.entity.BDynamicFormAdminPermissions::getFormId, formId)
+                    .remove();
+            
+            log.info("表单权限配置回滚完成: formId={}", formId);
+        } catch (Exception e) {
+            log.error("回滚表单权限配置失败: formId={}", formId, e);
+            // 权限配置回滚失败不影响主流程，只记录错误日志
+        }
+    }
+
+    /**
+     * 回滚表单权限配置到原始状态（用于更新失败时的回滚）
+     */
+    private void rollbackFormPermissionsToOriginal(Long formId, DynamicFormConfigDTO originalConfigDTO) {
+        try {
+            log.info("开始回滚表单权限配置到原始状态: formId={}", formId);
+            
+            // 删除当前权限配置
+            initiatorPermissionsService.lambdaUpdate()
+                    .eq(com.sf.form.model.entity.BDynamicFormInitiatorPermissions::getFormId, formId)
+                    .remove();
+            
+            adminPermissionsService.lambdaUpdate()
+                    .eq(com.sf.form.model.entity.BDynamicFormAdminPermissions::getFormId, formId)
+                    .remove();
+
+            // 恢复原始权限配置
+            if (originalConfigDTO != null) {
+                saveFormPermissions(formId, originalConfigDTO);
+            }
+            
+            log.info("表单权限配置回滚到原始状态完成: formId={}", formId);
+        } catch (Exception e) {
+            log.error("回滚表单权限配置到原始状态失败: formId={}", formId, e);
+            // 权限配置回滚失败不影响主流程，只记录错误日志
+        }
     }
 
 } 
