@@ -128,18 +128,42 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
 
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+        
+        // 3. 数据验证
+        boolean skipLinkageValidation = !Boolean.TRUE.equals(insertDTO.getEnableBackendLinkage());
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO, skipLinkageValidation);
+        if (!validationResult.isValid()) {
+            if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
+                String errorMessage = validationResult.getFieldErrors().entrySet().stream()
+                        .map(entry -> String.format("%s: %s", entry.getKey(), entry.getValue()))
+                        .collect(Collectors.joining("; "));
+                throw new InvalidParamException("数据验证失败: " + errorMessage);
+            } else {
+                throw new InvalidParamException(validationResult.getMessage());
+            }
+        }
+
+        // 4. 根据配置决定是否处理表格字段的联动逻辑
+        if (Boolean.TRUE.equals(insertDTO.getEnableBackendLinkage())) {
+            log.debug("启用后端联动处理");
+            processTableLinkageData(formConfig, insertDTO);
+        } else {
+            log.debug("跳过后端联动处理，联动已在前端完成");
+        }
 
         try {
-            // 3. 更新主表数据
-            updateMainTableData(formMetadata.getMainTableName(), dataId, insertDTO.getMainData(), 
+            // 5. 更新主表数据（处理默认值并过滤已删除字段）
+            Map<String, Object> processedMainData = processDataWithDefaults(insertDTO.getMainData(), formConfig, true);
+            updateMainTableData(formMetadata.getMainTableName(), dataId, processedMainData, 
                                insertDTO.getOperatorId(), formConfig);
 
-            // 4. 更新子表数据（先删除再插入）
+            // 6. 更新子表数据（先删除再插入，处理默认值并过滤已删除字段）
             if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
                 // 删除原有子表数据
                 deleteSubTableData(dataId, insertDTO.getOperatorId(), formConfig);
                 // 插入新的子表数据
-                insertSubTableData(dataId, insertDTO.getSubDataList(), insertDTO.getOperatorId(), formConfig);
+                Map<String, List<Map<String, Object>>> processedSubData = processSubDataWithDefaults(insertDTO.getSubDataList(), formConfig);
+                insertSubTableData(dataId, processedSubData, insertDTO.getOperatorId(), formConfig);
             }
 
             log.info("动态表单数据更新成功: formId={}, dataId={}", formId, dataId);
