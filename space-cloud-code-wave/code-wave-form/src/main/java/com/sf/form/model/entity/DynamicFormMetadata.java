@@ -68,6 +68,12 @@ public class DynamicFormMetadata {
     private FormStatusEnum formStatus;
 
     /**
+     * 组id
+     */
+    @TableField("group_id")
+    private Long groupId;
+
+    /**
      * 创建人ID
      */
     @TableField(value = "create_by", fill = FieldFill.INSERT)

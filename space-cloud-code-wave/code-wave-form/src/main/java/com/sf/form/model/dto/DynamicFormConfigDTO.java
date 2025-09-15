@@ -73,8 +73,8 @@ public class DynamicFormConfigDTO {
          * 与主表的关联字段
          * 通常是主表的主键字段名
          */
-        @NotBlank(message = "关联字段不能为空")
-        private String relationField;
+/*        @NotBlank(message = "关联字段不能为空")
+        private String relationField;*/
 
         /**
          * 子表排序号
