@@ -17,8 +17,8 @@ import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDynamicTableService;
 import com.sf.form.service.IBDynamicFormInitiatorPermissionsService;
 import com.sf.form.service.IBDynamicFormAdminPermissionsService;
-import com.sf.form.model.dto.DynamicFormInitiatorPermissionsDTO;
-import com.sf.form.model.dto.BDynamicFormAdminPermissionsDTO;
+import com.sf.form.model.entity.BDynamicFormInitiatorPermissions;
+import com.sf.form.model.entity.BDynamicFormAdminPermissions;
 import com.sf.form.utils.FieldNameGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +27,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
+
+import java.util.List;
 
 
 import java.time.LocalDateTime;
@@ -503,16 +505,20 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
      * 保存表单权限配置
      */
     private void saveFormPermissions(Long formId, DynamicFormConfigDTO configDTO) {
-        // 保存发起权限
-        if (configDTO.getInitiatorPermissions() != null) {
-            DynamicFormInitiatorPermissionsDTO initiatorPerm = configDTO.getInitiatorPermissions();
-            initiatorPermissionsService.save(initiatorPerm.convertToEntity(formId));
+        // 保存发起权限列表
+        if (configDTO.getInitiatorPermissionList() != null && !configDTO.getInitiatorPermissionList().isEmpty()) {
+            List<BDynamicFormInitiatorPermissions> initiatorEntities = configDTO.getInitiatorPermissionList().stream()
+                    .map(perm -> perm.convertToEntity(formId))
+                    .toList();
+            initiatorPermissionsService.saveBatch(initiatorEntities);
         }
 
-        // 保存管理员权限
-        if (configDTO.getAdminPermissions() != null) {
-            BDynamicFormAdminPermissionsDTO adminPerm = configDTO.getAdminPermissions();
-            adminPermissionsService.save(adminPerm.convertToEntity(formId));
+        // 保存管理员权限列表
+        if (configDTO.getAdminPermissionList() != null && !configDTO.getAdminPermissionList().isEmpty()) {
+            List<BDynamicFormAdminPermissions> adminEntities = configDTO.getAdminPermissionList().stream()
+                    .map(perm -> perm.convertToEntity(formId))
+                    .toList();
+            adminPermissionsService.saveBatch(adminEntities);
         }
     }
 

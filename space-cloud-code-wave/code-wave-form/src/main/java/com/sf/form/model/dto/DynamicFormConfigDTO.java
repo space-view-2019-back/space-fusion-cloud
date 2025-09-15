@@ -60,16 +60,18 @@ public class DynamicFormConfigDTO {
     private Long groupId;
 
     /**
-     * 发起权限配置
+     * 发起权限配置列表
      */
     @NotEmpty(message = "发起权限配置不能为空")
-    private DynamicFormInitiatorPermissionsDTO initiatorPermissions;
+    @Valid
+    private List<DynamicFormInitiatorPermissionsDTO> initiatorPermissionList;
 
     /**
-     * 管理员权限配置
+     * 管理员权限配置列表
      */
     @NotEmpty(message = "管理员权限配置不能为空")
-    private BDynamicFormAdminPermissionsDTO adminPermissions;
+    @Valid
+    private List<BDynamicFormAdminPermissionsDTO> adminPermissionList;
 
     /**
      * 子表配置DTO
