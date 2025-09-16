@@ -18,6 +18,10 @@ import com.sf.form.model.enums.ProcessApprovalStatusEnum;
 import com.sf.form.model.vo.ProcessApprovalVO;
 import com.sf.form.service.IBProcessApprovalRecordService;
 import com.sf.form.service.IFlowableProcessService;
+import com.sf.form.service.IBProcessDefinitionService;
+import com.sf.form.service.ProcessCardMessageService;
+import com.sf.form.model.vo.ProcessConfigInfo;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +52,14 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     @Autowired
     @Lazy
     private IFlowableProcessService flowableProcessService;
+    
+    @Autowired
+    @Lazy
+    private IBProcessDefinitionService processDefinitionService;
+    
+    @Autowired
+    @Lazy
+    private ProcessCardMessageService processCardMessageService;
 
     private final ObjectMapper objectMapper;
 
@@ -66,7 +78,11 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             // 2. 构建refInfo（包含主表和子表所有数据）
             Map<String, Object> refInfo = buildRefInfo(submitDTO);
 
-            // 3. 创建审批记录
+            // 3. 获取流程配置信息并构建卡片数据
+            ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                submitDTO.getRefId(), submitDTO.getBusType().getType());
+            
+            // 4. 创建审批记录
             BProcessApprovalRecord record = new BProcessApprovalRecord();
             record.setId(IdUtil.getSnowflakeNextId());
             record.setBusType(submitDTO.getBusType());
@@ -81,6 +97,12 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             // 设置初始状态
             record.setStatus(Boolean.TRUE.equals(submitDTO.getIsDraft()) ?
                            ProcessApprovalStatusEnum.DRAFT : ProcessApprovalStatusEnum.STARTED);
+            
+            // 构建并存储卡片数据
+            if (processConfig != null) {
+                String cardDataInfo = buildCardDataInfo(record, processConfig, "PROCESS_STARTED", "流程已启动");
+                record.setCardDataInfo(cardDataInfo);
+            }
 
             this.save(record);
 
@@ -563,6 +585,86 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
                 return "LC"; // Low Code
             default:
                 return "AP"; // Approval Process
+        }
+    }
+
+    /**
+     * 构建卡片数据信息
+     * 基于ProcessCardMessageService的buildProcessCardInfoMap方法构建基础卡片数据
+     */
+    private String buildCardDataInfo(BProcessApprovalRecord approvalRecord, 
+                                   ProcessConfigInfo processConfig, 
+                                   String eventType, 
+                                   String message) {
+        try {
+            Map<String, String> cardInfoMap = new HashMap<>();
+            
+            // 基础信息
+            cardInfoMap.put("审批记录ID", approvalRecord.getId().toString());
+            cardInfoMap.put("系统", "低代码流程系统");
+            
+            // 流程名称
+            String processName = getProcessName(processConfig);
+            cardInfoMap.put("通知类型", processName);
+            
+            // 状态信息 - 使用英文key，通过SfProcessStatusEnum映射
+            com.sf.core.model.enums.SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
+            cardInfoMap.put("status", processStatus.getDesc());
+            cardInfoMap.put("status_image", processStatus.imageName());
+            
+            // 其他信息
+            cardInfoMap.put("事件类型", eventType);
+            cardInfoMap.put("流程实例ID", approvalRecord.getProcessInstanceId());
+            cardInfoMap.put("流程名称", processName);
+            cardInfoMap.put("业务类型", getBusTypeDesc(processConfig.getProcessDefinition().getBusType()));
+            cardInfoMap.put("申请时间", LocalDateTimeUtil.formatNormal(approvalRecord.getCreateAt()));
+            cardInfoMap.put("消息内容", message);
+            
+            return JSONUtil.toJsonStr(cardInfoMap);
+            
+        } catch (Exception e) {
+            log.error("构建卡片数据信息失败，审批记录ID：{}", approvalRecord.getId(), e);
+            return null;
+        }
+    }
+
+    /**
+     * 获取流程名称
+     */
+    private String getProcessName(ProcessConfigInfo processConfig) {
+        if (processConfig == null) {
+            return "未知流程";
+        }
+        
+        // 优先使用最新已发布版本的流程定义名称
+        if (processConfig.getLatestPublishedVersion() != null 
+            && processConfig.getLatestPublishedVersion().getProcessDefinitionName() != null) {
+            return processConfig.getLatestPublishedVersion().getProcessDefinitionName();
+        }
+        
+        // 如果没有已发布版本，使用默认名称
+        return "流程_" + processConfig.getProcessDefinition().getBusId() + "_" + processConfig.getProcessDefinition().getBusType();
+    }
+
+    /**
+     * 获取业务类型描述
+     */
+    private String getBusTypeDesc(Integer busType) {
+        if (busType == null) {
+            return "未知业务";
+        }
+        
+        // 根据业务类型值获取描述
+        com.sf.form.model.enums.ProcessBusTypeEnum busTypeEnum = com.sf.form.model.enums.ProcessBusTypeEnum.getEnum(busType);
+        if (busTypeEnum == null) {
+            return "未知业务";
+        }
+        
+        switch (busTypeEnum) {
+            case LOW_CODE_BUSINESS:
+                return "低代码业务";
+            default:
+                return "未知业务";
         }
     }
 

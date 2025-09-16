@@ -54,32 +54,9 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 优先使用deploymentId获取具体的流程版本
-            ProcessVersionVO processVersion = null;
-            if (deploymentId != null && !deploymentId.trim().isEmpty()) {
-                processVersion = processVersionService.getProcessVersionByDeploymentId(deploymentId);
-                if (processVersion != null) {
-                    log.info("通过部署ID获取到具体流程版本，版本ID：{}，版本号：{}", 
-                        processVersion.getId(), processVersion.getVersion());
-                }
-            }
-
-            // 3. 如果无法通过deploymentId获取版本，则使用业务ID和类型获取最新版本
-            ProcessConfigInfo processConfig;
-            if (processVersion != null) {
-                // 使用具体版本构建ProcessConfigInfo
-                processConfig = buildProcessConfigFromVersion(processVersion);
-            } else {
-                // 回退到原有逻辑
-                processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
-                    approvalRecord.getRefId(), 
-                    approvalRecord.getBusType().getType()
-                );
-            }
-            
-            if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
-                    approvalRecord.getRefId(), approvalRecord.getBusType());
+            // 2. 验证审批记录是否有卡片数据
+            if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
+                log.warn("审批记录缺少卡片数据，审批记录ID：{}", approvalRecord.getId());
                 return;
             }
 
@@ -87,9 +64,9 @@ public class ProcessTaskListener {
             String currentAssigneeJson = buildAssigneeJson(assignee, taskName);
             approvalRecordService.updateProcessInfo(processInstanceId, taskName, currentAssigneeJson, null);
             
-            // 4. 发送任务通知卡片
+            // 4. 发送任务通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, "TASK_CREATED");
-            cardMessageService.sendTaskNotificationCard(approvalRecord, processConfig, receiverUserIds, taskId, taskName, "TASK_CREATED");
+            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_CREATED");
             
             // 5. 创建钉钉待办（如果有分配人）
             if (assignee != null && !assignee.trim().isEmpty()) {
@@ -117,32 +94,9 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 优先使用deploymentId获取具体的流程版本
-            ProcessVersionVO processVersion = null;
-            if (deploymentId != null && !deploymentId.trim().isEmpty()) {
-                processVersion = processVersionService.getProcessVersionByDeploymentId(deploymentId);
-                if (processVersion != null) {
-                    log.info("通过部署ID获取到具体流程版本，版本ID：{}，版本号：{}", 
-                        processVersion.getId(), processVersion.getVersion());
-                }
-            }
-
-            // 3. 如果无法通过deploymentId获取版本，则使用业务ID和类型获取最新版本
-            ProcessConfigInfo processConfig;
-            if (processVersion != null) {
-                // 使用具体版本构建ProcessConfigInfo
-                processConfig = buildProcessConfigFromVersion(processVersion);
-            } else {
-                // 回退到原有逻辑
-                processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
-                    approvalRecord.getRefId(), 
-                    approvalRecord.getBusType().getType()
-                );
-            }
-            
-            if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
-                    approvalRecord.getRefId(), approvalRecord.getBusType());
+            // 2. 验证审批记录是否有卡片数据
+            if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
+                log.warn("审批记录缺少卡片数据，审批记录ID：{}", approvalRecord.getId());
                 return;
             }
 
@@ -150,9 +104,9 @@ public class ProcessTaskListener {
             String historicalAssigneeJson = buildHistoricalAssigneeJson(assignee, taskName, outcome);
             approvalRecordService.updateProcessInfo(processInstanceId, null, null, historicalAssigneeJson);
             
-            // 4. 发送任务完成通知卡片
+            // 4. 发送任务完成通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, "TASK_COMPLETED");
-            cardMessageService.sendTaskNotificationCard(approvalRecord, processConfig, receiverUserIds, taskId, taskName, "TASK_COMPLETED");
+            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_COMPLETED");
             
             // 5. 完成钉钉待办
             if (assignee != null && !assignee.trim().isEmpty()) {
@@ -179,14 +133,9 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 获取流程配置（使用新的版本逻辑）
-            ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
-                approvalRecord.getRefId(), 
-                approvalRecord.getBusType().getType()
-            );
-            if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
-                    approvalRecord.getRefId(), approvalRecord.getBusType());
+            // 2. 验证审批记录是否有卡片数据
+            if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
+                log.warn("审批记录缺少卡片数据，审批记录ID：{}", approvalRecord.getId());
                 return;
             }
 
@@ -194,9 +143,9 @@ public class ProcessTaskListener {
             String currentAssigneeJson = buildAssigneeJson(newAssignee, taskName);
             approvalRecordService.updateProcessInfo(processInstanceId, taskName, currentAssigneeJson, null);
             
-            // 4. 发送任务分配变更通知卡片
+            // 4. 发送任务分配变更通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineReceivers(approvalRecord, newAssignee, "TASK_ASSIGNMENT");
-            cardMessageService.sendTaskNotificationCard(approvalRecord, processConfig, receiverUserIds, taskId, taskName, "TASK_ASSIGNMENT");
+            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_ASSIGNMENT");
             
             // 5. 重新创建钉钉待办给新分配人
             if (newAssignee != null && !newAssignee.trim().isEmpty()) {
@@ -223,20 +172,15 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 获取流程配置（使用新的版本逻辑）
-            ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
-                approvalRecord.getRefId(), 
-                approvalRecord.getBusType().getType()
-            );
-            if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
-                    approvalRecord.getRefId(), approvalRecord.getBusType());
+            // 2. 验证审批记录是否有卡片数据
+            if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
+                log.warn("审批记录缺少卡片数据，审批记录ID：{}", approvalRecord.getId());
                 return;
             }
 
-            // 3. 发送任务删除通知卡片
+            // 3. 发送任务删除通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, "TASK_DELETED");
-            cardMessageService.sendTaskNotificationCard(approvalRecord, processConfig, receiverUserIds, taskId, taskName, "TASK_DELETED");
+            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_DELETED");
             
             // 4. 取消钉钉待办
             if (assignee != null && !assignee.trim().isEmpty()) {
@@ -330,34 +274,6 @@ public class ProcessTaskListener {
         return receivers;
     }
 
-    /**
-     * 从ProcessVersionVO构建ProcessConfigInfo
-     */
-    private ProcessConfigInfo buildProcessConfigFromVersion(ProcessVersionVO processVersion) {
-        if (processVersion == null) {
-            return null;
-        }
-        
-        ProcessConfigInfo processConfig = new ProcessConfigInfo();
-        
-        // 设置流程定义信息
-        com.sf.form.model.entity.BProcessDefinition processDefinition = new com.sf.form.model.entity.BProcessDefinition();
-        processDefinition.setId(processVersion.getProcessDefinitionId());
-        processDefinition.setBusId(processVersion.getBusId());
-        processDefinition.setBusType(processVersion.getBusType());
-        processConfig.setProcessDefinition(processDefinition);
-        
-        // 设置最新已发布版本信息
-        processConfig.setLatestPublishedVersion(processVersion);
-        
-        // 设置其他信息
-        processConfig.setHasPublishedVersion(true);
-        processConfig.setProcessDefinitionKey("process_" + processVersion.getBusId() + "_" + processVersion.getBusType());
-        processConfig.setBpmnXml(processVersion.getConvertedXml());
-        processConfig.setProcessJson(processVersion.getProcessJson());
-        
-        return processConfig;
-    }
 
     /**
      * 构建当前负责人JSON信息

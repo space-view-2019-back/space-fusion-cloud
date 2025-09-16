@@ -52,32 +52,9 @@ public class ProcessExecutionListener {
                 return;
             }
 
-            // 2. 优先使用deploymentId获取具体的流程版本
-            ProcessVersionVO processVersion = null;
-            if (deploymentId != null && !deploymentId.trim().isEmpty()) {
-                processVersion = processVersionService.getProcessVersionByDeploymentId(deploymentId);
-                if (processVersion != null) {
-                    log.info("通过部署ID获取到具体流程版本，版本ID：{}，版本号：{}", 
-                        processVersion.getId(), processVersion.getVersion());
-                }
-            }
-
-            // 3. 如果无法通过deploymentId获取版本，则使用业务ID和类型获取最新版本
-            ProcessConfigInfo processConfig;
-            if (processVersion != null) {
-                // 使用具体版本构建ProcessConfigInfo
-                processConfig = buildProcessConfigFromVersion(processVersion);
-            } else {
-                // 回退到原有逻辑
-                processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
-                    approvalRecord.getRefId(), 
-                    approvalRecord.getBusType().getType()
-                );
-            }
-            
-            if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
-                    approvalRecord.getRefId(), approvalRecord.getBusType());
+            // 2. 验证审批记录是否有卡片数据
+            if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
+                log.warn("审批记录缺少卡片数据，审批记录ID：{}", approvalRecord.getId());
                 return;
             }
 
@@ -87,9 +64,9 @@ public class ProcessExecutionListener {
             // 4. 更新当前节点信息（流程启动时通常没有具体节点，设置为启动节点）
             approvalRecordService.updateProcessInfo(processInstanceId, "流程启动", null, null);
 
-            // 5. 发送流程启动通知卡片
+            // 5. 发送流程启动通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, "PROCESS_STARTED");
-            cardMessageService.sendProcessNotificationCard(approvalRecord, processConfig, receiverUserIds, "PROCESS_STARTED", "流程已启动");
+            cardMessageService.sendProcessNotificationCardWithStoredData(approvalRecord, receiverUserIds, "PROCESS_STARTED", "流程已启动");
 
             // 6. 记录流程启动日志
             logProcessEvent(approvalRecord, "PROCESS_STARTED", "流程实例已启动");
@@ -115,32 +92,9 @@ public class ProcessExecutionListener {
                 return;
             }
 
-            // 2. 优先使用deploymentId获取具体的流程版本
-            ProcessVersionVO processVersion = null;
-            if (deploymentId != null && !deploymentId.trim().isEmpty()) {
-                processVersion = processVersionService.getProcessVersionByDeploymentId(deploymentId);
-                if (processVersion != null) {
-                    log.info("通过部署ID获取到具体流程版本，版本ID：{}，版本号：{}", 
-                        processVersion.getId(), processVersion.getVersion());
-                }
-            }
-
-            // 3. 如果无法通过deploymentId获取版本，则使用业务ID和类型获取最新版本
-            ProcessConfigInfo processConfig;
-            if (processVersion != null) {
-                // 使用具体版本构建ProcessConfigInfo
-                processConfig = buildProcessConfigFromVersion(processVersion);
-            } else {
-                // 回退到原有逻辑
-                processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
-                    approvalRecord.getRefId(), 
-                    approvalRecord.getBusType().getType()
-                );
-            }
-            
-            if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
-                    approvalRecord.getRefId(), approvalRecord.getBusType());
+            // 2. 验证审批记录是否有卡片数据
+            if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
+                log.warn("审批记录缺少卡片数据，审批记录ID：{}", approvalRecord.getId());
                 return;
             }
 
@@ -160,10 +114,10 @@ public class ProcessExecutionListener {
             // 7. 发送流程状态更新卡片
             cardMessageService.sendProcessStatusUpdateCard(processInstanceId, finalStatus);
 
-            // 8. 发送流程结束通知卡片
+            // 8. 发送流程结束通知卡片（使用预存的卡片数据）
             String endMessage = buildProcessEndMessage(finalStatus);
             List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, "PROCESS_ENDED");
-            cardMessageService.sendProcessNotificationCard(approvalRecord, processConfig, receiverUserIds, "PROCESS_ENDED", endMessage);
+            cardMessageService.sendProcessNotificationCardWithStoredData(approvalRecord, receiverUserIds, "PROCESS_ENDED", endMessage);
 
             // 9. 记录流程结束日志
             logProcessEvent(approvalRecord, "PROCESS_ENDED", "流程实例已结束，最终状态：" + finalStatus);
@@ -189,32 +143,9 @@ public class ProcessExecutionListener {
                 return;
             }
 
-            // 2. 优先使用deploymentId获取具体的流程版本
-            ProcessVersionVO processVersion = null;
-            if (deploymentId != null && !deploymentId.trim().isEmpty()) {
-                processVersion = processVersionService.getProcessVersionByDeploymentId(deploymentId);
-                if (processVersion != null) {
-                    log.info("通过部署ID获取到具体流程版本，版本ID：{}，版本号：{}", 
-                        processVersion.getId(), processVersion.getVersion());
-                }
-            }
-
-            // 3. 如果无法通过deploymentId获取版本，则使用业务ID和类型获取最新版本
-            ProcessConfigInfo processConfig;
-            if (processVersion != null) {
-                // 使用具体版本构建ProcessConfigInfo
-                processConfig = buildProcessConfigFromVersion(processVersion);
-            } else {
-                // 回退到原有逻辑
-                processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
-                    approvalRecord.getRefId(), 
-                    approvalRecord.getBusType().getType()
-                );
-            }
-            
-            if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
-                    approvalRecord.getRefId(), approvalRecord.getBusType());
+            // 2. 验证审批记录是否有卡片数据
+            if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
+                log.warn("审批记录缺少卡片数据，审批记录ID：{}", approvalRecord.getId());
                 return;
             }
 
@@ -237,9 +168,9 @@ public class ProcessExecutionListener {
                 eventType = "ACTIVITY_ENTERED";
             }
 
-            // 5. 发送活动通知卡片
+            // 5. 发送活动通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineActivityReceivers(approvalRecord, activityId, eventType);
-            cardMessageService.sendProcessNotificationCard(approvalRecord, processConfig, receiverUserIds, eventType, 
+            cardMessageService.sendProcessNotificationCardWithStoredData(approvalRecord, receiverUserIds, eventType, 
                 String.format("流程进入活动：%s", activityName));
 
             // 6. 记录活动流转日志
@@ -380,32 +311,4 @@ public class ProcessExecutionListener {
         // 比如：保存到数据库、发送到日志系统等
     }
 
-    /**
-     * 从ProcessVersionVO构建ProcessConfigInfo
-     */
-    private ProcessConfigInfo buildProcessConfigFromVersion(ProcessVersionVO processVersion) {
-        if (processVersion == null) {
-            return null;
-        }
-        
-        ProcessConfigInfo processConfig = new ProcessConfigInfo();
-        
-        // 设置流程定义信息
-        com.sf.form.model.entity.BProcessDefinition processDefinition = new com.sf.form.model.entity.BProcessDefinition();
-        processDefinition.setId(processVersion.getProcessDefinitionId());
-        processDefinition.setBusId(processVersion.getBusId());
-        processDefinition.setBusType(processVersion.getBusType());
-        processConfig.setProcessDefinition(processDefinition);
-        
-        // 设置最新已发布版本信息
-        processConfig.setLatestPublishedVersion(processVersion);
-        
-        // 设置其他信息
-        processConfig.setHasPublishedVersion(true);
-        processConfig.setProcessDefinitionKey("process_" + processVersion.getBusId() + "_" + processVersion.getBusType());
-        processConfig.setBpmnXml(processVersion.getConvertedXml());
-        processConfig.setProcessJson(processVersion.getProcessJson());
-        
-        return processConfig;
-    }
 }
