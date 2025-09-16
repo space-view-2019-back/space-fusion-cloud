@@ -78,4 +78,34 @@ public class BProcessApprovalRecord implements Serializable {
      * 最后更新人用户ID
      */
     private Long updateBy;
+
+    /**
+     * 流程完成时间
+     */
+    private LocalDateTime finishTime;
+
+    /**
+     * 当前节点名称
+     */
+    private String currentNode;
+
+    /**
+     * 当前负责人信息(JSON格式文本)
+     */
+    private String currentAssignee;
+
+    /**
+     * 历史审批人信息(JSON格式文本)
+     */
+    private String historicalAssignees;
+
+    /**
+     * 审批编号
+     */
+    private String approvalNo;
+
+    /**
+     * 消息卡片数据
+     */
+    private String cardDataInfo;
 }

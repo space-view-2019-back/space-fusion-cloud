@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -82,12 +83,15 @@ public class ProcessExecutionListener {
 
             // 3. 更新审批记录状态为进行中
             approvalRecordService.updateStatusByProcessInstanceId(processInstanceId, ProcessApprovalStatusEnum.IN_PROGRESS, null);
+            
+            // 4. 更新当前节点信息（流程启动时通常没有具体节点，设置为启动节点）
+            approvalRecordService.updateProcessInfo(processInstanceId, "流程启动", null, null);
 
-            // 4. 发送流程启动通知卡片
+            // 5. 发送流程启动通知卡片
             List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, "PROCESS_STARTED");
             cardMessageService.sendProcessNotificationCard(approvalRecord, processConfig, receiverUserIds, "PROCESS_STARTED", "流程已启动");
 
-            // 5. 记录流程启动日志
+            // 6. 记录流程启动日志
             logProcessEvent(approvalRecord, "PROCESS_STARTED", "流程实例已启动");
 
         } catch (Exception e) {
@@ -145,16 +149,23 @@ public class ProcessExecutionListener {
             
             // 4. 更新审批记录状态
             approvalRecordService.updateStatusByProcessInstanceId(processInstanceId, finalStatus, null);
+            
+            // 5. 更新审批完成时间
+            approvalRecordService.updateFinishTime(processInstanceId, LocalDateTime.now());
+            
+            // 6. 更新当前节点为结束状态
+            String endNodeName = buildProcessEndNodeName(finalStatus);
+            approvalRecordService.updateProcessInfo(processInstanceId, endNodeName, null, null);
 
-            // 5. 发送流程状态更新卡片
+            // 7. 发送流程状态更新卡片
             cardMessageService.sendProcessStatusUpdateCard(processInstanceId, finalStatus);
 
-            // 6. 发送流程结束通知卡片
+            // 8. 发送流程结束通知卡片
             String endMessage = buildProcessEndMessage(finalStatus);
             List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, "PROCESS_ENDED");
             cardMessageService.sendProcessNotificationCard(approvalRecord, processConfig, receiverUserIds, "PROCESS_ENDED", endMessage);
 
-            // 7. 记录流程结束日志
+            // 9. 记录流程结束日志
             logProcessEvent(approvalRecord, "PROCESS_ENDED", "流程实例已结束，最终状态：" + finalStatus);
 
         } catch (Exception e) {
@@ -207,7 +218,10 @@ public class ProcessExecutionListener {
                 return;
             }
 
-            // 3. 根据活动类型发送相应通知
+            // 3. 更新当前节点信息
+            approvalRecordService.updateProcessInfo(processInstanceId, activityName, null, null);
+            
+            // 4. 根据活动类型发送相应通知
             String eventType;
             if (isUserTask(activityId)) {
                 // 用户任务节点
@@ -223,12 +237,12 @@ public class ProcessExecutionListener {
                 eventType = "ACTIVITY_ENTERED";
             }
 
-            // 4. 发送活动通知卡片
+            // 5. 发送活动通知卡片
             List<Long> receiverUserIds = determineActivityReceivers(approvalRecord, activityId, eventType);
             cardMessageService.sendProcessNotificationCard(approvalRecord, processConfig, receiverUserIds, eventType, 
                 String.format("流程进入活动：%s", activityName));
 
-            // 5. 记录活动流转日志
+            // 6. 记录活动流转日志
             logProcessEvent(approvalRecord, "ACTIVITY_TAKE", 
                 String.format("流程进入活动：%s (%s)", activityName, activityId));
 
@@ -269,6 +283,24 @@ public class ProcessExecutionListener {
                 return "流程审批已取消";
             default:
                 return "流程审批已结束";
+        }
+    }
+
+    /**
+     * 构建流程结束节点名称
+     */
+    private String buildProcessEndNodeName(ProcessApprovalStatusEnum status) {
+        switch (status) {
+            case COMPLETED:
+                return "审批通过";
+            case REJECTED:
+                return "审批拒绝";
+            case TERMINATED:
+                return "流程终止";
+            case CANCELLED:
+                return "流程取消";
+            default:
+                return "流程结束";
         }
     }
 

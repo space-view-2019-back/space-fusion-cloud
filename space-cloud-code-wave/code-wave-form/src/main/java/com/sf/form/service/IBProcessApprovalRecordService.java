@@ -70,6 +70,33 @@ public interface IBProcessApprovalRecordService extends IService<BProcessApprova
     void updateStatusByProcessInstanceId(String processInstanceId, ProcessApprovalStatusEnum status, Long operatorId);
 
     /**
+     * 更新审批记录流程信息
+     * 包括当前节点、当前负责人、历史审批人等
+     *
+     * @param processInstanceId 流程实例ID
+     * @param currentNode 当前节点名称
+     * @param currentAssignee 当前负责人信息(JSON格式)
+     * @param historicalAssignees 历史审批人信息(JSON格式)
+     */
+    void updateProcessInfo(String processInstanceId, String currentNode, String currentAssignee, String historicalAssignees);
+
+    /**
+     * 更新审批完成时间
+     *
+     * @param processInstanceId 流程实例ID
+     * @param finishTime 完成时间
+     */
+    void updateFinishTime(String processInstanceId, java.time.LocalDateTime finishTime);
+
+    /**
+     * 生成审批编号
+     *
+     * @param busType 业务类型
+     * @return 审批编号
+     */
+    String generateApprovalNumber(com.sf.form.model.enums.ProcessBusTypeEnum busType);
+
+    /**
      * 撤销审批流程
      *
      * @param id 审批记录ID

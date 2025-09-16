@@ -7,12 +7,16 @@ import com.sf.form.service.IBProcessApprovalRecordService;
 import com.sf.form.service.IBProcessDefinitionService;
 import com.sf.form.service.IBProcessVersionService;
 import com.sf.form.service.ProcessCardMessageService;
+import cn.hutool.json.JSONUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 流程任务监听器
@@ -79,11 +83,15 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 3. 发送任务通知卡片
+            // 3. 更新当前负责人信息
+            String currentAssigneeJson = buildAssigneeJson(assignee, taskName);
+            approvalRecordService.updateProcessInfo(processInstanceId, taskName, currentAssigneeJson, null);
+            
+            // 4. 发送任务通知卡片
             List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, "TASK_CREATED");
             cardMessageService.sendTaskNotificationCard(approvalRecord, processConfig, receiverUserIds, taskId, taskName, "TASK_CREATED");
             
-            // 4. 创建钉钉待办（如果有分配人）
+            // 5. 创建钉钉待办（如果有分配人）
             if (assignee != null && !assignee.trim().isEmpty()) {
                 createDingTalkTodo(approvalRecord, taskId, taskName, Long.valueOf(assignee));
             }
@@ -138,11 +146,15 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 3. 发送任务完成通知卡片
+            // 3. 更新历史审批人信息（追加形式）
+            String historicalAssigneeJson = buildHistoricalAssigneeJson(assignee, taskName, outcome);
+            approvalRecordService.updateProcessInfo(processInstanceId, null, null, historicalAssigneeJson);
+            
+            // 4. 发送任务完成通知卡片
             List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, "TASK_COMPLETED");
             cardMessageService.sendTaskNotificationCard(approvalRecord, processConfig, receiverUserIds, taskId, taskName, "TASK_COMPLETED");
             
-            // 4. 完成钉钉待办
+            // 5. 完成钉钉待办
             if (assignee != null && !assignee.trim().isEmpty()) {
                 completeDingTalkTodo(taskId, Long.valueOf(assignee), outcome);
             }
@@ -178,11 +190,15 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 3. 发送任务分配变更通知卡片
+            // 3. 更新当前负责人信息
+            String currentAssigneeJson = buildAssigneeJson(newAssignee, taskName);
+            approvalRecordService.updateProcessInfo(processInstanceId, taskName, currentAssigneeJson, null);
+            
+            // 4. 发送任务分配变更通知卡片
             List<Long> receiverUserIds = determineReceivers(approvalRecord, newAssignee, "TASK_ASSIGNMENT");
             cardMessageService.sendTaskNotificationCard(approvalRecord, processConfig, receiverUserIds, taskId, taskName, "TASK_ASSIGNMENT");
             
-            // 4. 重新创建钉钉待办给新分配人
+            // 5. 重新创建钉钉待办给新分配人
             if (newAssignee != null && !newAssignee.trim().isEmpty()) {
                 createDingTalkTodo(approvalRecord, taskId, taskName, Long.valueOf(newAssignee));
             }
@@ -341,5 +357,48 @@ public class ProcessTaskListener {
         processConfig.setProcessJson(processVersion.getProcessJson());
         
         return processConfig;
+    }
+
+    /**
+     * 构建当前负责人JSON信息
+     */
+    private String buildAssigneeJson(String assignee, String taskName) {
+        if (assignee == null || assignee.trim().isEmpty()) {
+            return null;
+        }
+        
+        try {
+            Map<String, Object> assigneeInfo = new HashMap<>();
+            assigneeInfo.put("userId", Long.valueOf(assignee));
+            assigneeInfo.put("taskName", taskName);
+            assigneeInfo.put("assignTime", LocalDateTime.now());
+            
+            return JSONUtil.toJsonStr(assigneeInfo);
+        } catch (Exception e) {
+            log.warn("构建负责人信息失败，分配人：{}，任务名称：{}", assignee, taskName, e);
+            return null;
+        }
+    }
+
+    /**
+     * 构建历史审批人JSON信息（追加形式）
+     */
+    private String buildHistoricalAssigneeJson(String assignee, String taskName, String outcome) {
+        if (assignee == null || assignee.trim().isEmpty()) {
+            return null;
+        }
+        
+        try {
+            Map<String, Object> historicalInfo = new HashMap<>();
+            historicalInfo.put("userId", Long.valueOf(assignee));
+            historicalInfo.put("taskName", taskName);
+            historicalInfo.put("outcome", outcome);
+            historicalInfo.put("completeTime", LocalDateTime.now());
+            
+            return JSONUtil.toJsonStr(historicalInfo);
+        } catch (Exception e) {
+            log.warn("构建历史审批人信息失败，分配人：{}，任务名称：{}，结果：{}", assignee, taskName, outcome, e);
+            return null;
+        }
     }
 }

@@ -75,6 +75,9 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             record.setCreateBy(submitDTO.getCurrentUserId());
             record.setCreateAt(LocalDateTime.now());
             
+            // 生成审批编号
+            record.setApprovalNo(generateApprovalNumber(submitDTO.getBusType()));
+            
             // 设置初始状态
             record.setStatus(Boolean.TRUE.equals(submitDTO.getIsDraft()) ?
                            ProcessApprovalStatusEnum.DRAFT : ProcessApprovalStatusEnum.STARTED);
@@ -423,15 +426,20 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         // 解析refInfo
         if (StringUtils.hasText(record.getRefInfo())) {
             try {
+                @SuppressWarnings("unchecked")
                 Map<String, Object> refInfo = JSONUtil.toBean(record.getRefInfo(), Map.class);
                 vo.setRefData(refInfo);
                 
                 // 提取主表和子表数据
                 if (refInfo.containsKey("mainTableData")) {
-                    vo.setMainTableData((Map<String, Object>) refInfo.get("mainTableData"));
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> mainTableData = (Map<String, Object>) refInfo.get("mainTableData");
+                    vo.setMainTableData(mainTableData);
                 }
                 if (refInfo.containsKey("subTableData")) {
-                    vo.setSubTableData((Map<String, List<Map<String, Object>>>) refInfo.get("subTableData"));
+                    @SuppressWarnings("unchecked")
+                    Map<String, List<Map<String, Object>>> subTableData = (Map<String, List<Map<String, Object>>>) refInfo.get("subTableData");
+                    vo.setSubTableData(subTableData);
                 }
                 if (refInfo.containsKey("reason")) {
                     vo.setReason((String) refInfo.get("reason"));
@@ -474,6 +482,90 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     /**
      * 获取当前用户ID
      */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateProcessInfo(String processInstanceId, String currentNode, String currentAssignee, String historicalAssignees) {
+        log.info("更新审批记录流程信息，流程实例ID：{}，当前节点：{}", processInstanceId, currentNode);
+
+        LambdaQueryWrapper<BProcessApprovalRecord> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(BProcessApprovalRecord::getProcessInstanceId, processInstanceId);
+        
+        BProcessApprovalRecord record = new BProcessApprovalRecord();
+        record.setCurrentNode(currentNode);
+        record.setCurrentAssignee(currentAssignee);
+        record.setHistoricalAssignees(historicalAssignees);
+        record.setUpdateAt(LocalDateTime.now());
+        
+        this.update(record, wrapper);
+        
+        log.info("更新审批记录流程信息成功");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateFinishTime(String processInstanceId, LocalDateTime finishTime) {
+        log.info("更新审批完成时间，流程实例ID：{}，完成时间：{}", processInstanceId, finishTime);
+
+        LambdaQueryWrapper<BProcessApprovalRecord> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(BProcessApprovalRecord::getProcessInstanceId, processInstanceId);
+        
+        BProcessApprovalRecord record = new BProcessApprovalRecord();
+        record.setFinishTime(finishTime);
+        record.setUpdateAt(LocalDateTime.now());
+        
+        this.update(record, wrapper);
+        
+        log.info("更新审批完成时间成功");
+    }
+
+    @Override
+    public String generateApprovalNumber(com.sf.form.model.enums.ProcessBusTypeEnum busType) {
+        // 生成格式：业务类型前缀 + 年月日 + 6位序号
+        // 例如：LC20250101000001 (LC=LowCode, 20250101=日期, 000001=序号)
+        String prefix = getBusTypePrefix(busType);
+        String dateStr = LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"));
+        
+        // 查询当天该业务类型的最大序号
+        LambdaQueryWrapper<BProcessApprovalRecord> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(BProcessApprovalRecord::getBusType, busType);
+        wrapper.like(BProcessApprovalRecord::getApprovalNo, prefix + dateStr);
+        wrapper.orderByDesc(BProcessApprovalRecord::getApprovalNo);
+        wrapper.last("LIMIT 1");
+        
+        BProcessApprovalRecord lastRecord = this.getOne(wrapper);
+        int nextSequence = 1;
+        
+        if (lastRecord != null && StringUtils.hasText(lastRecord.getApprovalNo())) {
+            String lastApprovalNo = lastRecord.getApprovalNo();
+            if (lastApprovalNo.length() >= 14) { // 前缀(2) + 日期(8) + 序号(6) = 16位
+                try {
+                    String sequenceStr = lastApprovalNo.substring(10); // 取最后6位
+                    nextSequence = Integer.parseInt(sequenceStr) + 1;
+                } catch (NumberFormatException e) {
+                    log.warn("解析审批编号序号失败，使用默认序号1，审批编号：{}", lastApprovalNo);
+                    nextSequence = 1;
+                }
+            }
+        }
+        
+        String approvalNumber = String.format("%s%s%06d", prefix, dateStr, nextSequence);
+        log.info("生成审批编号：{}，业务类型：{}", approvalNumber, busType);
+        
+        return approvalNumber;
+    }
+
+    /**
+     * 获取业务类型前缀
+     */
+    private String getBusTypePrefix(com.sf.form.model.enums.ProcessBusTypeEnum busType) {
+        switch (busType) {
+            case LOW_CODE_BUSINESS:
+                return "LC"; // Low Code
+            default:
+                return "AP"; // Approval Process
+        }
+    }
+
 /*    private Long getCurrentUserId() {
         try {
             // 使用SpaceFusionStpUtil获取当前登录用户ID（推荐方式）
