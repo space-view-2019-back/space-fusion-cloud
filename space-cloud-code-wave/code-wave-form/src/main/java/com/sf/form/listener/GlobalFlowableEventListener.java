@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.common.engine.api.delegate.event.FlowableEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEventListener;
+import org.flowable.engine.RepositoryService;
+import org.flowable.engine.repository.ProcessDefinition;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,6 +22,7 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
 
     private final ProcessTaskListener processTaskListener;
     private final ProcessExecutionListener processExecutionListener;
+    private final RepositoryService repositoryService;
 
     @Override
     public void onEvent(FlowableEvent event) {
@@ -87,10 +90,14 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String taskName = getEventProperty(event, "taskName", String.class);
         String assignee = getEventProperty(event, "assignee", String.class);
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
+        String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
         
         log.info("任务创建事件，任务ID：{}，任务名称：{}，分配人：{}", taskId, taskName, assignee);
         
-        processTaskListener.handleTaskCreated(processInstanceId, taskId, taskName, assignee);
+        // 获取deploymentId
+        String deploymentId = getDeploymentIdByProcessDefinitionId(processDefinitionId);
+        
+        processTaskListener.handleTaskCreated(processInstanceId, taskId, taskName, assignee, deploymentId, processDefinitionId);
     }
 
     /**
@@ -101,13 +108,17 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String taskName = getEventProperty(event, "taskName", String.class);
         String assignee = getEventProperty(event, "assignee", String.class);
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
+        String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
         
         log.info("任务完成事件，任务ID：{}，任务名称：{}，完成人：{}", taskId, taskName, assignee);
+        
+        // 获取deploymentId
+        String deploymentId = getDeploymentIdByProcessDefinitionId(processDefinitionId);
         
         // 获取任务结果（从流程变量中获取）
         String outcome = getTaskOutcome(processInstanceId, taskId);
         
-        processTaskListener.handleTaskCompleted(processInstanceId, taskId, taskName, assignee, outcome);
+        processTaskListener.handleTaskCompleted(processInstanceId, taskId, taskName, assignee, outcome, deploymentId, processDefinitionId);
     }
 
     /**
@@ -172,10 +183,14 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
     private void handleProcessInstanceStarted(FlowableEvent event) {
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
         String businessKey = getEventProperty(event, "processBusinessKey", String.class);
+        String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
         
         log.info("流程实例启动事件，流程实例ID：{}，业务键：{}", processInstanceId, businessKey);
         
-        processExecutionListener.handleProcessStart(processInstanceId, businessKey);
+        // 获取deploymentId
+        String deploymentId = getDeploymentIdByProcessDefinitionId(processDefinitionId);
+        
+        processExecutionListener.handleProcessStart(processInstanceId, businessKey, deploymentId, processDefinitionId);
     }
 
     /**
@@ -184,10 +199,14 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
     private void handleProcessInstanceCompleted(FlowableEvent event) {
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
         String businessKey = getEventProperty(event, "processBusinessKey", String.class);
+        String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
         
         log.info("流程实例完成事件，流程实例ID：{}，业务键：{}", processInstanceId, businessKey);
         
-        processExecutionListener.handleProcessEnd(processInstanceId, businessKey, "COMPLETED");
+        // 获取deploymentId
+        String deploymentId = getDeploymentIdByProcessDefinitionId(processDefinitionId);
+        
+        processExecutionListener.handleProcessEnd(processInstanceId, businessKey, "COMPLETED", deploymentId, processDefinitionId);
     }
 
     /**
@@ -196,10 +215,14 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
     private void handleProcessInstanceCancelled(FlowableEvent event) {
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
         String businessKey = getEventProperty(event, "processBusinessKey", String.class);
+        String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
         
         log.info("流程实例取消事件，流程实例ID：{}，业务键：{}", processInstanceId, businessKey);
         
-        processExecutionListener.handleProcessEnd(processInstanceId, businessKey, "CANCELLED");
+        // 获取deploymentId
+        String deploymentId = getDeploymentIdByProcessDefinitionId(processDefinitionId);
+        
+        processExecutionListener.handleProcessEnd(processInstanceId, businessKey, "CANCELLED", deploymentId, processDefinitionId);
     }
 
     /**
@@ -209,10 +232,14 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
         String activityId = getEventProperty(event, "activityId", String.class);
         String activityName = getEventProperty(event, "activityName", String.class);
+        String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
         
         log.info("活动开始事件，流程实例ID：{}，活动ID：{}，活动名称：{}", processInstanceId, activityId, activityName);
         
-        processExecutionListener.handleActivityTake(processInstanceId, activityId, activityName);
+        // 获取deploymentId
+        String deploymentId = getDeploymentIdByProcessDefinitionId(processDefinitionId);
+        
+        processExecutionListener.handleActivityTake(processInstanceId, activityId, activityName, deploymentId, processDefinitionId);
     }
 
     /**
@@ -274,6 +301,35 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         } catch (Exception e) {
             log.warn("获取任务结果失败，任务ID：{}", taskId, e);
             return "UNKNOWN";
+        }
+    }
+
+    /**
+     * 根据流程定义ID获取部署ID
+     * 通过RepositoryService查询ProcessDefinition获取deploymentId
+     */
+    private String getDeploymentIdByProcessDefinitionId(String processDefinitionId) {
+        try {
+            if (processDefinitionId == null || processDefinitionId.trim().isEmpty()) {
+                log.debug("流程定义ID为空，无法获取部署ID");
+                return null;
+            }
+            
+            ProcessDefinition processDefinition = repositoryService.createProcessDefinitionQuery()
+                    .processDefinitionId(processDefinitionId)
+                    .singleResult();
+            
+            if (processDefinition != null) {
+                String deploymentId = processDefinition.getDeploymentId();
+                log.debug("获取到部署ID：{}，流程定义ID：{}", deploymentId, processDefinitionId);
+                return deploymentId;
+            } else {
+                log.warn("未找到流程定义，流程定义ID：{}", processDefinitionId);
+                return null;
+            }
+        } catch (Exception e) {
+            log.error("获取部署ID失败，流程定义ID：{}", processDefinitionId, e);
+            return null;
         }
     }
 }

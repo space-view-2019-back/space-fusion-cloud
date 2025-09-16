@@ -187,4 +187,27 @@
         AND id != #{excludeVersionId}
     </update>
 
+    <!-- 根据部署ID获取流程版本 -->
+    <select id="getProcessVersionByDeploymentId" resultType="com.sf.form.model.vo.ProcessVersionVO">
+        SELECT 
+            pv.id,
+            pv.process_definition_id as processDefinitionId,
+            pv.version,
+            pv.version_name as versionName,
+            pv.process_json as processJson,
+            pv.converted_xml as convertedXml,
+            pv.published,
+            pv.deployment_id as deploymentId,
+            pv.is_latest as isLatest,
+            pv.create_by as createBy,
+            pv.create_at as createAt,
+            pv.update_at as updateAt,
+            pv.update_by as updateBy,
+            pd.bus_id as busId,
+            pd.bus_type as busType
+        FROM b_process_version pv
+        LEFT JOIN b_process_definition pd ON pv.process_definition_id = pd.id
+        WHERE pv.deployment_id = #{deploymentId}
+    </select>
+
 </mapper>

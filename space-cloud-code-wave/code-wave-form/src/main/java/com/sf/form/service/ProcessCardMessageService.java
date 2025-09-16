@@ -6,9 +6,9 @@ import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.form.model.entity.BProcessApprovalRecord;
-import com.sf.form.model.entity.BProcessConfig;
 import com.sf.form.model.enums.ProcessApprovalStatusEnum;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
+import com.sf.form.model.vo.ProcessConfigInfo;
 import com.sf.mq.service.IRocketMQService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,13 +62,13 @@ public class ProcessCardMessageService {
      * 用于发送新的流程通知
      * 
      * @param approvalRecord 审批记录
-     * @param processConfig 流程配置
+     * @param processConfig 流程配置信息
      * @param receiverUserIds 接收用户ID列表
      * @param eventType 事件类型
      * @param message 消息内容
      */
     public void sendProcessNotificationCard(BProcessApprovalRecord approvalRecord,
-                                            BProcessConfig processConfig,
+                                            ProcessConfigInfo processConfig,
                                             List<Long> receiverUserIds,
                                             String eventType,
                                             String message) {
@@ -105,14 +105,14 @@ public class ProcessCardMessageService {
      * 用于发送任务相关的通知
      * 
      * @param approvalRecord 审批记录
-     * @param processConfig 流程配置
+     * @param processConfig 流程配置信息
      * @param receiverUserIds 接收用户ID列表
      * @param taskId 任务ID
      * @param taskName 任务名称
      * @param eventType 事件类型
      */
     public void sendTaskNotificationCard(BProcessApprovalRecord approvalRecord,
-                                       BProcessConfig processConfig,
+                                       ProcessConfigInfo processConfig,
                                        List<Long> receiverUserIds,
                                        String taskId,
                                        String taskName,
@@ -149,13 +149,14 @@ public class ProcessCardMessageService {
      * 使用中文key，但status和status_image使用英文key
      */
     private Map<String, String> buildProcessCardInfoMap(BProcessApprovalRecord approvalRecord, 
-                                                       BProcessConfig processConfig, 
+                                                       ProcessConfigInfo processConfig, 
                                                        String eventType,
                                                        String message) {
         Map<String, String> cardInfoMap = new HashMap<>();
         cardInfoMap.put("审批记录ID", approvalRecord.getId().toString());
         cardInfoMap.put("系统", "低代码流程系统");
-        cardInfoMap.put("通知类型", processConfig.getProcessName());
+        String processName = getProcessName(processConfig);
+        cardInfoMap.put("通知类型", processName);
         
         // 状态信息 - 使用英文key，通过SfProcessStatusEnum映射
         SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
@@ -164,8 +165,8 @@ public class ProcessCardMessageService {
         
         cardInfoMap.put("事件类型", eventType);
         cardInfoMap.put("流程实例ID", approvalRecord.getProcessInstanceId());
-        cardInfoMap.put("流程名称", processConfig.getProcessName());
-        cardInfoMap.put("业务类型", getBusTypeDesc(processConfig.getBusType()));
+        cardInfoMap.put("流程名称", processName);
+        cardInfoMap.put("业务类型", getBusTypeDesc(processConfig.getProcessDefinition().getBusType()));
         cardInfoMap.put("申请时间", LocalDateTimeUtil.formatNormal(approvalRecord.getCreateAt()));
         cardInfoMap.put("消息内容", message);
         
@@ -177,7 +178,7 @@ public class ProcessCardMessageService {
      * 使用中文key，但status和status_image使用英文key
      */
     private Map<String, String> buildTaskCardInfoMap(BProcessApprovalRecord approvalRecord,
-                                                    BProcessConfig processConfig,
+                                                    ProcessConfigInfo processConfig,
                                                     String taskId,
                                                     String taskName,
                                                     String eventType) {
@@ -195,8 +196,9 @@ public class ProcessCardMessageService {
         cardInfoMap.put("任务ID", taskId);
         cardInfoMap.put("任务名称", taskName);
         cardInfoMap.put("流程实例ID", approvalRecord.getProcessInstanceId());
-        cardInfoMap.put("流程名称", processConfig.getProcessName());
-        cardInfoMap.put("业务类型", getBusTypeDesc(processConfig.getBusType()));
+        String processName = getProcessName(processConfig);
+        cardInfoMap.put("流程名称", processName);
+        cardInfoMap.put("业务类型", getBusTypeDesc(processConfig.getProcessDefinition().getBusType()));
         cardInfoMap.put("申请时间", LocalDateTimeUtil.formatNormal(approvalRecord.getCreateAt()));
         
         return cardInfoMap;
@@ -207,10 +209,38 @@ public class ProcessCardMessageService {
 
 
     /**
+     * 获取流程名称
+     */
+    private String getProcessName(ProcessConfigInfo processConfig) {
+        if (processConfig == null) {
+            return "未知流程";
+        }
+        
+        // 优先使用最新已发布版本的流程定义名称
+        if (processConfig.getLatestPublishedVersion() != null 
+            && processConfig.getLatestPublishedVersion().getProcessDefinitionName() != null) {
+            return processConfig.getLatestPublishedVersion().getProcessDefinitionName();
+        }
+        
+        // 如果没有已发布版本，使用默认名称
+        return "流程_" + processConfig.getProcessDefinition().getBusId() + "_" + processConfig.getProcessDefinition().getBusType();
+    }
+
+    /**
      * 获取业务类型描述
      */
-    private String getBusTypeDesc(ProcessBusTypeEnum busType) {
-        switch (busType) {
+    private String getBusTypeDesc(Integer busType) {
+        if (busType == null) {
+            return "未知业务";
+        }
+        
+        // 根据业务类型值获取描述
+        ProcessBusTypeEnum busTypeEnum = ProcessBusTypeEnum.getEnum(busType);
+        if (busTypeEnum == null) {
+            return "未知业务";
+        }
+        
+        switch (busTypeEnum) {
             case LOW_CODE_BUSINESS:
                 return "低代码业务";
             default:

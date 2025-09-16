@@ -1,10 +1,12 @@
 package com.sf.form.listener;
 
 import com.sf.form.model.entity.BProcessApprovalRecord;
-import com.sf.form.model.entity.BProcessConfig;
 import com.sf.form.model.enums.ProcessApprovalStatusEnum;
+import com.sf.form.model.vo.ProcessConfigInfo;
+import com.sf.form.model.vo.ProcessVersionVO;
 import com.sf.form.service.IBProcessApprovalRecordService;
-import com.sf.form.service.IBProcessConfigService;
+import com.sf.form.service.IBProcessDefinitionService;
+import com.sf.form.service.IBProcessVersionService;
 import com.sf.form.service.ProcessCardMessageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,15 +31,17 @@ import java.util.List;
 public class ProcessExecutionListener {
 
     private final IBProcessApprovalRecordService approvalRecordService;
-    private final IBProcessConfigService processConfigService;
+    private final IBProcessDefinitionService processDefinitionService;
+    private final IBProcessVersionService processVersionService;
     private final ProcessCardMessageService cardMessageService;
 
     /**
      * 处理流程开始事件
      * 当流程实例启动时触发
      */
-    public void handleProcessStart(String processInstanceId, String businessKey) {
-        log.info("流程启动，流程实例ID：{}，业务键：{}", processInstanceId, businessKey);
+    public void handleProcessStart(String processInstanceId, String businessKey, String deploymentId, String processDefinitionId) {
+        log.info("流程启动，流程实例ID：{}，业务键：{}，部署ID：{}，流程定义ID：{}", 
+            processInstanceId, businessKey, deploymentId, processDefinitionId);
 
         try {
             // 1. 获取审批记录
@@ -47,10 +51,32 @@ public class ProcessExecutionListener {
                 return;
             }
 
-            // 2. 获取流程配置
-            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            // 2. 优先使用deploymentId获取具体的流程版本
+            ProcessVersionVO processVersion = null;
+            if (deploymentId != null && !deploymentId.trim().isEmpty()) {
+                processVersion = processVersionService.getProcessVersionByDeploymentId(deploymentId);
+                if (processVersion != null) {
+                    log.info("通过部署ID获取到具体流程版本，版本ID：{}，版本号：{}", 
+                        processVersion.getId(), processVersion.getVersion());
+                }
+            }
+
+            // 3. 如果无法通过deploymentId获取版本，则使用业务ID和类型获取最新版本
+            ProcessConfigInfo processConfig;
+            if (processVersion != null) {
+                // 使用具体版本构建ProcessConfigInfo
+                processConfig = buildProcessConfigFromVersion(processVersion);
+            } else {
+                // 回退到原有逻辑
+                processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                    approvalRecord.getRefId(), 
+                    approvalRecord.getBusType().getType()
+                );
+            }
+            
             if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
+                    approvalRecord.getRefId(), approvalRecord.getBusType());
                 return;
             }
 
@@ -73,8 +99,9 @@ public class ProcessExecutionListener {
      * 处理流程结束事件
      * 当流程实例完成或终止时触发
      */
-    public void handleProcessEnd(String processInstanceId, String businessKey, String endState) {
-        log.info("流程结束，流程实例ID：{}，业务键：{}，结束状态：{}", processInstanceId, businessKey, endState);
+    public void handleProcessEnd(String processInstanceId, String businessKey, String endState, String deploymentId, String processDefinitionId) {
+        log.info("流程结束，流程实例ID：{}，业务键：{}，结束状态：{}，部署ID：{}，流程定义ID：{}", 
+            processInstanceId, businessKey, endState, deploymentId, processDefinitionId);
 
         try {
             // 1. 获取审批记录
@@ -84,10 +111,32 @@ public class ProcessExecutionListener {
                 return;
             }
 
-            // 2. 获取流程配置
-            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            // 2. 优先使用deploymentId获取具体的流程版本
+            ProcessVersionVO processVersion = null;
+            if (deploymentId != null && !deploymentId.trim().isEmpty()) {
+                processVersion = processVersionService.getProcessVersionByDeploymentId(deploymentId);
+                if (processVersion != null) {
+                    log.info("通过部署ID获取到具体流程版本，版本ID：{}，版本号：{}", 
+                        processVersion.getId(), processVersion.getVersion());
+                }
+            }
+
+            // 3. 如果无法通过deploymentId获取版本，则使用业务ID和类型获取最新版本
+            ProcessConfigInfo processConfig;
+            if (processVersion != null) {
+                // 使用具体版本构建ProcessConfigInfo
+                processConfig = buildProcessConfigFromVersion(processVersion);
+            } else {
+                // 回退到原有逻辑
+                processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                    approvalRecord.getRefId(), 
+                    approvalRecord.getBusType().getType()
+                );
+            }
+            
             if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
+                    approvalRecord.getRefId(), approvalRecord.getBusType());
                 return;
             }
 
@@ -117,8 +166,9 @@ public class ProcessExecutionListener {
      * 处理活动流转事件
      * 当流程经过某个节点时触发
      */
-    public void handleActivityTake(String processInstanceId, String activityId, String activityName) {
-        log.info("活动流转，流程实例ID：{}，活动ID：{}，活动名称：{}", processInstanceId, activityId, activityName);
+    public void handleActivityTake(String processInstanceId, String activityId, String activityName, String deploymentId, String processDefinitionId) {
+        log.info("活动流转，流程实例ID：{}，活动ID：{}，活动名称：{}，部署ID：{}，流程定义ID：{}", 
+            processInstanceId, activityId, activityName, deploymentId, processDefinitionId);
 
         try {
             // 1. 获取审批记录
@@ -128,10 +178,32 @@ public class ProcessExecutionListener {
                 return;
             }
 
-            // 2. 获取流程配置
-            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            // 2. 优先使用deploymentId获取具体的流程版本
+            ProcessVersionVO processVersion = null;
+            if (deploymentId != null && !deploymentId.trim().isEmpty()) {
+                processVersion = processVersionService.getProcessVersionByDeploymentId(deploymentId);
+                if (processVersion != null) {
+                    log.info("通过部署ID获取到具体流程版本，版本ID：{}，版本号：{}", 
+                        processVersion.getId(), processVersion.getVersion());
+                }
+            }
+
+            // 3. 如果无法通过deploymentId获取版本，则使用业务ID和类型获取最新版本
+            ProcessConfigInfo processConfig;
+            if (processVersion != null) {
+                // 使用具体版本构建ProcessConfigInfo
+                processConfig = buildProcessConfigFromVersion(processVersion);
+            } else {
+                // 回退到原有逻辑
+                processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                    approvalRecord.getRefId(), 
+                    approvalRecord.getBusType().getType()
+                );
+            }
+            
             if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
+                    approvalRecord.getRefId(), approvalRecord.getBusType());
                 return;
             }
 
@@ -274,5 +346,34 @@ public class ProcessExecutionListener {
         
         // TODO: 可以在这里添加更详细的事件日志记录
         // 比如：保存到数据库、发送到日志系统等
+    }
+
+    /**
+     * 从ProcessVersionVO构建ProcessConfigInfo
+     */
+    private ProcessConfigInfo buildProcessConfigFromVersion(ProcessVersionVO processVersion) {
+        if (processVersion == null) {
+            return null;
+        }
+        
+        ProcessConfigInfo processConfig = new ProcessConfigInfo();
+        
+        // 设置流程定义信息
+        com.sf.form.model.entity.BProcessDefinition processDefinition = new com.sf.form.model.entity.BProcessDefinition();
+        processDefinition.setId(processVersion.getProcessDefinitionId());
+        processDefinition.setBusId(processVersion.getBusId());
+        processDefinition.setBusType(processVersion.getBusType());
+        processConfig.setProcessDefinition(processDefinition);
+        
+        // 设置最新已发布版本信息
+        processConfig.setLatestPublishedVersion(processVersion);
+        
+        // 设置其他信息
+        processConfig.setHasPublishedVersion(true);
+        processConfig.setProcessDefinitionKey("process_" + processVersion.getBusId() + "_" + processVersion.getBusType());
+        processConfig.setBpmnXml(processVersion.getConvertedXml());
+        processConfig.setProcessJson(processVersion.getProcessJson());
+        
+        return processConfig;
     }
 }

@@ -276,6 +276,18 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
         return true;
     }
 
+    @Override
+    public ProcessVersionVO getProcessVersionByDeploymentId(String deploymentId) {
+        log.info("根据部署ID获取流程版本，部署ID：{}", deploymentId);
+        
+        if (deploymentId == null || deploymentId.trim().isEmpty()) {
+            log.warn("部署ID为空，无法查询流程版本");
+            return null;
+        }
+        
+        return baseMapper.getProcessVersionByDeploymentId(deploymentId);
+    }
+
     /**
      * 部署流程版本到Flowable
      */

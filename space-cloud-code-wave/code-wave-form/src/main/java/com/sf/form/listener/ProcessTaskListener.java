@@ -1,9 +1,11 @@
 package com.sf.form.listener;
 
 import com.sf.form.model.entity.BProcessApprovalRecord;
-import com.sf.form.model.entity.BProcessConfig;
+import com.sf.form.model.vo.ProcessConfigInfo;
+import com.sf.form.model.vo.ProcessVersionVO;
 import com.sf.form.service.IBProcessApprovalRecordService;
-import com.sf.form.service.IBProcessConfigService;
+import com.sf.form.service.IBProcessDefinitionService;
+import com.sf.form.service.IBProcessVersionService;
 import com.sf.form.service.ProcessCardMessageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,15 +30,17 @@ import java.util.List;
 public class ProcessTaskListener {
 
     private final IBProcessApprovalRecordService approvalRecordService;
-    private final IBProcessConfigService processConfigService;
+    private final IBProcessDefinitionService processDefinitionService;
+    private final IBProcessVersionService processVersionService;
     private final ProcessCardMessageService cardMessageService;
 
     /**
      * 处理任务创建事件
      * 当审批任务送达时触发
      */
-    public void handleTaskCreated(String processInstanceId, String taskId, String taskName, String assignee) {
-        log.info("任务创建，任务ID：{}，任务名称：{}，分配人：{}", taskId, taskName, assignee);
+    public void handleTaskCreated(String processInstanceId, String taskId, String taskName, String assignee, String deploymentId, String processDefinitionId) {
+        log.info("任务创建，任务ID：{}，任务名称：{}，分配人：{}，部署ID：{}，流程定义ID：{}", 
+            taskId, taskName, assignee, deploymentId, processDefinitionId);
 
         try {
             // 1. 获取审批记录
@@ -46,10 +50,32 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 获取流程配置
-            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            // 2. 优先使用deploymentId获取具体的流程版本
+            ProcessVersionVO processVersion = null;
+            if (deploymentId != null && !deploymentId.trim().isEmpty()) {
+                processVersion = processVersionService.getProcessVersionByDeploymentId(deploymentId);
+                if (processVersion != null) {
+                    log.info("通过部署ID获取到具体流程版本，版本ID：{}，版本号：{}", 
+                        processVersion.getId(), processVersion.getVersion());
+                }
+            }
+
+            // 3. 如果无法通过deploymentId获取版本，则使用业务ID和类型获取最新版本
+            ProcessConfigInfo processConfig;
+            if (processVersion != null) {
+                // 使用具体版本构建ProcessConfigInfo
+                processConfig = buildProcessConfigFromVersion(processVersion);
+            } else {
+                // 回退到原有逻辑
+                processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                    approvalRecord.getRefId(), 
+                    approvalRecord.getBusType().getType()
+                );
+            }
+            
             if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
+                    approvalRecord.getRefId(), approvalRecord.getBusType());
                 return;
             }
 
@@ -71,8 +97,9 @@ public class ProcessTaskListener {
      * 处理任务完成事件
      * 当审批任务完成时触发
      */
-    public void handleTaskCompleted(String processInstanceId, String taskId, String taskName, String assignee, String outcome) {
-        log.info("任务完成，任务ID：{}，任务名称：{}，完成人：{}，结果：{}", taskId, taskName, assignee, outcome);
+    public void handleTaskCompleted(String processInstanceId, String taskId, String taskName, String assignee, String outcome, String deploymentId, String processDefinitionId) {
+        log.info("任务完成，任务ID：{}，任务名称：{}，完成人：{}，结果：{}，部署ID：{}，流程定义ID：{}", 
+            taskId, taskName, assignee, outcome, deploymentId, processDefinitionId);
 
         try {
             // 1. 获取审批记录
@@ -82,10 +109,32 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 获取流程配置
-            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            // 2. 优先使用deploymentId获取具体的流程版本
+            ProcessVersionVO processVersion = null;
+            if (deploymentId != null && !deploymentId.trim().isEmpty()) {
+                processVersion = processVersionService.getProcessVersionByDeploymentId(deploymentId);
+                if (processVersion != null) {
+                    log.info("通过部署ID获取到具体流程版本，版本ID：{}，版本号：{}", 
+                        processVersion.getId(), processVersion.getVersion());
+                }
+            }
+
+            // 3. 如果无法通过deploymentId获取版本，则使用业务ID和类型获取最新版本
+            ProcessConfigInfo processConfig;
+            if (processVersion != null) {
+                // 使用具体版本构建ProcessConfigInfo
+                processConfig = buildProcessConfigFromVersion(processVersion);
+            } else {
+                // 回退到原有逻辑
+                processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                    approvalRecord.getRefId(), 
+                    approvalRecord.getBusType().getType()
+                );
+            }
+            
             if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
+                    approvalRecord.getRefId(), approvalRecord.getBusType());
                 return;
             }
 
@@ -118,10 +167,14 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 获取流程配置
-            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            // 2. 获取流程配置（使用新的版本逻辑）
+            ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                approvalRecord.getRefId(), 
+                approvalRecord.getBusType().getType()
+            );
             if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
+                    approvalRecord.getRefId(), approvalRecord.getBusType());
                 return;
             }
 
@@ -154,10 +207,14 @@ public class ProcessTaskListener {
                 return;
             }
 
-            // 2. 获取流程配置
-            BProcessConfig processConfig = processConfigService.getByBusId(approvalRecord.getRefId());
+            // 2. 获取流程配置（使用新的版本逻辑）
+            ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                approvalRecord.getRefId(), 
+                approvalRecord.getBusType().getType()
+            );
             if (processConfig == null) {
-                log.warn("未找到对应的流程配置，业务ID：{}", approvalRecord.getRefId());
+                log.warn("未找到对应的流程配置，业务ID：{}，业务类型：{}", 
+                    approvalRecord.getRefId(), approvalRecord.getBusType());
                 return;
             }
 
@@ -255,5 +312,34 @@ public class ProcessTaskListener {
         }
         
         return receivers;
+    }
+
+    /**
+     * 从ProcessVersionVO构建ProcessConfigInfo
+     */
+    private ProcessConfigInfo buildProcessConfigFromVersion(ProcessVersionVO processVersion) {
+        if (processVersion == null) {
+            return null;
+        }
+        
+        ProcessConfigInfo processConfig = new ProcessConfigInfo();
+        
+        // 设置流程定义信息
+        com.sf.form.model.entity.BProcessDefinition processDefinition = new com.sf.form.model.entity.BProcessDefinition();
+        processDefinition.setId(processVersion.getProcessDefinitionId());
+        processDefinition.setBusId(processVersion.getBusId());
+        processDefinition.setBusType(processVersion.getBusType());
+        processConfig.setProcessDefinition(processDefinition);
+        
+        // 设置最新已发布版本信息
+        processConfig.setLatestPublishedVersion(processVersion);
+        
+        // 设置其他信息
+        processConfig.setHasPublishedVersion(true);
+        processConfig.setProcessDefinitionKey("process_" + processVersion.getBusId() + "_" + processVersion.getBusType());
+        processConfig.setBpmnXml(processVersion.getConvertedXml());
+        processConfig.setProcessJson(processVersion.getProcessJson());
+        
+        return processConfig;
     }
 }

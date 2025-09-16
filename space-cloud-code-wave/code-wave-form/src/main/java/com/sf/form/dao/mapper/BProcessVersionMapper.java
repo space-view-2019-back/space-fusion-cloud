@@ -85,4 +85,12 @@ public interface BProcessVersionMapper extends BaseMapper<BProcessVersion> {
      * @return 更新数量
      */
     Integer updateOtherVersionsToNotLatest(@Param("processDefinitionId") Long processDefinitionId, @Param("excludeVersionId") Long excludeVersionId);
+
+    /**
+     * 根据部署ID获取流程版本
+     *
+     * @param deploymentId Flowable部署ID
+     * @return 流程版本信息
+     */
+    ProcessVersionVO getProcessVersionByDeploymentId(@Param("deploymentId") String deploymentId);
 }

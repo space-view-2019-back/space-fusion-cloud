@@ -100,4 +100,12 @@ public interface IBProcessVersionService extends IService<BProcessVersion> {
      * @return 删除结果
      */
     Boolean deleteProcessVersion(Long versionId);
+
+    /**
+     * 根据部署ID获取流程版本
+     *
+     * @param deploymentId Flowable部署ID
+     * @return 流程版本信息
+     */
+    ProcessVersionVO getProcessVersionByDeploymentId(String deploymentId);
 }
