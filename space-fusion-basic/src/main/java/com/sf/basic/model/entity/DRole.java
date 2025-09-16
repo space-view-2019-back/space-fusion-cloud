@@ -110,4 +110,9 @@ public class DRole implements Serializable {
      * 更新人
      */
     private Long updatedBy;
+
+    /**
+     * 角色组ID，关联d_role_group表
+     */
+    private Long roleGroupId;
 }
