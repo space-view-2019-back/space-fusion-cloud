@@ -274,7 +274,9 @@ public class DataValidationServiceImpl implements IDataValidationService {
             case DATE:
                 return validateDateField(controlConfig, fieldValue);
             case RADIO:
+            case DROPDOWN_SINGLE:
             case CHECKBOX:
+            case DROPDOWN_MULTI:
                 return validateOptionField(controlConfig, fieldValue);
             case DEPARTMENT_MULTI:
             case CONTACT_PERSON_MULTI:
@@ -649,14 +651,14 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
         String value = fieldValue.toString();
         FormControlType controlType = controlConfig.getControlType();
-        if(FormControlType.RADIO.equals(controlType)){
+        if(FormControlType.RADIO.equals(controlType) || FormControlType.DROPDOWN_SINGLE.equals(controlType)){
             boolean validOption = controlConfig.getOptions().stream()
                     .anyMatch(option -> Objects.equals(option.getValue(), value));
 
             if (!validOption) {
                 return new FieldValidationResult(false, "[validateOptionField]选项值不在有效范围内");
             }
-        } else if(FormControlType.CHECKBOX.equals(controlType)){
+        } else if(FormControlType.CHECKBOX.equals(controlType) || FormControlType.DROPDOWN_MULTI.equals(controlType)){
             String jsonStr = fieldValue.toString();
             try {
                 @SuppressWarnings("unchecked")

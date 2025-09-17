@@ -511,6 +511,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             case MULTI_TEXT:
             case DESCRIPTION:
             case CHECKBOX:
+            case DROPDOWN_MULTI:
             case DATE_RANGE:
             case TIME_SWITCH:
             case DEPARTMENT_MULTI:
@@ -525,6 +526,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
                 return "NUMERIC(12,2)";
 
             case RADIO:
+            case DROPDOWN_SINGLE:
                 return "VARCHAR(100)";
 
             case DATE:

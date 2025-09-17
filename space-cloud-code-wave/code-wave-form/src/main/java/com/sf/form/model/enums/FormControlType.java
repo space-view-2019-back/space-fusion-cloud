@@ -3,7 +3,6 @@ package com.sf.form.model.enums;
 import com.alibaba.fastjson.JSONArray;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import reactor.core.scheduler.NonBlocking;
 
 import java.util.Objects;
 
@@ -42,6 +41,16 @@ public enum FormControlType {
      * 多选框
      */
     CHECKBOX("checkbox", "多选框", "text"),
+
+    /**
+     * 下拉框单选
+     */
+    DROPDOWN_SINGLE("dropdown_single", "下拉框单选", "varchar"),
+
+    /**
+     * 下拉框多选
+     */
+    DROPDOWN_MULTI("dropdown_multi", "下拉框多选", "text"),
 
     /**
      * 日期
@@ -142,6 +151,7 @@ public enum FormControlType {
         switch (controlType)
         {
             case CHECKBOX:
+            case DROPDOWN_MULTI:
             case DATE_RANGE:
             case CONTACT_PERSON_MULTI:
             case IMAGE:
