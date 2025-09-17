@@ -109,10 +109,10 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
         Map<String, String> fieldErrors = new HashMap<>();
 
-        // 获取主表字段配置（排除已删除的字段）
+        // 获取主表字段配置（排除已删除的字段和表格类型控件）
         List<FormControlConfigDTO> mainTableControls = formConfig.getControlConfigs().stream()
-                .filter(control -> Boolean.TRUE.equals(control.getMainTableField()))
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .filter(control -> control.getTableConfig() == null)  // 排除表格类型控件（表格=子表）
                 .collect(Collectors.toList());
 
         for (FormControlConfigDTO control : mainTableControls) {
@@ -144,21 +144,86 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
         Map<String, String> fieldErrors = new HashMap<>();
 
-        // 获取子表字段配置（排除已删除的字段）
+        // 查找子表对应的控件配置
+        // 通过表格控件的tableConfig.controls获取子表字段配置
         List<FormControlConfigDTO> subTableControls = formConfig.getControlConfigs().stream()
-                .filter(control -> Boolean.FALSE.equals(control.getMainTableField()) 
-                        && subTableName.equals(control.getSubTableName()))
+                .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                 .collect(Collectors.toList());
 
-        if (CollectionUtils.isEmpty(subTableControls)) {
+        if (subTableControls.isEmpty()) {
+            return new ValidationResult(false, "未找到子表控件配置: " + subTableName);
+        }
+
+        // 检查是否有表格类型控件
+        boolean hasTableControl = subTableControls.stream()
+                .anyMatch(control -> "TABLE".equals(control.getControlType().getCode()));
+
+        if (hasTableControl) {
+            // 表格类型子表验证
+            return validateTableSubTableData(subTableControls, subDataList, skipLinkageValidation);
+        } else {
+            // 表单类型子表验证
+            return validateFormSubTableData(subTableControls, subDataList, subTableName, skipLinkageValidation);
+        }
+    }
+
+    /**
+     * 验证表格类型子表数据
+     */
+    private ValidationResult validateTableSubTableData(List<FormControlConfigDTO> subTableControls,
+                                                      List<Map<String, Object>> subDataList, boolean skipLinkageValidation) {
+        Map<String, String> fieldErrors = new HashMap<>();
+
+        // 查找表格类型控件
+        FormControlConfigDTO tableControl = subTableControls.stream()
+                .filter(control -> "TABLE".equals(control.getControlType().getCode()))
+                .findFirst()
+                .orElse(null);
+
+        if (tableControl == null || tableControl.getTableConfig() == null) {
+            return new ValidationResult(false, "表格类型子表缺少表格配置");
+        }
+
+        // 使用表格联动服务验证表格数据
+        if (!skipLinkageValidation) {
+            ITableLinkageService.ValidationResult result = tableLinkageService.validateTableData(
+                    tableControl.getTableConfig(), subDataList);
+            if (!result.isValid()) {
+                fieldErrors.put("table_data", result.getMessage());
+            }
+        }
+
+        if (!fieldErrors.isEmpty()) {
+            return new ValidationResult(false, "表格子表数据验证失败", fieldErrors);
+        }
+
+        return new ValidationResult(true, "表格子表数据验证通过");
+    }
+
+    /**
+     * 验证表单类型子表数据
+     */
+    private ValidationResult validateFormSubTableData(List<FormControlConfigDTO> subTableControls,
+                                                     List<Map<String, Object>> subDataList, 
+                                                     String subTableName, boolean skipLinkageValidation) {
+        Map<String, String> fieldErrors = new HashMap<>();
+
+        // 获取子表字段配置（排除已删除的字段）
+        List<FormControlConfigDTO> validControls = subTableControls.stream()
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .collect(Collectors.toList());
+
+        if (CollectionUtils.isEmpty(validControls)) {
             return new ValidationResult(true, "子表无字段配置，跳过验证");
         }
 
         for (int i = 0; i < subDataList.size(); i++) {
             Map<String, Object> rowData = subDataList.get(i);
             
-            for (FormControlConfigDTO control : subTableControls) {
+            for (FormControlConfigDTO control : validControls) {
                 String fieldName = control.getFieldName();
                 Object fieldValue = rowData.get(fieldName);
 
@@ -648,6 +713,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
     /**
      * 验证表格字段值
+     * 注意：表格配置现在在子表配置中，此方法主要用于兼容性
      * 
      * @param controlConfig 控件配置
      * @param fieldValue 字段值
@@ -661,14 +727,8 @@ public class DataValidationServiceImpl implements IDataValidationService {
                 List<Map<String, Object>> tableData = objectMapper.readValue((String) fieldValue, 
                         new TypeReference<List<Map<String, Object>>>() {});
                 
-                if (controlConfig.getTableConfig() != null && !skipLinkageValidation) {
-                    log.debug("执行表格联动验证");
-                    ITableLinkageService.ValidationResult result = tableLinkageService.validateTableData(
-                            controlConfig.getTableConfig(), tableData);
-                    return new FieldValidationResult(result.isValid(), result.getMessage(), tableData);
-                } else if (skipLinkageValidation) {
-                    log.debug("跳过表格联动验证，联动已在前端处理");
-                }
+                // 表格配置现在在子表配置中，这里只做基本格式验证
+                log.debug("表格字段基本格式验证通过");
                 
                 return new FieldValidationResult(true, "验证通过", tableData);
             } else {

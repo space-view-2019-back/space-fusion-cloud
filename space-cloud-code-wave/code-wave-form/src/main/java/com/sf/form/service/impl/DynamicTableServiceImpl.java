@@ -16,8 +16,6 @@ import org.springframework.util.StringUtils;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
-
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -140,14 +138,14 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
                                         DynamicFormConfigDTO newConfigDTO) throws Exception {
         log.debug("开始同步主表结构: {}", mainTableName);
 
-        // 获取旧配置中的主表字段
+        // 获取旧配置中的主表字段（非表格控件）
         List<FormControlConfigDTO> oldMainControls = oldConfigDTO.getControlConfigs().stream()
-                .filter(control -> control.getMainTableField() != null && control.getMainTableField())
+                .filter(control -> !"TABLE".equals(control.getControlType().getCode()) && !control.getDeleted())
                 .collect(Collectors.toList());
 
-        // 获取新配置中的主表字段
+        // 获取新配置中的主表字段（非表格控件）
         List<FormControlConfigDTO> newMainControls = newConfigDTO.getControlConfigs().stream()
-                .filter(control -> control.getMainTableField() != null && control.getMainTableField())
+                .filter(control -> !"TABLE".equals(control.getControlType().getCode()) && !control.getDeleted())
                 .collect(Collectors.toList());
 
         // 比较字段变化并生成DDL
@@ -156,34 +154,41 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
     /**
      * 同步子表结构
+     * 现在从表格控件配置中同步子表结构
      */
     private void syncSubTableStructure(String mainTableName, DynamicFormConfigDTO oldConfigDTO,
                                        DynamicFormConfigDTO newConfigDTO) throws Exception {
         log.debug("开始同步子表结构");
 
-        // 处理旧子表配置
+        // 处理旧表格控件配置
         Map<String, List<FormControlConfigDTO>> oldSubTables = new HashMap<>();
-        if (!CollectionUtils.isEmpty(oldConfigDTO.getSubTableConfigs())) {
-            for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : oldConfigDTO.getSubTableConfigs()) {
-                String subTableName = subTableConfig.getSubTableName();
-                List<FormControlConfigDTO> subControls = oldConfigDTO.getControlConfigs().stream()
-                        .filter(control -> control.getMainTableField() != null && !control.getMainTableField()
-                                && subTableName.equals(control.getSubTableName()))
-                        .collect(Collectors.toList());
-                oldSubTables.put(subTableName, subControls);
+        if (!CollectionUtils.isEmpty(oldConfigDTO.getControlConfigs())) {
+            for (FormControlConfigDTO control : oldConfigDTO.getControlConfigs()) {
+                if ("TABLE".equals(control.getControlType().getCode()) && 
+                    control.getTableConfig() != null && 
+                    !control.getDeleted()) {
+                    String subTableName = control.getTableConfig().getTableName();
+                    List<FormControlConfigDTO> subControls = control.getTableConfig().getControls();
+                    if (subControls != null) {
+                        oldSubTables.put(subTableName, subControls);
+                    }
+                }
             }
         }
 
-        // 处理新子表配置
+        // 处理新表格控件配置
         Map<String, List<FormControlConfigDTO>> newSubTables = new HashMap<>();
-        if (!CollectionUtils.isEmpty(newConfigDTO.getSubTableConfigs())) {
-            for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : newConfigDTO.getSubTableConfigs()) {
-                String subTableName = subTableConfig.getSubTableName();
-                List<FormControlConfigDTO> subControls = newConfigDTO.getControlConfigs().stream()
-                        .filter(control -> control.getMainTableField() != null && !control.getMainTableField()
-                                && subTableName.equals(control.getSubTableName()))
-                        .collect(Collectors.toList());
-                newSubTables.put(subTableName, subControls);
+        if (!CollectionUtils.isEmpty(newConfigDTO.getControlConfigs())) {
+            for (FormControlConfigDTO control : newConfigDTO.getControlConfigs()) {
+                if ("TABLE".equals(control.getControlType().getCode()) && 
+                    control.getTableConfig() != null && 
+                    !control.getDeleted()) {
+                    String subTableName = control.getTableConfig().getTableName();
+                    List<FormControlConfigDTO> subControls = control.getTableConfig().getControls();
+                    if (subControls != null) {
+                        newSubTables.put(subTableName, subControls);
+                    }
+                }
             }
         }
 
@@ -203,13 +208,15 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             String subTableName = entry.getKey();
             if (!oldSubTables.containsKey(subTableName)) {
                 log.info("创建新子表: {}", subTableName);
-                // 找到子表配置
-                DynamicFormConfigDTO.SubTableConfigDTO subTableConfig = newConfigDTO.getSubTableConfigs().stream()
-                        .filter(config -> config.getSubTableName().equals(subTableName))
+                // 找到表格控件配置
+                FormControlConfigDTO tableControl = newConfigDTO.getControlConfigs().stream()
+                        .filter(control -> "TABLE".equals(control.getControlType().getCode()) && 
+                                control.getTableConfig() != null && 
+                                subTableName.equals(control.getTableConfig().getTableName()))
                         .findFirst()
                         .orElse(null);
-                if (subTableConfig != null) {
-                    createSubTable(mainTableName, subTableConfig, newConfigDTO);
+                if (tableControl != null) {
+                    createSubTableFromTableControl(mainTableName, tableControl, newConfigDTO);
                 }
             } else {
                 // 同步现有子表的字段变化
@@ -489,9 +496,9 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         sql.append("update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("del_flag INTEGER DEFAULT 0");
 
-        // 添加主表控件字段
+        // 添加主表控件字段（非表格控件）
         List<FormControlConfigDTO> mainTableControls = configDTO.getControlConfigs().stream()
-                .filter(control -> control.getMainTableField() != null && control.getMainTableField())
+                .filter(control -> !"TABLE".equals(control.getControlType().getCode()) && !control.getDeleted())
                 .collect(Collectors.toList());
 
         for (FormControlConfigDTO control : mainTableControls) {
@@ -518,23 +525,30 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
     /**
      * 创建子表
+     * 现在从表格控件配置中创建子表
      */
     private void createSubTables(String mainTableName, DynamicFormConfigDTO configDTO) throws Exception {
-        if (CollectionUtils.isEmpty(configDTO.getSubTableConfigs())) {
+        if (CollectionUtils.isEmpty(configDTO.getControlConfigs())) {
             return;
         }
 
-        for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : configDTO.getSubTableConfigs()) {
-            createSubTable(mainTableName, subTableConfig, configDTO);
+        // 遍历所有控件，找到表格类型控件并创建子表
+        for (FormControlConfigDTO control : configDTO.getControlConfigs()) {
+            if ("TABLE".equals(control.getControlType().getCode()) && 
+                control.getTableConfig() != null && 
+                !control.getDeleted()) {
+                createSubTableFromTableControl(mainTableName, control, configDTO);
+            }
         }
     }
 
     /**
-     * 创建单个子表
+     * 从表格控件创建子表
      */
-    private void createSubTable(String mainTableName, DynamicFormConfigDTO.SubTableConfigDTO subTableConfig,
-                                DynamicFormConfigDTO configDTO) throws Exception {
-        String subTableName = subTableConfig.getSubTableName();
+    private void createSubTableFromTableControl(String mainTableName, FormControlConfigDTO tableControl,
+                                               DynamicFormConfigDTO configDTO) throws Exception {
+        FormControlConfigDTO.TableConfigDTO tableConfig = tableControl.getTableConfig();
+        String subTableName = tableConfig.getTableName();
 
         StringBuilder sql = new StringBuilder();
         sql.append("CREATE TABLE ").append(subTableName).append(" (");
@@ -549,20 +563,13 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         sql.append("update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("del_flag INTEGER DEFAULT 0");
 
-        // 添加子表控件字段
-        List<FormControlConfigDTO> subTableControls = configDTO.getControlConfigs().stream()
-                .filter(control -> control.getMainTableField() != null && !control.getMainTableField()
-                        && subTableName.equals(control.getSubTableName()))
-                .collect(Collectors.toList());
-
-        for (FormControlConfigDTO control : subTableControls) {
-            sql.append(", ");
-            sql.append(buildColumnDefinition(control));
+        // 添加表格控件字段
+        if (!CollectionUtils.isEmpty(tableConfig.getControls())) {
+            for (FormControlConfigDTO control : tableConfig.getControls()) {
+                sql.append(", ");
+                sql.append(buildColumnDefinition(control));
+            }
         }
-
-        // 使用逻辑外键，不创建实际的外键约束
-        // sql.append(", CONSTRAINT fk_").append(subTableName).append("_main_id ")
-        //        .append("FOREIGN KEY (main_id) REFERENCES ").append(mainTableName).append("(id) ON DELETE CASCADE");
 
         sql.append(")");
 
@@ -576,14 +583,26 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         executeDDL(indexSql);
 
         // 添加表注释
-        if (StringUtils.hasText(subTableConfig.getSubTableLabel())) {
+        if (StringUtils.hasText(tableConfig.getTableLabel())) {
             String commentSql = "COMMENT ON TABLE " + subTableName + " IS '" +
-                    subTableConfig.getSubTableLabel().replace("'", "''") + "'";
+                    tableConfig.getTableLabel().replace("'", "''") + "'";
             executeDDL(commentSql);
         }
 
         // 为字段添加注释
-        addColumnComments(subTableName, subTableControls);
+        if (!CollectionUtils.isEmpty(tableConfig.getControls())) {
+            addColumnComments(subTableName, tableConfig.getControls());
+        }
+    }
+
+    /**
+     * 创建单个子表（保留原方法以兼容旧代码，但暂时禁用）
+     */
+    private void createSubTable(String mainTableName, Object subTableConfig,
+                                DynamicFormConfigDTO configDTO) throws Exception {
+        // 暂时禁用旧方法，使用新的表格控件方式
+        log.warn("旧的子表创建方法已禁用，请使用表格控件方式");
+        throw new InvalidParamException("旧的子表创建方法已禁用");
     }
 
     /**

@@ -10,6 +10,7 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.DynamicDataMapper;
 import com.sf.form.dao.mapper.DynamicFormMetadataMapper;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
+import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
@@ -308,17 +309,22 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             DynamicFormConfigDTO formConfig = parseFormConfig(metadata.getFormConfig());
             
             // 删除子表数据（使用动态SQL逻辑删除）
-            if (!CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
-                for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : formConfig.getSubTableConfigs()) {
-                    String subTableName = subTableConfig.getSubTableName();
-                    try {
-                        String deleteSql = String.format(
-                            "UPDATE %s SET del_flag = 1, update_time = CURRENT_TIMESTAMP WHERE del_flag = 0",
-                            subTableName);
-                        int deletedCount = dynamicDataMapper.updateData(deleteSql);
-                        log.info("逻辑删除子表数据: subTable={}, deletedCount={}", subTableName, deletedCount);
-                    } catch (Exception e) {
-                        log.error("删除子表数据失败: subTable={}", subTableName, e);
+            // 现在从表格控件配置中获取子表信息
+            if (!CollectionUtils.isEmpty(formConfig.getControlConfigs())) {
+                for (FormControlConfigDTO control : formConfig.getControlConfigs()) {
+                    if ("TABLE".equals(control.getControlType().getCode()) && 
+                        control.getTableConfig() != null && 
+                        !control.getDeleted()) {
+                        String subTableName = control.getTableConfig().getTableName();
+                        try {
+                            String deleteSql = String.format(
+                                "UPDATE %s SET del_flag = 1, update_time = CURRENT_TIMESTAMP WHERE del_flag = 0",
+                                subTableName);
+                            int deletedCount = dynamicDataMapper.updateData(deleteSql);
+                            log.info("逻辑删除子表数据: subTable={}, deletedCount={}", subTableName, deletedCount);
+                        } catch (Exception e) {
+                            log.error("删除子表数据失败: subTable={}", subTableName, e);
+                        }
                     }
                 }
             }
@@ -458,18 +464,32 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
 
     /**
      * 生成子表名称JSON数组
+     * 现在从表格控件配置中提取子表信息
      */
     private String generateSubTableNamesJson(DynamicFormConfigDTO configDTO) {
-        if (CollectionUtils.isEmpty(configDTO.getSubTableConfigs())) {
+        if (CollectionUtils.isEmpty(configDTO.getControlConfigs())) {
             return "[]";
         }
 
         try {
-            java.util.List<String> subTableNames = configDTO.getSubTableConfigs().stream()
-                    .filter(subTable -> !subTable.getDeleted()) // 只包含未删除的子表
-                    .map(DynamicFormConfigDTO.SubTableConfigDTO::getSubTableName)
-                    .filter(StringUtils::hasText)
-                    .collect(Collectors.toList());
+            java.util.List<String> subTableNames = new java.util.ArrayList<>();
+            
+            // 遍历所有控件，找到表格类型控件
+            for (FormControlConfigDTO control : configDTO.getControlConfigs()) {
+                if ("TABLE".equals(control.getControlType().getCode()) && 
+                    control.getTableConfig() != null && 
+                    !control.getDeleted()) {
+                    
+                    // 如果还没有生成表名，则生成一个
+                    if (!StringUtils.hasText(control.getTableConfig().getTableName())) {
+                        String generatedTableName = generateUniqueSubTableName();
+                        control.getTableConfig().setTableName(generatedTableName);
+                        log.debug("为表格控件 {} 生成子表名称: {}", control.getLabel(), generatedTableName);
+                    }
+                    
+                    subTableNames.add(control.getTableConfig().getTableName());
+                }
+            }
 
             return objectMapper.writeValueAsString(subTableNames);
         } catch (JsonProcessingException e) {

@@ -3,6 +3,7 @@ package com.sf.form.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.form.model.dto.ProcessDefinitionCreateDTO;
 import com.sf.form.model.dto.ProcessVersionQueryDTO;
+import com.sf.form.model.dto.QueryProcessDefinitionDetailByBusDTO;
 import com.sf.form.model.entity.BProcessDefinition;
 import com.sf.form.model.vo.ProcessDefinitionVO;
 import com.sf.form.model.vo.ProcessVersionVO;
@@ -78,4 +79,6 @@ public interface IBProcessDefinitionService extends IService<BProcessDefinition>
      * @return 流程配置信息，包含流程定义和最新已发布版本
      */
     ProcessConfigInfo getProcessConfigByBusIdAndType(Long busId, Integer busType);
+
+    BProcessDefinition getProcessDefinitionDetailByBus(QueryProcessDefinitionDetailByBusDTO dto);
 }

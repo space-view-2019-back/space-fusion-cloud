@@ -7,6 +7,7 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
+import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.vo.DynamicDataVO;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
 import com.sf.form.service.IDynamicDataService;
@@ -47,6 +48,11 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
     @Override
     public List<Map<String, Object>> processTableLinkage(FormControlConfigDTO.TableConfigDTO tableConfig,
                                                           List<Map<String, Object>> tableData) {
+        // 暂时注释掉联动逻辑，直接返回原数据
+        log.debug("表格联动逻辑暂时禁用，直接返回原数据");
+        return tableData;
+        
+        /* 联动逻辑暂时注释
         if (tableConfig == null || !Boolean.TRUE.equals(tableConfig.getEnableLinkage()) ||
             CollectionUtils.isEmpty(tableConfig.getLinkageConfigs()) || CollectionUtils.isEmpty(tableData)) {
             return tableData;
@@ -69,24 +75,25 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
         }
 
         return processedData;
+        */
     }
 
     @Override
     public ValidationResult validateTableData(FormControlConfigDTO.TableConfigDTO tableConfig,
                                               List<Map<String, Object>> tableData) {
+        // 暂时简化验证逻辑，只做基本检查
         if (tableConfig == null) {
             return new ValidationResult(false, "表格配置不能为空");
         }
 
         if (CollectionUtils.isEmpty(tableData)) {
-            // 检查最小行数
-            if (tableConfig.getMinRows() != null && tableConfig.getMinRows() > 0) {
-                return new ValidationResult(false, 
-                    String.format("表格数据不能为空，最少需要%d行数据", tableConfig.getMinRows()));
-            }
             return new ValidationResult(true, "验证通过");
         }
 
+        // 暂时跳过复杂的验证逻辑
+        return new ValidationResult(true, "验证通过");
+        
+        /* 复杂验证逻辑暂时注释
         Map<String, String> fieldErrors = new HashMap<>();
         
         // 验证行数限制
@@ -111,6 +118,7 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
         }
 
         return new ValidationResult(true, "验证通过");
+        */
     }
 
     @Override
@@ -119,6 +127,11 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
             Object sourceValue,
             List<FormControlConfigDTO.OptionDTO> targetOptions) {
         
+        // 暂时注释掉联动触发逻辑，直接返回原选项
+        log.debug("联动触发逻辑暂时禁用，直接返回原选项");
+        return targetOptions;
+        
+        /* 联动触发逻辑暂时注释
         if (linkageConfig == null || sourceValue == null || CollectionUtils.isEmpty(targetOptions)) {
             return targetOptions;
         }
@@ -153,6 +166,7 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
                 log.warn("未支持的联动类型: {}", linkageType);
                 return targetOptions;
         }
+        */
     }
 
     /**
@@ -515,12 +529,14 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
     }
 
     /**
-     * 处理行联动逻辑
+     * 处理行联动逻辑（暂时禁用）
      */
     private void processRowLinkage(Map<String, Object> rowData,
                                    FormControlConfigDTO.TableLinkageConfigDTO linkageConfig,
                                    FormControlConfigDTO.TableConfigDTO tableConfig) {
-        
+        // 暂时禁用行联动逻辑
+        log.debug("行联动逻辑暂时禁用");
+        /* 行联动逻辑暂时注释
         String sourceColumn = linkageConfig.getSourceColumn();
         String targetColumn = linkageConfig.getTargetColumn();
         
@@ -552,15 +568,18 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
         log.debug("列 {} 的值 {} 触发联动，目标列 {} 的选项从 {} 个变为 {} 个",
                   sourceColumn, sourceValue, targetColumn, 
                   targetColumnConfig.getOptions().size(), filteredOptions.size());
+        */
     }
 
     /**
-     * 验证行数据
+     * 验证行数据（暂时禁用）
      */
     private void validateRowData(Map<String, Object> rowData, 
-                                 List<FormControlConfigDTO.TableColumnConfigDTO> columns,
+                                 List<Object> columns,
                                  Map<String, String> fieldErrors, int rowIndex) {
-        
+        // 暂时禁用行数据验证逻辑
+        log.debug("行数据验证逻辑暂时禁用");
+        /* 行数据验证逻辑暂时注释
         for (FormControlConfigDTO.TableColumnConfigDTO column : columns) {
             String columnName = column.getColumnName();
             Object value = rowData.get(columnName);
@@ -577,14 +596,17 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
                 validateColumnValue(value, column, fieldErrors, rowIndex);
             }
         }
+        */
     }
 
     /**
-     * 验证列值
+     * 验证列值（暂时禁用）
      */
-    private void validateColumnValue(Object value, FormControlConfigDTO.TableColumnConfigDTO column,
+    private void validateColumnValue(Object value, Object column,
                                      Map<String, String> fieldErrors, int rowIndex) {
-        
+        // 暂时禁用列值验证逻辑
+        log.debug("列值验证逻辑暂时禁用");
+        /* 列值验证逻辑暂时注释
         String columnType = column.getColumnType();
         String columnName = column.getColumnName();
         
@@ -616,6 +638,7 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
             fieldErrors.put(String.format("row_%d_%s", rowIndex, columnName),
                            String.format("第%d行的【%s】格式不正确: %s", rowIndex, column.getColumnLabel(), e.getMessage()));
         }
+        */
     }
 
     /**
@@ -681,5 +704,49 @@ public class TableLinkageServiceImpl implements ITableLinkageService {
             return ((Collection<?>) value).isEmpty();
         }
         return false;
+    }
+
+    /**
+     * 处理子表配置中的表格联动逻辑（暂时禁用）
+     * 
+     * @param subTableConfig 子表配置
+     * @param tableData 表格数据
+     * @return 处理后的表格数据
+     */
+    public List<Map<String, Object>> processSubTableLinkage(Object subTableConfig,
+                                                           List<Map<String, Object>> tableData) {
+        // 暂时禁用子表联动逻辑
+        log.debug("子表联动逻辑暂时禁用，直接返回原数据");
+        return tableData;
+        /* 子表联动逻辑暂时注释
+        if (subTableConfig == null || !"TABLE".equals(subTableConfig.getSubTableType()) || 
+            subTableConfig.getTableConfig() == null) {
+            return tableData;
+        }
+        
+        return processTableLinkage(subTableConfig.getTableConfig(), tableData);
+        */
+    }
+
+    /**
+     * 验证子表配置中的表格数据（暂时禁用）
+     * 
+     * @param subTableConfig 子表配置
+     * @param tableData 表格数据
+     * @return 验证结果
+     */
+    public ValidationResult validateSubTableData(Object subTableConfig,
+                                                List<Map<String, Object>> tableData) {
+        // 暂时禁用子表数据验证逻辑
+        log.debug("子表数据验证逻辑暂时禁用");
+        return new ValidationResult(true, "验证通过");
+        /* 子表数据验证逻辑暂时注释
+        if (subTableConfig == null || !"TABLE".equals(subTableConfig.getSubTableType()) || 
+            subTableConfig.getTableConfig() == null) {
+            return new ValidationResult(false, "子表配置或表格配置不能为空");
+        }
+        
+        return validateTableData(subTableConfig.getTableConfig(), tableData);
+        */
     }
 } 

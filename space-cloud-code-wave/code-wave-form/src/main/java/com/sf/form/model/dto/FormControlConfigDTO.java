@@ -50,18 +50,6 @@ public class FormControlConfigDTO {
     @NotNull(message = "是否显示不能为空")
     private Boolean visible;
 
-    /**
-     * 是否主表字段
-     * true-属于主表, false-属于子表
-     */
-    @NotNull(message = "是否主表字段不能为空")
-    private Boolean mainTableField;
-
-    /**
-     * 子表名称
-     * 当mainTableField为false时，指定属于哪个子表
-     */
-    private String subTableName;
 
     /**
      * 字段长度
@@ -100,7 +88,8 @@ public class FormControlConfigDTO {
     private DateConfigDTO dateConfig;
 
     /**
-     * 表格配置（用于TABLE类型）
+     * 表格配置（用于TABLE类型控件）
+     * 包含表格的控件列表、联动配置等
      */
     private TableConfigDTO tableConfig;
 
@@ -205,13 +194,28 @@ public class FormControlConfigDTO {
 
     /**
      * 表格配置DTO
+     * 表格列配置通过控件配置生成，不需要单独的列配置
      */
     @Data
     public static class TableConfigDTO {
         /**
-         * 表格列配置
+         * 子表表名（由后端自动生成数据库表名）
+         * 如: dyn_sub_12345678
          */
-        private List<TableColumnConfigDTO> columns;
+        private String tableName;
+
+        /**
+         * 子表标签/显示名称（用于前端显示和数据库表注释）
+         * 如: 订单明细, 产品列表
+         */
+        @NotBlank(message = "子表标签不能为空")
+        private String tableLabel;
+
+        /**
+         * 表格包含的控件列表
+         * 这些控件将作为表格的列
+         */
+        private List<FormControlConfigDTO> controls;
 
         /**
          * 是否支持联动
@@ -222,53 +226,8 @@ public class FormControlConfigDTO {
          * 联动配置
          */
         private List<TableLinkageConfigDTO> linkageConfigs;
-
-        /**
-         * 最大行数
-         */
-        private Integer maxRows;
-
-        /**
-         * 最小行数
-         */
-        private Integer minRows;
     }
 
-    /**
-     * 表格列配置DTO
-     */
-    @Data
-    public static class TableColumnConfigDTO {
-        /**
-         * 列名
-         */
-        private String columnName;
-
-        /**
-         * 列标签
-         */
-        private String columnLabel;
-
-        /**
-         * 列类型（text, number, select, date等）
-         */
-        private String columnType;
-
-        /**
-         * 是否必填
-         */
-        private Boolean required;
-
-        /**
-         * 列宽度
-         */
-        private Integer width;
-
-        /**
-         * 选项（用于select类型）
-         */
-        private List<OptionDTO> options;
-    }
 
     /**
      * 表格联动配置DTO

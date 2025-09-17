@@ -1,5 +1,7 @@
 package com.sf.form.model.dto;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.sf.form.model.entity.BDynamicFormAdminPermissions;
 import com.sf.form.model.entity.BDynamicFormInitiatorPermissions;
 import com.sf.form.model.enums.DynamicFormAdminPermissionType;
@@ -27,6 +29,7 @@ public class BDynamicFormAdminPermissionsDTO {
     /**
      * 指定管理员用户ID
      */
+    @JsonSerialize(using = ToStringSerializer.class)
     private Long userId;
 
     /**
