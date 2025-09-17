@@ -1,2 +1,4 @@
-package com.sf.form.controller;public class ProcessApprovalRecordController {
+package com.sf.form.controller;
+
+public class ProcessApprovalRecordController {
 }
