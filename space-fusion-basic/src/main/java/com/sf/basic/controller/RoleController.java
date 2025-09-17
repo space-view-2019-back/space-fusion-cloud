@@ -18,12 +18,12 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * 角色接口
+ * 角色管理控制器
  */
 @Slf4j
 @RestController
 @RequestMapping("/role")
-@SatPermission(apiDesc = "角色接口")
+@SatPermission(apiDesc = "角色管理控制器")
 public class RoleController {
 
     @Autowired

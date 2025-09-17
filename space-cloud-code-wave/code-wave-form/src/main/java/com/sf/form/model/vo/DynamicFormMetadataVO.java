@@ -79,6 +79,11 @@ public class DynamicFormMetadataVO {
     private LocalDateTime updateTime;
 
     /**
+     * 分组id
+     */
+    private Long groupId;
+
+    /**
      * 根据状态枚举设置状态文本
      */
     public DynamicFormMetadataVO setFormStatusWithText(FormStatusEnum status) {
