@@ -16,6 +16,7 @@ import com.sf.form.service.IBProcessVersionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -84,13 +85,13 @@ public class ProcessVersionController {
     }
 
     /**
-     * 获取流程定义详情
+     * 获取流程定义详情根据业务
      *
      * @return 流程定义详情
      */
     @PostMapping("/definition/detailByBus")
     @SatPermission(apiDesc = "获取流程定义详情根据业务", satellite = false)
-    public CommonResponse<BProcessDefinition> getProcessDefinitionDetailByBus(@RequestBody QueryProcessDefinitionDetailByBusDTO dto) {
+    public CommonResponse<BProcessDefinition> getProcessDefinitionDetailByBus(@Validated @RequestBody QueryProcessDefinitionDetailByBusDTO dto) {
 
         try {
             BProcessDefinition detail = processDefinitionService.getProcessDefinitionDetailByBus(dto);

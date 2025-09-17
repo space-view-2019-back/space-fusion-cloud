@@ -74,7 +74,10 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         // 3. 为所有控件自动生成字段名（如果没有字段名或字段名为空）
         processFieldNames(configDTO);
 
-        // 4. 转换配置为JSON
+        // 4. 生成子表名称JSON数组
+        String subTableNamesJson = generateSubTableNamesJson(configDTO);
+
+        // 5. 转换配置为JSON
         String formConfigJson;
         try {
             formConfigJson = objectMapper.writeValueAsString(configDTO);
@@ -83,8 +86,6 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("表单配置格式错误");
         }
 
-        // 5. 生成子表名称JSON数组
-        String subTableNamesJson = generateSubTableNamesJson(configDTO);
 
         // 6. 创建表单元数据
         DynamicFormMetadata metadata = new DynamicFormMetadata()
@@ -155,7 +156,10 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("表单配置格式错误");
         }
 
-        // 4. 解析旧配置用于表结构对比
+        // 4. 生成子表名称JSON数组
+        String subTableNamesJson = generateSubTableNamesJson(configDTO);
+
+        // 5. 解析旧配置用于表结构对比
         DynamicFormConfigDTO oldConfigDTO;
         try {
             oldConfigDTO = objectMapper.readValue(existingMetadata.getFormConfig(), DynamicFormConfigDTO.class);
@@ -164,8 +168,6 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("旧表单配置格式错误");
         }
 
-        // 5. 生成子表名称JSON数组
-        String subTableNamesJson = generateSubTableNamesJson(configDTO);
 
         // 6. 更新表单元数据
         existingMetadata.setFormName(configDTO.getFormName())
