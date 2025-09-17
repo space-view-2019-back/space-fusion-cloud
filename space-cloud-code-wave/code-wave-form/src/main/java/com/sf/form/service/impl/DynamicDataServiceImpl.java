@@ -26,7 +26,6 @@ import cn.hutool.core.util.IdUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 
 import java.sql.Timestamp;
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -513,9 +512,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                                     Long operatorId, DynamicFormConfigDTO formConfig) {
         // 先过滤出未被逻辑删除的表格控件（表格=子表）
         Set<String> activeSubTableNames = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
                 .filter(control -> control.getTableConfig() != null)  // 表格类型控件
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
-                .map(FormControlConfigDTO::getFieldName)  // 使用字段名作为子表名
+                .map(control -> control.getTableConfig().getTableName())  // 使用配置的表名
                 .collect(Collectors.toSet());
                 
         for (Map.Entry<String, List<Map<String, Object>>> entry : subDataList.entrySet()) {
@@ -584,9 +584,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private void deleteSubTableData(Long mainId, Long operatorId, DynamicFormConfigDTO formConfig) {
         // 先过滤出未被逻辑删除的表格控件（表格=子表）
         Set<String> activeSubTableNames = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
                 .filter(control -> control.getTableConfig() != null)  // 表格类型控件
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
-                .map(FormControlConfigDTO::getFieldName)  // 使用字段名作为子表名
+                .map(control -> control.getTableConfig().getTableName())  // 使用配置的表名
                 .collect(Collectors.toSet());
 
         for (String subTableName : activeSubTableNames) {
@@ -603,9 +604,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         // 先过滤出未被逻辑删除的表格控件（表格=子表）
         Set<String> activeSubTableNames = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
                 .filter(control -> control.getTableConfig() != null)  // 表格类型控件
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
-                .map(FormControlConfigDTO::getFieldName)  // 使用字段名作为子表名
+                .map(control -> control.getTableConfig().getTableName())  // 使用字段名作为子表名
                 .collect(Collectors.toSet());
         
         // 只查询未删除的子表数据
@@ -831,9 +833,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
         // 查找子表对应的表格类型控件
         FormControlConfigDTO tableControl = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
                 .filter(control -> control.getTableConfig() != null)  // 表格类型控件
                 .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
-                .filter(control -> "TABLE".equals(control.getControlType().getCode()))
                 .findFirst()
                 .orElse(null);
 
@@ -1112,9 +1114,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         // 先过滤出未被逻辑删除的表格控件（表格=子表）
         Set<String> activeSubTableNames = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
                 .filter(control -> control.getTableConfig() != null)  // 表格类型控件
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
-                .map(FormControlConfigDTO::getFieldName)  // 使用字段名作为子表名
+                .map(control -> control.getTableConfig().getTableName())  // 使用配置的表名
                 .collect(Collectors.toSet());
         
         Map<String, List<Map<String, Object>>> processedSubData = new HashMap<>();
@@ -1135,6 +1138,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 // 获取子表相关的字段配置（排除已删除的字段）
                 // 通过表格控件的tableConfig.controls获取子表字段配置
                 List<com.sf.form.model.dto.FormControlConfigDTO> subTableControls = formConfig.getControlConfigs().stream()
+                        .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
                         .filter(control -> control.getTableConfig() != null)  // 表格类型控件
                         .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
                         .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
@@ -1278,6 +1282,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 获取该子表未删除的字段名集合
             // 通过表格控件的tableConfig.controls获取子表字段配置
             Set<String> validFieldNames = formConfig.getControlConfigs().stream()
+                    .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
                     .filter(control -> control.getTableConfig() != null)  // 表格类型控件
                     .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
                     .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
@@ -1299,6 +1304,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // formConfig.getControlConfigs()转成字段名->字段类型的Map
             // 通过表格控件的tableConfig.controls获取子表字段配置
             Map<String, FormControlType> fieldControlTypeMap = formConfig.getControlConfigs().stream()
+                    .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
                     .filter(control -> control.getTableConfig() != null)  // 表格类型控件
                     .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
                     .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段

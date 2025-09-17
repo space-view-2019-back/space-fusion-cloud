@@ -147,8 +147,10 @@ public class DataValidationServiceImpl implements IDataValidationService {
         // 查找子表对应的控件配置
         // 通过表格控件的tableConfig.controls获取子表字段配置
         List<FormControlConfigDTO> subTableControls = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
                 .filter(control -> control.getTableConfig() != null)  // 表格类型控件
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .filter(control -> control.getTableConfig().getTableName().equals(subTableName)) // 只获取当前子表的控件配置用于校验
                 .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                 .collect(Collectors.toList());
@@ -159,7 +161,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
         // 检查是否有表格类型控件
         boolean hasTableControl = subTableControls.stream()
-                .anyMatch(control -> "TABLE".equals(control.getControlType().getCode()));
+                .anyMatch(control -> FormControlType.TABLE.equals(control.getControlType()));
 
         if (hasTableControl) {
             // 表格类型子表验证
@@ -179,7 +181,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
         // 查找表格类型控件
         FormControlConfigDTO tableControl = subTableControls.stream()
-                .filter(control -> "TABLE".equals(control.getControlType().getCode()))
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
                 .findFirst()
                 .orElse(null);
 

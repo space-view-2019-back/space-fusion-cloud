@@ -1,5 +1,6 @@
 package com.sf.form.service.impl;
 
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -77,6 +78,9 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         // 4. 生成子表名称JSON数组
         String subTableNamesJson = generateSubTableNamesJson(configDTO);
 
+        // 自校验table和子表的table是否生成了
+        validTableAndSubTableNameGenerate(configDTO, mainTableName);
+
         // 5. 转换配置为JSON
         String formConfigJson;
         try {
@@ -128,6 +132,19 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         return convertToVO(metadata);
     }
 
+    private void validTableAndSubTableNameGenerate(DynamicFormConfigDTO configDTO, String mainTableName) {
+        if (StrUtil.isBlank(mainTableName)) {
+            throw new InvalidParamException("主表设计名称生成失败！！");
+        }
+        for (FormControlConfigDTO control : configDTO.getControlConfigs()) {
+            if (control.getControlType() == FormControlType.TABLE) {
+                if (StrUtil.isBlank(control.getTableConfig().getTableName())) {
+                    throw new InvalidParamException("子表设计名称生成失败！！");
+                }
+            }
+        }
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public DynamicFormMetadataVO updateDynamicForm(Long id, DynamicFormConfigDTO configDTO) {
@@ -147,6 +164,12 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         // 3. 为所有控件自动生成字段名（如果没有字段名或字段名为空）
         processFieldNames(configDTO);
 
+        // 4. 生成子表名称JSON数组
+        String subTableNamesJson = generateSubTableNamesJson(configDTO);
+
+        // 自校验table和子表的table是否生成了
+        validTableAndSubTableNameGenerate(configDTO, existingMetadata.getMainTableName());
+
         // 3. 转换配置为JSON
         String formConfigJson;
         try {
@@ -155,9 +178,6 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             log.error("表单配置JSON序列化失败", e);
             throw new InvalidParamException("表单配置格式错误");
         }
-
-        // 4. 生成子表名称JSON数组
-        String subTableNamesJson = generateSubTableNamesJson(configDTO);
 
         // 5. 解析旧配置用于表结构对比
         DynamicFormConfigDTO oldConfigDTO;
