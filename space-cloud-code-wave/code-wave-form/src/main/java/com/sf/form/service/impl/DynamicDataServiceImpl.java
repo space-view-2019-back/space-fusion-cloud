@@ -832,7 +832,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         // 查找子表对应的表格类型控件
         FormControlConfigDTO tableControl = formConfig.getControlConfigs().stream()
                 .filter(control -> control.getTableConfig() != null)  // 表格类型控件
-                .filter(control -> subTableName.equals(control.getFieldName()))  // 使用字段名匹配
+                .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
                 .filter(control -> "TABLE".equals(control.getControlType().getCode()))
                 .findFirst()
                 .orElse(null);
@@ -1136,7 +1136,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 // 通过表格控件的tableConfig.controls获取子表字段配置
                 List<com.sf.form.model.dto.FormControlConfigDTO> subTableControls = formConfig.getControlConfigs().stream()
                         .filter(control -> control.getTableConfig() != null)  // 表格类型控件
-                        .filter(control -> subTableName.equals(control.getFieldName()))  // 使用字段名匹配
+                        .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
                         .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                         .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
                         .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
@@ -1279,7 +1279,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 通过表格控件的tableConfig.controls获取子表字段配置
             Set<String> validFieldNames = formConfig.getControlConfigs().stream()
                     .filter(control -> control.getTableConfig() != null)  // 表格类型控件
-                    .filter(control -> subTableName.equals(control.getFieldName()))  // 使用字段名匹配
+                    .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
                     .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                     .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
                     .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
@@ -1300,7 +1300,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 通过表格控件的tableConfig.controls获取子表字段配置
             Map<String, FormControlType> fieldControlTypeMap = formConfig.getControlConfigs().stream()
                     .filter(control -> control.getTableConfig() != null)  // 表格类型控件
-                    .filter(control -> subTableName.equals(control.getFieldName()))  // 使用字段名匹配
+                    .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
                     .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                     .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
                     .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段

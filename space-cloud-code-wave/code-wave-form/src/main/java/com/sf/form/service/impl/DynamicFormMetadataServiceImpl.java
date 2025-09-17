@@ -435,6 +435,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     /**
      * 处理控件字段名生成
      * 为没有字段名或字段名为空的控件自动生成唯一的字段名
+     * 包括主表控件和表格控件内的表单控件
      */
     private void processFieldNames(DynamicFormConfigDTO configDTO) {
         if (CollectionUtils.isEmpty(configDTO.getControlConfigs())) {
@@ -444,20 +445,60 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         // 收集已存在的字段名（包括被标记删除的，确保唯一性）
         java.util.Set<String> existingFieldNames = new java.util.HashSet<>();
         
-        // 第一遍扫描：收集已有的字段名
-        for (com.sf.form.model.dto.FormControlConfigDTO control : configDTO.getControlConfigs()) {
+        // 第一遍扫描：收集已有的字段名（包括主表控件和表格控件内的控件）
+        collectExistingFieldNames(configDTO.getControlConfigs(), existingFieldNames);
+
+        // 第二遍扫描：为空字段名生成新的字段名（包括主表控件和表格控件内的控件）
+        generateMissingFieldNames(configDTO.getControlConfigs(), existingFieldNames);
+    }
+
+    /**
+     * 收集已存在的字段名
+     * 包括主表控件和表格控件内的控件
+     */
+    private void collectExistingFieldNames(List<FormControlConfigDTO> controls, java.util.Set<String> existingFieldNames) {
+        for (FormControlConfigDTO control : controls) {
+            // 收集主表控件的字段名
             if (StringUtils.hasText(control.getFieldName())) {
                 existingFieldNames.add(control.getFieldName().toLowerCase());
             }
+            
+            // 收集表格控件内控件的字段名
+            if (control.getTableConfig() != null && !CollectionUtils.isEmpty(control.getTableConfig().getControls())) {
+                for (FormControlConfigDTO subControl : control.getTableConfig().getControls()) {
+                    if (StringUtils.hasText(subControl.getFieldName())) {
+                        existingFieldNames.add(subControl.getFieldName().toLowerCase());
+                    }
+                }
+            }
         }
+    }
 
-        // 第二遍扫描：为空字段名生成新的字段名
-        for (com.sf.form.model.dto.FormControlConfigDTO control : configDTO.getControlConfigs()) {
+    /**
+     * 为缺失的字段名生成新的字段名
+     * 包括主表控件和表格控件内的控件
+     */
+    private void generateMissingFieldNames(List<FormControlConfigDTO> controls, java.util.Set<String> existingFieldNames) {
+        for (FormControlConfigDTO control : controls) {
+            // 为主表控件生成字段名
             if (!StringUtils.hasText(control.getFieldName())) {
                 String newFieldName = fieldNameGenerator.generateFieldName(control.getControlType(), existingFieldNames);
                 control.setFieldName(newFieldName);
                 existingFieldNames.add(newFieldName.toLowerCase());
-                log.debug("为控件 {} 生成字段名: {}", control.getLabel(), newFieldName);
+                log.debug("为主表控件 {} 生成字段名: {}", control.getLabel(), newFieldName);
+            }
+            
+            // 为表格控件内的控件生成字段名
+            if (control.getTableConfig() != null && !CollectionUtils.isEmpty(control.getTableConfig().getControls())) {
+                for (FormControlConfigDTO subControl : control.getTableConfig().getControls()) {
+                    if (!StringUtils.hasText(subControl.getFieldName())) {
+                        String newFieldName = fieldNameGenerator.generateFieldName(subControl.getControlType(), existingFieldNames);
+                        subControl.setFieldName(newFieldName);
+                        existingFieldNames.add(newFieldName.toLowerCase());
+                        log.debug("为表格控件 {} 内的表单控件 {} 生成字段名: {}", 
+                                control.getLabel(), subControl.getLabel(), newFieldName);
+                    }
+                }
             }
         }
     }
