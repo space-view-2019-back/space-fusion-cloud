@@ -7,6 +7,8 @@ import com.sf.form.model.dto.ProcessDefinitionCreateDTO;
 import com.sf.form.model.dto.ProcessVersionCreateDTO;
 import com.sf.form.model.dto.ProcessVersionQueryDTO;
 import com.sf.form.model.dto.ProcessVersionUpdateDTO;
+import com.sf.form.model.dto.QueryProcessDefinitionDetailByBusDTO;
+import com.sf.form.model.entity.BProcessDefinition;
 import com.sf.form.model.vo.ProcessDefinitionVO;
 import com.sf.form.model.vo.ProcessVersionVO;
 import com.sf.form.service.IBProcessDefinitionService;
@@ -78,6 +80,24 @@ public class ProcessVersionController {
         } catch (Exception e) {
             log.error("查询流程定义列表失败", e);
             return CommonResponse.error("查询流程定义列表失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 获取流程定义详情
+     *
+     * @return 流程定义详情
+     */
+    @PostMapping("/definition/detailByBus")
+    @SatPermission(apiDesc = "获取流程定义详情根据业务", satellite = false)
+    public CommonResponse<BProcessDefinition> getProcessDefinitionDetailByBus(@RequestBody QueryProcessDefinitionDetailByBusDTO dto) {
+
+        try {
+            BProcessDefinition detail = processDefinitionService.getProcessDefinitionDetailByBus(dto);
+            return CommonResponse.success(detail);
+        } catch (Exception e) {
+            log.error("获取流程定义详情失败", e);
+            return CommonResponse.error("获取流程定义详情失败：" + e.getMessage());
         }
     }
 

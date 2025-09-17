@@ -8,6 +8,7 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.BProcessDefinitionMapper;
 import com.sf.form.model.dto.ProcessDefinitionCreateDTO;
 import com.sf.form.model.dto.ProcessVersionQueryDTO;
+import com.sf.form.model.dto.QueryProcessDefinitionDetailByBusDTO;
 import com.sf.form.model.entity.BProcessDefinition;
 import com.sf.form.model.vo.ProcessDefinitionVO;
 import com.sf.form.model.vo.ProcessVersionVO;
@@ -128,5 +129,10 @@ public class BProcessDefinitionServiceImpl extends ServiceImpl<BProcessDefinitio
                 processDefinition.getId(), configInfo.getHasPublishedVersion());
         
         return configInfo;
+    }
+
+    @Override
+    public BProcessDefinition getProcessDefinitionDetailByBus(QueryProcessDefinitionDetailByBusDTO dto) {
+        return this.lambdaQuery().eq(BProcessDefinition::getBusId, dto.getBusId()).eq(BProcessDefinition::getBusType, dto.getBusType()).one();
     }
 }
