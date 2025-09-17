@@ -551,7 +551,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             
             // 遍历所有控件，找到表格类型控件
             for (FormControlConfigDTO control : configDTO.getControlConfigs()) {
-                if ("TABLE".equals(control.getControlType().getCode()) && 
+                if (FormControlType.TABLE.equals(control.getControlType()) &&
                     control.getTableConfig() != null && 
                     !control.getDeleted()) {
                     
