@@ -12,6 +12,7 @@ import com.sf.form.dao.mapper.DynamicFormMetadataMapper;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
 import com.sf.form.service.IDynamicFormMetadataService;
@@ -442,6 +443,9 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             return;
         }
 
+        // 验证表格嵌套：禁止表格控件内嵌套表格控件
+        validateTableNesting(configDTO.getControlConfigs());
+
         // 收集已存在的字段名（包括被标记删除的，确保唯一性）
         java.util.Set<String> existingFieldNames = new java.util.HashSet<>();
         
@@ -450,6 +454,30 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
 
         // 第二遍扫描：为空字段名生成新的字段名（包括主表控件和表格控件内的控件）
         generateMissingFieldNames(configDTO.getControlConfigs(), existingFieldNames);
+    }
+
+    /**
+     * 验证表格嵌套：禁止表格控件内嵌套表格控件
+     * 如果发现表格嵌套，抛出异常
+     */
+    private void validateTableNesting(List<FormControlConfigDTO> controls) {
+        for (FormControlConfigDTO control : controls) {
+            // 检查是否为表格控件
+            if (FormControlType.TABLE.equals(control.getControlType()) && 
+                control.getTableConfig() != null && 
+                !CollectionUtils.isEmpty(control.getTableConfig().getControls())) {
+                
+                // 检查表格控件内是否包含其他表格控件
+                for (FormControlConfigDTO subControl : control.getTableConfig().getControls()) {
+                    if (FormControlType.TABLE.equals(subControl.getControlType())) {
+                        String errorMsg = String.format("表格控件内不允许嵌套表格控件。表格控件 '%s' 内包含了表格控件 '%s'，请修改表单配置。", 
+                                control.getLabel(), subControl.getLabel());
+                        log.error(errorMsg);
+                        throw new InvalidParamException(errorMsg);
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -477,15 +505,21 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     /**
      * 为缺失的字段名生成新的字段名
      * 包括主表控件和表格控件内的控件
+     * 注意：表格控件本身不生成字段名，只处理表格内的子表控件
      */
     private void generateMissingFieldNames(List<FormControlConfigDTO> controls, java.util.Set<String> existingFieldNames) {
         for (FormControlConfigDTO control : controls) {
-            // 为主表控件生成字段名
-            if (!StringUtils.hasText(control.getFieldName())) {
-                String newFieldName = fieldNameGenerator.generateFieldName(control.getControlType(), existingFieldNames);
-                control.setFieldName(newFieldName);
-                existingFieldNames.add(newFieldName.toLowerCase());
-                log.debug("为主表控件 {} 生成字段名: {}", control.getLabel(), newFieldName);
+            // 跳过表格控件本身的字段名生成
+            if (FormControlType.TABLE.equals(control.getControlType())) {
+                log.debug("跳过表格控件 {} 的字段名生成", control.getLabel());
+            } else {
+                // 为主表控件生成字段名（非表格控件）
+                if (!StringUtils.hasText(control.getFieldName())) {
+                    String newFieldName = fieldNameGenerator.generateFieldName(control.getControlType(), existingFieldNames);
+                    control.setFieldName(newFieldName);
+                    existingFieldNames.add(newFieldName.toLowerCase());
+                    log.debug("为主表控件 {} 生成字段名: {}", control.getLabel(), newFieldName);
+                }
             }
             
             // 为表格控件内的控件生成字段名
