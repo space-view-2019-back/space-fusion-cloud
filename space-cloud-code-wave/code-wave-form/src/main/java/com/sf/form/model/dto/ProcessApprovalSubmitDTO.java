@@ -66,24 +66,11 @@ public class ProcessApprovalSubmitDTO {
     private List<Long> ccUserIds;
 
     /**
-     * 自定义扩展参数（可选）
-     * 用于存储业务特定的扩展信息
-     */
-    private Map<String, Object> extParams;
-
-    /**
      * 是否草稿模式（可选，默认false）
      * true: 仅保存数据不启动流程
      * false: 保存数据并立即启动流程
      */
     private Boolean isDraft = false;
-
-    /**
-     * 定时启动时间（可选）
-     * 如果设置了该时间，流程会在指定时间自动启动
-     * 格式：yyyy-MM-dd HH:mm:ss
-     */
-    private String scheduledStartTime;
 
     /**
      * 当前用户ID
@@ -92,18 +79,11 @@ public class ProcessApprovalSubmitDTO {
     private Long currentUserId;
 
     /**
-     * 表单设计JSON（可选）
-     * 包含低代码表单的完整设计信息，用于前端展示
-     * 注意：此字段由外部传入，不在此DTO中定义具体结构
+     * 引用信息JSON（可选）
+     * 包含审批记录的引用信息，用于前端展示
+     * 格式：{"busType":"LOW_CODE_BUSINESS","refId":123,"reason":"申请理由","urgencyLevel":1,"ccUserIds":[1,2,3],"isDraft":false,"submitTime":"2025-01-15 09:30:00"}
      */
-    private String formDesignJson;
-
-    /**
-     * 表单数据JSON（可选）
-     * 包含表单的完整数据信息，用于前端展示
-     * 注意：此字段由外部传入，不在此DTO中定义具体结构
-     */
-    private String formDataJson;
+    private String refInfo;
 
     /**
      * 校验

@@ -84,8 +84,8 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
                 throw new RuntimeException("未找到对应的流程配置，业务ID：" + submitDTO.getRefId() + "，业务类型：" + submitDTO.getBusType());
             }
 
-            // 2. 构建refInfo（只包含表单设计和数据，用于前端展示）
-            String refInfo = buildRefInfo(submitDTO);
+            // 2. 获取refInfo（直接使用DTO中的refInfo）
+            String refInfo = submitDTO.getRefInfo();
 
             // 3. 构建流程变量（从流程配置中提取必要参数）
             Map<String, Object> processVariables = buildProcessVariables(submitDTO, processConfig);
@@ -341,58 +341,6 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     }
 
 
-    /**
-     * 构建refInfo数据
-     * 用于存储审批记录的表单设计和数据信息，供前端展示使用
-     */
-    private String buildRefInfo(ProcessApprovalSubmitDTO submitDTO) {
-        Map<String, Object> refInfo = new HashMap<>();
-        
-        // 基础审批信息
-        refInfo.put("busType", submitDTO.getBusType());
-        refInfo.put("refId", submitDTO.getRefId());
-        
-        // 表单设计JSON（由外部传入）
-        if (StringUtils.hasText(submitDTO.getFormDesignJson())) {
-            refInfo.put("formDesignJson", submitDTO.getFormDesignJson());
-        }
-        
-        // 表单数据JSON（由外部传入）
-        if (StringUtils.hasText(submitDTO.getFormDataJson())) {
-            refInfo.put("formDataJson", submitDTO.getFormDataJson());
-        }
-        
-        // 申请理由
-        if (StringUtils.hasText(submitDTO.getReason())) {
-            refInfo.put("reason", submitDTO.getReason());
-        }
-        
-        // 紧急程度
-        refInfo.put("urgencyLevel", submitDTO.getUrgencyLevel());
-        
-        // 抄送人员
-        if (submitDTO.getCcUserIds() != null && !submitDTO.getCcUserIds().isEmpty()) {
-            refInfo.put("ccUserIds", submitDTO.getCcUserIds());
-        }
-        
-        // 扩展参数
-        if (submitDTO.getExtParams() != null && !submitDTO.getExtParams().isEmpty()) {
-            refInfo.put("extParams", submitDTO.getExtParams());
-        }
-        
-        // 草稿标识
-        refInfo.put("isDraft", Boolean.TRUE.equals(submitDTO.getIsDraft()));
-        
-        // 定时启动时间
-        if (StringUtils.hasText(submitDTO.getScheduledStartTime())) {
-            refInfo.put("scheduledStartTime", submitDTO.getScheduledStartTime());
-        }
-        
-        // 添加创建时间戳
-        refInfo.put("submitTime", LocalDateTime.now().toString());
-        
-        return JSONUtil.toJsonStr(refInfo);
-    }
 
     /**
      * 构建流程变量
