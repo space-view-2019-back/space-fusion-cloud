@@ -60,6 +60,13 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
         if (processDefinition == null) {
             throw new InvalidParamException("流程定义不存在，ID：" + createDTO.getProcessDefinitionId());
         }
+        // 如果流程版本中存在未发布的流程，则告诉前端不能保存多个设计中的流程
+        boolean hadUnpublishedVersion = this.lambdaQuery().eq(BProcessVersion::getProcessDefinitionId, processDefinition.getId())
+                .eq(BProcessVersion::getIsLatest, true)
+                .eq(BProcessVersion::getPublished, false).count() > 0;
+        if (hadUnpublishedVersion) {
+            throw new InvalidParamException("当前流程有未发布的版本，请先保存并发布该流程！");
+        }
         
         // 获取下一个版本号
         Integer nextVersion = baseMapper.getNextVersionNumber(createDTO.getProcessDefinitionId());
