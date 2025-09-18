@@ -24,6 +24,32 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
     private final ProcessExecutionListener processExecutionListener;
     private final RepositoryService repositoryService;
 
+    /**
+     * Flowable 全局事件监听器核心方法
+     * 监听并处理 Flowable 引擎产生的所有事件，包括任务事件、流程实例事件和活动事件
+     * 
+     * 支持的事件类型包括：
+     * 
+     * 任务相关事件：
+     * - TASK_CREATED: 任务创建事件，当流程引擎创建新任务时触发
+     * - TASK_COMPLETED: 任务完成事件，当用户完成任务时触发
+     * - TASK_ASSIGNED: 任务分配事件，当任务被分配给用户时触发
+     * - TASK_OWNER_CHANGED: 任务所有者变更事件，当任务所有者发生变化时触发
+     * - TASK_DELEGATION_CHANGED: 任务委派变更事件，当任务委派关系发生变化时触发
+     * - TASK_DELETED: 任务删除事件，当任务被删除时触发
+     * 
+     * 流程实例相关事件：
+     * - PROCESS_INSTANCE_STARTED: 流程实例启动事件，当流程实例开始执行时触发
+     * - PROCESS_INSTANCE_COMPLETED: 流程实例完成事件，当流程实例正常完成时触发
+     * - PROCESS_INSTANCE_CANCELLED: 流程实例取消事件，当流程实例被取消时触发
+     * 
+     * 活动相关事件：
+     * - ACTIVITY_STARTED: 活动开始事件，当流程中的活动节点开始执行时触发
+     * - ACTIVITY_COMPLETED: 活动完成事件，当流程中的活动节点完成执行时触发
+     * - ACTIVITY_CANCELLED: 活动取消事件，当流程中的活动节点被取消时触发
+     * 
+     * @param event Flowable 引擎事件对象，包含事件类型和相关数据
+     */
     @Override
     public void onEvent(FlowableEvent event) {
         try {
@@ -32,28 +58,40 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
             // 根据事件类型分发处理
             String eventType = event.getType().toString();
             if ("TASK_CREATED".equals(eventType)) {
+                // 任务创建事件：新任务被创建时触发
                 handleTaskCreated(event);
             } else if ("TASK_COMPLETED".equals(eventType)) {
+                // 任务完成事件：用户完成任务时触发
                 handleTaskCompleted(event);
             } else if ("TASK_ASSIGNED".equals(eventType)) {
+                // 任务分配事件：任务被分配给用户时触发
                 handleTaskAssigned(event);
             } else if ("TASK_OWNER_CHANGED".equals(eventType)) {
+                // 任务所有者变更事件：任务所有者发生变化时触发
                 handleTaskOwnerChanged(event);
             } else if ("TASK_DELEGATION_CHANGED".equals(eventType)) {
+                // 任务委派变更事件：任务委派关系发生变化时触发
                 handleTaskDelegationChanged(event);
             } else if ("TASK_DELETED".equals(eventType)) {
+                // 任务删除事件：任务被删除时触发
                 handleTaskDeleted(event);
             } else if ("PROCESS_INSTANCE_STARTED".equals(eventType)) {
+                // 流程实例启动事件：流程实例开始执行时触发
                 handleProcessInstanceStarted(event);
             } else if ("PROCESS_INSTANCE_COMPLETED".equals(eventType)) {
+                // 流程实例完成事件：流程实例正常完成时触发
                 handleProcessInstanceCompleted(event);
             } else if ("PROCESS_INSTANCE_CANCELLED".equals(eventType)) {
+                // 流程实例取消事件：流程实例被取消时触发
                 handleProcessInstanceCancelled(event);
             } else if ("ACTIVITY_STARTED".equals(eventType)) {
+                // 活动开始事件：流程中的活动节点开始执行时触发
                 handleActivityStarted(event);
             } else if ("ACTIVITY_COMPLETED".equals(eventType)) {
+                // 活动完成事件：流程中的活动节点完成执行时触发
                 handleActivityCompleted(event);
             } else if ("ACTIVITY_CANCELLED".equals(eventType)) {
+                // 活动取消事件：流程中的活动节点被取消时触发
                 handleActivityCancelled(event);
             } else {
                 log.debug("未处理的事件类型：{}", eventType);
