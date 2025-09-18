@@ -37,7 +37,6 @@ public class DynamicFormMetadataController {
             @RequestBody @Validated DynamicFormConfigDTO configDTO) {
         
         log.info("接收创建动态表单请求: {}", configDTO.getFormName());
-        configDTO.validateCreate();
         try {
             DynamicFormMetadataVO result = dynamicFormMetadataService.createDynamicForm(configDTO);
             return CommonResponse.success(result);

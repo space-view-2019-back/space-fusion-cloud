@@ -5,6 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.enums.FormStatusEnum;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -85,7 +86,7 @@ public class DynamicFormConfigDTO {
         if(CollectionUtil.isNotEmpty(this.controlConfigs)){
             this.controlConfigs.forEach(formControlConfigDTO -> {
                 // 校验表格类型控件的配置
-                if("TABLE".equals(formControlConfigDTO.getControlType().getCode())){
+                if(FormControlType.TABLE.equals(formControlConfigDTO.getControlType())){
                     if(formControlConfigDTO.getTableConfig() == null){
                         throw new InvalidParamException("表格类型控件必须配置表格配置");
                     }
@@ -101,6 +102,49 @@ public class DynamicFormConfigDTO {
                     if(CollectionUtil.isEmpty(formControlConfigDTO.getTableConfig().getControls())){
                         throw new InvalidParamException("表格类型控件的控件列表不能为空");
                     }
+
+                    // 表格控件中不能再套表格控件
+                    formControlConfigDTO.getTableConfig().getControls().forEach(control -> {
+                        if(FormControlType.TABLE.equals(control.getControlType())){
+                            throw new InvalidParamException("表格类型控件中不能再套表格控件");
+                        }
+                    });
+                }
+            });
+        }
+    }
+
+    /**
+     * 校验更新数据
+     */
+    public void validateUpdate() {
+        // 校验控件配置
+        if(CollectionUtil.isNotEmpty(this.controlConfigs)){
+            this.controlConfigs.forEach(formControlConfigDTO -> {
+                // 校验表格类型控件的配置
+                if(FormControlType.TABLE.equals(formControlConfigDTO.getControlType())){
+                    if(formControlConfigDTO.getTableConfig() == null){
+                        throw new InvalidParamException("表格类型控件必须配置表格配置");
+                    }
+
+                    // 子表表名由后端自动生成，不需要验证
+
+                    // 校验子表标签不能为空
+                    if(StrUtil.isBlank(formControlConfigDTO.getTableConfig().getTableLabel())){
+                        throw new InvalidParamException("表格类型控件的子表标签不能为空");
+                    }
+
+                    // 校验表格控件列表不能为空
+                    if(CollectionUtil.isEmpty(formControlConfigDTO.getTableConfig().getControls())){
+                        throw new InvalidParamException("表格类型控件的控件列表不能为空");
+                    }
+
+                    // 表格控件中不能再套表格控件
+                    formControlConfigDTO.getTableConfig().getControls().forEach(control -> {
+                        if(FormControlType.TABLE.equals(control.getControlType())){
+                            throw new InvalidParamException("表格类型控件中不能再套表格控件");
+                        }
+                    });
                 }
             });
         }

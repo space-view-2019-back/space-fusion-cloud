@@ -64,6 +64,8 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     public DynamicFormMetadataVO createDynamicForm(DynamicFormConfigDTO configDTO) {
         log.info("开始创建动态表单: {}", configDTO.getFormName());
 
+        configDTO.validateCreate();
+
         // 1. 验证表单名称唯一性
         if (checkFormNameExists(configDTO.getFormName(), null)) {
             throw new InvalidParamException("表单名称已存在: " + configDTO.getFormName());
@@ -149,6 +151,8 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     @Transactional(rollbackFor = Exception.class)
     public DynamicFormMetadataVO updateDynamicForm(Long id, DynamicFormConfigDTO configDTO) {
         log.info("开始更新动态表单: {}, ID: {}", configDTO.getFormName(), id);
+
+        configDTO.validateUpdate();
 
         // 1. 查询现有表单
         DynamicFormMetadata existingMetadata = getById(id);
