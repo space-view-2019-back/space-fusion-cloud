@@ -180,9 +180,7 @@
     <!-- 更新其他版本为非最新版本 -->
     <update id="updateOtherVersionsToNotLatest">
         UPDATE b_process_version
-        SET is_latest = false,
-            update_at = NOW(),
-            update_by = #{updateBy}
+        SET is_latest = false
         WHERE process_definition_id = #{processDefinitionId}
         AND id != #{excludeVersionId}
     </update>
