@@ -289,7 +289,7 @@ public class DingTalkToBpmnConverter {
     private void buildServiceTask(StringBuilder bpmnXml, DingTalkProcessNode node, String nodeId) {
         bpmnXml.append("    <bpmn:serviceTask id=\"").append(nodeId)
                .append("\" name=\"").append(StringUtils.hasText(node.getName()) ? node.getName() : "抄送通知")
-               .append("\" flowable:class=\"com.sf.process.service.NotificationService\"/>\n");
+               .append("\" flowable:class=\"com.sf.form.service.NotificationService\"/>\n");
     }
 
     /**
