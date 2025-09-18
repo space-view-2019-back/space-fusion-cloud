@@ -61,14 +61,14 @@ public class ProcessApprovalVO {
     private Map<String, Object> refData;
 
     /**
-     * 主表数据
+     * 表单设计JSON（用于前端展示）
      */
-    private Map<String, Object> mainTableData;
+    private String formDesignJson;
 
     /**
-     * 子表数据
+     * 表单数据JSON（用于前端展示）
      */
-    private Map<String, List<Map<String, Object>>> subTableData;
+    private String formDataJson;
 
     /**
      * 申请理由

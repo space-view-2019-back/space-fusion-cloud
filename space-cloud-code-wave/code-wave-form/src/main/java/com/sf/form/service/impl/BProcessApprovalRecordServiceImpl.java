@@ -9,7 +9,6 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.BProcessApprovalRecordMapper;
-import com.sf.form.model.dto.DingTalkProcessNodeDTO;
 import com.sf.form.model.dto.ProcessApprovalOperateDTO;
 import com.sf.form.model.dto.ProcessApprovalQueryDTO;
 import com.sf.form.model.dto.ProcessApprovalSubmitDTO;
@@ -21,6 +20,7 @@ import com.sf.form.service.IFlowableProcessService;
 import com.sf.form.service.IBProcessDefinitionService;
 import com.sf.form.service.ProcessCardMessageService;
 import com.sf.form.model.vo.ProcessConfigInfo;
+import com.sf.form.utils.ProcessVariableExtractor;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,8 +33,8 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * <p>
@@ -60,6 +60,10 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     @Autowired
     @Lazy
     private ProcessCardMessageService processCardMessageService;
+    
+    @Autowired
+    @Lazy
+    private ProcessVariableExtractor processVariableExtractor;
 
     private final ObjectMapper objectMapper;
 
@@ -72,22 +76,26 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         submitDTO.valid();
 
         try {
-            // 1. 验证流程定义JSON与提交数据的匹配性
-            validateProcessDefinitionMatch(submitDTO);
-
-            // 2. 构建refInfo（包含主表和子表所有数据）
-            Map<String, Object> refInfo = buildRefInfo(submitDTO);
-
-            // 3. 获取流程配置信息并构建卡片数据
+            // 1. 获取流程配置信息
             ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
                 submitDTO.getRefId(), submitDTO.getBusType().getType());
+            
+            if (processConfig == null) {
+                throw new RuntimeException("未找到对应的流程配置，业务ID：" + submitDTO.getRefId() + "，业务类型：" + submitDTO.getBusType());
+            }
+
+            // 2. 构建refInfo（只包含表单设计和数据，用于前端展示）
+            String refInfo = buildRefInfo(submitDTO);
+
+            // 3. 构建流程变量（从流程配置中提取必要参数）
+            Map<String, Object> processVariables = buildProcessVariables(submitDTO, processConfig);
             
             // 4. 创建审批记录
             BProcessApprovalRecord record = new BProcessApprovalRecord();
             record.setId(IdUtil.getSnowflakeNextId());
             record.setBusType(submitDTO.getBusType());
             record.setRefId(submitDTO.getRefId());
-            record.setRefInfo(JSONUtil.toJsonStr(refInfo));
+            record.setRefInfo(refInfo);
             record.setCreateBy(submitDTO.getCurrentUserId());
             record.setCreateAt(LocalDateTime.now());
             
@@ -99,28 +107,26 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
                            ProcessApprovalStatusEnum.DRAFT : ProcessApprovalStatusEnum.STARTED);
             
             // 构建并存储卡片数据
-            if (processConfig != null) {
-                String cardDataInfo = buildCardDataInfo(record, processConfig, "PROCESS_STARTED", "流程已启动");
-                record.setCardDataInfo(cardDataInfo);
-            }
+            String cardDataInfo = buildCardDataInfo(record, processConfig, "PROCESS_STARTED", "流程已启动");
+            record.setCardDataInfo(cardDataInfo);
 
             this.save(record);
 
-            // 4. 如果不是草稿模式，启动Flowable流程
+            // 5. 如果不是草稿模式，启动Flowable流程
             if (!Boolean.TRUE.equals(submitDTO.getIsDraft())) {
                 String processInstanceId = flowableProcessService.startProcess(
                     record.getId(), 
                     submitDTO.getRefId(),  // 使用refId作为busId查询流程配置
                     submitDTO.getBusType().getType(), // 添加busType参数，转换为Integer
-                    refInfo
+                    processVariables  // 使用提取的流程变量
                 );
                 
-                // 5. 更新流程实例ID
+                // 6. 更新流程实例ID
                 record.setProcessInstanceId(processInstanceId);
                 record.setStatus(ProcessApprovalStatusEnum.IN_PROGRESS);
                 this.updateById(record);
 
-                // 6. 流程启动通知由 Flowable 监听器自动处理
+                // 7. 流程启动通知由 Flowable 监听器自动处理
             }
 
             log.info("审批流程提交成功，记录ID：{}，流程实例ID：{}", record.getId(), record.getProcessInstanceId());
@@ -334,58 +340,26 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         return new HashMap<>();
     }
 
-    /**
-     * 验证流程定义与提交数据的匹配性
-     */
-    private void validateProcessDefinitionMatch(ProcessApprovalSubmitDTO submitDTO) {
-        // TODO: 实现流程定义JSON与表单字段的匹配验证
-        // 1. 解析流程定义JSON
-        // 2. 提取需要的字段定义
-        // 3. 验证提交的主表和子表数据是否包含所需字段
-        // 4. 验证字段类型和格式是否匹配
-    }
 
     /**
      * 构建refInfo数据
-     * 用于存储审批记录的完整数据信息，供前端回显和流程处理使用
+     * 用于存储审批记录的表单设计和数据信息，供前端展示使用
      */
-    private Map<String, Object> buildRefInfo(ProcessApprovalSubmitDTO submitDTO) {
+    private String buildRefInfo(ProcessApprovalSubmitDTO submitDTO) {
         Map<String, Object> refInfo = new HashMap<>();
         
         // 基础审批信息
         refInfo.put("busType", submitDTO.getBusType());
         refInfo.put("refId", submitDTO.getRefId());
         
-        // 主表数据和字段定义
-        refInfo.put("mainTableData", submitDTO.getMainTableData());
-        refInfo.put("mainTableFieldDefinitions", submitDTO.getMainTableFieldDefinitions());
-        
-        // 子表数据和表定义
-        if (submitDTO.getSubTableData() != null && !submitDTO.getSubTableData().isEmpty()) {
-            refInfo.put("subTableData", submitDTO.getSubTableData());
-        }
-        if (submitDTO.getSubTableDefinitions() != null && !submitDTO.getSubTableDefinitions().isEmpty()) {
-            refInfo.put("subTableDefinitions", submitDTO.getSubTableDefinitions());
+        // 表单设计JSON（由外部传入）
+        if (StringUtils.hasText(submitDTO.getFormDesignJson())) {
+            refInfo.put("formDesignJson", submitDTO.getFormDesignJson());
         }
         
-        // 流程定义处理
-        if (StringUtils.hasText(submitDTO.getProcessDefinitionJson())) {
-            try {
-                // 尝试将JSON字符串解析为DingTalkProcessNodeDTO对象
-                DingTalkProcessNodeDTO processNodeDTO = objectMapper.readValue(
-                    submitDTO.getProcessDefinitionJson(), 
-                    DingTalkProcessNodeDTO.class
-                );
-                refInfo.put("processDefinition", processNodeDTO);
-                
-                // 同时保留原始JSON字符串用于兼容性
-                refInfo.put("processDefinitionJson", submitDTO.getProcessDefinitionJson());
-                
-            } catch (Exception e) {
-                log.warn("解析流程定义JSON失败，将保留原始字符串格式: {}", e.getMessage());
-                // 如果解析失败，仍保存原始JSON字符串
-                refInfo.put("processDefinitionJson", submitDTO.getProcessDefinitionJson());
-            }
+        // 表单数据JSON（由外部传入）
+        if (StringUtils.hasText(submitDTO.getFormDataJson())) {
+            refInfo.put("formDataJson", submitDTO.getFormDataJson());
         }
         
         // 申请理由
@@ -417,7 +391,62 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         // 添加创建时间戳
         refInfo.put("submitTime", LocalDateTime.now().toString());
         
-        return refInfo;
+        return JSONUtil.toJsonStr(refInfo);
+    }
+
+    /**
+     * 构建流程变量
+     * 从流程配置中提取必要参数，并从主表子表数据中获取对应值
+     */
+    private Map<String, Object> buildProcessVariables(ProcessApprovalSubmitDTO submitDTO, ProcessConfigInfo processConfig) {
+        Map<String, Object> variables = new HashMap<>();
+        
+        // 1. 添加基础流程变量
+        variables.put("initiator", submitDTO.getCurrentUserId());
+        variables.put("initiatorDept", getCurrentUserDept(submitDTO.getCurrentUserId()));
+        variables.put("busType", submitDTO.getBusType().getType());
+        variables.put("refId", submitDTO.getRefId());
+        
+        // 2. 如果是低代码业务，从流程配置中提取必要变量
+        if (com.sf.form.model.enums.ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(submitDTO.getBusType())) {
+            // 从流程配置中提取必要的变量列表
+            Set<String> requiredVariables = processVariableExtractor.extractRequiredVariables(processConfig);
+            
+            // 从主表和子表数据中提取对应的值
+            Map<String, Object> extractedVariables = processVariableExtractor.buildProcessVariables(
+                requiredVariables, 
+                submitDTO.getMainTableData(), 
+                submitDTO.getSubTableData()
+            );
+            
+            variables.putAll(extractedVariables);
+            
+            log.info("低代码业务提取到{}个流程变量", extractedVariables.size());
+        }
+        
+        // 3. 添加其他必要的流程变量
+        if (StringUtils.hasText(submitDTO.getReason())) {
+            variables.put("reason", submitDTO.getReason());
+        }
+        if (submitDTO.getUrgencyLevel() != null) {
+            variables.put("urgencyLevel", submitDTO.getUrgencyLevel());
+        }
+        if (submitDTO.getCcUserIds() != null && !submitDTO.getCcUserIds().isEmpty()) {
+            variables.put("ccUserIds", submitDTO.getCcUserIds());
+        }
+        
+        log.info("构建流程变量完成，共{}个变量", variables.size());
+        return variables;
+    }
+
+    /**
+     * 获取当前用户部门ID
+     * TODO: 实现获取用户部门信息的逻辑
+     */
+    private String getCurrentUserDept(Long userId) {
+        // TODO: 调用用户服务获取用户部门信息
+        // 暂时返回默认值
+        return "default_dept";
     }
 
     /**
@@ -452,16 +481,12 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
                 Map<String, Object> refInfo = JSONUtil.toBean(record.getRefInfo(), Map.class);
                 vo.setRefData(refInfo);
                 
-                // 提取主表和子表数据
-                if (refInfo.containsKey("mainTableData")) {
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> mainTableData = (Map<String, Object>) refInfo.get("mainTableData");
-                    vo.setMainTableData(mainTableData);
+                // 提取表单设计JSON和数据JSON
+                if (refInfo.containsKey("formDesignJson")) {
+                    vo.setFormDesignJson((String) refInfo.get("formDesignJson"));
                 }
-                if (refInfo.containsKey("subTableData")) {
-                    @SuppressWarnings("unchecked")
-                    Map<String, List<Map<String, Object>>> subTableData = (Map<String, List<Map<String, Object>>>) refInfo.get("subTableData");
-                    vo.setSubTableData(subTableData);
+                if (refInfo.containsKey("formDataJson")) {
+                    vo.setFormDataJson((String) refInfo.get("formDataJson"));
                 }
                 if (refInfo.containsKey("reason")) {
                     vo.setReason((String) refInfo.get("reason"));

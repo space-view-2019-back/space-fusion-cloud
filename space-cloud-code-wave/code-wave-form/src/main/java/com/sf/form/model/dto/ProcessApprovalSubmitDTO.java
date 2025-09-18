@@ -1,8 +1,8 @@
 package com.sf.form.model.dto;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -35,24 +35,17 @@ public class ProcessApprovalSubmitDTO {
     private Long refId;
 
     /**
-     * 流程定义JSON（可选）
-     * 包含审批流程的节点定义、审批人等信息
-     * 注意：流程定义已经通过ProcessConvertController转换并存储在b_process_config中
-     * 此字段保留用于向后兼容，实际启动流程时会根据refId查询流程配置
-     */
-    private String processDefinitionJson;
-
-    /**
-     * 主表数据（必填）
+     * 主表数据（可选）
      * key: 字段名，value: 字段值
+     * 注意：对于低代码业务，此字段用于组装variables参数
      */
-    @NotEmpty(message = "主表数据不能为空")
     private Map<String, Object> mainTableData;
 
     /**
      * 子表数据（可选）
      * key: 子表名称，value: 子表数据列表
      * 每个子表数据是一个Map，key是字段名，value是字段值
+     * 注意：对于低代码业务，此字段用于组装variables参数
      */
     private Map<String, List<Map<String, Object>>> subTableData;
 
@@ -98,154 +91,19 @@ public class ProcessApprovalSubmitDTO {
      */
     private Long currentUserId;
 
-    // ==================== 低代码表单定义部分 ====================
-    
     /**
-     * 主表字段定义（必填）
-     * 用于前端回显时显示字段名称和类型信息
-     * 从低代码表单设计器中获取的表结构定义
+     * 表单设计JSON（可选）
+     * 包含低代码表单的完整设计信息，用于前端展示
+     * 注意：此字段由外部传入，不在此DTO中定义具体结构
      */
-    private List<FormFieldDefinition> mainTableFieldDefinitions;
+    private String formDesignJson;
 
     /**
-     * 子表配置定义（可选）
-     * 包含子表信息和各子表的字段定义
-     * key: 子表名称，value: 子表字段定义列表
+     * 表单数据JSON（可选）
+     * 包含表单的完整数据信息，用于前端展示
+     * 注意：此字段由外部传入，不在此DTO中定义具体结构
      */
-    private Map<String, SubTableDefinition> subTableDefinitions;
-
-    /**
-     * 表单字段定义DTO
-     * 包含字段的基本信息和显示配置
-     */
-    @Data
-    public static class FormFieldDefinition {
-        /**
-         * 字段名称（数据库字段名）
-         */
-        @NotEmpty(message = "字段名称不能为空")
-        private String fieldName;
-
-        /**
-         * 字段显示标签
-         */
-        @NotEmpty(message = "字段显示标签不能为空")
-        private String fieldLabel;
-
-        /**
-         * 字段类型
-         * 如：SINGLE_TEXT, MULTI_TEXT, NUMBER, DATE, SELECT等
-         */
-        @NotEmpty(message = "字段类型不能为空")
-        private String fieldType;
-
-        /**
-         * 是否必填
-         */
-        private Boolean required = false;
-
-        /**
-         * 是否显示
-         */
-        private Boolean visible = true;
-
-        /**
-         * 字段长度
-         */
-        private Integer fieldLength;
-
-        /**
-         * 默认值
-         */
-        private String defaultValue;
-
-        /**
-         * 占位符文本
-         */
-        private String placeholder;
-
-        /**
-         * 选项列表（用于下拉框、单选框等）
-         */
-        private List<FieldOption> options;
-
-        /**
-         * 字段特殊配置（JSON格式）
-         * 用于存储控件特有的配置信息
-         */
-        private Map<String, Object> fieldConfig;
-
-        /**
-         * 排序号
-         */
-        private Integer sortOrder;
-    }
-
-    /**
-     * 字段选项DTO
-     */
-    @Data
-    public static class FieldOption {
-        /**
-         * 选项值
-         */
-        private String value;
-
-        /**
-         * 选项标签
-         */
-        private String label;
-
-        /**
-         * 是否默认选中
-         */
-        private Boolean defaultSelected = false;
-    }
-
-    /**
-     * 子表定义DTO
-     */
-    @Data
-    public static class SubTableDefinition {
-        /**
-         * 子表名称
-         */
-        @NotEmpty(message = "子表名称不能为空")
-        private String subTableName;
-
-        /**
-         * 子表显示标签
-         */
-        @NotEmpty(message = "子表显示标签不能为空")
-        private String subTableLabel;
-
-        /**
-         * 与主表的关联字段
-         */
-        @NotEmpty(message = "关联字段不能为空")
-        private String relationField;
-
-        /**
-         * 子表字段定义列表
-         */
-        @NotEmpty(message = "子表字段定义不能为空")
-        private List<FormFieldDefinition> fieldDefinitions;
-
-        /**
-         * 子表排序号
-         */
-        private Integer sortOrder;
-
-        /**
-         * 最大行数
-         */
-        private Integer maxRows;
-
-        /**
-         * 最小行数
-         */
-        private Integer minRows;
-    }
+    private String formDataJson;
 
     /**
      * 校验
@@ -254,13 +112,11 @@ public class ProcessApprovalSubmitDTO {
         if(Objects.isNull(this.currentUserId)){
             throw new InvalidParamException("当前用户ID不能为空");
         }
+        // 移除对低代码业务主表数据的强制校验，因为现在数据组装逻辑在submitApproval方法中处理
         if(ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(this.busType)){
-            // mainTableData和mainTableFieldDefinitions必须不能为空
-            if(this.mainTableData == null || this.mainTableData.isEmpty()){
+            // 低代码业务强校验主表
+            if(CollectionUtil.isNotEmpty(this.mainTableData)){
                 throw new InvalidParamException("表单设计器关联流程，主表数据不能为空");
-            }
-            if(this.mainTableFieldDefinitions == null || this.mainTableFieldDefinitions.isEmpty()){
-                throw new InvalidParamException("表单设计器关联流程，主表字段定义不能为空");
             }
         }
     }
