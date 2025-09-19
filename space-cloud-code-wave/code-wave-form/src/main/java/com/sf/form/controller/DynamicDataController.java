@@ -8,7 +8,6 @@ import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.vo.DynamicDataVO;
 import com.sf.form.service.IDynamicDataService;
-import com.sf.form.service.ITableLinkageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
@@ -16,8 +15,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sf.form.model.dto.FormControlConfigDTO;
 
 /**
  * 动态数据管理
@@ -34,8 +31,6 @@ import com.sf.form.model.dto.FormControlConfigDTO;
 public class DynamicDataController {
 
     private final IDynamicDataService dynamicDataService;
-    private final ITableLinkageService tableLinkageService;
-    private final ObjectMapper objectMapper;
 
     /**
      * 插入动态表单数据
@@ -47,7 +42,7 @@ public class DynamicDataController {
             @RequestParam Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
         
-        log.info("接收插入动态表单数据请求: formId={}, enableBackendLinkage={}", formId, insertDTO.getEnableBackendLinkage());
+        log.info("接收插入动态表单数据请求: formId={}", formId);
         
         try {
             Long dataId = dynamicDataService.insertData(formId, insertDTO);
@@ -305,77 +300,5 @@ public class DynamicDataController {
         }
     }
 
-    /**
-     * 处理表格联动触发
-     * 用于前端根据源值获取目标字段的联动选项
-     */
-    @PostMapping("/linkage/trigger")
-    @SatPermission(apiDesc = "处理表格联动触发", satellite = false)
-    public CommonResponse<List<FormControlConfigDTO.OptionDTO>> processLinkageTrigger(
-            @RequestBody Map<String, Object> request) {
-        
-        try {
-            // 从请求中提取参数
-            FormControlConfigDTO.TableLinkageConfigDTO linkageConfig = 
-                objectMapper.convertValue(request.get("linkageConfig"), FormControlConfigDTO.TableLinkageConfigDTO.class);
-            Object sourceValue = request.get("sourceValue");
-            @SuppressWarnings("unchecked")
-            List<FormControlConfigDTO.OptionDTO> targetOptions = 
-                (List<FormControlConfigDTO.OptionDTO>) request.get("targetOptions");
-            
-            List<FormControlConfigDTO.OptionDTO> result = tableLinkageService.processLinkageTrigger(
-                linkageConfig, sourceValue, targetOptions);
-            
-            return CommonResponse.success(result);
-        } catch (Exception e) {
-            log.error("处理表格联动触发失败", e);
-            return CommonResponse.error(e.getMessage());
-        }
-    }
-
-    /**
-     * 获取子表中表格字段的数据
-     * 用于前端获取子表中的表格数据
-     */
-    @PostMapping("/getSubTableTableData")
-    @SatPermission(apiDesc = "获取子表表格字段数据", satellite = false)
-    public CommonResponse<List<Map<String, Object>>> getSubTableTableData(
-            @RequestParam Long formId,
-            @RequestParam Long mainRecordId,
-            @RequestParam String subTableName,
-            @RequestParam String tableFieldName) {
-        
-        try {
-            List<Map<String, Object>> result = tableLinkageService.getSubTableTableData(
-                formId, mainRecordId, subTableName, tableFieldName);
-            return CommonResponse.success(result);
-        } catch (Exception e) {
-            log.error("获取子表表格字段数据失败", e);
-            return CommonResponse.error(e.getMessage());
-        }
-    }
-
-    /**
-     * 保存子表中表格字段的数据
-     * 用于前端保存经过联动处理的表格数据
-     */
-    @PostMapping("saveSubTableTableData")
-    @SatPermission(apiDesc = "保存子表表格字段数据", satellite = false)
-    public CommonResponse<Boolean> saveSubTableTableData(
-            @RequestParam Long formId,
-            @RequestParam Long mainRecordId,
-            @RequestParam String subTableName,
-            @RequestParam String tableFieldName,
-            @RequestBody List<Map<String, Object>> tableData) {
-        
-        try {
-            tableLinkageService.saveSubTableTableData(
-                formId, mainRecordId, subTableName, tableFieldName, tableData);
-            return CommonResponse.success(true);
-        } catch (Exception e) {
-            log.error("保存子表表格字段数据失败", e);
-            return CommonResponse.error(e.getMessage());
-        }
-    }
 
 } 

@@ -34,11 +34,6 @@ public class DynamicDataInsertDTO {
      */
     private Long operatorId;
 
-    /**
-     * 是否启用后端联动处理
-     * 默认为false，表示联动已在前端处理，后端只需保存数据
-     */
-    private Boolean enableBackendLinkage = false;
 
     /**
      * 备注信息

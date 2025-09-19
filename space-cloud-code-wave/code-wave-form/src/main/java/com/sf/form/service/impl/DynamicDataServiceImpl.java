@@ -15,7 +15,6 @@ import com.sf.form.model.vo.DynamicDataVO;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDataValidationService;
-import com.sf.form.service.ITableLinkageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -45,7 +44,6 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private final IDynamicFormMetadataService dynamicFormMetadataService;
     private final ObjectMapper objectMapper;
     private final IDataValidationService dataValidationService;
-    private final ITableLinkageService tableLinkageService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -63,8 +61,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
         
         // 2. 数据验证
-        boolean skipLinkageValidation = !Boolean.TRUE.equals(insertDTO.getEnableBackendLinkage());
-        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO, skipLinkageValidation);
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO);
         if (!validationResult.isValid()) {
             if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
                 String errorMessage = validationResult.getFieldErrors().entrySet().stream()
@@ -76,13 +73,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             }
         }
 
-        // 3. 根据配置决定是否处理表格字段的联动逻辑
-        if (Boolean.TRUE.equals(insertDTO.getEnableBackendLinkage())) {
-            log.debug("启用后端联动处理");
-            processTableLinkageData(formConfig, insertDTO);
-        } else {
-            log.debug("跳过后端联动处理，联动已在前端完成");
-        }
+        // 3. 联动处理已在前端完成，后端只需保存数据
 
         // 3. 生成主键ID
         Long mainId = IdUtil.getSnowflakeNextId();
@@ -129,8 +120,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
         
         // 3. 数据验证
-        boolean skipLinkageValidation = !Boolean.TRUE.equals(insertDTO.getEnableBackendLinkage());
-        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO, skipLinkageValidation);
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO);
         if (!validationResult.isValid()) {
             if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
                 String errorMessage = validationResult.getFieldErrors().entrySet().stream()
@@ -142,13 +132,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             }
         }
 
-        // 4. 根据配置决定是否处理表格字段的联动逻辑
-        if (Boolean.TRUE.equals(insertDTO.getEnableBackendLinkage())) {
-            log.debug("启用后端联动处理");
-            processTableLinkageData(formConfig, insertDTO);
-        } else {
-            log.debug("跳过后端联动处理，联动已在前端完成");
-        }
+        // 4. 联动处理已在前端完成，后端只需保存数据
 
         try {
             // 5. 更新主表数据（处理默认值并过滤已删除字段）
@@ -789,78 +773,6 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null));
     }
 
-    /**
-     * 处理表格字段的联动逻辑
-     */
-    private void processTableLinkageData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO) {
-        log.debug("开始处理表格联动数据");
-
-        // 处理主表中的表格字段
-        processMainTableLinkageData(formConfig, insertDTO.getMainData());
-
-        // 处理子表中的表格字段
-        if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
-            for (Map.Entry<String, List<Map<String, Object>>> entry : insertDTO.getSubDataList().entrySet()) {
-                String subTableName = entry.getKey();
-                List<Map<String, Object>> subDataList = entry.getValue();
-                
-                for (Map<String, Object> subData : subDataList) {
-                    processSubTableLinkageData(formConfig, subTableName, subData);
-                }
-            }
-        }
-    }
-
-    /**
-     * 处理主表中的表格联动数据
-     * 注意：在新的结构中，表格控件不再直接包含表格配置，表格配置在子表配置中
-     * 主表不应该包含表格控件，此方法主要用于兼容性
-     */
-    private void processMainTableLinkageData(DynamicFormConfigDTO formConfig, Map<String, Object> mainData) {
-        if (mainData == null) return;
-
-        // 在新的结构中，主表不应该包含表格控件
-        // 表格控件应该作为子表存在
-        log.debug("主表表格联动数据处理 - 新结构中主表不包含表格控件");
-    }
-
-    /**
-     * 处理子表中的表格联动数据
-     */
-    private void processSubTableLinkageData(DynamicFormConfigDTO formConfig, String subTableName, 
-                                            Map<String, Object> subData) {
-        if (subData == null) return;
-
-        // 查找子表对应的表格类型控件
-        FormControlConfigDTO tableControl = formConfig.getControlConfigs().stream()
-                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
-                .filter(control -> control.getTableConfig() != null)  // 表格类型控件
-                .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
-                .findFirst()
-                .orElse(null);
-
-        if (tableControl == null || tableControl.getTableConfig() == null) {
-            return;
-        }
-
-        // 处理表格类型子表的联动数据
-        try {
-            // 假设子表数据以表格形式存储，需要根据实际数据结构调整
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> tableData = (List<Map<String, Object>>) subData.get("tableData");
-            
-            if (tableData != null) {
-                List<Map<String, Object>> processedData = tableLinkageService.processTableLinkage(
-                        tableControl.getTableConfig(), tableData);
-                
-                subData.put("tableData", processedData);
-            }
-            
-        } catch (Exception e) {
-            log.warn("处理子表表格联动数据失败: subTable={}, error={}", 
-                     subTableName, e.getMessage());
-        }
-    }
 
     /**
      * 根据控件类型验证字段值

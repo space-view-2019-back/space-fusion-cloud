@@ -10,11 +10,9 @@ import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.model.enums.FormControlType;
 import com.sf.form.service.IDataValidationService;
-import com.sf.form.service.ITableLinkageService;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
@@ -41,31 +39,20 @@ import java.util.stream.Collectors;
 public class DataValidationServiceImpl implements IDataValidationService {
 
     private final ObjectMapper objectMapper;
-    private final ITableLinkageService tableLinkageService;
-
-
-    @Autowired
-    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+    private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     // 常用正则表达式
-    private static final Pattern EMAIL_PATTERN = Pattern.compile(
-        "^[a-zA-Z0-9_+&*-]+(?:\\.[a-zA-Z0-9_+&*-]+)*@(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,7}$");
     private static final Pattern PHONE_PATTERN = Pattern.compile("^[1][3-9][0-9]{9}$");
 
     @Override
     public ValidationResult validateFormData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO) {
-        return validateFormData(formConfig, insertDTO, false);
-    }
-
-    @Override
-    public ValidationResult validateFormData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO, boolean skipLinkageValidation) {
-        log.debug("开始验证表单数据: {}, 跳过联动验证: {}", formConfig.getFormName(), skipLinkageValidation);
+        log.debug("开始验证表单数据: {}", formConfig.getFormName());
 
         Map<String, String> fieldErrors = new HashMap<>();
 
         // 验证主表数据
         if (insertDTO.getMainData() != null) {
-            ValidationResult mainResult = validateMainTableData(formConfig, insertDTO.getMainData(), skipLinkageValidation);
+            ValidationResult mainResult = validateMainTableData(formConfig, insertDTO.getMainData());
             if (!mainResult.isValid()) {
                 if (mainResult.getFieldErrors() != null) {
                     fieldErrors.putAll(mainResult.getFieldErrors());
@@ -81,7 +68,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
                 String subTableName = entry.getKey();
                 List<Map<String, Object>> subDataList = entry.getValue();
 
-                ValidationResult subResult = validateSubTableData(formConfig, subTableName, subDataList, skipLinkageValidation);
+                ValidationResult subResult = validateSubTableData(formConfig, subTableName, subDataList);
                 if (!subResult.isValid()) {
                     if (subResult.getFieldErrors() != null) {
                         fieldErrors.putAll(subResult.getFieldErrors());
@@ -101,11 +88,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
     @Override
     public ValidationResult validateMainTableData(DynamicFormConfigDTO formConfig, Map<String, Object> mainData) {
-        return validateMainTableData(formConfig, mainData, false);
-    }
-
-    public ValidationResult validateMainTableData(DynamicFormConfigDTO formConfig, Map<String, Object> mainData, boolean skipLinkageValidation) {
-        log.debug("验证主表数据, 跳过联动验证: {}", skipLinkageValidation);
+        log.debug("验证主表数据");
 
         Map<String, String> fieldErrors = new HashMap<>();
 
@@ -119,7 +102,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
             String fieldName = control.getFieldName();
             Object fieldValue = mainData.get(fieldName);
 
-            FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel(), skipLinkageValidation);
+            FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel());
             if (!fieldResult.isValid()) {
                 fieldErrors.put(fieldName, fieldResult.getMessage());
             }
@@ -135,14 +118,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
     @Override
     public ValidationResult validateSubTableData(DynamicFormConfigDTO formConfig, String subTableName,
                                                  List<Map<String, Object>> subDataList) {
-        return validateSubTableData(formConfig, subTableName, subDataList, false);
-    }
-
-    public ValidationResult validateSubTableData(DynamicFormConfigDTO formConfig, String subTableName,
-                                                 List<Map<String, Object>> subDataList, boolean skipLinkageValidation) {
-        log.debug("验证子表数据: {}, 跳过联动验证: {}", subTableName, skipLinkageValidation);
-
-        Map<String, String> fieldErrors = new HashMap<>();
+        log.debug("验证子表数据: {}", subTableName);
 
         // 查找子表对应的控件配置
         // 通过表格控件的tableConfig.controls获取子表字段配置
@@ -165,10 +141,10 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
         if (hasTableControl) {
             // 表格类型子表验证
-            return validateTableSubTableData(subTableControls, subDataList, skipLinkageValidation);
+            return validateTableSubTableData(subTableControls, subDataList);
         } else {
             // 表单类型子表验证
-            return validateFormSubTableData(subTableControls, subDataList, subTableName, skipLinkageValidation);
+            return validateFormSubTableData(subTableControls, subDataList, subTableName);
         }
     }
 
@@ -176,9 +152,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
      * 验证表格类型子表数据
      */
     private ValidationResult validateTableSubTableData(List<FormControlConfigDTO> subTableControls,
-                                                      List<Map<String, Object>> subDataList, boolean skipLinkageValidation) {
-        Map<String, String> fieldErrors = new HashMap<>();
-
+                                                      List<Map<String, Object>> subDataList) {
         // 查找表格类型控件
         FormControlConfigDTO tableControl = subTableControls.stream()
                 .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
@@ -189,19 +163,8 @@ public class DataValidationServiceImpl implements IDataValidationService {
             return new ValidationResult(false, "表格类型子表缺少表格配置");
         }
 
-        // 使用表格联动服务验证表格数据
-        if (!skipLinkageValidation) {
-            ITableLinkageService.ValidationResult result = tableLinkageService.validateTableData(
-                    tableControl.getTableConfig(), subDataList);
-            if (!result.isValid()) {
-                fieldErrors.put("table_data", result.getMessage());
-            }
-        }
-
-        if (!fieldErrors.isEmpty()) {
-            return new ValidationResult(false, "表格子表数据验证失败", fieldErrors);
-        }
-
+        // 表格类型子表验证逻辑可以在这里扩展
+        // 目前直接返回成功，因为具体的表格数据验证在表格字段验证中处理
         return new ValidationResult(true, "表格子表数据验证通过");
     }
 
@@ -210,7 +173,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
      */
     private ValidationResult validateFormSubTableData(List<FormControlConfigDTO> subTableControls,
                                                      List<Map<String, Object>> subDataList, 
-                                                     String subTableName, boolean skipLinkageValidation) {
+                                                     String subTableName) {
         Map<String, String> fieldErrors = new HashMap<>();
 
         // 获取子表字段配置（排除已删除的字段）
@@ -229,7 +192,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
                 String fieldName = control.getFieldName();
                 Object fieldValue = rowData.get(fieldName);
 
-                FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel(), skipLinkageValidation);
+                FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel());
                 if (!fieldResult.isValid()) {
                     fieldErrors.put(String.format("%s_row_%d_%s", subTableName, i + 1, fieldName), 
                                    String.format("子表【%s】第%d行的【%s】%s", subTableName, i + 1, control.getLabel(), fieldResult.getMessage()));
@@ -246,11 +209,6 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
     @Override
     public FieldValidationResult validateFieldValue(FormControlConfigDTO controlConfig, Object fieldValue, String fieldName) {
-        return validateFieldValue(controlConfig, fieldValue, fieldName, false);
-    }
-
-    @Override
-    public FieldValidationResult validateFieldValue(FormControlConfigDTO controlConfig, Object fieldValue, String fieldName, boolean skipLinkageValidation) {
         // 必填验证
         if (Boolean.TRUE.equals(controlConfig.getRequired()) && isEmpty(fieldValue)) {
             return new FieldValidationResult(false, "不能为空");
@@ -284,7 +242,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
             case CONTACT_PERSON_MULTI:
                 return validateMultiSelectFieldValue(controlConfig, fieldValue);
             case TABLE:
-                return validateTableFieldValue(controlConfig, fieldValue, skipLinkageValidation);
+                return validateTableFieldValue(controlConfig, fieldValue);
             case IMAGE:
             case ATTACHMENT:
                 return validateFileFieldValue(controlConfig, fieldValue);
@@ -708,12 +666,6 @@ public class DataValidationServiceImpl implements IDataValidationService {
         }
     }
 
-    /**
-     * 验证表格字段值
-     */
-    private FieldValidationResult validateTableFieldValue(FormControlConfigDTO controlConfig, Object fieldValue) {
-        return validateTableFieldValue(controlConfig, fieldValue, false);
-    }
 
     /**
      * 验证表格字段值
@@ -721,10 +673,9 @@ public class DataValidationServiceImpl implements IDataValidationService {
      * 
      * @param controlConfig 控件配置
      * @param fieldValue 字段值
-     * @param skipLinkageValidation 是否跳过联动验证
      * @return 验证结果
      */
-    private FieldValidationResult validateTableFieldValue(FormControlConfigDTO controlConfig, Object fieldValue, boolean skipLinkageValidation) {
+    private FieldValidationResult validateTableFieldValue(FormControlConfigDTO controlConfig, Object fieldValue) {
         try {
             if (fieldValue instanceof String) {
                 // JSON字符串格式

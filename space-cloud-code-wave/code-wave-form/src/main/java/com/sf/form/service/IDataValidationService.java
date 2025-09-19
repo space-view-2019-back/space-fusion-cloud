@@ -25,15 +25,6 @@ public interface IDataValidationService {
      */
     ValidationResult validateFormData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO);
 
-    /**
-     * 验证动态表单数据
-     * 
-     * @param formConfig 表单配置
-     * @param insertDTO 插入数据DTO
-     * @param skipLinkageValidation 是否跳过联动验证（前端已处理联动时为true）
-     * @return 验证结果
-     */
-    ValidationResult validateFormData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO, boolean skipLinkageValidation);
 
     /**
      * 验证主表数据
@@ -65,16 +56,6 @@ public interface IDataValidationService {
      */
     FieldValidationResult validateFieldValue(FormControlConfigDTO controlConfig, Object fieldValue, String fieldName);
 
-    /**
-     * 验证单个字段值
-     * 
-     * @param controlConfig 控件配置
-     * @param fieldValue 字段值
-     * @param fieldName 字段名称（用于错误提示）
-     * @param skipLinkageValidation 是否跳过联动验证（表格字段的联动验证）
-     * @return 验证结果
-     */
-    FieldValidationResult validateFieldValue(FormControlConfigDTO controlConfig, Object fieldValue, String fieldName, boolean skipLinkageValidation);
 
     /**
      * 验证文件类型字段
