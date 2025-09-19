@@ -53,11 +53,12 @@ public class ProcessVariableExtractor {
                 requiredVariables.addAll(bpmnVariables);
             }
 
+            // 注释掉，目前只从xml中提取变量，目的是flowable设计和获取流程变量一致
             // 2. 从流程JSON中提取变量
-            if (StringUtils.hasText(processConfig.getProcessJson())) {
+/*            if (StringUtils.hasText(processConfig.getProcessJson())) {
                 Set<String> jsonVariables = extractVariablesFromProcessJson(processConfig.getProcessJson());
                 requiredVariables.addAll(jsonVariables);
-            }
+            }*/
 
             log.debug("从流程配置中提取到{}个必要变量: {}", requiredVariables.size(), requiredVariables);
             return requiredVariables;
