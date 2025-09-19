@@ -1,5 +1,8 @@
 package com.sf.form.listener;
 
+import com.sf.form.model.entity.BProcessApprovalRecord;
+import com.sf.form.service.IBProcessApprovalRecordService;
+import com.sf.form.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.common.engine.api.delegate.event.FlowableEvent;
@@ -7,6 +10,9 @@ import org.flowable.common.engine.api.delegate.event.FlowableEventListener;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Flowable 全局事件监听器
@@ -23,6 +29,8 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
     private final ProcessTaskListener processTaskListener;
     private final ProcessExecutionListener processExecutionListener;
     private final RepositoryService repositoryService;
+    private final NotificationService notificationService;
+    private final IBProcessApprovalRecordService approvalRecordService;
 
     /**
      * Flowable 全局事件监听器核心方法
@@ -88,7 +96,7 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
                 // 活动开始事件：流程中的活动节点开始执行时触发
                 handleActivityStarted(event);
             } else if ("ACTIVITY_COMPLETED".equals(eventType)) {
-                // 活动完成事件：流程中的活动节点完成执行时触发
+                // 活动完成事件：流程中的活动节点完成执行时触发，检查是否为抄送节点
                 handleActivityCompleted(event);
             } else if ("ACTIVITY_CANCELLED".equals(eventType)) {
                 // 活动取消事件：流程中的活动节点被取消时触发
@@ -282,6 +290,7 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
 
     /**
      * 处理活动完成事件
+     * 检查是否为抄送节点，如果是则触发抄送通知
      */
     private void handleActivityCompleted(FlowableEvent event) {
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
@@ -290,8 +299,18 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         
         log.info("活动完成事件，流程实例ID：{}，活动ID：{}，活动名称：{}", processInstanceId, activityId, activityName);
         
-        // 活动完成通常不需要特殊处理，除非有特殊业务需求
-        log.debug("活动完成，活动ID：{}", activityId);
+        try {
+            // 检查是否为抄送节点
+            if (isCcActivity(activityId, activityName)) {
+                log.info("检测到抄送节点完成，触发抄送通知，活动ID：{}，活动名称：{}", activityId, activityName);
+                handleCcNotification(processInstanceId, activityId, activityName);
+            } else {
+                // 活动完成通常不需要特殊处理，除非有特殊业务需求
+                log.debug("活动完成，活动ID：{}", activityId);
+            }
+        } catch (Exception e) {
+            log.error("处理活动完成事件失败，活动ID：{}", activityId, e);
+        }
     }
 
     /**
@@ -369,5 +388,179 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
             log.error("获取部署ID失败，流程定义ID：{}", processDefinitionId, e);
             return null;
         }
+    }
+
+    /**
+     * 判断是否为抄送节点
+     * 根据活动ID和活动名称判断是否为抄送相关的节点
+     * 
+     * @param activityId 活动ID
+     * @param activityName 活动名称
+     * @return 是否为抄送节点
+     */
+    private boolean isCcActivity(String activityId, String activityName) {
+        if (activityId == null && activityName == null) {
+            return false;
+        }
+        
+        // 根据活动ID判断
+        if (activityId != null) {
+            String lowerActivityId = activityId.toLowerCase();
+            if (lowerActivityId.contains("cc") || 
+                lowerActivityId.contains("copy") || 
+                lowerActivityId.contains("抄送") ||
+                lowerActivityId.contains("notification") ||
+                lowerActivityId.contains("notify")) {
+                return true;
+            }
+        }
+        
+        // 根据活动名称判断
+        if (activityName != null) {
+            String lowerActivityName = activityName.toLowerCase();
+            if (lowerActivityName.contains("抄送") || 
+                lowerActivityName.contains("通知") ||
+                lowerActivityName.contains("cc") ||
+                lowerActivityName.contains("copy") ||
+                lowerActivityName.contains("notification") ||
+                lowerActivityName.contains("notify")) {
+                return true;
+            }
+        }
+        
+        return false;
+    }
+
+    /**
+     * 处理抄送通知
+     * 当检测到抄送节点完成时，触发抄送通知逻辑
+     * 
+     * @param processInstanceId 流程实例ID
+     * @param activityId 活动ID
+     * @param activityName 活动名称
+     */
+    private void handleCcNotification(String processInstanceId, String activityId, String activityName) {
+        try {
+            log.info("开始处理抄送通知，流程实例ID：{}，活动ID：{}，活动名称：{}", 
+                    processInstanceId, activityId, activityName);
+            
+            // 获取审批记录
+            BProcessApprovalRecord approvalRecord = approvalRecordService.getByProcessInstanceId(processInstanceId);
+            if (approvalRecord == null) {
+                log.warn("未找到对应的审批记录，流程实例ID：{}", processInstanceId);
+                return;
+            }
+
+            // 验证审批记录是否有卡片数据
+            if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
+                log.warn("审批记录缺少卡片数据，审批记录ID：{}", approvalRecord.getId());
+                return;
+            }
+
+            // 获取抄送接收人列表
+            List<Long> ccReceivers = getCcReceiversFromActivity(activityId, activityName);
+            if (ccReceivers.isEmpty()) {
+                log.warn("没有找到抄送接收人，跳过抄送通知，活动ID：{}", activityId);
+                return;
+            }
+
+            // 发送抄送通知
+            notificationService.sendCcNotification(approvalRecord, ccReceivers, null);
+            
+            log.info("抄送通知处理完成，流程实例ID：{}，抄送人数：{}", processInstanceId, ccReceivers.size());
+            
+        } catch (Exception e) {
+            log.error("处理抄送通知失败，流程实例ID：{}，活动ID：{}", processInstanceId, activityId, e);
+        }
+    }
+
+    /**
+     * 从活动信息中获取抄送接收人
+     * 根据活动ID和活动名称解析抄送接收人列表
+     * 
+     * @param activityId 活动ID
+     * @param activityName 活动名称
+     * @return 抄送接收人ID列表
+     */
+    private List<Long> getCcReceiversFromActivity(String activityId, String activityName) {
+        List<Long> ccReceivers = new ArrayList<>();
+        
+        try {
+            // 从活动ID中提取用户ID（如果活动ID包含用户信息）
+            if (activityId != null) {
+                // 示例：cc_123_456 或 cc_user_123
+                if (activityId.contains("cc_") || activityId.contains("_cc_")) {
+                    String[] parts = activityId.split("_");
+                    for (String part : parts) {
+                        if (part.matches("\\d+")) {
+                            ccReceivers.add(Long.valueOf(part));
+                        }
+                    }
+                }
+            }
+            
+            // 从活动名称中提取用户ID（如果活动名称包含用户信息）
+            if (activityName != null && ccReceivers.isEmpty()) {
+                // 示例：抄送用户123,456 或 通知用户123
+                String[] nameParts = activityName.split("[，,、]");
+                for (String part : nameParts) {
+                    part = part.trim();
+                    // 提取数字部分
+                    String numbers = part.replaceAll("[^0-9]", "");
+                    if (!numbers.isEmpty()) {
+                        try {
+                            ccReceivers.add(Long.valueOf(numbers));
+                        } catch (NumberFormatException e) {
+                            log.debug("无法解析用户ID：{}", numbers);
+                        }
+                    }
+                }
+            }
+            
+            // 如果仍然没有找到接收人，使用默认配置
+            if (ccReceivers.isEmpty()) {
+                ccReceivers = getDefaultCcReceivers(activityId, activityName);
+            }
+            
+        } catch (Exception e) {
+            log.warn("从活动信息获取抄送接收人失败，活动ID：{}，活动名称：{}", activityId, activityName, e);
+        }
+        
+        return ccReceivers;
+    }
+
+    /**
+     * 获取默认抄送接收人
+     * 当无法从活动信息中解析出接收人时，使用默认配置
+     * 
+     * @param activityId 活动ID
+     * @param activityName 活动名称
+     * @return 默认抄送接收人ID列表
+     */
+    private List<Long> getDefaultCcReceivers(String activityId, String activityName) {
+        List<Long> defaultReceivers = new ArrayList<>();
+        
+        try {
+            // TODO: 根据业务需求配置默认抄送接收人
+            // 这里可以根据活动类型、流程类型等配置不同的默认接收人
+            
+            log.debug("使用默认抄送接收人配置，活动ID：{}，活动名称：{}", activityId, activityName);
+            
+            // 示例：可以根据活动ID或活动名称匹配不同的默认接收人
+            if (activityId != null) {
+                if (activityId.contains("manager")) {
+                    // 经理级别的抄送
+                    // defaultReceivers.add(123L); // 经理用户ID
+                } else if (activityId.contains("admin")) {
+                    // 管理员级别的抄送
+                    // defaultReceivers.add(456L); // 管理员用户ID
+                }
+            }
+            
+        } catch (Exception e) {
+            log.warn("获取默认抄送接收人失败", e);
+        }
+        
+        return defaultReceivers;
     }
 }
