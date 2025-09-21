@@ -20,6 +20,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Collections;
+import java.util.Map;
 
 @Service
 public class DynamicServiceCaller {
@@ -38,6 +39,24 @@ public class DynamicServiceCaller {
         jsonObject.forEach((key, val) -> {
             formData.put(key, Collections.singletonList(String.valueOf(val)));
         });
+        return callService(reqUrl,formData);
+    }
+
+    /**
+     * 动态调用微服务
+     *
+     * @param reqUrl 服务名 + 路由地址 (sat-information/tcpService/test2)
+     * @return
+     */
+    public String callService(String reqUrl, Map<String, String> paramMap) {
+        MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
+        paramMap.forEach((key, val) -> {
+            formData.put(key, Collections.singletonList(val));
+        });
+        return callService(reqUrl,formData);
+    }
+
+    public String callService(String reqUrl,MultiValueMap<String, String> formData) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         // 这里为了兼容部分接口，把token值传过去
@@ -47,6 +66,8 @@ public class DynamicServiceCaller {
         String url = "http://" + reqUrl;
         return restTemplate.postForObject(url, request, String.class);
     }
+
+
 
     /**
      * 根据excel的配置，动态调用微服务

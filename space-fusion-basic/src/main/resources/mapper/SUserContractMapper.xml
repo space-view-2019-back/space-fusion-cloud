@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.basic.dao.mapper.SUserContractMapper">
+    <select id="listPage" resultType="com.sf.basic.model.vo.user.UserContractPageVo">
+        SELECT
+        t1.*,
+        t2.nickname,
+        t2.mobile
+        FROM
+        s_user_contract t1 inner join s_user t2 on t2.id = t1.user_id
+        <where>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(nickname)">
+                AND t2.nickname ILIKE '%' || #{nickname} || '%'
+            </if>
+            <if test="startDate != null">
+                AND t1.start_date <![CDATA[ >= ]]> #{startDate}
+            </if>
+            <if test="endDate != null">
+                AND t1.end_date <![CDATA[ <= ]]> #{endDate}
+            </if>
+            <if test="signDateStart != null">
+                AND t1.sign_date <![CDATA[ >= ]]> #{signDateStart}
+            </if>
+            <if test="signDateEnd != null">
+                AND t1.sign_date <![CDATA[ <= ]]> #{signDateEnd}
+            </if>
+            <if test="terminationDateStart != null">
+                AND t1.termination_date <![CDATA[ >= ]]> #{terminationDateStart}
+            </if>
+            <if test="terminationDateEnd != null">
+                AND t1.termination_date <![CDATA[ <= ]]> #{terminationDateEnd}
+            </if>
+            <if test="userIdList != null and !userIdList.isEmpty()">
+                AND t1.user_id IN
+                <foreach collection="userIdList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+            <if test="userId != null">
+                AND t1.user_id = #{userId}
+            </if>
+            <if test="whetherQueryWillExpire != null and whetherQueryWillExpire">
+                AND t1.end_date <![CDATA[ >= ]]> CURRENT_DATE AND t1.end_date <![CDATA[ <= ]]> (CURRENT_DATE + INTERVAL '3 months')
+            </if>
+            AND t1.delete_flag = FALSE
+        </where>
+        ORDER BY t1.user_id,t1.start_date DESC
+    </select>
+</mapper>

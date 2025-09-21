@@ -19,8 +19,6 @@ import java.util.List;
  */
 public interface IBTeamService extends IService<BTeam> {
 
-    List<ShowTeamVo> teamlist(QuerySystemDTO systemDTO);
-
     void removeTeam(Long teamId);
 
     List<VueSelectVO> memberList(QueryMemberListDTO queryDTO);

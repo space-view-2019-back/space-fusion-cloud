@@ -1,0 +1,187 @@
+package com.sf.form.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.form.dao.mapper.BDynamicFormGroupMapper;
+import com.sf.form.model.dto.*;
+import com.sf.form.model.entity.BDynamicFormGroup;
+import com.sf.form.model.vo.DynamicFormGroupVO;
+import com.sf.form.service.DynamicFormGroupService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
+/**
+ * 动态表单分组Service实现类
+ * 实现表单分组的具体业务逻辑
+ *
+ * @author CodeWave
+ * @since 2024-01-01
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class DynamicFormGroupServiceImpl implements DynamicFormGroupService {
+
+    private final BDynamicFormGroupMapper dynamicFormGroupMapper;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long createDynamicFormGroup(CreateDynamicFormGroupDTO dto) {
+        log.info("开始创建动态表单分组: {}", dto.getGroupName());
+        
+        // 检查分组名称是否已存在
+        if (checkGroupNameExists(dto.getGroupName(), null)) {
+            throw new RuntimeException("分组名称已存在");
+        }
+        
+        // 创建分组实体
+        BDynamicFormGroup group = new BDynamicFormGroup();
+        group.setGroupName(dto.getGroupName());
+        group.setCreateBy(SpaceFusionStpUtil.getLoginId());
+        group.setCreateTime(LocalDateTime.now());
+        group.setDelFlag(0);
+        
+        // 保存到数据库
+        dynamicFormGroupMapper.insert(group);
+        
+        log.info("动态表单分组创建成功，ID: {}", group.getId());
+        return group.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean updateDynamicFormGroup(UpdateDynamicFormGroupDTO dto) {
+        log.info("开始更新动态表单分组: ID={}, Name={}", dto.getId(), dto.getGroupName());
+        
+        // 检查分组是否存在
+        BDynamicFormGroup existingGroup = dynamicFormGroupMapper.selectById(dto.getId());
+        if (existingGroup == null || existingGroup.getDelFlag() == 1) {
+            throw new RuntimeException("分组不存在");
+        }
+        
+        // 检查分组名称是否已存在（排除当前分组）
+        if (checkGroupNameExists(dto.getGroupName(), dto.getId())) {
+            throw new RuntimeException("分组名称已存在");
+        }
+        
+        // 更新分组信息
+        existingGroup.setGroupName(dto.getGroupName());
+        existingGroup.setUpdateBy(SpaceFusionStpUtil.getLoginId());
+        existingGroup.setUpdateTime(LocalDateTime.now());
+        
+        int result = dynamicFormGroupMapper.updateById(existingGroup);
+        
+        log.info("动态表单分组更新完成，结果: {}", result > 0);
+        return result > 0;
+    }
+
+    @Override
+    public IPage<DynamicFormGroupVO> getDynamicFormGroupList(DynamicFormGroupPageDTO dto) {
+        log.info("分页查询动态表单分组列表: pageNum={}, pageSize={}, groupName={}", 
+                dto.getPageNum(), dto.getPageSize(), dto.getGroupName());
+        
+        Page<BDynamicFormGroup> page = new Page<>(dto.getPageNum(), dto.getPageSize());
+        
+        LambdaQueryWrapper<BDynamicFormGroup> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(BDynamicFormGroup::getDelFlag, 0);
+        if (StringUtils.hasText(dto.getGroupName())) {
+            queryWrapper.like(BDynamicFormGroup::getGroupName, dto.getGroupName());
+        }
+        queryWrapper.orderByAsc(BDynamicFormGroup::getCreateTime);
+        
+        IPage<BDynamicFormGroup> groupPage = dynamicFormGroupMapper.selectPage(page, queryWrapper);
+        
+        // 转换为VO
+        IPage<DynamicFormGroupVO> result = new Page<>(groupPage.getCurrent(), groupPage.getSize(), groupPage.getTotal());
+        List<DynamicFormGroupVO> voList = groupPage.getRecords().stream()
+                .map(this::convertToVO)
+                .collect(Collectors.toList());
+        result.setRecords(voList);
+        
+        return result;
+    }
+
+    @Override
+    public DynamicFormGroupVO getDynamicFormGroupDetail(Long id) {
+        log.info("查询动态表单分组详情: ID={}", id);
+        
+        BDynamicFormGroup group = dynamicFormGroupMapper.selectById(id);
+        if (group == null || group.getDelFlag() == 1) {
+            return null;
+        }
+        
+        return convertToVO(group);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteDynamicFormGroup(Long id) {
+        log.info("删除动态表单分组: ID={}", id);
+        
+        // 检查分组是否存在
+        BDynamicFormGroup group = dynamicFormGroupMapper.selectById(id);
+        if (group == null || group.getDelFlag() == 1) {
+            throw new RuntimeException("分组不存在");
+        }
+        
+        // 逻辑删除
+        group.setDelFlag(1);
+        group.setUpdateBy(SpaceFusionStpUtil.getLoginId());
+        group.setUpdateTime(LocalDateTime.now());
+        
+        int result = dynamicFormGroupMapper.updateById(group);
+        
+        log.info("动态表单分组删除完成，结果: {}", result > 0);
+        return result > 0;
+    }
+
+    @Override
+    public List<DynamicFormGroupVO> getAllDynamicFormGroups() {
+        log.info("获取所有动态表单分组列表");
+        
+        LambdaQueryWrapper<BDynamicFormGroup> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(BDynamicFormGroup::getDelFlag, 0);
+        queryWrapper.orderByAsc(BDynamicFormGroup::getCreateTime);
+        
+        List<BDynamicFormGroup> groups = dynamicFormGroupMapper.selectList(queryWrapper);
+        
+        return groups.stream()
+                .map(this::convertToVO)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public boolean checkGroupNameExists(String groupName, Long excludeId) {
+        if (!StringUtils.hasText(groupName)) {
+            return false;
+        }
+        
+        LambdaQueryWrapper<BDynamicFormGroup> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(BDynamicFormGroup::getGroupName, groupName);
+        queryWrapper.eq(BDynamicFormGroup::getDelFlag, 0);
+        if (excludeId != null) {
+            queryWrapper.ne(BDynamicFormGroup::getId, excludeId);
+        }
+        
+        return dynamicFormGroupMapper.selectCount(queryWrapper) > 0;
+    }
+
+    /**
+     * 将实体转换为VO
+     */
+    private DynamicFormGroupVO convertToVO(BDynamicFormGroup group) {
+        DynamicFormGroupVO vo = new DynamicFormGroupVO();
+        BeanUtils.copyProperties(group, vo);
+        return vo;
+    }
+}

@@ -2,8 +2,8 @@ package com.sf.basic.lifecycle;
 
 
 import com.sf.basic.thread.WorkUserSync;
+import com.sf.basic.thread.DingRoleSync;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
-import com.sf.core.service.ResourceService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -18,7 +18,8 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        // workUserSync();
+//         workUserSync();
+//        dingRoleSync();
     }
 
     /**
@@ -32,6 +33,14 @@ public class RunAtStart implements ApplicationRunner {
     @Scheduled(cron = "0 30 09 * * ?")
     public void workUserSync() {
         VirtualThreadExecutorSingleton.getInstance().execute(new WorkUserSync());
+    }
+
+    /**
+     * 钉钉角色组同步
+     */
+    @Scheduled(cron = "0 0 09 * * ?")
+    public void dingRoleSync() {
+        VirtualThreadExecutorSingleton.getInstance().execute(new DingRoleSync());
     }
 
 }

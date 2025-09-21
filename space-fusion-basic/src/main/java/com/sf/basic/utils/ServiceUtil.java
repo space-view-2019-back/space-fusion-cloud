@@ -1,15 +1,19 @@
 package com.sf.basic.utils;
 
-import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.sf.mq.service.IRocketMQService;
+import com.sf.basic.constant.SystemGlobalConstant;
 import com.sf.basic.model.entity.BDept;
+import com.sf.basic.model.entity.BSystem;
+import com.sf.basic.model.entity.RUserDept;
 import com.sf.basic.model.entity.SUser;
-import com.sf.basic.service.IBDeptService;
-import com.sf.basic.service.ISDingTalkLogService;
-import com.sf.basic.service.ISUserService;
+import com.sf.basic.service.*;
+import com.sf.core.model.enums.BooleanFlagEnum;
+import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.service.IRedisService;
 import jakarta.annotation.PostConstruct;
@@ -20,10 +24,8 @@ import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -44,26 +46,50 @@ public class ServiceUtil {
     @Autowired
     public IRedisService redisService;
 
-
     @Autowired
     public ISDingTalkLogService dingTalkLogService;
 
     @Autowired
     public IBDeptService deptService;
+
     @Autowired
     public ISUserService userService;
+
+    @Autowired
+    public IRocketMQService rocketMQService;
+
+    @Autowired
+    public IBSystemService systemService;
+
+    @Autowired
+    public IDSysDictService sysDictService;
+
+
+    @Autowired
+    public IRUserDeptService userDeptService;
+
     public String tempPath = "";
 
-    /*=====================用户相关的缓存====================================*/
-    private final List<VueSelectVO> deptGroupList = new ArrayList<>();
-    private final Map<Long, List<Long>> userKeyMap = new HashMap<>();
-    private final Map<Long, List<Long>> deptKeyMap = new HashMap<>();
-    private final Map<Long, List<Long>> rootDeptKeyMap = new HashMap<>();
-    private final List<VueSelectVO> userGroupList = new ArrayList<>();
-    private final Map<Long, String> deptNameMap = new HashMap<>();
-    private final Map<Long, String> userDingIdMap = new HashMap<>();
-    private final Map<Long, String> userNameMap = new HashMap<>();
+    public Long pubSystemId;
 
+    /*=====================用户相关的缓存====================================*/
+    //存放用户所有的部门信息 userId -> deptIds
+    private final Map<Long, List<Long>> userDeptPathMap = new HashMap<>();
+
+    // 存放部门ID的路径， 最顶层的部门ID下所有的子部门ID
+    private final Map<Long, List<Long>> deptParenIdMap = new HashMap<>();
+
+    // 存放部门ID， 最上层的部门ID
+    private final Map<Long, Long> deptRootIdMap = new HashMap<>();
+
+    //用户下拉列表
+    private final List<VueSelectVO> userGroupList = new ArrayList<>();
+
+    // 每个部门对应的名字
+    private final Map<Long, String> deptNameMap = new HashMap<>();
+
+    // 存放部门id对应的上级部门id列表 deptId -> parentDeptIds
+    private final Map<Long, List<Long>> deptParentPathMap = new HashMap<>();
 
     /**
      * 定义一个缓存对象，用于存储人机token
@@ -77,6 +103,11 @@ public class ServiceUtil {
         instance = this;
         initTempPath();
         initUserSelect();
+        initPublicSystemId();
+    }
+
+    private void initPublicSystemId() {
+        this.pubSystemId = systemService.lambdaQuery().eq(BSystem::getPubFlag, BooleanFlagEnum.TRUE).one().getId();
     }
 
 
@@ -92,51 +123,106 @@ public class ServiceUtil {
 
     public void initUserSelect() {
         log.info("初始化用户基础信息");
+
+        ServiceUtil.instance.getDeptParenIdMap().clear();
+        ServiceUtil.instance.getDeptRootIdMap().clear();
+        ServiceUtil.instance.getDeptNameMap().clear();
+
+        List<BDept> deptList = ServiceUtil.instance.getDeptService().lambdaQuery().orderByAsc(BDept::getSort).list();
+        deptList.forEach(dept -> {
+            ServiceUtil.instance.getDeptNameMap().put(dept.getId(), dept.getDeptName());
+        });
+        Map<Long, List<BDept>> deptGroupMap = deptList.stream().collect(Collectors.groupingBy(BDept::getParentId));
+
+
+        List<RUserDept> userDeptList = ServiceUtil.instance.getUserDeptService().lambdaQuery().list();
+        userDeptPathMap.clear();
+        userDeptList.stream()
+                .collect(Collectors.groupingBy(RUserDept::getUserId)).forEach((userId, userDebts) -> {
+                    userDeptPathMap.put(userId, userDebts.stream().map(RUserDept::getDeptId).collect(Collectors.toList()));
+                });
+
+        Map<Long, List<RUserDept>> deptUserMap = userDeptList.stream().collect(Collectors.groupingBy(RUserDept::getDeptId));
+
+        List<SUser> userList = ServiceUtil.instance.getUserService().lambdaQuery().select(SUser::getDeptId, SUser::getMobile, SUser::getId, SUser::getDingId, SUser::getNickname, SUser::getAvatar)
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .eq(SUser::getOfficeStatus, OfficeStatusEnum.WORK)
+                .list();
+
+        Map<Long, SUser> userMap = userList.stream().collect(Collectors.toMap(SUser::getId, Function.identity()));
+
+        VueSelectVO parentDeptVo = VueSelectVO.makeDtl(StrUtil.EMPTY_JSON, MenuUtil.DEF_PARENT_ID);
+
+        initDeptList( deptGroupMap, MenuUtil.DEF_PARENT_ID,null);
+        initUserSelect(deptGroupMap, deptUserMap, userMap, MenuUtil.DEF_PARENT_ID, parentDeptVo);
+
+        initDeptParentPath(deptList);
+
         ServiceUtil.instance.getUserGroupList().clear();
-        Map<Long, List<BDept>> deptGroupMap = ServiceUtil.instance.getDeptService()
-                .lambdaQuery().orderByAsc(BDept::getSort).list().stream()
-                .collect(Collectors.groupingBy(BDept::getParentId));
-        List<SUser> userList = ServiceUtil.instance.getUserService().lambdaQuery().select(SUser::getDeptId, SUser::getMobile, SUser::getId, SUser::getDingId, SUser::getNickname, SUser::getAvatar).list();
-        Map<Long, List<SUser>> userGroupMap = userList.stream().collect(Collectors.groupingBy(SUser::getDeptId));
-        initUserSelect(deptGroupMap, userGroupMap, MenuUtil.DEF_PARENT_ID, null, null);
-        new VueSelectVO().removeEmptyNode(ServiceUtil.instance.getUserGroupList());
+        ServiceUtil.instance.getUserGroupList().addAll(parentDeptVo.getChildren());
     }
 
-    private void initUserSelect(Map<Long, List<BDept>> deptGroupMap, Map<Long, List<SUser>> userGroupMap, Long deptId, VueSelectVO rootVo, VueSelectVO rootDeptVo) {
+    public void initDeptList(Map<Long, List<BDept>> deptGroupMap, Long deptId,BDept rootDept) {
         List<BDept> rootDeptList = deptGroupMap.get(deptId);
-        if (cn.hutool.core.collection.CollectionUtil.isNotEmpty(rootDeptList)) {
+        if (CollectionUtil.isNotEmpty(rootDeptList)) {
             rootDeptList.forEach(dept -> {
-                VueSelectVO deptVo = VueSelectVO.makeDtl(dept.getDeptName(), dept.getId());
-                List<SUser> userList = userGroupMap.get(dept.getId());
-                List<Long> deptKeys = ServiceUtil.instance.getDeptKeyMap().getOrDefault(dept.getParentId(), new ArrayList<>());
-                List<Long> addDeptKeys = cn.hutool.core.collection.CollectionUtil.newArrayList(deptKeys);
-                ServiceUtil.instance.getDeptNameMap().put(dept.getId(), dept.getDeptName());
-                addDeptKeys.add(dept.getId());
-                ServiceUtil.instance.getDeptKeyMap().put(dept.getId(), addDeptKeys);
-
-                VueSelectVO deptInfoVo = VueSelectVO.makeDtl();
-                BeanUtil.copyProperties(deptVo, deptInfoVo);
-                if (cn.hutool.core.collection.CollectionUtil.isNotEmpty(userList)) {
-                    userList.forEach(user -> {
-                        deptVo.getChildren().add(VueSelectVO.makeVo(user.getNickname(), user.getId(), user.getAvatar()));
-                        ServiceUtil.instance.getUserKeyMap().put(user.getId(), addDeptKeys);
-                    });
+                BDept  calcRootDept  = rootDept;
+                if(MenuUtil.DEF_PARENT_ID.equals(deptId)){
+                    calcRootDept = dept;
+                }else {
+                    List<Long> parentDeptKeys = CollectionUtil.newArrayList(ServiceUtil.instance.getDeptParenIdMap().getOrDefault(dept.getParentId(), new ArrayList<>()));
+                    parentDeptKeys.add(dept.getParentId());
+                    ServiceUtil.instance.getDeptParenIdMap().put(dept.getId(), parentDeptKeys);
                 }
-                Long initDeptId = null;
-                if (ObjectUtil.isNull(rootVo)) {
-                    ServiceUtil.instance.getUserGroupList().add(deptVo);
-                    ServiceUtil.instance.getDeptGroupList().add(deptInfoVo);
-                    initDeptId = dept.getId();
-                } else {
-                    rootVo.getChildren().add(deptVo);
-                    initDeptId = dept.getParentId();
-                }
-                List<Long> rootDeptKeys = ServiceUtil.instance.getRootDeptKeyMap().getOrDefault(initDeptId, new ArrayList<>());
-                List<Long> rootAddDeptKeys = CollectionUtil.newArrayList(rootDeptKeys);
-                rootAddDeptKeys.add(dept.getId());
-                ServiceUtil.instance.getRootDeptKeyMap().put(initDeptId, rootAddDeptKeys);
-                initUserSelect(deptGroupMap, userGroupMap, dept.getId(), deptVo, deptInfoVo);
+                ServiceUtil.instance.getDeptRootIdMap().put(dept.getId(),calcRootDept.getId());
+                initDeptList(deptGroupMap, dept.getId(),calcRootDept);
             });
         }
     }
+
+    /**
+     * 初始化部门上级路径Map
+     * @param deptList 所有部门列表
+     */
+    private void initDeptParentPath(List<BDept> deptList) {
+        Map<Long, BDept> deptMap = deptList.stream().collect(Collectors.toMap(BDept::getId, Function.identity()));
+
+        for (BDept dept : deptList) {
+            List<Long> parentPath = new ArrayList<>();
+            Long currentParentId = dept.getParentId();
+
+            // 向上查找所有上级部门
+            while (currentParentId != null && !MenuUtil.DEF_PARENT_ID.equals(currentParentId)) {
+                BDept parentDept = deptMap.get(currentParentId);
+                if (parentDept != null) {
+                    parentPath.add(currentParentId);
+                    currentParentId = parentDept.getParentId();
+                } else {
+                    break; // 避免无限循环
+                }
+            }
+
+            ServiceUtil.instance.getDeptParentPathMap().put(dept.getId(), parentPath);
+        }
+    }
+
+    private void initUserSelect(Map<Long, List<BDept>> deptGroupMap, Map<Long, List<RUserDept>> deptUserMap, Map<Long, SUser> userMap, Long deptId, VueSelectVO parentDeptVo) {
+        List<BDept> rootDeptList = deptGroupMap.get(deptId);
+        if (CollectionUtil.isNotEmpty(rootDeptList)) {
+            rootDeptList.stream().sorted(Comparator.comparing(BDept::getSort)).forEach(dept -> {
+                VueSelectVO deptVo = VueSelectVO.makeDtl(dept.getDeptName(), dept.getId());
+                if (ObjectUtil.isNotNull(parentDeptVo)) {
+                    parentDeptVo.appendChildren(deptVo);
+                }
+                deptUserMap.getOrDefault(dept.getId(), new ArrayList<>()).forEach(userDept -> {
+                    SUser user = userMap.get(userDept.getUserId());
+                    if (ObjectUtil.isNotNull(user)) {
+                        deptVo.appendChildren(VueSelectVO.makeVo(user.getNickname(), user.getId(), user.getAvatar(), String.valueOf(user.getDeptId())));
+                    }
+                });
+                initUserSelect(deptGroupMap, deptUserMap, userMap, dept.getId(), deptVo);
+            });
+        }
+    }
+
 }

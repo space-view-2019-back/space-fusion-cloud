@@ -57,6 +57,12 @@ public class VueBigSelectVO {
         return vueSelectVO;
     }
 
+    public static VueBigSelectVO makeDtl(String label, Object value, Object k) {
+        VueBigSelectVO vueSelectVO = makeVo(label, value,k);
+        vueSelectVO.setC(new ArrayList<>());
+        return vueSelectVO;
+    }
+
     public static VueBigSelectVO makeVo(String label, Object value, Object k) {
         return new VueBigSelectVO(label, value.toString(), k.toString());
     }

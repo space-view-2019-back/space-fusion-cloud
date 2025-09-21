@@ -19,5 +19,10 @@ target/
 **/target/
 
 # 自定义特殊目录
-/speech-ai-service/models_cache/
+models_cache/
 __pycache__/
+JeecgBoot-copySource
+code-wave-process
+
+# 忽略Rag聊天记录
+ragChatData

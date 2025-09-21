@@ -2,10 +2,15 @@ package com.sf.core.utils;
 
 import cn.hutool.core.net.NetUtil;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 public class CommonUtil {
 
@@ -45,4 +50,17 @@ public class CommonUtil {
         return String.format("\"%s\"", satelliteId);
     }
 
+    public static String handleEmpty(String data) {
+        return StrUtil.isBlank(data) ? StrUtil.EMPTY : data;
+    }
+
+    public static Long handleId(Long id) {
+        return ObjectUtil.isNull(id) ? IdUtil.getSnowflakeNextId() : id;
+    }
+
+    public static Map<String, String> httpParamsToMap(String paramsInfo){
+        return Arrays.stream(paramsInfo.split("&"))
+                .map(s -> s.split("="))
+                .collect(Collectors.toMap(a -> a[0], a -> a[1]));
+    }
 }

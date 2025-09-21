@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.SWatchRuleLogMapper">
+
+
+    <select id="myApplyList" resultType="com.ht.cloud.model.entity.SWatchRuleLog">
+        select satellite_id,
+        rule_id,
+        apply_status,
+        operate_type,
+        data_info,
+        apply_info,
+        verify_info,
+        create_time,
+        data_info,
+        data_type,
+        version_id
+        from s_watch_rule_log
+        where commit_user_id = #{loginId}
+        order by create_time desc
+    </select>
+</mapper>

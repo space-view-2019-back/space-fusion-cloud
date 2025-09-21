@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BTelemetryPlanMapper">
+    <resultMap id="satelliteInstructionsMap" type="com.ht.cloud.model.entity.BTelemetryPlan">
+        <result property="id" column="plan_id"/>
+        <result property="station" column="plan_station"/>
+        <result property="startTime" column="plan_start_time"/>
+        <result property="endTime" column="plan_end_time"/>
+        <result property="duration" column="plan_duration"/>
+        <result property="angle" column="plan_angle"/>
+        <result property="updateTime" column="plan_update_time"/>
+        <result property="status" column="plan_status"/>
+        <result property="satelliteId" column="plan_satellite_id"/>
+
+        <association property="satellite" javaType="com.ht.cloud.model.entity.BSatellite"
+                     column="plan_satellite_id">
+            <id property="id" column="satellite_id"/>
+            <result property="cnName" column="satellite_cn_name"/>
+            <result property="enName" column="satellite_en_name"/>
+            <result property="fixedPkgCode" column="satellite_fixed_pkg_code"/>
+        </association>
+
+        <collection property="instructionList" ofType="com.ht.cloud.model.entity.RTelemetryPlanInstruction"
+                    column="telemetry_plan_id">
+            <id property="id" column="instruction_id"/>
+            <result property="type" column="instruction_type"/>
+            <result property="description" column="instruction_description"/>
+            <result property="rawContent" column="instruction_raw_content"/>
+            <result property="content" column="instruction_content"/>
+            <result property="sendContent" column="instruction_send_content"/>
+            <result property="sort" column="instruction_sort"/>
+            <result property="status" column="instruction_status"/>
+            <result property="telemetryPlanId" column="instruction_telemetry_plan_id"/>
+            <result property="insertTime" column="instruction_insert_time"/>
+            <result property="updateTime" column="instruction_update_time"/>
+            <result property="statusDesc" column="instruction_status_desc"/>
+        </collection>
+    </resultMap>
+
+
+    <insert id="batchInsert">
+        insert into
+        b_telemetry_plan(id,scheduled_start_time,scheduled_end_time,min_elevation,max_elevation,satellite_id,actual_start_time,actual_end_time,description,update_time,code,status,receive_station_id,send_station_id,plan_type)
+        values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id},#{item.scheduledStartTime},#{item.scheduledEndTime},#{item.minElevation},#{item.maxElevation},#{item.satelliteId},#{item.actualStartTime},#{item.actualEndTime},#{item.description},#{item.updateTime},#{item.code},#{item.status},#{item.receiveStationId},#{item.sendStationId},#{item.planType})
+        </foreach>
+        <!-- 有则更新 -->
+        ON conflict(id) DO UPDATE
+        set(scheduled_start_time,scheduled_end_time,min_elevation,max_elevation,satellite_id,actual_start_time,actual_end_time,description,update_time,code,status,receive_station_id,send_station_id,plan_type)
+        =(EXCLUDED.scheduled_start_time,EXCLUDED.scheduled_end_time,EXCLUDED.min_elevation,EXCLUDED.max_elevation,EXCLUDED.satellite_id,EXCLUDED.actual_start_time,EXCLUDED.actual_end_time,EXCLUDED.description,EXCLUDED.update_time,EXCLUDED.code,EXCLUDED.status,EXCLUDED.receive_station_id,EXCLUDED.send_station_id,EXCLUDED.plan_type)
+    </insert>
+
+    <select id="queryDataTelemetryPlanPaging" resultType="com.ht.cloud.model.entity.BTelemetryPlan">
+        select * from (
+        <if test="query.queryTaskType == 1 or query.queryTaskType ==9">
+            SELECT id ,
+            code,
+            1 as taskType,
+            receive_station_id as stationId,
+            station,
+            scheduled_start_time as scheduledStartTime,
+            scheduled_end_time as scheduledEndTime,
+            min_elevation as minElevation,
+            max_elevation as maxElevation,
+            status
+            FROM
+            b_data_transmission_task
+            WHERE 1 = 1
+            <if test="null != query.satelliteId">
+                and satellite_id = #{query.satelliteId}
+            </if>
+            <if test="null != query.status">
+                and status = #{query.status}
+            </if>
+            <if test="null != query.stationId">
+                and receive_station_id = #{query.stationId}
+            </if>
+            <if test="null != query.startTime">
+                and scheduled_start_time BETWEEN #{query.startTime} and #{query.endTime}
+            </if>
+        </if>
+
+        <if test="query.queryTaskType ==9">
+            UNION ALL
+        </if>
+
+        <if test="query.queryTaskType == 0 or query.queryTaskType ==9">
+            SELECT id ,
+            code,
+            2 as taskType,
+            receive_station_id as stationId,
+            scheduled_start_time as scheduledStartTime,
+            scheduled_end_time as scheduledEndTime,
+            min_elevation as minElevation,
+            max_elevation as maxElevation,
+            status
+            FROM
+            b_telemetry_plan
+            WHERE 1 = 1
+            <if test="null != query.satelliteId">
+                and satellite_id = #{query.satelliteId}
+            </if>
+            <if test="null != query.status">
+                and status = #{query.status}
+            </if>
+            <if test="null != query.stationId">
+                and receive_station_id = #{query.stationId}
+            </if>
+            <if test="null != query.startTime">
+                and scheduled_start_time BETWEEN #{query.startTime} and #{query.endTime}
+            </if>
+        </if>
+        ) tmp order by tmp.scheduledEndTime desc
+    </select>
+
+    <select id="getScreenPlanList" resultType="com.ht.cloud.model.vo.screen.TelemetryInfoVo">
+        SELECT id ,
+        receive_station_id ,
+        scheduled_start_time,
+        scheduled_end_time,
+        actual_start_time,
+        actual_end_time,
+        satellite_id,
+        caretaker_user_id
+        FROM
+        b_telemetry_plan
+        where
+        scheduled_start_time between #{startTime} and #{endTime}
+        <if test="query.isCommonUser">
+            and satellite_id in
+            <foreach collection='query.satelliteIds' item='id' open='(' separator=',' close=')'>
+                #{id}
+            </foreach>
+        </if>
+    </select>
+
+    <select id="getLastTelemetryPlan" resultType="com.ht.cloud.model.vo.telemetry.LastTelemetryPlanVO">
+        SELECT id,
+        code,
+        scheduled_start_time,
+        scheduled_end_time,
+        actual_start_time,
+        actual_end_time,
+        receive_station_id as telemetryStation,
+        send_station_id as instructionStation
+        FROM b_telemetry_plan
+        where satellite_id = #{query.satelliteId}
+        and scheduled_start_time between #{startTime} and #{endTime}
+        and actual_start_time is not null
+        order by actual_start_time desc limit 1
+    </select>
+
+    <select id="telemetryList" resultType="com.ht.cloud.model.vo.telemetry.TelemetryVO">
+        SELECT id,
+        code,
+        scheduled_start_time,
+        scheduled_end_time,
+        (select name from b_station where id = receive_station_id) as stationName
+        FROM b_telemetry_plan
+        where satellite_id = #{query.satelliteId}
+        and scheduled_start_time between #{query.startTime} and #{query.endTime}
+    </select>
+
+
+</mapper>

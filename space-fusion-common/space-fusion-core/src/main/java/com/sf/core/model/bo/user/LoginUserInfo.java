@@ -7,7 +7,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 @Data
@@ -21,16 +23,20 @@ public class LoginUserInfo {
 
     private String department;
 
-    private String position;
+    private Long deptId;
 
-    private Set<Long> systems;
+    private String position;
 
     @JsonIgnore
     private UserRoleEnum role;
 
-    public boolean isCommonUser() {
-        return UserRoleEnum.COMMON.equals(getRole());
-    }
+    private String avatar;
+
+    private boolean superAdmin;
+
+    private Set<Long> commonSystemSet;
+
+    private Set<String> adminSystemSet;
 
     @Override
     public String toString() {
@@ -43,6 +49,8 @@ public class LoginUserInfo {
         this.department = department;
         this.position = position;
         this.role = role;
-        this.systems = new HashSet<>();
+        this.adminSystemSet = new HashSet<>();
+        this.superAdmin = UserRoleEnum.ADMIN.equals(getRole());
     }
+
 }

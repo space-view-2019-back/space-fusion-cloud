@@ -1,0 +1,128 @@
+package com.ht.cloud.controller;
+
+
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
+import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
+import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
+import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
+import com.ht.cloud.model.dto.kpi.KpiUserCommentParentDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserDetailDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
+import com.ht.cloud.model.entity.BKpiExaminePlan;
+import com.ht.cloud.model.vo.kpi.KpiCommentVo;
+import com.ht.cloud.model.vo.kpi.KpiExaminePlanPageVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
+import com.ht.cloud.service.IBKpiExaminePlanService;
+import com.ht.cloud.service.IDCustomDictService;
+import com.ht.cloud.service.IRUserKpiDetailService;
+import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * KPI用户绩效考核控制器
+ * @author chenpeihua
+ */
+@Slf4j
+@RestController
+@SatPermission(apiDesc = "KPI用户绩效考核控制器", satellite = false)
+@RequestMapping("/kpiUser")
+public class KpiUserController {
+
+    @Autowired
+    private IDCustomDictService dictService;
+
+    @Autowired
+    private IRUserKpiDetailService userKpiDetailService;
+
+
+    /**
+     * 查看评分标准
+     */
+    @SatPermission(apiDesc = "查看评分标准", satellite = false)
+    @PostMapping("/getScoreStandard")
+    public CommonResponse<List<KpiGradeScaleDTO>> getScoreStandard() {
+        String kpiGradeJson = dictService.getValue("KPI_GRADE");
+        if(StrUtil.isBlank(kpiGradeJson)){
+            return CommonResponse.error("评分标准不存在，请联系管理员！");
+        }
+        List<KpiGradeScaleDTO> kpiGradeScaleDTOList = JacksonUtil.jsonToList(kpiGradeJson, KpiGradeScaleDTO.class);
+        return CommonResponse.success(kpiGradeScaleDTOList);
+    }
+
+    /**
+     * 评分列表
+     */
+    @SatPermission(apiDesc = "评分列表", satellite = false)
+    @PostMapping("/listPage")
+    public CommonResponse<Page<KpiUserKpiDetailPageVo>> listPage(@RequestBody QueryKpiUserKpiDetailDTO queryDto) {
+        // 校验
+        queryDto.valid();
+        // 赋值
+        queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
+        Page<KpiUserKpiDetailPageVo> dataPage = userKpiDetailService.listPage(queryDto);
+        return CommonResponse.success(dataPage);
+    }
+
+    /**
+     * 评分详情（去评分）
+     */
+    @SatPermission(apiDesc = "评分详情（去评分）", satellite = false)
+    @PostMapping("/detail")
+    public CommonResponse<KpiCommentVo> detail(@Valid @RequestBody QueryKpiUserDetailDTO dto) {
+        return userKpiDetailService.detail(dto);
+    }
+
+    /**
+     * 提交评分或者提交草稿
+     */
+    @SatPermission(apiDesc = "提交评分或者提交草稿", satellite = false)
+    @PostMapping("/submit")
+    public CommonResponse<?> submit(@Valid @RequestBody KpiUserCommentDTO kpiUserCommentDTO) {
+
+        KpiUserKpiDetailStatusEnum status = kpiUserCommentDTO.getStatus();
+        KpiUserKpiDetailStatusEnum.validCommentEvaluate(status);
+
+        return userKpiDetailService.submit(kpiUserCommentDTO);
+    }
+
+    /**
+     * 第二层节点以上提交评分或者提交草稿
+     */
+/*    @SatPermission(apiDesc = "提交评分或者提交草稿", satellite = false)
+    @PostMapping("/submitParent")
+    public CommonResponse<?> submitParent(@Valid @RequestBody KpiUserCommentParentDTO dto) {
+
+        KpiUserKpiDetailStatusEnum status = dto.getStatus();
+        KpiUserKpiDetailStatusEnum.validCommentEvaluate(status);
+
+        return userKpiDetailService.submitParent(dto);
+    }*/
+
+    /**
+     * 撤回评分
+     */
+    @SatPermission(apiDesc = "撤回评分", satellite = false)
+    @PostMapping("/withdraw")
+    public CommonResponse<?> withdraw(@RequestParam("id") Long id) {
+        return userKpiDetailService.withdraw(id);
+    }
+
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BRagDatasetFileMapper">
+    <select id="getFileOutIdsByFolderIds" resultType="string">
+        SELECT file_out_id FROM b_rag_dataset_file WHERE folder_id in
+        <foreach collection="folderIds" item="id"
+                 open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <delete id="deleteByFolderIds">
+        DELETE FROM b_rag_dataset_file WHERE folder_id in
+        <foreach collection="folderIds" item="id"
+                 open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="getNeedUpdateProgressFileList" resultType="com.ht.cloud.model.entity.BRagDatasetFile">
+        SELECT
+            t1.*
+        FROM
+            b_rag_dataset_file t1
+            INNER JOIN b_rag_dataset t2 ON t1.dataset_id = t2.id
+        WHERE
+            t1.progress IS NULL
+            OR t1.progress <![CDATA[ < ]]> 1
+            OR t1.pull_progress_status =  0
+    </select>
+</mapper>

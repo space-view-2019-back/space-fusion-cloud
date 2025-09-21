@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BSatelliteMapper">
+    <update id="updateCxyPushConfig">
+        update d_enumerate
+        set value = #{data}
+        where label = 'AIS_PUSH_CFG'
+    </update>
+
+    <select id="getCxyPushConfig" resultType="java.lang.String">
+        select value
+        from d_enumerate
+        where label = 'AIS_PUSH_CFG'
+    </select>
+    <select id="getSatelliteNameList" resultType="com.ht.cloud.model.entity.BSatellite">
+        select id,
+               (select constellation_name from b_constellation where id = constellation_id) || '@' || cn_name as cn_name
+        from b_satellite
+    </select>
+
+</mapper>

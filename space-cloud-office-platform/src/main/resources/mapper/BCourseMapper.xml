@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BCourseMapper">
+
+    <select id="listPage" resultType="com.ht.cloud.model.entity.BCourse">
+        select
+        bc.*
+        from
+        b_course bc
+        <where>
+            <if test="categoryId != null">
+                and category_id = #{categoryId}
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(title)">
+                and  title ~  #{title}
+            </if>
+            <!-- 这里是将 <if test="user"> 改为 if-else 写法 -->
+            <choose>
+                <when test="user">
+                    and id in (
+                    SELECT DISTINCT(ref_id) FROM r_data_auth
+                    WHERE data_type = 103 and ( assign_id is null or assign_id = #{userId} or assign_id = #{deptId} )
+                    )
+                and EXISTS (select 1 from r_course_content where course_id = bc.id and trans_coding_status = 2)
+                </when>
+                <otherwise>
+                    <if test="userId != null">
+                        and created_by = #{userId}
+                    </if>
+                </otherwise>
+            </choose>
+
+        and del_flag = 0
+        </where>
+        order by created_at desc
+    </select>
+
+</mapper>

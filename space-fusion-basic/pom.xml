@@ -21,6 +21,20 @@
             <artifactId>space-fusion-core</artifactId>
         </dependency>
 
+        <!-- sf-rocketmq -->
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>space-fusion-rocketmq</artifactId>
+        </dependency>
+
+        <!-- websocket -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+            <version>${spring-boot.version}</version>
+        </dependency>
+
+
         <!--钉钉工具包-->
         <dependency>
             <groupId>com.aliyun</groupId>

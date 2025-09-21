@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BUserKpiMapper">
+    <select id="listPageReport" resultType="com.ht.cloud.model.vo.kpi.KpiUserKpiReportPageVo">
+        SELECT
+        t1.*
+        FROM
+        b_user_kpi t1
+        <where>
+            <if test="kpiPlanId != null">
+                AND t1.kpi_plan_id = #{kpiPlanId}
+            </if>
+        </where>
+    </select>
+
+    <select id="listPageAllReport" resultType="com.ht.cloud.model.vo.kpi.KpiUserKpiAllReportPageVo">
+        SELECT
+            t1.id as planId,
+            t1.name as planName,
+            t2.*
+        FROM
+            b_kpi_examine_plan t1
+            INNER JOIN b_user_kpi t2 ON t2.kpi_plan_id = t1.id
+        <where>
+            <if test="examDateStart != null">
+                AND t1.exam_start_date <![CDATA[ >= ]]> #{examDateStart}
+            </if>
+            <if test="examDateEnd != null">
+                AND t1.exam_end_date <![CDATA[ <= ]]> #{examDateEnd}
+            </if>
+            <if test="commentDateStart != null">
+                AND t1.comment_start_date <![CDATA[ >= ]]> #{commentDateStart}
+            </if>
+            <if test="commentDateEnd != null">
+                AND t1.comment_end_date <![CDATA[ <= ]]> #{commentDateEnd}
+            </if>
+            <if test="userIdList != null and !userIdList.isEmpty()">
+                AND t2.user_id IN
+                <foreach collection="userIdList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+        </where>
+    </select>
+</mapper>

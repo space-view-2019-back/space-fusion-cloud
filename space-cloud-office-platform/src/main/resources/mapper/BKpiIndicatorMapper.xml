@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BKpiIndicatorMapper">
+
+    <select id="listPage" resultType="com.ht.cloud.model.entity.BKpiIndicator">
+    select
+        id,
+        name,
+        code,
+        category_id,
+        (select name from b_level_dict where id   = category_id) as category_name,
+        type,
+        score_min,
+        score_max,
+        dept_ids,
+        description,
+        status
+    from b_kpi_indicator
+    <where>
+        <if test="categoryId != null">
+            and  category_id =  #{categoryId}
+        </if>
+        <if test="type != null">
+            and  type =  #{type}
+        </if>
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(code)">
+            and  code ~  #{code}
+        </if>
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(name)">
+            and  name ~  #{name}
+        </if>
+        and version_type = 0
+        and del_flag = 0
+    </where>
+    order by name desc
+
+    </select>
+
+</mapper>

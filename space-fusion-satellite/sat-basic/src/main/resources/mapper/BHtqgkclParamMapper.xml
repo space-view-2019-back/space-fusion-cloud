@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BHtqgkclParamMapper">
+
+    <select id="listPage" resultType="com.ht.cloud.model.entity.BHtqgkclParam">
+        select id,
+        qc,
+        rq,
+        sj,
+        t,
+        v,
+        rh,
+        axis,
+        eccentricity,
+        inclination,
+        raan,
+        arg_of_per,
+        mean_an,
+        data_time,
+        create_time,
+        satellite_id,
+        source_file,
+        import_user,
+        (select cn_name from b_satellite where id = satellite_id) as sateName
+        from b_htqgkcl_param
+        <where>
+            <if test="query.satelliteId != null">
+                satellite_id = #{query.satelliteId}
+            </if>
+            <if test="query.fileName != null">
+                and source_file ~ #{query.fileName}
+            </if>
+            <if test="query.startTime != null and query.endTime != null">
+                and create_time BETWEEN #{query.startTime} and #{query.endTime}
+            </if>
+        </where>
+        order by data_time desc
+    </select>
+</mapper>

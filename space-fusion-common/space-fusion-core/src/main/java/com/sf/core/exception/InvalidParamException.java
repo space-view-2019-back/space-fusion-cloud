@@ -8,4 +8,10 @@ public class InvalidParamException extends RuntimeException {
         super(message);
         log.error(message);
     }
+
+    public InvalidParamException(String message, Throwable cause) {
+        super(message);
+        log.error(message, cause);
+    }
+
 }

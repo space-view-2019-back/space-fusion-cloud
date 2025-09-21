@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.basic.dao.mapper.SUserAwardMapper">
+    <select id="listPage" resultType="com.sf.basic.model.vo.user.UserAwardPageVo">
+        SELECT
+        t1.*,
+        t2.nickname,
+        t2.mobile,
+        t2.dept_id as deptId,
+        t2.position
+        FROM
+        s_user_award t1 inner join s_user t2 on t2.id = t1.user_id
+        <where>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(nickname)">
+                AND t2.nickname ILIKE '%' || #{nickname} || '%'
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(awardName)">
+                AND t1.award_name ILIKE '%' || #{awardName} || '%'
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(awardType)">
+                AND t1.award_type ILIKE '%' || #{awardType} || '%'
+            </if>
+            <if test="awardDateStart != null">
+                AND t1.award_date <![CDATA[ >= ]]> #{awardDateStart}
+            </if>
+            <if test="awardDateEnd != null">
+                AND t1.award_date <![CDATA[ <= ]]> #{awardDateEnd}
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(issueOrg)">
+                AND t1.issue_org ILIKE '%' || #{issueOrg} || '%'
+            </if>
+            <if test="userIdList != null and !userIdList.isEmpty()">
+                AND t1.user_id IN
+                <foreach collection="userIdList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+            <if test="userId != null">
+                AND t1.user_id = #{userId}
+            </if>
+            AND t1.delete_flag = FALSE
+        </where>
+        ORDER BY t1.user_id,t1.create_time DESC
+    </select>
+</mapper>

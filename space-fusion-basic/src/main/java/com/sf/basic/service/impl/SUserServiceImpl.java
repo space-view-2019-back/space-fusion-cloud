@@ -4,15 +4,24 @@ import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.mq.service.IRocketMQService;
 import com.sf.basic.constant.RedisGlobalConstant;
 import com.sf.basic.constant.SystemGlobalConstant;
+import com.sf.basic.model.dto.user.QueryRosterUserDTO;
+import com.sf.basic.model.dto.user.UserChangePositionDTO;
+import com.sf.basic.model.entity.*;
+import com.sf.basic.model.vo.user.RosterSUserVo;
+import com.sf.basic.service.IBSystemService;
+import com.sf.basic.socket.GlobalWebSocket;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.permission.UserPermissionBO;
-import com.sf.basic.model.entity.RTeamPermission;
-import com.sf.basic.model.entity.SResource;
-import com.sf.basic.model.entity.SUser;
-import com.sf.core.model.enums.PermissionTypeEnum;
+import com.sf.core.model.bo.websocket.SendWebSocketMessage;
+import com.sf.core.model.bo.websocket.WebSocketMsgTypeEnum;
+import com.sf.core.model.enums.OfficeStatusEnum;
+import com.sf.core.model.enums.ResourcePermissionTypeEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
 import com.sf.basic.dao.mapper.SUserMapper;
 import com.sf.basic.service.ISResourceService;
@@ -23,17 +32,17 @@ import com.sf.basic.model.dto.user.QueryUserDTO;
 import com.sf.basic.service.ISUserService;
 import com.sf.basic.utils.ServiceUtil;
 import com.sf.core.constant.SfCoreRedisGlobalConstant;
-import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
-import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -60,9 +69,19 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Autowired
     private SatBasicFeignService basicFeignService;
 
+    @Autowired
+    private IBSystemService systemService;
+
+    @Autowired
+    private IRocketMQService rocketMQService;
+
     @Override
     public List<SUser> queryList(QueryUserDTO query) {
         return userMapper.queryList(query);
+    }
+
+    public List<RosterSUserVo> queryRosterList(QueryRosterUserDTO query) {
+        return userMapper.queryRosterList(query);
     }
 
     @Override
@@ -72,51 +91,94 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
 
     private LoginUserInfo userInfo(SUser user) {
-        return new LoginUserInfo(user.getId(), user.getNickname(), ServiceUtil.instance.getDeptNameMap().get(user.getDeptId()), user.getPosition(), user.getRole());
+        LoginUserInfo  loginUserInfo = new  LoginUserInfo(user.getId(), user.getNickname(), ServiceUtil.instance.getDeptNameMap().get(user.getDeptId()), user.getPosition(), user.getRole());
+        loginUserInfo.setAvatar(user.getAvatar());
+        return  loginUserInfo;
     }
 
     @Override
     public void refreshPermission(SUser loginUser) {
+        log.info("用户【{}】登录 刷新用户权限 ==>>> 开始",loginUser.getNickname());
+        LoginUserInfo userInfo = refreshUserPermission(loginUser);
+        log.info("用户【{}】登录 刷新用户权限 ==>>> 完成",loginUser.getNickname());
+        /* 更新session */
+        SaSession session = StpUtil.getSessionByLoginId(userInfo.getUserId(), true);
+        session.set("userInfo", userInfo);
+    }
+
+
+    public LoginUserInfo  refreshUserPermission(SUser loginUser) {
+        log.info("刷新用户权限 {}",loginUser.getNickname());
         LoginUserInfo userInfo = userInfo(loginUser);
         /* 找出所有的用户分配资源菜单 */
         List<SResource> resourceList = resourceService.lambdaQuery().eq(SResource::getStatus, Boolean.TRUE)
                 .orderByAsc(SResource::getSort).list();
 
+        Set<Long> commonSystemSet = new HashSet<>(),adminSystemSet = new HashSet<>();
         // 存放所有API权限
         Set<String> apiPermissionList = new HashSet<>();
         // 存放各系统的路由地址
         Map<Long, List<ResourceVo>> systemRouterMap = new HashMap<>();
+        Map<Long, List<SResource>> systemGroupMap = resourceList.stream().collect(Collectors.groupingBy(SResource::getSystemId));
 
-        Map<Long, List<SResource>> resGroupMap = resourceList.stream().collect(Collectors.groupingBy(SResource::getParentId));
 
         // 读取所有API地址
         Map<Object, Object> redisPermissionMap = redisService.hGetAll(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_PERMISSION_RESOURCE_API);
-
-
+        Map<Long, String> systemIdMap = systemService.list().stream().collect(Collectors.toMap(BSystem::getId,BSystem::getSysCode));
         Map<String, Object> redisSatelliteMap = new HashMap<>();
-        if (userInfo.isCommonUser()) {
-            Map<Long, List<RTeamPermission>> resourcePermissionGroup = userMapper.userResourcePermissionList(userInfo.getUserId()).stream().collect(Collectors.groupingBy(RTeamPermission::getReferenceId));
-            // 生成路由树
-            createCommonRouters(userInfo, systemRouterMap, MenuUtil.DEF_PARENT_ID, null, resGroupMap, resourcePermissionGroup, apiPermissionList, redisPermissionMap, redisSatelliteMap);
+        if (!userInfo.isSuperAdmin()) {
+            Map<Long,RTeamMember> teamMemberMap  =  userMapper.adminTeamMember(userInfo.getUserId()).stream().collect(Collectors.toMap(RTeamMember::getSystemId, Function.identity()));
+            teamMemberMap.forEach((systemId,teamMember)->{
+                adminSystemSet.add(systemId);
+                commonSystemSet.add(systemId);
+                Map<Long, List<SResource>> resGroupMap = systemGroupMap.get(systemId).stream().collect(Collectors.groupingBy(SResource::getParentId));;
+                // 生成当前系统管理员的路由树
+                createCommonRouters( systemRouterMap, MenuUtil.DEF_PARENT_ID, ResourceVo.NULL(), resGroupMap, null, apiPermissionList, redisPermissionMap, redisSatelliteMap);
+            });
 
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                Map<PermissionTypeEnum, List<UserPermissionBO>> userPermissionGroup = userMapper.userPermissionList(userInfo.getUserId()).stream()
-                        .collect(Collectors.groupingBy(UserPermissionBO::groupType));
-                if (CollectionUtils.isNotEmpty(userPermissionGroup)) {
-                    // 构建参数权限信息
-                    cacheExtPermission(userInfo, userPermissionGroup, PermissionTypeEnum.PARAM, RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PARAM);
-                    // 构建指令权限信息
-                    cacheExtPermission(userInfo, userPermissionGroup, PermissionTypeEnum.INSTRUCTION, RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PARAM);
+            List<Long> deptIds =   ServiceUtil.instance.getUserDeptPathMap().get(userInfo.getUserId());
+
+            Map<Long, List<Long>> deptParentPathMap = ServiceUtil.instance.getDeptParentPathMap();
+
+            List<Long> allDeptIds = new ArrayList<>();
+            allDeptIds.addAll(deptIds);
+            deptIds.forEach(deptId->{
+                List<Long> deptParentIdList = deptParentPathMap.get(deptId);
+                if(CollectionUtil.isNotEmpty(deptParentIdList)){
+                    allDeptIds.addAll(deptParentIdList);
+                }
+            });
+
+            //找到普通的权限，按系统进行遍历 1.项目组权限 2.个人权限 3.部门权限
+            Map<Long, List<RTeamPermission>> resourcePermissionSystemGroup = userMapper.commonUserResourcePermission(userInfo.getUserId(),allDeptIds).stream().collect(Collectors.groupingBy(RTeamPermission::getSystemId));
+
+            systemIdMap.keySet().stream().filter(systemId->!adminSystemSet.contains(systemId)).forEach(systemId->{
+                List<RTeamPermission> systemTeamPermission = resourcePermissionSystemGroup.get(systemId);
+                if(CollectionUtil.isNotEmpty(systemTeamPermission)){
+                    commonSystemSet.add(systemId);
+                    Map<Long, List<SResource>> resGroupMap = systemGroupMap.get(systemId).stream().collect(Collectors.groupingBy(SResource::getParentId));;
+                    Map<Long, List<RTeamPermission>> resourcePermissionGroup = systemTeamPermission.stream().collect(Collectors.groupingBy(RTeamPermission::getReferenceId));
+                    // 生成路由树
+                    createCommonRouters( systemRouterMap, MenuUtil.DEF_PARENT_ID, ResourceVo.NULL(), resGroupMap, resourcePermissionGroup, apiPermissionList, redisPermissionMap, redisSatelliteMap);
                 }
             });
         } else {
-            // Map<Long, String> satelliteMap = basicFeignService.satelliteNameMapping(SatBasicSatellitesDTO.ofEmpty()).getInfo();
-            Map<Long, String> satelliteMap = new HashMap<>();
-            // 生成路由树
-            createAdminRouters(userInfo, systemRouterMap, MenuUtil.DEF_PARENT_ID, null, resGroupMap, apiPermissionList, satelliteMap, redisPermissionMap);
+            systemIdMap.keySet().forEach(systemId->{
+                adminSystemSet.add(systemId);
+                commonSystemSet.add(systemId);
+                Map<Long, List<SResource>> resGroupMap = systemGroupMap.getOrDefault(systemId,new ArrayList<>()).stream().collect(Collectors.groupingBy(SResource::getParentId));
+                if(CollectionUtil.isNotEmpty(resGroupMap)){
+                    // 生成当前系统管理员的路由树
+                    createCommonRouters( systemRouterMap, MenuUtil.DEF_PARENT_ID, ResourceVo.NULL(), resGroupMap, null, apiPermissionList, redisPermissionMap, redisSatelliteMap);
+                }
+            });
         }
         String loginId = userInfo.getUserId().toString();
-
+        userInfo.setCommonSystemSet(commonSystemSet);
+        //存储系统代号及KEY的ID
+        adminSystemSet.forEach(systemId->{
+            userInfo.getAdminSystemSet().add(systemIdMap.get(systemId));
+        });
         Map<String, String> transSystemRouterMap = new HashMap<>();
         systemRouterMap.forEach((sys, resGroup) -> {
             transSystemRouterMap.put(sys.toString(), JacksonUtil.toJsonString(resGroup));
@@ -127,19 +189,28 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
         /*API请求权限缓存*/
         redisService.hSet(SfCoreRedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_API, loginId, JacksonUtil.toJsonString(apiPermissionList));
-
         /*用户的菜单与卫星资源缓存*/
         redisService.del(String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE, loginId));
         redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE, loginId), redisSatelliteMap);
+        return userInfo;
+    }
 
+    @Override
+    public void refreshPermission(Long userId) {
+        log.info("移除项目组【{}】 刷新用户权限 ==>>> 开始",userId);
+        SUser loginUser =  getById(userId);
+        LoginUserInfo userInfo = refreshUserPermission(loginUser);
+        log.info("移除项目组【{}】登录 刷新用户权限 ==>>> 完成",loginUser.getNickname());
         /* 更新session */
         SaSession session = StpUtil.getSessionByLoginId(userInfo.getUserId(), true);
         session.set("userInfo", userInfo);
+//        rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_GLOBAL_WEBSOCKET_MSG, SendWebSocketMessage.makeVo(WebSocketMsgTypeEnum.PERMISSION_REFRESH,Set.of(String.valueOf(userId))));
+        GlobalWebSocket.sendMessage(SendWebSocketMessage.makeVo(WebSocketMsgTypeEnum.PERMISSION_REFRESH,Set.of(String.valueOf(userId))));
     }
 
-    private void cacheExtPermission(LoginUserInfo userInfo, Map<PermissionTypeEnum, List<UserPermissionBO>> userPermissionGroup, PermissionTypeEnum permissionTypeEnum, String permissionKey) {
+    private void cacheExtPermission(LoginUserInfo userInfo, Map<ResourcePermissionTypeEnum, List<UserPermissionBO>> userPermissionGroup, ResourcePermissionTypeEnum resourcePermissionTypeEnum, String permissionKey) {
         permissionKey += userInfo.getUserId();
-        Map<Long, List<UserPermissionBO>> satParamGroup = userPermissionGroup.get(permissionTypeEnum).stream().collect(Collectors.groupingBy(UserPermissionBO::getSatelliteId));
+        Map<Long, List<UserPermissionBO>> satParamGroup = userPermissionGroup.get(resourcePermissionTypeEnum).stream().collect(Collectors.groupingBy(UserPermissionBO::getSatelliteId));
         Map<String, String> satPermissionMap = new HashMap<>();
         satParamGroup.forEach((sat, list) -> {
             satPermissionMap.put(sat.toString(), JacksonUtil.toJsonString(list));
@@ -148,60 +219,65 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
 
-    private void createCommonRouters(LoginUserInfo userInfo
-            , Map<Long, List<ResourceVo>> systemRouterMap
+    private void createCommonRouters(Map<Long, List<ResourceVo>> systemRouterMap
             , Long parenId
-            , ResourceVo dirVo,
-                                     Map<Long, List<SResource>> resGroupMap
+            , ResourceVo dirVo
+            ,Map<Long, List<SResource>> resGroupMap
             , Map<Long, List<RTeamPermission>> resourcePermissionGroup,
                                      Set<String> apiPermissionList,
                                      Map<Object, Object> redisPermssionMap,
                                      Map<String, Object> redisSatelliteMap) {
         resGroupMap.getOrDefault(parenId, new ArrayList<>()).stream().sorted(Comparator.comparing(SResource::getSort))
-                .filter(item -> resourcePermissionGroup.containsKey(item.getId())).forEach(resInfo -> {
+                //这里放行null，是因为系统管理员过来的MAP是null
+                .filter(item ->  ObjectUtil.isNull(resourcePermissionGroup)
+                        ||  resourcePermissionGroup.containsKey(item.getId())).forEach(resInfo -> {
                     switch (resInfo.getType()) {
                         case MENU -> {
-                            userInfo.getSystems().add(resInfo.getSystemId());
                             ResourceVo resVo = ResourceVo.makeMenu(resInfo);
                             dirVo.getResources().add(resVo);
-                            createCommonRouters(userInfo, systemRouterMap, resInfo.getId(), resVo, resGroupMap, resourcePermissionGroup, apiPermissionList, redisPermssionMap, redisSatelliteMap);
+                            createCommonRouters(systemRouterMap, resInfo.getId(), resVo, resGroupMap, resourcePermissionGroup, apiPermissionList, redisPermssionMap, redisSatelliteMap);
                         }
                         case DIRECTORY -> {
                             ResourceVo resVo = ResourceVo.makeDir(resInfo);
                             systemRouterMap.putIfAbsent(resInfo.getSystemId(), new ArrayList<>());
                             systemRouterMap.get(resInfo.getSystemId()).add(resVo);
-                            createCommonRouters(userInfo, systemRouterMap, resInfo.getId(), resVo, resGroupMap, resourcePermissionGroup, apiPermissionList, redisPermssionMap, redisSatelliteMap);
+                            createCommonRouters( systemRouterMap, resInfo.getId(), resVo, resGroupMap, resourcePermissionGroup, apiPermissionList, redisPermssionMap, redisSatelliteMap);
                         }
                         case BUTTON -> {
                             switch (resInfo.getRelatedType()) {
                                 case UN_RELATE -> {
                                     dirVo.getButtons().put(resInfo.getPermissionCode(), resInfo.getName());
-                                    JacksonUtil.jsonToList(resInfo.getPath(), String.class).forEach(apiPath -> {
-                                        apiPermissionList.add(apiPath);
-                                    });
-                                }
-                                case SATELLITE -> {
-                                    resourcePermissionGroup.get(resInfo.getId()).stream().filter(item -> ObjectUtil.isNotNull(item.getSatelliteId())).forEach(memPer -> {
-                                        dirVo.getButtons().put(resInfo.transPermissionCode(memPer.getSatelliteId()), resInfo.getName());
-                                    });
-                                    if (StrUtil.isNotBlank(resInfo.getPath())) {
+                                    if(StrUtil.isNotBlank(resInfo.getPath())){
                                         JacksonUtil.jsonToList(resInfo.getPath(), String.class).forEach(apiPath -> {
-                                            Boolean joinSat = (Boolean) redisPermssionMap.get(apiPath);
-                                            if (ObjectUtil.isNull(joinSat)) {
-                                                log.error(resInfo.getName() + " 》》 异常API地址：" + apiPath);
-                                                return;
-                                            }
-                                            if (joinSat) {
-                                                resourcePermissionGroup.get(resInfo.getId()).forEach(memPer -> {
-                                                    apiPermissionList.add(String.format("%s/%s", apiPath, memPer.getSatelliteId()));
-                                                });
-                                                if (SystemGlobalConstant.WEB_PAGE_ACCESS.equals(resInfo.getName())) {
-                                                    redisSatelliteMap.put(dirVo.getId().toString(), JacksonUtil.toJsonString(resourcePermissionGroup.get(resInfo.getId()).stream().map(RTeamPermission::getSatelliteId).collect(Collectors.toList())));
-                                                }
-                                            }
                                             apiPermissionList.add(apiPath);
                                         });
                                     }
+                                }
+                                case SATELLITE -> {
+                                    if(CollectionUtil.isNotEmpty(resourcePermissionGroup)) {
+                                        resourcePermissionGroup.get(resInfo.getId()).stream().filter(item -> ObjectUtil.isNotNull(item.getSatelliteId())).forEach(memPer -> {
+                                            dirVo.getButtons().put(resInfo.transPermissionCode(memPer.getSatelliteId()), resInfo.getName());
+                                        });
+                                    }
+
+//                                    if (StrUtil.isNotBlank(resInfo.getPath())) {
+//                                        JacksonUtil.jsonToList(resInfo.getPath(), String.class).forEach(apiPath -> {
+//                                            Boolean joinSat = (Boolean) redisPermssionMap.get(apiPath);
+//                                            if (ObjectUtil.isNull(joinSat)) {
+//                                                log.error(resInfo.getName() + " 》》 异常API地址：" + apiPath);
+//                                                return;
+//                                            }
+//                                            if (joinSat) {
+//                                                resourcePermissionGroup.get(resInfo.getId()).forEach(memPer -> {
+//                                                    apiPermissionList.add(String.format("%s/%s", apiPath, memPer.getSatelliteId()));
+//                                                });
+//                                                if (SystemGlobalConstant.WEB_PAGE_ACCESS.equals(resInfo.getName())) {
+//                                                    redisSatelliteMap.put(dirVo.getId().toString(), JacksonUtil.toJsonString(resourcePermissionGroup.get(resInfo.getId()).stream().map(RTeamPermission::getSatelliteId).collect(Collectors.toList())));
+//                                                }
+//                                            }
+//                                            apiPermissionList.add(apiPath);
+//                                        });
+//                                    }
                                 }
                             }
                         }
@@ -209,58 +285,95 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                 });
     }
 
-    private void createAdminRouters(LoginUserInfo userInfo, Map<Long, List<ResourceVo>> systemRouterMap, Long parenId, ResourceVo dirVo, Map<Long, List<SResource>> resGroupMap
-            , Set<String> apiPermissionList, Map<Long, String> satelliteMap, Map<Object, Object> redisPermissionMap) {
-        resGroupMap.getOrDefault(parenId, new ArrayList<>()).stream().sorted(Comparator.comparing(SResource::getSort)).forEach(resInfo -> {
-            switch (resInfo.getType()) {
-                case MENU -> {
-                    userInfo.getSystems().add(resInfo.getSystemId());
-                    ResourceVo resVo = ResourceVo.makeMenu(resInfo);
-                    dirVo.getResources().add(resVo);
-                    createAdminRouters(userInfo, systemRouterMap, resInfo.getId(), resVo, resGroupMap, apiPermissionList, satelliteMap, redisPermissionMap);
-                }
-                case DIRECTORY -> {
-                    ResourceVo resVo = ResourceVo.makeDir(resInfo);
-                    systemRouterMap.putIfAbsent(resInfo.getSystemId(), new ArrayList<>());
-                    systemRouterMap.get(resInfo.getSystemId()).add(resVo);
-                    createAdminRouters(userInfo, systemRouterMap, resInfo.getId(), resVo, resGroupMap, apiPermissionList, satelliteMap, redisPermissionMap);
-                }
-                case BUTTON -> {
-                    switch (resInfo.getRelatedType()) {
-                        case UN_RELATE -> dirVo.getButtons().put(resInfo.getPermissionCode(), resInfo.getName());
-                        case SATELLITE -> satelliteMap.forEach((satId, satInfo) -> {
-                            dirVo.getButtons().put(resInfo.transPermissionCode(satId), resInfo.getName());
-                        });
-                    }
-                    if (StrUtil.isNotBlank(resInfo.getPath())) {
-                        JacksonUtil.jsonToList(resInfo.getPath(), String.class).forEach(apiPath -> {
-                            Boolean joinSat = (Boolean) redisPermissionMap.get(apiPath);
-                            if (ObjectUtil.isNull(joinSat)) {
-                                log.error(resInfo.getName() + " 》》 异常API地址：" + apiPath);
-                                return;
-                            }
-                            if (joinSat) {
-                                satelliteMap.forEach((satId, satInfo) -> {
-                                    apiPermissionList.add(String.format("%s/%s", apiPath, satId));
-                                });
-                            }
-                            apiPermissionList.add(apiPath);
-                        });
-                    }
-                }
-            }
-        });
-    }
+//    private void createAdminRouters(LoginUserInfo userInfo, Map<Long, List<ResourceVo>> systemRouterMap, Long parenId, ResourceVo dirVo, Map<Long, List<SResource>> resGroupMap
+//            , Set<String> apiPermissionList, Map<Long, String> satelliteMap, Map<Object, Object> redisPermissionMap) {
+//        resGroupMap.getOrDefault(parenId, new ArrayList<>()).stream().sorted(Comparator.comparing(SResource::getSort)).forEach(resInfo -> {
+//            switch (resInfo.getType()) {
+//                case MENU -> {
+//                    userInfo.getSystems().add(resInfo.getSystemId());
+//                    ResourceVo resVo = ResourceVo.makeMenu(resInfo);
+//                    dirVo.getResources().add(resVo);
+//                    createAdminRouters(userInfo, systemRouterMap, resInfo.getId(), resVo, resGroupMap, apiPermissionList, satelliteMap, redisPermissionMap);
+//                }
+//                case DIRECTORY -> {
+//                    ResourceVo resVo = ResourceVo.makeDir(resInfo);
+//                    systemRouterMap.putIfAbsent(resInfo.getSystemId(), new ArrayList<>());
+//                    systemRouterMap.get(resInfo.getSystemId()).add(resVo);
+//                    createAdminRouters(userInfo, systemRouterMap, resInfo.getId(), resVo, resGroupMap, apiPermissionList, satelliteMap, redisPermissionMap);
+//                }
+//                case BUTTON -> {
+//                    switch (resInfo.getRelatedType()) {
+//                        case UN_RELATE -> dirVo.getButtons().put(resInfo.getPermissionCode(), resInfo.getName());
+//                        case SATELLITE -> satelliteMap.forEach((satId, satInfo) -> {
+//                            dirVo.getButtons().put(resInfo.transPermissionCode(satId), resInfo.getName());
+//                        });
+//                    }
+//                    if (StrUtil.isNotBlank(resInfo.getPath())) {
+//                        JacksonUtil.jsonToList(resInfo.getPath(), String.class).forEach(apiPath -> {
+//                            Boolean joinSat = (Boolean) redisPermissionMap.get(apiPath);
+//                            if (ObjectUtil.isNull(joinSat)) {
+//                                log.error(resInfo.getName() + " 》》 异常API地址：" + apiPath);
+//                                return;
+//                            }
+//                            if (joinSat) {
+//                                satelliteMap.forEach((satId, satInfo) -> {
+//                                    apiPermissionList.add(String.format("%s/%s", apiPath, satId));
+//                                });
+//                            }
+//                            apiPermissionList.add(apiPath);
+//                        });
+//                    }
+//                }
+//            }
+//        });
+//    }
+
 
 
     @Override
     public Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl) {
-        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId)
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .eq(SUser::getOfficeStatus, OfficeStatusEnum.WORK)
                 .isNotNull(SUser::getDingId)
                 .list()
-                .stream().peek(item -> item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId())))
+                .stream().peek(item -> {
+                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId()));
+                })
                 .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
+
+    }
+
+
+    public Map<Long, UserBasicInfoVo> basicInfoMapAll(Collection<?> userColl) {
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
+                .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .list()
+                .stream().peek(item -> {
+                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId()));
+                })
+                .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
+    }
+
+    @Override
+    public Map<String, Long> basicInfoMap() {
+        return lambdaQuery()
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .eq(SUser::getOfficeStatus, OfficeStatusEnum.WORK)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(SUser::getNickname,SUser::getId));
+    }
+
+    @Override
+    public Map<String, Long> basicHrInfoMap() {
+        return lambdaQuery()
+                .isNotNull(SUser::getHrId)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(SUser::getHrId,SUser::getId));
     }
 
 
@@ -278,6 +391,47 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Override
     public void batchUpdateUser(List<SUser> updateList) {
         userMapper.batchUpdateUser(updateList);
+    }
+
+    public List<UserBasicInfoVo> userListAll() {
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar)
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .list()
+                .stream()
+                .map(SUser::transBasic).toList();
+    }
+
+    @Override
+    public void updateDeptRootId(List<RUserDept> userDeptList) {
+        userMapper.updateDeptRootId(userDeptList);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> batchChangePosition(UserChangePositionDTO userChangePositionDTO) {
+        // 先查询用户
+        List<Long> userIdList = userChangePositionDTO.getUserIdList();
+        List<SUser> userList = lambdaQuery().in(SUser::getId, userIdList).list();
+        if(CollectionUtil.isEmpty(userList)){
+            return CommonResponse.error("用户不存在");
+        }
+        boolean update = this.lambdaUpdate().in(SUser::getId, userIdList).set(SUser::getPosition, userChangePositionDTO.getPosition()).update();
+        if(!update){
+            throw new InvalidParamException("更新用户职位失败");
+        }
+        return CommonResponse.success();
+    }
+
+    @Override
+    public Map<String, UserBasicInfoVo> getNameMapping(OfficeStatusEnum officeStatus) {
+        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
+                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .eq(ObjectUtil.isNotNull(officeStatus), SUser::getOfficeStatus, officeStatus)
+                .list()
+                .stream().peek(item -> {
+                    item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId()));
+                })
+                .collect(Collectors.toMap(SUser::getNickname, SUser::transBasic,(e1, e2) -> e1));
     }
 
 }

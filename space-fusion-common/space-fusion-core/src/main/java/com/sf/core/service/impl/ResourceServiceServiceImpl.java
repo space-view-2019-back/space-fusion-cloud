@@ -34,7 +34,9 @@ public class ResourceServiceServiceImpl implements ResourceService {
     @Value("${spring.application.name}")
     private String serverName;
 
-    private String MASTER_SERVER = "sf-";
+    //这个属性在3.5.4版本会有
+    @Value("${spring.application.group}")
+    private String group;
 
     @Autowired
     private IRedisService redisService;
@@ -42,6 +44,7 @@ public class ResourceServiceServiceImpl implements ResourceService {
     @PostConstruct
     public void init() {
         try {
+            log.info("application group {} ", group);
             scanResourceList();
         } catch (Exception e) {
             log.error("{} 扫描失败 ", serverName);
@@ -67,10 +70,6 @@ public class ResourceServiceServiceImpl implements ResourceService {
         Map<String, Boolean> permissionMap = new HashMap<>();
 
         ServiceApi serviceApi = new ServiceApi(serverName);
-        String serverModule = "common";
-        if (!serverName.contains(MASTER_SERVER)) {
-            serverModule = serverName.split("-")[0];
-        }
 
         // 遍历所有的 RequestMappingInfo 和对应的 HandlerMethod
         mapping.getHandlerMethods().forEach((info, method) -> {
@@ -81,7 +80,7 @@ public class ResourceServiceServiceImpl implements ResourceService {
             // 检查 API 是否具备 @SatPermission 注解（避免接口暴露）
             SatPermission apiPermission = method.getMethodAnnotation(SatPermission.class);
             if (ObjectUtil.isNull(apiPermission)) {
-//                throw  new RuntimeException(info.toString() + "  必须配置【SatPermission】");
+                log.error("{} 必须配置【SatPermission】 ",info.toString());
                 return;
             }
             String requestPath = info.getPathPatternsCondition().getPatterns().stream().findFirst().get().getPatternString(),
@@ -94,7 +93,6 @@ public class ResourceServiceServiceImpl implements ResourceService {
                 SatPermission controllerPermission = method.getBeanType().getAnnotation(SatPermission.class);
                 RequestMapping controllerMapping = method.getBeanType().getAnnotation(RequestMapping.class);
                 PermissionVo controllerVo = permissionVoMap.getOrDefault(controllerPermission.apiDesc(), new PermissionVo(controllerMapping.value()[0], controllerPermission.apiDesc()));
-
                 PermissionVo apiVo = new PermissionVo(apiPath, apiPermission.apiDesc(), apiPermission.satellite());
                 controllerVo.getDetailList().add(apiVo);
                 permissionVoMap.put(controllerPermission.apiDesc(), controllerVo);
@@ -105,10 +103,10 @@ public class ResourceServiceServiceImpl implements ResourceService {
         String updateTime = LocalDateTimeUtil.formatNormal(LocalDateTime.now());
 
         // 模块缓存
-        redisService.hSet(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_MODULE, serverModule, updateTime);
+        redisService.hSet(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_MODULE, group, updateTime);
 
         // 模块与微服务的缓存
-        redisService.hSet(String.format(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_MODULE_SERVER, serverModule), serverName, updateTime);
+        redisService.hSet(String.format(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_MODULE_SERVER, group), serverName, updateTime);
 
         // 微服务与资源的缓存
         redisService.hSet(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_PERMISSION_RESOURCE_MENU, serverName, JacksonUtil.toJsonString(permissionVoMap.values()));

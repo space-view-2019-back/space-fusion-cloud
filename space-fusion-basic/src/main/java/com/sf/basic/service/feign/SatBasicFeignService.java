@@ -2,7 +2,7 @@ package com.sf.basic.service.feign;
 
 
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.feign.sat.basic.SatBasicSatellitesDTO;
+import com.sf.core.model.dto.satellie.SatBasicSatellitesDTO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.SInstructionUpdateLogMapper">
+
+    <select id="getLastLogList" resultType="com.ht.cloud.model.entity.SInstructionUpdateLog">
+        SELECT * from s_instruction_update_log where id in(
+        select max(id) from s_instruction_update_log
+        where ins_id in
+        <foreach collection='updateIdList' item='id' open='(' separator=',' close=')'>
+            #{id}
+        </foreach>
+        <if test="operateType != null">
+            and operate_type = #{operateType}
+        </if>
+        and before_ins_info is not null
+        group by ins_id)
+    </select>
+
+    <select id="getLastVersionList" resultType="com.ht.cloud.model.entity.SInstructionUpdateLog">
+        SELECT * from s_instruction_update_log where version_id in
+        <foreach collection='versionIdList' item='id' open='(' separator=',' close=')'>
+            #{id}
+        </foreach>
+        and operate_type = 2
+        and commit_user_id is not null
+    </select>
+
+
+    <select id="myApplyList" resultType="com.ht.cloud.model.vo.ins.InstructionApplyLog">
+        select satellite_id,
+        ins_status,
+        operate_type,
+        before_ins_info,
+        apply_info,
+        verify_info,
+        after_ins_info,
+        create_time,
+        ins_id,
+        version_id
+        from s_instruction_update_log
+        where commit_user_id = #{query.loginId}
+        and create_time between #{query.startTime} and #{query.endTime}
+        order by create_time desc
+    </select>
+
+    <select id="lastApplyList" resultType="com.ht.cloud.model.vo.ins.InstructionApplyLog">
+        select
+        ins_status,
+        apply_info,
+        verify_info,
+        create_time,
+        version_id
+        from s_instruction_update_log
+        where id in(
+        select max(id) from s_instruction_update_log
+        where version_id in
+        <foreach collection='versionIdList' item='id' open='(' separator=',' close=')'>
+            #{id}
+        </foreach>
+        group by version_id
+        )
+    </select>
+
+
+</mapper>

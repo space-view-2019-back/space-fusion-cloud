@@ -8,11 +8,14 @@ import com.sf.basic.model.enums.LayoutTypeEnum;
 import com.sf.basic.model.enums.ResourceFuncTypeEnum;
 import com.sf.basic.model.enums.ResourceRelateTypeEnum;
 import com.sf.basic.model.enums.ResourceTypeEnum;
+import com.sf.core.utils.JacksonUtil;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collections;
 
 /**
  * <p>
@@ -141,7 +144,7 @@ public class SResource implements Serializable {
         this.type = ResourceTypeEnum.BUTTON;
         this.relatedType = relatedType;
         this.systemId = systemId;
-
+        this.path = JacksonUtil.toJsonString(Collections.emptyList());
     }
 
     public SResource(Long id, Long parentId, String name, String icon, Integer sort, Boolean status, String description, Long systemId) {

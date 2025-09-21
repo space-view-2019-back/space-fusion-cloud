@@ -1,7 +1,7 @@
 # 所有引用common-core的微服务统一使用以下配置环境
 spring:
   profiles:
-    # 仅能激活 dev/test/prod/local 环境，其他环境不生效
+    # 仅能激活 dev/test/prod/local/sm 环境，其他环境不生效
     active: dev
   cloud:
     nacos:
@@ -32,7 +32,7 @@ sa-token:
 # Mybatis Plus配置
 mybatis-plus:
   mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径
-  type-aliases-package: com.ht.cloud.entity,com.sf.*.entity,  # 注意：对应实体类的路径
+  type-aliases-package: com.ht.cloud.entity,com.sf.*.entity,com.wfms.entity,  # 注意：对应实体类的路径
   global-config:
     db-config:
       id-type: auto

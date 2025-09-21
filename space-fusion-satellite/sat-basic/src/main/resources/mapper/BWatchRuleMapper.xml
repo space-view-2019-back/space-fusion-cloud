@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BWatchRuleMapper">
+
+    <update id="updateBatchApply" flushCache="true">
+        <foreach collection="dataList" item="item" separator=";">
+            update b_watch_apply_cache
+            set
+            update_time = #{item.updateTime},
+            verify_info =#{item.verifyInfo},
+            apply_info =#{item.applyInfo},
+            apply_status =#{item.applyStatus}
+            where id = #{item.id}
+        </foreach>
+    </update>
+    <update id="updateBatchRule">
+        <foreach collection="dataList" item="item" separator=";">
+            update b_watch_rule
+            set
+            apply_status =#{item.applyStatus}
+            where id = #{item.ruleId}
+        </foreach>
+    </update>
+
+    <select id="queryList" resultType="com.ht.cloud.model.entity.BWatchRule">
+        select
+        bwr.id,
+        bwr.type_id,
+        bwr.satellite_id,
+        bwr.version_id,
+        bwr.unit_id,
+        bwr.rule_desc,
+        bwr.type,
+        bwr.formula,
+        bwr.disable,
+        bwr.success_handle_config,
+        bwr.fail_handle_config,
+        bwr.formula_result,
+        bwr.rule_title,
+        bwr.valid_count,
+        bwr.handle_flag,
+        bwr.anomaly_result,
+        bwr.anomaly_result_time,
+        bwr.source,
+        bwr.apply_status
+        from b_watch_rule bwr
+        where bwr.satellite_id = #{query.satelliteId}
+        <if test="query.type != null">
+            and bwr.target = #{query.type}
+        </if>
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(query.queryInfo)">
+            and ( rule_title like #{query.queryInfo} or type_id in( select bp.id from b_param bp where bp.satellite_id =
+            #{query.satelliteId} and bp.para_name like #{query.queryInfo}) )
+        </if>
+        and bwr.target not in(6,7)
+        order by version_id desc
+    </select>
+
+
+    <select id="getOperateList" resultType="com.ht.cloud.model.entity.BWatchApplyCache">
+        select
+        id,
+        rule_id,
+        apply_status,
+        operate_type,
+        data_type,
+        verify_info,
+        apply_info,
+        version_id
+        from b_watch_apply_cache
+        where
+        version_id in
+        <foreach collection='versionIdList' item='id' open='(' separator=',' close=')'>
+            #{id}
+        </foreach>
+        and case when apply_status = 1 then verify_info ~ #{loginIdStr}
+        when apply_status = 3 then apply_info ~ #{loginIdStr}
+        end
+    </select>
+
+    <select id="unHandleCount" resultType="java.lang.Long">
+        select count(1)
+        from b_watch_apply_cache case when apply_status = 1 then verify_info ~ #{loginId}
+        when apply_status = 3 then apply_info ~ #{loginId}
+        end
+    </select>
+
+    <select id="assignRuleList" resultType="com.ht.cloud.model.entity.BWatchRule">
+        select bwr.*,
+        bwac.title_info,
+        bwac.commit_user_id,
+        bwac.update_time
+        from b_watch_rule bwr
+        inner join b_watch_apply_cache bwac
+        on bwr.version_id = bwac.version_id
+        where bwr.unit_id = #{unitId}
+    </select>
+
+</mapper>

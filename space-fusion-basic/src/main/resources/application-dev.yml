@@ -1,10 +1,11 @@
 server:
-  port: 8012
+  port: 8092
 spring:
   main:
     allow-circular-references: true
   application:
     name: space-fusion-basic
+    group: space-fusion-basic
   cloud:
     nacos:
       discovery:
@@ -15,9 +16,12 @@ spring:
     druid:
       filters: stat
       driver-class-name: org.postgresql.Driver
-      url: jdbc:postgresql://10.67.206.211:5432/space-fusion-baisc
+      url: jdbc:postgresql://localhost:5432/space-fusion-baisc
       username: postgres
-      password: QxsjCloud
+      password: 123456
+#      url: jdbc:postgresql://10.67.194.2:5432/space-fusion-baisc
+#      username: sf_admin
+#      password: SfAdmin@2025#$
       initial-size: 1
       min-idle: 1
       max-active: 20
@@ -49,4 +53,13 @@ spring:
 rocketmq:
   name-server: 127.0.0.1:9876
   producer:
-    group: sat-basic
+    group: space-fusion-basic-producer
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  # SQL 日志输出
+  configuration:
+    # 开启 SQL 日志
+#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 显示执行的 SQL 语句
+    map-underscore-to-camel-case: true

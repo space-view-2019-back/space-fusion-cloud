@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BWatchRuleMapper">
+
+    <select id="loadWatchRule" resultType="com.ht.cloud.model.entity.BWatchRule">
+        select
+        bwr.*
+        from b_watch_rule bwr
+        where bwr.disable = false
+        <if test="dataIdList != null">
+            and id in
+            <foreach collection='dataIdList' item='id' open='(' separator=',' close=')'>
+                #{id}
+            </foreach>
+        </if>
+        and EXISTS (select 1 from b_watch_apply_cache
+        bwac where bwac.version_id = bwr.version_id and bwac.apply_status = 5)
+    </select>
+
+</mapper>

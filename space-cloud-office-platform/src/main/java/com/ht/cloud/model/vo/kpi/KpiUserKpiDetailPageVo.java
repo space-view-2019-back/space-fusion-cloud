@@ -1,0 +1,42 @@
+package com.ht.cloud.model.vo.kpi;
+
+import com.ht.cloud.model.entity.RUserKpiDetail;
+import lombok.Data;
+
+import java.time.LocalDate;
+
+/**
+ * 分页列表
+ */
+@Data
+public class KpiUserKpiDetailPageVo extends RUserKpiDetail {
+    /**
+     * 计划名称
+     */
+    private String planName;
+
+    /**
+     * 考核期，例如：2024年第2季度
+     */
+    private String period;
+
+    /**
+     * 评估开始时间
+     */
+    private LocalDate commentStartDate;
+
+    /**
+     * 评估结束时间
+     */
+    private LocalDate commentEndDate;
+
+    /**
+     * 最终评分
+     */
+    private Integer userKpiScore;
+
+    /**
+     * 最终评级
+     */
+    private String userKpiLevel;
+}

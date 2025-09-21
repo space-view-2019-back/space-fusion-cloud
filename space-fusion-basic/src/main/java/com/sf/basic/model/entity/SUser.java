@@ -5,8 +5,10 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
+import com.sf.basic.constant.SystemGlobalConstant;
 import com.sf.basic.model.enums.GenderEnum;
 import com.sf.basic.model.enums.UserStatusEnum;
+import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.Data;
@@ -15,6 +17,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -142,11 +145,44 @@ public class SUser implements Serializable {
     @TableField(exist = false)
     private String department;
 
+    /**
+     * 钉钉ID
+     */
+    private String dingUnionId;
 
-    public UserBasicInfoVo transBasic() {
-        return new UserBasicInfoVo(id, nickname, avatar, department, dingId);
-    }
+    /**
+     * 上级ID
+     */
+    private Long parentId;
 
+    /**
+     * 业务上级
+     */
+    private Long buParentId;
+
+    /**
+     * 人事ID
+     */
+    private String hrId;
+
+    /**
+     * 在职状态
+     */
+    private OfficeStatusEnum officeStatus;
+
+
+    /**
+     * 部门Id列表
+     */
+    @TableField(exist = false)
+    private List<Long> deptIdList;
+
+
+    /**
+     * 同步时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime syncTime;
 
     public SUser(String username, String nickname, String password, String avatar, GenderEnum gender, String source, String mobile, Long deptId, String position, UserRoleEnum role, String dingId) {
         this.username = username;
@@ -164,16 +200,36 @@ public class SUser implements Serializable {
         this.status = UserStatusEnum.ENABLED;
     }
 
-    public SUser(String nickname, String avatar, String mobile, String position, String dingId, Long deptId) {
+
+    public SUser(String nickname, String avatar, String mobile, String position, String dingId, String dingUnionId, Long deptId) {
         this.nickname = nickname;
         this.deptId = deptId;
         this.avatar = avatar;
         this.mobile = mobile;
-        this.source = "公司内部";
+        this.source = SystemGlobalConstant.SYSTEM_COM_SOURCE;
         this.position = position;
         this.dingId = dingId;
+        this.dingUnionId = dingUnionId;
         this.role = UserRoleEnum.COMMON;
         this.createTime = LocalDateTime.now();
         this.status = UserStatusEnum.ENABLED;
+        this.officeStatus = OfficeStatusEnum.WORK;
+        this.deptIdList = new ArrayList<>();
+        this.deptIdList.add(deptId);
+    }
+
+
+    public UserBasicInfoVo transBasic() {
+        UserBasicInfoVo userBasicInfoVo = new UserBasicInfoVo(id, nickname, avatar, department, dingId);
+        userBasicInfoVo.setDingUnionId(dingUnionId);
+        userBasicInfoVo.setDeptId(deptId);
+        userBasicInfoVo.setParentId(parentId);
+        userBasicInfoVo.setPosition(position);
+        userBasicInfoVo.setBuParentId(buParentId);
+        return userBasicInfoVo;
+    }
+
+    public List<RUserDept> transDeptEty() {
+        return deptIdList.stream().map(deptId-> new RUserDept(id,deptId)).toList();
     }
 }

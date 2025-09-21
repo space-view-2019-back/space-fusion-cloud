@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BRagDatasetMapper">
+    <select id="listPage" resultType="com.ht.cloud.model.vo.rag.BRagDatasetPageVo">
+        SELECT
+            t1.*
+        FROM
+            b_rag_dataset t1
+        <where>
+            <if test="commonUser">
+                (EXISTS ( SELECT 1 FROM r_rag_dataset_viewers WHERE dataset_id = t1.id AND user_id = #{userId}) or
+                EXISTS ( SELECT 1 FROM r_rag_dataset_collaborators WHERE dataset_id = t1.id AND user_id = #{userId}))
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(name)">
+                AND t1.name ILIKE '%' || #{name} || '%'
+            </if>
+        </where>
+    </select>
+
+
+    <update id="decrFileNum">
+        UPDATE b_rag_dataset
+            SET file_num = file_num + #{increment}
+        WHERE id = #{id};
+    </update>
+
+
+    <select id="userViewDatasetList" resultType="com.ht.cloud.model.entity.BRagDataset">
+        SELECT
+        t1.*
+        FROM
+        b_rag_dataset t1
+        <where>
+            (EXISTS ( SELECT 1 FROM r_rag_dataset_viewers WHERE dataset_id = t1.id AND user_id = #{userId}) or
+            EXISTS ( SELECT 1 FROM r_rag_dataset_collaborators WHERE dataset_id = t1.id AND user_id = #{userId}))
+            <if test="datasetOutIdList != null and !datasetOutIdList.isEmpty()">
+                AND dataset_out_id IN
+                <foreach collection="datasetOutIdList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+        </where>
+    </select>
+
+</mapper>

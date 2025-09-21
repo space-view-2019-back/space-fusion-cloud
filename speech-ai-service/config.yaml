@@ -1,0 +1,48 @@
+models:
+  # 模型下载缓存目录，相对于项目根目录的路径
+  cache_dir: "./models_cache"
+  asr:
+    #  https://www.modelscope.cn/models/iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch
+    id: "iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch"
+    revision: "v2.0.9"
+  asr-streaming:
+    #  https://modelscope.cn/models/iic/speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-online
+    id: "iic/speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-online"
+    revision: "v2.0.5"
+    config:
+      chunk_size: [ 5, 10, 5 ]  # 600ms chunk
+      encoder_chunk_look_back: 4  # encoder self-attention的回看chunk数量
+      decoder_chunk_look_back: 1  # decoder cross-attention的回看encoder chunk数量 
+  vad:
+    # https://www.modelscope.cn/models/iic/speech_fsmn_vad_zh-cn-16k-common-pytorch
+    id: "iic/speech_fsmn_vad_zh-cn-16k-common-pytorch"
+    revision: "v2.0.4"
+    config:
+      window_size_ms: 200  # 默认值 200ms 
+      max_end_silence_time: 800  # 默认值 800ms
+      max_start_silence_time: 3000  # 默认值 3000ms
+      max_single_segment_time: 60000  # 默认值 60000ms
+  punc:
+    # https://www.modelscope.cn/models/iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch
+    id: "iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch"
+    revision: "v2.0.4"
+  spk:
+    # https://www.modelscope.cn/models/iic/speech_campplus_sv_zh-cn_16k-common
+    id: "iic/speech_campplus_sv_zh-cn_16k-common"
+    revision: "v2.0.2"
+  common:
+    ncpu: 4
+    # cuda:0（默认gpu0），使用 GPU 进行推理，指定。如果为cpu，则使用 CPU 进行推理。mps：mac电脑M系列新品试用mps进行推理。xpu：使用英特尔gpu进行推理
+    device: "cuda:0"
+    disable_pbar: true
+    disable_log: true
+    disable_update: true
+
+# 实时音频流配置
+streaming:
+  # 音频采样率设置
+  sample_rate: 16000
+  # 录音块配置（与VAD默认窗口大小window_size_ms保持一致）
+  record_chunk_size_ms: 200
+  # VAD音频缓存配置
+  vad_cache_duration_ms: 120000  # 缓存2分钟的音频 

@@ -1,0 +1,890 @@
+package com.ht.cloud.sender;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
+import com.ht.cloud.constant.*;
+import com.ht.cloud.exception.InstructionLockException;
+import com.ht.cloud.model.bo.DingTalkMessage;
+import com.ht.cloud.model.bo.InstructionQueueMessage;
+import com.ht.cloud.model.bo.InstructionTcpSendMessage;
+import com.ht.cloud.model.bo.WebSocketMessage;
+import com.ht.cloud.model.dto.queue.QueueSendConfig;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.*;
+import com.ht.cloud.model.vo.InstructionMessageDetailVo;
+import com.ht.cloud.model.vo.InstructionMessageHeaderVo;
+import com.ht.cloud.model.vo.InstructionParamVo;
+import com.ht.cloud.model.vo.InstructionQueueVo;
+import com.ht.cloud.utils.CommonUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StringUtil;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.DateUtil;
+import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.RegexUtil;
+import com.sf.core.utils.ThreadUtil;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+
+/**
+ * @program: sat-manager-cloud
+ * @description:
+ * @author: JiachengLai
+ * @create: 2021-04-25
+ **/
+
+@Slf4j
+public class InstructionUploadThread extends Thread {
+
+    /**
+     * 当前圈次指令的所有规则（这里用于推送前后判的参数）
+     */
+    private final List<BInstructionRule> currInsRuleList = new ArrayList<>();
+    /**
+     * 队列信息
+     */
+    @Getter
+    private final InstructionQueueVo messageHeader = new InstructionQueueVo();
+
+    /**
+     * 指令队列发送配置
+     */
+    private QueueSendConfig queueSendConfig;
+
+    private final ConcurrentHashMap<Long, STelemetryPlanInstructionLog> instructionLogMap = new ConcurrentHashMap<>();
+
+    /**
+     * 数据体
+     */
+    private InstructionQueueMessage instructionQueueMessage;
+    /**
+     * 当前圈次指令
+     */
+    private RTelemetryPlanInstruction currInstruction;
+    /**
+     * 待发送的指令List
+     */
+    private volatile LinkedList<RTelemetryPlanInstruction> instructionList = new LinkedList<>();
+
+    private Integer errorSize = 0;
+    private long sendTimeMillis;
+
+    private volatile Boolean skipJudge = false;
+
+    public InstructionUploadThread(InstructionQueueMessage instructionQueueMessage) {
+        this.instructionQueueMessage = instructionQueueMessage;
+        ServiceUtil.instance.getRedisService().hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SEND_QUEUE, instructionQueueMessage.getTelemetryPlanId().toString(), instructionQueueMessage.toJson());
+        BSatellite satellite = ServiceUtil.instance.getSatelliteService().lambdaQuery().select(BSatellite::getCnName).eq(BSatellite::getId, instructionQueueMessage.getSatelliteId()).one();
+        setName(String.format("【%s】#%s", satellite.getCnName(), instructionQueueMessage.getTelemetryPlanId()));
+        initQueue();
+    }
+
+    private void startPushQueue() {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            log.info("{} 开启实时推送》》》》》", getName());
+            while (!isStop()) {
+                /*推送实时遥测参数*/
+                try {
+                    pushThreadMessage();
+                } catch (Exception e) {
+                    log.info(e.getMessage(), e);
+                }
+            }
+            log.info("{}出境，实时推送关闭《《《《《《", getName());
+        });
+    }
+
+    @Override
+    public void run() {
+        /*必须含有星时，队列继续运行*/
+        while (true) {
+            LocalDateTime satelliteTime = ServiceUtil.getSatelliteTime(instructionQueueMessage.getSatelliteId(), instructionQueueMessage.getTelemetryPlanId(), false);
+            if (ObjectUtil.isNotEmpty(satelliteTime)) {
+                break;
+            }
+            /* 中止线程 */
+            if (isStop()) {
+                log.info("{} 指令发送线程，已结束！", getName());
+                break;
+            }
+            log.error("{} 等待星时写入..", getName());
+            ThreadUtil.safeSleep(2000);
+        }
+        // 启动消息推送队列
+        startPushQueue();
+        while (true) {
+            /* 暂停线程 */
+            if (isPaused()) {
+                continue;
+            }
+            /* 中止线程 */
+            if (isStop()) {
+                log.info("{} 指令发送线程，已结束！", getName());
+                break;
+            }
+            /* 执行线程内容 */
+            try {
+                this.onRunning();
+            } catch (Exception e) {
+                log.info(e.getMessage(), e);
+            }
+        }
+    }
+
+    private void initInstructionList() {
+        log.info("{} 初始化上注指令列表", getName());
+        /* 获取当前圈次指令 */
+        List<RTelemetryPlanInstruction> telemetryPlanInstructionList = ServiceUtil.instance.getTelemetryPlanInstructionService().lambdaQuery()
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, instructionQueueMessage.getTelemetryPlanId())
+                .notIn(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE)
+                .orderByAsc(RTelemetryPlanInstruction::getSort).list();
+        //======欠缺回显====
+        log.info("{} 指令列表数量 {}", getName(), telemetryPlanInstructionList.size());
+
+        initQueueParam();
+        // 首次初始化需要推送
+        createInstructionMessageHeaderList(telemetryPlanInstructionList);
+        /* 初始化指令队列 */
+        this.instructionList = new LinkedList<>(telemetryPlanInstructionList.stream().filter(item -> InstructionStatusEnum.isSend(item.getSendStatus())).collect(Collectors.toList()));
+    }
+
+    public void initQueueParam() {
+
+        log.info("【{}】，初始化所有指令公共判读规则");
+
+        initQueueParam(ServiceUtil.instance.getInstructionRuleService().getCommonEntityByCache(instructionQueueMessage.getSatelliteId()));
+    }
+
+    public void initQueueParam(List<BInstructionRule> instructionRuleList) {
+        instructionRuleList.forEach(rule -> {
+            if (null != rule.getParamId()) {
+                generateQueueParamVo(rule.getParamId(), rule.getStageType());
+            } else {
+                List<Long> paramIdList = RegexUtil.getSnowflakeIds(rule.getRuleDesc()).stream().map(item -> Long.valueOf(item)).collect(Collectors.toList());
+                paramIdList.forEach(item -> {
+                    generateQueueParamVo(item, rule.getStageType());
+                });
+            }
+        });
+    }
+
+    /**
+     * 开始初始化队列，让线程准备就绪
+     */
+    private void initQueue() {
+        /*判据类型排序初始化*/
+        queueSendConfig = JacksonUtil.parseObject(ServiceUtil.instance.getSatBasicFeignService().customDictGet(SatCustomDictGlobalConstant.INSTRUCTION_QUEUE_SEND_CFG).getInfo()
+                , QueueSendConfig.class);
+        /* 初始化指令队列 */
+        this.initInstructionList();
+        log.info("{}指令发送线程 创建！", getName());
+        // 添加内存缓存
+        InstructionSendCenter.satIdSendThreadMap.put(instructionQueueMessage.getTelemetryPlanId(), this);
+    }
+
+    public void pushThreadMessage() {
+        List<InstructionParamVo> paramList = messageHeader.getParamData();
+        if (CollectionUtil.isNotEmpty(paramList)) {
+            paramList.forEach(param -> {
+                generateQueueParamVo(param.getParamId(), null);
+            });
+            pushCurrentQueueMessage();
+        }
+        ThreadUtil.safeSleep(500);
+    }
+
+    /**
+     * 线程暂停
+     */
+    public void pausedQueue(String desc) {
+        instructionQueueMessage.setThreadStatus(ThreadStatusEnum.PAUSED);
+        // 推送信息，告诉前台，当前队列已经暂停
+        notifyInstructionTopic(InstructionQueueStatusEnum.SUSPEND, desc);
+    }
+
+    /**
+     * 线程继续
+     */
+    public void normalQueue(String desc) {
+        notifyInstructionTopic(InstructionQueueStatusEnum.NORMAL, desc);
+        instructionQueueMessage.setThreadStatus(ThreadStatusEnum.NORMAL);
+    }
+
+    /**
+     * 线程中止
+     */
+    public void stopQueue(String desc) {
+        // 移除掉队列
+        ServiceUtil.instance.getRedisService().hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SEND_QUEUE, instructionQueueMessage.getTelemetryPlanId().toString());
+        // 推送信息，告诉前台，当前队列已经中止
+        notifyInstructionTopic(InstructionQueueStatusEnum.STOPPED, desc);
+        InstructionSendCenter.satIdSendThreadMap.remove(instructionQueueMessage.getTelemetryPlanId());
+        setStop();
+    }
+
+    private void setStop() {
+        instructionQueueMessage.setThreadStatus(ThreadStatusEnum.STOPPED);
+        ServiceUtil.instance.getTelemetryPlanLogService().save(new STelemetryPlanLog(instructionQueueMessage.getTelemetryPlanId(), messageHeader.toJson(), TelemetryLogType.QUEUE));
+        // 更新对应的任务的上注状态
+        ServiceUtil.instance.getTelemetryPlanInstructionService().updateSendFlag(instructionQueueMessage.getTelemetryPlanId());
+        ServiceUtil.instance.getTelemetryPlanInstructionService().notifyEf(instructionQueueMessage.getTelemetryPlanId());
+    }
+
+    private void skipInstruction(String desc) {
+        log.info(desc);
+        if (null != currInstruction) {
+            InstructionMessageHeaderVo curMsgVo = getCurrInstructionVo();
+            curMsgVo.setProcessing(false);
+            setInstructionStatus(this.currInstruction, InstructionStatusEnum.SKIP_SEND, desc, false);
+            instructionList.poll();
+        }
+        errorSize = 0;
+    }
+
+    /**
+     * 推送信息，告诉前台，当前队列的状态
+     *
+     * @param statusEnum 队列状态 {@link InstructionMessageDetailVo}
+     * @param statusDesc 状态描述
+     */
+    private void notifyInstructionTopic(InstructionQueueStatusEnum statusEnum, String statusDesc) {
+        log.info("队列状态【{}】，描述 {}", statusEnum.getDesc(), statusDesc);
+        // 推送信息，告诉前台，当前队列的状态
+        messageHeader.setQueueStatus(statusEnum);
+        messageHeader.setQueueStatusDesc(statusDesc);
+    }
+
+    /**
+     * 线程工作时执行的内容
+     */
+    private void onRunning() {
+        /* 队列里还有指令未发送 */
+        if (ObjectUtils.isNotEmpty(instructionList)) {
+            /* 获取当前指令 */
+            currInstruction = instructionList.element();
+            getCurrInstructionVo().setProcessing(true);
+            if (errorSize >= queueSendConfig.getLoopErrorSize()) {
+                /*超过重试次数，直接跳过当前指令*/
+                skipInstruction(String.format("%s:%s", currInstruction.getDescription(), "超过重试次数"));
+                errorSize = 0;
+                return;
+            }
+            InsSendTypeEnum sendTypeEnum = currInstruction.getInstructionSendType();
+            boolean isSuccess, needStop = false;
+            try {
+                switch (sendTypeEnum) {
+                    case BLIND_SEND:
+                        isSuccess = manualSendIns();
+                        needStop = true;
+                        break;
+                    default:
+                        isSuccess = autoSendIns();
+                        break;
+                }
+            } catch (InstructionLockException e) {
+                log.info(e.getMessage(), e);
+                getCurrInstructionVo().setProcessing(false);
+                return;
+            }
+            if (needStop) {
+                pausedQueue("盲发完成-暂停");
+            }
+            /* 后判校验成功，移除元素并更新状态 */
+            if (isSuccess) {
+                getCurrInstructionVo().setProcessing(false);
+                setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
+                errorSize = 0;
+                instructionList.poll();
+                currInstruction = null;
+                return;
+            }
+            errorSize++;
+            // 通知信息交互，断线重连
+            ServiceUtil.instance.getInformationFeignService().reconnectServer(instructionQueueMessage);
+            ThreadUtil.safeSleep(queueSendConfig.getAfterJudgeSleepInterval());
+            log.info("发送异常，重连TCP，错误次数{}", errorSize);
+        } else {
+            pausedQueue("指令队列为空");
+        }
+    }
+
+    private void updateResendCount() {
+        int afterResendCount = currInstruction.getResendCount() + 1;
+        ServiceUtil.instance.getTelemetryPlanInstructionService().lambdaUpdate()
+                .eq(RTelemetryPlanInstruction::getId, currInstruction.getId())
+                .eq(RTelemetryPlanInstruction::getResendCount, currInstruction.getResendCount())
+                .set(RTelemetryPlanInstruction::getResendCount, afterResendCount).update();
+        getCurrInstructionVo().setResendCount(afterResendCount);
+    }
+
+    private InstructionMessageHeaderVo getCurrInstructionVo() {
+        if (ObjectUtil.isNull(currInstruction)) {
+            log.error("无指令节点，使用首节点");
+            return null;
+        }
+        return messageHeader.getInstructionMap().get(currInstruction.getId());
+    }
+
+    public void skipJudge() {
+        this.skipJudge = true;
+    }
+
+    private boolean autoSendIns() throws InstructionLockException {
+        pushInstructionJudgeMessage(Boolean.FALSE);
+        setInstructionStatus(InstructionStatusEnum.BEFORE_JUDGE_ING, "前判中..");
+        queryRuleLink(InstructionStageTypeEnum.COMMON_BEFORE_JUDGE, InstructionStageTypeEnum.BEFORE_JUDGE, 99999);
+        // 判断完成，没有异常，更改指令圈次状态，生成指令日志
+        setInstructionStatus(InstructionStatusEnum.BEFORE_JUDGE_SUCCESS, "前判完成..");
+
+        // 计算间隔，避免自动发送过快
+        long sendInterval = queueSendConfig.getSendInterval() - (System.currentTimeMillis() - sendTimeMillis);
+        if (sendInterval > SatSystemGlobalConstant.DEF_PARENT_ID) {
+            log.info("避免发生过快，休眠 {} ms", sendInterval);
+            ThreadUtil.safeSleep(sendInterval);
+        }
+        // 通知 信息交互微服务， 尝试发送指令到地面站
+        boolean isSuccess = notifyInformationSendInstruction();
+        // 发送至地面站站失败,标记
+        if (!isSuccess) {
+            sendTimeMillis = SatSystemGlobalConstant.DEF_PARENT_ID;
+            return false;
+        }
+        updateResendCount();
+        isSuccess = queryRuleLink(InstructionStageTypeEnum.COMMON_AFTER_JUDGE, InstructionStageTypeEnum.AFTER_JUDGE, queueSendConfig.getAfterSendCount());
+        if (!isSuccess) {
+            setInstructionStatus(InstructionStatusEnum.AFTER_JUDGE_ERROR, "后判失败");
+        }
+        sendTimeMillis = System.currentTimeMillis();
+        return isSuccess;
+    }
+
+    private boolean manualSendIns() throws InstructionLockException {
+        pushInstructionJudgeMessage(Boolean.TRUE);
+        // 通知 信息交互微服务， 尝试发送指令到地面站
+        boolean isSuccess = notifyInformationSendInstruction();
+        updateResendCount();
+        return isSuccess;
+    }
+
+    private void pushInstructionJudgeMessage(boolean onlyStation) {
+        currInsRuleList.clear();
+        Map<String, List<InstructionMessageDetailVo>> insJudeLogMap = new HashMap<>(); // 批量放入redis的历史数据
+        if (!onlyStation) {
+            insJudeLogMap.put(StringUtil.BEFOR_JUDGE, judgeMessageVo(InstructionStageTypeEnum.COMMON_BEFORE_JUDGE, InstructionStageTypeEnum.BEFORE_JUDGE));
+            insJudeLogMap.put(StringUtil.AFTER_JUDGE, judgeMessageVo(InstructionStageTypeEnum.COMMON_AFTER_JUDGE, InstructionStageTypeEnum.AFTER_JUDGE));
+        } else {
+            insJudeLogMap.put(StringUtil.BEFOR_JUDGE, new ArrayList<>());
+            insJudeLogMap.put(StringUtil.AFTER_JUDGE, new ArrayList<>());
+        }
+        insJudeLogMap.put(StringUtil.SEND_STATION, Arrays.asList(new InstructionMessageDetailVo(SatSystemGlobalConstant.DEF_PARENT_ID, "指令待发送", InsJudgeStatusEnum.WAIT)));
+        getCurrInstructionVo().putJudeLog(insJudeLogMap);
+    }
+
+    private void generateQueueParamVo(Long paramId, InstructionStageTypeEnum stageType) {
+        int sort = queueSendConfig.getStageTypeSortMap().get(stageType);
+        BParamData paramData = ServiceUtil.instance.getInstructionValidateService().getParamData(instructionQueueMessage.getTelemetryPlanId(), paramId);
+        ;
+        BParam bParam = ServiceUtil.instance.getInstructionValidateService().getParamByCache(paramId);
+        // 实时遥测速览实体生成
+        InstructionParamVo paramVo = messageHeader.getParamMap().get(paramId);
+        if (ObjectUtil.isNull(paramVo)) {
+            paramVo = new InstructionParamVo(bParam.getParaCode(), bParam.getParaName(), bParam.getId(), sort);
+            messageHeader.getParamMap().put(paramId, paramVo);
+        }
+        paramVo.putValue(paramData);
+    }
+
+    public void pushCurrentQueueMessage() {
+        // 渲染当前指令的规则参数
+        initQueueParam(currInsRuleList);
+        messageHeader.getParamData().stream().sorted(Comparator.comparing(InstructionParamVo::getSort).thenComparing(InstructionParamVo::getParaCode));
+        // 推送当前队列信息
+        WebSocketMessage webSocketMsg = new WebSocketMessage(WebSocketPushTypeEnum.INSTRUCTION, instructionQueueMessage.getTelemetryPlanId().toString(), messageHeader.toString());
+        ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMsg);
+    }
+
+    private List<InstructionMessageDetailVo> judgeMessageVo(InstructionStageTypeEnum common, InstructionStageTypeEnum other) {
+
+
+        return judgeMessageVo(getInstructionRule(common, other));
+    }
+
+    private List<InstructionMessageDetailVo> judgeMessageVo(List<BInstructionRule> rules) {
+
+        return rules.stream().map(rule -> {
+            currInsRuleList.add(rule);
+            // 生成判据VO
+            InstructionMessageDetailVo messageDetailVo = new InstructionMessageDetailVo(rule.getId());
+            switch (rule.getRuleType()) {
+                case RuleTypeConstant.DESC_NORMAL:
+                case RuleTypeConstant.MODULAR_ADDITION:
+                    BParam param = ServiceUtil.instance.getInstructionValidateService().getParamByCache(rule.getParamId());
+                    String voDesc = param.getParaCode() + StringUtils.SPACE + param.getParaName(), ruleInfo = rule.getRuleDesc().substring(0, 1);
+                    if (rule.getRuleType() == RuleTypeConstant.DESC_NORMAL) {
+                        voDesc += ("(" + StringUtil.parseProcDesc(param.getProcDesc(), ruleInfo) + ")");
+                    } else {
+                        voDesc += ("+" + ruleInfo);
+                    }
+                    messageDetailVo.setDescription(voDesc);
+                case RuleTypeConstant.EXPRESSION_CALC: // 表达式计算
+                    messageDetailVo.setDescription(ServiceUtil.instance.getInstructionRuleService().transExpCalc(rule.getRuleDesc(), rule.getExpectResult()));
+                default:
+                    break;
+            }
+            return messageDetailVo;
+        }).collect(Collectors.toList());
+    }
+
+    /**
+     * 通知信息交互微服务，发送指令
+     *
+     * @return
+     * @throws InstructionLockException
+     */
+    private boolean notifyInformationSendInstruction() throws InstructionLockException {
+        log.info("【{}}】发送指令:{} ", getName(), currInstruction.getDescription());
+        InstructionTcpSendMessage tcpSendMessage = InstructionTcpSendMessage.transTcpVo(instructionQueueMessage);
+        // 先找到要发往的地面站
+        String stationKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, instructionQueueMessage.getSatelliteId());
+        Object stationMark = ServiceUtil.instance.getRedisService().get(stationKey.concat("send"));
+        if (ObjectUtil.isNull(stationMark)) {
+            log.error("====无地面站发送标识====");
+            return false;
+        }
+        BStation curStation = ServiceUtil.instance.getStationService().lambdaQuery().eq(BStation::getBitMark, String.valueOf(stationMark)).one();
+        if (ObjectUtil.isNull(curStation)) {
+            log.error("!!!异常地面站发送标识【】!!!", stationMark);
+            return false;
+        }
+        // 设置供应商
+        tcpSendMessage.setProviderId(curStation.getProviderId());
+        tcpSendMessage.setStationId(curStation.getId());
+        log.info("【】发送指令===>>> {}", curStation.getName(), tcpSendMessage.getDescription());
+        String sendStationInfo = String.format("指令发往【%s】", curStation.getName());
+        pushInstructionData(InsJudgeStatusEnum.WAIT, SatSystemGlobalConstant.DEF_PARENT_ID, sendStationInfo);
+
+        // 指令包装
+        String contentBlock = ServiceUtil.instance.getInstructionService().generateInstruction(instructionQueueMessage.getSatelliteId(), currInstruction.getContent(), currInstruction.getInstructionType().getType());
+        tcpSendMessage.putInfo(contentBlock, currInstruction);
+        log.info("指令包装 {}==>>>>>{}", currInstruction.getContent(), contentBlock);
+
+        int reSendCount = queueSendConfig.getInstructionSendCountMap().getOrDefault(currInstruction.getInstructionSendType(), 1);
+        // 获取对地面站发送信息失败的重发次数
+        for (int index = 0; index < reSendCount; index++) {
+            validateQueueStatus(sendStationInfo + " 异常");
+            try {
+                // 发送前记录累加值
+                log.info("开始调用信息交互微服务>>>{}", JacksonUtil.toJsonString(tcpSendMessage));
+                CommonResponse<Object> ret = ServiceUtil.instance.getInformationFeignService().sendInstruction(tcpSendMessage);
+                log.info("返回结果为::: {}", JacksonUtil.toJsonString(ret));
+                /*成功，更改指令圈次状态，生成指令日志*/
+                if (ret.isStatus()) {
+                    setInstructionStatus(InstructionStatusEnum.STATION_SUCCESS, sendStationInfo + "成功");
+                    pushInstructionData(InsJudgeStatusEnum.SUCCESS, SatSystemGlobalConstant.DEF_PARENT_ID, StrUtil.EMPTY);
+                    return true;
+                }
+                if (skipJudge) {
+                    log.info("跳过【{}】", sendStationInfo);
+                    setInstructionStatus(InstructionStatusEnum.STATION_ERROR, sendStationInfo + "失败");
+                    pushInstructionData(InsJudgeStatusEnum.FAIL, SatSystemGlobalConstant.DEF_PARENT_ID, StrUtil.EMPTY);
+                    return false;
+                }
+            } catch (Exception e) {
+                log.error(e.getMessage(), e);
+            }
+            // 失败等待在发送
+            ThreadUtil.safeSleep(queueSendConfig.getSendTcpSleepInterval());
+        }
+        pushInstructionData(InsJudgeStatusEnum.FAIL, SatSystemGlobalConstant.DEF_PARENT_ID, StrUtil.EMPTY);
+        DingTalkMessage dingMsg = new DingTalkMessage(instructionQueueMessage.getSatelliteId(), "指令发往" + sendStationInfo + "异常",
+                "圈次【" + currInstruction.getId() + "】,指令发往" + sendStationInfo + "出现异常，详情请查看日志", DingTalkLogEnum.SEND_TO_STATION);
+        ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
+        pausedQueue(dingMsg.getContent());
+        return false;
+    }
+
+    /**
+     * @param common      公共判断类型【公共前判，公共后判】
+     * @param other       其他判断类型【私有前判，私有后判】
+     * @param resendCount 重试次数
+     * @return 校验当前指令是否符合规则
+     * @throws InstructionLockException
+     */
+    private boolean queryRuleLink(InstructionStageTypeEnum common,
+                                  InstructionStageTypeEnum other, int resendCount) throws InstructionLockException {
+        log.info("{}#{}=>> {}", getName(), other.getDescription(), currInstruction.getDescription());
+        /* 指令规则获取 */
+        LinkedList<BInstructionRule> ruleList = getInstructionRule(common, other);
+        TimeInterval timer = DateUtil.timer();
+        boolean isSuccess = this.validateRuleList(other, resendCount, ruleList);
+        log.info("{}#{}=>> {} 完成！ 耗时# {} ms", getName(), other.getDescription(), currInstruction.getDescription(), timer.interval());
+        return isSuccess;
+    }
+
+    private void validateQueueStatus(String desc) throws InstructionLockException {
+        if (isStop() || isPaused()) {
+            String excStr = "【%s】，当前队列状态【%s】";
+            throw new InstructionLockException(String.format(excStr, desc, instructionQueueMessage.getThreadStatus().getDescription()));
+        }
+    }
+
+    /**
+     * @param stageType   判断类型
+     * @param resendCount 重试次数
+     * @param rulesList   待校验规则List
+     * @return
+     * @throws InstructionLockException
+     */
+    private Boolean validateRuleList(InstructionStageTypeEnum stageType, int resendCount, LinkedList<BInstructionRule> rulesList) throws InstructionLockException {
+        /* 指令规则获取 */
+        if (CollectionUtil.isEmpty(rulesList)) {
+            return true;
+        }
+        // 尝试次数
+        int tryResendCount = 0;
+
+        // 缓存dataMap,确保都是用同一时间段的参数值
+        Map<Long, BParamData> dataMap = new HashMap<>();
+
+        for (; ; ) {
+            // 如果跳过，直接返回失败
+            if (skipJudge) {
+                getCurrInstructionVo().setUpdateTime(LocalDateTime.now());
+                skipJudge = false;
+                return false;
+            }
+            Iterator<BInstructionRule> iterator = rulesList.iterator();
+            while (iterator.hasNext()) {
+                BInstructionRule rule = iterator.next();
+                validateQueueStatus(stageType.getDescription() + "#指令判读异常");
+                BParamData paramData = null;
+                BParam param = ServiceUtil.instance.getInstructionValidateService().getParamByCache(rule.getParamId());
+
+                // 表达式计算类型，不需要data 和 param
+                if (RuleTypeConstant.MODULAR_ADDITION != rule.getRuleType()) {
+                    paramData = dataMap.get(param.getId());
+                    /* 没有缓存data就去数据库取最新的 */
+                    if (ObjectUtil.isNull(paramData)) {
+                        paramData = ServiceUtil.instance.getInstructionValidateService().getParamData(currInstruction.getTelemetryPlanId(), param);
+                        if (ObjectUtil.isNull(paramData)) {
+                            // 仍然没有拿到，先跳过当前规则的判断
+                            continue;
+                        }
+                    }
+                }
+                /* 如果校验成功，移除对应的规则 */
+                if (validateInstructionRule(paramData, param, rule)) {
+                    iterator.remove();
+                }
+            }
+
+            // 没有拿到，等待再次判断
+            if (CollectionUtil.isNotEmpty(rulesList)) {
+                ThreadUtil.safeSleep(queueSendConfig.getJudgeInterval());
+                getCurrInstructionVo().setUpdateTime(LocalDateTime.now());
+                tryResendCount++;
+                if (tryResendCount > resendCount) {
+                    return false;
+                }
+            } else {
+                return true;
+            }
+        }
+    }
+
+    private boolean validateInstructionRule(BParamData paramData, BParam param, BInstructionRule rule) {
+        /* 校验并获取规则描述 */
+        boolean isSuccess = ServiceUtil.instance.getInstructionValidateService().validateParamInfo(instructionQueueMessage.getTelemetryPlanId(), paramData, param, rule);
+        ;
+        ;
+        updateMessageHeaderTime();
+        InsJudgeStatusEnum sendStatus = isSuccess ? InsJudgeStatusEnum.SUCCESS : InsJudgeStatusEnum.FAIL;
+        pushInstructionData(sendStatus, rule.getId(), StrUtil.EMPTY);
+        return isSuccess;
+    }
+
+
+    private void updateMessageHeaderTime() {
+        getCurrInstructionVo().setUpdateTime(LocalDateTime.now());
+    }
+
+    private void pushInstructionData(InsJudgeStatusEnum judgeStatus, Long dataId, String description) {
+        InstructionMessageHeaderVo curInsMsg = getCurrInstructionVo();
+        curInsMsg.setUpdateTime(LocalDateTime.now());
+
+        InstructionMessageDetailVo detailVo = curInsMsg.getRuleDetailMap().get(dataId);
+        detailVo.setJudgeStatus(judgeStatus);
+
+        if (StrUtil.isNotBlank(description)) {
+            detailVo.setDescription(description);
+        }
+    }
+
+    /**
+     * @param common 公共判断类型【公共前判，公共后判】
+     * @param other  其他判断类型【私有前判，私有后判】
+     * @return 指令校验规则列表
+     */
+    private LinkedList<BInstructionRule> getInstructionRule(InstructionStageTypeEnum common, InstructionStageTypeEnum other) {
+        LinkedList<BInstructionRule> retRule = new LinkedList<>();
+        /* 公共前后判规则获取 */
+        /* 若为直接/间接指令，需要去找指令对应的指令判断规则 */
+        retRule.addAll(ServiceUtil.instance.getInstructionRuleService().getEntityByCache(common, instructionQueueMessage.getSatelliteId(), null, currInstruction.getInstructionType().getType()));
+
+        if (InstructionTypeEnum.DIRECT_INSTRUCTION.getType().equals(currInstruction.getInstructionType())
+                || InstructionTypeEnum.INDIRECT_INSTRUCTION.getType().equals(currInstruction.getInstructionType())) {
+            List<BInstructionRule> addRules = ServiceUtil.instance.getInstructionRuleService().getEntityByCache(other,
+                    instructionQueueMessage.getSatelliteId(), currInstruction.getInstructionId(), currInstruction.getInstructionType().getType());
+            retRule.addAll(addRules);
+        }
+
+        return retRule;
+    }
+
+    private void setInstructionStatus(InstructionStatusEnum statusEnum, String desc) {
+        setInstructionStatus(this.currInstruction, statusEnum, desc, true);
+    }
+
+    /**
+     * 更新圈次状态，插入指令变更日志
+     *
+     * @param currInstruction 圈次指令
+     * @param statusEnum      状态枚举
+     * @param desc            描述
+     */
+    private void setInstructionStatus(RTelemetryPlanInstruction currInstruction, InstructionStatusEnum statusEnum, String desc, Boolean updateTime) {
+        Long instructionId = currInstruction.getId();
+        LocalDateTime now = LocalDateTime.now();
+
+        if (statusEnum.getQualityType() > 0) {
+            // 添加到指令图推送
+            CommonUtil.appendQualityInfo(instructionQueueMessage.getTelemetryPlanId(), now, QualityTypeEnum.TELEMETRY_FRAME_SUCCESS);
+        }
+        LocalDateTime currentSatelliteTime = ServiceUtil.getSatelliteTime(instructionQueueMessage.getSatelliteId(), currInstruction.getTelemetryPlanId(), false);
+
+        if (null != currentSatelliteTime) {
+
+            /* 获取指令原始状态 */
+            STelemetryPlanInstructionLog oldInstruction = instructionLogMap.get(instructionId);
+
+            InstructionStatusEnum oldStatus = InstructionStatusEnum.HANDLE_WAITING;
+            String oldStatusDesc = StringUtil.EMPTY;
+            if (ObjectUtil.isNotNull(oldInstruction)) {
+                oldStatus = oldInstruction.getNewValue();
+                oldStatusDesc = oldInstruction.getNewDesc();
+            }
+
+            if (!statusEnum.equals(oldStatus)) {
+
+                /* 插入指令变更日志 */
+                STelemetryPlanInstructionLog instructionLog = new STelemetryPlanInstructionLog();
+                instructionLog.setOldValue(oldStatus);
+                instructionLog.setOldDesc(oldStatusDesc);
+                instructionLog.setNewValue(statusEnum);
+                instructionLog.setNewDesc(desc);
+                instructionLog.setSatelliteTime(currentSatelliteTime);
+                instructionLog.setInsertTime(now);
+                instructionLog.setInstructionId(instructionId);
+                instructionLog.setTelemetryPlanId(instructionQueueMessage.getTelemetryPlanId());
+                ServiceUtil.instance.getInstructionLogService().save(instructionLog);
+
+                instructionLogMap.put(instructionId, instructionLog);
+            }
+        }
+
+        if (updateTime) {
+            currInstruction.setUpdateTime(now);
+        }
+
+        if (!messageHeader.getMessageList().isEmpty()
+                && !InsSendTypeEnum.BLIND_SEND.getType().equals(currInstruction.getInstructionSendType())) {
+            InstructionMessageHeaderVo curInsMsg = getCurrInstructionVo();
+            curInsMsg.setUpdateTime(currInstruction.getUpdateTime());
+            curInsMsg.setSendStatus(currInstruction.getSendStatus());
+        }
+        /* 变更指令表中当前指令状态 */
+        ServiceUtil.instance.getTelemetryPlanInstructionService().lambdaUpdate()
+                .eq(RTelemetryPlanInstruction::getId, instructionId)
+                .set(RTelemetryPlanInstruction::getSendStatus, statusEnum)
+                .set(RTelemetryPlanInstruction::getUpdateTime, now)
+                .set(RTelemetryPlanInstruction::getSendDesc, desc).update();
+    }
+
+
+    /*
+     * 移除指定的指令。
+     *
+     * 该方法根据传入的指令对象，从指令列表、消息头和指令队列中移除相应的指令。
+     * 如果指令符合移除条件（指令序号大于等于目标序号减1），则执行移除操作。
+     * 移除后会记录操作日志，并调用 normalQueue 方法完成操作。
+     *
+     * @param instruction 要移除的指令对象
+     */
+    public void removeInstruction(RTelemetryPlanInstruction instruction) {
+        // 获取指令列表中的第一个指令对象，用于后续的判断
+        RTelemetryPlanInstruction telemetryPlanInstruction = instructionList.getFirst();
+
+        // 从消息头中获取对应指令ID的指令信息
+        InstructionMessageHeaderVo removeVo = messageHeader.getInstructionMap().get(instruction.getId());
+
+        // 记录日志，输出删除的指令描述和目标序号
+        log.info("删除指令{}，目标序号{}", removeVo.getDescription(), removeVo.getSort());
+
+        // 如果指令序号大于等于目标序号减1，表示该指令符合移除条件
+        if (removeVo.getSort() >= telemetryPlanInstruction.getSort() - 1) {
+            /* 移除消息列表中的指令信息 */
+            messageHeader.getMessageList().remove(removeVo.getSort());
+
+            // 从指令映射中移除该指令
+            messageHeader.getInstructionMap().remove(removeVo.getId());
+
+            /* 从指令队列中移除该指令 */
+            instructionList.remove(removeVo.getSort() - 1);
+        }
+
+        // 调用 normalQueue 方法，记录移除操作已完成
+        normalQueue("【移除】指令-完成");
+    }
+
+
+    /*
+     * 获取指令队列中的指定节点（第一个节点或最后一个节点）。
+     *
+     * 根据传入的插入类型（FIRST_NODE 或 LAST_NODE），从指令队列中返回相应的节点。如果队列为空，返回 null。
+     *
+     * @param insertType 插入类型，决定返回第一个节点还是最后一个节点
+     * @return 返回指令队列中的第一个节点或最后一个节点，如果队列为空或插入类型不匹配则返回 null
+     */
+    public RTelemetryPlanInstruction getNodeInstruction(QueueInsertType insertType) {
+        // 如果指令列表为空，则返回 null
+        if (instructionList.isEmpty()) {
+            return null;
+        }
+        // 根据传入的插入类型（FIRST_NODE 或 LAST_NODE）返回队列中的节点
+        switch (insertType) {
+            case FIRST_NODE:
+                // 如果插入类型是 FIRST_NODE，则返回指令列表中的第一个节点
+                return instructionList.peekFirst();
+            case LAST_NODE:
+                // 如果插入类型是 LAST_NODE，则返回指令列表中的最后一个节点
+                return instructionList.peekLast();
+            default:
+                // 如果插入类型不匹配，返回 null
+                return null;
+        }
+    }
+
+
+    private void createInstructionMessageHeaderList(List<RTelemetryPlanInstruction> planInstructionList) {
+        createInstructionMessageHeaderList(planInstructionList, 0);
+    }
+
+    private void createInstructionMessageHeaderList(List<RTelemetryPlanInstruction> planInstructionList, int sort) {
+        for (int idx = 0; idx < planInstructionList.size(); idx++) {
+            RTelemetryPlanInstruction telemetryPlanInstruction = planInstructionList.get(idx);
+            InstructionMessageHeaderVo messageHeaderVo = createInstructionMessageHeader(telemetryPlanInstruction, idx + sort);
+            messageHeader.getMessageList().add(messageHeaderVo);
+            messageHeader.getInstructionMap().put(telemetryPlanInstruction.getId(), messageHeaderVo);
+
+            // 如果不是等待处理的，直接回显状态
+            if (InstructionStatusEnum.HANDLE_WAITING.equals(telemetryPlanInstruction.getSendStatus())) {
+            }
+        }
+    }
+
+    public static InstructionMessageHeaderVo createInstructionMessageHeader(RTelemetryPlanInstruction telemetryPlanInstruction, int idx) {
+        String desc = "Block";
+        if (StrUtil.isNotEmpty(telemetryPlanInstruction.getInsCodeType())) {
+            desc = telemetryPlanInstruction.getInsCodeType();
+        } else if (ObjectUtils.isNotEmpty(telemetryPlanInstruction.getInstructionId())) {
+            desc = ServiceUtil.instance.getInstructionMap().get(telemetryPlanInstruction.getInstructionId().toString());
+        }
+        InstructionMessageHeaderVo insMsg = new InstructionMessageHeaderVo(telemetryPlanInstruction.getId(), String.format("[%s]", desc).concat(telemetryPlanInstruction.getDescription()), telemetryPlanInstruction.getSendStatus());
+        insMsg.setInstructionSendType(telemetryPlanInstruction.getInstructionSendType());
+        insMsg.setResendCount(telemetryPlanInstruction.getResendCount());
+        insMsg.setSort(idx);
+        return insMsg;
+    }
+
+
+    /**
+     * 在待发送指令队列最前端添加新指令
+     */
+    public void addInstructionToFirst(List<RTelemetryPlanInstruction> data) {
+        // 计算出当前的节点位置
+        InstructionMessageHeaderVo messageHeaderVo = getCurrInstructionVo();
+        // 如果是空的,说明没有指令，直接插到尾部
+        if (ObjectUtil.isNull(messageHeaderVo)) {
+            createInstructionMessageHeaderList(data);
+            this.instructionList.addAll(data);
+        } else {
+            // 如果当前有发送指令，插入到当前指令后面,后续序号累加，然后排序
+            int curInsIndex = messageHeaderVo.getSort() + 1;
+            int addSize = data.size();
+            messageHeader.getMessageList().stream().filter(item -> item.getSort() > messageHeaderVo.getSort()).forEach(item -> {
+                item.setSort(item.getSort() + addSize);
+            });
+            createInstructionMessageHeaderList(data, curInsIndex);
+            Collections.sort(messageHeader.getMessageList(), Comparator.comparing(InstructionMessageHeaderVo::getSort));
+        }
+    }
+
+    /**
+     * 在待发送指令队列末尾添加新指令
+     */
+    public void addInstructionToLast(List<RTelemetryPlanInstruction> data) {
+        int startSort = 0;
+        // 如果是空的,说明没有指令，直接插到尾部
+        if (CollectionUtil.isNotEmpty(messageHeader.getMessageList())) {
+            // 计算出当前的节点位置
+            InstructionMessageHeaderVo messageHeaderVo = messageHeader.getMessageList().getLast();
+            startSort = messageHeaderVo.getSort() + 1;
+        }
+        createInstructionMessageHeaderList(data, startSort);
+        this.instructionList.addAll(data);
+    }
+
+    public void setProviderId(Long providerId) {
+        if (instructionQueueMessage.getProviderId().equals(providerId)) {
+            log.info("供应商切换 {} ===>>>> {}", instructionQueueMessage.getProviderId(), providerId);
+            instructionQueueMessage.setProviderId(providerId);
+        }
+    }
+
+    /**
+     * 是否终止
+     *
+     * @return
+     */
+    public boolean isStop() {
+        return ThreadStatusEnum.STOPPED.equals(instructionQueueMessage.getThreadStatus());
+    }
+
+    /**
+     * 是否暂停
+     *
+     * @return
+     */
+    public boolean isPaused() {
+        return ThreadStatusEnum.PAUSED.equals(instructionQueueMessage.getThreadStatus());
+    }
+
+    public boolean isNormal() {
+        return ThreadStatusEnum.NORMAL.equals(instructionQueueMessage.getThreadStatus());
+    }
+
+    public void printInfo() {
+        log.info("指令队列{}，状态【{}】", instructionQueueMessage.getTelemetryPlanId(), instructionQueueMessage.getThreadStatus().getDescription());
+    }
+
+}

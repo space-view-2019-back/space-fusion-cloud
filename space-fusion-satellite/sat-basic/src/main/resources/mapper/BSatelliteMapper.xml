@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BSatelliteMapper">
+
+    <resultMap id="inOrbitResultMap" type="com.ht.cloud.model.vo.satellite.ShowSatelliteVo">
+        <id property="id" column="id"/>
+        <result property="cnName" column="cn_name"/>
+        <result property="enName" column="en_name"/>
+        <result property="catalogNumber" column="catalog_number"/>
+        <result property="stationCatalogNumber" column="station_catalog_number"/>
+        <result property="orbitDip" column="orbit_dip"/>
+        <result property="orbitHeight" column="orbit_height"/>
+        <result property="launchTime" column="launch_time"/>
+        <result property="expInfo" column="exp_info"/>
+        <result property="lifeYear" column="life_year"/>
+        <result property="constellationId" column="constellation_id"/>
+        <result property="signCode" column="sign_code"/>
+        <result property="sort" column="sort"/>
+        <result property="chiefDesigner" column="chief_designer"/>
+        <result property="operationsManager" column="operations_manager"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="description" column="description"/>
+        <result property="status" column="status"/>
+    </resultMap>
+
+    <select id="queryList" resultMap="inOrbitResultMap">
+        SELECT id, cn_name, en_name, catalog_number, station_catalog_number, orbit_dip, orbit_height,
+        launch_time, avatar, exp_info, life_year, constellation_id, sign_code, sort,description,avatar,status,
+        chief_designer, operations_manager, update_time FROM b_satellite
+        <where>
+            <if test="constellationId != null">
+                and constellation_id= #{constellationId}
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(cnName)">
+                and cn_name ~ #{cnName}
+            </if>
+        </where>
+    </select>
+
+    <select id="updateSatellite" parameterType="com.ht.cloud.model.dto.satellite.SaveSatelliteVo">
+        UPDATE b_satellite
+        SET cn_name = #{cnName},
+        label_name = #{cnName},
+        en_name = #{enName},
+        alias = #{enName},
+        catalog_number = #{catalogNumber},
+        station_catalog_number = #{stationCatalogNumber},
+        orbit_dip = #{orbitDip},
+        orbit_height = #{orbitHeight},
+        launch_time = #{launchTime},
+        exp_info = #{expInfo},
+        life_year = #{lifeYear},
+        chief_designer = #{chiefDesigner},
+        operations_manager = #{operationsManager},
+        description = #{description},
+        update_time =now()
+        WHERE id = #{id}
+    </select>
+</mapper>

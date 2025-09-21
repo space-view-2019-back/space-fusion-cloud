@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>com.ht.cloud</groupId>
+        <artifactId>space-fusion-cloud</artifactId>
+        <version>1.0-SNAPSHOT</version>
+    </parent>
+
+    <packaging>pom</packaging>
+    <artifactId>space-fusion-satellite</artifactId>
+    <description>运管系统相关的服务</description>
+
+    <modelVersion>4.0.0</modelVersion>
+    <modules>
+        <module>sat-common</module>
+        <module>sat-basic</module>
+        <module>sat-information</module>
+        <module>sat-telemetry</module>
+<!--        <module>sat-data-transmission</module>-->
+        <module>sat-instruction</module>
+<!--        <module>sat-space-dynamics</module>-->
+        <module>sat-ais-monitor</module>
+        <module>sat-service-suite</module>
+    </modules>
+
+</project>

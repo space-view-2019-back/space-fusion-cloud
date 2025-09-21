@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.sf.basic.utils.MenuUtil;
+import com.sf.basic.utils.ServiceUtil;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.basic.model.dto.dept.SaveDeptDto;
@@ -13,6 +14,8 @@ import com.sf.basic.model.vo.dept.DeptVo;
 import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,7 +50,6 @@ public class DeptController {
     @SatPermission(apiDesc = "保存部门信息", satellite = false)
     @PostMapping("/save")
     public CommonResponse<String> save(@RequestBody @Valid SaveDeptDto deptDto) {
-
         if (!deptDto.isAdd()) {
             BDept checkEty = deptService.getById(deptDto.getId());
             if (ObjectUtil.isNull(checkEty)) {
@@ -112,6 +114,21 @@ public class DeptController {
         return CommonResponse.success(appendChildren(deptGroup, MenuUtil.DEF_PARENT_ID));
     }
 
+
+    /**
+     * 获取部门根列表。
+     * <p>
+     * 返回所有部门的层级结构列表。该方法会根据父级部门ID将部门按层级进行分组，并构建部门的树状结构。
+     *
+     * @return CommonResponse<List < DeptVo>> 成功时返回包含部门层级结构的通用响应对象。
+     */
+    @SatPermission(apiDesc = "获取部门根列表", satellite = false)
+    @PostMapping("/rootList")
+    public CommonResponse<List<DeptVo>> rootList() {
+        return CommonResponse.success(deptService.lambdaQuery().eq(BDept::getParentId, MenuUtil.DEF_PARENT_ID)
+                .orderByAsc(BDept::getSort).list().stream().map(DeptVo::transVo).toList());
+    }
+
     private List<DeptVo> appendChildren(Map<Long, List<BDept>> deptGroup, Long parentId) {
         List<DeptVo> retList = new ArrayList<>();
         List<BDept> deptList = deptGroup.get(parentId);
@@ -122,8 +139,49 @@ public class DeptController {
                 level1Vo.setChildren(appendChildren(deptGroup, item.getId()));
             });
 //            retList.removeIf(item -> CollectionUtil.isEmpty(item.getChildren()));
+
         }
         return retList;
     }
+
+
+    /**
+     * 获取部门名称映射
+     * @return
+     */
+    @SatPermission(apiDesc = "获取部门名称映射", satellite = false)
+    @GetMapping("/nameMapped")
+    public CommonResponse<?> nameMapped() {
+        return CommonResponse.success(ServiceUtil.instance.getDeptNameMap());
+    }
+
+    /**
+     * 获取部门名称映射
+     * @return
+     */
+    @SatPermission(apiDesc = "获取部门名称与ID的映射", satellite = false,type = ApiTypeEnum.SYSTEM_API)
+    @GetMapping("/nameIdMapped")
+    public CommonResponse<?> nameIdMapped() {
+        Map<String,Long> transMap = new HashMap<>();
+        ServiceUtil.instance.getDeptNameMap().forEach((key,val)->{
+            transMap.put(val,key);
+        });
+        return CommonResponse.success(transMap);
+    }
+
+    /**
+     * 根据部门ID列表获取这些部门及其子部门的所有员工
+     *
+     * @param deptIds 部门ID列表
+     * @return 部门ID到员工列表的映射
+     */
+    @SatPermission(apiDesc = "根据部门ID列表获取员工", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/getDeptIdEmployeesInfo")
+    public CommonResponse<Map<Long, List<UserBasicInfoVo>>> getDeptIdEmployeesInfo(@RequestBody List<Long> deptIds) {
+        return CommonResponse.success(deptService.getDeptIdEmployeesInfo(deptIds));
+    }
+
+
+
 
 }

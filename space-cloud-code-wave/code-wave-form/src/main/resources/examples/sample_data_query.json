@@ -1,0 +1,55 @@
+{
+  "pageNum": 1,
+  "pageSize": 10,
+  "queryConditions": {
+    "department": "技术部",
+    "base_salary": 10000
+  },
+  "sortFields": [
+    {
+      "fieldName": "create_time",
+      "direction": "DESC"
+    },
+    {
+      "fieldName": "employee_name",
+      "direction": "ASC"
+    }
+  ],
+  "includeSubTables": true,
+  "subTableNames": [
+    "employee_work_experience"
+  ],
+  "advancedConditions": [
+    {
+      "fieldName": "employee_name",
+      "operator": "LIKE",
+      "value": "张",
+      "logicOperator": "AND"
+    },
+    {
+      "fieldName": "base_salary",
+      "operator": ">=",
+      "value": 8000,
+      "logicOperator": "AND"
+    },
+    {
+      "fieldName": "base_salary",
+      "operator": "<=",
+      "value": 20000,
+      "logicOperator": "AND"
+    },
+    {
+      "fieldName": "department",
+      "operator": "IN",
+      "value": ["技术部", "产品部", "运营部"],
+      "logicOperator": "AND"
+    },
+    {
+      "fieldName": "birth_date",
+      "operator": "BETWEEN",
+      "value": "1985-01-01",
+      "value2": "1995-12-31",
+      "logicOperator": "AND"
+    }
+  ]
+} 

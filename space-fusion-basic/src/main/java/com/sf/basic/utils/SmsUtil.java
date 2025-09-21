@@ -1,7 +1,10 @@
 package com.sf.basic.utils;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.RandomUtil;
+import cn.hutool.http.HttpUtil;
 import com.sf.core.utils.Base64Util;
+import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -17,6 +20,8 @@ import org.apache.http.impl.client.HttpClients;
 import org.apache.http.message.BasicNameValuePair;
 import org.apache.http.ssl.SSLContextBuilder;
 
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
 import java.nio.charset.Charset;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -38,8 +43,10 @@ public class SmsUtil {
      * 发送短信
      */
     public static Boolean sendSms(Integer smsType, Integer time, List<String> phoneNumberList, String randomCode) {
+        if(time > 0){
+            return  sendSms(time, phoneNumberList.get(0), randomCode);
+        }
         // 必填,请参考"开发准备"获取如下数据,替换为实际值
-
         String url = "https://rtcsms.cn-north-1.myhuaweicloud.com:10743/sms/batchSendSms/v1"; // APP接入地址+接口访问URI
         String appKey = "j2U609aEkaAlaKL47aoZ9PK33oBn"; // APP_Key
         String appSecret = "oWe888mk288Y9CY14T2ksrF629Gi"; // APP_Secret
@@ -56,7 +63,7 @@ public class SmsUtil {
         String templateId = ""; // 模板ID
         switch (smsType) {
             case 1:// 登录用模板
-                templateId = "068b7a1787a24e1d8cb58039ea9c20b3";
+                templateId = "73d4cacc6a6d482292496a7ce62cb88c";
                 break;
             default:
                 templateId = "";
@@ -72,7 +79,7 @@ public class SmsUtil {
          * 模板中的每个变量都必须赋值，且取值不能为空
          * 查看更多模板和变量规范:产品介绍>模板和变量规范
          */
-        String templateParas = "[\"" + randomCode + "" + "\"]"; // 模板变量，此处以单变量验证码短信为例，请客户自行生成6位验证码，并定义为字符串类型，以杜绝首位0丢失的问题（例如：002569变成了2569）。
+        String templateParas =   JacksonUtil.toJsonString(List.of(randomCode)); // 模板变量，此处以单变量验证码短信为例，请客户自行生成6位验证码，并定义为字符串类型，以杜绝首位0丢失的问题（例如：002569变成了2569）。
 
         // 请求Body,不携带签名名称时,signature请填null
         String body = buildRequestBody(sender, receiver, templateId, templateParas, statusCallBack, signature);
@@ -129,6 +136,31 @@ public class SmsUtil {
 		  }
 		 catch (IOException e) { e.printStackTrace(); }*/
         return true;
+    }
+
+    public static Boolean sendSms(Integer time, String mobile, String randomCode) {
+        String content = String.format("欢迎登录[星融联合平台]，您的验证码为：%s, 请勿将验证码泄露给他人！%s分钟内有效。如非本人操作请忽略。【深圳航天东方红卫星】",randomCode,time);
+        String CorpID = "XAJT002371";// 账户名
+        String Pwd = "D5C5E2";// 密码
+        String send_content = content;// 发送内容
+        try {
+            send_content = URLEncoder.encode( content, "GBK");
+        } catch (UnsupportedEncodingException e) {
+            throw new RuntimeException(e);
+        }
+        String strUrl = "https://sdk3.028lk.com:9988/BatchSend2.aspx";
+        String param = "CorpID=" + CorpID + "&Pwd=" + Pwd + "&Mobile=" + mobile
+                + "&Content=" + send_content + "&Cell=&SendTime=";
+        String ret =  HttpUtil.post(strUrl+"?"+param,"");
+        try{
+            log.info("ret: {}",ret);
+            return  Integer.parseInt(ret) > 0;
+        }catch (Exception e){
+        }
+        return false;
+    }
+    public static void main(String[] args) {
+        sendSms(10,"13632608221", RandomUtil.randomNumbers(6));
     }
 
     /**

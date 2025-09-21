@@ -1,0 +1,70 @@
+server:
+  port: 8062
+spring:
+  main:
+    allow-circular-references: true
+  application:
+    name: code-wave-process
+    group: code-wave-process
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+  datasource:
+    name: postgre_datasource
+    type: com.alibaba.druid.pool.DruidDataSource
+    druid:
+      filters: stat
+      driver-class-name: org.postgresql.Driver
+      url: jdbc:postgresql://localhost:5432/space-fusion-code-wave-process
+      username: postgres
+      password: 123456
+#      url: jdbc:postgresql://10.67.194.2:5432/space-fusion-baisc
+#      username: sf_admin
+#      password: SfAdmin@2025#$
+      initial-size: 1
+      min-idle: 1
+      max-active: 20
+      max-wait: 6000
+      time-between-eviction-runs-millis: 60000
+      min-evictable-idle-time-millis: 300000
+      validation-query: SELECT 'x'
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+      pool-prepared-statements: false
+      max-pool-prepared-statement-per-connection-size: 20
+      async-init: true
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: qxsjcloud
+      database: 0
+      timeout: 30000
+      lettuce:
+        pool:
+          max-wait: -1
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+        shutdown-timeout: 100
+
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: space-fusion-basic-producer
+
+# Flowable 配置
+flowable:
+  database-schema-update: true # 自动更新数据库 schema
+  async-executor-activate: false # 是否异步执行
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  # SQL 日志输出
+  configuration:
+    # 开启 SQL 日志
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 显示执行的 SQL 语句
+    map-underscore-to-camel-case: true

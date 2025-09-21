@@ -2,6 +2,7 @@ package com.sf.basic.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.sf.basic.model.entity.BDept;
+import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
@@ -15,5 +16,5 @@ import java.util.List;
  */
 public interface BDeptMapper extends BaseMapper<BDept> {
 
-    void batchUpdateDept(List<BDept> updateDepts);
+    void batchUpdateDept(@Param("dataList") List<BDept> updateDepts);
 }

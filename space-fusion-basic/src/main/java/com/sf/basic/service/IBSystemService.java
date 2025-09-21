@@ -3,6 +3,7 @@ package com.sf.basic.service;
 import com.sf.basic.model.entity.BSystem;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.basic.model.vo.system.SystemVo;
+import com.sf.core.model.vo.system.SystemApiVo;
 
 import java.util.List;
 import java.util.Set;
@@ -17,5 +18,7 @@ import java.util.Set;
  */
 public interface IBSystemService extends IService<BSystem> {
 
-    List<SystemVo> assignList(Set<Long> systems);
+    List<SystemVo> assignList(Set<Long> systems,boolean pubFlag);
+
+    List<BSystem> queryAll();
 }
