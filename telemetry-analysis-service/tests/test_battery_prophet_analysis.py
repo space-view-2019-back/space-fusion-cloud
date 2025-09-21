@@ -16,7 +16,7 @@ from core.cache import initialize_caches
 from core.database import engine
 from models.b_param import BParam
 from schemas.satellite_telemetry import ParamDataQueryConditionDTO, TelemetryTypeEnum, TimeTypeEnum
-from services.satellite_manager_service import ParamDataService
+from services.param_data_service import ParamDataService
 from scipy.signal import find_peaks
 from services.tle_service import TleService
 from scipy.stats import linregress
@@ -259,7 +259,7 @@ async def main():
 
     # 3. 设置时间范围并执行分析
     print("\n3. 分析参数数据...")
-    time_range = ["2025-07-19 00:00:00", "2025-07-26 00:00:00"]
+    time_range = ["2025-08-27 00:00:00", "2025-09-03 00:00:00"]
     await analyzer.analyze_and_plot_degradation(satellite_id, battery_params, time_range)
 
     print("\n🎉 分析完成!")

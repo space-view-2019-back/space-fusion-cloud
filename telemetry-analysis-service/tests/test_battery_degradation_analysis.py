@@ -17,7 +17,7 @@ from core.cache import initialize_caches
 from core.database import engine
 from models.b_param import BParam
 from schemas.satellite_telemetry import ParamDataQueryConditionDTO, TelemetryTypeEnum, TimeTypeEnum
-from services.satellite_manager_service import ParamDataService
+from services.param_data_service import ParamDataService
 from services.tle_service import TleService
 
 # 可视化依赖（仅在需要时导入）

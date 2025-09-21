@@ -20,3 +20,4 @@ target/
 
 # 自定义特殊目录
 /speech-ai-service/models_cache/
+__pycache__/

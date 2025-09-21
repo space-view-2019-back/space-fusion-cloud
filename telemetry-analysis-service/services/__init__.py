@@ -2,7 +2,7 @@
 # 直接负责业务逻辑实现和数据库操作
 
 from .b_param_service import BParamService
-from .satellite_manager_service import ParamDataService
+from .param_data_service import ParamDataService
 
 __all__ = [
     "BParamService",

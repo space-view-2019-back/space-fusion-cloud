@@ -16,7 +16,7 @@ from schemas.satellite_telemetry import (
     TimeTypeEnum
 )
 from services.prophet_anomaly_detector import ParamProphetProcessor
-from services.satellite_manager_service import ParamDataService
+from services.param_data_service import ParamDataService
 from utils.param_classifier import ParamClassifier
 
 
