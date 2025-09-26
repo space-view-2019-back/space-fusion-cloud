@@ -6,6 +6,7 @@ import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.sf.basic.model.dto.user.BUserInfoImportDTO;
+import com.sf.basic.model.dto.user.BatchUserParentDTO;
 import com.sf.basic.model.dto.user.UserInfoDTO;
 import com.sf.basic.model.dto.user.UserParentDTO;
 import com.sf.basic.model.entity.BUserInfo;
@@ -122,6 +123,86 @@ public class UserExtController {
         // 仅当 buParentId 存在时更新该字段
         if (Objects.nonNull(userParentDTO.getBuParentId())) {
             updateWrapper.set(SUser::getBuParentId, userParentDTO.getBuParentId());
+        }
+
+        boolean updated = userService.update(updateWrapper);
+        if (!updated) {
+            throw new InvalidParamException("更新用户上级id失败");
+        }
+        return CommonResponse.success();
+
+    }
+
+    /**
+     * 批量指定用户上级id
+     */
+    @PostMapping(value = "/batchUpdateParentId")
+    @SatPermission(apiDesc = "批量指定用户上级id", satellite = false)
+    public CommonResponse<Object> batchUpdateParentId(@Valid @RequestBody BatchUserParentDTO batchUserParentDTO) {
+
+        // 必须传一个
+        if(Objects.isNull(batchUserParentDTO.getParentId()) && Objects.isNull(batchUserParentDTO.getBuParentId())){
+            throw new InvalidParamException("请指定用户上级id或者业务上级id");
+        }
+
+        // 查询是否存在用户
+        List<SUser> userList = userService.lambdaQuery().in(SUser::getId, batchUserParentDTO.getUserIdList()).list();
+        if(CollectionUtil.isEmpty(userList)){
+            throw new InvalidParamException("勾选用户不存在");
+        }
+        // 判断勾选用户和查出来的是否一致，如果不一致，需要抛出异常，并且提示序号几用户不存在，userList和getUserIdList顺序可能不一致
+        if(!(userList.size() == batchUserParentDTO.getUserIdList().size())){
+            // 找出不存在的用户ID
+            List<Long> foundUserIds = userList.stream().map(SUser::getId).collect(Collectors.toList());
+            List<Long> notFoundUserIds = batchUserParentDTO.getUserIdList().stream()
+                    .filter(id -> !foundUserIds.contains(id))
+                    .collect(Collectors.toList());
+            
+            throw new InvalidParamException("用户ID为 " + notFoundUserIds + " 的用户不存在");
+        }
+        
+        if(Objects.nonNull(batchUserParentDTO.getParentId())){
+            // 查询是否存在上级
+            SUser parent = userService.lambdaQuery().eq(SUser::getId, batchUserParentDTO.getParentId()).one();
+            if(Objects.isNull(parent)){
+                throw new InvalidParamException("上级用户不存在");
+            }
+            
+            // 逐个判断不能是自己
+            for (SUser user : userList) {
+                if(user.getId().equals(batchUserParentDTO.getParentId())){
+                    throw new InvalidParamException("[" + parent.getNickname() + "]的上级不能是自己");
+                }
+            }
+        }
+        
+        if(Objects.nonNull(batchUserParentDTO.getBuParentId())){
+            // 查询是否存在业务上级
+            SUser buParent = userService.lambdaQuery().eq(SUser::getId, batchUserParentDTO.getBuParentId()).one();
+            if(Objects.isNull(buParent)){
+                throw new InvalidParamException("业务上级用户不存在");
+            }
+            
+            // 逐个判断不能是自己
+            for (SUser user : userList) {
+                if(user.getId().equals(batchUserParentDTO.getBuParentId())){
+                    throw new InvalidParamException("[" + buParent.getNickname() + "]的业务上级不能是自己");
+                }
+            }
+        }
+        
+        // 更新数据（条件更新）
+        LambdaUpdateWrapper<SUser> updateWrapper = new LambdaUpdateWrapper<>();
+        updateWrapper.in(SUser::getId, batchUserParentDTO.getUserIdList());
+
+        // 仅当 parentId 存在时更新该字段
+        if (Objects.nonNull(batchUserParentDTO.getParentId())) {
+            updateWrapper.set(SUser::getParentId, batchUserParentDTO.getParentId());
+        }
+
+        // 仅当 buParentId 存在时更新该字段
+        if (Objects.nonNull(batchUserParentDTO.getBuParentId())) {
+            updateWrapper.set(SUser::getBuParentId, batchUserParentDTO.getBuParentId());
         }
 
         boolean updated = userService.update(updateWrapper);
