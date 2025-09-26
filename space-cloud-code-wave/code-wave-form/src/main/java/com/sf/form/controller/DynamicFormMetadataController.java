@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
 @Slf4j
 @RestController
 @RequestMapping("/dynamic-form")
-@SatPermission(apiDesc = "动态表单管理", satellite = false)
+@SatPermission(apiDesc = "动态表单管理")
 @RequiredArgsConstructor
 public class DynamicFormMetadataController {
 
@@ -32,10 +32,10 @@ public class DynamicFormMetadataController {
      * 创建动态表单
      */
     @PostMapping
-    @SatPermission(apiDesc = "创建动态表单", satellite = false)
+    @SatPermission(apiDesc = "创建动态表单")
     public CommonResponse<DynamicFormMetadataVO> createDynamicForm(
             @RequestBody @Validated DynamicFormConfigDTO configDTO) {
-        
+
         log.info("接收创建动态表单请求: {}", configDTO.getFormName());
         try {
             DynamicFormMetadataVO result = dynamicFormMetadataService.createDynamicForm(configDTO);
@@ -50,13 +50,13 @@ public class DynamicFormMetadataController {
      * 更新动态表单
      */
     @PostMapping("/updateDynamicForm")
-    @SatPermission(apiDesc = "更新动态表单", satellite = false)
+    @SatPermission(apiDesc = "更新动态表单")
     public CommonResponse<DynamicFormMetadataVO> updateDynamicForm(
             @RequestParam Long id,
             @RequestBody @Validated DynamicFormConfigDTO configDTO) {
-        
+
         log.info("接收更新动态表单请求: ID={}, Name={}", id, configDTO.getFormName());
-        
+
         try {
             DynamicFormMetadataVO result = dynamicFormMetadataService.updateDynamicForm(id, configDTO);
             return CommonResponse.success(result);
@@ -70,16 +70,16 @@ public class DynamicFormMetadataController {
      * 分页查询动态表单列表
      */
     @GetMapping
-    @SatPermission(apiDesc = "分页查询动态表单列表", satellite = false)
+    @SatPermission(apiDesc = "分页查询动态表单列表")
     public CommonResponse<IPage<DynamicFormMetadataVO>> queryFormList(
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize,
             @RequestParam(required = false) String formName,
             @RequestParam(required = false) Integer formStatus) {
-        
-        log.debug("查询表单列表: pageNum={}, pageSize={}, formName={}, formStatus={}", 
-                  pageNum, pageSize, formName, formStatus);
-        
+
+        log.debug("查询表单列表: pageNum={}, pageSize={}, formName={}, formStatus={}",
+                pageNum, pageSize, formName, formStatus);
+
         try {
             IPage<DynamicFormMetadataVO> result = dynamicFormMetadataService.queryFormMetadataPage(
                     pageNum, pageSize, formName, formStatus);
@@ -94,11 +94,11 @@ public class DynamicFormMetadataController {
      * 根据ID查询表单详情
      */
     @PostMapping("/detail")
-    @SatPermission(apiDesc = "根据ID查询表单详情", satellite = false)
+    @SatPermission(apiDesc = "根据ID查询表单详情")
     public CommonResponse<DynamicFormMetadataVO> detail(@RequestParam Long id) {
-        
+
         log.debug("查询表单详情: ID={}", id);
-        
+
         try {
             DynamicFormMetadataVO result = dynamicFormMetadataService.getFormMetadataById(id);
             return CommonResponse.success(result);
@@ -112,11 +112,11 @@ public class DynamicFormMetadataController {
      * 删除动态表单
      */
     @PostMapping("/delete")
-    @SatPermission(apiDesc = "删除动态表单", satellite = false)
+    @SatPermission(apiDesc = "删除动态表单")
     public CommonResponse<Boolean> deleteDynamicForm(@RequestParam Long id) {
-        
+
         log.info("接收删除动态表单请求: ID={}", id);
-        
+
         try {
             boolean result = dynamicFormMetadataService.deleteDynamicForm(id);
             return CommonResponse.success(result);
@@ -130,11 +130,11 @@ public class DynamicFormMetadataController {
      * 发布表单
      */
     @PostMapping("/publish")
-    @SatPermission(apiDesc = "发布表单", satellite = false)
+    @SatPermission(apiDesc = "发布表单")
     public CommonResponse<Boolean> publishForm(@RequestParam Long id) {
-        
+
         log.info("接收发布表单请求: ID={}", id);
-        
+
         try {
             boolean result = dynamicFormMetadataService.publishForm(id);
             return CommonResponse.success(result);
@@ -148,11 +148,11 @@ public class DynamicFormMetadataController {
      * 禁用表单
      */
     @PostMapping("/disable")
-    @SatPermission(apiDesc = "禁用表单", satellite = false)
+    @SatPermission(apiDesc = "禁用表单")
     public CommonResponse<Boolean> disableForm(@RequestParam Long id) {
-        
+
         log.info("接收禁用表单请求: ID={}", id);
-        
+
         try {
             boolean result = dynamicFormMetadataService.disableForm(id);
             return CommonResponse.success(result);
@@ -166,11 +166,11 @@ public class DynamicFormMetadataController {
      * 根据主表名称查询表单
      */
     @PostMapping("/by-table")
-    @SatPermission(apiDesc = "根据主表名称查询表单", satellite = false)
+    @SatPermission(apiDesc = "根据主表名称查询表单")
     public CommonResponse<DynamicFormMetadataVO> getFormByTableName(@RequestParam String mainTableName) {
-        
+
         log.debug("根据主表名查询表单: {}", mainTableName);
-        
+
         try {
             DynamicFormMetadataVO result = dynamicFormMetadataService.getFormByMainTableName(mainTableName);
             return CommonResponse.success(result);
@@ -184,11 +184,11 @@ public class DynamicFormMetadataController {
      * 统计表单数量
      */
     @PostMapping("/count")
-    @SatPermission(apiDesc = "统计表单数量", satellite = false)
+    @SatPermission(apiDesc = "统计表单数量")
     public CommonResponse<Long> countForms(@RequestParam(required = false) FormStatusEnum formStatus) {
-        
+
         log.debug("统计表单数量: formStatus={}", formStatus);
-        
+
         try {
             Long count = dynamicFormMetadataService.countFormsByStatus(formStatus);
             return CommonResponse.success(count);
@@ -202,13 +202,13 @@ public class DynamicFormMetadataController {
      * 检查表单名称是否存在
      */
     @PostMapping("/check-name")
-    @SatPermission(apiDesc = "检查表单名称是否存在", satellite = false)
+    @SatPermission(apiDesc = "检查表单名称是否存在")
     public CommonResponse<Boolean> checkFormNameExists(
             @RequestParam String formName,
             @RequestParam(required = false) Long excludeId) {
-        
+
         log.debug("检查表单名称: formName={}, excludeId={}", formName, excludeId);
-        
+
         try {
             boolean exists = dynamicFormMetadataService.checkFormNameExists(formName, excludeId);
             return CommonResponse.success(exists);
@@ -222,11 +222,11 @@ public class DynamicFormMetadataController {
      * 检查子表名称是否存在
      */
     @PostMapping("/check-sub-table-name")
-    @SatPermission(apiDesc = "检查子表名称是否存在", satellite = false)
+    @SatPermission(apiDesc = "检查子表名称是否存在")
     public CommonResponse<Boolean> checkSubTableNameExists(@RequestParam String subTableName) {
-        
+
         log.debug("检查子表名称: subTableName={}", subTableName);
-        
+
         try {
             boolean exists = dynamicFormMetadataService.checkSubTableNameExists(subTableName);
             return CommonResponse.success(exists);
@@ -240,11 +240,11 @@ public class DynamicFormMetadataController {
      * 生成新的子表名称
      */
     @PostMapping("/generate-sub-table-name")
-    @SatPermission(apiDesc = "生成新的子表名称", satellite = false)
+    @SatPermission(apiDesc = "生成新的子表名称")
     public CommonResponse<String> generateNewSubTableName() {
-        
+
         log.debug("生成新的子表名称");
-        
+
         try {
             String subTableName = dynamicFormMetadataService.generateNewSubTableName();
             return CommonResponse.success(subTableName);

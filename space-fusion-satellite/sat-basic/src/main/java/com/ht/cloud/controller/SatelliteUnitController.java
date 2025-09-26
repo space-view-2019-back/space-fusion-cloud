@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestController
 @RequestMapping("/satelliteUnit")
-@SatPermission(apiDesc = "卫星组件管理", satellite = false)
+@SatPermission(apiDesc = "卫星组件管理")
 public class SatelliteUnitController {
 
     @Autowired
@@ -62,7 +62,7 @@ public class SatelliteUnitController {
      * @return
      */
     @PostMapping(value = "/getQueryConfig")
-    @SatPermission(apiDesc = "获取部件列表", satellite = false)
+    @SatPermission(apiDesc = "获取部件列表")
     public CommonResponse<SatelliteUnitQueryVo> getQueryConfig() {
         List<VueSelectVO> unitGroupList = new ArrayList<>();
         SatelliteUnitQueryVo queryVo = new SatelliteUnitQueryVo(unitGroupList);
@@ -84,7 +84,7 @@ public class SatelliteUnitController {
      * @param groupByUnit
      * @return
      */
-    @SatPermission(apiDesc = "获取部件统计查询列表", satellite = false)
+    @SatPermission(apiDesc = "获取部件统计查询列表")
     @PostMapping(value = "/getTotalQueryInfo")
     public CommonResponse<List<VueSelectVO>> getTotalQueryInfo(@RequestParam boolean groupByUnit) {
         List<BSatelliteUnit> satelliteUnitList = satelliteUnitService.lambdaQuery().list();
@@ -149,7 +149,7 @@ public class SatelliteUnitController {
      *
      * @return
      */
-    @SatPermission(apiDesc = "获取部件获取供应商列表", satellite = false)
+    @SatPermission(apiDesc = "获取部件获取供应商列表")
     @PostMapping(value = "/getProviderConfig")
     public CommonResponse<List<String>> getProviderConfig() {
         SatelliteUnitConfigVo satelliteUnitConfigVo = getSatelliteConfig();
@@ -171,7 +171,7 @@ public class SatelliteUnitController {
      * @return
      */
     @PostMapping(value = "/validUnitInfo")
-    @SatPermission(apiDesc = "校验部件入库条件", satellite = false)
+    @SatPermission(apiDesc = "校验部件入库条件")
     public CommonResponse validUnitInfo(@RequestBody @Valid ValidSatelliteUnitBo validSatelliteUnitBo) {
         boolean result = satelliteUnitService.lambdaQuery().ne(ObjectUtil.isNotNull(validSatelliteUnitBo.getId()),
                         BSatelliteUnit::getId, validSatelliteUnitBo.getId())
@@ -192,7 +192,7 @@ public class SatelliteUnitController {
      * @return
      */
     @PostMapping(value = "/saveSatelliteUnit")
-    @SatPermission(apiDesc = "保存部件信息", satellite = false)
+    @SatPermission(apiDesc = "保存部件信息")
     public CommonResponse saveSatelliteUnit(@Valid @RequestBody SaveSatelliteUnitBo saveSatelliteUnitBo) {
         if (CollectionUtil.isEmpty(saveSatelliteUnitBo.getUnitPersonList())) {
             return CommonResponse.error("部件负责人存必填");
@@ -237,7 +237,7 @@ public class SatelliteUnitController {
      * @param dataId
      * @return
      */
-    @SatPermission(apiDesc = "删除部件信息", satellite = false)
+    @SatPermission(apiDesc = "删除部件信息")
     @PostMapping(value = "/delete")
     public CommonResponse delete(@RequestParam Long dataId) {
         boolean result = satelliteUnitService.lambdaUpdate().eq(BSatelliteUnit::getId, dataId).eq(BSatelliteUnit::getCreateUserId, StpUtil.getLoginIdAsLong()).remove();
@@ -254,7 +254,7 @@ public class SatelliteUnitController {
      * @return
      */
     @PostMapping(value = "/list")
-    @SatPermission(apiDesc = "查询部件列表", satellite = false)
+    @SatPermission(apiDesc = "查询部件列表")
     public CommonResponse<Page<BSatelliteUnit>> list(@RequestBody QuerySatelliteUnitBo satelliteUnitBo) {
         if (StrUtil.isNotBlank(satelliteUnitBo.getUnitGroup())) {
             String[] groupInfo = satelliteUnitBo.getUnitGroup().split("@");
@@ -275,7 +275,7 @@ public class SatelliteUnitController {
      * @param unitId
      * @return
      */
-    @SatPermission(apiDesc = "查询部件授权信息", satellite = false)
+    @SatPermission(apiDesc = "查询部件授权信息")
     @PostMapping(value = "/assignRuleList")
     public CommonResponse<Map<String, List<QueryWatchVo>>> assignRuleList(@RequestParam Long unitId) {
         Map<Long, String> satelliteMap = satelliteService.lambdaQuery().select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
@@ -295,7 +295,7 @@ public class SatelliteUnitController {
      * @return
      */
     @PostMapping(value = "/getUnitQueryList")
-    @SatPermission(apiDesc = "获取卫星部件列表", satellite = false)
+    @SatPermission(apiDesc = "获取卫星部件列表")
     public CommonResponse<List<VueSelectVO>> getUnitQueryList(@RequestParam Long satelliteId) {
         List<VueSelectVO> unitGroupList = new ArrayList<>();
         satelliteUnitService.lambdaQuery().select(BSatelliteUnit::getId, BSatelliteUnit::getUnitGroup, BSatelliteUnit::getUnitStyle, BSatelliteUnit::getProviderName)

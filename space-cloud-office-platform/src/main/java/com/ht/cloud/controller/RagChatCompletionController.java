@@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "知识库聊天补全API控制器", satellite = false)
+@SatPermission(apiDesc = "知识库聊天补全API控制器")
 @RequestMapping("/ragChatCompletion")
 public class RagChatCompletionController {
 
@@ -65,7 +65,7 @@ public class RagChatCompletionController {
      * @param request 聊天请求
      * @return 聊天响应
      */
-    @SatPermission(apiDesc = "非流式聊天补全", satellite = false)
+    @SatPermission(apiDesc = "非流式聊天补全")
     @PostMapping("/completion")
     public CommonResponse<ChatCompletionResponse.Message> chatCompletion(
             @RequestParam("chatId") String chatId,
@@ -103,7 +103,7 @@ public class RagChatCompletionController {
      * @param request 聊天请求
      * @param response HTTP响应对象
      */
-    @SatPermission(apiDesc = "流式聊天补全", satellite = false)
+    @SatPermission(apiDesc = "流式聊天补全")
     @PostMapping("/completionStream")
     public void chatCompletionStream(
             @RequestParam("chatId") String chatId,

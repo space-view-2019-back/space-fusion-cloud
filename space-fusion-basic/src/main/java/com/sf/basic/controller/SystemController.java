@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestController
 @RequestMapping("/system")
-@SatPermission(apiDesc = "系统配置", satellite = false)
+@SatPermission(apiDesc = "系统配置")
 public class SystemController {
 
     @Autowired
@@ -63,7 +63,7 @@ public class SystemController {
      *
      * @return CommonResponse<List<SystemVo>> 包含系统视图对象列表的通用响应体。
      */
-    @SatPermission(apiDesc = "获取授权系统列表", satellite = false, type = ApiTypeEnum.PUBLIC_API)
+    @SatPermission(apiDesc = "获取授权系统列表", type = ApiTypeEnum.PUBLIC_API)
     @GetMapping("/assignList")
     public CommonResponse<List<SystemVo>> assignList() {
         // 1. 获取当前登录用户的信息。
@@ -79,7 +79,7 @@ public class SystemController {
      *
      * @return CommonResponse<List<SystemVo>> 包含系统视图对象列表的通用响应体。
      */
-    @SatPermission(apiDesc = "获取系统选择列表", satellite = false, type = ApiTypeEnum.PUBLIC_API)
+    @SatPermission(apiDesc = "获取系统选择列表", type = ApiTypeEnum.PUBLIC_API)
     @GetMapping("/selectList")
     public CommonResponse<List<SystemVo>> selectList() {
         // 1. 获取当前登录用户的信息。
@@ -89,12 +89,25 @@ public class SystemController {
     }
 
     /**
+     * 获取管理员的系统列表。
+     * @return CommonResponse<List<SystemVo>> 包含系统视图对象列表的通用响应体。
+     */
+    @SatPermission(apiDesc = "获取管理员的系统列表", type = ApiTypeEnum.PUBLIC_API)
+    @GetMapping("/adminList")
+    public CommonResponse<List<SystemVo>> adminList() {
+        // 1. 获取当前登录用户的信息。
+        // 2. 调用 systemService 的 assignList 方法。
+        // 3. `true` 可能表示查询所有系统，用于选择列表。
+        return CommonResponse.success(systemService.adminList(SpaceFusionStpUtil.getLoginInfo().getAdminSystemSet()));
+    }
+
+    /**
      * 获取系统的更新日志内容。
      * 日志内容通常存储在一个文本文件中，此方法读取该文件并以字符串形式返回。
      *
      * @return CommonResponse<String> 包含日志文件内容的通用响应体。
      */
-    @SatPermission(apiDesc = "获取系统日志", satellite = false)
+    @SatPermission(apiDesc = "获取系统日志")
     @GetMapping("/logs")
     public CommonResponse<String> logs() {
         // 1. 调用 getLogsFile() 方法获取日志文件的File对象。
@@ -110,7 +123,7 @@ public class SystemController {
      * @param logsDTO 包含新日志内容的数据传输对象（DTO）。
      * @return CommonResponse<String> 操作成功的通用响应体。
      */
-    @SatPermission(apiDesc = "更新系统日志", satellite = false)
+    @SatPermission(apiDesc = "更新系统日志")
     @PostMapping("/logsUpdate")
     public CommonResponse<String> logsUpdate(@Valid @RequestBody SystemLogsDTO logsDTO) {
         // 1. 获取日志文件的File对象。
@@ -142,7 +155,7 @@ public class SystemController {
      * @param systemInfoDTO 包含系统信息的DTO，经过@Valid注解校验。
      * @return CommonResponse<String> 操作成功的通用响应体。
      */
-    @SatPermission(apiDesc = "保存系统信息", satellite = false)
+    @SatPermission(apiDesc = "保存系统信息")
     @PostMapping("/save")
     public CommonResponse<String> save(@RequestBody @Valid SaveSystemInfoDTO systemInfoDTO) {
         // 1. 将DTO转换为数据库实体对象 BSystem。
@@ -176,7 +189,7 @@ public class SystemController {
      * @param systemDTO 包含系统ID和预计维护结束时间的DTO。
      * @return CommonResponse<String> 操作成功的通用响应体。
      */
-    @SatPermission(apiDesc = "系统维护", satellite = false)
+    @SatPermission(apiDesc = "系统维护")
     @PostMapping("/maintenance")
     public CommonResponse<String> maintenance(@RequestBody @Valid MaintenanceSystemDTO systemDTO) {
         // 1. 根据ID从数据库获取系统信息，检查系统是否存在。
@@ -201,7 +214,7 @@ public class SystemController {
      * @param id 要结束维护的系统ID。
      * @return CommonResponse<String> 操作成功的通用响应体。
      */
-    @SatPermission(apiDesc = "系统维护结束", satellite = false)
+    @SatPermission(apiDesc = "系统维护结束")
     @PostMapping("/maintenanceEnd")
     public CommonResponse<String> maintenanceEnd(@RequestParam Long id) {
         // 1. 使用 LambdaUpdate 构建更新语句：
@@ -218,7 +231,7 @@ public class SystemController {
      *
      * @param id 要删除的系统ID。
      */
-    @SatPermission(apiDesc = "删除系统", satellite = false)
+    @SatPermission(apiDesc = "删除系统")
     @PostMapping("/remove")
     public CommonResponse<String> remove(@RequestParam Long id) {
         systemService.removeById(id); // 执行更新
@@ -232,7 +245,7 @@ public class SystemController {
      *
      * @return CommonResponse<List<SystemApiVo>> 包含所有系统视图对象列表的通用响应体。
      */
-    @SatPermission(apiDesc = "系统列表", satellite = false)
+    @SatPermission(apiDesc = "系统列表")
     @PostMapping("/list")
     public CommonResponse<List<BSystem>> list() {
         // 调用 systemService 的 queryAll 方法查询所有系统数据
@@ -245,7 +258,7 @@ public class SystemController {
      *
      * @return CommonResponse<List<SystemApiVo>> 包含所有系统视图对象列表的通用响应体。
      */
-    @SatPermission(apiDesc = "系统时间(秒)", satellite = false,type =  ApiTypeEnum.OPEN_API  )
+    @SatPermission(apiDesc = "系统时间(秒)",type =  ApiTypeEnum.OPEN_API  )
     @PostMapping("/secTime")
     public CommonResponse<Long> secTime() {
         return CommonResponse.success(DateUtil.getUnixSecTime(LocalDateTime.now()));

@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 
+import cn.dev33.satoken.stp.StpInterface;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -16,10 +17,15 @@ import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
+import com.ht.cloud.service.IDCustomDictService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.utils.CommonUtil;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,15 +50,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
  * 知识库数据集文件管理控制器
+ *
  * @author Claude
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "知识库数据集文件管理控制器", satellite = false)
+@SatPermission(apiDesc = "知识库数据集文件管理控制器")
 @RequestMapping("/ragDatasetFile")
 public class RagDatasetFileController {
 
@@ -61,72 +69,79 @@ public class RagDatasetFileController {
 
     @Autowired
     private IBRagDatasetFileService ragDatasetFileService;
-    
+
     @Autowired
     private DocumentManagementClient documentManagementClient;
 
-    
+    @Autowired
+    private IDCustomDictService customDictService;
+
     /**
      * 上传多个文件到知识库数据集（传统方式，使用临时文件）
+     *
      * @param datasetOutId 数据集外部ID
-     * @param files 上传的多个文件
-     * @param folderId 文件夹ID 长传到根目录是0
+     * @param files        上传的多个文件
+     * @param folderId     文件夹ID 长传到根目录是0
      * @return 上传结果
      * 可用
      */
-    @SatPermission(apiDesc = "上传多个文件到知识库数据集（传统方式，使用临时文件）", satellite = false)
+    @SatPermission(apiDesc = "上传多个文件到知识库数据集（传统方式，使用临时文件）")
     @PostMapping("/uploads/legacy")
     public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("files") MultipartFile[] files,
-            @RequestParam(value = "folderId",  required = false) Long folderId) {
+            @RequestParam(value = "folderId", required = false) Long folderId) {
         return ragDatasetFileService.uploadMultipleFilesLegacy(datasetOutId, files, folderId, getCurrentUserId());
     }
-    
+
     /**
      * 解析文档
+     *
      * @param datasetOutId 数据集外部ID
-     * @param fileOutId 文件外部ID
+     * @param fileOutId    文件外部ID
      * @return 解析结果
      */
-    @SatPermission(apiDesc = "解析文档", satellite = false)
+    @SatPermission(apiDesc = "解析文档")
     @PostMapping("/parse")
     public CommonResponse<?> parseDocument(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("fileOutId") String fileOutId) {
         return ragDatasetFileService.parseDocument(datasetOutId, fileOutId, getCurrentUserId());
     }
-    
+
     /**
      * 停止解析文档
+     *
      * @param datasetOutId 数据集外部ID
-     * @param fileOutId 文件外部ID
+     * @param fileOutId    文件外部ID
      * @return 停止解析结果
      */
-    @SatPermission(apiDesc = "停止解析文档", satellite = false)
+    @SatPermission(apiDesc = "停止解析文档")
     @PostMapping("/stopParse")
     public CommonResponse<?> stopParseDocument(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("fileOutId") String fileOutId) {
         return ragDatasetFileService.stopParseDocument(datasetOutId, fileOutId, getCurrentUserId());
     }
-    
+
     /**
      * 删除文档
+     *
      * @param datasetOutId 数据集外部ID
-     * @param fileOutId 文件外部ID
+     * @param fileOutId    文件外部ID
      * @return 删除结果
      */
-    @SatPermission(apiDesc = "删除文档", satellite = false)
+    @SatPermission(apiDesc = "删除文档")
     @PostMapping("/delete")
     public CommonResponse<?> deleteDocument(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestParam("fileOutId") String fileOutId) {
         return ragDatasetFileService.deleteDocument(datasetOutId, fileOutId, getCurrentUserId());
     }
-    
+
     /**
      * 获取当前登录用户ID
+     *
      * @return 用户ID
      */
     private Long getCurrentUserId() {
@@ -135,13 +150,14 @@ public class RagDatasetFileController {
 
     /**
      * 获取文档列表
+     *
      * @param datasetOutId 数据集外部ID
-     * @param keywords 关键词搜索
-     * @param page 页码
-     * @param pageSize 每页大小
+     * @param keywords     关键词搜索
+     * @param page         页码
+     * @param pageSize     每页大小
      * @return 文档列表
      */
-    @SatPermission(apiDesc = "获取文档列表", satellite = false)
+    @SatPermission(apiDesc = "获取文档列表")
     @PostMapping("/list")
     public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocuments(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -150,14 +166,15 @@ public class RagDatasetFileController {
             @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize) {
         return ragDatasetFileService.listDocuments(datasetOutId, keywords, page, pageSize, null);
     }
-    
+
     /**
      * 获取文档列表（高级查询）
+     *
      * @param datasetOutId 数据集外部ID
-     * @param queryParams 查询参数
+     * @param queryParams  查询参数
      * @return 文档列表
      */
-    @SatPermission(apiDesc = "获取文档列表（高级查询）", satellite = false)
+    @SatPermission(apiDesc = "获取文档列表（高级查询）")
     @PostMapping("/listAdvanced")
     public CommonResponse<DocumentManagementResponse.ListDocumentsResponseData> listDocumentsAdvanced(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -168,13 +185,14 @@ public class RagDatasetFileController {
 
     /**
      * 获取文档列表（本地）
+     *
      * @param datasetOutId 数据集外部ID
-     * @param keywords 关键词搜索
-     * @param page 页码
-     * @param pageSize 每页大小
+     * @param keywords     关键词搜索
+     * @param page         页码
+     * @param pageSize     每页大小
      * @return 文档列表
      */
-    @SatPermission(apiDesc = "获取文档列表（本地）", satellite = false)
+    @SatPermission(apiDesc = "获取文档列表（本地）")
     @PostMapping("/localList")
     public CommonResponse<Page<BRagDatasetFilePageVo>> localListDocuments(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -185,7 +203,7 @@ public class RagDatasetFileController {
             // 调用service层方法查询本地数据库
             Page<BRagDatasetFilePageVo> resultPage =
                     ragDatasetFileService.localListDocuments(datasetOutId, keywords, page, pageSize);
-            
+
             return CommonResponse.success(resultPage);
         } catch (Exception e) {
             log.error("获取本地文档列表失败: {}", e.getMessage(), e);
@@ -195,39 +213,42 @@ public class RagDatasetFileController {
 
     /**
      * 批量解析文档
+     *
      * @param datasetOutId 数据集外部ID
-     * @param fileOutIds 文件外部ID列表
+     * @param fileOutIds   文件外部ID列表
      * @return 解析结果
      */
-    @SatPermission(apiDesc = "批量解析文档", satellite = false)
+    @SatPermission(apiDesc = "批量解析文档")
     @PostMapping("/batchParse")
     public CommonResponse<?> parseDocuments(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestBody List<String> fileOutIds) {
         return ragDatasetFileService.parseDocuments(datasetOutId, fileOutIds, getCurrentUserId());
     }
-    
+
     /**
      * 批量停止解析文档
+     *
      * @param datasetOutId 数据集外部ID
-     * @param fileOutIds 文件外部ID列表
+     * @param fileOutIds   文件外部ID列表
      * @return 停止解析结果
      */
-    @SatPermission(apiDesc = "批量停止解析文档", satellite = false)
+    @SatPermission(apiDesc = "批量停止解析文档")
     @PostMapping("/batchStopParse")
     public CommonResponse<?> stopParseDocuments(
             @RequestParam("datasetOutId") String datasetOutId,
             @RequestBody List<String> fileOutIds) {
         return ragDatasetFileService.stopParseDocuments(datasetOutId, fileOutIds, getCurrentUserId());
     }
-    
+
     /**
      * 批量删除文档
+     *
      * @param datasetOutId 数据集外部ID
-     * @param fileOutIds 文件外部ID列表
+     * @param fileOutIds   文件外部ID列表
      * @return 删除结果
      */
-    @SatPermission(apiDesc = "批量删除文档", satellite = false)
+    @SatPermission(apiDesc = "批量删除文档")
     @PostMapping("/batchDelete")
     public CommonResponse<?> deleteDocuments(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -237,18 +258,19 @@ public class RagDatasetFileController {
 
     /**
      * 下载文档
+     *
      * @param datasetOutId 数据集外部ID
-     * @param fileOutId 文件外部ID
+     * @param fileOutId    文件外部ID
      * @return 文件字节数组
      */
-    @SatPermission(apiDesc = "下载文档", satellite = false)
+    @SatPermission(apiDesc = "下载文档", type = ApiTypeEnum.SYSTEM_API)
     @PostMapping(value = "/download", produces = "application/octet-stream")
     public ResponseEntity<byte[]> downloadDocument(
             @RequestParam(value = "datasetOutId", required = false) String datasetOutId,
             @RequestParam("fileOutId") String fileOutId,
             @RequestParam(value = "fileName", required = false) String fileName) {
         try {
-            if(StrUtil.isBlank(datasetOutId)){
+            if (StrUtil.isBlank(datasetOutId)) {
                 BRagDatasetFile fileRecord = ragDatasetFileService.lambdaQuery()
                         .eq(BRagDatasetFile::getDatasetOutId, datasetOutId)
                         .eq(BRagDatasetFile::getFileOutId, fileOutId)
@@ -257,21 +279,21 @@ public class RagDatasetFileController {
             }
 
             byte[] fileData = ragDatasetFileService.downloadDocument(datasetOutId, fileOutId);
-            
+
             if (fileData == null || fileData.length == 0) {
                 return ResponseEntity.notFound().build();
             }
-            
+
             // 如果没有提供文件名，使用fileOutId作为默认文件名
             String downloadFileName = (fileName != null && !fileName.isEmpty()) ? fileName : fileOutId;
             // 对文件名进行URL编码
             String encodedFileName = URLEncoder.encode(downloadFileName, "UTF-8").replaceAll("\\+", "%20");
-            
+
             HttpHeaders headers = new HttpHeaders();
             headers.add("Content-Disposition", "attachment; filename*=UTF-8''" + encodedFileName);
             headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
             headers.setContentLength(fileData.length);
-            
+
             return new ResponseEntity<>(fileData, headers, HttpStatus.OK);
         } catch (Exception e) {
             log.error("文件下载失败: {}", e.getMessage(), e);
@@ -281,39 +303,56 @@ public class RagDatasetFileController {
 
     /**
      * 下载文档（增强版，自动获取原始文件名）
+     *
      * @param datasetOutId 数据集外部ID
-     * @param fileOutId 文件外部ID
+     * @param fileOutId    文件外部ID
      * @return 文件字节数组
      */
-    @SatPermission(apiDesc = "下载文档（增强版）", satellite = false)
+    @SatPermission(apiDesc = "下载文档（增强版）")
     @PostMapping(value = "/downloadWithOriginalName", produces = "application/octet-stream")
     public ResponseEntity<byte[]> downloadDocumentWithOriginalName(
             @RequestParam(value = "datasetOutId", required = false) String datasetOutId,
-            @RequestParam("fileOutId") String fileOutId) {
+            @RequestParam("fileOutId") String fileOutId, HttpServletRequest request
+    ) {
+        String reqInfo = CommonUtil.getClientIP(request);
+        log.info("{} 当前请求IP {}", SpaceFusionStpUtil.getLoginInfo().getUsername(), reqInfo);
+        List<String> ipConfigs = JacksonUtil.jsonToList(customDictService.getValue("RAG_DATA_ACCESS_IP_LIST"), String.class);
+        AtomicBoolean accessAtom = new AtomicBoolean(false);
+        for (String ipConfig : ipConfigs) {
+            if (reqInfo.indexOf(ipConfig) == 0) {
+                accessAtom.set(true);
+                break;
+            }
+        }
+        if (!accessAtom.get()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+
         try {
             // 查询本地数据库获取文件的原始名称
             BRagDatasetFile fileRecord = ragDatasetFileService.lambdaQuery()
                     .eq(BRagDatasetFile::getFileOutId, fileOutId)
                     .one();
 
-            if(StrUtil.isBlank(datasetOutId)){
+            if (StrUtil.isBlank(datasetOutId)) {
                 datasetOutId = fileRecord.getDatasetOutId();
             }
-            
+
             String fileName = null;
             if (fileRecord != null && fileRecord.getFileName() != null && !fileRecord.getFileName().isEmpty()) {
                 fileName = fileRecord.getFileName();
                 log.info("从本地数据库获取到原始文件名: {}", fileName);
             }
-            
+
             // 获取文件数据
             byte[] fileData = ragDatasetFileService.downloadDocument(datasetOutId, fileOutId);
-            
+
             if (fileData == null || fileData.length == 0) {
                 log.warn("文件数据为空，数据集ID: {}, 文件ID: {}", datasetOutId, fileOutId);
                 return ResponseEntity.notFound().build();
             }
-            
+
             // 如果数据库中没有文件名，则使用从RagFlow API获取的文件信息
             if (fileName == null) {
                 try {
@@ -321,11 +360,11 @@ public class RagDatasetFileController {
                     Map<String, Object> queryParams = new HashMap<>();
                     queryParams.put("id", fileOutId);
                     DocumentManagementResponse listResponse = documentManagementClient.listDocuments(datasetOutId, queryParams);
-                    
+
                     if (listResponse.isSuccess() && listResponse.getData() != null) {
-                        DocumentManagementResponse.ListDocumentsResponseData responseData = 
+                        DocumentManagementResponse.ListDocumentsResponseData responseData =
                                 listResponse.getData(DocumentManagementResponse.ListDocumentsResponseData.class);
-                        
+
                         if (responseData != null && responseData.getDocs() != null && !responseData.getDocs().isEmpty()) {
                             DocumentManagementResponse.ListDocumentsResponseData.DocumentInfo docInfo = responseData.getDocs().get(0);
                             if (docInfo.getName() != null && !docInfo.getName().isEmpty()) {
@@ -338,21 +377,21 @@ public class RagDatasetFileController {
                     log.warn("获取文件信息失败: {}", ex.getMessage());
                 }
             }
-            
+
             // 如果仍然没有文件名，使用fileOutId作为默认文件名
             if (fileName == null || fileName.isEmpty()) {
                 fileName = fileOutId;
                 log.info("使用fileOutId作为默认文件名: {}", fileName);
             }
-            
+
             // 对文件名进行URL编码
             String encodedFileName = URLEncoder.encode(fileName, "UTF-8").replaceAll("\\+", "%20");
-            
+
             HttpHeaders headers = new HttpHeaders();
             headers.add("Content-Disposition", "attachment; filename*=UTF-8''" + encodedFileName);
             headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
             headers.setContentLength(fileData.length);
-            
+
             return new ResponseEntity<>(fileData, headers, HttpStatus.OK);
         } catch (Exception e) {
             log.error("增强版文件下载失败: {}", e.getMessage(), e);
@@ -363,7 +402,7 @@ public class RagDatasetFileController {
     /**
      * 根据文件外部文件ID获取数据集外部ID
      */
-    @SatPermission(apiDesc = "根据文件外部文件ID获取数据集外部ID", satellite = false)
+    @SatPermission(apiDesc = "根据文件外部文件ID获取数据集外部ID")
     @PostMapping("/getDatasetOutIdByFileOutId")
     public CommonResponse<String> getDatasetOutIdByFileOutId(@RequestParam("fileOutId") String fileOutId) {
         return ragDatasetFileService.getDatasetOutIdByFileOutId(fileOutId);
@@ -371,12 +410,13 @@ public class RagDatasetFileController {
 
     /**
      * 更新文档名称
+     *
      * @param datasetOutId 知识库外部ID
-     * @param fileOutId 文件外部ID
-     * @param name 新的文件名称
+     * @param fileOutId    文件外部ID
+     * @param name         新的文件名称
      * @return 更新结果
      */
-    @SatPermission(apiDesc = "更新文档名称", satellite = false)
+    @SatPermission(apiDesc = "更新文档名称")
     @PostMapping("/updateDocumentName")
     public CommonResponse<?> updateDocumentName(
             @RequestParam("datasetOutId") String datasetOutId,
@@ -393,25 +433,27 @@ public class RagDatasetFileController {
 
     /**
      * 移动文件到文件夹
+     *
      * @param fileOutId 外部文件id
      * @param folderId
      * @return
      */
-    @SatPermission(apiDesc = "移动文件到文件夹", satellite = false)
+    @SatPermission(apiDesc = "移动文件到文件夹")
     @PostMapping("/moveFileToFolder")
     public CommonResponse<Void> moveFileToFolder(@RequestParam Long fileOutId,
-                            @RequestParam Long folderId) {
+                                                 @RequestParam Long folderId) {
         ragDatasetFileService.moveFileToFolder(fileOutId, folderId);
         return CommonResponse.success();
     }
 
     /**
      * 获取文件夹中的文件
+     *
      * @param folderId
      * @param datasetOutId 内部数据集外部id
      * @return
      */
-    @SatPermission(apiDesc = "获取文件夹中的文件", satellite = false)
+    @SatPermission(apiDesc = "获取文件夹中的文件")
     @PostMapping("/getFilesInFolder")
     public CommonResponse<List<BRagDatasetFilePageVo>> getFilesInFolder(
             @RequestParam(required = false) Long folderId,
@@ -427,12 +469,12 @@ public class RagDatasetFileController {
             query.eq("folder_id", 0L);
         }
         List<BRagDatasetFile> ragDatasetFileList = ragDatasetFileService.list(query);
-        if(CollectionUtil.isNotEmpty(ragDatasetFileList)){
+        if (CollectionUtil.isNotEmpty(ragDatasetFileList)) {
             List<String> ragDatasetFileOutIdList = ragDatasetFileList.stream().map(BRagDatasetFile::getFileOutId).collect(Collectors.toList());
             Page<BRagDatasetFilePageVo> resultPage =
                     ragDatasetFileService.localListDocuments(datasetOutId, null, 1, 100000000);
             List<BRagDatasetFilePageVo> ragDatasetFilePageVoList = resultPage.getRecords();
-            if(CollectionUtil.isNotEmpty(ragDatasetFilePageVoList)){
+            if (CollectionUtil.isNotEmpty(ragDatasetFilePageVoList)) {
                 // 筛选数据库查出来的id
                 List<BRagDatasetFilePageVo> ragDatasetFilePageVoNewList = ragDatasetFilePageVoList.stream()
                         .filter(bRagDatasetFilePageVo -> ragDatasetFileOutIdList.contains(bRagDatasetFilePageVo.getId()))
@@ -444,4 +486,5 @@ public class RagDatasetFileController {
         }
         return CommonResponse.success(new ArrayList<>());
     }
+
 }

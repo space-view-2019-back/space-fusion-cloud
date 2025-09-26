@@ -55,7 +55,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "知识库会话管理控制器", satellite = false)
+@SatPermission(apiDesc = "知识库会话管理控制器")
 @RequestMapping("/ragSession")
 public class RagSessionManagementController {
 
@@ -93,7 +93,7 @@ public class RagSessionManagementController {
      * @param request 创建会话请求
      * @return 创建会话响应
      */
-    @SatPermission(apiDesc = "创建聊天助手会话", satellite = false)
+    @SatPermission(apiDesc = "创建聊天助手会话")
     @PostMapping("/chats/createSession")
     public CommonResponse<SessionManagementResponse.SessionCreateResponseData> createChatSession(
             @RequestParam("chatId") String chatId,
@@ -142,7 +142,7 @@ public class RagSessionManagementController {
      * @param request 更新会话请求
      * @return 更新会话响应
      */
-    @SatPermission(apiDesc = "更新聊天助手会话", satellite = false)
+    @SatPermission(apiDesc = "更新聊天助手会话")
     @PostMapping("/chats/updateSession")
     public CommonResponse<SessionManagementResponse.SessionData> updateChatSession(
             @RequestParam("chatId") String chatId,
@@ -173,7 +173,7 @@ public class RagSessionManagementController {
      * @param userId 用户ID筛选
      * @return 会话列表响应
      */
-    @SatPermission(apiDesc = "获取聊天助手会话列表", satellite = false)
+    @SatPermission(apiDesc = "获取聊天助手会话列表")
     @PostMapping("/chats/listSessions")
     public CommonResponse<List<SessionManagementResponse.SessionData>> listChatSessions(
             @RequestParam("chatId") String chatId,
@@ -204,7 +204,7 @@ public class RagSessionManagementController {
      * @param queryParams 查询参数Map
      * @return 会话列表响应
      */
-    @SatPermission(apiDesc = "获取聊天助手会话列表（高级查询）", satellite = false)
+    @SatPermission(apiDesc = "获取聊天助手会话列表（高级查询）")
     @PostMapping("/chats/listSessionsAdvanced")
     public CommonResponse<List<SessionManagementResponse.SessionData>> listChatSessionsAdvanced(
             @RequestParam("chatId") String chatId,
@@ -234,7 +234,7 @@ public class RagSessionManagementController {
      * @param userId 用户ID筛选
      * @return 会话列表响应
      */
-    @SatPermission(apiDesc = "获取聊天助手会话列表和本地聊天记录", satellite = false)
+    @SatPermission(apiDesc = "获取聊天助手会话列表和本地聊天记录")
     @PostMapping("/chats/listSessionsLocalConversion")
     public CommonResponse<List<ChatSessionDTO>> listSessionsLocalConversion(
             @RequestParam("chatId") String chatId,
@@ -312,7 +312,7 @@ public class RagSessionManagementController {
      * @param request 删除会话请求
      * @return 删除会话响应
      */
-    @SatPermission(apiDesc = "删除聊天助手会话", satellite = false)
+    @SatPermission(apiDesc = "删除聊天助手会话")
     @PostMapping("/chats/deleteSessions")
     public CommonResponse<?> deleteChatSessions(
             @RequestParam("chatId") String chatId,
@@ -340,7 +340,7 @@ public class RagSessionManagementController {
      * @param request 对话请求
      * @return 对话响应
      */
-    @SatPermission(apiDesc = "聊天助手对话", satellite = false)
+    @SatPermission(apiDesc = "聊天助手对话")
     @PostMapping("/chats/completion")
     public CommonResponse<SessionManagementResponse.CompletionResponseData> chatCompletion(
             @RequestParam("chatId") String chatId,
@@ -378,7 +378,7 @@ public class RagSessionManagementController {
      * @param request 对话请求
      * @param response HTTP响应对象
      */
-    @SatPermission(apiDesc = "聊天助手对话（流式）", satellite = false)
+    @SatPermission(apiDesc = "聊天助手对话（流式）")
     @PostMapping("/chats/completionStream")
     public void chatCompletionStream(
             @RequestParam("chatId") String chatId,
@@ -518,7 +518,7 @@ public class RagSessionManagementController {
      * @param request Agent会话请求
      * @return Agent会话响应
      */
-    @SatPermission(apiDesc = "创建Agent会话", satellite = false)
+    @SatPermission(apiDesc = "创建Agent会话")
     @PostMapping("/agents/createSession")
     public CommonResponse<SessionManagementResponse.AgentSessionResponseData> createAgentSession(
             @RequestParam("agentId") String agentId,
@@ -542,7 +542,7 @@ public class RagSessionManagementController {
      * @param request Agent对话请求
      * @return Agent对话响应
      */
-    @SatPermission(apiDesc = "Agent对话", satellite = false)
+    @SatPermission(apiDesc = "Agent对话")
     @PostMapping("/agents/completion")
     public CommonResponse<SessionManagementResponse.AgentCompletionResponseData> agentCompletion(
             @RequestParam("agentId") String agentId,
@@ -572,7 +572,7 @@ public class RagSessionManagementController {
      * @param dsl 是否包含DSL
      * @return 会话列表响应
      */
-    @SatPermission(apiDesc = "获取Agent会话列表", satellite = false)
+    @SatPermission(apiDesc = "获取Agent会话列表")
     @PostMapping("/agents/listSessions")
     public CommonResponse<List<SessionManagementResponse.AgentSessionResponseData>> listAgentSessions(
             @RequestParam("agentId") String agentId,
@@ -603,7 +603,7 @@ public class RagSessionManagementController {
      * @param queryParams 查询参数Map
      * @return 会话列表响应
      */
-    @SatPermission(apiDesc = "获取Agent会话列表（高级查询）", satellite = false)
+    @SatPermission(apiDesc = "获取Agent会话列表（高级查询）")
     @PostMapping("/agents/listSessionsAdvanced")
     public CommonResponse<List<SessionManagementResponse.AgentSessionResponseData>> listAgentSessionsAdvanced(
             @RequestParam("agentId") String agentId,
@@ -627,7 +627,7 @@ public class RagSessionManagementController {
      * @param request 删除会话请求
      * @return 删除会话响应
      */
-    @SatPermission(apiDesc = "删除Agent会话", satellite = false)
+    @SatPermission(apiDesc = "删除Agent会话")
     @PostMapping("/agents/deleteSessions")
     public CommonResponse<?> deleteAgentSessions(
             @RequestParam("agentId") String agentId,
@@ -650,7 +650,7 @@ public class RagSessionManagementController {
      * @param request 相关问题请求
      * @return 相关问题响应
      */
-    @SatPermission(apiDesc = "获取相关问题", satellite = false)
+    @SatPermission(apiDesc = "获取相关问题")
     @PostMapping("/relatedQuestions")
     public CommonResponse<SessionManagementResponse.RelatedQuestionsData> getRelatedQuestions(
             @RequestBody SessionManagementRequest.RelatedQuestionsRequest request) {

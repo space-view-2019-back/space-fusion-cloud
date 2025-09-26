@@ -70,13 +70,12 @@ public interface SpaceFusionBasicFeignService {
     @GetMapping("/user/getBasicInfoAll")
     CommonResponse<Map<Long, UserBasicInfoVo>> getBasicInfoAll();
 
-
     /**
      * 用户映射集合
      *
      * @return
      */
     @GetMapping("/user/nameMapping")
-    CommonResponse<Map<String, UserBasicInfoVo>> getNameMapping(@RequestParam(name = "officeStatus") OfficeStatusEnum officeStatus);
+    CommonResponse<Map<String, UserBasicInfoVo>> getUserNameMapping(@RequestParam(name = "officeStatus") OfficeStatusEnum officeStatus);
 
 }

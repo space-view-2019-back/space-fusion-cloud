@@ -41,7 +41,7 @@ import java.util.stream.Collectors;
  */
 @RestController
 @RequestMapping("/team")
-@SatPermission(apiDesc = "项目组接口", satellite = false)
+@SatPermission(apiDesc = "项目组接口")
 public class TeamController {
 
     @Autowired
@@ -81,7 +81,7 @@ public class TeamController {
      * @param teamMemberDTO QueryTeamMemberDTO 查询条件的传输对象，包含项目组 ID 及其他过滤条件。
      * @return CommonResponse<List < TeamMemberInfoVo>> 返回包含项目组成员列表的通用响应对象。
      */
-    @SatPermission(apiDesc = "项目组成员列表", satellite = false)
+    @SatPermission(apiDesc = "项目组成员列表")
     @PostMapping("/teamMemberList")
     public CommonResponse<List<TeamMemberInfoVo>> teamMemberList(@RequestBody @Valid QueryTeamMemberDTO teamMemberDTO) {
         return CommonResponse.success(teamMemberService.teamMemberList(teamMemberDTO));
@@ -95,7 +95,7 @@ public class TeamController {
      * @param teamId Long 项目组的唯一标识ID。
      * @return CommonResponse<?> 返回通用成功响应对象。
      */
-    @SatPermission(apiDesc = "删除项目组", satellite = false)
+    @SatPermission(apiDesc = "删除项目组")
     @PostMapping("/remove")
     public CommonResponse<?> remove(@RequestParam Long teamId) {
         BTeam team = teamService.getById(teamId);
@@ -127,7 +127,7 @@ public class TeamController {
      * @param memberTagDTO UpdateMemberTagDTO 包含成员ID和新标签的对象，数据通过请求体传入，并需进行校验。
      * @return CommonResponse<?> 返回通用成功响应对象。
      */
-    @SatPermission(apiDesc = "项目组成员标签变更", satellite = false)
+    @SatPermission(apiDesc = "项目组成员标签变更")
     @PostMapping("/updateMemberTag")
     public CommonResponse<?> updateMemberTag(@Valid @RequestBody UpdateMemberTagDTO memberTagDTO) {
         teamMemberService.lambdaUpdate()
@@ -146,7 +146,7 @@ public class TeamController {
      * @param teamDTO 项目组的数据传输对象，包含项目组的详细信息。
      * @return CommonResponse<?> 返回操作结果，成功时返回通用响应对象。
      */
-    @SatPermission(apiDesc = "保存项目组", satellite = false)
+    @SatPermission(apiDesc = "保存项目组")
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody ManageTeamDTO teamDTO) {
         BTeam parentTeam = teamService.getById(teamDTO.getParentId());
@@ -179,7 +179,7 @@ public class TeamController {
      * @param teamMemberDTO AddTeamMemberDTO 添加成员的传输对象，包含成员列表及权限变更信息。
      * @return CommonResponse<?> 返回通用响应对象，表示操作结果。
      */
-    @SatPermission(apiDesc = "添加项目组成员", satellite = false)
+    @SatPermission(apiDesc = "添加项目组成员")
     @PostMapping("/addMember")
     public CommonResponse<?> addMember(@Valid @RequestBody AddTeamMemberDTO teamMemberDTO) {
         EntityValidateUtil.valid(teamMemberDTO.getAssignRangeInfo());
@@ -222,7 +222,7 @@ public class TeamController {
      * @param teamMemberId Long 项目组成员的唯一标识ID，通过请求参数传入。
      * @return CommonResponse<?> 返回通用成功响应对象。
      */
-    @SatPermission(apiDesc = "移除项目组成员", satellite = false)
+    @SatPermission(apiDesc = "移除项目组成员")
     @PostMapping("/removeMember")
     public CommonResponse<?> removeMember(@RequestParam Long teamMemberId) {
         RTeamMember teamMember = teamMemberService.getById(teamMemberId);
@@ -245,7 +245,7 @@ public class TeamController {
      * @param assignTeamPermissionDTO
      * @return
      */
-    @SatPermission(apiDesc = "分配权限", satellite = false)
+    @SatPermission(apiDesc = "分配权限")
     @PostMapping("/assignPermission")
     public CommonResponse<?> assignPermission(@Valid @RequestBody AssignPermissionDTO assignTeamPermissionDTO) {
         validResourceList(assignTeamPermissionDTO.getResourceList());
@@ -342,7 +342,7 @@ public class TeamController {
      * @param assignPermissionDTO QueryAssignPermissionDTO 查询条件的传输对象，包含分配类型和团队 ID。
      * @return CommonResponse<TeamMemberVo> 返回包含权限分配情况的通用响应对象，或禁止访问的响应。team
      */
-    @SatPermission(apiDesc = "获取权限分配情况", satellite = false)
+    @SatPermission(apiDesc = "获取权限分配情况")
     @PostMapping("/queryPermission")
     public CommonResponse<List<VueBigSelectVO>> queryPermission(@RequestBody @Valid QueryAssignPermissionDTO assignPermissionDTO) {
         PermissionHandleDto permissionHandleDto = new PermissionHandleDto(assignPermissionDTO.getSystemId()),
@@ -362,7 +362,7 @@ public class TeamController {
      * @param teamMemberId
      * @return
      */
-    @SatPermission(apiDesc = "设置管理员", satellite = false)
+    @SatPermission(apiDesc = "设置管理员")
     @PostMapping("/setAdmin")
     public CommonResponse<List<VueSelectVO>> setAdmin(@RequestParam Long teamMemberId) {
         RTeamMember teamMember = teamMemberService.getById(teamMemberId);
@@ -393,7 +393,7 @@ public class TeamController {
      * @param teamMemberId
      * @return
      */
-    @SatPermission(apiDesc = "设置用户权限类型", satellite = false)
+    @SatPermission(apiDesc = "设置用户权限类型")
     @PostMapping("/setCustomPermission")
     public CommonResponse<List<VueSelectVO>> setCustomPermission(@RequestParam Long teamMemberId) {
         RTeamMember teamMember = teamMemberService.getById(teamMemberId);
@@ -425,7 +425,7 @@ public class TeamController {
      * @param groupId 项目组的唯一标识符，用于获取对应的项目组列表。
      * @return CommonResponse<List < VueSelectVO>> 返回包含可分配用户列表的通用响应对象。
      */
-    @SatPermission(apiDesc = "可分配用户列表", satellite = false)
+    @SatPermission(apiDesc = "可分配用户列表")
     @GetMapping("/userList")
     public CommonResponse<List<VueSelectVO>> userList(Long groupId) {
         List<VueSelectVO> vueSelectVOS = JacksonUtil.jsonToList(JacksonUtil.toJsonString(ServiceUtil.instance.getUserGroupList()), VueSelectVO.class);

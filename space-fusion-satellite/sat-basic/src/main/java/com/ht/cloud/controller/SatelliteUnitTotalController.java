@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestController
 @RequestMapping("/satelliteUnitTotal")
-@SatPermission(apiDesc = "部组统计", satellite = false)
+@SatPermission(apiDesc = "部组统计")
 public class SatelliteUnitTotalController {
 
     @Autowired
@@ -64,7 +64,7 @@ public class SatelliteUnitTotalController {
      * @param query
      * @return
      */
-    @SatPermission(apiDesc = "部组统计列表", satellite = false)
+    @SatPermission(apiDesc = "部组统计列表")
     @PostMapping(value = "/totalInfo")
     public CommonResponse<ShowSatelliteUnitTotal> totalInfo(@Valid @RequestBody QuerySatelliteUnitTotal query) {
         /* 先看是否配置 */
@@ -154,7 +154,7 @@ public class SatelliteUnitTotalController {
      * @param totalDetail
      * @return
      */
-    @SatPermission(apiDesc = "部组件统计详情", satellite = false)
+    @SatPermission(apiDesc = "部组件统计详情")
     @PostMapping(value = "/totalDetail")
     public CommonResponse<ShowSatUnitTotalDetail> totalDetail(@RequestBody @Valid QuerySatUnitTotalDetail totalDetail) {
         // 确定时间选取范围

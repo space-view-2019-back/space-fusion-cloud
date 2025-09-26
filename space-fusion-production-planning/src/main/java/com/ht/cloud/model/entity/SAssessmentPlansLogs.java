@@ -1,5 +1,6 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -65,6 +66,7 @@ public class SAssessmentPlansLogs implements Serializable {
     private Long createdBy;
 
     public SAssessmentPlansLogs(Long planId, String planDesc, PlanStatusEnum planStatus, LocalDate planDate, Long createdBy) {
+        this.id = IdUtil.getSnowflakeNextId();
         this.planId = planId;
         this.planDesc = planDesc;
         this.planStatus = planStatus;

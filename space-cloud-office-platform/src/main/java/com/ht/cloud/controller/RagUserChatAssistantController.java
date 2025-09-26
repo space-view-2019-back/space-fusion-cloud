@@ -36,7 +36,7 @@ import java.util.Objects;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "知识库助手管理控制器", satellite = false)
+@SatPermission(apiDesc = "知识库助手管理控制器")
 @RequestMapping("/ragUserChatAssistant")
 public class RagUserChatAssistantController {
 
@@ -46,7 +46,7 @@ public class RagUserChatAssistantController {
     /**
      * 新用户新增助手
      */
-    @SatPermission(apiDesc = "新用户新增助手", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "新用户新增助手", type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/addNewRagAssistant")
     public CommonResponse<?> addNewRagAssistant(@RequestParam("name") String name, @RequestParam("userId") Long userId) {
         try{
@@ -60,7 +60,7 @@ public class RagUserChatAssistantController {
     /**
      * 新用户新增助手List
      */
-    @SatPermission(apiDesc = "新用户新增助手List", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "新用户新增助手List", type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/addNewRagAssistantList")
     public CommonResponse<?> addNewRagAssistantList(@RequestBody List<AddNewRagAssistantDTO> list) {
         list.forEach(item -> {
@@ -78,7 +78,7 @@ public class RagUserChatAssistantController {
     /**
      * 查询助手id，不需要传参
      */
-    @SatPermission(apiDesc = "查询助手id，不需要传参", satellite = false)
+    @SatPermission(apiDesc = "查询助手id，不需要传参")
     @PostMapping("/queryRagAssistantId")
     public CommonResponse<String> queryRagAssistantId() {
         Long loginId = SpaceFusionStpUtil.getLoginId();
@@ -93,7 +93,7 @@ public class RagUserChatAssistantController {
     /**
      * 更新聊天助手关联的知识库
      */
-    @SatPermission(apiDesc = "更新聊天助手关联的知识库", satellite = false)
+    @SatPermission(apiDesc = "更新聊天助手关联的知识库")
     @PostMapping("/updateChatAssistantDatasets")
     public CommonResponse<?> updateChatAssistantDatasets(@RequestBody @Valid UpdateRagChatAssistantDatasetDTO updateRagChatAssistantDatasetDTO) {
         try{
@@ -119,7 +119,7 @@ public class RagUserChatAssistantController {
      * @param name 聊天助手名称筛选
      * @return 聊天助手列表
      */
-    @SatPermission(apiDesc = "获取聊天助手列表", satellite = false)
+    @SatPermission(apiDesc = "获取聊天助手列表")
     @PostMapping("/listChatAssistants")
     public CommonResponse<List<ChatAssistantManagementResponse.ListChatAssistantsResponseData>> listChatAssistants(
             @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
@@ -164,7 +164,7 @@ public class RagUserChatAssistantController {
      * @param queryParams 查询参数Map
      * @return 聊天助手列表
      */
-    @SatPermission(apiDesc = "获取聊天助手列表（高级查询）", satellite = false)
+    @SatPermission(apiDesc = "获取聊天助手列表（高级查询）")
     @PostMapping("/listChatAssistantsAdvanced")
     public CommonResponse<List<ChatAssistantManagementResponse.ListChatAssistantsResponseData>> listChatAssistantsAdvanced(
             @RequestBody(required = false) Map<String, Object> queryParams) {
@@ -199,7 +199,7 @@ public class RagUserChatAssistantController {
     /**
      * 一键更新模型
      */
-    @SatPermission(apiDesc = "一键更新模型", satellite = false)
+    @SatPermission(apiDesc = "一键更新模型")
     @PostMapping("/updateAllAssistantsModel")
     public CommonResponse<?> updateAllAssistantsModel() {
         try {

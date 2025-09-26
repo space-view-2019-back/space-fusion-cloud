@@ -422,7 +422,7 @@ public class UserController {
      * @return CommonResponse<?> 成功时返回通用响应对象，若用户ID错误则返回错误信息。
      */
     @PostMapping(value = "/delete")
-    @SatPermission(apiDesc = "删除用户", satellite = false)
+    @SatPermission(apiDesc = "删除用户")
     public CommonResponse<?> delete(@RequestParam("userId") Long userId) {
         SUser user = userService.getById(userId);
         if (ObjectUtil.isEmpty(user)) {
@@ -457,7 +457,7 @@ public class UserController {
      * @return CommonResponse<?> 成功时返回操作成功的通用响应对象。
      */
     @PostMapping(value = "/userLogout")
-    @SatPermission(apiDesc = "注销用户", satellite = false)
+    @SatPermission(apiDesc = "注销用户")
     public CommonResponse<?> userLogout(@RequestParam("userId") Long userId) {
         SUser user = userService.getById(userId);
         if (ObjectUtil.isEmpty(user)) {
@@ -475,7 +475,7 @@ public class UserController {
      * @return CommonResponse<LoginUserInfo> 成功时返回包含用户信息的通用响应对象。
      */
     @PostMapping(value = "/getUserDetail")
-    @SatPermission(apiDesc = "获取用户信息", satellite = false, type = ApiTypeEnum.PUBLIC_API)
+    @SatPermission(apiDesc = "获取用户信息", type = ApiTypeEnum.PUBLIC_API)
     public CommonResponse<LoginUserInfo> getUserDetail() {
         return CommonResponse.success(SpaceFusionStpUtil.getLoginInfo());
     }
@@ -487,7 +487,7 @@ public class UserController {
      *
      * @return CommonResponse<List < VueSelectVO>> 成功时返回包含用户下拉列表的通用响应对象。
      */
-    @SatPermission(apiDesc = "用户下拉列表", satellite = false)
+    @SatPermission(apiDesc = "用户下拉列表")
     @PostMapping("/selectList")
     public CommonResponse<List<VueSelectVO>> selectList() {
         return CommonResponse.success(ServiceUtil.instance.getUserGroupList());
@@ -501,7 +501,7 @@ public class UserController {
      * @param query 用户查询条件对象。
      * @return CommonResponse<List < SUser>> 成功时返回包含用户列表的通用响应对象。
      */
-    @SatPermission(apiDesc = "用户列表", satellite = false)
+    @SatPermission(apiDesc = "用户列表")
     @PostMapping(value = "/list")
     public CommonResponse<List<SUser>> list(@RequestBody QueryUserDTO query) {
         List<SUser> userList = userService.queryList(query);
@@ -524,7 +524,7 @@ public class UserController {
      * @param query 用户查询条件对象。
      * @return CommonResponse<List < SUser>> 成功时返回包含用户列表的通用响应对象。
      */
-    @SatPermission(apiDesc = "获取用户列表(花名册)", satellite = false)
+    @SatPermission(apiDesc = "获取用户列表(花名册)")
     @PostMapping(value = "/rosterList")
     public CommonResponse<List<RosterSUserVo>> rosterList(@RequestBody QueryRosterUserDTO query) {
 
@@ -612,7 +612,7 @@ public class UserController {
      *
      * @return CommonResponse<List < SelectVO>> 成功时返回包含来源列表的通用响应对象。
      */
-    @SatPermission(apiDesc = "获取来源列表", satellite = false)
+    @SatPermission(apiDesc = "获取来源列表")
     @GetMapping(value = "/getSourceList")
     public CommonResponse<List<VueSelectVO>> getUserSourceList() {
         List<VueSelectVO> ret = new ArrayList<>();
@@ -634,7 +634,7 @@ public class UserController {
      * @return CommonResponse<Object> 成功时返回用户的ID。
      */
     @PostMapping(value = "/saveOrUpdate")
-    @SatPermission(apiDesc = "创建或更新用户", satellite = false)
+    @SatPermission(apiDesc = "创建或更新用户")
     public CommonResponse<Object> saveOrUpdate(@Valid @RequestBody UserDTO userDto) {
         /* 判断是否为新建用户 */
         LoginUserInfo loginUserInfo = SpaceFusionStpUtil.getLoginInfo();
@@ -669,7 +669,7 @@ public class UserController {
      * @return CommonResponse<?> 操作成功时返回通用响应对象，若ID错误则返回错误信息。
      */
     @RequestMapping("/changeUserStatus")
-    @SatPermission(apiDesc = "切换用户状态", satellite = false)
+    @SatPermission(apiDesc = "切换用户状态")
     public CommonResponse<?> changeUserStatus(@Valid @RequestBody UserStatusDTO userDto) {
         SUser user = userService.getById(userDto.getUserId());
         if (ObjectUtil.isEmpty(user)) {
@@ -693,20 +693,20 @@ public class UserController {
      * @return CommonResponse<?> 成功时返回布尔值，表示用户是否已存在。
      */
     @PostMapping(value = "/checkAccount")
-    @SatPermission(apiDesc = "校验用户唯一", satellite = false)
+    @SatPermission(apiDesc = "校验用户唯一")
     public CommonResponse<?> checkAccount(@RequestBody @Valid CheckAccountDTO checkAccountDTO) {
         return CommonResponse.success(userService.checkAccount(checkAccountDTO));
     }
 
 
     @GetMapping(value = "/getBasicInfo")
-    @SatPermission(apiDesc = "获取用户基础信息", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "获取用户基础信息", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> getBasicInfo() {
         return CommonResponse.success(userService.basicInfoMap(new ArrayList<>()));
     }
 
     @GetMapping(value = "/getBasicInfoAll")
-    @SatPermission(apiDesc = "获取用户基础信息(包含离职)", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "获取用户基础信息(包含离职)", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> getBasicInfoAll() {
         return CommonResponse.success(userService.basicInfoMapAll(new ArrayList<>()));
     }
@@ -720,7 +720,7 @@ public class UserController {
      * @param mobile 用户的手机号，用于获取钉钉信息。
      * @return CommonResponse<?> 成功时返回通用响应对象，表示同步操作已完成。
      */
-    @SatPermission(apiDesc = "同步用户钉钉信息", satellite = false)
+    @SatPermission(apiDesc = "同步用户钉钉信息")
     @GetMapping(value = "/syncDingInfo")
     public CommonResponse<?> syncDingInfo(@RequestParam(name = "mobile") String mobile) {
         UserDingInfoVo dingInfoVo = DingDingUtil.dingUtil.getDingUserInfo(mobile);
@@ -743,7 +743,7 @@ public class UserController {
      *
      * @return CommonResponse<List < VueSelectVO>> 返回包含角色信息的通用响应对象。
      */
-    @SatPermission(apiDesc = "获取角色列表", satellite = false)
+    @SatPermission(apiDesc = "获取角色列表")
     @GetMapping(value = "/roleList")
     public CommonResponse<List<VueSelectVO>> roleList() {
         List<UserRoleEnum> roleEnums = new ArrayList<>();
@@ -754,7 +754,7 @@ public class UserController {
         return CommonResponse.success(roleEnums.stream().map(item -> new VueSelectVO(item.getDesc(), item.getType())).collect(Collectors.toList()));
     }
 
-    @SatPermission(apiDesc = "组织架构同步", satellite = false)
+    @SatPermission(apiDesc = "组织架构同步")
     @GetMapping(value = "/syncUser")
     public CommonResponse<List<VueSelectVO>> syncUser() {
             VirtualThreadExecutorSingleton.getInstance().execute(new WorkUserSync());
@@ -762,7 +762,7 @@ public class UserController {
     }
 
     @PostMapping(value = "/userListAll")
-    @SatPermission(apiDesc = "获取用户基础信息列表(包含离职)", satellite = false)
+    @SatPermission(apiDesc = "获取用户基础信息列表(包含离职)")
     public CommonResponse<?> userListAll() {
         return CommonResponse.success(userService.userListAll());
     }
@@ -771,7 +771,7 @@ public class UserController {
      * 批量改职位
      */
     @PostMapping(value = "/changePosition")
-    @SatPermission(apiDesc = "批量改职位", satellite = false)
+    @SatPermission(apiDesc = "批量改职位")
     public CommonResponse<?> changePosition(@RequestBody @Valid UserChangePositionDTO userChangePositionDTO) {
         return userService.batchChangePosition(userChangePositionDTO);
     }

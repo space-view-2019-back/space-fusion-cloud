@@ -67,7 +67,7 @@ public class UserExtController {
      * 新增或编辑用户扩展数据
      */
     @PostMapping(value = "/saveOrUpdate")
-    @SatPermission(apiDesc = "新增或编辑用户扩展数据", satellite = false)
+    @SatPermission(apiDesc = "新增或编辑用户扩展数据")
     public CommonResponse<Object> saveOrUpdate(@Valid @RequestBody UserInfoDTO userExtDTO) {
         return userInfoService.saveOrUpdateData(userExtDTO);
     }
@@ -76,7 +76,7 @@ public class UserExtController {
      * 指定用户上级id
      */
     @PostMapping(value = "/updateParentId")
-    @SatPermission(apiDesc = "指定用户上级id", satellite = false)
+    @SatPermission(apiDesc = "指定用户上级id")
     public CommonResponse<Object> updateParentId(@Valid @RequestBody UserParentDTO userParentDTO) {
 
         // 必须传一个
@@ -217,7 +217,7 @@ public class UserExtController {
      * 查询指定用户业务扩展数据
      */
     @PostMapping(value = "/getUserBuExtInfo")
-    @SatPermission(apiDesc = "查询指定用户业务扩展数据", satellite = false)
+    @SatPermission(apiDesc = "查询指定用户业务扩展数据")
     public CommonResponse<UserBuExtVO> getUserBuExtInfo(@RequestParam Long userId) {
         BUserInfo userInfo = userInfoService.lambdaQuery().eq(BUserInfo::getUserId, userId).one();
         UserBuExtVO userBuExtVO = new UserBuExtVO();
@@ -230,7 +230,7 @@ public class UserExtController {
      * 配置专业组
      */
 /*    @PostMapping(value = "/configTechGroup")
-    @SatPermission(apiDesc = "配置专业组", satellite = false)
+    @SatPermission(apiDesc = "配置专业组")
     public CommonResponse<?> configTechGroup(@Valid @RequestBody UserTechGroupDTO userTechGroupDTO) {
         // 校验用户是否存在
         Long userId = userTechGroupDTO.getUserId();
@@ -250,7 +250,7 @@ public class UserExtController {
      * 批量导入用户扩展信息Excel并保存到数据库
      */
     @PostMapping("/importExcel")
-    @SatPermission(apiDesc = "批量导入用户扩展信息Excel", satellite = false)
+    @SatPermission(apiDesc = "批量导入用户扩展信息Excel")
     public CommonResponse<?> importExcel(@RequestParam("file") MultipartFile file) {
         try (InputStream inputStream = file.getInputStream();
              ExcelReader reader = ExcelUtil.getReader(inputStream)) {
@@ -441,7 +441,7 @@ public class UserExtController {
      * @return Map<Long, UserInfoVO>
      */
     @PostMapping("/getUserInfoMap")
-    @SatPermission(apiDesc = "获取指定用户扩展Info信息", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "获取指定用户扩展Info信息", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<Map<Long, UserInfoVO>> getUserInfoMap(@RequestBody List<Long> userIds) {
         return userInfoService.getUserInfoMap(userIds);
     }
@@ -450,7 +450,7 @@ public class UserExtController {
     /**
      * 导入模板下载
      */
-    @SatPermission(apiDesc = "导入模板下载", satellite = false)
+    @SatPermission(apiDesc = "导入模板下载")
     @PostMapping("/templateDownload")
     public CommonResponse<String> templateDownload() {
         return CommonResponse.success(dictService.getValue("ROSTER_IMPORT_USER_INFO_TEMPLATE_URL"));

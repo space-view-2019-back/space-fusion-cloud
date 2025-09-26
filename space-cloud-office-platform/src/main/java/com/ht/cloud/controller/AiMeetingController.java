@@ -37,7 +37,7 @@ import java.util.Map;
 @Slf4j
 @RestController
 @RequestMapping("/aiMeeting")
-@SatPermission(apiDesc = "AI会议", satellite = false)
+@SatPermission(apiDesc = "AI会议")
 public class AiMeetingController {
 
     @Autowired
@@ -68,7 +68,7 @@ public class AiMeetingController {
      * @return
      */
     @PostMapping("/addRemoteFile")
-    @SatPermission(apiDesc = "远程文件上传", satellite = false)
+    @SatPermission(apiDesc = "远程文件上传")
     public CommonResponse<String> addFile(
             @RequestParam Long systemId,
             @RequestParam MultipartFile file) {
@@ -100,7 +100,7 @@ public class AiMeetingController {
      * @param queryDto 查询条件，包含分页参数和筛选条件
      * @return 分页查询录音信息列表
      */
-    @SatPermission(apiDesc = "公文查询-分页", satellite = false)
+    @SatPermission(apiDesc = "公文查询-分页")
     @PostMapping("/listPage")
     public CommonResponse<Page<BAiMeetingAudio>> listPage(@RequestBody @Valid QueryAiMeetingDTO queryDto) {
         boolean isCommonUser = SpaceFusionStpUtil.isCommonUser();
@@ -126,7 +126,7 @@ public class AiMeetingController {
     /**
      * 文案重提取
      */
-    @SatPermission(apiDesc = "文案重提取", satellite = false)
+    @SatPermission(apiDesc = "文案重提取")
     @PostMapping("/reExtract")
     public CommonResponse<List<MeetingAudioVo>> reExtract(@RequestBody @Valid AiMeetingReExtDTO extDTO) {
         aiMeetingAudioService.reExtract(extDTO);
@@ -139,7 +139,7 @@ public class AiMeetingController {
      * @param contentDTO 会议内容更新数据传输对象，包含需要更新的会议内容信息
      * @return CommonResponse<?> 更新操作的响应结果
      */
-    @SatPermission(apiDesc = "内容更新", satellite = false)
+    @SatPermission(apiDesc = "内容更新")
     @PostMapping("/updateContent")
     public CommonResponse<?> updateContent(@RequestBody @Valid UpdateMeetingContentDTO contentDTO) {
         return CommonResponse.success(aiMeetingAudioService.updateContent(contentDTO));
@@ -151,7 +151,7 @@ public class AiMeetingController {
      * @param joinMeetingRecordDTO
      * @return
      */
-    @SatPermission(apiDesc = "关联会议记录", satellite = false)
+    @SatPermission(apiDesc = "关联会议记录")
     @PostMapping("/joinMeetingRecord")
     public CommonResponse<?> joinMeetingRecord(@RequestBody @Valid JoinMeetingRecordDTO joinMeetingRecordDTO) {
         BAiMeetingAudio meetingAudio = aiMeetingAudioService.getById(joinMeetingRecordDTO.getAudioId());
@@ -176,7 +176,7 @@ public class AiMeetingController {
      * @param audioId
      * @return
      */
-    @SatPermission(apiDesc = "会议纪要内容回显(md)", satellite = false,type=ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "会议纪要内容回显(md)",type=ApiTypeEnum.WHITE_API)
     @GetMapping("/meetingSummaryMd")
     public CommonResponse<String> meetingSummaryMd(@RequestParam String audioId) {
         BAiMeetingAudio meetingAudio = aiMeetingAudioService.getById(validDataId(audioId));
@@ -191,7 +191,7 @@ public class AiMeetingController {
      * @param saveMeetingSummaryMdDTO
      * @return
      */
-    @SatPermission(apiDesc = "会议纪要内容保存(md)", satellite = false)
+    @SatPermission(apiDesc = "会议纪要内容保存(md)")
     @PostMapping("/saveMeetingSummaryMd")
     public CommonResponse<String> saveMeetingSummaryMd(@Valid @RequestBody SaveMeetingSummaryMdDTO saveMeetingSummaryMdDTO) {
         BAiMeetingAudio meetingAudio = aiMeetingAudioService.getById(saveMeetingSummaryMdDTO.getAudioId());
@@ -210,7 +210,7 @@ public class AiMeetingController {
      *
      * @return CommonResponse<?> 更新操作的响应结果
      */
-    @SatPermission(apiDesc = "更新会议主题", satellite = false)
+    @SatPermission(apiDesc = "更新会议主题")
     @PostMapping("/updateSubject")
     public CommonResponse<?> updateSubject(@RequestBody @Valid UpdateMeetingSubjectDTO subjectDTO) {
         aiMeetingAudioService.lambdaUpdate().eq(BAiMeetingAudio::getId, subjectDTO.getAudioId())
@@ -224,7 +224,7 @@ public class AiMeetingController {
      * @param dataId
      * @return
      */
-    @SatPermission(apiDesc = "内容显示", satellite = false,type=ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "内容显示",type=ApiTypeEnum.WHITE_API)
     @GetMapping("/audioContent")
     public CommonResponse<List<BMeetingAudioAnalyzeRecord>> audioContent(@RequestParam String dataId) {
         return CommonResponse.success(meetingAudioAnalyzeRecordService.lambdaQuery()
@@ -246,7 +246,7 @@ public class AiMeetingController {
      * @param extractDTO
      * @return
      */
-    @SatPermission(apiDesc = "AI总结更新", satellite = false)
+    @SatPermission(apiDesc = "AI总结更新")
     @PostMapping("/updateExtractContent")
     public CommonResponse<MeetingContentExtractDTO> extractContent(@RequestBody @Valid MeetingContentExtractDTO extractDTO) {
         BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(extractDTO.getDataId());
@@ -265,7 +265,7 @@ public class AiMeetingController {
      * @param dataId
      * @return
      */
-    @SatPermission(apiDesc = "原文提取展示", satellite = false,type=ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "原文提取展示",type=ApiTypeEnum.WHITE_API)
     @GetMapping("/extractContent")
     public CommonResponse<MeetingContentExtractDTO> extractContent(@RequestParam String dataId) {
         BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(validDataId(dataId));
@@ -307,7 +307,7 @@ public class AiMeetingController {
      * @param dataId
      * @return
      */
-    @SatPermission(apiDesc = "语音记录删除", satellite = false)
+    @SatPermission(apiDesc = "语音记录删除")
     @GetMapping("/delete")
     public CommonResponse<MeetingContentExtractDTO> delete(@RequestParam Long dataId) {
         aiMeetingAudioService.lambdaUpdate()
@@ -323,7 +323,7 @@ public class AiMeetingController {
      * @param dataId
      * @return
      */
-    @SatPermission(apiDesc = "语音提取", satellite = false)
+    @SatPermission(apiDesc = "语音提取")
     @GetMapping("/extractAudio")
     public CommonResponse<?> extractAudio(@RequestParam Long dataId) {
         BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(dataId);
@@ -344,7 +344,7 @@ public class AiMeetingController {
      * @param dataId
      * @return
      */
-    @SatPermission(apiDesc = "分享参数形成", satellite = false)
+    @SatPermission(apiDesc = "分享参数形成")
     @GetMapping("/generateShareParams")
     public CommonResponse<String> generateShareParams(@RequestParam Long dataId) {
         BAiMeetingAudio aiMeetingAudio = aiMeetingAudioService.getById(dataId);

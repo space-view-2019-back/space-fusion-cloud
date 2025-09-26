@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "考试题库管理控制器", satellite = false)
+@SatPermission(apiDesc = "考试题库管理控制器")
 @RequestMapping("/examQuestionBank")
 public class ExamQuestionBankController {
 
@@ -36,7 +36,7 @@ public class ExamQuestionBankController {
      * @param saveExamQuestionBankDTO
      * @return
      */
-    @SatPermission(apiDesc = "题库新增编辑", satellite = false)
+    @SatPermission(apiDesc = "题库新增编辑")
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody SaveExamQuestionBankDTO saveExamQuestionBankDTO) {
         CommonResponse<?> commonResponse = examQuestionBankService.saveData(saveExamQuestionBankDTO);
@@ -48,7 +48,7 @@ public class ExamQuestionBankController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "题库删除", satellite = false)
+    @SatPermission(apiDesc = "题库删除")
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestParam("id") Long id) {
         CommonResponse<?> commonResponse = examQuestionBankService.deleteData(id);
@@ -60,7 +60,7 @@ public class ExamQuestionBankController {
      * @param dto
      * @return
      */
-    @SatPermission(apiDesc = "题库列表", satellite = false)
+    @SatPermission(apiDesc = "题库列表")
     @PostMapping("/listPage")
     public CommonResponse<Page<ExamQuestionBankPageVo>> listPage(QueryExamQuestionBankDTO dto) {
         CommonResponse<Page<ExamQuestionBankPageVo>> commonResponse = examQuestionBankService.listPage(dto);
@@ -72,7 +72,7 @@ public class ExamQuestionBankController {
      * @param dto
      * @return
      */
-    @SatPermission(apiDesc = "题库启用禁用", satellite = false)
+    @SatPermission(apiDesc = "题库启用禁用")
     @PostMapping("/switchStatus")
     public CommonResponse<?> switchStatus(@Valid @RequestBody SaveExamQuestionBankSwitchStatusDTO dto) {
         CommonResponse<?> commonResponse = examQuestionBankService.switchStatus(dto);

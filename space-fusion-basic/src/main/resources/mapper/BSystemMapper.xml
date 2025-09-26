@@ -28,4 +28,20 @@
         order by  sort asc
     </select>
 
+    <select id="adminList" resultType="com.sf.basic.model.vo.system.SystemVo">
+        select
+            *
+        from b_system
+        <where>
+            <if test="adminSystemSet != null">
+                sys_code in
+                <foreach collection='adminSystemSet' item='id' open='(' separator=',' close=')'>
+                    #{id}
+                </foreach>
+            </if>
+        </where>
+
+        order by sort desc
+    </select>
+
 </mapper>

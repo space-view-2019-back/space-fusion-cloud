@@ -1,6 +1,5 @@
 package com.wfms.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DatePattern;
@@ -11,8 +10,6 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.process.ProcessCallbackBO;
-import com.sf.core.model.bo.process.SubmitProcessBO;
-import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.enums.ResponseEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
@@ -23,7 +20,6 @@ import com.wfms.bo.ProcessNodeQueueTimeCalc;
 import com.wfms.bo.node.ProcessNodeInfo;
 import com.wfms.bo.node.ProcessNodeLink;
 import com.wfms.constant.SystemGlobalConstant;
-import com.wfms.constant.UserRoleGlobalConstant;
 import com.wfms.dto.node.QueryNodePageDTO;
 import com.wfms.dto.process.*;
 import com.wfms.dto.remoteProcess.ProcessCallbackDTO;
@@ -62,7 +58,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/processNode")
 @Api(tags = "流程节点相关接口")
-@SatPermission(apiDesc = "流程节点相关接口", satellite = false)
+@SatPermission(apiDesc = "流程节点相关接口")
 public class ProcessNoteController {
 
 //    @Autowired
@@ -94,7 +90,7 @@ public class ProcessNoteController {
 
     @PostMapping("/getNodeTime")
     @ApiOperation(value = "获取节点更新时间")
-    @SatPermission(apiDesc = "获取节点更新时间", satellite = false)
+    @SatPermission(apiDesc = "获取节点更新时间")
     public CommonResponse<String> getNodeTime(@ApiParam(value = "流程节点ID", required = true) @RequestParam("processNodeId") Long processNodeId) {
         BProcessNode processNode = processNodeService.getById(processNodeId);
         if (ObjectUtil.isEmpty(processNode)) {
@@ -108,7 +104,7 @@ public class ProcessNoteController {
      */
     @PostMapping("/getList")
     @ApiOperation(value = "获取流程节点列表")
-    @SatPermission(apiDesc = "获取流程节点列表", satellite = false)
+    @SatPermission(apiDesc = "获取流程节点列表")
     public CommonResponse<ProcessNodeVo> getList(@Valid @RequestBody QueryNodeListDTO queryDTO) {
         Long processId = null;
         if (!queryDTO.isNode()) {
@@ -216,7 +212,7 @@ public class ProcessNoteController {
 
     @PostMapping("/saveNode")
     @ApiOperation(value = "添加流程节点")
-    @SatPermission(apiDesc = "添加流程节点", satellite = false)
+    @SatPermission(apiDesc = "添加流程节点")
     public CommonResponse<?> saveNode(@Valid @RequestBody SaveProcessNodeDTO dataDTO) {
         processService.validateProcessTime(new ValidateProcessDTO(dataDTO.getProcessId(), dataDTO.getProcessTime()));
         Long curUserId = SpaceFusionStpUtil.getLoginId();
@@ -292,7 +288,7 @@ public class ProcessNoteController {
 
     @ApiOperation(value = "节点关联")
     @PostMapping("/joinNode")
-    @SatPermission(apiDesc = "节点关联", satellite = false)
+    @SatPermission(apiDesc = "节点关联")
     public CommonResponse<?> joinNode(@Valid @RequestBody JoinNodeDTO dataDTO) {
         Map<Long, BProcessNode> nodeMap = processNodeService.lambdaQuery()
                 .ne(BProcessNode::getNodeType, ProcessNodeTypeEnum.MILEPOST)
@@ -325,7 +321,7 @@ public class ProcessNoteController {
 
     @PostMapping("/assign")
     @ApiOperation(value = "分配节点")
-    @SatPermission(apiDesc = "分配节点", satellite = false)
+    @SatPermission(apiDesc = "分配节点")
     public CommonResponse<?> assignNode(@RequestBody QueryNodePageDTO pageDTO) {
         // 可以看到我的分配节点的状态
         pageDTO.setApply(false);
@@ -339,7 +335,7 @@ public class ProcessNoteController {
 
     @PostMapping("/apply")
     @ApiOperation(value = "审批节点")
-    @SatPermission(apiDesc = "审批节点", satellite = false)
+    @SatPermission(apiDesc = "审批节点")
     public CommonResponse<?> applyNode(@RequestBody QueryNodePageDTO pageDTO) {
         pageDTO.setApply(true);
         pageDTO.setUserId(SpaceFusionStpUtil.getLoginId());
@@ -353,7 +349,7 @@ public class ProcessNoteController {
 
     @PostMapping("/complete")
     @ApiOperation(value = "已审批节点")
-    @SatPermission(apiDesc = "已审批节点", satellite = false)
+    @SatPermission(apiDesc = "已审批节点")
     public CommonResponse<?> completeNode(@RequestBody QueryNodePageDTO pageDTO) {
         pageDTO.setComplete(true);
         pageDTO.setUserId(SpaceFusionStpUtil.getLoginId());
@@ -370,7 +366,7 @@ public class ProcessNoteController {
      */
     @PostMapping("/nodeDetail")
     @ApiOperation(value = "节点详情")
-    @SatPermission(apiDesc = "节点详情", satellite = false)
+    @SatPermission(apiDesc = "节点详情")
     public CommonResponse<BProcessNode> nodeDetail(@RequestParam("processNodeId") Long processNodeId) {
         BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getId, processNodeId).one();
         return CommonResponse.success(processNode);
@@ -378,7 +374,7 @@ public class ProcessNoteController {
 
     @PostMapping("/joinProcess")
     @ApiOperation(value = "流程关联")
-    @SatPermission(apiDesc = "流程关联", satellite = false)
+    @SatPermission(apiDesc = "流程关联")
     public CommonResponse<?> joinProcess(@Valid @RequestBody JoinProcessDTO dataDTO) {
         BProcessNode processNode = processNodeService.getById(dataDTO.getNodeId());
         if (ObjectUtil.isNull(processNode)) {
@@ -433,7 +429,7 @@ public class ProcessNoteController {
 
     @PostMapping("/setNodeAccess")
     @ApiOperation(value = "设置节点接入状态")
-    @SatPermission(apiDesc = "设置节点接入状态", satellite = false)
+    @SatPermission(apiDesc = "设置节点接入状态")
     public CommonResponse<ProcessTimeVo> setNodeAccess(@Valid @RequestBody SetNodeAccessDTO dataDTO) {
         BProcessNode processNode = processNodeService.getById(dataDTO.getNodeId());
         if (ObjectUtil.isNull(processNode)
@@ -470,7 +466,7 @@ public class ProcessNoteController {
 
     @PostMapping("/updateNode")
     @ApiOperation(value = "更新节点")
-    @SatPermission(apiDesc = "更新节点", satellite = false)
+    @SatPermission(apiDesc = "更新节点")
     public CommonResponse<?> updateNode(@Valid @RequestBody UpdateProcessNodeDTO dataDTO) {
         /*  修改  */
         BProcessNode processNode = processNodeService.lambdaQuery()
@@ -519,7 +515,7 @@ public class ProcessNoteController {
      */
     @PostMapping("/operation")
     @ApiOperation(value = "流程节点操作")
-    @SatPermission(apiDesc = "流程节点操作", satellite = false)
+    @SatPermission(apiDesc = "流程节点操作")
     public CommonResponse<?> operation(@Valid @RequestBody ProcessNodeOperationDTO dataDTO) {
 
         Long curUserId = SpaceFusionStpUtil.getLoginId();
@@ -706,7 +702,7 @@ public class ProcessNoteController {
     // 审批完成回调
     @PostMapping("/completeCallback")
     @ApiOperation(value = "审批完成回调")
-    @SatPermission(apiDesc = "审批完成回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "审批完成回调", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> completeCallback(@RequestBody ProcessCallbackBO callbackBO) {
         log.info("流程处理回调(成功) {}", callbackBO);
         String callbackData = callbackBO.getCallbackData();
@@ -715,7 +711,7 @@ public class ProcessNoteController {
             log.error("OA流程回参不能为null");
             return CommonResponse.error("OA流程回参不能为null");
         }
-        BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getId, processCallbackDTO.getProcessNodeId()).one();
+        BProcessNode processNode = processNodeService.getById(callbackBO.getRefId());
         BProcess process = processService.getById(processNode.getProcessId());
         /* 如果同级和子级都已经完成，直接修改主流程状态为完成 */
         // 查询所有CARD类型节点
@@ -739,7 +735,6 @@ public class ProcessNoteController {
         }
         processNode.setUpdateTime(LocalDateTime.now());
         processNode.setNodeStatus(ProcessNodeStatusEnum.COMPLETE);
-        processNode.setApplyProcessId(callbackBO.getProcessId());
         processNodeService.updateById(processNode);
         return CommonResponse.success();
     }
@@ -747,7 +742,7 @@ public class ProcessNoteController {
     // 审批拒绝回调
     @PostMapping("/rejectCallback")
     @ApiOperation(value = "审批拒绝回调")
-    @SatPermission(apiDesc = "审批拒绝回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "审批拒绝回调", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> rejectCallback(@RequestBody ProcessCallbackBO callbackBO) {
         log.info("流程处理回调(拒绝) {}", callbackBO);
         String callbackData = callbackBO.getCallbackData();
@@ -756,12 +751,11 @@ public class ProcessNoteController {
             log.error("OA流程回参不能为null");
             return CommonResponse.error("OA流程回参不能为null");
         }
-        BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getId, processCallbackDTO.getProcessNodeId()).one();
+        BProcessNode processNode =processNodeService.getById(callbackBO.getRefId());
         processNode.setActualEndTime(null);
         processNode.setActualWorkDuration(0);
         processNode.setUpdateTime(LocalDateTime.now());
         processNode.setNodeStatus(ProcessNodeStatusEnum.REJECT);
-        processNode.setApplyProcessId(processNode.getApplyProcessId());
         processNodeService.updateById(processNode);
         return CommonResponse.success();
     }
@@ -769,7 +763,7 @@ public class ProcessNoteController {
     // 审批取消回调
     @PostMapping("/cancelCallback")
     @ApiOperation(value = "审批取消回调")
-    @SatPermission(apiDesc = "审批取消回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "审批取消回调", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> cancelCallback(@RequestBody ProcessCallbackBO callbackBO) {
         log.info("流程处理回调(取消) {}", callbackBO);
         String callbackData = callbackBO.getCallbackData();
@@ -778,7 +772,7 @@ public class ProcessNoteController {
             log.error("OA流程回参不能为null");
             return CommonResponse.error("OA流程回参不能为null");
         }
-        BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getApplyProcessId, processCallbackDTO.getProcessNodeId()).one();
+        BProcessNode processNode = processNodeService.getById(callbackBO.getRefId());;
 
         /* 状态清空 */
         processNode.setActualStartTime(null);
@@ -794,14 +788,13 @@ public class ProcessNoteController {
         }
         processNode.setUpdateTime(LocalDateTime.now());
         processNode.setNodeStatus(ProcessNodeStatusEnum.START);
-        processNode.setApplyProcessId(processNode.getApplyProcessId());
         processNodeService.updateById(processNode);
         return CommonResponse.success();
     }
 
     @PostMapping("/remove")
     @ApiOperation(value = "删除流程节点")
-    @SatPermission(apiDesc = "删除流程节点", satellite = false)
+    @SatPermission(apiDesc = "删除流程节点")
     public CommonResponse<?> remove(@ApiParam(value = "流程节点ID", required = true) @RequestParam("processNodeId") Long processNodeId) {
         BProcessNode curNode = processNodeService.getById(processNodeId), handleNode = curNode;
         if (ObjectUtil.isNull(curNode)) {
@@ -917,7 +910,7 @@ public class ProcessNoteController {
 
     @PostMapping("/removeBranch")
     @ApiOperation(value = "删除分支")
-    @SatPermission(apiDesc = "删除分支", satellite = false)
+    @SatPermission(apiDesc = "删除分支")
     public CommonResponse<?> removeBranch(@Valid @RequestBody RemoveBranchProcessNodeDTO dataDTO) {
         /* 先拿到分支节点ID */
         BProcessNode processNode = processNodeService.lambdaQuery().eq(BProcessNode::getId, dataDTO.getBranchId())
@@ -990,7 +983,7 @@ public class ProcessNoteController {
 
     @PostMapping("/updateCalcTime")
     @ApiOperation(value = "更新计算时间")
-    @SatPermission(apiDesc = "更新计算时间", satellite = false)
+    @SatPermission(apiDesc = "更新计算时间")
     public CommonResponse<ProcessTimeVo> updateCalcTime(@RequestBody @Valid ProcessCalcTimeDTO calcTimeDTO) {
         BProcessNode processNode = processNodeService.getById(calcTimeDTO.getNodeId());
         if (ObjectUtil.isNull(processNode)) {
@@ -1002,7 +995,7 @@ public class ProcessNoteController {
 
     @PostMapping("/move")
     @ApiOperation(value = "节点移动")
-    @SatPermission(apiDesc = "节点移动", satellite = false)
+    @SatPermission(apiDesc = "节点移动")
     public CommonResponse<?> move(@RequestBody @Valid ProcessNodeMoveDTO moveDTO) {
         /**
          *  不能移动的情景：
@@ -1139,7 +1132,7 @@ public class ProcessNoteController {
 
     @PostMapping("/getNodeLogs")
     @ApiOperation(value = "流程节点日志")
-    @SatPermission(apiDesc = "流程节点日志", satellite = false)
+    @SatPermission(apiDesc = "流程节点日志")
     public CommonResponse<List<SProcessNodeLog>> getNodeLogs(@ApiParam(value = "流程节点ID", required = true) @RequestParam("processNodeId") Long processNodeId) {
         List<SProcessNodeLog> processNodeLogList = processNodeLogService.lambdaQuery().eq(SProcessNodeLog::getNodeId, processNodeId).orderByDesc(SProcessNodeLog::getCreateTime).list();
         if (CollectionUtil.isNotEmpty(processNodeLogList)) {
@@ -1166,7 +1159,7 @@ public class ProcessNoteController {
      */
     @PostMapping("/getByNodeProcessInfo")
     @ApiOperation(value = "根据节点Id获取流程信息")
-    @SatPermission(apiDesc = "根据节点Id获取流程信息", satellite = false)
+    @SatPermission(apiDesc = "根据节点Id获取流程信息")
     public CommonResponse<BProcess> getByNodeProcessInfo(@Valid @RequestBody QueryByNodeProcessInfoDTO query) {
         Long dataId = query.getDataId();
         BProcessNode processNode = processNodeService.lambdaQuery().select(BProcessNode::getProcessId).eq(BProcessNode::getId, dataId).one();

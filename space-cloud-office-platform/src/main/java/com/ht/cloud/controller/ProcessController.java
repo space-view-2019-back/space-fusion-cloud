@@ -49,7 +49,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "流程管理", satellite = false)
+@SatPermission(apiDesc = "流程管理")
 @RequestMapping("/process")
 public class ProcessController {
     /**
@@ -79,7 +79,7 @@ public class ProcessController {
      * @param applyProcessNodeDTO 审批节点请求参数，包含节点ID和处理信息
      * @return 处理结果
      */
-    @SatPermission(apiDesc = "发起审批", satellite = false)
+    @SatPermission(apiDesc = "发起审批")
     @PostMapping("/applyNode")
     public CommonResponse<?> applyNode(@RequestBody @Valid ApplyProcessNodeDTO applyProcessNodeDTO) {
         processNodeService.applyNode(applyProcessNodeDTO);
@@ -93,7 +93,7 @@ public class ProcessController {
      * @param queryDto 查询条件，包含分页参数和筛选条件
      * @return 分页后的流程信息列表
      */
-    @SatPermission(apiDesc = "公文查询-分页", satellite = false)
+    @SatPermission(apiDesc = "公文查询-分页")
     @PostMapping("/listPage")
     public CommonResponse<Page<BProcess>> listPage(@RequestBody @Valid QueryProcessDTO queryDto) {
         if (ObjectUtil.isNotNull(queryDto.getTemplateType())) {
@@ -126,7 +126,7 @@ public class ProcessController {
      * @param dataId 流程ID
      * @return 处理结果
      */
-    @SatPermission(apiDesc = "流程取消", satellite = false)
+    @SatPermission(apiDesc = "流程取消")
     @PostMapping("/cancel")
     public CommonResponse<?> cancel(@RequestParam Long dataId) {
         //限定本人取消
@@ -144,7 +144,7 @@ public class ProcessController {
     }
 
 
-    @SatPermission(apiDesc = "test", satellite = false)
+    @SatPermission(apiDesc = "test")
     @PostMapping("/test")
     public CommonResponse<?> test(@RequestParam Long dataId,@RequestParam ProcessStatusEnum status) {
         processNodeService.handleCallBack(processService.getById(dataId),status);
@@ -158,7 +158,7 @@ public class ProcessController {
      * @param dataId 流程ID
      * @return 处理结果
      */
-    @SatPermission(apiDesc = "流程删除", satellite = false)
+    @SatPermission(apiDesc = "流程删除")
     @PostMapping("/remove")
     public CommonResponse<?> remove(@RequestParam Long dataId) {
         processService.lambdaUpdate().eq(BProcess::getId, dataId).remove();
@@ -180,7 +180,7 @@ public class ProcessController {
      * - 节点基本信息
      * - 处理人信息及处理时间
      */
-    @SatPermission(apiDesc = "流程详情", satellite = false)
+    @SatPermission(apiDesc = "流程详情")
     @PostMapping("/detail")
     public CommonResponse<ProcessVo> detail(@RequestParam(required = false) Long dataId, @RequestParam(required = false) Long refId) {
         // 获取流程基本信息
@@ -266,7 +266,7 @@ public class ProcessController {
      * @param systemDTO 系统查询参数（系统ID、当前用户ID）
      * @return 待处理的流程总数
      */
-    @SatPermission(apiDesc = "待处理统计", satellite = false)
+    @SatPermission(apiDesc = "待处理统计")
     @PostMapping("/handleWaitCount")
     public CommonResponse<Integer> handleWaitCount(@RequestBody @Valid QuerySystemDTO systemDTO) {
         return CommonResponse.success(processNodeService.handleWaitCount(systemDTO));
@@ -279,7 +279,7 @@ public class ProcessController {
      * @param systemDTO 系统查询参数（系统ID、当前用户ID）
      * @return 待处理的流程总数
      */
-    @SatPermission(apiDesc = "已处理统计", satellite = false)
+    @SatPermission(apiDesc = "已处理统计")
     @PostMapping("/handleCompleteCount")
     public CommonResponse<Integer> handleCompleteCount(@RequestBody @Valid QuerySystemDTO systemDTO) {
         return CommonResponse.success(processNodeService.handleCompleteCount(systemDTO));
@@ -293,13 +293,13 @@ public class ProcessController {
      * @param systemDTO 系统查询参数（系统ID、当前用户ID）
      * @return 被抄送的流程总数
      */
-    @SatPermission(apiDesc = "抄送统计", satellite = false)
+    @SatPermission(apiDesc = "抄送统计")
     @PostMapping("/handleCcCount")
     public CommonResponse<Integer> handleCcCount(@RequestBody @Valid QuerySystemDTO systemDTO) {
         return CommonResponse.success(processNodeService.handleCcCount(systemDTO));
     }
 
-    @SatPermission(apiDesc = "auth", satellite = false, type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "auth", type = ApiTypeEnum.WHITE_API)
     @PostMapping("/auth")
     public DingProcessVo auth(@RequestBody Map<String, Object> dingJsonMap) {
         log.info("Process Auth ===>>>  {}", dingJsonMap);
@@ -319,7 +319,7 @@ public class ProcessController {
      * @param nodeId 需要催办的节点ID
      * @return 催办结果
      */
-    @SatPermission(apiDesc = "节点催一催", satellite = false)
+    @SatPermission(apiDesc = "节点催一催")
     @PostMapping("/urgeNode")
     public CommonResponse<Integer> urgeNode(@RequestParam Long nodeId) {
         // 获取节点信息
@@ -335,7 +335,7 @@ public class ProcessController {
     }
 
 
-    @SatPermission(apiDesc = "发起审批", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "发起审批", type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/submit")
     public CommonResponse<Long> submit(@RequestBody @Valid SubmitProcessBO submitProcessBO) {
         TemplateTypeEnum templateTypeEnum = TemplateTypeEnum.getEnum(submitProcessBO.getTemplateType());
@@ -366,7 +366,7 @@ public class ProcessController {
      * @param queryDto 查询条件，包含分页参数和筛选条件
      * @return 分页后的流程信息列表
      */
-    @SatPermission(apiDesc = "审批中心-分页", satellite = false,type = ApiTypeEnum.PUBLIC_API)
+    @SatPermission(apiDesc = "审批中心-分页",type = ApiTypeEnum.PUBLIC_API)
     @PostMapping("/centerPage")
     public CommonResponse<Page<BProcess>> centerPage(@RequestBody @Valid QueryProcessCenterDTO queryDto) {
         queryDto.setLoginId(SpaceFusionStpUtil.getLoginId());
@@ -393,7 +393,7 @@ public class ProcessController {
      *
      * @return 分页后的流程信息列表
      */
-    @SatPermission(apiDesc = "待审批统计", satellite = false,type = ApiTypeEnum.PUBLIC_API)
+    @SatPermission(apiDesc = "待审批统计",type = ApiTypeEnum.PUBLIC_API)
     @GetMapping("/handApplyCount")
     public CommonResponse<Integer> handApplyCount() {
         return CommonResponse.success(processService.handApplyCount(SpaceFusionStpUtil.getLoginId()));

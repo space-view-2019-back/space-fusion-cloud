@@ -21,6 +21,7 @@
         <module>space-cloud-wfms</module>
         <module>space-fusion-suite</module>
         <module>space-cloud-code-wave</module>
+        <module>space-fusion-biz-ops</module>
     </modules>
 
     <parent>

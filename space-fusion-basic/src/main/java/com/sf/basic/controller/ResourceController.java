@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/resource")
-@SatPermission(apiDesc = "资源管理", satellite = false)
+@SatPermission(apiDesc = "资源管理")
 
 public class ResourceController {
 
@@ -61,7 +61,7 @@ public class ResourceController {
      * @param dirDTO 目录资源的数据传输对象，包含目录的详细信息。
      * @return CommonResponse<?> 返回操作结果，成功时返回通用响应对象。
      */
-    @SatPermission(apiDesc = "目录管理", satellite = false)
+    @SatPermission(apiDesc = "目录管理")
     @PostMapping("/manageDir")
     public CommonResponse<?> manageDir(@Valid @RequestBody ResourceDirDTO dirDTO) {
         SResource resource = dirDTO.tranEty();
@@ -81,7 +81,7 @@ public class ResourceController {
      * @return CommonResponse<?> 返回操作的结果，成功时返回通用响应对象。
      */
     @PostMapping("/manageMenu")
-    @SatPermission(apiDesc = "菜单管理", satellite = false)
+    @SatPermission(apiDesc = "菜单管理")
     public CommonResponse<?> saveOrUpdateMenu(@Valid @RequestBody ResourceMenuDTO menuDTO) {
         return resourceService.saveOrUpdateMenu(menuDTO);
     }
@@ -95,7 +95,7 @@ public class ResourceController {
      * @return CommonResponse<?> 返回操作结果，成功时返回通用响应对象。
      */
     @PostMapping("/manageResource")
-    @SatPermission(apiDesc = "资源管理", satellite = false)
+    @SatPermission(apiDesc = "资源管理")
     public CommonResponse<?> manageResource(@Valid @RequestBody ResourceDTO resourceDTO) {
         List<Object> redisKeyList = resourceDTO.getApiList().stream()
                 .map(s -> (Object) s)
@@ -130,7 +130,7 @@ public class ResourceController {
      * @return CommonResponse<List < SResource>> 成功时返回包含目录列表的通用响应对象。
      */
     @PostMapping("/getDirList")
-    @SatPermission(apiDesc = "目录列表", satellite = false)
+    @SatPermission(apiDesc = "目录列表")
     public CommonResponse<List<SResource>> getDirList(@RequestBody @Valid QuerySystemDTO systemDTO) {
         return CommonResponse.success(resourceService.getDirList(systemDTO));
     }
@@ -146,7 +146,7 @@ public class ResourceController {
      * @return CommonResponse<?> 操作结果的通用响应对象。
      */
     @PostMapping("/changeSort")
-    @SatPermission(apiDesc = "排序调整", satellite = false)
+    @SatPermission(apiDesc = "排序调整")
     public CommonResponse<?> changeSort(@RequestBody @Valid ResourceSortDTO sortDTO) {
         Map<Long, SResource> resourceMap = resourceService.lambdaQuery().select(SResource::getId, SResource::getSort, SResource::getParentId)
                 .in(SResource::getId, Arrays.asList(sortDTO.getSrcId(), sortDTO.getTarId())).list().stream().collect(Collectors.toMap(SResource::getId, Function.identity()));
@@ -174,7 +174,7 @@ public class ResourceController {
      * @return CommonResponse<List < SResource>> 返回包含菜单列表的通用响应对象。
      */
     @GetMapping("/getMenuList")
-    @SatPermission(apiDesc = "菜单列表", satellite = false)
+    @SatPermission(apiDesc = "菜单列表")
     public CommonResponse<List<SResource>> getMenuList(@RequestParam Long dirId) {
         return CommonResponse.success(resourceService.getMenuList(dirId));
     }
@@ -188,7 +188,7 @@ public class ResourceController {
      * @return CommonResponse<List < SResource>> 返回包含资源列表的通用响应对象。
      */
     @GetMapping("/getResList")
-    @SatPermission(apiDesc = "资源列表", satellite = false)
+    @SatPermission(apiDesc = "资源列表")
     public CommonResponse<List<SResource>> getResList(@RequestParam Long menuId) {
         return CommonResponse.success(resourceService.getResList(menuId));
     }
@@ -200,7 +200,7 @@ public class ResourceController {
      *
      * @return CommonResponse<List < SystemResourceVo>> 成功时返回包含API列表的通用响应对象。
      */
-    @SatPermission(apiDesc = "获取API列表", satellite = false)
+    @SatPermission(apiDesc = "获取API列表")
     @GetMapping("/getApiList")
     public CommonResponse<List<PermissionVo>> getApiList(@RequestParam Long systemId) {
         BSystem system = systemService.getById(systemId);
@@ -241,7 +241,7 @@ public class ResourceController {
      * @return CommonResponse<?> 成功时返回操作成功的通用响应对象，失败时返回错误信息。
      */
     @PostMapping("/removeResource")
-    @SatPermission(apiDesc = "资源移除", satellite = false)
+    @SatPermission(apiDesc = "资源移除")
     public CommonResponse<?> removeMenu(@RequestParam Long dataId) {
         SResource resource = resourceService.getById(dataId);
         if (ObjectUtil.isNull(resource)) {

@@ -47,7 +47,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/process")
 @Api(tags = "流程处理相关接口")
-@SatPermission(apiDesc = "流程处理相关接口", satellite = false)
+@SatPermission(apiDesc = "流程处理相关接口")
 public class ProcessController {
 
     @Autowired
@@ -63,7 +63,7 @@ public class ProcessController {
      * 获取流程列表
      */
     @PostMapping("/getListPage")
-    @SatPermission(apiDesc = "获取流程列表", satellite = false)
+    @SatPermission(apiDesc = "获取流程列表")
     public CommonResponse<Page<ProcessVo>> getListPage(@RequestBody QueryProcessDTO query) {
         Page<ProcessVo> retPage = processService.getListPage(query);
         retPage.getRecords().forEach(item -> {
@@ -75,7 +75,7 @@ public class ProcessController {
 
     @PostMapping("/validateProcess")
     @ApiOperation(value = "校验流程是否最新")
-    @SatPermission(apiDesc = "校验流程是否最新", satellite = false)
+    @SatPermission(apiDesc = "校验流程是否最新")
     public CommonResponse<String> validateProcess(@RequestBody ValidateProcessDTO processDTO) {
         processService.validateProcessTime(processDTO);
         return CommonResponse.success();
@@ -84,7 +84,7 @@ public class ProcessController {
 
     @PostMapping("/getProcessById")
     @ApiOperation(value = "获取流程列表")
-    @SatPermission(apiDesc = "获取流程列表", satellite = false)
+    @SatPermission(apiDesc = "获取流程列表")
     public CommonResponse<BProcess> getProcessById(@ApiParam(value = "流程ID", required = true) @RequestParam("processId") Long processId) {
         BProcess process = processService.getById(processId);
         if (ObjectUtil.isEmpty(process)) {
@@ -95,7 +95,7 @@ public class ProcessController {
 
     @PostMapping("/getProcessTime")
     @ApiOperation(value = "获取流程最后更新时间")
-    @SatPermission(apiDesc = "获取流程最后更新时间", satellite = false)
+    @SatPermission(apiDesc = "获取流程最后更新时间")
     public CommonResponse<ProcessTimeVo> getProcessTime(@RequestParam Long processId) {
         BProcess process = processService.lambdaQuery().select(BProcess::getUpdateTime, BProcess::getEndTime).eq(BProcess::getId, processId).one();
         if (ObjectUtil.isNull(process)) {
@@ -106,7 +106,7 @@ public class ProcessController {
 
     @PostMapping("/getSelectList")
     @ApiOperation(value = "获取流程选项")
-    @SatPermission(apiDesc = "获取流程选项", satellite = false)
+    @SatPermission(apiDesc = "获取流程选项")
     public CommonResponse<List<SelectVO>> getSelectList(@RequestParam Long styleId) {
         return CommonResponse.success(processService.lambdaQuery().select(BProcess::getId, BProcess::getName).eq(BProcess::getStyleId, styleId).orderByAsc(BProcess::getName).list()
                 .stream().map(BProcess::transSelect).collect(Collectors.toList()));
@@ -114,7 +114,7 @@ public class ProcessController {
 
     @PostMapping("/saveOrUpdate")
     @ApiOperation(value = "添加/修改流程")
-    @SatPermission(apiDesc = "添加/修改流程", satellite = false)
+    @SatPermission(apiDesc = "添加/修改流程")
     public CommonResponse<BProcess> saveOrUpdate(@Valid @RequestBody ProcessInfoDataDTO dataDTO) {
         if (ObjectUtil.isNull(dataDTO.getDefApplyUserId())) {
             return CommonResponse.error("用户ID错误");
@@ -208,7 +208,7 @@ public class ProcessController {
 
     @PostMapping("/remove")
     @ApiOperation(value = "删除流程")
-    @SatPermission(apiDesc = "删除流程", satellite = false)
+    @SatPermission(apiDesc = "删除流程")
     public CommonResponse<?> remove(@ApiParam(value = "流程ID", required = true) @RequestParam("processId") Long processId) {
         processService.removeProcessInfo(processId);
         return CommonResponse.success();
@@ -216,7 +216,7 @@ public class ProcessController {
 
     @PostMapping("/changeStatus")
     @ApiOperation(value = "改变流程状态")
-    @SatPermission(apiDesc = "改变流程状态", satellite = false)
+    @SatPermission(apiDesc = "改变流程状态")
     public CommonResponse<?> changeStatus(@RequestBody @Valid ProcessStatusChangeDTO statusChangeDTO) {
         Long processId = statusChangeDTO.getDataId();
         BProcess process = processService.getById(processId);
@@ -237,7 +237,7 @@ public class ProcessController {
 
     @PostMapping("/copy")
     @ApiOperation(value = "复制流程")
-    @SatPermission(apiDesc = "复制流程", satellite = false)
+    @SatPermission(apiDesc = "复制流程")
     public CommonResponse<?> copy(@Valid @RequestBody ProcessCopyDataDTO dataDTO) {
         BProcess process = processService.getById(dataDTO.getSourceId());
         if (ObjectUtil.isEmpty(process)) {
@@ -314,7 +314,7 @@ public class ProcessController {
      */
     @PostMapping("/getProcessInfo")
     @ApiOperation(value = "获取流程信息")
-    @SatPermission(apiDesc = "获取流程信息", satellite = false)
+    @SatPermission(apiDesc = "获取流程信息")
     public CommonResponse<BProcess> getProcessInfo(@Valid @RequestBody QueryProcessInfoDTO query) {
         Long dataId = query.getDataId();
         BProcess process = processService.lambdaQuery().eq(BProcess::getId, dataId).one();

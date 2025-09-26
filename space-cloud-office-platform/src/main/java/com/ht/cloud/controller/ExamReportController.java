@@ -55,7 +55,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "考试统计管理控制器", satellite = false)
+@SatPermission(apiDesc = "考试统计管理控制器")
 @RequestMapping("/examReport")
 public class ExamReportController {
 
@@ -81,7 +81,7 @@ public class ExamReportController {
      * 任务问题分析
      * @return
      */
-    @SatPermission(apiDesc = "任务问题分析", satellite = false)
+    @SatPermission(apiDesc = "任务问题分析")
     @PostMapping("/questionAnalysisReport")
     public CommonResponse<ExamAnalysisVo> questionAnalysis(@RequestParam(name = "taskId") Long taskId) {
         // 查询考试任务
@@ -235,7 +235,7 @@ public class ExamReportController {
     /**
      * 考试任务分析
      */
-    @SatPermission(apiDesc = "考试任务分析", satellite = false)
+    @SatPermission(apiDesc = "考试任务分析")
     @PostMapping("/taskAnalysisReport")
     public CommonResponse<Page<ExamTaskAnalysisPageVo>> taskAnalysisReport(@RequestBody QueryExamTaskAnalysisDTO dto) {
         Page<ExamTaskAnalysisPageVo> examTaskAnalysisPageVoPage = examTaskService.listAnalysisReportPage(dto);
@@ -307,7 +307,7 @@ public class ExamReportController {
     /**
      * 对某个考试按部门统计
      */
-    @SatPermission(apiDesc = "对某个考试按部门统计", satellite = false)
+    @SatPermission(apiDesc = "对某个考试按部门统计")
     @PostMapping("/taskAnalysisReportByDept")
     public CommonResponse<List<ExamTaskAnalysisByDeptVo>> taskAnalysisReportByDept(@RequestBody QueryExamTaskAnalysisByDeptDTO dto) {
         List<Long> deptIdList = dto.getDeptIdList();

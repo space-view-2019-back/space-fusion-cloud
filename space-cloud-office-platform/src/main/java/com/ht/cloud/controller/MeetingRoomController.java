@@ -56,7 +56,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "会议室管理", satellite = false)
+@SatPermission(apiDesc = "会议室管理")
 @RequestMapping("/meetingRoom")
 public class MeetingRoomController {
 
@@ -82,7 +82,7 @@ public class MeetingRoomController {
      * @param saveMeetingRoomDTO
      * @return 处理结果
      */
-    @SatPermission(apiDesc = "添加或更新会议室", satellite = false)
+    @SatPermission(apiDesc = "添加或更新会议室")
     @PostMapping("/saveMeetingRoom")
     public CommonResponse<?> saveMeetingRoom(@RequestBody @Valid SaveMeetingRoomDTO saveMeetingRoomDTO) {
         // 获取当前登录用户ID
@@ -99,7 +99,7 @@ public class MeetingRoomController {
      * @param queryDto
      * @return
      */
-    @SatPermission(apiDesc = "分页查询会议室信息", satellite = false)
+    @SatPermission(apiDesc = "分页查询会议室信息")
     @PostMapping("/listPage")
     public CommonResponse<Page<MeetingRoomVo>> listPage(@RequestBody @Valid QueryMeetingRoomDTO queryDto) {
 
@@ -179,7 +179,7 @@ public class MeetingRoomController {
     /**
      * 查询详情
      */
-    @SatPermission(apiDesc = "查询详情", satellite = false)
+    @SatPermission(apiDesc = "查询详情")
     @PostMapping("/detail")
     public CommonResponse<MeetingRoomDetailVo> detail(@RequestParam("id") Long id) {
         BMeetingRoom meetingRoom = meetingRoomService.getById(id);
@@ -195,7 +195,7 @@ public class MeetingRoomController {
     /**
      * 一键锁会或者解锁
      */
-    @SatPermission(apiDesc = "一键锁会或者解锁", satellite = false, type = ApiTypeEnum.PUBLIC_API)
+    @SatPermission(apiDesc = "一键锁会或者解锁", type = ApiTypeEnum.PUBLIC_API)
     @PostMapping("/lockMeeting")
     public CommonResponse<?> lockMeeting(@Valid @RequestBody LockMeetingDTO lockMeetingDTO) {
 
@@ -315,7 +315,7 @@ public class MeetingRoomController {
     /**
      * 删除会议室
      */
-    @SatPermission(apiDesc = "删除会议室", satellite = false)
+    @SatPermission(apiDesc = "删除会议室")
     @PostMapping("/remove")
     public CommonResponse<?> remove(@RequestParam Long meetingRoomId) {
         BMeetingRoom meetingRoom = meetingRoomService.getById(meetingRoomId);
@@ -342,7 +342,7 @@ public class MeetingRoomController {
      * 获取会议室排序信息
      * @return
      */
-    @SatPermission(apiDesc = "获取会议室排序信息", satellite = false)
+    @SatPermission(apiDesc = "获取会议室排序信息")
     @PostMapping("/getSortInfo")
     public CommonResponse<List<MeetingRoomSortInfoVo>> getMeetingRoomSortInfo() {
         List<MeetingRoomSortInfoVo> meetingRoomSortInfoList = new ArrayList<>();
@@ -367,7 +367,7 @@ public class MeetingRoomController {
      * @param meetingRoomUpdateSortDTOList
      * @return
      */
-    @SatPermission(apiDesc = "批量重新排序", satellite = false)
+    @SatPermission(apiDesc = "批量重新排序")
     @PostMapping("/batchSort")
     public CommonResponse<?> batchSort(@RequestBody @Valid List<MeetingRoomUpdateSortDTO> meetingRoomUpdateSortDTOList) {
         if(CollectionUtil.isEmpty(meetingRoomUpdateSortDTOList)){

@@ -38,7 +38,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "考试试卷管理控制器", satellite = false)
+@SatPermission(apiDesc = "考试试卷管理控制器")
 @RequestMapping("/examPaper")
 public class ExamPaperController {
 
@@ -52,7 +52,7 @@ public class ExamPaperController {
      * 添加试卷-展示题库列表
      * @return
      */
-    @SatPermission(apiDesc = "添加试卷-展示题库列表", satellite = false)
+    @SatPermission(apiDesc = "添加试卷-展示题库列表")
     @PostMapping("/listBankData")
     public CommonResponse<List<ExamPaperShowBankVo>> listBankData(@RequestBody List<Long> bankIdList) {
         CommonResponse<List<ExamPaperShowBankVo>> commonResponse = examPaperService.listBankData(bankIdList);
@@ -64,7 +64,7 @@ public class ExamPaperController {
      * 试卷新增编辑
      * @return
      */
-    @SatPermission(apiDesc = "试卷新增编辑", satellite = false)
+    @SatPermission(apiDesc = "试卷新增编辑")
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody SaveExamPaperDTO dto) {
         CommonResponse<?> commonResponse = examPaperService.saveData(dto);
@@ -76,7 +76,7 @@ public class ExamPaperController {
      * @param dto
      * @return
      */
-    @SatPermission(apiDesc = "题库启用禁用", satellite = false)
+    @SatPermission(apiDesc = "题库启用禁用")
     @PostMapping("/switchStatus")
     public CommonResponse<?> switchStatus(@Valid @RequestBody SaveExamPaperSwitchStatusDTO dto) {
         CommonResponse<?> commonResponse = examPaperService.switchStatus(dto);
@@ -88,7 +88,7 @@ public class ExamPaperController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "试卷删除", satellite = false)
+    @SatPermission(apiDesc = "试卷删除")
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestParam("id") Long id) {
         CommonResponse<?> commonResponse = examPaperService.deleteData(id);
@@ -100,7 +100,7 @@ public class ExamPaperController {
      * @param dto
      * @return
      */
-    @SatPermission(apiDesc = "试卷列表", satellite = false)
+    @SatPermission(apiDesc = "试卷列表")
     @PostMapping("/listPage")
     public CommonResponse<Page<ExamPaperPageVo>> listPage(QueryExamPaperDTO dto) {
         CommonResponse<Page<ExamPaperPageVo>> commonResponse = examPaperService.listPage(dto);
@@ -110,7 +110,7 @@ public class ExamPaperController {
     /**
      * 试卷题目列表
      */
-    @SatPermission(apiDesc = "试卷题目列表", satellite = false)
+    @SatPermission(apiDesc = "试卷题目列表")
     @PostMapping("/listQuestion")
     public CommonResponse<List<ExamPaperQuestionVo>> listPaperQuestion(@RequestBody QueryExamPaperQuestionSortDTO dto) {
         CommonResponse<List<ExamPaperQuestionVo>> commonResponse = examPaperService.listPaperQuestion(dto);
@@ -120,7 +120,7 @@ public class ExamPaperController {
     /**
      * 同步原题内容到试卷题目
      */
-    @SatPermission(apiDesc = "同步原题内容到试卷题目", satellite = false)
+    @SatPermission(apiDesc = "同步原题内容到试卷题目")
     @PostMapping("/syncPaperQuestionContent")
     public CommonResponse<?> syncPaperQuestionContent(@Valid @RequestBody ExamSyncPaperQuestionContentDTO dto) {
         CommonResponse<?> commonResponse = examPaperService.syncPaperQuestionContent(dto);
@@ -130,7 +130,7 @@ public class ExamPaperController {
     /**
      * 原题目预览
      */
-    @SatPermission(apiDesc = "原题目预览", satellite = false)
+    @SatPermission(apiDesc = "原题目预览")
     @PostMapping("/previewOriginQuestion")
     public CommonResponse<BExamQuestion> previewOriginQuestion(@RequestParam("originQuestionId") Long originQuestionId) {
         BExamQuestion examQuestion = examQuestionService.lambdaQuery().eq(BExamQuestion::getId, originQuestionId).eq(BExamQuestion::getDeleteFlag, false).one();

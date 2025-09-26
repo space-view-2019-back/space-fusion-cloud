@@ -23,7 +23,7 @@ public class DictController {
     private IDSysDictService dictService;
 
 
-    @SatPermission(apiDesc = "枚举配置", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "枚举配置", type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/getValue")
     public CommonResponse<String> getValue(@RequestParam String enumKey) {
         return CommonResponse.success(dictService.getValue(enumKey));

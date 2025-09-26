@@ -21,4 +21,6 @@ public interface IBSystemService extends IService<BSystem> {
     List<SystemVo> assignList(Set<Long> systems,boolean pubFlag);
 
     List<BSystem> queryAll();
+
+    List<SystemVo> adminList(Set<String> adminSystemSet);
 }

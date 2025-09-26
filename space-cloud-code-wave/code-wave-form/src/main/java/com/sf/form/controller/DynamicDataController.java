@@ -26,7 +26,7 @@ import java.util.Map;
 @Slf4j
 @RestController
 @RequestMapping("/dynamic-data")
-@SatPermission(apiDesc = "动态数据管理", satellite = false)
+@SatPermission(apiDesc = "动态数据管理")
 @RequiredArgsConstructor
 public class DynamicDataController {
 
@@ -37,13 +37,13 @@ public class DynamicDataController {
      * 向指定表单插入主表和子表数据
      */
     @PostMapping("/insertData")
-    @SatPermission(apiDesc = "插入动态表单数据", satellite = false)
+    @SatPermission(apiDesc = "插入动态表单数据")
     public CommonResponse<Long> insertData(
             @RequestParam Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
-        
+
         log.info("接收插入动态表单数据请求: formId={}", formId);
-        
+
         try {
             Long dataId = dynamicDataService.insertData(formId, insertDTO);
             return CommonResponse.success(dataId);
@@ -58,14 +58,14 @@ public class DynamicDataController {
      * 更新指定表单的主表和子表数据
      */
     @PostMapping("/updateData")
-    @SatPermission(apiDesc = "更新动态表单数据", satellite = false)
+    @SatPermission(apiDesc = "更新动态表单数据")
     public CommonResponse<Boolean> updateData(
             @RequestParam Long formId,
             @RequestParam Long dataId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
-        
+
         log.info("接收更新动态表单数据请求: formId={}, dataId={}", formId, dataId);
-        
+
         try {
             boolean success = dynamicDataService.updateData(formId, dataId, insertDTO);
             return CommonResponse.success(success);
@@ -80,11 +80,11 @@ public class DynamicDataController {
      * 逻辑删除指定表单的主表和子表数据
      */
     @PostMapping("/deleteData")
-    @SatPermission(apiDesc = "删除动态表单数据", satellite = false)
+    @SatPermission(apiDesc = "删除动态表单数据")
     public CommonResponse<Boolean> deleteData(
             @RequestParam Long formId,
             @RequestParam Long dataId) {
-        
+
         log.info("接收删除动态表单数据请求: formId={}, dataId={}", formId, dataId);
         Long operatorId = SpaceFusionStpUtil.getLoginId();
         try {
@@ -101,14 +101,14 @@ public class DynamicDataController {
      * 查询指定表单的单条数据，包含主表和子表信息
      */
     @PostMapping("/getDataById")
-    @SatPermission(apiDesc = "根据ID查询动态表单数据详情", satellite = false)
+    @SatPermission(apiDesc = "根据ID查询动态表单数据详情")
     public CommonResponse<DynamicDataVO> getDataById(
             @RequestParam Long formId,
             @RequestParam Long dataId,
             @RequestParam(defaultValue = "true") Boolean includeSubTables) {
-        
+
         log.debug("查询动态表单数据详情: formId={}, dataId={}", formId, dataId);
-        
+
         try {
             DynamicDataVO result = dynamicDataService.getDataById(formId, dataId, includeSubTables);
             return CommonResponse.success(result);
@@ -123,14 +123,14 @@ public class DynamicDataController {
      * 支持条件筛选、排序和连表查询
      */
     @PostMapping("/page")
-    @SatPermission(apiDesc = "分页查询动态表单数据", satellite = false)
+    @SatPermission(apiDesc = "分页查询动态表单数据")
     public CommonResponse<IPage<DynamicDataVO>> queryDataPage(
             @RequestParam Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
-        
-        log.debug("分页查询动态表单数据: formId={}, page={}/{}", 
-                  formId, queryDTO.getPageNum(), queryDTO.getPageSize());
-        
+
+        log.debug("分页查询动态表单数据: formId={}, page={}/{}",
+                formId, queryDTO.getPageNum(), queryDTO.getPageSize());
+
         try {
             IPage<DynamicDataVO> result = dynamicDataService.queryDataPage(formId, queryDTO);
             return CommonResponse.success(result);
@@ -145,14 +145,14 @@ public class DynamicDataController {
      * GET方式的简化查询接口
      */
     @PostMapping("/queryDataList")
-    @SatPermission(apiDesc = "简单查询动态表单数据列表", satellite = false)
+    @SatPermission(apiDesc = "简单查询动态表单数据列表")
     public CommonResponse<List<DynamicDataVO>> queryDataList(
             @RequestParam Long formId,
             @RequestParam(required = false) Map<String, Object> queryConditions,
             @RequestParam(defaultValue = "20") Integer limit) {
-        
+
         log.debug("查询动态表单数据列表: formId={}, limit={}", formId, limit);
-        
+
         try {
             List<DynamicDataVO> result = dynamicDataService.queryDataList(formId, queryConditions, limit);
             return CommonResponse.success(result);
@@ -167,13 +167,13 @@ public class DynamicDataController {
      * 根据条件统计表单数据记录数
      */
     @PostMapping("/countData")
-    @SatPermission(apiDesc = "统计表单数据总数", satellite = false)
+    @SatPermission(apiDesc = "统计表单数据总数")
     public CommonResponse<Long> countData(
             @RequestParam Long formId,
             @RequestParam(required = false) Map<String, Object> queryConditions) {
-        
+
         log.debug("统计表单数据总数: formId={}", formId);
-        
+
         try {
             Long count = dynamicDataService.countData(formId, queryConditions);
             return CommonResponse.success(count);
@@ -188,11 +188,11 @@ public class DynamicDataController {
      * 批量逻辑删除多条表单数据
      */
     @PostMapping("/batchDeleteData")
-    @SatPermission(apiDesc = "批量删除动态表单数据", satellite = false)
+    @SatPermission(apiDesc = "批量删除动态表单数据")
     public CommonResponse<Integer> batchDeleteData(
             @RequestParam Long formId,
             @RequestParam Long[] dataIds) {
-        
+
         log.info("接收批量删除动态表单数据请求: formId={}, count={}", formId, dataIds.length);
         Long operatorId = SpaceFusionStpUtil.getLoginId();
         try {
@@ -209,13 +209,13 @@ public class DynamicDataController {
      * 根据表单配置验证数据的有效性
      */
     @PostMapping("/validateData")
-    @SatPermission(apiDesc = "验证表单数据", satellite = false)
+    @SatPermission(apiDesc = "验证表单数据")
     public CommonResponse<String> validateData(
             @RequestParam Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
-        
+
         log.debug("验证表单数据: formId={}", formId);
-        
+
         try {
             String validationResult = dynamicDataService.validateData(formId, insertDTO);
             if (validationResult == null) {
@@ -234,13 +234,13 @@ public class DynamicDataController {
      * 根据查询条件导出表单数据
      */
     @PostMapping("/exportData")
-    @SatPermission(apiDesc = "导出表单数据", satellite = false)
+    @SatPermission(apiDesc = "导出表单数据")
     public CommonResponse<Map<String, Object>> exportData(
             @RequestParam Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
-        
+
         log.info("接收导出表单数据请求: formId={}", formId);
-        
+
         try {
             Map<String, Object> exportResult = dynamicDataService.exportData(formId, queryDTO);
             return CommonResponse.success(exportResult);
@@ -255,19 +255,19 @@ public class DynamicDataController {
      * 支持复杂查询条件和自定义返回字段
      */
     @PostMapping("/advancedQuery")
-    @SatPermission(apiDesc = "高级查询接口", satellite = false)
+    @SatPermission(apiDesc = "高级查询接口")
     public CommonResponse<IPage<DynamicDataVO>> advancedQuery(
             @RequestParam Long formId,
             @RequestBody DynamicDataQueryDTO queryDTO) {
-        
+
         log.debug("高级查询动态表单数据: formId={}", formId);
-        
+
         try {
             // 确保启用高级查询特性
             if (queryDTO.getAdvancedConditions() == null || queryDTO.getAdvancedConditions().isEmpty()) {
                 log.warn("高级查询接口未提供高级查询条件，使用普通查询");
             }
-            
+
             IPage<DynamicDataVO> result = dynamicDataService.queryDataPage(formId, queryDTO);
             return CommonResponse.success(result);
         } catch (Exception e) {
@@ -281,18 +281,18 @@ public class DynamicDataController {
      * 返回表单数据的统计信息
      */
     @PostMapping("/overview")
-    @SatPermission(apiDesc = "获取表单数据概览", satellite = false)
+    @SatPermission(apiDesc = "获取表单数据概览")
     public CommonResponse<Map<String, Object>> getDataOverview(@RequestParam Long formId) {
-        
+
         log.debug("获取表单数据概览: formId={}", formId);
-        
+
         try {
             Map<String, Object> overview = Map.of(
-                "totalCount", dynamicDataService.countData(formId, null),
-                "formId", formId,
-                "queryTime", System.currentTimeMillis()
+                    "totalCount", dynamicDataService.countData(formId, null),
+                    "formId", formId,
+                    "queryTime", System.currentTimeMillis()
             );
-            
+
             return CommonResponse.success(overview);
         } catch (Exception e) {
             log.error("获取表单数据概览失败: formId={}", formId, e);

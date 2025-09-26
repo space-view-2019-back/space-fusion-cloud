@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestController
 @RequestMapping("/station")
-@SatPermission(apiDesc = "地面站管理", satellite = false)
+@SatPermission(apiDesc = "地面站管理")
 public class StationController {
     @Autowired
     private IBStationService stationService;
@@ -62,7 +62,7 @@ public class StationController {
      * 获取satellite
      */
     @RequestMapping("/List")
-    @SatPermission(apiDesc = "地面站列表", satellite = false)
+    @SatPermission(apiDesc = "地面站列表")
     public CommonResponse<List<BStation>> listStationsByCondition(@RequestBody QueryStationDTO queryCondition) {
 
         /* 获取地面站信息 */
@@ -110,7 +110,7 @@ public class StationController {
      * 新建或修改站点
      */
     @PostMapping("/saveOrUpdateStation")
-    @SatPermission(apiDesc = "添加或修改", satellite = false)
+    @SatPermission(apiDesc = "添加或修改")
     public CommonResponse<Object> saveOrUpdateStation(@RequestBody @Valid SaveStationDTO saveStationDTO) {
 
 
@@ -150,7 +150,7 @@ public class StationController {
      * @return
      */
     @PostMapping("/changeStatus")
-    @SatPermission(apiDesc = "状态切换", satellite = false)
+    @SatPermission(apiDesc = "状态切换")
     public CommonResponse<Object> changeStatus(@RequestParam("dataId") Long dataId, @RequestParam("status") boolean status,
                                                @RequestParam("description") String description) {
 
@@ -172,7 +172,7 @@ public class StationController {
      * @return
      */
     @PostMapping("/changeDetailStatus")
-    @SatPermission(apiDesc = "地面站功能状态切换", satellite = false)
+    @SatPermission(apiDesc = "地面站功能状态切换")
     public CommonResponse<Object> changeDetailStatus(@RequestParam("dataId") Long dataId, @RequestParam("isEnabled") boolean isEnabled) {
         stationDetailService.lambdaUpdate().set(RStationDetail::getStatus, isEnabled)
                 .eq(RStationDetail::getStationId, dataId)
@@ -190,7 +190,7 @@ public class StationController {
     /**
      * 删除站点
      */
-    @SatPermission(apiDesc = "删除站点", satellite = false)
+    @SatPermission(apiDesc = "删除站点")
     @PostMapping("/removeStation")
     public CommonResponse<Object> removeStation(Long[] id) {
         /* 删除站点 */

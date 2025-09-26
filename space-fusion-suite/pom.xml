@@ -14,6 +14,7 @@
     <description> 配套小工具存放 </description>
     <modules>
         <module>suite-libre-office</module>
+        <module>suite-file-monitor</module>
     </modules>
 
     <properties>

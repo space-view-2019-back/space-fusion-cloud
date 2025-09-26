@@ -5,6 +5,7 @@ import com.ht.cloud.model.enums.PlanStatusEnum;
 import com.ht.cloud.model.enums.PlanTypeEnum;
 import com.ht.cloud.service.IBAssessmentPlansService;
 import com.ht.cloud.service.IDCustomDictService;
+import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.utils.JacksonUtil;
 import com.taobao.api.ApiException;
 import lombok.extern.slf4j.Slf4j;
@@ -46,6 +47,7 @@ public class RunAtStart implements ApplicationRunner {
                 .in(BAssessmentPlans::getStatus, List.of(PlanStatusEnum.NOT_STARTED,PlanStatusEnum.OVERDUE))
                 .le(BAssessmentPlans::getStartDate, now)
                 .eq(BAssessmentPlans::isDataLock, Boolean.TRUE)
+                .eq(BAssessmentPlans::getDelFlag, DeleteFlagEnum.NORMAL)
                 .eq(BAssessmentPlans::isProcessLock, Boolean.FALSE)
                 .set(BAssessmentPlans::getStatus, PlanStatusEnum.IN_PROGRESS).update();
 

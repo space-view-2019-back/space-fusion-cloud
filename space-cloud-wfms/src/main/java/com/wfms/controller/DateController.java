@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/date")
 @Api(tags = "日期计算接口")
-@SatPermission(apiDesc = "日期计算接口", satellite = false)
+@SatPermission(apiDesc = "日期计算接口")
 public class DateController {
 
     @Autowired
@@ -43,7 +43,7 @@ public class DateController {
      */
     @PostMapping("/calcCycle")
     @ApiOperation(value = "周期计算")
-    @SatPermission(apiDesc = "周期计算", satellite = false)
+    @SatPermission(apiDesc = "周期计算")
     public CommonResponse<LocalDateTime> calcCycle(@Valid @RequestBody DateCycle dateCycle) {
 //        LocalDateTime endDate =  dateCycle.getStartDate().plusHours(dateCycle.getAddHour()),startDate = dateCycle.getStartDate();
 //        int betweenDay =  endDate.getDayOfYear() - startDate.getDayOfYear();
@@ -75,7 +75,7 @@ public class DateController {
 
     @PostMapping("/getUnWageList")
     @ApiOperation(value = "根据时间断的节假日信息")
-    @SatPermission(apiDesc = "根据时间断的节假日信息", satellite = false)
+    @SatPermission(apiDesc = "根据时间断的节假日信息")
     public CommonResponse<Map<String, HolidayType>> calcCycle(@Valid @RequestBody WageDate wageDate) {
         return CommonResponse.success(dateService.lambdaQuery().between(BDate::getDate, wageDate.getStartDate(), wageDate.getEndDate())
                 .in(BDate::getDayCode, Arrays.asList(HolidayType.HOLIDAY, HolidayType.WEEK_END)).orderByAsc(BDate::getDate).list().stream().collect(Collectors.toMap(e -> LocalDateTimeUtil.format(e.getDate(), DatePattern.NORM_DATE_PATTERN), e -> e.getDayCode())));

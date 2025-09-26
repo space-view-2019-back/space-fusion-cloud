@@ -46,7 +46,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "荣誉奖励档案控制器", satellite = false)
+@SatPermission(apiDesc = "荣誉奖励档案控制器")
 @RequestMapping("/userAward")
 public class UserAwardController {
 
@@ -64,7 +64,7 @@ public class UserAwardController {
      * @param dto
      * @return
      */
-    @SatPermission(apiDesc = "荣誉奖励档案新增编辑", satellite = false)
+    @SatPermission(apiDesc = "荣誉奖励档案新增编辑")
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody UserAwardDTO dto) {
 
@@ -97,7 +97,7 @@ public class UserAwardController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "荣誉奖励档案删除", satellite = false)
+    @SatPermission(apiDesc = "荣誉奖励档案删除")
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestParam("id") Long id) {
         // 查询记录
@@ -115,7 +115,7 @@ public class UserAwardController {
     /**
      * 荣誉奖励档案分页查询
      */
-    @SatPermission(apiDesc = "荣誉奖励档案分页查询", satellite = false)
+    @SatPermission(apiDesc = "荣誉奖励档案分页查询")
     @PostMapping("/listPage")
     public CommonResponse<Page<UserAwardPageVo>> listPage(@RequestBody QueryUserAwardDTO dto) {
         return CommonResponse.success(userAwardService.listPage(dto));
@@ -124,7 +124,7 @@ public class UserAwardController {
     /**
      * 批量导入荣誉奖励Excel并保存到数据库
      */
-    @SatPermission(apiDesc = "批量导入荣誉奖励Excel", satellite = false)
+    @SatPermission(apiDesc = "批量导入荣誉奖励Excel")
     @PostMapping("/importExcel")
     public CommonResponse<?> importExcel(@RequestParam("file") MultipartFile file) {
         try (InputStream inputStream = file.getInputStream();
@@ -205,7 +205,7 @@ public class UserAwardController {
     /**
      * 导入模板下载
      */
-    @SatPermission(apiDesc = "导入模板下载", satellite = false)
+    @SatPermission(apiDesc = "导入模板下载")
     @PostMapping("/templateDownload")
     public CommonResponse<String> templateDownload() {
         return CommonResponse.success(dictService.getValue("ROSTER_IMPORT_AWARD_TEMPLATE_URL"));

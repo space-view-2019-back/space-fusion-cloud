@@ -45,7 +45,7 @@ public class ProcessApprovalController {
      * 支持低代码表单的主表和子表数据提交
      */
     @PostMapping("/submit")
-    @SatPermission(apiDesc = "提交审批流程", satellite = false)
+    @SatPermission(apiDesc = "提交审批流程")
     public CommonResponse<Long> submitApproval(@Valid @RequestBody ProcessApprovalSubmitDTO submitDTO) {
         log.info("收到审批提交请求，业务类型：{}，关联业务ID：{}", submitDTO.getBusType(), submitDTO.getRefId());
         
@@ -64,7 +64,7 @@ public class ProcessApprovalController {
      * 处理审批操作（同意、拒绝、撤销等）
      */
     @PostMapping("/operate")
-    @SatPermission(apiDesc = "处理审批操作", satellite = false)
+    @SatPermission(apiDesc = "处理审批操作")
     public CommonResponse<Boolean> processApproval(@Valid @RequestBody ProcessApprovalOperateDTO operateDTO) {
         log.info("收到审批操作请求，记录ID：{}，操作类型：{}", 
                 operateDTO.getApprovalRecordId(), operateDTO.getOperationType());
@@ -83,7 +83,7 @@ public class ProcessApprovalController {
      * 分页查询审批记录
      */
     @PostMapping("/query/page")
-    @SatPermission(apiDesc = "分页查询审批记录", satellite = false)
+    @SatPermission(apiDesc = "分页查询审批记录")
     public CommonResponse<IPage<ProcessApprovalVO>> queryApprovalPage(@Valid @RequestBody ProcessApprovalQueryDTO queryDTO) {
         log.info("收到审批记录查询请求，页码：{}，页大小：{}", queryDTO.getPageNum(), queryDTO.getPageSize());
         
@@ -101,7 +101,7 @@ public class ProcessApprovalController {
      * 获取审批详情
      */
     @GetMapping("/detail/{id}")
-    @SatPermission(apiDesc = "获取审批详情", satellite = false)
+    @SatPermission(apiDesc = "获取审批详情")
     public CommonResponse<ProcessApprovalVO> getApprovalDetail(@PathVariable("id") Long id) {
         log.info("收到审批详情查询请求，记录ID：{}", id);
         
@@ -119,7 +119,7 @@ public class ProcessApprovalController {
      * 撤销审批流程
      */
     @PostMapping("/cancel/{id}")
-    @SatPermission(apiDesc = "撤销审批流程", satellite = false)
+    @SatPermission(apiDesc = "撤销审批流程")
     public CommonResponse<Boolean> cancelApproval(@PathVariable("id") Long id, 
                                                  @RequestParam("reason") String reason) {
         log.info("收到撤销审批请求，记录ID：{}，理由：{}", id, reason);
@@ -138,7 +138,7 @@ public class ProcessApprovalController {
      * 暂停审批流程
      */
     @PostMapping("/suspend/{id}")
-    @SatPermission(apiDesc = "暂停审批流程", satellite = false)
+    @SatPermission(apiDesc = "暂停审批流程")
     public CommonResponse<Boolean> suspendApproval(@PathVariable("id") Long id, 
                                                   @RequestParam("reason") String reason) {
         log.info("收到暂停审批请求，记录ID：{}，理由：{}", id, reason);
@@ -157,7 +157,7 @@ public class ProcessApprovalController {
      * 恢复审批流程
      */
     @PostMapping("/resume/{id}")
-    @SatPermission(apiDesc = "恢复审批流程", satellite = false)
+    @SatPermission(apiDesc = "恢复审批流程")
     public CommonResponse<Boolean> resumeApproval(@PathVariable("id") Long id, 
                                                  @RequestParam("reason") String reason) {
         log.info("收到恢复审批请求，记录ID：{}，理由：{}", id, reason);
@@ -176,7 +176,7 @@ public class ProcessApprovalController {
      * 获取我的待办任务数量
      */
     @GetMapping("/my/pending/count")
-    @SatPermission(apiDesc = "获取我的待办任务数量", satellite = false)
+    @SatPermission(apiDesc = "获取我的待办任务数量")
     public CommonResponse<Long> getMyPendingTaskCount() {
         try {
             // 从当前登录用户上下文获取用户ID
@@ -194,7 +194,7 @@ public class ProcessApprovalController {
      * 获取我的申请统计
      */
     @GetMapping("/my/application/statistics")
-    @SatPermission(apiDesc = "获取我的申请统计", satellite = false)
+    @SatPermission(apiDesc = "获取我的申请统计")
     public CommonResponse<Map<ProcessApprovalStatusEnum, Long>> getMyApplicationStatistics() {
         try {
             // 从当前登录用户上下文获取用户ID
@@ -213,7 +213,7 @@ public class ProcessApprovalController {
      * 获取用户待办任务列表
      */
     @GetMapping("/my/tasks")
-    @SatPermission(apiDesc = "获取用户待办任务列表", satellite = false)
+    @SatPermission(apiDesc = "获取用户待办任务列表")
     public CommonResponse<List<Map<String, Object>>> getMyPendingTasks(@RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
                                                                       @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
         try {
@@ -232,7 +232,7 @@ public class ProcessApprovalController {
      * 验证流程定义
      */
     @PostMapping("/validate/definition")
-    @SatPermission(apiDesc = "验证流程定义", satellite = false)
+    @SatPermission(apiDesc = "验证流程定义")
     public CommonResponse<ProcessDefinitionValidationVO> validateProcessDefinition(@RequestBody Map<String, String> request) {
         String processDefinitionJson = request.get("processDefinitionJson");
         
@@ -258,7 +258,7 @@ public class ProcessApprovalController {
      * 获取流程图片
      */
     @GetMapping("/image/{processInstanceId}")
-    @SatPermission(apiDesc = "获取流程图片", satellite = false)
+    @SatPermission(apiDesc = "获取流程图片")
     public CommonResponse<String> getProcessImage(@PathVariable("processInstanceId") String processInstanceId) {
         try {
             String imageUrl = flowableProcessService.generateProcessImage(processInstanceId);

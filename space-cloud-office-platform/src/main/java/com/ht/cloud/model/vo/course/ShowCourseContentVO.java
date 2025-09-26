@@ -50,7 +50,7 @@ public class ShowCourseContentVO {
 
 
     public ShowCourseContentVO(RCourseContent courseContent,String fileKey) {
-        this.subId = courseContent.getCourseId();
+        this.subId = courseContent.getId();
         this.fileKey = fileKey;
         this.subTitle = courseContent.getSubTitle();
         this.contentType = courseContent.getContentType();

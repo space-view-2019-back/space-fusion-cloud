@@ -29,7 +29,7 @@ import java.util.Objects;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "KPI考核计划控制器", satellite = false)
+@SatPermission(apiDesc = "KPI考核计划控制器")
 @RequestMapping("/kpiExaminePlan")
 public class KpiExaminePlanController {
     @Autowired
@@ -40,7 +40,7 @@ public class KpiExaminePlanController {
      * @param dto
      * @return
      */
-    @SatPermission(apiDesc = "KPI考核计划分页列表", satellite = false)
+    @SatPermission(apiDesc = "KPI考核计划分页列表")
     @PostMapping("/listPage")
     public CommonResponse<Page<KpiExaminePlanPageVo>> listPage(@RequestBody QueryKpiExaminePlanDTO dto) {
         boolean isCommonUser = SpaceFusionStpUtil.isCommonUser();
@@ -55,7 +55,7 @@ public class KpiExaminePlanController {
     /**
      * 撤回计划
      */
-    @SatPermission(apiDesc = "撤回计划", satellite = false)
+    @SatPermission(apiDesc = "撤回计划")
     @PostMapping("/revoke")
     public CommonResponse<?> revoke(@RequestParam(name = "id") Long id) {
         return kpiExaminePlanService.revoke(id);
@@ -64,7 +64,7 @@ public class KpiExaminePlanController {
     /**
      * 计划归档
      */
-    @SatPermission(apiDesc = "计划归档", satellite = false)
+    @SatPermission(apiDesc = "计划归档")
     @PostMapping("/archive")
     public CommonResponse<?> archive(@RequestParam(name = "id") Long id) {
         return kpiExaminePlanService.archive(id);
@@ -73,7 +73,7 @@ public class KpiExaminePlanController {
     /**
      * 复制计划
      */
-    @SatPermission(apiDesc = "复制计划", satellite = false)
+    @SatPermission(apiDesc = "复制计划")
     @PostMapping("/copyPlan")
     public CommonResponse<?> copyPlan(@RequestParam(name = "id") Long id) {
         return kpiExaminePlanService.copyPlan(id);
@@ -82,7 +82,7 @@ public class KpiExaminePlanController {
     /**
      * 删除计划
      */
-    @SatPermission(apiDesc = "删除计划", satellite = false)
+    @SatPermission(apiDesc = "删除计划")
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestParam(name = "id") Long id) {
         return kpiExaminePlanService.deleteData(id);

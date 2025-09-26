@@ -144,7 +144,8 @@ public class ProcessNodeVo extends SfProcessNodeVo {
 
     public RProcessNode tranEty(boolean isApply, Long processId, Long loginId) {
         RProcessNode processNode =  new RProcessNode(processId, nodeName,applyType, sequence, loginId);
-        processNode.setSendCard(SfNodeInputEnum.CUSTOM_JOIN_APPLY_NOTIFY.equals(nodeType) || (!isApply &&  processNode.isFirstSeq() &&  "auto".equals(confirmInfo)));
+        processNode.setSendCard(SfNodeInputEnum.CUSTOM_JOIN_APPLY_NOTIFY.equals(nodeType)
+                || (!isApply &&  processNode.isFirstSeq() &&  "auto".equals(confirmInfo)));
         processNode.setConfirmInfo(confirmInfo);
         processNode.setAutoApply(autoApply);
         processNode.setDescription(description);

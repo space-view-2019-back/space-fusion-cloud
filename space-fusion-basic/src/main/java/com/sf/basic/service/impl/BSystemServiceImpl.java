@@ -51,4 +51,9 @@ public class BSystemServiceImpl extends ServiceImpl<BSystemMapper, BSystem> impl
         return systemMapper.queryAll();
     }
 
+    @Override
+    public List<SystemVo> adminList(Set<String> adminSystemSet) {
+        return systemMapper.adminList(adminSystemSet);
+    }
+
 }

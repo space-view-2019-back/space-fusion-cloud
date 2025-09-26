@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/basic")
 @Api(tags = "基础接口")
-@SatPermission(apiDesc = "基础接口", satellite = false)
+@SatPermission(apiDesc = "基础接口")
 public class BasicController {
 
     @Autowired
@@ -42,7 +42,7 @@ public class BasicController {
      */
     @PostMapping("/getSelectList")
     @ApiOperation(value = "获取选择框")
-    @SatPermission(apiDesc = "获取选择框", satellite = false)
+    @SatPermission(apiDesc = "获取选择框")
     public CommonResponse<?> getSelectList(@RequestParam String type) {
         try {
             String value = enumerateService.getValue(type);
@@ -57,7 +57,7 @@ public class BasicController {
      */
     @PostMapping("/batchGetSelectList")
     @ApiOperation(value = "批量获取选择框")
-    @SatPermission(apiDesc = "批量获取选择框", satellite = false)
+    @SatPermission(apiDesc = "批量获取选择框")
     public CommonResponse<?> batchGetSelectList(@RequestParam List<String> typeList) {
         try {
             return CommonResponse.success(enumerateService.lambdaQuery().in(DEnumerate::getLabel, typeList).list().stream().collect(Collectors.toMap(DEnumerate::getType, DEnumerate::transList)));
@@ -71,21 +71,21 @@ public class BasicController {
      */
     @PostMapping("/getServerTime")
     @ApiOperation(value = "获取系统时间")
-    @SatPermission(apiDesc = "获取系统时间", satellite = false)
+    @SatPermission(apiDesc = "获取系统时间")
     public CommonResponse<?> getServerTime() {
         return CommonResponse.success(LocalDateTimeUtil.formatNormal(LocalDateTime.now()));
     }
 
     @PostMapping("/getEnumList")
     @ApiOperation(value = "获取字典列表")
-    @SatPermission(apiDesc = "获取字典列表", satellite = false)
+    @SatPermission(apiDesc = "获取字典列表")
     public CommonResponse<?> getEnumList(@Valid @RequestBody QueryEnumTO query) {
         return CommonResponse.success(enumerateService.lambdaQuery().eq(DEnumerate::getType, query.getType()).list());
     }
 
     @PostMapping("/updateEnum")
     @ApiOperation(value = "更新字典信息")
-    @SatPermission(apiDesc = "更新字典信息", satellite = false)
+    @SatPermission(apiDesc = "更新字典信息")
     public CommonResponse<?> updateEnum(@RequestBody DEnumerate enumerate) {
         DEnumerate check = enumerateService.lambdaQuery().eq(DEnumerate::getId, enumerate.getId())
                 .eq(DEnumerate::getLabel, enumerate.getLabel()).last(SystemGlobalConstant.LAST_ONE).one();

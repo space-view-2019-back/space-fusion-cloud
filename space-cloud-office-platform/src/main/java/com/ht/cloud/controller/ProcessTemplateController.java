@@ -28,7 +28,7 @@ import java.util.List;
 @Slf4j
 @RestController
 @RequestMapping("/processTemplate")
-@SatPermission(apiDesc = "流程模板", satellite = false)
+@SatPermission(apiDesc = "流程模板")
 public class ProcessTemplateController {
 
     /**
@@ -46,7 +46,7 @@ public class ProcessTemplateController {
      * success: 返回List<ProcessNodeVo>类型的节点配置信息
      * error: 返回错误信息
      */
-    @SatPermission(apiDesc = "获取流程节点审批模板", satellite = false)
+    @SatPermission(apiDesc = "获取流程节点审批模板")
     @PostMapping("/getTemplateConfig")
     public CommonResponse<List<ProcessNodeVo>> getTemplateConfig(@RequestBody @Valid QueryProcessTemplateDTO templateDTO) {
         if(ObjectUtil.isNull(templateDTO.getSystemId())){
@@ -65,7 +65,7 @@ public class ProcessTemplateController {
      * success: 返回List<ProcessNodeVo>类型的节点配置信息
      * error: 返回错误信息
      */
-    @SatPermission(apiDesc = "获取流程节点审批模板(系统)", satellite = false,type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "获取流程节点审批模板(系统)",type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/getSysTemplateConfig")
     public CommonResponse<List<ProcessNodeVo>> getSysTemplateConfig(@RequestBody @Valid QueryProcessTemplateDTO templateDTO) {
         return CommonResponse.success(processTemplateService.getTemplateConfig(templateDTO));

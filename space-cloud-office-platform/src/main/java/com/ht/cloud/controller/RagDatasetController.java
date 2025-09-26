@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "知识库数据集管理控制器", satellite = false)
+@SatPermission(apiDesc = "知识库数据集管理控制器")
 @RequestMapping("/ragDataset")
 public class RagDatasetController {
 
@@ -48,7 +48,7 @@ public class RagDatasetController {
     /**
      * 数据集新增编辑
      */
-    @SatPermission(apiDesc = "数据集新增编辑", satellite = false)
+    @SatPermission(apiDesc = "数据集新增编辑")
     @PostMapping("/save")
     public CommonResponse<?> save(@RequestBody @Valid SaveRagDatasetDTO saveRagDatasetDTO) {
         return ragDatasetService.save(saveRagDatasetDTO);
@@ -57,7 +57,7 @@ public class RagDatasetController {
     /**
      * 删除知识库
      */
-    @SatPermission(apiDesc = "删除知识库", satellite = false)
+    @SatPermission(apiDesc = "删除知识库")
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestBody List<Long> id) {
         return ragDatasetService.deleteData(id);
@@ -68,7 +68,7 @@ public class RagDatasetController {
      * @param queryRagDatasetDTO
      * @return CommonResponse<Page<BRagDatasetPageVo>>
      */
-    @SatPermission(apiDesc = "列表", satellite = false)
+    @SatPermission(apiDesc = "列表")
     @PostMapping("/listPage")
     public CommonResponse<Page<BRagDatasetPageVo>> listPage(@RequestBody QueryRagDatasetDTO queryRagDatasetDTO) {
         return ragDatasetService.listPage(queryRagDatasetDTO);
@@ -83,7 +83,7 @@ public class RagDatasetController {
      * @param pageSize 每页大小
      * @return 可用的知识库列表
      */
-    @SatPermission(apiDesc = "获取可用的知识库列表", satellite = false)
+    @SatPermission(apiDesc = "获取可用的知识库列表")
     @PostMapping("/listAvailableDatasets")
     public CommonResponse<List<DatasetManagementResponse.ListDatasetsResponseData>> listAvailableDatasets(
             @RequestParam(value = "keywords", required = false) String keywords,

@@ -49,7 +49,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "员工证书档案控制器", satellite = false)
+@SatPermission(apiDesc = "员工证书档案控制器")
 @RequestMapping("/userCertificate")
 public class UserCertificateController {
 
@@ -67,7 +67,7 @@ public class UserCertificateController {
      * @param dto
      * @return
      */
-    @SatPermission(apiDesc = "员工证书档案新增编辑", satellite = false)
+    @SatPermission(apiDesc = "员工证书档案新增编辑")
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody UserCertificateDTO dto) {
 
@@ -101,7 +101,7 @@ public class UserCertificateController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "员工证书档案删除", satellite = false)
+    @SatPermission(apiDesc = "员工证书档案删除")
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestParam("id") Long id) {
         // 查询记录
@@ -122,7 +122,7 @@ public class UserCertificateController {
     /**
      * 员工证书档案分页查询
      */
-    @SatPermission(apiDesc = "荣誉奖励档案分页查询", satellite = false)
+    @SatPermission(apiDesc = "荣誉奖励档案分页查询")
     @PostMapping("/listPage")
     public CommonResponse<Page<UserCertificatePageVo>> listPage(@RequestBody QueryUserCertificateDTO dto) {
         return CommonResponse.success(userCertificateService.listPage(dto));
@@ -131,7 +131,7 @@ public class UserCertificateController {
     /**
      * 批量导入员工证书Excel并保存到数据库
      */
-    @SatPermission(apiDesc = "批量导入员工证书Excel", satellite = false)
+    @SatPermission(apiDesc = "批量导入员工证书Excel")
     @PostMapping("/importExcel")
     public CommonResponse<?> importExcel(@RequestParam("file") MultipartFile file) {
         try (InputStream inputStream = file.getInputStream();
@@ -243,7 +243,7 @@ public class UserCertificateController {
     /**
      * 导入模板下载
      */
-    @SatPermission(apiDesc = "导入模板下载", satellite = false)
+    @SatPermission(apiDesc = "导入模板下载")
     @PostMapping("/templateDownload")
     public CommonResponse<String> templateDownload() {
         return CommonResponse.success(dictService.getValue("ROSTER_IMPORT_CERT_TEMPLATE_URL"));

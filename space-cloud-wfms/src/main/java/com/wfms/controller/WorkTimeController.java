@@ -52,7 +52,7 @@ import java.util.stream.Stream;
 @RestController
 @RequestMapping("/workTime")
 @Api(tags = "工时填报接口")
-@SatPermission(apiDesc = "工时填报接口", satellite = false)
+@SatPermission(apiDesc = "工时填报接口")
 public class WorkTimeController {
 
     @Autowired
@@ -81,7 +81,7 @@ public class WorkTimeController {
 
     @ApiOperation(value = "修改填报记录")
     @PostMapping(value = "/updateRecord")
-    @SatPermission(apiDesc = "修改填报记录", satellite = false)
+    @SatPermission(apiDesc = "修改填报记录")
     public CommonResponse<?> updateRecord(@RequestBody @Valid WorkRecordDTO recordDTO) {
         Long loginId = SpaceFusionStpUtil.getLoginId();
         recordDTO.validSignKey(loginId);
@@ -102,7 +102,7 @@ public class WorkTimeController {
 
     @ApiOperation(value = "新增型号填报记录")
     @PostMapping(value = "/addStyleRecord")
-    @SatPermission(apiDesc = "新增型号填报记录", satellite = false)
+    @SatPermission(apiDesc = "新增型号填报记录")
     public CommonResponse<?> addStyleRecord(@RequestBody @Valid WorkModelRecordDTO recordDTO) {
         workTimeRecordService.save(recordDTO.transEty());
         return CommonResponse.success();
@@ -110,7 +110,7 @@ public class WorkTimeController {
 
     @ApiOperation(value = "删除填报记录")
     @PostMapping(value = "/removeRecord")
-    @SatPermission(apiDesc = "删除填报记录", satellite = false)
+    @SatPermission(apiDesc = "删除填报记录")
     public CommonResponse<?> removeRecord(@ApiParam @RequestParam Long id) {
         boolean success = workTimeRecordService.lambdaUpdate().eq(SWorkTimeRecord::getId, id).eq(SWorkTimeRecord::getCreateUserId, SpaceFusionStpUtil.getLoginId()).remove();
         if (!success) {
@@ -121,7 +121,7 @@ public class WorkTimeController {
 
     @ApiOperation(value = "获取填报统计(月)")
     @PostMapping(value = "/recordTotal")
-    @SatPermission(apiDesc = "获取填报统计(月)", satellite = false)
+    @SatPermission(apiDesc = "获取填报统计(月)")
     public CommonResponse<WorkRecordMonthTotalVo> recordTotal(@RequestBody @Valid QueryWorkRecordDTO recordDTO) {
         LocalDate startDate = recordDTO.getDate();
         LocalDate curTime = LocalDate.now();
@@ -195,7 +195,7 @@ public class WorkTimeController {
 
     @ApiOperation(value = "钉钉工作时长（日）")
     @PostMapping(value = "/dingWorkTime")
-    @SatPermission(apiDesc = "钉钉工作时长（日）", satellite = false)
+    @SatPermission(apiDesc = "钉钉工作时长（日）")
     public CommonResponse<BigDecimal> dingWorkTime(@RequestBody @Valid QueryWorkRecordDTO recordDTO) {
         BDingClockRecord dingClockRecord = dingClockRecordService.lambdaQuery().eq(BDingClockRecord::getUserId, recordDTO.getUserId())
                 .eq(BDingClockRecord::getWorkDate, recordDTO.getDate()).one();
@@ -234,7 +234,7 @@ public class WorkTimeController {
 
     @ApiOperation(value = "获取填报详情（日）")
     @PostMapping(value = "/recordDetail")
-    @SatPermission(apiDesc = "获取填报详情（日）", satellite = false)
+    @SatPermission(apiDesc = "获取填报详情（日）")
     public CommonResponse<List<WorkRecordInputVo>> recordDetail(@RequestBody @Valid QueryWorkRecordDTO recordDTO) {
         LocalDate queryDate = recordDTO.getDate();
         LocalDate curTime = LocalDate.now();
@@ -419,7 +419,7 @@ public class WorkTimeController {
 
     @ApiOperation(value = "wbs工时报表")
     @PostMapping(value = "/wbsReportTotal")
-    @SatPermission(apiDesc = "wbs工时报表", satellite = false)
+    @SatPermission(apiDesc = "wbs工时报表")
     public CommonResponse<List<WorkWbsReportVo>> wbsReportTotal(@RequestBody @Valid QueryReportDTO reportDTO) {
         List<WorkWbsReportVo> wbsReportVoList = new ArrayList<>();
 
@@ -573,7 +573,7 @@ public class WorkTimeController {
 
     @ApiOperation(value = "分类工时报表")
     @PostMapping(value = "/workTimeReportTotal")
-    @SatPermission(apiDesc = "分类工时报表", satellite = false)
+    @SatPermission(apiDesc = "分类工时报表")
     public CommonResponse<List<WorkTypeReportVo>> excelReport(@RequestBody @Valid QueryWorkReportDTO reportDTO) {
         List<WorkTypeReportVo> workTypeReportVoList = new ArrayList<>();
         /* 当日已经填报的记录 */
@@ -730,7 +730,7 @@ public class WorkTimeController {
 
     @ApiOperation(value = "单人工时报表")
     @PostMapping(value = "/userWorkTimeReport")
-    @SatPermission(apiDesc = "单人工时报表", satellite = false)
+    @SatPermission(apiDesc = "单人工时报表")
     public CommonResponse<List<WorkUserReportTotalVo>> userWorkTimeReport(@RequestBody @Valid QueryUserWorkReportDTO reportDTO) {
 
 //        List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).in(SUser::getId, reportDTO.getUserIds()).orderByAsc(SUser::getNickname).list();
@@ -869,7 +869,7 @@ public class WorkTimeController {
     }
 
     @PostMapping(value = "/testTime")
-    @SatPermission(apiDesc = "testTime", satellite = false)
+    @SatPermission(apiDesc = "testTime")
     public CommonResponse<?> testTime(@RequestBody @Valid CalcTimeDto timeDto) {
         LocalDateTime localDateTime = CommonUtil.calcTime(timeDto.getDateTime(), timeDto.getCalcHour(), timeDto.getHolidayCfg(), timeDto.isPlus());
         return CommonResponse.success(localDateTime);
@@ -877,7 +877,7 @@ public class WorkTimeController {
 
     @ApiOperation(value = "wbs进度统计报表")
     @PostMapping(value = "/wbsProgressReport")
-    @SatPermission(apiDesc = "wbs进度统计报表", satellite = false)
+    @SatPermission(apiDesc = "wbs进度统计报表")
     public CommonResponse<List<WorkWbsNodeReportVo>> wbsProgressReport(@RequestBody @Valid QueryReportDTO reportDTO) {
         List<WorkWbsNodeReportVo> workWbsNodeReportVos = new ArrayList<>();
         // 获取所有的主流程  !!!!!!!!    根据型号查所有流程

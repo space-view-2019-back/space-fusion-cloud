@@ -351,7 +351,7 @@ public class TaskDataController {
      * 获取任务文件类型接口
      */
     @PostMapping("/getTaskDataType")
-    @SatPermission(apiDesc = "获取任务文件类型接口", satellite = false)
+    @SatPermission(apiDesc = "获取任务文件类型接口")
     public CommonResponse<?> getTaskDataType() {
         List<VueSelectVO> ret = new ArrayList<>();
         for (TaskDataTypeEnum temp : TaskDataTypeEnum.values()) {

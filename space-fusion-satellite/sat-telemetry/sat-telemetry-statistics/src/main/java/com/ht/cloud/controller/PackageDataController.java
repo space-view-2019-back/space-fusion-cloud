@@ -40,7 +40,7 @@ public class PackageDataController {
      * @return 返回包含遥测数据包列表的分页结果响应对象
      */
 
-    @SatPermission(apiDesc = "遥测包数据查询", satellite = false,type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "遥测包数据查询",type = ApiTypeEnum.WHITE_API)
     @PostMapping("/listPage")
     public CommonResponse<Page<ShowPackageVo>> listPage(@Valid @RequestBody QueryPackagePageDTO query) {
         return CommonResponse.success(packageDataService.listPage(query));

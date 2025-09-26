@@ -33,7 +33,7 @@ import java.util.List;
 @Slf4j
 @RestController
 @RequestMapping("/officialRelease")
-@SatPermission(apiDesc = "公文管理", satellite = false)
+@SatPermission(apiDesc = "公文管理")
 public class OfficialReleaseController {
 
     /**
@@ -61,7 +61,7 @@ public class OfficialReleaseController {
      * @param processDTO 公文审批流程数据传输对象，包含节点信息和公文内容
      * @return 处理后的流程节点列表
      */
-    @SatPermission(apiDesc = "发起公文审批", satellite = false)
+    @SatPermission(apiDesc = "发起公文审批")
     @PostMapping("/submit")
     public CommonResponse<List<ProcessNodeVo>> submit(@RequestBody @Valid SaveOfficialReleaseDTO processDTO) {
         // 验证节点信息
@@ -91,7 +91,7 @@ public class OfficialReleaseController {
     /**
      * 公文列表
      */
-    @SatPermission(apiDesc = "公文列表", satellite = false)
+    @SatPermission(apiDesc = "公文列表")
     @PostMapping("/list")
     public CommonResponse<List<BOfficialRelease>> list() {
         return CommonResponse.success(officialReleaseService.selectVoList());
@@ -100,7 +100,7 @@ public class OfficialReleaseController {
     /**
      * 公文的文件列表
      */
-    @SatPermission(apiDesc = "公文的文件列表", satellite = false)
+    @SatPermission(apiDesc = "公文的文件列表")
     @GetMapping("/fileList")
     public CommonResponse<List<String>> fileList(@RequestParam Long dataId) {
         return CommonResponse.success(JacksonUtil.jsonToList(officialReleaseService.getById(dataId).getFiles(), String.class));

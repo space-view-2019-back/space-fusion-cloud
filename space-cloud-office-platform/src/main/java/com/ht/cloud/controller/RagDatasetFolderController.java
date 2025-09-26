@@ -30,7 +30,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "知识库数据集文件夹管理控制器", satellite = false)
+@SatPermission(apiDesc = "知识库数据集文件夹管理控制器")
 @RequestMapping("/ragDatasetFolderFile")
 public class RagDatasetFolderController {
 
@@ -44,7 +44,7 @@ public class RagDatasetFolderController {
      * @param folder
      * @return
      */
-    @SatPermission(apiDesc = "创建文件夹", satellite = false)
+    @SatPermission(apiDesc = "创建文件夹")
     @PostMapping("/create")
     public CommonResponse<BRagFolder> createFolder(@RequestBody @Valid SaveRagFolderDTO folder) {
         BRagFolder ragFolder = ragFolderService.createFolder(folder);
@@ -57,7 +57,7 @@ public class RagDatasetFolderController {
      * @param folderId
      * @return
      */
-    @SatPermission(apiDesc = "删除文件夹", satellite = false)
+    @SatPermission(apiDesc = "删除文件夹")
     @PostMapping("/delete")
     public CommonResponse<Void> deleteFolder(@RequestParam Long datasetId, @RequestParam Long folderId) {
         ragFolderService.deleteFolder(datasetId, folderId);
@@ -71,7 +71,7 @@ public class RagDatasetFolderController {
      * @param newName
      * @return
      */
-    @SatPermission(apiDesc = "重命名文件夹", satellite = false)
+    @SatPermission(apiDesc = "重命名文件夹")
     @PostMapping("/rename")
     public CommonResponse<BRagFolder> renameFolder(@RequestParam Long folderId,
                                       @RequestParam String newName) {
@@ -93,7 +93,7 @@ public class RagDatasetFolderController {
      * @param newParentId
      * @return
      */
-    @SatPermission(apiDesc = "移动文件夹", satellite = false)
+    @SatPermission(apiDesc = "移动文件夹")
     @PostMapping("/move")
     public CommonResponse<Void> moveFolder(@RequestParam Long folderId,
                               @RequestParam Long newParentId) {
@@ -107,7 +107,7 @@ public class RagDatasetFolderController {
      * @param datasetId
      * @return
      */
-    @SatPermission(apiDesc = "获取文件夹树", satellite = false)
+    @SatPermission(apiDesc = "获取文件夹树")
     @PostMapping("/tree")
     public CommonResponse<List<BRagFolder>> getFolderTree(@RequestParam Long datasetId) {
         return CommonResponse.success(ragFolderService.getFolderTree(datasetId));

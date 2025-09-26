@@ -94,7 +94,7 @@ public class TelemetryFrameController {
      * @param queryFrameDto 包含遥测计划ID和卫星ID的查询参数对象
      * @return 包含遥测帧统计信息的响应对象，包括总帧数、有效帧数和错误帧数
      */
-    @SatPermission(apiDesc = "获取遥测帧统计信息", satellite = false,type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "获取遥测帧统计信息",type = ApiTypeEnum.WHITE_API)
     @PostMapping(value = "/getFrameTotal")
     public CommonResponse<FrameTotalVo> getFrameTotal(@RequestBody @Valid QueryFrameDto queryFrameDto) {
         BTelemetryPlan telemetryPlan = this.telemetryPlanService.lambdaQuery()
@@ -138,7 +138,7 @@ public class TelemetryFrameController {
      * @param queryFrameDto 包含遥测计划ID和卫星ID的查询参数对象
      * @return 包含帧质量数据的响应对象，包括时间序列、有效帧数、错误帧数和缺失帧数的列表
      */
-    @SatPermission(apiDesc = "查询遥测帧质量数据", satellite = false,type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "查询遥测帧质量数据",type = ApiTypeEnum.WHITE_API)
     @PostMapping("/queryFrameQualityData")
     public CommonResponse<FrameQualityDataVo> queryFrameQualityData(@RequestBody @Valid QueryFrameDto queryFrameDto) {
         /* 若圈次不存在，返回空数据 */
@@ -236,7 +236,7 @@ public class TelemetryFrameController {
      * @param config 包含卫星ID和十六进制帧数据的回放配置对象
      * @return 回放状态的响应对象，包含成功或错误消息
      */
-    @SatPermission(apiDesc = "playBackByString", satellite = false,type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "playBackByString",type = ApiTypeEnum.WHITE_API)
     @PostMapping("/playBackByString")
     public CommonResponse<?> playBackByString(@RequestBody FramePlaybackConfig config) {
         String hexData = config.getHexData();
