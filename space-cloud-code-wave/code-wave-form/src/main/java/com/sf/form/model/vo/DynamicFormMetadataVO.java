@@ -38,6 +38,11 @@ public class DynamicFormMetadataVO {
     private String mainTableName;
 
     /**
+     * 子表名称列表（JSON数组格式）
+     */
+    private String subTableNames;
+
+    /**
      * 表单描述
      */
     private String formDescription;
@@ -72,6 +77,11 @@ public class DynamicFormMetadataVO {
      * 更新时间
      */
     private LocalDateTime updateTime;
+
+    /**
+     * 分组id
+     */
+    private Long groupId;
 
     /**
      * 根据状态枚举设置状态文本

@@ -46,7 +46,7 @@ public interface IDynamicDataService {
      * @param operatorId 操作人ID
      * @return 是否删除成功
      */
-    boolean deleteData(Long formId, Long dataId, String operatorId);
+    boolean deleteData(Long formId, Long dataId, Long operatorId);
 
     /**
      * 根据ID查询单条动态表单数据
@@ -86,7 +86,7 @@ public interface IDynamicDataService {
      * @param operatorId 操作人ID
      * @return 删除成功的数量
      */
-    int batchDeleteData(Long formId, Long[] dataIds, String operatorId);
+    int batchDeleteData(Long formId, Long[] dataIds, Long operatorId);
 
     /**
      * 导出表单数据

@@ -1,6 +1,13 @@
 package com.sf.form.model.dto;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.enums.FormStatusEnum;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import jakarta.validation.Valid;
@@ -38,50 +45,108 @@ public class DynamicFormConfigDTO {
     /**
      * 控件配置列表
      * 包含主表和子表的所有控件配置
+     * 表格类型控件(tableConfig不为空)表示子表
      */
     @NotEmpty(message = "控件配置不能为空")
     @Valid
     private List<FormControlConfigDTO> controlConfigs;
 
     /**
-     * 子表配置列表
-     * 定义一对多关系的子表信息
+     * 分组ID
      */
-    private List<SubTableConfigDTO> subTableConfigs;
+    @JsonSerialize(using = ToStringSerializer.class)
+    @NotNull(message = "分组ID不能为空")
+    private Long groupId;
 
     /**
-     * 子表配置DTO
+     * 发起权限配置列表
      */
-    @Data
-    public static class SubTableConfigDTO {
-        /**
-         * 子表名称
-         */
-        @NotBlank(message = "子表名称不能为空")
-        private String subTableName;
+    @NotEmpty(message = "发起权限配置不能为空")
+    @Valid
+    private List<DynamicFormInitiatorPermissionsDTO> initiatorPermissionList;
 
-        /**
-         * 子表显示名称
-         */
-        @NotBlank(message = "子表显示名称不能为空")
-        private String subTableLabel;
+    /**
+     * 管理员权限配置列表
+     */
+    @NotEmpty(message = "管理员权限配置不能为空")
+    @Valid
+    private List<BDynamicFormAdminPermissionsDTO> adminPermissionList;
 
-        /**
-         * 与主表的关联字段
-         * 通常是主表的主键字段名
-         */
-        @NotBlank(message = "关联字段不能为空")
-        private String relationField;
 
-        /**
-         * 子表排序号
-         */
-        private Integer sortOrder;
+    /**
+     * 校验创建数据
+     */
+    public void validateCreate() {
+        // 创建的数据不得有逻辑删除的数据
+        if (this.controlConfigs.stream().anyMatch(FormControlConfigDTO::getDeleted)) {
+            throw new InvalidParamException("创建数据不得有逻辑删除的数据");
+        }
+        
+        // 校验控件配置
+        if(CollectionUtil.isNotEmpty(this.controlConfigs)){
+            this.controlConfigs.forEach(formControlConfigDTO -> {
+                // 校验表格类型控件的配置
+                if(FormControlType.TABLE.equals(formControlConfigDTO.getControlType())){
+                    if(formControlConfigDTO.getTableConfig() == null){
+                        throw new InvalidParamException("表格类型控件必须配置表格配置");
+                    }
+                    
+                    // 子表表名由后端自动生成，不需要验证
+                    
+                    // 校验子表标签不能为空
+                    if(StrUtil.isBlank(formControlConfigDTO.getTableConfig().getTableLabel())){
+                        throw new InvalidParamException("表格类型控件的子表标签不能为空");
+                    }
+                    
+                    // 校验表格控件列表不能为空
+                    if(CollectionUtil.isEmpty(formControlConfigDTO.getTableConfig().getControls())){
+                        throw new InvalidParamException("表格类型控件的控件列表不能为空");
+                    }
 
-        /**
-         * 逻辑删除标记
-         * false-正常, true-已删除
-         */
-        private Boolean deleted = false;
+                    // 表格控件中不能再套表格控件
+                    formControlConfigDTO.getTableConfig().getControls().forEach(control -> {
+                        if(FormControlType.TABLE.equals(control.getControlType())){
+                            throw new InvalidParamException("表格类型控件中不能再套表格控件");
+                        }
+                    });
+                }
+            });
+        }
+    }
+
+    /**
+     * 校验更新数据
+     */
+    public void validateUpdate() {
+        // 校验控件配置
+        if(CollectionUtil.isNotEmpty(this.controlConfigs)){
+            this.controlConfigs.forEach(formControlConfigDTO -> {
+                // 校验表格类型控件的配置
+                if(FormControlType.TABLE.equals(formControlConfigDTO.getControlType())){
+                    if(formControlConfigDTO.getTableConfig() == null){
+                        throw new InvalidParamException("表格类型控件必须配置表格配置");
+                    }
+
+                    // 子表表名由后端自动生成，不需要验证
+
+                    // 校验子表标签不能为空
+                    if(StrUtil.isBlank(formControlConfigDTO.getTableConfig().getTableLabel())){
+                        throw new InvalidParamException("表格类型控件的子表标签不能为空");
+                    }
+
+                    // 校验表格控件列表不能为空
+                    if(CollectionUtil.isEmpty(formControlConfigDTO.getTableConfig().getControls())){
+                        throw new InvalidParamException("表格类型控件的控件列表不能为空");
+                    }
+
+                    // 表格控件中不能再套表格控件
+                    formControlConfigDTO.getTableConfig().getControls().forEach(control -> {
+                        if(FormControlType.TABLE.equals(control.getControlType())){
+                            throw new InvalidParamException("表格类型控件中不能再套表格控件");
+                        }
+                    });
+                }
+            });
+        }
     }
 } 

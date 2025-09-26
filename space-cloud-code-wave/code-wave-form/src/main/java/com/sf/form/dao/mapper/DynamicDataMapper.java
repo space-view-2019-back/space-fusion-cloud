@@ -70,7 +70,7 @@ public interface DynamicDataMapper {
      * @return 单条记录数据
      */
     @Select("SELECT * FROM ${tableName} WHERE id = #{id} AND del_flag = 0")
-    Map<String, Object> selectById(@Param("tableName") String tableName, @Param("id") String id);
+    Map<String, Object> selectById(@Param("tableName") String tableName, @Param("id") Long id);
 
     /**
      * 根据主键逻辑删除记录
@@ -81,7 +81,7 @@ public interface DynamicDataMapper {
      * @return 影响行数
      */
     @Update("UPDATE ${tableName} SET del_flag = 1, update_by = #{updateBy}, update_time = CURRENT_TIMESTAMP WHERE id = #{id}")
-    int logicDeleteById(@Param("tableName") String tableName, @Param("id") String id, @Param("updateBy") String updateBy);
+    int logicDeleteById(@Param("tableName") String tableName, @Param("id") Long id, @Param("updateBy") Long updateBy);
 
     /**
      * 根据外键查询子表数据
@@ -91,7 +91,7 @@ public interface DynamicDataMapper {
      * @return 子表数据列表
      */
     @Select("SELECT * FROM ${tableName} WHERE main_id = #{mainId} AND del_flag = 0 ORDER BY create_time")
-    List<Map<String, Object>> selectSubDataByMainId(@Param("tableName") String tableName, @Param("mainId") String mainId);
+    List<Map<String, Object>> selectSubDataByMainId(@Param("tableName") String tableName, @Param("mainId") Long mainId);
 
     /**
      * 根据外键逻辑删除子表数据
@@ -102,7 +102,7 @@ public interface DynamicDataMapper {
      * @return 影响行数
      */
     @Update("UPDATE ${tableName} SET del_flag = 1, update_by = #{updateBy}, update_time = CURRENT_TIMESTAMP WHERE main_id = #{mainId}")
-    int logicDeleteSubDataByMainId(@Param("tableName") String tableName, @Param("mainId") String mainId, @Param("updateBy") String updateBy);
+    int logicDeleteSubDataByMainId(@Param("tableName") String tableName, @Param("mainId") Long mainId, @Param("updateBy") Long updateBy);
 
     /**
      * 批量插入子表数据
@@ -120,5 +120,5 @@ public interface DynamicDataMapper {
      * @return 记录数量
      */
     @Select("SELECT COUNT(*) FROM ${tableName} WHERE id = #{id} AND del_flag = 0")
-    int checkRecordExists(@Param("tableName") String tableName, @Param("id") String id);
+    int checkRecordExists(@Param("tableName") String tableName, @Param("id") Long id);
 } 

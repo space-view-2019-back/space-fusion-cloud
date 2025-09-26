@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS dynamic_form_metadata (
      form_name VARCHAR(255) NOT NULL,
     form_config TEXT NOT NULL,
     main_table_name VARCHAR(255) NOT NULL,
+    sub_table_names TEXT,
     form_description TEXT,
     form_status INTEGER DEFAULT 0,
     create_by VARCHAR(32),
@@ -20,6 +21,7 @@ COMMENT ON COLUMN dynamic_form_metadata.id IS '主键ID';
 COMMENT ON COLUMN dynamic_form_metadata.form_name IS '表单名称';
 COMMENT ON COLUMN dynamic_form_metadata.form_config IS '表单配置JSON，存储控件配置信息';
 COMMENT ON COLUMN dynamic_form_metadata.main_table_name IS '动态生成的主表名称';
+COMMENT ON COLUMN dynamic_form_metadata.sub_table_names IS '子表名称列表（JSON数组格式）';
 COMMENT ON COLUMN dynamic_form_metadata.form_description IS '表单描述';
 COMMENT ON COLUMN dynamic_form_metadata.form_status IS '表单状态：0-草稿, 1-已发布, 2-已禁用';
 COMMENT ON COLUMN dynamic_form_metadata.create_by IS '创建人ID';

@@ -545,6 +545,13 @@ public class KpiIndicatorController {
         if(ObjectUtil.isNull(cacheData)){
             return CommonResponse.error("考核计划ID");
         }
+
+        if(!KpiExaminePlanStatusEnum.UNPUBLISHED.equals(cacheData.getPushStatus())
+                && !KpiExaminePlanStatusEnum.WITHDRAWN.equals(cacheData.getPushStatus())
+                && !KpiExaminePlanStatusEnum.RELEASE_FAILED.equals(cacheData.getPushStatus())){
+            throw new InvalidParamException("考核计划状态必须是未发布或者撤回或者发布失败才能编辑！");
+        }
+
         List<Long> updateIds =  kpiExamPlanProcessDTO.getExamPlanDetails().stream().map(KpiExamPlanProcessDetailDTO::getId).filter(ObjectUtil::isNotNull).toList();
         List<Long> cacheIds = new ArrayList<>(kpiExamineProcessService.lambdaQuery().select(BKpiExamineProcess::getId).eq(BKpiExamineProcess::getExamPlanId, kpiExamPlanProcessDTO.getExamPlanId()).list().stream().map(BKpiExamineProcess::getId).toList());
         if(CollectionUtil.isNotEmpty(updateIds)){
@@ -560,6 +567,7 @@ public class KpiIndicatorController {
         boolean update = kpiExaminePlanService.lambdaUpdate().eq(BKpiExaminePlan::getId, kpiExamPlanProcessDTO.getExamPlanId())
                 .set(BKpiExaminePlan::getCommentStartDate, kpiExamPlanProcessDTO.getCommentStartDate())
                 .set(BKpiExaminePlan::getCommentEndDate, kpiExamPlanProcessDTO.getCommentEndDate())
+                .set(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.UNPUBLISHED)
                 .set(BKpiExaminePlan::getPushTime, kpiExamPlanProcessDTO.getPushTime()).update();
         if(!update){
             throw new InvalidParamException("考核计划更新异常！");

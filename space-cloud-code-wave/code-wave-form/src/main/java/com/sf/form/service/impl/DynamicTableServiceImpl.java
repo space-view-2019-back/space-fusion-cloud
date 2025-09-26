@@ -5,6 +5,7 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.form.dao.mapper.DynamicTableMapper;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
+import com.sf.form.model.enums.FormControlType;
 import com.sf.form.service.IDynamicTableService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,8 +17,6 @@ import org.springframework.util.StringUtils;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
-
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -140,14 +139,14 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
                                         DynamicFormConfigDTO newConfigDTO) throws Exception {
         log.debug("开始同步主表结构: {}", mainTableName);
 
-        // 获取旧配置中的主表字段
+        // 获取旧配置中的主表字段（非表格控件，非已删除字段）
         List<FormControlConfigDTO> oldMainControls = oldConfigDTO.getControlConfigs().stream()
-                .filter(control -> control.getMainTableField() != null && control.getMainTableField())
+                .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
                 .collect(Collectors.toList());
 
-        // 获取新配置中的主表字段
+        // 获取新配置中的主表字段（非表格控件，非已删除字段）
         List<FormControlConfigDTO> newMainControls = newConfigDTO.getControlConfigs().stream()
-                .filter(control -> control.getMainTableField() != null && control.getMainTableField())
+                .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
                 .collect(Collectors.toList());
 
         // 比较字段变化并生成DDL
@@ -156,45 +155,58 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
     /**
      * 同步子表结构
+     * 现在从表格控件配置中同步子表结构
      */
     private void syncSubTableStructure(String mainTableName, DynamicFormConfigDTO oldConfigDTO,
                                        DynamicFormConfigDTO newConfigDTO) throws Exception {
         log.debug("开始同步子表结构");
+        
+        // 验证表格嵌套，确保子表内不包含表格控件
+        validateSubTableNesting(newConfigDTO);
 
-        // 处理旧子表配置
+        // 处理旧表格控件配置
         Map<String, List<FormControlConfigDTO>> oldSubTables = new HashMap<>();
-        if (!CollectionUtils.isEmpty(oldConfigDTO.getSubTableConfigs())) {
-            for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : oldConfigDTO.getSubTableConfigs()) {
-                String subTableName = subTableConfig.getSubTableName();
-                List<FormControlConfigDTO> subControls = oldConfigDTO.getControlConfigs().stream()
-                        .filter(control -> control.getMainTableField() != null && !control.getMainTableField()
-                                && subTableName.equals(control.getSubTableName()))
-                        .collect(Collectors.toList());
-                oldSubTables.put(subTableName, subControls);
+        if (!CollectionUtils.isEmpty(oldConfigDTO.getControlConfigs())) {
+            for (FormControlConfigDTO control : oldConfigDTO.getControlConfigs()) {
+                if (FormControlType.TABLE.equals(control.getControlType()) && 
+                    control.getTableConfig() != null) {
+                    String subTableName = control.getTableConfig().getTableName();
+                    List<FormControlConfigDTO> subControls = control.getTableConfig().getControls();
+                    if (subControls != null) {
+                        // 只过滤掉子表中的表格控件，防止表格嵌套，不过滤已删除字段
+                        List<FormControlConfigDTO> filteredSubControls = subControls.stream()
+                                .filter(subControl -> !FormControlType.TABLE.equals(subControl.getControlType()))
+                                .collect(Collectors.toList());
+                        oldSubTables.put(subTableName, filteredSubControls);
+                    }
+                }
             }
         }
 
-        // 处理新子表配置
+        // 处理新表格控件配置
         Map<String, List<FormControlConfigDTO>> newSubTables = new HashMap<>();
-        if (!CollectionUtils.isEmpty(newConfigDTO.getSubTableConfigs())) {
-            for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : newConfigDTO.getSubTableConfigs()) {
-                String subTableName = subTableConfig.getSubTableName();
-                List<FormControlConfigDTO> subControls = newConfigDTO.getControlConfigs().stream()
-                        .filter(control -> control.getMainTableField() != null && !control.getMainTableField()
-                                && subTableName.equals(control.getSubTableName()))
-                        .collect(Collectors.toList());
-                newSubTables.put(subTableName, subControls);
+        if (!CollectionUtils.isEmpty(newConfigDTO.getControlConfigs())) {
+            for (FormControlConfigDTO control : newConfigDTO.getControlConfigs()) {
+                if (FormControlType.TABLE.equals(control.getControlType()) && 
+                    control.getTableConfig() != null) {
+                    String subTableName = control.getTableConfig().getTableName();
+                    List<FormControlConfigDTO> subControls = control.getTableConfig().getControls();
+                    if (subControls != null) {
+                        // 只过滤掉子表中的表格控件，防止表格嵌套，不过滤已删除字段
+                        List<FormControlConfigDTO> filteredSubControls = subControls.stream()
+                                .filter(subControl -> !FormControlType.TABLE.equals(subControl.getControlType()))
+                                .collect(Collectors.toList());
+                        newSubTables.put(subTableName, filteredSubControls);
+                    }
+                }
             }
         }
 
-        // 处理删除的子表：完全禁用物理删除，所有子表删除都是逻辑删除
+        // 处理删除的子表：不允许直接删除子表配置，只允许逻辑删除
         for (String oldSubTableName : oldSubTables.keySet()) {
             if (!newSubTables.containsKey(oldSubTableName)) {
-                // ✅ 不再执行物理子表删除，保留所有历史子表和数据
-                log.info("检测到子表从配置中移除，但保留物理结构: {}", oldSubTableName);
-                log.info("子表历史数据和物理结构得到保护，如需恢复请重新添加到配置中");
-                // 注释掉物理删除操作
-                // dropSubTable(oldSubTableName);
+                // ❌ 不允许直接删除子表配置，必须使用逻辑删除
+                throw new InvalidParamException("不允许直接删除子表配置，请使用逻辑删除（deleted=true）来标记删除。子表: " + oldSubTableName);
             }
         }
 
@@ -202,18 +214,51 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         for (Map.Entry<String, List<FormControlConfigDTO>> entry : newSubTables.entrySet()) {
             String subTableName = entry.getKey();
             if (!oldSubTables.containsKey(subTableName)) {
-                log.info("创建新子表: {}", subTableName);
-                // 找到子表配置
-                DynamicFormConfigDTO.SubTableConfigDTO subTableConfig = newConfigDTO.getSubTableConfigs().stream()
-                        .filter(config -> config.getSubTableName().equals(subTableName))
+                // 找到表格控件配置
+                FormControlConfigDTO tableControl = newConfigDTO.getControlConfigs().stream()
+                        .filter(control -> FormControlType.TABLE.equals(control.getControlType()) && 
+                                control.getTableConfig() != null && 
+                                subTableName.equals(control.getTableConfig().getTableName()))
                         .findFirst()
                         .orElse(null);
-                if (subTableConfig != null) {
-                    createSubTable(mainTableName, subTableConfig, newConfigDTO);
+                if (tableControl != null) {
+                    // 检查是否有人试图直接新增已删除的子表
+                    if (Boolean.TRUE.equals(tableControl.getDeleted())) {
+                        throw new InvalidParamException("不允许直接新增删除子表配置，子表: " + subTableName);
+                    }
+                    log.info("创建新子表: {}", subTableName);
+                    createSubTableFromTableControl(mainTableName, tableControl, newConfigDTO);
                 }
             } else {
                 // 同步现有子表的字段变化
                 compareAndAlterTableFields(subTableName, oldSubTables.get(subTableName), entry.getValue());
+            }
+        }
+    }
+
+    /**
+     * 验证子表嵌套，确保子表内不包含表格控件
+     */
+    private void validateSubTableNesting(DynamicFormConfigDTO configDTO) throws Exception {
+        if (CollectionUtils.isEmpty(configDTO.getControlConfigs())) {
+            return;
+        }
+        
+        for (FormControlConfigDTO control : configDTO.getControlConfigs()) {
+            // 检查是否为表格控件
+            if (FormControlType.TABLE.equals(control.getControlType()) && 
+                control.getTableConfig() != null && 
+                !CollectionUtils.isEmpty(control.getTableConfig().getControls())) {
+                
+                // 检查表格控件内是否包含其他表格控件
+                for (FormControlConfigDTO subControl : control.getTableConfig().getControls()) {
+                    if (FormControlType.TABLE.equals(subControl.getControlType())) {
+                        String errorMsg = String.format("子表内不允许嵌套表格控件。表格控件 '%s' 内的子表包含了表格控件 '%s'，请修改表单配置。", 
+                                control.getLabel(), subControl.getLabel());
+                        log.error(errorMsg);
+                        throw new InvalidParamException(errorMsg);
+                    }
+                }
             }
         }
     }
@@ -237,20 +282,19 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         // 1. 找出新增字段（新配置中有，旧配置中没有的字段）
         for (FormControlConfigDTO newControl : newControls) {
             if (!oldFieldMap.containsKey(newControl.getFieldName())) {
+                if(Boolean.TRUE.equals(newControl.getDeleted())){
+                    throw new InvalidParamException("不允许直接新增删除字段配置，字段: " + newControl.getFieldName());
+                }
                 log.info("新增字段: {}.{}", tableName, newControl.getFieldName());
                 addTableColumn(tableName, newControl);
             }
         }
 
-        // 2. 字段删除处理：完全禁用物理删除，所有字段删除都是逻辑删除，使用物理删除则抛出异常
+        // 2. 字段删除处理：不允许直接删除控件配置，只允许逻辑删除
         for (FormControlConfigDTO oldControl : oldControls) {
             if (!newFieldMap.containsKey(oldControl.getFieldName())) {
-                // ✅ 不再执行物理删除，保留所有历史字段和数据
-                log.info("检测到字段从配置中移除，但保留物理结构: {}.{}", tableName, oldControl.getFieldName());
-                log.info("历史数据和物理字段得到保护，如需恢复请重新添加到配置中");
-                // 注释掉物理删除操作
-                // dropTableColumn(tableName, oldControl.getFieldName());
-                throw new InvalidParamException("当前删除不是使用的标记，请联系管理员！");
+                // ❌ 不允许直接删除控件配置，必须使用逻辑删除
+                throw new InvalidParamException("不允许直接删除控件配置，请使用逻辑删除（deleted=true）来标记删除。字段: " + oldControl.getFieldName());
             }
         }
 
@@ -258,7 +302,9 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         // 注意：逻辑删除状态的变化不需要修改物理表结构
         for (FormControlConfigDTO newControl : newControls) {
             FormControlConfigDTO oldControl = oldFieldMap.get(newControl.getFieldName());
-            if (oldControl != null && isFieldStructureChanged(oldControl, newControl)) {
+            if (Boolean.FALSE.equals(newControl.getDeleted())
+                    && oldControl != null
+                    && isFieldStructureChanged(oldControl, newControl)) {
                 log.info("修改字段结构: {}.{}", tableName, newControl.getFieldName());
                 alterTableColumn(tableName, oldControl, newControl);
             }
@@ -434,36 +480,56 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             return "VARCHAR(255)";
         }
 
+        // 将字符串转换为枚举
+        FormControlType type = FormControlType.getByCode(controlType);
+        if (type == null) {
+            log.warn("未知的控件类型: {}, 使用默认数据类型", controlType);
+            return "VARCHAR(255)";
+        }
+
+        return getPostgresDataType(type, fieldLength);
+    }
+
+    /**
+     * 根据控件类型枚举获取PostgreSQL数据类型
+     */
+    public String getPostgresDataType(FormControlType controlType, Integer fieldLength) {
+        if (controlType == null) {
+            return "VARCHAR(255)";
+        }
+
         // 控件类型到PostgreSQL数据类型的映射
-        switch (controlType.toLowerCase()) {
-            case "single_text":
-            case "phone":
-            case "responsible_person":
-            case "department":
-            case "contact_person":
+        switch (controlType) {
+            case SINGLE_TEXT:
+            case PHONE:
+            case RESPONSIBLE_PERSON:
+            case DEPARTMENT:
+            case CONTACT_PERSON:
                 return fieldLength != null && fieldLength > 0 ?
                         "VARCHAR(" + fieldLength + ")" : "VARCHAR(255)";
 
-            case "multi_text":
-            case "description":
-            case "checkbox":
-            case "date_range":
-            case "time_switch":
-            case "department_multi":
-            case "contact_person_multi":
-            case "table":
-            case "image":
-            case "attachment":
+            case MULTI_TEXT:
+            case DESCRIPTION:
+            case CHECKBOX:
+            case DROPDOWN_MULTI:
+            case DATE_RANGE:
+            case TIME_SWITCH:
+            case DEPARTMENT_MULTI:
+            case CONTACT_PERSON_MULTI:
+            case TABLE:
+            case IMAGE:
+            case ATTACHMENT:
                 return "TEXT";
 
-            case "number":
+            case NUMBER:
                 // 默认支持小数，10位整数，2位小数
                 return "NUMERIC(12,2)";
 
-            case "radio":
+            case RADIO:
+            case DROPDOWN_SINGLE:
                 return "VARCHAR(100)";
 
-            case "date":
+            case DATE:
                 // PostgreSQL推荐使用TIMESTAMP WITH TIME ZONE
                 return "TIMESTAMP WITH TIME ZONE";
 
@@ -489,9 +555,9 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         sql.append("update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("del_flag INTEGER DEFAULT 0");
 
-        // 添加主表控件字段
+        // 添加主表控件字段（非表格控件）
         List<FormControlConfigDTO> mainTableControls = configDTO.getControlConfigs().stream()
-                .filter(control -> control.getMainTableField() != null && control.getMainTableField())
+                .filter(control -> !FormControlType.TABLE.equals(control.getControlType()) && !control.getDeleted())
                 .collect(Collectors.toList());
 
         for (FormControlConfigDTO control : mainTableControls) {
@@ -518,23 +584,30 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
     /**
      * 创建子表
+     * 现在从表格控件配置中创建子表
      */
     private void createSubTables(String mainTableName, DynamicFormConfigDTO configDTO) throws Exception {
-        if (CollectionUtils.isEmpty(configDTO.getSubTableConfigs())) {
+        if (CollectionUtils.isEmpty(configDTO.getControlConfigs())) {
             return;
         }
 
-        for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : configDTO.getSubTableConfigs()) {
-            createSubTable(mainTableName, subTableConfig, configDTO);
+        // 遍历所有控件，找到表格类型控件并创建子表
+        for (FormControlConfigDTO control : configDTO.getControlConfigs()) {
+            if (FormControlType.TABLE.equals(control.getControlType()) && 
+                control.getTableConfig() != null && 
+                !control.getDeleted()) {
+                createSubTableFromTableControl(mainTableName, control, configDTO);
+            }
         }
     }
 
     /**
-     * 创建单个子表
+     * 从表格控件创建子表
      */
-    private void createSubTable(String mainTableName, DynamicFormConfigDTO.SubTableConfigDTO subTableConfig,
-                                DynamicFormConfigDTO configDTO) throws Exception {
-        String subTableName = subTableConfig.getSubTableName();
+    private void createSubTableFromTableControl(String mainTableName, FormControlConfigDTO tableControl,
+                                               DynamicFormConfigDTO configDTO) throws Exception {
+        FormControlConfigDTO.TableConfigDTO tableConfig = tableControl.getTableConfig();
+        String subTableName = tableConfig.getTableName();
 
         StringBuilder sql = new StringBuilder();
         sql.append("CREATE TABLE ").append(subTableName).append(" (");
@@ -549,20 +622,18 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         sql.append("update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("del_flag INTEGER DEFAULT 0");
 
-        // 添加子表控件字段
-        List<FormControlConfigDTO> subTableControls = configDTO.getControlConfigs().stream()
-                .filter(control -> control.getMainTableField() != null && !control.getMainTableField()
-                        && subTableName.equals(control.getSubTableName()))
-                .collect(Collectors.toList());
-
-        for (FormControlConfigDTO control : subTableControls) {
-            sql.append(", ");
-            sql.append(buildColumnDefinition(control));
+        // 添加表格控件字段（过滤掉嵌套的表格控件）
+        if (!CollectionUtils.isEmpty(tableConfig.getControls())) {
+            for (FormControlConfigDTO control : tableConfig.getControls()) {
+                // 跳过表格控件，防止表格嵌套
+                if (FormControlType.TABLE.equals(control.getControlType())) {
+                    log.warn("跳过子表中的表格控件: {}，防止表格嵌套", control.getLabel());
+                    continue;
+                }
+                sql.append(", ");
+                sql.append(buildColumnDefinition(control));
+            }
         }
-
-        // 使用逻辑外键，不创建实际的外键约束
-        // sql.append(", CONSTRAINT fk_").append(subTableName).append("_main_id ")
-        //        .append("FOREIGN KEY (main_id) REFERENCES ").append(mainTableName).append("(id) ON DELETE CASCADE");
 
         sql.append(")");
 
@@ -576,14 +647,29 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         executeDDL(indexSql);
 
         // 添加表注释
-        if (StringUtils.hasText(subTableConfig.getSubTableLabel())) {
+        if (StringUtils.hasText(tableConfig.getTableLabel())) {
             String commentSql = "COMMENT ON TABLE " + subTableName + " IS '" +
-                    subTableConfig.getSubTableLabel().replace("'", "''") + "'";
+                    tableConfig.getTableLabel().replace("'", "''") + "'";
             executeDDL(commentSql);
         }
 
-        // 为字段添加注释
-        addColumnComments(subTableName, subTableControls);
+        // 为字段添加注释（过滤掉嵌套的表格控件）
+        if (!CollectionUtils.isEmpty(tableConfig.getControls())) {
+            List<FormControlConfigDTO> filteredControls = tableConfig.getControls().stream()
+                    .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
+                    .collect(Collectors.toList());
+            addColumnComments(subTableName, filteredControls);
+        }
+    }
+
+    /**
+     * 创建单个子表（保留原方法以兼容旧代码，但暂时禁用）
+     */
+    private void createSubTable(String mainTableName, Object subTableConfig,
+                                DynamicFormConfigDTO configDTO) throws Exception {
+        // 暂时禁用旧方法，使用新的表格控件方式
+        log.warn("旧的子表创建方法已禁用，请使用表格控件方式");
+        throw new InvalidParamException("旧的子表创建方法已禁用");
     }
 
     /**
@@ -634,10 +720,10 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
      * 根据控件配置获取PostgreSQL数据类型
      */
     private String getPostgresDataTypeWithConfig(FormControlConfigDTO control) {
-        String controlType = control.getControlType().getCode();
+        FormControlType controlType = control.getControlType();
         
         // 数字类型特殊处理
-        if ("number".equals(controlType.toLowerCase()) && control.getNumberConfig() != null) {
+        if (FormControlType.NUMBER.equals(controlType) && control.getNumberConfig() != null) {
             FormControlConfigDTO.NumberConfigDTO numberConfig = control.getNumberConfig();
             Integer integerDigits = numberConfig.getIntegerDigits() != null ? numberConfig.getIntegerDigits() : 10;
             Integer decimalDigits = numberConfig.getDecimalDigits() != null ? numberConfig.getDecimalDigits() : 2;

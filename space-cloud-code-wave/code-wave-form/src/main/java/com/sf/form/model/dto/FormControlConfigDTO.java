@@ -34,7 +34,6 @@ public class FormControlConfigDTO {
     /**
      * 字段名称（数据库字段名）
      */
-    @NotBlank(message = "字段名称不能为空")
     private String fieldName;
 
     /**
@@ -51,18 +50,6 @@ public class FormControlConfigDTO {
     @NotNull(message = "是否显示不能为空")
     private Boolean visible;
 
-    /**
-     * 是否主表字段
-     * true-属于主表, false-属于子表
-     */
-    @NotNull(message = "是否主表字段不能为空")
-    private Boolean mainTableField;
-
-    /**
-     * 子表名称
-     * 当mainTableField为false时，指定属于哪个子表
-     */
-    private String subTableName;
 
     /**
      * 字段长度
@@ -101,7 +88,8 @@ public class FormControlConfigDTO {
     private DateConfigDTO dateConfig;
 
     /**
-     * 表格配置（用于TABLE类型）
+     * 表格配置（用于TABLE类型控件）
+     * 包含表格的控件列表
      */
     private TableConfigDTO tableConfig;
 
@@ -206,234 +194,31 @@ public class FormControlConfigDTO {
 
     /**
      * 表格配置DTO
+     * 表格列配置通过控件配置生成，不需要单独的列配置
      */
     @Data
     public static class TableConfigDTO {
         /**
-         * 表格列配置
+         * 子表表名（由后端自动生成数据库表名）
+         * 如: dyn_sub_12345678
          */
-        private List<TableColumnConfigDTO> columns;
+        private String tableName;
 
         /**
-         * 是否支持联动
+         * 子表标签/显示名称（用于前端显示和数据库表注释）
+         * 如: 订单明细, 产品列表
          */
-        private Boolean enableLinkage;
+        @NotBlank(message = "子表标签不能为空")
+        private String tableLabel;
 
         /**
-         * 联动配置
+         * 表格包含的控件列表
+         * 这些控件将作为表格的列
          */
-        private List<TableLinkageConfigDTO> linkageConfigs;
-
-        /**
-         * 最大行数
-         */
-        private Integer maxRows;
-
-        /**
-         * 最小行数
-         */
-        private Integer minRows;
+        private List<FormControlConfigDTO> controls;
     }
 
-    /**
-     * 表格列配置DTO
-     */
-    @Data
-    public static class TableColumnConfigDTO {
-        /**
-         * 列名
-         */
-        private String columnName;
 
-        /**
-         * 列标签
-         */
-        private String columnLabel;
-
-        /**
-         * 列类型（text, number, select, date等）
-         */
-        private String columnType;
-
-        /**
-         * 是否必填
-         */
-        private Boolean required;
-
-        /**
-         * 列宽度
-         */
-        private Integer width;
-
-        /**
-         * 选项（用于select类型）
-         */
-        private List<OptionDTO> options;
-    }
-
-    /**
-     * 表格联动配置DTO
-     */
-    @Data
-    public static class TableLinkageConfigDTO {
-        /**
-         * 联动名称
-         */
-        private String linkageName;
-
-        /**
-         * 联动应用（如：OA审批、ERP系统等）
-         */
-        private String linkageApplication;
-
-        /**
-         * 联动条件描述（如：办公用品申请）
-         */
-        private String linkageCondition;
-
-        /**
-         * 源列名
-         */
-        private String sourceColumn;
-
-        /**
-         * 目标列名
-         */
-        private String targetColumn;
-
-        /**
-         * 联动类型（option_filter, value_change, data_sync等）
-         */
-        private String linkageType;
-
-        /**
-         * 触发条件配置
-         */
-        private List<LinkageTriggerConditionDTO> triggerConditions;
-
-        /**
-         * 联动动作配置
-         */
-        private List<LinkageActionDTO> linkageActions;
-
-        /**
-         * 是否启用子级数据联动
-         */
-        private Boolean enableSubDataLinkage;
-
-        /**
-         * 子级数据联动配置
-         */
-        private List<SubDataLinkageDTO> subDataLinkages;
-
-        /**
-         * 联动规则配置（保持向下兼容）
-         */
-        private Map<String, Object> linkageRules;
-
-        /**
-         * 是否启用
-         */
-        private Boolean enabled = true;
-
-        /**
-         * 优先级（数值越小优先级越高）
-         */
-        private Integer priority = 1;
-    }
-
-    /**
-     * 联动触发条件DTO
-     */
-    @Data
-    public static class LinkageTriggerConditionDTO {
-        /**
-         * 字段名称
-         */
-        private String fieldName;
-
-        /**
-         * 字段标签
-         */
-        private String fieldLabel;
-
-        /**
-         * 操作符（等于、不等于、包含等）
-         */
-        private String operator;
-
-        /**
-         * 条件值
-         */
-        private Object conditionValue;
-
-        /**
-         * 条件值类型（current_field_value, fixed_value, form_field等）
-         */
-        private String valueType;
-
-        /**
-         * 逻辑连接符（AND, OR）
-         */
-        private String logicOperator = "AND";
-    }
-
-    /**
-     * 联动动作DTO
-     */
-    @Data
-    public static class LinkageActionDTO {
-        /**
-         * 动作类型（filter_options, set_value, show_hide, enable_disable等）
-         */
-        private String actionType;
-
-        /**
-         * 目标字段
-         */
-        private String targetField;
-
-        /**
-         * 动作参数
-         */
-        private Map<String, Object> actionParams;
-
-        /**
-         * 动作描述
-         */
-        private String actionDescription;
-    }
-
-    /**
-     * 子级数据联动DTO
-     */
-    @Data
-    public static class SubDataLinkageDTO {
-        /**
-         * 子级字段名
-         */
-        private String subFieldName;
-
-        /**
-         * 子级字段标签
-         */
-        private String subFieldLabel;
-
-        /**
-         * 联动显示方式（显示值、隐藏、只读等）
-         */
-        private String displayMode;
-
-        /**
-         * 数据来源（API接口、固定数据等）
-         */
-        private String dataSource;
-
-        /**
-         * 数据源配置
-         */
-        private Map<String, Object> dataSourceConfig;
-    }
 
     /**
      * 文件配置DTO

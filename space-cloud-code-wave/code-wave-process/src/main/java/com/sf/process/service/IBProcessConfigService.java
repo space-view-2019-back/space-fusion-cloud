@@ -6,6 +6,8 @@ import com.sf.process.model.dto.ProcessConvertRequestDTO;
 import com.sf.process.model.dto.ProcessQueryDTO;
 import com.sf.process.model.dto.ProcessSaveDTO;
 import com.sf.process.model.dto.ProcessUpdateDTO;
+import com.sf.process.model.dto.ProcessBasicInfoDTO;
+import com.sf.process.model.dto.ProcessDataDTO;
 import com.sf.process.model.entity.BProcessConfig;
 import com.sf.process.model.vo.ProcessConvertResponseVO;
 
@@ -82,4 +84,36 @@ public interface IBProcessConfigService extends IService<BProcessConfig> {
      * @return 是否删除成功
      */
     Boolean deleteProcess(Long id);
+
+    /**
+     * 取消发布流程（从引擎中移除但保留配置）
+     *
+     * @param id 流程配置ID
+     * @return 是否取消发布成功
+     */
+    Boolean unpublishProcess(Long id);
+
+    /**
+     * 第一步：保存流程基本信息（流程名称、业务ID、业务类型）
+     *
+     * @param basicInfoDTO 基本信息保存请求
+     * @return 流程配置ID
+     */
+    Long saveProcessBasicInfo(ProcessBasicInfoDTO basicInfoDTO);
+
+    /**
+     * 第二步：保存流程数据（流程定义JSON）
+     *
+     * @param dataDTO 流程数据保存请求
+     * @return 是否保存成功
+     */
+    Boolean saveProcessData(ProcessDataDTO dataDTO);
+
+    /**
+     * 检查是否有相关流程实例
+     *
+     * @param configId 流程配置ID
+     * @return 是否有相关流程实例
+     */
+    Boolean hasRelatedProcesses(Long configId);
 }

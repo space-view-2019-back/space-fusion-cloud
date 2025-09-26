@@ -1,5 +1,6 @@
 package com.sf.process.model.dto;
 
+import com.sf.core.exception.InvalidParamException;
 import com.sf.process.model.enums.ProcessBusTypeEnum;
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -8,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 流程审批提交DTO
@@ -89,4 +91,177 @@ public class ProcessApprovalSubmitDTO {
      * 格式：yyyy-MM-dd HH:mm:ss
      */
     private String scheduledStartTime;
+
+    /**
+     * 当前用户ID
+     * 用于记录当前用户ID，用于记录审批记录
+     */
+    private Long currentUserId;
+
+    // ==================== 低代码表单定义部分 ====================
+    
+    /**
+     * 主表字段定义（必填）
+     * 用于前端回显时显示字段名称和类型信息
+     * 从低代码表单设计器中获取的表结构定义
+     */
+    private List<FormFieldDefinition> mainTableFieldDefinitions;
+
+    /**
+     * 子表配置定义（可选）
+     * 包含子表信息和各子表的字段定义
+     * key: 子表名称，value: 子表字段定义列表
+     */
+    private Map<String, SubTableDefinition> subTableDefinitions;
+
+    /**
+     * 表单字段定义DTO
+     * 包含字段的基本信息和显示配置
+     */
+    @Data
+    public static class FormFieldDefinition {
+        /**
+         * 字段名称（数据库字段名）
+         */
+        @NotEmpty(message = "字段名称不能为空")
+        private String fieldName;
+
+        /**
+         * 字段显示标签
+         */
+        @NotEmpty(message = "字段显示标签不能为空")
+        private String fieldLabel;
+
+        /**
+         * 字段类型
+         * 如：SINGLE_TEXT, MULTI_TEXT, NUMBER, DATE, SELECT等
+         */
+        @NotEmpty(message = "字段类型不能为空")
+        private String fieldType;
+
+        /**
+         * 是否必填
+         */
+        private Boolean required = false;
+
+        /**
+         * 是否显示
+         */
+        private Boolean visible = true;
+
+        /**
+         * 字段长度
+         */
+        private Integer fieldLength;
+
+        /**
+         * 默认值
+         */
+        private String defaultValue;
+
+        /**
+         * 占位符文本
+         */
+        private String placeholder;
+
+        /**
+         * 选项列表（用于下拉框、单选框等）
+         */
+        private List<FieldOption> options;
+
+        /**
+         * 字段特殊配置（JSON格式）
+         * 用于存储控件特有的配置信息
+         */
+        private Map<String, Object> fieldConfig;
+
+        /**
+         * 排序号
+         */
+        private Integer sortOrder;
+    }
+
+    /**
+     * 字段选项DTO
+     */
+    @Data
+    public static class FieldOption {
+        /**
+         * 选项值
+         */
+        private String value;
+
+        /**
+         * 选项标签
+         */
+        private String label;
+
+        /**
+         * 是否默认选中
+         */
+        private Boolean defaultSelected = false;
+    }
+
+    /**
+     * 子表定义DTO
+     */
+    @Data
+    public static class SubTableDefinition {
+        /**
+         * 子表名称
+         */
+        @NotEmpty(message = "子表名称不能为空")
+        private String subTableName;
+
+        /**
+         * 子表显示标签
+         */
+        @NotEmpty(message = "子表显示标签不能为空")
+        private String subTableLabel;
+
+        /**
+         * 与主表的关联字段
+         */
+        @NotEmpty(message = "关联字段不能为空")
+        private String relationField;
+
+        /**
+         * 子表字段定义列表
+         */
+        @NotEmpty(message = "子表字段定义不能为空")
+        private List<FormFieldDefinition> fieldDefinitions;
+
+        /**
+         * 子表排序号
+         */
+        private Integer sortOrder;
+
+        /**
+         * 最大行数
+         */
+        private Integer maxRows;
+
+        /**
+         * 最小行数
+         */
+        private Integer minRows;
+    }
+
+    /**
+     * 校验
+     */
+    public void valid() {
+        if(Objects.isNull(this.currentUserId)){
+            throw new InvalidParamException("当前用户ID不能为空");
+        }
+        if(ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(this.busType)){
+            // mainTableData和mainTableFieldDefinitions必须不能为空
+            if(this.mainTableData == null || this.mainTableData.isEmpty()){
+                throw new InvalidParamException("表单设计器关联流程，主表数据不能为空");
+            }
+            if(this.mainTableFieldDefinitions == null || this.mainTableFieldDefinitions.isEmpty()){
+                throw new InvalidParamException("表单设计器关联流程，主表字段定义不能为空");
+            }
+        }
+    }
 } 

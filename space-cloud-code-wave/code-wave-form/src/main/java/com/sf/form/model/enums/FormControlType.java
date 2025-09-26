@@ -1,7 +1,10 @@
 package com.sf.form.model.enums;
 
+import com.alibaba.fastjson.JSONArray;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+
+import java.util.Objects;
 
 /**
  * 表单控件类型枚举
@@ -38,6 +41,16 @@ public enum FormControlType {
      * 多选框
      */
     CHECKBOX("checkbox", "多选框", "text"),
+
+    /**
+     * 下拉框单选
+     */
+    DROPDOWN_SINGLE("dropdown_single", "下拉框单选", "varchar"),
+
+    /**
+     * 下拉框多选
+     */
+    DROPDOWN_MULTI("dropdown_multi", "下拉框多选", "text"),
 
     /**
      * 日期
@@ -129,5 +142,35 @@ public enum FormControlType {
             }
         }
         return null;
+    }
+
+    /**
+     * 类型数据转换给前端
+     */
+    public static Object objConvertToFront(FormControlType controlType, Object obj) {
+        switch (controlType)
+        {
+            case CHECKBOX:
+            case DROPDOWN_MULTI:
+            case DATE_RANGE:
+            case CONTACT_PERSON_MULTI:
+            case IMAGE:
+            case ATTACHMENT:
+                if(Objects.nonNull(obj)){
+                    try {
+                        // 先解析JSON对象
+                        Object parsedObj = JSONArray.parse(obj.toString());
+                        // 判断是否为JSONArray类型
+                        if (parsedObj instanceof JSONArray) {
+                            return parsedObj;
+                        }
+                    } catch (Exception e) {
+                        // JSON解析失败，返回默认值
+                        return obj;
+                    }
+                }
+                return obj;
+            default: return obj;
+        }
     }
 } 

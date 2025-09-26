@@ -134,4 +134,21 @@ public interface IFlowableProcessService {
      * @return 部署ID
      */
     String deployProcessDefinition(String processName, String processDefinitionJson);
+
+    /**
+     * 删除流程部署
+     *
+     * @param deploymentId 部署ID
+     * @param cascade 是否级联删除（删除相关的流程实例）
+     * @return 删除结果
+     */
+    boolean deleteProcessDeployment(String deploymentId, boolean cascade);
+
+    /**
+     * 检查是否有活跃的流程实例
+     *
+     * @param busId 业务ID
+     * @return 是否有活跃实例
+     */
+    boolean hasActiveProcessInstances(Long busId);
 } 

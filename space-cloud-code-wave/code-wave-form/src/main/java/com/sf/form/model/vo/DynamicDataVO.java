@@ -21,7 +21,7 @@ public class DynamicDataVO {
     /**
      * 主键ID
      */
-    private String id;
+    private Long id;
 
     /**
      * 主表数据
@@ -48,7 +48,7 @@ public class DynamicDataVO {
     /**
      * 创建人ID
      */
-    private String createBy;
+    private Long createBy;
 
     /**
      * 创建时间
@@ -58,7 +58,7 @@ public class DynamicDataVO {
     /**
      * 更新人ID
      */
-    private String updateBy;
+    private Long updateBy;
 
     /**
      * 更新时间

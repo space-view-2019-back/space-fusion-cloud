@@ -21,6 +21,7 @@
             <artifactId>space-fusion-core</artifactId>
         </dependency>
 
+
         <!-- sf-rocketmq -->
         <dependency>
             <groupId>com.ht.cloud</groupId>

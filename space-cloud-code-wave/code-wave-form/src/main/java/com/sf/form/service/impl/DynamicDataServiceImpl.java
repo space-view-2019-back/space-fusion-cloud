@@ -10,11 +10,11 @@ import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.vo.DynamicDataVO;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDataValidationService;
-import com.sf.form.service.ITableLinkageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,7 +24,7 @@ import org.springframework.util.StringUtils;
 import cn.hutool.core.util.IdUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 
-import java.time.LocalDateTime;
+import java.sql.Timestamp;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -44,12 +44,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private final IDynamicFormMetadataService dynamicFormMetadataService;
     private final ObjectMapper objectMapper;
     private final IDataValidationService dataValidationService;
-    private final ITableLinkageService tableLinkageService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long insertData(Long formId, DynamicDataInsertDTO insertDTO) {
         log.info("开始插入动态表单数据: formId={}", formId);
+
+        insertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
 
         // 1. 获取表单配置
         DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
@@ -60,8 +61,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
         
         // 2. 数据验证
-        boolean skipLinkageValidation = !Boolean.TRUE.equals(insertDTO.getEnableBackendLinkage());
-        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO, skipLinkageValidation);
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO);
         if (!validationResult.isValid()) {
             if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
                 String errorMessage = validationResult.getFieldErrors().entrySet().stream()
@@ -73,13 +73,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             }
         }
 
-        // 3. 根据配置决定是否处理表格字段的联动逻辑
-        if (Boolean.TRUE.equals(insertDTO.getEnableBackendLinkage())) {
-            log.debug("启用后端联动处理");
-            processTableLinkageData(formConfig, insertDTO);
-        } else {
-            log.debug("跳过后端联动处理，联动已在前端完成");
-        }
+        // 3. 联动处理已在前端完成，后端只需保存数据
 
         // 3. 生成主键ID
         Long mainId = IdUtil.getSnowflakeNextId();
@@ -110,6 +104,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     public boolean updateData(Long formId, Long dataId, DynamicDataInsertDTO insertDTO) {
         log.info("开始更新动态表单数据: formId={}, dataId={}", formId, dataId);
 
+        insertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
+
         // 1. 获取表单配置
         DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
         if (formMetadata == null) {
@@ -117,23 +113,40 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
 
         // 2. 检查数据是否存在
-        if (dynamicDataMapper.checkRecordExists(formMetadata.getMainTableName(), String.valueOf(dataId)) == 0) {
+        if (dynamicDataMapper.checkRecordExists(formMetadata.getMainTableName(), dataId) == 0) {
             throw new InvalidParamException("数据不存在: " + dataId);
         }
 
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+        
+        // 3. 数据验证
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO);
+        if (!validationResult.isValid()) {
+            if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
+                String errorMessage = validationResult.getFieldErrors().entrySet().stream()
+                        .map(entry -> String.format("%s: %s", entry.getKey(), entry.getValue()))
+                        .collect(Collectors.joining("; "));
+                throw new InvalidParamException("数据验证失败: " + errorMessage);
+            } else {
+                throw new InvalidParamException(validationResult.getMessage());
+            }
+        }
+
+        // 4. 联动处理已在前端完成，后端只需保存数据
 
         try {
-            // 3. 更新主表数据
-            updateMainTableData(formMetadata.getMainTableName(), dataId, insertDTO.getMainData(), 
+            // 5. 更新主表数据（处理默认值并过滤已删除字段）
+            Map<String, Object> processedMainData = processDataWithDefaults(insertDTO.getMainData(), formConfig, true);
+            updateMainTableData(formMetadata.getMainTableName(), dataId, processedMainData, 
                                insertDTO.getOperatorId(), formConfig);
 
-            // 4. 更新子表数据（先删除再插入）
+            // 6. 更新子表数据（先删除再插入，处理默认值并过滤已删除字段）
             if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
                 // 删除原有子表数据
                 deleteSubTableData(dataId, insertDTO.getOperatorId(), formConfig);
                 // 插入新的子表数据
-                insertSubTableData(dataId, insertDTO.getSubDataList(), insertDTO.getOperatorId(), formConfig);
+                Map<String, List<Map<String, Object>>> processedSubData = processSubDataWithDefaults(insertDTO.getSubDataList(), formConfig);
+                insertSubTableData(dataId, processedSubData, insertDTO.getOperatorId(), formConfig);
             }
 
             log.info("动态表单数据更新成功: formId={}, dataId={}", formId, dataId);
@@ -147,7 +160,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean deleteData(Long formId, Long dataId, String operatorId) {
+    public boolean deleteData(Long formId, Long dataId, Long operatorId) {
         log.info("开始删除动态表单数据: formId={}, dataId={}", formId, dataId);
 
         // 1. 获取表单配置
@@ -158,7 +171,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
         try {
             // 2. 逻辑删除主表数据
-            int mainDeleted = dynamicDataMapper.logicDeleteById(formMetadata.getMainTableName(), String.valueOf(dataId), operatorId);
+            int mainDeleted = dynamicDataMapper.logicDeleteById(formMetadata.getMainTableName(), dataId, operatorId);
             
             // 3. 逻辑删除子表数据
             DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
@@ -187,7 +200,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
 
         // 3. 查询主表数据
-        Map<String, Object> mainData = dynamicDataMapper.selectById(formMetadata.getMainTableName(), String.valueOf(dataId));
+        Map<String, Object> mainData = dynamicDataMapper.selectById(formMetadata.getMainTableName(), dataId);
         if (mainData == null) {
             throw new InvalidParamException("数据不存在: " + dataId);
         }
@@ -195,20 +208,22 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         // 4. 过滤已删除字段的数据
         Map<String, Object> filteredMainData = filterDeletedFieldData(mainData, formConfig, true);
 
+        Timestamp createTime = (Timestamp) mainData.get("create_time");
+        Timestamp updateTime = (Timestamp) mainData.get("update_time");
         // 5. 构建返回对象
         DynamicDataVO dataVO = new DynamicDataVO()
-                .setId(String.valueOf(dataId))
+                .setId(dataId)
                 .setMainData(filteredMainData)
                 .setFormName(formMetadata.getFormName())
                 .setMainTableName(formMetadata.getMainTableName())
-                .setCreateBy((String) mainData.get("create_by"))
-                .setCreateTime((LocalDateTime) mainData.get("create_time"))
-                .setUpdateBy((String) mainData.get("update_by"))
-                .setUpdateTime((LocalDateTime) mainData.get("update_time"));
+                .setCreateBy((Long) mainData.get("create_by"))
+                .setCreateTime(createTime != null ? createTime.toLocalDateTime() : null)
+                .setUpdateBy((Long) mainData.get("update_by"))
+                .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null));
 
         // 6. 查询子表数据
         if (includeSubTables != null && includeSubTables) {
-            Map<String, List<Map<String, Object>>> subDataMap = querySubTableData(String.valueOf(dataId), formConfig);
+            Map<String, List<Map<String, Object>>> subDataMap = querySubTableData(dataId, formConfig);
             // 过滤子表数据中的已删除字段
             Map<String, List<Map<String, Object>>> filteredSubDataMap = filterDeletedFieldSubData(subDataMap, formConfig);
             dataVO.setSubDataList(filteredSubDataMap);
@@ -244,7 +259,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             
             // 查询子表数据
             if (queryDTO.getIncludeSubTables() != null && queryDTO.getIncludeSubTables()) {
-                Map<String, List<Map<String, Object>>> subDataMap = querySubTableData((String) data.get("id"), formConfig);
+                Map<String, List<Map<String, Object>>> subDataMap = querySubTableData((Long) data.get("id"), formConfig);
                 // 过滤子表数据中的已删除字段
                 Map<String, List<Map<String, Object>>> filteredSubDataMap = filterDeletedFieldSubData(subDataMap, formConfig);
                 vo.setSubDataList(filteredSubDataMap);
@@ -275,7 +290,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int batchDeleteData(Long formId, Long[] dataIds, String operatorId) {
+    public int batchDeleteData(Long formId, Long[] dataIds, Long operatorId) {
         int successCount = 0;
         for (Long dataId : dataIds) {
             try {
@@ -305,9 +320,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
             DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
             
-            // 验证主表数据
+            // 验证主表数据（排除表格类型控件，因为表格=子表）
             List<FormControlConfigDTO> mainControls = formConfig.getControlConfigs().stream()
-                    .filter(control -> control.getMainTableField() != null && control.getMainTableField())
+                    .filter(control -> control.getTableConfig() == null)  // 排除表格类型控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                     .collect(Collectors.toList());
             
             for (FormControlConfigDTO control : mainControls) {
@@ -336,9 +352,12 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                     List<Map<String, Object>> subDataList = entry.getValue();
                     
                     // 获取子表字段配置
+                    // 通过表格控件的tableConfig.controls获取子表字段配置
                     List<FormControlConfigDTO> subControls = formConfig.getControlConfigs().stream()
-                            .filter(control -> Boolean.FALSE.equals(control.getMainTableField()) 
-                                    && subTableName.equals(control.getSubTableName()))
+                            .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                            .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                            .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
+                            .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                             .collect(Collectors.toList());
                     
                     for (int i = 0; i < subDataList.size(); i++) {
@@ -403,7 +422,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 插入主表数据
      */
     private void insertMainTableData(String tableName, Long mainId, Map<String, Object> mainData, 
-                                     String operatorId, DynamicFormConfigDTO formConfig) {
+                                     Long operatorId, DynamicFormConfigDTO formConfig) {
         StringBuilder sql = new StringBuilder();
         sql.append("INSERT INTO ").append(tableName).append(" (");
         
@@ -421,7 +440,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             values.add(String.valueOf(userId));
         }
         
-        if (StringUtils.hasText(operatorId)) {
+        if (Objects.nonNull(operatorId)) {
             columns.add("create_by");
             values.add("'" + operatorId + "'");
         }
@@ -445,7 +464,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 更新主表数据
      */
     private void updateMainTableData(String tableName, Long dataId, Map<String, Object> mainData, 
-                                     String operatorId, DynamicFormConfigDTO formConfig) {
+                                     Long operatorId, DynamicFormConfigDTO formConfig) {
         StringBuilder sql = new StringBuilder();
         sql.append("UPDATE ").append(tableName).append(" SET ");
         
@@ -457,7 +476,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
         
         // 添加系统字段
-        if (StringUtils.hasText(operatorId)) {
+        if (Objects.nonNull(operatorId)) {
             setClauses.add("update_by = '" + operatorId + "'");
         }
         setClauses.add("update_time = CURRENT_TIMESTAMP");
@@ -473,12 +492,14 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 插入子表数据
      * 只插入未被逻辑删除的子表数据
      */
-    private void insertSubTableData(Long mainId, Map<String, List<Map<String, Object>>> subDataList, 
-                                    String operatorId, DynamicFormConfigDTO formConfig) {
-        // 先过滤出未被逻辑删除的子表配置
-        Set<String> activeSubTableNames = formConfig.getSubTableConfigs().stream()
-                .filter(subTableConfig -> !Boolean.TRUE.equals(subTableConfig.getDeleted()))
-                .map(DynamicFormConfigDTO.SubTableConfigDTO::getSubTableName)
+    private void insertSubTableData(Long mainId, Map<String, List<Map<String, Object>>> subDataList,
+                                    Long operatorId, DynamicFormConfigDTO formConfig) {
+        // 先过滤出未被逻辑删除的表格控件（表格=子表）
+        Set<String> activeSubTableNames = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .map(control -> control.getTableConfig().getTableName())  // 使用配置的表名
                 .collect(Collectors.toSet());
                 
         for (Map.Entry<String, List<Map<String, Object>>> entry : subDataList.entrySet()) {
@@ -499,7 +520,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 插入单条子表数据
      */
-    private void insertSingleSubTableData(String tableName, Long mainId, Map<String, Object> subData, String operatorId) {
+    private void insertSingleSubTableData(String tableName, Long mainId, Map<String, Object> subData, Long operatorId) {
         StringBuilder sql = new StringBuilder();
         sql.append("INSERT INTO ").append(tableName).append(" (");
         
@@ -520,7 +541,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             values.add(String.valueOf(userId));
         }
         
-        if (StringUtils.hasText(operatorId)) {
+        if (Objects.nonNull(operatorId)) {
             columns.add("create_by");
             values.add("'" + operatorId + "'");
         }
@@ -544,18 +565,17 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 删除子表数据
      * 只删除未被逻辑删除的子表数据
      */
-    private void deleteSubTableData(Long mainId, String operatorId, DynamicFormConfigDTO formConfig) {
-        if (CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
-            return;
-        }
+    private void deleteSubTableData(Long mainId, Long operatorId, DynamicFormConfigDTO formConfig) {
+        // 先过滤出未被逻辑删除的表格控件（表格=子表）
+        Set<String> activeSubTableNames = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .map(control -> control.getTableConfig().getTableName())  // 使用配置的表名
+                .collect(Collectors.toSet());
 
-        // 先过滤出未被逻辑删除的子表配置
-        List<DynamicFormConfigDTO.SubTableConfigDTO> activeSubTables = formConfig.getSubTableConfigs().stream()
-                .filter(subTableConfig -> !Boolean.TRUE.equals(subTableConfig.getDeleted()))
-                .collect(Collectors.toList());
-
-        for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : activeSubTables) {
-            dynamicDataMapper.logicDeleteSubDataByMainId(subTableConfig.getSubTableName(), String.valueOf(mainId), operatorId);
+        for (String subTableName : activeSubTableNames) {
+            dynamicDataMapper.logicDeleteSubDataByMainId(subTableName, mainId, operatorId);
         }
     }
 
@@ -563,30 +583,31 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 查询子表数据
      * 只查询未被逻辑删除的子表数据
      */
-    private Map<String, List<Map<String, Object>>> querySubTableData(String mainId, DynamicFormConfigDTO formConfig) {
+    private Map<String, List<Map<String, Object>>> querySubTableData(Long mainId, DynamicFormConfigDTO formConfig) {
         Map<String, List<Map<String, Object>>> subDataMap = new HashMap<>();
         
-        if (!CollectionUtils.isEmpty(formConfig.getSubTableConfigs())) {
-            // 先过滤出未被逻辑删除的子表配置
-            List<DynamicFormConfigDTO.SubTableConfigDTO> activeSubTables = formConfig.getSubTableConfigs().stream()
-                    .filter(subTableConfig -> !Boolean.TRUE.equals(subTableConfig.getDeleted()))
-                    .collect(Collectors.toList());
-            
-            // 只查询未删除的子表数据
-            for (DynamicFormConfigDTO.SubTableConfigDTO subTableConfig : activeSubTables) {
+        // 先过滤出未被逻辑删除的表格控件（表格=子表）
+        Set<String> activeSubTableNames = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .map(control -> control.getTableConfig().getTableName())  // 使用字段名作为子表名
+                .collect(Collectors.toSet());
+        
+        // 只查询未删除的子表数据
+        for (String subTableName : activeSubTableNames) {
                 List<Map<String, Object>> subDataList = dynamicDataMapper.selectSubDataByMainId(
-                        subTableConfig.getSubTableName(), mainId);
+                        subTableName, mainId);
                 // 对子表数据进行字段过滤，移除已删除字段的数据
                 List<Map<String, Object>> filteredSubDataList = subDataList.stream()
                         .map(subDataRow -> filterDeletedFieldSubData(
-                                java.util.Collections.singletonMap(subTableConfig.getSubTableName(), 
+                                java.util.Collections.singletonMap(subTableName, 
                                         java.util.Collections.singletonList(subDataRow)), formConfig)
-                                .get(subTableConfig.getSubTableName()).get(0))
+                                .get(subTableName).get(0))
                         .collect(Collectors.toList());
                 
-                subDataMap.put(subTableConfig.getSubTableName(), filteredSubDataList);
+                subDataMap.put(subTableName, filteredSubDataList);
             }
-        }
         
         return subDataMap;
     }
@@ -720,15 +741,17 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 转换为DynamicDataVO
      */
     private DynamicDataVO convertToDataVO(Map<String, Object> data, DynamicFormMetadata formMetadata) {
+        Timestamp createTime = (Timestamp) data.get("create_time");
+        Timestamp updateTime = (Timestamp) data.get("update_time");
         return new DynamicDataVO()
-                .setId((String) data.get("id"))
+                .setId((Long) data.get("id"))
                 .setMainData(data)
                 .setFormName(formMetadata.getFormName())
                 .setMainTableName(formMetadata.getMainTableName())
-                .setCreateBy((String) data.get("create_by"))
-                .setCreateTime((LocalDateTime) data.get("create_time"))
-                .setUpdateBy((String) data.get("update_by"))
-                .setUpdateTime((LocalDateTime) data.get("update_time"));
+                .setCreateBy((Long) data.get("create_by"))
+                .setCreateTime(createTime != null ? createTime.toLocalDateTime() : null)
+                .setUpdateBy((Long) data.get("update_by"))
+                .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null));
     }
 
     /**
@@ -737,103 +760,19 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private DynamicDataVO convertToDataVO(Map<String, Object> data, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig) {
         // 过滤已删除字段的数据
         Map<String, Object> filteredData = filterDeletedFieldData(data, formConfig, true);
-        
+        Timestamp createTime = (Timestamp) data.get("create_time");
+        Timestamp updateTime = (Timestamp) data.get("update_time");
         return new DynamicDataVO()
-                .setId((String) data.get("id"))
+                .setId((Long) data.get("id"))
                 .setMainData(filteredData)
                 .setFormName(formMetadata.getFormName())
                 .setMainTableName(formMetadata.getMainTableName())
-                .setCreateBy((String) data.get("create_by"))
-                .setCreateTime((LocalDateTime) data.get("create_time"))
-                .setUpdateBy((String) data.get("update_by"))
-                .setUpdateTime((LocalDateTime) data.get("update_time"));
+                .setCreateBy((Long) data.get("create_by"))
+                .setCreateTime(createTime != null ? createTime.toLocalDateTime() : null)
+                .setUpdateBy((Long) data.get("update_by"))
+                .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null));
     }
 
-    /**
-     * 处理表格字段的联动逻辑
-     */
-    private void processTableLinkageData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO) {
-        log.debug("开始处理表格联动数据");
-
-        // 处理主表中的表格字段
-        processMainTableLinkageData(formConfig, insertDTO.getMainData());
-
-        // 处理子表中的表格字段
-        if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
-            for (Map.Entry<String, List<Map<String, Object>>> entry : insertDTO.getSubDataList().entrySet()) {
-                String subTableName = entry.getKey();
-                List<Map<String, Object>> subDataList = entry.getValue();
-                
-                for (Map<String, Object> subData : subDataList) {
-                    processSubTableLinkageData(formConfig, subTableName, subData);
-                }
-            }
-        }
-    }
-
-    /**
-     * 处理主表中的表格联动数据
-     */
-    private void processMainTableLinkageData(DynamicFormConfigDTO formConfig, Map<String, Object> mainData) {
-        if (mainData == null) return;
-
-        List<FormControlConfigDTO> tableControls = formConfig.getControlConfigs().stream()
-                .filter(control -> Boolean.TRUE.equals(control.getMainTableField()) 
-                        && "table".equals(control.getControlType().getCode()))
-                .collect(Collectors.toList());
-
-        for (FormControlConfigDTO tableControl : tableControls) {
-            Object tableValue = mainData.get(tableControl.getFieldName());
-            if (tableValue != null && tableControl.getTableConfig() != null) {
-                try {
-                    @SuppressWarnings("unchecked")
-                    List<Map<String, Object>> tableData = (List<Map<String, Object>>) tableValue;
-                    
-                    List<Map<String, Object>> processedData = tableLinkageService.processTableLinkage(
-                            tableControl.getTableConfig(), tableData);
-                    
-                    mainData.put(tableControl.getFieldName(), processedData);
-                    
-                } catch (Exception e) {
-                    log.warn("处理主表表格联动数据失败: fieldName={}, error={}", 
-                             tableControl.getFieldName(), e.getMessage());
-                }
-            }
-        }
-    }
-
-    /**
-     * 处理子表中的表格联动数据
-     */
-    private void processSubTableLinkageData(DynamicFormConfigDTO formConfig, String subTableName, 
-                                            Map<String, Object> subData) {
-        if (subData == null) return;
-
-        List<FormControlConfigDTO> tableControls = formConfig.getControlConfigs().stream()
-                .filter(control -> Boolean.FALSE.equals(control.getMainTableField()) 
-                        && subTableName.equals(control.getSubTableName())
-                        && "table".equals(control.getControlType().getCode()))
-                .collect(Collectors.toList());
-
-        for (FormControlConfigDTO tableControl : tableControls) {
-            Object tableValue = subData.get(tableControl.getFieldName());
-            if (tableValue != null && tableControl.getTableConfig() != null) {
-                try {
-                    @SuppressWarnings("unchecked")
-                    List<Map<String, Object>> tableData = (List<Map<String, Object>>) tableValue;
-                    
-                    List<Map<String, Object>> processedData = tableLinkageService.processTableLinkage(
-                            tableControl.getTableConfig(), tableData);
-                    
-                    subData.put(tableControl.getFieldName(), processedData);
-                    
-                } catch (Exception e) {
-                    log.warn("处理子表表格联动数据失败: subTable={}, fieldName={}, error={}", 
-                             subTableName, tableControl.getFieldName(), e.getMessage());
-                }
-            }
-        }
-    }
 
     /**
      * 根据控件类型验证字段值
@@ -986,18 +925,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                             @SuppressWarnings("unchecked")
                             List<Map<String, Object>> tableData = objectMapper.readValue(jsonStr, List.class);
                             
-                            // 验证表格行数限制
-                            if (control.getTableConfig() != null) {
-                                FormControlConfigDTO.TableConfigDTO tableConfig = control.getTableConfig();
-                                
-                                if (tableConfig.getMaxRows() != null && tableData.size() > tableConfig.getMaxRows()) {
-                                    return String.format("表格行数超过限制，最多%d行", tableConfig.getMaxRows());
-                                }
-                                
-                                if (tableConfig.getMinRows() != null && tableData.size() < tableConfig.getMinRows()) {
-                                    return String.format("表格行数少于要求，最少%d行", tableConfig.getMinRows());
-                                }
-                            }
+                            // 表格配置现在在子表配置中，这里只做基本格式验证
+                            log.debug("表格数据基本格式验证通过，行数: {}", tableData.size());
+                            
                         } catch (Exception e) {
                             return "表格数据格式不正确，应为JSON数组";
                         }
@@ -1041,10 +971,22 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         Map<String, Object> processedData = new HashMap<>(originalData);
         
         // 获取相关的字段配置（排除已删除的字段）
-        List<com.sf.form.model.dto.FormControlConfigDTO> relevantControls = formConfig.getControlConfigs().stream()
-                .filter(control -> Boolean.TRUE.equals(control.getMainTableField()) == isMainTable)
-                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
-                .collect(Collectors.toList());
+        List<com.sf.form.model.dto.FormControlConfigDTO> relevantControls;
+        if (isMainTable) {
+            // 主表：排除表格类型控件
+            relevantControls = formConfig.getControlConfigs().stream()
+                    .filter(control -> control.getTableConfig() == null)  // 排除表格类型控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                    .collect(Collectors.toList());
+        } else {
+            // 子表：通过表格控件的tableConfig.controls获取
+            relevantControls = formConfig.getControlConfigs().stream()
+                    .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                    .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                    .collect(Collectors.toList());
+        }
         
         // 为每个字段处理默认值
         for (com.sf.form.model.dto.FormControlConfigDTO control : relevantControls) {
@@ -1082,10 +1024,12 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             return originalSubData;
         }
         
-        // 先过滤出未被逻辑删除的子表配置
-        Set<String> activeSubTableNames = formConfig.getSubTableConfigs().stream()
-                .filter(subTableConfig -> !Boolean.TRUE.equals(subTableConfig.getDeleted()))
-                .map(DynamicFormConfigDTO.SubTableConfigDTO::getSubTableName)
+        // 先过滤出未被逻辑删除的表格控件（表格=子表）
+        Set<String> activeSubTableNames = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .map(control -> control.getTableConfig().getTableName())  // 使用配置的表名
                 .collect(Collectors.toSet());
         
         Map<String, List<Map<String, Object>>> processedSubData = new HashMap<>();
@@ -1104,9 +1048,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             
             for (Map<String, Object> subDataRow : subDataList) {
                 // 获取子表相关的字段配置（排除已删除的字段）
+                // 通过表格控件的tableConfig.controls获取子表字段配置
                 List<com.sf.form.model.dto.FormControlConfigDTO> subTableControls = formConfig.getControlConfigs().stream()
-                        .filter(control -> Boolean.FALSE.equals(control.getMainTableField()))
-                        .filter(control -> subTableName.equals(control.getSubTableName()))
+                        .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                        .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                        .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
+                        .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                        .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
                         .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                         .collect(Collectors.toList());
                 
@@ -1160,11 +1108,24 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         Map<String, Object> filteredData = new HashMap<>(originalData);
 
         // 获取未删除的字段名集合
-        Set<String> validFieldNames = formConfig.getControlConfigs().stream()
-                .filter(control -> Boolean.TRUE.equals(control.getMainTableField()) == isMainTable)
-                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 排除已删除字段
-                .map(com.sf.form.model.dto.FormControlConfigDTO::getFieldName)
-                .collect(Collectors.toSet());
+        Set<String> validFieldNames;
+        if (isMainTable) {
+            // 主表：排除表格类型控件
+            validFieldNames = formConfig.getControlConfigs().stream()
+                    .filter(control -> control.getTableConfig() == null)  // 排除表格类型控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 排除已删除字段
+                    .map(com.sf.form.model.dto.FormControlConfigDTO::getFieldName)
+                    .collect(Collectors.toSet());
+        } else {
+            // 子表：通过表格控件的tableConfig.controls获取
+            validFieldNames = formConfig.getControlConfigs().stream()
+                    .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                    .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                    .map(com.sf.form.model.dto.FormControlConfigDTO::getFieldName)
+                    .collect(Collectors.toSet());
+        }
 
         // 保留系统字段
         validFieldNames.add("id");
@@ -1179,6 +1140,32 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         // 移除已删除字段的数据
         filteredData.entrySet().removeIf(entry -> !validFieldNames.contains(entry.getKey()));
 
+        // formConfig.getControlConfigs()转成字段名->字段类型的Map
+        Map<String, FormControlType> fieldControlTypeMap;
+        if (isMainTable) {
+            // 主表：排除表格类型控件
+            fieldControlTypeMap = formConfig.getControlConfigs().stream()
+                    .filter(control -> control.getTableConfig() == null)  // 排除表格类型控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 排除已删除字段
+                    .collect(Collectors.toMap(FormControlConfigDTO::getFieldName, FormControlConfigDTO::getControlType));
+        } else {
+            // 子表：通过表格控件的tableConfig.controls获取
+            fieldControlTypeMap = formConfig.getControlConfigs().stream()
+                    .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                    .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                    .collect(Collectors.toMap(FormControlConfigDTO::getFieldName, FormControlConfigDTO::getControlType));
+        }
+        if(!CollectionUtils.isEmpty(fieldControlTypeMap)){
+            // 遍历
+            filteredData.forEach((fieldName, fieldValue) -> {
+                FormControlType controlType = fieldControlTypeMap.get(fieldName);
+                if(controlType != null){
+                    filteredData.put(fieldName, FormControlType.objConvertToFront(controlType, fieldValue));
+                }
+            });
+        }
         return filteredData;
     }
 
@@ -1205,10 +1192,14 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             }
 
             // 获取该子表未删除的字段名集合
+            // 通过表格控件的tableConfig.controls获取子表字段配置
             Set<String> validFieldNames = formConfig.getControlConfigs().stream()
-                    .filter(control -> Boolean.FALSE.equals(control.getMainTableField()))
-                    .filter(control -> subTableName.equals(control.getSubTableName()))
-                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 排除已删除字段
+                    .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                    .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                    .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                    .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                     .map(com.sf.form.model.dto.FormControlConfigDTO::getFieldName)
                     .collect(Collectors.toSet());
 
@@ -1222,11 +1213,31 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             validFieldNames.add("update_time");
             validFieldNames.add("del_flag");
 
+            // formConfig.getControlConfigs()转成字段名->字段类型的Map
+            // 通过表格控件的tableConfig.controls获取子表字段配置
+            Map<String, FormControlType> fieldControlTypeMap = formConfig.getControlConfigs().stream()
+                    .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                    .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                    .filter(control -> subTableName.equals(control.getTableConfig().getTableName()))  // 使用表名匹配
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                    .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
+                    .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                    .collect(Collectors.toMap(FormControlConfigDTO::getFieldName, FormControlConfigDTO::getControlType));
+
             List<Map<String, Object>> filteredList = new ArrayList<>();
             
             for (Map<String, Object> subDataRow : subDataList) {
                 Map<String, Object> filteredRow = new HashMap<>(subDataRow);
                 filteredRow.entrySet().removeIf(e -> !validFieldNames.contains(e.getKey()));
+                if(!CollectionUtils.isEmpty(fieldControlTypeMap)){
+                    // 遍历
+                    filteredRow.forEach((fieldName, fieldValue) -> {
+                        FormControlType controlType = fieldControlTypeMap.get(fieldName);
+                        if(controlType != null){
+                            filteredRow.put(fieldName, FormControlType.objConvertToFront(controlType, fieldValue));
+                        }
+                    });
+                }
                 filteredList.add(filteredRow);
             }
 

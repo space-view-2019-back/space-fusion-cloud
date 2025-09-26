@@ -19,7 +19,7 @@ import java.util.HashSet;
 @Component
 public class FieldNameGenerator {
 
-    private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    private static final String CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
     private static final int SUFFIX_LENGTH = 8;
     private static final SecureRandom random = new SecureRandom();
 
@@ -40,12 +40,12 @@ public class FieldNameGenerator {
 
         do {
             String suffix = generateRandomSuffix();
-            fieldName = prefix + "-" + suffix;
+            fieldName = prefix + suffix;
             attempts++;
             
             if (attempts > maxAttempts) {
                 log.warn("字段名生成达到最大尝试次数，使用时间戳后缀: {}", fieldName);
-                fieldName = prefix + "-" + System.currentTimeMillis() % 100000000L;
+                fieldName = prefix + System.currentTimeMillis() % 100000000L;
                 break;
             }
         } while (existingFieldNames.contains(fieldName.toLowerCase()));

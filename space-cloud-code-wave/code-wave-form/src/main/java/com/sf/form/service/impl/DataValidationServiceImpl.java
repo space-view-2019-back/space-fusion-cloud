@@ -2,17 +2,17 @@ package com.sf.form.service.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
+import com.sf.form.model.enums.FormControlType;
 import com.sf.form.service.IDataValidationService;
-import com.sf.form.service.ITableLinkageService;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
@@ -39,31 +39,20 @@ import java.util.stream.Collectors;
 public class DataValidationServiceImpl implements IDataValidationService {
 
     private final ObjectMapper objectMapper;
-    private final ITableLinkageService tableLinkageService;
-
-
-    @Autowired
-    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+    private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     // 常用正则表达式
-    private static final Pattern EMAIL_PATTERN = Pattern.compile(
-        "^[a-zA-Z0-9_+&*-]+(?:\\.[a-zA-Z0-9_+&*-]+)*@(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,7}$");
     private static final Pattern PHONE_PATTERN = Pattern.compile("^[1][3-9][0-9]{9}$");
 
     @Override
     public ValidationResult validateFormData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO) {
-        return validateFormData(formConfig, insertDTO, false);
-    }
-
-    @Override
-    public ValidationResult validateFormData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO, boolean skipLinkageValidation) {
-        log.debug("开始验证表单数据: {}, 跳过联动验证: {}", formConfig.getFormName(), skipLinkageValidation);
+        log.debug("开始验证表单数据: {}", formConfig.getFormName());
 
         Map<String, String> fieldErrors = new HashMap<>();
 
         // 验证主表数据
         if (insertDTO.getMainData() != null) {
-            ValidationResult mainResult = validateMainTableData(formConfig, insertDTO.getMainData(), skipLinkageValidation);
+            ValidationResult mainResult = validateMainTableData(formConfig, insertDTO.getMainData());
             if (!mainResult.isValid()) {
                 if (mainResult.getFieldErrors() != null) {
                     fieldErrors.putAll(mainResult.getFieldErrors());
@@ -79,7 +68,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
                 String subTableName = entry.getKey();
                 List<Map<String, Object>> subDataList = entry.getValue();
 
-                ValidationResult subResult = validateSubTableData(formConfig, subTableName, subDataList, skipLinkageValidation);
+                ValidationResult subResult = validateSubTableData(formConfig, subTableName, subDataList);
                 if (!subResult.isValid()) {
                     if (subResult.getFieldErrors() != null) {
                         fieldErrors.putAll(subResult.getFieldErrors());
@@ -99,25 +88,21 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
     @Override
     public ValidationResult validateMainTableData(DynamicFormConfigDTO formConfig, Map<String, Object> mainData) {
-        return validateMainTableData(formConfig, mainData, false);
-    }
-
-    public ValidationResult validateMainTableData(DynamicFormConfigDTO formConfig, Map<String, Object> mainData, boolean skipLinkageValidation) {
-        log.debug("验证主表数据, 跳过联动验证: {}", skipLinkageValidation);
+        log.debug("验证主表数据");
 
         Map<String, String> fieldErrors = new HashMap<>();
 
-        // 获取主表字段配置（排除已删除的字段）
+        // 获取主表字段配置（排除已删除的字段和表格类型控件）
         List<FormControlConfigDTO> mainTableControls = formConfig.getControlConfigs().stream()
-                .filter(control -> Boolean.TRUE.equals(control.getMainTableField()))
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .filter(control -> control.getTableConfig() == null)  // 排除表格类型控件（表格=子表）
                 .collect(Collectors.toList());
 
         for (FormControlConfigDTO control : mainTableControls) {
             String fieldName = control.getFieldName();
             Object fieldValue = mainData.get(fieldName);
 
-            FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel(), skipLinkageValidation);
+            FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel());
             if (!fieldResult.isValid()) {
                 fieldErrors.put(fieldName, fieldResult.getMessage());
             }
@@ -133,34 +118,81 @@ public class DataValidationServiceImpl implements IDataValidationService {
     @Override
     public ValidationResult validateSubTableData(DynamicFormConfigDTO formConfig, String subTableName,
                                                  List<Map<String, Object>> subDataList) {
-        return validateSubTableData(formConfig, subTableName, subDataList, false);
-    }
+        log.debug("验证子表数据: {}", subTableName);
 
-    public ValidationResult validateSubTableData(DynamicFormConfigDTO formConfig, String subTableName,
-                                                 List<Map<String, Object>> subDataList, boolean skipLinkageValidation) {
-        log.debug("验证子表数据: {}, 跳过联动验证: {}", subTableName, skipLinkageValidation);
-
-        Map<String, String> fieldErrors = new HashMap<>();
-
-        // 获取子表字段配置（排除已删除的字段）
+        // 查找子表对应的控件配置
+        // 通过表格控件的tableConfig.controls获取子表字段配置
         List<FormControlConfigDTO> subTableControls = formConfig.getControlConfigs().stream()
-                .filter(control -> Boolean.FALSE.equals(control.getMainTableField()) 
-                        && subTableName.equals(control.getSubTableName()))
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .filter(control -> control.getTableConfig().getTableName().equals(subTableName)) // 只获取当前子表的控件配置用于校验
+                .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                 .collect(Collectors.toList());
 
-        if (CollectionUtils.isEmpty(subTableControls)) {
+        if (subTableControls.isEmpty()) {
+            return new ValidationResult(false, "未找到子表控件配置: " + subTableName);
+        }
+
+        // 检查是否有表格类型控件
+        boolean hasTableControl = subTableControls.stream()
+                .anyMatch(control -> FormControlType.TABLE.equals(control.getControlType()));
+
+        if (hasTableControl) {
+            // 表格类型子表验证
+            return validateTableSubTableData(subTableControls, subDataList);
+        } else {
+            // 表单类型子表验证
+            return validateFormSubTableData(subTableControls, subDataList, subTableName);
+        }
+    }
+
+    /**
+     * 验证表格类型子表数据
+     */
+    private ValidationResult validateTableSubTableData(List<FormControlConfigDTO> subTableControls,
+                                                      List<Map<String, Object>> subDataList) {
+        // 查找表格类型控件
+        FormControlConfigDTO tableControl = subTableControls.stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .findFirst()
+                .orElse(null);
+
+        if (tableControl == null || tableControl.getTableConfig() == null) {
+            return new ValidationResult(false, "表格类型子表缺少表格配置");
+        }
+
+        // 表格类型子表验证逻辑可以在这里扩展
+        // 目前直接返回成功，因为具体的表格数据验证在表格字段验证中处理
+        return new ValidationResult(true, "表格子表数据验证通过");
+    }
+
+    /**
+     * 验证表单类型子表数据
+     */
+    private ValidationResult validateFormSubTableData(List<FormControlConfigDTO> subTableControls,
+                                                     List<Map<String, Object>> subDataList, 
+                                                     String subTableName) {
+        Map<String, String> fieldErrors = new HashMap<>();
+
+        // 获取子表字段配置（排除已删除的字段）
+        List<FormControlConfigDTO> validControls = subTableControls.stream()
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .collect(Collectors.toList());
+
+        if (CollectionUtils.isEmpty(validControls)) {
             return new ValidationResult(true, "子表无字段配置，跳过验证");
         }
 
         for (int i = 0; i < subDataList.size(); i++) {
             Map<String, Object> rowData = subDataList.get(i);
             
-            for (FormControlConfigDTO control : subTableControls) {
+            for (FormControlConfigDTO control : validControls) {
                 String fieldName = control.getFieldName();
                 Object fieldValue = rowData.get(fieldName);
 
-                FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel(), skipLinkageValidation);
+                FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel());
                 if (!fieldResult.isValid()) {
                     fieldErrors.put(String.format("%s_row_%d_%s", subTableName, i + 1, fieldName), 
                                    String.format("子表【%s】第%d行的【%s】%s", subTableName, i + 1, control.getLabel(), fieldResult.getMessage()));
@@ -177,11 +209,6 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
     @Override
     public FieldValidationResult validateFieldValue(FormControlConfigDTO controlConfig, Object fieldValue, String fieldName) {
-        return validateFieldValue(controlConfig, fieldValue, fieldName, false);
-    }
-
-    @Override
-    public FieldValidationResult validateFieldValue(FormControlConfigDTO controlConfig, Object fieldValue, String fieldName, boolean skipLinkageValidation) {
         // 必填验证
         if (Boolean.TRUE.equals(controlConfig.getRequired()) && isEmpty(fieldValue)) {
             return new FieldValidationResult(false, "不能为空");
@@ -193,34 +220,100 @@ public class DataValidationServiceImpl implements IDataValidationService {
         }
 
         // 根据控件类型进行特定验证
-        String controlType = controlConfig.getControlType().getCode();
+        FormControlType controlType = controlConfig.getControlType();
         
-        switch (controlType.toLowerCase()) {
-            case "single_text":
+        switch (controlType) {
+            case SINGLE_TEXT:
                 return validateSingleTextField(controlConfig, fieldValue);
-            case "multi_text":
+            case MULTI_TEXT:
                 return validateMultiTextFieldValue(controlConfig, fieldValue);
-            case "number":
+            case NUMBER:
                 return validateNumberFieldValue(controlConfig, fieldValue);
-            case "phone":
+            case PHONE:
                 return validatePhoneField(controlConfig, fieldValue);
-            case "date":
+            case DATE:
                 return validateDateField(controlConfig, fieldValue);
-            case "radio":
-            case "checkbox":
+            case RADIO:
+            case DROPDOWN_SINGLE:
+            case CHECKBOX:
+            case DROPDOWN_MULTI:
                 return validateOptionField(controlConfig, fieldValue);
-            case "department_multi":
-            case "contact_person_multi":
+            case DEPARTMENT_MULTI:
+            case CONTACT_PERSON_MULTI:
                 return validateMultiSelectFieldValue(controlConfig, fieldValue);
-            case "table":
-                return validateTableFieldValue(controlConfig, fieldValue, skipLinkageValidation);
-            case "image":
-            case "attachment":
+            case TABLE:
+                return validateTableFieldValue(controlConfig, fieldValue);
+            case IMAGE:
+            case ATTACHMENT:
                 return validateFileFieldValue(controlConfig, fieldValue);
+            case DATE_RANGE:
+                return validateDateRangeField(controlConfig, fieldValue);
             default:
                 return new FieldValidationResult(true, "验证通过");
         }
     }
+
+    /**
+     * 验证日期范围字段
+     */
+    private FieldValidationResult validateDateRangeField(FormControlConfigDTO controlConfig, Object fieldValue) {
+        try {
+            if (fieldValue == null) {
+                return new FieldValidationResult(false, "日期范围不能为空");
+            }
+
+            List<String> dateRange;
+            if (fieldValue instanceof String) {
+                // JSON字符串格式
+                dateRange = objectMapper.readValue((String) fieldValue, new TypeReference<List<String>>() {});
+            } else if (fieldValue instanceof List) {
+                // 直接是List格式
+                @SuppressWarnings("unchecked")
+                List<String> temp = (List<String>) fieldValue;
+                dateRange = temp;
+            } else {
+                return new FieldValidationResult(false, "日期范围字段格式不正确");
+            }
+
+            // 验证日期范围必须包含两个值
+            if (dateRange == null || dateRange.size() != 2) {
+                return new FieldValidationResult(false, "日期范围必须包含开始时间和结束时间");
+            }
+
+            String startDateStr = dateRange.get(0);
+            String endDateStr = dateRange.get(1);
+
+            // 验证开始时间和结束时间都不能为空
+            if (!StringUtils.hasText(startDateStr) || !StringUtils.hasText(endDateStr)) {
+                return new FieldValidationResult(false, "开始时间和结束时间都不能为空");
+            }
+
+            // 解析日期时间格式
+            DateTimeFormatter formatter;
+            if (controlConfig.getDateConfig() != null && StringUtils.hasText(controlConfig.getDateConfig().getFormat())) {
+                formatter = DateTimeFormatter.ofPattern(controlConfig.getDateConfig().getFormat());
+            } else {
+                // 默认使用ISO格式
+                formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+            }
+
+            LocalDateTime startDateTime = LocalDateTime.parse(startDateStr, formatter);
+            LocalDateTime endDateTime = LocalDateTime.parse(endDateStr, formatter);
+
+            // 验证开始时间不能在结束时间之后
+            if (startDateTime.isAfter(endDateTime)) {
+                return new FieldValidationResult(false, "开始时间不能晚于结束时间");
+            }
+
+            return new FieldValidationResult(true, "验证通过");
+
+        } catch (DateTimeParseException e) {
+            return new FieldValidationResult(false, "日期时间格式不正确");
+        } catch (Exception e) {
+            return new FieldValidationResult(false, "日期范围字段解析失败: " + e.getMessage());
+        }
+    }
+
 
     @Override
     public ValidationResult validateFileField(FormControlConfigDTO controlConfig, List<String> fileUrls) {
@@ -513,17 +606,39 @@ public class DataValidationServiceImpl implements IDataValidationService {
      */
     private FieldValidationResult validateOptionField(FormControlConfigDTO controlConfig, Object fieldValue) {
         if (CollectionUtils.isEmpty(controlConfig.getOptions())) {
-            return new FieldValidationResult(true, "无选项配置，跳过验证");
+            return new FieldValidationResult(true, "[validateOptionField]无选项配置，跳过验证");
         }
 
         String value = fieldValue.toString();
-        boolean validOption = controlConfig.getOptions().stream()
-                .anyMatch(option -> Objects.equals(option.getValue(), value));
+        FormControlType controlType = controlConfig.getControlType();
+        if(FormControlType.RADIO.equals(controlType) || FormControlType.DROPDOWN_SINGLE.equals(controlType)){
+            boolean validOption = controlConfig.getOptions().stream()
+                    .anyMatch(option -> Objects.equals(option.getValue(), value));
 
-        if (!validOption) {
-            return new FieldValidationResult(false, "选项值不在有效范围内");
+            if (!validOption) {
+                return new FieldValidationResult(false, "[validateOptionField]选项值不在有效范围内");
+            }
+        } else if(FormControlType.CHECKBOX.equals(controlType) || FormControlType.DROPDOWN_MULTI.equals(controlType)){
+            String jsonStr = fieldValue.toString();
+            try {
+                @SuppressWarnings("unchecked")
+                List<String> keys = objectMapper.readValue(jsonStr, List.class);
+                if(CollectionUtils.isEmpty(keys)){
+                    return new FieldValidationResult(false, "[validateOptionField]选项数据不能为空");
+                }
+                for (String key : keys) {
+                    boolean validOption = controlConfig.getOptions().stream()
+                            .anyMatch(option -> Objects.equals(option.getValue(), key));
+                    if (!validOption) {
+                        return new FieldValidationResult(false, "[validateOptionField]选项值不在有效范围内2");
+                    }
+                }
+            } catch (Exception e) {
+                return new FieldValidationResult(false, "[validateOptionField]多选数据格式不正确，应为JSON数组");
+            }
+        } else {
+            throw new InvalidParamException("[validateOptionField]不支持的控件类型");
         }
-
         return new FieldValidationResult(true, "验证通过");
     }
 
@@ -551,36 +666,24 @@ public class DataValidationServiceImpl implements IDataValidationService {
         }
     }
 
-    /**
-     * 验证表格字段值
-     */
-    private FieldValidationResult validateTableFieldValue(FormControlConfigDTO controlConfig, Object fieldValue) {
-        return validateTableFieldValue(controlConfig, fieldValue, false);
-    }
 
     /**
      * 验证表格字段值
+     * 注意：表格配置现在在子表配置中，此方法主要用于兼容性
      * 
      * @param controlConfig 控件配置
      * @param fieldValue 字段值
-     * @param skipLinkageValidation 是否跳过联动验证
      * @return 验证结果
      */
-    private FieldValidationResult validateTableFieldValue(FormControlConfigDTO controlConfig, Object fieldValue, boolean skipLinkageValidation) {
+    private FieldValidationResult validateTableFieldValue(FormControlConfigDTO controlConfig, Object fieldValue) {
         try {
             if (fieldValue instanceof String) {
                 // JSON字符串格式
                 List<Map<String, Object>> tableData = objectMapper.readValue((String) fieldValue, 
                         new TypeReference<List<Map<String, Object>>>() {});
                 
-                if (controlConfig.getTableConfig() != null && !skipLinkageValidation) {
-                    log.debug("执行表格联动验证");
-                    ITableLinkageService.ValidationResult result = tableLinkageService.validateTableData(
-                            controlConfig.getTableConfig(), tableData);
-                    return new FieldValidationResult(result.isValid(), result.getMessage(), tableData);
-                } else if (skipLinkageValidation) {
-                    log.debug("跳过表格联动验证，联动已在前端处理");
-                }
+                // 表格配置现在在子表配置中，这里只做基本格式验证
+                log.debug("表格字段基本格式验证通过");
                 
                 return new FieldValidationResult(true, "验证通过", tableData);
             } else {

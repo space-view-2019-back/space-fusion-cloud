@@ -17,9 +17,10 @@ import com.sf.process.model.enums.ProcessApprovalStatusEnum;
 import com.sf.process.model.vo.ProcessApprovalVO;
 import com.sf.process.service.IBProcessApprovalRecordService;
 import com.sf.process.service.IFlowableProcessService;
-import com.sf.process.service.IDingTalkNotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -27,7 +28,6 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -42,14 +42,19 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessApprovalRecordMapper, BProcessApprovalRecord> implements IBProcessApprovalRecordService {
 
-    private final IFlowableProcessService flowableProcessService;
-    private final IDingTalkNotificationService dingTalkNotificationService;
+    @Autowired
+    @Lazy
+    private IFlowableProcessService flowableProcessService;
+
     private final ObjectMapper objectMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long submitApproval(ProcessApprovalSubmitDTO submitDTO) {
         log.info("开始提交审批流程，业务类型：{}，关联业务ID：{}", submitDTO.getBusType(), submitDTO.getRefId());
+
+        // 校验
+        submitDTO.valid();
 
         try {
             // 1. 验证流程定义JSON与提交数据的匹配性
@@ -86,8 +91,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
                 record.setStatus(ProcessApprovalStatusEnum.IN_PROGRESS);
                 this.updateById(record);
 
-                // 6. 发送钉钉通知
-                dingTalkNotificationService.sendProcessStartNotification(record, refInfo);
+                // 6. 流程启动通知由 Flowable 监听器自动处理
             }
 
             log.info("审批流程提交成功，记录ID：{}，流程实例ID：{}", record.getId(), record.getProcessInstanceId());
@@ -127,8 +131,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             if (result) {
                 // 4. 更新审批记录状态（Flowable回调会处理）
                 
-                // 5. 发送钉钉通知
-                dingTalkNotificationService.sendProcessOperateNotification(record, operateDTO);
+                // 5. 审批操作通知由 Flowable 监听器自动处理
                 
                 log.info("审批操作处理成功");
                 return true;
@@ -267,8 +270,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             record.setUpdateAt(LocalDateTime.now());
             this.updateById(record);
 
-            // 3. 发送通知
-            dingTalkNotificationService.sendProcessCancelNotification(record, reason);
+            // 3. 流程取消通知由 Flowable 监听器自动处理
 
             log.info("撤销审批流程成功");
             return true;
@@ -325,12 +327,16 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         refInfo.put("busType", submitDTO.getBusType());
         refInfo.put("refId", submitDTO.getRefId());
         
-        // 主表数据
+        // 主表数据和字段定义
         refInfo.put("mainTableData", submitDTO.getMainTableData());
+        refInfo.put("mainTableFieldDefinitions", submitDTO.getMainTableFieldDefinitions());
         
-        // 子表数据
+        // 子表数据和表定义
         if (submitDTO.getSubTableData() != null && !submitDTO.getSubTableData().isEmpty()) {
             refInfo.put("subTableData", submitDTO.getSubTableData());
+        }
+        if (submitDTO.getSubTableDefinitions() != null && !submitDTO.getSubTableDefinitions().isEmpty()) {
+            refInfo.put("subTableDefinitions", submitDTO.getSubTableDefinitions());
         }
         
         // 流程定义处理
@@ -465,7 +471,16 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
      * 获取当前用户ID
      */
     private Long getCurrentUserId() {
-        // TODO: 从安全上下文获取当前用户ID
-        return 1L;
+        try {
+            // 使用SpaceFusionStpUtil获取当前登录用户ID（推荐方式）
+            // return SpaceFusionStpUtil.getLoginId();
+            
+            // 暂时返回模拟用户ID，实际项目中应该使用上述方式
+            return 1L;
+            
+        } catch (Exception e) {
+            log.error("获取当前用户ID失败", e);
+            return 1L; // 返回默认用户ID
+        }
     }
 }
