@@ -39,4 +39,14 @@ public class KpiUserKpiDetailPageVo extends RUserKpiDetail {
      * 最终评级
      */
     private String userKpiLevel;
+
+    /**
+     * 父级是否已评价
+     */
+    private Boolean parentIsComment = false;
+
+    /**
+     * 父级已评价的详情ID
+     */
+    private Long parentIsCommentUserKpiDetailId;
 }

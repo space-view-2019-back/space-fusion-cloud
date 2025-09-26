@@ -137,7 +137,38 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 
     @Override
     public Page<KpiUserKpiDetailPageVo> listPage(QueryKpiUserKpiDetailDTO queryDto) {
-        return userKpiDetailMapper.listPage(queryDto);
+        Page<KpiUserKpiDetailPageVo> kpiUserKpiDetailPageVoPage = userKpiDetailMapper.listPage(queryDto);
+        List<KpiUserKpiDetailPageVo> records = kpiUserKpiDetailPageVoPage.getRecords();
+        if(CollectionUtil.isNotEmpty(records)){
+            if(queryDto.getWhetherCommentSelf()) {
+                List<Long> examUserIdList = records.stream().map(KpiUserKpiDetailPageVo::getExamUserId).toList();
+                List<Long> userkpiIdList = records.stream().map(KpiUserKpiDetailPageVo::getUserKpiId).toList();
+                List<RUserKpiDetail> userKpiDetailList = this.lambdaQuery().in(RUserKpiDetail::getUserKpiId, userkpiIdList).in(RUserKpiDetail::getExamUserId, examUserIdList).list();
+                // userKpiDetailList 转换成group map examUserId - userKpiDetailList
+                Map<Long, List<RUserKpiDetail>> userKpiDetailMap = userKpiDetailList.stream().collect(Collectors.groupingBy(RUserKpiDetail::getExamUserId));
+                records.forEach(record -> {
+                    List<RUserKpiDetail> userKpiDetailListIn = userKpiDetailMap.get(record.getExamUserId());
+                    if (CollectionUtil.isNotEmpty(userKpiDetailListIn)) {
+                        // 去掉assignee_user_id是自己的数据
+                        userKpiDetailListIn = userKpiDetailListIn.stream().filter(userKpiDetail -> !Objects.equals(userKpiDetail.getAssigneeUserId(), record.getAssigneeUserId())).toList();
+                        // 判断哪个数据是kpi_process_node_sort最大并且status是EVALUATED或者ARCHIVE的
+                        RUserKpiDetail commentMaxUserKpiDetail = userKpiDetailListIn.stream()
+                                .filter(userKpiDetail -> userKpiDetail.getUserKpiId().equals(record.getUserKpiId()))
+                                .filter(userKpiDetail -> {
+                                    return userKpiDetail.getStatus().equals(KpiUserKpiDetailStatusEnum.EVALUATED)
+                                            || userKpiDetail.getStatus().equals(KpiUserKpiDetailStatusEnum.ARCHIVE);
+                                })
+                                .max(Comparator.comparingInt(RUserKpiDetail::getKpiProcessNodeSort))
+                                .orElse(null);
+                        if (Objects.nonNull(commentMaxUserKpiDetail)) {
+                            record.setParentIsComment(true);
+                            record.setParentIsCommentUserKpiDetailId(commentMaxUserKpiDetail.getId());
+                        }
+                    }
+                });
+            }
+        }
+        return kpiUserKpiDetailPageVoPage;
     }
 
     @Override
@@ -899,24 +930,24 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                     // 获取上级id
                     parentId = nextUserBasicInfoVo.getParentId();
                     if(parentId == null){
-                        throw new InvalidParamException("无法自动指定上级评分人3，请联系管理员！");
+                        throw new InvalidParamException("无法自动指定行政上级评分人，请联系管理员！");
                     }
                     break;
                 case BUS_SUPERVISOR_EVALUATION:
                     // 获取上级bu id
                     parentId = nextUserBasicInfoVo.getBuParentId();
                     if(parentId == null){
-                        throw new InvalidParamException("无法自动指定上级评分人4，请联系管理员！");
+                        throw new InvalidParamException("无法自动指定业务上级评分人，请联系管理员！");
                     }
                     break;
                     case ASSESS_USER_ID:
                         parentId = nextKpiExamineProcess.getAssessUserId();
                         if(parentId == null){
-                            throw new InvalidParamException("无法自动指定上级评分人3，请联系管理员！");
+                            throw new InvalidParamException("无法自动指定指定负责人，请联系管理员！");
                         }
                     break;
                 default:
-                    throw new InvalidParamException("无法自动指定上级评分人6，请联系管理员！");
+                    throw new InvalidParamException("无法自动指定上级评分人，指定类型异常，请联系管理员！");
             }
         }
 
