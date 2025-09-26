@@ -31,10 +31,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.util.HashMap;
 import java.util.List;
-
-
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -192,8 +192,10 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("旧表单配置格式错误");
         }
 
+        // 6. 处理逻辑删除的控件
+        processLogicalDeletion(oldConfigDTO, configDTO);
 
-        // 6. 更新表单元数据
+        // 7. 更新表单元数据
         existingMetadata.setFormName(configDTO.getFormName())
                 .setFormDescription(configDTO.getFormDescription())
                 .setFormStatus(configDTO.getFormStatus())
@@ -208,10 +210,10 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("更新表单元数据失败");
         }
 
-        // 7. 更新权限配置
+        // 8. 更新权限配置
         updateFormPermissions(id, configDTO);
 
-        // 8. 同步表结构更新
+        // 9. 同步表结构更新
         try {
             dynamicTableService.syncTableStructure(existingMetadata.getMainTableName(), oldConfigDTO, configDTO);
             log.info("表单元数据和表结构更新成功: formId={}, tableName={}", id, existingMetadata.getMainTableName());
@@ -382,6 +384,264 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         } catch (JsonProcessingException e) {
             log.error("解析表单配置JSON失败", e);
             throw new InvalidParamException("表单配置格式错误: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 过滤逻辑删除的控件
+     * 包括主表控件和子表控件
+     */
+    private DynamicFormConfigDTO filterDeletedControls(DynamicFormConfigDTO configDTO) {
+        if (configDTO == null || CollectionUtils.isEmpty(configDTO.getControlConfigs())) {
+            return configDTO;
+        }
+
+        // 创建新的配置对象
+        DynamicFormConfigDTO filteredConfig = new DynamicFormConfigDTO();
+        BeanUtils.copyProperties(configDTO, filteredConfig);
+
+        // 过滤主表控件
+        List<FormControlConfigDTO> filteredControls = configDTO.getControlConfigs().stream()
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .map(this::filterSubTableControls)
+                .collect(Collectors.toList());
+
+        filteredConfig.setControlConfigs(filteredControls);
+        return filteredConfig;
+    }
+
+    /**
+     * 过滤子表控件中的逻辑删除控件
+     */
+    private FormControlConfigDTO filterSubTableControls(FormControlConfigDTO control) {
+        // 如果不是表格控件或没有子表配置，直接返回
+        if (!FormControlType.TABLE.equals(control.getControlType()) || 
+            control.getTableConfig() == null || 
+            CollectionUtils.isEmpty(control.getTableConfig().getControls())) {
+            return control;
+        }
+
+        // 创建新的控件对象
+        FormControlConfigDTO filteredControl = new FormControlConfigDTO();
+        BeanUtils.copyProperties(control, filteredControl);
+
+        // 过滤子表控件中的逻辑删除控件
+        List<FormControlConfigDTO> filteredSubControls = control.getTableConfig().getControls().stream()
+                .filter(subControl -> !Boolean.TRUE.equals(subControl.getDeleted()))
+                .collect(Collectors.toList());
+
+        // 创建新的表格配置
+        FormControlConfigDTO.TableConfigDTO filteredTableConfig = new FormControlConfigDTO.TableConfigDTO();
+        BeanUtils.copyProperties(control.getTableConfig(), filteredTableConfig);
+        filteredTableConfig.setControls(filteredSubControls);
+
+        filteredControl.setTableConfig(filteredTableConfig);
+        return filteredControl;
+    }
+
+    /**
+     * 处理逻辑删除的控件
+     * 1. 将前端没有传过来的控件（但老数据里有的且不是逻辑删除的）进行逻辑删除
+     * 2. 将之前被逻辑删除的字段追加到控件列表中
+     */
+    private void processLogicalDeletion(DynamicFormConfigDTO oldConfigDTO, DynamicFormConfigDTO newConfigDTO) {
+        if (oldConfigDTO == null || newConfigDTO == null) {
+            return;
+        }
+
+        // 处理主表控件
+        processMainTableControlsLogicalDeletion(oldConfigDTO.getControlConfigs(), newConfigDTO.getControlConfigs());
+
+        // 处理子表控件
+        processSubTableControlsLogicalDeletion(oldConfigDTO.getControlConfigs(), newConfigDTO.getControlConfigs());
+    }
+
+    /**
+     * 处理主表控件的逻辑删除
+     */
+    private void processMainTableControlsLogicalDeletion(List<FormControlConfigDTO> oldControls, 
+                                                        List<FormControlConfigDTO> newControls) {
+        if (CollectionUtils.isEmpty(oldControls) || CollectionUtils.isEmpty(newControls)) {
+            return;
+        }
+
+        // 创建新控件字段名映射
+        Map<String, FormControlConfigDTO> newControlMap = newControls.stream()
+                .collect(Collectors.toMap(
+                    control -> control.getFieldName() != null ? control.getFieldName() : "",
+                    control -> control,
+                    (existing, replacement) -> existing
+                ));
+
+        // 创建旧控件位置映射，用于保持原有顺序
+        Map<String, Integer> oldControlPositionMap = new HashMap<>();
+        for (int i = 0; i < oldControls.size(); i++) {
+            FormControlConfigDTO control = oldControls.get(i);
+            if (control.getFieldName() != null) {
+                oldControlPositionMap.put(control.getFieldName(), i);
+            }
+        }
+
+        // 处理旧控件
+        for (FormControlConfigDTO oldControl : oldControls) {
+            String fieldName = oldControl.getFieldName();
+            if (fieldName == null) {
+                continue;
+            }
+
+            FormControlConfigDTO newControl = newControlMap.get(fieldName);
+            
+            if (newControl == null) {
+                // 前端没有传这个控件，需要逻辑删除
+                if (!Boolean.TRUE.equals(oldControl.getDeleted())) {
+                    log.info("逻辑删除主表控件: {}", fieldName);
+                    oldControl.setDeleted(true);
+                    
+                    // 按原位置插入逻辑删除的控件，保持原有顺序
+                    insertControlAtOriginalPosition(newControls, oldControl, oldControlPositionMap, oldControls);
+                }
+            } else {
+                // 前端传了这个控件，检查是否需要恢复逻辑删除状态
+                if (Boolean.TRUE.equals(oldControl.getDeleted()) && !Boolean.TRUE.equals(newControl.getDeleted())) {
+                    log.info("恢复主表控件: {}", fieldName);
+                    newControl.setDeleted(false);
+                }
+            }
+        }
+    }
+
+    /**
+     * 按原位置插入控件，保持原有顺序
+     */
+    private void insertControlAtOriginalPosition(List<FormControlConfigDTO> newControls, 
+                                               FormControlConfigDTO controlToInsert,
+                                               Map<String, Integer> oldControlPositionMap,
+                                               List<FormControlConfigDTO> oldControls) {
+        String fieldName = controlToInsert.getFieldName();
+        Integer originalPosition = oldControlPositionMap.get(fieldName);
+        
+        if (originalPosition == null) {
+            // 如果找不到原位置，直接添加到末尾
+            newControls.add(controlToInsert);
+            return;
+        }
+        
+        // 找到在新控件列表中应该插入的位置
+        int insertIndex = 0;
+        for (int i = 0; i < newControls.size(); i++) {
+            FormControlConfigDTO existingControl = newControls.get(i);
+            String existingFieldName = existingControl.getFieldName();
+            
+            if (existingFieldName != null) {
+                Integer existingOriginalPosition = oldControlPositionMap.get(existingFieldName);
+                if (existingOriginalPosition != null && existingOriginalPosition > originalPosition) {
+                    insertIndex = i;
+                    break;
+                }
+            }
+            insertIndex = i + 1; // 如果当前控件在原位置之后，插入位置后移
+        }
+        
+        // 在计算出的位置插入控件
+        newControls.add(insertIndex, controlToInsert);
+        log.debug("在位置 {} 插入逻辑删除的控件: {}", insertIndex, fieldName);
+    }
+
+    /**
+     * 处理子表控件的逻辑删除
+     */
+    private void processSubTableControlsLogicalDeletion(List<FormControlConfigDTO> oldControls, 
+                                                       List<FormControlConfigDTO> newControls) {
+        if (CollectionUtils.isEmpty(oldControls) || CollectionUtils.isEmpty(newControls)) {
+            return;
+        }
+
+        // 创建新表格控件映射
+        Map<String, FormControlConfigDTO> newTableControlMap = newControls.stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()) && 
+                                 control.getTableConfig() != null)
+                .collect(Collectors.toMap(
+                    control -> control.getTableConfig().getTableName(),
+                    control -> control,
+                    (existing, replacement) -> existing
+                ));
+
+        // 处理旧表格控件
+        for (FormControlConfigDTO oldControl : oldControls) {
+            if (!FormControlType.TABLE.equals(oldControl.getControlType()) || 
+                oldControl.getTableConfig() == null ||
+                CollectionUtils.isEmpty(oldControl.getTableConfig().getControls())) {
+                continue;
+            }
+
+            String tableName = oldControl.getTableConfig().getTableName();
+            FormControlConfigDTO newTableControl = newTableControlMap.get(tableName);
+
+            if (newTableControl == null || 
+                newTableControl.getTableConfig() == null ||
+                CollectionUtils.isEmpty(newTableControl.getTableConfig().getControls())) {
+                continue;
+            }
+
+            // 处理子表内的控件
+            processSubTableInnerControlsLogicalDeletion(
+                oldControl.getTableConfig().getControls(),
+                newTableControl.getTableConfig().getControls()
+            );
+        }
+    }
+
+    /**
+     * 处理子表内控件的逻辑删除
+     */
+    private void processSubTableInnerControlsLogicalDeletion(List<FormControlConfigDTO> oldSubControls, 
+                                                            List<FormControlConfigDTO> newSubControls) {
+        if (CollectionUtils.isEmpty(oldSubControls) || CollectionUtils.isEmpty(newSubControls)) {
+            return;
+        }
+
+        // 创建新子表控件字段名映射
+        Map<String, FormControlConfigDTO> newSubControlMap = newSubControls.stream()
+                .collect(Collectors.toMap(
+                    control -> control.getFieldName() != null ? control.getFieldName() : "",
+                    control -> control,
+                    (existing, replacement) -> existing
+                ));
+
+        // 创建旧子表控件位置映射，用于保持原有顺序
+        Map<String, Integer> oldSubControlPositionMap = new HashMap<>();
+        for (int i = 0; i < oldSubControls.size(); i++) {
+            FormControlConfigDTO control = oldSubControls.get(i);
+            if (control.getFieldName() != null) {
+                oldSubControlPositionMap.put(control.getFieldName(), i);
+            }
+        }
+
+        // 处理旧子表控件
+        for (FormControlConfigDTO oldSubControl : oldSubControls) {
+            String fieldName = oldSubControl.getFieldName();
+            if (fieldName == null) {
+                continue;
+            }
+
+            FormControlConfigDTO newSubControl = newSubControlMap.get(fieldName);
+            
+            if (newSubControl == null) {
+                // 前端没有传这个子表控件，需要逻辑删除
+                if (!Boolean.TRUE.equals(oldSubControl.getDeleted())) {
+                    log.info("逻辑删除子表控件: {}", fieldName);
+                    oldSubControl.setDeleted(true);
+                    
+                    // 按原位置插入逻辑删除的子表控件，保持原有顺序
+                    insertControlAtOriginalPosition(newSubControls, oldSubControl, oldSubControlPositionMap, oldSubControls);
+                }
+            } else {
+                // 前端传了这个子表控件，检查是否需要恢复逻辑删除状态
+                if (Boolean.TRUE.equals(oldSubControl.getDeleted()) && !Boolean.TRUE.equals(newSubControl.getDeleted())) {
+                    log.info("恢复子表控件: {}", fieldName);
+                    newSubControl.setDeleted(false);
+                }
+            }
         }
     }
 
@@ -605,6 +865,16 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     private DynamicFormMetadataVO convertToVO(DynamicFormMetadata metadata) {
         DynamicFormMetadataVO vo = new DynamicFormMetadataVO();
         BeanUtils.copyProperties(metadata, vo);
+        
+        // 过滤逻辑删除的控件后返回给前端
+        DynamicFormConfigDTO filteredConfig = filterDeletedControls(parseFormConfig(metadata.getFormConfig()));
+        try {
+            vo.setFormConfig(objectMapper.writeValueAsString(filteredConfig));
+        } catch (JsonProcessingException e) {
+            log.error("过滤后的表单配置JSON序列化失败", e);
+            // 如果序列化失败，使用原始配置
+        }
+        
         return vo.setFormStatusWithText(metadata.getFormStatus());
     }
 
