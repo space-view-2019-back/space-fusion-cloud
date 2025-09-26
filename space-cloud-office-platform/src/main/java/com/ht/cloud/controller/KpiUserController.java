@@ -42,7 +42,7 @@ import java.util.Objects;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "KPI用户绩效考核控制器", satellite = false)
+@SatPermission(apiDesc = "KPI用户绩效考核控制器")
 @RequestMapping("/kpiUser")
 public class KpiUserController {
 
@@ -56,7 +56,7 @@ public class KpiUserController {
     /**
      * 查看评分标准
      */
-    @SatPermission(apiDesc = "查看评分标准", satellite = false)
+    @SatPermission(apiDesc = "查看评分标准")
     @PostMapping("/getScoreStandard")
     public CommonResponse<List<KpiGradeScaleDTO>> getScoreStandard() {
         String kpiGradeJson = dictService.getValue("KPI_GRADE");
@@ -70,7 +70,7 @@ public class KpiUserController {
     /**
      * 评分列表
      */
-    @SatPermission(apiDesc = "评分列表", satellite = false)
+    @SatPermission(apiDesc = "评分列表")
     @PostMapping("/listPage")
     public CommonResponse<Page<KpiUserKpiDetailPageVo>> listPage(@RequestBody QueryKpiUserKpiDetailDTO queryDto) {
         // 校验
@@ -84,7 +84,7 @@ public class KpiUserController {
     /**
      * 评分详情（去评分）
      */
-    @SatPermission(apiDesc = "评分详情（去评分）", satellite = false)
+    @SatPermission(apiDesc = "评分详情（去评分）")
     @PostMapping("/detail")
     public CommonResponse<KpiCommentVo> detail(@Valid @RequestBody QueryKpiUserDetailDTO dto) {
         return userKpiDetailService.detail(dto);
@@ -93,7 +93,7 @@ public class KpiUserController {
     /**
      * 提交评分或者提交草稿
      */
-    @SatPermission(apiDesc = "提交评分或者提交草稿", satellite = false)
+    @SatPermission(apiDesc = "提交评分或者提交草稿")
     @PostMapping("/submit")
     public CommonResponse<?> submit(@Valid @RequestBody KpiUserCommentDTO kpiUserCommentDTO) {
 
@@ -106,7 +106,7 @@ public class KpiUserController {
     /**
      * 第二层节点以上提交评分或者提交草稿
      */
-/*    @SatPermission(apiDesc = "提交评分或者提交草稿", satellite = false)
+/*    @SatPermission(apiDesc = "提交评分或者提交草稿")
     @PostMapping("/submitParent")
     public CommonResponse<?> submitParent(@Valid @RequestBody KpiUserCommentParentDTO dto) {
 
@@ -119,7 +119,7 @@ public class KpiUserController {
     /**
      * 撤回评分
      */
-    @SatPermission(apiDesc = "撤回评分", satellite = false)
+    @SatPermission(apiDesc = "撤回评分")
     @PostMapping("/withdraw")
     public CommonResponse<?> withdraw(@RequestParam("id") Long id) {
         return userKpiDetailService.withdraw(id);

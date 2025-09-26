@@ -6,6 +6,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.model.enums.UserRoleEnum;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.basic.constant.RedisGlobalConstant;
 import com.sf.basic.constant.SystemGlobalConstant;

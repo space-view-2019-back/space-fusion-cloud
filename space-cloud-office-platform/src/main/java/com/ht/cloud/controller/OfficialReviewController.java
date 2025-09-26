@@ -32,7 +32,7 @@ import java.util.List;
 @Slf4j
 @RestController
 @RequestMapping("/officialReview")
-@SatPermission(apiDesc = "公文传阅", satellite = false)
+@SatPermission(apiDesc = "公文传阅")
 public class OfficialReviewController {
 
     /**
@@ -71,7 +71,7 @@ public class OfficialReviewController {
      * @param processDTO 公文审批流程数据传输对象，包含节点信息和公文内容
      * @return 处理后的流程节点列表
      */
-    @SatPermission(apiDesc = "发起传阅审批", satellite = false)
+    @SatPermission(apiDesc = "发起传阅审批")
     @PostMapping("/submit")
     public CommonResponse<List<ProcessNodeVo>> submit(@RequestBody @Valid SaveOfficialReviewDTO processDTO) {
         // 验证节点信息

@@ -51,7 +51,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "KPI绩效统计控制器", satellite = false)
+@SatPermission(apiDesc = "KPI绩效统计控制器")
 @RequestMapping("/kpiReport")
 public class KpiReportController {
 
@@ -75,7 +75,7 @@ public class KpiReportController {
     /**
      * 统计计划绩效
      */
-    @SatPermission(apiDesc = "统计计划绩效", satellite = false)
+    @SatPermission(apiDesc = "统计计划绩效")
     @PostMapping("/reportPlan")
     public CommonResponse<KpiReportPlanPageVo> reportPlan(@RequestBody QueryKpiUserDTO dto) {
         // 查询计划数据
@@ -294,7 +294,7 @@ public class KpiReportController {
     /**
      * 统计计划绩效（所有计划）
      */
-    @SatPermission(apiDesc = "统计计划绩效（所有计划）", satellite = false)
+    @SatPermission(apiDesc = "统计计划绩效（所有计划）")
     @PostMapping("/reportPlanAll")
     public CommonResponse<KpiAllReportPlanPageVo> reportPlanAll(@RequestBody QueryKpiUserKpiAllReportDTO dto) {
 

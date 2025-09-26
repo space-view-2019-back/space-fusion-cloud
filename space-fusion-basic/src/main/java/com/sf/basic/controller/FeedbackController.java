@@ -60,7 +60,7 @@ public class FeedbackController {
      * @param saveFeedbackDto 包含用户反馈信息的数据传输对象，需进行验证。
      * @return CommonResponse<?> 返回一个通用响应对象，表示操作成功。
      */
-    @SatPermission(apiDesc = "添加反馈", satellite = false)
+    @SatPermission(apiDesc = "添加反馈")
     @PostMapping(value = "/save")
     public CommonResponse<?> save(@RequestBody @Valid SaveFeedbackDto saveFeedbackDto) {
         BFeedback feedback = saveFeedbackDto.makeEntity(SpaceFusionStpUtil.getLoginId());
@@ -79,7 +79,7 @@ public class FeedbackController {
      *
      * @return CommonResponse<?> 返回一个通用响应对象，包含按状态分组的反馈列表。
      */
-    @SatPermission(apiDesc = "反馈列表", satellite = false)
+    @SatPermission(apiDesc = "反馈列表")
     @PostMapping(value = "/list")
     public CommonResponse<Map<FeedbackStatusEnum, List<BFeedback>>> list(@RequestBody QueryFeedbackDto queryFeedbackDto) {
         List<BFeedback> feedbackList = feedbackService.lambdaQuery().like(StrUtil.isNotBlank(queryFeedbackDto.getTitle())
@@ -101,7 +101,7 @@ public class FeedbackController {
      * @param handleFeedbackDto 包含反馈ID和描述信息的数据传输对象，需进行验证。
      * @return CommonResponse<?> 返回一个通用响应对象，表示操作成功。
      */
-    @SatPermission(apiDesc = "同意反馈", satellite = false)
+    @SatPermission(apiDesc = "同意反馈")
     @PostMapping(value = "/accept")
     public CommonResponse<?> accept(@RequestBody @Valid HandleFeedbackDto handleFeedbackDto) {
         changeStatus(handleFeedbackDto.getDataId(), FeedbackStatusEnum.ACCEPT, handleFeedbackDto.getDescription());
@@ -116,7 +116,7 @@ public class FeedbackController {
      * @param handleFeedbackDto 包含反馈ID和描述信息的数据传输对象，需进行验证。
      * @return CommonResponse<?> 返回一个通用响应对象，表示操作成功。
      */
-    @SatPermission(apiDesc = "拒绝反馈", satellite = false)
+    @SatPermission(apiDesc = "拒绝反馈")
     @PostMapping(value = "/reject")
     public CommonResponse<?> reject(@RequestBody @Valid HandleFeedbackDto handleFeedbackDto) {
         changeStatus(handleFeedbackDto.getDataId(), FeedbackStatusEnum.REJECT, handleFeedbackDto.getDescription());
@@ -131,7 +131,7 @@ public class FeedbackController {
      * @param handleFeedbackDto 包含反馈ID和描述信息的数据传输对象，需进行验证。
      * @return CommonResponse<?> 返回一个通用响应对象，表示操作成功。
      */
-    @SatPermission(apiDesc = "反馈优化中", satellite = false)
+    @SatPermission(apiDesc = "反馈优化中")
     @PostMapping(value = "/devIng")
     public CommonResponse<?> devIng(@RequestBody @Valid DevFeedbackDto handleFeedbackDto) {
         changeStatus(handleFeedbackDto.getDataId(), FeedbackStatusEnum.DEV_ING, handleFeedbackDto.getDescription(),
@@ -147,7 +147,7 @@ public class FeedbackController {
      * @param handleFeedbackDto 包含反馈ID和描述信息的数据传输对象，需进行验证。
      * @return CommonResponse<?> 返回一个通用响应对象，表示操作成功。
      */
-    @SatPermission(apiDesc = "反馈完成", satellite = false)
+    @SatPermission(apiDesc = "反馈完成")
     @PostMapping(value = "/complete")
     public CommonResponse<?> complete(@RequestBody @Valid HandleFeedbackDto handleFeedbackDto) {
         changeStatus(handleFeedbackDto.getDataId(), FeedbackStatusEnum.COMPLETE, handleFeedbackDto.getDescription());
@@ -184,7 +184,7 @@ public class FeedbackController {
      * @param dataId 反馈的唯一标识符，用于指定要查询日志的反馈。
      * @return CommonResponse<List < RFeedbackLog>> 返回一个通用响应对象，包含反馈处理日志列表。
      */
-    @SatPermission(apiDesc = "反馈处理日志", satellite = false)
+    @SatPermission(apiDesc = "反馈处理日志")
     @PostMapping(value = "/getLogs")
     public CommonResponse<List<RFeedbackLog>> getLogs(@RequestParam Long dataId) {
         List<RFeedbackLog> feedbackLogList = feedbackLogService.lambdaQuery().eq(RFeedbackLog::getFeedbackId, dataId).orderByAsc(RFeedbackLog::getCreateTime).list();

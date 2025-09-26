@@ -45,7 +45,7 @@ public class InternalProcessController {
      * 供其他微服务调用，支持多种业务类型
      */
     @PostMapping("/submit")
-    @SatPermission(apiDesc = "内部提交审批", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "内部提交审批", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<Long> internalSubmitApproval(@Valid @RequestBody ProcessApprovalSubmitDTO submitDTO) {
         log.info("内部审批提交请求，业务类型：{}，关联业务ID：{}", submitDTO.getBusType(), submitDTO.getRefId());
         
@@ -63,7 +63,7 @@ public class InternalProcessController {
      * 根据业务ID和业务类型获取审批记录
      */
     @GetMapping("/record/by-business")
-    @SatPermission(apiDesc = "根据业务ID获取审批记录", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "根据业务ID获取审批记录", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<String> getApprovalRecordByBusiness(@RequestParam("busType") Integer busType,
                                                              @RequestParam("refId") Long refId) {
         log.info("查询审批记录，业务类型：{}，关联业务ID：{}", busType, refId);
@@ -83,7 +83,7 @@ public class InternalProcessController {
      * 根据流程实例ID获取审批记录
      */
     @GetMapping("/record/by-instance/{processInstanceId}")
-    @SatPermission(apiDesc = "根据流程实例ID获取审批记录", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "根据流程实例ID获取审批记录", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<BProcessApprovalRecord> getApprovalRecordByInstanceId(@PathVariable("processInstanceId") String processInstanceId) {
         log.info("根据流程实例ID查询审批记录：{}", processInstanceId);
         
@@ -106,7 +106,7 @@ public class InternalProcessController {
      * 更新审批状态（供内部服务调用）
      */
     @PostMapping("/status/update")
-    @SatPermission(apiDesc = "更新审批状态", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "更新审批状态", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<Boolean> updateApprovalStatus(@RequestParam("processInstanceId") String processInstanceId,
                                                        @RequestParam("status") Integer status,
                                                        @RequestParam(value = "operatorId", required = false) Long operatorId) {
@@ -131,7 +131,7 @@ public class InternalProcessController {
      * 批量获取审批记录状态
      */
     @PostMapping("/status/batch")
-    @SatPermission(apiDesc = "批量获取审批记录状态", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "批量获取审批记录状态", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<Map<Long, ProcessApprovalStatusEnum>> batchGetApprovalStatus(@RequestBody List<Long> approvalRecordIds) {
         log.info("批量查询审批状态，记录数：{}", approvalRecordIds.size());
         
@@ -163,7 +163,7 @@ public class InternalProcessController {
      * 接收Flowable引擎的各种事件回调
      */
     @PostMapping("/callback/flowable")
-    @SatPermission(apiDesc = "Flowable引擎回调", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "Flowable引擎回调", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<String> handleFlowableCallback(@RequestBody Map<String, Object> callbackData) {
         String eventType = (String) callbackData.get("eventType");
         log.info("收到Flowable回调，事件类型：{}", eventType);
@@ -239,7 +239,7 @@ public class InternalProcessController {
      * 接收钉钉的用户操作回调
      */
     @PostMapping("/callback/dingtalk")
-    @SatPermission(apiDesc = "钉钉回调接口", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "钉钉回调接口", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<Map<String, Object>> handleDingTalkCallback(@RequestBody Map<String, Object> callbackData) {
         String callbackType = (String) callbackData.get("callbackType");
         log.info("收到钉钉回调，回调类型：{}", callbackType);
@@ -258,7 +258,7 @@ public class InternalProcessController {
      * 健康检查接口
      */
     @GetMapping("/health")
-    @SatPermission(apiDesc = "健康检查接口", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "健康检查接口", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<HealthCheckVO> healthCheck() {
         HealthCheckVO healthCheck = new HealthCheckVO()
                 .setStatus("UP")
@@ -271,7 +271,7 @@ public class InternalProcessController {
      * 获取服务信息
      */
     @GetMapping("/info")
-    @SatPermission(apiDesc = "获取服务信息", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "获取服务信息", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<ServiceInfoVO> getServiceInfo() {
         ServiceInfoVO serviceInfo = new ServiceInfoVO()
                 .setServiceName("code-wave-process")
@@ -293,7 +293,7 @@ public class InternalProcessController {
      * 验证服务配置
      */
     @PostMapping("/validate/config")
-    @SatPermission(apiDesc = "验证服务配置", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "验证服务配置", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<ServiceConfigValidationVO> validateServiceConfig() {
         log.info("验证服务配置");
         

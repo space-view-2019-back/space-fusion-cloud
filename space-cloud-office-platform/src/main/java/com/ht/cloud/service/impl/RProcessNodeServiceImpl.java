@@ -155,7 +155,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         if(ObjectUtil.isNotNull(lastNode.get())){
             sendCustomCardMessage(lastNode.get(),process,isComplete);
         }
-        if(isComplete){
+        if(ProcessStatusEnum.COMPLETED.equals(process.getProcessStatus())){
             handleCallBack(process,ProcessStatusEnum.COMPLETED);
         }
         if(StrUtil.isNotBlank(validRet) && process.getType().equals(TemplateTypeEnum.MEETING)){
@@ -200,7 +200,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         switch (process.getType()){
             case PRODUCTION_PLANNING,DIGITAL_BOARD -> {
                 SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
-                dynamicServiceCaller.callService(submitProcessBO,process.getId(),processStatus);
+                dynamicServiceCaller.callService(submitProcessBO,process.getRefId(),processStatus);
             }
         }
     }

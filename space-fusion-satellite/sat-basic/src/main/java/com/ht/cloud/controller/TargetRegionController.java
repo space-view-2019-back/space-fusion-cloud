@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 @Slf4j
 @RestController
 @RequestMapping("targetRegion")
-@SatPermission(apiDesc = "目标区域规划）", satellite = false)
+@SatPermission(apiDesc = "目标区域规划）")
 public class TargetRegionController {
 
     @Autowired
@@ -28,7 +28,7 @@ public class TargetRegionController {
      *
      * @return
      */
-    @SatPermission(apiDesc = "列表查询", satellite = false)
+    @SatPermission(apiDesc = "列表查询")
     @GetMapping("/list")
     public CommonResponse<?> list() {
         return CommonResponse.success(targetRegionService.lambdaQuery().eq(BTargetRegion::getCreateUserId, StpUtil.getLoginIdAsLong())
@@ -41,7 +41,7 @@ public class TargetRegionController {
      * @param dataId 数据ID
      * @return
      */
-    @SatPermission(apiDesc = "删除目标区域", satellite = false)
+    @SatPermission(apiDesc = "删除目标区域")
     @PostMapping("/remove")
     public CommonResponse<?> remove(@RequestParam Long dataId) {
         targetRegionService.lambdaUpdate().eq(BTargetRegion::getId, dataId).remove();
@@ -54,7 +54,7 @@ public class TargetRegionController {
      * @param regionDTO
      * @return
      */
-    @SatPermission(apiDesc = "保存或修改目标区域", satellite = false)
+    @SatPermission(apiDesc = "保存或修改目标区域")
     @PostMapping("/save")
     public CommonResponse<?> save(@RequestBody SaveTargetRegionDTO regionDTO) {
         Long loginId = StpUtil.getLoginIdAsLong();

@@ -24,6 +24,7 @@
             status in('IN_PROGRESS','OVERDUE')
           and data_lock = true
           and process_lock = false
+          and del_flag = 0
           and end_date <![CDATA[<]]> #{now}
     </update>
 
@@ -78,7 +79,13 @@
             </if>
             AND ap.del_flag = 0
         </where>
-        ORDER BY ap.end_date DESC
+        <if test="center">
+            ORDER BY ap.end_date asc
+        </if>
+        <if test="!center">
+            ORDER BY ap.end_date DESC,created_at DESC
+        </if>
+
     </select>
 
 

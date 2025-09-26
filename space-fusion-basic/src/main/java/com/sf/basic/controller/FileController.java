@@ -30,7 +30,7 @@ import java.util.List;
 /**
  * 华为云文件接口
  */
-@SatPermission(apiDesc = "文件接口", satellite = false)
+@SatPermission(apiDesc = "文件接口")
 @Slf4j
 @RestController
 @RequestMapping("/file")
@@ -50,7 +50,7 @@ public class FileController {
      * @return
      */
     @PostMapping("/addRemoteFile")
-    @SatPermission(apiDesc = "远程文件上传", satellite = false)
+    @SatPermission(apiDesc = "远程文件上传")
     public CommonResponse<String> addFile(
             @RequestParam Long systemId,
             @RequestParam MultipartFile file) {
@@ -74,7 +74,7 @@ public class FileController {
     }
 
     @PostMapping("/addPushFile")
-    @SatPermission(apiDesc = "发布文件上传", satellite = false)
+    @SatPermission(apiDesc = "发布文件上传")
     public CommonResponse<String> addPushFile(
             @RequestParam MultipartFile file) {
         //这里后面要根据系统部署在不同位置，要进行不同的存储

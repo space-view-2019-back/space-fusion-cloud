@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicReference;
 @Slf4j
 @RestController
 @RequestMapping("/kpiInd")
-@SatPermission(apiDesc = "KPI绩效考核", satellite = false)
+@SatPermission(apiDesc = "KPI绩效考核")
 public class KpiIndicatorController {
 
     @Autowired
@@ -72,7 +72,7 @@ public class KpiIndicatorController {
      * @return
      */
     @PostMapping("/addRemoteFile")
-    @SatPermission(apiDesc = "远程文件上传", satellite = false)
+    @SatPermission(apiDesc = "远程文件上传")
     public CommonResponse<String> addFile(
             @RequestParam Long systemId,
             @RequestParam MultipartFile file) {
@@ -88,7 +88,7 @@ public class KpiIndicatorController {
      * @param kpiIndicatorDTO KPI指标数据
      * @return 添加结果
      */
-    @SatPermission(apiDesc = "KPI考核指标添加", satellite = false)
+    @SatPermission(apiDesc = "KPI考核指标添加")
     @PostMapping("/save")
     public CommonResponse<Long> save(@RequestBody @Valid KpiIndicatorDTO kpiIndicatorDTO) {
         log.info("添加KPI考核指标: {}", kpiIndicatorDTO);
@@ -102,7 +102,7 @@ public class KpiIndicatorController {
      * @param id KPI指标ID
      * @return 删除结果
      */
-    @SatPermission(apiDesc = "KPI考核指标删除", satellite = false)
+    @SatPermission(apiDesc = "KPI考核指标删除")
     @PostMapping("/remove")
     public CommonResponse<Boolean> remove(@RequestParam Long id) {
         log.info("删除KPI考核指标, ID: {}", id);
@@ -137,7 +137,7 @@ public class KpiIndicatorController {
      * @param statusDTO 状态变更数据
      * @return 操作结果
      */
-    @SatPermission(apiDesc = "KPI考核指标禁/启用", satellite = false)
+    @SatPermission(apiDesc = "KPI考核指标禁/启用")
     @PostMapping("/changeStatus")
     public CommonResponse<Boolean> changeStatus(@RequestBody @Valid KpiIndicatorStatusDTO statusDTO) {
         log.info("变更KPI考核指标状态: {}", statusDTO);
@@ -155,7 +155,7 @@ public class KpiIndicatorController {
      * @param queryDto 查询条件，包含分页参数和筛选条件
      * @return 分页KPI考核指标列表
      */
-    @SatPermission(apiDesc = "KPI考核指标分页查询", satellite = false)
+    @SatPermission(apiDesc = "KPI考核指标分页查询")
     @PostMapping("/listPage")
     public CommonResponse<Page<BKpiIndicator>> listPage(@RequestBody @Valid QueryKpiIndicatorDTO queryDto) {
         log.info("分页查询KPI考核指标: {}", queryDto);
@@ -182,7 +182,7 @@ public class KpiIndicatorController {
      * @param kpiIndicatorDTO KPI指标数据
      * @return 添加结果
      */
-    @SatPermission(apiDesc = "KPI考核模板添加", satellite = false)
+    @SatPermission(apiDesc = "KPI考核模板添加")
     @PostMapping("/saveTemplate")
     public CommonResponse<Long> saveTemplate(@RequestBody @Valid KpiIndicatorTemplateDTO kpiIndicatorDTO) {
         log.info("KPI考核模板添加: {}", kpiIndicatorDTO);
@@ -330,7 +330,7 @@ public class KpiIndicatorController {
      * @param id KPI指标模板ID
      * @return 删除结果
      */
-    @SatPermission(apiDesc = "KPI考核模板删除", satellite = false)
+    @SatPermission(apiDesc = "KPI考核模板删除")
     @GetMapping("/removeTemplate")
     public CommonResponse<?> removeTemplate(@RequestParam Long id) {
         // 查询是否存在
@@ -348,7 +348,7 @@ public class KpiIndicatorController {
     /**
      * KPI考核模板分页查询
      */
-    @SatPermission(apiDesc = "KPI考核模板分页查询", satellite = false)
+    @SatPermission(apiDesc = "KPI考核模板分页查询")
     @PostMapping("/listIndicatorTemplatePage")
     public CommonResponse<Page<KpiIndicatorTemplatePageVo>> listIndicatorTemplatePage(@RequestBody @Valid QueryKpiIndicatorTemplateDTO queryDto) {
         boolean isCommonUser = SpaceFusionStpUtil.isCommonUser();
@@ -363,7 +363,7 @@ public class KpiIndicatorController {
     /**
      * KPI考核模板分页查询（不区分权限）
      */
-    @SatPermission(apiDesc = "KPI考核模板分页查询（不区分权限）", satellite = false)
+    @SatPermission(apiDesc = "KPI考核模板分页查询（不区分权限）")
     @PostMapping("/listIndicatorTemplatePageAllVisit")
     public CommonResponse<Page<KpiIndicatorTemplatePageVo>> listIndicatorTemplatePageAllVisit(@RequestBody @Valid QueryKpiIndicatorTemplateDTO queryDto) {
         return CommonResponse.success(kpiIndicatorTemplateService.listPage(queryDto));
@@ -376,7 +376,7 @@ public class KpiIndicatorController {
      * @param kpiExamPlanDTO KPI考核计划数据
      * @return 添加结果
      */
-    @SatPermission(apiDesc = "KPI考核计划添加", satellite = false)
+    @SatPermission(apiDesc = "KPI考核计划添加")
     @PostMapping("/saveExamPlan")
     public CommonResponse<Long> saveExamPlan(@RequestBody @Valid KpiExamPlanDTO kpiExamPlanDTO) {
         log.info("KPI考核计划添加: {}", kpiExamPlanDTO);
@@ -411,7 +411,7 @@ public class KpiIndicatorController {
      * @param kpiExamPlanRangeDTO KPI考核计划数据
      * @return 添加结果
      */
-    @SatPermission(apiDesc = "KPI考核计划范围确定", satellite = false)
+    @SatPermission(apiDesc = "KPI考核计划范围确定")
     @PostMapping("/examPlanRange")
     public CommonResponse<Long> examPlanRange(@RequestBody @Valid KpiExamPlanRangeDTO kpiExamPlanRangeDTO) {
         log.info("KPI考核计划范围确定: {}", kpiExamPlanRangeDTO);
@@ -522,7 +522,7 @@ public class KpiIndicatorController {
      * @param kpiExamPlanProcessDTO KPI考核计划数据
      * @return 添加结果
      */
-    @SatPermission(apiDesc = "KPI考核计划流程确定", satellite = false)
+    @SatPermission(apiDesc = "KPI考核计划流程确定")
     @PostMapping("/examPlanProcess")
     public CommonResponse<Long> examPlanProcess(@RequestBody @Valid KpiExamPlanProcessDTO kpiExamPlanProcessDTO) {
         log.info("KPI考核计划流程确定: {}", kpiExamPlanProcessDTO);

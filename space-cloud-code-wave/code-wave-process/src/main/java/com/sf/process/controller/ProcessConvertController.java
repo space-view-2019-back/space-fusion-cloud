@@ -37,7 +37,7 @@ public class ProcessConvertController {
      * @return 转换结果
      */
     @PostMapping("/convert")
-    @SatPermission(apiDesc = "转换钉钉流程JSON为BPMN XML", satellite = false)
+    @SatPermission(apiDesc = "转换钉钉流程JSON为BPMN XML")
     public CommonResponse<ProcessConvertResponseVO> convertProcess(@RequestBody ProcessConvertRequestDTO request) {
         log.info("收到流程转换请求，业务ID: {}", request.getBusId());
         request.setCreateBy(SpaceFusionStpUtil.getLoginId());
@@ -57,7 +57,7 @@ public class ProcessConvertController {
      * @return BPMN XML字符串
      */
     @PostMapping(value = "/convert/xml", produces = MediaType.APPLICATION_XML_VALUE)
-    @SatPermission(apiDesc = "获取转换后的BPMN XML（纯文本格式）", satellite = false)
+    @SatPermission(apiDesc = "获取转换后的BPMN XML（纯文本格式）")
     public String convertToXml(@RequestBody ProcessConvertRequestDTO request) {
         log.info("收到BPMN XML转换请求，业务ID: {}", request.getBusId());
         
@@ -77,7 +77,7 @@ public class ProcessConvertController {
      * @return 分页结果
      */
     @GetMapping("/conversions")
-    @SatPermission(apiDesc = "分页查询转换记录", satellite = false)
+    @SatPermission(apiDesc = "分页查询转换记录")
     public CommonResponse<IPage<BProcessConfig>> queryConversions(ProcessQueryDTO queryDTO) {
         log.info("查询转换记录，查询条件: {}", queryDTO);
         
@@ -92,7 +92,7 @@ public class ProcessConvertController {
      * @return 转换记录详情
      */
     @GetMapping("/conversions/{id}")
-    @SatPermission(apiDesc = "根据ID查询转换记录详情", satellite = false)
+    @SatPermission(apiDesc = "根据ID查询转换记录详情")
     public CommonResponse<BProcessConfig> getConversionById(@PathVariable Long id) {
         log.info("查询转换记录详情，ID: {}", id);
         
@@ -107,7 +107,7 @@ public class ProcessConvertController {
      * @return BPMN XML字符串
      */
     @GetMapping(value = "/conversions/{id}/xml", produces = MediaType.APPLICATION_XML_VALUE)
-    @SatPermission(apiDesc = "根据ID获取BPMN XML内容", satellite = false)
+    @SatPermission(apiDesc = "根据ID获取BPMN XML内容")
     public String getBpmnXmlById(@PathVariable Long id) {
         log.info("获取BPMN XML，记录ID: {}", id);
         
@@ -122,7 +122,7 @@ public class ProcessConvertController {
      * @return 流程配置ID
      */
     @PostMapping("/save")
-    @SatPermission(apiDesc = "保存流程配置", satellite = false)
+    @SatPermission(apiDesc = "保存流程配置")
     public CommonResponse<Long> saveProcess(@RequestBody ProcessSaveDTO saveDTO) {
         log.info("收到流程保存请求，业务ID：{}，流程名称：{}", saveDTO.getBusId(), saveDTO.getProcessName());
         
@@ -143,7 +143,7 @@ public class ProcessConvertController {
      * @return 更新结果
      */
     @PostMapping("/update")
-    @SatPermission(apiDesc = "更新流程配置", satellite = false)
+    @SatPermission(apiDesc = "更新流程配置")
     public CommonResponse<Boolean> updateProcess(@RequestBody ProcessUpdateDTO updateDTO) {
         log.info("收到流程更新请求，配置ID：{}", updateDTO.getId());
         
@@ -164,7 +164,7 @@ public class ProcessConvertController {
      * @return 发布结果
      */
     @PostMapping("/publish/{id}")
-    @SatPermission(apiDesc = "发布流程配置", satellite = false)
+    @SatPermission(apiDesc = "发布流程配置")
     public CommonResponse<Boolean> publishProcess(@PathVariable Long id) {
         log.info("收到流程发布请求，配置ID：{}", id);
         
@@ -185,7 +185,7 @@ public class ProcessConvertController {
      * @return 删除结果
      */
     @DeleteMapping("/delete/{id}")
-    @SatPermission(apiDesc = "删除流程配置", satellite = false)
+    @SatPermission(apiDesc = "删除流程配置")
     public CommonResponse<Boolean> deleteProcess(@PathVariable Long id) {
         log.info("收到流程删除请求，配置ID：{}", id);
         
@@ -206,7 +206,7 @@ public class ProcessConvertController {
      * @return 流程配置
      */
     @GetMapping("/by-business/{busId}")
-    @SatPermission(apiDesc = "根据业务ID获取流程配置", satellite = false)
+    @SatPermission(apiDesc = "根据业务ID获取流程配置")
     public CommonResponse<BProcessConfig> getProcessByBusId(@PathVariable Long busId) {
         log.info("收到根据业务ID查询流程配置请求，业务ID：{}", busId);
         

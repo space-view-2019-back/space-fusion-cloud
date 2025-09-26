@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/workType")
 @Api(tags = "工作分类接口")
-@SatPermission(apiDesc = "工作分类接口", satellite = false)
+@SatPermission(apiDesc = "工作分类接口")
 public class WorkTypeController {
 
     @Autowired
@@ -53,7 +53,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "保存")
     @PostMapping(value = "/save")
-    @SatPermission(apiDesc = "保存", satellite = false)
+    @SatPermission(apiDesc = "保存")
     public CommonResponse<?> add(@RequestBody @Valid WorkTypeDTO dto) {
 
         BWorkType workType = dto.transEty();
@@ -104,7 +104,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "更新")
     @PostMapping(value = "/update")
-    @SatPermission(apiDesc = "更新", satellite = false)
+    @SatPermission(apiDesc = "更新")
     public CommonResponse<?> update(@RequestBody @Valid UpdateWorkTypeDTO dto) {
         workTypeService.lambdaUpdate().eq(BWorkType::getId, dto.getId()).set(BWorkType::getName, dto.getName()).update();
         return CommonResponse.success();
@@ -112,7 +112,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "删除")
     @PostMapping(value = "/remove")
-    @SatPermission(apiDesc = "删除", satellite = false)
+    @SatPermission(apiDesc = "删除")
     public CommonResponse<?> remove(@ApiParam @RequestParam Long id) {
         List<Long> pathIds = workTypeService.queryDetailNodes(id);
         if (CollectionUtil.isNotEmpty(pathIds)) {
@@ -123,7 +123,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "列表查询")
     @PostMapping(value = "/list")
-    @SatPermission(apiDesc = "列表查询", satellite = false)
+    @SatPermission(apiDesc = "列表查询")
     public CommonResponse<List<WorkTypeVo>> showConfig(@RequestBody @Valid QueryWorkTypeDTO dto) {
 
         CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.getBasicInfoAll();
@@ -186,7 +186,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "顺序交换")
     @PostMapping(value = "/sortSwap")
-    @SatPermission(apiDesc = "顺序交换", satellite = false)
+    @SatPermission(apiDesc = "顺序交换")
     public CommonResponse<?> swapWorkTypeSortValues(@Valid @RequestBody WorkTypeSwapDTO dto) {
         // 查询两个工作类型，包括它们的sort值，ID，和parent_id
         // 获取两个工作类型
@@ -232,7 +232,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "显示/隐藏(批量)")
     @PostMapping(value = "/showConfig")
-    @SatPermission(apiDesc = "显示/隐藏(批量)", satellite = false)
+    @SatPermission(apiDesc = "显示/隐藏(批量)")
     public CommonResponse<?> showConfig(@RequestBody @Valid WorkTypeHideDTO dto) {
         if (dto.isHide()) {
             workTypeConfigService.lambdaUpdate().in(RWorkTypeConfig::getWorkId, dto.getIdList()).remove();
@@ -265,7 +265,7 @@ public class WorkTypeController {
 
     @ApiOperation(value = "型号列表")
     @GetMapping(value = "/modelList")
-    @SatPermission(apiDesc = "型号列表", satellite = false)
+    @SatPermission(apiDesc = "型号列表")
     public CommonResponse<List<SelectVO>> modelList() {
         List<BWorkType> workTypeList = workTypeService.getModelProject(SystemGlobalConstant.MODEL_PROJECT);
         if (CollectionUtil.isNotEmpty(workTypeList)) {

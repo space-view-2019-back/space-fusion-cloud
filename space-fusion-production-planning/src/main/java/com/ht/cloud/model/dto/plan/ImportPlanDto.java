@@ -67,7 +67,6 @@ public class ImportPlanDto {
     public String completionApproveId;
 
     @Alias("添加校对人")
-    @NotBlank(message = "添加校对人"+"不能为空")
     public String addApproveId;
 
     @Alias("*计划开始时间")

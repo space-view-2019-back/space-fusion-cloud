@@ -48,7 +48,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "考试任务管理控制器", satellite = false)
+@SatPermission(apiDesc = "考试任务管理控制器")
 @RequestMapping("/examTask")
 public class ExamTaskController {
 
@@ -60,7 +60,7 @@ public class ExamTaskController {
      * 考试任务新增编辑
      * @return
      */
-    @SatPermission(apiDesc = "考试任务新增编辑", satellite = false)
+    @SatPermission(apiDesc = "考试任务新增编辑")
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody SaveExamTaskDTO dto) {
         CommonResponse<?> commonResponse = examTaskService.saveData(dto);
@@ -70,7 +70,7 @@ public class ExamTaskController {
     /**
      * 进行中任务编辑
      */
-    @SatPermission(apiDesc = "进行中任务编辑", satellite = false)
+    @SatPermission(apiDesc = "进行中任务编辑")
     @PostMapping("/updateIng")
     public CommonResponse<?> updateIng(@Valid @RequestBody SaveExamTaskUpdateIngDTO dto) {
         CommonResponse<?> commonResponse = examTaskService.updateIngData(dto);
@@ -82,7 +82,7 @@ public class ExamTaskController {
      * @param dto
      * @return
      */
-    @SatPermission(apiDesc = "考试任务列表", satellite = false)
+    @SatPermission(apiDesc = "考试任务列表")
     @PostMapping("/listPage")
     public CommonResponse<Page<ExamTaskPageVo>> listPage(QueryExamTaskDTO dto) {
         CommonResponse<Page<ExamTaskPageVo>> commonResponse = examTaskService.listPage(dto);
@@ -94,7 +94,7 @@ public class ExamTaskController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "考试任务删除", satellite = false)
+    @SatPermission(apiDesc = "考试任务删除")
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestParam("id") Long id) {
         CommonResponse<?> commonResponse = examTaskService.deleteData(id);
@@ -104,7 +104,7 @@ public class ExamTaskController {
     /**
      * 考试任务撤回
      */
-    @SatPermission(apiDesc = "考试任务撤回", satellite = false)
+    @SatPermission(apiDesc = "考试任务撤回")
     @PostMapping("/withdraw")
     public CommonResponse<?> withdraw(@RequestParam("id") Long id) {
         CommonResponse<?> commonResponse = examTaskService.withdraw(id);
@@ -114,7 +114,7 @@ public class ExamTaskController {
     /**
      * 考试状态切换
      */
-    @SatPermission(apiDesc = "考试状态切换", satellite = false)
+    @SatPermission(apiDesc = "考试状态切换")
     @PostMapping("/switchStatus")
     public CommonResponse<?> switchStatus(@Valid @RequestBody SaveExamTaskSwitchStatusDTO dto) {
         CommonResponse<?> commonResponse = examTaskService.switchStatus(dto);
@@ -126,7 +126,7 @@ public class ExamTaskController {
      * @param dto
      * @return
      */
-    @SatPermission(apiDesc = "我的考试任务列表", satellite = false)
+    @SatPermission(apiDesc = "我的考试任务列表")
     @PostMapping("/listShowPage")
     public CommonResponse<Page<ExamTaskShowPageVo>> listShowPage(QueryExamTaskShowDTO dto) {
         CommonResponse<Page<ExamTaskShowPageVo>> commonResponse = examTaskService.listShowPage(dto);
@@ -138,7 +138,7 @@ public class ExamTaskController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "考试任务详情-不知道用户是否已考过的情况调用", satellite = false)
+    @SatPermission(apiDesc = "考试任务详情-不知道用户是否已考过的情况调用")
     @PostMapping("/detail")
     public CommonResponse<ExamDetailVo> detail(@RequestParam("id") Long id) {
         CommonResponse<ExamDetailVo> commonResponse = examTaskService.detail(id);
@@ -150,7 +150,7 @@ public class ExamTaskController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "考试任务详情-用户考过试的情况下调用", satellite = false)
+    @SatPermission(apiDesc = "考试任务详情-用户考过试的情况下调用")
     @PostMapping("/detailShow")
     public CommonResponse<ExamDetailShowVo> detailShow(@RequestParam("id") Long id) {
         CommonResponse<ExamDetailShowVo> commonResponse = examTaskService.detailShow(id);
@@ -162,7 +162,7 @@ public class ExamTaskController {
      * @param recordId 考试记录id
      * @return
      */
-    @SatPermission(apiDesc = "考试完之后的单个考试详情", satellite = false)
+    @SatPermission(apiDesc = "考试完之后的单个考试详情")
     @PostMapping("/detailShowAfterSubmit")
     public CommonResponse<ExamDetailShowAfterSubmitVo> detailShowAfterSubmit(@RequestParam("recordId") Long recordId) {
         CommonResponse<ExamDetailShowAfterSubmitVo> commonResponse = examTaskService.detailShowAfterSubmit(recordId);
@@ -172,7 +172,7 @@ public class ExamTaskController {
     /**
      * 开始考试
      */
-    @SatPermission(apiDesc = "开始考试", satellite = false)
+    @SatPermission(apiDesc = "开始考试")
     @PostMapping("/startExam")
     public CommonResponse<ExamTaskStartVo> startExam(@Valid @RequestBody ExamStartDTO dto) {
         CommonResponse<ExamTaskStartVo> commonResponse = examTaskService.startExam(dto);
@@ -182,7 +182,7 @@ public class ExamTaskController {
     /**
      * 发布考试任务
      */
-    @SatPermission(apiDesc = "发布考试任务", satellite = false)
+    @SatPermission(apiDesc = "发布考试任务")
     @PostMapping("/publish")
     public CommonResponse<?> publish(@RequestParam("id") Long id) {
         CommonResponse<?> commonResponse = examTaskService.publish(id);
@@ -192,7 +192,7 @@ public class ExamTaskController {
     /**
      * 查看全部考试人员
      */
-    @SatPermission(apiDesc = "查看全部考试人员", satellite = false)
+    @SatPermission(apiDesc = "查看全部考试人员")
     @PostMapping("/listAllExamUser")
     public CommonResponse<Page<ExamUserPageVo>> listAllExamUser(@Valid @RequestBody QueryExamUserDTO dto) {
         CommonResponse<Page<ExamUserPageVo>> commonResponse = examTaskService.listAllExamUserPage(dto);
@@ -202,7 +202,7 @@ public class ExamTaskController {
     /**
      * 给考试人员补发送消息
      */
-    @SatPermission(apiDesc = "给考试人员补发送消息", satellite = false)
+    @SatPermission(apiDesc = "给考试人员补发送消息")
     @PostMapping("/reSendMsgToExamUser")
     public CommonResponse<?> reSendMsgToExamUser(@Valid @RequestBody ExamSendMsgToUserDTO dto) {
         CommonResponse<?> commonResponse = examTaskService.reSendMsgToExamUser(dto);

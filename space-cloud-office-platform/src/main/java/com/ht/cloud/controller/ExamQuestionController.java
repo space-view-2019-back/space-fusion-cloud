@@ -49,7 +49,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "考试题目管理控制器", satellite = false)
+@SatPermission(apiDesc = "考试题目管理控制器")
 @RequestMapping("/examQuestion")
 public class ExamQuestionController {
 
@@ -62,7 +62,7 @@ public class ExamQuestionController {
     /**
      * 导入试题Excel转换成List对象给前端
      */
-    @SatPermission(apiDesc = "导入试题Excel转换成List对象给前端", satellite = false)
+    @SatPermission(apiDesc = "导入试题Excel转换成List对象给前端")
     @PostMapping("/importQuestion")
     public CommonResponse<List<ExamImportQuestionVo>> importQuestion(@RequestParam("file") MultipartFile file) {
         try (InputStream inputStream = file.getInputStream(); // 自动关闭流
@@ -142,7 +142,7 @@ public class ExamQuestionController {
      * @param dtoList
      * @return
      */
-    @SatPermission(apiDesc = "题目新增编辑", satellite = false)
+    @SatPermission(apiDesc = "题目新增编辑")
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody List<SaveExamQuestionDTO> dtoList) {
         CommonResponse<?> commonResponse = examQuestionService.saveData(dtoList);
@@ -152,7 +152,7 @@ public class ExamQuestionController {
     /**
      * 逻辑删除
      */
-    @SatPermission(apiDesc = "逻辑删除", satellite = false)
+    @SatPermission(apiDesc = "逻辑删除")
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestBody List<Long> idList) {
         CommonResponse<?> commonResponse = examQuestionService.deleteData(idList);
@@ -162,7 +162,7 @@ public class ExamQuestionController {
     /**
      * 题目列表
      */
-    @SatPermission(apiDesc = "题目列表", satellite = false)
+    @SatPermission(apiDesc = "题目列表")
     @PostMapping("/questionList")
     public CommonResponse<List<BExamQuestion>> questionList(@RequestParam(name = "bankId") Long bankId) {
         CommonResponse<List<BExamQuestion>> commonResponse = examQuestionService.questionList(bankId);
@@ -172,7 +172,7 @@ public class ExamQuestionController {
     /**
      * 模板下载
      */
-    @SatPermission(apiDesc = "模板下载", satellite = false)
+    @SatPermission(apiDesc = "模板下载")
     @PostMapping("/templateDownload")
     public CommonResponse<String> templateDownload() {
         String examQuestionImportTemplate = dictService.getValue("EXAM_QUESTION_IMPORT_TEMPLATE_URL");

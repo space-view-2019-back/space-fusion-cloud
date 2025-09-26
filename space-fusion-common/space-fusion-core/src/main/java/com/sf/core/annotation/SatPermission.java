@@ -15,7 +15,7 @@ public @interface SatPermission {
     /**
      * 关联卫星
      */
-    boolean satellite() default true;
+    boolean satellite() default false;
 
     /**
      * 权限描述

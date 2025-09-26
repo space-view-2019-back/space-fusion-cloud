@@ -92,7 +92,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "会议管理", satellite = false)
+@SatPermission(apiDesc = "会议管理")
 @RequestMapping("/meeting")
 public class MeetingController {
 
@@ -133,7 +133,7 @@ public class MeetingController {
     /**
      * 保存或更新会议草稿
      */
-    @SatPermission(apiDesc = "保存或更新会议草稿", satellite = false)
+    @SatPermission(apiDesc = "保存或更新会议草稿")
     @PostMapping("/saveDraft")
     public CommonResponse<?> saveDraft(@RequestBody SaveMeetingDraftDTO saveMeetingDraftDTO) {
         // 获取当前登录用户ID
@@ -150,7 +150,7 @@ public class MeetingController {
      * @param saveMeetingDTO
      * @return 处理结果
      */
-    @SatPermission(apiDesc = "保存或更新会议，并发起流程", satellite = false)
+    @SatPermission(apiDesc = "保存或更新会议，并发起流程")
     @PostMapping("/saveMeeting")
     public CommonResponse<?> saveMeeting(@RequestBody @Valid SaveMeetingDTO saveMeetingDTO) {
 
@@ -161,7 +161,7 @@ public class MeetingController {
         return meetingService.saveMeeting(saveMeetingDTO, loginId);
     }
 
-/*    @SatPermission(apiDesc = "直接发起会议流程", satellite = false)
+/*    @SatPermission(apiDesc = "直接发起会议流程")
     @PostMapping("/startMeetingProcess")
     public CommonResponse<?> startMeetingProcess(@RequestBody @Valid StartMeetingProcessDTO startMeetingProcessDTO) {
         return meetingService.startMeetingProcess(startMeetingProcessDTO, SpaceFusionStpUtil.getLoginId());
@@ -173,7 +173,7 @@ public class MeetingController {
      * @param saveMeetingDTO
      * @return
      */
-    @SatPermission(apiDesc = "查询指定日期的会议列表", satellite = false)
+    @SatPermission(apiDesc = "查询指定日期的会议列表")
     @PostMapping("/listAppointDateMeeting")
     public CommonResponse<List<MeetingVo>> listAppointDateMeeting(@RequestBody @Valid QueryAppointDateMeetingDTO saveMeetingDTO) {
 
@@ -209,7 +209,7 @@ public class MeetingController {
     /**
      * 查询详情
      */
-    @SatPermission(apiDesc = "查询详情", satellite = false)
+    @SatPermission(apiDesc = "查询详情")
     @PostMapping("/detail")
     public CommonResponse<MeetingDetailVo> detail(@RequestParam Long id) {
         BMeeting bMeeting = meetingService.getById(id);
@@ -226,7 +226,7 @@ public class MeetingController {
     /**
      * 取消会议
      */
-    @SatPermission(apiDesc = "取消会议", satellite = false)
+    @SatPermission(apiDesc = "取消会议")
     @PostMapping("/cancelMeeting")
     public CommonResponse<?> cancelMeeting(@RequestParam("id") Long id) {
 
@@ -241,7 +241,7 @@ public class MeetingController {
     /**
      * 会议管理 - 查询会议列表
      */
-    @SatPermission(apiDesc = "会议管理 - 查询会议列表", satellite = false)
+    @SatPermission(apiDesc = "会议管理 - 查询会议列表")
     @PostMapping("/listPage")
     public CommonResponse<Page<MeetingPageVo>> listPage(@RequestBody QueryMeetingDTO queryDto) {
 
@@ -280,7 +280,7 @@ public class MeetingController {
     /**
      * 获取系统时间
      */
-    @SatPermission(apiDesc = "获取系统时间", satellite = false)
+    @SatPermission(apiDesc = "获取系统时间")
     @GetMapping("/getSystemTime")
     public CommonResponse<String> getSystemTime() {
         return CommonResponse.success(DateUtil.format(new Date(), "yyyy-MM-dd HH:mm:ss"));
@@ -290,7 +290,7 @@ public class MeetingController {
     /**
      * 导入会议室使用情况
      */
-    @SatPermission(apiDesc = "导入会议室使用情况", satellite = false)
+    @SatPermission(apiDesc = "导入会议室使用情况")
     @PostMapping("/importMeetingRoomUse")
     public CommonResponse<?> importMeetingRoomUse(@RequestParam("file") MultipartFile file) {
         try (InputStream inputStream = file.getInputStream(); // 自动关闭流
@@ -353,7 +353,7 @@ public class MeetingController {
     /**
      * 会表列表导出
      */
-    @SatPermission(apiDesc = "会表列表导出", satellite = false)
+    @SatPermission(apiDesc = "会表列表导出")
     @PostMapping("/excelExport")
     public CommonResponse<?> excelExport(@RequestBody QueryMeetingExportToSendDTO queryDto, HttpServletResponse response) {
         // 如果前端没传开始和结束时间，则生成这周的开始时间和结束时间
@@ -385,7 +385,7 @@ public class MeetingController {
     /**
      * 参会人同时间参会冲突检测
      */
-    @SatPermission(apiDesc = "参会人同时间参会冲突检测", satellite = false)
+    @SatPermission(apiDesc = "参会人同时间参会冲突检测")
     @PostMapping("/joinUserConflict")
     public CommonResponse<List<MeetingJoinUserConflictVo>> joinUserConflict(@RequestBody @Valid QueryMeetingJoinUserConflictDTO queryDto) {
         return meetingService.joinUserConflict(queryDto);
@@ -394,7 +394,7 @@ public class MeetingController {
     /**
      * 查询会议室在这个时间段内是否被占用，返回具体数据
      */
-    @SatPermission(apiDesc = "查询会议室在这个时间段内是否被占用，返回具体数据", satellite = false)
+    @SatPermission(apiDesc = "查询会议室在这个时间段内是否被占用，返回具体数据")
     @PostMapping("/queryMeetingRoomUse")
     public CommonResponse<List<MeetingRoomUseInfoVo>> queryMeetingRoomUse(@RequestBody @Valid QueryMeetingRoomUseDTO queryDto) {
         CommonResponse<?> checkParams = queryDto.checkParams();

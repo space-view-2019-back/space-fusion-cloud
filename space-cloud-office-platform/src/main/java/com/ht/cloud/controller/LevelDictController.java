@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestController
 @RequestMapping("/levelDict")
-@SatPermission(apiDesc = "层级字典", satellite = false)
+@SatPermission(apiDesc = "层级字典")
 public class LevelDictController {
 
     @Autowired
@@ -41,7 +41,7 @@ public class LevelDictController {
      * @return
      */
     @PostMapping(value = "/save")
-    @SatPermission(apiDesc = "保存字典", satellite = false)
+    @SatPermission(apiDesc = "保存字典")
     public CommonResponse<?> add(@RequestBody @Valid SaveLevelDictDTO dto) {
         BLevelDict levelDict = dto.transEty(SpaceFusionStpUtil.getLoginId());
         if (ObjectUtil.isNotNull(levelDict.getId())
@@ -80,7 +80,7 @@ public class LevelDictController {
      * @return
      */
     @PostMapping(value = "/update")
-    @SatPermission(apiDesc = "更新字典", satellite = false)
+    @SatPermission(apiDesc = "更新字典")
     public CommonResponse<?> update(@RequestBody @Valid UpdateLevelDictDTO dto) {
         levelDictService.lambdaUpdate().eq(BLevelDict::getId, dto.getId()).set(BLevelDict::getName, dto.getName())
                 .set(BLevelDict::getDescription, dto.getDescription()).update();
@@ -94,7 +94,7 @@ public class LevelDictController {
      * @return
      */
     @PostMapping(value = "/remove")
-    @SatPermission(apiDesc = "删除字典", satellite = false)
+    @SatPermission(apiDesc = "删除字典")
     public CommonResponse<?> remove(@RequestParam Long id) {
         List<Long> pathIds = levelDictService.queryDetailNodes(id);
         if (CollectionUtil.isNotEmpty(pathIds)) {
@@ -110,7 +110,7 @@ public class LevelDictController {
      * @return
      */
     @PostMapping(value = "/list")
-    @SatPermission(apiDesc = "列表查询", satellite = false)
+    @SatPermission(apiDesc = "列表查询")
     public CommonResponse<List<LevelDictVo>> showConfig(@RequestBody @Valid QueryLevelDictDTO dto) {
 
         Map<Long, List<LevelDictVo>> workTypeGroup = levelDictService.lambdaQuery()
@@ -162,7 +162,7 @@ public class LevelDictController {
      * @return
      */
     @PostMapping(value = "/sortSwap")
-    @SatPermission(apiDesc = "列表查询", satellite = false)
+    @SatPermission(apiDesc = "列表查询")
     public CommonResponse<?> swapWorkTypeSortValues(@Valid @RequestBody SwapLevelDictDTO dto) {
 
         // 查询两个工作类型，包括它们的sort值，ID，和parent_id

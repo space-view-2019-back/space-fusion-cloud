@@ -1,14 +1,19 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
+import com.ht.cloud.model.bo.plan.EqualPlanBO;
 import com.ht.cloud.model.dto.plan.AdjustPlanDTO;
 import com.ht.cloud.model.enums.PlanDelayType;
 import com.ht.cloud.model.enums.PlanStatusEnum;
@@ -17,6 +22,7 @@ import com.ht.cloud.model.enums.ProcessTypeEnum;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.*;
 import lombok.experimental.Accessors;
 
@@ -70,7 +76,7 @@ public class BAssessmentPlans implements Serializable {
 
 
     /**
-     *完成时的开始时间
+     * 完成时的开始时间
      */
     private LocalDate completeStartDate;
 
@@ -201,7 +207,7 @@ public class BAssessmentPlans implements Serializable {
     private boolean dataLock;
 
     /**
-     * 任务下发后，锁定任务，要删除必须走流程
+     * 流程处理中的标志
      */
     private boolean processLock;
 
@@ -219,6 +225,11 @@ public class BAssessmentPlans implements Serializable {
      * 逾期时间（分钟），如果未逾期，则是0
      */
     private Integer overdueMinute;
+
+    /**
+     * 最后一条日志的ID
+     */
+    private Long lastLogId;
 
     /**
      * 处理用户ID
@@ -239,12 +250,15 @@ public class BAssessmentPlans implements Serializable {
     private String modelName;
 
     @TableField(exist = false)
+    private String lastLog;
+
+    @TableField(exist = false)
     private Object handleObj;
 
     @TableField(exist = false)
     private List<SfProcessNodeVo> processNodeVos;
 
-    public BAssessmentPlans(Long id, PlanTypeEnum planType, Long parentId, String planContent, LocalDate startDate, LocalDate endDate, Long responsiblePersonId, Long responsibleDepartmentId, Long modelId, String completionFormat, String developmentStage, String inputConditions, String projectInfo, String planLabel, String planLevel,  Long completionApproveId) {
+    public BAssessmentPlans(Long id, PlanTypeEnum planType, Long parentId, String planContent, LocalDate startDate, LocalDate endDate, Long responsiblePersonId, Long responsibleDepartmentId, Long modelId, String completionFormat, String developmentStage, String inputConditions, String projectInfo, String planLabel, String planLevel, Long completionApproveId) {
         this.id = id;
         this.planType = planType;
         this.parentId = parentId;
@@ -265,5 +279,33 @@ public class BAssessmentPlans implements Serializable {
         this.completionApproveId = completionApproveId;
     }
 
+
+    public BAssessmentPlans(Long loginId, PlanTypeEnum planType, String planContent, LocalDate startDate, LocalDate endDate) {
+        this.id = IdUtil.getSnowflakeNextId();
+        this.planType = planType;
+        this.planContent = planContent;
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.status = PlanStatusEnum.NOT_STARTED;
+        this.delFlag = DeleteFlagEnum.NORMAL;
+        this.createdAt = LocalDateTime.now();
+        this.createdBy = loginId;
+        this.handleUserId = loginId;
+    }
+
+    public List<EqualPlanBO> equalPlanBos(Map<Long, UserBasicInfoVo> userBasicInfoVoMap, Map<Long, String> userDeptInfo) {
+        return List.of(EqualPlanBO.make("计划内容", planContent),
+                EqualPlanBO.make("计划开始时间", LocalDateTimeUtil.formatNormal(startDate) ),
+                EqualPlanBO.make("计划结束时间", LocalDateTimeUtil.formatNormal(endDate) ),
+                EqualPlanBO.make("责任人", userBasicInfoVoMap.get(responsiblePersonId).getNickname()),
+                EqualPlanBO.make("责任部门", userDeptInfo.get(responsibleDepartmentId)),
+                EqualPlanBO.make("完成形式", completionFormat),
+                EqualPlanBO.make("研制阶段", developmentStage),
+                EqualPlanBO.make("输入条件", inputConditions),
+                EqualPlanBO.make("所属项目", projectInfo),
+                EqualPlanBO.make("计划标签", planLabel),
+                EqualPlanBO.make("计划级别", planLevel)
+        );
+    }
 
 }

@@ -29,14 +29,19 @@ public class LibreOfficeHandleMessageReceiver {
     @Autowired
     private LibreOfficeConversionService libreOfficeConversionService;
 
+    private String WINDOWS_PATH = "w://",MAPPING_PATH = "/mnt/data/training_data/";
+
     public void receiveMessage(String handleKey, String channel) {
+        handleKey = handleKey.replaceAll("\"","");
         Object redObj =  redisService.hGet(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_LIBRE_OFFICE_TRANS,handleKey);
         if(ObjectUtil.isNotNull(redObj)){
             FileTransDTO fileTransDTO =  JacksonUtil.parseObject(redObj.toString(), FileTransDTO.class);
+            fileTransDTO.setSrcFile(WINDOWS_PATH + FileUtil.getName(fileTransDTO.getSrcFile()));
             if(ObjectUtil.isNotNull(fileTransDTO)){
                 try{
                     handleMessage(fileTransDTO);
                     if(StrUtil.isNotBlank(fileTransDTO.getOutFile())){
+                        fileTransDTO.setOutFile(MAPPING_PATH + FileUtil.getName(fileTransDTO.getOutFile()));
                         redisService.hSet(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_LIBRE_OFFICE_TRANS,handleKey,JacksonUtil.toJsonString(fileTransDTO));
                         redisService.convertAndSend(SfCoreRedisGlobalConstant.TOPIC_LIBRE_OFFICE_TRANS_HANDLE_RESULT,handleKey);
                     }
@@ -69,8 +74,16 @@ public class LibreOfficeHandleMessageReceiver {
         if(ObjectUtil.isNotNull(outFile)){
             File fotFile =  PdfConverterUtil.convert(outFile, 240);
             fileTransDTO.setOutLength((long) FileUtil.ls(fotFile.getPath()).length);
+            return fotFile;
         }
         return null;
+    }
+
+    public static void main(String[] args) {
+        String path = "w://1963088964879421440";
+        File folder = new File(path);
+        folder.isDirectory();
+        System.out.println(1);
     }
 
 }

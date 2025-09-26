@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "考试答题管理控制器", satellite = false)
+@SatPermission(apiDesc = "考试答题管理控制器")
 @RequestMapping("/examAnswer")
 public class ExamAnswerController {
 
@@ -33,7 +33,7 @@ public class ExamAnswerController {
     /**
      * 答题操作
      */
-    @SatPermission(apiDesc = "答题操作", satellite = false)
+    @SatPermission(apiDesc = "答题操作")
     @PostMapping("/answer")
     public CommonResponse<?> answer(@Valid @RequestBody ExamUserAnswerDTO userAnswerDTO) {
         return examAnswerRecordService.answer(userAnswerDTO);

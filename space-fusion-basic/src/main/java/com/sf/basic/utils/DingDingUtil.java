@@ -58,9 +58,6 @@ public class DingDingUtil {
     public static String DING_DING_TOKEN = "DING_DING_TOKEN";
     public static Cache<String, String> authTokenCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofHours(1)).build();
 
-    @Autowired
-    private cn.hutool.extra.spring.SpringUtil springUtil;
-
     private static com.aliyun.dingtalkoauth2_1_0.Client authClient() throws Exception {
         Config config = new Config();
         config.protocol = "https";

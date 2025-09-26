@@ -1,18 +1,11 @@
 package com.ht.cloud.model.enums;
 
-import cn.hutool.core.date.DatePattern;
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
-import com.ht.cloud.model.entity.BModel;
-import jakarta.validation.constraints.NotNull;
+import com.ht.cloud.model.dto.excel.*;
 import lombok.*;
-import org.apache.logging.log4j.core.config.plugins.validation.constraints.NotBlank;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
+import org.apache.poi.ss.formula.functions.T;
 
 /**
  * 信号添加基本信息
@@ -24,23 +17,23 @@ public enum PlanTypeEnum {
     /**
      * 合同计划
      */
-    CONTRACT("CONTRACT",1,"合同计划"),
+    CONTRACT("CONTRACT",1,"合同计划", ImportContractDto.class),
     /**
      * 年度计划
      */
-    ANNUAL("ANNUAL",2,"年度计划"),
+    ANNUAL("ANNUAL",2,"年度计划", ImportAnnualDto.class),
     /**
      * 月度计划
      */
-    MONTHLY("MONTHLY",3,"月度计划"),
+    MONTHLY("MONTHLY",3,"月度计划", ImportMonthlyDto.class),
     /**
      * 宇航能力建设计划
      */
-    AEROSPACE("AEROSPACE",4,"宇航能力建设计划"),
+    AEROSPACE("AEROSPACE",4,"宇航能力建设计划", ImportAerospaceDto.class),
     /**
      * 部门管理专用
      */
-    DEPARTMENT("DEPARTMENT",5,"部门管理专用");
+    DEPARTMENT("DEPARTMENT",5,"部门管理专用", ImportDepartmentDto.class),;
 
     /**
      * 存储在数据库中的值
@@ -54,6 +47,8 @@ public enum PlanTypeEnum {
 
     private final String desc;
 
+    private final Class<?> cls;
+
 
     /**
      * 根据数据库中的值查找对应的枚举实例。
@@ -64,7 +59,7 @@ public enum PlanTypeEnum {
     @JsonCreator
     public static PlanTypeEnum fromValue(String value) {
         for (PlanTypeEnum type : values()) {
-            if (type.value.equalsIgnoreCase(value)) {
+            if (type.value.equals(value)) {
                 return type;
             }
         }

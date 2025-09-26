@@ -50,7 +50,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "合同管理档案控制器", satellite = false)
+@SatPermission(apiDesc = "合同管理档案控制器")
 @RequestMapping("/userContract")
 public class UserContractController {
 
@@ -68,7 +68,7 @@ public class UserContractController {
      * @param dto
      * @return
      */
-    @SatPermission(apiDesc = "合同管理档案新增编辑", satellite = false)
+    @SatPermission(apiDesc = "合同管理档案新增编辑")
     @PostMapping("/save")
     public CommonResponse<?> save(@Valid @RequestBody UserContractDTO dto) {
         return userContractService.saveData(dto);
@@ -79,7 +79,7 @@ public class UserContractController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "合同管理档案删除", satellite = false)
+    @SatPermission(apiDesc = "合同管理档案删除")
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestParam("id") Long id) {
         // 查询记录
@@ -99,7 +99,7 @@ public class UserContractController {
     /**
      * 合同管理档案分页查询
      */
-    @SatPermission(apiDesc = "合同管理档案分页查询", satellite = false)
+    @SatPermission(apiDesc = "合同管理档案分页查询")
     @PostMapping("/listPage")
     public CommonResponse<Page<UserContractPageVo>> listPage(@RequestBody QueryUserContractDTO dto) {
         Page<UserContractPageVo> page = userContractService.listPage(dto);
@@ -117,7 +117,7 @@ public class UserContractController {
     /**
      * 批量导入合同档案Excel并保存到数据库
      */
-    @SatPermission(apiDesc = "批量导入合同档案Excel", satellite = false)
+    @SatPermission(apiDesc = "批量导入合同档案Excel")
     @PostMapping("/importExcel")
     public CommonResponse<?> importExcel(@RequestParam("file") MultipartFile file) {
         try (InputStream inputStream = file.getInputStream();
@@ -246,7 +246,7 @@ public class UserContractController {
     /**
      * 导入模板下载
      */
-    @SatPermission(apiDesc = "导入模板下载", satellite = false)
+    @SatPermission(apiDesc = "导入模板下载")
     @PostMapping("/templateDownload")
     public CommonResponse<String> templateDownload() {
         return CommonResponse.success(dictService.getValue("ROSTER_IMPORT_CONTRACT_TEMPLATE_URL"));
@@ -255,7 +255,7 @@ public class UserContractController {
     /**
      * 获取合同公司下拉列表
      */
-    @SatPermission(apiDesc = "获取合同公司下拉列表", satellite = false)
+    @SatPermission(apiDesc = "获取合同公司下拉列表")
     @PostMapping("/getCompanySelectList")
     public CommonResponse<List<SelectOptionVO>> getCompanySelectList() {
         String contractCompanys = dictService.getValue("CONTRACT_COMPANY_LIST");

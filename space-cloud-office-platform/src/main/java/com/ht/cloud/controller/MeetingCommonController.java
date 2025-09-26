@@ -41,7 +41,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "会议公共查询", satellite = false)
+@SatPermission(apiDesc = "会议公共查询")
 @RequestMapping("/meetingCommon")
 public class MeetingCommonController {
 
@@ -53,7 +53,7 @@ public class MeetingCommonController {
      * 查询设备列表
      * @return
      */
-    @SatPermission(apiDesc = "查询设备列表", satellite = false)
+    @SatPermission(apiDesc = "查询设备列表")
     @GetMapping("/listMeetingDeviceConfig")
     public CommonResponse<List<SMeetingDeviceConfig>> listMeetingDeviceConfig() {
         List<SMeetingDeviceConfig> meetingDeviceConfigList = meetingDeviceConfigService.lambdaQuery().select().list();

@@ -47,7 +47,7 @@ public class DeptController {
      * @param deptDto 包含部门信息的 `SaveDeptDto` 对象，包含新增或更新的部门信息。
      * @return CommonResponse<String> 成功时返回操作成功的消息，若部门ID或父级部门ID无效则返回错误提示。
      */
-    @SatPermission(apiDesc = "保存部门信息", satellite = false)
+    @SatPermission(apiDesc = "保存部门信息")
     @PostMapping("/save")
     public CommonResponse<String> save(@RequestBody @Valid SaveDeptDto deptDto) {
         if (!deptDto.isAdd()) {
@@ -86,7 +86,7 @@ public class DeptController {
      * @param dataId 要删除的部门ID。
      * @return CommonResponse<String> 成功时返回成功消息，若部门包含子部门则返回错误信息。
      */
-    @SatPermission(apiDesc = "删除部门", satellite = false)
+    @SatPermission(apiDesc = "删除部门")
     @PostMapping("/remove")
     public CommonResponse<String> remove(@RequestParam Long dataId) {
         Set<Long> removeIds = deptService.lambdaQuery().eq(BDept::getParentId, dataId).list().stream().map(BDept::getId).collect(Collectors.toSet());
@@ -106,7 +106,7 @@ public class DeptController {
      *
      * @return CommonResponse<List < DeptVo>> 成功时返回包含部门层级结构的通用响应对象。
      */
-    @SatPermission(apiDesc = "获取部门列表", satellite = false)
+    @SatPermission(apiDesc = "获取部门列表")
     @PostMapping("/list")
     public CommonResponse<List<DeptVo>> list() {
         List<BDept> deptList = deptService.list();
@@ -122,7 +122,7 @@ public class DeptController {
      *
      * @return CommonResponse<List < DeptVo>> 成功时返回包含部门层级结构的通用响应对象。
      */
-    @SatPermission(apiDesc = "获取部门根列表", satellite = false)
+    @SatPermission(apiDesc = "获取部门根列表")
     @PostMapping("/rootList")
     public CommonResponse<List<DeptVo>> rootList() {
         return CommonResponse.success(deptService.lambdaQuery().eq(BDept::getParentId, MenuUtil.DEF_PARENT_ID)
@@ -149,7 +149,7 @@ public class DeptController {
      * 获取部门名称映射
      * @return
      */
-    @SatPermission(apiDesc = "获取部门名称映射", satellite = false)
+    @SatPermission(apiDesc = "获取部门名称映射")
     @GetMapping("/nameMapped")
     public CommonResponse<?> nameMapped() {
         return CommonResponse.success(ServiceUtil.instance.getDeptNameMap());
@@ -159,7 +159,7 @@ public class DeptController {
      * 获取部门名称映射
      * @return
      */
-    @SatPermission(apiDesc = "获取部门名称与ID的映射", satellite = false,type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "获取部门名称与ID的映射",type = ApiTypeEnum.SYSTEM_API)
     @GetMapping("/nameIdMapped")
     public CommonResponse<?> nameIdMapped() {
         Map<String,Long> transMap = new HashMap<>();
@@ -175,7 +175,7 @@ public class DeptController {
      * @param deptIds 部门ID列表
      * @return 部门ID到员工列表的映射
      */
-    @SatPermission(apiDesc = "根据部门ID列表获取员工", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "根据部门ID列表获取员工", type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/getDeptIdEmployeesInfo")
     public CommonResponse<Map<Long, List<UserBasicInfoVo>>> getDeptIdEmployeesInfo(@RequestBody List<Long> deptIds) {
         return CommonResponse.success(deptService.getDeptIdEmployeesInfo(deptIds));

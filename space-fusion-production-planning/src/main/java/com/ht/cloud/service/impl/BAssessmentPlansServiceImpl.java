@@ -19,6 +19,9 @@ import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.service.feign.SpaceFusionOfficePlatformFeignService;
 import com.ht.cloud.util.ServiceUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.enums.DeleteFlagEnum;
+import com.sf.core.utils.ThreadUtil;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
@@ -74,6 +77,7 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
     public void notifyDelayUser(PlanTypeEnum type, LocalDate date, boolean overdue) {
         List<BAssessmentPlans> assessmentPlansList = lambdaQuery()
                 .in(BAssessmentPlans::getStatus, Arrays.asList(PlanStatusEnum.IN_PROGRESS,PlanStatusEnum.OVERDUE))
+                .eq(BAssessmentPlans::getDelFlag, DeleteFlagEnum.NORMAL)
                 .eq(ObjectUtil.isNotNull(type), BAssessmentPlans::getPlanType, type)
                 .gt(BAssessmentPlans::getEndDate, date).list();
         //卡片通知到负责人，已经逾期了
@@ -207,7 +211,6 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
             lambdaUpdate()
                     .eq(BAssessmentPlans::getId, assessmentPlan.getId())
                     .set(BAssessmentPlans::getProcessId, response.getInfo())
-                    .set(BAssessmentPlans::isProcessLock, Boolean.FALSE)
                     .update();
         } catch (Exception e) {
             lambdaUpdate()
@@ -219,8 +222,6 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
                     .update();
             throw  new InvalidParamException("发起OA审批失败！！！");
         }
-
-
 //        CommonResponse<Long>  response =  spaceFusionOfficePlatformFeignService.processSubmit(submitProcessBO);
 //        log.info("远程发起OA调用，返回结果 {}", JacksonUtil.toJsonString(response));
 //        if(response.isStatus()){

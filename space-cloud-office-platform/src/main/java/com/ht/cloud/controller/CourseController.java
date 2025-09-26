@@ -54,7 +54,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestController
 @RequestMapping("/course")
-@SatPermission(apiDesc = "课程API", satellite = false)
+@SatPermission(apiDesc = "课程API")
 public class CourseController {
 
     @Autowired
@@ -85,7 +85,7 @@ public class CourseController {
      * @return
      */
     @PostMapping("/addRemoteFile")
-    @SatPermission(apiDesc = "远程文件上传", satellite = false)
+    @SatPermission(apiDesc = "远程文件上传")
     public CommonResponse<FileShowVO> addFile(@RequestParam MultipartFile file) {
         //这里后面要根据系统部署在不同位置，要进行不同的存储
         String prefix = FileUtil.getSuffix(file.getOriginalFilename());
@@ -119,7 +119,7 @@ public class CourseController {
      * @return
      */
     @PostMapping("/save")
-    @SatPermission(apiDesc = "保存课件", satellite = false)
+    @SatPermission(apiDesc = "保存课件")
     public CommonResponse<String> save(@RequestBody @Valid SaveCourseDTO saveCourseDTO) {
         saveCourseDTO.setUpdatedBy(SpaceFusionStpUtil.getLoginId());
         EntityValidateUtil.valid(saveCourseDTO.getCourseContentList());
@@ -173,7 +173,7 @@ public class CourseController {
      * @param queryDto 查询条件，包含分页参数和筛选条件
      * @return 分页查询录音信息列表
      */
-    @SatPermission(apiDesc = "课程查询-分页", satellite = false)
+    @SatPermission(apiDesc = "课程查询-分页")
     @PostMapping("/listPage")
     public CommonResponse<Page<BCourse>> listPage(@RequestBody @Valid QueryCourseDTO queryDto) {
         if (!queryDto.isUser()) {
@@ -217,7 +217,7 @@ public class CourseController {
      *
      * @return
      */
-    @SatPermission(apiDesc = "显示详情", satellite = false)
+    @SatPermission(apiDesc = "显示详情")
     @GetMapping("/showDetail")
     public CommonResponse<ShowCourseDetailVO> showDetail(@RequestParam Long dataId) {
         if (ObjectUtil.isNull(courseService.getById(dataId))) {
@@ -242,7 +242,7 @@ public class CourseController {
      * @param dataId
      * @return
      */
-    @SatPermission(apiDesc = "显示播放详情", satellite = false)
+    @SatPermission(apiDesc = "显示播放详情")
     @GetMapping("/showPlayDetail")
     public CommonResponse<PlayCourseVO> showPlayDetail(@RequestParam Long dataId) {
         return CommonResponse.success(courseService.showPlayDetail(List.of(dataId), null).getFirst());
@@ -255,7 +255,7 @@ public class CourseController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "删除课程", satellite = false)
+    @SatPermission(apiDesc = "删除课程")
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestParam("id") Long id) {
         courseService.lambdaUpdate().eq(BCourse::getId, id).set(BCourse::getDelFlag, DeleteFlagEnum.REMOVE).update();

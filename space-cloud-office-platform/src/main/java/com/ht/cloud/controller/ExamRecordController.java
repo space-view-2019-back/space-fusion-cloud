@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "考试记录管理控制器", satellite = false)
+@SatPermission(apiDesc = "考试记录管理控制器")
 @RequestMapping("/examRecord")
 public class ExamRecordController {
 
@@ -45,7 +45,7 @@ public class ExamRecordController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "查看试卷-开始考试之后调用", satellite = false)
+    @SatPermission(apiDesc = "查看试卷-开始考试之后调用")
     @PostMapping("/showRecordPaper")
     public CommonResponse<ExamRecordPaperVo> showRecordPaper(@RequestParam("id") Long id) {
         CommonResponse<ExamRecordPaperVo> commonResponse = examRecordService.showRecordPaper(id);
@@ -55,7 +55,7 @@ public class ExamRecordController {
     /**
      * 查询我的这个任务的正在进行中的考试记录id
      */
-    @SatPermission(apiDesc = "查询我的这个任务的正在进行中的考试记录id", satellite = false)
+    @SatPermission(apiDesc = "查询我的这个任务的正在进行中的考试记录id")
     @PostMapping("/getIngExamRecordId")
     public CommonResponse<Long> getIngExamRecordId(@RequestParam("examTaskId") Long examTaskId) {
         BExamRecord examRecord = examRecordService.lambdaQuery().eq(BExamRecord::getExamTaskId, examTaskId).eq(BExamRecord::getUserId, SpaceFusionStpUtil.getLoginId()).eq(BExamRecord::getStatus, ExamRecordStatusEnum.ING).one();
@@ -68,7 +68,7 @@ public class ExamRecordController {
     /**
      * 提交试卷
      */
-    @SatPermission(apiDesc = "提交试卷", satellite = false)
+    @SatPermission(apiDesc = "提交试卷")
     @PostMapping("/submitPaper")
     public CommonResponse<?> submitPaper(@RequestParam("id") Long id) {
         return examRecordService.submitPaper(id);

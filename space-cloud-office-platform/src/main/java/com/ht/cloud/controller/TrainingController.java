@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestController
 @RequestMapping("/training")
-@SatPermission(apiDesc = "培训API", satellite = false)
+@SatPermission(apiDesc = "培训API")
 public class TrainingController {
 
     @Autowired
@@ -75,7 +75,7 @@ public class TrainingController {
      * @return
      */
     @PostMapping("/save")
-    @SatPermission(apiDesc = "保存培训计划", satellite = false)
+    @SatPermission(apiDesc = "保存培训计划")
     public CommonResponse<String> save(@RequestBody @Valid SaveTrainingDTO trainingDTO) {
         trainingDTO.setUpdatedBy(SpaceFusionStpUtil.getLoginId());
         if (!trainingDTO.isAssignAll()) {
@@ -110,7 +110,7 @@ public class TrainingController {
      * @param queryDto 查询条件，包含分页参数和筛选条件
      * @return 分页查询录音信息列表
      */
-    @SatPermission(apiDesc = "培训任务-分页", satellite = false)
+    @SatPermission(apiDesc = "培训任务-分页")
     @PostMapping("/listPage")
     public CommonResponse<Page<BTraining>> listPage(@RequestBody @Valid QueryTrainingDTO queryDto) {
         if (!queryDto.isUser()) {
@@ -157,7 +157,7 @@ public class TrainingController {
     /**
      * 培训发布
      */
-    @SatPermission(apiDesc = "培训发布", satellite = false)
+    @SatPermission(apiDesc = "培训发布")
     @PostMapping("/push")
     public CommonResponse<String> push(@RequestBody @Valid PushTrainingDTO trainingDTO) {
         BTraining training = trainingService.getById(trainingDTO.getId());
@@ -192,7 +192,7 @@ public class TrainingController {
      * @param dataId
      * @return
      */
-    @SatPermission(apiDesc = "显示播放详情", satellite = false)
+    @SatPermission(apiDesc = "显示播放详情")
     @GetMapping("/showPlayDetail")
     public CommonResponse<PlayTrainingVO> showPlayDetail(@RequestParam Long dataId) {
         BTraining training = trainingService.getById(dataId);
@@ -215,7 +215,7 @@ public class TrainingController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "删除培训计划", satellite = false)
+    @SatPermission(apiDesc = "删除培训计划")
     @PostMapping("/delete")
     public CommonResponse<?> delete(@RequestParam("id") Long id) {
         trainingService.lambdaUpdate().eq(BTraining::getId, id).set(BTraining::getDelFlag, DeleteFlagEnum.REMOVE).update();
@@ -227,7 +227,7 @@ public class TrainingController {
      * @param id
      * @return
      */
-    @SatPermission(apiDesc = "用户培训进度", satellite = false)
+    @SatPermission(apiDesc = "用户培训进度")
     @PostMapping("/userProgress")
     public CommonResponse<List<RUserTraining>> userProgress(@RequestParam("id") Long id) {
         List<RUserTraining> trainingServices =  userTrainingService.lambdaQuery().eq(RUserTraining::getTrainingId, id)

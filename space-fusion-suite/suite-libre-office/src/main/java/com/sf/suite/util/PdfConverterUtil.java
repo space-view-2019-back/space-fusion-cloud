@@ -35,6 +35,7 @@ public class PdfConverterUtil {
         try (PDDocument document = Loader.loadPDF(pdfFile)) {
             PDFRenderer pdfRenderer = new PDFRenderer(document);
             String outputFileNamePrefix = pdfFile.getName().replace(".pdf", "");
+            log.info("预计生成 {} 张图片",document.getNumberOfPages());
             for (int page = 0; page < document.getNumberOfPages(); ++page) {
                 BufferedImage bim = pdfRenderer.renderImageWithDPI(page, dpi, ImageType.RGB);
                 File outputFile = new File(outputDir, String.format("%s_page_%d.png", outputFileNamePrefix, page + 1));

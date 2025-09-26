@@ -44,7 +44,7 @@ public class DingController {
      * @param mobile 用户的手机号，用于获取钉钉信息。
      * @return CommonResponse<UserDingInfoVo> 成功时返回包含钉钉用户信息的通用响应对象。
      */
-    @SatPermission(apiDesc = "通过手机号获取钉钉信息", satellite = false)
+    @SatPermission(apiDesc = "通过手机号获取钉钉信息")
     @PostMapping(value = "/getDingInfo")
     public CommonResponse<UserDingInfoVo> getUserDepartmentInfo(@RequestParam(name = "mobile") String mobile) {
         UserDingInfoVo userDingInfoVo = DingDingUtil.dingUtil.getDingUserInfo(mobile);
@@ -62,7 +62,7 @@ public class DingController {
      *
      * @return CommonResponse<String> 成功时返回钉钉登录URL。
      */
-    @SatPermission(apiDesc = "获取钉钉登录地址", satellite = false, type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "获取钉钉登录地址", type = ApiTypeEnum.WHITE_API)
     @GetMapping(value = "/getDingLoginUrl")
     public CommonResponse<String> getDingLoginUrl() {
         return CommonResponse.success(DingDingUtil.dingUtil.getDingLoginUrl());
@@ -80,7 +80,7 @@ public class DingController {
      * @return RedirectView 重定向到指定的URL。
      * @throws Exception 如果在处理过程中发生错误，将抛出异常。
      */
-    @SatPermission(apiDesc = "钉钉回调", satellite = false, type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "钉钉回调", type = ApiTypeEnum.WHITE_API)
     @GetMapping(value = "/auth")
     public RedirectView getAccessToken(@RequestParam(value = "authCode") String authCode
             , @RequestParam(value = "state", required = false) String state, HttpServletRequest request) throws Exception {
@@ -110,7 +110,7 @@ public class DingController {
      * @return
      * @throws Exception
      */
-    @SatPermission(apiDesc = "免密登录授权码认证", satellite = false, type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "免密登录授权码认证", type = ApiTypeEnum.WHITE_API)
     @GetMapping(value = "/snsAuth")
     public CommonResponse<String> getAccessToken(@RequestParam(value = "authCode") String authCode) {
         log.info("snsAuth ==>>> {}", authCode);

@@ -26,7 +26,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "知识库数据块管理控制器", satellite = false)
+@SatPermission(apiDesc = "知识库数据块管理控制器")
 @RequestMapping("/ragChunk")
 public class RagChunkManagementController {
 
@@ -46,7 +46,7 @@ public class RagChunkManagementController {
      * @param request 检索请求
      * @return 检索结果
      */
-    @SatPermission(apiDesc = "检索数据块", satellite = false)
+    @SatPermission(apiDesc = "检索数据块")
     @PostMapping("/retrieve")
     public CommonResponse<ChunkRetrievalResponse.RetrievalResponseData> retrieveChunks(
             @RequestBody @Valid ChunkRetrievalRequest request) {

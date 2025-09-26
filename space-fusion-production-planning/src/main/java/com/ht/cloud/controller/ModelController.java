@@ -4,6 +4,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.dto.ModelInfoDTO;
 import com.ht.cloud.model.dto.QueryModelPage;
 import com.ht.cloud.model.entity.BModel;
+import com.ht.cloud.service.IBAssessmentPlansService;
 import com.ht.cloud.service.IBModelService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
@@ -31,12 +32,15 @@ public class ModelController {
     @Autowired
     private IBModelService modelService;
 
+
+    @Autowired
+    private IBAssessmentPlansService assessmentPlansService;
     /**
      * 保存基本信息
      * @param dataInfo
      * @return
      */
-    @SatPermission(apiDesc = "保存基本信息",satellite = false)
+    @SatPermission(apiDesc = "保存基本信息")
     @PostMapping("/saveBasicInfo")
     public CommonResponse<String> saveBasicInfo(@Valid @RequestBody ModelInfoDTO dataInfo) {
         Map<String,Long> nameMap = getModelCodeMap();
@@ -55,7 +59,7 @@ public class ModelController {
      * 型号下拉列表
      * @return
      */
-    @SatPermission(apiDesc = "型号下拉列表",satellite = false)
+    @SatPermission(apiDesc = "型号下拉列表")
     @PostMapping("/getModelNameSelect")
     public CommonResponse<List<VueSelectVO>> getModelNameSelect(){
         return CommonResponse.success(transMapToSelect(getModelCodeMap()));
@@ -78,12 +82,12 @@ public class ModelController {
      * @param modelId
      * @return
      */
-    @SatPermission(apiDesc = "删除型号信息",satellite = false)
+    @SatPermission(apiDesc = "删除型号信息")
     @PostMapping("/remove")
     public CommonResponse<?> remove(@RequestParam Long modelId){
        boolean success =  modelService.lambdaUpdate()
                 .eq(BModel::getId,modelId)
-                .eq(BModel::getDelFlag, DeleteFlagEnum.REMOVE)
+                .set(BModel::getDelFlag, DeleteFlagEnum.REMOVE)
                 .update();
         if(!success){
            return CommonResponse.errorID();
@@ -97,7 +101,7 @@ public class ModelController {
      * @param query
      * @return
      */
-    @SatPermission(apiDesc = "查询型号列表",satellite = false)
+    @SatPermission(apiDesc = "查询型号列表")
     @PostMapping("/list")
     public CommonResponse<List<BModel>> list(@Valid @RequestBody QueryModelPage query) {
         return CommonResponse.success(modelService.listPage(query));
