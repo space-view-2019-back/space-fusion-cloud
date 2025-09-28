@@ -1271,8 +1271,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             throw new InvalidParamException("数据不存在");
         }
         // 只有以已评估才能撤回
-        if(!KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailOld.getStatus())){
-            throw new InvalidParamException("只有以已评估才能撤回");
+        if(!KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailOld.getStatus())
+            && !KpiUserKpiDetailStatusEnum.REVIEW.equals(userKpiDetailOld.getStatus())
+            && !KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM.equals(userKpiDetailOld.getStatus())
+            && !KpiUserKpiDetailStatusEnum.USER_DISAGREE.equals(userKpiDetailOld.getStatus())){
+            throw new InvalidParamException("只有已评估、待复核、待被评人确认、被评人有异议才能撤回");
         }
         // 只有自己才能撤回
         if(!SpaceFusionStpUtil.getLoginId().equals(userKpiDetailOld.getAssigneeUserId())){
@@ -1301,7 +1304,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(!isLastNode){
             // 需要判断所有上级是否已评价，评价了的才能撤回
             List<RUserKpiDetail> userKpiDetailListParent = userKpiDetailList.stream().filter(userKpiDetail -> userKpiDetail.getKpiProcessNodeSort() > currentSort).toList();
-            List<Long> parentUserKpiDetailIdList = userKpiDetailListParent.stream().filter(userKpiDetail -> KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetail.getStatus())).map(RUserKpiDetail::getId).toList();
+            List<Long> parentUserKpiDetailIdList = userKpiDetailListParent.stream().filter(userKpiDetail ->
+                    KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetail.getStatus())
+                            || KpiUserKpiDetailStatusEnum.REVIEW.equals(userKpiDetail.getStatus())
+                            || KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM.equals(userKpiDetail.getStatus())
+                            || KpiUserKpiDetailStatusEnum.USER_DISAGREE.equals(userKpiDetail.getStatus())).map(RUserKpiDetail::getId).toList();
             if(CollectionUtil.isNotEmpty(parentUserKpiDetailIdList)){
                 needWithdrawUserKpiDetailIdList.addAll(parentUserKpiDetailIdList);
             }
@@ -1309,7 +1316,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
 
         // 先撤回自己
         boolean updateCurrent = this.lambdaUpdate().eq(RUserKpiDetail::getId, id)
-                .eq(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.EVALUATED)
+                .in(RUserKpiDetail::getStatus, Arrays.asList(KpiUserKpiDetailStatusEnum.EVALUATED
+                        , KpiUserKpiDetailStatusEnum.REVIEW
+                        , KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM
+                        , KpiUserKpiDetailStatusEnum.USER_DISAGREE))
                 .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.DRAFT)
                 .set(RUserKpiDetail::getHandleBy, null)
                 .set(RUserKpiDetail::getHandleAt, null)
@@ -1321,7 +1331,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(CollectionUtil.isNotEmpty(needWithdrawUserKpiDetailIdList)){
             // 一次性撤回其他上级
             boolean update = this.lambdaUpdate().in(RUserKpiDetail::getId, needWithdrawUserKpiDetailIdList)
-                    .eq(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.EVALUATED)
+                    .in(RUserKpiDetail::getStatus, Arrays.asList(KpiUserKpiDetailStatusEnum.EVALUATED
+                            , KpiUserKpiDetailStatusEnum.REVIEW
+                            , KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM
+                            , KpiUserKpiDetailStatusEnum.USER_DISAGREE))
                     .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.DRAFT)
                     .set(RUserKpiDetail::getAssigneeUserId, null)
                     .set(RUserKpiDetail::getHandleBy, null)
