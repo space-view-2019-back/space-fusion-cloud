@@ -154,14 +154,14 @@ public class KpiTimer {
 
 
     /**
-     * 每个月的10号和20号提醒复核
+     * 每个月的10号和20号的早上10点提醒复核
      */
-    @Scheduled(cron = "0 * * * * ?")
+    @Scheduled(cron = "0 0 10 10,20 * ?")
     public void remindReview() {
         LocalDateTime now = LocalDateTime.now();
-/*        if(now.getDayOfMonth() != 10 && now.getDayOfMonth() != 20) {
+        if(now.getDayOfMonth() != 10 && now.getDayOfMonth() != 20) {
             return;
-        }*/
+        }
         List<KpiUserKpiDetailReviewToRemindVo> list = userKpiDetailService.listReviewToRemind();
         
         // 将所有的planOwnerIds转换成planOwnerIdList，然后统计每个planOwnerId对应的记录数量
