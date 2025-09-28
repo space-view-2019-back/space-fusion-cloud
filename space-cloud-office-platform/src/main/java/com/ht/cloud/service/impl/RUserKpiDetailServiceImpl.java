@@ -1539,6 +1539,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(Objects.isNull(userKpiDetailOld)){
             throw new InvalidParamException("记录不存在");
         }
+        // 如果当前不是待复核和有异议状态，抛出异常
+        KpiUserKpiDetailStatusEnum status = userKpiDetailOld.getStatus();
+        if(!KpiUserKpiDetailStatusEnum.REVIEW.equals(status) && !KpiUserKpiDetailStatusEnum.USER_DISAGREE.equals(status)){
+            throw new InvalidParamException("当前状态无法进行复核");
+        }
         // 查询主记录
         BUserKpi userKpiOld = userKpiService.lambdaQuery().eq(BUserKpi::getId, userKpiDetailOld.getUserKpiId()).one();
         if(Objects.isNull(userKpiOld)){
@@ -1592,6 +1597,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         RUserKpiDetail userKpiDetail = this.lambdaQuery().eq(RUserKpiDetail::getId, dto.getId()).one();
         if(Objects.isNull(userKpiDetail)){
             throw new InvalidParamException("记录不存在");
+        }
+        // 如果当前不是待确认状态，抛出异常
+        KpiUserKpiDetailStatusEnum status = userKpiDetail.getStatus();
+        if(!KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM.equals(status)){
+            throw new InvalidParamException("当前状态无法进行确认");
         }
         boolean update = this.lambdaUpdate().eq(RUserKpiDetail::getId, dto.getId())
                 .set(RUserKpiDetail::getStatus, dto.getStatus())
