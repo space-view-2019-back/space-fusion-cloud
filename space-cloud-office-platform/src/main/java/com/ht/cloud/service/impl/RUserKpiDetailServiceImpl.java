@@ -24,6 +24,7 @@ import com.ht.cloud.model.dto.kpi.KpiUserCommentWeightDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDetailDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailReviewDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailReviewToRemindDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailUserConfirmDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
@@ -47,6 +48,7 @@ import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailIndicatorCommentVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageReviewVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageUserConfirmVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailReviewToRemindVo;
 import com.ht.cloud.model.vo.kpi.ScoreTableVoByPerson;
 import com.ht.cloud.service.IBKpiExaminePlanService;
 import com.ht.cloud.service.IBKpiExamineProcessService;
@@ -1585,5 +1587,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             throw new InvalidParamException("提交失败！");
         }
         return CommonResponse.success();
+    }
+
+    public List<KpiUserKpiDetailReviewToRemindVo> listReviewToRemind(){
+        QueryKpiUserKpiDetailReviewToRemindDTO dto = new QueryKpiUserKpiDetailReviewToRemindDTO();
+        dto.setStatusList(Arrays.asList(KpiUserKpiDetailStatusEnum.REVIEW, KpiUserKpiDetailStatusEnum.USER_DISAGREE));
+        return userKpiDetailMapper.listReviewToRemind(dto);
     }
 }

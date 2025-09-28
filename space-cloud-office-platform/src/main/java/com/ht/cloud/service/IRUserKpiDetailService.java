@@ -15,7 +15,10 @@ import com.ht.cloud.model.vo.kpi.KpiCommentVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageReviewVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageUserConfirmVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailReviewToRemindVo;
 import com.sf.core.model.bo.CommonResponse;
+
+import java.util.List;
 
 /**
  * <p>
@@ -44,4 +47,6 @@ public interface IRUserKpiDetailService extends IService<RUserKpiDetail> {
     void submitReview(KpiUserCommentReviewDTO dto);
 
     CommonResponse<?> userConfirm(KpiUserCommentUserConfirmDTO dto);
+
+    List<KpiUserKpiDetailReviewToRemindVo> listReviewToRemind();
 }

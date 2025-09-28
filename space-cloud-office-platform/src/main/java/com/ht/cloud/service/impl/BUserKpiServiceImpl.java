@@ -468,15 +468,12 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
 
     /**
      * 发送钉钉考试卡片通知（发给复核人）
-     * @param kpiExaminePlan
+     * @param ownerIdList
      * @param needToReviewUserNum
      * @return
      */
-    public boolean sendKpiNotifyCardReview(BKpiExaminePlan kpiExaminePlan, Integer needToReviewUserNum) {
+    public boolean sendKpiNotifyCardReview(List<Long> ownerIdList, Integer needToReviewUserNum) {
         try {
-            String ownerIds = kpiExaminePlan.getOwnerIds();
-            // ownerIds是个json数组，转换成List Long
-            List<Long> ownerIdList = JacksonUtil.jsonToList(ownerIds, Long.class);
             // 发送通知
             try {
                 // 构造钉钉消息内容

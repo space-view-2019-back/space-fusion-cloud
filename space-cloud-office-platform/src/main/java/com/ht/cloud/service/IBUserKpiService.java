@@ -43,4 +43,12 @@ public interface IBUserKpiService extends IService<BUserKpi> {
      * @return
      */
     Page<KpiUserKpiAllReportPageVo> listPageAllReport(QueryKpiUserKpiAllReportDTO dto);
+
+    /**
+     *
+     * @param ownerIdList
+     * @param needToReviewUserNum
+     * @return
+     */
+    boolean sendKpiNotifyCardReview(List<Long> ownerIdList, Integer needToReviewUserNum);
 }

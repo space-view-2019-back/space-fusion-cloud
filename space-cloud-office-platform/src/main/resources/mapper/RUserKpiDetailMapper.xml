@@ -71,12 +71,16 @@
         SELECT
         t1.*,
         t3.name as planName,
-        t3.owner_ids as planOwnerIds,
+        t3.owner_ids as planOwnerIds
         FROM
         r_user_kpi_detail t1
         INNER JOIN b_user_kpi t2 ON t2.id = t1.user_kpi_id
         INNER JOIN b_kpi_examine_plan t3 ON t3.id = t2.kpi_plan_id
         WHERE
-        t1.status = #{status}
+        t1.status IN
+        <foreach collection="statusList" item="status"
+                 open="(" separator="," close=")">
+            #{status}
+        </foreach>
     </select>
 </mapper>
