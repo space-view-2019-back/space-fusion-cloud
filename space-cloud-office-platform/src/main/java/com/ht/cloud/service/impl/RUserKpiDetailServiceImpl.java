@@ -780,7 +780,14 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                     row.put("score_" + nodeColIndex, commentVo != null ? commentVo.getScore() : null);
                     row.put("desc_" + nodeColIndex, commentVo != null ? commentVo.getCompleteDescription() : null);
                     row.put("attachments_" + nodeColIndex, commentVo != null && commentVo.getAttachments() != null ? JacksonUtil.jsonToList(commentVo.getAttachments(), String.class) : new ArrayList<>());
-                    
+
+                    KpiCommentUserKpiDetailVo commentUserKpiDetailVoIn = (KpiCommentUserKpiDetailVo)node.get("userKpiDetailVo");
+                    KpiUserKpiDetailStatusEnum detailStatus = commentUserKpiDetailVoIn.getStatus();
+                    if(KpiUserKpiDetailStatusEnum.REVIEW.equals(detailStatus) || KpiUserKpiDetailStatusEnum.USER_DISAGREE.equals(detailStatus)
+                        || KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM.equals(detailStatus)){
+                        isCurrentEditable = false;
+                    }
+
                     // 添加编辑标记 - 只有当前节点的最后一列(对应历史+当前的顺序)且在当前可编辑指标中才可编辑
                     boolean isEditable = (nodeColIndex == nodeList.size()) && isCurrentEditable;
                     row.put("editable_score_" + nodeColIndex, isEditable);
@@ -797,10 +804,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         List<String> footList = new ArrayList<>();
         for (int i = 0; i < nodeList.size(); i++) {
             Map<String, Object> node = nodeList.get(i);
-            RUserKpiDetail userKpiDetailNode = (RUserKpiDetail) node.get("userKpiDetail");
+            KpiCommentUserKpiDetailVo commentUserKpiDetailVoIn = (KpiCommentUserKpiDetailVo) node.get("userKpiDetailVo");
             String userName = nodeUserNameList.get(i);
             String nodeTitle = nodeTitleList.get(i);
-            String comment = userKpiDetailNode.getComment();
+            String comment = commentUserKpiDetailVoIn.getComment();
             footList.add(userName + "(" + nodeTitle + ")" + (comment != null ? comment : "-"));
         }
 
