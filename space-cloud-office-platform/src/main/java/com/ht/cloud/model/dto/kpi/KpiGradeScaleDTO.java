@@ -111,4 +111,22 @@ public class KpiGradeScaleDTO {
             }
         }
     }
+
+    /**
+     * 反序列化json，并且判断传入的等级字符串是否在json的gradeName中
+     */
+    public static boolean hadGradeNameInRange(String json, String gradeName) {
+        try {
+            List<KpiGradeScaleDTO> gradeScales = JacksonUtil.jsonToList(json, KpiGradeScaleDTO.class);
+            for (KpiGradeScaleDTO grade : gradeScales) {
+                if (grade.getGradeName().equals(gradeName)) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            log.error("反序列化json异常", e);
+            throw new InvalidParamException("反序列化json异常");
+        }
+    }
 }

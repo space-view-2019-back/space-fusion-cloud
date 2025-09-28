@@ -4,23 +4,29 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.ExamProcessNodeEnum;
 import com.ht.cloud.enums.KpiCommentSubmitTypeEnum;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.enums.KpiQueryUserDetailTypeEnum;
 import com.ht.cloud.enums.KpiScoreCalcTypeEnum;
+import com.ht.cloud.enums.KpiSendKpiNotifyCardTypeEnum;
+import com.ht.cloud.enums.KpiUserCommentReviewTypeEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentParentDTO;
+import com.ht.cloud.model.dto.kpi.KpiUserCommentReviewDTO;
+import com.ht.cloud.model.dto.kpi.KpiUserCommentUserConfirmDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentWeightDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDetailDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailReviewDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailUserConfirmDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
-import com.ht.cloud.model.entity.BKpiExamineRange;
 import com.ht.cloud.model.entity.BKpiIndicator;
 import com.ht.cloud.model.entity.BKpiIndicatorTemplate;
 import com.ht.cloud.model.entity.BLevelDict;
@@ -38,6 +44,8 @@ import com.ht.cloud.model.vo.kpi.KpiCommentVo;
 import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatesWeightSnapshotVo;
 import com.ht.cloud.model.vo.kpi.KpiIndicatorTemplatesWeightVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailIndicatorCommentVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageReviewVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageUserConfirmVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
 import com.ht.cloud.model.vo.kpi.ScoreTableVoByPerson;
 import com.ht.cloud.service.IBKpiExaminePlanService;
@@ -61,14 +69,12 @@ import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
-import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -171,6 +177,16 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         return kpiUserKpiDetailPageVoPage;
     }
 
+    public Page<KpiUserKpiDetailPageReviewVo> listPageReview(QueryKpiUserKpiDetailReviewDTO dto){
+        dto.setStatusList(Arrays.asList(KpiUserKpiDetailStatusEnum.REVIEW, KpiUserKpiDetailStatusEnum.USER_DISAGREE));
+        return userKpiDetailMapper.listPageReview(dto);
+    }
+
+    public Page<KpiUserKpiDetailPageUserConfirmVo> listPageUserConfirm(QueryKpiUserKpiDetailUserConfirmDTO dto){
+        dto.setStatus(KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM);
+        return userKpiDetailMapper.listPageUserConfirm(dto);
+    }
+
     @Override
     public CommonResponse<KpiCommentVo> detail(QueryKpiUserDetailDTO dto) {
         Long id = dto.getId();
@@ -261,7 +277,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         Map<Long, KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentVoMap = new HashMap<>();
         if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus)
             || (KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus) && KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)) // 草稿只有评分才看到
-            || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(userKpiDetailStatus)) {
+            || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(userKpiDetailStatus)
+        // 复核逻辑
+        || KpiUserKpiDetailStatusEnum.REVIEW.equals(userKpiDetailStatus)
+        || KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM.equals(userKpiDetailStatus)
+        || KpiUserKpiDetailStatusEnum.USER_DISAGREE.equals(userKpiDetailStatus)) {
             // 查询评价数据
             List<RUserKpiDetailIndicatorComment> userKpiDetailIndicatorCommentList = userKpiDetailIndicatorCommentService.lambdaQuery().eq(RUserKpiDetailIndicatorComment::getUserKpiDetailId, userKpiDetail.getId()).list();
             List<KpiUserKpiDetailIndicatorCommentVo> userKpiDetailIndicatorCommentVoList = userKpiDetailIndicatorCommentList.stream().map(userKpiDetailIndicatorComment -> {
@@ -295,7 +315,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         // 如果是草稿或者评估状态则需要查出评论数据
         if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(userKpiDetailStatus)
             || (KpiUserKpiDetailStatusEnum.DRAFT.equals(userKpiDetailStatus) && KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)) // 草稿只有评分才看到
-            || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(userKpiDetailStatus)){
+            || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(userKpiDetailStatus)
+        // 复核逻辑
+        || KpiUserKpiDetailStatusEnum.REVIEW.equals(userKpiDetailStatus)
+        || KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM.equals(userKpiDetailStatus)
+        || KpiUserKpiDetailStatusEnum.USER_DISAGREE.equals(userKpiDetailStatus)){
             categoryWeightList.forEach(categoryWeight -> {
                 List<KpiIndicatorTemplatesWeightVo> indicatorVoList = categoryWeight.getIndicatorTemplatesWeightVoList();
                 indicatorVoList.forEach(indicatorWeight -> {
@@ -364,7 +388,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                         KpiUserKpiDetailIndicatorCommentVo kpiUserKpiDetailIndicatorCommentVo = userKpiDetailIndicatorCommentMapIn.get(indicatorWeight.getId());
                         if(KpiUserKpiDetailStatusEnum.EVALUATED.equals(statusHistory)
                                 || (KpiUserKpiDetailStatusEnum.DRAFT.equals(statusHistory) && KpiQueryUserDetailTypeEnum.SCORE.equals(queryType)) // 草稿只有评分才看到
-                                || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(statusHistory)) {
+                                || KpiUserKpiDetailStatusEnum.ARCHIVE.equals(statusHistory)
+                            // 复核逻辑
+                            || KpiUserKpiDetailStatusEnum.REVIEW.equals(statusHistory)
+                            || KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM.equals(statusHistory)
+                            || KpiUserKpiDetailStatusEnum.USER_DISAGREE.equals(statusHistory)) {
                             indicatorWeight.setUserKpiDetailIndicatorCommentVo(kpiUserKpiDetailIndicatorCommentVo);
                         }
                     });
@@ -1137,7 +1165,13 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             RUserKpiDetail userKpiDetail = new RUserKpiDetail();
             userKpiDetail.setId(kpiUserCommentDTO.getId());
             userKpiDetail.setScore(totalScore.intValue());
-            userKpiDetail.setStatus(status);
+
+            // 最后一次节点的话，已评估，自动变成待复核，待计划负责人复核
+            if(isLastNode && KpiUserKpiDetailStatusEnum.EVALUATED.equals(status)) {
+                userKpiDetail.setStatus(KpiUserKpiDetailStatusEnum.REVIEW);
+            } else {
+                userKpiDetail.setStatus(status);
+            }
             userKpiDetail.setComment(kpiUserCommentDTO.getComment());
             userKpiDetail.setHandleAt(LocalDateTime.now());
             userKpiDetail.setHandleBy(SpaceFusionStpUtil.getLoginId());
@@ -1211,7 +1245,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                 // 异步发送卡片消息
                 VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                     if (!isLastNode) {
-                        userKpiService.sendKpiNotifyCard(kpiExaminePlan, Arrays.asList(finalNextUserKpiDetail), userMap);
+                        userKpiService.sendKpiNotifyCard(kpiExaminePlan, Arrays.asList(finalNextUserKpiDetail), userMap, KpiSendKpiNotifyCardTypeEnum.EVALUATE_CARD);
                     }
                 });
             }
@@ -1455,11 +1489,94 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
             // 异步发送卡片消息
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 if(!isLastNode){
-                    userKpiService.sendKpiNotifyCard(kpiExaminePlan, Arrays.asList(finalNextUserKpiDetail), userMap);
+                    userKpiService.sendKpiNotifyCard(kpiExaminePlan, Arrays.asList(finalNextUserKpiDetail), userMap, KpiSendKpiNotifyCardTypeEnum.EVALUATE_CARD);
                 }
             });
         }
 
+        return CommonResponse.success();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void submitReview(KpiUserCommentReviewDTO dto) {
+        // 校验更改的等级
+        KpiUserCommentReviewTypeEnum reviewType = dto.getReviewType();
+        if(KpiUserCommentReviewTypeEnum.MODIFY_GRADE.equals(reviewType)) {
+            String kpiGradeJson = customDictService.getValue("KPI_GRADE");
+            if (StrUtil.isBlank(kpiGradeJson)) {
+                throw new InvalidParamException("请联系管理员，配置KPI等级！");
+            }
+            boolean inRange = KpiGradeScaleDTO.hadGradeNameInRange(kpiGradeJson, dto.getReviewLevel());
+            if (!inRange) {
+                throw new InvalidParamException("请选择正确的复核等级");
+            }
+        }
+        // 查数据
+        RUserKpiDetail userKpiDetailOld = this.lambdaQuery().eq(RUserKpiDetail::getId, dto.getId()).one();
+        if(Objects.isNull(userKpiDetailOld)){
+            throw new InvalidParamException("记录不存在");
+        }
+        // 查询主记录
+        BUserKpi userKpiOld = userKpiService.lambdaQuery().eq(BUserKpi::getId, userKpiDetailOld.getUserKpiId()).one();
+        if(Objects.isNull(userKpiOld)){
+            throw new InvalidParamException("评级记录不存在");
+        }
+        // 查询计划
+        BKpiExaminePlan kpiExaminePlan = kpiExaminePlanService.lambdaQuery().eq(BKpiExaminePlan::getId, userKpiOld.getKpiPlanId()).one();
+        if(Objects.isNull(kpiExaminePlan)){
+            throw new InvalidParamException("计划不存在");
+        }
+
+        // 获取用户钉钉id
+        CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userMap = userMapResp.getInfo();
+
+        if(KpiUserCommentReviewTypeEnum.MODIFY_GRADE.equals(reviewType)) {
+            if(userKpiOld.getLevel().equals(dto.getReviewLevel())){
+                throw new InvalidParamException("复核等级不能与当前等级一致，提交类型不正确，请联系管理员！");
+            }
+        }
+        boolean updateStatus = this.lambdaUpdate().eq(RUserKpiDetail::getId, dto.getId())
+                .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM)
+                .in(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.REVIEW, KpiUserKpiDetailStatusEnum.USER_DISAGREE)
+                .update();
+        if(!updateStatus){
+            throw new InvalidParamException("更新状态失败");
+        }
+        if(KpiUserCommentReviewTypeEnum.MODIFY_GRADE.equals(reviewType)){
+            LambdaUpdateWrapper<BUserKpi> updateWrapper = new LambdaUpdateWrapper<>();
+            updateWrapper.eq(BUserKpi::getId, userKpiOld.getId())
+                    .set(BUserKpi::getWhetherManualAdjusted, true)
+                    .set(BUserKpi::getLevel, dto.getReviewLevel());
+            if(!userKpiOld.getWhetherManualAdjusted()){
+                updateWrapper.set(BUserKpi::getOriginalLevel, userKpiOld.getLevel());
+            }
+            boolean updateLevel = userKpiService.update(updateWrapper);
+            if(!updateLevel){
+                throw new InvalidParamException("更新评级失败");
+            }
+        }
+
+        // 异步发送卡片消息
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            userKpiService.sendKpiNotifyCard(kpiExaminePlan, Arrays.asList(userKpiDetailOld), userMap, KpiSendKpiNotifyCardTypeEnum.CONFIRM_CARD);
+        });
+    }
+
+    @Override
+    public CommonResponse<?> userConfirm(KpiUserCommentUserConfirmDTO dto) {
+        dto.valid();
+        RUserKpiDetail userKpiDetail = this.lambdaQuery().eq(RUserKpiDetail::getId, dto.getId()).one();
+        if(Objects.isNull(userKpiDetail)){
+            throw new InvalidParamException("记录不存在");
+        }
+        boolean update = this.lambdaUpdate().eq(RUserKpiDetail::getId, dto.getId())
+                .set(RUserKpiDetail::getStatus, dto.getStatus())
+                .update();
+        if(!update){
+            throw new InvalidParamException("提交失败！");
+        }
         return CommonResponse.success();
     }
 }

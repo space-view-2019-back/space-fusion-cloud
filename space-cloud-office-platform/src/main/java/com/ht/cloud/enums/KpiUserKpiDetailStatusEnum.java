@@ -38,6 +38,21 @@ public enum KpiUserKpiDetailStatusEnum {
      */
     ARCHIVE(5),
 
+    /**
+     * 6: 待复核
+     */
+    REVIEW(6),
+
+    /**
+     * 7: 待被评人确认
+     */
+    TO_BE_USER_CONFIRM(7),
+
+    /**
+     * 8: 被评人有异议
+     */
+    USER_DISAGREE(8),
+
     ;
 
     @EnumValue

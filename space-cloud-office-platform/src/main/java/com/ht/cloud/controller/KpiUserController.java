@@ -8,12 +8,19 @@ import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentParentDTO;
+import com.ht.cloud.model.dto.kpi.KpiUserCommentReviewDTO;
+import com.ht.cloud.model.dto.kpi.KpiUserCommentUserConfirmDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDetailDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailReviewDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailUserConfirmDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
+import com.ht.cloud.model.entity.RUserKpiDetail;
 import com.ht.cloud.model.vo.kpi.KpiCommentVo;
 import com.ht.cloud.model.vo.kpi.KpiExaminePlanPageVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageReviewVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageUserConfirmVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
 import com.ht.cloud.service.IBKpiExaminePlanService;
 import com.ht.cloud.service.IDCustomDictService;
@@ -124,5 +131,66 @@ public class KpiUserController {
     public CommonResponse<?> withdraw(@RequestParam("id") Long id) {
         return userKpiDetailService.withdraw(id);
     }
+
+
+    /**
+     * 复核列表
+     */
+    @SatPermission(apiDesc = "复核列表")
+    @PostMapping("/listPageReview")
+    public CommonResponse<Page<KpiUserKpiDetailPageReviewVo>> listPageReview() {
+        QueryKpiUserKpiDetailReviewDTO queryDto = new QueryKpiUserKpiDetailReviewDTO();
+        // 赋值
+        queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
+        Page<KpiUserKpiDetailPageReviewVo> dataPage = userKpiDetailService.listPageReview(queryDto);
+        return CommonResponse.success(dataPage);
+    }
+
+    /**
+     * 提交复核结果
+     */
+    @SatPermission(apiDesc = "提交复核结果")
+    @PostMapping("/submitReview")
+    public CommonResponse<?> submitReview(@Valid @RequestBody KpiUserCommentReviewDTO dto) {
+        dto.valid();
+        userKpiDetailService.submitReview(dto);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 获取用户确认列表
+     */
+    @SatPermission(apiDesc = "获取用户确认列表")
+    @PostMapping("/listPageUserConfirm")
+    public CommonResponse<Page<KpiUserKpiDetailPageUserConfirmVo>> listPageUserConfirm() {
+        QueryKpiUserKpiDetailUserConfirmDTO dto = new QueryKpiUserKpiDetailUserConfirmDTO();
+        // 赋值
+        dto.setUserId(SpaceFusionStpUtil.getLoginId());
+        Page<KpiUserKpiDetailPageUserConfirmVo> dataPage = userKpiDetailService.listPageUserConfirm(dto);
+        return CommonResponse.success(dataPage);
+    }
+
+    /**
+     * 用户确认结果（确定/有异议）
+     */
+    @SatPermission(apiDesc = "用户确认结果")
+    @PostMapping("/userConfirm")
+    public CommonResponse<?> userConfirm(@Valid @RequestBody KpiUserCommentUserConfirmDTO dto) {
+        return userKpiDetailService.userConfirm(dto);
+    }
+
+    /**
+     * 获取当前记录的状态(用于前端判断打开卡片路径)
+     */
+    @SatPermission(apiDesc = "获取当前记录的状态(用于前端判断打开卡片路径)")
+    @PostMapping("/getStatus")
+    public CommonResponse<KpiUserKpiDetailStatusEnum> getStatus(@RequestParam("id") Long id) {
+        RUserKpiDetail userKpiDetail = userKpiDetailService.lambdaQuery().eq(RUserKpiDetail::getId, id).one();
+        if (Objects.isNull(userKpiDetail)) {
+            return CommonResponse.error("记录不存在！");
+        }
+        return CommonResponse.success(userKpiDetail.getStatus());
+    }
+
 
 }

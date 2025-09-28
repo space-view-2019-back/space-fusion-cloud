@@ -5,6 +5,8 @@ import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.KpiSendKpiNotifyCardTypeEnum;
+import com.ht.cloud.enums.KpiSendKpiNotifyCardTypeFrontRedirectIdEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.enums.KpiVersionTypeEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
@@ -373,7 +375,7 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             // 只给第一层节点发送
             List<RUserKpiDetail> userKpiDetailToSendMsgList = userKpiDetailList.stream().filter(userKpiDetail -> Integer.valueOf(1).equals(userKpiDetail.getKpiProcessNodeSort())).toList();
-            sendKpiNotifyCard(kpiExaminePlan, userKpiDetailToSendMsgList, userMap);
+            sendKpiNotifyCard(kpiExaminePlan, userKpiDetailToSendMsgList, userMap, KpiSendKpiNotifyCardTypeEnum.EVALUATE_CARD);
         });
 
     }
@@ -386,49 +388,59 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
      * @param userMap
      * @return
      */
-    public boolean sendKpiNotifyCard(BKpiExaminePlan kpiExaminePlan, List<RUserKpiDetail> userKpiDetailToSendMsgList, Map<Long, UserBasicInfoVo> userMap) {
+    public boolean sendKpiNotifyCard(BKpiExaminePlan kpiExaminePlan, List<RUserKpiDetail> userKpiDetailToSendMsgList, Map<Long, UserBasicInfoVo> userMap, KpiSendKpiNotifyCardTypeEnum kpiSendKpiNotifyCardTypeEnum) {
         try {
-
-            // 获取所有需要发送的人
-            List<Long> allUserIds = userKpiDetailToSendMsgList.stream().map(RUserKpiDetail::getAssigneeUserId).collect(Collectors.toList());
-
-            List<UserBasicInfoVo> userBasicInfoList = allUserIds.stream()
-                    .map(userMap::get)
-                    .filter(u -> u != null && u.getDingId() != null)
-                    .collect(Collectors.toList());
-            if (CollectionUtil.isEmpty(userBasicInfoList)) {
-                log.error(String.format("考试任务%s无有效钉钉用户1", kpiExaminePlan.getId()));
-                return false;
-            }
-
             // 发送通知
             if(CollectionUtil.isNotEmpty(userKpiDetailToSendMsgList)){
                 for(RUserKpiDetail userKpiDetail : userKpiDetailToSendMsgList) {
                     try {
-                        UserBasicInfoVo userBasicInfoVo = userMap.get(userKpiDetail.getAssigneeUserId());
-                        if (userBasicInfoVo == null) {
-                            log.error(String.format("考试任务%s无有效钉钉用户2，id：%s", kpiExaminePlan.getId(), userKpiDetail.getAssigneeUserId()));
-                            continue;
-                        }
-                        String dingId = userBasicInfoVo.getDingId();
-                        if (StrUtil.isBlank(dingId)) {
-                            log.error(String.format("考试任务%s无有效钉钉用户3，id：%s", kpiExaminePlan.getId(), userKpiDetail.getAssigneeUserId()));
-                            continue;
+                        if(KpiSendKpiNotifyCardTypeEnum.EVALUATE_CARD.equals(kpiSendKpiNotifyCardTypeEnum)) {
+                            UserBasicInfoVo userBasicInfoVo = userMap.get(userKpiDetail.getAssigneeUserId());
+                            if (userBasicInfoVo == null) {
+                                log.error(String.format("考试任务%s无有效钉钉用户1，id：%s", kpiExaminePlan.getId(), userKpiDetail.getAssigneeUserId()));
+                                continue;
+                            }
+                            String dingId = userBasicInfoVo.getDingId();
+                            if (StrUtil.isBlank(dingId)) {
+                                log.error(String.format("考试任务%s无有效钉钉用户2，id：%s", kpiExaminePlan.getId(), userKpiDetail.getAssigneeUserId()));
+                                continue;
+                            }
+                        } else if(KpiSendKpiNotifyCardTypeEnum.CONFIRM_CARD.equals(kpiSendKpiNotifyCardTypeEnum)) {
+                            UserBasicInfoVo userBasicInfoVo = userMap.get(userKpiDetail.getExamUserId());
+                            if (userBasicInfoVo == null) {
+                                log.error(String.format("考试任务%s无有效钉钉用户3，id：%s", kpiExaminePlan.getId(), userKpiDetail.getExamUserId()));
+                                continue;
+                            }
+                            String dingId = userBasicInfoVo.getDingId();
+                            if (StrUtil.isBlank(dingId)) {
+                                log.error(String.format("考试任务%s无有效钉钉用户4，id：%s", kpiExaminePlan.getId(), userKpiDetail.getExamUserId()));
+                                continue;
+                            }
                         }
                         UserBasicInfoVo userBasicInfoVoExamUser = userMap.get(userKpiDetail.getExamUserId());
                         if (userBasicInfoVoExamUser == null) {
-                            log.error(String.format("考试任务%s无有效钉钉用户4，id：%s", kpiExaminePlan.getId(), userKpiDetail.getExamUserId()));
+                            log.error(String.format("考试任务%s无有效钉钉用户5，id：%s", kpiExaminePlan.getId(), userKpiDetail.getExamUserId()));
                             continue;
                         }
                         // 构造钉钉消息内容
-                        String title = "您今天还有一个员工需要您的评估！";
-
+                        String title = null;
+                        List<Long> receiverUserIds = new ArrayList<>();
+                        if(KpiSendKpiNotifyCardTypeEnum.EVALUATE_CARD.equals(kpiSendKpiNotifyCardTypeEnum)){
+                            title = "您今天还有一个员工需要您的评估！";
+                            receiverUserIds = Arrays.asList(userKpiDetail.getAssigneeUserId());
+                        } else if(KpiSendKpiNotifyCardTypeEnum.CONFIRM_CARD.equals(kpiSendKpiNotifyCardTypeEnum)){
+                            title = "您今天还有一个评估需要您的确认！";
+                            receiverUserIds = Arrays.asList(userKpiDetail.getExamUserId());
+                        } else {
+                            log.error(String.format("sendKpiNotifyCard kpiSendKpiNotifyCardTypeEnum参数错误，考试任务%s，id：%s", kpiExaminePlan.getId(), userKpiDetail.getExamUserId()));
+                            continue;
+                        }
                         List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
                         cardDataDTOS.add(CustomCardDataDTO.makeDTO("考核人",userBasicInfoVoExamUser.getNickname()));
                         cardDataDTOS.add(CustomCardDataDTO.makeDTO("考核期",kpiExaminePlan.getPeriod()));
                         cardDataDTOS.add(CustomCardDataDTO.makeDTO("评估结束时间",kpiExaminePlan.getCommentEndDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))));
 
-                        DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeStatusNotify("绩效考核",SystemCodeEnum.KPI,title,cardDataDTOS,Arrays.asList(userKpiDetail.getAssigneeUserId())
+                        DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeStatusNotify("绩效考核",SystemCodeEnum.KPI,title,cardDataDTOS,receiverUserIds
                                 , DingCardRedirectEnum.KPI,userKpiDetail.getId());
                         rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
                     } catch (Exception e) {
@@ -451,5 +463,35 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
 
     public Page<KpiUserKpiAllReportPageVo> listPageAllReport(QueryKpiUserKpiAllReportDTO dto){
         return userKpiMapper.listPageAllReport(dto);
+    }
+
+
+    /**
+     * 发送钉钉考试卡片通知（发给复核人）
+     * @param kpiExaminePlan
+     * @param needToReviewUserNum
+     * @return
+     */
+    public boolean sendKpiNotifyCardReview(BKpiExaminePlan kpiExaminePlan, Integer needToReviewUserNum) {
+        try {
+            String ownerIds = kpiExaminePlan.getOwnerIds();
+            // ownerIds是个json数组，转换成List Long
+            List<Long> ownerIdList = JacksonUtil.jsonToList(ownerIds, Long.class);
+            // 发送通知
+            try {
+                // 构造钉钉消息内容
+                String title = "您今天有" + needToReviewUserNum + "个员工需要您的复核！";
+                List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+                DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeStatusNotify("绩效考核复核",SystemCodeEnum.KPI,title,cardDataDTOS,ownerIdList
+                        , DingCardRedirectEnum.KPI, KpiSendKpiNotifyCardTypeFrontRedirectIdEnum.REVIEW_LIST.getType()); //
+                rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
+            } catch (Exception e) {
+                log.error("发送钉钉考试卡片通知失败", e);
+            }
+            return true;
+        } catch (Exception e) {
+            log.error("发送钉钉考试卡片通知失败", e);
+            return false;
+        }
     }
 }

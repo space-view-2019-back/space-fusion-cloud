@@ -10,6 +10,7 @@ import com.ht.cloud.enums.ExamTaskNotifyChannelEnum;
 import com.ht.cloud.enums.ExamTaskNotifyStatusEnum;
 import com.ht.cloud.enums.ExamTaskNotifyTypeEnum;
 import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
+import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoExtDTO;
 import com.ht.cloud.model.entity.BExamRecord;
@@ -41,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +67,9 @@ public class KpiTimer {
 
     @Autowired
     private IBKpiExamineProcessService kpiExamineProcessService;
+
+    @Autowired
+    private IRUserKpiDetailService userKpiDetailService;
 
 
     /**
@@ -143,6 +148,20 @@ public class KpiTimer {
                 .set(BKpiExaminePlan::getPushStatus, success ? KpiExaminePlanStatusEnum.PUBLISHED : KpiExaminePlanStatusEnum.RELEASE_FAILED)
                 .set(BKpiExaminePlan::getSystemRemark, remark);
         kpiExaminePlanService.update(finishWrapper);
+    }
+
+
+    /**
+     * 每个月的10号和20号提醒复核
+     */
+    @Scheduled(cron = "0 0 10 10,20 * ?")
+    public void remindReview() {
+        LocalDateTime now = LocalDateTime.now();
+        if(now.getDayOfMonth() != 10 && now.getDayOfMonth() != 20) {
+            return;
+        }
+
+
     }
 
 } 

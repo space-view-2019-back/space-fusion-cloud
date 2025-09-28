@@ -1,6 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.enums.KpiSendKpiNotifyCardTypeEnum;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiAllReportDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
@@ -27,7 +28,7 @@ import java.util.Map;
 public interface IBUserKpiService extends IService<BUserKpi> {
     void makeUserData(BKpiExaminePlan kpiExaminePlan, Map<Long, List<BKpiExamineRange>> kpiExamineRangeMap, Map<Long, List<BKpiExamineProcess>> kpiExamineProcessMap, Map<Long, List<UserBasicInfoVo>> deptUserMap, Map<Long, UserBasicInfoVo> userMap);
 
-    boolean sendKpiNotifyCard(BKpiExaminePlan kpiExaminePlan, List<RUserKpiDetail> userKpiDetailList, Map<Long, UserBasicInfoVo> userMap);
+    boolean sendKpiNotifyCard(BKpiExaminePlan kpiExaminePlan, List<RUserKpiDetail> userKpiDetailList, Map<Long, UserBasicInfoVo> userMap, KpiSendKpiNotifyCardTypeEnum kpiSendKpiNotifyCardTypeEnum);
 
     /**
      * 单个计划统计

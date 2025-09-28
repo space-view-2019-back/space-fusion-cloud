@@ -3,9 +3,13 @@ package com.ht.cloud.dao.mapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailReviewDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailUserConfirmDTO;
 import com.ht.cloud.model.entity.RUserKpiDetail;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.model.vo.kpi.KpiExaminePlanPageVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageReviewVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageUserConfirmVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
 
 /**
@@ -18,4 +22,8 @@ import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
  */
 public interface RUserKpiDetailMapper extends BaseMapper<RUserKpiDetail> {
     Page<KpiUserKpiDetailPageVo> listPage(QueryKpiUserKpiDetailDTO dto);
+
+    Page<KpiUserKpiDetailPageReviewVo> listPageReview(QueryKpiUserKpiDetailReviewDTO dto);
+
+    Page<KpiUserKpiDetailPageUserConfirmVo> listPageUserConfirm(QueryKpiUserKpiDetailUserConfirmDTO dto);
 }

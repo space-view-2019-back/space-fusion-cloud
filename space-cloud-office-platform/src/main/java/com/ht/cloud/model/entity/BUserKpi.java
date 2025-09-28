@@ -52,4 +52,14 @@ public class BUserKpi implements Serializable {
      * 创建时间
      */
     private LocalDateTime createdAt;
+
+    /**
+     * 是否手动调整过评级
+     */
+    private Boolean whetherManualAdjusted;
+
+    /**
+     * 原始级别
+     */
+    private String originalLevel;
 }

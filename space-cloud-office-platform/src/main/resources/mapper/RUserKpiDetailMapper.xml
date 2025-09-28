@@ -26,4 +26,57 @@
         </where>
         ORDER BY t3.comment_start_date DESC
     </select>
+
+    <select id="listPageReview" resultType="com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageReviewVo">
+        SELECT
+            t1.*,
+            t3.name as planName,
+            t3.comment_start_date,
+            t3.comment_end_date,
+            t3.period,
+            t2.score as userKpiScore,
+            t2.level as userKpiLevel
+        FROM
+            r_user_kpi_detail t1
+                INNER JOIN b_user_kpi t2 ON t2.id = t1.user_kpi_id
+                INNER JOIN b_kpi_examine_plan t3 ON t3.id = t2.kpi_plan_id
+        WHERE
+            t3.owner_ids ~ ('"'|| #{userId} || '"')
+            AND t1.status IN
+            <foreach collection="statusList" item="status"
+                     open="(" separator="," close=")">
+                #{status}
+            </foreach>
+    </select>
+
+    <select id="listPageUserConfirm" resultType="com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageUserConfirmVo">
+        SELECT
+        t1.*,
+        t3.name as planName,
+        t3.comment_start_date,
+        t3.comment_end_date,
+        t3.period,
+        t2.score as userKpiScore,
+        t2.level as userKpiLevel
+        FROM
+        r_user_kpi_detail t1
+        INNER JOIN b_user_kpi t2 ON t2.id = t1.user_kpi_id
+        INNER JOIN b_kpi_examine_plan t3 ON t3.id = t2.kpi_plan_id
+        WHERE
+        t1.exam_user_id = #{userId}
+        AND t1.status = #{status}
+    </select>
+
+    <select id="listReviewToRemind" resultType="com.ht.cloud.model.vo.kpi.KpiUserKpiDetailReviewToRemindVo">
+        SELECT
+        t1.*,
+        t3.name as planName,
+        t3.owner_ids as planOwnerIds,
+        FROM
+        r_user_kpi_detail t1
+        INNER JOIN b_user_kpi t2 ON t2.id = t1.user_kpi_id
+        INNER JOIN b_kpi_examine_plan t3 ON t3.id = t2.kpi_plan_id
+        WHERE
+        t1.status = #{status}
+    </select>
 </mapper>
