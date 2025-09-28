@@ -257,7 +257,7 @@ public class DingTalkToBpmnConverter {
                 if (approverType != null) {
                     switch (approverType) {
                         case SPECIFIED_MEMBER -> {
-                            @SuppressWarnings("unchecked")
+/*                            @SuppressWarnings("unchecked")
                             List<String> userList = (List<String>) properties.get("userList");
                             if (userList != null && !userList.isEmpty()) {
                                 if (userList.size() == 1) {
@@ -265,7 +265,8 @@ public class DingTalkToBpmnConverter {
                                 } else {
                                     bpmnXml.append(" flowable:candidateUsers=\"").append(String.join(",", userList)).append("\"");
                                 }
-                            }
+                            }*/
+                            bpmnXml.append(" flowable:candidateUsers=\"${userList}\"");
                         }
                         case SELF -> {
                             bpmnXml.append(" flowable:assignee=\"${initiator}\"");
