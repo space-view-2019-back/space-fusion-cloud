@@ -15,6 +15,9 @@ import com.sf.form.model.vo.DynamicDataVO;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDataValidationService;
+import com.sf.form.service.IBProcessApprovalRecordService;
+import com.sf.form.model.dto.ProcessApprovalSubmitDTO;
+import com.sf.form.model.enums.ProcessBusTypeEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -44,6 +47,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private final IDynamicFormMetadataService dynamicFormMetadataService;
     private final ObjectMapper objectMapper;
     private final IDataValidationService dataValidationService;
+    private final IBProcessApprovalRecordService processApprovalRecordService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -91,6 +95,18 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             }
 
             log.info("动态表单数据插入成功: formId={}, dataId={}", formId, mainId);
+            
+            // 6. 如果启用了审批流程，则启动审批流程
+            if (Boolean.TRUE.equals(insertDTO.getEnableApproval())) {
+                try {
+                    startApprovalProcess(formId, mainId, insertDTO, formMetadata);
+                    log.info("审批流程启动成功: formId={}, dataId={}", formId, mainId);
+                } catch (Exception e) {
+                    log.error("启动审批流程失败: formId={}, dataId={}", formId, mainId, e);
+                    // 审批流程启动失败不影响数据插入，只记录日志
+                }
+            }
+            
             return mainId;
 
         } catch (Exception e) {
@@ -1245,5 +1261,66 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
 
         return filteredSubData;
+    }
+
+    /**
+     * 启动审批流程
+     * 
+     * @param formId 表单ID
+     * @param dataId 数据ID
+     * @param insertDTO 插入数据DTO
+     * @param formMetadata 表单元数据
+     */
+    private void startApprovalProcess(Long formId, Long dataId, DynamicDataInsertDTO insertDTO, DynamicFormMetadata formMetadata) {
+        log.info("开始启动审批流程: formId={}, dataId={}", formId, dataId);
+        
+        try {
+            // 1. 构建审批提交DTO
+            ProcessApprovalSubmitDTO submitDTO = new ProcessApprovalSubmitDTO()
+                    .setBusType(ProcessBusTypeEnum.LOW_CODE_BUSINESS)
+                    .setRefId(formId)  // 使用表单ID作为业务ID
+                    .setMainTableData(insertDTO.getMainData())
+                    .setSubTableData(insertDTO.getSubDataList())
+                    .setReason(insertDTO.getApprovalReason())
+                    .setUrgencyLevel(insertDTO.getUrgencyLevel())
+                    .setCcUserIds(insertDTO.getCcUserIds())
+                    .setIsDraft(insertDTO.getIsDraft())
+                    .setCurrentUserId(insertDTO.getOperatorId());
+            
+            // 2. 构建refInfo
+            String refInfo = buildRefInfo(formMetadata, dataId, insertDTO);
+            submitDTO.setRefInfo(refInfo);
+            
+            // 3. 调用审批服务启动流程
+            Long approvalRecordId = processApprovalRecordService.submitApproval(submitDTO);
+            
+            log.info("审批流程启动成功: formId={}, dataId={}, approvalRecordId={}", formId, dataId, approvalRecordId);
+            
+        } catch (Exception e) {
+            log.error("启动审批流程失败: formId={}, dataId={}", formId, dataId, e);
+            throw new RuntimeException("启动审批流程失败: " + e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * 构建审批记录的引用信息
+     * 
+     * @param formMetadata 表单元数据
+     * @param dataId 数据ID
+     * @param insertDTO 插入数据DTO
+     * @return refInfo JSON字符串
+     */
+    private String buildRefInfo(DynamicFormMetadata formMetadata, Long dataId, DynamicDataInsertDTO insertDTO) {
+        try {
+            Map<String, Object> refInfo = new HashMap<>();
+            refInfo.put("formMetadata", formMetadata);
+            refInfo.put("mainData", insertDTO.getMainData());
+            refInfo.put("subDataList", insertDTO.getSubDataList());
+            refInfo.put("dataId", dataId);
+            return objectMapper.writeValueAsString(refInfo);
+        } catch (Exception e) {
+            log.error("构建refInfo失败", e);
+            return "{}";
+        }
     }
 } 

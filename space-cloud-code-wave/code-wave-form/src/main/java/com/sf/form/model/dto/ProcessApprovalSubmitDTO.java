@@ -79,7 +79,7 @@ public class ProcessApprovalSubmitDTO {
     private Long currentUserId;
 
     /**
-     * 引用信息JSON（可选）
+     * 引用信息JSON（必传）
      * 包含审批记录的引用信息，用于前端展示
      * 格式：{"busType":"LOW_CODE_BUSINESS","refId":123,"reason":"申请理由","urgencyLevel":1,"ccUserIds":[1,2,3],"isDraft":false,"submitTime":"2025-01-15 09:30:00"}
      */

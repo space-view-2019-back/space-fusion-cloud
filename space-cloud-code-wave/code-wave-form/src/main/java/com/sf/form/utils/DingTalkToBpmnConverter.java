@@ -6,6 +6,9 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.form.model.bo.DingTalkProcessNode;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
+import com.sf.form.model.enums.DingTalkApprovalTypeEnum;
+import com.sf.form.model.enums.DingTalkCommonApproverEnum;
+import com.sf.form.model.enums.DingTalkActTypeEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -143,7 +146,12 @@ public class DingTalkToBpmnConverter {
                 buildStartEvent(bpmnXml, node, currentNodeId);
                 break;
             case APPROVER:
-                buildUserTask(bpmnXml, node, currentNodeId);
+                // 检查是否为自动审批或自动拒绝
+                if (isAutoApprovalNode(node)) {
+                    buildAutoApprovalTask(bpmnXml, node, currentNodeId);
+                } else {
+                    buildUserTask(bpmnXml, node, currentNodeId);
+                }
                 break;
             case ROUTE:
                 buildExclusiveGateway(bpmnXml, node, currentNodeId);
@@ -242,6 +250,69 @@ public class DingTalkToBpmnConverter {
         if (node.getProperties() != null) {
             Map<String, Object> properties = node.getProperties();
             
+            // 处理新的格式：commonApprover + userList/roleList
+            String commonApprover = (String) properties.get("commonApprover");
+            if (StringUtils.hasText(commonApprover)) {
+                DingTalkCommonApproverEnum approverType = DingTalkCommonApproverEnum.fromType(commonApprover);
+                if (approverType != null) {
+                    switch (approverType) {
+                        case SPECIFIED_MEMBER -> {
+                            @SuppressWarnings("unchecked")
+                            List<String> userList = (List<String>) properties.get("userList");
+                            if (userList != null && !userList.isEmpty()) {
+                                if (userList.size() == 1) {
+                                    bpmnXml.append(" flowable:assignee=\"").append(userList.get(0)).append("\"");
+                                } else {
+                                    bpmnXml.append(" flowable:candidateUsers=\"").append(String.join(",", userList)).append("\"");
+                                }
+                            }
+                        }
+                        case SELF -> {
+                            bpmnXml.append(" flowable:assignee=\"${initiator}\"");
+                        }
+                        case ROLE -> {
+                            @SuppressWarnings("unchecked")
+                            List<String> roleList = (List<String>) properties.get("roleList");
+                            if (roleList != null && !roleList.isEmpty()) {
+                                bpmnXml.append(" flowable:candidateGroups=\"").append(String.join(",", roleList)).append("\"");
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // 处理审批方式 (actType)
+            String actType = (String) properties.get("actType");
+            if (StringUtils.hasText(actType)) {
+                DingTalkActTypeEnum actTypeEnum = DingTalkActTypeEnum.fromType(actType);
+                if (actTypeEnum != null) {
+                    switch (actTypeEnum) {
+                        case AND -> {
+                            // 会签：所有人都需要审批
+                            bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances == nrOfActiveInstances}\"");
+                        }
+                        case OR -> {
+                            // 或签：任意一人审批即可
+                            bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances >= 1}\"");
+                        }
+                        case DEFAULT -> {
+                            // 依次审批：按顺序，默认行为，不需要特殊配置
+                        }
+                    }
+                }
+            }
+            
+            // 处理审批类型 (approvalType)
+            String approvalType = (String) properties.get("approvalType");
+            if (StringUtils.hasText(approvalType)) {
+                DingTalkApprovalTypeEnum approvalTypeEnum = DingTalkApprovalTypeEnum.fromType(approvalType);
+                if (approvalTypeEnum == DingTalkApprovalTypeEnum.MANUAL) {
+                    // 人工审批，设置表单键
+                    bpmnXml.append(" flowable:formKey=\"manual\"");
+                }
+            }
+            
+            // 兼容旧格式：actionerRules
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> actionerRules = (List<Map<String, Object>>) properties.get("actionerRules");
             if (actionerRules != null && !actionerRules.isEmpty()) {
@@ -258,16 +329,10 @@ public class DingTalkToBpmnConverter {
                 }
             }
             
-            // 处理激活类型
+            // 兼容旧格式：activateType
             String activateType = (String) properties.get("activateType");
             if ("ALL".equals(activateType)) {
                 bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances == nrOfActiveInstances}\"");
-            }
-            
-            // 处理审批类型
-            String approvalType = (String) properties.get("approvalType");
-            if (StringUtils.hasText(approvalType)) {
-                bpmnXml.append(" flowable:formKey=\"").append(approvalType.toLowerCase()).append("\"");
             }
         }
         
@@ -290,6 +355,51 @@ public class DingTalkToBpmnConverter {
         bpmnXml.append("    <bpmn:serviceTask id=\"").append(nodeId)
                .append("\" name=\"").append(StringUtils.hasText(node.getName()) ? node.getName() : "抄送通知")
                .append("\" flowable:class=\"com.sf.form.service.NotificationService\"/>\n");
+    }
+
+    /**
+     * 检查是否为自动审批节点
+     */
+    private boolean isAutoApprovalNode(DingTalkProcessNode node) {
+        if (node.getProperties() == null) {
+            return false;
+        }
+        
+        String approvalType = (String) node.getProperties().get("approvalType");
+        if (StringUtils.hasText(approvalType)) {
+            DingTalkApprovalTypeEnum approvalTypeEnum = DingTalkApprovalTypeEnum.fromType(approvalType);
+            return approvalTypeEnum == DingTalkApprovalTypeEnum.AUTO_AGREE || 
+                   approvalTypeEnum == DingTalkApprovalTypeEnum.AUTO_REFUSE;
+        }
+        
+        return false;
+    }
+
+    /**
+     * 构建自动审批任务
+     */
+    private void buildAutoApprovalTask(StringBuilder bpmnXml, DingTalkProcessNode node, String nodeId) {
+        String approvalType = (String) node.getProperties().get("approvalType");
+        DingTalkApprovalTypeEnum approvalTypeEnum = DingTalkApprovalTypeEnum.fromType(approvalType);
+        
+        String serviceClass;
+        String taskName;
+        
+        if (approvalTypeEnum == DingTalkApprovalTypeEnum.AUTO_AGREE) {
+            serviceClass = "com.sf.form.service.AutoApproveService";
+            taskName = StringUtils.hasText(node.getName()) ? node.getName() : "自动通过";
+        } else if (approvalTypeEnum == DingTalkApprovalTypeEnum.AUTO_REFUSE) {
+            serviceClass = "com.sf.form.service.AutoRejectService";
+            taskName = StringUtils.hasText(node.getName()) ? node.getName() : "自动拒绝";
+        } else {
+            // 默认情况，不应该到达这里
+            serviceClass = "com.sf.form.service.AutoApproveService";
+            taskName = StringUtils.hasText(node.getName()) ? node.getName() : "自动审批";
+        }
+        
+        bpmnXml.append("    <bpmn:serviceTask id=\"").append(nodeId)
+               .append("\" name=\"").append(taskName)
+               .append("\" flowable:class=\"").append(serviceClass).append("\"/>\n");
     }
 
     /**
@@ -316,7 +426,14 @@ public class DingTalkToBpmnConverter {
     private String generateBpmnNodeId(DingTalkProcessNode node) {
         String prefix = switch (node.getType()) {
             case START -> "StartEvent_";
-            case APPROVER -> "UserTask_";
+            case APPROVER -> {
+                // 检查是否为自动审批节点
+                if (isAutoApprovalNode(node)) {
+                    yield "ServiceTask_";
+                } else {
+                    yield "UserTask_";
+                }
+            }
             case ROUTE -> "Gateway_";
             case NOTIFIER -> "ServiceTask_";
             case AUDIT -> "UserTask_";
