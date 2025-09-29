@@ -1554,6 +1554,16 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(Objects.isNull(kpiExaminePlan)){
             throw new InvalidParamException("计划不存在");
         }
+        // 校验操作权限
+        String ownerIds = kpiExaminePlan.getOwnerIds();
+        List<Long> onwerIdList = JacksonUtil.jsonToList(ownerIds, Long.class);
+        if(CollectionUtil.isEmpty(onwerIdList)){
+            throw new InvalidParamException("当前计划没有负责人！");
+        }
+        // 判断当前用户是不是计划负责人，如果不是则无权限
+        if(!onwerIdList.contains(SpaceFusionStpUtil.getLoginId())){
+            throw new InvalidParamException("当前用户不是计划负责人，无操作权限");
+        }
 
         // 获取用户钉钉id
         CommonResponse<Map<Long, UserBasicInfoVo>> userMapResp = spaceFusionBasicFeignService.userBasicMap();
@@ -1597,6 +1607,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         RUserKpiDetail userKpiDetail = this.lambdaQuery().eq(RUserKpiDetail::getId, dto.getId()).one();
         if(Objects.isNull(userKpiDetail)){
             throw new InvalidParamException("记录不存在");
+        }
+        // 校验当前用户是否为被考核用户，如果不是则无权限
+        if(!SpaceFusionStpUtil.getLoginId().equals(userKpiDetail.getExamUserId())){
+            throw new InvalidParamException("当前用户不是被考核用户，无操作权限");
         }
         // 如果当前不是待确认状态，抛出异常
         KpiUserKpiDetailStatusEnum status = userKpiDetail.getStatus();
