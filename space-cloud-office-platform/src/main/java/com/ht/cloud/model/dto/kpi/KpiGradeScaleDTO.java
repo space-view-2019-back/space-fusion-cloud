@@ -45,10 +45,7 @@ public class KpiGradeScaleDTO {
      */
     public boolean isInRange(BigDecimal score) {
         // 左闭右开
-        if(score.compareTo(maxScore) > 0){
-            return true;
-        }
-        return (score.compareTo(minScore) >= 0 && score.compareTo(maxScore) <= 0);
+        return (score.compareTo(minScore) >= 0 && score.compareTo(maxScore) < 0);
     }
 
 
@@ -65,6 +62,12 @@ public class KpiGradeScaleDTO {
         }
         List<KpiGradeScaleDTO> sortedList = new ArrayList<>(gradeScales);
         sortedList.sort(Comparator.comparing(KpiGradeScaleDTO::getMinScore).reversed());
+        // 获取最高分限制
+        BigDecimal maxLimit = sortedList.get(0).getMaxScore();
+        if (score.compareTo(maxLimit) >= 0) {
+            // 分数超过最高限制，给予最高等级(A级)
+            return sortedList.get(0);
+        }
         return sortedList.stream()
                 .filter(grade -> grade.isInRange(score))
                 .findFirst()
