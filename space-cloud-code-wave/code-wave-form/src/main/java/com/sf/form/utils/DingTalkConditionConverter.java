@@ -1,5 +1,8 @@
 package com.sf.form.utils;
 
+import com.sf.core.exception.InvalidParamException;
+import com.sf.form.enums.ConditionLogicEnum;
+import com.sf.form.enums.ConditionTypeEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
@@ -102,14 +105,19 @@ public class DingTalkConditionConverter {
             return "";
         }
 
-        return switch (type) {
-            case "dingtalk_actioner_dept_condition" -> convertDeptCondition(condition);
-            case "dingtalk_actioner_value_condition" -> convertValueCondition(condition);
-            case "dingtalk_actioner_dept_component_condition" -> convertDeptComponentCondition(condition);
-            case "dingtalk_actioner_range_condition" -> convertRangeCondition(condition);
-            case "dingtalk_table_condition" -> convertTableCondition(condition);
-            default -> convertGenericCondition(condition);
-        };
+        try {
+            // 使用枚举验证条件类型
+            ConditionTypeEnum conditionType = ConditionTypeEnum.fromCode(type);
+            
+            return switch (conditionType) {
+                case DINGTALK_USER -> convertDingTalkUserCondition(condition);
+                case SELECT -> convertSelectCondition(condition);
+                case INPUT_NUMBER -> convertInputNumberCondition(condition);
+            };
+        } catch (IllegalArgumentException e) {
+            // 不支持的条件类型直接抛出异常
+            throw new InvalidParamException("不支持的条件类型: " + type);
+        }
     }
 
     /**
@@ -162,68 +170,8 @@ public class DingTalkConditionConverter {
         return result;
     }
 
-    /**
-     * 转换值条件
-     */
-    private String convertValueCondition(Map<String, Object> condition) {
-        String paramKey = (String) condition.get("paramKey");
-        String paramLabel = (String) condition.get("paramLabel");
-        
-        @SuppressWarnings("unchecked")
-        List<String> paramValues = (List<String>) condition.get("paramValues");
-        
-        if (CollectionUtils.isEmpty(paramValues)) {
-            log.debug("值条件为空: {}", paramKey);
-            return "true";
-        }
 
-        // 构建值条件表达式
-        String expression;
-        if (paramValues.size() == 1) {
-            expression = String.format("execution.getVariable('%s') == '%s'", paramKey, paramValues.get(0));
-        } else {
-            // 多个值用IN表达式
-            String valueList = paramValues.stream()
-                    .map(value -> "'" + value + "'")
-                    .collect(Collectors.joining(", "));
-            expression = String.format("execution.getVariable('%s') in (%s)", paramKey, valueList);
-        }
-        
-        log.debug("值条件转换: {} -> {}", paramLabel, expression);
-        return expression;
-    }
 
-    /**
-     * 转换部门组件条件
-     */
-    private String convertDeptComponentCondition(Map<String, Object> condition) {
-        // 类似部门条件处理
-        return convertDeptCondition(condition);
-    }
-
-    /**
-     * 转换通用条件
-     */
-    private String convertGenericCondition(Map<String, Object> condition) {
-        String paramKey = (String) condition.get("paramKey");
-        String paramLabel = (String) condition.get("paramLabel");
-        Object paramValue = condition.get("paramValue");
-        
-        if (!StringUtils.hasText(paramKey)) {
-            log.debug("通用条件参数键为空: {}", condition);
-            return "true";
-        }
-
-        String expression;
-        if (paramValue == null) {
-            expression = String.format("execution.getVariable('%s') != null", paramKey);
-        } else {
-            expression = String.format("execution.getVariable('%s') == '%s'", paramKey, paramValue.toString());
-        }
-        
-        log.debug("通用条件转换: {} -> {}", paramLabel, expression);
-        return expression;
-    }
 
     /**
      * 获取条件描述（用于日志和调试）
@@ -252,88 +200,7 @@ public class DingTalkConditionConverter {
                 .collect(Collectors.joining(" 且 ", "(", ")"));
     }
 
-    /**
-     * 转换数值范围条件
-     * 支持：小于、小于等于、等于、大于等于、大于、介于两个数之间
-     */
-    private String convertRangeCondition(Map<String, Object> condition) {
-        String paramKey = (String) condition.get("paramKey");
-        String paramLabel = (String) condition.get("paramLabel");
-        
-        if (!StringUtils.hasText(paramKey)) {
-            log.debug("数值范围条件参数键为空: {}", condition);
-            return "true";
-        }
 
-        // 获取比较操作符
-        String key = (String) condition.get("key");
-        String lowerBound = (String) condition.get("lowerBound");
-        String upperBound = (String) condition.get("upperBound");
-        String boundEqual = (String) condition.get("boundEqual");
-        String upperBoundEqual = (String) condition.get("upperBoundEqual");
-
-        // 构建条件表达式
-        String expression = switch (key) {
-            case "lt" -> buildLessThanCondition(paramKey, lowerBound);
-            case "le" -> buildLessThanOrEqualCondition(paramKey, upperBoundEqual, boundEqual);
-            case "e" -> buildEqualCondition(paramKey, boundEqual);
-            case "ge" -> buildGreaterThanOrEqualCondition(paramKey, lowerBound);
-            case "gt" -> buildGreaterThanCondition(paramKey, upperBound);
-            case "between" -> buildBetweenCondition(paramKey, lowerBound, upperBound);
-            default -> {
-                log.warn("未知的数值范围条件操作符: {}", key);
-                yield "true";
-            }
-        };
-
-        log.debug("数值范围条件转换: {} -> {}", paramLabel, expression);
-        return expression;
-    }
-
-    /**
-     * 转换表格条件
-     * 支持：LISTCONTAIN（包含）、LISTCONTAINNEQ（不包含）
-     */
-    private String convertTableCondition(Map<String, Object> condition) {
-        String paramKey = (String) condition.get("paramKey");
-        String paramLabel = (String) condition.get("paramLabel");
-        String parentFieldId = (String) condition.get("parentFieldId");
-        
-        if (!StringUtils.hasText(paramKey)) {
-            log.debug("表格条件参数键为空: {}", condition);
-            return "true";
-        }
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> paramValue = (Map<String, Object>) condition.get("paramValue");
-        
-        if (paramValue == null) {
-            log.debug("表格条件参数值为空: {}", paramKey);
-            return "true";
-        }
-
-        String opType = (String) paramValue.get("opType");
-        @SuppressWarnings("unchecked")
-        List<String> opValue = (List<String>) paramValue.get("opValue");
-
-        if (!StringUtils.hasText(opType) || CollectionUtils.isEmpty(opValue)) {
-            log.debug("表格条件操作类型或值为空: {}", paramKey);
-            return "true";
-        }
-
-        // 构建表格条件表达式
-        String expression = switch (opType) {
-            case "LISTCONTAIN" -> buildTableContainCondition(paramKey, parentFieldId, opValue);
-            case "LISTCONTAINNEQ" -> buildTableNotContainCondition(paramKey, parentFieldId, opValue);
-            default -> {
-                log.warn("未知的表格条件操作类型: {}", opType);
-                yield "true";
-            }
-        };
-
-        log.debug("表格条件转换: {} -> {}", paramLabel, expression);
-        return expression;
-    }
 
     /**
      * 构建小于条件
@@ -451,5 +318,284 @@ public class DingTalkConditionConverter {
                 return String.format("execution.getVariable('%s') not in (%s)", paramKey, valueList);
             }
         }
+    }
+
+    // ========== 新增的条件转换方法 ==========
+
+    /**
+     * 转换钉钉用户条件（发起人条件）
+     */
+    private String convertDingTalkUserCondition(Map<String, Object> condition) {
+        String label = (String) condition.get("label");
+        Object value = condition.get("value");
+        
+        if (value == null) {
+            log.debug("发起人条件值为空: {}", label);
+            return "true";
+        }
+
+        // 发起人条件通常直接使用用户ID或部门ID
+        String expression = String.format("initiator == '%s'", value.toString());
+        
+        log.debug("发起人条件转换: {} -> {}", label, expression);
+        return expression;
+    }
+
+    /**
+     * 转换选择条件（单选、多选）
+     */
+    private String convertSelectCondition(Map<String, Object> condition) {
+        String key = (String) condition.get("key");
+        String label = (String) condition.get("label");
+        Object value = condition.get("value");
+        String parentFieldId = (String) condition.get("parentFieldId");
+        Boolean multiple = (Boolean) condition.get("multiple");
+        String logic = (String) condition.get("logic");
+
+        if (!StringUtils.hasText(key) || value == null) {
+            log.debug("选择条件参数不完整: {}", label);
+            return "true";
+        }
+
+        try {
+            // 验证逻辑操作符
+            ConditionLogicEnum logicEnum = ConditionLogicEnum.fromCode(logic);
+            
+            // 判断是否为子表单
+            if (StringUtils.hasText(parentFieldId)) {
+                return convertSubFormSelectCondition(key, label, value, multiple, logicEnum);
+            } else {
+                return convertFormSelectCondition(key, label, value, multiple, logicEnum);
+            }
+        } catch (IllegalArgumentException e) {
+            throw new InvalidParamException("不支持的选择条件逻辑操作符: " + logic + ", 条件: " + label, e);
+        }
+    }
+
+    /**
+     * 转换数字输入条件
+     */
+    private String convertInputNumberCondition(Map<String, Object> condition) {
+        String key = (String) condition.get("key");
+        String label = (String) condition.get("label");
+        Object value = condition.get("value");
+        String parentFieldId = (String) condition.get("parentFieldId");
+        String logic = (String) condition.get("logic");
+
+        if (!StringUtils.hasText(key) || value == null) {
+            log.debug("数字输入条件参数不完整: {}", label);
+            return "true";
+        }
+
+        try {
+            // 验证逻辑操作符
+            ConditionLogicEnum logicEnum = ConditionLogicEnum.fromCode(logic);
+            
+            // 判断是否为子表单
+            if (StringUtils.hasText(parentFieldId)) {
+                return convertSubFormNumberCondition(key, label, value, logicEnum);
+            } else {
+                return convertFormNumberCondition(key, label, value, logicEnum);
+            }
+        } catch (IllegalArgumentException e) {
+            throw new InvalidParamException("不支持的数字输入条件逻辑操作符: " + logic + ", 条件: " + label, e);
+        }
+    }
+
+    /**
+     * 转换表单选择条件（非子表单）
+     */
+    private String convertFormSelectCondition(String key, String label, Object value, Boolean multiple, ConditionLogicEnum logic) {
+        String expression;
+        
+        if (Boolean.TRUE.equals(multiple)) {
+            // 多选条件
+            if (value instanceof List) {
+                @SuppressWarnings("unchecked")
+                List<String> values = (List<String>) value;
+                if (CollectionUtils.isEmpty(values)) {
+                    return "true";
+                }
+                
+                switch (logic) {
+                    case CONTAINS -> {
+                        // 包含：检查表单值是否包含任一选项
+                        String valueList = values.stream()
+                                .map(v -> "'" + v + "'")
+                                .collect(Collectors.joining(", "));
+                        expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').containsAny(%s)", 
+                                                 key, key, valueList);
+                    }
+                    default -> {
+                        throw new InvalidParamException("多选条件不支持逻辑操作符: " + logic.getCode());
+                    }
+                }
+            } else {
+                throw new InvalidParamException("多选条件的值必须是列表类型");
+            }
+        } else {
+            // 单选条件
+            switch (logic) {
+                case EQ -> {
+                    expression = String.format("execution.getVariable('%s') == '%s'", key, value.toString());
+                }
+                default -> {
+                    throw new InvalidParamException("单选条件不支持逻辑操作符: " + logic.getCode());
+                }
+            }
+        }
+        
+        log.debug("表单选择条件转换: {} -> {}", label, expression);
+        return expression;
+    }
+
+    /**
+     * 转换子表单选择条件
+     */
+    private String convertSubFormSelectCondition(String key, String label, Object value, Boolean multiple, ConditionLogicEnum logic) {
+        String expression;
+        
+        if (Boolean.TRUE.equals(multiple)) {
+            // 子表多选条件
+            if (value instanceof List) {
+                @SuppressWarnings("unchecked")
+                List<String> values = (List<String>) value;
+                if (CollectionUtils.isEmpty(values)) {
+                    return "true";
+                }
+                
+                switch (logic) {
+                    case ANY_MATCH -> {
+                        // 其中一个值完全匹配
+                        String valueList = values.stream()
+                                .map(v -> "'" + v + "'")
+                                .collect(Collectors.joining(", "));
+                        expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').containsAny(%s)", 
+                                                 key, key, valueList);
+                    }
+                    case ANY_CONTAINS -> {
+                        // 其中一个值包含
+                        String valueList = values.stream()
+                                .map(v -> "'" + v + "'")
+                                .collect(Collectors.joining(", "));
+                        expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').containsAny(%s)", 
+                                                 key, key, valueList);
+                    }
+                    case ANY_NOT_CONTAINS -> {
+                        // 其中一个值不包含
+                        String valueList = values.stream()
+                                .map(v -> "'" + v + "'")
+                                .collect(Collectors.joining(", "));
+                        expression = String.format("execution.getVariable('%s') == null || !execution.getVariable('%s').containsAny(%s)", 
+                                                 key, key, valueList);
+                    }
+                    default -> {
+                        throw new InvalidParamException("子表多选条件不支持逻辑操作符: " + logic.getCode());
+                    }
+                }
+            } else {
+                throw new InvalidParamException("子表多选条件的值必须是列表类型");
+            }
+        } else {
+            // 子表单选条件
+            switch (logic) {
+                case ANY_EQUALS -> {
+                    expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').contains('%s')", 
+                                             key, key, value.toString());
+                }
+                case ANY_NOT_EQUALS -> {
+                    expression = String.format("execution.getVariable('%s') == null || !execution.getVariable('%s').contains('%s')", 
+                                             key, key, value.toString());
+                }
+                default -> {
+                    throw new InvalidParamException("子表单选条件不支持逻辑操作符: " + logic.getCode());
+                }
+            }
+        }
+        
+        log.debug("子表单选择条件转换: {} -> {}", label, expression);
+        return expression;
+    }
+
+    /**
+     * 转换表单数字条件（非子表单）
+     */
+    private String convertFormNumberCondition(String key, String label, Object value, ConditionLogicEnum logic) {
+        String expression;
+        
+        switch (logic) {
+            case LT -> {
+                expression = String.format("execution.getVariable('%s') < %s", key, value.toString());
+            }
+            case LE -> {
+                expression = String.format("execution.getVariable('%s') <= %s", key, value.toString());
+            }
+            case EQ -> {
+                expression = String.format("execution.getVariable('%s') == %s", key, value.toString());
+            }
+            case GE -> {
+                expression = String.format("execution.getVariable('%s') >= %s", key, value.toString());
+            }
+            case GT -> {
+                expression = String.format("execution.getVariable('%s') > %s", key, value.toString());
+            }
+            case BETWEEN -> {
+                // 介于两个数之间需要特殊处理，这里假设value是一个包含两个值的数组
+                if (value instanceof List) {
+                    @SuppressWarnings("unchecked")
+                    List<Object> values = (List<Object>) value;
+                    if (values.size() >= 2) {
+                        expression = String.format("execution.getVariable('%s') >= %s && execution.getVariable('%s') <= %s", 
+                                                 key, values.get(0).toString(), key, values.get(1).toString());
+                    } else {
+                        throw new InvalidParamException("介于条件需要两个数值");
+                    }
+                } else {
+                    throw new InvalidParamException("介于条件的值必须是列表类型");
+                }
+            }
+            default -> {
+                throw new InvalidParamException("表单数字条件不支持逻辑操作符: " + logic.getCode());
+            }
+        }
+        
+        log.debug("表单数字条件转换: {} -> {}", label, expression);
+        return expression;
+    }
+
+    /**
+     * 转换子表单数字条件
+     */
+    private String convertSubFormNumberCondition(String key, String label, Object value, ConditionLogicEnum logic) {
+        String expression;
+        
+        switch (logic) {
+            case ANY_GE -> {
+                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v >= %s)", 
+                                         key, key, value.toString());
+            }
+            case ANY_GT -> {
+                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v > %s)", 
+                                         key, key, value.toString());
+            }
+            case ANY_EQUALS -> {
+                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v == %s)", 
+                                         key, key, value.toString());
+            }
+            case ANY_LT -> {
+                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v < %s)", 
+                                         key, key, value.toString());
+            }
+            case ANY_LE -> {
+                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v <= %s)", 
+                                         key, key, value.toString());
+            }
+            default -> {
+                throw new InvalidParamException("子表数字条件不支持逻辑操作符: " + logic.getCode());
+            }
+        }
+        
+        log.debug("子表单数字条件转换: {} -> {}", label, expression);
+        return expression;
     }
 } 
