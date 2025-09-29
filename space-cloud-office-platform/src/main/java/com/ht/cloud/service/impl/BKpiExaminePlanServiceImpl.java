@@ -9,6 +9,7 @@ import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.enums.KpiVersionTypeEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
+import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.dao.mapper.BKpiExaminePlanMapper;
@@ -35,9 +36,12 @@ import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightService;
 import com.ht.cloud.service.IRKpiIndicatorTemplatesWeightSnapshotService;
 import com.ht.cloud.service.IRUserKpiDetailIndicatorCommentService;
 import com.ht.cloud.service.IRUserKpiDetailService;
+import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.DeleteFlagEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -92,6 +96,9 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
 
     @Autowired
     private IRUserKpiDetailIndicatorCommentService userKpiDetailIndicatorCommentService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Override
     public Page<KpiExaminePlanPageVo> listPage(QueryKpiExaminePlanDTO dto) {
@@ -342,6 +349,8 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
             throw new InvalidParamException("计划无范围");
         }
 
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        Map<Long, String> deptIdNameMap = spaceFusionBasicFeignService.nameMapped().getInfo();
         // 先复制plan，process，range
         BKpiExaminePlan kpiExaminePlanCopy = new BKpiExaminePlan();
         // copy bean
@@ -368,6 +377,21 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
             BeanUtil.copyProperties(kpiExamineRange, kpiExamineRangeCopy);
             kpiExamineRangeCopy.setId(IdUtil.getSnowflakeNextId());
             kpiExamineRangeCopy.setExamPlanId(kpiExaminePlanCopy.getId());
+            List<KpiExamPlanRangeInfoDTO> kpiExamPlanRangeInfoDTOInList = JacksonUtil.jsonToList(kpiExamineRangeCopy.getAssignInfo(), KpiExamPlanRangeInfoDTO.class);
+            if(CollectionUtil.isNotEmpty(kpiExamPlanRangeInfoDTOInList)){
+                kpiExamPlanRangeInfoDTOInList.forEach(kpiExamPlanRangeInfoDTO -> {
+                    boolean isUser = kpiExamPlanRangeInfoDTO.isUser();
+                    if(isUser){
+                        // 筛选掉没有的用户
+                        kpiExamPlanRangeInfoDTO.setDataIds(kpiExamPlanRangeInfoDTO.getDataIds().stream().filter(userId -> userBasicInfoVoMap.containsKey(userId)).toList());
+                    } else {
+                        // 筛选掉没有的部门
+                        kpiExamPlanRangeInfoDTO.setDataIds(kpiExamPlanRangeInfoDTO.getDataIds().stream().filter(deptId -> deptIdNameMap.containsKey(deptId)).toList());
+                    }
+                });
+                // 序列化回去
+                kpiExamineRangeCopy.setAssignInfo(JacksonUtil.toJsonString(kpiExamPlanRangeInfoDTOInList));
+            }
             return kpiExamineRangeCopy;
         }).collect(Collectors.toList());
 
