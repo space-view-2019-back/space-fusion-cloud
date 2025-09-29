@@ -1,0 +1,450 @@
+package com.sf.form.utils;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sf.form.model.dto.DingTalkProcessNodeDTO;
+import com.sf.form.model.enums.DingTalkNodeTypeEnum;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * 钉钉流程节点参数解析器
+ * 用于解析钉钉流程节点配置，提取流程引擎需要的参数
+ * 
+ * @author system
+ * @since 2025-01-15
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class DingTalkProcessNodeParameterExtractor {
+
+    private final DingTalkConditionConverter conditionConverter;
+    private final ObjectMapper objectMapper;
+
+    /**
+     * 从钉钉流程节点配置中提取流程变量
+     * 
+     * @param processNodeDTO 钉钉流程节点配置
+     * @param formData 表单数据（主表和子表数据）
+     * @return 流程变量Map
+     */
+    public Map<String, Object> extractProcessVariables(DingTalkProcessNodeDTO processNodeDTO, 
+                                                       Map<String, Object> formData) {
+        Map<String, Object> variables = new HashMap<>();
+        
+        if (processNodeDTO == null) {
+            log.warn("钉钉流程节点配置为空");
+            return variables;
+        }
+
+        try {
+            // 1. 提取基础流程变量
+            extractBasicVariables(variables, processNodeDTO, formData);
+            
+            // 2. 提取审批人配置
+            extractApproverConfig(variables, processNodeDTO);
+            
+            // 3. 提取条件配置
+            extractConditionConfig(variables, processNodeDTO, formData);
+            
+            // 4. 提取通知配置
+            extractNotificationConfig(variables, processNodeDTO);
+            
+            // 5. 提取表单数据变量
+            extractFormDataVariables(variables, formData);
+            
+            log.debug("提取的流程变量: {}", variables);
+            return variables;
+            
+        } catch (Exception e) {
+            log.error("提取钉钉流程节点参数失败", e);
+            throw new RuntimeException("提取流程参数失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 提取基础流程变量
+     */
+    private void extractBasicVariables(Map<String, Object> variables, 
+                                      DingTalkProcessNodeDTO processNodeDTO, 
+                                      Map<String, Object> formData) {
+        // 流程名称
+        if (StringUtils.hasText(processNodeDTO.getName())) {
+            variables.put("processName", processNodeDTO.getName());
+        }
+        
+        // 流程类型
+        if (processNodeDTO.getType() != null) {
+            variables.put("processType", processNodeDTO.getType().getType());
+        }
+        
+        // 发起人信息（从表单数据中获取）
+        if (formData != null) {
+            Object initiator = formData.get("initiator");
+            if (initiator != null) {
+                variables.put("initiator", initiator);
+            }
+            
+            Object initiatorName = formData.get("initiatorName");
+            if (initiatorName != null) {
+                variables.put("initiatorName", initiatorName);
+            }
+        }
+    }
+
+    /**
+     * 提取审批人配置
+     */
+    private void extractApproverConfig(Map<String, Object> variables, DingTalkProcessNodeDTO processNodeDTO) {
+        if (processNodeDTO.getType() != DingTalkNodeTypeEnum.APPROVER) {
+            return;
+        }
+
+        Map<String, Object> properties = processNodeDTO.getProperties();
+        if (properties == null) {
+            return;
+        }
+
+        // 审批类型
+        String approvalType = (String) properties.get("approvalType");
+        if (StringUtils.hasText(approvalType)) {
+            variables.put("approvalType", approvalType);
+        }
+
+        // 审批人配置
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> approvers = (List<Map<String, Object>>) properties.get("approvers");
+        if (!CollectionUtils.isEmpty(approvers)) {
+            List<Map<String, Object>> processedApprovers = new ArrayList<>();
+            
+            for (Map<String, Object> approver : approvers) {
+                Map<String, Object> processedApprover = processApproverConfig(approver);
+                if (processedApprover != null) {
+                    processedApprovers.add(processedApprover);
+                }
+            }
+            
+            variables.put("approvers", processedApprovers);
+        }
+
+        // 审批方式
+        String actType = (String) properties.get("actType");
+        if (StringUtils.hasText(actType)) {
+            variables.put("actType", actType);
+        }
+
+        // 多人审批时的处理方式
+        String multiApprovalType = (String) properties.get("multiApprovalType");
+        if (StringUtils.hasText(multiApprovalType)) {
+            variables.put("multiApprovalType", multiApprovalType);
+        }
+    }
+
+    /**
+     * 处理单个审批人配置
+     */
+    private Map<String, Object> processApproverConfig(Map<String, Object> approver) {
+        if (approver == null) {
+            return null;
+        }
+
+        Map<String, Object> processedApprover = new HashMap<>();
+        
+        // 审批人类型
+        String approverType = (String) approver.get("approverType");
+        if (StringUtils.hasText(approverType)) {
+            processedApprover.put("approverType", approverType);
+            
+            // 根据审批人类型提取不同的配置
+            switch (approverType) {
+                case "user":
+                    processUserApprover(processedApprover, approver);
+                    break;
+                case "role":
+                    processRoleApprover(processedApprover, approver);
+                    break;
+                case "department":
+                    processDepartmentApprover(processedApprover, approver);
+                    break;
+                case "common":
+                    processCommonApprover(processedApprover, approver);
+                    break;
+                default:
+                    log.warn("未知的审批人类型: {}", approverType);
+                    break;
+            }
+        }
+        
+        return processedApprover;
+    }
+
+    /**
+     * 处理用户审批人
+     */
+    private void processUserApprover(Map<String, Object> processedApprover, Map<String, Object> approver) {
+        @SuppressWarnings("unchecked")
+        List<String> userIds = (List<String>) approver.get("userIds");
+        if (!CollectionUtils.isEmpty(userIds)) {
+            processedApprover.put("userIds", userIds);
+        }
+    }
+
+    /**
+     * 处理角色审批人
+     */
+    private void processRoleApprover(Map<String, Object> processedApprover, Map<String, Object> approver) {
+        @SuppressWarnings("unchecked")
+        List<String> roleIds = (List<String>) approver.get("roleIds");
+        if (!CollectionUtils.isEmpty(roleIds)) {
+            processedApprover.put("roleIds", roleIds);
+        }
+    }
+
+    /**
+     * 处理部门审批人
+     */
+    private void processDepartmentApprover(Map<String, Object> processedApprover, Map<String, Object> approver) {
+        @SuppressWarnings("unchecked")
+        List<String> departmentIds = (List<String>) approver.get("departmentIds");
+        if (!CollectionUtils.isEmpty(departmentIds)) {
+            processedApprover.put("departmentIds", departmentIds);
+        }
+        
+        String departmentApprovalType = (String) approver.get("departmentApprovalType");
+        if (StringUtils.hasText(departmentApprovalType)) {
+            processedApprover.put("departmentApprovalType", departmentApprovalType);
+        }
+    }
+
+    /**
+     * 处理通用审批人
+     */
+    private void processCommonApprover(Map<String, Object> processedApprover, Map<String, Object> approver) {
+        String commonApproverType = (String) approver.get("commonApproverType");
+        if (StringUtils.hasText(commonApproverType)) {
+            processedApprover.put("commonApproverType", commonApproverType);
+        }
+    }
+
+    /**
+     * 提取条件配置
+     */
+    private void extractConditionConfig(Map<String, Object> variables, 
+                                       DingTalkProcessNodeDTO processNodeDTO, 
+                                       Map<String, Object> formData) {
+        if (processNodeDTO.getType() != DingTalkNodeTypeEnum.ROUTE) {
+            return;
+        }
+
+        List<DingTalkProcessNodeDTO> conditionNodes = processNodeDTO.getConditionNodes();
+        if (CollectionUtils.isEmpty(conditionNodes)) {
+            return;
+        }
+
+        List<Map<String, Object>> conditions = new ArrayList<>();
+        
+        for (DingTalkProcessNodeDTO conditionNode : conditionNodes) {
+            Map<String, Object> condition = new HashMap<>();
+            
+            // 条件名称
+            if (StringUtils.hasText(conditionNode.getName())) {
+                condition.put("name", conditionNode.getName());
+            }
+            
+            // 条件表达式
+            Map<String, Object> properties = conditionNode.getProperties();
+            if (properties != null) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> conditionList = (List<Map<String, Object>>) properties.get("conditions");
+                if (!CollectionUtils.isEmpty(conditionList)) {
+                    // 将条件列表包装为条件组（外层List表示OR关系，内层List表示AND关系）
+                    List<List<Map<String, Object>>> conditionGroups = Arrays.asList(conditionList);
+                    // 使用条件转换器转换条件表达式
+                    String conditionExpression = conditionConverter.convertConditions(conditionGroups);
+                    condition.put("expression", conditionExpression);
+                }
+            }
+            
+            conditions.add(condition);
+        }
+        
+        variables.put("conditions", conditions);
+    }
+
+    /**
+     * 提取通知配置
+     */
+    private void extractNotificationConfig(Map<String, Object> variables, DingTalkProcessNodeDTO processNodeDTO) {
+        if (processNodeDTO.getType() != DingTalkNodeTypeEnum.NOTIFIER) {
+            return;
+        }
+
+        Map<String, Object> properties = processNodeDTO.getProperties();
+        if (properties == null) {
+            return;
+        }
+
+        // 通知人配置
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> notifiers = (List<Map<String, Object>>) properties.get("notifiers");
+        if (!CollectionUtils.isEmpty(notifiers)) {
+            List<Map<String, Object>> processedNotifiers = new ArrayList<>();
+            
+            for (Map<String, Object> notifier : notifiers) {
+                Map<String, Object> processedNotifier = new HashMap<>();
+                
+                String notifierType = (String) notifier.get("notifierType");
+                if (StringUtils.hasText(notifierType)) {
+                    processedNotifier.put("notifierType", notifierType);
+                    
+                    switch (notifierType) {
+                        case "user":
+                            @SuppressWarnings("unchecked")
+                            List<String> userIds = (List<String>) notifier.get("userIds");
+                            if (!CollectionUtils.isEmpty(userIds)) {
+                                processedNotifier.put("userIds", userIds);
+                            }
+                            break;
+                        case "role":
+                            @SuppressWarnings("unchecked")
+                            List<String> roleIds = (List<String>) notifier.get("roleIds");
+                            if (!CollectionUtils.isEmpty(roleIds)) {
+                                processedNotifier.put("roleIds", roleIds);
+                            }
+                            break;
+                        case "department":
+                            @SuppressWarnings("unchecked")
+                            List<String> departmentIds = (List<String>) notifier.get("departmentIds");
+                            if (!CollectionUtils.isEmpty(departmentIds)) {
+                                processedNotifier.put("departmentIds", departmentIds);
+                            }
+                            break;
+                    }
+                }
+                
+                processedNotifiers.add(processedNotifier);
+            }
+            
+            variables.put("notifiers", processedNotifiers);
+        }
+    }
+
+    /**
+     * 提取表单数据变量
+     */
+    private void extractFormDataVariables(Map<String, Object> variables, Map<String, Object> formData) {
+        if (formData == null) {
+            return;
+        }
+
+        // 将表单数据作为流程变量
+        for (Map.Entry<String, Object> entry : formData.entrySet()) {
+            String key = entry.getKey();
+            Object value = entry.getValue();
+            
+            // 跳过系统字段
+            if (isSystemField(key)) {
+                continue;
+            }
+            
+            // 处理特殊字段类型
+            if (value instanceof Map) {
+                // 复杂对象转换为JSON字符串
+                try {
+                    String jsonValue = objectMapper.writeValueAsString(value);
+                    variables.put(key, jsonValue);
+                } catch (Exception e) {
+                    log.warn("转换字段 {} 为JSON失败: {}", key, e.getMessage());
+                    variables.put(key, value.toString());
+                }
+            } else if (value instanceof List) {
+                // 列表类型转换为JSON字符串
+                try {
+                    String jsonValue = objectMapper.writeValueAsString(value);
+                    variables.put(key, jsonValue);
+                } catch (Exception e) {
+                    log.warn("转换字段 {} 为JSON失败: {}", key, e.getMessage());
+                    variables.put(key, value.toString());
+                }
+            } else {
+                variables.put(key, value);
+            }
+        }
+    }
+
+    /**
+     * 判断是否为系统字段
+     */
+    private boolean isSystemField(String fieldName) {
+        Set<String> systemFields = Set.of(
+            "id", "create_time", "update_time", "create_by", "update_by", 
+            "del_flag", "user_id", "main_id"
+        );
+        return systemFields.contains(fieldName);
+    }
+
+    /**
+     * 从流程节点配置中提取审批人ID列表
+     * 用于快速获取所有审批人ID
+     */
+    public List<String> extractApproverIds(DingTalkProcessNodeDTO processNodeDTO) {
+        List<String> approverIds = new ArrayList<>();
+        
+        if (processNodeDTO == null) {
+            return approverIds;
+        }
+
+        // 递归遍历所有节点
+        extractApproverIdsRecursive(processNodeDTO, approverIds);
+        
+        return approverIds.stream().distinct().collect(Collectors.toList());
+    }
+
+    /**
+     * 递归提取审批人ID
+     */
+    private void extractApproverIdsRecursive(DingTalkProcessNodeDTO node, List<String> approverIds) {
+        if (node == null) {
+            return;
+        }
+
+        // 处理当前节点
+        if (node.getType() == DingTalkNodeTypeEnum.APPROVER) {
+            Map<String, Object> properties = node.getProperties();
+            if (properties != null) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> approvers = (List<Map<String, Object>>) properties.get("approvers");
+                if (!CollectionUtils.isEmpty(approvers)) {
+                    for (Map<String, Object> approver : approvers) {
+                        String approverType = (String) approver.get("approverType");
+                        if ("user".equals(approverType)) {
+                            @SuppressWarnings("unchecked")
+                            List<String> userIds = (List<String>) approver.get("userIds");
+                            if (!CollectionUtils.isEmpty(userIds)) {
+                                approverIds.addAll(userIds);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 处理子节点
+        if (node.getChildNode() != null) {
+            extractApproverIdsRecursive(node.getChildNode(), approverIds);
+        }
+
+        // 处理条件节点
+        if (!CollectionUtils.isEmpty(node.getConditionNodes())) {
+            for (DingTalkProcessNodeDTO conditionNode : node.getConditionNodes()) {
+                extractApproverIdsRecursive(conditionNode, approverIds);
+            }
+        }
+    }
+}

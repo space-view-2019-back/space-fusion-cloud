@@ -14,6 +14,7 @@ import com.sf.form.model.dto.ProcessApprovalQueryDTO;
 import com.sf.form.model.dto.ProcessApprovalSubmitDTO;
 import com.sf.form.model.entity.BProcessApprovalRecord;
 import com.sf.form.model.enums.ProcessApprovalStatusEnum;
+import com.sf.form.model.enums.ProcessBusTypeEnum;
 import com.sf.form.model.vo.ProcessApprovalVO;
 import com.sf.form.service.IBProcessApprovalRecordService;
 import com.sf.form.service.IFlowableProcessService;
@@ -21,6 +22,7 @@ import com.sf.form.service.IBProcessDefinitionService;
 import com.sf.form.service.ProcessCardMessageService;
 import com.sf.form.model.vo.ProcessConfigInfo;
 import com.sf.form.utils.ProcessVariableExtractor;
+import com.sf.form.utils.DingTalkProcessNodeParameterExtractor;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -64,6 +66,10 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     @Autowired
     @Lazy
     private ProcessVariableExtractor processVariableExtractor;
+
+    @Autowired
+    @Lazy
+    private DingTalkProcessNodeParameterExtractor dingTalkParameterExtractor;
 
     private final ObjectMapper objectMapper;
 
@@ -345,6 +351,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     /**
      * 构建流程变量
      * 从流程配置中提取必要参数，并从主表子表数据中获取对应值
+     * 支持钉钉流程节点配置的参数提取
      */
     private Map<String, Object> buildProcessVariables(ProcessApprovalSubmitDTO submitDTO, ProcessConfigInfo processConfig) {
         Map<String, Object> variables = new HashMap<>();
@@ -355,24 +362,29 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         variables.put("busType", submitDTO.getBusType().getType());
         variables.put("refId", submitDTO.getRefId());
         
-        // 2. 如果是低代码业务，从流程配置中提取必要变量
-        if (com.sf.form.model.enums.ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(submitDTO.getBusType())) {
-            // 从流程配置中提取必要的变量列表
-            Set<String> requiredVariables = processVariableExtractor.extractRequiredVariables(processConfig);
+        // 2. 如果提供了钉钉流程节点配置，优先使用钉钉配置提取参数
+        if (ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(submitDTO.getBusType())) {
+            log.info("使用钉钉流程节点配置提取参数");
             
-            // 从主表和子表数据中提取对应的值
-            Map<String, Object> extractedVariables = processVariableExtractor.buildProcessVariables(
-                requiredVariables, 
-                submitDTO.getMainTableData(), 
-                submitDTO.getSubTableData()
-            );
+            // 合并主表和子表数据
+            Map<String, Object> formData = new HashMap<>();
+            if (submitDTO.getMainTableData() != null) {
+                formData.putAll(submitDTO.getMainTableData());
+            }
+            if (submitDTO.getSubTableData() != null) {
+                formData.put("subTableData", submitDTO.getSubTableData());
+            }
             
-            variables.putAll(extractedVariables);
+            // 使用钉钉参数解析器提取流程变量
+            Map<String, Object> dingTalkVariables = dingTalkParameterExtractor.extractProcessVariables(
+                submitDTO.getProcessNodeConfig(), formData);
             
-            log.info("低代码业务提取到{}个流程变量", extractedVariables.size());
+            variables.putAll(dingTalkVariables);
+            
+            log.info("钉钉流程节点配置提取到{}个流程变量", dingTalkVariables.size());
         }
         
-        // 3. 添加其他必要的流程变量
+        // 4. 添加其他必要的流程变量
         if (StringUtils.hasText(submitDTO.getReason())) {
             variables.put("reason", submitDTO.getReason());
         }

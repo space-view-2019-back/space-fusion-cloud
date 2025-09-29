@@ -69,4 +69,11 @@ public class DynamicDataInsertDTO {
      * false: 保存数据并立即启动流程
      */
     private Boolean isDraft = false;
+
+    /**
+     * 钉钉流程节点配置（启动审批流程时使用）
+     * 用于指定审批流程的节点配置，包括审批人、条件等
+     * 当提供此配置时，系统会根据配置启动对应的审批流程
+     */
+    private DingTalkProcessNodeDTO processNodeConfig;
 } 

@@ -86,6 +86,13 @@ public class ProcessApprovalSubmitDTO {
     private String refInfo;
 
     /**
+     * 钉钉流程节点配置（可选）
+     * 用于指定审批流程的节点配置，包括审批人、条件等
+     * 当提供此配置时，系统会根据配置启动对应的审批流程
+     */
+    private DingTalkProcessNodeDTO processNodeConfig;
+
+    /**
      * 校验
      */
     public void valid() {
@@ -97,6 +104,9 @@ public class ProcessApprovalSubmitDTO {
             // 低代码业务强校验主表
             if(CollectionUtil.isNotEmpty(this.mainTableData)){
                 throw new InvalidParamException("表单设计器关联流程，主表数据不能为空");
+            }
+            if(Objects.isNull(this.processNodeConfig)){
+                throw new InvalidParamException("流程节点配置不能为空");
             }
         }
     }
