@@ -492,12 +492,17 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             FormControlConfigDTO newControl = newControlMap.get(fieldName);
             
             if (newControl == null) {
-                // 前端没有传这个控件，需要逻辑删除
+                // 前端没有传这个控件
                 if (!Boolean.TRUE.equals(oldControl.getDeleted())) {
+                    // 如果之前不是逻辑删除状态，现在需要逻辑删除
                     log.info("逻辑删除主表控件: {}", fieldName);
                     oldControl.setDeleted(true);
                     
                     // 按原位置插入逻辑删除的控件，保持原有顺序
+                    insertControlAtOriginalPosition(newControls, oldControl, oldControlPositionMap, oldControls);
+                } else {
+                    // 如果之前已经是逻辑删除状态，直接追加到新数据中
+                    log.info("追加已逻辑删除的主表控件: {}", fieldName);
                     insertControlAtOriginalPosition(newControls, oldControl, oldControlPositionMap, oldControls);
                 }
             } else {
@@ -627,12 +632,17 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             FormControlConfigDTO newSubControl = newSubControlMap.get(fieldName);
             
             if (newSubControl == null) {
-                // 前端没有传这个子表控件，需要逻辑删除
+                // 前端没有传这个子表控件
                 if (!Boolean.TRUE.equals(oldSubControl.getDeleted())) {
+                    // 如果之前不是逻辑删除状态，现在需要逻辑删除
                     log.info("逻辑删除子表控件: {}", fieldName);
                     oldSubControl.setDeleted(true);
                     
                     // 按原位置插入逻辑删除的子表控件，保持原有顺序
+                    insertControlAtOriginalPosition(newSubControls, oldSubControl, oldSubControlPositionMap, oldSubControls);
+                } else {
+                    // 如果之前已经是逻辑删除状态，直接追加到新数据中
+                    log.info("追加已逻辑删除的子表控件: {}", fieldName);
                     insertControlAtOriginalPosition(newSubControls, oldSubControl, oldSubControlPositionMap, oldSubControls);
                 }
             } else {
