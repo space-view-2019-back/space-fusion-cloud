@@ -23,6 +23,7 @@ import com.sf.form.service.ProcessCardMessageService;
 import com.sf.form.model.vo.ProcessConfigInfo;
 import com.sf.form.utils.ProcessVariableExtractor;
 import com.sf.form.utils.DingTalkProcessNodeParameterExtractor;
+import com.sf.form.validator.DingTalkProcessNodeValidator;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,7 +37,6 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * <p>
@@ -70,6 +70,10 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     @Autowired
     @Lazy
     private DingTalkProcessNodeParameterExtractor dingTalkParameterExtractor;
+
+    @Autowired
+    @Lazy
+    private DingTalkProcessNodeValidator processNodeValidator;
 
     private final ObjectMapper objectMapper;
 
@@ -365,6 +369,10 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         // 2. 如果提供了钉钉流程节点配置，优先使用钉钉配置提取参数
         if (ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(submitDTO.getBusType())) {
             log.info("使用钉钉流程节点配置提取参数");
+            
+            // 校验钉钉流程节点配置与低代码定义的流程配置是否一致
+            processNodeValidator.validateProcessNodeConfig(submitDTO.getProcessNodeConfig(), processConfig);
+            log.info("钉钉流程节点配置校验通过");
             
             // 合并主表和子表数据
             Map<String, Object> formData = new HashMap<>();
