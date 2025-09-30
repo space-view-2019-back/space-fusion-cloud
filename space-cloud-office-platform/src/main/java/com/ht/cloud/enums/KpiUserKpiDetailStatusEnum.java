@@ -14,50 +14,52 @@ public enum KpiUserKpiDetailStatusEnum {
     /**
      * 0: 初始化
      */
-    INIT(0),
+    INIT(0, "初始化"),
 
 
     /**
      * 1: 草稿
      */
-    DRAFT(1),
+    DRAFT(1, "草稿"),
 
 
     /**
      * 2: 已评估
      */
-    EVALUATED(2),
+    EVALUATED(2, "已评估"),
 
     /**
      * 3: 撤回
      */
-    WITHDRAWN(3),
+    WITHDRAWN(3, "撤回"),
 
     /**
      * 5: 已归档
      */
-    ARCHIVE(5),
+    ARCHIVE(5, "已归档"),
 
     /**
      * 6: 待复核
      */
-    REVIEW(6),
+    REVIEW(6, "待复核"),
 
     /**
      * 7: 待被评人确认
      */
-    TO_BE_USER_CONFIRM(7),
+    TO_BE_USER_CONFIRM(7, "待被评人确认"),
 
     /**
      * 8: 被评人有异议
      */
-    USER_DISAGREE(8),
+    USER_DISAGREE(8, "被评人有异议"),
 
     ;
 
     @EnumValue
     @JsonValue
     private final Integer status;   // 模板类型
+
+    private final String desc;
 
 
     @JsonCreator
@@ -77,6 +79,33 @@ public enum KpiUserKpiDetailStatusEnum {
     public static void validCommentEvaluate(KpiUserKpiDetailStatusEnum status) {
         if (!status.equals(DRAFT) && !status.equals(EVALUATED)) {
             throw new InvalidParamException("只能草稿或提交，请联系管理员！");
+        }
+    }
+
+    /**
+     * 转换成进度描述
+     */
+    public static String convertProgressDesc(KpiUserKpiDetailStatusEnum status) {
+        if (status == null) {
+            return "状态错误";
+        }
+       // switch通过 desc获取中文
+        switch (status) {
+            case INIT:
+            case DRAFT:
+            case WITHDRAWN:
+                return "待评估";
+            case EVALUATED:
+            case ARCHIVE:
+                return "已评估";
+            case REVIEW:
+                return "待复核";
+            case TO_BE_USER_CONFIRM:
+                return "待被评人确认";
+            case USER_DISAGREE:
+                return "被评人有异议";
+            default:
+                return "未知";
         }
     }
 

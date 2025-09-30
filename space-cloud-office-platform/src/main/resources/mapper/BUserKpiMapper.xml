@@ -44,4 +44,16 @@
             </if>
         </where>
     </select>
+
+    <select id="listPageProcessProgressReport" resultType="com.ht.cloud.model.vo.kpi.KpiUserKpiProcessProgressReportPageVo">
+        SELECT
+        t1.*
+        FROM
+        b_user_kpi t1
+        <where>
+            <if test="kpiPlanId != null">
+                AND t1.kpi_plan_id = #{kpiPlanId}
+            </if>
+        </where>
+    </select>
 </mapper>

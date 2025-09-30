@@ -8,13 +8,17 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiAllReportDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserProcessProgressDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.RUserKpiDetail;
 import com.ht.cloud.model.vo.kpi.KpiAllReportPlanPageVo;
+import com.ht.cloud.model.vo.kpi.KpiReportPlanExaminePlanProcessProgressVo;
 import com.ht.cloud.model.vo.kpi.KpiReportPlanExaminePlanVo;
 import com.ht.cloud.model.vo.kpi.KpiReportPlanPageVo;
+import com.ht.cloud.model.vo.kpi.KpiReportPlanProcessProgressPageVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiAllReportPageVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiProcessProgressReportPageVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiReportPageVo;
 import com.ht.cloud.service.IBKpiExaminePlanService;
 import com.ht.cloud.service.IBKpiExamineProcessService;
@@ -588,6 +592,203 @@ public class KpiReportController {
         kpiAllReportPlanPageVo.setCurrent(current);
         kpiAllReportPlanPageVo.setTotal(total);
         return kpiAllReportPlanPageVo;
+    }
+
+
+    /**
+     * 统计计划绩效填写进度
+     */
+    @SatPermission(apiDesc = "统计计划绩效填写进度")
+    @PostMapping("/reportPlanProcessProgress")
+    public CommonResponse<KpiReportPlanProcessProgressPageVo> reportPlanProcessProgress(@RequestBody QueryKpiUserProcessProgressDTO dto) {
+        // 查询计划数据
+        BKpiExaminePlan kpiExaminePlan = kpiExaminePlanService.lambdaQuery().eq(BKpiExaminePlan::getId, dto.getKpiPlanId()).one();
+        if(Objects.isNull(kpiExaminePlan)){
+            throw new InvalidParamException("计划不存在");
+        }
+        // 复制
+        KpiReportPlanExaminePlanProcessProgressVo examinePlanVo = new KpiReportPlanExaminePlanProcessProgressVo();
+        BeanUtil.copyProperties(kpiExaminePlan, examinePlanVo);
+        // 查询process数据
+        List<BKpiExamineProcess> kpiExamineProcessList = kpiExamineProcessService.lambdaQuery().eq(BKpiExamineProcess::getExamPlanId, kpiExaminePlan.getId()).list();
+        if(CollectionUtil.isEmpty(kpiExamineProcessList)){
+            throw new InvalidParamException("计划无流程");
+        }
+        // 按sort从小到大排序
+        kpiExamineProcessList.sort((o1, o2) -> o1.getSort().compareTo(o2.getSort()));
+
+        Page<KpiUserKpiProcessProgressReportPageVo> kpiUserKpiPageVoPage = userKpiService.listPageProcessProgressReport(dto);
+        List<KpiUserKpiProcessProgressReportPageVo> records = kpiUserKpiPageVoPage.getRecords();
+        if(CollectionUtil.isEmpty(records)) {
+            KpiReportPlanProcessProgressPageVo kpiReportPlanPageVo = new KpiReportPlanProcessProgressPageVo();
+            kpiReportPlanPageVo.setExaminePlanVo(examinePlanVo);
+            kpiReportPlanPageVo.setTitleList(new ArrayList<>());
+            kpiReportPlanPageVo.setDetailList(new ArrayList<>());
+            kpiReportPlanPageVo.setSize(kpiUserKpiPageVoPage.getSize());
+            kpiReportPlanPageVo.setCurrent(kpiUserKpiPageVoPage.getCurrent());
+            kpiReportPlanPageVo.setTotal(kpiUserKpiPageVoPage.getTotal());
+            return CommonResponse.success(kpiReportPlanPageVo);
+        }
+        List<Long> userKpiIdList = records.stream().map(KpiUserKpiProcessProgressReportPageVo::getId).toList();
+        // 查询所有评分数据
+        List<RUserKpiDetail> userKpiDetailList = userKpiDetailService.lambdaQuery().in(RUserKpiDetail::getUserKpiId, userKpiIdList).list();
+        // 按userKpiId分组
+        Map<Long, List<RUserKpiDetail>> userKpiDetailMap = userKpiDetailList.stream().collect(Collectors.groupingBy(RUserKpiDetail::getUserKpiId));
+
+        CommonResponse<Map<Long, UserBasicInfoVo>> basicInfoAll = spaceFusionBasicFeignService.getBasicInfoAll();
+        Map<Long, UserBasicInfoVo> basicInfoMap = basicInfoAll.getInfo();
+
+        // 组装标题
+        List<Map<String, Object>> titleList = new ArrayList<>();
+        // 固定列 - 三列结构：指标分类、指标名称、指标权重
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "员工姓名");
+            m.put("dataIndex", "nickname");
+            m.put("width", 200);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            titleList.add(m);
+        }
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "职位");
+            m.put("dataIndex", "position");
+            m.put("width", 100);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            titleList.add(m);
+        }
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "部门id");
+            m.put("dataIndex", "deptId");
+            m.put("width", 200);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            m.put("hidden", true);
+            titleList.add(m);
+        }
+
+        // <---动态列
+
+
+        kpiExamineProcessList.forEach(kpiExamineProcess -> {
+            {
+                Map<String, Object> m = new HashMap<>();
+                m.put("title", kpiExamineProcess.getNodeType().getDesc());
+                m.put("dataIndex", kpiExamineProcess.getNodeType().toString() + "_" + kpiExamineProcess.getSort());
+                m.put("width", 200);
+                m.put("notExist", false);
+                m.put("sorterEnable", false);
+                m.put("sorter", false);
+                m.put("children", null);
+                m.put("attachment", false);
+                m.put("hidden", false);
+                titleList.add(m);
+            }
+        });
+
+
+        // 动态列--->
+
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "绩效得分");
+            m.put("dataIndex", "userKpiScore");
+            m.put("width", 200);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            m.put("hidden", false);
+            titleList.add(m);
+        }
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "绩效等级");
+            m.put("dataIndex", "userKpiLevel");
+            m.put("width", 200);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            m.put("hidden", false);
+            titleList.add(m);
+        }
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "总评id");
+            m.put("dataIndex", "userKpiId");
+            m.put("width", 120);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            m.put("hidden", true);  // 隐藏该列
+            titleList.add(m);
+        }
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "明细id");
+            m.put("dataIndex", "userKpiDetailLastId");
+            m.put("width", 120);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            m.put("hidden", true);  // 隐藏该列
+            titleList.add(m);
+        }
+
+        List<Map<String, Object>> detailList = new ArrayList<>();
+        records.forEach(record -> {
+            Map<String, Object> row = new HashMap<>();
+            row.put("nickname", basicInfoMap.get(record.getUserId()) != null ? basicInfoMap.get(record.getUserId()).getNickname() : "");
+            row.put("position", basicInfoMap.get(record.getUserId()) != null ? basicInfoMap.get(record.getUserId()).getPosition() : "");
+            row.put("deptId",  basicInfoMap.get(record.getUserId()) != null ? basicInfoMap.get(record.getUserId()).getDeptId() : "");
+            // 动态列
+            List<RUserKpiDetail> userKpiDetailListIn = userKpiDetailMap.get(record.getId());
+            kpiExamineProcessList.forEach(kpiExamineProcess -> {
+                // 获取同顺序
+                List<RUserKpiDetail> userKpiDetailInInList = userKpiDetailListIn.stream().filter(detail -> detail.getKpiProcessNodeType().equals(kpiExamineProcess.getNodeType()) && detail.getKpiProcessNodeSort().equals(kpiExamineProcess.getSort())).collect(Collectors.toList());
+                // 只会有一个
+                RUserKpiDetail userKpiDetailInIn = userKpiDetailInInList.get(0);
+                KpiUserKpiDetailStatusEnum userKpiDetailInInStatus = userKpiDetailInIn.getStatus();
+                row.put(kpiExamineProcess.getNodeType().toString() + "_" + kpiExamineProcess.getSort(), KpiUserKpiDetailStatusEnum.convertProgressDesc(userKpiDetailInInStatus));
+            });
+            // 动态列结束
+            row.put("userKpiScore", record.getScore());
+            row.put("userKpiLevel", record.getLevel());
+            row.put("userKpiId", record.getId());
+            // userKpiDetailListIn sort最大的那个id
+            Optional<RUserKpiDetail> maxDetail = userKpiDetailListIn.stream().max(Comparator.comparing(RUserKpiDetail::getKpiProcessNodeSort));
+            row.put("userKpiDetailLastId", maxDetail.isPresent() ? maxDetail.get().getId() : "");
+            detailList.add(row);
+        });
+
+        // 组装返回数据
+        KpiReportPlanProcessProgressPageVo kpiReportPlanPageVo = new KpiReportPlanProcessProgressPageVo();
+        kpiReportPlanPageVo.setTitleList(titleList);
+        kpiReportPlanPageVo.setDetailList(detailList);
+        kpiReportPlanPageVo.setExaminePlanVo(examinePlanVo);
+        kpiReportPlanPageVo.setSize(kpiUserKpiPageVoPage.getSize());
+        kpiReportPlanPageVo.setCurrent(kpiUserKpiPageVoPage.getCurrent());
+        kpiReportPlanPageVo.setTotal(kpiUserKpiPageVoPage.getTotal());
+        return CommonResponse.success(kpiReportPlanPageVo);
     }
 
 

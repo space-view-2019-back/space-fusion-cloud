@@ -14,6 +14,7 @@ import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoExtDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiAllReportDTO;
+import com.ht.cloud.model.dto.kpi.QueryKpiUserProcessProgressDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.BKpiExamineRange;
@@ -24,6 +25,7 @@ import com.ht.cloud.dao.mapper.BUserKpiMapper;
 import com.ht.cloud.model.entity.RKpiIndicatorTemplatesWeight;
 import com.ht.cloud.model.entity.RUserKpiDetail;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiAllReportPageVo;
+import com.ht.cloud.model.vo.kpi.KpiUserKpiProcessProgressReportPageVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiReportPageVo;
 import com.ht.cloud.service.IBKpiExamineRangeService;
 import com.ht.cloud.service.IBKpiIndicatorService;
@@ -463,6 +465,10 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
 
     public Page<KpiUserKpiAllReportPageVo> listPageAllReport(QueryKpiUserKpiAllReportDTO dto){
         return userKpiMapper.listPageAllReport(dto);
+    }
+
+    public Page<KpiUserKpiProcessProgressReportPageVo> listPageProcessProgressReport(QueryKpiUserProcessProgressDTO dto){
+        return userKpiMapper.listPageProcessProgressReport(dto);
     }
 
 
