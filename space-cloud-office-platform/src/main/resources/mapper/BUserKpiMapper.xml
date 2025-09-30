@@ -17,6 +17,7 @@
         SELECT
             t1.id as planId,
             t1.name as planName,
+            t1.period as planPeriod,
             t2.*
         FROM
             b_kpi_examine_plan t1

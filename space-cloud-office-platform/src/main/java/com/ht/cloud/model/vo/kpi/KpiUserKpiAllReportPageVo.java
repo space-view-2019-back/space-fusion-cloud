@@ -18,4 +18,9 @@ public class KpiUserKpiAllReportPageVo extends BUserKpi {
      * 计划名称
      */
     private String planName;
+
+    /**
+     * 考核期
+     */
+    private String planPeriod;
 }

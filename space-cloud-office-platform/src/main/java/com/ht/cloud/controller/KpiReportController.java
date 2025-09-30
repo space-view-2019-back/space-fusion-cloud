@@ -434,6 +434,18 @@ public class KpiReportController {
             m.put("hidden", true);
             titleList.add(m);
         }
+        {
+            Map<String, Object> m = new HashMap<>();
+            m.put("title", "考核期");
+            m.put("dataIndex", "period");
+            m.put("width", 100);
+            m.put("notExist", false);
+            m.put("sorterEnable", false);
+            m.put("sorter", false);
+            m.put("children", null);
+            m.put("attachment", false);
+            titleList.add(m);
+        }
 
         // <---动态列
 
@@ -521,6 +533,7 @@ public class KpiReportController {
             row.put("nickname", basicInfoMap.get(record.getUserId()) != null ? basicInfoMap.get(record.getUserId()).getNickname() : "");
             row.put("position", basicInfoMap.get(record.getUserId()) != null ? basicInfoMap.get(record.getUserId()).getPosition() : "");
             row.put("deptId",  basicInfoMap.get(record.getUserId()) != null ? basicInfoMap.get(record.getUserId()).getDeptId() : "");
+            row.put("period", record.getPlanPeriod());
             // 动态列（仅遍历该记录所属计划的流程）
             List<RUserKpiDetail> userKpiDetailListIn = userKpiDetailMap.get(record.getId());
             if (userKpiDetailListIn == null) {
