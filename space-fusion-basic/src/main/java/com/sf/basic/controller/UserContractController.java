@@ -114,6 +114,7 @@ public class UserContractController {
         return CommonResponse.success(page);
     }
 
+
     /**
      * 批量导入合同档案Excel并保存到数据库
      */
@@ -174,40 +175,29 @@ public class UserContractController {
                 // 日期格式转换
                 LocalDate startDate = null;
                 LocalDate endDate = null;
-                LocalDate signDate = null;
-                LocalDate terminationDate = null;
+                Boolean whetherOpenEnded = false;
                 
                 if (StrUtil.isNotBlank(dto.getStartDate())) {
                     try {
-                        startDate = LocalDate.parse(dto.getStartDate(), DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+                        startDate = parseFlexibleDate(dto.getStartDate());
                     } catch (DateTimeParseException e) {
-                        return CommonResponse.error("第" + rowNum + "行合同开始日期格式错误，请使用yyyy-MM-dd格式，如：2023-12-01");
+                        return CommonResponse.error("第" + rowNum + "行合同开始日期格式错误，请使用 yyyy/M/d 格式，如：2025/1/1 或 2025/01/01");
                     }
                 }
                 
                 if (StrUtil.isNotBlank(dto.getEndDate())) {
-                    try {
-                        endDate = LocalDate.parse(dto.getEndDate(), DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-                    } catch (DateTimeParseException e) {
-                        return CommonResponse.error("第" + rowNum + "行合同结束日期格式错误，请使用yyyy-MM-dd格式，如：2023-12-01");
+                    // 如果dto.getEndDate()是无固定字符串
+                    if (dto.getEndDate().trim().equals("无固定")) {
+                        whetherOpenEnded = true;
+                    } else {
+                        try {
+                            endDate = parseFlexibleDate(dto.getEndDate());
+                        } catch (DateTimeParseException e) {
+                            return CommonResponse.error("第" + rowNum + "行合同结束日期格式错误，请使用 yyyy/M/d 格式，如：2025/1/1 或 2025/01/01，如果是无固定期限合同，请填写无固定");
+                        }
                     }
                 }
-                
-                if (StrUtil.isNotBlank(dto.getSignDate())) {
-                    try {
-                        signDate = LocalDate.parse(dto.getSignDate(), DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-                    } catch (DateTimeParseException e) {
-                        return CommonResponse.error("第" + rowNum + "行合同签订日期格式错误，请使用yyyy-MM-dd格式，如：2023-12-01");
-                    }
-                }
-                
-                if (StrUtil.isNotBlank(dto.getTerminationDate())) {
-                    try {
-                        terminationDate = LocalDate.parse(dto.getTerminationDate(), DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-                    } catch (DateTimeParseException e) {
-                        return CommonResponse.error("第" + rowNum + "行合同终止日期格式错误，请使用yyyy-MM-dd格式，如：2023-12-01");
-                    }
-                }
+
 
                 // DTO转实体
                 SUserContract contract = new SUserContract();
@@ -216,8 +206,9 @@ public class UserContractController {
                 contract.setContractType(contractTypeEnum);
                 contract.setStartDate(startDate);
                 contract.setEndDate(endDate);
-                contract.setSignDate(signDate);
-                contract.setTerminationDate(terminationDate);
+                contract.setWhetherOpenEnded(whetherOpenEnded);
+/*                contract.setSignDate(signDate);
+                contract.setTerminationDate(terminationDate);*/
 
                 // 补充审计字段
                 contract.setCreateTime(now);
@@ -225,6 +216,7 @@ public class UserContractController {
                 contract.setCreateUserId(loginId);
                 contract.setUpdateUserId(loginId);
                 contract.setDeleteFlag(false);
+
 
                 validList.add(contract);
                 rowNum++;
@@ -242,6 +234,49 @@ public class UserContractController {
             return CommonResponse.error("数据处理失败：" + e.getMessage());
         }
     }
+
+    /**
+     * 灵活日期解析方法，支持多种日期格式
+     * 支持格式：
+     * - 2025/1/1, 2025/01/01, 2025-1-1, 2025-01-01 (仅日期)
+     * - 2025/1/1 11:11:22, 2025/01/01 11:11:22, 2025-1-1 11:11:22, 2025-01-01 11:11:22 (带时间)
+     */
+    private LocalDate parseFlexibleDate(String dateStr) {
+        if (StrUtil.isBlank(dateStr)) {
+            return null;
+        }
+
+        // 定义支持的日期格式
+        List<DateTimeFormatter> formatters = List.of(
+                DateTimeFormatter.ofPattern("uuuu/M/d"),      // 2025/1/1
+                DateTimeFormatter.ofPattern("uuuu/MM/dd"),    // 2025/01/01
+                DateTimeFormatter.ofPattern("uuuu-M-d"),      // 2025-1-1
+                DateTimeFormatter.ofPattern("uuuu-MM-dd"),    // 2025-01-01
+                DateTimeFormatter.ofPattern("uuuu/M/d H:m:s"),   // 2025/1/1 11:11:22
+                DateTimeFormatter.ofPattern("uuuu/MM/dd H:m:s"), // 2025/01/01 11:11:22
+                DateTimeFormatter.ofPattern("uuuu-M-d H:m:s"),   // 2025-1-1 11:11:22
+                DateTimeFormatter.ofPattern("uuuu-MM-dd H:m:s")  // 2025-01-01 11:11:22
+        );
+
+        // 尝试每种格式进行解析
+        for (DateTimeFormatter formatter : formatters) {
+            try {
+                // 如果是带时间的格式，使用 LocalDateTime 解析后提取日期部分
+                if (dateStr.contains(":")) {
+                    return LocalDateTime.parse(dateStr, formatter).toLocalDate();
+                } else {
+                    // 仅日期格式直接解析
+                    return LocalDate.parse(dateStr, formatter);
+                }
+            } catch (DateTimeParseException ignored) {
+                // 继续尝试下一个格式
+            }
+        }
+
+        // 所有格式都失败则抛出异常
+        throw new DateTimeParseException("无法解析日期: " + dateStr, dateStr, 0);
+    }
+
 
     /**
      * 导入模板下载

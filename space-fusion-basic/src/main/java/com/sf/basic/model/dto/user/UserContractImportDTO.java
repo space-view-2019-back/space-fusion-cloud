@@ -21,10 +21,10 @@ public class UserContractImportDTO {
     @TableField("合同结束日期")
     private String endDate;
 
-    @TableField("合同签订日期")
+/*    @TableField("合同签订日期")
     private String signDate;
 
     @TableField("合同终止日期")
-    private String terminationDate;
+    private String terminationDate;*/
 
 } 

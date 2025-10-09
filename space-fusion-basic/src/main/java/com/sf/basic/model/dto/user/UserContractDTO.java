@@ -55,7 +55,6 @@ public class UserContractDTO {
     /**
      * 合同签订日期
      */
-    @NotNull(message = "合同签订日期不能为空")
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATE_PATTERN)
     private LocalDate signDate;
     
