@@ -183,7 +183,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             String collaboratorIds = ragDatasetOld.getCollaboratorIds();
             List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
             if(!loginId.equals(ragDatasetOld.getCreateUserId()) && !collaboratorIdList.contains(loginId)){
-                return CommonResponse.validateError("您没有权限编辑该知识库["+ragDatasetOld.getName()+"]！只有创建人和协作人有权限");
+                return CommonResponse.validateError("您没有权限删除该知识库["+ragDatasetOld.getName()+"]！只有创建人和协作人有权限");
             }
         }
 
