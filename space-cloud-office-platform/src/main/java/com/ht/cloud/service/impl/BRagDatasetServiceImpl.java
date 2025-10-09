@@ -175,6 +175,18 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         if(CollectionUtil.isEmpty(ragDatasetList)){
             throw new InvalidParamException("删除知识库失败，请检查参数！");
         }
+
+        // 权限
+        for(BRagDataset ragDatasetOld : ragDatasetList){
+            // 校验当前用户是否可编辑
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            String collaboratorIds = ragDatasetOld.getCollaboratorIds();
+            List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
+            if(!loginId.equals(ragDatasetOld.getCreateUserId()) && !collaboratorIdList.contains(loginId)){
+                return CommonResponse.validateError("您没有权限编辑该知识库["+ragDatasetOld.getName()+"]！只有创建人和协作人有权限");
+            }
+        }
+
         boolean anyMatchUnInit = ragDatasetList.stream().anyMatch(ragDataset -> RagDatasetInitStatusEnum.UN_INIT.equals(ragDataset.getInitStatus()));
         if(anyMatchUnInit){
             return CommonResponse.validateError("知识库未初始化，请稍后再试！");
