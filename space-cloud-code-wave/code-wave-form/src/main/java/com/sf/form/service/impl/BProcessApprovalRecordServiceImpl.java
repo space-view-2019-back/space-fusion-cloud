@@ -36,7 +36,9 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * <p>
@@ -375,12 +377,42 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             log.info("钉钉流程节点配置校验通过");
             
             // 合并主表和子表数据
+            // 参考DingTalkConditionConverter的处理方式，子表字段应该按字段名展开到formData中
             Map<String, Object> formData = new HashMap<>();
+            
+            // 添加主表数据
             if (submitDTO.getMainTableData() != null) {
                 formData.putAll(submitDTO.getMainTableData());
             }
-            if (submitDTO.getSubTableData() != null) {
-                formData.put("subTableData", submitDTO.getSubTableData());
+            
+            // 添加子表数据：将子表中的每个字段的值列表作为独立的流程变量
+            // 例如：子表dyn_sub_1有字段field1、field2，则生成变量field1=[val1_1, val1_2]、field2=[val2_1, val2_2]
+            if (submitDTO.getSubTableData() != null && !submitDTO.getSubTableData().isEmpty()) {
+                for (Map.Entry<String, List<Map<String, Object>>> subTableEntry : submitDTO.getSubTableData().entrySet()) {
+                    List<Map<String, Object>> subTableRows = subTableEntry.getValue();
+                    
+                    if (!CollectionUtils.isEmpty(subTableRows)) {
+                        // 获取子表中的所有字段名
+                        Set<String> fieldNames = subTableRows.get(0).keySet();
+                        
+                        // 为每个字段创建一个值列表
+                        for (String fieldName : fieldNames) {
+                            // 跳过系统字段
+                            if (isSystemField(fieldName)) {
+                                continue;
+                            }
+                            
+                            // 提取该字段在所有行中的值列表
+                            List<Object> fieldValues = subTableRows.stream()
+                                .map(row -> row.get(fieldName))
+                                .collect(java.util.stream.Collectors.toList());
+                            
+                            // 将字段值列表作为流程变量
+                            formData.put(fieldName, fieldValues);
+                            log.debug("添加子表字段流程变量: {} = {}", fieldName, fieldValues);
+                        }
+                    }
+                }
             }
             
             // 使用钉钉参数解析器提取流程变量
@@ -415,6 +447,17 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         // TODO: 调用用户服务获取用户部门信息
         // 暂时返回默认值
         return "default_dept";
+    }
+
+    /**
+     * 判断是否为系统字段
+     */
+    private boolean isSystemField(String fieldName) {
+        Set<String> systemFields = Set.of(
+            "id", "main_id", "create_time", "update_time", "create_by", "update_by", 
+            "del_flag", "user_id"
+        );
+        return systemFields.contains(fieldName);
     }
 
     /**
