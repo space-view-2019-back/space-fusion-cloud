@@ -227,7 +227,8 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             records.forEach(item -> {
                 String collaboratorIds = item.getCollaboratorIds();
                 List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
-                if(CollectionUtil.isNotEmpty(collaboratorIdList) && collaboratorIdList.contains(loginId)){
+                // 当前用户是协作人或者是管理员
+                if((CollectionUtil.isNotEmpty(collaboratorIdList) && collaboratorIdList.contains(loginId)) || commonUser){
                     item.setCanEdit(true);
                 }
                 // 是管理员，需要标记出那些是因为自己是管理员才看到的知识库
