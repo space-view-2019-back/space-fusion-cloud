@@ -122,9 +122,10 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             }
             // 校验当前用户是否可编辑
             Long loginId = SpaceFusionStpUtil.getLoginId();
+            boolean commonUser = SpaceFusionStpUtil.isCommonUser();
             String collaboratorIds = ragDatasetOld.getCollaboratorIds();
             List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
-            if(!loginId.equals(ragDatasetOld.getCreateUserId()) && !collaboratorIdList.contains(loginId)){
+            if(!loginId.equals(ragDatasetOld.getCreateUserId()) && !collaboratorIdList.contains(loginId) && commonUser){
                 return CommonResponse.validateError("您没有权限编辑该知识库！");
             }
         }
@@ -228,7 +229,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
                 String collaboratorIds = item.getCollaboratorIds();
                 List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
                 // 当前用户是协作人或者是管理员
-                if((CollectionUtil.isNotEmpty(collaboratorIdList) && collaboratorIdList.contains(loginId)) || commonUser){
+                if((CollectionUtil.isNotEmpty(collaboratorIdList) && collaboratorIdList.contains(loginId)) || !commonUser){
                     item.setCanEdit(true);
                 }
                 // 是管理员，需要标记出那些是因为自己是管理员才看到的知识库
