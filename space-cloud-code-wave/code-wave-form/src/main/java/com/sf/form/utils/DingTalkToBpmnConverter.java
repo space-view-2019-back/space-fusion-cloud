@@ -37,6 +37,7 @@ public class DingTalkToBpmnConverter {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Set<String> processedNodes = new HashSet<>();
     private final Map<String, String> nodeIdMapping = new HashMap<>();
+    private final Set<String> nodesNeedingEndConnection = new HashSet<>();
 
     /**
      * 将钉钉流程DTO转换为BPMN XML
@@ -49,6 +50,7 @@ public class DingTalkToBpmnConverter {
             // 清空缓存
             processedNodes.clear();
             nodeIdMapping.clear();
+            nodesNeedingEndConnection.clear();
 
             // 转换DTO为BO
             DingTalkProcessNode rootNode = convertDtoToBo(processNodeDTO);
@@ -124,6 +126,16 @@ public class DingTalkToBpmnConverter {
         String endEventId = "EndEvent_" + IdUtil.getSnowflakeNextIdStr();
         bpmnXml.append("    <bpmn:endEvent id=\"").append(endEventId).append("\" name=\"结束\"/>\n");
         
+        // 为需要连接到结束事件的节点添加序列流
+        log.error("=== 需要连接到结束事件的节点数量 === {}", nodesNeedingEndConnection.size());
+        for (String nodeId : nodesNeedingEndConnection) {
+            log.error("=== 添加序列流 === {} -> {}", nodeId, endEventId);
+            String flowId = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
+            bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flowId)
+                   .append("\" sourceRef=\"").append(nodeId)
+                   .append("\" targetRef=\"").append(endEventId).append("\"/>\n");
+        }
+        
         // 流程定义结束
         bpmnXml.append("  </bpmn:process>\n");
         bpmnXml.append("</bpmn:definitions>\n");
@@ -183,10 +195,24 @@ public class DingTalkToBpmnConverter {
      * 处理子节点和条件节点
      */
     private void processChildNodes(StringBuilder bpmnXml, DingTalkProcessNode node, String currentNodeId) {
+        log.error("=== 处理子节点开始 === nodeId={}, type={}, conditionNodes={}, childNode={}", 
+                 currentNodeId, node.getType(), 
+                 node.getConditionNodes() != null ? node.getConditionNodes().size() : "null",
+                 node.getChildNode() != null ? "exists" : "null");
+        
         // 处理route节点的条件分支
-        if (DingTalkNodeTypeEnum.ROUTE == node.getType() && node.getConditionNodes() != null) {
+        if (DingTalkNodeTypeEnum.ROUTE == node.getType()) {
+            log.error("=== 进入ROUTE节点处理逻辑 === nodeId={}", currentNodeId);
             boolean hasDefault = false;
             final String[] defaultConditionNodeId = {null};
+            boolean hasAnyChild = false;
+            
+            // 如果conditionNodes为null或空，直接连接到结束事件
+            if (node.getConditionNodes() == null || node.getConditionNodes().isEmpty()) {
+                log.error("=== 网关没有条件节点，添加到结束连接列表 === {}", currentNodeId);
+                nodesNeedingEndConnection.add(currentNodeId);
+                return;
+            }
             
             for (DingTalkProcessNode conditionNode : node.getConditionNodes()) {
                 if (Boolean.TRUE.equals(conditionNode.getIsdefault())) {
@@ -196,6 +222,7 @@ public class DingTalkToBpmnConverter {
                 
                 // 处理条件节点的子节点
                 if (conditionNode.getChildNode() != null) {
+                    hasAnyChild = true;
                     String conditionExpression = buildConditionExpression(conditionNode);
                     processNode(bpmnXml, conditionNode.getChildNode(), null);
                     
@@ -203,6 +230,9 @@ public class DingTalkToBpmnConverter {
                     if (childNodeId != null) {
                         buildSequenceFlow(bpmnXml, currentNodeId, childNodeId, conditionExpression);
                     }
+                } else {
+                    // 条件节点没有子节点，需要连接到结束事件
+                    nodesNeedingEndConnection.add(currentNodeId);
                 }
             }
             
@@ -221,11 +251,24 @@ public class DingTalkToBpmnConverter {
                                .append("\" sourceRef=\"").append(currentNodeId)
                                .append("\" targetRef=\"").append(defaultChildId).append("\"/>\n");
                     }
+                } else if (defaultNode != null && defaultNode.getChildNode() == null) {
+                    // 默认条件也没有子节点，需要连接到结束事件
+                    nodesNeedingEndConnection.add(currentNodeId);
                 }
+            }
+            
+            // 如果没有任何子节点，整个网关需要连接到结束事件
+            if (!hasAnyChild) {
+                log.error("=== 网关没有任何子节点，添加到结束连接列表 === {}", currentNodeId);
+                nodesNeedingEndConnection.add(currentNodeId);
             }
         } else if (node.getChildNode() != null) {
             // 处理普通子节点
             processNode(bpmnXml, node.getChildNode(), currentNodeId);
+        } else {
+            // 普通节点没有子节点，需要连接到结束事件
+            log.error("=== 普通节点没有子节点，添加到结束连接列表 === {}", currentNodeId);
+            nodesNeedingEndConnection.add(currentNodeId);
         }
     }
 

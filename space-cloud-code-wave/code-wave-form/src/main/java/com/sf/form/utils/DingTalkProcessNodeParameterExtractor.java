@@ -100,6 +100,7 @@ public class DingTalkProcessNodeParameterExtractor {
 
     /**
      * 提取审批人配置
+     * 严格按照DingTalkToBpmnConverter的逻辑处理
      */
     private void extractApproverConfig(Map<String, Object> variables, DingTalkProcessNodeDTO processNodeDTO) {
         if (processNodeDTO.getType() != DingTalkNodeTypeEnum.APPROVER) {
@@ -111,13 +112,98 @@ public class DingTalkProcessNodeParameterExtractor {
             return;
         }
 
-        // 审批类型
+        // 1. 优先处理新格式：commonApprover + userList/roleList
+        String commonApprover = (String) properties.get("commonApprover");
+        if (StringUtils.hasText(commonApprover)) {
+            variables.put("commonApprover", commonApprover);
+            
+            // 根据commonApprover类型提取对应的配置
+            switch (commonApprover) {
+                case "SPECIFIED_MEMBER" -> {
+                    // 指定成员：提取userList
+                    @SuppressWarnings("unchecked")
+                    List<String> userList = (List<String>) properties.get("userList");
+                    if (!CollectionUtils.isEmpty(userList)) {
+                        variables.put("userList", userList);
+                        // 为了兼容BPMN表达式，也设置candidateUsers
+                        variables.put("candidateUsers", String.join(",", userList));
+                    }
+                }
+                case "SELF" -> {
+                    // 发起人：设置assignee
+                    variables.put("assignee", "${initiator}");
+                }
+                case "ROLE" -> {
+                    // 角色：提取roleList
+                    @SuppressWarnings("unchecked")
+                    List<String> roleList = (List<String>) properties.get("roleList");
+                    if (!CollectionUtils.isEmpty(roleList)) {
+                        variables.put("roleList", roleList);
+                        // 为了兼容BPMN表达式，也设置candidateGroups
+                        variables.put("candidateGroups", String.join(",", roleList));
+                    }
+                }
+            }
+        }
+
+        // 2. 处理审批方式 (actType) - 转换为BPMN表达式
+        String actType = (String) properties.get("actType");
+        if (StringUtils.hasText(actType)) {
+            variables.put("actType", actType);
+            
+            // 根据actType设置completionCondition
+            switch (actType) {
+                case "AND" -> {
+                    // 会签：所有人都需要审批
+                    variables.put("completionCondition", "${nrOfCompletedInstances == nrOfActiveInstances}");
+                }
+                case "OR" -> {
+                    // 或签：任意一人审批即可
+                    variables.put("completionCondition", "${nrOfCompletedInstances >= 1}");
+                }
+                case "DEFAULT" -> {
+                    // 依次审批：按顺序，默认行为，不需要特殊配置
+                }
+            }
+        }
+
+        // 3. 处理审批类型 (approvalType)
         String approvalType = (String) properties.get("approvalType");
         if (StringUtils.hasText(approvalType)) {
             variables.put("approvalType", approvalType);
+            
+            // 根据approvalType设置formKey
+            if ("MANUAL".equals(approvalType)) {
+                // 人工审批，设置表单键
+                variables.put("formKey", "manual");
+            }
         }
 
-        // 审批人配置
+        // 4. 兼容旧格式：actionerRules
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> actionerRules = (List<Map<String, Object>>) properties.get("actionerRules");
+        if (!CollectionUtils.isEmpty(actionerRules)) {
+            // 提取审批人信息
+            String assignee = extractAssigneeFromActionerRules(actionerRules);
+            String candidateUsers = extractCandidateUsersFromActionerRules(actionerRules);
+            String candidateGroups = extractCandidateGroupsFromActionerRules(actionerRules);
+            
+            if (StringUtils.hasText(assignee)) {
+                variables.put("assignee", assignee);
+            } else if (StringUtils.hasText(candidateUsers)) {
+                variables.put("candidateUsers", candidateUsers);
+            } else if (StringUtils.hasText(candidateGroups)) {
+                variables.put("candidateGroups", candidateGroups);
+            }
+        }
+
+        // 5. 兼容旧格式：activateType
+        String activateType = (String) properties.get("activateType");
+        if ("ALL".equals(activateType)) {
+            variables.put("completionCondition", "${nrOfCompletedInstances == nrOfActiveInstances}");
+        }
+
+        // 6. 兼容旧格式：approvers数组
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> approvers = (List<Map<String, Object>>) properties.get("approvers");
         if (!CollectionUtils.isEmpty(approvers)) {
@@ -133,13 +219,7 @@ public class DingTalkProcessNodeParameterExtractor {
             variables.put("approvers", processedApprovers);
         }
 
-        // 审批方式
-        String actType = (String) properties.get("actType");
-        if (StringUtils.hasText(actType)) {
-            variables.put("actType", actType);
-        }
-
-        // 多人审批时的处理方式
+        // 7. 多人审批时的处理方式
         String multiApprovalType = (String) properties.get("multiApprovalType");
         if (StringUtils.hasText(multiApprovalType)) {
             variables.put("multiApprovalType", multiApprovalType);
@@ -418,6 +498,14 @@ public class DingTalkProcessNodeParameterExtractor {
         if (node.getType() == DingTalkNodeTypeEnum.APPROVER) {
             Map<String, Object> properties = node.getProperties();
             if (properties != null) {
+                // 优先处理新格式：userList
+                @SuppressWarnings("unchecked")
+                List<String> userList = (List<String>) properties.get("userList");
+                if (!CollectionUtils.isEmpty(userList)) {
+                    approverIds.addAll(userList);
+                }
+                
+                // 兼容旧格式：approvers数组
                 @SuppressWarnings("unchecked")
                 List<Map<String, Object>> approvers = (List<Map<String, Object>>) properties.get("approvers");
                 if (!CollectionUtils.isEmpty(approvers)) {
@@ -446,5 +534,79 @@ public class DingTalkProcessNodeParameterExtractor {
                 extractApproverIdsRecursive(conditionNode, approverIds);
             }
         }
+    }
+
+    /**
+     * 从actionerRules中提取审批人信息
+     * 严格按照DingTalkToBpmnConverter的逻辑
+     */
+    private String extractAssigneeFromActionerRules(List<Map<String, Object>> actionerRules) {
+        for (Map<String, Object> rule : actionerRules) {
+            String type = (String) rule.get("type");
+            if ("target_approval".equals(type)) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> approvals = (List<Map<String, Object>>) rule.get("approvals");
+                if (approvals != null && !approvals.isEmpty()) {
+                    Map<String, Object> approval = approvals.get(0);
+                    return (String) approval.get("value");
+                }
+            } else if ("target_originator".equals(type)) {
+                return "${initiator}"; // 发起人
+            }
+        }
+        return null; // 如果没有找到单一审批人，返回null让后续处理候选人
+    }
+
+    /**
+     * 从actionerRules中提取候选用户列表
+     * 严格按照DingTalkToBpmnConverter的逻辑
+     */
+    private String extractCandidateUsersFromActionerRules(List<Map<String, Object>> actionerRules) {
+        List<String> users = new ArrayList<>();
+        
+        for (Map<String, Object> rule : actionerRules) {
+            String type = (String) rule.get("type");
+            if ("target_approval".equals(type)) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> approvals = (List<Map<String, Object>>) rule.get("approvals");
+                if (approvals != null && approvals.size() > 1) {
+                    // 多个审批人时作为候选用户
+                    for (Map<String, Object> approval : approvals) {
+                        String userId = (String) approval.get("value");
+                        if (StringUtils.hasText(userId)) {
+                            users.add(userId);
+                        }
+                    }
+                }
+            } else if ("target_select".equals(type)) {
+                @SuppressWarnings("unchecked")
+                List<String> select = (List<String>) rule.get("select");
+                if (select != null && select.contains("allStaff")) {
+                    return "${allStaff}"; // 所有员工
+                }
+            }
+        }
+        
+        return users.isEmpty() ? null : String.join(",", users);
+    }
+
+    /**
+     * 从actionerRules中提取候选组列表
+     * 严格按照DingTalkToBpmnConverter的逻辑
+     */
+    private String extractCandidateGroupsFromActionerRules(List<Map<String, Object>> actionerRules) {
+        List<String> groups = new ArrayList<>();
+        
+        for (Map<String, Object> rule : actionerRules) {
+            String type = (String) rule.get("type");
+            if ("target_label".equals(type)) {
+                String labels = (String) rule.get("labels");
+                if (StringUtils.hasText(labels)) {
+                    groups.add(labels);
+                }
+            }
+        }
+        
+        return groups.isEmpty() ? null : String.join(",", groups);
     }
 }
