@@ -38,6 +38,8 @@ public class DingTalkToBpmnConverter {
     private final Set<String> processedNodes = new HashSet<>();
     private final Map<String, String> nodeIdMapping = new HashMap<>();
     private final Set<String> nodesNeedingEndConnection = new HashSet<>();
+    private final Map<String, String> conditionNodeExpressions = new HashMap<>();
+    private final Map<String, Boolean> conditionNodeIsDefault = new HashMap<>();
 
     /**
      * 将钉钉流程DTO转换为BPMN XML
@@ -51,6 +53,8 @@ public class DingTalkToBpmnConverter {
             processedNodes.clear();
             nodeIdMapping.clear();
             nodesNeedingEndConnection.clear();
+            conditionNodeExpressions.clear();
+            conditionNodeIsDefault.clear();
 
             // 转换DTO为BO
             DingTalkProcessNode rootNode = convertDtoToBo(processNodeDTO);
@@ -122,18 +126,91 @@ public class DingTalkToBpmnConverter {
         // 处理节点
         processNode(bpmnXml, rootNode, null);
         
-        // 添加结束事件
-        String endEventId = "EndEvent_" + IdUtil.getSnowflakeNextIdStr();
-        bpmnXml.append("    <bpmn:endEvent id=\"").append(endEventId).append("\" name=\"结束\"/>\n");
+        // 打印调试信息
+        log.info("=== nodesNeedingEndConnection 集合内容: {}", nodesNeedingEndConnection);
+        
+        // 检查是否需要创建主结束事件
+        boolean needsMainEndEvent = false;
+        String mainEndEventId = null;
+        
+        // 检查是否有普通节点需要连接到主结束事件（非条件分支）
+        for (String nodeId : nodesNeedingEndConnection) {
+            if (!nodeId.contains("_") || !nodeId.startsWith("Gateway_")) {
+                needsMainEndEvent = true;
+                break;
+            }
+        }
+        
+        // 只有当确实需要时才创建主结束事件
+        if (needsMainEndEvent) {
+            mainEndEventId = "EndEvent_" + IdUtil.getSnowflakeNextIdStr();
+            bpmnXml.append("    <bpmn:endEvent id=\"").append(mainEndEventId).append("\" name=\"结束\"/>\n");
+            log.info("=== 创建主结束事件 === {}", mainEndEventId);
+        } else {
+            log.info("=== 所有节点都有独立结束事件，跳过主结束事件创建 ===");
+        }
         
         // 为需要连接到结束事件的节点添加序列流
-        log.error("=== 需要连接到结束事件的节点数量 === {}", nodesNeedingEndConnection.size());
         for (String nodeId : nodesNeedingEndConnection) {
-            log.error("=== 添加序列流 === {} -> {}", nodeId, endEventId);
-            String flowId = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
-            bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flowId)
-                   .append("\" sourceRef=\"").append(nodeId)
-                   .append("\" targetRef=\"").append(endEventId).append("\"/>\n");
+            log.info("=== 处理需要连接到结束事件的节点: {}", nodeId);
+            
+            // 检查是否为条件分支的特殊标记 (格式：Gateway_981411364446_217004664303)
+            if (nodeId.contains("_") && nodeId.startsWith("Gateway_")) {
+                int lastUnderscoreIndex = nodeId.lastIndexOf("_");
+                if (lastUnderscoreIndex > 0) {
+                    String gatewayId = nodeId.substring(0, lastUnderscoreIndex);
+                    String conditionNodeId = nodeId.substring(lastUnderscoreIndex + 1);
+                    
+                    log.info("=== 处理条件分支: gatewayId={}, conditionNodeId={}", gatewayId, conditionNodeId);
+                    
+                    // 为每个条件分支创建独立的结束事件
+                    String conditionEndEventId = "EndEvent_" + conditionNodeId;
+                    String conditionEndEventName = Boolean.TRUE.equals(findConditionNodeIsDefault(conditionNodeId)) ? "默认条件结束" : "条件结束";
+                    
+                    // 创建条件分支的结束事件
+                    bpmnXml.append("    <bpmn:endEvent id=\"").append(conditionEndEventId)
+                           .append("\" name=\"").append(conditionEndEventName).append("\"/>\n");
+                    
+                    // 查找条件表达式
+                    String conditionExpression = findConditionExpression(conditionNodeId);
+                    log.info("=== 查找条件表达式 === conditionNodeId: {}, expression: {}", conditionNodeId, conditionExpression);
+                    
+                    // 创建从网关到条件结束事件的序列流
+                    String flowId = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
+                    bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flowId)
+                           .append("\" sourceRef=\"").append(gatewayId)
+                           .append("\" targetRef=\"").append(conditionEndEventId).append("\"");
+                    
+                    if (conditionExpression != null && !conditionExpression.trim().isEmpty()) {
+                        bpmnXml.append(">\n      <bpmn:conditionExpression xsi:type=\"bpmn:tFormalExpression\">")
+                               .append(conditionExpression)
+                               .append("</bpmn:conditionExpression>\n    </bpmn:sequenceFlow>\n");
+                    } else {
+                        bpmnXml.append("/>\n");
+                    }
+                } else {
+                    // 如果格式不正确，按普通节点处理
+                    if (mainEndEventId != null) {
+                        String flowId = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
+                        bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flowId)
+                               .append("\" sourceRef=\"").append(nodeId)
+                               .append("\" targetRef=\"").append(mainEndEventId).append("\"/>\n");
+                    } else {
+                        log.warn("=== 格式不正确的节点需要连接到结束事件，但主结束事件未创建 === {}", nodeId);
+                    }
+                }
+            } else {
+                // 普通节点连接
+                log.info("=== 进入普通节点处理分支，使用nodeId: {}", nodeId);
+                if (mainEndEventId != null) {
+                    String flowId = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
+                    bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flowId)
+                           .append("\" sourceRef=\"").append(nodeId)
+                           .append("\" targetRef=\"").append(mainEndEventId).append("\"/>\n");
+                } else {
+                    log.warn("=== 普通节点需要连接到结束事件，但主结束事件未创建 === {}", nodeId);
+                }
+            }
         }
         
         // 流程定义结束
@@ -184,6 +261,7 @@ public class DingTalkToBpmnConverter {
 
         // 添加从上一个节点到当前节点的序列流
         if (previousNodeId != null && DingTalkNodeTypeEnum.CONDITION != node.getType()) {
+            log.error("=== 添加普通序列流 === SourceRef: {}, TargetRef: {}", previousNodeId, currentNodeId);
             buildSequenceFlow(bpmnXml, previousNodeId, currentNodeId, null);
         }
 
@@ -195,79 +273,56 @@ public class DingTalkToBpmnConverter {
      * 处理子节点和条件节点
      */
     private void processChildNodes(StringBuilder bpmnXml, DingTalkProcessNode node, String currentNodeId) {
-        log.error("=== 处理子节点开始 === nodeId={}, type={}, conditionNodes={}, childNode={}", 
+        log.info("=== 处理子节点开始 === nodeId={}, type={}, conditionNodes={}, childNode={}", 
                  currentNodeId, node.getType(), 
                  node.getConditionNodes() != null ? node.getConditionNodes().size() : "null",
                  node.getChildNode() != null ? "exists" : "null");
         
         // 处理route节点的条件分支
         if (DingTalkNodeTypeEnum.ROUTE == node.getType()) {
-            log.error("=== 进入ROUTE节点处理逻辑 === nodeId={}", currentNodeId);
-            boolean hasDefault = false;
-            final String[] defaultConditionNodeId = {null};
-            boolean hasAnyChild = false;
+            log.info("=== 进入ROUTE节点处理逻辑 === nodeId={}", currentNodeId);
             
             // 如果conditionNodes为null或空，直接连接到结束事件
             if (node.getConditionNodes() == null || node.getConditionNodes().isEmpty()) {
-                log.error("=== 网关没有条件节点，添加到结束连接列表 === {}", currentNodeId);
+                log.info("=== 网关没有条件节点，添加到结束连接列表 === {}", currentNodeId);
                 nodesNeedingEndConnection.add(currentNodeId);
                 return;
             }
             
+            // 处理每个条件分支
             for (DingTalkProcessNode conditionNode : node.getConditionNodes()) {
-                if (Boolean.TRUE.equals(conditionNode.getIsdefault())) {
-                    hasDefault = true;
-                    defaultConditionNodeId[0] = conditionNode.getNodeId();
-                }
+                // 构建条件表达式
+                String conditionExpression = buildConditionExpression(conditionNode);
+                log.info("=== 构建条件表达式 === conditionNodeId: {}, isDefault: {}, expression: {}", 
+                        conditionNode.getNodeId(), conditionNode.getIsdefault(), conditionExpression);
+                
+                // 缓存条件表达式和默认状态，用于后续查找
+                cacheConditionExpression(conditionNode.getNodeId(), conditionExpression);
+                cacheConditionNodeIsDefault(conditionNode.getNodeId(), conditionNode.getIsdefault());
                 
                 // 处理条件节点的子节点
                 if (conditionNode.getChildNode() != null) {
-                    hasAnyChild = true;
-                    String conditionExpression = buildConditionExpression(conditionNode);
-                    processNode(bpmnXml, conditionNode.getChildNode(), null);
+                    processNode(bpmnXml, conditionNode.getChildNode(), currentNodeId);
                     
                     String childNodeId = nodeIdMapping.get(conditionNode.getChildNode().getNodeId());
                     if (childNodeId != null) {
+                        log.info("=== 添加条件序列流 === SourceRef: {}, TargetRef: {}, Condition: {}", currentNodeId, childNodeId, conditionExpression);
                         buildSequenceFlow(bpmnXml, currentNodeId, childNodeId, conditionExpression);
                     }
                 } else {
-                    // 条件节点没有子节点，需要连接到结束事件
-                    nodesNeedingEndConnection.add(currentNodeId);
+                    // 条件节点没有子节点时，直接连接到结束事件
+                    // 使用特殊标记来区分不同的条件分支
+                    String endConnectionKey = currentNodeId + "_" + conditionNode.getNodeId();
+                    nodesNeedingEndConnection.add(endConnectionKey);
+                    log.info("条件分支 {} 没有子节点，标记需要连接到结束事件", conditionNode.getNodeId());
                 }
-            }
-            
-            // 如果有默认条件，设置默认流
-            if (hasDefault && defaultConditionNodeId[0] != null) {
-                DingTalkProcessNode defaultNode = node.getConditionNodes().stream()
-                    .filter(cn -> defaultConditionNodeId[0].equals(cn.getNodeId()))
-                    .findFirst().orElse(null);
-                
-                if (defaultNode != null && defaultNode.getChildNode() != null) {
-                    String defaultChildId = nodeIdMapping.get(defaultNode.getChildNode().getNodeId());
-                    if (defaultChildId != null) {
-                        // 设置网关的默认流
-                        String flowId = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
-                        bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flowId)
-                               .append("\" sourceRef=\"").append(currentNodeId)
-                               .append("\" targetRef=\"").append(defaultChildId).append("\"/>\n");
-                    }
-                } else if (defaultNode != null && defaultNode.getChildNode() == null) {
-                    // 默认条件也没有子节点，需要连接到结束事件
-                    nodesNeedingEndConnection.add(currentNodeId);
-                }
-            }
-            
-            // 如果没有任何子节点，整个网关需要连接到结束事件
-            if (!hasAnyChild) {
-                log.error("=== 网关没有任何子节点，添加到结束连接列表 === {}", currentNodeId);
-                nodesNeedingEndConnection.add(currentNodeId);
             }
         } else if (node.getChildNode() != null) {
             // 处理普通子节点
             processNode(bpmnXml, node.getChildNode(), currentNodeId);
         } else {
             // 普通节点没有子节点，需要连接到结束事件
-            log.error("=== 普通节点没有子节点，添加到结束连接列表 === {}", currentNodeId);
+            log.info("=== 普通节点没有子节点，添加到结束连接列表 === {}", currentNodeId);
             nodesNeedingEndConnection.add(currentNodeId);
         }
     }
@@ -300,7 +355,7 @@ public class DingTalkToBpmnConverter {
                 if (approverType != null) {
                     switch (approverType) {
                         case SPECIFIED_MEMBER -> {
-/*                            @SuppressWarnings("unchecked")
+                            @SuppressWarnings("unchecked")
                             List<String> userList = (List<String>) properties.get("userList");
                             if (userList != null && !userList.isEmpty()) {
                                 if (userList.size() == 1) {
@@ -308,8 +363,7 @@ public class DingTalkToBpmnConverter {
                                 } else {
                                     bpmnXml.append(" flowable:candidateUsers=\"").append(String.join(",", userList)).append("\"");
                                 }
-                            }*/
-                            bpmnXml.append(" flowable:candidateUsers=\"${userList}\"");
+                            }
                         }
                         case SELF -> {
                             bpmnXml.append(" flowable:assignee=\"${initiator}\"");
@@ -451,6 +505,7 @@ public class DingTalkToBpmnConverter {
      */
     private void buildSequenceFlow(StringBuilder bpmnXml, String sourceRef, String targetRef, String conditionExpression) {
         String flowId = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
+        log.error("=== buildSequenceFlow === FlowID: {}, SourceRef: {}, TargetRef: {}, Condition: {}", flowId, sourceRef, targetRef, conditionExpression);
         bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flowId)
                .append("\" sourceRef=\"").append(sourceRef)
                .append("\" targetRef=\"").append(targetRef).append("\"");
@@ -492,7 +547,7 @@ public class DingTalkToBpmnConverter {
      */
     private String buildConditionExpression(DingTalkProcessNode conditionNode) {
         if (Boolean.TRUE.equals(conditionNode.getIsdefault())) {
-            return null; // 默认条件不需要表达式
+            return "${true}"; // 默认条件使用true表达式
         }
 
         Map<String, Object> properties = conditionNode.getProperties();
@@ -511,8 +566,8 @@ public class DingTalkToBpmnConverter {
             String expression = conditionConverter.convertConditions(conditions);
             String description = conditionConverter.getConditionDescription(conditions);
             
-            log.debug("节点 {} 的条件描述: {}", conditionNode.getNodeId(), description);
-            log.debug("节点 {} 的条件表达式: {}", conditionNode.getNodeId(), expression);
+            log.info("节点 {} 的条件描述: {}", conditionNode.getNodeId(), description);
+            log.info("节点 {} 的条件表达式: {}", conditionNode.getNodeId(), expression);
             
             return expression;
         } catch (Exception e) {
@@ -590,5 +645,40 @@ public class DingTalkToBpmnConverter {
         }
         
         return groups.isEmpty() ? null : String.join(",", groups);
+    }
+
+    /**
+     * 缓存条件节点表达式
+     */
+    private void cacheConditionExpression(String conditionNodeId, String expression) {
+        conditionNodeExpressions.put(conditionNodeId, expression);
+        log.info("=== 缓存条件表达式 === conditionNodeId: {}, expression: {}", conditionNodeId, expression);
+    }
+    
+    /**
+     * 查找条件节点表达式
+     */
+    private String findConditionExpression(String conditionNodeId) {
+        String expression = conditionNodeExpressions.getOrDefault(conditionNodeId, "${true}");
+        log.info("=== 查找条件表达式 === conditionNodeId: {}, found: {}, expression: {}", 
+                conditionNodeId, conditionNodeExpressions.containsKey(conditionNodeId), expression);
+        return expression;
+    }
+    
+    /**
+     * 缓存条件节点默认状态
+     */
+    private void cacheConditionNodeIsDefault(String conditionNodeId, Boolean isDefault) {
+        conditionNodeIsDefault.put(conditionNodeId, isDefault);
+        log.info("=== 缓存条件节点默认状态 === conditionNodeId: {}, isDefault: {}", conditionNodeId, isDefault);
+    }
+    
+    /**
+     * 查找条件节点默认状态
+     */
+    private Boolean findConditionNodeIsDefault(String conditionNodeId) {
+        Boolean isDefault = conditionNodeIsDefault.getOrDefault(conditionNodeId, false);
+        log.info("=== 查找条件节点默认状态 === conditionNodeId: {}, isDefault: {}", conditionNodeId, isDefault);
+        return isDefault;
     }
 } 

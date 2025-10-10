@@ -209,7 +209,7 @@ public class DingTalkConditionConverter {
         if (!StringUtils.hasText(value)) {
             return "true";
         }
-        return String.format("execution.getVariable('%s') < %s", paramKey, value);
+        return String.format("execution.getVariable('%s') &lt; %s", paramKey, value);
     }
 
     /**
@@ -220,7 +220,7 @@ public class DingTalkConditionConverter {
         if (!StringUtils.hasText(value)) {
             return "true";
         }
-        return String.format("execution.getVariable('%s') <= %s", paramKey, value);
+        return String.format("execution.getVariable('%s') &lt;= %s", paramKey, value);
     }
 
     /**
@@ -240,7 +240,7 @@ public class DingTalkConditionConverter {
         if (!StringUtils.hasText(value)) {
             return "true";
         }
-        return String.format("execution.getVariable('%s') >= %s", paramKey, value);
+        return String.format("execution.getVariable('%s') &gt;= %s", paramKey, value);
     }
 
     /**
@@ -250,7 +250,7 @@ public class DingTalkConditionConverter {
         if (!StringUtils.hasText(value)) {
             return "true";
         }
-        return String.format("execution.getVariable('%s') > %s", paramKey, value);
+        return String.format("execution.getVariable('%s') &gt; %s", paramKey, value);
     }
 
     /**
@@ -260,8 +260,8 @@ public class DingTalkConditionConverter {
         if (!StringUtils.hasText(lowerBound) || !StringUtils.hasText(upperBound)) {
             return "true";
         }
-        return String.format("execution.getVariable('%s') >= %s && execution.getVariable('%s') <= %s", 
-                           paramKey, lowerBound, paramKey, upperBound);
+        return String.format("execution.getVariable('%s') &gt;= %s && execution.getVariable('%s') &lt;= %s", 
+                paramKey, lowerBound, paramKey, upperBound);
     }
 
     /**
@@ -525,19 +525,19 @@ public class DingTalkConditionConverter {
         
         switch (logic) {
             case LT -> {
-                expression = String.format("execution.getVariable('%s') < %s", key, value.toString());
+                expression = String.format("execution.getVariable('%s') &lt; %s", key, value.toString());
             }
             case LE -> {
-                expression = String.format("execution.getVariable('%s') <= %s", key, value.toString());
+                expression = String.format("execution.getVariable('%s') &lt;= %s", key, value.toString());
             }
             case EQ -> {
                 expression = String.format("execution.getVariable('%s') == %s", key, value.toString());
             }
             case GE -> {
-                expression = String.format("execution.getVariable('%s') >= %s", key, value.toString());
+                expression = String.format("execution.getVariable('%s') &gt;= %s", key, value.toString());
             }
             case GT -> {
-                expression = String.format("execution.getVariable('%s') > %s", key, value.toString());
+                expression = String.format("execution.getVariable('%s') &gt; %s", key, value.toString());
             }
             case BETWEEN -> {
                 // 介于两个数之间需要特殊处理，这里假设value是一个包含两个值的数组
@@ -545,7 +545,7 @@ public class DingTalkConditionConverter {
                     @SuppressWarnings("unchecked")
                     List<Object> values = (List<Object>) value;
                     if (values.size() >= 2) {
-                        expression = String.format("execution.getVariable('%s') >= %s && execution.getVariable('%s') <= %s", 
+                        expression = String.format("execution.getVariable('%s') &gt;= %s && execution.getVariable('%s') &lt;= %s", 
                                                  key, values.get(0).toString(), key, values.get(1).toString());
                     } else {
                         throw new InvalidParamException("介于条件需要两个数值");
@@ -571,11 +571,11 @@ public class DingTalkConditionConverter {
         
         switch (logic) {
             case ANY_GE -> {
-                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v >= %s)", 
+                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v &gt;= %s)", 
                                          key, key, value.toString());
             }
             case ANY_GT -> {
-                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v > %s)", 
+                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v &gt; %s)", 
                                          key, key, value.toString());
             }
             case ANY_EQUALS -> {
@@ -583,11 +583,11 @@ public class DingTalkConditionConverter {
                                          key, key, value.toString());
             }
             case ANY_LT -> {
-                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v < %s)", 
+                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v &lt; %s)", 
                                          key, key, value.toString());
             }
             case ANY_LE -> {
-                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v <= %s)", 
+                expression = String.format("execution.getVariable('%s') != null && execution.getVariable('%s').stream().anyMatch(v -> v &lt;= %s)", 
                                          key, key, value.toString());
             }
             default -> {
