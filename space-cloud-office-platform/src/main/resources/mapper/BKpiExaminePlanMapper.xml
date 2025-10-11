@@ -8,7 +8,7 @@
         b_kpi_examine_plan t1
         <where>
             <if test="userId != null">
-                and (t1.created_by =  #{userId}) or (owner_ids ~ concat(#{userId},'"'))
+                and (t1.created_by =  #{userId} or owner_ids ~ ('"'|| #{userId} || '"'))
             </if>
             and t1.del_flag = 0
         </where>
