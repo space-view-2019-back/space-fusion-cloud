@@ -50,6 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -133,7 +134,12 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
 
         // records赋值
         records.forEach(examQuestionBankPageVo -> {
-            examQuestionBankPageVo.setProcessList(processListMap.get(examQuestionBankPageVo.getId()));
+            List<KpiExaminePlanPageProcessVo> kpiExaminePlanPageProcessVos = processListMap.get(examQuestionBankPageVo.getId());
+            // 如果不为空则按照sort从小到大排序
+            if(CollectionUtil.isNotEmpty(kpiExaminePlanPageProcessVos)){
+                kpiExaminePlanPageProcessVos.sort(Comparator.comparingInt(KpiExaminePlanPageProcessVo::getSort));
+            }
+            examQuestionBankPageVo.setProcessList(kpiExaminePlanPageProcessVos);
             examQuestionBankPageVo.setRangeList(rangeListMap.get(examQuestionBankPageVo.getId()));
         });
 

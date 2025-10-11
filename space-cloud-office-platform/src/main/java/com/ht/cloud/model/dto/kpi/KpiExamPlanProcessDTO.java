@@ -2,6 +2,7 @@ package com.ht.cloud.model.dto.kpi;
 
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.enums.ExamProcessNodeEnum;
 import com.ht.cloud.model.entity.BKpiExamineProcess;
 import com.ht.cloud.model.entity.BKpiExamineRange;
 import com.sf.core.exception.InvalidParamException;
@@ -67,6 +68,15 @@ public class KpiExamPlanProcessDTO {
         }
         if (pushTime.isBefore(commentStartDate.atStartOfDay())) {
             throw new InvalidParamException("发布时间不能早于开始时间");
+        }
+        // 校验examPlanDetails sort是1只能是自评，2及以上不能是自评
+        for (KpiExamPlanProcessDetailDTO detail : examPlanDetails) {
+            if (detail.getSort() == 1 && detail.getNodeType() != ExamProcessNodeEnum.SELF_EVALUATION) {
+                throw new InvalidParamException("第一个节点只能是自评");
+            }
+            if (detail.getSort() > 1 && detail.getNodeType() == ExamProcessNodeEnum.SELF_EVALUATION) {
+                throw new InvalidParamException("第二个节点及以上不能是自评");
+            }
         }
     }
 }
