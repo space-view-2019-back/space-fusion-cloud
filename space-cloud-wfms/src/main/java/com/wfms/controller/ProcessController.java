@@ -227,6 +227,8 @@ public class ProcessController {
             Long startCount = processNodeService.lambdaQuery().eq(BProcessNode::getProcessId, statusChangeDTO.getDataId()).ne(BProcessNode::getNodeStatus, ProcessNodeStatusEnum.UN_START).count();
             if (startCount == 0) {
                 statusChangeDTO.setStatus(ProcessNodeStatusEnum.UN_START);
+                processService.lambdaUpdate().set(BProcess::getStatus, statusChangeDTO.getStatus()).eq(BProcess::getId, statusChangeDTO.getDataId()).update();
+                return CommonResponse.error("流程中没有节点是已经启动的，流程启动失败");
             }
         }
         processService.lambdaUpdate().set(BProcess::getStatus, statusChangeDTO.getStatus()).eq(BProcess::getId, statusChangeDTO.getDataId()).update();
