@@ -29,6 +29,7 @@ public class DingTalkProcessNodeParameterExtractor {
 
     /**
      * 从钉钉流程节点配置中提取流程变量
+     * 使用节点前缀方式，避免多节点参数冲突
      * 
      * @param processNodeDTO 钉钉流程节点配置
      * @param formData 表单数据（主表和子表数据）
@@ -47,16 +48,10 @@ public class DingTalkProcessNodeParameterExtractor {
             // 1. 提取基础流程变量
             extractBasicVariables(variables, processNodeDTO, formData);
             
-            // 2. 提取审批人配置
-            extractApproverConfig(variables, processNodeDTO);
+            // 2. 使用节点前缀方式提取所有节点参数
+            extractNodeVariablesWithPrefix(processNodeDTO, variables, formData);
             
-            // 3. 提取条件配置
-            extractConditionConfig(variables, processNodeDTO, formData);
-            
-            // 4. 提取通知配置
-            extractNotificationConfig(variables, processNodeDTO);
-            
-            // 5. 提取表单数据变量
+            // 3. 提取表单数据变量
             extractFormDataVariables(variables, formData);
             
             log.debug("提取的流程变量: {}", variables);
@@ -65,6 +60,228 @@ public class DingTalkProcessNodeParameterExtractor {
         } catch (Exception e) {
             log.error("提取钉钉流程节点参数失败", e);
             throw new RuntimeException("提取流程参数失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 使用节点前缀方式提取所有节点参数
+     */
+    private void extractNodeVariablesWithPrefix(DingTalkProcessNodeDTO processNodeDTO, 
+                                               Map<String, Object> variables, 
+                                               Map<String, Object> formData) {
+        // 递归处理所有节点
+        extractNodeVariablesRecursive(processNodeDTO, variables, formData);
+    }
+
+    /**
+     * 递归提取节点变量
+     */
+    private void extractNodeVariablesRecursive(DingTalkProcessNodeDTO node, 
+                                             Map<String, Object> variables, 
+                                             Map<String, Object> formData) {
+        if (node == null) {
+            return;
+        }
+        
+        // 生成节点前缀
+        String nodePrefix = generateNodePrefix(node);
+        
+        // 根据节点类型提取参数
+        switch (node.getType()) {
+            case APPROVER -> extractApproverNodeVariables(node, nodePrefix, variables);
+            case ROUTE -> extractRouteNodeVariables(node, nodePrefix, variables, formData);
+            case NOTIFIER -> extractNotifierNodeVariables(node, nodePrefix, variables);
+            case AUDIT -> extractAuditNodeVariables(node, nodePrefix, variables);
+        }
+        
+        // 递归处理子节点
+        if (node.getChildNode() != null) {
+            extractNodeVariablesRecursive(node.getChildNode(), variables, formData);
+        }
+        
+        // 递归处理条件节点
+        if (node.getConditionNodes() != null) {
+            for (DingTalkProcessNodeDTO conditionNode : node.getConditionNodes()) {
+                extractNodeVariablesRecursive(conditionNode, variables, formData);
+            }
+        }
+    }
+
+    /**
+     * 生成节点前缀
+     */
+    private String generateNodePrefix(DingTalkProcessNodeDTO node) {
+        String nodeType = node.getType().getType().toLowerCase();
+        String nodeId = node.getNodeId().replaceAll("[^a-zA-Z0-9]", "_");
+        return nodeType + "_" + nodeId + "_";
+    }
+
+    /**
+     * 提取审批节点变量
+     */
+    private void extractApproverNodeVariables(DingTalkProcessNodeDTO node, 
+                                            String nodePrefix, 
+                                            Map<String, Object> variables) {
+        Map<String, Object> properties = node.getProperties();
+        if (properties == null) {
+            return;
+        }
+        
+        // 处理新的格式：commonApprover + userList/roleList
+        String commonApprover = (String) properties.get("commonApprover");
+        if (StringUtils.hasText(commonApprover)) {
+            switch (commonApprover) {
+                case "SPECIFIED_MEMBER" -> {
+                    @SuppressWarnings("unchecked")
+                    List<String> userList = (List<String>) properties.get("userList");
+                    if (!CollectionUtils.isEmpty(userList)) {
+                        if (userList.size() == 1) {
+                            variables.put(nodePrefix + "assignee", userList.get(0));
+                        } else {
+                            variables.put(nodePrefix + "candidateUsers", String.join(",", userList));
+                        }
+                    }
+                }
+                case "SELF" -> {
+                    variables.put(nodePrefix + "assignee", "${initiator}");
+                }
+                case "ROLE" -> {
+                    @SuppressWarnings("unchecked")
+                    List<String> roleList = (List<String>) properties.get("roleList");
+                    if (!CollectionUtils.isEmpty(roleList)) {
+                        variables.put(nodePrefix + "candidateGroups", String.join(",", roleList));
+                    }
+                }
+            }
+        }
+        
+        // 处理审批方式 (actType)
+        String actType = (String) properties.get("actType");
+        if (StringUtils.hasText(actType)) {
+            switch (actType) {
+                case "AND" -> {
+                    variables.put(nodePrefix + "completionCondition", "${nrOfCompletedInstances == nrOfActiveInstances}");
+                }
+                case "OR" -> {
+                    variables.put(nodePrefix + "completionCondition", "${nrOfCompletedInstances >= 1}");
+                }
+            }
+        }
+        
+        // 处理审批类型 (approvalType)
+        String approvalType = (String) properties.get("approvalType");
+        if (StringUtils.hasText(approvalType) && "MANUAL".equals(approvalType)) {
+            variables.put(nodePrefix + "formKey", "manual");
+        }
+        
+        // 兼容旧格式：actionerRules
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> actionerRules = (List<Map<String, Object>>) properties.get("actionerRules");
+        if (!CollectionUtils.isEmpty(actionerRules)) {
+            String assignee = extractAssigneeFromActionerRules(actionerRules);
+            String candidateUsers = extractCandidateUsersFromActionerRules(actionerRules);
+            String candidateGroups = extractCandidateGroupsFromActionerRules(actionerRules);
+            
+            if (StringUtils.hasText(assignee)) {
+                variables.put(nodePrefix + "assignee", assignee);
+            } else if (StringUtils.hasText(candidateUsers)) {
+                variables.put(nodePrefix + "candidateUsers", candidateUsers);
+            } else if (StringUtils.hasText(candidateGroups)) {
+                variables.put(nodePrefix + "candidateGroups", candidateGroups);
+            }
+        }
+        
+        // 兼容旧格式：activateType
+        String activateType = (String) properties.get("activateType");
+        if ("ALL".equals(activateType)) {
+            variables.put(nodePrefix + "completionCondition", "${nrOfCompletedInstances == nrOfActiveInstances}");
+        }
+    }
+
+    /**
+     * 提取条件节点变量
+     */
+    private void extractRouteNodeVariables(DingTalkProcessNodeDTO node, 
+                                         String nodePrefix, 
+                                         Map<String, Object> variables, 
+                                         Map<String, Object> formData) {
+        if (node.getConditionNodes() != null) {
+            for (DingTalkProcessNodeDTO conditionNode : node.getConditionNodes()) {
+                String conditionPrefix = "condition_" + conditionNode.getNodeId() + "_";
+                
+                if (Boolean.TRUE.equals(conditionNode.getIsdefault())) {
+                    variables.put(conditionPrefix + "expression", "${true}");
+                } else {
+                    Map<String, Object> properties = conditionNode.getProperties();
+                    if (properties != null) {
+                        @SuppressWarnings("unchecked")
+                        List<List<Map<String, Object>>> conditions = (List<List<Map<String, Object>>>) properties.get("conditions");
+                        if (!CollectionUtils.isEmpty(conditions)) {
+                            try {
+                                String expression = conditionConverter.convertConditions(conditions);
+                                variables.put(conditionPrefix + "expression", expression);
+                            } catch (Exception e) {
+                                log.warn("转换条件表达式失败，使用默认条件: {}", e.getMessage());
+                                variables.put(conditionPrefix + "expression", "${true}");
+                            }
+                        } else {
+                            variables.put(conditionPrefix + "expression", "${true}");
+                        }
+                    } else {
+                        variables.put(conditionPrefix + "expression", "${true}");
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 提取通知节点变量
+     */
+    private void extractNotifierNodeVariables(DingTalkProcessNodeDTO node, 
+                                            String nodePrefix, 
+                                            Map<String, Object> variables) {
+        Map<String, Object> properties = node.getProperties();
+        if (properties != null) {
+            // 提取通知人配置
+            @SuppressWarnings("unchecked")
+            List<String> notifierList = (List<String>) properties.get("notifierList");
+            if (!CollectionUtils.isEmpty(notifierList)) {
+                variables.put(nodePrefix + "notifierList", notifierList);
+            }
+            
+            // 提取通知方式
+            String notifyType = (String) properties.get("notifyType");
+            if (StringUtils.hasText(notifyType)) {
+                variables.put(nodePrefix + "notifyType", notifyType);
+            }
+        }
+    }
+
+    /**
+     * 提取审计节点变量
+     */
+    private void extractAuditNodeVariables(DingTalkProcessNodeDTO node, 
+                                         String nodePrefix, 
+                                         Map<String, Object> variables) {
+        Map<String, Object> properties = node.getProperties();
+        if (properties != null) {
+            // 提取审计人配置
+            @SuppressWarnings("unchecked")
+            List<String> auditorList = (List<String>) properties.get("auditorList");
+            if (!CollectionUtils.isEmpty(auditorList)) {
+                if (auditorList.size() == 1) {
+                    variables.put(nodePrefix + "assignee", auditorList.get(0));
+                } else {
+                    variables.put(nodePrefix + "candidateUsers", String.join(",", auditorList));
+                }
+            }
+            
+            // 提取审计类型
+            String auditType = (String) properties.get("auditType");
+            if (StringUtils.hasText(auditType)) {
+                variables.put(nodePrefix + "auditType", auditType);
+            }
         }
     }
 
@@ -146,25 +363,11 @@ public class DingTalkProcessNodeParameterExtractor {
             }
         }
 
-        // 2. 处理审批方式 (actType) - 转换为BPMN表达式
+        // 2. 处理审批方式 (actType) - 仅记录类型，不设置completionCondition（已在BPMN中固定）
         String actType = (String) properties.get("actType");
         if (StringUtils.hasText(actType)) {
             variables.put("actType", actType);
-            
-            // 根据actType设置completionCondition
-            switch (actType) {
-                case "AND" -> {
-                    // 会签：所有人都需要审批
-                    variables.put("completionCondition", "${nrOfCompletedInstances == nrOfActiveInstances}");
-                }
-                case "OR" -> {
-                    // 或签：任意一人审批即可
-                    variables.put("completionCondition", "${nrOfCompletedInstances >= 1}");
-                }
-                case "DEFAULT" -> {
-                    // 依次审批：按顺序，默认行为，不需要特殊配置
-                }
-            }
+            // completionCondition 现在是固定的BPMN表达式，不需要作为变量设置
         }
 
         // 3. 处理审批类型 (approvalType)

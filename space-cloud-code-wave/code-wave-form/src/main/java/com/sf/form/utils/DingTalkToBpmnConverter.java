@@ -171,9 +171,9 @@ public class DingTalkToBpmnConverter {
                     bpmnXml.append("    <bpmn:endEvent id=\"").append(conditionEndEventId)
                            .append("\" name=\"").append(conditionEndEventName).append("\"/>\n");
                     
-                    // 查找条件表达式
-                    String conditionExpression = findConditionExpression(conditionNodeId);
-                    log.info("=== 查找条件表达式 === conditionNodeId: {}, expression: {}", conditionNodeId, conditionExpression);
+                    // 使用节点前缀的条件表达式变量
+                    String conditionPrefix = "condition_" + conditionNodeId + "_";
+                    log.info("=== 使用条件表达式变量 === conditionNodeId: {}, variable: {}", conditionNodeId, conditionPrefix + "expression");
                     
                     // 创建从网关到条件结束事件的序列流
                     String flowId = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
@@ -181,13 +181,10 @@ public class DingTalkToBpmnConverter {
                            .append("\" sourceRef=\"").append(gatewayId)
                            .append("\" targetRef=\"").append(conditionEndEventId).append("\"");
                     
-                    if (conditionExpression != null && !conditionExpression.trim().isEmpty()) {
-                        bpmnXml.append(">\n      <bpmn:conditionExpression xsi:type=\"bpmn:tFormalExpression\">")
-                               .append(conditionExpression)
-                               .append("</bpmn:conditionExpression>\n    </bpmn:sequenceFlow>\n");
-                    } else {
-                        bpmnXml.append("/>\n");
-                    }
+                    // 使用节点前缀的条件表达式变量
+                    bpmnXml.append(">\n      <bpmn:conditionExpression xsi:type=\"bpmn:tFormalExpression\">")
+                           .append("${").append(conditionPrefix).append("expression}")
+                           .append("</bpmn:conditionExpression>\n    </bpmn:sequenceFlow>\n");
                 } else {
                     // 如果格式不正确，按普通节点处理
                     if (mainEndEventId != null) {
@@ -306,8 +303,10 @@ public class DingTalkToBpmnConverter {
                     
                     String childNodeId = nodeIdMapping.get(conditionNode.getChildNode().getNodeId());
                     if (childNodeId != null) {
-                        log.info("=== 添加条件序列流 === SourceRef: {}, TargetRef: {}, Condition: {}", currentNodeId, childNodeId, conditionExpression);
-                        buildSequenceFlow(bpmnXml, currentNodeId, childNodeId, conditionExpression);
+                        // 使用节点前缀的条件表达式变量
+                        String conditionPrefix = "condition_" + conditionNode.getNodeId() + "_";
+                        log.info("=== 添加条件序列流 === SourceRef: {}, TargetRef: {}, Condition: ${}", currentNodeId, childNodeId, conditionPrefix + "expression");
+                        buildSequenceFlowWithVariable(bpmnXml, currentNodeId, childNodeId, conditionPrefix + "expression");
                     }
                 } else {
                     // 条件节点没有子节点时，直接连接到结束事件
@@ -337,14 +336,17 @@ public class DingTalkToBpmnConverter {
     }
 
     /**
-     * 构建用户任务
+     * 构建用户任务 - 使用节点前缀方式
      */
     private void buildUserTask(StringBuilder bpmnXml, DingTalkProcessNode node, String nodeId) {
         bpmnXml.append("    <bpmn:userTask id=\"").append(nodeId)
                .append("\" name=\"").append(StringUtils.hasText(node.getName()) ? node.getName() : "审批任务")
                .append("\"");
         
-        // 处理审批人配置
+        // 生成节点前缀
+        String nodePrefix = generateNodePrefix(node);
+        
+        // 处理审批人配置 - 使用节点前缀变量
         if (node.getProperties() != null) {
             Map<String, Object> properties = node.getProperties();
             
@@ -359,9 +361,9 @@ public class DingTalkToBpmnConverter {
                             List<String> userList = (List<String>) properties.get("userList");
                             if (userList != null && !userList.isEmpty()) {
                                 if (userList.size() == 1) {
-                                    bpmnXml.append(" flowable:assignee=\"").append(userList.get(0)).append("\"");
+                                    bpmnXml.append(" flowable:assignee=\"${").append(nodePrefix).append("assignee}\"");
                                 } else {
-                                    bpmnXml.append(" flowable:candidateUsers=\"").append(String.join(",", userList)).append("\"");
+                                    bpmnXml.append(" flowable:candidateUsers=\"${").append(nodePrefix).append("candidateUsers}\"");
                                 }
                             }
                         }
@@ -369,28 +371,24 @@ public class DingTalkToBpmnConverter {
                             bpmnXml.append(" flowable:assignee=\"${initiator}\"");
                         }
                         case ROLE -> {
-                            @SuppressWarnings("unchecked")
-                            List<String> roleList = (List<String>) properties.get("roleList");
-                            if (roleList != null && !roleList.isEmpty()) {
-                                bpmnXml.append(" flowable:candidateGroups=\"").append(String.join(",", roleList)).append("\"");
-                            }
+                            bpmnXml.append(" flowable:candidateGroups=\"${").append(nodePrefix).append("candidateGroups}\"");
                         }
                     }
                 }
             }
             
-            // 处理审批方式 (actType)
+            // 处理审批方式 (actType) - 使用固定的BPMN表达式
             String actType = (String) properties.get("actType");
             if (StringUtils.hasText(actType)) {
                 DingTalkActTypeEnum actTypeEnum = DingTalkActTypeEnum.fromType(actType);
                 if (actTypeEnum != null) {
                     switch (actTypeEnum) {
                         case AND -> {
-                            // 会签：所有人都需要审批
+                            // 会签：所有人都需要审批 - 固定表达式
                             bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances == nrOfActiveInstances}\"");
                         }
                         case OR -> {
-                            // 或签：任意一人审批即可
+                            // 或签：任意一人审批即可 - 固定表达式
                             bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances >= 1}\"");
                         }
                         case DEFAULT -> {
@@ -400,17 +398,17 @@ public class DingTalkToBpmnConverter {
                 }
             }
             
-            // 处理审批类型 (approvalType)
+            // 处理审批类型 (approvalType) - 使用节点前缀
             String approvalType = (String) properties.get("approvalType");
             if (StringUtils.hasText(approvalType)) {
                 DingTalkApprovalTypeEnum approvalTypeEnum = DingTalkApprovalTypeEnum.fromType(approvalType);
                 if (approvalTypeEnum == DingTalkApprovalTypeEnum.MANUAL) {
                     // 人工审批，设置表单键
-                    bpmnXml.append(" flowable:formKey=\"manual\"");
+                    bpmnXml.append(" flowable:formKey=\"${").append(nodePrefix).append("formKey}\"");
                 }
             }
             
-            // 兼容旧格式：actionerRules
+            // 兼容旧格式：actionerRules - 使用节点前缀
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> actionerRules = (List<Map<String, Object>>) properties.get("actionerRules");
             if (actionerRules != null && !actionerRules.isEmpty()) {
@@ -419,18 +417,18 @@ public class DingTalkToBpmnConverter {
                 String candidateGroups = extractCandidateGroups(actionerRules);
                 
                 if (StringUtils.hasText(assignee)) {
-                    bpmnXml.append(" flowable:assignee=\"").append(assignee).append("\"");
+                    bpmnXml.append(" flowable:assignee=\"${").append(nodePrefix).append("assignee}\"");
                 } else if (StringUtils.hasText(candidateUsers)) {
-                    bpmnXml.append(" flowable:candidateUsers=\"").append(candidateUsers).append("\"");
+                    bpmnXml.append(" flowable:candidateUsers=\"${").append(nodePrefix).append("candidateUsers}\"");
                 } else if (StringUtils.hasText(candidateGroups)) {
-                    bpmnXml.append(" flowable:candidateGroups=\"").append(candidateGroups).append("\"");
+                    bpmnXml.append(" flowable:candidateGroups=\"${").append(nodePrefix).append("candidateGroups}\"");
                 }
             }
             
-            // 兼容旧格式：activateType
+            // 兼容旧格式：activateType - 使用节点前缀
             String activateType = (String) properties.get("activateType");
             if ("ALL".equals(activateType)) {
-                bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances == nrOfActiveInstances}\"");
+                bpmnXml.append(" flowable:completionCondition=\"${").append(nodePrefix).append("completionCondition}\"");
             }
         }
         
@@ -520,6 +518,25 @@ public class DingTalkToBpmnConverter {
     }
 
     /**
+     * 构建带变量表达式的序列流
+     */
+    private void buildSequenceFlowWithVariable(StringBuilder bpmnXml, String sourceRef, String targetRef, String variableName) {
+        String flowId = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
+        log.error("=== buildSequenceFlowWithVariable === FlowID: {}, SourceRef: {}, TargetRef: {}, Variable: {}", flowId, sourceRef, targetRef, variableName);
+        bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flowId)
+               .append("\" sourceRef=\"").append(sourceRef)
+               .append("\" targetRef=\"").append(targetRef).append("\"");
+        
+        if (StringUtils.hasText(variableName)) {
+            bpmnXml.append(">\n      <bpmn:conditionExpression xsi:type=\"bpmn:tFormalExpression\">")
+                   .append("${").append(variableName).append("}")
+                   .append("</bpmn:conditionExpression>\n    </bpmn:sequenceFlow>\n");
+        } else {
+            bpmnXml.append("/>\n");
+        }
+    }
+
+    /**
      * 生成BPMN节点ID
      */
     private String generateBpmnNodeId(DingTalkProcessNode node) {
@@ -540,6 +557,16 @@ public class DingTalkToBpmnConverter {
         };
         
         return prefix + node.getNodeId().replaceAll("[^a-zA-Z0-9]", "_");
+    }
+
+    /**
+     * 生成节点前缀（用于变量名）
+     * 格式：节点类型_节点ID_
+     */
+    private String generateNodePrefix(DingTalkProcessNode node) {
+        String nodeType = node.getType().getType().toLowerCase();
+        String nodeId = node.getNodeId().replaceAll("[^a-zA-Z0-9]", "_");
+        return nodeType + "_" + nodeId + "_";
     }
 
     /**
