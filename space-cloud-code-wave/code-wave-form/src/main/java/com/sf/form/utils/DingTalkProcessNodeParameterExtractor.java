@@ -285,10 +285,9 @@ public class DingTalkProcessNodeParameterExtractor {
             return;
         }
 
-        String commonApprover = props.getCommonApprover();
-        if (StringUtils.hasText(commonApprover)) {
-            switch (commonApprover) {
-                case "SPECIFIED_MEMBER" -> {
+        if (props.getCommonApprover() != null) {
+            switch (props.getCommonApprover()) {
+                case SPECIFIED_MEMBER -> {
                     List<String> userList = props.getUserList();
                     if (!CollectionUtils.isEmpty(userList)) {
                         if (userList.size() == 1) {
@@ -298,8 +297,8 @@ public class DingTalkProcessNodeParameterExtractor {
                         }
                     }
                 }
-                case "SELF" -> variables.put(nodePrefix + "assignee", "${initiator}");
-                case "ROLE" -> {
+                case SELF -> variables.put(nodePrefix + "assignee", "${initiator}");
+                case ROLE -> {
                     List<String> roleList = props.getRoleList();
                     if (!CollectionUtils.isEmpty(roleList)) {
                         variables.put(nodePrefix + "candidateGroups", String.join(",", roleList));
@@ -309,17 +308,15 @@ public class DingTalkProcessNodeParameterExtractor {
             }
         }
 
-        String actType = props.getActType();
-        if (StringUtils.hasText(actType)) {
-            switch (actType) {
-                case "AND" -> variables.put(nodePrefix + "completionCondition", "${nrOfCompletedInstances == nrOfActiveInstances}");
-                case "OR" -> variables.put(nodePrefix + "completionCondition", "${nrOfCompletedInstances >= 1}");
+        if (props.getActType() != null) {
+            switch (props.getActType()) {
+                case AND -> variables.put(nodePrefix + "completionCondition", "${nrOfCompletedInstances == nrOfActiveInstances}");
+                case OR -> variables.put(nodePrefix + "completionCondition", "${nrOfCompletedInstances >= 1}");
                 default -> {}
             }
         }
 
-        String approvalType = props.getApprovalType();
-        if (StringUtils.hasText(approvalType) && "MANUAL".equals(approvalType)) {
+        if (props.getApprovalType() != null && props.getApprovalType() == com.sf.form.model.enums.DingTalkApprovalTypeEnum.MANUAL) {
             variables.put(nodePrefix + "formKey", "manual");
         }
 

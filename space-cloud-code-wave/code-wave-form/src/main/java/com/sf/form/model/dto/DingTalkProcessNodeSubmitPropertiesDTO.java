@@ -3,6 +3,9 @@ package com.sf.form.model.dto;
 import lombok.Data;
 
 import java.util.List;
+import com.sf.form.model.enums.DingTalkCommonApproverEnum;
+import com.sf.form.model.enums.DingTalkActTypeEnum;
+import com.sf.form.model.enums.DingTalkApprovalTypeEnum;
 
 /**
  * 提交用节点属性DTO（代替散落的显式字段），更贴近原 properties 结构
@@ -10,16 +13,16 @@ import java.util.List;
 @Data
 public class DingTalkProcessNodeSubmitPropertiesDTO {
 
-    // 审批人/角色配置
-    private String commonApprover;                // SPECIFIED_MEMBER/SELF/ROLE
-    private List<String> userList;                // 当 commonApprover = SPECIFIED_MEMBER 时使用
-    private List<String> roleList;                // 当 commonApprover = ROLE 时使用
+	// 审批人/角色配置
+	private DingTalkCommonApproverEnum commonApprover;                // SPECIFIED_MEMBER/SELF/ROLE
+	private List<String> userList;                // 当 commonApprover = SPECIFIED_MEMBER 时使用
+	private List<String> roleList;                // 当 commonApprover = ROLE 时使用
 
-    // 审批方式与类型
-    private String actType;                       // AND/OR/DEFAULT
-    private String approvalType;                  // MANUAL/AUTO_AGREE/AUTO_REFUSE
+	// 审批方式与类型
+	private DingTalkActTypeEnum actType;                       // AND/OR/DEFAULT
+	private DingTalkApprovalTypeEnum approvalType;             // MANUAL/AUTO_AGREE/AUTO_REFUSE
 
-    // 提交不携带条件，条件在流程配置阶段已固定
+	// 提交不携带条件，条件在流程配置阶段已固定
 }
 
 

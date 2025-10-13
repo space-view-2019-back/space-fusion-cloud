@@ -220,8 +220,8 @@ public class DingTalkProcessNodeValidator {
         }
         for (String key : required) {
             boolean present = switch (key) {
-                case "approvalType" -> StringUtils.hasText(props.getApprovalType());
-                case "actType" -> StringUtils.hasText(props.getActType());
+                case "approvalType" -> props.getApprovalType() != null;
+                case "actType" -> props.getActType() != null;
                 case "conditions" -> true; // 提交侧不再要求
                 case "notifyType" -> false; // 如有通知类型字段时补充
                 default -> true; // 其他先放过

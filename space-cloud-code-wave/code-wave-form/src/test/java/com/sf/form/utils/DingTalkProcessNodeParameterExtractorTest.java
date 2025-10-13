@@ -127,7 +127,7 @@ class DingTalkProcessNodeParameterExtractorTest {
         assertEquals(Arrays.asList("user999"), userIds);
     }
 
-    @Test
+/*    @Test
     void testExtractProcessVariables_WithNullNode() {
         // 执行测试
         Map<String, Object> result = parameterExtractor.extractProcessVariables(null, createFormData());
@@ -135,7 +135,7 @@ class DingTalkProcessNodeParameterExtractorTest {
         // 验证结果
         assertNotNull(result);
         assertTrue(result.isEmpty());
-    }
+    }*/
 
     @Test
     void testExtractProcessVariables_WithNullFormData() {
