@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitPropertiesDTO;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
 import com.sf.form.model.vo.ProcessConfigInfo;
 import lombok.RequiredArgsConstructor;
@@ -70,6 +72,178 @@ public class DingTalkProcessNodeValidator {
                 throw e;
             }
             throw new InvalidParamException("流程节点配置校验失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 校验提交结构版本的流程节点配置
+     */
+    public void validateProcessNodeConfig(DingTalkProcessNodeSubmitDTO processNodeConfig, ProcessConfigInfo processConfig) {
+        log.info("开始校验钉钉流程提交节点配置");
+
+        if (processNodeConfig == null) {
+            throw new InvalidParamException("钉钉流程节点配置不能为空");
+        }
+
+        if (processConfig == null || !StringUtils.hasText(processConfig.getProcessJson())) {
+            throw new InvalidParamException("流程配置信息不完整，无法进行校验");
+        }
+
+        try {
+            // 1. 解析低代码定义的流程配置（定义侧仍为完整DTO）
+            DingTalkProcessNodeDTO definedProcessConfig = parseProcessJson(processConfig.getProcessJson());
+
+            // 2. 校验流程结构（基于节点id和type）
+            validateProcessStructureSubmit(processNodeConfig, definedProcessConfig);
+
+            // 3. 校验节点配置存在性与基本范围（基于 propertiesDTO 的关键字段）
+            validateNodeConfigurationsSubmit(processNodeConfig, definedProcessConfig);
+
+            // 4. 提交不校验条件表达式（提交侧不再传条件与条件分支）
+
+            log.info("钉钉流程提交节点配置校验通过");
+        } catch (Exception e) {
+            log.error("钉钉流程提交节点配置校验失败", e);
+            if (e instanceof InvalidParamException) {
+                throw e;
+            }
+            throw new InvalidParamException("流程节点配置校验失败: " + e.getMessage());
+        }
+    }
+
+    private void validateProcessStructureSubmit(DingTalkProcessNodeSubmitDTO submittedConfig, DingTalkProcessNodeDTO definedConfig) {
+        Set<String> submittedNodeIds = collectAllNodeIdsSubmit(submittedConfig);
+        Set<String> definedNodeIds = collectAllNodeIds(definedConfig);
+
+        if (!submittedNodeIds.equals(definedNodeIds)) {
+            Set<String> missingNodes = new HashSet<>(definedNodeIds);
+            missingNodes.removeAll(submittedNodeIds);
+
+            Set<String> extraNodes = new HashSet<>(submittedNodeIds);
+            extraNodes.removeAll(definedNodeIds);
+
+            StringBuilder errorMsg = new StringBuilder("流程节点结构不匹配：");
+            if (!missingNodes.isEmpty()) {
+                errorMsg.append("缺少节点：").append(missingNodes);
+            }
+            if (!extraNodes.isEmpty()) {
+                errorMsg.append("多余节点：").append(extraNodes);
+            }
+
+            throw new InvalidParamException(errorMsg.toString());
+        }
+
+        // 校验节点类型匹配
+        Map<String, DingTalkNodeTypeEnum> submittedTypes = collectNodeTypesSubmit(submittedConfig);
+        Map<String, DingTalkNodeTypeEnum> definedTypes = collectNodeTypes(definedConfig);
+        for (String nodeId : submittedTypes.keySet()) {
+            DingTalkNodeTypeEnum st = submittedTypes.get(nodeId);
+            DingTalkNodeTypeEnum dt = definedTypes.get(nodeId);
+            if (!Objects.equals(st, dt)) {
+                throw new InvalidParamException(String.format("节点[%s]类型不匹配，期望：%s，实际：%s", nodeId, dt, st));
+            }
+        }
+    }
+
+    private Set<String> collectAllNodeIdsSubmit(DingTalkProcessNodeSubmitDTO node) {
+        Set<String> ids = new HashSet<>();
+        if (node == null) {
+            return ids;
+        }
+        if (StringUtils.hasText(node.getNodeId())) {
+            ids.add(node.getNodeId());
+        }
+        if (node.getChildNode() != null) {
+            ids.addAll(collectAllNodeIdsSubmit(node.getChildNode()));
+        }
+        // 提交侧不再包含条件分支
+        return ids;
+    }
+
+    private Map<String, DingTalkNodeTypeEnum> collectNodeTypesSubmit(DingTalkProcessNodeSubmitDTO node) {
+        Map<String, DingTalkNodeTypeEnum> types = new HashMap<>();
+        if (node == null) {
+            return types;
+        }
+        if (StringUtils.hasText(node.getNodeId()) && node.getType() != null) {
+            types.put(node.getNodeId(), node.getType());
+        }
+        if (node.getChildNode() != null) {
+            types.putAll(collectNodeTypesSubmit(node.getChildNode()));
+        }
+        // 提交侧不再包含条件分支
+        return types;
+    }
+
+    private void validateNodeConfigurationsSubmit(DingTalkProcessNodeSubmitDTO submittedConfig, DingTalkProcessNodeDTO definedConfig) {
+        Map<String, DingTalkProcessNodeSubmitDTO> submittedNodes = collectAllNodesSubmit(submittedConfig);
+        Map<String, DingTalkProcessNodeDTO> definedNodes = collectAllNodes(definedConfig);
+
+        for (String nodeId : submittedNodes.keySet()) {
+            DingTalkProcessNodeSubmitDTO submittedNode = submittedNodes.get(nodeId);
+            DingTalkProcessNodeDTO definedNode = definedNodes.get(nodeId);
+
+            // 名称校验（若定义有名称则需匹配）
+            if (StringUtils.hasText(definedNode.getName()) && !definedNode.getName().equals(submittedNode.getName())) {
+                throw new InvalidParamException(String.format("节点[%s]名称不匹配，期望：%s，实际：%s",
+                        submittedNode.getNodeId(), definedNode.getName(), submittedNode.getName()));
+            }
+
+            // 必需属性校验（根据定义侧类型提取所需键名，检查提交的 propertiesDTO）
+            validateRequiredPropertiesSubmit(submittedNode, definedNode);
+        }
+    }
+
+    private Map<String, DingTalkProcessNodeSubmitDTO> collectAllNodesSubmit(DingTalkProcessNodeSubmitDTO node) {
+        Map<String, DingTalkProcessNodeSubmitDTO> nodes = new HashMap<>();
+        if (node == null) {
+            return nodes;
+        }
+        if (StringUtils.hasText(node.getNodeId())) {
+            nodes.put(node.getNodeId(), node);
+        }
+        if (node.getChildNode() != null) {
+            nodes.putAll(collectAllNodesSubmit(node.getChildNode()));
+        }
+        // 提交侧不再包含条件分支
+        return nodes;
+    }
+
+    private void validateRequiredPropertiesSubmit(DingTalkProcessNodeSubmitDTO submittedNode, DingTalkProcessNodeDTO definedNode) {
+        Set<String> required = getRequiredProperties(definedNode.getType());
+        DingTalkProcessNodeSubmitPropertiesDTO props = submittedNode.getProperties();
+        if (CollectionUtils.isEmpty(required)) {
+            return;
+        }
+        if (props == null) {
+            throw new InvalidParamException(String.format("节点[%s]缺少必需属性：%s", submittedNode.getNodeId(), required));
+        }
+        for (String key : required) {
+            boolean present = switch (key) {
+                case "approvalType" -> StringUtils.hasText(props.getApprovalType());
+                case "actType" -> StringUtils.hasText(props.getActType());
+                case "conditions" -> true; // 提交侧不再要求
+                case "notifyType" -> false; // 如有通知类型字段时补充
+                default -> true; // 其他先放过
+            };
+            if (!present) {
+                throw new InvalidParamException(String.format("节点[%s]缺少必需属性：%s", submittedNode.getNodeId(), key));
+            }
+        }
+    }
+
+    private void validateConditionExpressionsSubmit(DingTalkProcessNodeSubmitDTO submittedConfig, DingTalkProcessNodeDTO definedConfig) {
+        Map<String, DingTalkProcessNodeSubmitDTO> submittedNodes = collectAllNodesSubmit(submittedConfig);
+        Map<String, DingTalkProcessNodeDTO> definedNodes = collectAllNodes(definedConfig);
+
+        for (String nodeId : submittedNodes.keySet()) {
+            DingTalkProcessNodeSubmitDTO submittedNode = submittedNodes.get(nodeId);
+            DingTalkProcessNodeDTO definedNode = definedNodes.get(nodeId);
+            if (submittedNode.getType() == DingTalkNodeTypeEnum.ROUTE || submittedNode.getType() == DingTalkNodeTypeEnum.CONDITION) {
+                // 字段范围校验：仅校验字段是否存在于定义侧允许字段集合
+                // 简化：现阶段依旧交由流程引擎表达式校验，必要时可在此解析
+                // 占位，后续可补充更细的字段值校验
+            }
         }
     }
 

@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.BProcessApprovalRecordMapper;
 import com.sf.form.model.dto.ProcessApprovalOperateDTO;
@@ -77,7 +76,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     @Lazy
     private DingTalkProcessNodeValidator processNodeValidator;
 
-    private final ObjectMapper objectMapper;
+    
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -372,7 +371,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         if (ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(submitDTO.getBusType())) {
             log.info("使用钉钉流程节点配置提取参数");
             
-            // 校验钉钉流程节点配置与低代码定义的流程配置是否一致
+            // 直接基于新的 SubmitDTO 进行校验（重载/新方法）
             processNodeValidator.validateProcessNodeConfig(submitDTO.getProcessNodeConfig(), processConfig);
             log.info("钉钉流程节点配置校验通过");
             

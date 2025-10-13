@@ -75,5 +75,5 @@ public class DynamicDataInsertDTO {
      * 用于指定审批流程的节点配置，包括审批人、条件等
      * 当提供此配置时，系统会根据配置启动对应的审批流程
      */
-    private DingTalkProcessNodeDTO processNodeConfig;
+    private DingTalkProcessNodeSubmitDTO processNodeConfig;
 } 

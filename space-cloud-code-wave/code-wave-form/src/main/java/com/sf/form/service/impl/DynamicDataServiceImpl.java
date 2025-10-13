@@ -1286,7 +1286,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                     .setCcUserIds(insertDTO.getCcUserIds())
                     .setIsDraft(insertDTO.getIsDraft())
                     .setCurrentUserId(insertDTO.getOperatorId())
-                    .setProcessNodeConfig(insertDTO.getProcessNodeConfig());  // 传递钉钉流程节点配置
+                    .setProcessNodeConfig(insertDTO.getProcessNodeConfig());  // 传递钉钉流程节点配置（SubmitDTO）
             
             // 2. 构建refInfo
             String refInfo = buildRefInfo(formMetadata, dataId, insertDTO);

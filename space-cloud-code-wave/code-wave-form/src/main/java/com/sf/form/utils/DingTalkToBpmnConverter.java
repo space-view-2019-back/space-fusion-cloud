@@ -408,28 +408,7 @@ public class DingTalkToBpmnConverter {
                 }
             }
             
-            // 兼容旧格式：actionerRules - 使用节点前缀
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> actionerRules = (List<Map<String, Object>>) properties.get("actionerRules");
-            if (actionerRules != null && !actionerRules.isEmpty()) {
-                String assignee = extractAssignee(actionerRules);
-                String candidateUsers = extractCandidateUsers(actionerRules);
-                String candidateGroups = extractCandidateGroups(actionerRules);
-                
-                if (StringUtils.hasText(assignee)) {
-                    bpmnXml.append(" flowable:assignee=\"${").append(nodePrefix).append("assignee}\"");
-                } else if (StringUtils.hasText(candidateUsers)) {
-                    bpmnXml.append(" flowable:candidateUsers=\"${").append(nodePrefix).append("candidateUsers}\"");
-                } else if (StringUtils.hasText(candidateGroups)) {
-                    bpmnXml.append(" flowable:candidateGroups=\"${").append(nodePrefix).append("candidateGroups}\"");
-                }
-            }
-            
-            // 兼容旧格式：activateType - 使用节点前缀
-            String activateType = (String) properties.get("activateType");
-            if ("ALL".equals(activateType)) {
-                bpmnXml.append(" flowable:completionCondition=\"${").append(nodePrefix).append("completionCondition}\"");
-            }
+            // 旧格式已移除：不再处理 actionerRules 与 activateType
         }
         
         bpmnXml.append("/>\n");
@@ -606,73 +585,21 @@ public class DingTalkToBpmnConverter {
     /**
      * 提取审批人信息
      */
-    private String extractAssignee(List<Map<String, Object>> actionerRules) {
-        for (Map<String, Object> rule : actionerRules) {
-            String type = (String) rule.get("type");
-            if ("target_approval".equals(type)) {
-                @SuppressWarnings("unchecked")
-                List<Map<String, Object>> approvals = (List<Map<String, Object>>) rule.get("approvals");
-                if (approvals != null && !approvals.isEmpty()) {
-                    Map<String, Object> approval = approvals.get(0);
-                    return (String) approval.get("value");
-                }
-            } else if ("target_originator".equals(type)) {
-                return "${initiator}"; // 发起人
-            }
-        }
-        return null; // 如果没有找到单一审批人，返回null让后续处理候选人
-    }
+    // 旧格式已移除：不再支持从 actionerRules 提取审批人
+    // 保留空实现位置以避免误调用（当前代码不再调用）
+    // private String extractAssignee(...) { }
 
     /**
      * 提取候选用户列表
      */
-    private String extractCandidateUsers(List<Map<String, Object>> actionerRules) {
-        List<String> users = new ArrayList<>();
-        
-        for (Map<String, Object> rule : actionerRules) {
-            String type = (String) rule.get("type");
-            if ("target_approval".equals(type)) {
-                @SuppressWarnings("unchecked")
-                List<Map<String, Object>> approvals = (List<Map<String, Object>>) rule.get("approvals");
-                if (approvals != null && approvals.size() > 1) {
-                    // 多个审批人时作为候选用户
-                    for (Map<String, Object> approval : approvals) {
-                        String userId = (String) approval.get("value");
-                        if (StringUtils.hasText(userId)) {
-                            users.add(userId);
-                        }
-                    }
-                }
-            } else if ("target_select".equals(type)) {
-                @SuppressWarnings("unchecked")
-                List<String> select = (List<String>) rule.get("select");
-                if (select != null && select.contains("allStaff")) {
-                    return "${allStaff}"; // 所有员工
-                }
-            }
-        }
-        
-        return users.isEmpty() ? null : String.join(",", users);
-    }
+    // 旧格式已移除：不再支持从 actionerRules 提取候选用户
+    // private String extractCandidateUsers(...) { }
 
     /**
      * 提取候选组列表
      */
-    private String extractCandidateGroups(List<Map<String, Object>> actionerRules) {
-        List<String> groups = new ArrayList<>();
-        
-        for (Map<String, Object> rule : actionerRules) {
-            String type = (String) rule.get("type");
-            if ("target_label".equals(type)) {
-                String labels = (String) rule.get("labels");
-                if (StringUtils.hasText(labels)) {
-                    groups.add(labels);
-                }
-            }
-        }
-        
-        return groups.isEmpty() ? null : String.join(",", groups);
-    }
+    // 旧格式已移除：不再支持从 actionerRules 提取候选组
+    // private String extractCandidateGroups(...) { }
 
     /**
      * 缓存条件节点表达式

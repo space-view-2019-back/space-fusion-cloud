@@ -2,6 +2,8 @@ package com.sf.form.utils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitPropertiesDTO;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -64,6 +66,37 @@ public class DingTalkProcessNodeParameterExtractor {
     }
 
     /**
+     * 从提交用的钉钉流程节点配置中提取流程变量（SubmitDTO 版本）
+     */
+    public Map<String, Object> extractProcessVariables(DingTalkProcessNodeSubmitDTO submitNode,
+                                                       Map<String, Object> formData) {
+        Map<String, Object> variables = new HashMap<>();
+
+        if (submitNode == null) {
+            log.warn("钉钉流程提交节点配置为空");
+            return variables;
+        }
+
+        try {
+            // 1. 提取基础流程变量
+            extractBasicVariables(variables, submitNode, formData);
+
+            // 2. 使用节点前缀方式提取所有节点参数
+            extractNodeVariablesWithPrefix(submitNode, variables, formData);
+
+            // 3. 提取表单数据变量
+            extractFormDataVariables(variables, formData);
+
+            log.debug("提取的流程变量(SubmitDTO): {}", variables);
+            return variables;
+
+        } catch (Exception e) {
+            log.error("提取钉钉流程提交节点参数失败", e);
+            throw new RuntimeException("提取流程参数失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
      * 使用节点前缀方式提取所有节点参数
      */
     private void extractNodeVariablesWithPrefix(DingTalkProcessNodeDTO processNodeDTO, 
@@ -71,6 +104,12 @@ public class DingTalkProcessNodeParameterExtractor {
                                                Map<String, Object> formData) {
         // 递归处理所有节点
         extractNodeVariablesRecursive(processNodeDTO, variables, formData);
+    }
+
+    private void extractNodeVariablesWithPrefix(DingTalkProcessNodeSubmitDTO submitNode,
+                                               Map<String, Object> variables,
+                                               Map<String, Object> formData) {
+        extractNodeVariablesRecursive(submitNode, variables, formData);
     }
 
     /**
@@ -92,6 +131,12 @@ public class DingTalkProcessNodeParameterExtractor {
             case ROUTE -> extractRouteNodeVariables(node, nodePrefix, variables, formData);
             case NOTIFIER -> extractNotifierNodeVariables(node, nodePrefix, variables);
             case AUDIT -> extractAuditNodeVariables(node, nodePrefix, variables);
+            case START -> {
+                // 开始节点无需提取额外变量
+            }
+            case CONDITION -> {
+                // 条件节点作为 ROUTE 的子分支处理，这里不单独处理
+            }
         }
         
         // 递归处理子节点
@@ -107,12 +152,46 @@ public class DingTalkProcessNodeParameterExtractor {
         }
     }
 
+    private void extractNodeVariablesRecursive(DingTalkProcessNodeSubmitDTO node,
+                                               Map<String, Object> variables,
+                                               Map<String, Object> formData) {
+        if (node == null) {
+            return;
+        }
+
+        // 生成节点前缀
+        String nodePrefix = generateNodePrefix(node);
+
+        if (node.getType() != null) {
+            switch (node.getType()) {
+                case APPROVER -> extractApproverNodeVariables(node, nodePrefix, variables);
+                case ROUTE -> extractRouteNodeVariables(node, nodePrefix, variables, formData);
+                case NOTIFIER -> extractNotifierNodeVariables(node, nodePrefix, variables);
+                case AUDIT -> extractAuditNodeVariables(node, nodePrefix, variables);
+                default -> {}
+            }
+        }
+
+        // 递归处理子节点
+        if (node.getChildNode() != null) {
+            extractNodeVariablesRecursive(node.getChildNode(), variables, formData);
+        }
+
+        // 提交侧不包含条件分支
+    }
+
     /**
      * 生成节点前缀
      */
     private String generateNodePrefix(DingTalkProcessNodeDTO node) {
         String nodeType = node.getType().getType().toLowerCase();
         String nodeId = node.getNodeId().replaceAll("[^a-zA-Z0-9]", "_");
+        return nodeType + "_" + nodeId + "_";
+    }
+
+    private String generateNodePrefix(DingTalkProcessNodeSubmitDTO node) {
+        String nodeType = node.getType() == null ? "node" : node.getType().getType().toLowerCase();
+        String nodeId = node.getNodeId() == null ? "unknown" : node.getNodeId().replaceAll("[^a-zA-Z0-9]", "_");
         return nodeType + "_" + nodeId + "_";
     }
 
@@ -198,6 +277,55 @@ public class DingTalkProcessNodeParameterExtractor {
         }
     }
 
+    private void extractApproverNodeVariables(DingTalkProcessNodeSubmitDTO node,
+                                            String nodePrefix,
+                                            Map<String, Object> variables) {
+        DingTalkProcessNodeSubmitPropertiesDTO props = node.getProperties();
+        if (props == null) {
+            return;
+        }
+
+        String commonApprover = props.getCommonApprover();
+        if (StringUtils.hasText(commonApprover)) {
+            switch (commonApprover) {
+                case "SPECIFIED_MEMBER" -> {
+                    List<String> userList = props.getUserList();
+                    if (!CollectionUtils.isEmpty(userList)) {
+                        if (userList.size() == 1) {
+                            variables.put(nodePrefix + "assignee", userList.get(0));
+                        } else {
+                            variables.put(nodePrefix + "candidateUsers", String.join(",", userList));
+                        }
+                    }
+                }
+                case "SELF" -> variables.put(nodePrefix + "assignee", "${initiator}");
+                case "ROLE" -> {
+                    List<String> roleList = props.getRoleList();
+                    if (!CollectionUtils.isEmpty(roleList)) {
+                        variables.put(nodePrefix + "candidateGroups", String.join(",", roleList));
+                    }
+                }
+                default -> {}
+            }
+        }
+
+        String actType = props.getActType();
+        if (StringUtils.hasText(actType)) {
+            switch (actType) {
+                case "AND" -> variables.put(nodePrefix + "completionCondition", "${nrOfCompletedInstances == nrOfActiveInstances}");
+                case "OR" -> variables.put(nodePrefix + "completionCondition", "${nrOfCompletedInstances >= 1}");
+                default -> {}
+            }
+        }
+
+        String approvalType = props.getApprovalType();
+        if (StringUtils.hasText(approvalType) && "MANUAL".equals(approvalType)) {
+            variables.put(nodePrefix + "formKey", "manual");
+        }
+
+        // 旧格式已移除：不再处理 actionerRules 与 activateType
+    }
+
     /**
      * 提取条件节点变量
      */
@@ -235,6 +363,13 @@ public class DingTalkProcessNodeParameterExtractor {
         }
     }
 
+    private void extractRouteNodeVariables(DingTalkProcessNodeSubmitDTO node,
+                                         String nodePrefix,
+                                         Map<String, Object> variables,
+                                         Map<String, Object> formData) {
+        // 提交时不再传条件分支，条件已在流程配置阶段固化
+    }
+
     /**
      * 提取通知节点变量
      */
@@ -258,6 +393,15 @@ public class DingTalkProcessNodeParameterExtractor {
         }
     }
 
+    private void extractNotifierNodeVariables(DingTalkProcessNodeSubmitDTO node,
+                                            String nodePrefix,
+                                            Map<String, Object> variables) {
+        DingTalkProcessNodeSubmitPropertiesDTO props = node.getProperties();
+        if (props != null) {
+            // 如后续有通知配置，按 props 字段扩展
+        }
+    }
+
     /**
      * 提取审计节点变量
      */
@@ -266,7 +410,6 @@ public class DingTalkProcessNodeParameterExtractor {
                                          Map<String, Object> variables) {
         Map<String, Object> properties = node.getProperties();
         if (properties != null) {
-            // 提取审计人配置
             @SuppressWarnings("unchecked")
             List<String> auditorList = (List<String>) properties.get("auditorList");
             if (!CollectionUtils.isEmpty(auditorList)) {
@@ -276,12 +419,19 @@ public class DingTalkProcessNodeParameterExtractor {
                     variables.put(nodePrefix + "candidateUsers", String.join(",", auditorList));
                 }
             }
-            
-            // 提取审计类型
             String auditType = (String) properties.get("auditType");
             if (StringUtils.hasText(auditType)) {
                 variables.put(nodePrefix + "auditType", auditType);
             }
+        }
+    }
+
+    private void extractAuditNodeVariables(DingTalkProcessNodeSubmitDTO node,
+                                         String nodePrefix,
+                                         Map<String, Object> variables) {
+        DingTalkProcessNodeSubmitPropertiesDTO props = node.getProperties();
+        if (props != null) {
+            // 如后续有审计配置，按 props 字段扩展
         }
     }
 
@@ -308,6 +458,30 @@ public class DingTalkProcessNodeParameterExtractor {
                 variables.put("initiator", initiator);
             }
             
+            Object initiatorName = formData.get("initiatorName");
+            if (initiatorName != null) {
+                variables.put("initiatorName", initiatorName);
+            }
+        }
+    }
+
+    private void extractBasicVariables(Map<String, Object> variables,
+                                      DingTalkProcessNodeSubmitDTO submitNode,
+                                      Map<String, Object> formData) {
+        if (submitNode == null) {
+            return;
+        }
+        if (StringUtils.hasText(submitNode.getName())) {
+            variables.put("processName", submitNode.getName());
+        }
+        if (submitNode.getType() != null) {
+            variables.put("processType", submitNode.getType().getType());
+        }
+        if (formData != null) {
+            Object initiator = formData.get("initiator");
+            if (initiator != null) {
+                variables.put("initiator", initiator);
+            }
             Object initiatorName = formData.get("initiatorName");
             if (initiatorName != null) {
                 variables.put("initiatorName", initiatorName);
