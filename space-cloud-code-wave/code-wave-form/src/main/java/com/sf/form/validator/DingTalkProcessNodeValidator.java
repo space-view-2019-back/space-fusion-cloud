@@ -218,6 +218,8 @@ public class DingTalkProcessNodeValidator {
         if (props == null) {
             throw new InvalidParamException(String.format("节点[%s]缺少必需属性：%s", submittedNode.getNodeId(), required));
         }
+        
+        // 基础属性校验
         for (String key : required) {
             boolean present = switch (key) {
                 case "approvalType" -> props.getApprovalType() != null;
@@ -230,15 +232,61 @@ public class DingTalkProcessNodeValidator {
                 throw new InvalidParamException(String.format("节点[%s]缺少必需属性：%s", submittedNode.getNodeId(), key));
             }
         }
+        
+        // 针对审批节点的特殊校验
+        if (submittedNode.getType() == DingTalkNodeTypeEnum.APPROVER) {
+            validateApproverRequiredFields(submittedNode, props);
+        }
     }
 
+    /**
+     * 校验审批节点的必填字段
+     */
+    private void validateApproverRequiredFields(DingTalkProcessNodeSubmitDTO submittedNode, DingTalkProcessNodeSubmitPropertiesDTO props) {
+        // 校验审批人配置
+        if (props.getCommonApprover() == null) {
+            throw new InvalidParamException(String.format("节点[%s]缺少审批人配置", submittedNode.getNodeId()));
+        }
+        
+        // 根据审批人类型校验对应的必填字段
+        switch (props.getCommonApprover()) {
+            case SPECIFIED_MEMBER -> {
+                if (CollectionUtils.isEmpty(props.getUserList())) {
+                    throw new InvalidParamException(String.format("节点[%s]选择指定成员审批时，用户列表不能为空", submittedNode.getNodeId()));
+                }
+            }
+            case ROLE -> {
+                if (CollectionUtils.isEmpty(props.getRoleList())) {
+                    throw new InvalidParamException(String.format("节点[%s]选择角色审批时，角色列表不能为空", submittedNode.getNodeId()));
+                }
+            }
+            case SELF -> {
+                // 自己审批不需要额外配置
+            }
+            default -> {
+                throw new InvalidParamException(String.format("节点[%s]审批人类型无效：%s", submittedNode.getNodeId(), props.getCommonApprover()));
+            }
+        }
+        
+        // 校验审批方式
+        if (props.getActType() == null) {
+            throw new InvalidParamException(String.format("节点[%s]缺少审批方式配置", submittedNode.getNodeId()));
+        }
+        
+        // 校验审批类型
+        if (props.getApprovalType() == null) {
+            throw new InvalidParamException(String.format("节点[%s]缺少审批类型配置", submittedNode.getNodeId()));
+        }
+    }
+
+    @SuppressWarnings("unused")
     private void validateConditionExpressionsSubmit(DingTalkProcessNodeSubmitDTO submittedConfig, DingTalkProcessNodeDTO definedConfig) {
         Map<String, DingTalkProcessNodeSubmitDTO> submittedNodes = collectAllNodesSubmit(submittedConfig);
         Map<String, DingTalkProcessNodeDTO> definedNodes = collectAllNodes(definedConfig);
 
         for (String nodeId : submittedNodes.keySet()) {
             DingTalkProcessNodeSubmitDTO submittedNode = submittedNodes.get(nodeId);
-            DingTalkProcessNodeDTO definedNode = definedNodes.get(nodeId);
+            // 提交侧不再包含条件分支，此方法暂时保留为占位
             if (submittedNode.getType() == DingTalkNodeTypeEnum.ROUTE || submittedNode.getType() == DingTalkNodeTypeEnum.CONDITION) {
                 // 字段范围校验：仅校验字段是否存在于定义侧允许字段集合
                 // 简化：现阶段依旧交由流程引擎表达式校验，必要时可在此解析

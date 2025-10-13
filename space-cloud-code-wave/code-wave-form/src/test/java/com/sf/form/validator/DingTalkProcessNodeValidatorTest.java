@@ -3,7 +3,12 @@ package com.sf.form.validator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitPropertiesDTO;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
+import com.sf.form.model.enums.DingTalkCommonApproverEnum;
+import com.sf.form.model.enums.DingTalkActTypeEnum;
+import com.sf.form.model.enums.DingTalkApprovalTypeEnum;
 import com.sf.form.model.vo.ProcessConfigInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -199,7 +204,7 @@ class DingTalkProcessNodeValidatorTest {
 
         // 执行校验
         assertDoesNotThrow(() -> {
-            validator.validateProcessNodeConfig(validProcessNodeConfig, processConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) validProcessNodeConfig, processConfig);
         });
     }
 
@@ -207,7 +212,7 @@ class DingTalkProcessNodeValidatorTest {
     void testValidateProcessNodeConfig_NullProcessNodeConfig() {
         // 测试空配置
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(null, processConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) null, processConfig);
         });
     }
 
@@ -215,7 +220,7 @@ class DingTalkProcessNodeValidatorTest {
     void testValidateProcessNodeConfig_NullProcessConfig() {
         // 测试空流程配置
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(validProcessNodeConfig, null);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) validProcessNodeConfig, null);
         });
     }
 
@@ -226,7 +231,7 @@ class DingTalkProcessNodeValidatorTest {
         emptyConfig.setProcessJson("");
 
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(validProcessNodeConfig, emptyConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) validProcessNodeConfig, emptyConfig);
         });
     }
 
@@ -240,7 +245,7 @@ class DingTalkProcessNodeValidatorTest {
             .thenThrow(new RuntimeException("Invalid JSON"));
 
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(validProcessNodeConfig, invalidConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) validProcessNodeConfig, invalidConfig);
         });
     }
 
@@ -254,7 +259,7 @@ class DingTalkProcessNodeValidatorTest {
             .thenReturn(createValidProcessNodeConfig());
 
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(mismatchedConfig, processConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) mismatchedConfig, processConfig);
         });
     }
 
@@ -268,7 +273,7 @@ class DingTalkProcessNodeValidatorTest {
             .thenReturn(createValidProcessNodeConfig());
 
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(typeMismatchedConfig, processConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) typeMismatchedConfig, processConfig);
         });
     }
 
@@ -282,7 +287,7 @@ class DingTalkProcessNodeValidatorTest {
             .thenReturn(createValidProcessNodeConfig());
 
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(nameMismatchedConfig, processConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) nameMismatchedConfig, processConfig);
         });
     }
 
@@ -298,7 +303,7 @@ class DingTalkProcessNodeValidatorTest {
             .thenReturn(createValidProcessNodeConfig());
 
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(invalidApprovalTypeConfig, processConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) invalidApprovalTypeConfig, processConfig);
         });
     }
 
@@ -314,7 +319,7 @@ class DingTalkProcessNodeValidatorTest {
             .thenReturn(createValidProcessNodeConfig());
 
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(missingPropertyConfig, processConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) missingPropertyConfig, processConfig);
         });
     }
 
@@ -340,7 +345,7 @@ class DingTalkProcessNodeValidatorTest {
             .thenReturn(createValidProcessNodeConfig());
 
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(invalidConditionConfig, processConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) invalidConditionConfig, processConfig);
         });
     }
 
@@ -366,7 +371,7 @@ class DingTalkProcessNodeValidatorTest {
             .thenReturn(createValidProcessNodeConfig());
 
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(missingFieldConfig, processConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) missingFieldConfig, processConfig);
         });
     }
 
@@ -388,7 +393,7 @@ class DingTalkProcessNodeValidatorTest {
             .thenReturn(createValidProcessNodeConfig());
 
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(outOfRangeConfig, processConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) outOfRangeConfig, processConfig);
         });
     }
 
@@ -404,7 +409,7 @@ class DingTalkProcessNodeValidatorTest {
             .thenReturn(createValidProcessNodeConfig());
 
         assertThrows(InvalidParamException.class, () -> {
-            validator.validateProcessNodeConfig(typeMismatchedConfig, processConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) typeMismatchedConfig, processConfig);
         });
     }
 
@@ -419,7 +424,7 @@ class DingTalkProcessNodeValidatorTest {
             .thenReturn(createComplexProcessNodeConfig());
 
         assertDoesNotThrow(() -> {
-            validator.validateProcessNodeConfig(complexConfig, complexProcessConfig);
+            validator.validateProcessNodeConfig((DingTalkProcessNodeDTO) complexConfig, complexProcessConfig);
         });
     }
 
@@ -568,6 +573,185 @@ class DingTalkProcessNodeValidatorTest {
         childNode.setConditionNodes(Arrays.asList(conditionNode));
         config.setChildNode(childNode);
 
+        return config;
+    }
+
+    // ==================== 提交版本校验测试 ====================
+
+    @Test
+    void testValidateProcessNodeConfigSubmit_Success() throws Exception {
+        // 创建有效的提交配置
+        DingTalkProcessNodeSubmitDTO submitConfig = createValidSubmitConfig();
+        ProcessConfigInfo processConfig = new ProcessConfigInfo();
+        processConfig.setProcessJson(createValidProcessJson());
+
+        when(objectMapper.readValue(any(String.class), any(Class.class)))
+            .thenReturn(createValidProcessNodeConfig());
+
+        // 执行校验
+        assertDoesNotThrow(() -> {
+            validator.validateProcessNodeConfig((DingTalkProcessNodeSubmitDTO) submitConfig, processConfig);
+        });
+    }
+
+    @Test
+    void testValidateProcessNodeConfigSubmit_MissingCommonApprover() throws Exception {
+        // 创建缺少审批人配置的提交配置
+        DingTalkProcessNodeSubmitDTO submitConfig = createValidSubmitConfig();
+        submitConfig.getProperties().setCommonApprover(null);
+
+        ProcessConfigInfo processConfig = new ProcessConfigInfo();
+        processConfig.setProcessJson(createValidProcessJson());
+
+        when(objectMapper.readValue(any(String.class), any(Class.class)))
+            .thenReturn(createValidProcessNodeConfig());
+
+        assertThrows(InvalidParamException.class, () -> {
+            validator.validateProcessNodeConfig((DingTalkProcessNodeSubmitDTO) submitConfig, processConfig);
+        });
+    }
+
+    @Test
+    void testValidateProcessNodeConfigSubmit_SpecifiedMemberWithoutUserList() throws Exception {
+        // 创建指定成员但没有用户列表的配置
+        DingTalkProcessNodeSubmitDTO submitConfig = createValidSubmitConfig();
+        submitConfig.getProperties().setCommonApprover(DingTalkCommonApproverEnum.SPECIFIED_MEMBER);
+        submitConfig.getProperties().setUserList(null);
+
+        ProcessConfigInfo processConfig = new ProcessConfigInfo();
+        processConfig.setProcessJson(createValidProcessJson());
+
+        when(objectMapper.readValue(any(String.class), any(Class.class)))
+            .thenReturn(createValidProcessNodeConfig());
+
+        assertThrows(InvalidParamException.class, () -> {
+            validator.validateProcessNodeConfig((DingTalkProcessNodeSubmitDTO) submitConfig, processConfig);
+        });
+    }
+
+    @Test
+    void testValidateProcessNodeConfigSubmit_RoleWithoutRoleList() throws Exception {
+        // 创建角色审批但没有角色列表的配置
+        DingTalkProcessNodeSubmitDTO submitConfig = createValidSubmitConfig();
+        submitConfig.getProperties().setCommonApprover(DingTalkCommonApproverEnum.ROLE);
+        submitConfig.getProperties().setRoleList(null);
+
+        ProcessConfigInfo processConfig = new ProcessConfigInfo();
+        processConfig.setProcessJson(createValidProcessJson());
+
+        when(objectMapper.readValue(any(String.class), any(Class.class)))
+            .thenReturn(createValidProcessNodeConfig());
+
+        assertThrows(InvalidParamException.class, () -> {
+            validator.validateProcessNodeConfig((DingTalkProcessNodeSubmitDTO) submitConfig, processConfig);
+        });
+    }
+
+    @Test
+    void testValidateProcessNodeConfigSubmit_MissingActType() throws Exception {
+        // 创建缺少审批方式的配置
+        DingTalkProcessNodeSubmitDTO submitConfig = createValidSubmitConfig();
+        submitConfig.getProperties().setActType(null);
+
+        ProcessConfigInfo processConfig = new ProcessConfigInfo();
+        processConfig.setProcessJson(createValidProcessJson());
+
+        when(objectMapper.readValue(any(String.class), any(Class.class)))
+            .thenReturn(createValidProcessNodeConfig());
+
+        assertThrows(InvalidParamException.class, () -> {
+            validator.validateProcessNodeConfig((DingTalkProcessNodeSubmitDTO) submitConfig, processConfig);
+        });
+    }
+
+    @Test
+    void testValidateProcessNodeConfigSubmit_MissingApprovalType() throws Exception {
+        // 创建缺少审批类型的配置
+        DingTalkProcessNodeSubmitDTO submitConfig = createValidSubmitConfig();
+        submitConfig.getProperties().setApprovalType(null);
+
+        ProcessConfigInfo processConfig = new ProcessConfigInfo();
+        processConfig.setProcessJson(createValidProcessJson());
+
+        when(objectMapper.readValue(any(String.class), any(Class.class)))
+            .thenReturn(createValidProcessNodeConfig());
+
+        assertThrows(InvalidParamException.class, () -> {
+            validator.validateProcessNodeConfig((DingTalkProcessNodeSubmitDTO) submitConfig, processConfig);
+        });
+    }
+
+    @Test
+    void testValidateProcessNodeConfigSubmit_EmptyUserList() throws Exception {
+        // 创建指定成员但用户列表为空的配置
+        DingTalkProcessNodeSubmitDTO submitConfig = createValidSubmitConfig();
+        submitConfig.getProperties().setCommonApprover(DingTalkCommonApproverEnum.SPECIFIED_MEMBER);
+        submitConfig.getProperties().setUserList(new ArrayList<>());
+
+        ProcessConfigInfo processConfig = new ProcessConfigInfo();
+        processConfig.setProcessJson(createValidProcessJson());
+
+        when(objectMapper.readValue(any(String.class), any(Class.class)))
+            .thenReturn(createValidProcessNodeConfig());
+
+        assertThrows(InvalidParamException.class, () -> {
+            validator.validateProcessNodeConfig((DingTalkProcessNodeSubmitDTO) submitConfig, processConfig);
+        });
+    }
+
+    @Test
+    void testValidateProcessNodeConfigSubmit_EmptyRoleList() throws Exception {
+        // 创建角色审批但角色列表为空的配置
+        DingTalkProcessNodeSubmitDTO submitConfig = createValidSubmitConfig();
+        submitConfig.getProperties().setCommonApprover(DingTalkCommonApproverEnum.ROLE);
+        submitConfig.getProperties().setRoleList(new ArrayList<>());
+
+        ProcessConfigInfo processConfig = new ProcessConfigInfo();
+        processConfig.setProcessJson(createValidProcessJson());
+
+        when(objectMapper.readValue(any(String.class), any(Class.class)))
+            .thenReturn(createValidProcessNodeConfig());
+
+        assertThrows(InvalidParamException.class, () -> {
+            validator.validateProcessNodeConfig((DingTalkProcessNodeSubmitDTO) submitConfig, processConfig);
+        });
+    }
+
+    @Test
+    void testValidateProcessNodeConfigSubmit_SelfApprover() throws Exception {
+        // 测试自己审批的配置（应该通过校验）
+        DingTalkProcessNodeSubmitDTO submitConfig = createValidSubmitConfig();
+        submitConfig.getProperties().setCommonApprover(DingTalkCommonApproverEnum.SELF);
+        submitConfig.getProperties().setUserList(null);
+        submitConfig.getProperties().setRoleList(null);
+
+        ProcessConfigInfo processConfig = new ProcessConfigInfo();
+        processConfig.setProcessJson(createValidProcessJson());
+
+        when(objectMapper.readValue(any(String.class), any(Class.class)))
+            .thenReturn(createValidProcessNodeConfig());
+
+        assertDoesNotThrow(() -> {
+            validator.validateProcessNodeConfig((DingTalkProcessNodeSubmitDTO) submitConfig, processConfig);
+        });
+    }
+
+    /**
+     * 创建有效的提交配置
+     */
+    private DingTalkProcessNodeSubmitDTO createValidSubmitConfig() {
+        DingTalkProcessNodeSubmitDTO config = new DingTalkProcessNodeSubmitDTO();
+        config.setType(DingTalkNodeTypeEnum.APPROVER);
+        config.setName("部门审批");
+        config.setNodeId("node1");
+
+        DingTalkProcessNodeSubmitPropertiesDTO properties = new DingTalkProcessNodeSubmitPropertiesDTO();
+        properties.setCommonApprover(DingTalkCommonApproverEnum.SPECIFIED_MEMBER);
+        properties.setUserList(Arrays.asList("user123", "user456"));
+        properties.setActType(DingTalkActTypeEnum.AND);
+        properties.setApprovalType(DingTalkApprovalTypeEnum.MANUAL);
+
+        config.setProperties(properties);
         return config;
     }
 }
