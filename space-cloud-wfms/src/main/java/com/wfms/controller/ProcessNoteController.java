@@ -529,13 +529,13 @@ public class ProcessNoteController {
         if (isCommon) {
             if (ProcessNodeStatusEnum.START.equals(dataDTO.getNodeStatus())
                     || ProcessNodeStatusEnum.APPLY.equals(dataDTO.getNodeStatus())) {
-                if (processNode.getHandleUserId().equals(curUserId)) {
+                if (!processNode.getHandleUserId().equals(curUserId)) {
                     return CommonResponse.error("暂无权限操作节点");
                 }
             }
             if (ProcessNodeStatusEnum.REJECT.equals(dataDTO.getNodeStatus())
                     || ProcessNodeStatusEnum.COMPLETE.equals(dataDTO.getNodeStatus())) {
-                if (processNode.getApplyUserId().equals(curUserId)) {
+                if (!processNode.getApplyUserId().equals(curUserId)) {
                     return CommonResponse.error("暂无权限操作节点");
                 }
             }
