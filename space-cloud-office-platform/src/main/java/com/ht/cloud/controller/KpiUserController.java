@@ -8,6 +8,7 @@ import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentParentDTO;
+import com.ht.cloud.model.dto.kpi.KpiUserCommentReviewBatchDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentReviewDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentUserConfirmDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
@@ -138,8 +139,7 @@ public class KpiUserController {
      */
     @SatPermission(apiDesc = "复核列表")
     @PostMapping("/listPageReview")
-    public CommonResponse<Page<KpiUserKpiDetailPageReviewVo>> listPageReview() {
-        QueryKpiUserKpiDetailReviewDTO queryDto = new QueryKpiUserKpiDetailReviewDTO();
+    public CommonResponse<Page<KpiUserKpiDetailPageReviewVo>> listPageReview(@Valid @RequestBody QueryKpiUserKpiDetailReviewDTO queryDto) {
         // 赋值
         queryDto.setUserId(SpaceFusionStpUtil.getLoginId());
         Page<KpiUserKpiDetailPageReviewVo> dataPage = userKpiDetailService.listPageReview(queryDto);
@@ -154,6 +154,39 @@ public class KpiUserController {
     public CommonResponse<?> submitReview(@Valid @RequestBody KpiUserCommentReviewDTO dto) {
         dto.valid();
         userKpiDetailService.submitReview(dto);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 批量提交复核结果
+     */
+    @SatPermission(apiDesc = "批量提交复核结果")
+    @PostMapping("/batchSubmitReview")
+    public CommonResponse<?> batchSubmitReview(@Valid @RequestBody KpiUserCommentReviewBatchDTO dto) {
+        dto.valid();
+        List<Long> idList = dto.getIdList();
+        // 记录失败字符串
+        StringBuilder failMsg = new StringBuilder();
+        idList.forEach(id -> {
+            KpiUserCommentReviewDTO reviewDTO = new KpiUserCommentReviewDTO();
+            reviewDTO.setId(id);
+            reviewDTO.setReviewType(dto.getReviewType());
+            reviewDTO.setReviewLevel(dto.getReviewLevel());
+            try {
+                userKpiDetailService.submitReview(reviewDTO);
+            } catch (InvalidParamException e) {
+                log.error("部分提交复核失败id："+ id, e);
+                // id加原因
+                failMsg.append(id).append(":").append(e.getMessage()).append(",");
+            } catch (Exception e) {
+                log.error("部分提交复核失败id："+ id, e);
+                failMsg.append(id).append(",");
+            }
+        });
+        if(failMsg.length() > 0){
+            failMsg.deleteCharAt(failMsg.length() - 1);
+            return CommonResponse.success("部分提交复核失败：" + failMsg.toString());
+        }
         return CommonResponse.success();
     }
 
