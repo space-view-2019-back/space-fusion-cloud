@@ -1381,6 +1381,9 @@ public class DingTalkProcessNodeValidator {
      * 提取审批节点参数
      */
     private void extractApproverParameters(DingTalkProcessNodeSubmitDTO node, DingTalkProcessNodeSubmitPropertiesDTO props, Map<String, Object> variables) {
+        // 生成节点前缀，与DingTalkToBpmnConverter保持一致
+        String nodePrefix = generateNodePrefix(node);
+        
         // 提取审批人信息
         if (props.getCommonApprover() != null) {
             variables.put("approvalType_" + node.getNodeId(), props.getCommonApprover().name());
@@ -1390,6 +1393,32 @@ public class DingTalkProcessNodeValidator {
             variables.put("actType_" + node.getNodeId(), props.getActType().name());
         }
         
+        // 根据审批人类型提取对应的变量，与BPMN转换器保持一致
+        switch (props.getCommonApprover()) {
+            case SPECIFIED_MEMBER -> {
+                if (CollectionUtil.isNotEmpty(props.getUserList())) {
+                    if (props.getUserList().size() == 1) {
+                        // 单个用户使用assignee
+                        variables.put(nodePrefix + "assignee", props.getUserList().get(0));
+                    } else {
+                        // 多个用户使用candidateUsers
+                        variables.put(nodePrefix + "candidateUsers", String.join(",", props.getUserList()));
+                    }
+                }
+            }
+            case SELF -> {
+                // 自己审批使用initiator变量
+                variables.put(nodePrefix + "assignee", "${initiator}");
+            }
+            case ROLE -> {
+                if (CollectionUtil.isNotEmpty(props.getRoleList())) {
+                    // 角色审批使用candidateGroups
+                    variables.put(nodePrefix + "candidateGroups", String.join(",", props.getRoleList()));
+                }
+            }
+        }
+        
+        // 保留原有的变量名用于其他用途
         if (CollectionUtil.isNotEmpty(props.getUserList())) {
             variables.put("approvers_" + node.getNodeId(), props.getUserList());
         }
@@ -1421,5 +1450,16 @@ public class DingTalkProcessNodeValidator {
     private void extractNotifierParameters(DingTalkProcessNodeSubmitDTO node, DingTalkProcessNodeSubmitPropertiesDTO props, Map<String, Object> variables) {
         // 通知节点的参数提取逻辑
         // 这里可以根据具体的通知配置来提取参数
+    }
+
+    /**
+     * 生成节点前缀（用于变量名）
+     * 格式：节点类型_节点ID_
+     * 与DingTalkToBpmnConverter保持一致
+     */
+    private String generateNodePrefix(DingTalkProcessNodeSubmitDTO node) {
+        String nodeType = node.getType() == null ? "node" : node.getType().getType().toLowerCase();
+        String nodeId = node.getNodeId() == null ? "unknown" : node.getNodeId().replaceAll("[^a-zA-Z0-9]", "_");
+        return nodeType + "_" + nodeId + "_";
     }
 }
