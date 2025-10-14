@@ -31,11 +31,6 @@ public class ProcessConfigInfo {
     private Boolean hasPublishedVersion;
     
     /**
-     * 流程定义键（用于Flowable）
-     */
-    private String processDefinitionKey;
-    
-    /**
      * BPMN XML内容
      */
     private String bpmnXml;

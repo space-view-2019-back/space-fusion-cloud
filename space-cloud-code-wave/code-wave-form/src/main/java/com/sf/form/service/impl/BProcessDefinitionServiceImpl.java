@@ -115,11 +115,7 @@ public class BProcessDefinitionServiceImpl extends ServiceImpl<BProcessDefinitio
         configInfo.setLatestPublishedVersion(latestPublishedVersion);
         configInfo.setHasPublishedVersion(latestPublishedVersion != null);
         
-        // 4. 生成流程定义键
-        String processDefinitionKey = "process_" + busId + "_" + busType;
-        configInfo.setProcessDefinitionKey(processDefinitionKey);
-        
-        // 5. 如果有已发布版本，设置BPMN XML和流程JSON
+        // 4. 如果有已发布版本，设置BPMN XML和流程JSON
         if (latestPublishedVersion != null) {
             configInfo.setBpmnXml(latestPublishedVersion.getConvertedXml());
             configInfo.setProcessJson(latestPublishedVersion.getProcessJson());

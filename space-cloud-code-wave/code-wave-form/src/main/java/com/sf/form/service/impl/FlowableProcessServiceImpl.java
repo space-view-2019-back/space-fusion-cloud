@@ -91,40 +91,30 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
                 throw new RuntimeException("流程定义尚未发布，无法启动流程实例");
             }
             
-            // 2. 检查是否已有部署的流程定义
-            String processDefinitionKey = processConfig.getProcessDefinitionKey();
-            ProcessDefinition processDefinition = repositoryService.createProcessDefinitionQuery()
-                    .processDefinitionKey(processDefinitionKey)
-                    .latestVersion()
-                    .singleResult();
-            
-            // 3. 如果没有部署或BPMN XML有更新，重新部署
-            if (processDefinition == null || needsRedeployment(processDefinition, processConfig)) {
-                log.info("部署流程定义，业务ID：{}，业务类型：{}", busId, busType);
-                
-                String deploymentName = "流程部署_" + busId + "_" + busType + "_" + System.currentTimeMillis();
-                Deployment deployment = repositoryService.createDeployment()
-                        .name(deploymentName)
-                        .addString(processDefinitionKey + ".bpmn20.xml", processConfig.getBpmnXml())
-                        .deploy();
-                
-                log.info("流程定义部署成功，部署ID：{}", deployment.getId());
-                
-                // 重新查询最新的流程定义
-                processDefinition = repositoryService.createProcessDefinitionQuery()
-                        .deploymentId(deployment.getId())
-                        .singleResult();
+            // 2. 获取已发布版本的 deployment_id
+            String deploymentId = processConfig.getLatestPublishedVersion().getDeploymentId();
+            if (deploymentId == null || deploymentId.trim().isEmpty()) {
+                throw new RuntimeException("流程版本未部署到Flowable，无法启动流程实例");
             }
             
-            // 4. 启动流程实例
-            ProcessInstance processInstance = runtimeService.startProcessInstanceByKey(
-                    processDefinitionKey,
+            // 3. 通过 deployment_id 查询流程定义
+            ProcessDefinition processDefinition = repositoryService.createProcessDefinitionQuery()
+                    .deploymentId(deploymentId)
+                    .singleResult();
+            
+            if (processDefinition == null) {
+                throw new RuntimeException("未找到部署ID为" + deploymentId + "的流程定义");
+            }
+            
+            // 4. 使用流程定义ID启动流程实例
+            ProcessInstance processInstance = runtimeService.startProcessInstanceById(
+                    processDefinition.getId(),
                     businessKey.toString(),
                     variables
             );
             
-            log.info("流程实例启动成功，流程实例ID：{}，流程定义ID：{}", 
-                    processInstance.getId(), processDefinition.getId());
+            log.info("流程实例启动成功，流程实例ID：{}，流程定义ID：{}，部署ID：{}", 
+                    processInstance.getId(), processDefinition.getId(), deploymentId);
             
             return processInstance.getId();
             
@@ -134,87 +124,6 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
         }
     }
 
-    /**
-     * 检查是否需要重新部署流程定义
-     */
-    private boolean needsRedeployment(ProcessDefinition processDefinition, ProcessConfigInfo processConfig) {
-        try {
-            // 通过比较XML内容的hash值来判断是否需要重新部署
-            if (processDefinition == null) {
-                return true; // 如果没有现有的流程定义，需要部署
-            }
-            
-            // 获取现有部署的流程定义资源
-            java.io.InputStream resourceStream = repositoryService.getResourceAsStream(
-                processDefinition.getDeploymentId(), 
-                processDefinition.getResourceName()
-            );
-            
-            String existingBpmnXml = convertStreamToString(resourceStream);
-            
-            // 比较XML内容的hash值
-            String existingHash = calculateXmlHash(existingBpmnXml);
-            String newHash = calculateXmlHash(processConfig.getBpmnXml());
-            
-            boolean needRedeploy = !existingHash.equals(newHash);
-            
-            if (needRedeploy) {
-                log.info("流程定义内容已变更，需要重新部署。旧Hash：{}，新Hash：{}", existingHash, newHash);
-            }
-            
-            return needRedeploy;
-            
-        } catch (Exception e) {
-            log.warn("检查流程定义是否需要重新部署时发生异常，默认重新部署", e);
-            return true; // 发生异常时默认重新部署
-        }
-    }
-    
-    /**
-     * 将InputStream转换为String
-     */
-    private String convertStreamToString(java.io.InputStream inputStream) {
-        if (inputStream == null) {
-            return "";
-        }
-        try (java.io.BufferedReader reader = new java.io.BufferedReader(
-                new java.io.InputStreamReader(inputStream, "UTF-8"))) {
-            StringBuilder result = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                result.append(line).append("\n");
-            }
-            return result.toString();
-        } catch (Exception e) {
-            log.error("转换InputStream为String失败", e);
-            return "";
-        }
-    }
-    
-    /**
-     * 计算XML内容的hash值
-     */
-    private String calculateXmlHash(String xmlContent) {
-        if (xmlContent == null) {
-            return "";
-        }
-        try {
-            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("MD5");
-            byte[] hashBytes = digest.digest(xmlContent.getBytes("UTF-8"));
-            StringBuilder hexString = new StringBuilder();
-            for (byte b : hashBytes) {
-                String hex = Integer.toHexString(0xff & b);
-                if (hex.length() == 1) {
-                    hexString.append('0');
-                }
-                hexString.append(hex);
-            }
-            return hexString.toString();
-        } catch (Exception e) {
-            log.error("计算XML hash值失败", e);
-            return String.valueOf(xmlContent.hashCode());
-        }
-    }
 
     @Override
     public boolean processTask(String processInstanceId, String taskId, String operationType, 
