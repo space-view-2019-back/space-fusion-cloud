@@ -105,10 +105,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             // 2. 获取refInfo（直接使用DTO中的refInfo）
             String refInfo = submitDTO.getRefInfo();
 
-            // 3. 构建流程变量（从流程配置中提取必要参数）
-            Map<String, Object> processVariables = buildProcessVariables(submitDTO, processConfig);
-            
-            // 4. 创建审批记录
+            // 3. 创建审批记录
             BProcessApprovalRecord record = new BProcessApprovalRecord();
             record.setId(IdUtil.getSnowflakeNextId());
             record.setBusType(submitDTO.getBusType());
@@ -117,6 +114,9 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             record.setCreateBy(submitDTO.getCurrentUserId());
             record.setCreateAt(LocalDateTime.now());
             record.setSubmitProcessNodeInfo(JacksonUtil.toJsonString(submitDTO.getProcessNodeConfigList()));
+            
+            // 4. 构建流程变量（从流程配置中提取必要参数，包含审批记录ID）
+            Map<String, Object> processVariables = buildProcessVariables(submitDTO, processConfig, record);
             record.setSubmitVariablesInfo(JacksonUtil.toJsonString(processVariables));
             
             // 生成审批编号
@@ -382,7 +382,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
      * 从流程配置中提取必要参数，并从主表子表数据中获取对应值
      * 支持钉钉流程节点配置的参数提取
      */
-    private Map<String, Object> buildProcessVariables(ProcessApprovalSubmitDTO submitDTO, ProcessConfigInfo processConfig) {
+    private Map<String, Object> buildProcessVariables(ProcessApprovalSubmitDTO submitDTO, ProcessConfigInfo processConfig, BProcessApprovalRecord record) {
         Map<String, Object> variables = new HashMap<>();
         
         // 1. 添加基础流程变量
@@ -391,7 +391,10 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         variables.put("busType", submitDTO.getBusType().getType());
         variables.put("refId", submitDTO.getRefId());
         
-        // 2. 如果提供了钉钉流程节点配置，优先使用钉钉配置提取参数
+        // 2. 添加审批记录ID作为流程变量（关键修改）
+        variables.put("approvalRecordBusId", record.getId());
+        
+        // 3. 如果提供了钉钉流程节点配置，优先使用钉钉配置提取参数
         if (ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(submitDTO.getBusType())) {
             log.info("使用钉钉流程节点配置提取参数");
             
@@ -428,7 +431,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             variables.put("ccUserIds", submitDTO.getCcUserIds());
         }
         
-        log.info("构建流程变量完成，共{}个变量", variables.size());
+        log.info("构建流程变量完成，共{}个变量，包含审批记录ID：{}", variables.size(), record.getId());
         return variables;
     }
 

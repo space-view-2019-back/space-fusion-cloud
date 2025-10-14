@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.flowable.common.engine.api.delegate.event.FlowableEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEventListener;
 import org.flowable.engine.RepositoryService;
+import org.flowable.engine.RuntimeService;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.springframework.stereotype.Component;
 
@@ -29,6 +30,7 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
     private final ProcessTaskListener processTaskListener;
     private final ProcessExecutionListener processExecutionListener;
     private final RepositoryService repositoryService;
+    private final RuntimeService runtimeService;
     private final NotificationService notificationService;
     private final IBProcessApprovalRecordService approvalRecordService;
 
@@ -144,6 +146,7 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         return null;
     }
 
+
     /**
      * 处理任务创建事件
      */
@@ -157,6 +160,7 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String assignee = getEventProperty(event, "assignee", String.class);
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
         String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         
         log.info("任务创建事件详情：");
         log.info("  - 任务ID：{}", taskId);
@@ -164,12 +168,20 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         log.info("  - 分配人：{}", assignee);
         log.info("  - 流程实例ID：{}", processInstanceId);
         log.info("  - 流程定义ID：{}", processDefinitionId);
+        log.info("  - 业务键：{}", businessKey);
         
         // 获取deploymentId
         String deploymentId = getDeploymentIdByProcessDefinitionId(processDefinitionId);
         log.info("  - 部署ID：{}", deploymentId);
         
         try {
+            // 使用统一的审批记录获取方法
+            BProcessApprovalRecord approvalRecord = getApprovalRecord(processInstanceId, businessKey);
+            if (approvalRecord == null) {
+                log.warn("未找到审批记录，跳过任务创建事件处理");
+                return;
+            }
+            
             processTaskListener.handleTaskCreated(processInstanceId, taskId, taskName, assignee, deploymentId, processDefinitionId);
             log.info("任务创建事件处理完成");
         } catch (Exception e) {
@@ -186,8 +198,9 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String assignee = getEventProperty(event, "assignee", String.class);
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
         String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         
-        log.info("任务完成事件，任务ID：{}，任务名称：{}，完成人：{}", taskId, taskName, assignee);
+        log.info("任务完成事件，任务ID：{}，任务名称：{}，完成人：{}，业务键：{}", taskId, taskName, assignee, businessKey);
         
         // 获取deploymentId
         String deploymentId = getDeploymentIdByProcessDefinitionId(processDefinitionId);
@@ -195,7 +208,18 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         // 获取任务结果（从流程变量中获取）
         String outcome = getTaskOutcome(processInstanceId, taskId);
         
-        processTaskListener.handleTaskCompleted(processInstanceId, taskId, taskName, assignee, outcome, deploymentId, processDefinitionId);
+        try {
+            // 使用统一的审批记录获取方法
+            BProcessApprovalRecord approvalRecord = getApprovalRecord(processInstanceId, businessKey);
+            if (approvalRecord == null) {
+                log.warn("未找到审批记录，跳过任务完成事件处理");
+                return;
+            }
+            
+            processTaskListener.handleTaskCompleted(processInstanceId, taskId, taskName, assignee, outcome, deploymentId, processDefinitionId);
+        } catch (Exception e) {
+            log.error("处理任务完成事件失败", e);
+        }
     }
 
     /**
@@ -206,10 +230,22 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String taskName = getEventProperty(event, "taskName", String.class);
         String assignee = getEventProperty(event, "assignee", String.class);
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         
-        log.info("任务分配事件，任务ID：{}，任务名称：{}，分配人：{}", taskId, taskName, assignee);
+        log.info("任务分配事件，任务ID：{}，任务名称：{}，分配人：{}，业务键：{}", taskId, taskName, assignee, businessKey);
         
-        processTaskListener.handleTaskAssignment(processInstanceId, taskId, taskName, assignee, null);
+        try {
+            // 使用统一的审批记录获取方法
+            BProcessApprovalRecord approvalRecord = getApprovalRecord(processInstanceId, businessKey);
+            if (approvalRecord == null) {
+                log.warn("未找到审批记录，跳过任务分配事件处理");
+                return;
+            }
+            
+            processTaskListener.handleTaskAssignment(processInstanceId, taskId, taskName, assignee, null);
+        } catch (Exception e) {
+            log.error("处理任务分配事件失败", e);
+        }
     }
 
     /**
@@ -220,10 +256,22 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String taskName = getEventProperty(event, "taskName", String.class);
         String assignee = getEventProperty(event, "assignee", String.class);
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         
-        log.info("任务所有者变更事件，任务ID：{}，任务名称：{}，新所有者：{}", taskId, taskName, assignee);
+        log.info("任务所有者变更事件，任务ID：{}，任务名称：{}，新所有者：{}，业务键：{}", taskId, taskName, assignee, businessKey);
         
-        processTaskListener.handleTaskAssignment(processInstanceId, taskId, taskName, assignee, null);
+        try {
+            // 使用统一的审批记录获取方法
+            BProcessApprovalRecord approvalRecord = getApprovalRecord(processInstanceId, businessKey);
+            if (approvalRecord == null) {
+                log.warn("未找到审批记录，跳过任务所有者变更事件处理");
+                return;
+            }
+            
+            processTaskListener.handleTaskAssignment(processInstanceId, taskId, taskName, assignee, null);
+        } catch (Exception e) {
+            log.error("处理任务所有者变更事件失败", e);
+        }
     }
 
     /**
@@ -234,10 +282,22 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String taskName = getEventProperty(event, "taskName", String.class);
         String assignee = getEventProperty(event, "assignee", String.class);
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         
-        log.info("任务委派变更事件，任务ID：{}，任务名称：{}，委派人：{}", taskId, taskName, assignee);
+        log.info("任务委派变更事件，任务ID：{}，任务名称：{}，委派人：{}，业务键：{}", taskId, taskName, assignee, businessKey);
         
-        processTaskListener.handleTaskAssignment(processInstanceId, taskId, taskName, assignee, null);
+        try {
+            // 使用统一的审批记录获取方法
+            BProcessApprovalRecord approvalRecord = getApprovalRecord(processInstanceId, businessKey);
+            if (approvalRecord == null) {
+                log.warn("未找到审批记录，跳过任务委派变更事件处理");
+                return;
+            }
+            
+            processTaskListener.handleTaskAssignment(processInstanceId, taskId, taskName, assignee, null);
+        } catch (Exception e) {
+            log.error("处理任务委派变更事件失败", e);
+        }
     }
 
     /**
@@ -248,10 +308,22 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String taskName = getEventProperty(event, "taskName", String.class);
         String assignee = getEventProperty(event, "assignee", String.class);
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         
-        log.info("任务删除事件，任务ID：{}，任务名称：{}，原分配人：{}", taskId, taskName, assignee);
+        log.info("任务删除事件，任务ID：{}，任务名称：{}，原分配人：{}，业务键：{}", taskId, taskName, assignee, businessKey);
         
-        processTaskListener.handleTaskDelete(processInstanceId, taskId, taskName, assignee);
+        try {
+            // 使用统一的审批记录获取方法
+            BProcessApprovalRecord approvalRecord = getApprovalRecord(processInstanceId, businessKey);
+            if (approvalRecord == null) {
+                log.warn("未找到审批记录，跳过任务删除事件处理");
+                return;
+            }
+            
+            processTaskListener.handleTaskDelete(processInstanceId, taskId, taskName, assignee);
+        } catch (Exception e) {
+            log.error("处理任务删除事件失败", e);
+        }
     }
 
     /**
@@ -259,7 +331,7 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
      */
     private void handleProcessInstanceStarted(FlowableEvent event) {
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
-        String businessKey = getEventProperty(event, "processBusinessKey", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
         
         log.info("流程实例启动事件，流程实例ID：{}，业务键：{}", processInstanceId, businessKey);
@@ -275,7 +347,7 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
      */
     private void handleProcessInstanceCompleted(FlowableEvent event) {
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
-        String businessKey = getEventProperty(event, "processBusinessKey", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
         
         log.info("流程实例完成事件，流程实例ID：{}，业务键：{}", processInstanceId, businessKey);
@@ -291,7 +363,7 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
      */
     private void handleProcessInstanceCancelled(FlowableEvent event) {
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
-        String businessKey = getEventProperty(event, "processBusinessKey", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
         
         log.info("流程实例取消事件，流程实例ID：{}，业务键：{}", processInstanceId, businessKey);
@@ -310,13 +382,25 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String activityId = getEventProperty(event, "activityId", String.class);
         String activityName = getEventProperty(event, "activityName", String.class);
         String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         
-        log.info("活动开始事件，流程实例ID：{}，活动ID：{}，活动名称：{}", processInstanceId, activityId, activityName);
+        log.info("活动开始事件，流程实例ID：{}，活动ID：{}，活动名称：{}，业务键：{}", processInstanceId, activityId, activityName, businessKey);
         
         // 获取deploymentId
         String deploymentId = getDeploymentIdByProcessDefinitionId(processDefinitionId);
         
-        processExecutionListener.handleActivityTake(processInstanceId, activityId, activityName, deploymentId, processDefinitionId);
+        try {
+            // 使用统一的审批记录获取方法
+            BProcessApprovalRecord approvalRecord = getApprovalRecord(processInstanceId, businessKey);
+            if (approvalRecord == null) {
+                log.warn("未找到审批记录，跳过活动开始事件处理");
+                return;
+            }
+            
+            processExecutionListener.handleActivityTake(approvalRecord, processInstanceId, activityId, activityName, deploymentId, processDefinitionId);
+        } catch (Exception e) {
+            log.error("处理活动开始事件失败", e);
+        }
     }
 
     /**
@@ -327,10 +411,18 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
         String activityId = getEventProperty(event, "activityId", String.class);
         String activityName = getEventProperty(event, "activityName", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         
-        log.info("活动完成事件，流程实例ID：{}，活动ID：{}，活动名称：{}", processInstanceId, activityId, activityName);
+        log.info("活动完成事件，流程实例ID：{}，活动ID：{}，活动名称：{}，业务键：{}", processInstanceId, activityId, activityName, businessKey);
         
         try {
+            // 使用统一的审批记录获取方法
+            BProcessApprovalRecord approvalRecord = getApprovalRecord(processInstanceId, businessKey);
+            if (approvalRecord == null) {
+                log.warn("未找到审批记录，跳过活动完成事件处理");
+                return;
+            }
+            
             // 检查是否为抄送节点
             if (isCcActivity(activityId, activityName)) {
                 log.info("检测到抄送节点完成，触发抄送通知，活动ID：{}，活动名称：{}", activityId, activityName);
@@ -351,11 +443,23 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
         String activityId = getEventProperty(event, "activityId", String.class);
         String activityName = getEventProperty(event, "activityName", String.class);
+        String businessKey = getEventProperty(event, "businessKey", String.class);
         
-        log.info("活动取消事件，流程实例ID：{}，活动ID：{}，活动名称：{}", processInstanceId, activityId, activityName);
+        log.info("活动取消事件，流程实例ID：{}，活动ID：{}，活动名称：{}，业务键：{}", processInstanceId, activityId, activityName, businessKey);
         
-        // 活动取消通常不需要特殊处理，除非有特殊业务需求
-        log.debug("活动取消，活动ID：{}", activityId);
+        try {
+            // 使用统一的审批记录获取方法
+            BProcessApprovalRecord approvalRecord = getApprovalRecord(processInstanceId, businessKey);
+            if (approvalRecord == null) {
+                log.warn("未找到审批记录，跳过活动取消事件处理");
+                return;
+            }
+            
+            // 活动取消通常不需要特殊处理，除非有特殊业务需求
+            log.debug("活动取消，活动ID：{}", activityId);
+        } catch (Exception e) {
+            log.error("处理活动取消事件失败", e);
+        }
     }
 
     /**
@@ -558,6 +662,71 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
         }
         
         return ccReceivers;
+    }
+
+    /**
+     * 从流程变量中获取审批记录ID
+     * 
+     * @param processInstanceId 流程实例ID
+     * @return 审批记录ID，如果获取失败返回null
+     */
+    private Long getApprovalRecordIdFromVariables(String processInstanceId) {
+        try {
+            // 通过 RuntimeService 获取流程变量
+            Object approvalRecordBusId = runtimeService.getVariable(processInstanceId, "approvalRecordBusId");
+            if (approvalRecordBusId != null) {
+                return Long.valueOf(approvalRecordBusId.toString());
+            }
+        } catch (Exception e) {
+            log.warn("从流程变量中获取审批记录ID失败，processInstanceId：{}", processInstanceId, e);
+        }
+        return null;
+    }
+
+    /**
+     * 获取审批记录的统一方法
+     * 优先使用流程变量中的 approvalRecordBusId，processInstanceId 作为兜底，businessKey 作为最后兜底
+     * 
+     * @param processInstanceId 流程实例ID
+     * @param businessKey 业务键
+     * @return 审批记录，如果未找到返回null
+     */
+    private BProcessApprovalRecord getApprovalRecord(String processInstanceId, String businessKey) {
+        BProcessApprovalRecord approvalRecord = null;
+        
+        // 1. 优先从流程变量中获取审批记录ID
+        Long approvalRecordId = getApprovalRecordIdFromVariables(processInstanceId);
+        if (approvalRecordId != null) {
+            approvalRecord = approvalRecordService.getById(approvalRecordId);
+            if (approvalRecord != null) {
+                log.info("通过流程变量查询到审批记录，ID：{}", approvalRecordId);
+                return approvalRecord;
+            }
+        }
+        
+        // 2. 如果流程变量查询失败，再通过 processInstanceId 查询（兜底方案）
+        approvalRecord = approvalRecordService.getByProcessInstanceId(processInstanceId);
+        if (approvalRecord != null) {
+            log.info("通过processInstanceId查询到审批记录，processInstanceId：{}", processInstanceId);
+            return approvalRecord;
+        }
+        
+        // 3. 最后尝试 businessKey（最后的兜底方案）
+        if (businessKey != null && !businessKey.trim().isEmpty()) {
+            try {
+                Long businessKeyId = Long.valueOf(businessKey);
+                approvalRecord = approvalRecordService.getById(businessKeyId);
+                if (approvalRecord != null) {
+                    log.info("通过businessKey查询到审批记录，ID：{}", businessKeyId);
+                    return approvalRecord;
+                }
+            } catch (NumberFormatException e) {
+                log.warn("businessKey格式不正确：{}", businessKey);
+            }
+        }
+        
+        log.warn("未找到审批记录，processInstanceId：{}，businessKey：{}", processInstanceId, businessKey);
+        return null;
     }
 
     /**

@@ -170,17 +170,11 @@ public class ProcessExecutionListener {
      * 处理活动流转事件
      * 当流程经过某个节点时触发
      */
-    public void handleActivityTake(String processInstanceId, String activityId, String activityName, String deploymentId, String processDefinitionId) {
+    public void handleActivityTake(BProcessApprovalRecord approvalRecord, String processInstanceId, String activityId, String activityName, String deploymentId, String processDefinitionId) {
         log.info("活动流转，流程实例ID：{}，活动ID：{}，活动名称：{}，部署ID：{}，流程定义ID：{}", 
             processInstanceId, activityId, activityName, deploymentId, processDefinitionId);
 
         try {
-            // 1. 获取审批记录
-            BProcessApprovalRecord approvalRecord = approvalRecordService.getByProcessInstanceId(processInstanceId);
-            if (approvalRecord == null) {
-                log.warn("未找到对应的审批记录，流程实例ID：{}", processInstanceId);
-                return;
-            }
 
             // 2. 验证审批记录是否有卡片数据
             if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
