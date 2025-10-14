@@ -144,7 +144,7 @@ public class InternalProcessController {
     /**
      * 批量获取审批记录状态
      */
-    @PostMapping("/status/batch")
+   /* @PostMapping("/status/batch")
     @SatPermission(apiDesc = "批量获取审批记录状态", satellite = false, type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<Map<Long, ProcessApprovalStatusEnum>> batchGetApprovalStatus(@RequestBody List<Long> approvalRecordIds) {
         log.info("批量查询审批状态，记录数：{}", approvalRecordIds.size());
@@ -170,7 +170,7 @@ public class InternalProcessController {
             log.error("批量查询审批状态失败", e);
             return CommonResponse.error("批量查询审批状态失败: " + e.getMessage());
         }
-    }
+    }*/
 
 
     /**

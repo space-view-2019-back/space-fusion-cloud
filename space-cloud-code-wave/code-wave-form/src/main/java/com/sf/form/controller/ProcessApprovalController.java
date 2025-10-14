@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.form.model.dto.ProcessApprovalDetailQueryDTO;
 import com.sf.form.model.dto.ProcessApprovalOperateDTO;
 import com.sf.form.model.dto.ProcessApprovalQueryDTO;
 import com.sf.form.model.dto.ProcessApprovalSubmitDTO;
@@ -98,17 +99,17 @@ public class ProcessApprovalController {
     /**
      * 获取审批详情
      */
-    @GetMapping("/detail/{id}")
+    @PostMapping("/detail")
     @SatPermission(apiDesc = "获取审批详情", satellite = false)
-    public CommonResponse<ProcessApprovalVO> getApprovalDetail(@PathVariable("id") Long id) {
-        log.info("收到审批详情查询请求，记录ID：{}", id);
-        
+    public CommonResponse<ProcessApprovalVO> getApprovalDetail(@RequestBody ProcessApprovalDetailQueryDTO queryDTO) {
+        log.info("收到审批详情查询请求，记录ID：{}", queryDTO);
+        queryDTO.valid();
         try {
-            ProcessApprovalVO detail = approvalRecordService.getApprovalDetail(id);
+            ProcessApprovalVO detail = approvalRecordService.getApprovalDetail(queryDTO);
             return CommonResponse.success(detail);
             
         } catch (Exception e) {
-            log.error("获取审批详情失败，记录ID：{}", id, e);
+            log.error("获取审批详情失败，记录ID：{}", queryDTO, e);
             return CommonResponse.error("获取审批详情失败: " + e.getMessage());
         }
     }

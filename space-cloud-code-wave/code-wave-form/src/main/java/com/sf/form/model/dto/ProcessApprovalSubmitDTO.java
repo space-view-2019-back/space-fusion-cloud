@@ -29,6 +29,12 @@ public class ProcessApprovalSubmitDTO {
     private ProcessBusTypeEnum busType;
 
     /**
+     * 业务ID（必填）
+     */
+    @NotNull(message = "业务ID不能为空")
+    private Long busId;
+
+    /**
      * 关联业务ID（如表单ID，必填）
      */
     @NotNull(message = "关联业务ID不能为空")

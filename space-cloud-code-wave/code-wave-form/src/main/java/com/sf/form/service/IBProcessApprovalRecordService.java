@@ -3,6 +3,7 @@ package com.sf.form.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.form.model.dto.ProcessApprovalDetailQueryDTO;
 import com.sf.form.model.dto.ProcessApprovalOperateDTO;
 import com.sf.form.model.dto.ProcessApprovalQueryDTO;
 import com.sf.form.model.dto.ProcessApprovalSubmitDTO;
@@ -51,7 +52,7 @@ public interface IBProcessApprovalRecordService extends IService<BProcessApprova
      * @param id 审批记录ID
      * @return 审批详情
      */
-    ProcessApprovalVO getApprovalDetail(Long id);
+    ProcessApprovalVO getApprovalDetail(ProcessApprovalDetailQueryDTO queryDTO);
 
     /**
      * 根据流程实例ID获取审批记录

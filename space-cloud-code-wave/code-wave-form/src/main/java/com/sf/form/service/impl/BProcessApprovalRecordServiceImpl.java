@@ -11,6 +11,7 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.BProcessApprovalRecordMapper;
+import com.sf.form.model.dto.ProcessApprovalDetailQueryDTO;
 import com.sf.form.model.dto.ProcessApprovalOperateDTO;
 import com.sf.form.model.dto.ProcessApprovalQueryDTO;
 import com.sf.form.model.dto.ProcessApprovalSubmitDTO;
@@ -48,6 +49,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -109,7 +111,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         try {
             // 1. 获取流程配置信息
             ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
-                submitDTO.getRefId(), submitDTO.getBusType().getType());
+                submitDTO.getBusId(), submitDTO.getBusType().getType());
             
             if (processConfig == null) {
                 throw new RuntimeException("未找到对应的流程配置，业务ID：" + submitDTO.getRefId() + "，业务类型：" + submitDTO.getBusType());
@@ -158,7 +160,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
                                 // 启动Flowable流程
                                 String processInstanceId = flowableProcessService.startProcess(
                                         record.getId(),
-                                        submitDTO.getRefId(),  // 使用refId作为busId查询流程配置
+                                        submitDTO.getBusId(),  // 使用refId作为busId查询流程配置
                                         submitDTO.getBusType().getType(), // 添加busType参数，转换为Integer
                                         processVariables  // 使用提取的流程变量
                                 );
@@ -181,9 +183,8 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             } catch (Exception e) {
                 log.error("事务同步失败，审批记录ID：{}", record.getId(), e);
                 // 这里可以考虑记录失败状态或者发送告警
-                record.setStatus(ProcessApprovalStatusEnum.START_FAILED);
-                record.setSystemRemark(e.getMessage());
-                this.updateById(record);
+                // 删除数据
+                this.removeById(record);
                 return CommonResponse.error("提交审批流程失败: " + e.getMessage());
             }
 
@@ -330,10 +331,18 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     }
 
     @Override
-    public ProcessApprovalVO getApprovalDetail(Long id) {
-        log.info("开始获取审批详情，记录ID：{}", id);
+    public ProcessApprovalVO getApprovalDetail(ProcessApprovalDetailQueryDTO queryDTO) {
+        log.info("开始获取审批详情，记录ID：{}", queryDTO);
+        Long refId = queryDTO.getRefId();
+        Long approvalRecordId = queryDTO.getApprovalRecordId();
+        BProcessApprovalRecord record = null;
+        if(Objects.nonNull(refId)){
+            record = this.lambdaQuery().eq(BProcessApprovalRecord::getRefId, refId).one();
+        }
+        if(Objects.nonNull(approvalRecordId)){
+            record = this.getById(approvalRecordId);
+        }
 
-        BProcessApprovalRecord record = this.getById(id);
         if (record == null) {
             throw new RuntimeException("审批记录不存在");
         }
@@ -597,12 +606,13 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         vo.setStatusDesc(record.getStatus().getDesc());
         vo.setCreateAt(record.getCreateAt());
         vo.setUpdateAt(record.getUpdateAt());
+        vo.setSubmitProcessNodeInfo(record.getSubmitProcessNodeInfo());
 
         // 解析refInfo
         if (StringUtils.hasText(record.getRefInfo())) {
             try {
                 @SuppressWarnings("unchecked")
-                Map<String, Object> refInfo = JSONUtil.toBean(record.getRefInfo(), Map.class);
+                Map<String, Object> refInfo = JacksonUtil.parseObject(record.getRefInfo(), Map.class);
                 vo.setRefData(refInfo);
                 
                 // 提取表单设计JSON和数据JSON

@@ -151,6 +151,11 @@ public class ProcessApprovalVO {
     private Map<String, Object> extData;
 
     /**
+     * 提交的流程节点信息
+     */
+    private String submitProcessNodeInfo;
+
+    /**
      * 用户简单信息内部类
      */
     @Data

@@ -1279,7 +1279,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 1. 构建审批提交DTO
             ProcessApprovalSubmitDTO submitDTO = new ProcessApprovalSubmitDTO()
                     .setBusType(ProcessBusTypeEnum.LOW_CODE_BUSINESS)
-                    .setRefId(formId)  // 使用表单ID作为业务ID
+                    .setRefId(dataId)
+                    .setBusId(formId)
                     .setMainTableData(insertDTO.getMainData())
                     .setSubTableData(insertDTO.getSubDataList())
                     .setReason(insertDTO.getApprovalReason())
