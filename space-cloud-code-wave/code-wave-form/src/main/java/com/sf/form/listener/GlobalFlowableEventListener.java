@@ -61,48 +61,64 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
     @Override
     public void onEvent(FlowableEvent event) {
         try {
-            log.debug("收到 Flowable 事件：{}", event.getType());
+            // 改为 info 级别，确保能看到事件
+            log.info("收到 Flowable 事件：{}", event.getType());
+            log.info("事件类：{}", event.getClass().getName());
             
             // 根据事件类型分发处理
             String eventType = event.getType().toString();
+            log.info("事件类型字符串：{}", eventType);
+            
             if ("TASK_CREATED".equals(eventType)) {
                 // 任务创建事件：新任务被创建时触发
+                log.info("=== 处理任务创建事件 ===");
                 handleTaskCreated(event);
             } else if ("TASK_COMPLETED".equals(eventType)) {
                 // 任务完成事件：用户完成任务时触发
+                log.info("=== 处理任务完成事件 ===");
                 handleTaskCompleted(event);
             } else if ("TASK_ASSIGNED".equals(eventType)) {
                 // 任务分配事件：任务被分配给用户时触发
+                log.info("=== 处理任务分配事件 ===");
                 handleTaskAssigned(event);
             } else if ("TASK_OWNER_CHANGED".equals(eventType)) {
                 // 任务所有者变更事件：任务所有者发生变化时触发
+                log.info("=== 处理任务所有者变更事件 ===");
                 handleTaskOwnerChanged(event);
             } else if ("TASK_DELEGATION_CHANGED".equals(eventType)) {
                 // 任务委派变更事件：任务委派关系发生变化时触发
+                log.info("=== 处理任务委派变更事件 ===");
                 handleTaskDelegationChanged(event);
             } else if ("TASK_DELETED".equals(eventType)) {
                 // 任务删除事件：任务被删除时触发
+                log.info("=== 处理任务删除事件 ===");
                 handleTaskDeleted(event);
             } else if ("PROCESS_INSTANCE_STARTED".equals(eventType)) {
                 // 流程实例启动事件：流程实例开始执行时触发
+                log.info("=== 处理流程实例启动事件 ===");
                 handleProcessInstanceStarted(event);
             } else if ("PROCESS_INSTANCE_COMPLETED".equals(eventType)) {
                 // 流程实例完成事件：流程实例正常完成时触发
+                log.info("=== 处理流程实例完成事件 ===");
                 handleProcessInstanceCompleted(event);
             } else if ("PROCESS_INSTANCE_CANCELLED".equals(eventType)) {
                 // 流程实例取消事件：流程实例被取消时触发
+                log.info("=== 处理流程实例取消事件 ===");
                 handleProcessInstanceCancelled(event);
             } else if ("ACTIVITY_STARTED".equals(eventType)) {
                 // 活动开始事件：流程中的活动节点开始执行时触发
+                log.info("=== 处理活动开始事件 ===");
                 handleActivityStarted(event);
             } else if ("ACTIVITY_COMPLETED".equals(eventType)) {
                 // 活动完成事件：流程中的活动节点完成执行时触发，检查是否为抄送节点
+                log.info("=== 处理活动完成事件 ===");
                 handleActivityCompleted(event);
             } else if ("ACTIVITY_CANCELLED".equals(eventType)) {
                 // 活动取消事件：流程中的活动节点被取消时触发
+                log.info("=== 处理活动取消事件 ===");
                 handleActivityCancelled(event);
             } else {
-                log.debug("未处理的事件类型：{}", eventType);
+                log.info("未处理的事件类型：{}", eventType);
             }
             
         } catch (Exception e) {
@@ -132,18 +148,33 @@ public class GlobalFlowableEventListener implements FlowableEventListener {
      * 处理任务创建事件
      */
     private void handleTaskCreated(FlowableEvent event) {
+        log.info("=== 任务创建事件处理开始 ===");
+        log.info("事件对象：{}", event);
+        log.info("事件类型：{}", event.getType());
+        
         String taskId = getEventProperty(event, "taskId", String.class);
         String taskName = getEventProperty(event, "taskName", String.class);
         String assignee = getEventProperty(event, "assignee", String.class);
         String processInstanceId = getEventProperty(event, "processInstanceId", String.class);
         String processDefinitionId = getEventProperty(event, "processDefinitionId", String.class);
         
-        log.info("任务创建事件，任务ID：{}，任务名称：{}，分配人：{}", taskId, taskName, assignee);
+        log.info("任务创建事件详情：");
+        log.info("  - 任务ID：{}", taskId);
+        log.info("  - 任务名称：{}", taskName);
+        log.info("  - 分配人：{}", assignee);
+        log.info("  - 流程实例ID：{}", processInstanceId);
+        log.info("  - 流程定义ID：{}", processDefinitionId);
         
         // 获取deploymentId
         String deploymentId = getDeploymentIdByProcessDefinitionId(processDefinitionId);
+        log.info("  - 部署ID：{}", deploymentId);
         
-        processTaskListener.handleTaskCreated(processInstanceId, taskId, taskName, assignee, deploymentId, processDefinitionId);
+        try {
+            processTaskListener.handleTaskCreated(processInstanceId, taskId, taskName, assignee, deploymentId, processDefinitionId);
+            log.info("任务创建事件处理完成");
+        } catch (Exception e) {
+            log.error("处理任务创建事件失败", e);
+        }
     }
 
     /**

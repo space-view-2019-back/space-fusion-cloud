@@ -63,3 +63,32 @@ mybatis-plus:
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
     # 显示执行的 SQL 语句
     map-underscore-to-camel-case: true
+
+# Flowable 配置
+flowable:
+  # 数据库模式更新策略
+  database-schema-update: true
+  # 启用异步执行器
+  async-executor-activate: true
+  # 不检查流程定义（提高启动速度）
+  check-process-definitions: false
+  # 流程定义缓存限制
+  process-definition-cache-limit: 1
+  # 启用安全 XML 解析
+  enable-safe-xml: true
+  # 启用安全 BPMN XML 解析
+  enable-safe-bpmn-xml: true
+  # 历史级别配置
+  history-level: full
+  # 启用流程定义缓存
+  enable-process-definition-cache: true
+  # 启用流程实例缓存
+  enable-process-instance-cache: true
+  # 启用任务缓存
+  enable-task-cache: true
+  # 启用身份信息缓存
+  enable-identity-link-cache: true
+  # 启用变量缓存
+  enable-variable-cache: true
+  # 启用事件调度器
+  enable-event-dispatcher: true

@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
 import org.flowable.engine.ProcessEngine;
-import org.flowable.engine.ProcessEngineConfiguration;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -44,22 +43,4 @@ public class FlowableListenerConfig {
         };
     }
 
-    /**
-     * 配置流程引擎全局监听器
-     * 通过 ProcessEngineConfiguration 直接配置
-     */
-    @Bean
-    public ProcessEngineConfiguration configureProcessEngineListeners(
-            ProcessEngineConfiguration processEngineConfiguration) {
-        
-        log.info("通过 ProcessEngineConfiguration 配置全局监听器...");
-        
-        // 添加全局事件监听器
-        FlowableEventDispatcher eventDispatcher = processEngineConfiguration.getEventDispatcher();
-        eventDispatcher.addEventListener(globalFlowableEventListener);
-        
-        log.info("ProcessEngineConfiguration 全局监听器配置完成");
-        
-        return processEngineConfiguration;
-    }
 }
