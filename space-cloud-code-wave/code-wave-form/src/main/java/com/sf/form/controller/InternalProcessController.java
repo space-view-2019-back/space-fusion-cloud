@@ -55,8 +55,8 @@ public class InternalProcessController {
         log.info("内部审批提交请求，业务类型：{}，关联业务ID：{}", submitDTO.getBusType(), submitDTO.getRefId());
         
         try {
-            Long approvalRecordId = approvalRecordService.submitApproval(submitDTO);
-            return CommonResponse.success(approvalRecordId);
+            CommonResponse<Long> longCommonResponse = approvalRecordService.submitApproval(submitDTO);
+            return longCommonResponse;
             
         } catch (Exception e) {
             log.error("内部提交审批流程失败", e);

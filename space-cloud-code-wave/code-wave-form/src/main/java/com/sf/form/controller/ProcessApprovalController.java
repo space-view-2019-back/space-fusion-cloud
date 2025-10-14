@@ -54,15 +54,8 @@ public class ProcessApprovalController {
     public CommonResponse<Long> submitApproval(@Valid @RequestBody ProcessApprovalSubmitDTO submitDTO) {
         log.info("收到审批提交请求，业务类型：{}，关联业务ID：{}", submitDTO.getBusType(), submitDTO.getRefId());
         
-        try {
-            submitDTO.setCurrentUserId(SpaceFusionStpUtil.getLoginId());
-            Long approvalRecordId = approvalRecordService.submitApproval(submitDTO);
-            return CommonResponse.success(approvalRecordId);
-            
-        } catch (Exception e) {
-            log.error("提交审批流程失败", e);
-            return CommonResponse.error("提交审批流程失败: " + e.getMessage());
-        }
+        submitDTO.setCurrentUserId(SpaceFusionStpUtil.getLoginId());
+        return approvalRecordService.submitApproval(submitDTO);
     }
 
     /**

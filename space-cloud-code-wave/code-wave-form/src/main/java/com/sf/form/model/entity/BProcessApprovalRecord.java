@@ -118,4 +118,9 @@ public class BProcessApprovalRecord implements Serializable {
      * 提交的流程变量信息
      */
     private String submitVariablesInfo;
+
+    /**
+     * 系统备注
+     */
+    private String systemRemark;
 }

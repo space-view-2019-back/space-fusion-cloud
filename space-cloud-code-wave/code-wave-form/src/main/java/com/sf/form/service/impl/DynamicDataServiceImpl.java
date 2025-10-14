@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.dao.mapper.DynamicDataMapper;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
@@ -1293,8 +1294,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             submitDTO.setRefInfo(refInfo);
             
             // 3. 调用审批服务启动流程
-            Long approvalRecordId = processApprovalRecordService.submitApproval(submitDTO);
-            
+            CommonResponse<Long> longCommonResponse = processApprovalRecordService.submitApproval(submitDTO);
+            if(!longCommonResponse.isStatus()){
+                log.error("启动审批流程失败: formId={}, dataId={}, errorMsg={}", formId, dataId, longCommonResponse.getMsg());
+                throw new InvalidParamException("启动审批流程失败: " + longCommonResponse.getMsg());
+            }
+            long approvalRecordId = longCommonResponse.getInfo();
+
             log.info("审批流程启动成功: formId={}, dataId={}, approvalRecordId={}", formId, dataId, approvalRecordId);
             
         } catch (Exception e) {

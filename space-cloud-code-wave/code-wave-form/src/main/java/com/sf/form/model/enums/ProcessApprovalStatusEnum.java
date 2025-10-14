@@ -19,6 +19,11 @@ import lombok.Getter;
 public enum ProcessApprovalStatusEnum {
 
     /**
+     * 发起失败(不是flowable的状态)
+     */
+    START_FAILED(-1, "发起失败"),
+
+    /**
      * 0 - 草稿状态
      * 流程尚未启动，仅保存了数据
      */
