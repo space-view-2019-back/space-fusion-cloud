@@ -47,12 +47,14 @@ public class ProcessTaskListener {
             taskId, taskName, assignee, deploymentId, processDefinitionId);
 
         try {
-            // 1. 获取审批记录
+            // 1. 获取审批记录（通过processInstanceId查询）
             BProcessApprovalRecord approvalRecord = approvalRecordService.getByProcessInstanceId(processInstanceId);
             if (approvalRecord == null) {
                 log.warn("未找到对应的审批记录，流程实例ID：{}", processInstanceId);
                 return;
             }
+            
+            log.info("通过processInstanceId查询到审批记录，审批记录ID：{}", approvalRecord.getId());
 
             // 2. 验证审批记录是否有卡片数据
             if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
@@ -87,12 +89,14 @@ public class ProcessTaskListener {
             taskId, taskName, assignee, outcome, deploymentId, processDefinitionId);
 
         try {
-            // 1. 获取审批记录
+            // 1. 获取审批记录（通过processInstanceId查询）
             BProcessApprovalRecord approvalRecord = approvalRecordService.getByProcessInstanceId(processInstanceId);
             if (approvalRecord == null) {
                 log.warn("未找到对应的审批记录，流程实例ID：{}", processInstanceId);
                 return;
             }
+            
+            log.info("通过processInstanceId查询到审批记录，审批记录ID：{}", approvalRecord.getId());
 
             // 2. 验证审批记录是否有卡片数据
             if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {

@@ -35,6 +35,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
@@ -130,21 +132,36 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
 
             this.save(record);
 
-            // 5. 如果不是草稿模式，启动Flowable流程
+            // 5. 如果不是草稿模式，使用事务同步在事务提交后启动Flowable流程
             if (!Boolean.TRUE.equals(submitDTO.getIsDraft())) {
-                String processInstanceId = flowableProcessService.startProcess(
-                    record.getId(), 
-                    submitDTO.getRefId(),  // 使用refId作为busId查询流程配置
-                    submitDTO.getBusType().getType(), // 添加busType参数，转换为Integer
-                    processVariables  // 使用提取的流程变量
-                );
-                
-                // 6. 更新流程实例ID
-                record.setProcessInstanceId(processInstanceId);
-                record.setStatus(ProcessApprovalStatusEnum.IN_PROGRESS);
-                this.updateById(record);
-
-                // 7. 流程启动通知由 Flowable 监听器自动处理
+                // 使用事务同步，确保在业务事务提交后再启动Flowable流程
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        try {
+                            log.info("事务提交后开始启动Flowable流程，审批记录ID：{}", record.getId());
+                            
+                            // 启动Flowable流程
+                            String processInstanceId = flowableProcessService.startProcess(
+                                record.getId(), 
+                                submitDTO.getRefId(),  // 使用refId作为busId查询流程配置
+                                submitDTO.getBusType().getType(), // 添加busType参数，转换为Integer
+                                processVariables  // 使用提取的流程变量
+                            );
+                            
+                            // 更新流程实例ID
+                            record.setProcessInstanceId(processInstanceId);
+                            record.setStatus(ProcessApprovalStatusEnum.IN_PROGRESS);
+                            BProcessApprovalRecordServiceImpl.this.updateById(record);
+                            
+                            log.info("Flowable流程启动成功，审批记录ID：{}，流程实例ID：{}", record.getId(), processInstanceId);
+                            
+                        } catch (Exception e) {
+                            log.error("启动Flowable流程失败，审批记录ID：{}", record.getId(), e);
+                            // 这里可以考虑记录失败状态或者发送告警
+                        }
+                    }
+                });
             }
 
             log.info("审批流程提交成功，记录ID：{}，流程实例ID：{}", record.getId(), record.getProcessInstanceId());

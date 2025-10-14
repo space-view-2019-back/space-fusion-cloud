@@ -45,26 +45,49 @@ public class ProcessExecutionListener {
             processInstanceId, businessKey, deploymentId, processDefinitionId);
 
         try {
-            // 1. 获取审批记录
-            BProcessApprovalRecord approvalRecord = approvalRecordService.getByProcessInstanceId(processInstanceId);
+            // 1. 优先通过businessKey（审批记录ID）获取审批记录
+            BProcessApprovalRecord approvalRecord = null;
+            if (businessKey != null && !businessKey.trim().isEmpty()) {
+                try {
+                    Long approvalRecordId = Long.valueOf(businessKey);
+                    approvalRecord = approvalRecordService.getById(approvalRecordId);
+                    log.info("通过businessKey查询到审批记录，ID：{}", approvalRecordId);
+                } catch (NumberFormatException e) {
+                    log.warn("businessKey格式不正确，无法转换为Long类型：{}", businessKey);
+                }
+            }
+            
+            // 2. 如果businessKey查询失败，再通过processInstanceId查询（兜底方案）
             if (approvalRecord == null) {
-                log.warn("未找到对应的审批记录，流程实例ID：{}", processInstanceId);
+                approvalRecord = approvalRecordService.getByProcessInstanceId(processInstanceId);
+                log.info("通过processInstanceId查询到审批记录，processInstanceId：{}", processInstanceId);
+            }
+            
+            if (approvalRecord == null) {
+                log.warn("未找到对应的审批记录，processInstanceId：{}，businessKey：{}", processInstanceId, businessKey);
                 return;
             }
+            
+            // 3. 确保processInstanceId字段已更新（用于其他查询场景）
+            if (!processInstanceId.equals(approvalRecord.getProcessInstanceId())) {
+                approvalRecord.setProcessInstanceId(processInstanceId);
+                approvalRecordService.updateById(approvalRecord);
+                log.info("更新审批记录的processInstanceId：{}", processInstanceId);
+            }
 
-            // 2. 验证审批记录是否有卡片数据
+            // 4. 验证审批记录是否有卡片数据
             if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
                 log.warn("审批记录缺少卡片数据，审批记录ID：{}", approvalRecord.getId());
                 return;
             }
 
-            // 3. 更新审批记录状态为进行中
+            // 5. 更新审批记录状态为进行中
             approvalRecordService.updateStatusByProcessInstanceId(processInstanceId, ProcessApprovalStatusEnum.IN_PROGRESS, null);
             
-            // 4. 更新当前节点信息（流程启动时通常没有具体节点，设置为启动节点）
+            // 6. 更新当前节点信息（流程启动时通常没有具体节点，设置为启动节点）
             approvalRecordService.updateProcessInfo(processInstanceId, "流程启动", null, null);
 
-            // 5. 发送流程启动通知卡片（使用预存的卡片数据）
+            // 7. 发送流程启动通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, "PROCESS_STARTED");
             cardMessageService.sendProcessNotificationCardWithStoredData(approvalRecord, receiverUserIds, "PROCESS_STARTED", "流程已启动");
 
@@ -85,36 +108,52 @@ public class ProcessExecutionListener {
             processInstanceId, businessKey, endState, deploymentId, processDefinitionId);
 
         try {
-            // 1. 获取审批记录
-            BProcessApprovalRecord approvalRecord = approvalRecordService.getByProcessInstanceId(processInstanceId);
+            // 1. 优先通过businessKey（审批记录ID）获取审批记录
+            BProcessApprovalRecord approvalRecord = null;
+            if (businessKey != null && !businessKey.trim().isEmpty()) {
+                try {
+                    Long approvalRecordId = Long.valueOf(businessKey);
+                    approvalRecord = approvalRecordService.getById(approvalRecordId);
+                    log.info("通过businessKey查询到审批记录，ID：{}", approvalRecordId);
+                } catch (NumberFormatException e) {
+                    log.warn("businessKey格式不正确，无法转换为Long类型：{}", businessKey);
+                }
+            }
+            
+            // 2. 如果businessKey查询失败，再通过processInstanceId查询（兜底方案）
             if (approvalRecord == null) {
-                log.warn("未找到对应的审批记录，流程实例ID：{}", processInstanceId);
+                approvalRecord = approvalRecordService.getByProcessInstanceId(processInstanceId);
+                log.info("通过processInstanceId查询到审批记录，processInstanceId：{}", processInstanceId);
+            }
+            
+            if (approvalRecord == null) {
+                log.warn("未找到对应的审批记录，processInstanceId：{}，businessKey：{}", processInstanceId, businessKey);
                 return;
             }
 
-            // 2. 验证审批记录是否有卡片数据
+            // 3. 验证审批记录是否有卡片数据
             if (approvalRecord.getCardDataInfo() == null || approvalRecord.getCardDataInfo().trim().isEmpty()) {
                 log.warn("审批记录缺少卡片数据，审批记录ID：{}", approvalRecord.getId());
                 return;
             }
 
-            // 3. 确定流程结束状态
+            // 4. 确定流程结束状态
             ProcessApprovalStatusEnum finalStatus = determineProcessEndStatus(endState);
             
-            // 4. 更新审批记录状态
+            // 5. 更新审批记录状态
             approvalRecordService.updateStatusByProcessInstanceId(processInstanceId, finalStatus, null);
             
-            // 5. 更新审批完成时间
+            // 6. 更新审批完成时间
             approvalRecordService.updateFinishTime(processInstanceId, LocalDateTime.now());
             
-            // 6. 更新当前节点为结束状态
+            // 7. 更新当前节点为结束状态
             String endNodeName = buildProcessEndNodeName(finalStatus);
             approvalRecordService.updateProcessInfo(processInstanceId, endNodeName, null, null);
 
-            // 7. 发送流程状态更新卡片
+            // 8. 发送流程状态更新卡片
             cardMessageService.sendProcessStatusUpdateCard(processInstanceId, finalStatus);
 
-            // 8. 发送流程结束通知卡片（使用预存的卡片数据）
+            // 9. 发送流程结束通知卡片（使用预存的卡片数据）
             String endMessage = buildProcessEndMessage(finalStatus);
             List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, "PROCESS_ENDED");
             cardMessageService.sendProcessNotificationCardWithStoredData(approvalRecord, receiverUserIds, "PROCESS_ENDED", endMessage);
