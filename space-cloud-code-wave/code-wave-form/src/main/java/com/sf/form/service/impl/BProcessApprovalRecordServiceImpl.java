@@ -31,6 +31,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.flowable.engine.RuntimeService;
+import org.flowable.engine.TaskService;
+import org.flowable.task.api.Task;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -45,6 +48,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -82,6 +86,14 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     @Autowired
     @Lazy
     private DingTalkProcessNodeValidator processNodeValidator;
+    
+    @Autowired
+    @Lazy
+    private TaskService taskService;
+    
+    @Autowired
+    @Lazy
+    private RuntimeService runtimeService;
 
     
 
@@ -245,6 +257,43 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
 
         if (Boolean.TRUE.equals(queryDTO.getMyApplication())) {
             wrapper.eq(BProcessApprovalRecord::getCreateBy, SpaceFusionStpUtil.getLoginId());
+        }
+
+        // 新增：我的待办查询逻辑
+        if (Boolean.TRUE.equals(queryDTO.getMyTasks())) {
+            Long currentUserId = SpaceFusionStpUtil.getLoginId();
+            log.info("查询当前用户的待办任务，用户ID：{}", currentUserId);
+            
+            try {
+                // 1. 通过Flowable查询分配给当前用户的活动任务
+                List<Task> tasks = taskService.createTaskQuery()
+                        .taskAssignee(currentUserId.toString())
+                        .active()
+                        .list();
+                
+                if (tasks.isEmpty()) {
+                    // 如果没有待办任务，返回空结果
+                    Page<BProcessApprovalRecord> emptyPage = new Page<>(queryDTO.getPageNum(), queryDTO.getPageSize());
+                    return emptyPage.convert(this::convertToVO);
+                }
+                
+                // 2. 提取流程实例ID列表
+                List<String> processInstanceIds = tasks.stream()
+                        .map(Task::getProcessInstanceId)
+                        .distinct()
+                        .collect(Collectors.toList());
+                
+                log.info("找到{}个待办任务，涉及{}个流程实例", tasks.size(), processInstanceIds.size());
+                
+                // 3. 根据流程实例ID查询审批记录（包含完整的refInfo业务上下文）
+                wrapper.in(BProcessApprovalRecord::getProcessInstanceId, processInstanceIds);
+                
+            } catch (Exception e) {
+                log.error("查询用户待办任务失败，用户ID：{}", currentUserId, e);
+                // 查询失败时返回空结果
+                Page<BProcessApprovalRecord> emptyPage = new Page<>(queryDTO.getPageNum(), queryDTO.getPageSize());
+                return emptyPage.convert(this::convertToVO);
+            }
         }
 
         if (queryDTO.getCreateStartTime() != null) {

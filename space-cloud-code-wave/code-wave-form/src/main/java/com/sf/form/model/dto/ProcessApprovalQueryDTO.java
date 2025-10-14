@@ -81,7 +81,7 @@ public class ProcessApprovalQueryDTO {
     /**
      * 我的待办（只查询分配给当前用户的任务）
      */
-    private Boolean myTasks;
+    private Boolean myTasks = true;
 
     /**
      * 我参与的（查询我参与过的流程）
