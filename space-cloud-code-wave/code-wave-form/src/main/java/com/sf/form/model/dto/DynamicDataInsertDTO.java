@@ -41,11 +41,11 @@ public class DynamicDataInsertDTO {
     private String remark;
 
     /**
-     * 是否启动审批流程（可选，默认false）
+     * 是否启动审批流程（可选，默认true）
      * true: 数据插入成功后启动审批流程
      * false: 仅插入数据，不启动审批流程
      */
-    private Boolean enableApproval = false;
+    private Boolean enableApproval = true;
 
     /**
      * 申请理由或备注（启动审批流程时使用）
@@ -71,9 +71,9 @@ public class DynamicDataInsertDTO {
     private Boolean isDraft = false;
 
     /**
-     * 钉钉流程节点配置（启动审批流程时使用）
-     * 用于指定审批流程的节点配置，包括审批人、条件等
+     * 钉钉流程节点配置列表（启动审批流程时使用）
+     * 用于指定审批流程的节点配置，所有节点都在同一层级
      * 当提供此配置时，系统会根据配置启动对应的审批流程
      */
-    private DingTalkProcessNodeSubmitDTO processNodeConfig;
+    private List<DingTalkProcessNodeSubmitDTO> processNodeConfigList;
 } 

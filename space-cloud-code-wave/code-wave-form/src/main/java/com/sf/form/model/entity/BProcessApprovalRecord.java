@@ -108,4 +108,14 @@ public class BProcessApprovalRecord implements Serializable {
      * 消息卡片数据
      */
     private String cardDataInfo;
+
+    /**
+     * 提交的流程节点信息
+     */
+    private String submitProcessNodeInfo;
+
+    /**
+     * 提交的流程变量信息
+     */
+    private String submitVariablesInfo;
 }

@@ -1,293 +1,133 @@
 package com.sf.form.utils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sf.form.model.dto.DingTalkProcessNodeDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitPropertiesDTO;
+import com.sf.form.model.enums.DingTalkActTypeEnum;
+import com.sf.form.model.enums.DingTalkApprovalTypeEnum;
+import com.sf.form.model.enums.DingTalkCommonApproverEnum;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.context.SpringBootTest;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 
 /**
- * 钉钉流程节点参数解析器测试类
- *
- * @author system
- * @since 2025-01-15
+ * DingTalkProcessNodeParameterExtractor 测试类
  */
-@ExtendWith(MockitoExtension.class)
-class DingTalkProcessNodeParameterExtractorTest {
+@SpringBootTest
+public class DingTalkProcessNodeParameterExtractorTest {
 
-    @Mock
-    private DingTalkConditionConverter conditionConverter;
-
-    @InjectMocks
     private DingTalkProcessNodeParameterExtractor parameterExtractor;
-
-    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper();
+        parameterExtractor = new DingTalkProcessNodeParameterExtractor(
+            new DingTalkConditionConverter(),
+            new com.fasterxml.jackson.databind.ObjectMapper()
+        );
     }
 
     @Test
-    void testExtractProcessVariables_WithApproverNode() {
+    void testExtractProcessVariablesFromNodeList() {
         // 准备测试数据
-        DingTalkProcessNodeDTO processNode = createApproverNode();
-        Map<String, Object> formData = createFormData();
-
-        // Mock条件转换器
-        when(conditionConverter.convertConditions(any())).thenReturn("execution.getVariable('amount') > 1000");
-
-        // 执行测试
-        Map<String, Object> result = parameterExtractor.extractProcessVariables(processNode, formData);
-
-        // 验证结果
-        assertNotNull(result);
-        assertEquals("测试流程", result.get("processName"));
-        assertEquals("APPROVER", result.get("processType"));
-        assertEquals("user123", result.get("initiator"));
-        assertEquals("张三", result.get("initiatorName"));
-        assertEquals("测试申请", result.get("reason"));
-        assertEquals(1000.0, result.get("amount"));
-
-        // 验证审批人配置
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> approvers = (List<Map<String, Object>>) result.get("approvers");
-        assertNotNull(approvers);
-        assertEquals(1, approvers.size());
-        
-        Map<String, Object> approver = approvers.get(0);
-        assertEquals("user", approver.get("approverType"));
-        @SuppressWarnings("unchecked")
-        List<String> userIds = (List<String>) approver.get("userIds");
-        assertEquals(Arrays.asList("user456", "user789"), userIds);
-    }
-
-    @Test
-    void testExtractProcessVariables_WithRouteNode() {
-        // 准备测试数据
-        DingTalkProcessNodeDTO processNode = createRouteNode();
-        Map<String, Object> formData = createFormData();
-
-        // Mock条件转换器
-        when(conditionConverter.convertConditions(any())).thenReturn("execution.getVariable('amount') > 1000");
-
-        // 执行测试
-        Map<String, Object> result = parameterExtractor.extractProcessVariables(processNode, formData);
-
-        // 验证结果
-        assertNotNull(result);
-        assertEquals("条件分支流程", result.get("processName"));
-        assertEquals("ROUTE", result.get("processType"));
-
-        // 验证条件配置
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> conditions = (List<Map<String, Object>>) result.get("conditions");
-        assertNotNull(conditions);
-        assertEquals(1, conditions.size());
-        
-        Map<String, Object> condition = conditions.get(0);
-        assertEquals("金额大于1000", condition.get("name"));
-        assertEquals("execution.getVariable('amount') > 1000", condition.get("expression"));
-    }
-
-    @Test
-    void testExtractProcessVariables_WithNotifierNode() {
-        // 准备测试数据
-        DingTalkProcessNodeDTO processNode = createNotifierNode();
-        Map<String, Object> formData = createFormData();
-
-        // 执行测试
-        Map<String, Object> result = parameterExtractor.extractProcessVariables(processNode, formData);
-
-        // 验证结果
-        assertNotNull(result);
-        assertEquals("通知流程", result.get("processName"));
-        assertEquals("NOTIFIER", result.get("processType"));
-
-        // 验证通知人配置
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> notifiers = (List<Map<String, Object>>) result.get("notifiers");
-        assertNotNull(notifiers);
-        assertEquals(1, notifiers.size());
-        
-        Map<String, Object> notifier = notifiers.get(0);
-        assertEquals("user", notifier.get("notifierType"));
-        @SuppressWarnings("unchecked")
-        List<String> userIds = (List<String>) notifier.get("userIds");
-        assertEquals(Arrays.asList("user999"), userIds);
-    }
-
-/*    @Test
-    void testExtractProcessVariables_WithNullNode() {
-        // 执行测试
-        Map<String, Object> result = parameterExtractor.extractProcessVariables(null, createFormData());
-
-        // 验证结果
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
-    }*/
-
-    @Test
-    void testExtractProcessVariables_WithNullFormData() {
-        // 准备测试数据
-        DingTalkProcessNodeDTO processNode = createApproverNode();
-
-        // 执行测试
-        Map<String, Object> result = parameterExtractor.extractProcessVariables(processNode, null);
-
-        // 验证结果
-        assertNotNull(result);
-        assertEquals("测试流程", result.get("processName"));
-        assertEquals("APPROVER", result.get("processType"));
-    }
-
-    @Test
-    void testExtractApproverIds() {
-        // 准备测试数据
-        DingTalkProcessNodeDTO processNode = createComplexProcessNode();
-
-        // 执行测试
-        List<String> result = parameterExtractor.extractApproverIds(processNode);
-
-        // 验证结果
-        assertNotNull(result);
-        assertEquals(3, result.size());
-        assertTrue(result.contains("user456"));
-        assertTrue(result.contains("user789"));
-        assertTrue(result.contains("user999"));
-    }
-
-    @Test
-    void testExtractApproverIds_WithNullNode() {
-        // 执行测试
-        List<String> result = parameterExtractor.extractApproverIds(null);
-
-        // 验证结果
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
-    }
-
-    /**
-     * 创建审批人节点
-     */
-    private DingTalkProcessNodeDTO createApproverNode() {
-        DingTalkProcessNodeDTO node = new DingTalkProcessNodeDTO();
-        node.setType(DingTalkNodeTypeEnum.APPROVER);
-        node.setName("测试流程");
-        node.setNodeId("node1");
-
-        Map<String, Object> properties = new HashMap<>();
-        properties.put("approvalType", "user");
-        properties.put("actType", "AND");
-
-        List<Map<String, Object>> approvers = new ArrayList<>();
-        Map<String, Object> approver = new HashMap<>();
-        approver.put("approverType", "user");
-        approver.put("userIds", Arrays.asList("user456", "user789"));
-        approvers.add(approver);
-        properties.put("approvers", approvers);
-
-        node.setProperties(properties);
-        return node;
-    }
-
-    /**
-     * 创建路由节点
-     */
-    private DingTalkProcessNodeDTO createRouteNode() {
-        DingTalkProcessNodeDTO node = new DingTalkProcessNodeDTO();
-        node.setType(DingTalkNodeTypeEnum.ROUTE);
-        node.setName("条件分支流程");
-        node.setNodeId("route1");
-
-        List<DingTalkProcessNodeDTO> conditionNodes = new ArrayList<>();
-        DingTalkProcessNodeDTO conditionNode = new DingTalkProcessNodeDTO();
-        conditionNode.setName("金额大于1000");
-        conditionNode.setNodeId("condition1");
-
-        Map<String, Object> conditionProperties = new HashMap<>();
-        List<Map<String, Object>> conditions = new ArrayList<>();
-        Map<String, Object> condition = new HashMap<>();
-        condition.put("paramKey", "amount");
-        condition.put("paramLabel", "金额");
-        condition.put("key", "gt");
-        condition.put("upperBound", "1000");
-        conditions.add(condition);
-        conditionProperties.put("conditions", conditions);
-        conditionNode.setProperties(conditionProperties);
-
-        conditionNodes.add(conditionNode);
-        node.setConditionNodes(conditionNodes);
-
-        return node;
-    }
-
-    /**
-     * 创建通知节点
-     */
-    private DingTalkProcessNodeDTO createNotifierNode() {
-        DingTalkProcessNodeDTO node = new DingTalkProcessNodeDTO();
-        node.setType(DingTalkNodeTypeEnum.NOTIFIER);
-        node.setName("通知流程");
-        node.setNodeId("notifier1");
-
-        Map<String, Object> properties = new HashMap<>();
-        List<Map<String, Object>> notifiers = new ArrayList<>();
-        Map<String, Object> notifier = new HashMap<>();
-        notifier.put("notifierType", "user");
-        notifier.put("userIds", Arrays.asList("user999"));
-        notifiers.add(notifier);
-        properties.put("notifiers", notifiers);
-
-        node.setProperties(properties);
-        return node;
-    }
-
-    /**
-     * 创建复杂流程节点（包含多个审批人）
-     */
-    private DingTalkProcessNodeDTO createComplexProcessNode() {
-        DingTalkProcessNodeDTO rootNode = createApproverNode();
-        
-        // 添加子节点
-        DingTalkProcessNodeDTO childNode = new DingTalkProcessNodeDTO();
-        childNode.setType(DingTalkNodeTypeEnum.APPROVER);
-        childNode.setName("二级审批");
-        childNode.setNodeId("node2");
-
-        Map<String, Object> childProperties = new HashMap<>();
-        List<Map<String, Object>> childApprovers = new ArrayList<>();
-        Map<String, Object> childApprover = new HashMap<>();
-        childApprover.put("approverType", "user");
-        childApprover.put("userIds", Arrays.asList("user999"));
-        childApprovers.add(childApprover);
-        childProperties.put("approvers", childApprovers);
-        childNode.setProperties(childProperties);
-
-        rootNode.setChildNode(childNode);
-        return rootNode;
-    }
-
-    /**
-     * 创建表单数据
-     */
-    private Map<String, Object> createFormData() {
+        List<DingTalkProcessNodeSubmitDTO> nodeList = createTestNodeList();
         Map<String, Object> formData = new HashMap<>();
-        formData.put("initiator", "user123");
+        formData.put("initiator", "user1");
         formData.put("initiatorName", "张三");
-        formData.put("reason", "测试申请");
-        formData.put("amount", 1000.0);
-        formData.put("department", "技术部");
-        return formData;
+
+        // 执行测试
+        Map<String, Object> variables = parameterExtractor.extractProcessVariablesFromNodeList(nodeList, formData);
+
+        // 验证结果
+        assertNotNull(variables);
+        assertFalse(variables.isEmpty());
+
+        // 验证基础变量
+        assertEquals("请假审批流程", variables.get("processName"));
+        assertEquals("START", variables.get("processType"));
+        assertEquals("user1", variables.get("initiator"));
+        assertEquals("张三", variables.get("initiatorName"));
+
+        // 验证审批节点变量
+        assertTrue(variables.containsKey("approver_superior_leader_approval_assignee"));
+        assertEquals("1", variables.get("approver_superior_leader_approval_assignee"));
+        assertTrue(variables.containsKey("approver_superior_leader_approval_completionCondition"));
+        assertEquals("${nrOfCompletedInstances == nrOfActiveInstances}", 
+                    variables.get("approver_superior_leader_approval_completionCondition"));
+
+        // 验证通知节点变量
+        assertTrue(variables.containsKey("notifier_cc_52210_notifierList"));
+    }
+
+    @Test
+    void testExtractProcessVariablesFromNodeListWithEmptyList() {
+        // 测试空列表
+        Map<String, Object> variables = parameterExtractor.extractProcessVariablesFromNodeList(null, null);
+        assertNotNull(variables);
+        assertTrue(variables.isEmpty());
+    }
+
+    @Test
+    void testExtractProcessVariablesFromNodeListWithSingleNode() {
+        // 准备测试数据
+        DingTalkProcessNodeSubmitDTO singleNode = createSingleTestNode();
+        List<DingTalkProcessNodeSubmitDTO> nodeList = Arrays.asList(singleNode);
+        Map<String, Object> formData = new HashMap<>();
+
+        // 执行测试
+        Map<String, Object> variables = parameterExtractor.extractProcessVariablesFromNodeList(nodeList, formData);
+
+        // 验证结果
+        assertNotNull(variables);
+        assertFalse(variables.isEmpty());
+        assertEquals("测试节点", variables.get("processName"));
+    }
+
+    private List<DingTalkProcessNodeSubmitDTO> createTestNodeList() {
+        // 开始节点
+        DingTalkProcessNodeSubmitDTO startNode = new DingTalkProcessNodeSubmitDTO();
+        startNode.setType(DingTalkNodeTypeEnum.START);
+        startNode.setName("请假审批流程");
+        startNode.setNodeId("start");
+
+        // 上级领导审批节点
+        DingTalkProcessNodeSubmitDTO approverNode = new DingTalkProcessNodeSubmitDTO();
+        approverNode.setType(DingTalkNodeTypeEnum.APPROVER);
+        approverNode.setName("上级领导审批");
+        approverNode.setNodeId("superior_leader_approval");
+        approverNode.setPrevId("start");
+
+        DingTalkProcessNodeSubmitPropertiesDTO approverProps = new DingTalkProcessNodeSubmitPropertiesDTO();
+        approverProps.setCommonApprover(DingTalkCommonApproverEnum.SPECIFIED_MEMBER);
+        approverProps.setUserList(Arrays.asList("1"));
+        approverProps.setActType(DingTalkActTypeEnum.AND);
+        approverProps.setApprovalType(DingTalkApprovalTypeEnum.MANUAL);
+        approverNode.setProperties(approverProps);
+
+        // 抄送节点
+        DingTalkProcessNodeSubmitDTO notifierNode = new DingTalkProcessNodeSubmitDTO();
+        notifierNode.setType(DingTalkNodeTypeEnum.NOTIFIER);
+        notifierNode.setName("抄送52210");
+        notifierNode.setNodeId("cc_52210");
+        notifierNode.setPrevId("superior_leader_approval");
+
+        DingTalkProcessNodeSubmitPropertiesDTO notifierProps = new DingTalkProcessNodeSubmitPropertiesDTO();
+        notifierNode.setProperties(notifierProps);
+
+        return Arrays.asList(startNode, approverNode, notifierNode);
+    }
+
+    private DingTalkProcessNodeSubmitDTO createSingleTestNode() {
+        DingTalkProcessNodeSubmitDTO node = new DingTalkProcessNodeSubmitDTO();
+        node.setType(DingTalkNodeTypeEnum.START);
+        node.setName("测试节点");
+        node.setNodeId("test_node");
+        return node;
     }
 }

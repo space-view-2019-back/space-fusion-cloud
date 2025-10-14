@@ -95,6 +95,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
         // 获取主表字段配置（排除已删除的字段和表格类型控件）
         List<FormControlConfigDTO> mainTableControls = formConfig.getControlConfigs().stream()
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
+                .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
                 .filter(control -> control.getTableConfig() == null)  // 排除表格类型控件（表格=子表）
                 .collect(Collectors.toList());
 

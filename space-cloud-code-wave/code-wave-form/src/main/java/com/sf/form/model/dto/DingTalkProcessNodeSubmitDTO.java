@@ -21,7 +21,5 @@ public class DingTalkProcessNodeSubmitDTO {
     // 节点属性（显式结构化）
     private DingTalkProcessNodeSubmitPropertiesDTO properties;
 
-    // 子节点（提交不传条件分支，条件在流程配置阶段已固定）
-    private DingTalkProcessNodeSubmitDTO childNode;
 }
 

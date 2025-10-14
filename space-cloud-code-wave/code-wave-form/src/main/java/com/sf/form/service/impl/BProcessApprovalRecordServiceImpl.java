@@ -1,16 +1,19 @@
 package com.sf.form.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.BProcessApprovalRecordMapper;
 import com.sf.form.model.dto.ProcessApprovalOperateDTO;
 import com.sf.form.model.dto.ProcessApprovalQueryDTO;
 import com.sf.form.model.dto.ProcessApprovalSubmitDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeDTO;
 import com.sf.form.model.entity.BProcessApprovalRecord;
 import com.sf.form.model.enums.ProcessApprovalStatusEnum;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
@@ -24,6 +27,8 @@ import com.sf.form.utils.ProcessVariableExtractor;
 import com.sf.form.utils.DingTalkProcessNodeParameterExtractor;
 import com.sf.form.validator.DingTalkProcessNodeValidator;
 import cn.hutool.core.date.LocalDateTimeUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sf.core.exception.InvalidParamException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -109,6 +114,8 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             record.setRefInfo(refInfo);
             record.setCreateBy(submitDTO.getCurrentUserId());
             record.setCreateAt(LocalDateTime.now());
+            record.setSubmitProcessNodeInfo(JacksonUtil.toJsonString(submitDTO.getProcessNodeConfigList()));
+            record.setSubmitVariablesInfo(JacksonUtil.toJsonString(processVariables));
             
             // 生成审批编号
             record.setApprovalNo(generateApprovalNumber(submitDTO.getBusType()));
@@ -371,56 +378,26 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         if (ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(submitDTO.getBusType())) {
             log.info("使用钉钉流程节点配置提取参数");
             
-            // 直接基于新的 SubmitDTO 进行校验（重载/新方法）
-            processNodeValidator.validateProcessNodeConfig(submitDTO.getProcessNodeConfig(), processConfig);
-            log.info("钉钉流程节点配置校验通过");
-            
             // 合并主表和子表数据
-            // 参考DingTalkConditionConverter的处理方式，子表字段应该按字段名展开到formData中
-            Map<String, Object> formData = new HashMap<>();
+            Map<String, Object> formData = buildFormData(submitDTO);
             
-            // 添加主表数据
-            if (submitDTO.getMainTableData() != null) {
-                formData.putAll(submitDTO.getMainTableData());
+            // 使用节点列表配置
+            if (CollectionUtil.isNotEmpty(submitDTO.getProcessNodeConfigList())) {
+                log.info("使用钉钉流程节点列表配置，节点数量：{}", submitDTO.getProcessNodeConfigList().size());
+                
+                // 校验节点列表配置
+                processNodeValidator.validateProcessNodeConfigList(submitDTO.getProcessNodeConfigList(), processConfig);
+                log.info("钉钉流程节点列表配置校验通过");
+                
+                // 从节点列表提取流程变量
+                Map<String, Object> dingTalkVariables = processNodeValidator.extractVariablesFromNodeList(
+                    submitDTO.getProcessNodeConfigList(), formData);
+                
+                variables.putAll(dingTalkVariables);
+                log.info("钉钉流程节点列表配置提取到{}个流程变量", dingTalkVariables.size());
+            } else {
+                throw new InvalidParamException("钉钉流程节点配置不能为空");
             }
-            
-            // 添加子表数据：将子表中的每个字段的值列表作为独立的流程变量
-            // 例如：子表dyn_sub_1有字段field1、field2，则生成变量field1=[val1_1, val1_2]、field2=[val2_1, val2_2]
-            if (submitDTO.getSubTableData() != null && !submitDTO.getSubTableData().isEmpty()) {
-                for (Map.Entry<String, List<Map<String, Object>>> subTableEntry : submitDTO.getSubTableData().entrySet()) {
-                    List<Map<String, Object>> subTableRows = subTableEntry.getValue();
-                    
-                    if (!CollectionUtils.isEmpty(subTableRows)) {
-                        // 获取子表中的所有字段名
-                        Set<String> fieldNames = subTableRows.get(0).keySet();
-                        
-                        // 为每个字段创建一个值列表
-                        for (String fieldName : fieldNames) {
-                            // 跳过系统字段
-                            if (isSystemField(fieldName)) {
-                                continue;
-                            }
-                            
-                            // 提取该字段在所有行中的值列表
-                            List<Object> fieldValues = subTableRows.stream()
-                                .map(row -> row.get(fieldName))
-                                .collect(java.util.stream.Collectors.toList());
-                            
-                            // 将字段值列表作为流程变量
-                            formData.put(fieldName, fieldValues);
-                            log.debug("添加子表字段流程变量: {} = {}", fieldName, fieldValues);
-                        }
-                    }
-                }
-            }
-            
-            // 使用钉钉参数解析器提取流程变量
-            Map<String, Object> dingTalkVariables = dingTalkParameterExtractor.extractProcessVariables(
-                submitDTO.getProcessNodeConfig(), formData);
-            
-            variables.putAll(dingTalkVariables);
-            
-            log.info("钉钉流程节点配置提取到{}个流程变量", dingTalkVariables.size());
         }
         
         // 4. 添加其他必要的流程变量
@@ -457,6 +434,63 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             "del_flag", "user_id"
         );
         return systemFields.contains(fieldName);
+    }
+
+    /**
+     * 构建表单数据
+     */
+    private Map<String, Object> buildFormData(ProcessApprovalSubmitDTO submitDTO) {
+        Map<String, Object> formData = new HashMap<>();
+        
+        // 添加主表数据
+        if (submitDTO.getMainTableData() != null) {
+            formData.putAll(submitDTO.getMainTableData());
+        }
+        
+        // 添加子表数据：将子表中的每个字段的值列表作为独立的流程变量
+        // 例如：子表dyn_sub_1有字段field1、field2，则生成变量field1=[val1_1, val1_2]、field2=[val2_1, val2_2]
+        if (submitDTO.getSubTableData() != null && !submitDTO.getSubTableData().isEmpty()) {
+            for (Map.Entry<String, List<Map<String, Object>>> subTableEntry : submitDTO.getSubTableData().entrySet()) {
+                List<Map<String, Object>> subTableRows = subTableEntry.getValue();
+                
+                if (!CollectionUtils.isEmpty(subTableRows)) {
+                    // 获取子表中的所有字段名
+                    Set<String> fieldNames = subTableRows.get(0).keySet();
+                    
+                    // 为每个字段创建一个值列表
+                    for (String fieldName : fieldNames) {
+                        // 跳过系统字段
+                        if (isSystemField(fieldName)) {
+                            continue;
+                        }
+                        
+                        // 提取该字段在所有行中的值列表
+                        List<Object> fieldValues = subTableRows.stream()
+                            .map(row -> row.get(fieldName))
+                            .collect(java.util.stream.Collectors.toList());
+                        
+                        // 将字段值列表作为流程变量
+                        formData.put(fieldName, fieldValues);
+                        log.debug("添加子表字段流程变量: {} = {}", fieldName, fieldValues);
+                    }
+                }
+            }
+        }
+        
+        return formData;
+    }
+
+    /**
+     * 解析流程JSON配置
+     */
+    private DingTalkProcessNodeDTO parseProcessJson(String processJson) {
+        try {
+            ObjectMapper objectMapper = new ObjectMapper();
+            return objectMapper.readValue(processJson, DingTalkProcessNodeDTO.class);
+        } catch (Exception e) {
+            log.error("解析流程JSON配置失败", e);
+            throw new RuntimeException("解析流程JSON配置失败: " + e.getMessage(), e);
+        }
     }
 
     /**

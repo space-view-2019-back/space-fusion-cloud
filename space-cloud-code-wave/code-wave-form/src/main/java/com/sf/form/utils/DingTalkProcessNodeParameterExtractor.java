@@ -109,7 +109,42 @@ public class DingTalkProcessNodeParameterExtractor {
     private void extractNodeVariablesWithPrefix(DingTalkProcessNodeSubmitDTO submitNode,
                                                Map<String, Object> variables,
                                                Map<String, Object> formData) {
+        // 对于单个节点，直接处理
         extractNodeVariablesRecursive(submitNode, variables, formData);
+    }
+
+    /**
+     * 从节点列表中提取流程变量
+     */
+    public Map<String, Object> extractProcessVariablesFromNodeList(List<DingTalkProcessNodeSubmitDTO> nodeList,
+                                                                  Map<String, Object> formData) {
+        Map<String, Object> variables = new HashMap<>();
+
+        if (CollectionUtils.isEmpty(nodeList)) {
+            log.warn("节点列表为空");
+            return variables;
+        }
+
+        try {
+            // 1. 提取基础流程变量（从第一个节点）
+            DingTalkProcessNodeSubmitDTO firstNode = nodeList.get(0);
+            extractBasicVariables(variables, firstNode, formData);
+
+            // 2. 遍历所有节点提取参数
+            for (DingTalkProcessNodeSubmitDTO node : nodeList) {
+                extractNodeVariablesRecursive(node, variables, formData);
+            }
+
+            // 3. 提取表单数据变量
+            extractFormDataVariables(variables, formData);
+
+            log.debug("从节点列表提取的流程变量: {}", variables);
+            return variables;
+
+        } catch (Exception e) {
+            log.error("从节点列表提取钉钉流程节点参数失败", e);
+            throw new RuntimeException("提取流程参数失败: " + e.getMessage(), e);
+        }
     }
 
     /**
@@ -172,12 +207,8 @@ public class DingTalkProcessNodeParameterExtractor {
             }
         }
 
-        // 递归处理子节点
-        if (node.getChildNode() != null) {
-            extractNodeVariablesRecursive(node.getChildNode(), variables, formData);
-        }
-
-        // 提交侧不包含条件分支
+        // 注意：DingTalkProcessNodeSubmitDTO 是扁平结构，不包含子节点关系
+        // 子节点的处理由调用方通过节点列表来完成
     }
 
     /**

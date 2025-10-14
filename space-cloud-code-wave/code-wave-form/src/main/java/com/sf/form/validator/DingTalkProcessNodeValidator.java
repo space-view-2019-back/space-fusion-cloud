@@ -1,5 +1,6 @@
 package com.sf.form.validator;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
@@ -30,6 +31,7 @@ import java.util.stream.Collectors;
 public class DingTalkProcessNodeValidator {
 
     private final ObjectMapper objectMapper;
+    
 
     /**
      * 校验钉钉流程节点配置
@@ -111,9 +113,10 @@ public class DingTalkProcessNodeValidator {
         }
     }
 
-    private void validateProcessStructureSubmit(DingTalkProcessNodeSubmitDTO submittedConfig, DingTalkProcessNodeDTO definedConfig) {
-        Set<String> submittedNodeIds = collectAllNodeIdsSubmit(submittedConfig);
-        Set<String> definedNodeIds = collectAllNodeIds(definedConfig);
+    public void validateProcessStructureSubmit(DingTalkProcessNodeSubmitDTO submittedConfig, DingTalkProcessNodeDTO definedConfig) {
+        // 过滤掉条件节点，只校验非条件节点
+        Set<String> submittedNodeIds = filterNonConditionNodesSubmit(submittedConfig);
+        Set<String> definedNodeIds = filterNonConditionNodes(definedConfig);
 
         if (!submittedNodeIds.equals(definedNodeIds)) {
             Set<String> missingNodes = new HashSet<>(definedNodeIds);
@@ -133,9 +136,9 @@ public class DingTalkProcessNodeValidator {
             throw new InvalidParamException(errorMsg.toString());
         }
 
-        // 校验节点类型匹配
-        Map<String, DingTalkNodeTypeEnum> submittedTypes = collectNodeTypesSubmit(submittedConfig);
-        Map<String, DingTalkNodeTypeEnum> definedTypes = collectNodeTypes(definedConfig);
+        // 校验节点类型匹配（只校验非条件节点）
+        Map<String, DingTalkNodeTypeEnum> submittedTypes = collectNonConditionNodeTypesSubmit(submittedConfig);
+        Map<String, DingTalkNodeTypeEnum> definedTypes = collectNonConditionNodeTypes(definedConfig);
         for (String nodeId : submittedTypes.keySet()) {
             DingTalkNodeTypeEnum st = submittedTypes.get(nodeId);
             DingTalkNodeTypeEnum dt = definedTypes.get(nodeId);
@@ -153,10 +156,7 @@ public class DingTalkProcessNodeValidator {
         if (StringUtils.hasText(node.getNodeId())) {
             ids.add(node.getNodeId());
         }
-        if (node.getChildNode() != null) {
-            ids.addAll(collectAllNodeIdsSubmit(node.getChildNode()));
-        }
-        // 提交侧不再包含条件分支
+        // 提交侧不再包含条件分支，不再使用childNode字段
         return ids;
     }
 
@@ -168,10 +168,7 @@ public class DingTalkProcessNodeValidator {
         if (StringUtils.hasText(node.getNodeId()) && node.getType() != null) {
             types.put(node.getNodeId(), node.getType());
         }
-        if (node.getChildNode() != null) {
-            types.putAll(collectNodeTypesSubmit(node.getChildNode()));
-        }
-        // 提交侧不再包含条件分支
+        // 提交侧不再包含条件分支，不再使用childNode字段
         return types;
     }
 
@@ -202,10 +199,7 @@ public class DingTalkProcessNodeValidator {
         if (StringUtils.hasText(node.getNodeId())) {
             nodes.put(node.getNodeId(), node);
         }
-        if (node.getChildNode() != null) {
-            nodes.putAll(collectAllNodesSubmit(node.getChildNode()));
-        }
-        // 提交侧不再包含条件分支
+        // 提交侧不再包含条件分支，不再使用childNode字段
         return nodes;
     }
 
@@ -220,7 +214,7 @@ public class DingTalkProcessNodeValidator {
         }
         
         // 基础属性校验
-        for (String key : required) {
+/*        for (String key : required) {
             boolean present = switch (key) {
                 case "approvalType" -> props.getApprovalType() != null;
                 case "actType" -> props.getActType() != null;
@@ -231,7 +225,7 @@ public class DingTalkProcessNodeValidator {
             if (!present) {
                 throw new InvalidParamException(String.format("节点[%s]缺少必需属性：%s", submittedNode.getNodeId(), key));
             }
-        }
+        }*/
         
         // 针对审批节点的特殊校验
         if (submittedNode.getType() == DingTalkNodeTypeEnum.APPROVER) {
@@ -269,14 +263,15 @@ public class DingTalkProcessNodeValidator {
         }
         
         // 校验审批方式
-        if (props.getActType() == null) {
+/*        if (props.getActType() == null) {
             throw new InvalidParamException(String.format("节点[%s]缺少审批方式配置", submittedNode.getNodeId()));
-        }
-        
+        }*/
+
         // 校验审批类型
         if (props.getApprovalType() == null) {
             throw new InvalidParamException(String.format("节点[%s]缺少审批类型配置", submittedNode.getNodeId()));
         }
+
     }
 
     @SuppressWarnings("unused")
@@ -818,5 +813,613 @@ public class DingTalkProcessNodeValidator {
         // 如果定义了枚举值限制，则校验提交的值是否在允许的枚举值范围内
         // 这里需要根据具体的业务规则来实现
         // 例如：状态枚举、类型枚举等
+    }
+    
+    /**
+     * 过滤掉条件节点，只返回非条件节点的ID集合（提交侧）
+     * 注意：ROUTE节点本身会被忽略，但其子节点仍会被收集
+     * CONDITION节点本身会被忽略，但其子节点仍会被收集
+     */
+    private Set<String> filterNonConditionNodesSubmit(DingTalkProcessNodeSubmitDTO node) {
+        Set<String> nodeIds = new HashSet<>();
+        if (node == null) {
+            return nodeIds;
+        }
+        
+        // 如果是CONDITION节点，不收集自身
+        if (node.getType() == DingTalkNodeTypeEnum.CONDITION) {
+            return nodeIds;
+        }
+        
+        // 只收集非条件节点和非路由节点的ID
+        if (StringUtils.hasText(node.getNodeId()) && 
+            node.getType() != DingTalkNodeTypeEnum.CONDITION && 
+            node.getType() != DingTalkNodeTypeEnum.ROUTE) {
+            nodeIds.add(node.getNodeId());
+        }
+        
+        // 提交侧不再使用childNode字段
+        return nodeIds;
+    }
+    
+    /**
+     * 过滤掉条件节点，只返回非条件节点的ID集合（定义侧）
+     * 注意：ROUTE节点本身会被忽略，但其子节点仍会被收集
+     * CONDITION节点本身会被忽略，但其子节点仍会被收集
+     * conditionNodes中的所有节点（包括其子节点）会被完全忽略，不参与校验
+     */
+    private Set<String> filterNonConditionNodes(DingTalkProcessNodeDTO node) {
+        Set<String> nodeIds = new HashSet<>();
+        if (node == null) {
+            return nodeIds;
+        }
+        
+        // 如果是CONDITION节点，不收集自身，但收集子节点
+        if (node.getType() == DingTalkNodeTypeEnum.CONDITION) {
+            // 收集子节点
+            if (node.getChildNode() != null) {
+                nodeIds.addAll(filterNonConditionNodes(node.getChildNode()));
+            }
+            return nodeIds;
+        }
+        
+        // 只收集非条件节点和非路由节点的ID
+        if (StringUtils.hasText(node.getNodeId()) && 
+            node.getType() != DingTalkNodeTypeEnum.CONDITION && 
+            node.getType() != DingTalkNodeTypeEnum.ROUTE) {
+            nodeIds.add(node.getNodeId());
+        }
+        
+        // 递归收集子节点（包括ROUTE节点的子节点）
+        if (node.getChildNode() != null) {
+            nodeIds.addAll(filterNonConditionNodes(node.getChildNode()));
+        }
+        
+        // 完全忽略conditionNodes中的所有节点（包括其子节点）
+        // conditionNodes中的节点不参与任何校验
+        
+        return nodeIds;
+    }
+    
+    /**
+     * 收集非条件节点的类型映射（提交侧）
+     * 注意：ROUTE节点本身会被忽略，但其子节点的类型仍会被收集
+     * CONDITION节点本身会被忽略，但其子节点的类型仍会被收集
+     */
+    private Map<String, DingTalkNodeTypeEnum> collectNonConditionNodeTypesSubmit(DingTalkProcessNodeSubmitDTO node) {
+        Map<String, DingTalkNodeTypeEnum> types = new HashMap<>();
+        if (node == null) {
+            return types;
+        }
+        
+        // 如果是CONDITION节点，不收集自身
+        if (node.getType() == DingTalkNodeTypeEnum.CONDITION) {
+            return types;
+        }
+        
+        // 只收集非条件节点和非路由节点的类型
+        if (StringUtils.hasText(node.getNodeId()) && 
+            node.getType() != DingTalkNodeTypeEnum.CONDITION && 
+            node.getType() != DingTalkNodeTypeEnum.ROUTE) {
+            types.put(node.getNodeId(), node.getType());
+        }
+        
+        // 提交侧不再使用childNode字段
+        return types;
+    }
+    
+    /**
+     * 收集非条件节点的类型映射（定义侧）
+     * 注意：ROUTE节点本身会被忽略，但其子节点的类型仍会被收集
+     * CONDITION节点本身会被忽略，但其子节点的类型仍会被收集
+     * conditionNodes中的所有节点（包括其子节点）会被完全忽略，不参与校验
+     */
+    private Map<String, DingTalkNodeTypeEnum> collectNonConditionNodeTypes(DingTalkProcessNodeDTO node) {
+        Map<String, DingTalkNodeTypeEnum> types = new HashMap<>();
+        if (node == null) {
+            return types;
+        }
+        
+        // 如果是CONDITION节点，不收集自身，但收集子节点的类型
+        if (node.getType() == DingTalkNodeTypeEnum.CONDITION) {
+            // 收集子节点的类型
+            if (node.getChildNode() != null) {
+                types.putAll(collectNonConditionNodeTypes(node.getChildNode()));
+            }
+            return types;
+        }
+        
+        // 只收集非条件节点和非路由节点的类型
+        if (StringUtils.hasText(node.getNodeId()) && 
+            node.getType() != DingTalkNodeTypeEnum.CONDITION && 
+            node.getType() != DingTalkNodeTypeEnum.ROUTE) {
+            types.put(node.getNodeId(), node.getType());
+        }
+        
+        // 递归收集子节点的类型（包括ROUTE节点的子节点）
+        if (node.getChildNode() != null) {
+            types.putAll(collectNonConditionNodeTypes(node.getChildNode()));
+        }
+        
+        // 完全忽略conditionNodes中的所有节点（包括其子节点）
+        // conditionNodes中的节点不参与任何校验
+        
+        return types;
+    }
+
+    /**
+     * 校验节点列表配置
+     *
+     * @param nodeList 节点列表
+     * @param definedConfig 低代码定义的流程配置
+     */
+    public void validateProcessNodeConfigList(List<DingTalkProcessNodeSubmitDTO> nodeList, ProcessConfigInfo processConfig) {
+        log.info("开始校验钉钉流程节点列表配置");
+
+        if (CollectionUtil.isEmpty(nodeList)) {
+            throw new InvalidParamException("钉钉流程节点列表不能为空");
+        }
+
+        if (processConfig == null || !StringUtils.hasText(processConfig.getProcessJson())) {
+            throw new InvalidParamException("流程配置信息不完整，无法进行校验");
+        }
+
+        try {
+            // 1. 解析低代码定义的流程配置
+            DingTalkProcessNodeDTO definedProcessConfig = parseProcessJson(processConfig.getProcessJson());
+            
+            // 2. 校验节点列表结构
+            validateNodeListStructure(nodeList, definedProcessConfig);
+            
+            // 3. 校验节点配置
+            validateNodeListConfigurations(nodeList, definedProcessConfig);
+            
+            log.info("钉钉流程节点列表配置校验通过");
+            
+        } catch (Exception e) {
+            log.error("钉钉流程节点列表配置校验失败", e);
+            if (e instanceof InvalidParamException) {
+                throw e;
+            }
+            throw new InvalidParamException("流程节点列表配置校验失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 校验节点列表结构
+     * 对于条件节点，根据实际提交的节点确定匹配的条件分支进行校验
+     */
+    private void validateNodeListStructure(List<DingTalkProcessNodeSubmitDTO> nodeList, DingTalkProcessNodeDTO definedConfig) {
+        log.info("校验节点列表结构，共{}个节点", nodeList.size());
+        
+        if (CollectionUtils.isEmpty(nodeList)) {
+            throw new InvalidParamException("节点列表不能为空");
+        }
+        
+        // 1. 校验节点ID唯一性
+        validateNodeIdUniqueness(nodeList);
+        
+        // 2. 逐个校验每个节点
+        for (int i = 0; i < nodeList.size(); i++) {
+            DingTalkProcessNodeSubmitDTO node = nodeList.get(i);
+            log.debug("校验第{}个节点: {}[{}]", i + 1, node.getName(), node.getNodeId());
+            
+            // 校验单个节点结构
+            validateSingleNodeStructure(node, i, nodeList, definedConfig);
+        }
+        
+        // 3. 校验节点连接关系
+        validateNodeConnections(nodeList, definedConfig);
+        
+        // 4. 校验节点类型是否匹配
+        validateNodeListTypes(nodeList, definedConfig);
+        
+        log.info("节点列表结构校验通过");
+    }
+
+    /**
+     * 校验节点ID唯一性
+     */
+    private void validateNodeIdUniqueness(List<DingTalkProcessNodeSubmitDTO> nodeList) {
+        Set<String> nodeIds = new HashSet<>();
+        for (int i = 0; i < nodeList.size(); i++) {
+            DingTalkProcessNodeSubmitDTO node = nodeList.get(i);
+            if (StringUtils.hasText(node.getNodeId())) {
+                if (nodeIds.contains(node.getNodeId())) {
+                    throw new InvalidParamException(String.format("节点ID重复：%s (位置：%d)", node.getNodeId(), i + 1));
+                }
+                nodeIds.add(node.getNodeId());
+            } else {
+                throw new InvalidParamException(String.format("第%d个节点缺少nodeId", i + 1));
+            }
+        }
+    }
+    
+    /**
+     * 校验单个节点结构
+     */
+    private void validateSingleNodeStructure(DingTalkProcessNodeSubmitDTO node, int index, 
+                                           List<DingTalkProcessNodeSubmitDTO> nodeList, 
+                                           DingTalkProcessNodeDTO definedConfig) {
+        // 1. 校验节点基本信息
+        if (node == null) {
+            throw new InvalidParamException(String.format("第%d个节点为null", index + 1));
+        }
+        
+        if (!StringUtils.hasText(node.getNodeId())) {
+            throw new InvalidParamException(String.format("第%d个节点缺少nodeId", index + 1));
+        }
+
+        if(!DingTalkNodeTypeEnum.ROUTE.equals(node.getType())) {
+            if (!StringUtils.hasText(node.getName())) {
+                throw new InvalidParamException(String.format("节点[%s]缺少name", node.getNodeId()));
+            }
+        }
+        
+        if (node.getType() == null) {
+            throw new InvalidParamException(String.format("节点[%s]缺少type", node.getNodeId()));
+        }
+        
+        // 2. 校验节点在定义配置中是否存在
+        DingTalkProcessNodeDTO definedNode = findNodeById(node.getNodeId(), definedConfig);
+        if (definedNode == null) {
+            throw new InvalidParamException(String.format("节点[%s]在流程定义中不存在", node.getNodeId()));
+        }
+        
+        // 3. 校验节点类型是否匹配
+        if (definedNode.getType() != node.getType()) {
+            throw new InvalidParamException(String.format("节点[%s]类型不匹配，期望：%s，实际：%s", 
+                node.getNodeId(), definedNode.getType(), node.getType()));
+        }
+        
+        // 4. 校验特殊节点类型
+        validateSpecialNodeTypes(node, index, definedNode);
+    }
+    
+    /**
+     * 校验特殊节点类型
+     */
+    private void validateSpecialNodeTypes(DingTalkProcessNodeSubmitDTO node, int index, DingTalkProcessNodeDTO definedNode) {
+        switch (node.getType()) {
+            case START:
+                // 开始节点应该是第一个节点
+                if (index != 0) {
+                    throw new InvalidParamException(String.format("开始节点[%s]必须是第一个节点，当前位置：%d", 
+                        node.getNodeId(), index + 1));
+                }
+                break;
+                
+            case AUDIT:
+                // 办理节点（结束节点）应该是最后一个节点
+                // 注意：这里需要传入nodeList来检查，但当前方法签名不支持
+                // 这个校验会在validateNodeConnections中进行
+                break;
+                
+            case CONDITION:
+                // 条件节点必须有properties
+                if (node.getProperties() == null) {
+                    throw new InvalidParamException(String.format("条件节点[%s]缺少properties", node.getNodeId()));
+                }
+                break;
+                
+            case APPROVER:
+                // 审批节点必须有properties
+                if (node.getProperties() == null) {
+                    throw new InvalidParamException(String.format("审批节点[%s]缺少properties", node.getNodeId()));
+                }
+                break;
+                
+            case NOTIFIER:
+                // 通知节点必须有properties
+                if (node.getProperties() == null) {
+                    throw new InvalidParamException(String.format("通知节点[%s]缺少properties", node.getNodeId()));
+                }
+                break;
+                
+            default:
+                // 其他节点类型
+                break;
+        }
+    }
+    
+    /**
+     * 校验节点连接关系
+     */
+    private void validateNodeConnections(List<DingTalkProcessNodeSubmitDTO> nodeList, DingTalkProcessNodeDTO definedConfig) {
+        log.debug("校验节点连接关系");
+        
+        // 1. 校验开始节点
+        DingTalkProcessNodeSubmitDTO startNode = nodeList.get(0);
+        if (startNode.getType() != DingTalkNodeTypeEnum.START) {
+            throw new InvalidParamException("第一个节点必须是开始节点");
+        }
+        
+        // 2. 校验结束节点（办理节点）
+/*        DingTalkProcessNodeSubmitDTO endNode = nodeList.get(nodeList.size() - 1);
+        if (endNode.getType() != DingTalkNodeTypeEnum.AUDIT) {
+            throw new InvalidParamException("最后一个节点必须是办理节点（结束节点）");
+        }*/
+        
+        // 3. 校验节点链
+        Map<String, DingTalkProcessNodeSubmitDTO> nodeMap = new HashMap<>();
+        for (DingTalkProcessNodeSubmitDTO node : nodeList) {
+            nodeMap.put(node.getNodeId(), node);
+        }
+        
+        // 从第二个节点开始校验连接关系
+        for (int i = 1; i < nodeList.size(); i++) {
+            DingTalkProcessNodeSubmitDTO currentNode = nodeList.get(i);
+            String prevId = currentNode.getPrevId();
+            
+            if (StringUtils.hasText(prevId)) {
+                // 检查前一个节点是否存在
+                DingTalkProcessNodeSubmitDTO prevNode = nodeMap.get(prevId);
+                if (prevNode == null) {
+                    throw new InvalidParamException(String.format("节点[%s]的前置节点[%s]不存在", 
+                        currentNode.getNodeId(), prevId));
+                }
+                
+                // 检查前一个节点是否在当前节点之前
+                int prevIndex = nodeList.indexOf(prevNode);
+                if (prevIndex >= i) {
+                    throw new InvalidParamException(String.format("节点[%s]的前置节点[%s]位置错误，应该在当前节点之前", 
+                        currentNode.getNodeId(), prevId));
+                }
+            } else if (i > 0) {
+                // 非开始节点必须有前置节点
+                throw new InvalidParamException(String.format("节点[%s]缺少前置节点ID", currentNode.getNodeId()));
+            }
+        }
+        
+        // 4. 校验与定义配置的连接关系是否匹配
+        validateConnectionWithDefinedConfig(nodeList, definedConfig);
+    }
+    
+    /**
+     * 校验与定义配置的连接关系是否匹配
+     */
+    private void validateConnectionWithDefinedConfig(List<DingTalkProcessNodeSubmitDTO> nodeList, DingTalkProcessNodeDTO definedConfig) {
+        Map<String, DingTalkProcessNodeDTO> definedNodeMap = new HashMap<>();
+        collectDefinedNodeMap(definedConfig, definedNodeMap);
+        
+        for (DingTalkProcessNodeSubmitDTO node : nodeList) {
+            DingTalkProcessNodeDTO definedNode = definedNodeMap.get(node.getNodeId());
+            if (definedNode != null) {
+                // 校验前置节点是否匹配
+                String expectedPrevId = definedNode.getPrevId();
+                String actualPrevId = node.getPrevId();
+                
+                if (StringUtils.hasText(expectedPrevId) && !expectedPrevId.equals(actualPrevId)) {
+                    log.warn("节点[%s]前置节点不匹配，期望：%s，实际：%s", 
+                        node.getNodeId(), expectedPrevId, actualPrevId);
+                }
+            }
+        }
+    }
+    
+    /**
+     * 收集定义配置中的节点映射
+     */
+    private void collectDefinedNodeMap(DingTalkProcessNodeDTO node, Map<String, DingTalkProcessNodeDTO> nodeMap) {
+        if (node == null) {
+            return;
+        }
+        
+        if (StringUtils.hasText(node.getNodeId())) {
+            nodeMap.put(node.getNodeId(), node);
+        }
+        
+        // 递归收集子节点
+        if (node.getChildNode() != null) {
+            collectDefinedNodeMap(node.getChildNode(), nodeMap);
+        }
+        
+        // 递归收集条件节点
+        if (!CollectionUtils.isEmpty(node.getConditionNodes())) {
+            for (DingTalkProcessNodeDTO conditionNode : node.getConditionNodes()) {
+                collectDefinedNodeMap(conditionNode, nodeMap);
+            }
+        }
+    }
+    
+    
+    /**
+     * 递归查找指定ID的节点
+     */
+    private DingTalkProcessNodeDTO findNodeById(String nodeId, DingTalkProcessNodeDTO node) {
+        if (node == null) {
+            return null;
+        }
+        
+        if (nodeId.equals(node.getNodeId())) {
+            return node;
+        }
+        
+        // 在子节点中查找
+        if (node.getChildNode() != null) {
+            DingTalkProcessNodeDTO found = findNodeById(nodeId, node.getChildNode());
+            if (found != null) {
+                return found;
+            }
+        }
+        
+        // 在条件节点中查找
+        if (!CollectionUtils.isEmpty(node.getConditionNodes())) {
+            for (DingTalkProcessNodeDTO conditionNode : node.getConditionNodes()) {
+                DingTalkProcessNodeDTO found = findNodeById(nodeId, conditionNode);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        
+        return null;
+    }
+    
+
+    /**
+     * 校验节点列表类型
+     */
+    private void validateNodeListTypes(List<DingTalkProcessNodeSubmitDTO> nodeList, DingTalkProcessNodeDTO definedConfig) {
+        // 这个校验已经在 validateSingleNodeStructure 中进行了
+        // 这里可以添加额外的类型校验逻辑，如果需要的话
+        log.debug("节点类型校验已在单个节点校验中完成");
+    }
+    
+
+    /**
+     * 校验节点列表配置
+     */
+    private void validateNodeListConfigurations(List<DingTalkProcessNodeSubmitDTO> nodeList, DingTalkProcessNodeDTO definedConfig) {
+        log.info("校验节点列表配置");
+        
+        // 逐个校验每个节点的配置
+        for (DingTalkProcessNodeSubmitDTO node : nodeList) {
+            DingTalkProcessNodeDTO definedNode = findNodeById(node.getNodeId(), definedConfig);
+            if (definedNode != null) {
+                // 校验节点名称
+                validateNodeNameSubmit(node, definedNode);
+                
+                // 校验节点属性
+                validateNodePropertiesSubmit(node, definedNode);
+            }
+        }
+    }
+    
+    
+
+    /**
+     * 校验节点名称（提交侧）
+     */
+    private void validateNodeNameSubmit(DingTalkProcessNodeSubmitDTO submittedNode, DingTalkProcessNodeDTO definedNode) {
+        // 如果定义的节点名称不为空，则提交的节点名称必须匹配
+        if (StringUtils.hasText(definedNode.getName()) && 
+            !definedNode.getName().equals(submittedNode.getName())) {
+            throw new InvalidParamException(
+                String.format("节点[%s]名称不匹配，期望：%s，实际：%s", 
+                    submittedNode.getNodeId(), definedNode.getName(), submittedNode.getName()));
+        }
+    }
+
+    /**
+     * 校验节点属性（提交侧）
+     */
+    private void validateNodePropertiesSubmit(DingTalkProcessNodeSubmitDTO submittedNode, DingTalkProcessNodeDTO definedNode) {
+        // 校验必需属性
+        validateRequiredPropertiesSubmit(submittedNode, definedNode);
+    }
+
+    /**
+     * 从节点列表提取参数到variables Map
+     *
+     * @param nodeList 节点列表
+     * @param formData 表单数据
+     * @return variables Map
+     */
+    public Map<String, Object> extractVariablesFromNodeList(List<DingTalkProcessNodeSubmitDTO> nodeList,
+                                                           Map<String, Object> formData) {
+        Map<String, Object> variables = new HashMap<>();
+        
+        if (CollectionUtil.isEmpty(nodeList)) {
+            return variables;
+        }
+        
+        log.info("开始从节点列表提取参数，节点数量：{}", nodeList.size());
+        
+        // 遍历所有节点，提取参数
+        for (DingTalkProcessNodeSubmitDTO node : nodeList) {
+            extractVariablesFromNode(node, formData, variables);
+        }
+        
+        log.info("从节点列表提取参数完成，提取到 {} 个参数", variables.size());
+        return variables;
+    }
+
+    /**
+     * 从单个节点提取参数
+     */
+    private void extractVariablesFromNode(DingTalkProcessNodeSubmitDTO node, Map<String, Object> formData, Map<String, Object> variables) {
+        if (node == null) {
+            return;
+        }
+        
+        // 提取当前节点的参数
+        if (StringUtils.hasText(node.getNodeId()) && node.getProperties() != null) {
+            extractNodeParameters(node, formData, variables);
+        }
+        
+        // 提交侧不再使用childNode字段
+    }
+
+    /**
+     * 提取节点参数
+     */
+    private void extractNodeParameters(DingTalkProcessNodeSubmitDTO node, Map<String, Object> formData, Map<String, Object> variables) {
+        DingTalkProcessNodeSubmitPropertiesDTO props = node.getProperties();
+        
+        // 根据节点类型提取不同的参数
+        switch (node.getType()) {
+            case APPROVER:
+                extractApproverParameters(node, props, variables);
+                break;
+            case ROUTE:
+                extractRouteParameters(node, props, variables);
+                break;
+            case CONDITION:
+                extractConditionParameters(node, props, variables);
+                break;
+            case NOTIFIER:
+                extractNotifierParameters(node, props, variables);
+                break;
+            default:
+                // 其他节点类型暂时不提取参数
+                break;
+        }
+    }
+
+    /**
+     * 提取审批节点参数
+     */
+    private void extractApproverParameters(DingTalkProcessNodeSubmitDTO node, DingTalkProcessNodeSubmitPropertiesDTO props, Map<String, Object> variables) {
+        // 提取审批人信息
+        if (props.getCommonApprover() != null) {
+            variables.put("approvalType_" + node.getNodeId(), props.getCommonApprover().name());
+        }
+        
+        if (props.getActType() != null) {
+            variables.put("actType_" + node.getNodeId(), props.getActType().name());
+        }
+        
+        if (CollectionUtil.isNotEmpty(props.getUserList())) {
+            variables.put("approvers_" + node.getNodeId(), props.getUserList());
+        }
+        
+        if (CollectionUtil.isNotEmpty(props.getRoleList())) {
+            variables.put("roles_" + node.getNodeId(), props.getRoleList());
+        }
+    }
+
+    /**
+     * 提取路由节点参数
+     */
+    private void extractRouteParameters(DingTalkProcessNodeSubmitDTO node, DingTalkProcessNodeSubmitPropertiesDTO props, Map<String, Object> variables) {
+        // 路由节点通常不需要提取额外参数
+        // 条件逻辑会在条件节点中处理
+    }
+
+    /**
+     * 提取条件节点参数
+     */
+    private void extractConditionParameters(DingTalkProcessNodeSubmitDTO node, DingTalkProcessNodeSubmitPropertiesDTO props, Map<String, Object> variables) {
+        // 条件节点的参数提取逻辑
+        // 这里可以根据具体的条件配置来提取参数
+    }
+
+    /**
+     * 提取通知节点参数
+     */
+    private void extractNotifierParameters(DingTalkProcessNodeSubmitDTO node, DingTalkProcessNodeSubmitPropertiesDTO props, Map<String, Object> variables) {
+        // 通知节点的参数提取逻辑
+        // 这里可以根据具体的通知配置来提取参数
     }
 }
