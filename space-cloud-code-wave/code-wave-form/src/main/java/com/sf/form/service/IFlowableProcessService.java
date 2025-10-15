@@ -91,6 +91,14 @@ public interface IFlowableProcessService {
     String getCurrentNodeName(String processInstanceId);
 
     /**
+     * 获取当前任务ID
+     *
+     * @param processInstanceId 流程实例ID
+     * @return 当前任务ID，如果没有活动任务则返回null
+     */
+    String getCurrentTaskId(String processInstanceId);
+
+    /**
      * 获取当前审批人列表
      *
      * @param processInstanceId 流程实例ID
@@ -166,4 +174,20 @@ public interface IFlowableProcessService {
      * @return 是否有活跃实例
      */
     boolean hasActiveProcessInstances(Long busId);
+
+    /**
+     * 获取当前节点BPMN ID
+     *
+     * @param processInstanceId 流程实例ID
+     * @return 当前节点BPMN ID
+     */
+    String getCurrentBpmnNodeId(String processInstanceId);
+
+    /**
+     * 获取当前节点完整信息
+     *
+     * @param processInstanceId 流程实例ID
+     * @return 当前节点信息Map，包含taskId、nodeName、bpmnNodeId、approvers
+     */
+    Map<String, Object> getCurrentNodeInfo(String processInstanceId);
 } 

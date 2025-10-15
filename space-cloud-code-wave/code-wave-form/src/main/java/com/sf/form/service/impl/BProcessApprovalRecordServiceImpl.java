@@ -216,7 +216,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
 
             // 3. 执行Flowable操作
             boolean result = flowableProcessService.processTask(
-                operateDTO.getProcessInstanceId(),
+                    record.getProcessInstanceId(),
                 operateDTO.getTaskId(),
                 operateDTO.getOperationType(),
                 operateDTO.getComment(),
@@ -353,8 +353,13 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         // 获取审批历史记录
         if (StringUtils.hasText(record.getProcessInstanceId())) {
             vo.setApprovalHistory(flowableProcessService.getProcessHistory(record.getProcessInstanceId()));
-            vo.setCurrentNodeName(flowableProcessService.getCurrentNodeName(record.getProcessInstanceId()));
-            vo.setCurrentApprovers(flowableProcessService.getCurrentApprovers(record.getProcessInstanceId()));
+            
+            // 获取当前节点完整信息（优化：一次查询获取所有信息）
+            Map<String, Object> currentNodeInfo = flowableProcessService.getCurrentNodeInfo(record.getProcessInstanceId());
+            vo.setCurrentNodeName((String) currentNodeInfo.get("nodeName"));
+            vo.setCurrentTaskId((String) currentNodeInfo.get("taskId"));
+            vo.setCurrentBpmnNodeId((String) currentNodeInfo.get("bpmnNodeId"));
+            vo.setCurrentApprovers((List<ProcessApprovalVO.UserSimpleInfo>) currentNodeInfo.get("approvers"));
         }
 
         log.info("获取审批详情成功");

@@ -26,12 +26,6 @@ public class ProcessApprovalOperateDTO {
     private Long approvalRecordId;
 
     /**
-     * 流程实例ID（必填）
-     */
-    @NotEmpty(message = "流程实例ID不能为空")
-    private String processInstanceId;
-
-    /**
      * 任务ID（审批、拒绝时必填）
      */
     private String taskId;
@@ -52,7 +46,6 @@ public class ProcessApprovalOperateDTO {
     /**
      * 操作意见或理由（必填）
      */
-    @NotEmpty(message = "操作意见不能为空")
     private String comment;
 
     /**

@@ -106,6 +106,16 @@ public class ProcessApprovalVO {
     private String currentNodeName;
 
     /**
+     * 当前任务ID
+     */
+    private String currentTaskId;
+
+    /**
+     * 当前节点BPMN ID
+     */
+    private String currentBpmnNodeId;
+
+    /**
      * 当前待处理人员列表
      */
     private List<UserSimpleInfo> currentApprovers;
@@ -175,6 +185,16 @@ public class ProcessApprovalVO {
     @Data
     @Accessors(chain = true)
     public static class ApprovalHistoryVO {
+        /**
+         * 任务ID
+         */
+        private String taskId;
+
+        /**
+         * BPMN节点ID（节点定义ID）
+         */
+        private String bpmnNodeId;
+
         /**
          * 节点名称
          */

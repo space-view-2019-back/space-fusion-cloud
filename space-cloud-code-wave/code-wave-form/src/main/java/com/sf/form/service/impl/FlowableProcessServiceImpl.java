@@ -320,6 +320,8 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
             
             for (HistoricTaskInstance historicTask : historicTasks) {
                 ProcessApprovalVO.ApprovalHistoryVO historyVO = new ProcessApprovalVO.ApprovalHistoryVO();
+                historyVO.setTaskId(historicTask.getId());
+                historyVO.setBpmnNodeId(historicTask.getTaskDefinitionKey());
                 historyVO.setNodeName(historicTask.getName() != null ? historicTask.getName() : "未命名节点");
                 
                 // 设置处理人信息
@@ -393,6 +395,33 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
         } catch (Exception e) {
             log.error("获取当前节点名称失败，流程实例ID：{}", processInstanceId, e);
             return "查询失败";
+        }
+    }
+
+    @Override
+    public String getCurrentTaskId(String processInstanceId) {
+        log.info("获取当前任务ID，流程实例ID：{}", processInstanceId);
+        
+        try {
+            // 查询活动任务
+            List<Task> activeTasks = taskService.createTaskQuery()
+                    .processInstanceId(processInstanceId)
+                    .active()
+                    .list();
+            
+            if (!activeTasks.isEmpty()) {
+                Task currentTask = activeTasks.get(0);
+                String taskId = currentTask.getId();
+                log.info("找到当前活动任务ID：{}，流程实例ID：{}", taskId, processInstanceId);
+                return taskId;
+            }
+            
+            log.info("未找到活动任务，流程实例ID：{}", processInstanceId);
+            return null;
+            
+        } catch (Exception e) {
+            log.error("获取当前任务ID失败，流程实例ID：{}", processInstanceId, e);
+            return null;
         }
     }
 
@@ -846,5 +875,83 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
             // 发生异常时保守处理，假定有活跃实例
             return true;
         }
+    }
+
+    @Override
+    public String getCurrentBpmnNodeId(String processInstanceId) {
+        log.info("获取当前节点BPMN ID，流程实例ID：{}", processInstanceId);
+        
+        try {
+            // 查询活动任务
+            List<Task> activeTasks = taskService.createTaskQuery()
+                    .processInstanceId(processInstanceId)
+                    .active()
+                    .list();
+            
+            if (!activeTasks.isEmpty()) {
+                Task currentTask = activeTasks.get(0);
+                String bpmnNodeId = currentTask.getTaskDefinitionKey();
+                log.info("找到当前活动节点BPMN ID：{}，流程实例ID：{}", bpmnNodeId, processInstanceId);
+                return bpmnNodeId;
+            }
+            
+            log.info("未找到活动任务，流程实例ID：{}", processInstanceId);
+            return null;
+            
+        } catch (Exception e) {
+            log.error("获取当前节点BPMN ID失败，流程实例ID：{}", processInstanceId, e);
+            return null;
+        }
+    }
+
+    @Override
+    public Map<String, Object> getCurrentNodeInfo(String processInstanceId) {
+        log.info("开始获取当前节点完整信息，流程实例ID：{}", processInstanceId);
+        
+        Map<String, Object> nodeInfo = new HashMap<>();
+        
+        try {
+            // 查询当前活动任务
+            List<Task> activeTasks = taskService.createTaskQuery()
+                    .processInstanceId(processInstanceId)
+                    .active()
+                    .list();
+            
+            if (activeTasks.isEmpty()) {
+                log.warn("未找到活动任务，流程实例ID：{}", processInstanceId);
+                nodeInfo.put("taskId", null);
+                nodeInfo.put("nodeName", null);
+                nodeInfo.put("bpmnNodeId", null);
+                nodeInfo.put("approvers", new ArrayList<>());
+                return nodeInfo;
+            }
+            
+            // 获取第一个活动任务
+            Task currentTask = activeTasks.get(0);
+            String taskId = currentTask.getId();
+            String bpmnNodeId = currentTask.getTaskDefinitionKey();
+            String nodeName = currentTask.getName();
+            
+            // 获取当前审批人
+            List<ProcessApprovalVO.UserSimpleInfo> approvers = getCurrentApprovers(processInstanceId);
+            
+            // 组装返回信息
+            nodeInfo.put("taskId", taskId);
+            nodeInfo.put("nodeName", nodeName);
+            nodeInfo.put("bpmnNodeId", bpmnNodeId);
+            nodeInfo.put("approvers", approvers);
+            
+            log.info("获取当前节点完整信息成功，任务ID：{}，节点名称：{}，BPMN节点ID：{}", 
+                    taskId, nodeName, bpmnNodeId);
+            
+        } catch (Exception e) {
+            log.error("获取当前节点完整信息失败，流程实例ID：{}", processInstanceId, e);
+            nodeInfo.put("taskId", null);
+            nodeInfo.put("nodeName", null);
+            nodeInfo.put("bpmnNodeId", null);
+            nodeInfo.put("approvers", new ArrayList<>());
+        }
+        
+        return nodeInfo;
     }
 } 
