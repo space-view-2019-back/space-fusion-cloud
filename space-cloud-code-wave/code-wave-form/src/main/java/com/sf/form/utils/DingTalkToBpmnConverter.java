@@ -171,9 +171,7 @@ public class DingTalkToBpmnConverter {
                     bpmnXml.append("    <bpmn:endEvent id=\"").append(conditionEndEventId)
                            .append("\" name=\"").append(conditionEndEventName).append("\"/>\n");
                     
-                    // 使用节点前缀的条件表达式变量
-                    String conditionPrefix = "condition_" + conditionNodeId + "_";
-                    log.info("=== 使用条件表达式变量 === conditionNodeId: {}, variable: {}", conditionNodeId, conditionPrefix + "expression");
+                    log.info("=== 处理条件分支 === conditionNodeId: {}", conditionNodeId);
                     
                     // 创建从网关到条件结束事件的序列流
                     String flowId = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
@@ -181,9 +179,10 @@ public class DingTalkToBpmnConverter {
                            .append("\" sourceRef=\"").append(gatewayId)
                            .append("\" targetRef=\"").append(conditionEndEventId).append("\"");
                     
-                    // 使用节点前缀的条件表达式变量
+                    // 直接使用条件表达式，不要包装${}
+                    String conditionExpression = findConditionExpression(conditionNodeId);
                     bpmnXml.append(">\n      <bpmn:conditionExpression xsi:type=\"bpmn:tFormalExpression\">")
-                           .append("${").append(conditionPrefix).append("expression}")
+                           .append(conditionExpression)
                            .append("</bpmn:conditionExpression>\n    </bpmn:sequenceFlow>\n");
                 } else {
                     // 如果格式不正确，按普通节点处理
@@ -303,10 +302,9 @@ public class DingTalkToBpmnConverter {
                     
                     String childNodeId = nodeIdMapping.get(conditionNode.getChildNode().getNodeId());
                     if (childNodeId != null) {
-                        // 使用节点前缀的条件表达式变量
-                        String conditionPrefix = "condition_" + conditionNode.getNodeId() + "_";
-                        log.info("=== 添加条件序列流 === SourceRef: {}, TargetRef: {}, Condition: ${}", currentNodeId, childNodeId, conditionPrefix + "expression");
-                        buildSequenceFlowWithVariable(bpmnXml, currentNodeId, childNodeId, conditionPrefix + "expression");
+                        // 直接使用已构建的条件表达式
+                        log.info("=== 添加条件序列流 === SourceRef: {}, TargetRef: {}, Condition: {}", currentNodeId, childNodeId, conditionExpression);
+                        buildSequenceFlow(bpmnXml, currentNodeId, childNodeId, conditionExpression);
                     }
                 } else {
                     // 条件节点没有子节点时，直接连接到结束事件

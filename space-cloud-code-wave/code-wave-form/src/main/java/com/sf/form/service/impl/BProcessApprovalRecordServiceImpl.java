@@ -152,11 +152,11 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
                 List<DingTalkProcessNodeSubmitDTO> allProcessNodeConfigList = convertToSubmitDtoList(processNodeConfig);
                 
                 // 合并主表和子表数据
-                Map<String, Object> formData = buildFormData(submitDTO);
+//                Map<String, Object> formData = buildFormData(submitDTO);
                 
                 // 使用processNodeValidator提取所有流程变量
                 Map<String, Object> allVariables = processNodeValidator.extractVariablesFromNodeList(
-                    allProcessNodeConfigList, formData);
+                    allProcessNodeConfigList, null);
                 
                 // 将allVariables转换为JSON并设置到record.originalVariablesInfo
                 record.setOriginalVariablesInfo(JacksonUtil.toJsonString(allVariables));
@@ -537,6 +537,8 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
                     submitDTO.getProcessNodeConfigList(), formData);
                 
                 variables.putAll(dingTalkVariables);
+                // 表的数据已经在buildFormData全都转换好了，所以这里不需要再处理，直接追加
+                variables.putAll(formData);
                 log.info("钉钉流程节点列表配置提取到{}个流程变量", dingTalkVariables.size());
             } else {
                 throw new InvalidParamException("钉钉流程节点配置不能为空");
