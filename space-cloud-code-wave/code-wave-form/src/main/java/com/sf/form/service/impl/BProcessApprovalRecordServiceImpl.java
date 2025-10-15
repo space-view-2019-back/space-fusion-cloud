@@ -129,6 +129,7 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             record.setCreateBy(submitDTO.getCurrentUserId());
             record.setCreateAt(LocalDateTime.now());
             record.setSubmitProcessNodeInfo(JacksonUtil.toJsonString(submitDTO.getProcessNodeConfigList()));
+            record.setBusId(submitDTO.getBusId());
             
             // 4. 构建流程变量（从流程配置中提取必要参数，包含审批记录ID）
             Map<String, Object> processVariables = buildProcessVariables(submitDTO, processConfig, record);

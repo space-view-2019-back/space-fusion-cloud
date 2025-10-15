@@ -69,6 +69,11 @@ public class DingCardNotifyBO {
     @NotNull
     private DingCardRedirectEnum redirect;
 
+    /**
+     * 系统ID
+     */
+    private Long systemId;
+
     public DingCardNotifyBO(DingCardTypeEnum cardType,Map<String, String> cardInfoMap, Long dataId) {
         this.cardType = cardType;
         this.cardInfoMap = cardInfoMap;
@@ -154,6 +159,27 @@ public class DingCardNotifyBO {
         return dingCardNotifyBO;
     }
 
+    public static DingCardNotifyBO makeStatusNotifyForWave(String customSystemName, String status, String statusImage, SystemCodeEnum systemCode, String notifyTitle,List<CustomCardDataDTO> cardDataDTOS, List<Long> receiverUserIds,DingCardRedirectEnum redirect,Long dataId) {
+        Map<String, String> cardInfoMap = new HashMap<>();
+        cardInfoMap.put("notify_title", notifyTitle);
+        if(StrUtil.isNotBlank(customSystemName)){
+            cardInfoMap.put("system", customSystemName);
+        }
+        if(StrUtil.isNotBlank(status)){
+            cardInfoMap.put("status", status);
+        }
+        if(StrUtil.isNotBlank(statusImage)){
+            cardInfoMap.put("status_image", statusImage);
+        }
+        return makeStatusNotifyForWave(cardInfoMap,Map.of("data_list",cardDataDTOS), receiverUserIds, systemCode, dataId,redirect);
+    }
+
+    public static DingCardNotifyBO makeStatusNotifyForWave( Map<String, String> cardInfoMap, Map<String, Object> cardJsonParamsMap, List<Long> receiverUserIds, SystemCodeEnum systemCode, Long dataId, DingCardRedirectEnum redirect) {
+        DingCardNotifyBO dingCardNotifyBO = new DingCardNotifyBO(DingCardTypeEnum.PROCESS_CARD,cardInfoMap, cardJsonParamsMap, receiverUserIds, systemCode, dataId,redirect);
+        EntityValidateUtil.valid(dingCardNotifyBO);
+        return dingCardNotifyBO;
+    }
+
     /**
      * 流程通知
      *
@@ -193,7 +219,7 @@ public class DingCardNotifyBO {
         if (ObjectUtil.isNull(cardId)) {
             throw new RuntimeException("cardId 错误，当前值：" + cardId);
         }
-        DingCardNotifyBO dingCardNotifyBO = new DingCardNotifyBO(DingCardTypeEnum.CUSTOM_ID_CARD, cardInfoMap,cardJsonParamsMap, receiverUserIds, systemCode, dataId, cardId,DingCardRedirectEnum.DEFAULT);
+        DingCardNotifyBO dingCardNotifyBO = new DingCardNotifyBO(DingCardTypeEnum.CUSTOM_ID_CARD, cardInfoMap,cardJsonParamsMap, receiverUserIds, systemCode, dataId, cardId,DingCardRedirectEnum.DEFAULT, null);
         EntityValidateUtil.valid(dingCardNotifyBO);
         return dingCardNotifyBO;
     }

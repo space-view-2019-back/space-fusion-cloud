@@ -89,7 +89,7 @@ public class ProcessExecutionListener {
 
             // 7. 发送流程启动通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, "PROCESS_STARTED");
-            cardMessageService.sendProcessNotificationCardWithStoredData(approvalRecord, receiverUserIds, "PROCESS_STARTED", "流程已启动");
+            cardMessageService.sendProcessNotificationCardWithStoredData(approvalRecord, receiverUserIds, "PROCESS_STARTED", "流程已启动", "流程启动通知");
 
             // 6. 记录流程启动日志
             logProcessEvent(approvalRecord, "PROCESS_STARTED", "流程实例已启动");
@@ -151,12 +151,12 @@ public class ProcessExecutionListener {
             approvalRecordService.updateProcessInfo(processInstanceId, endNodeName, null, null);
 
             // 8. 发送流程状态更新卡片
-            cardMessageService.sendProcessStatusUpdateCard(processInstanceId, finalStatus);
+            List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, "PROCESS_ENDED");
+            cardMessageService.sendProcessStatusUpdateCard(processInstanceId, finalStatus, "流程状态更新通知", receiverUserIds);
 
             // 9. 发送流程结束通知卡片（使用预存的卡片数据）
             String endMessage = buildProcessEndMessage(finalStatus);
-            List<Long> receiverUserIds = determineProcessReceivers(approvalRecord, "PROCESS_ENDED");
-            cardMessageService.sendProcessNotificationCardWithStoredData(approvalRecord, receiverUserIds, "PROCESS_ENDED", endMessage);
+            cardMessageService.sendProcessNotificationCardWithStoredData(approvalRecord, receiverUserIds, "PROCESS_ENDED", endMessage, "流程结束通知");
 
             // 9. 记录流程结束日志
             logProcessEvent(approvalRecord, "PROCESS_ENDED", "流程实例已结束，最终状态：" + finalStatus);
@@ -204,7 +204,7 @@ public class ProcessExecutionListener {
             // 5. 发送活动通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineActivityReceivers(approvalRecord, activityId, eventType);
             cardMessageService.sendProcessNotificationCardWithStoredData(approvalRecord, receiverUserIds, eventType, 
-                String.format("流程进入活动：%s", activityName));
+                String.format("流程进入活动：%s", activityName), "活动流转通知");
 
             // 6. 记录活动流转日志
             logProcessEvent(approvalRecord, "ACTIVITY_TAKE", 

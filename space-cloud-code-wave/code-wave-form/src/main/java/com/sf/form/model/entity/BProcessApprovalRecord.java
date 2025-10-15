@@ -123,4 +123,9 @@ public class BProcessApprovalRecord implements Serializable {
      * 系统备注
      */
     private String systemRemark;
+
+    /**
+     * 业务id，目前只用于表单定义的id
+     */
+    private Long busId;
 }

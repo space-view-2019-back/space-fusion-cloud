@@ -103,7 +103,8 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
                 .setSubTableNames(subTableNamesJson)
                 .setGroupId(configDTO.getGroupId())
                 .setCreateBy(SpaceFusionStpUtil.getLoginId())
-                .setCreateTime(LocalDateTime.now());
+                .setCreateTime(LocalDateTime.now())
+                .setSystemId(configDTO.getSystemId());
 
         boolean saved = save(metadata);
         if (!saved) {
@@ -203,7 +204,8 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
                 .setSubTableNames(subTableNamesJson)
                 .setGroupId(configDTO.getGroupId())
                 .setUpdateBy(SpaceFusionStpUtil.getLoginId())
-                .setUpdateTime(LocalDateTime.now());
+                .setUpdateTime(LocalDateTime.now())
+                .setSystemId(configDTO.getSystemId());
 
         boolean updated = updateById(existingMetadata);
         if (!updated) {

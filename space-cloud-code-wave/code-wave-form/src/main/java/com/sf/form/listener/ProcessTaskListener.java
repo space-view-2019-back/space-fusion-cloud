@@ -68,7 +68,7 @@ public class ProcessTaskListener {
             
             // 4. 发送任务通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, "TASK_CREATED");
-            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_CREATED");
+            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_CREATED", "任务创建通知");
             
             // 5. 创建钉钉待办（如果有分配人）
             if (assignee != null && !assignee.trim().isEmpty()) {
@@ -110,7 +110,7 @@ public class ProcessTaskListener {
             
             // 4. 发送任务完成通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, "TASK_COMPLETED");
-            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_COMPLETED");
+            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_COMPLETED", "任务完成通知");
             
             // 5. 完成钉钉待办
             if (assignee != null && !assignee.trim().isEmpty()) {
@@ -149,7 +149,7 @@ public class ProcessTaskListener {
             
             // 4. 发送任务分配变更通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineReceivers(approvalRecord, newAssignee, "TASK_ASSIGNMENT");
-            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_ASSIGNMENT");
+            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_ASSIGNMENT", "任务分配通知");
             
             // 5. 重新创建钉钉待办给新分配人
             if (newAssignee != null && !newAssignee.trim().isEmpty()) {
@@ -184,7 +184,7 @@ public class ProcessTaskListener {
 
             // 3. 发送任务删除通知卡片（使用预存的卡片数据）
             List<Long> receiverUserIds = determineReceivers(approvalRecord, assignee, "TASK_DELETED");
-            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_DELETED");
+            cardMessageService.sendTaskNotificationCardWithStoredData(approvalRecord, receiverUserIds, taskId, taskName, "TASK_DELETED", "任务删除通知");
             
             // 4. 取消钉钉待办
             if (assignee != null && !assignee.trim().isEmpty()) {

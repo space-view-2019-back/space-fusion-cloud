@@ -2,7 +2,9 @@ package com.sf.form.service;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.form.model.entity.BProcessApprovalRecord;
@@ -14,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,19 +41,34 @@ public class ProcessCardMessageService {
      * 
      * @param processInstanceId 流程实例ID
      * @param status 流程状态
+     * @param notifyTitle 通知标题
+     * @param receiverUserIds 接收用户ID列表
      */
-    public void sendProcessStatusUpdateCard(String processInstanceId, ProcessApprovalStatusEnum status) {
+    public void sendProcessStatusUpdateCard(String processInstanceId, ProcessApprovalStatusEnum status, 
+                                          String notifyTitle, List<Long> receiverUserIds) {
         try {
-            // 构建卡片参数 - 使用中文key
-            Map<String, String> cardInfoMap = new HashMap<>();
-            cardInfoMap.put("状态", status.getDesc());
-            cardInfoMap.put("状态图片", status.imageName());
+            // 构建卡片数据列表
+            List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("状态", status.getDesc()));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("流程实例ID", processInstanceId));
+
+            SfProcessStatusEnum processStatus = status.toProcessStatus();
             
-            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeUpdate(cardInfoMap, Long.valueOf(processInstanceId));
+            // 使用makeStatusNotify方法
+            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotifyForWave(
+                "低代码系统", processStatus.getDesc(), processStatus.imageName(),
+                SystemCodeEnum.CODE_WAVE_PROCESS,
+                notifyTitle,
+                cardDataDTOS,
+                receiverUserIds,
+                DingCardRedirectEnum.CODE_WAVE_PROCESS,
+                Long.valueOf(processInstanceId)
+            );
             
             rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
             
-            log.info("流程状态更新卡片发送成功，流程实例ID：{}，状态：{}", processInstanceId, status);
+            log.info("流程状态更新卡片发送成功，流程实例ID：{}，状态：{}，接收人数：{}", 
+                    processInstanceId, status, receiverUserIds != null ? receiverUserIds.size() : 0);
             
         } catch (Exception e) {
             log.error("发送流程状态更新卡片失败，流程实例ID：{}", processInstanceId, e);
@@ -66,26 +84,31 @@ public class ProcessCardMessageService {
      * @param receiverUserIds 接收用户ID列表
      * @param eventType 事件类型
      * @param message 消息内容
+     * @param notifyTitle 通知标题
      */
     public void sendProcessNotificationCard(BProcessApprovalRecord approvalRecord,
                                             ProcessConfigInfo processConfig,
                                             List<Long> receiverUserIds,
                                             String eventType,
-                                            String message) {
+                                            String message,
+                                            String notifyTitle) {
         try {
             if (receiverUserIds == null || receiverUserIds.isEmpty()) {
                 log.warn("接收用户列表为空，跳过发送卡片通知");
                 return;
             }
 
-            // 构建卡片参数 - 使用中文key
-            Map<String, String> cardInfoMap = buildProcessCardInfoMap(approvalRecord, processConfig, eventType, message);
+            // 构建卡片数据列表
+            List<CustomCardDataDTO> cardDataDTOS = buildProcessCardDataList(approvalRecord, processConfig, eventType, message);
 
-            // 发送流程通知卡片
-            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeProcess(
+            // 使用makeStatusNotify方法
+            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotify(
+                "低代码系统",
                 SystemCodeEnum.CODE_WAVE_PROCESS,
-                cardInfoMap,
+                notifyTitle,
+                cardDataDTOS,
                 receiverUserIds,
+                DingCardRedirectEnum.CODE_WAVE_PROCESS,
                 approvalRecord.getId()
             );
 
@@ -108,25 +131,33 @@ public class ProcessCardMessageService {
      * @param receiverUserIds 接收用户ID列表
      * @param eventType 事件类型
      * @param message 消息内容
+     * @param notifyTitle 通知标题
      */
     public void sendProcessNotificationCardWithStoredData(BProcessApprovalRecord approvalRecord,
                                                          List<Long> receiverUserIds,
                                                          String eventType,
-                                                         String message) {
+                                                         String message,
+                                                         String notifyTitle) {
         try {
             if (receiverUserIds == null || receiverUserIds.isEmpty()) {
                 log.warn("接收用户列表为空，跳过发送卡片通知");
                 return;
             }
 
-            // 使用预存的卡片数据并更新状态信息
-            Map<String, String> cardInfoMap = buildCardInfoMapFromStoredData(approvalRecord, eventType, message);
+            // 构建卡片数据列表（使用预存数据）
+            List<CustomCardDataDTO> cardDataDTOS = buildProcessCardDataListFromStoredData(approvalRecord, eventType, message);
 
-            // 发送流程通知卡片
-            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeProcess(
+            SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
+
+
+            // 使用makeStatusNotify方法
+            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotifyForWave(
+                "低代码系统", processStatus.getDesc(), processStatus.imageName(),
                 SystemCodeEnum.CODE_WAVE_PROCESS,
-                cardInfoMap,
+                notifyTitle,
+                cardDataDTOS,
                 receiverUserIds,
+                DingCardRedirectEnum.CODE_WAVE_PROCESS,
                 approvalRecord.getId()
             );
 
@@ -151,27 +182,34 @@ public class ProcessCardMessageService {
      * @param taskId 任务ID
      * @param taskName 任务名称
      * @param eventType 事件类型
+     * @param notifyTitle 通知标题
      */
     public void sendTaskNotificationCard(BProcessApprovalRecord approvalRecord,
                                        ProcessConfigInfo processConfig,
                                        List<Long> receiverUserIds,
                                        String taskId,
                                        String taskName,
-                                       String eventType) {
+                                       String eventType,
+                                       String notifyTitle) {
         try {
             if (receiverUserIds == null || receiverUserIds.isEmpty()) {
                 log.warn("接收用户列表为空，跳过发送任务卡片通知");
                 return;
             }
 
-            // 构建卡片参数 - 使用中文key
-            Map<String, String> cardInfoMap = buildTaskCardInfoMap(approvalRecord, processConfig, taskId, taskName, eventType);
+            // 构建卡片数据列表
+            List<CustomCardDataDTO> cardDataDTOS = buildTaskCardDataList(approvalRecord, processConfig, taskId, taskName, eventType);
 
-            // 发送任务通知卡片
-            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeProcess(
+
+
+            // 使用makeStatusNotify方法
+            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotify(
+                "低代码系统",
                 SystemCodeEnum.CODE_WAVE_PROCESS,
-                cardInfoMap,
+                notifyTitle,
+                cardDataDTOS,
                 receiverUserIds,
+                DingCardRedirectEnum.CODE_WAVE_PROCESS,
                 approvalRecord.getId()
             );
 
@@ -194,26 +232,32 @@ public class ProcessCardMessageService {
      * @param taskId 任务ID
      * @param taskName 任务名称
      * @param eventType 事件类型
+     * @param notifyTitle 通知标题
      */
     public void sendTaskNotificationCardWithStoredData(BProcessApprovalRecord approvalRecord,
                                                       List<Long> receiverUserIds,
                                                       String taskId,
                                                       String taskName,
-                                                      String eventType) {
+                                                      String eventType,
+                                                      String notifyTitle) {
         try {
             if (receiverUserIds == null || receiverUserIds.isEmpty()) {
                 log.warn("接收用户列表为空，跳过发送任务卡片通知");
                 return;
             }
 
-            // 使用预存的卡片数据并更新任务相关信息
-            Map<String, String> cardInfoMap = buildTaskCardInfoMapFromStoredData(approvalRecord, taskId, taskName, eventType);
+            // 构建卡片数据列表（使用预存数据）
+            List<CustomCardDataDTO> cardDataDTOS = buildTaskCardDataListFromStoredData(approvalRecord, taskId, taskName, eventType);
+            SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
 
-            // 发送任务通知卡片
-            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeProcess(
+            // 使用makeStatusNotify方法
+            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotifyForWave(
+                "低代码系统", processStatus.getDesc(), processStatus.imageName(),
                 SystemCodeEnum.CODE_WAVE_PROCESS,
-                cardInfoMap,
+                notifyTitle,
+                cardDataDTOS,
                 receiverUserIds,
+                DingCardRedirectEnum.CODE_WAVE_PROCESS,
                 approvalRecord.getId()
             );
 
@@ -453,5 +497,205 @@ public class ProcessCardMessageService {
         }
         
         return cardInfoMap;
+    }
+
+    /**
+     * 构建流程卡片数据列表
+     * 将Map格式的卡片信息转换为CustomCardDataDTO列表
+     */
+    private List<CustomCardDataDTO> buildProcessCardDataList(BProcessApprovalRecord approvalRecord, 
+                                                           ProcessConfigInfo processConfig, 
+                                                           String eventType,
+                                                           String message) {
+        List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+        
+        // 状态信息 - 使用彩色显示
+        SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
+        cardDataDTOS.add(CustomCardDataDTO.makeColorDTO("状态", processStatus.getDesc(), "#279bd8"));
+        
+        // 基础信息
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("事件类型", eventType));
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("流程实例ID", approvalRecord.getProcessInstanceId()));
+        
+        String processName = getProcessName(processConfig);
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("流程名称", processName));
+        
+        if (processConfig != null && processConfig.getProcessDefinition() != null) {
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("业务类型", getBusTypeDesc(processConfig.getProcessDefinition().getBusType())));
+        }
+        
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("申请时间", LocalDateTimeUtil.formatNormal(approvalRecord.getCreateAt())));
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("消息内容", message));
+        
+        return cardDataDTOS;
+    }
+
+    /**
+     * 构建任务卡片数据列表
+     * 将Map格式的卡片信息转换为CustomCardDataDTO列表
+     */
+    private List<CustomCardDataDTO> buildTaskCardDataList(BProcessApprovalRecord approvalRecord,
+                                                        ProcessConfigInfo processConfig,
+                                                        String taskId,
+                                                        String taskName,
+                                                        String eventType) {
+        List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+        
+        // 状态信息 - 使用彩色显示
+        SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
+        cardDataDTOS.add(CustomCardDataDTO.makeColorDTO("状态", processStatus.getDesc(), "#279bd8"));
+        
+        // 任务信息
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("事件类型", eventType));
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("任务ID", taskId));
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("任务名称", taskName));
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("流程实例ID", approvalRecord.getProcessInstanceId()));
+        
+        String processName = getProcessName(processConfig);
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("流程名称", processName));
+        
+        if (processConfig != null && processConfig.getProcessDefinition() != null) {
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("业务类型", getBusTypeDesc(processConfig.getProcessDefinition().getBusType())));
+        }
+        
+        cardDataDTOS.add(CustomCardDataDTO.makeDTO("申请时间", LocalDateTimeUtil.formatNormal(approvalRecord.getCreateAt())));
+        
+        return cardDataDTOS;
+    }
+
+    /**
+     * 从预存的卡片数据构建流程卡片数据列表
+     * 反序列化cardDataInfo，更新状态信息，然后返回CustomCardDataDTO列表
+     */
+    private List<CustomCardDataDTO> buildProcessCardDataListFromStoredData(BProcessApprovalRecord approvalRecord, 
+                                                                         String eventType, 
+                                                                         String message) {
+        List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+        
+        try {
+            // 1. 反序列化预存的卡片数据
+            if (approvalRecord.getCardDataInfo() != null && !approvalRecord.getCardDataInfo().trim().isEmpty()) {
+                @SuppressWarnings("unchecked")
+                Map<String, String> storedCardData = cn.hutool.json.JSONUtil.toBean(approvalRecord.getCardDataInfo(), Map.class);
+                
+                // 将预存数据转换为CustomCardDataDTO列表
+                for (Map.Entry<String, String> entry : storedCardData.entrySet()) {
+                    if (!"status".equals(entry.getKey()) && !"status_image".equals(entry.getKey())) {
+                        cardDataDTOS.add(CustomCardDataDTO.makeDTO(entry.getKey(), entry.getValue()));
+                    }
+                }
+            }
+            
+            // 2. 更新状态信息（每次都要更新，使用彩色显示）
+            SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
+            cardDataDTOS.add(0, CustomCardDataDTO.makeColorDTO("状态", processStatus.getDesc(), "#279bd8"));
+            
+            // 3. 更新事件相关信息
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("事件类型", eventType));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("消息内容", message));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("流程实例ID", approvalRecord.getProcessInstanceId()));
+            
+            // 4. 确保基础信息存在
+            boolean hasApprovalId = cardDataDTOS.stream().anyMatch(dto -> "审批记录ID".equals(dto.getKey()));
+            if (!hasApprovalId) {
+                cardDataDTOS.add(CustomCardDataDTO.makeDTO("审批记录ID", approvalRecord.getId().toString()));
+            }
+            
+            boolean hasSystem = cardDataDTOS.stream().anyMatch(dto -> "系统".equals(dto.getKey()));
+            if (!hasSystem) {
+                cardDataDTOS.add(CustomCardDataDTO.makeDTO("系统", "低代码流程系统"));
+            }
+            
+            boolean hasCreateTime = cardDataDTOS.stream().anyMatch(dto -> "申请时间".equals(dto.getKey()));
+            if (!hasCreateTime) {
+                cardDataDTOS.add(CustomCardDataDTO.makeDTO("申请时间", LocalDateTimeUtil.formatNormal(approvalRecord.getCreateAt())));
+            }
+            
+        } catch (Exception e) {
+            log.warn("反序列化预存卡片数据失败，使用默认数据，审批记录ID：{}", approvalRecord.getId(), e);
+            
+            // 如果反序列化失败，使用默认数据
+            SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
+            cardDataDTOS.add(CustomCardDataDTO.makeColorDTO("状态", processStatus.getDesc(), "#279bd8"));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("审批记录ID", approvalRecord.getId().toString()));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("系统", "低代码流程系统"));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("通知类型", "流程通知"));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("事件类型", eventType));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("流程实例ID", approvalRecord.getProcessInstanceId()));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("申请时间", LocalDateTimeUtil.formatNormal(approvalRecord.getCreateAt())));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("消息内容", message));
+        }
+        
+        return cardDataDTOS;
+    }
+
+    /**
+     * 从预存的卡片数据构建任务卡片数据列表
+     * 反序列化cardDataInfo，更新状态信息和任务相关信息，然后返回CustomCardDataDTO列表
+     */
+    private List<CustomCardDataDTO> buildTaskCardDataListFromStoredData(BProcessApprovalRecord approvalRecord, 
+                                                                      String taskId, 
+                                                                      String taskName, 
+                                                                      String eventType) {
+        List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+        
+        try {
+            // 1. 反序列化预存的卡片数据
+            if (approvalRecord.getCardDataInfo() != null && !approvalRecord.getCardDataInfo().trim().isEmpty()) {
+                @SuppressWarnings("unchecked")
+                Map<String, String> storedCardData = cn.hutool.json.JSONUtil.toBean(approvalRecord.getCardDataInfo(), Map.class);
+                
+                // 将预存数据转换为CustomCardDataDTO列表
+                for (Map.Entry<String, String> entry : storedCardData.entrySet()) {
+                    if (!"status".equals(entry.getKey()) && !"status_image".equals(entry.getKey())) {
+                        cardDataDTOS.add(CustomCardDataDTO.makeDTO(entry.getKey(), entry.getValue()));
+                    }
+                }
+            }
+            
+            // 2. 更新状态信息（每次都要更新，使用彩色显示）
+            SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
+            cardDataDTOS.add(0, CustomCardDataDTO.makeColorDTO("状态", processStatus.getDesc(), "#279bd8"));
+            
+            // 3. 更新任务相关信息
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("事件类型", eventType));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("任务ID", taskId));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("任务名称", taskName));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("流程实例ID", approvalRecord.getProcessInstanceId()));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("通知类型", "任务通知"));
+            
+            // 4. 确保基础信息存在
+            boolean hasApprovalId = cardDataDTOS.stream().anyMatch(dto -> "审批记录ID".equals(dto.getKey()));
+            if (!hasApprovalId) {
+                cardDataDTOS.add(CustomCardDataDTO.makeDTO("审批记录ID", approvalRecord.getId().toString()));
+            }
+            
+            boolean hasSystem = cardDataDTOS.stream().anyMatch(dto -> "系统".equals(dto.getKey()));
+            if (!hasSystem) {
+                cardDataDTOS.add(CustomCardDataDTO.makeDTO("系统", "低代码流程系统"));
+            }
+            
+            boolean hasCreateTime = cardDataDTOS.stream().anyMatch(dto -> "申请时间".equals(dto.getKey()));
+            if (!hasCreateTime) {
+                cardDataDTOS.add(CustomCardDataDTO.makeDTO("申请时间", LocalDateTimeUtil.formatNormal(approvalRecord.getCreateAt())));
+            }
+            
+        } catch (Exception e) {
+            log.warn("反序列化预存卡片数据失败，使用默认数据，审批记录ID：{}", approvalRecord.getId(), e);
+            
+            // 如果反序列化失败，使用默认数据
+            SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
+            cardDataDTOS.add(CustomCardDataDTO.makeColorDTO("状态", processStatus.getDesc(), "#279bd8"));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("审批记录ID", approvalRecord.getId().toString()));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("系统", "低代码流程系统"));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("通知类型", "任务通知"));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("事件类型", eventType));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("任务ID", taskId));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("任务名称", taskName));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("流程实例ID", approvalRecord.getProcessInstanceId()));
+            cardDataDTOS.add(CustomCardDataDTO.makeDTO("申请时间", LocalDateTimeUtil.formatNormal(approvalRecord.getCreateAt())));
+        }
+        
+        return cardDataDTOS;
     }
 }

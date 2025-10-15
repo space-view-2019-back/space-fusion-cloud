@@ -72,6 +72,12 @@ public class DynamicFormConfigDTO {
     @Valid
     private List<BDynamicFormAdminPermissionsDTO> adminPermissionList;
 
+    /**
+     * 系统id
+     */
+    @NotNull(message = "系统ID不能为空")
+    private Long systemId;
+
 
     /**
      * 校验创建数据

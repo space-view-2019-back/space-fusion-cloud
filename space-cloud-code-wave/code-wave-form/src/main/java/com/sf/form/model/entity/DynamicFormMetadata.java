@@ -104,4 +104,10 @@ public class DynamicFormMetadata {
     @TableField("del_flag")
     @TableLogic
     private Integer delFlag;
+
+    /**
+     * 系统ID
+     */
+    @TableField("system_id")
+    private Long systemId;
 } 

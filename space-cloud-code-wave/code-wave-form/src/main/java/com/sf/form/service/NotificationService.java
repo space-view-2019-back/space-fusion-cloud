@@ -83,7 +83,8 @@ public class NotificationService implements JavaDelegate {
                 approvalRecord, 
                 ccReceivers, 
                 "CC_NOTIFICATION", 
-                ccMessage
+                ccMessage,
+                "抄送通知"
             );
             
             log.info("抄送通知发送成功，审批记录ID：{}，抄送人数：{}", 

@@ -54,7 +54,7 @@ public enum SystemCodeEnum {
     /**
      * 低代码流程审批
      */
-    CODE_WAVE_PROCESS(7,"space-cloud-code-wave"),
+    CODE_WAVE_PROCESS(7,"space-cloud-office-platform"),
     ;
 
     @JsonValue
