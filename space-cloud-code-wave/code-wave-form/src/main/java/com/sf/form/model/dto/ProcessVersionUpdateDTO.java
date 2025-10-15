@@ -1,5 +1,6 @@
 package com.sf.form.model.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -23,6 +24,7 @@ public class ProcessVersionUpdateDTO {
     /**
      * 钉钉流程JSON
      */
+    @Valid
     @NotNull(message = "流程定义不能为空")
     private DingTalkProcessNodeDTO processJson;
 }

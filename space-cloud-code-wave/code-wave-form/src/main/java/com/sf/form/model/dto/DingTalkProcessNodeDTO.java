@@ -1,6 +1,8 @@
 package com.sf.form.model.dto;
 
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 import java.util.List;
@@ -18,6 +20,7 @@ public class DingTalkProcessNodeDTO {
     /**
      * 节点类型：start, approver, route, condition, notifier
      */
+    @NotNull(message = "节点类型不能为空")
     private DingTalkNodeTypeEnum type;
 
     /**
@@ -28,11 +31,14 @@ public class DingTalkProcessNodeDTO {
     /**
      * 节点ID
      */
+    @NotNull(message = "节点ID不能为空")
+    @Pattern(regexp = "\\d+", message = "节点ID必须为数字")
     private String nodeId;
 
     /**
      * 前一个节点ID
      */
+    @Pattern(regexp = "\\d+", message = "前一个节点ID必须为数字")
     private String prevId;
 
     /**
