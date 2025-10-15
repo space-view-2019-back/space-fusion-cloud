@@ -16,6 +16,8 @@ import com.sf.form.model.dto.ProcessApprovalOperateDTO;
 import com.sf.form.model.dto.ProcessApprovalQueryDTO;
 import com.sf.form.model.dto.ProcessApprovalSubmitDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitPropertiesDTO;
 import com.sf.form.model.entity.BProcessApprovalRecord;
 import com.sf.form.model.enums.ProcessApprovalStatusEnum;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
@@ -46,6 +48,7 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -137,6 +140,51 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             
             // 生成审批编号
             record.setApprovalNo(generateApprovalNumber(submitDTO.getBusType()));
+            
+            // 5. 从流程定义中获取并组装全部参数
+            if (StringUtils.hasText(processConfig.getProcessJson())) {
+                log.info("开始解析流程定义JSON并提取所有节点参数");
+                
+                // 解析流程JSON
+                DingTalkProcessNodeDTO processNodeConfig = parseProcessJson(processConfig.getProcessJson());
+                
+                // 将除condition类型外的所有节点转换为DingTalkProcessNodeSubmitDTO列表
+                List<DingTalkProcessNodeSubmitDTO> allProcessNodeConfigList = convertToSubmitDtoList(processNodeConfig);
+                
+                // 合并主表和子表数据
+                Map<String, Object> formData = buildFormData(submitDTO);
+                
+                // 使用processNodeValidator提取所有流程变量
+                Map<String, Object> allVariables = processNodeValidator.extractVariablesFromNodeList(
+                    allProcessNodeConfigList, formData);
+                
+                // 将allVariables转换为JSON并设置到record.originalVariablesInfo
+                record.setOriginalVariablesInfo(JacksonUtil.toJsonString(allVariables));
+                
+                // 将allVariables里面有，但是processVariables没有的数据，put进processVariables里面
+                // 注意processVariables里面原来有的数据不能覆盖
+                Map<String, Object> mergedProcessVariables = processVariables;
+                for (Map.Entry<String, Object> entry : allVariables.entrySet()) {
+                    String key = entry.getKey();
+                    Object value = entry.getValue();
+                    // 只有当processVariables中不存在该key时，才添加
+                    if (!mergedProcessVariables.containsKey(key)) {
+                        mergedProcessVariables.put(key, value);
+                        log.debug("从流程定义中补充变量: {} = {}", key, value);
+                    }
+                }
+                
+                // 将合并后的processVariables转成json然后set到record.actualSubmitVariablesInfo
+                record.setActualSubmitVariablesInfo(JacksonUtil.toJsonString(mergedProcessVariables));
+                
+                log.info("流程定义参数提取完成，共提取{}个节点，{}个变量，合并后实际提交变量{}个", 
+                    allProcessNodeConfigList.size(), allVariables.size(), mergedProcessVariables.size());
+            } else {
+                // 如果没有流程JSON，直接使用processVariables
+//                record.setActualSubmitVariablesInfo(JacksonUtil.toJsonString(processVariables));
+                log.info("无流程定义JSON，使用基础流程变量，共{}个", processVariables.size());
+                throw new InvalidParamException("无流程定义JSON，请检查流程定义");
+            }
             
             // 设置初始状态
             record.setStatus(Boolean.TRUE.equals(submitDTO.getIsDraft()) ?
@@ -831,6 +879,147 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             default:
                 return "未知业务";
         }
+    }
+
+    /**
+     * 将DingTalkProcessNodeDTO转换为DingTalkProcessNodeSubmitDTO列表
+     * 排除condition类型的节点
+     */
+    private List<DingTalkProcessNodeSubmitDTO> convertToSubmitDtoList(DingTalkProcessNodeDTO processNodeConfig) {
+        List<DingTalkProcessNodeSubmitDTO> result = new ArrayList<>();
+        
+        if (processNodeConfig == null) {
+            return result;
+        }
+        
+        // 递归收集所有非condition类型的节点
+        collectNonConditionNodes(processNodeConfig, result);
+        
+        return result;
+    }
+
+    /**
+     * 递归收集所有非condition类型的节点
+     */
+    private void collectNonConditionNodes(DingTalkProcessNodeDTO node, List<DingTalkProcessNodeSubmitDTO> result) {
+        if (node == null) {
+            return;
+        }
+        
+        // 如果不是condition类型，则转换为SubmitDTO并添加到结果列表
+        if (node.getType() != com.sf.form.model.enums.DingTalkNodeTypeEnum.CONDITION) {
+            DingTalkProcessNodeSubmitDTO submitDto = convertToSubmitDto(node);
+            if (submitDto != null) {
+                result.add(submitDto);
+            }
+        }
+        
+        // 递归处理子节点
+        if (node.getChildNode() != null) {
+            collectNonConditionNodes(node.getChildNode(), result);
+        }
+        
+        // 递归处理条件节点列表（但跳过condition类型本身）
+        if (node.getConditionNodes() != null && !node.getConditionNodes().isEmpty()) {
+            for (DingTalkProcessNodeDTO conditionNode : node.getConditionNodes()) {
+                collectNonConditionNodes(conditionNode, result);
+            }
+        }
+    }
+
+    /**
+     * 将单个DingTalkProcessNodeDTO转换为DingTalkProcessNodeSubmitDTO
+     */
+    private DingTalkProcessNodeSubmitDTO convertToSubmitDto(DingTalkProcessNodeDTO node) {
+        if (node == null) {
+            return null;
+        }
+        
+        DingTalkProcessNodeSubmitDTO submitDto = new DingTalkProcessNodeSubmitDTO();
+        submitDto.setType(node.getType());
+        submitDto.setName(node.getName());
+        submitDto.setNodeId(node.getNodeId());
+        submitDto.setPrevId(node.getPrevId());
+        
+        // 转换properties
+        if (node.getProperties() != null) {
+            DingTalkProcessNodeSubmitPropertiesDTO properties = convertProperties(node.getProperties());
+            submitDto.setProperties(properties);
+        }
+        
+        return submitDto;
+    }
+
+    /**
+     * 转换节点属性
+     */
+    private DingTalkProcessNodeSubmitPropertiesDTO convertProperties(Map<String, Object> properties) {
+        if (properties == null || properties.isEmpty()) {
+            return null;
+        }
+        
+        DingTalkProcessNodeSubmitPropertiesDTO submitProps = new DingTalkProcessNodeSubmitPropertiesDTO();
+        
+        // 转换审批人类型
+        if (properties.containsKey("commonApprover")) {
+            Object commonApprover = properties.get("commonApprover");
+            if (commonApprover instanceof String) {
+                try {
+                    submitProps.setCommonApprover(
+                        com.sf.form.model.enums.DingTalkCommonApproverEnum.getEnum((String) commonApprover));
+                } catch (IllegalArgumentException e) {
+                    log.warn("无法解析commonApprover: {}", commonApprover);
+                }
+            }
+        }
+        
+        // 转换用户列表
+        if (properties.containsKey("userList")) {
+            Object userList = properties.get("userList");
+            if (userList instanceof List) {
+                @SuppressWarnings("unchecked")
+                List<String> users = (List<String>) userList;
+                submitProps.setUserList(users);
+            }
+        }
+        
+        // 转换角色列表
+        if (properties.containsKey("roleList")) {
+            Object roleList = properties.get("roleList");
+            if (roleList instanceof List) {
+                @SuppressWarnings("unchecked")
+                List<String> roles = (List<String>) roleList;
+                submitProps.setRoleList(roles);
+            }
+        }
+        
+        // 转换审批方式
+        if (properties.containsKey("actType")) {
+            Object actType = properties.get("actType");
+            if (actType instanceof String) {
+                try {
+                    submitProps.setActType(
+                        com.sf.form.model.enums.DingTalkActTypeEnum.getEnum((String) actType));
+                } catch (IllegalArgumentException e) {
+                    log.warn("无法解析actType: {}", actType);
+                }
+            }
+        }
+        
+        // 转换审批类型
+        if (properties.containsKey("approvalType")) {
+            Object approvalType = properties.get("approvalType");
+            if (approvalType instanceof String) {
+                try {
+                    submitProps.setApprovalType(
+                        com.sf.form.model.enums.DingTalkApprovalTypeEnum.getEnum((String) approvalType));
+                } catch (IllegalArgumentException e) {
+                    log.warn("无法解析approvalType: {}", approvalType);
+                }
+            }
+        }
+        
+        return submitProps;
     }
 
 /*    private Long getCurrentUserId() {

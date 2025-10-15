@@ -128,4 +128,14 @@ public class BProcessApprovalRecord implements Serializable {
      * 业务id，目前只用于表单定义的id
      */
     private Long busId;
+
+    /**
+     * 原流程设计json转换出来的变量信息
+     */
+    private String originalVariablesInfo;
+
+    /**
+     * 提交的流程变量信息(实际提交到流程)
+     */
+    private String actualSubmitVariablesInfo;
 }
