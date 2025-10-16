@@ -213,8 +213,14 @@ public class DingTalkToBpmnConverter {
 
         // 添加从上一个节点到当前节点的序列流
         if (previousNodeId != null && DingTalkNodeTypeEnum.CONDITION != node.getType()) {
-            log.error("=== 添加普通序列流 === SourceRef: {}, TargetRef: {}", previousNodeId, currentNodeId);
-            buildSequenceFlow(bpmnXml, previousNodeId, currentNodeId, null);
+            // 检查上一个节点是否是排他网关（审批任务的通过分支）
+            if (previousNodeId.startsWith("Gateway_")) {
+                log.info("=== 添加审批通过分支序列流 === SourceRef: {}, TargetRef: {}", previousNodeId, currentNodeId);
+                buildApprovalPassSequenceFlow(bpmnXml, previousNodeId, currentNodeId);
+            } else {
+                log.error("=== 添加普通序列流 === SourceRef: {}, TargetRef: {}", previousNodeId, currentNodeId);
+                buildSequenceFlow(bpmnXml, previousNodeId, currentNodeId, null);
+            }
         }
 
         // 处理子节点和条件节点
@@ -358,11 +364,38 @@ public class DingTalkToBpmnConverter {
             }
         } else if (node.getChildNode() != null) {
             // 处理普通子节点
-            processNode(bpmnXml, node.getChildNode(), currentNodeId);
+            // 如果是审批任务，子节点应该连接到排他网关而不是审批任务本身
+            if (node.getType() == DingTalkNodeTypeEnum.APPROVER && !isAutoApprovalNode(node)) {
+                // 审批任务有子节点，需要连接到排他网关
+                String gatewayId = nodeIdMapping.get(node.getNodeId() + "_gateway");
+                if (gatewayId != null) {
+                    log.info("=== 审批任务子节点连接到排他网关 === 审批任务: {}, 排他网关: {}", currentNodeId, gatewayId);
+                    // 处理子节点，通过分支的序列流将在processNode方法中创建
+                    processNode(bpmnXml, node.getChildNode(), gatewayId);
+                } else {
+                    log.warn("=== 审批任务未找到对应的排他网关 === {}", currentNodeId);
+                    processNode(bpmnXml, node.getChildNode(), currentNodeId);
+                }
+            } else {
+                // 其他类型的节点，子节点直接连接到当前节点
+                processNode(bpmnXml, node.getChildNode(), currentNodeId);
+            }
         } else {
             // 普通节点没有子节点，需要连接到结束事件
-            log.info("=== 普通节点没有子节点，添加到结束连接列表 === {}", currentNodeId);
-            nodesNeedingEndConnection.add(currentNodeId);
+            if (node.getType() == DingTalkNodeTypeEnum.APPROVER && !isAutoApprovalNode(node)) {
+                // 审批任务没有子节点，排他网关需要连接到结束事件
+                String gatewayId = nodeIdMapping.get(node.getNodeId() + "_gateway");
+                if (gatewayId != null) {
+                    log.info("=== 审批任务没有子节点，排他网关添加到结束连接列表 === 审批任务: {}, 排他网关: {}", currentNodeId, gatewayId);
+                    nodesNeedingEndConnection.add(gatewayId);
+                } else {
+                    log.warn("=== 审批任务未找到对应的排他网关，使用原节点ID === {}", currentNodeId);
+                    nodesNeedingEndConnection.add(currentNodeId);
+                }
+            } else {
+                log.info("=== 普通节点没有子节点，添加到结束连接列表 === {}", currentNodeId);
+                nodesNeedingEndConnection.add(currentNodeId);
+            }
         }
     }
 
@@ -452,6 +485,75 @@ public class DingTalkToBpmnConverter {
         }
         
         bpmnXml.append("/>\n");
+        
+        // 为审批任务添加拒绝处理逻辑
+        buildApprovalRejectionLogic(bpmnXml, node, nodeId);
+    }
+
+    /**
+     * 构建审批拒绝处理逻辑
+     * 在审批任务后添加排他网关，根据审批结果决定流程走向
+     */
+    private void buildApprovalRejectionLogic(StringBuilder bpmnXml, DingTalkProcessNode node, String userTaskId) {
+        // 生成排他网关ID
+        String gatewayId = "Gateway_" + IdUtil.getSnowflakeNextIdStr();
+        
+        // 生成拒绝结束事件ID
+        String rejectEndEventId = "EndEvent_Reject_" + IdUtil.getSnowflakeNextIdStr();
+        
+        // 创建排他网关
+        bpmnXml.append("    <bpmn:exclusiveGateway id=\"").append(gatewayId)
+               .append("\" name=\"审批结果判断\"/>\n");
+        
+        // 创建拒绝结束事件
+        bpmnXml.append("    <bpmn:endEvent id=\"").append(rejectEndEventId)
+               .append("\" name=\"审批拒绝\"/>\n");
+        
+        // 从审批任务到排他网关的序列流
+        String flow1Id = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
+        bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flow1Id)
+               .append("\" sourceRef=\"").append(userTaskId)
+               .append("\" targetRef=\"").append(gatewayId).append("\"/>\n");
+        
+        // 从排他网关到拒绝结束事件的序列流（拒绝分支）
+        String flow2Id = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
+        bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flow2Id)
+               .append("\" sourceRef=\"").append(gatewayId)
+               .append("\" targetRef=\"").append(rejectEndEventId)
+               .append("\" name=\"拒绝\">\n");
+        bpmnXml.append("      <bpmn:conditionExpression xsi:type=\"bpmn:tFormalExpression\">")
+               .append("${approved == false}</bpmn:conditionExpression>\n");
+        bpmnXml.append("    </bpmn:sequenceFlow>\n");
+        
+        // 检查审批任务是否有子节点
+        boolean hasChildNode = node.getChildNode() != null;
+        
+        if (!hasChildNode) {
+            // 如果没有子节点，创建一个默认的通过分支到主结束事件
+            String passEndEventId = "EndEvent_" + IdUtil.getSnowflakeNextIdStr();
+            bpmnXml.append("    <bpmn:endEvent id=\"").append(passEndEventId)
+                   .append("\" name=\"结束\"/>\n");
+            
+            // 从排他网关到主结束事件的序列流（通过分支）
+            String flow3Id = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
+            bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flow3Id)
+                   .append("\" sourceRef=\"").append(gatewayId)
+                   .append("\" targetRef=\"").append(passEndEventId)
+                   .append("\" name=\"通过\">\n");
+            bpmnXml.append("      <bpmn:conditionExpression xsi:type=\"bpmn:tFormalExpression\">")
+                   .append("${approved == true}</bpmn:conditionExpression>\n");
+            bpmnXml.append("    </bpmn:sequenceFlow>\n");
+            
+            // 将主结束事件添加到结束连接列表
+            nodesNeedingEndConnection.add(passEndEventId);
+        }
+        
+        // 将排他网关添加到节点映射中，以便后续处理子节点时使用
+        String originalNodeId = node.getNodeId();
+        nodeIdMapping.put(originalNodeId + "_gateway", gatewayId);
+        
+        log.info("=== 为审批任务 {} 添加拒绝处理逻辑，排他网关: {}, 拒绝结束事件: {}, 有子节点: {} ===", 
+                userTaskId, gatewayId, rejectEndEventId, hasChildNode);
     }
 
     /**
@@ -676,5 +778,32 @@ public class DingTalkToBpmnConverter {
         Boolean isDefault = conditionNodeIsDefault.getOrDefault(conditionNodeId, false);
         log.info("=== 查找条件节点默认状态 === conditionNodeId: {}, isDefault: {}", conditionNodeId, isDefault);
         return isDefault;
+    }
+    
+    /**
+     * 创建审批通过分支的序列流
+     * 这个方法会在处理审批任务的子节点时被调用
+     */
+    private void createApprovalPassSequenceFlow(StringBuilder bpmnXml, String gatewayId) {
+        // 注意：这个方法只创建序列流的开始部分，targetRef会在后续处理子节点时确定
+        // 这里我们创建一个占位符，实际的targetRef会在processNode方法中设置
+        log.info("=== 创建审批通过分支序列流占位符 === 排他网关: {}", gatewayId);
+        // 实际的序列流创建将在processNode方法中完成
+    }
+    
+    /**
+     * 构建审批通过分支的序列流
+     * 注意：只有当审批任务有子节点时才调用此方法
+     */
+    private void buildApprovalPassSequenceFlow(StringBuilder bpmnXml, String sourceRef, String targetRef) {
+        String flowId = "SequenceFlow_" + IdUtil.getSnowflakeNextIdStr();
+        log.info("=== buildApprovalPassSequenceFlow === FlowID: {}, SourceRef: {}, TargetRef: {}", flowId, sourceRef, targetRef);
+        bpmnXml.append("    <bpmn:sequenceFlow id=\"").append(flowId)
+               .append("\" sourceRef=\"").append(sourceRef)
+               .append("\" targetRef=\"").append(targetRef)
+               .append("\" name=\"通过\">\n");
+        bpmnXml.append("      <bpmn:conditionExpression xsi:type=\"bpmn:tFormalExpression\">")
+               .append("${approved == true}</bpmn:conditionExpression>\n");
+        bpmnXml.append("    </bpmn:sequenceFlow>\n");
     }
 } 
