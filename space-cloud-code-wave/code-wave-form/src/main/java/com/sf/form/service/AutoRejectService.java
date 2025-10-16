@@ -1,5 +1,6 @@
 package com.sf.form.service;
 
+import com.sf.form.enums.BusNodeApprovalStatusEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.delegate.JavaDelegate;
@@ -35,6 +36,7 @@ public class AutoRejectService implements JavaDelegate {
             variables.put("approvalResult", "REJECTED");
             variables.put("approvalComment", "系统自动拒绝");
             variables.put("approvalTime", System.currentTimeMillis());
+            variables.put("busNodeApprovalStatus", BusNodeApprovalStatusEnum.AUTO_REJECTED.getStatus());
             
             // 设置流程变量
             execution.setVariables(variables);

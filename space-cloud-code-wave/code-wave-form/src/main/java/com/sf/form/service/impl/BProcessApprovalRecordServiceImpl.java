@@ -21,6 +21,7 @@ import com.sf.form.model.dto.DingTalkProcessNodeSubmitPropertiesDTO;
 import com.sf.form.model.entity.BProcessApprovalRecord;
 import com.sf.form.model.enums.ProcessApprovalStatusEnum;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
+import com.sf.form.enums.BusNodeApprovalStatusEnum;
 import com.sf.form.model.vo.ProcessApprovalVO;
 import com.sf.form.service.IBProcessApprovalRecordService;
 import com.sf.form.service.IFlowableProcessService;
@@ -262,13 +263,23 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             // 2. 验证操作权限和状态
             validateOperationPermission(record, operateDTO);
 
-            // 3. 执行Flowable操作
+            // 3. 准备流程变量，添加busNodeApprovalStatus
+            Map<String, Object> processVariables = operateDTO.getProcessVariables();
+            if (processVariables == null) {
+                processVariables = new HashMap<>();
+            }
+            
+            // 根据操作类型设置busNodeApprovalStatus
+            BusNodeApprovalStatusEnum busNodeApprovalStatus = determineBusNodeApprovalStatus(operateDTO.getOperationType());
+            processVariables.put("busNodeApprovalStatus", busNodeApprovalStatus.getStatus());
+
+            // 4. 执行Flowable操作
             boolean result = flowableProcessService.processTask(
                     record.getProcessInstanceId(),
                 operateDTO.getTaskId(),
                 operateDTO.getOperationType(),
                 operateDTO.getComment(),
-                operateDTO.getProcessVariables()
+                processVariables
             );
 
             if (result) {
@@ -286,6 +297,31 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
         } catch (Exception e) {
             log.error("处理审批操作失败", e);
             throw new RuntimeException("处理审批操作失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 根据操作类型确定业务节点审批状态
+     * 
+     * @param operationType 操作类型
+     * @return 业务节点审批状态
+     */
+    private BusNodeApprovalStatusEnum determineBusNodeApprovalStatus(String operationType) {
+        if (operationType == null) {
+            return BusNodeApprovalStatusEnum.PENDING;
+        }
+        
+        switch (operationType.toUpperCase()) {
+            case "APPROVE":
+                return BusNodeApprovalStatusEnum.APPROVED;
+            case "REJECT":
+                return BusNodeApprovalStatusEnum.REJECTED;
+            case "ROLLBACK":
+                return BusNodeApprovalStatusEnum.ROLLBACK;
+            case "CANCEL":
+                return BusNodeApprovalStatusEnum.CANCELLED;
+            default:
+                return BusNodeApprovalStatusEnum.PENDING;
         }
     }
 
@@ -556,6 +592,9 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             variables.put("ccUserIds", submitDTO.getCcUserIds());
         }
         
+        // 5. 设置初始业务节点审批状态
+        variables.put("busNodeApprovalStatus", BusNodeApprovalStatusEnum.PENDING.getStatus());
+        
         log.info("构建流程变量完成，共{}个变量，包含审批记录ID：{}", variables.size(), record.getId());
         return variables;
     }
@@ -701,11 +740,85 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             }
         }
 
+        // 设置业务节点审批状态
+        vo.setBusNodeApprovalStatus(getBusNodeApprovalStatusFromProcess(record));
+
         // 设置操作权限
         vo.setCanCancel(record.getStatus().canCancel());
         vo.setCanOperate(isCurrentUserCanOperate(record));
 
         return vo;
+    }
+
+    /**
+     * 从流程变量中获取业务节点审批状态
+     * 
+     * @param record 审批记录
+     * @return 业务节点审批状态枚举
+     */
+    private BusNodeApprovalStatusEnum getBusNodeApprovalStatusFromProcess(BProcessApprovalRecord record) {
+        try {
+            // 1. 优先从流程实例变量中获取
+            if (StringUtils.hasText(record.getProcessInstanceId())) {
+                Map<String, Object> processVariables = runtimeService.getVariables(record.getProcessInstanceId());
+                if (processVariables != null && processVariables.containsKey("busNodeApprovalStatus")) {
+                    String statusStr = (String) processVariables.get("busNodeApprovalStatus");
+                    if (StringUtils.hasText(statusStr)) {
+                        return BusNodeApprovalStatusEnum.fromStatus(statusStr);
+                    }
+                }
+            }
+            
+/*            // 2. 从提交的流程变量中获取（兜底方案）
+            if (StringUtils.hasText(record.getActualSubmitVariablesInfo())) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> submitVariables = JacksonUtil.parseObject(record.getActualSubmitVariablesInfo(), Map.class);
+                if (submitVariables != null && submitVariables.containsKey("busNodeApprovalStatus")) {
+                    String statusStr = (String) submitVariables.get("busNodeApprovalStatus");
+                    if (StringUtils.hasText(statusStr)) {
+                        return BusNodeApprovalStatusEnum.fromStatus(statusStr);
+                    }
+                }
+            }
+            
+            // 3. 根据审批记录状态推断（最后兜底）
+            return inferBusNodeApprovalStatusFromRecordStatus(record.getStatus());*/
+            return null;
+            
+        } catch (Exception e) {
+            log.warn("获取业务节点审批状态失败，记录ID：{}，使用默认状态", record.getId(), e);
+            return BusNodeApprovalStatusEnum.PENDING;
+        }
+    }
+
+    /**
+     * 根据审批记录状态推断业务节点审批状态
+     * 
+     * @param status 审批记录状态
+     * @return 业务节点审批状态
+     */
+    private BusNodeApprovalStatusEnum inferBusNodeApprovalStatusFromRecordStatus(ProcessApprovalStatusEnum status) {
+        if (status == null) {
+            return BusNodeApprovalStatusEnum.PENDING;
+        }
+        
+        switch (status) {
+            case STARTED:
+            case IN_PROGRESS:
+                return BusNodeApprovalStatusEnum.PENDING;
+            case COMPLETED:
+                return BusNodeApprovalStatusEnum.APPROVED;
+            case REJECTED:
+                return BusNodeApprovalStatusEnum.REJECTED;
+            case CANCELLED:
+                return BusNodeApprovalStatusEnum.CANCELLED;
+            case ROLLBACK:
+                return BusNodeApprovalStatusEnum.ROLLBACK;
+            case DRAFT:
+                return BusNodeApprovalStatusEnum.PENDING;
+            default:
+                return BusNodeApprovalStatusEnum.PENDING;
+        }
     }
 
     /**

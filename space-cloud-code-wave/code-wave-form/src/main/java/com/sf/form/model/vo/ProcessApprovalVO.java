@@ -2,6 +2,7 @@ package com.sf.form.model.vo;
 
 import com.sf.form.model.enums.ProcessApprovalStatusEnum;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
+import com.sf.form.enums.BusNodeApprovalStatusEnum;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -54,6 +55,11 @@ public class ProcessApprovalVO {
      * 状态描述
      */
     private String statusDesc;
+
+    /**
+     * 业务节点审批状态
+     */
+    private BusNodeApprovalStatusEnum busNodeApprovalStatus;
 
     /**
      * refInfo解析后的数据（用于前端回显）
@@ -234,6 +240,11 @@ public class ProcessApprovalVO {
          * 是否通过
          */
         private Boolean approved;
+
+        /**
+         * 业务节点审批状态
+         */
+        private BusNodeApprovalStatusEnum busNodeApprovalStatus;
 
         /**
          * 附件列表

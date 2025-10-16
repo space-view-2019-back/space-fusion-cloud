@@ -5,6 +5,7 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.form.model.entity.BProcessConfig;
 import com.sf.form.model.vo.ProcessApprovalVO;
+import com.sf.form.enums.BusNodeApprovalStatusEnum;
 import com.sf.form.service.IBProcessConfigService;
 import com.sf.form.service.IBProcessDefinitionService;
 import com.sf.form.service.IFlowableProcessService;
@@ -20,6 +21,7 @@ import org.flowable.engine.RepositoryService;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.TaskService;
 import org.flowable.engine.history.HistoricProcessInstance;
+import org.flowable.variable.api.history.HistoricVariableInstance;
 import org.flowable.engine.repository.Deployment;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.runtime.Execution;
@@ -347,10 +349,49 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
                     historyVO.setComment(comments.get(comments.size() - 1).getFullMessage());
                 }
                 
-                // 判断是否通过（根据任务是否正常完成）
-                historyVO.setApproved(historicTask.getEndTime() != null);
-                historyVO.setOperationType(historicTask.getEndTime() != null ? "COMPLETE" : "PENDING");
-                historyVO.setOperationTypeDesc(historicTask.getEndTime() != null ? "已完成" : "待处理");
+                // 从历史任务变量中获取真实的审批结果
+                BusNodeApprovalStatusEnum nodeStatus = getNodeApprovalStatusFromHistory(historicTask);
+                historyVO.setBusNodeApprovalStatus(nodeStatus);
+                
+                // 根据审批状态设置其他字段
+                if (historicTask.getEndTime() != null) {
+                    // 任务已完成，根据审批状态设置
+                    switch (nodeStatus) {
+                        case APPROVED:
+                        case AUTO_APPROVED:
+                            historyVO.setApproved(true);
+                            historyVO.setOperationType("APPROVE");
+                            historyVO.setOperationTypeDesc("已通过");
+                            break;
+                        case REJECTED:
+                        case AUTO_REJECTED:
+                            historyVO.setApproved(false);
+                            historyVO.setOperationType("REJECT");
+                            historyVO.setOperationTypeDesc("已拒绝");
+                            break;
+                        case ROLLBACK:
+                        case AUTO_ROLLBACK:
+                            historyVO.setApproved(false);
+                            historyVO.setOperationType("ROLLBACK");
+                            historyVO.setOperationTypeDesc("已回退");
+                            break;
+                        case CANCELLED:
+                            historyVO.setApproved(false);
+                            historyVO.setOperationType("CANCEL");
+                            historyVO.setOperationTypeDesc("已取消");
+                            break;
+                        default:
+                            historyVO.setApproved(true);
+                            historyVO.setOperationType("COMPLETE");
+                            historyVO.setOperationTypeDesc("已完成");
+                            break;
+                    }
+                } else {
+                    // 任务未完成
+                    historyVO.setApproved(null);
+                    historyVO.setOperationType("PENDING");
+                    historyVO.setOperationTypeDesc("待处理");
+                }
                 
                 historyList.add(historyVO);
             }
@@ -953,5 +994,67 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
         }
         
         return nodeInfo;
+    }
+
+    /**
+     * 从历史任务中获取节点审批状态
+     * 
+     * @param historicTask 历史任务实例
+     * @return 节点审批状态
+     */
+    private BusNodeApprovalStatusEnum getNodeApprovalStatusFromHistory(HistoricTaskInstance historicTask) {
+        try {
+            // 1. 尝试从任务局部变量中获取
+            List<HistoricVariableInstance> taskVariables = historyService.createHistoricVariableInstanceQuery()
+                    .taskId(historicTask.getId())
+                    .variableName("busNodeApprovalStatus")
+                    .list();
+            
+            if (!taskVariables.isEmpty()) {
+                String statusStr = (String) taskVariables.get(0).getValue();
+                if (statusStr != null && !statusStr.trim().isEmpty()) {
+                    try {
+                        return BusNodeApprovalStatusEnum.fromStatus(statusStr);
+                    } catch (IllegalArgumentException e) {
+                        log.warn("无效的审批状态：{}，任务ID：{}", statusStr, historicTask.getId());
+                    }
+                }
+            }
+            
+            // 2. 尝试从流程变量中获取（任务完成时的状态）
+            if (historicTask.getEndTime() != null) {
+                List<HistoricVariableInstance> processVariables = historyService.createHistoricVariableInstanceQuery()
+                        .processInstanceId(historicTask.getProcessInstanceId())
+                        .variableName("busNodeApprovalStatus")
+                        .list();
+                
+                // 查找与当前任务相关的变量（通过任务ID匹配）
+                for (HistoricVariableInstance variable : processVariables) {
+                    if (historicTask.getId().equals(variable.getTaskId())) {
+                        String statusStr = (String) variable.getValue();
+                        if (statusStr != null && !statusStr.trim().isEmpty()) {
+                            try {
+                                return BusNodeApprovalStatusEnum.fromStatus(statusStr);
+                            } catch (IllegalArgumentException e) {
+                                log.warn("无效的审批状态：{}，任务ID：{}", statusStr, historicTask.getId());
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // 3. 根据任务完成情况推断
+            if (historicTask.getEndTime() != null) {
+                // 任务已完成，默认为通过
+                return BusNodeApprovalStatusEnum.APPROVED;
+            } else {
+                // 任务未完成
+                return BusNodeApprovalStatusEnum.PENDING;
+            }
+            
+        } catch (Exception e) {
+            log.warn("获取历史任务审批状态失败，任务ID：{}", historicTask.getId(), e);
+            return historicTask.getEndTime() != null ? BusNodeApprovalStatusEnum.APPROVED : BusNodeApprovalStatusEnum.PENDING;
+        }
     }
 } 

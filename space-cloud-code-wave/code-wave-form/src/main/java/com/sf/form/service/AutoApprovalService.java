@@ -1,5 +1,6 @@
 package com.sf.form.service;
 
+import com.sf.form.enums.BusNodeApprovalStatusEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.delegate.JavaDelegate;
@@ -48,6 +49,7 @@ public class AutoApprovalService implements JavaDelegate {
                     variables.put("autoApproved", true);
                     variables.put("approvalResult", "APPROVED");
                     variables.put("approvalComment", "系统自动通过");
+                    variables.put("busNodeApprovalStatus", BusNodeApprovalStatusEnum.AUTO_APPROVED.getStatus());
                     log.info("执行自动通过审批，流程实例ID：{}", processInstanceId);
                     break;
                     
@@ -58,6 +60,7 @@ public class AutoApprovalService implements JavaDelegate {
                     variables.put("autoRejected", true);
                     variables.put("approvalResult", "REJECTED");
                     variables.put("approvalComment", "系统自动拒绝");
+                    variables.put("busNodeApprovalStatus", BusNodeApprovalStatusEnum.AUTO_REJECTED.getStatus());
                     log.info("执行自动拒绝审批，流程实例ID：{}", processInstanceId);
                     break;
                     
@@ -68,6 +71,7 @@ public class AutoApprovalService implements JavaDelegate {
                     variables.put("autoApproved", true);
                     variables.put("approvalResult", "APPROVED");
                     variables.put("approvalComment", "系统自动通过（默认）");
+                    variables.put("busNodeApprovalStatus", BusNodeApprovalStatusEnum.AUTO_APPROVED.getStatus());
                     break;
             }
             
