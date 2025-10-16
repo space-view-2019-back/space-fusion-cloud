@@ -123,11 +123,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
             // 校验当前用户是否可编辑
             Long loginId = SpaceFusionStpUtil.getLoginId();
             boolean commonUser = SpaceFusionStpUtil.isCommonUser();
-            String collaboratorIds = ragDatasetOld.getCollaboratorIds();
-            List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
-            if(!loginId.equals(ragDatasetOld.getCreateUserId()) && !collaboratorIdList.contains(loginId) && commonUser){
-                return CommonResponse.validateError("您没有权限编辑该知识库！");
-            }
+            validEdit(ragDatasetOld, loginId, commonUser);
         }
 
         // 从基础服务获取用户信息映射
@@ -149,6 +145,14 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         }
 
         return CommonResponse.success();
+    }
+
+    public void validEdit(BRagDataset ragDatasetOld, Long loginId, boolean commonUser) {
+        String collaboratorIds = ragDatasetOld.getCollaboratorIds();
+        List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
+        if(!loginId.equals(ragDatasetOld.getCreateUserId()) && !collaboratorIdList.contains(loginId) && commonUser){
+            throw new InvalidParamException("您没有权限编辑该知识库！");
+        }
     }
 
     private CommonResponse<?> checkName(String name, Long id, boolean isCreate) {
@@ -180,11 +184,8 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         for(BRagDataset ragDatasetOld : ragDatasetList){
             // 校验当前用户是否可编辑
             Long loginId = SpaceFusionStpUtil.getLoginId();
-            String collaboratorIds = ragDatasetOld.getCollaboratorIds();
-            List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
-            if(!loginId.equals(ragDatasetOld.getCreateUserId()) && !collaboratorIdList.contains(loginId)){
-                return CommonResponse.validateError("您没有权限删除该知识库["+ragDatasetOld.getName()+"]！只有创建人和协作人有权限");
-            }
+            boolean commonUser = SpaceFusionStpUtil.isCommonUser();
+            validEdit(ragDatasetOld, loginId, commonUser);
         }
 
         boolean anyMatchUnInit = ragDatasetList.stream().anyMatch(ragDataset -> RagDatasetInitStatusEnum.UN_INIT.equals(ragDataset.getInitStatus()));

@@ -33,4 +33,6 @@ public interface IBRagDatasetService extends IService<BRagDataset> {
 
     List<BRagDataset> userViewDatasetList(QueryRagUserViewDatasetDTO queryDto);
 
+    void validEdit(BRagDataset ragDatasetOld, Long loginId, boolean commonUser);
+
 }

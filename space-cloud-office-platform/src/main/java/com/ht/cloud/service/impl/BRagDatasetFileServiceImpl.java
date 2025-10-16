@@ -28,6 +28,7 @@ import com.ht.cloud.utils.ExcelUtils;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ResponseEnum;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -127,6 +128,10 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             if(Objects.isNull(ragDataset.getInitStatus()) || ragDataset.getInitStatus() != RagDatasetInitStatusEnum.INIT_COMPLETE){
                 return CommonResponse.error("知识库数据集未初始化完毕，请稍后再试");
             }
+
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            boolean commonUser = SpaceFusionStpUtil.isCommonUser();
+            ragDatasetService.validEdit(ragDataset, loginId, commonUser);
 
             if(Objects.isNull(files) || files.length == 0){
                 return CommonResponse.error("上传文件列表不能为空");
@@ -541,6 +546,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             if (!ragDatasetService.isDatasetInitialized(datasetOutId)) {
                 return CommonResponse.error("知识库数据集未初始化完毕，请稍后再试");
             }
+
+            // 校验是否能编辑
+            BRagDataset ragDataset = ragDatasetService.lambdaQuery()
+                    .eq(BRagDataset::getDatasetOutId, datasetOutId)
+                    .one();
+            boolean commonUser = SpaceFusionStpUtil.isCommonUser();
+            ragDatasetService.validEdit(ragDataset, userId, commonUser);
+
             
             // 构建删除文档请求
             DocumentManagementRequest.DeleteDocumentsRequest request = new DocumentManagementRequest.DeleteDocumentsRequest();

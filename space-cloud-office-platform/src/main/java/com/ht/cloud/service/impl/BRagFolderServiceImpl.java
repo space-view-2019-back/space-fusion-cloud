@@ -134,6 +134,11 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
             throw new InvalidParamException("数据集未初始化完成");
         }
 
+        // 校验是否能编辑
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        boolean commonUser = SpaceFusionStpUtil.isCommonUser();
+        ragDatasetService.validEdit(ragDataset, loginId, commonUser);
+
         // 1. 获取所有子文件夹ID（包括自身）
         List<Long> folderIds = getSubFolderIds(folderId);
         if (CollectionUtil.isEmpty(folderIds)) {
