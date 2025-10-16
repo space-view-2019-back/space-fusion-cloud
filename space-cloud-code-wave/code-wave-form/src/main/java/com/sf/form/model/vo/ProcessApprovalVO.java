@@ -1,5 +1,6 @@
 package com.sf.form.model.vo;
 
+import com.sf.form.model.entity.BProcessNodeApprovalRecord;
 import com.sf.form.model.enums.ProcessApprovalStatusEnum;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
 import com.sf.form.enums.BusNodeApprovalStatusEnum;
@@ -172,6 +173,11 @@ public class ProcessApprovalVO {
     private String submitProcessNodeInfo;
 
     /**
+     * 节点执行状态列表
+     */
+    private List<ProcessNodeApprovalRecordVO> processNodeApprovalRecordVoList;
+
+    /**
      * 用户简单信息内部类
      */
     @Data
@@ -250,5 +256,88 @@ public class ProcessApprovalVO {
          * 附件列表
          */
         private List<String> attachments;
+    }
+
+    /**
+     * 流程节点执行状态内部类
+     */
+    @Data
+    @Accessors(chain = true)
+    public static class ProcessNodeExecutionVO {
+        /**
+         * 钉钉节点ID
+         */
+        private String dingTalkNodeId;
+
+        /**
+         * 钉钉节点名称
+         */
+        private String dingTalkNodeName;
+
+        /**
+         * 钉钉节点类型
+         */
+        private String dingTalkNodeType;
+
+        /**
+         * BPMN节点ID
+         */
+        private String bpmnNodeId;
+
+        /**
+         * 执行状态
+         */
+        private ProcessNodeExecutionStatusEnum executionStatus;
+
+        /**
+         * 审批状态
+         */
+        private BusNodeApprovalStatusEnum approvalStatus;
+
+        /**
+         * 是否为当前节点
+         */
+        private Boolean isCurrentNode;
+
+        /**
+         * 处理人
+         */
+        private String handler;
+
+        /**
+         * 处理时间
+         */
+        private LocalDateTime handleTime;
+
+        /**
+         * 处理意见
+         */
+        private String comment;
+    }
+
+    /**
+     * 流程节点执行状态枚举
+     */
+    public enum ProcessNodeExecutionStatusEnum {
+        NOT_STARTED("NOT_STARTED", "未开始"),
+        PROCESSING("PROCESSING", "处理中"),
+        COMPLETED("COMPLETED", "已完成"),
+        SKIPPED("SKIPPED", "已跳过");
+
+        private final String status;
+        private final String desc;
+
+        ProcessNodeExecutionStatusEnum(String status, String desc) {
+            this.status = status;
+            this.desc = desc;
+        }
+
+        public String getStatus() {
+            return status;
+        }
+
+        public String getDesc() {
+            return desc;
+        }
     }
 } 

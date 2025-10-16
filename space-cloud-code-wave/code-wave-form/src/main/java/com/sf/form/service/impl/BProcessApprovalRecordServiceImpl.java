@@ -1,5 +1,6 @@
 package com.sf.form.service.impl;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.json.JSONUtil;
@@ -18,6 +19,10 @@ import com.sf.form.model.dto.ProcessApprovalSubmitDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeSubmitDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeSubmitPropertiesDTO;
+import com.sf.form.model.entity.BProcessNodeApprovalRecord;
+import com.sf.form.model.enums.NodeApprovalRecordStatusEnum;
+import com.sf.form.model.vo.ProcessNodeApprovalRecordVO;
+import com.sf.form.service.BProcessNodeApprovalRecordService;
 import com.sf.form.model.entity.BProcessApprovalRecord;
 import com.sf.form.model.enums.ProcessApprovalStatusEnum;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
@@ -56,6 +61,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.function.Function;
 
 /**
  * <p>
@@ -85,6 +91,10 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
     @Autowired
     @Lazy
     private ProcessVariableExtractor processVariableExtractor;
+
+    @Autowired
+    @Lazy
+    private BProcessNodeApprovalRecordService processNodeApprovalRecordService;
 
     @Autowired
     @Lazy
@@ -273,6 +283,9 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             BusNodeApprovalStatusEnum busNodeApprovalStatus = determineBusNodeApprovalStatus(operateDTO.getOperationType());
             processVariables.put("busNodeApprovalStatus", busNodeApprovalStatus.getStatus());
 
+            // 4. 记录节点审批状态
+            recordNodeApprovalStatus(record, operateDTO, busNodeApprovalStatus);
+
             // 4. 执行Flowable操作
             boolean result = flowableProcessService.processTask(
                     record.getProcessInstanceId(),
@@ -283,9 +296,10 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             );
 
             if (result) {
-                // 4. 更新审批记录状态（Flowable回调会处理）
                 
-                // 5. 审批操作通知由 Flowable 监听器自动处理
+                // 5. 更新审批记录状态（Flowable回调会处理）
+                
+                // 6. 审批操作通知由 Flowable 监听器自动处理
                 
                 log.info("审批操作处理成功");
                 return true;
@@ -444,10 +458,249 @@ public class BProcessApprovalRecordServiceImpl extends ServiceImpl<BProcessAppro
             vo.setCurrentTaskId((String) currentNodeInfo.get("taskId"));
             vo.setCurrentBpmnNodeId((String) currentNodeInfo.get("bpmnNodeId"));
             vo.setCurrentApprovers((List<ProcessApprovalVO.UserSimpleInfo>) currentNodeInfo.get("approvers"));
+            
+            // 构建节点执行状态列表
+//            List<ProcessApprovalVO.ProcessNodeExecutionVO> nodeExecutionList = buildNodeExecutionStatus(record);
+//            List<ProcessNodeApprovalRecordVO>
+            List<BProcessNodeApprovalRecord> bProcessNodeApprovalRecordList = processNodeApprovalRecordService.getNodeApprovalRecords(record.getProcessInstanceId());
+
+            List<ProcessNodeApprovalRecordVO> processNodeApprovalRecordVoList = null;
+            if(CollectionUtil.isNotEmpty(bProcessNodeApprovalRecordList)){
+                // bProcessNodeApprovalRecordList copyBean 变成ProcessNodeApprovalRecordVOList
+                processNodeApprovalRecordVoList = bProcessNodeApprovalRecordList.stream().map(bProcessNodeApprovalRecord -> {
+                    ProcessNodeApprovalRecordVO processNodeApprovalRecordVO = new ProcessNodeApprovalRecordVO();
+                    BeanUtil.copyProperties(bProcessNodeApprovalRecord, processNodeApprovalRecordVO);
+                    return processNodeApprovalRecordVO;
+                }).toList();
+            } else {
+                processNodeApprovalRecordVoList = new ArrayList<>();
+            }
+            vo.setProcessNodeApprovalRecordVoList(processNodeApprovalRecordVoList);
         }
 
         log.info("获取审批详情成功");
         return vo;
+    }
+
+    /**
+     * 构建节点执行状态列表
+     */
+    private List<ProcessApprovalVO.ProcessNodeExecutionVO> buildNodeExecutionStatus(BProcessApprovalRecord record) {
+        List<ProcessApprovalVO.ProcessNodeExecutionVO> nodeExecutionList = new ArrayList<>();
+        
+        if (!StringUtils.hasText(record.getSubmitProcessNodeInfo())) {
+            return nodeExecutionList;
+        }
+        
+        try {
+            // 解析用户提交的节点信息
+            List<DingTalkProcessNodeSubmitDTO> submittedNodes = parseSubmittedNodes(record.getSubmitProcessNodeInfo());
+            
+            // 获取节点审批记录
+            List<BProcessNodeApprovalRecord> nodeApprovalRecords = 
+                processNodeApprovalRecordService.getNodeApprovalRecords(record.getProcessInstanceId());
+            
+            // 构建审批记录映射
+            Map<String, BProcessNodeApprovalRecord> approvalRecordMap = nodeApprovalRecords.stream()
+                .collect(Collectors.toMap(
+                    BProcessNodeApprovalRecord::getBpmnNodeId,
+                    Function.identity(),
+                    (existing, replacement) -> replacement
+                ));
+            
+            // 获取当前活动节点
+            String currentBpmnNodeId = null;
+            Map<String, Object> currentNodeInfo = flowableProcessService.getCurrentNodeInfo(record.getProcessInstanceId());
+            if (currentNodeInfo != null) {
+                currentBpmnNodeId = (String) currentNodeInfo.get("bpmnNodeId");
+            }
+            
+            // 遍历用户提交的节点，构建执行状态
+            for (DingTalkProcessNodeSubmitDTO submittedNode : submittedNodes) {
+                ProcessApprovalVO.ProcessNodeExecutionVO nodeExecution = new ProcessApprovalVO.ProcessNodeExecutionVO();
+                
+                // 设置钉钉节点信息
+                nodeExecution.setDingTalkNodeId(submittedNode.getNodeId());
+                nodeExecution.setDingTalkNodeName(submittedNode.getName());
+                nodeExecution.setDingTalkNodeType(submittedNode.getType().name());
+                
+                // 根据节点类型生成BPMN节点ID
+                String bpmnNodeId = generateBpmnNodeIdFromDingTalk(submittedNode);
+                nodeExecution.setBpmnNodeId(bpmnNodeId);
+                
+                // 判断是否为当前节点
+                nodeExecution.setIsCurrentNode(bpmnNodeId != null && bpmnNodeId.equals(currentBpmnNodeId));
+                
+                // 查找审批记录
+                BProcessNodeApprovalRecord approvalRecord = approvalRecordMap.get(bpmnNodeId);
+                if (approvalRecord != null) {
+                    // 节点已处理
+                    nodeExecution.setExecutionStatus(ProcessApprovalVO.ProcessNodeExecutionStatusEnum.COMPLETED);
+//                    nodeExecution.setApprovalStatus(BusNodeApprovalStatusEnum.valueOf(approvalRecord.getApprovalStatus()));
+                    nodeExecution.setHandler(approvalRecord.getApproverName());
+                    nodeExecution.setHandleTime(approvalRecord.getApprovalTime());
+                    nodeExecution.setComment(approvalRecord.getApprovalComment());
+                } else if (nodeExecution.getIsCurrentNode()) {
+                    // 当前节点
+                    nodeExecution.setExecutionStatus(ProcessApprovalVO.ProcessNodeExecutionStatusEnum.PROCESSING);
+                    nodeExecution.setApprovalStatus(BusNodeApprovalStatusEnum.PENDING);
+                } else {
+                    // 未到达的节点
+                    nodeExecution.setExecutionStatus(ProcessApprovalVO.ProcessNodeExecutionStatusEnum.NOT_STARTED);
+                    nodeExecution.setApprovalStatus(BusNodeApprovalStatusEnum.PENDING);
+                }
+                
+                nodeExecutionList.add(nodeExecution);
+            }
+            
+        } catch (Exception e) {
+            log.warn("构建节点执行状态失败，流程实例ID：{}", record.getProcessInstanceId(), e);
+        }
+        
+        return nodeExecutionList;
+    }
+
+    /**
+     * 解析用户提交的节点信息
+     */
+    private List<DingTalkProcessNodeSubmitDTO> parseSubmittedNodes(String submitProcessNodeInfo) {
+        if (!StringUtils.hasText(submitProcessNodeInfo)) {
+            return new ArrayList<>();
+        }
+        
+        try {
+            ObjectMapper objectMapper = new ObjectMapper();
+            return objectMapper.readValue(submitProcessNodeInfo, 
+                objectMapper.getTypeFactory().constructCollectionType(List.class, DingTalkProcessNodeSubmitDTO.class));
+        } catch (Exception e) {
+            log.warn("解析用户提交的节点信息失败：{}", e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * 根据钉钉节点信息生成BPMN节点ID
+     * 规则：节点类型前缀 + 钉钉节点ID
+     */
+    private String generateBpmnNodeIdFromDingTalk(DingTalkProcessNodeSubmitDTO node) {
+        String prefix = switch (node.getType()) {
+            case START -> "StartEvent_";
+            case APPROVER -> "UserTask_";
+            case ROUTE -> "Gateway_";
+            case NOTIFIER -> "ServiceTask_";
+            case AUDIT -> "UserTask_";
+            default -> "Task_";
+        };
+        
+        return prefix + node.getNodeId().replaceAll("[^a-zA-Z0-9]", "_");
+    }
+
+    /**
+     * 记录节点审批状态
+     */
+    private void recordNodeApprovalStatus(BProcessApprovalRecord record, ProcessApprovalOperateDTO operateDTO, 
+                                        BusNodeApprovalStatusEnum busNodeApprovalStatus) {
+        try {
+            // 获取当前节点信息
+            Map<String, Object> currentNodeInfo = flowableProcessService.getCurrentNodeInfo(record.getProcessInstanceId());
+            if (currentNodeInfo == null) {
+                log.warn("无法获取当前节点信息，跳过节点审批状态记录");
+                return;
+            }
+            
+            String bpmnNodeId = (String) currentNodeInfo.get("bpmnNodeId");
+            String nodeName = (String) currentNodeInfo.get("nodeName");
+            
+            if (bpmnNodeId == null || nodeName == null) {
+                log.warn("当前节点信息不完整，跳过节点审批状态记录");
+                return;
+            }
+            
+            // 解析钉钉节点ID（从BPMN节点ID中提取）
+            String dingTalkNodeId = extractDingTalkNodeIdFromBpmn(bpmnNodeId);
+            
+            // 转换审批状态
+            NodeApprovalRecordStatusEnum nodeApprovalStatus = convertToNodeApprovalStatus(busNodeApprovalStatus);
+            
+            // 获取审批人信息（从当前登录用户获取）
+            Long currentUserId = SpaceFusionStpUtil.getLoginId();
+            String approverId = currentUserId != null ? currentUserId.toString() : null;
+            String approverName = getCurrentUserName();
+            
+            // 记录节点审批状态
+            processNodeApprovalRecordService.recordNodeApproval(
+                record.getProcessInstanceId(),
+                bpmnNodeId,
+                dingTalkNodeId,
+                nodeName,
+                "USER_TASK",
+                nodeApprovalStatus,
+                approverId,
+                approverName,
+                operateDTO.getComment()
+            );
+            
+            log.info("节点审批状态记录成功 - 流程实例ID: {}, BPMN节点ID: {}, 审批状态: {}", 
+                    record.getProcessInstanceId(), bpmnNodeId, nodeApprovalStatus.getStatus());
+                    
+        } catch (Exception e) {
+            log.warn("记录节点审批状态失败，流程实例ID：{}", record.getProcessInstanceId(), e);
+        }
+    }
+
+    /**
+     * 从BPMN节点ID中提取钉钉节点ID
+     */
+    private String extractDingTalkNodeIdFromBpmn(String bpmnNodeId) {
+        if (bpmnNodeId == null) {
+            return null;
+        }
+        
+        // 移除前缀，提取原始节点ID
+        String[] prefixes = {"UserTask_", "ServiceTask_", "Gateway_", "StartEvent_", "Task_"};
+        for (String prefix : prefixes) {
+            if (bpmnNodeId.startsWith(prefix)) {
+                return bpmnNodeId.substring(prefix.length());
+            }
+        }
+        
+        return bpmnNodeId;
+    }
+
+    /**
+     * 转换业务节点审批状态为节点审批状态
+     */
+    private NodeApprovalRecordStatusEnum convertToNodeApprovalStatus(BusNodeApprovalStatusEnum busNodeApprovalStatus) {
+        if (busNodeApprovalStatus == null) {
+            return NodeApprovalRecordStatusEnum.PENDING;
+        }
+        
+        switch (busNodeApprovalStatus) {
+            case APPROVED:
+                return NodeApprovalRecordStatusEnum.APPROVED;
+            case REJECTED:
+            case AUTO_REJECTED:
+                return NodeApprovalRecordStatusEnum.REJECTED;
+            case CANCELLED:
+            case ROLLBACK:
+                return NodeApprovalRecordStatusEnum.SKIPPED;
+            default:
+                return NodeApprovalRecordStatusEnum.PENDING;
+        }
+    }
+
+    /**
+     * 获取当前用户名
+     */
+    private String getCurrentUserName() {
+        try {
+            // 这里可以根据实际需求从用户服务获取用户名
+            // 暂时返回默认值
+            return "当前用户";
+        } catch (Exception e) {
+            log.warn("获取当前用户名失败", e);
+            return "未知用户";
+        }
     }
 
     @Override
