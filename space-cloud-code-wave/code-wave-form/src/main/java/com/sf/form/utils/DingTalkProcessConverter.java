@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 
 /**
  * 钉钉流程转换器
@@ -132,54 +134,92 @@ public class DingTalkProcessConverter {
             if (DingTalkNodeTypeEnum.ROUTE.equals(node.getType())) {
                 // route节点：跳过，但需要处理其分支
                 String routePrevId = node.getPrevId();
-                
-                // 找到所有直接指向route的节点（跳过condition）
-                for (DingTalkProcessNodeSubmitDTO otherNode : nodeList) {
-                    if (node.getNodeId().equals(otherNode.getPrevId()) && 
-                        !DingTalkNodeTypeEnum.CONDITION.equals(otherNode.getType()) &&
-                        !DingTalkNodeTypeEnum.ROUTE.equals(otherNode.getType())) {
-                        // 创建新节点，修改prevId为route的prevId
-                        DingTalkProcessNodeSubmitDTO newNode = copyNode(otherNode);
-                        newNode.setPrevId(routePrevId);
-                        linearNodes.add(newNode);
-                    }
+                String routeNodeId = node.getNodeId();
+
+                // 找到condition节点
+                Optional<DingTalkProcessNodeSubmitDTO> conditionNodeOption = nodeList.stream().filter(otherNode -> Objects.nonNull(otherNode.getPrevId()) && otherNode.getPrevId().equals(routeNodeId) && DingTalkNodeTypeEnum.CONDITION.equals(otherNode.getType())).findFirst();
+                if(!conditionNodeOption.isPresent()){
+                    throw new InvalidParamException("结构传递错误！");
                 }
-                
-                // 找到通过condition指向route的节点
-                for (DingTalkProcessNodeSubmitDTO conditionNode : nodeList) {
-                    if (node.getNodeId().equals(conditionNode.getPrevId()) && 
-                        DingTalkNodeTypeEnum.CONDITION.equals(conditionNode.getType())) {
-                        // 处理condition的子节点
-                        for (DingTalkProcessNodeSubmitDTO conditionChildNode : nodeList) {
-                            if (conditionNode.getNodeId().equals(conditionChildNode.getPrevId())) {
-                                // 创建新节点，修改prevId为route的prevId，保留condition信息
-                                DingTalkProcessNodeSubmitDTO newNode = copyNode(conditionChildNode);
-                                newNode.setPrevId(routePrevId);
-                                // 保留condition信息
-                                if (conditionChildNode.getCondition() != null) {
-                                    newNode.setCondition(conditionChildNode.getCondition());
-                                }
-                                linearNodes.add(newNode);
+                DingTalkProcessNodeSubmitDTO conditionNode = conditionNodeOption.get();
+                // 找到condition节点后面的第一个节点
+                Optional<DingTalkProcessNodeSubmitDTO> firstNodeOption = nodeList.stream()
+                        .filter(otherNode -> Objects.nonNull(otherNode.getPrevId()) && otherNode.getPrevId().equals(conditionNode.getNodeId()) &&
+                                !DingTalkNodeTypeEnum.CONDITION.equals(otherNode.getType()) &&
+                                !DingTalkNodeTypeEnum.ROUTE.equals(otherNode.getType())).findFirst();
+                if(!firstNodeOption.isPresent()){
+                    throw new InvalidParamException("firstNode结构传递错误！");
+                }
+                DingTalkProcessNodeSubmitDTO firstNode = firstNodeOption.get();
+                firstNode.setPrevId(routePrevId);
+                // 找到当前ROUTE后面的condition后面的节点的最后一个节点
+                DingTalkProcessNodeSubmitDTO newfirstNode = copyNode(firstNode);
+                newfirstNode.setPrevId(routePrevId);
+                linearNodes.add(newfirstNode);
+                String firstNodeId = firstNode.getNodeId();
+                boolean foundMoreNodes = true;
+
+                String lastNodeId = firstNodeId;
+                while (foundMoreNodes) {
+                    foundMoreNodes = false;
+                    for (DingTalkProcessNodeSubmitDTO nodeIn : nodeList) {
+                        // 跳过已经处理过的节点和特殊节点
+                        if (DingTalkNodeTypeEnum.CONDITION.equals(nodeIn.getType()) ||
+                                DingTalkNodeTypeEnum.ROUTE.equals(nodeIn.getType())) {
+                            continue;
+                        }
+                        // 找到prevId等于当前lastNodeId的节点
+                        if (Objects.nonNull(nodeIn.getPrevId()) && nodeIn.getPrevId().equals(lastNodeId)) {
+
+                             // 检查是否已经被处理过
+                            boolean alreadyProcessed = linearNodes.stream()
+                            .anyMatch(processedNode -> processedNode.getNodeId().equals(nodeIn.getNodeId()));
+
+                            if (!alreadyProcessed) {
+                                DingTalkProcessNodeSubmitDTO newNodeIn = copyNode(nodeIn);
+                                linearNodes.add(newNodeIn); // 添加找到的节点
+                                lastNodeId = nodeIn.getNodeId();
+                                foundMoreNodes = true;
+                                break;
                             }
                         }
                     }
                 }
+                Optional<DingTalkProcessNodeSubmitDTO> afterFirstNodeOption = nodeList.stream()
+                        .filter(otherNode -> Objects.nonNull(otherNode.getPrevId()) && otherNode.getPrevId().equals(routeNodeId) &&
+                        !DingTalkNodeTypeEnum.CONDITION.equals(otherNode.getType()) &&
+                        !DingTalkNodeTypeEnum.ROUTE.equals(otherNode.getType())).findFirst();
+                if(!afterFirstNodeOption.isPresent()){
+                    throw new InvalidParamException("afterFirstNode结构传递错误！");
+                }
+                DingTalkProcessNodeSubmitDTO afterFirstNode = afterFirstNodeOption.get();
+                DingTalkProcessNodeSubmitDTO newAfterFirstNode = copyNode(afterFirstNode);
+                newAfterFirstNode.setPrevId(lastNodeId);
+                linearNodes.add(newAfterFirstNode);
+
             } else if (DingTalkNodeTypeEnum.CONDITION.equals(node.getType())) {
                 // condition节点：跳过，在route处理中已经处理了其子节点
                 continue;
             } else {
-                // 其他节点：检查是否已经被route处理过
+              /*  // 其他节点：检查是否已经被route处理过
                 boolean processedByRoute = false;
                 for (DingTalkProcessNodeSubmitDTO prevNode : nodeList) {
-                    if (DingTalkNodeTypeEnum.ROUTE.equals(prevNode.getType()) && 
+                    if (DingTalkNodeTypeEnum.ROUTE.equals(prevNode.getType()) &&
                         prevNode.getNodeId().equals(node.getPrevId())) {
                         processedByRoute = true;
                         break;
                     }
                 }
-                
+
                 if (!processedByRoute) {
                     // 没有被route处理过，直接添加
+                    linearNodes.add(copyNode(node));
+                }*/
+                // 检查是否已经被处理过
+                boolean alreadyProcessed = linearNodes.stream()
+                        .anyMatch(processedNode -> processedNode.getNodeId().equals(node.getNodeId()));
+                if (!alreadyProcessed) {
+                    // 没有被处理过，直接添加
                     linearNodes.add(copyNode(node));
                 }
             }
