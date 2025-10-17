@@ -2,6 +2,7 @@ package com.sf.form.model.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
 import com.sf.form.model.enums.ApplyTypeEnum;
+import com.sf.form.model.enums.DingTalkNodeTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -72,7 +73,7 @@ public class BWaveProcessNode implements Serializable {
      * 发起类型+审批类型+抄送
      */
     @TableField("approval_type")
-    private String approvalType;
+    private DingTalkNodeTypeEnum approvalType;
 
     /**
      * 审批状态
@@ -111,4 +112,10 @@ public class BWaveProcessNode implements Serializable {
      */
     @TableField(value = "update_by", fill = FieldFill.INSERT_UPDATE)
     private Long updateBy;
+
+    /**
+     * 节点名称
+     */
+    @TableField("node_name")
+    private String nodeName;
 }

@@ -63,8 +63,8 @@ public class DingTalkProcessConverter {
 
     /**
      * 转换流程节点数据
-     * 根据actType判断当前节点是与签还是或签还是依次，从节点里面拿出来的用户id，判断actType是null则是默认的依次审批
-     * 支持用户自由配置的任意节点顺序和组合，动态分析节点执行顺序
+     * 将包含route和condition的复杂结构转换为线性结构
+     * 移除route和condition节点，调整prevId连接关系
      *
      * @param processId 流程ID
      * @param nodeList 节点列表
@@ -93,28 +93,133 @@ public class DingTalkProcessConverter {
             nodeIdToSnowflakeIdMap.put(nodeId, IdUtil.getSnowflakeNextId());
         }
 
-        // 3. 动态分析节点执行顺序，支持任意节点组合
-        List<DingTalkProcessNodeSubmitDTO> orderedNodes = analyzeNodeExecutionOrder(nodeList, nodeMap);
+        // 3. 线性化转换：移除route和condition节点，调整连接关系
+        List<DingTalkProcessNodeSubmitDTO> linearNodes = convertToLinearStructure(nodeList, nodeMap);
 
         // 4. 生成b_wave_process_node的数据
         List<BWaveProcessNode> processNodes = new ArrayList<>();
         int sequence = 1;
 
-        // 按执行顺序处理所有节点
-        for (DingTalkProcessNodeSubmitDTO node : orderedNodes) {
-            // 跳过route和condition节点，它们不直接存储到数据库
-            if (DingTalkNodeTypeEnum.ROUTE.equals(node.getType()) || 
-                DingTalkNodeTypeEnum.CONDITION.equals(node.getType())) {
-                continue;
-            }
+        // 按顺序处理线性化后的节点
+        for (int i = 0; i < linearNodes.size(); i++) {
+            DingTalkProcessNodeSubmitDTO node = linearNodes.get(i);
             
-            List<BWaveProcessNode> nodeRecords = generateNodeRecords(processId, node, sequence, nodeIdToSnowflakeIdMap);
+            // 计算下一个节点ID
+            String nextNodeId = calculateNextNodeId(linearNodes, i);
+            
+            List<BWaveProcessNode> nodeRecords = generateNodeRecords(processId, node, sequence, nodeIdToSnowflakeIdMap, nextNodeId);
             processNodes.addAll(nodeRecords);
             sequence++;
         }
 
         return processNodes;
     }
+
+    /**
+     * 将包含route和condition的复杂结构转换为线性结构
+     * 移除route和condition节点，调整prevId连接关系
+     * 
+     * @param nodeList 原始节点列表
+     * @param nodeMap 节点映射
+     * @return 线性化后的节点列表
+     */
+    private List<DingTalkProcessNodeSubmitDTO> convertToLinearStructure(List<DingTalkProcessNodeSubmitDTO> nodeList, 
+                                                                       Map<String, DingTalkProcessNodeSubmitDTO> nodeMap) {
+        List<DingTalkProcessNodeSubmitDTO> linearNodes = new ArrayList<>();
+        
+        // 按原始顺序处理节点
+        for (DingTalkProcessNodeSubmitDTO node : nodeList) {
+            if (DingTalkNodeTypeEnum.ROUTE.equals(node.getType())) {
+                // route节点：跳过，但需要处理其分支
+                String routePrevId = node.getPrevId();
+                
+                // 找到所有直接指向route的节点（跳过condition）
+                for (DingTalkProcessNodeSubmitDTO otherNode : nodeList) {
+                    if (node.getNodeId().equals(otherNode.getPrevId()) && 
+                        !DingTalkNodeTypeEnum.CONDITION.equals(otherNode.getType()) &&
+                        !DingTalkNodeTypeEnum.ROUTE.equals(otherNode.getType())) {
+                        // 创建新节点，修改prevId为route的prevId
+                        DingTalkProcessNodeSubmitDTO newNode = copyNode(otherNode);
+                        newNode.setPrevId(routePrevId);
+                        linearNodes.add(newNode);
+                    }
+                }
+                
+                // 找到通过condition指向route的节点
+                for (DingTalkProcessNodeSubmitDTO conditionNode : nodeList) {
+                    if (node.getNodeId().equals(conditionNode.getPrevId()) && 
+                        DingTalkNodeTypeEnum.CONDITION.equals(conditionNode.getType())) {
+                        // 处理condition的子节点
+                        for (DingTalkProcessNodeSubmitDTO conditionChildNode : nodeList) {
+                            if (conditionNode.getNodeId().equals(conditionChildNode.getPrevId())) {
+                                // 创建新节点，修改prevId为route的prevId，保留condition信息
+                                DingTalkProcessNodeSubmitDTO newNode = copyNode(conditionChildNode);
+                                newNode.setPrevId(routePrevId);
+                                // 保留condition信息
+                                if (conditionChildNode.getCondition() != null) {
+                                    newNode.setCondition(conditionChildNode.getCondition());
+                                }
+                                linearNodes.add(newNode);
+                            }
+                        }
+                    }
+                }
+            } else if (DingTalkNodeTypeEnum.CONDITION.equals(node.getType())) {
+                // condition节点：跳过，在route处理中已经处理了其子节点
+                continue;
+            } else {
+                // 其他节点：检查是否已经被route处理过
+                boolean processedByRoute = false;
+                for (DingTalkProcessNodeSubmitDTO prevNode : nodeList) {
+                    if (DingTalkNodeTypeEnum.ROUTE.equals(prevNode.getType()) && 
+                        prevNode.getNodeId().equals(node.getPrevId())) {
+                        processedByRoute = true;
+                        break;
+                    }
+                }
+                
+                if (!processedByRoute) {
+                    // 没有被route处理过，直接添加
+                    linearNodes.add(copyNode(node));
+                }
+            }
+        }
+        
+        return linearNodes;
+    }
+    
+    /**
+     * 复制节点对象
+     * 
+     * @param source 源节点
+     * @return 复制的节点
+     */
+    private DingTalkProcessNodeSubmitDTO copyNode(DingTalkProcessNodeSubmitDTO source) {
+        DingTalkProcessNodeSubmitDTO copy = new DingTalkProcessNodeSubmitDTO();
+        copy.setNodeId(source.getNodeId());
+        copy.setType(source.getType());
+        copy.setName(source.getName());
+        copy.setPrevId(source.getPrevId());
+        copy.setCondition(source.getCondition());
+        copy.setProperties(source.getProperties());
+        return copy;
+    }
+
+    /**
+     * 计算下一个节点ID
+     * 线性化后的节点列表直接按顺序计算
+     *
+     * @param linearNodes 线性化后的节点列表
+     * @param currentIndex 当前节点索引
+     * @return 下一个节点ID，如果没有下一个节点则返回null
+     */
+    private String calculateNextNodeId(List<DingTalkProcessNodeSubmitDTO> linearNodes, int currentIndex) {
+        if (currentIndex + 1 < linearNodes.size()) {
+            return linearNodes.get(currentIndex + 1).getNodeId();
+        }
+        return null;
+    }
+    
 
     /**
      * 根据节点类型和actType生成节点记录
@@ -125,10 +230,11 @@ public class DingTalkProcessConverter {
      * @param node 节点
      * @param sequence 序号
      * @param nodeIdToSnowflakeIdMap 节点ID到雪花ID的映射
+     * @param nextNodeId 下一个节点ID
      * @return 节点记录列表
      */
     private List<BWaveProcessNode> generateNodeRecords(Long processId, DingTalkProcessNodeSubmitDTO node, 
-                                                      int sequence, Map<String, Long> nodeIdToSnowflakeIdMap) {
+                                                      int sequence, Map<String, Long> nodeIdToSnowflakeIdMap, String nextNodeId) {
         List<BWaveProcessNode> nodeRecords = new ArrayList<>();
         
         // 获取审批方式类型
@@ -139,14 +245,14 @@ public class DingTalkProcessConverter {
         
         if (userList == null || userList.isEmpty()) {
             // 没有用户列表，生成一个空用户ID的记录
-            BWaveProcessNode processNode = createProcessNode(processId, node, sequence, nodeIdToSnowflakeIdMap, applyType, null);
+            BWaveProcessNode processNode = createProcessNode(processId, node, sequence, nodeIdToSnowflakeIdMap, applyType, null, nextNodeId);
             nodeRecords.add(processNode);
         } else if (ApplyTypeEnum.AND_APPLY.equals(applyType) || ApplyTypeEnum.OR_APPLY.equals(applyType)) {
             // 与签或或签：为每个用户生成一个节点记录，使用相同的sequence
             for (String userIdStr : userList) {
                 try {
                     Long userId = Long.parseLong(userIdStr);
-                    BWaveProcessNode processNode = createProcessNode(processId, node, sequence, nodeIdToSnowflakeIdMap, applyType, userId);
+                    BWaveProcessNode processNode = createProcessNode(processId, node, sequence, nodeIdToSnowflakeIdMap, applyType, userId, nextNodeId);
                     nodeRecords.add(processNode);
                 } catch (NumberFormatException e) {
                     log.warn("用户ID格式错误，节点ID：{}，用户ID：{}", node.getNodeId(), userIdStr);
@@ -160,7 +266,7 @@ public class DingTalkProcessConverter {
             } catch (NumberFormatException e) {
                 log.warn("用户ID格式错误，节点ID：{}，用户ID：{}", node.getNodeId(), userList.get(0));
             }
-            BWaveProcessNode processNode = createProcessNode(processId, node, sequence, nodeIdToSnowflakeIdMap, applyType, userId);
+            BWaveProcessNode processNode = createProcessNode(processId, node, sequence, nodeIdToSnowflakeIdMap, applyType, userId, nextNodeId);
             nodeRecords.add(processNode);
         }
         
@@ -229,204 +335,30 @@ public class DingTalkProcessConverter {
      * @param nodeIdToSnowflakeIdMap 节点ID到雪花ID的映射
      * @param applyType 审批方式类型
      * @param userId 用户ID
+     * @param nextNodeId 下一个节点ID
      * @return 流程节点记录
      */
     private BWaveProcessNode createProcessNode(Long processId, DingTalkProcessNodeSubmitDTO node, 
                                              int sequence, Map<String, Long> nodeIdToSnowflakeIdMap, 
-                                             ApplyTypeEnum applyType, Long userId) {
+                                             ApplyTypeEnum applyType, Long userId, String nextNodeId) {
         BWaveProcessNode processNode = new BWaveProcessNode();
         processNode.setId(IdUtil.getSnowflakeNextId()); // 为每个记录生成新的ID
         processNode.setProcessId(processId);
         processNode.setSequence(sequence);
         processNode.setCacheNodeId(node.getNodeId());
-        processNode.setCacheNextNodeId(node.getPrevId());
+        processNode.setCacheNextNodeId(nextNodeId);
         processNode.setUserId(userId);
         processNode.setCondition(node.getCondition());
-        processNode.setApprovalType(buildApprovalType(node));
+        processNode.setApprovalType(node.getType());
         processNode.setApprovalStatus(0); // 0-待审批
         processNode.setApplyType(applyType);
         processNode.setCreateAt(LocalDateTime.now());
         processNode.setUpdateAt(LocalDateTime.now());
-        
+        processNode.setNodeName(node.getName());
         return processNode;
     }
 
-    /**
-     * 构建审批类型字符串
-     * 格式：发起类型+审批类型+抄送
-     *
-     * @param node 节点
-     * @return 审批类型字符串
-     */
-    private String buildApprovalType(DingTalkProcessNodeSubmitDTO node) {
-        StringBuilder approvalType = new StringBuilder();
-        
-        // 发起类型
-        if (DingTalkNodeTypeEnum.START.equals(node.getType())) {
-            approvalType.append("START");
-        } else if (DingTalkNodeTypeEnum.APPROVER.equals(node.getType())) {
-            approvalType.append("APPROVER");
-        } else if (DingTalkNodeTypeEnum.NOTIFIER.equals(node.getType())) {
-            approvalType.append("NOTIFIER");
-        }
 
-        // 审批类型
-        if (node.getProperties() != null) {
-            if (node.getProperties().getApprovalType() != null) {
-                approvalType.append("_").append(node.getProperties().getApprovalType().name());
-            }
-            if (node.getProperties().getCommonApprover() != null) {
-                approvalType.append("_").append(node.getProperties().getCommonApprover().name());
-            }
-        }
-
-        return approvalType.toString();
-    }
-
-    /**
-     * 动态分析节点执行顺序，支持任意节点组合和顺序
-     * 通过拓扑排序算法确定节点的实际执行顺序
-     *
-     * @param nodeList 节点列表
-     * @param nodeMap 节点映射
-     * @return 按执行顺序排列的节点列表
-     */
-    private List<DingTalkProcessNodeSubmitDTO> analyzeNodeExecutionOrder(List<DingTalkProcessNodeSubmitDTO> nodeList, 
-                                                                        Map<String, DingTalkProcessNodeSubmitDTO> nodeMap) {
-        // 1. 构建节点依赖关系图
-        Map<String, List<String>> dependencies = buildNodeDependencies(nodeList);
-        
-        // 2. 使用拓扑排序确定执行顺序
-        List<DingTalkProcessNodeSubmitDTO> orderedNodes = topologicalSort(nodeList, dependencies, nodeMap);
-        
-        return orderedNodes;
-    }
-
-    /**
-     * 构建节点依赖关系图
-     * 每个节点的依赖关系基于其prevId字段
-     *
-     * @param nodeList 节点列表
-     * @return 依赖关系图，key为节点ID，value为依赖的节点ID列表
-     */
-    private Map<String, List<String>> buildNodeDependencies(List<DingTalkProcessNodeSubmitDTO> nodeList) {
-        Map<String, List<String>> dependencies = new HashMap<>();
-        
-        for (DingTalkProcessNodeSubmitDTO node : nodeList) {
-            String nodeId = node.getNodeId();
-            String prevId = node.getPrevId();
-            
-            // 初始化当前节点的依赖列表
-            dependencies.putIfAbsent(nodeId, new ArrayList<>());
-            
-            // 如果有前驱节点，建立依赖关系
-            if (StringUtils.hasText(prevId)) {
-                dependencies.get(nodeId).add(prevId);
-            }
-        }
-        
-        return dependencies;
-    }
-
-    /**
-     * 使用拓扑排序算法确定节点执行顺序
-     * 支持复杂的节点依赖关系，包括条件分支和抄送节点
-     *
-     * @param nodeList 原始节点列表
-     * @param dependencies 依赖关系图
-     * @param nodeMap 节点映射
-     * @return 按执行顺序排列的节点列表
-     */
-    private List<DingTalkProcessNodeSubmitDTO> topologicalSort(List<DingTalkProcessNodeSubmitDTO> nodeList,
-                                                              Map<String, List<String>> dependencies,
-                                                              Map<String, DingTalkProcessNodeSubmitDTO> nodeMap) {
-        List<DingTalkProcessNodeSubmitDTO> result = new ArrayList<>();
-        Map<String, Integer> inDegree = new HashMap<>();
-        
-        // 1. 计算每个节点的入度
-        for (String nodeId : dependencies.keySet()) {
-            inDegree.put(nodeId, dependencies.get(nodeId).size());
-        }
-        
-        // 2. 找出所有入度为0的节点（起始节点）
-        List<String> queue = new ArrayList<>();
-        for (String nodeId : inDegree.keySet()) {
-            if (inDegree.get(nodeId) == 0) {
-                queue.add(nodeId);
-            }
-        }
-        
-        // 3. 拓扑排序
-        while (!queue.isEmpty()) {
-            // 按节点类型和名称排序，确保稳定的执行顺序
-            queue.sort((id1, id2) -> {
-                DingTalkProcessNodeSubmitDTO node1 = nodeMap.get(id1);
-                DingTalkProcessNodeSubmitDTO node2 = nodeMap.get(id2);
-                
-                // 首先按节点类型排序
-                int typeCompare = getNodeTypePriority(node1.getType()) - getNodeTypePriority(node2.getType());
-                if (typeCompare != 0) {
-                    return typeCompare;
-                }
-                
-                // 同类型节点按名称排序
-                String name1 = node1.getName() != null ? node1.getName() : "";
-                String name2 = node2.getName() != null ? node2.getName() : "";
-                return name1.compareTo(name2);
-            });
-            
-            String currentId = queue.remove(0);
-            DingTalkProcessNodeSubmitDTO currentNode = nodeMap.get(currentId);
-            
-            if (currentNode != null) {
-                result.add(currentNode);
-            }
-            
-            // 4. 更新依赖当前节点的其他节点的入度
-            for (String nodeId : dependencies.keySet()) {
-                if (dependencies.get(nodeId).contains(currentId)) {
-                    inDegree.put(nodeId, inDegree.get(nodeId) - 1);
-                    if (inDegree.get(nodeId) == 0) {
-                        queue.add(nodeId);
-                    }
-                }
-            }
-        }
-        
-        // 5. 检查是否有循环依赖
-        if (result.size() != nodeList.size()) {
-            log.warn("检测到循环依赖，部分节点无法排序。原始节点数：{}，排序后节点数：{}", nodeList.size(), result.size());
-        }
-        
-        return result;
-    }
-
-    /**
-     * 获取节点类型的优先级，用于稳定排序
-     * 优先级越小，越先执行
-     *
-     * @param nodeType 节点类型
-     * @return 优先级数值
-     */
-    private int getNodeTypePriority(DingTalkNodeTypeEnum nodeType) {
-        if (nodeType == null) {
-            return 999;
-        }
-        
-        switch (nodeType) {
-            case START:
-                return 1;  // 开始节点优先级最高
-            case APPROVER:
-                return 2;  // 审批节点
-            case NOTIFIER:
-                return 3;  // 抄送节点
-            case ROUTE:
-                return 4;  // 路由节点
-            case CONDITION:
-                return 5;  // 条件节点
-            default:
-                return 999; // 未知类型优先级最低
-        }
-    }
 
 }
+
