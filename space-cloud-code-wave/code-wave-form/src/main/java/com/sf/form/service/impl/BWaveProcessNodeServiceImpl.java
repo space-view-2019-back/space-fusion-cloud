@@ -3,9 +3,9 @@ package com.sf.form.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.core.exception.InvalidParamException;
-import com.sf.form.mapper.BWaveProcessNodeMapper;
+import com.sf.form.dao.mapper.BWaveProcessNodeMapper;
 import com.sf.form.model.entity.BWaveProcessNode;
-import com.sf.form.service.BWaveProcessNodeService;
+import com.sf.form.service.IBWaveProcessNodeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,7 +23,7 @@ import java.util.List;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMapper, BWaveProcessNode> implements BWaveProcessNodeService {
+public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMapper, BWaveProcessNode> implements IBWaveProcessNodeService {
 
     @Override
     public List<BWaveProcessNode> getNodesByProcessId(Long processId) {

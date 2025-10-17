@@ -3,12 +3,12 @@ package com.sf.form.service.impl;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.EntityValidateUtil;
-import com.sf.form.mapper.BWaveProcessMapper;
+import com.sf.form.dao.mapper.BWaveProcessMapper;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.vo.ProcessConfigInfo;
-import com.sf.form.service.BWaveProcessNodeService;
-import com.sf.form.service.BWaveProcessService;
+import com.sf.form.service.IBWaveProcessNodeService;
+import com.sf.form.service.IBWaveProcessService;
 import com.sf.form.service.IBProcessDefinitionService;
 import com.sf.form.utils.DingTalkProcessConverter;
 import com.sf.form.validator.DingTalkProcessNodeValidator;
@@ -30,10 +30,10 @@ import java.util.List;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWaveProcess> implements BWaveProcessService {
+public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWaveProcess> implements IBWaveProcessService {
 
     private final DingTalkProcessConverter processConverter;
-    private final BWaveProcessNodeService processNodeService;
+    private final IBWaveProcessNodeService processNodeService;
 
     @Autowired
     private IBProcessDefinitionService processDefinitionService;

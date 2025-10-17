@@ -3,13 +3,9 @@ package com.sf.form.controller;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.entity.BWaveProcess;
-import com.sf.form.model.vo.ProcessConfigInfo;
-import com.sf.form.service.BWaveProcessService;
-import com.sf.form.service.IBProcessDefinitionService;
+import com.sf.form.service.IBWaveProcessService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -25,7 +21,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class BWaveProcessController {
 
-    private final BWaveProcessService waveProcessService;
+    private final IBWaveProcessService waveProcessService;
 
     /**
      * 提交流程

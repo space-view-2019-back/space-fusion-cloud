@@ -11,7 +11,7 @@ import java.util.List;
  * @author system
  * @since 2025-01-15
  */
-public interface BWaveProcessNodeService extends IService<BWaveProcessNode> {
+public interface IBWaveProcessNodeService extends IService<BWaveProcessNode> {
 
     /**
      * 根据流程ID获取所有节点

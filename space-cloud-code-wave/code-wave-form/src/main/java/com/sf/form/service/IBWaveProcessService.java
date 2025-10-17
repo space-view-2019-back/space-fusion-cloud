@@ -10,7 +10,7 @@ import com.sf.form.model.entity.BWaveProcess;
  * @author system
  * @since 2025-01-15
  */
-public interface BWaveProcessService extends IService<BWaveProcess> {
+public interface IBWaveProcessService extends IService<BWaveProcess> {
 
     /**
      * 提交流程

@@ -1,16 +1,16 @@
-package com.sf.form.mapper;
+package com.sf.form.dao.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.sf.form.model.entity.BWaveProcessNode;
-import org.apache.ibatis.annotations.Mapper;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**
+ * <p>
  * 流程节点表 Mapper 接口
+ * </p>
  *
- * @author system
- * @since 2025-01-15
+ * @author Wh
+ * @since 2025-10-17
  */
-@Mapper
 public interface BWaveProcessNodeMapper extends BaseMapper<BWaveProcessNode> {
 
 }
