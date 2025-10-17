@@ -1,0 +1,49 @@
+package com.sf.form.service;
+
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.form.model.entity.BWaveProcessNode;
+
+import java.util.List;
+
+/**
+ * 流程节点表 服务类
+ *
+ * @author system
+ * @since 2025-01-15
+ */
+public interface BWaveProcessNodeService extends IService<BWaveProcessNode> {
+
+    /**
+     * 根据流程ID获取所有节点
+     *
+     * @param processId 流程ID
+     * @return 节点列表
+     */
+    List<BWaveProcessNode> getNodesByProcessId(Long processId);
+
+    /**
+     * 根据流程ID和序号获取节点
+     *
+     * @param processId 流程ID
+     * @param sequence 序号
+     * @return 节点信息
+     */
+    BWaveProcessNode getNodeByProcessIdAndSequence(Long processId, Integer sequence);
+
+    /**
+     * 更新节点审批状态
+     *
+     * @param nodeId 节点ID
+     * @param approvalStatus 审批状态
+     */
+    void updateNodeApprovalStatus(Long nodeId, Integer approvalStatus);
+
+    /**
+     * 根据流程ID和序号范围获取节点列表
+     *
+     * @param processId 流程ID
+     * @param sequence 序号
+     * @return 节点列表
+     */
+    List<BWaveProcessNode> getNodesByProcessIdAndSequence(Long processId, Integer sequence);
+}

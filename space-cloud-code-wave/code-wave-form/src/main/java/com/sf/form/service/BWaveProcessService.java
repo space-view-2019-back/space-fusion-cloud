@@ -1,0 +1,40 @@
+package com.sf.form.service;
+
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.form.model.dto.BWaveProcessSubmitDTO;
+import com.sf.form.model.entity.BWaveProcess;
+
+/**
+ * 流程表 服务类
+ *
+ * @author system
+ * @since 2025-01-15
+ */
+public interface BWaveProcessService extends IService<BWaveProcess> {
+
+    /**
+     * 提交流程
+     * 将前端筛选过的节点转换为流程和节点数据并保存
+     *
+     * @param submitDTO 流程提交数据
+     * @return 流程ID
+     */
+    Long submitProcess(BWaveProcessSubmitDTO submitDTO);
+
+    /**
+     * 根据ID获取流程信息
+     *
+     * @param processId 流程ID
+     * @return 流程信息
+     */
+    BWaveProcess getProcessById(Long processId);
+
+    /**
+     * 更新流程状态
+     *
+     * @param processId 流程ID
+     * @param status 状态
+     * @param handleSequence 处理节点序号
+     */
+    void updateProcessStatus(Long processId, Integer status, Integer handleSequence);
+}

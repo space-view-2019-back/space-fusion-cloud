@@ -1,18 +1,25 @@
 package com.sf.form.service.impl;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.form.dao.mapper.DynamicDataMapper;
+import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
+import com.sf.form.model.entity.BProcessApprovalRecord;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.vo.DynamicDataVO;
+import com.sf.form.model.vo.ProcessConfigInfo;
+import com.sf.form.service.BWaveProcessService;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDataValidationService;
@@ -49,6 +56,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private final ObjectMapper objectMapper;
     private final IDataValidationService dataValidationService;
     private final IBProcessApprovalRecordService processApprovalRecordService;
+    private final BWaveProcessService waveProcessService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -97,16 +105,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
             log.info("动态表单数据插入成功: formId={}, dataId={}", formId, mainId);
             
-            // 6. 如果启用了审批流程，则启动审批流程
-            if (Boolean.TRUE.equals(insertDTO.getEnableApproval())) {
-                try {
-                    startApprovalProcess(formId, mainId, insertDTO, formMetadata);
-                    log.info("审批流程启动成功: formId={}, dataId={}", formId, mainId);
-                } catch (Exception e) {
-                    log.error("启动审批流程失败: formId={}, dataId={}", formId, mainId, e);
-                    // 审批流程启动失败不影响数据插入，只记录日志
-                }
-            }
+            // 6. 启动审批流程（生成流程节点和提起审批）
+            startApprovalProcess(formId, mainId, insertDTO, formMetadata);
+
             
             return mainId;
 
@@ -1276,37 +1277,21 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         log.info("开始启动审批流程: formId={}, dataId={}", formId, dataId);
         
         try {
-            // 1. 构建审批提交DTO
-            ProcessApprovalSubmitDTO submitDTO = new ProcessApprovalSubmitDTO()
-                    .setBusType(ProcessBusTypeEnum.LOW_CODE_BUSINESS)
-                    .setRefId(dataId)
-                    .setBusId(formId)
-                    .setMainTableData(insertDTO.getMainData())
-                    .setSubTableData(insertDTO.getSubDataList())
-                    .setReason(insertDTO.getApprovalReason())
-                    .setUrgencyLevel(insertDTO.getUrgencyLevel())
-                    .setCcUserIds(insertDTO.getCcUserIds())
-                    .setIsDraft(insertDTO.getIsDraft())
-                    .setCurrentUserId(insertDTO.getOperatorId())
-                    .setProcessNodeConfigList(insertDTO.getProcessNodeConfigList());  // 传递钉钉流程节点配置列表
-            
             // 2. 构建refInfo
             String refInfo = buildRefInfo(formMetadata, dataId, insertDTO);
+            BWaveProcessSubmitDTO submitDTO = new BWaveProcessSubmitDTO();
+            submitDTO.setSystemId(formMetadata.getSystemId());
+            submitDTO.setBusType(ProcessBusTypeEnum.LOW_CODE_BUSINESS);
+            submitDTO.setBusId(formId);
+            submitDTO.setRefId(dataId);
+            submitDTO.setTitle("流程");
             submitDTO.setRefInfo(refInfo);
-            
-            // 3. 调用审批服务启动流程
-            CommonResponse<Long> longCommonResponse = processApprovalRecordService.submitApproval(submitDTO);
-            if(!longCommonResponse.isStatus()){
-                log.error("启动审批流程失败: formId={}, dataId={}, errorMsg={}", formId, dataId, longCommonResponse.getMsg());
-                throw new InvalidParamException("启动审批流程失败: " + longCommonResponse.getMsg());
-            }
-            long approvalRecordId = longCommonResponse.getInfo();
-
-            log.info("审批流程启动成功: formId={}, dataId={}, approvalRecordId={}", formId, dataId, approvalRecordId);
-            
+            submitDTO.setCardData(buildCardDataInfo());
+            submitDTO.setProcessNodeConfigList(insertDTO.getProcessNodeConfigList());
+            waveProcessService.submitProcess(submitDTO);
         } catch (Exception e) {
             log.error("启动审批流程失败: formId={}, dataId={}", formId, dataId, e);
-            throw new RuntimeException("启动审批流程失败: " + e.getMessage(), e);
+            throw new InvalidParamException("启动审批流程失败: " + e.getMessage(), e);
         }
     }
     
@@ -1329,6 +1314,28 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         } catch (Exception e) {
             log.error("构建refInfo失败", e);
             return "{}";
+        }
+    }
+
+    /**
+     * 构建卡片数据信息
+     * 基于ProcessCardMessageService的buildProcessCardInfoMap方法构建基础卡片数据
+     */
+    private String buildCardDataInfo() {
+        try {
+            Map<String, String> cardInfoMap = new HashMap<>();
+            // 基础信息
+            cardInfoMap.put("审批记录ID", "xxx");
+            cardInfoMap.put("系统", "低代码流程系统");
+            // 状态信息 - 使用英文key，通过SfProcessStatusEnum映射
+            SfProcessStatusEnum processStatus = SfProcessStatusEnum.IN_PROGRESS;
+            cardInfoMap.put("status", processStatus.getDesc());
+            cardInfoMap.put("status_image", processStatus.imageName());
+            return JSONUtil.toJsonStr(cardInfoMap);
+
+        } catch (Exception e) {
+            log.error("构建卡片数据信息失败", e);
+            return null;
         }
     }
 } 

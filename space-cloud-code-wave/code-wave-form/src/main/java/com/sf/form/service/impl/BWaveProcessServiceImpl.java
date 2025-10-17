@@ -1,0 +1,126 @@
+package com.sf.form.service.impl;
+
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.EntityValidateUtil;
+import com.sf.form.mapper.BWaveProcessMapper;
+import com.sf.form.model.dto.BWaveProcessSubmitDTO;
+import com.sf.form.model.entity.BWaveProcess;
+import com.sf.form.model.vo.ProcessConfigInfo;
+import com.sf.form.service.BWaveProcessNodeService;
+import com.sf.form.service.BWaveProcessService;
+import com.sf.form.service.IBProcessDefinitionService;
+import com.sf.form.utils.DingTalkProcessConverter;
+import com.sf.form.validator.DingTalkProcessNodeValidator;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 流程表 服务实现类
+ *
+ * @author system
+ * @since 2025-01-15
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWaveProcess> implements BWaveProcessService {
+
+    private final DingTalkProcessConverter processConverter;
+    private final BWaveProcessNodeService processNodeService;
+
+    @Autowired
+    private IBProcessDefinitionService processDefinitionService;
+
+    @Autowired
+    private DingTalkProcessNodeValidator processNodeValidator;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long submitProcess(BWaveProcessSubmitDTO submitDTO) {
+        log.info("开始提交流程，标题：{}", submitDTO.getTitle());
+        // 验证必要信息
+        EntityValidateUtil.valid(submitDTO);
+
+        // 1. 获取流程配置信息
+        ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                submitDTO.getBusId(), submitDTO.getBusType().getType());
+
+        if (processConfig == null) {
+            throw new RuntimeException("未找到对应的流程配置，业务ID：" + submitDTO.getRefId() + "，业务类型：" + submitDTO.getBusType());
+        }
+
+        submitDTO.setProcessVersionId(processConfig.getLatestPublishedVersion().getId());
+
+        // 校验节点列表配置
+        processNodeValidator.validateProcessNodeConfigList(submitDTO.getProcessNodeConfigList(), processConfig);
+
+        try {
+            // 1. 转换流程数据
+            BWaveProcess process = processConverter.convertToProcess(submitDTO);
+            
+            // 2. 保存流程
+            this.save(process);
+            log.info("流程保存成功，流程ID：{}", process.getId());
+
+            // 3. 转换并保存流程节点
+            if (submitDTO.getProcessNodeConfigList() != null && !submitDTO.getProcessNodeConfigList().isEmpty()) {
+                List<com.sf.form.model.entity.BWaveProcessNode> processNodes = 
+                    processConverter.convertToProcessNodes(process.getId(), submitDTO.getProcessNodeConfigList());
+                
+                processNodeService.saveBatch(processNodes);
+                log.info("流程节点保存成功，节点数量：{}", processNodes.size());
+            }
+
+            log.info("流程提交流程完成，流程ID：{}", process.getId());
+            return process.getId();
+
+        } catch (Exception e) {
+            log.error("提交流程失败", e);
+            throw new InvalidParamException("提交流程失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public BWaveProcess getProcessById(Long processId) {
+        if (processId == null) {
+            throw new InvalidParamException("流程ID不能为空");
+        }
+
+        BWaveProcess process = this.getById(processId);
+        if (process == null) {
+            throw new InvalidParamException("流程不存在，流程ID：" + processId);
+        }
+
+        return process;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateProcessStatus(Long processId, Integer status, Integer handleSequence) {
+        if (processId == null) {
+            throw new InvalidParamException("流程ID不能为空");
+        }
+        if (status == null) {
+            throw new InvalidParamException("状态不能为空");
+        }
+
+        BWaveProcess process = this.getById(processId);
+        if (process == null) {
+            throw new InvalidParamException("流程不存在，流程ID：" + processId);
+        }
+
+        process.setProcessStatus(status);
+        process.setHandleSequence(handleSequence);
+        process.setUpdateAt(LocalDateTime.now());
+
+        this.updateById(process);
+        log.info("流程状态更新成功，流程ID：{}，状态：{}，处理节点序号：{}", processId, status, handleSequence);
+    }
+}

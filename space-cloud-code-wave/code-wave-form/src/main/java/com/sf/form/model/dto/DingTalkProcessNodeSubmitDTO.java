@@ -20,6 +20,9 @@ public class DingTalkProcessNodeSubmitDTO {
 
     // 节点属性（显式结构化）
     private DingTalkProcessNodeSubmitPropertiesDTO properties;
+    
+    // 条件分支信息（如果走的条件分支，需要填写 label+logic+value）
+    private String condition;
 
 }
 
