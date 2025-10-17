@@ -8,6 +8,7 @@ import com.ht.cloud.enums.TemplateTypeEnum;
 import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.dto.process.QueryProcessCenterDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
+import com.ht.cloud.model.dto.process.RestCallDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.ProcessNodeDetailVo;
 import com.ht.cloud.model.vo.ProcessVo;
@@ -386,6 +387,19 @@ public class ProcessController {
             process.setCardData(null);
         });
         return CommonResponse.success(processPage);
+    }
+
+    @SatPermission(apiDesc = "重新发送推掉",type = ApiTypeEnum.PUBLIC_API)
+    @PostMapping("/restCallData")
+    public CommonResponse<Boolean> restCallData(@RequestBody @Valid RestCallDTO restCallDTO) {
+        processService.lambdaQuery()
+                .in(BProcess::getRefId, Arrays.stream(restCallDTO.getDefIds().split(",")).map(Long::valueOf).toList())
+                .isNotNull(BProcess::getCallbackInfo)
+                .list().forEach(process -> {
+            log.info("restCallData {} ",process.getId());
+            processNodeService.handleCallBack(process,process.getProcessStatus());
+        });
+        return CommonResponse.success();
     }
 
     /**
