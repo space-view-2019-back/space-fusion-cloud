@@ -1,6 +1,9 @@
 package com.sf.form.service;
 
+import com.sf.form.enums.BusNodeApprovalStatusEnum;
+import com.sf.form.model.dto.ProcessApprovalOperateDTO;
 import com.sf.form.model.entity.BProcessApprovalRecord;
+import com.sf.form.service.BProcessNodeApprovalRecordService;
 import com.sf.form.service.IBProcessApprovalRecordService;
 import com.sf.form.service.ProcessCardMessageService;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +29,7 @@ public class NotificationService implements JavaDelegate {
 
     private final IBProcessApprovalRecordService approvalRecordService;
     private final ProcessCardMessageService cardMessageService;
+    private final BProcessNodeApprovalRecordService processNodeApprovalRecordService;
 
     @Override
     public void execute(DelegateExecution execution) {
@@ -57,6 +61,9 @@ public class NotificationService implements JavaDelegate {
 
             // 5. 发送抄送通知
             sendCcNotification(approvalRecord, ccReceivers, execution);
+            
+            // 6. 记录抄送节点审批状态为已通过
+            recordCcNodeApprovalStatus(approvalRecord, execution);
             
             log.info("抄送通知执行完成，流程实例ID：{}，抄送人数：{}", processInstanceId, ccReceivers.size());
             
@@ -244,6 +251,129 @@ public class NotificationService implements JavaDelegate {
         } catch (Exception e) {
             log.warn("构建抄送通知消息失败", e);
             return "您收到一条抄送通知，请查看流程详情。";
+        }
+    }
+
+    /**
+     * 记录抄送节点审批状态为已通过
+     * 调用BProcessApprovalRecordServiceImpl的recordNodeApprovalStatus方法
+     * 
+     * @param approvalRecord 审批记录
+     * @param execution 流程执行上下文
+     */
+    private void recordCcNodeApprovalStatus(BProcessApprovalRecord approvalRecord, DelegateExecution execution) {
+        try {
+            log.info("开始记录抄送节点审批状态，流程实例ID：{}", execution.getProcessInstanceId());
+            
+            // 创建ProcessApprovalOperateDTO对象
+            ProcessApprovalOperateDTO operateDTO = new ProcessApprovalOperateDTO();
+            operateDTO.setApprovalRecordId(approvalRecord.getId());
+            operateDTO.setTaskId(execution.getCurrentActivityId());
+            operateDTO.setOperationType("APPROVE"); // 抄送节点默认为通过
+            operateDTO.setComment("抄送节点自动通过");
+            
+            // 设置业务节点审批状态为已通过
+            BusNodeApprovalStatusEnum busNodeApprovalStatus = BusNodeApprovalStatusEnum.APPROVED;
+            
+            // 调用BProcessApprovalRecordServiceImpl的recordNodeApprovalStatus方法
+            // 由于该方法是private，我们需要通过反射或者创建一个public方法来调用
+            // 这里我们创建一个临时的ProcessApprovalOperateDTO来记录状态
+            recordNodeApprovalStatusForCc(approvalRecord, operateDTO, busNodeApprovalStatus);
+            
+            log.info("抄送节点审批状态记录成功，流程实例ID：{}", execution.getProcessInstanceId());
+            
+        } catch (Exception e) {
+            log.error("记录抄送节点审批状态失败，流程实例ID：{}", execution.getProcessInstanceId(), e);
+        }
+    }
+
+    /**
+     * 记录抄送节点审批状态
+     * 由于BProcessApprovalRecordServiceImpl.recordNodeApprovalStatus是private方法，
+     * 这里我们直接调用processNodeApprovalRecordService来记录状态
+     * 
+     * @param approvalRecord 审批记录
+     * @param operateDTO 操作DTO
+     * @param busNodeApprovalStatus 业务节点审批状态
+     */
+    private void recordNodeApprovalStatusForCc(BProcessApprovalRecord approvalRecord, 
+                                             ProcessApprovalOperateDTO operateDTO, 
+                                             BusNodeApprovalStatusEnum busNodeApprovalStatus) {
+        try {
+            // 获取当前节点信息
+            String currentActivityId = operateDTO.getTaskId();
+            String nodeName = "抄送节点";
+            
+            // 解析钉钉节点ID（从BPMN节点ID中提取）
+            String dingTalkNodeId = extractDingTalkNodeIdFromBpmn(currentActivityId);
+            
+            // 转换审批状态
+            com.sf.form.model.enums.NodeApprovalRecordStatusEnum nodeApprovalStatus = 
+                convertToNodeApprovalStatus(busNodeApprovalStatus);
+            
+            // 获取审批人信息（抄送节点使用系统用户）
+            String approverId = "SYSTEM";
+            String approverName = "系统";
+            
+            // 记录节点审批状态
+            processNodeApprovalRecordService.recordNodeApproval(
+                approvalRecord.getProcessInstanceId(),
+                currentActivityId,
+                dingTalkNodeId,
+                nodeName,
+                "NOTIFIER_TASK",
+                nodeApprovalStatus,
+                approverId,
+                approverName,
+                operateDTO.getComment()
+            );
+            
+            log.info("抄送节点审批状态记录成功 - 流程实例ID: {}, 节点ID: {}, 审批状态: {}", 
+                    approvalRecord.getProcessInstanceId(), currentActivityId, nodeApprovalStatus.getStatus());
+                    
+        } catch (Exception e) {
+            log.warn("记录抄送节点审批状态失败，流程实例ID：{}", approvalRecord.getProcessInstanceId(), e);
+        }
+    }
+
+    /**
+     * 从BPMN节点ID中提取钉钉节点ID
+     */
+    private String extractDingTalkNodeIdFromBpmn(String bpmnNodeId) {
+        if (bpmnNodeId == null) {
+            return null;
+        }
+        
+        // 移除前缀，提取原始节点ID
+        String[] prefixes = {"UserTask_", "ServiceTask_", "Gateway_", "StartEvent_", "Task_", "NotifierTask_"};
+        for (String prefix : prefixes) {
+            if (bpmnNodeId.startsWith(prefix)) {
+                return bpmnNodeId.substring(prefix.length());
+            }
+        }
+        
+        return bpmnNodeId;
+    }
+
+    /**
+     * 转换业务节点审批状态为节点审批状态
+     */
+    private com.sf.form.model.enums.NodeApprovalRecordStatusEnum convertToNodeApprovalStatus(BusNodeApprovalStatusEnum busNodeApprovalStatus) {
+        if (busNodeApprovalStatus == null) {
+            return com.sf.form.model.enums.NodeApprovalRecordStatusEnum.PENDING;
+        }
+        
+        switch (busNodeApprovalStatus) {
+            case APPROVED:
+                return com.sf.form.model.enums.NodeApprovalRecordStatusEnum.APPROVED;
+            case REJECTED:
+            case AUTO_REJECTED:
+                return com.sf.form.model.enums.NodeApprovalRecordStatusEnum.REJECTED;
+            case CANCELLED:
+            case ROLLBACK:
+                return com.sf.form.model.enums.NodeApprovalRecordStatusEnum.SKIPPED;
+            default:
+                return com.sf.form.model.enums.NodeApprovalRecordStatusEnum.PENDING;
         }
     }
 } 

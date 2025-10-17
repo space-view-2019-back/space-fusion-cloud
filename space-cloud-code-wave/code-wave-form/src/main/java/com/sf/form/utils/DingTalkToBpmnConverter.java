@@ -285,6 +285,24 @@ public class DingTalkToBpmnConverter {
         if (DingTalkNodeTypeEnum.ROUTE == node.getType()) {
             log.info("=== 进入ROUTE节点处理逻辑 === nodeId={}", currentNodeId);
             
+            // 处理ROUTE节点的直接子节点（如抄送节点）
+            if (node.getChildNode() != null) {
+                log.info("=== ROUTE节点有直接子节点，处理抄送节点 === childNodeId: {}", node.getChildNode().getNodeId());
+                // 处理子节点，但不创建序列流（序列流在下面单独创建）
+                processNodeWithoutSequenceFlow(bpmnXml, node.getChildNode());
+                
+                String childNodeId = nodeIdMapping.get(node.getChildNode().getNodeId());
+                if (childNodeId != null) {
+                    // 创建从ROUTE节点到子节点的序列流（无条件表达式）
+                    log.info("=== 添加ROUTE到子节点的序列流 === SourceRef: {}, TargetRef: {}", currentNodeId, childNodeId);
+                    buildSequenceFlow(bpmnXml, currentNodeId, childNodeId, null);
+                    
+                    // 从结束连接列表中移除子节点，避免重复创建序列流
+                    nodesNeedingEndConnection.remove(childNodeId);
+                    log.info("=== 从结束连接列表中移除ROUTE子节点 === {}", childNodeId);
+                }
+            }
+            
             // 如果conditionNodes为null或空，直接连接到结束事件
             if (node.getConditionNodes() == null || node.getConditionNodes().isEmpty()) {
                 log.info("=== 网关没有条件节点，添加到结束连接列表 === {}", currentNodeId);
