@@ -75,13 +75,13 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
         String versionName = "流程版本V" + nextVersion;
         
         // 转换钉钉流程到BPMN XML
-        String bpmnXml;
+/*        String bpmnXml;
         try {
             bpmnXml = bpmnConverter.convertToBpmn(createDTO.getProcessJson());
         } catch (Exception e) {
             log.error("转换钉钉流程到BPMN失败", e);
             throw new InvalidParamException("流程转换失败：" + e.getMessage());
-        }
+        }*/
         
         // 创建流程版本
         BProcessVersion processVersion = new BProcessVersion();
@@ -96,7 +96,7 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
             throw new InvalidParamException("序列化流程JSON失败：" + e.getMessage());
         }
         
-        processVersion.setConvertedXml(bpmnXml);
+//        processVersion.setConvertedXml(bpmnXml);
         processVersion.setPublished(createDTO.getPublished());
         processVersion.setIsLatest(true);
         processVersion.setCreateBy(SpaceFusionStpUtil.getLoginId());
@@ -105,7 +105,7 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
         processVersion.setUpdateBy(SpaceFusionStpUtil.getLoginId());
         
         // 如果是直接发布，则部署到Flowable
-        if (Boolean.TRUE.equals(createDTO.getPublished())) {
+/*        if (Boolean.TRUE.equals(createDTO.getPublished())) {
             try {
                 String deploymentId = deployToFlowable(processVersion, bpmnXml);
                 processVersion.setDeploymentId(deploymentId);
@@ -115,7 +115,7 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
                 throw new InvalidParamException("部署流程版本失败：" + e.getMessage());
             }
         }
-        
+        */
         // 保存版本
         // 1.捕捉重复异常
         // 2.捕抓异常
@@ -156,21 +156,21 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
             throw new InvalidParamException("已发布的版本不允许修改");
         }
         
-        // 转换钉钉流程到BPMN XML
+       /* // 转换钉钉流程到BPMN XML
         String bpmnXml;
         try {
             bpmnXml = bpmnConverter.convertToBpmn(updateDTO.getProcessJson());
         } catch (Exception e) {
             log.error("转换钉钉流程到BPMN失败", e);
             throw new InvalidParamException("流程转换失败：" + e.getMessage());
-        }
+        }*/
         
         // 更新版本信息
         LambdaUpdateWrapper<BProcessVersion> updateWrapper = new LambdaUpdateWrapper<>();
         try {
             updateWrapper.eq(BProcessVersion::getId, updateDTO.getVersionId())
                         .set(BProcessVersion::getProcessJson, objectMapper.writeValueAsString(updateDTO.getProcessJson()))
-                        .set(BProcessVersion::getConvertedXml, bpmnXml)
+//                        .set(BProcessVersion::getConvertedXml, bpmnXml)
                         .set(BProcessVersion::getUpdateAt, LocalDateTime.now())
                         .set(BProcessVersion::getUpdateBy, SpaceFusionStpUtil.getLoginId());
         } catch (Exception e) {
@@ -204,13 +204,13 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
         
         // 部署到Flowable
         try {
-            String deploymentId = deployToFlowable(processVersion, processVersion.getConvertedXml());
+//            String deploymentId = deployToFlowable(processVersion, processVersion.getConvertedXml());
             
             // 更新版本状态
             LambdaUpdateWrapper<BProcessVersion> updateWrapper = new LambdaUpdateWrapper<>();
             updateWrapper.eq(BProcessVersion::getId, versionId)
                         .set(BProcessVersion::getPublished, true)
-                        .set(BProcessVersion::getDeploymentId, deploymentId)
+//                        .set(BProcessVersion::getDeploymentId, deploymentId)
                         .set(BProcessVersion::getUpdateAt, LocalDateTime.now())
                         .set(BProcessVersion::getUpdateBy, SpaceFusionStpUtil.getLoginId());
             
@@ -219,7 +219,7 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
                 throw new InvalidParamException("更新流程版本状态失败");
             }
             
-            log.info("流程版本发布成功，版本ID：{}，部署ID：{}", versionId, deploymentId);
+//            log.info("流程版本发布成功，版本ID：{}，部署ID：{}", versionId, deploymentId);
             return true;
             
         } catch (Exception e) {
