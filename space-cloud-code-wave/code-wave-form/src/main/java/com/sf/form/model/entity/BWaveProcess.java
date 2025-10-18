@@ -1,6 +1,7 @@
 package com.sf.form.model.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -54,7 +55,7 @@ public class BWaveProcess implements Serializable {
      * 0-待处理, 1-进行中, 2-已完成, 3-已取消
      */
     @TableField("process_status")
-    private Integer processStatus;
+    private SfProcessStatusEnum processStatus;
 
     /**
      * 处理的节点序号

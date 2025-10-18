@@ -1,18 +1,38 @@
 package com.sf.form.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.model.enums.SfNodeApplyEnum;
+import com.sf.core.model.enums.SfProcessStatusEnum;
+import com.sf.core.model.enums.SystemCodeEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.form.dao.mapper.BWaveProcessNodeMapper;
+import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
+import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.entity.BWaveProcessNode;
+import com.sf.form.model.enums.DingTalkNodeTypeEnum;
 import com.sf.form.service.IBWaveProcessNodeService;
+import com.sf.form.service.IBWaveProcessService;
+import com.sf.form.service.feign.SpaceFusionBasicFeignService;
+import com.sf.mq.service.IRocketMQService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 /**
  * 流程节点表 服务实现类
@@ -24,6 +44,18 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMapper, BWaveProcessNode> implements IBWaveProcessNodeService {
+
+    @Autowired
+    private IBWaveProcessService waveProcessService;
+
+    @Autowired
+    private BWaveProcessNodeMapper waveProcessNodeMapper;
+
+    @Autowired
+    private IRocketMQService rocketMQService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Override
     public List<BWaveProcessNode> getNodesByProcessId(Long processId) {
@@ -69,7 +101,7 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
             throw new InvalidParamException("节点不存在，节点ID：" + nodeId);
         }
 
-        node.setApprovalStatus(approvalStatus);
+        node.setApprovalStatus(SfProcessStatusEnum.UN_START);
         node.setUpdateAt(LocalDateTime.now());
 
         this.updateById(node);
@@ -91,4 +123,197 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
 
         return this.list(queryWrapper);
     }
+
+    @Override
+    public CommonResponse<String> applyNode(ApplyProcessNodeDTO nodeDTO) {
+        // 验证操作状态是否合法
+        if (!nodeDTO.getProcessStatus().isOperate()) {
+            return CommonResponse.error("操作流程参数异常");
+        }
+        Long loginId = nodeDTO.getLoginId();
+       BWaveProcessNode waveProcessNode =  getById(nodeDTO.getNodeId());
+       if(ObjectUtil.isNull(waveProcessNode)){
+           return CommonResponse.error("nodeId");
+       }
+        // 检查主流程状态
+        BWaveProcess waveProcess = waveProcessService.getById(waveProcessNode.getProcessId());
+        if (waveProcess.getProcessStatus().unHandle()) {
+            return CommonResponse.error("流程状态异常");
+        }
+        if(!waveProcessNode.validNormalNode(nodeDTO.getLoginId(), waveProcess.getHandleSequence())){
+            log.error("当前流程 Seq= {},Node Seq = {},Node Status = {},Node LogingId = {},Req LoginId = {},"
+                    ,waveProcess.getHandleSequence(),waveProcessNode.getSequence(),waveProcessNode.getApprovalStatus()
+                    ,nodeDTO.getLoginId(),waveProcessNode.getUserId());
+            return CommonResponse.error("存在未完成的前置节点");
+        }
+
+        // 更新节点状态信息
+        waveProcessNode.setUpdateAt(LocalDateTime.now());
+        waveProcessNode.setUpdateBy(nodeDTO.getLoginId());
+        waveProcessNode.setDescription(nodeDTO.getDescription());
+        waveProcessNode.setApprovalStatus(nodeDTO.getProcessStatus());
+        updateById(waveProcessNode);
+
+        boolean  isComplete = false;
+        // 根据审批结果进行相应处理
+        switch (nodeDTO.getProcessStatus()) {
+            case COMPLETED -> {
+                // 节点审批通过，检查是否需要流转到下一节点
+                validNextHandleNode(waveProcess, waveProcessNode, loginId);
+            }
+            case REJECTED -> {
+                // 节点被拒绝，终止整个流程并发送通知
+                waveProcess.setProcessStatus(SfProcessStatusEnum.REJECTED);
+                updateBProcessSendCard(waveProcess, waveProcessNode, loginId);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 处理下一个节点的流转逻辑
+     *
+     * @param process     当前处理的流程
+     * @param processNode 当前处理的流程节点
+     * @param loginId     当前操作人ID
+     */
+    private void validNextHandleNode(BWaveProcess process, BWaveProcessNode processNode, Long loginId) {
+        // 查询当前节点序列及后续未完成的节点
+        List<BWaveProcessNode> processNodeList = lambdaQuery()
+                .eq(BWaveProcessNode::getProcessId, processNode.getProcessId())
+                .ge(BWaveProcessNode::getSequence, processNode.getSequence())
+                .ne(BWaveProcessNode::getSequence, SfProcessStatusEnum.COMPLETED)
+                .ne(BWaveProcessNode::getId, processNode.getId())
+                .list();
+        processNodeList.add(processNode);
+        List<BWaveProcessNode> updateProcessNodeList = new ArrayList<>();
+
+        AtomicInteger handleSeqAtomic = new AtomicInteger(0);
+        validNextHandleNode(process, processNode, loginId, processNodeList, updateProcessNodeList, handleSeqAtomic);
+        if (CollectionUtil.isNotEmpty(updateProcessNodeList)) {
+            // 批量更新后续节点状态
+            waveProcessNodeMapper.batchUpdateNextNodeStatus(updateProcessNodeList);
+            // 更新主流程信息
+            waveProcessService.lambdaUpdate().eq(BWaveProcess::getId, processNode.getProcessId())
+                    .set(BWaveProcess::getUpdateAt, processNode.getUpdateAt())
+                    .set(BWaveProcess::getUpdateBy, processNode.getUpdateBy())
+                    .set(BWaveProcess::getHandleSequence, handleSeqAtomic.get())
+                    .update();
+            // TODO: 给下一批处理人发送通知卡片
+            if(handleSeqAtomic.get() > 0){
+                List<Long> userIdList = processNodeList.stream()
+                        .filter(item -> item.getSequence().equals(handleSeqAtomic.get())).map(BWaveProcessNode::getUserId).toList();
+                sendCardMessage(process, userIdList,Boolean.FALSE);
+            }
+        }
+    }
+
+    public void sendCardMessage(BWaveProcess process, List<Long> userIdList,boolean updateCard) {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            sendCardMessageIng(process, userIdList,updateCard);
+        });
+    }
+    public void sendCardMessage(BWaveProcess process, Long userId) {
+        sendCardMessage(process, Collections.singletonList(userId),Boolean.TRUE);
+    }
+
+    /**
+     * 发送通知卡片消息
+     *
+     * @param process  流程
+     * @param userIdList 接收用户ID列表
+     */
+    private void sendCardMessageIng(BWaveProcess process, List<Long> userIdList,boolean updateCard) {
+        if (ObjectUtil.isNull(process)) {
+            throw  new InvalidParamException("流程不存在");
+        }
+        if (updateCard) {
+            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,
+                    DingCardNotifyBO.makeUpdate(Map.of("status", process.getProcessStatus().getDesc(),"status_image", process.getProcessStatus().imageName()) ,process.getId()));
+        }else{
+            Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            //######卡片消息转换
+            // TODO: 异步发送卡片给流程发起者
+//            process.getCardData();
+//            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,
+//                    DingCardNotifyBO.makeCustom(SystemCodeEnum.OFFICE_PLATFORM,
+//                            dingCardMessageDTO.getCardParamsMap(),dingCardMessageDTO.getCardJsonParamsMap() ,userIdList
+//                            ,process.getId(),processTemplate.getCardId()));
+        }
+    }
+
+    private void validNextHandleNode(BWaveProcess process, BWaveProcessNode processNode, Long loginId, List<BWaveProcessNode> processNodeList, List<BWaveProcessNode> updateProcessNodeList, AtomicInteger handleSeqAtomic) {
+        // 筛选同序列未完成的节点
+        List<BWaveProcessNode> curSeqProcessNodeList = findCurSeqProcessNode(processNodeList, processNode.getSequence());
+
+        // 当前节点已经处理完成，或者是或签
+        if (CollectionUtil.isEmpty(curSeqProcessNodeList)
+                || SfNodeApplyEnum.OR_APPLY.equals(processNode.getApplyType())) {
+
+            // 当前序列节点都已完成，处理后续节点
+            List<BWaveProcessNode> nextSeqProcessNodeList = findCurSeqProcessNode(processNodeList, processNode.getSequence()+1);
+            if (CollectionUtil.isEmpty(nextSeqProcessNodeList)) {
+                // 无后续节点，流程结束
+                process.setProcessStatus(SfProcessStatusEnum.COMPLETED);
+                //改变住流程的状态
+                updateBProcessSendCard(process, processNode, loginId);
+                handleSeqAtomic.set(-1);
+                return;
+            }
+            BWaveProcessNode firstWaveProcessNode = nextSeqProcessNodeList.getFirst();
+            handleSeqAtomic.set(firstWaveProcessNode.getSequence());
+
+
+            AtomicReference<Integer> completedNodeAtomic = new AtomicReference<>();
+            nextSeqProcessNodeList.forEach(item -> {
+                //存在同一个审批人的情况，自动过审批,如果或签或者是抄送的，直接过流程
+                if (item.getUserId().equals(loginId) || DingTalkNodeTypeEnum.NOTIFIER.equals(item.getApprovalType())) {
+                    item.sendCCMsg();
+                    completedNodeAtomic.set(item.getSequence());
+                    item.setUpdateAt(LocalDateTime.now());
+                    item.setUpdateBy(loginId);
+                    item.setApprovalStatus(SfProcessStatusEnum.COMPLETED);
+                } else {
+                    item.setApprovalStatus(SfProcessStatusEnum.IN_PROGRESS);
+                }
+            });
+            //如果是会签，并且只有一个节点，才允许找下一个SEQ
+            if(!SfNodeApplyEnum.OR_APPLY.equals(firstWaveProcessNode.getApplyType())
+                    || nextSeqProcessNodeList.size() != 1){
+                completedNodeAtomic.set(null);
+            }
+            //如果当前节点，默认已经完成
+            if (ObjectUtil.isNotNull(completedNodeAtomic.get())) {
+                //递归查找
+                validNextHandleNode(process, processNode, loginId, processNodeList, updateProcessNodeList, handleSeqAtomic);
+            }
+            updateProcessNodeList.addAll(nextSeqProcessNodeList);
+        }
+    }
+
+    private List<BWaveProcessNode> findCurSeqProcessNode(List<BWaveProcessNode> processNodeList, Integer sequence) {
+        return processNodeList.stream()
+                .filter(item -> item.getSequence().equals(sequence)
+                        && !item.getApprovalStatus().equals(SfProcessStatusEnum.COMPLETED))
+                .toList();
+    }
+
+    /**
+     * 更新流程状态并发送通知卡片
+     *
+     * @param processNode 当前处理的流程节点
+     * @param loginId     当前操作人ID
+     */
+    private void updateBProcessSendCard(BWaveProcess process, BWaveProcessNode processNode, Long loginId) {
+        // 更新主流程状态
+        waveProcessService.lambdaUpdate().eq(BWaveProcess::getId, processNode.getProcessId())
+                .set(BWaveProcess::getProcessStatus, processNode.getApprovalStatus())
+                .set(BWaveProcess::getUpdateAt, processNode.getUpdateAt())
+                .set(BWaveProcess::getHandleSequence, 0)
+                .set(BWaveProcess::getUpdateBy, loginId)
+                .update();
+        // TODO: 异步发送卡片给流程发起者
+        sendCardMessage(process, process.getCreateBy());
+    }
+
 }

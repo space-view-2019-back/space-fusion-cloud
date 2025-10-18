@@ -1,6 +1,8 @@
 package com.sf.form.model.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.sf.core.model.enums.SfNodeApplyEnum;
+import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.form.model.enums.ApplyTypeEnum;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
 import lombok.Data;
@@ -77,17 +79,16 @@ public class BWaveProcessNode implements Serializable {
 
     /**
      * 审批状态
-     * 0-待审批, 1-已通过, 2-已拒绝, 3-已跳过
      */
     @TableField("approval_status")
-    private Integer approvalStatus;
+    private SfProcessStatusEnum approvalStatus;
 
     /**
      * 审批方式类型
      * 0-与签, 1-或签, 2-抄送节点, 3-依次审批
      */
     @TableField("apply_type")
-    private ApplyTypeEnum applyType;
+    private SfNodeApplyEnum applyType;
 
     /**
      * 创建时间
@@ -118,4 +119,23 @@ public class BWaveProcessNode implements Serializable {
      */
     @TableField("node_name")
     private String nodeName;
+
+
+    /**
+     * 描述
+     */
+    private String description;
+
+
+    public boolean validNormalNode(Long loginId ,Integer handleSequence) {
+
+        return  SfProcessStatusEnum.UN_START.equals(approvalStatus) && loginId.equals(userId) && sequence.equals(handleSequence);
+
+    }
+
+    public void sendCCMsg() {
+        if(  DingTalkNodeTypeEnum.NOTIFIER.equals(getApprovalType())){
+            //###### 发送抄送消息
+        }
+    }
 }
