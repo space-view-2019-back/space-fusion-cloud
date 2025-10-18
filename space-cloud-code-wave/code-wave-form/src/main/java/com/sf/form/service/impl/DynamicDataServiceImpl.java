@@ -1292,6 +1292,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             submitDTO.setRefInfo(refInfo);
             submitDTO.setCardData(buildCardDataInfo(title, insertDTO.getMainData(), formMetadata, formConfig));
             submitDTO.setProcessNodeConfigList(insertDTO.getProcessNodeConfigList());
+            submitDTO.setOperatorId(insertDTO.getOperatorId());
             waveProcessService.submitProcess(submitDTO);
         } catch (Exception e) {
             log.error("启动审批流程失败: formId={}, dataId={}", formId, dataId, e);

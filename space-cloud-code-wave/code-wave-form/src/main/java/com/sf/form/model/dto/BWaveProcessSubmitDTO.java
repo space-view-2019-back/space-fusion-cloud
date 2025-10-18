@@ -68,4 +68,11 @@ public class BWaveProcessSubmitDTO {
      */
     @NotEmpty(message = "钉钉流程节点配置列表不能为空")
     private List<DingTalkProcessNodeSubmitDTO> processNodeConfigList;
+
+
+    /**
+     * 操作人ID
+     */
+    @NotNull(message = "操作人不能为空")
+    private Long operatorId;
 }

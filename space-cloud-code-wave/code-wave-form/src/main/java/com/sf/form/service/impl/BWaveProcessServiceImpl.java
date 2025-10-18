@@ -3,11 +3,13 @@ package com.sf.form.service.impl;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.form.dao.mapper.BWaveProcessMapper;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
+import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
 import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.vo.ProcessConfigInfo;
 import com.sf.form.model.vo.WaveProcessVO;
@@ -89,6 +91,11 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
                     throw new InvalidParamException("流程节点保存失败");
                 }
                 log.info("流程节点保存成功，节点数量：{}", processNodes.size());
+                // 发起审批
+                CommonResponse<String> applyNodeResponse = processNodeService.applyNode(ApplyProcessNodeDTO.complete(processNodes.getFirst().getId(), submitDTO.getOperatorId()));
+                if (!applyNodeResponse.isStatus()) {
+                    throw new InvalidParamException("流程审批失败: " + applyNodeResponse.getMsg());
+                }
             }
 
             log.info("流程提交流程完成，流程ID：{}", process.getId());
