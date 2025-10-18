@@ -189,14 +189,12 @@ public class DingTalkProcessConverter {
                         .filter(otherNode -> Objects.nonNull(otherNode.getPrevId()) && otherNode.getPrevId().equals(routeNodeId) &&
                         !DingTalkNodeTypeEnum.CONDITION.equals(otherNode.getType()) &&
                         !DingTalkNodeTypeEnum.ROUTE.equals(otherNode.getType())).findFirst();
-                if(!afterFirstNodeOption.isPresent()){
-                    throw new InvalidParamException("afterFirstNode结构传递错误！");
+                if(afterFirstNodeOption.isPresent()){
+                    DingTalkProcessNodeSubmitDTO afterFirstNode = afterFirstNodeOption.get();
+                    DingTalkProcessNodeSubmitDTO newAfterFirstNode = copyNode(afterFirstNode);
+                    newAfterFirstNode.setPrevId(lastNodeId);
+                    linearNodes.add(newAfterFirstNode);
                 }
-                DingTalkProcessNodeSubmitDTO afterFirstNode = afterFirstNodeOption.get();
-                DingTalkProcessNodeSubmitDTO newAfterFirstNode = copyNode(afterFirstNode);
-                newAfterFirstNode.setPrevId(lastNodeId);
-                linearNodes.add(newAfterFirstNode);
-
             } else if (DingTalkNodeTypeEnum.CONDITION.equals(node.getType())) {
                 // condition节点：跳过，在route处理中已经处理了其子节点
                 continue;
