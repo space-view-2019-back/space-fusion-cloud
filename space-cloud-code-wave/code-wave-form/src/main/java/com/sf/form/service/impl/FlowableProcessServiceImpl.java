@@ -161,6 +161,7 @@ public class FlowableProcessServiceImpl implements IFlowableProcessService {
             switch (operationType.toUpperCase()) {
                 case "APPROVE":
                     // 同意：设置通过标记并完成任务，流程继续
+                    
                     Map<String, Object> approveVariables = new HashMap<>();
                     approveVariables.put("approved", true);
                     approveVariables.put("rejected", false);
