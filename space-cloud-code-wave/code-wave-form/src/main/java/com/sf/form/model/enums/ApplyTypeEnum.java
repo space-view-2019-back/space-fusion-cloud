@@ -33,13 +33,7 @@ public enum ApplyTypeEnum {
      * 2 - 抄送节点
      * 仅用于通知，不需要审批
      */
-    NOTIFIER(2, "抄送节点"),
-
-    /**
-     * 3 - 依次审批
-     * 按顺序依次审批（默认）
-     */
-    SEQUENTIAL_APPLY(3, "依次审批");
+    NOTIFIER(2, "抄送节点");
 
     @EnumValue
     @JsonValue

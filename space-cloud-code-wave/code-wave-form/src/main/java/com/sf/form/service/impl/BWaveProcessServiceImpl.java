@@ -1,12 +1,15 @@
 package com.sf.form.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.form.dao.mapper.BWaveProcessMapper;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
+import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.vo.ProcessConfigInfo;
+import com.sf.form.model.vo.WaveProcessVO;
 import com.sf.form.service.IBWaveProcessNodeService;
 import com.sf.form.service.IBWaveProcessService;
 import com.sf.form.service.IBProcessDefinitionService;
@@ -40,6 +43,9 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
 
     @Autowired
     private DingTalkProcessNodeValidator processNodeValidator;
+
+    @Autowired
+    private BWaveProcessMapper waveProcessMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -128,5 +134,9 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
 
         this.updateById(process);
         log.info("流程状态更新成功，流程ID：{}，状态：{}，处理节点序号：{}", processId, status, handleSequence);
+    }
+
+    public Page<WaveProcessVO> centerPage(QueryWaveProcessCenterDTO queryDto) {
+        return waveProcessMapper.centerPage(queryDto);
     }
 }

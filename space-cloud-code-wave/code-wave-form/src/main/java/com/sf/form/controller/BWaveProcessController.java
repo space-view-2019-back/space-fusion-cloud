@@ -1,12 +1,28 @@
 package com.sf.form.controller;
 
+import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
+import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
+import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.entity.BWaveProcess;
+import com.sf.form.model.vo.WaveProcessVO;
 import com.sf.form.service.IBWaveProcessService;
+import com.sf.form.service.feign.SpaceFusionBasicFeignService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 流程控制器
@@ -22,6 +38,8 @@ import org.springframework.web.bind.annotation.*;
 public class BWaveProcessController {
 
     private final IBWaveProcessService waveProcessService;
+
+    private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     /**
      * 提交流程
@@ -71,5 +89,27 @@ public class BWaveProcessController {
         waveProcessService.updateProcessStatus(processId, status, handleSequence);
         
         return CommonResponse.success();
+    }
+
+    /**
+     * 审批中心
+     *
+     * @param queryDto 查询条件，包含分页参数和筛选条件
+     * @return 分页后的流程信息列表
+     */
+    @SatPermission(apiDesc = "审批中心-分页",type = ApiTypeEnum.PUBLIC_API)
+    @PostMapping("/centerPage")
+    public CommonResponse<Page<WaveProcessVO>> centerPage(@RequestBody @Valid QueryWaveProcessCenterDTO queryDto) {
+        queryDto.setLoginId(SpaceFusionStpUtil.getLoginId());
+        // 获取用户基本信息映射，用于填充处理人详情
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        Page<WaveProcessVO> processPage = waveProcessService.centerPage(queryDto);
+        processPage.getRecords().forEach(process -> {
+            process.setSubmitUser(userBasicInfoVoMap.get(process.getCreateBy()));
+            process.setCreateBy(null);
+            process.setCardDataDTOS(JacksonUtil.jsonToList(process.getCardData(), CustomCardDataDTO.class));
+            process.setCardData(null);
+        });
+        return CommonResponse.success(processPage);
     }
 }

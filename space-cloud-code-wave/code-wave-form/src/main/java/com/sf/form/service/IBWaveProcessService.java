@@ -1,8 +1,11 @@
 package com.sf.form.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
+import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.entity.BWaveProcess;
+import com.sf.form.model.vo.WaveProcessVO;
 
 /**
  * 流程表 服务类
@@ -37,4 +40,6 @@ public interface IBWaveProcessService extends IService<BWaveProcess> {
      * @param handleSequence 处理节点序号
      */
     void updateProcessStatus(Long processId, Integer status, Integer handleSequence);
+
+    Page<WaveProcessVO> centerPage(QueryWaveProcessCenterDTO queryDto);
 }

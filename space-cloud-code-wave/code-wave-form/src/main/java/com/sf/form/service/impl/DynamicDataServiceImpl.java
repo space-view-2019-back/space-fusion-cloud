@@ -6,8 +6,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.DynamicDataMapper;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
@@ -1285,9 +1287,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             submitDTO.setBusType(ProcessBusTypeEnum.LOW_CODE_BUSINESS);
             submitDTO.setBusId(formId);
             submitDTO.setRefId(dataId);
-            submitDTO.setTitle(insertDTO.getOperatorName()+"发起了"+formMetadata.getFormName()+"申请");
+            String title = insertDTO.getOperatorName() + "发起了" + formMetadata.getFormName() + "申请";
+            submitDTO.setTitle(title);
             submitDTO.setRefInfo(refInfo);
-            submitDTO.setCardData(buildCardDataInfo(insertDTO.getMainData(), formMetadata, formConfig));
+            submitDTO.setCardData(buildCardDataInfo(title, insertDTO.getMainData(), formMetadata, formConfig));
             submitDTO.setProcessNodeConfigList(insertDTO.getProcessNodeConfigList());
             waveProcessService.submitProcess(submitDTO);
         } catch (Exception e) {
@@ -1322,25 +1325,19 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 构建卡片数据信息
      * 基于ProcessCardMessageService的buildProcessCardInfoMap方法构建基础卡片数据
      */
-    private String buildCardDataInfo(Map<String, Object> mainData, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig) {
+    private String buildCardDataInfo(String title, Map<String, Object> mainData, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig) {
         try {
-
-            Map<String, Object> cardInfoMap = new HashMap<>();
+            List<CustomCardDataDTO> customCardDataDTOS = new ArrayList<>();
+            customCardDataDTOS.addFirst(CustomCardDataDTO.makeDTO("icon_file", "主题", title));
             // 基础信息
             List<FormControlConfigDTO> controlConfigs = formConfig.getControlConfigs();
             // 根据sortOrder获取前三个字段名
             List<FormControlConfigDTO> formControlConfigDTOList = controlConfigs.stream().sorted(Comparator.comparingInt(FormControlConfigDTO::getSortOrder)).limit(3).toList();
             for (FormControlConfigDTO formControlConfigDTO : formControlConfigDTOList) {
                 // 中文名称+值，获取使用字段名获取
-                cardInfoMap.put(formControlConfigDTO.getLabel(), mainData.get(formControlConfigDTO.getFieldName()));
+                customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), String.valueOf(mainData.get(formControlConfigDTO.getFieldName()))));
             }
-            // 状态信息 - 使用英文key，通过SfProcessStatusEnum映射
-            SfProcessStatusEnum processStatus = SfProcessStatusEnum.IN_PROGRESS;
-            cardInfoMap.put("status", processStatus.getDesc());
-            cardInfoMap.put("status_image", processStatus.imageName());
-            cardInfoMap.put("system_id", formMetadata.getSystemId());
-            return JSONUtil.toJsonStr(cardInfoMap);
-
+            return JacksonUtil.toJsonString(customCardDataDTOS);
         } catch (Exception e) {
             log.error("构建卡片数据信息失败", e);
             throw new InvalidParamException("构建卡片数据信息失败");
