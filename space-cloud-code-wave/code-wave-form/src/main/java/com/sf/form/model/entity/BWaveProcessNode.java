@@ -132,7 +132,7 @@ public class BWaveProcessNode implements Serializable {
 
     public boolean validNormalNode(Long loginId ,Integer handleSequence) {
 
-        return  SfProcessStatusEnum.UN_START.equals(approvalStatus) && loginId.equals(userId) && sequence.equals(handleSequence);
+        return  SfProcessStatusEnum.IN_PROGRESS.equals(approvalStatus) && loginId.equals(userId) && sequence.equals(handleSequence);
 
     }
 

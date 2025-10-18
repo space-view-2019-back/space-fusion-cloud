@@ -53,7 +53,7 @@ public class DingTalkProcessConverter {
         process.setSystemId(submitDTO.getSystemId());
         process.setProcessVersionId(submitDTO.getProcessVersionId());
         process.setTitle(submitDTO.getTitle());
-        process.setProcessStatus(SfProcessStatusEnum.UN_START); // 0-待处理
+        process.setProcessStatus(SfProcessStatusEnum.IN_PROGRESS); // 0-待处理
         process.setHandleSequence(1); // 初始处理第一个节点
         process.setRefInfo(submitDTO.getRefInfo());
         process.setCardData(submitDTO.getCardData());

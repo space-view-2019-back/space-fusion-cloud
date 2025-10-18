@@ -1333,7 +1333,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 基础信息
             List<FormControlConfigDTO> controlConfigs = formConfig.getControlConfigs();
             // 根据sortOrder获取前三个字段名
-            List<FormControlConfigDTO> formControlConfigDTOList = controlConfigs.stream().sorted(Comparator.comparingInt(FormControlConfigDTO::getSortOrder)).limit(3).toList();
+            List<FormControlConfigDTO> formControlConfigDTOList = controlConfigs.stream().limit(5).toList();
             for (FormControlConfigDTO formControlConfigDTO : formControlConfigDTOList) {
                 // 中文名称+值，获取使用字段名获取
                 customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), String.valueOf(mainData.get(formControlConfigDTO.getFieldName()))));

@@ -11,6 +11,7 @@ import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
 import com.sf.form.model.entity.BWaveProcess;
+import com.sf.form.model.entity.BWaveProcessNode;
 import com.sf.form.model.vo.ProcessConfigInfo;
 import com.sf.form.model.vo.WaveProcessVO;
 import com.sf.form.service.IBWaveProcessNodeService;
@@ -26,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 流程表 服务实现类
@@ -85,14 +87,19 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
             if (submitDTO.getProcessNodeConfigList() != null && !submitDTO.getProcessNodeConfigList().isEmpty()) {
                 List<com.sf.form.model.entity.BWaveProcessNode> processNodes = 
                     processConverter.convertToProcessNodes(process.getId(), submitDTO.getProcessNodeConfigList());
-
+                Optional<BWaveProcessNode> bWaveProcessNodeFirstOption = processNodes.stream().filter(processNode -> processNode.getSequence().equals(1)).findFirst();
+                if(!bWaveProcessNodeFirstOption.isPresent()){
+                    throw new InvalidParamException("流程节点配置列表中未找到第一个节点");
+                }
+                BWaveProcessNode bWaveProcessNodeFirst = bWaveProcessNodeFirstOption.get();
+                bWaveProcessNodeFirst.setApprovalStatus(SfProcessStatusEnum.IN_PROGRESS);
                 boolean saveBatch = processNodeService.saveBatch(processNodes);
                 if (!saveBatch) {
                     throw new InvalidParamException("流程节点保存失败");
                 }
                 log.info("流程节点保存成功，节点数量：{}", processNodes.size());
                 // 发起审批
-                CommonResponse<String> applyNodeResponse = processNodeService.applyNode(ApplyProcessNodeDTO.complete(processNodes.getFirst().getId(), submitDTO.getOperatorId()));
+                CommonResponse<String> applyNodeResponse = processNodeService.applyNode(ApplyProcessNodeDTO.complete(bWaveProcessNodeFirst.getId(), submitDTO.getOperatorId()));
                 if (!applyNodeResponse.isStatus()) {
                     throw new InvalidParamException("流程审批失败: " + applyNodeResponse.getMsg());
                 }

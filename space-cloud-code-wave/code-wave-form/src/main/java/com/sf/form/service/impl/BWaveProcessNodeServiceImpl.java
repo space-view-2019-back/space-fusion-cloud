@@ -14,7 +14,6 @@ import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.enums.SystemCodeEnum;
-import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.BWaveProcessNodeMapper;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
@@ -28,6 +27,7 @@ import com.sf.mq.service.IRocketMQService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,7 +35,6 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
 
 /**
  * 流程节点表 服务实现类
@@ -49,6 +48,7 @@ import java.util.stream.Collectors;
 public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMapper, BWaveProcessNode> implements IBWaveProcessNodeService {
 
     @Autowired
+    @Lazy
     private IBWaveProcessService waveProcessService;
 
     @Autowired
@@ -170,7 +170,7 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
                 updateBProcessSendCard(waveProcess, waveProcessNode, loginId);
             }
         }
-        return null;
+        return CommonResponse.success();
     }
 
     /**
@@ -185,14 +185,16 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
         List<BWaveProcessNode> processNodeList = lambdaQuery()
                 .eq(BWaveProcessNode::getProcessId, processNode.getProcessId())
                 .ge(BWaveProcessNode::getSequence, processNode.getSequence())
-                .ne(BWaveProcessNode::getSequence, SfProcessStatusEnum.COMPLETED)
-                .ne(BWaveProcessNode::getId, processNode.getId())
+                .ne(BWaveProcessNode::getApprovalStatus, SfProcessStatusEnum.COMPLETED)
+                .orderByAsc(BWaveProcessNode::getSequence)
                 .list();
-        processNodeList.add(processNode);
         List<BWaveProcessNode> updateProcessNodeList = new ArrayList<>();
 
         AtomicInteger handleSeqAtomic = new AtomicInteger(0);
-        validNextHandleNode(process, processNode, loginId, processNodeList, updateProcessNodeList, handleSeqAtomic);
+
+        Integer lastSeq = processNodeList.getLast().getSequence();
+
+        validNextHandleNode(process, processNode, loginId, processNodeList, updateProcessNodeList, handleSeqAtomic, lastSeq);
         if (CollectionUtil.isNotEmpty(updateProcessNodeList)) {
             // 批量更新后续节点状态
             waveProcessNodeMapper.batchUpdateNextNodeStatus(updateProcessNodeList);
@@ -263,7 +265,7 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
         rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
     }
 
-    private void validNextHandleNode(BWaveProcess process, BWaveProcessNode processNode, Long loginId, List<BWaveProcessNode> processNodeList, List<BWaveProcessNode> updateProcessNodeList, AtomicInteger handleSeqAtomic) {
+    private void validNextHandleNode(BWaveProcess process, BWaveProcessNode processNode, Long loginId, List<BWaveProcessNode> processNodeList, List<BWaveProcessNode> updateProcessNodeList, AtomicInteger handleSeqAtomic,Integer lastSeq) {
         // 筛选同序列未完成的节点
         List<BWaveProcessNode> curSeqProcessNodeList = findCurSeqProcessNode(processNodeList, processNode.getSequence());
 
@@ -272,19 +274,10 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
                 || SfNodeApplyEnum.OR_APPLY.equals(processNode.getApplyType())) {
 
             // 当前序列节点都已完成，处理后续节点
-            List<BWaveProcessNode> nextSeqProcessNodeList = findCurSeqProcessNode(processNodeList, processNode.getSequence()+1);
-            if (CollectionUtil.isEmpty(nextSeqProcessNodeList)) {
-                // 无后续节点，流程结束
-                process.setProcessStatus(SfProcessStatusEnum.COMPLETED);
-                //改变住流程的状态
-                updateBProcessSendCard(process, processNode, loginId);
-                handleSeqAtomic.set(-1);
-                return;
-            }
+            List<BWaveProcessNode> nextSeqProcessNodeList =  handleNextProcessNode(process, processNode, loginId, processNodeList, handleSeqAtomic, lastSeq);
+
             BWaveProcessNode firstWaveProcessNode = nextSeqProcessNodeList.getFirst();
             handleSeqAtomic.set(firstWaveProcessNode.getSequence());
-
-
             AtomicReference<Integer> completedNodeAtomic = new AtomicReference<>();
             nextSeqProcessNodeList.forEach(item -> {
                 //存在同一个审批人的情况，自动过审批,如果或签或者是抄送的，直接过流程
@@ -298,19 +291,38 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
                     item.setApprovalStatus(SfProcessStatusEnum.IN_PROGRESS);
                 }
             });
-            //如果是会签，并且只有一个节点，才允许找下一个SEQ
-            if(!SfNodeApplyEnum.OR_APPLY.equals(firstWaveProcessNode.getApplyType())
-                    || nextSeqProcessNodeList.size() != 1){
+
+            //如果是与签，只有一个节点，才允许找下一个SEQ 或者是或签
+            if(SfNodeApplyEnum.OR_APPLY.equals(firstWaveProcessNode.getApplyType())
+                    ||  ((SfNodeApplyEnum.AND_APPLY.equals(firstWaveProcessNode.getApplyType()))
+                    && nextSeqProcessNodeList.size() == 1)){
+            }
+            else{
                 completedNodeAtomic.set(null);
             }
             //如果当前节点，默认已经完成
             if (ObjectUtil.isNotNull(completedNodeAtomic.get())) {
                 //递归查找
-                validNextHandleNode(process, processNode, loginId, processNodeList, updateProcessNodeList, handleSeqAtomic);
+                validNextHandleNode(process, firstWaveProcessNode, loginId, processNodeList, updateProcessNodeList, handleSeqAtomic,lastSeq);
+            } else if(lastSeq.equals(firstWaveProcessNode.getSequence())){
+                handleNextProcessNode(process, processNode, loginId, processNodeList, handleSeqAtomic, lastSeq);
             }
             updateProcessNodeList.addAll(nextSeqProcessNodeList);
         }
     }
+
+    private List<BWaveProcessNode>  handleNextProcessNode(BWaveProcess process,BWaveProcessNode processNode, Long loginId, List<BWaveProcessNode> processNodeList, AtomicInteger handleSeqAtomic, Integer sequence ) {
+        List<BWaveProcessNode> nextSeqProcessNodeList = findCurSeqProcessNode(processNodeList, processNode.getSequence()+1);
+        if (CollectionUtil.isEmpty(nextSeqProcessNodeList)) {
+            // 无后续节点，流程结束
+            process.setProcessStatus(SfProcessStatusEnum.COMPLETED);
+            //改变住流程的状态
+            updateBProcessSendCard(process, processNode, loginId);
+            handleSeqAtomic.set(-1);
+        }
+        return nextSeqProcessNodeList;
+    }
+
 
     private List<BWaveProcessNode> findCurSeqProcessNode(List<BWaveProcessNode> processNodeList, Integer sequence) {
         return processNodeList.stream()
