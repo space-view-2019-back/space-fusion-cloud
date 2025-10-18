@@ -50,6 +50,7 @@ public class DynamicDataController {
         log.info("接收插入动态表单数据请求: formId={}", formId);
 
         try {
+            insertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
             Long dataId = dynamicDataService.insertData(formId, insertDTO);
             return CommonResponse.success(dataId);
         } catch (Exception e) {

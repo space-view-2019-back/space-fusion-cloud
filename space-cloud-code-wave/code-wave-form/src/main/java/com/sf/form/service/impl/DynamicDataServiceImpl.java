@@ -5,7 +5,9 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.SfProcessStatusEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.form.dao.mapper.DynamicDataMapper;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
@@ -21,6 +23,7 @@ import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDataValidationService;
 import com.sf.form.service.IBProcessApprovalRecordService;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
+import com.sf.form.service.feign.SpaceFusionBasicFeignService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -52,13 +55,17 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private final IDataValidationService dataValidationService;
     private final IBProcessApprovalRecordService processApprovalRecordService;
     private final IBWaveProcessService waveProcessService;
+    private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long insertData(Long formId, DynamicDataInsertDTO insertDTO) {
         log.info("开始插入动态表单数据: formId={}", formId);
 
-        insertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
+
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        insertDTO.setOperatorName(userBasicInfoVoMap.get(insertDTO.getOperatorId()).getNickname());
+
 
         // 1. 获取表单配置
         DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
@@ -101,7 +108,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             log.info("动态表单数据插入成功: formId={}, dataId={}", formId, mainId);
             
             // 6. 启动审批流程（生成流程节点和提起审批）
-            startApprovalProcess(formId, mainId, insertDTO, formMetadata);
+            startApprovalProcess(formId, mainId, insertDTO, formMetadata, formConfig);
 
             
             return mainId;
@@ -1268,9 +1275,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * @param insertDTO 插入数据DTO
      * @param formMetadata 表单元数据
      */
-    private void startApprovalProcess(Long formId, Long dataId, DynamicDataInsertDTO insertDTO, DynamicFormMetadata formMetadata) {
+    private void startApprovalProcess(Long formId, Long dataId, DynamicDataInsertDTO insertDTO, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig) {
         log.info("开始启动审批流程: formId={}, dataId={}", formId, dataId);
-        
         try {
             // 2. 构建refInfo
             String refInfo = buildRefInfo(formMetadata, dataId, insertDTO);
@@ -1279,9 +1285,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             submitDTO.setBusType(ProcessBusTypeEnum.LOW_CODE_BUSINESS);
             submitDTO.setBusId(formId);
             submitDTO.setRefId(dataId);
-            submitDTO.setTitle("流程");
+            submitDTO.setTitle(insertDTO.getOperatorName()+"发起了"+formMetadata.getFormName()+"申请");
             submitDTO.setRefInfo(refInfo);
-            submitDTO.setCardData(buildCardDataInfo());
+            submitDTO.setCardData(buildCardDataInfo(insertDTO.getMainData(), formMetadata, formConfig));
             submitDTO.setProcessNodeConfigList(insertDTO.getProcessNodeConfigList());
             waveProcessService.submitProcess(submitDTO);
         } catch (Exception e) {
@@ -1316,21 +1322,28 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 构建卡片数据信息
      * 基于ProcessCardMessageService的buildProcessCardInfoMap方法构建基础卡片数据
      */
-    private String buildCardDataInfo() {
+    private String buildCardDataInfo(Map<String, Object> mainData, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig) {
         try {
-            Map<String, String> cardInfoMap = new HashMap<>();
+
+            Map<String, Object> cardInfoMap = new HashMap<>();
             // 基础信息
-            cardInfoMap.put("审批记录ID", "xxx");
-            cardInfoMap.put("系统", "低代码流程系统");
+            List<FormControlConfigDTO> controlConfigs = formConfig.getControlConfigs();
+            // 根据sortOrder获取前三个字段名
+            List<FormControlConfigDTO> formControlConfigDTOList = controlConfigs.stream().sorted(Comparator.comparingInt(FormControlConfigDTO::getSortOrder)).limit(3).toList();
+            for (FormControlConfigDTO formControlConfigDTO : formControlConfigDTOList) {
+                // 中文名称+值，获取使用字段名获取
+                cardInfoMap.put(formControlConfigDTO.getLabel(), mainData.get(formControlConfigDTO.getFieldName()));
+            }
             // 状态信息 - 使用英文key，通过SfProcessStatusEnum映射
             SfProcessStatusEnum processStatus = SfProcessStatusEnum.IN_PROGRESS;
             cardInfoMap.put("status", processStatus.getDesc());
             cardInfoMap.put("status_image", processStatus.imageName());
+            cardInfoMap.put("system_id", formMetadata.getSystemId());
             return JSONUtil.toJsonStr(cardInfoMap);
 
         } catch (Exception e) {
             log.error("构建卡片数据信息失败", e);
-            return null;
+            throw new InvalidParamException("构建卡片数据信息失败");
         }
     }
 } 

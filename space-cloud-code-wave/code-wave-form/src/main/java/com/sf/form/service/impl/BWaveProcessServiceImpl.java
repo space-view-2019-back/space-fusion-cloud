@@ -66,15 +66,21 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
             BWaveProcess process = processConverter.convertToProcess(submitDTO);
             
             // 2. 保存流程
-            this.save(process);
+            boolean save = this.save(process);
+            if (!save) {
+                throw new InvalidParamException("流程保存失败");
+            }
             log.info("流程保存成功，流程ID：{}", process.getId());
 
             // 3. 转换并保存流程节点
             if (submitDTO.getProcessNodeConfigList() != null && !submitDTO.getProcessNodeConfigList().isEmpty()) {
                 List<com.sf.form.model.entity.BWaveProcessNode> processNodes = 
                     processConverter.convertToProcessNodes(process.getId(), submitDTO.getProcessNodeConfigList());
-                
-                processNodeService.saveBatch(processNodes);
+
+                boolean saveBatch = processNodeService.saveBatch(processNodes);
+                if (!saveBatch) {
+                    throw new InvalidParamException("流程节点保存失败");
+                }
                 log.info("流程节点保存成功，节点数量：{}", processNodes.size());
             }
 

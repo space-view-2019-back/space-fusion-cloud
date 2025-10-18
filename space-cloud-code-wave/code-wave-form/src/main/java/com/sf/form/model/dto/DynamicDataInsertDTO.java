@@ -34,6 +34,11 @@ public class DynamicDataInsertDTO {
      */
     private Long operatorId;
 
+    /**
+     * 操作人名称
+     */
+    private String operatorName;
+
 
     /**
      * 备注信息
