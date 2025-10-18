@@ -482,9 +482,9 @@ public class DingTalkToBpmnConverter {
                             // 或签：任意一人审批即可 - 固定表达式
                             bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances >= 1}\"");
                         }
-                        case DEFAULT -> {
+/*                        case DEFAULT -> {
                             // 依次审批：按顺序，默认行为，不需要特殊配置
-                        }
+                        }*/
                     }
                 }
             }

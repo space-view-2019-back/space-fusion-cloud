@@ -326,7 +326,7 @@ public class DingTalkProcessConverter {
         
         // 开始节点默认为依次审批
         if (DingTalkNodeTypeEnum.START.equals(node.getType())) {
-            return ApplyTypeEnum.SEQUENTIAL_APPLY;
+            return ApplyTypeEnum.AND_APPLY;
         }
         
         // 审批节点根据actType判断
@@ -334,22 +334,21 @@ public class DingTalkProcessConverter {
             DingTalkActTypeEnum actType = node.getProperties().getActType();
             if (actType == null) {
                 // actType为null，默认为依次审批
-                return ApplyTypeEnum.SEQUENTIAL_APPLY;
+                return ApplyTypeEnum.AND_APPLY;
             }
             
             switch (actType) {
+                // 如果前端不传默认就是会签
                 case AND:
+                default:
                     return ApplyTypeEnum.AND_APPLY;
                 case OR:
                     return ApplyTypeEnum.OR_APPLY;
-                case DEFAULT:
-                default:
-                    return ApplyTypeEnum.SEQUENTIAL_APPLY;
             }
         }
         
-        // 默认依次审批
-        return ApplyTypeEnum.SEQUENTIAL_APPLY;
+        // 默认会签
+        return ApplyTypeEnum.AND_APPLY;
     }
 
     /**
@@ -392,7 +391,6 @@ public class DingTalkProcessConverter {
         processNode.setApprovalStatus(0); // 0-待审批
         processNode.setApplyType(applyType);
         processNode.setCreateAt(LocalDateTime.now());
-        processNode.setUpdateAt(LocalDateTime.now());
         processNode.setNodeName(node.getName());
         return processNode;
     }

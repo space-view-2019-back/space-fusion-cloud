@@ -17,11 +17,6 @@ import lombok.Getter;
 public enum DingTalkActTypeEnum {
 
     /**
-     * default - 依次审批（按顺序同意或拒绝）
-     */
-    DEFAULT("default", "依次审批"),
-
-    /**
      * and - 会签
      */
     AND("and", "会签"),

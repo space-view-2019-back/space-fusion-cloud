@@ -4,15 +4,23 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
+import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
 import com.sf.form.model.entity.BWaveProcess;
+import com.sf.form.model.vo.WaveProcessVO;
 import com.sf.form.service.IBWaveProcessNodeService;
 import com.sf.form.service.IBWaveProcessService;
+import com.sf.form.service.feign.SpaceFusionBasicFeignService;
+import jakarta.validation.Valid;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 流程控制器
@@ -27,12 +35,15 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class BWaveProcessController {
 
-
     @Autowired
     private final IBWaveProcessService waveProcessService;
 
     @Autowired
     private final IBWaveProcessNodeService waveProcessNodeService;
+
+    /**
+
+    private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     /**
      * 提交流程
@@ -44,7 +55,9 @@ public class BWaveProcessController {
     @PostMapping("/submit")
     public CommonResponse<Long> submitProcess(@RequestBody BWaveProcessSubmitDTO submitDTO) {
         log.info("接收到流程提交请求，标题：{}", submitDTO.getTitle());
+
         Long processId = waveProcessService.submitProcess(submitDTO);
+        
         return CommonResponse.success(processId);
     }
 
@@ -65,21 +78,6 @@ public class BWaveProcessController {
 
 
     /**
-     * 根据ID获取流程信息
-     *
-     * @param processId 流程ID
-     * @return 流程信息
-     */
-    @GetMapping("/{processId}")
-    public CommonResponse<BWaveProcess> getProcessById(@PathVariable Long processId) {
-        log.info("获取流程信息，流程ID：{}", processId);
-        
-        BWaveProcess process = waveProcessService.getProcessById(processId);
-        
-        return CommonResponse.success(process);
-    }
-
-    /**
      * 更新流程状态
      *
      * @param processId 流程ID
@@ -96,5 +94,27 @@ public class BWaveProcessController {
         waveProcessService.updateProcessStatus(processId, status, handleSequence);
         
         return CommonResponse.success();
+    }
+
+    /**
+     * 审批中心
+     *
+     * @param queryDto 查询条件，包含分页参数和筛选条件
+     * @return 分页后的流程信息列表
+     */
+    @SatPermission(apiDesc = "审批中心-分页",type = ApiTypeEnum.PUBLIC_API)
+    @PostMapping("/centerPage")
+    public CommonResponse<Page<WaveProcessVO>> centerPage(@RequestBody @Valid QueryWaveProcessCenterDTO queryDto) {
+        queryDto.setLoginId(SpaceFusionStpUtil.getLoginId());
+        // 获取用户基本信息映射，用于填充处理人详情
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        Page<WaveProcessVO> processPage = waveProcessService.centerPage(queryDto);
+        processPage.getRecords().forEach(process -> {
+            process.setSubmitUser(userBasicInfoVoMap.get(process.getCreateBy()));
+            process.setCreateBy(null);
+            process.setCardDataDTOS(JacksonUtil.jsonToList(process.getCardData(), CustomCardDataDTO.class));
+            process.setCardData(null);
+        });
+        return CommonResponse.success(processPage);
     }
 }
