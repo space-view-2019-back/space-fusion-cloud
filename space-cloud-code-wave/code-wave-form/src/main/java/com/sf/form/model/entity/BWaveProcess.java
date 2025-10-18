@@ -116,4 +116,9 @@ public class BWaveProcess implements Serializable {
      * 业务ID
      */
     private Long busId;
+
+    /**
+     * 提交的节点参数
+     */
+    private String submitNodeLinkInfo;
 }

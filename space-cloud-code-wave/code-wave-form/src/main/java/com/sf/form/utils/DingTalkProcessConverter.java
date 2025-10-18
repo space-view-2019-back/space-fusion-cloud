@@ -2,6 +2,7 @@ package com.sf.form.utils;
 
 import cn.hutool.core.util.IdUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeSubmitDTO;
 import com.sf.form.model.entity.BWaveProcess;
@@ -59,7 +60,7 @@ public class DingTalkProcessConverter {
         process.setRefId(submitDTO.getRefId());
         process.setBusType(submitDTO.getBusType());
         process.setBusId(submitDTO.getBusId());
-
+        process.setSubmitNodeLinkInfo(JacksonUtil.toJsonString(submitDTO.getProcessNodeConfigList()));
         return process;
     }
 
