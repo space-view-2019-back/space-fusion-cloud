@@ -3,6 +3,7 @@ package com.sf.form.service.impl;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.form.dao.mapper.BWaveProcessMapper;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
@@ -115,7 +116,7 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateProcessStatus(Long processId, Integer status, Integer handleSequence) {
+    public void updateProcessStatus(Long processId, SfProcessStatusEnum status, Integer handleSequence) {
         if (processId == null) {
             throw new InvalidParamException("流程ID不能为空");
         }

@@ -2,6 +2,8 @@ package com.sf.form.utils;
 
 import cn.hutool.core.util.IdUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.enums.SfNodeApplyEnum;
+import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeSubmitDTO;
@@ -51,7 +53,7 @@ public class DingTalkProcessConverter {
         process.setSystemId(submitDTO.getSystemId());
         process.setProcessVersionId(submitDTO.getProcessVersionId());
         process.setTitle(submitDTO.getTitle());
-        process.setProcessStatus(0); // 0-待处理
+        process.setProcessStatus(SfProcessStatusEnum.UN_START); // 0-待处理
         process.setHandleSequence(1); // 初始处理第一个节点
         process.setRefInfo(submitDTO.getRefInfo());
         process.setCardData(submitDTO.getCardData());
@@ -277,7 +279,7 @@ public class DingTalkProcessConverter {
         List<BWaveProcessNode> nodeRecords = new ArrayList<>();
         
         // 获取审批方式类型
-        ApplyTypeEnum applyType = determineApplyType(node);
+        SfNodeApplyEnum applyType = determineApplyType(node);
         
         // 获取用户列表
         List<String> userList = getUserList(node);
@@ -318,15 +320,15 @@ public class DingTalkProcessConverter {
      * @param node 节点
      * @return 审批方式类型
      */
-    private ApplyTypeEnum determineApplyType(DingTalkProcessNodeSubmitDTO node) {
+    private SfNodeApplyEnum determineApplyType(DingTalkProcessNodeSubmitDTO node) {
         // 抄送节点
         if (DingTalkNodeTypeEnum.NOTIFIER.equals(node.getType())) {
-            return ApplyTypeEnum.NOTIFIER;
+            return SfNodeApplyEnum.CC;
         }
         
         // 开始节点默认为依次审批
         if (DingTalkNodeTypeEnum.START.equals(node.getType())) {
-            return ApplyTypeEnum.AND_APPLY;
+            return SfNodeApplyEnum.AND_APPLY;
         }
         
         // 审批节点根据actType判断
@@ -334,21 +336,21 @@ public class DingTalkProcessConverter {
             DingTalkActTypeEnum actType = node.getProperties().getActType();
             if (actType == null) {
                 // actType为null，默认为依次审批
-                return ApplyTypeEnum.AND_APPLY;
+                return SfNodeApplyEnum.AND_APPLY;
             }
             
             switch (actType) {
                 // 如果前端不传默认就是会签
                 case AND:
                 default:
-                    return ApplyTypeEnum.AND_APPLY;
+                    return SfNodeApplyEnum.AND_APPLY;
                 case OR:
-                    return ApplyTypeEnum.OR_APPLY;
+                    return SfNodeApplyEnum.OR_APPLY;
             }
         }
         
         // 默认会签
-        return ApplyTypeEnum.AND_APPLY;
+        return SfNodeApplyEnum.AND_APPLY;
     }
 
     /**
@@ -377,8 +379,8 @@ public class DingTalkProcessConverter {
      * @return 流程节点记录
      */
     private BWaveProcessNode createProcessNode(Long processId, DingTalkProcessNodeSubmitDTO node, 
-                                             int sequence, Map<String, Long> nodeIdToSnowflakeIdMap, 
-                                             ApplyTypeEnum applyType, Long userId, String nextNodeId) {
+                                             int sequence, Map<String, Long> nodeIdToSnowflakeIdMap,
+                                               SfNodeApplyEnum applyType, Long userId, String nextNodeId) {
         BWaveProcessNode processNode = new BWaveProcessNode();
         processNode.setId(IdUtil.getSnowflakeNextId()); // 为每个记录生成新的ID
         processNode.setProcessId(processId);
@@ -388,7 +390,7 @@ public class DingTalkProcessConverter {
         processNode.setUserId(userId);
         processNode.setCondition(node.getCondition());
         processNode.setApprovalType(node.getType());
-        processNode.setApprovalStatus(0); // 0-待审批
+        processNode.setApprovalStatus(SfProcessStatusEnum.UN_START); // 0-待审批
         processNode.setApplyType(applyType);
         processNode.setCreateAt(LocalDateTime.now());
         processNode.setNodeName(node.getName());

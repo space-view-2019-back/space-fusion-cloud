@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.ding.CustomCardDataDTO;
+import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -85,7 +86,7 @@ public class BWaveProcessController {
      */
     @PutMapping("/{processId}/status")
     public CommonResponse<Void> updateProcessStatus(@PathVariable Long processId, 
-                                                   @RequestParam Integer status, 
+                                                   @RequestParam SfProcessStatusEnum status,
                                                    @RequestParam(required = false) Integer handleSequence) {
         log.info("更新流程状态，流程ID：{}，状态：{}，处理节点序号：{}", processId, status, handleSequence);
         
