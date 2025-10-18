@@ -1,17 +1,19 @@
 package com.sf.form.controller;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
-import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.vo.WaveProcessVO;
 import com.sf.form.service.IBWaveProcessNodeService;
 import com.sf.form.service.IBWaveProcessService;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
-import jakarta.validation.Valid;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,8 +21,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * 流程控制器
@@ -40,8 +40,6 @@ public class BWaveProcessController {
 
     @Autowired
     private final IBWaveProcessNodeService waveProcessNodeService;
-
-    /**
 
     private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
@@ -102,7 +100,7 @@ public class BWaveProcessController {
      * @param queryDto 查询条件，包含分页参数和筛选条件
      * @return 分页后的流程信息列表
      */
-    @SatPermission(apiDesc = "审批中心-分页",type = ApiTypeEnum.PUBLIC_API)
+    @SatPermission(apiDesc = "审批中心-分页")
     @PostMapping("/centerPage")
     public CommonResponse<Page<WaveProcessVO>> centerPage(@RequestBody @Valid QueryWaveProcessCenterDTO queryDto) {
         queryDto.setLoginId(SpaceFusionStpUtil.getLoginId());
