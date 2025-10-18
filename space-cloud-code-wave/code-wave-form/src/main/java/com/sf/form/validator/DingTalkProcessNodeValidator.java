@@ -250,8 +250,8 @@ public class DingTalkProcessNodeValidator {
                 }
             }
             case ROLE -> {
-                if (CollectionUtils.isEmpty(props.getRoleList())) {
-                    throw new InvalidParamException(String.format("节点[%s]选择角色审批时，角色列表不能为空", submittedNode.getNodeId()));
+                if (CollectionUtils.isEmpty(props.getUserList())) {
+                    throw new InvalidParamException(String.format("节点[%s]选择角色审批时，用户列表不能为空", submittedNode.getNodeId()));
                 }
             }
             case SELF -> {
