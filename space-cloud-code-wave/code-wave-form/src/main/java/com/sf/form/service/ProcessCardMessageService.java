@@ -55,7 +55,7 @@ public class ProcessCardMessageService {
             SfProcessStatusEnum processStatus = status.toProcessStatus();
             
             // 使用makeStatusNotify方法
-            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotifyForWave(
+/*            DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotifyForWave(
                 "低代码系统", processStatus.getDesc(), processStatus.imageName(),
                 SystemCodeEnum.CODE_WAVE_PROCESS,
                 notifyTitle,
@@ -65,7 +65,7 @@ public class ProcessCardMessageService {
                 Long.valueOf(processInstanceId)
             );
             
-            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
+            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);*/
             
             log.info("流程状态更新卡片发送成功，流程实例ID：{}，状态：{}，接收人数：{}", 
                     processInstanceId, status, receiverUserIds != null ? receiverUserIds.size() : 0);
@@ -150,7 +150,7 @@ public class ProcessCardMessageService {
             SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
 
 
-            // 使用makeStatusNotify方法
+/*            // 使用makeStatusNotify方法
             DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotifyForWave(
                 "低代码系统", processStatus.getDesc(), processStatus.imageName(),
                 SystemCodeEnum.CODE_WAVE_PROCESS,
@@ -161,7 +161,7 @@ public class ProcessCardMessageService {
                 approvalRecord.getId()
             );
 
-            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
+            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);*/
             
             log.info("流程通知卡片发送成功，流程实例ID：{}，事件类型：{}，接收人数：{}", 
                     approvalRecord.getProcessInstanceId(), eventType, receiverUserIds.size());
@@ -250,7 +250,7 @@ public class ProcessCardMessageService {
             List<CustomCardDataDTO> cardDataDTOS = buildTaskCardDataListFromStoredData(approvalRecord, taskId, taskName, eventType);
             SfProcessStatusEnum processStatus = approvalRecord.getStatus().toProcessStatus();
 
-            // 使用makeStatusNotify方法
+/*            // 使用makeStatusNotify方法
             DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotifyForWave(
                 "低代码系统", processStatus.getDesc(), processStatus.imageName(),
                 SystemCodeEnum.CODE_WAVE_PROCESS,
@@ -261,7 +261,7 @@ public class ProcessCardMessageService {
                 approvalRecord.getId()
             );
 
-            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
+            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);*/
             
             log.info("任务通知卡片发送成功，任务ID：{}，事件类型：{}，接收人数：{}", 
                     taskId, eventType, receiverUserIds.size());

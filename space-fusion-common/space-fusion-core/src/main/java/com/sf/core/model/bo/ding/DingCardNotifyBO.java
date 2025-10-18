@@ -159,12 +159,9 @@ public class DingCardNotifyBO {
         return dingCardNotifyBO;
     }
 
-    public static DingCardNotifyBO makeStatusNotifyForWave(String customSystemName, String status, String statusImage, SystemCodeEnum systemCode, String notifyTitle,List<CustomCardDataDTO> cardDataDTOS, List<Long> receiverUserIds,DingCardRedirectEnum redirect,Long dataId) {
+    public static DingCardNotifyBO makeStatusNotifyForWave(String status, String statusImage, SystemCodeEnum systemCode, String notifyTitle,List<CustomCardDataDTO> cardDataDTOS, List<Long> receiverUserIds,DingCardRedirectEnum redirect,Long dataId) {
         Map<String, String> cardInfoMap = new HashMap<>();
         cardInfoMap.put("notify_title", notifyTitle);
-        if(StrUtil.isNotBlank(customSystemName)){
-            cardInfoMap.put("system", customSystemName);
-        }
         if(StrUtil.isNotBlank(status)){
             cardInfoMap.put("status", status);
         }

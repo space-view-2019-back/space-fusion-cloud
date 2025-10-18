@@ -8,11 +8,14 @@ import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
+import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.BWaveProcessNodeMapper;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
 import com.sf.form.model.entity.BWaveProcess;
@@ -231,15 +234,33 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
             rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,
                     DingCardNotifyBO.makeUpdate(Map.of("status", process.getProcessStatus().getDesc(),"status_image", process.getProcessStatus().imageName()) ,process.getId()));
         }else{
-            Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+//            Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
             //######卡片消息转换
             // TODO: 异步发送卡片给流程发起者
-//            process.getCardData();
-//            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,
-//                    DingCardNotifyBO.makeCustom(SystemCodeEnum.OFFICE_PLATFORM,
-//                            dingCardMessageDTO.getCardParamsMap(),dingCardMessageDTO.getCardJsonParamsMap() ,userIdList
-//                            ,process.getId(),processTemplate.getCardId()));
+
+/*            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,
+                    DingCardNotifyBO.makeCustom(SystemCodeEnum.OFFICE_PLATFORM,
+                            dingCardMessageDTO.getCardParamsMap(),dingCardMessageDTO.getCardJsonParamsMap() ,userIdList
+                            ,process.getId(),processTemplate.getCardId()));*/
+            sendNewMessage(process, userIdList);
         }
+    }
+
+    public void sendNewMessage(BWaveProcess process, List<Long> userIdList) {
+        String cardData = process.getCardData();
+        List<CustomCardDataDTO> cardDataDTOS = JacksonUtil.jsonToList(cardData, CustomCardDataDTO.class);
+        // 使用makeStatusNotify方法
+        DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotifyForWave(
+                process.getProcessStatus().getDesc(), process.getProcessStatus().imageName(),
+                SystemCodeEnum.CODE_WAVE_PROCESS,
+                process.getTitle(),
+                cardDataDTOS,
+                userIdList,
+                DingCardRedirectEnum.CODE_WAVE_PROCESS,
+                process.getId()
+        );
+
+        rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
     }
 
     private void validNextHandleNode(BWaveProcess process, BWaveProcessNode processNode, Long loginId, List<BWaveProcessNode> processNodeList, List<BWaveProcessNode> updateProcessNodeList, AtomicInteger handleSeqAtomic) {
@@ -268,7 +289,7 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
             nextSeqProcessNodeList.forEach(item -> {
                 //存在同一个审批人的情况，自动过审批,如果或签或者是抄送的，直接过流程
                 if (item.getUserId().equals(loginId) || DingTalkNodeTypeEnum.NOTIFIER.equals(item.getApprovalType())) {
-                    item.sendCCMsg();
+                    item.sendCCMsg(this, process);
                     completedNodeAtomic.set(item.getSequence());
                     item.setUpdateAt(LocalDateTime.now());
                     item.setUpdateBy(loginId);

@@ -5,12 +5,15 @@ import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.form.model.enums.ApplyTypeEnum;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
+import com.sf.form.service.IBWaveProcessNodeService;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * 流程节点表
@@ -133,9 +136,10 @@ public class BWaveProcessNode implements Serializable {
 
     }
 
-    public void sendCCMsg() {
-        if(  DingTalkNodeTypeEnum.NOTIFIER.equals(getApprovalType())){
+    public void sendCCMsg(IBWaveProcessNodeService waveProcessNodeService,BWaveProcess process) {
+        if(DingTalkNodeTypeEnum.NOTIFIER.equals(getApprovalType())){
             //###### 发送抄送消息
+            waveProcessNodeService.sendNewMessage(process, Arrays.asList(this.userId));
         }
     }
 }
