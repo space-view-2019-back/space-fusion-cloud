@@ -51,7 +51,8 @@ public interface SpaceFusionBasicFeignService {
      * @return
      */
     @GetMapping("/system/platformAppConfig")
-    CommonResponse<SystemApiVo> platformAppConfig(@RequestParam(name = "sysCode") String sysCode);
+    CommonResponse<SystemApiVo> platformAppConfig(@RequestParam(name = "sysCode", required = false) String sysCode,
+                                                  @RequestParam(name = "systemId", required = false) Long systemId);
 
     /**
      * 根据部门ID列表获取这些部门及其子部门的所有员工

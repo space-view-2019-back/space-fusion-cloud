@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 /**
- * 流程控制器
+ * Wave流程控制器
  * 提供流程相关的API接口
  *
  * @author system
@@ -45,7 +45,8 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/wave-process")
+@RequestMapping("/wave-process")
+@SatPermission(apiDesc = "Wave流程控制器")
 @RequiredArgsConstructor
 public class BWaveProcessController {
 
@@ -64,14 +65,14 @@ public class BWaveProcessController {
      * @param submitDTO 流程提交数据
      * @return 流程ID
      */
-    @PostMapping("/submit")
+/*    @PostMapping("/submit")
     public CommonResponse<Long> submitProcess(@RequestBody BWaveProcessSubmitDTO submitDTO) {
         log.info("接收到流程提交请求，标题：{}", submitDTO.getTitle());
 
         Long processId = waveProcessService.submitProcess(submitDTO);
         
         return CommonResponse.success(processId);
-    }
+    }*/
 
     /**
      * 发起审批节点
@@ -79,7 +80,7 @@ public class BWaveProcessController {
      * @param applyProcessNodeDTO 审批节点请求参数，包含节点ID和处理信息
      * @return 处理结果
      */
-    @SatPermission(apiDesc = "发起审批")
+    @SatPermission(apiDesc = "发起审批节点")
     @PostMapping("/applyNode")
     public CommonResponse<String> applyNode(@RequestBody @Valid ApplyProcessNodeDTO applyProcessNodeDTO) {
         applyProcessNodeDTO.setLoginId(SpaceFusionStpUtil.getLoginId());

@@ -252,16 +252,10 @@ public class DingDingUtil {
 
         //流程强制使用抽屉打开
         if (cardConfigBO.getOpenConsole() && !DingCardRedirectEnum.PROCESS_APPLY.equals(dingCardNotifyBO.getRedirect()) ) {
-            Long systemId = null;
-            if(DingCardRedirectEnum.CODE_WAVE_PROCESS.equals(dingCardNotifyBO.getRedirect())){
-                systemId = dingCardNotifyBO.getSystemId();
-            } else {
-                systemId = ServiceUtil.instance.getSystemService().lambdaQuery().eq(BSystem::getSysCode, dingCardNotifyBO.getSystemCode().getCode()).one().getId();
-            }
             cardInfoMap.put("req_url",
                     String.format("dingtalk://dingtalkclient/action/openapp?corpid=ding04fe3fbe9375715235c2f4657eb6378f&container_type=work_platform&app_id=a9dccc34-2cad-4c78-a503-4a6581aa3d43&redirect_type=emit_params&redirect_url=%s",
                             URLEncodeUtil.encode(String.format("%s/%s/%s", hostUrl
-                                    , systemId, dingCardNotifyBO.getDataId())))
+                                    , ServiceUtil.instance.getSystemService().lambdaQuery().eq(BSystem::getSysCode, dingCardNotifyBO.getSystemCode().getCode()).one().getId(), dingCardNotifyBO.getDataId())))
             );
         } else {
             cardInfoMap.put("req_url",
