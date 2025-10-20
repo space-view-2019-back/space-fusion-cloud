@@ -69,7 +69,6 @@
         select
             *
         from b_wave_process
-        where
         <where>
             <if test="dataId != null">
                and id = #{dataId}
