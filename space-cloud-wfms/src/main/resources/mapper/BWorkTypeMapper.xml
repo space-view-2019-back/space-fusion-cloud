@@ -41,14 +41,14 @@
     </select>
 
     <select id="getModelProject" resultType="com.wfms.entity.BWorkType">
-        select parent_id, id, name
+        select parent_id, id, name, level
         from b_work_type
         where name = #{modelProject}
           and
         delete
         = false
         union all
-        select parent_id, id, name
+        select parent_id, id, name, level
         from b_work_type
         where path ~ ( select id || ''from b_work_type where name = #{modelProject}
           and delete = false)

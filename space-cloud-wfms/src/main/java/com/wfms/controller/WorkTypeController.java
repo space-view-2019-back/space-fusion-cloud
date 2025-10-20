@@ -275,6 +275,7 @@ public class WorkTypeController {
             workTypeList.remove(0);
             Map<Long, List<BWorkType>> workTypeGroup = workTypeList.stream().collect(Collectors.groupingBy(BWorkType::getParentId));
             workTypeGroup(workTypeGroup, masterType.getId(), curSelectVo);
+
             return CommonResponse.success(curSelectVo.getChildren());
         }
         return CommonResponse.success();
@@ -285,8 +286,14 @@ public class WorkTypeController {
         if (CollectionUtil.isNotEmpty(workTypeDTOList)) {
             workTypeDTOList.forEach(item -> {
                 SelectVO curSelectVo = item.transSelect();
-                selectVO.getChildren().add(curSelectVo);
                 workTypeGroup(workTypeGroup, item.getId(), curSelectVo);
+                // 只对2层节点进行子节点检查（假设2层的level是2）
+                // 如果当前节点是2层且没有子节点，则不添加
+                if (item.getLevel() == 2 && CollectionUtil.isEmpty(curSelectVo.getChildren())) {
+                    // 不添加到结果中
+                } else {
+                    selectVO.getChildren().add(curSelectVo);
+                }
             });
         }
     }
