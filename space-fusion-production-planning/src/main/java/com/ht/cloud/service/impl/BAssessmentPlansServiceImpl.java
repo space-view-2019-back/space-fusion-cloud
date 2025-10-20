@@ -76,10 +76,15 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
     @Override
     public void notifyDelayUser(PlanTypeEnum type, LocalDate date, boolean overdue) {
         List<BAssessmentPlans> assessmentPlansList = lambdaQuery()
-                .in(BAssessmentPlans::getStatus, Arrays.asList(PlanStatusEnum.IN_PROGRESS,PlanStatusEnum.OVERDUE))
+                .eq(overdue,BAssessmentPlans::getStatus, PlanStatusEnum.OVERDUE)
+                .eq(!overdue,BAssessmentPlans::getStatus, PlanStatusEnum.IN_PROGRESS)
+                .le(BAssessmentPlans::getEndDate, date)
+                .isNotNull(BAssessmentPlans::getResponsiblePersonId)
+                .eq(BAssessmentPlans::isDataLock, Boolean.TRUE)
                 .eq(BAssessmentPlans::getDelFlag, DeleteFlagEnum.NORMAL)
+                .eq(BAssessmentPlans::isProcessLock, Boolean.FALSE)
                 .eq(ObjectUtil.isNotNull(type), BAssessmentPlans::getPlanType, type)
-                .gt(BAssessmentPlans::getEndDate, date).list();
+                .list();
         //卡片通知到负责人，已经逾期了
         if (CollectionUtil.isNotEmpty(assessmentPlansList)) {
             sendCardInfo(assessmentPlansList, overdue ? PlanStatusEnum.OVERDUE : PlanStatusEnum.NOT_STARTED);
@@ -119,6 +124,7 @@ public class BAssessmentPlansServiceImpl extends ServiceImpl<BAssessmentPlansMap
                             ,assessmentPlans.getPlanContent());
                 }
             }
+            log.info("dingCardNotifyBO {}",notifyContent);
             DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.PRODUCTION_PLANNING,notifyContent,List.of(assessmentPlans.getResponsiblePersonId()),assessmentPlans.getId(), DingCardRedirectEnum.PRODUCTION_PLANNING);
             rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
         });

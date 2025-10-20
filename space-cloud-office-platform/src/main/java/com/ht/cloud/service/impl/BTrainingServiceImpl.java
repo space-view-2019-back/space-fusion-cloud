@@ -15,7 +15,6 @@ import com.sf.mq.service.IRocketMQService;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.enums.DingCardRedirectEnum;
-import com.sf.core.model.enums.DingCardTypeEnum;
 import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
@@ -115,7 +114,8 @@ public class BTrainingServiceImpl extends ServiceImpl<BTrainingMapper, BTraining
     }
 
 
-    private void sendDingCard(String content, BTraining training, List<Long> userList){
+    @Override
+    public void sendDingCard(String content, BTraining training, List<Long> userList){
         // 构造钉钉消息内容
         rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, DingCardNotifyBO.makeNotify(SystemCodeEnum.OFFICE_PLATFORM, content,userList,training.getId(), DingCardRedirectEnum.TRAINING));
     }
@@ -175,10 +175,17 @@ public class BTrainingServiceImpl extends ServiceImpl<BTrainingMapper, BTraining
                     basicInfoVoMap.keySet()
             );
         } else {
-            assignInfo.forEach(item -> {
-                if (item.isUser()) {
-                    userList.addAll(item.getDataIds());
-                }
+            assignInfo.forEach(assignInfoItem->{
+               if( assignInfoItem.isUser()){
+                   userList.addAll(assignInfoItem.getDataIds());
+               }else{
+                   spaceFusionBasicFeignService.getDeptIdEmployeesInfo(assignInfoItem.getDataIds()).getInfo().forEach((deptId,users)->{
+                       Set<Long> addUsers =  users.stream().map(UserBasicInfoVo::getId).collect(Collectors.toSet());
+                       if(CollectionUtil.isNotEmpty(addUsers)){
+                           userList.addAll(addUsers);
+                       }
+                   });
+               }
             });
         }
         return userList;

@@ -110,7 +110,11 @@ public class PlanValidator implements ConstraintValidator<ValidPlan, SavePlanDto
             valid = false;
         }
         if (StrUtil.isBlank(dto.getPlanLabel())) {
-            addConstraintViolation(context, "计划标签不能为空", "planLabel");
+            addConstraintViolation(context, "专业室不能为空", "planLabel");
+            valid = false;
+        }
+        if (StrUtil.isBlank(dto.getDevGroup())) {
+            addConstraintViolation(context, "专业组不能为空", "devGroup");
             valid = false;
         }
         if (StrUtil.isBlank(dto.getPlanLevel())) {

@@ -29,6 +29,7 @@
                 </choose>
                 and del_flag = 0
             </where>
+            order by train_end_time desc
     </select>
 
 

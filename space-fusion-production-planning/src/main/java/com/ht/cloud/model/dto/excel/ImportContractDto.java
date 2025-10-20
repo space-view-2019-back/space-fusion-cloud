@@ -18,15 +18,10 @@ public class ImportContractDto extends ImportPlanBaseDto {
     @NotBlank(message = "所属型号"+"不能为空")
     private String modelId;
 
-    @Alias("*完成形式")
-    @NotBlank(message = "完成形式"+"不能为空")
-    private String completionFormat;
 
     @Override
     public BAssessmentPlans transEty(PlanTypeEnum planType, Long loginId) {
-        BAssessmentPlans assessmentPlans = transEty(planType, loginId);
-        assessmentPlans.setCompletionFormat(completionFormat);
-        return assessmentPlans;
+        return transEtyIng(planType, loginId);
     }
 
 }

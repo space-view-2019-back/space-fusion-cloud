@@ -46,6 +46,11 @@ public class ContractPlanVO {
     private Long responsiblePersonId;
 
     /**
+     * 责任人ID
+     */
+    private String responsiblePersonUser;
+
+    /**
      * 附件列表
      */
     private List<String> fileHistoryList;

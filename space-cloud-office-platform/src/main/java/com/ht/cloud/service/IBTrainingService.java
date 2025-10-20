@@ -26,6 +26,8 @@ public interface IBTrainingService extends IService<BTraining> {
 
     void completeTraining(BTraining training, Long userId);
 
+    void sendDingCard(String content, BTraining training, List<Long> userList);
+
     void saveData(@Valid SaveTrainingDTO trainingDTO, List<Long> removeIds);
 
     Page<BTraining> listPage(@Valid QueryTrainingDTO queryDto);

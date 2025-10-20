@@ -1,5 +1,6 @@
 package com.ht.cloud.model.dto.plan;
 
+import cn.hutool.core.annotation.Alias;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.config.valid.ValidPlan;
 import com.ht.cloud.model.entity.BAssessmentPlans;
@@ -97,9 +98,14 @@ public class SavePlanDto {
     private String projectInfo;
 
     /**
-     * 计划标签 (考核/调度 或 专业室/项目组)
+     * 专业室
      */
     private String planLabel;
+
+    /**
+     * 专业组
+     */
+    private String devGroup;
 
     /**
      * 计划级别 (公司级/部门级)
@@ -115,6 +121,7 @@ public class SavePlanDto {
 
     public BAssessmentPlans transEty(Long loginId) {
         BAssessmentPlans assessmentPlans = new BAssessmentPlans(id,planType,parentId,planContent,startDate,endDate,responsiblePersonId,responsibleDepartmentId,modelId,completionFormat,developmentStage,inputConditions,projectInfo,planLabel,planLevel,completionApproveId);
+        assessmentPlans.setDevGroup(devGroup);
         if(ObjectUtil.isNotNull(id)){
             assessmentPlans.setUpdatedBy(loginId);
             assessmentPlans.setUpdatedAt(LocalDateTime.now());

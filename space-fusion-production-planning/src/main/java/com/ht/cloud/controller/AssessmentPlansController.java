@@ -243,16 +243,14 @@ public class AssessmentPlansController {
                                 }
                                 assessmentPlans.setParentId(yearCodeMap.get(transDto.getYearNode()));
                             }
-                            if (StrUtil.isNotBlank(transDto.getAddApproveId())) {
-                                if (!userBasicInfoVoMap.containsKey(transDto.getAddApproveId())) {
-                                    return CommonResponse.error(String.format("%s %s 异常: %s", showIdx, "添加校对人", transDto.getAddApproveId()));
-                                }
-                                List<SfProcessNodeVo> sendProcessNodeVos = JacksonUtil.jsonToList(nodeJson, SfProcessNodeVo.class);
-                                UserBasicInfoVo basicInfoVo = userBasicInfoVoMap.get(transDto.getAddApproveId());
-                                sendProcessNodeVos.getLast().setHandleInfos(List.of(basicInfoVo));
-                                assessmentPlans.setProcessNodeVos(sendProcessNodeVos);
-                                assessmentPlans.setUpdateApproveId(basicInfoVo.getId());
+                            if (!userBasicInfoVoMap.containsKey(transDto.getAddApproveId())) {
+                                return CommonResponse.error(String.format("%s %s 异常: %s", showIdx, "创建校对人", transDto.getAddApproveId()));
                             }
+                            List<SfProcessNodeVo> sendProcessNodeVos = JacksonUtil.jsonToList(nodeJson, SfProcessNodeVo.class);
+                            UserBasicInfoVo basicInfoVo = userBasicInfoVoMap.get(transDto.getAddApproveId());
+                            sendProcessNodeVos.getLast().setHandleInfos(List.of(basicInfoVo));
+                            assessmentPlans.setProcessNodeVos(sendProcessNodeVos);
+                            assessmentPlans.setUpdateApproveId(basicInfoVo.getId());
                         }
                         case CONTRACT -> {
                             ImportContractDto transDto = (ImportContractDto) importPlanBaseDto;
@@ -376,9 +374,9 @@ public class AssessmentPlansController {
     @SatPermission(apiDesc = "计划列表")
     @PostMapping("/listPage")
     public CommonResponse<Page<BAssessmentPlans>> listPage(@Valid @RequestBody QueryPlanDTO dataInfo) {
-        if (SpaceFusionStpUtil.isCommonUser()) {
-            dataInfo.setLoginId(StpUtil.getLoginIdAsLong());
-        }
+//        if (SpaceFusionStpUtil.isCommonUser()) {
+//            dataInfo.setLoginId(StpUtil.getLoginIdAsLong());
+//        }
         if (dataInfo.isCenter()) {
             dataInfo.setHandleUserId(StpUtil.getLoginIdAsLong());
         } else if (ObjectUtil.isNull(dataInfo.getPlanType())) {
@@ -418,6 +416,7 @@ public class AssessmentPlansController {
                 .eq(BAssessmentPlans::getPlanType, modelSelectVO.getPlanType())
                 .eq(ObjectUtil.isNotNull(modelSelectVO.getModelId()), BAssessmentPlans::getModelId, modelSelectVO.getModelId())
                 .eq(BAssessmentPlans::isDataLock, Boolean.TRUE)
+                .eq(BAssessmentPlans::getDelFlag, DeleteFlagEnum.NORMAL)
                 .list()
                 .stream()
                 .collect(Collectors.toMap(BAssessmentPlans::getPlanContent, BAssessmentPlans::getId, (e1, e2) -> e1));
@@ -676,6 +675,7 @@ public class AssessmentPlansController {
                 assessmentPlansService.lambdaQuery()
                         .eq(BAssessmentPlans::getPlanType, PlanTypeEnum.ANNUAL)
                         .eq(BAssessmentPlans::isDataLock, Boolean.TRUE)
+                        .eq(BAssessmentPlans::getDelFlag, DeleteFlagEnum.NORMAL)
                         .list().stream().collect(Collectors.groupingBy(BAssessmentPlans::getModelId));
         modelService.list().forEach(model -> {
             List<BAssessmentPlans> plansList = plansGroupMap.get(model.getId());
@@ -706,6 +706,7 @@ public class AssessmentPlansController {
                 .eq(ObjectUtil.isNotNull(selectVO.getModelId()), BAssessmentPlans::getModelId, selectVO.getModelId())
                 .in(CollectionUtil.isNotEmpty(selectVO.getModelIds()), BAssessmentPlans::getModelId, selectVO.getModelIds())
                 .eq(BAssessmentPlans::isDataLock, Boolean.TRUE)
+                .eq(BAssessmentPlans::getDelFlag, DeleteFlagEnum.NORMAL)
                 .list();
 
         if (CollectionUtil.isEmpty(plansList)) {
@@ -723,17 +724,19 @@ public class AssessmentPlansController {
         // 按计划ID分组附件
         Map<Long, List<BFileHistory>> fileHistoryMap = allFileHistories.stream()
                 .collect(Collectors.groupingBy(BFileHistory::getDataId));
+        Map<String, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.getUserNameMapping(OfficeStatusEnum.WORK).getInfo();
 
         RemoteFileCfg remoteFileCfg = JacksonUtil.parseObject(customDictService.getValue(SfCoreDictGlobalConstant.REMOTE_FILE_CFG), RemoteFileCfg.class);
         // 转换为VO
         List<ContractPlanVO> contractPlanVOList = plansList.stream().map(plan -> {
             ContractPlanVO vo = new ContractPlanVO();
             vo.setId(plan.getId());
-            vo.setId(plan.getId());
+            vo.setModelId(plan.getModelId());
             vo.setPlanContent(plan.getPlanContent());
             vo.setEndDate(plan.getEndDate());
             vo.setCompleteEndDate(plan.getCompleteEndDate());
             vo.setResponsiblePersonId(plan.getResponsiblePersonId());
+            vo.setResponsiblePersonUser(userBasicInfoVoMap.get(plan.getResponsiblePersonId()).getNickname());
             List<BFileHistory> fileHistoryList =  fileHistoryMap.getOrDefault(plan.getId(), new ArrayList<>());
             vo.setFileHistoryList( fileHistoryList.stream().map(item -> remoteFileCfg.getHostPath() + item.getFilePath()).toList());
             return vo;

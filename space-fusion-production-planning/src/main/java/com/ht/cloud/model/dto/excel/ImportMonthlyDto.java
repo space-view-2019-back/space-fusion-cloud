@@ -39,7 +39,8 @@ public class ImportMonthlyDto extends ImportPlanBaseDto {
     @NotBlank(message = "完成形式"+"不能为空")
     private String completionFormat;
 
-    @Alias("添加校对人")
+    @Alias("*创建校对人")
+    @NotBlank(message = "创建校对人"+"不能为空")
     public String addApproveId;
 
     @Override
