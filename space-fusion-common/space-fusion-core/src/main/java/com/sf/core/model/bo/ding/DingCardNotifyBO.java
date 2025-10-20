@@ -159,7 +159,7 @@ public class DingCardNotifyBO {
         return dingCardNotifyBO;
     }
 
-    public static DingCardNotifyBO makeStatusNotifyForWave(String status, String statusImage, SystemCodeEnum systemCode, String notifyTitle,List<CustomCardDataDTO> cardDataDTOS, List<Long> receiverUserIds,DingCardRedirectEnum redirect,Long dataId) {
+    public static DingCardNotifyBO makeStatusNotifyForWave(String customSystemName, String processTitle, String status, String statusImage, SystemCodeEnum systemCode, String notifyTitle,List<CustomCardDataDTO> cardDataDTOS, List<Long> receiverUserIds,DingCardRedirectEnum redirect,Long dataId, Long systemId) {
         Map<String, String> cardInfoMap = new HashMap<>();
         cardInfoMap.put("notify_title", notifyTitle);
         if(StrUtil.isNotBlank(status)){
@@ -168,7 +168,15 @@ public class DingCardNotifyBO {
         if(StrUtil.isNotBlank(statusImage)){
             cardInfoMap.put("status_image", statusImage);
         }
-        return makeStatusNotifyForWave(cardInfoMap,Map.of("data_list",cardDataDTOS), receiverUserIds, systemCode, dataId,redirect);
+        // 流程id
+        cardInfoMap.put("out_id", String.valueOf(dataId));
+        // 系统名称
+        cardInfoMap.put("system", customSystemName);
+        // 流程名称
+        cardInfoMap.put("notify_type", processTitle);
+        DingCardNotifyBO dingCardNotifyBO = makeStatusNotifyForWave(cardInfoMap, Map.of("data_list", cardDataDTOS), receiverUserIds, systemCode, dataId, redirect);
+        dingCardNotifyBO.setSystemId(systemId);
+        return dingCardNotifyBO;
     }
 
     public static DingCardNotifyBO makeStatusNotifyForWave( Map<String, String> cardInfoMap, Map<String, Object> cardJsonParamsMap, List<Long> receiverUserIds, SystemCodeEnum systemCode, Long dataId, DingCardRedirectEnum redirect) {

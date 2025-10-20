@@ -14,6 +14,7 @@ import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.enums.SystemCodeEnum;
+import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.BWaveProcessNodeMapper;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
@@ -251,15 +252,21 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
     public void sendNewMessage(BWaveProcess process, List<Long> userIdList) {
         String cardData = process.getCardData();
         List<CustomCardDataDTO> cardDataDTOS = JacksonUtil.jsonToList(cardData, CustomCardDataDTO.class);
+        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig(null, process.getSystemId());
+        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
+        String customSystemName = systemApiVo.getName();
         // 使用makeStatusNotify方法
         DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotifyForWave(
+                customSystemName,
+                process.getTitle(),
                 process.getProcessStatus().getDesc(), process.getProcessStatus().imageName(),
                 SystemCodeEnum.CODE_WAVE_PROCESS,
                 process.getTitle(),
                 cardDataDTOS,
                 userIdList,
                 DingCardRedirectEnum.CODE_WAVE_PROCESS,
-                process.getId()
+                process.getId(),
+                process.getSystemId()
         );
 
         rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);

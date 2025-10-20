@@ -4,6 +4,7 @@ package com.sf.basic.controller;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.sf.basic.model.dto.sys.MaintenanceSystemDTO;
 import com.sf.basic.model.dto.sys.SaveSystemInfoDTO;
 import com.sf.basic.model.dto.sys.SystemLogsDTO;
@@ -264,5 +265,28 @@ public class SystemController {
         return CommonResponse.success(DateUtil.getUnixSecTime(LocalDateTime.now()));
     }
 
+    @SatPermission(apiDesc = "获取当前平台应用配置", satellite = false, type = ApiTypeEnum.SYSTEM_API)
+    @GetMapping("/platformAppConfig")
+    public CommonResponse<SystemApiVo> platformAppConfig(@RequestParam(name = "sysCode", required = false) String sysCode,
+                                                         @RequestParam(name = "systemId", required = false) Long systemId) {
+        // 必须传其中一个值
+        if(StrUtil.isBlank(sysCode) && systemId == null){
+            return CommonResponse.errorMsg("必须传其中一个值");
+        }
+        BSystem system;
+        if (StrUtil.isNotBlank(sysCode)) {
+            // 使用 sysCode 查询
+            system = systemService.lambdaQuery().eq(BSystem::getSysCode, sysCode).one();
+        } else {
+            // 使用 systemId 查询
+            system = systemService.lambdaQuery().eq(BSystem::getId, systemId).one();
+        }
+        if (system == null) {
+            return CommonResponse.errorMsg("当前平台应用不存在");
+        }
+        SystemApiVo systemApiVo = new SystemApiVo();
+        BeanUtil.copyProperties(system, systemApiVo);
+        return CommonResponse.success(systemApiVo);
+    }
 
 }
