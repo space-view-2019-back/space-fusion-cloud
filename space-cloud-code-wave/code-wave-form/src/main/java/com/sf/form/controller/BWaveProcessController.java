@@ -189,24 +189,20 @@ public class BWaveProcessController {
 
                     // 填充每个处理人的信息
                     nodeList.forEach(processNode -> {
+                        WaveUserInfoVo basicInfoVo = WaveUserInfoVo.copy(userBasicInfoVoMap.get(processNode.getUserId()));
+                        basicInfoVo.setDescription(processNode.getDescription());
+                        basicInfoVo.setHandleTime(processNode.getUpdateAt());  // 设置处理时间
+                        basicInfoVo.setNodeId(processNode.getId());
+                        processNodeVo.getHandleInfos().add(basicInfoVo);
                         if (SfProcessStatusEnum.IN_PROGRESS.equals(processNode.getApprovalStatus())) {
                             if(isCancel){
                                 processNodeVo.setApprovalStatus(SfProcessStatusEnum.UN_START);
                                 processNode.setApprovalStatus(SfProcessStatusEnum.UN_START);
-                            }else if(loginId.equals(processNode.getUpdateBy())){
+                            }else if(loginId.equals(processNode.getUserId())){
                                 applyNode.set(processNode.getId());
                             }
                         }
-                        Long updateBy = processNode.getUpdateBy();
-                        if(Objects.nonNull(updateBy)) {
-                            WaveUserInfoVo basicInfoVo = WaveUserInfoVo.copy(userBasicInfoVoMap.get(updateBy));
-                            basicInfoVo.setDescription(processNode.getDescription());
-                            basicInfoVo.setHandleTime(processNode.getUpdateAt());  // 设置处理时间
-                            basicInfoVo.setNodeId(processNode.getId());
-                            processNodeVo.getHandleInfos().add(basicInfoVo);
-                            basicInfoVo.setNodeStatus(processNode.getApprovalStatus());
-                        }
-
+                        basicInfoVo.setNodeStatus(processNode.getApprovalStatus());
                     });
                     // 将处理记录按时间和处理人名称排序
                     processNodeVo.getHandleInfos().sort(Comparator.comparing(WaveUserInfoVo::getHandleTime, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(WaveUserInfoVo::getNickname));
