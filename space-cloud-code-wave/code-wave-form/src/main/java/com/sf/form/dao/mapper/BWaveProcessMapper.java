@@ -5,6 +5,7 @@ import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.entity.BWaveProcess;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.sf.form.model.vo.WaveProcessVO;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * <p>
@@ -16,4 +17,6 @@ import com.sf.form.model.vo.WaveProcessVO;
  */
 public interface BWaveProcessMapper extends BaseMapper<BWaveProcess> {
     Page<WaveProcessVO> centerPage(QueryWaveProcessCenterDTO queryDto);
+
+    BWaveProcess getDetail(@Param("dataId") Long dataId, @Param("refId") Long refId);
 }

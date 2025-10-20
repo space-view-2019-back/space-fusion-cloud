@@ -1,9 +1,12 @@
 package com.sf.form.controller;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.ding.CustomCardDataDTO;
+import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
@@ -11,7 +14,12 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
+import com.sf.form.model.entity.BWaveProcess;
+import com.sf.form.model.entity.BWaveProcessNode;
+import com.sf.form.model.vo.WaveProcessDetailVO;
+import com.sf.form.model.vo.WaveProcessNodeDetailVo;
 import com.sf.form.model.vo.WaveProcessVO;
+import com.sf.form.model.vo.WaveUserInfoVo;
 import com.sf.form.service.IBWaveProcessNodeService;
 import com.sf.form.service.IBWaveProcessService;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
@@ -21,7 +29,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 /**
  * 流程控制器
@@ -84,7 +97,7 @@ public class BWaveProcessController {
      * @param handleSequence 处理节点序号
      * @return 操作结果
      */
-    @PutMapping("/{processId}/status")
+/*    @PutMapping("/{processId}/status")
     public CommonResponse<Void> updateProcessStatus(@PathVariable Long processId, 
                                                    @RequestParam SfProcessStatusEnum status,
                                                    @RequestParam(required = false) Integer handleSequence) {
@@ -93,7 +106,7 @@ public class BWaveProcessController {
         waveProcessService.updateProcessStatus(processId, status, handleSequence);
         
         return CommonResponse.success();
-    }
+    }*/
 
     /**
      * 审批中心
@@ -115,5 +128,90 @@ public class BWaveProcessController {
             process.setCardData(null);
         });
         return CommonResponse.success(processPage);
+    }
+
+    /**
+     * 获取流程详情
+     * 包含流程基本信息、引用信息和所有节点的处理记录
+     *
+     * @param dataId 流程ID
+     * @return 返回流程详情，包括：
+     * - 流程引用信息（根据流程类型反序列化）
+     * - 流程类型
+     * - 节点处理记录列表，每个节点包含：
+     * - 节点基本信息
+     * - 处理人信息及处理时间
+     */
+    @SatPermission(apiDesc = "流程详情")
+    @PostMapping("/detail")
+    public CommonResponse<WaveProcessDetailVO> detail(@RequestParam(required = false) Long dataId, @RequestParam(required = false) Long refId) {
+        // 获取流程基本信息
+        BWaveProcess process =  waveProcessService.getDetail(dataId,refId);
+        if (ObjectUtil.isNull(process)) {
+            return CommonResponse.success(new WaveProcessDetailVO(
+                    null
+            ));
+        }
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        // 初始化节点列表
+        List<WaveProcessNodeDetailVo> nodeVoList = new ArrayList<>();
+
+        boolean isCancel = SfProcessStatusEnum.REVOKED.equals(process.getProcessStatus()) ;
+        // 获取用户基本信息映射，用于填充处理人详情
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+
+        AtomicReference<Long> applyNode = new AtomicReference<>();
+        // 查询并组装节点处理记录
+        waveProcessNodeService.lambdaQuery()
+                .eq(BWaveProcessNode::getProcessId, process.getId())
+                .orderByAsc(BWaveProcessNode::getSequence)  // 按节点序号升序排列
+                .list()
+                .stream()
+                .collect(Collectors.groupingBy(BWaveProcessNode::getSequence))  // 按序号分组
+                .forEach((seq, nodeList) -> {
+                    // 生成节点VO对象
+                    WaveProcessNodeDetailVo processNodeVo = WaveProcessNodeDetailVo.generateVO(nodeList.getFirst());
+                    if(processNodeVo.getApplyType().equals(SfNodeApplyEnum.AND_APPLY)){
+                        if(nodeList.stream().anyMatch(infoVo -> infoVo.getApprovalStatus().equals(SfProcessStatusEnum.REJECTED))){
+                            nodeList.removeIf(infoVo -> !infoVo.getApprovalStatus().isOperate());
+                            processNodeVo.setApprovalStatus(SfProcessStatusEnum.REJECTED);
+                        }
+                    }
+                    //如果是或签，则需要判断是否已经处理过，如果已经处理过，则不显示该节点
+                    if(processNodeVo.getApplyType().equals(SfNodeApplyEnum.OR_APPLY)){
+                        if(nodeList.stream().anyMatch(infoVo -> infoVo.getApprovalStatus().isOperate())){
+                            nodeList.removeIf(infoVo -> !infoVo.getApprovalStatus().isOperate());
+                            processNodeVo.setApprovalStatus(nodeList.getFirst().getApprovalStatus());
+                        }
+                    }
+
+                    // 填充每个处理人的信息
+                    nodeList.forEach(processNode -> {
+                        WaveUserInfoVo basicInfoVo = WaveUserInfoVo.copy(userBasicInfoVoMap.get(processNode.getUpdateBy()));
+                        basicInfoVo.setDescription(processNode.getDescription());
+                        basicInfoVo.setHandleTime(processNode.getUpdateAt());  // 设置处理时间
+                        basicInfoVo.setNodeId(processNode.getId());
+                        processNodeVo.getHandleInfos().add(basicInfoVo);
+                        if (SfProcessStatusEnum.IN_PROGRESS.equals(processNode.getApprovalStatus())) {
+                            if(isCancel){
+                                processNodeVo.setApprovalStatus(SfProcessStatusEnum.UN_START);
+                                processNode.setApprovalStatus(SfProcessStatusEnum.UN_START);
+                            }else if(loginId.equals(processNode.getUpdateBy())){
+                                applyNode.set(processNode.getId());
+                            }
+                        }
+                        basicInfoVo.setNodeStatus(processNode.getApprovalStatus());
+                    });
+                    // 将处理记录按时间和处理人名称排序
+                    processNodeVo.getHandleInfos().sort(Comparator.comparing(WaveUserInfoVo::getHandleTime, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(WaveUserInfoVo::getNickname));
+                    nodeVoList.add(processNodeVo);
+                });
+        // 构造并返回流程详情VO
+        // 将流程引用信息根据流程类型反序列化为对应的类
+        return CommonResponse.success(new WaveProcessDetailVO(
+                JacksonUtil.jsonToMap(process.getRefInfo(), String.class,Object.class),
+                nodeVoList, applyNode.get(), process.getProcessStatus()
+                , userBasicInfoVoMap.get(process.getCreateBy())
+        ));
     }
 }

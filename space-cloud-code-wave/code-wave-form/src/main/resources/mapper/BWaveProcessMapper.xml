@@ -64,4 +64,19 @@
         </if>
         ORDER BY p.update_at DESC
     </select>
+
+    <select id="getDetail" resultType="com.sf.form.model.entity.BWaveProcess">
+        select
+            *
+        from b_wave_process
+        where
+        <where>
+            <if test="dataId != null">
+               and id = #{dataId}
+            </if>
+            <if test="refId != null">
+               and ref_id = #{refId}
+            </if>
+        </where>
+    </select>
 </mapper>

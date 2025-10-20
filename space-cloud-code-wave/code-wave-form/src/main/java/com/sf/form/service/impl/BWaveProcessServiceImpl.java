@@ -21,6 +21,7 @@ import com.sf.form.utils.DingTalkProcessConverter;
 import com.sf.form.validator.DingTalkProcessNodeValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,7 +76,7 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
         try {
             // 1. 转换流程数据
             BWaveProcess process = processConverter.convertToProcess(submitDTO);
-            
+
             // 2. 保存流程
             boolean save = this.save(process);
             if (!save) {
@@ -153,5 +154,13 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
 
     public Page<WaveProcessVO> centerPage(QueryWaveProcessCenterDTO queryDto) {
         return waveProcessMapper.centerPage(queryDto);
+    }
+
+    public BWaveProcess getDetail(@Param("dataId") Long dataId, @Param("refId") Long refId){
+        // dataId和refId必须传其中一个
+        if (dataId == null && refId == null) {
+            throw new InvalidParamException("dataId和refId必须传其中一个");
+        }
+        return waveProcessMapper.getDetail(dataId, refId);
     }
 }

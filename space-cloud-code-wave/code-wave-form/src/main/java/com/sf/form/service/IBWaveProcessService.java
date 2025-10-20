@@ -7,6 +7,7 @@ import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.vo.WaveProcessVO;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * 流程表 服务类
@@ -43,4 +44,6 @@ public interface IBWaveProcessService extends IService<BWaveProcess> {
     void updateProcessStatus(Long processId, SfProcessStatusEnum status, Integer handleSequence);
 
     Page<WaveProcessVO> centerPage(QueryWaveProcessCenterDTO queryDto);
+
+    BWaveProcess getDetail(@Param("dataId") Long dataId, @Param("refId") Long refId);
 }
