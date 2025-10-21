@@ -22,15 +22,20 @@ public class ImportDepartmentDto extends ImportPlanBaseDto {
     @NotBlank(message = "计划级别"+"不能为空")
     private String planLevel;
 
-    @Alias("*计划标签")
-    @NotBlank(message = "计划标签"+"不能为空")
+    @Alias("*专业室")
+    @NotBlank(message = "专业室"+"不能为空")
     private String planLabel;
+
+    @Alias("*专业组")
+    @NotBlank(message = "专业组"+"不能为空")
+    private String devGroup;
 
     @Override
     public BAssessmentPlans transEty(PlanTypeEnum planType, Long loginId) {
         BAssessmentPlans assessmentPlans = transEtyIng(planType,loginId);
         assessmentPlans.setProjectInfo(projectInfo);
         assessmentPlans.setPlanLabel(planLabel);
+        assessmentPlans.setDevGroup(planLabel);
         assessmentPlans.setPlanLevel(planLevel);
         return assessmentPlans;
     }

@@ -51,10 +51,16 @@ public class ImportPlanBaseDto {
     )
     protected String endDate;
 
+    @Alias("*完成形式")
+    @NotBlank(message = "完成形式"+"不能为空")
+    private String completionFormat;
+
     protected BAssessmentPlans transEtyIng(PlanTypeEnum planType, Long loginId) {
-        return  new BAssessmentPlans(loginId,planType,planContent,
+        BAssessmentPlans plans =   new BAssessmentPlans(loginId,planType,planContent,
                 LocalDateTimeUtil.parseDate(startDate, DatePattern.NORM_DATETIME_PATTERN) ,
                 LocalDateTimeUtil.parseDate(endDate,DatePattern.NORM_DATETIME_PATTERN));
+        plans.setCompletionFormat(completionFormat);
+        return plans;
     }
 
     public BAssessmentPlans transEty(PlanTypeEnum planType, Long loginId) {

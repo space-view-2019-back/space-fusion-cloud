@@ -107,6 +107,12 @@ public class BAssessmentPlans implements Serializable {
     private Long responsiblePersonId;
 
     /**
+     * 责任人ID
+     */
+    @TableField(exist = false)
+    private String responsiblePersonIdTemp;
+
+    /**
      * 责任部门ID
      */
     private Long responsibleDepartmentId;
@@ -140,6 +146,12 @@ public class BAssessmentPlans implements Serializable {
      * 计划标签 (例如: 考核/调度, 专业室/项目组)
      */
     private String planLabel;
+
+    /**
+     * 专业组(例如: 热控)
+     */
+    private String devGroup;
+
 
     /**
      * 计划级别 (部门管理专用, 例如: 公司级/部门级)
@@ -303,7 +315,8 @@ public class BAssessmentPlans implements Serializable {
                 EqualPlanBO.make("研制阶段", developmentStage),
                 EqualPlanBO.make("输入条件", inputConditions),
                 EqualPlanBO.make("所属项目", projectInfo),
-                EqualPlanBO.make("计划标签", planLabel),
+                EqualPlanBO.make("专业室", planLabel),
+                EqualPlanBO.make("专业组", devGroup),
                 EqualPlanBO.make("计划级别", planLevel)
         );
     }

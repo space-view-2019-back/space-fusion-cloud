@@ -4,6 +4,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.bo.plan.EqualPlanBO;
 import com.ht.cloud.model.enums.PlanTypeEnum;
 import com.ht.cloud.model.enums.ProcessTypeEnum;
+import com.sf.core.utils.FileUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,5 +27,12 @@ public class ServiceUtil {
         return list;
 
     }
-
+//    public static void main(String[] args) {
+//
+//        String path = "]#000209";
+//
+//        FileUtil.readLines()
+//
+//
+//    }
 }
