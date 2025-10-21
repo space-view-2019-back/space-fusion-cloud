@@ -10,6 +10,7 @@ import com.wfms.util.JacksonUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * 流程节点队列计算
  */
+@Slf4j
 @Data
 @NoArgsConstructor
 @EqualsAndHashCode(exclude = {"processNode"})
@@ -166,16 +168,13 @@ public class ProcessNodeInfo {
             //设置分组下的第一个节点（或者指定节点后），在进行递归
             ProcessNodeInfo cardNode = isCalcAssNode ? calcNodeCard : groupNodeItem.getChildNodeLink().getHead();
             cardNode.calcLinkNodeTime(holidayCfg, betweenHour, !isCalcAssNode, Boolean.FALSE);
-            //计算完之后设置分组的结束时间
-            BProcessNode tailNode = groupNodeItem.getChildNodeLink().getTail().getProcessNode(), groupNode = groupNodeItem.getProcessNode();
-            groupNode.setScheduledEndTime(tailNode.getScheduledEndTime());
-            groupNode.setScheduledStartTime(cardNode.getProcessNode().getScheduledStartTime());
-
-            groupNode.setScheduledLastStartTime(groupNode.getScheduledStartTime());
-            groupNode.setScheduledLastEndTime(groupNode.getScheduledEndTime());
 
             groupNodeItem = isCalcAssNode ? null : groupNodeItem.getNextNode();
         }
+        // 重新拿出来当前group
+        ProcessNodeInfo groupNodeItemCalTime = isCalcAssNode ? calcNodeCard.getNodeLink().getParentNode() : groupLink.getHead();
+        // 计算group的最早和最晚
+        calGroupTime(groupNodeItemCalTime);
         LocalDateTime beforeBreachTime = groupLink.getHead().getNodeLink().getParentNode().getProcessNode().getScheduledEndTime();
         //分组时间设置
         groupLink.getHead().calcBreachNodeTime(holidayCfg);
@@ -185,6 +184,17 @@ public class ProcessNodeInfo {
             //后置节点处理
             calcAfterNodeTime(holidayCfg, breachHour);
         }
+    }
+
+    private static void calGroupTime(ProcessNodeInfo groupNodeItem) {
+        //计算完之后设置分组的结束时间
+        BProcessNode tailNode = groupNodeItem.getChildNodeLink().getTail().getProcessNode(), groupNode = groupNodeItem.getProcessNode();
+        BProcessNode headNode = groupNodeItem.getChildNodeLink().getHead().getProcessNode();
+        groupNode.setScheduledEndTime(tailNode.getScheduledEndTime());
+        groupNode.setScheduledStartTime(headNode.getScheduledStartTime());
+
+        groupNode.setScheduledLastStartTime(headNode.getScheduledLastStartTime());
+        groupNode.setScheduledLastEndTime(tailNode.getScheduledLastEndTime());
     }
 
     private void setTimeInfo(LocalDateTime dateTime, BProcessNode processNode, int betweenHour, List<HolidayType> holidayCfg, boolean calcStartTime) {
