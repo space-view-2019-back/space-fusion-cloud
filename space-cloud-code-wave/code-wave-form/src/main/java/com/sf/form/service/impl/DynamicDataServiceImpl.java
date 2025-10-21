@@ -1,5 +1,7 @@
 package com.sf.form.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -16,9 +18,12 @@ import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
+import com.sf.form.model.entity.BDynamicFormInitiatorPermissions;
 import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.enums.DynamicFormInitiatorPermissionType;
 import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.vo.DynamicDataVO;
+import com.sf.form.service.IBDynamicFormInitiatorPermissionsService;
 import com.sf.form.service.IBWaveProcessService;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.IDynamicFormMetadataService;
@@ -58,6 +63,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private final IBProcessApprovalRecordService processApprovalRecordService;
     private final IBWaveProcessService waveProcessService;
     private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+    private final IBDynamicFormInitiatorPermissionsService dynamicFormInitiatorPermissionsService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -412,6 +418,34 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         } catch (Exception e) {
             log.error("数据验证失败", e);
             return "数据验证异常: " + e.getMessage();
+        }
+    }
+
+    public void validOptData(Long formId, Long userId){
+        List<BDynamicFormInitiatorPermissions> dynamicFormInitiatorPermissionsList = dynamicFormInitiatorPermissionsService.lambdaQuery().eq(BDynamicFormInitiatorPermissions::getFormId, formId).list();
+        CommonResponse<List<Long>> userDeptListResponse = spaceFusionBasicFeignService.getUserDeptList(userId);
+        List<Long> allDeptIds = new ArrayList<>();
+        if(userDeptListResponse.isStatus()){
+            allDeptIds.addAll(userDeptListResponse.getInfo());
+        }
+        if(CollectionUtil.isEmpty(dynamicFormInitiatorPermissionsList)){
+            if(CollectionUtil.isNotEmpty(dynamicFormInitiatorPermissionsList)) {
+                boolean anyMatchUserId = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())
+                        && sfWaveResourceInitiatorPermissionVo.getUserId().equals(userId));
+                // allDeptIds
+                boolean anyMatchDeptId = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())
+                        && allDeptIds.contains(sfWaveResourceInitiatorPermissionVo.getDeptId()));
+                boolean anyMatchAll = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.ALL.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType()));
+                if(anyMatchUserId || anyMatchDeptId || anyMatchAll){
+                    return;
+                } else {
+                    throw new InvalidParamException("当前用户无权限处理当前表单数据");
+                }
+            } else {
+                throw new InvalidParamException("当前用户无权限处理当前表单数据");
+            }
+        } else {
+            throw new InvalidParamException("当前用户无权限处理当前表单数据");
         }
     }
 

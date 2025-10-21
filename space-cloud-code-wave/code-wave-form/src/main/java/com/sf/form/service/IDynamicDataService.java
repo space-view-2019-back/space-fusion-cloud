@@ -118,4 +118,12 @@ public interface IDynamicDataService {
      * @return 数据列表
      */
     java.util.List<DynamicDataVO> queryDataList(Long formId, Map<String, Object> queryConditions, Integer limit);
+
+    /**
+     * 验证操作权限
+     *
+     * @param formId 表单ID
+     * @param userId 用户ID
+     */
+    void validOptData(Long formId, Long userId);
 } 

@@ -50,7 +50,10 @@ public class DynamicDataController {
         log.info("接收插入动态表单数据请求: formId={}", formId);
 
         try {
-            insertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            // 验证操作权限
+            dynamicDataService.validOptData(formId, loginId);
+            insertDTO.setOperatorId(loginId);
             Long dataId = dynamicDataService.insertData(formId, insertDTO);
             return CommonResponse.success(dataId);
         } catch (Exception e) {
@@ -73,6 +76,9 @@ public class DynamicDataController {
         log.info("接收更新动态表单数据请求: formId={}, dataId={}", formId, dataId);
 
         try {
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            // 验证操作权限
+            dynamicDataService.validOptData(formId, loginId);
             boolean success = dynamicDataService.updateData(formId, dataId, insertDTO);
             return CommonResponse.success(success);
         } catch (Exception e) {
@@ -92,9 +98,11 @@ public class DynamicDataController {
             @RequestParam Long dataId) {
 
         log.info("接收删除动态表单数据请求: formId={}, dataId={}", formId, dataId);
-        Long operatorId = SpaceFusionStpUtil.getLoginId();
         try {
-            boolean success = dynamicDataService.deleteData(formId, dataId, operatorId);
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            // 验证操作权限
+            dynamicDataService.validOptData(formId, loginId);
+            boolean success = dynamicDataService.deleteData(formId, dataId, loginId);
             return CommonResponse.success(success);
         } catch (Exception e) {
             log.error("删除动态表单数据失败: formId={}, dataId={}", formId, dataId, e);
@@ -200,9 +208,11 @@ public class DynamicDataController {
             @RequestParam Long[] dataIds) {
 
         log.info("接收批量删除动态表单数据请求: formId={}, count={}", formId, dataIds.length);
-        Long operatorId = SpaceFusionStpUtil.getLoginId();
         try {
-            int successCount = dynamicDataService.batchDeleteData(formId, dataIds, operatorId);
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            // 验证操作权限
+            dynamicDataService.validOptData(formId, loginId);
+            int successCount = dynamicDataService.batchDeleteData(formId, dataIds, loginId);
             return CommonResponse.success(successCount);
         } catch (Exception e) {
             log.error("批量删除动态表单数据失败: formId={}", formId, e);

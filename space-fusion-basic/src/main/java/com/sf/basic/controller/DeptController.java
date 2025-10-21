@@ -181,7 +181,15 @@ public class DeptController {
         return CommonResponse.success(deptService.getDeptIdEmployeesInfo(deptIds));
     }
 
-
+    /**
+     * 获取用户对应的所有部门
+     */
+    @SatPermission(apiDesc = "获取用户对应的所有部门")
+    @PostMapping("/getUserDeptList")
+    public CommonResponse<List<Long>> getUserDeptList(Long userId) {
+        List<Long> deptIds = ServiceUtil.instance.getUserDeptPathMap().get(userId);
+        return CommonResponse.success(deptIds);
+    }
 
 
 }
