@@ -1,5 +1,6 @@
 package com.sf.form.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -7,6 +8,9 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
+import com.sf.core.model.vo.wave.SfWaveResourceVo;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.DynamicDataMapper;
 import com.sf.form.dao.mapper.DynamicFormMetadataMapper;
@@ -31,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.time.LocalDateTime;
@@ -105,6 +110,18 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
                 .setCreateBy(SpaceFusionStpUtil.getLoginId())
                 .setCreateTime(LocalDateTime.now())
                 .setSystemId(configDTO.getSystemId());
+
+        if(CollectionUtil.isNotEmpty(configDTO.getInitiatorPermissionList())){
+            metadata.setInitPermissionInfo(JacksonUtil.toJsonString(configDTO.getInitiatorPermissionList()));
+        } else {
+            metadata.setInitPermissionInfo(JacksonUtil.toJsonString(new ArrayList<>()));
+        }
+
+        if(CollectionUtil.isNotEmpty(configDTO.getAdminPermissionList())){
+            metadata.setAdminPermissionInfo(JacksonUtil.toJsonString(configDTO.getAdminPermissionList()));
+        } else {
+            metadata.setAdminPermissionInfo(JacksonUtil.toJsonString(new ArrayList<>()));
+        }
 
         boolean saved = save(metadata);
         if (!saved) {
@@ -206,6 +223,18 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
                 .setUpdateBy(SpaceFusionStpUtil.getLoginId())
                 .setUpdateTime(LocalDateTime.now())
                 .setSystemId(configDTO.getSystemId());
+
+        if(CollectionUtil.isNotEmpty(configDTO.getInitiatorPermissionList())){
+            existingMetadata.setInitPermissionInfo(JacksonUtil.toJsonString(configDTO.getInitiatorPermissionList()));
+        } else {
+            existingMetadata.setInitPermissionInfo(JacksonUtil.toJsonString(new ArrayList<>()));
+        }
+
+        if(CollectionUtil.isNotEmpty(configDTO.getAdminPermissionList())){
+            existingMetadata.setAdminPermissionInfo(JacksonUtil.toJsonString(configDTO.getAdminPermissionList()));
+        } else {
+            existingMetadata.setAdminPermissionInfo(JacksonUtil.toJsonString(new ArrayList<>()));
+        }
 
         boolean updated = updateById(existingMetadata);
         if (!updated) {
@@ -902,6 +931,16 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     @Override
     public String generateNewSubTableName() {
         return generateUniqueSubTableName();
+    }
+
+    @Override
+    public List<SfWaveResourceVo> findAllMenuResource() {
+        return dynamicFormMetadataMapper.findAllMenuResource();
+    }
+
+    @Override
+    public List<SfWaveResourceInitiatorPermissionVo> findAllMenuResourceInitPerm() {
+        return dynamicFormMetadataMapper.findAllMenuResourceInitPerm();
     }
 
     /**

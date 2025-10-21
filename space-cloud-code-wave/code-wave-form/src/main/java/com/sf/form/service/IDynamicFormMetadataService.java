@@ -2,10 +2,14 @@ package com.sf.form.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
+import com.sf.core.model.vo.wave.SfWaveResourceVo;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
+
+import java.util.List;
 
 /**
  * 动态表单元数据Service接口
@@ -127,4 +131,8 @@ public interface IDynamicFormMetadataService extends IService<DynamicFormMetadat
      * @return 新的子表名称
      */
     String generateNewSubTableName();
+
+    List<SfWaveResourceVo> findAllMenuResource();
+
+    List<SfWaveResourceInitiatorPermissionVo> findAllMenuResourceInitPerm();
 } 

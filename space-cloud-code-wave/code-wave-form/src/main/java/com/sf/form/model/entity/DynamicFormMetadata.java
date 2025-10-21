@@ -110,4 +110,16 @@ public class DynamicFormMetadata {
      */
     @TableField("system_id")
     private Long systemId;
+
+    /**
+     * 发起权限配置json
+     */
+    @TableField("init_permission_info")
+    private String initPermissionInfo;
+
+    /**
+     * 管理员权限配置json
+     */
+    @TableField("admin_permission_info")
+    private String adminPermissionInfo;
 } 

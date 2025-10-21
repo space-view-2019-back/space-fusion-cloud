@@ -91,5 +91,24 @@
             AND sub_table_names LIKE CONCAT('%"', #{subTableName}, '"%')
     </select>
 
+    <select id="findAllMenuResource" resultType="com.sf.core.model.vo.wave.SfWaveResourceVo">
+        SELECT
+            t1.id AS form_id,
+            t1.form_name,
+            t1.init_permission_info,
+            t1.admin_permission_info,
+            t1.system_id,
+            t2.id AS group_id,
+            t2.group_name
+        FROM
+            dynamic_form_metadata t1
+                INNER JOIN b_dynamic_form_group t2 ON t2.id = t1.group_id
+    </select>
 
+    <select id="findAllMenuResourceInitPerm" resultType="com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo">
+        SELECT
+            *
+        FROM
+            b_dynamic_form_initiator_permissions t1
+    </select>
 </mapper> 

@@ -3,10 +3,14 @@ package com.sf.form.dao.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
+import com.sf.core.model.vo.wave.SfWaveResourceVo;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.FormStatusEnum;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
 
 /**
  * 动态表单元数据Mapper接口
@@ -68,4 +72,18 @@ public interface DynamicFormMetadataMapper extends BaseMapper<DynamicFormMetadat
      */
     Long checkSubTableNameExists(@Param("subTableName") String subTableName);
 
+
+    /**
+     * 查询所有菜单资源
+     *
+     * @return 菜单资源列表
+     */
+    List<SfWaveResourceVo> findAllMenuResource();
+
+    /**
+     * 查询所有菜单资源发起权限
+     *
+     * @return 菜单资源发起权限列表
+     */
+    List<SfWaveResourceInitiatorPermissionVo> findAllMenuResourceInitPerm();
 } 

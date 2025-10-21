@@ -6,7 +6,13 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.sf.core.model.enums.UserRoleEnum;
+import com.sf.basic.constant.SvgDefaultConstant;
+import com.sf.basic.model.enums.LayoutTypeEnum;
+import com.sf.basic.model.enums.ResourceRelateTypeEnum;
+import com.sf.basic.service.feign.CodeWaveFormFeignService;
+import com.sf.core.model.enums.wave.SfDynamicFormInitiatorPermissionType;
+import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
+import com.sf.core.model.vo.wave.SfWaveResourceVo;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.basic.constant.RedisGlobalConstant;
 import com.sf.basic.constant.SystemGlobalConstant;
@@ -43,6 +49,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -75,6 +82,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Autowired
     private IRocketMQService rocketMQService;
+
+    @Autowired
+    private CodeWaveFormFeignService codeWaveFormFeignService;
 
     @Override
     public List<SUser> queryList(QueryUserDTO query) {
@@ -122,6 +132,41 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         Map<Long, List<ResourceVo>> systemRouterMap = new HashMap<>();
         Map<Long, List<SResource>> systemGroupMap = resourceList.stream().collect(Collectors.groupingBy(SResource::getSystemId));
 
+        // 获取低代码平台菜单数据
+        // groupId map List
+        Map<Long, Map<Long, List<SfWaveResourceVo>>> waveResourceGroupBySystemIdByGroupIdMap = new HashMap<>();
+        Map<Long, String> groupIdNameMap = new HashMap<>();
+        /*// formId map List
+        Map<Long, List<SfWaveResourceInitiatorPermissionVo>> waveResourceInitiatorPermissionGroupByFormIdMap = new HashMap<>();*/
+        // 组装wave map数据
+        List<SfWaveResourceVo> waveResourceList = null;
+        List<SfWaveResourceInitiatorPermissionVo> waveResourceInitiatorPermissionList = null;
+        CommonResponse<List<SfWaveResourceVo>> allWaveMenuResourceResponse = codeWaveFormFeignService.findAllMenuResource();
+        if(allWaveMenuResourceResponse.isStatus()){
+            waveResourceList = allWaveMenuResourceResponse.getInfo();
+        }
+/*        CommonResponse<List<SfWaveResourceInitiatorPermissionVo>> allWaveMenuResourceInitPermResponse = codeWaveFormFeignService.findAllMenuResourceInitPerm();
+        if(allWaveMenuResourceInitPermResponse.isStatus()){
+            waveResourceInitiatorPermissionList = allWaveMenuResourceInitPermResponse.getInfo();
+        }*/
+        if(CollectionUtil.isNotEmpty(waveResourceList)){
+            // waveResourceList按照systemId去group 再按照groupId去group
+            Map<Long, Map<Long, List<SfWaveResourceVo>>> systemGroupedBySystemId = waveResourceList.stream()
+                    .filter(waveResource -> Objects.nonNull(waveResource.getSystemId())).collect(Collectors.groupingBy(SfWaveResourceVo::getSystemId,
+                            Collectors.groupingBy(SfWaveResourceVo::getGroupId)));
+            waveResourceGroupBySystemIdByGroupIdMap.putAll(systemGroupedBySystemId);
+            // waveResourceList按照groupId去对应上唯一的groupName
+            groupIdNameMap.putAll(waveResourceList.stream().collect(Collectors.toMap(
+                    SfWaveResourceVo::getGroupId,
+                    SfWaveResourceVo::getGroupName,
+                    (existing, replacement) -> replacement // 当groupId相同时，用新的值替换旧的值
+            )));
+        }
+/*        if(CollectionUtil.isNotEmpty(waveResourceInitiatorPermissionList)){
+            // waveResourceInitiatorPermissionList按照formId去group
+            waveResourceInitiatorPermissionGroupByFormIdMap.putAll(waveResourceInitiatorPermissionList.stream().collect(Collectors.groupingBy(SfWaveResourceInitiatorPermissionVo::getFormId)));
+        }*/
+
 
         // 读取所有API地址
         Map<Object, Object> redisPermissionMap = redisService.hGetAll(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_PERMISSION_RESOURCE_API);
@@ -163,6 +208,11 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                     createCommonRouters( systemRouterMap, MenuUtil.DEF_PARENT_ID, ResourceVo.NULL(), resGroupMap, resourcePermissionGroup, apiPermissionList, redisPermissionMap, redisSatelliteMap);
                 }
             });
+
+            // 处理低代码菜单
+            boolean isAdmin = false;
+            makeWaveFormMenu(waveResourceGroupBySystemIdByGroupIdMap, groupIdNameMap, systemRouterMap, isAdmin, userInfo, allDeptIds);
+
         } else {
             systemIdMap.keySet().forEach(systemId->{
                 adminSystemSet.add(systemId);
@@ -173,6 +223,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                     createCommonRouters( systemRouterMap, MenuUtil.DEF_PARENT_ID, ResourceVo.NULL(), resGroupMap, null, apiPermissionList, redisPermissionMap, redisSatelliteMap);
                 }
             });
+            // 处理低代码菜单
+            boolean isAdmin = true;
+            makeWaveFormMenu(waveResourceGroupBySystemIdByGroupIdMap, groupIdNameMap, systemRouterMap, isAdmin, userInfo, new ArrayList<>());
         }
         String loginId = userInfo.getUserId().toString();
         userInfo.setCommonSystemSet(commonSystemSet);
@@ -195,6 +248,53 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE, loginId), redisSatelliteMap);
         return userInfo;
     }
+
+    private void makeWaveFormMenu(Map<Long, Map<Long, List<SfWaveResourceVo>>> waveResourceGroupBySystemIdByGroupIdMap, Map<Long, String> groupIdNameMap, Map<Long, List<ResourceVo>> systemRouterMap, boolean isAdmin, LoginUserInfo userInfo, List<Long> allDeptIds) {
+        if(CollectionUtil.isNotEmpty(waveResourceGroupBySystemIdByGroupIdMap)){
+            waveResourceGroupBySystemIdByGroupIdMap.forEach((systemId, groupIdWaveGroupMapIn)->{
+                if(CollectionUtil.isNotEmpty(groupIdWaveGroupMapIn)){
+                    groupIdWaveGroupMapIn.forEach((groupId, waveGroupMapIn)->{
+                        SResource resInfo = new SResource(groupId, 0L, groupIdNameMap.get(groupId), SvgDefaultConstant.MENU_ICON, 1000000, true, groupIdNameMap.get(groupId), systemId);
+                        resInfo.setComponent("LowCodeView/index");
+                        ResourceVo resVo = ResourceVo.makeDir(resInfo);
+                        systemRouterMap.putIfAbsent(resInfo.getSystemId(), new ArrayList<>());
+                        systemRouterMap.get(resInfo.getSystemId()).add(resVo);
+                        if(CollectionUtil.isNotEmpty(waveGroupMapIn)){
+                            // 子菜单
+                            AtomicInteger sortAtomic = new AtomicInteger(1);
+                            waveGroupMapIn.forEach(waveForm->{
+                                SResource resInfoMenu = new SResource(waveForm.getFormId(), groupId, waveForm.getFormName(), null, "/LowCodeView/" + waveForm.getFormId(), "LowCodeView/index", null, sortAtomic.decrementAndGet(), LayoutTypeEnum.NORMAL_LAYOUT, true, ResourceRelateTypeEnum.UN_RELATE
+                                        , waveForm.getFormName(), systemId, false);
+                                ResourceVo resVoMenu = ResourceVo.makeMenu(resInfoMenu);
+                                if(isAdmin) {
+                                    // 管理员默认都加
+                                    resVo.getResources().add(resVoMenu);
+                                } else {
+                                    String initPermissionInfo = waveForm.getInitPermissionInfo();
+                                    if(StrUtil.isNotBlank(initPermissionInfo)){
+                                        List<SfWaveResourceInitiatorPermissionVo> waveResourceInitiatorPermissionVos = JacksonUtil.jsonToList(initPermissionInfo, SfWaveResourceInitiatorPermissionVo.class);
+                                        if(CollectionUtil.isNotEmpty(waveResourceInitiatorPermissionVos)) {
+                                            boolean anyMatchUserId = waveResourceInitiatorPermissionVos.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> SfDynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())
+                                                    && sfWaveResourceInitiatorPermissionVo.getUserId().equals(userInfo.getUserId()));
+                                            // allDeptIds
+                                            boolean anyMatchDeptId = waveResourceInitiatorPermissionVos.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> SfDynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())
+                                                    && allDeptIds.contains(sfWaveResourceInitiatorPermissionVo.getDeptId()));
+                                            boolean anyMatchAll = waveResourceInitiatorPermissionVos.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> SfDynamicFormInitiatorPermissionType.ALL.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType()));
+                                            if(anyMatchUserId || anyMatchDeptId || anyMatchAll){
+                                                resVo.getResources().add(resVoMenu);
+                                            }
+                                        }
+                                    }
+                                    // 否则不加进去，因为谁都没权限
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+        }
+    }
+
 
     @Override
     public void refreshPermission(Long userId) {
