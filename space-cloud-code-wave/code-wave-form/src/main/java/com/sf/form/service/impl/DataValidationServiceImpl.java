@@ -295,17 +295,27 @@ public class DataValidationServiceImpl implements IDataValidationService {
                 formatter = DateTimeFormatter.ofPattern(controlConfig.getDateConfig().getFormat());
             } else {
                 // 默认使用ISO格式
-                formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+                throw new InvalidParamException("配置表单的时候未传入日期格式，请联系管理员！");
             }
-
-            LocalDateTime startDateTime = LocalDateTime.parse(startDateStr, formatter);
-            LocalDateTime endDateTime = LocalDateTime.parse(endDateStr, formatter);
-
-            // 验证开始时间不能在结束时间之后
-            if (startDateTime.isAfter(endDateTime)) {
-                return new FieldValidationResult(false, "开始时间不能晚于结束时间");
+            Boolean showTime = controlConfig.getDateConfig().getShowTime();
+            if(Objects.isNull(showTime)){
+                throw new InvalidParamException("配置表单的时候未传入日期标识showTime，请联系管理员！");
             }
-
+            if(showTime){
+                LocalDateTime startDateTime = LocalDateTime.parse(startDateStr, formatter);
+                LocalDateTime endDateTime = LocalDateTime.parse(endDateStr, formatter);
+                // 验证开始时间不能在结束时间之后
+                if (startDateTime.isAfter(endDateTime)) {
+                    return new FieldValidationResult(false, "开始时间不能晚于结束时间");
+                }
+            } else {
+                LocalDate startDate = LocalDate.parse(startDateStr, formatter);
+                LocalDate endDate = LocalDate.parse(endDateStr, formatter);
+                // 验证开始时间不能在结束时间之后
+                if (startDate.isAfter(endDate)) {
+                    return new FieldValidationResult(false, "开始时间不能晚于结束时间");
+                }
+            }
             return new FieldValidationResult(true, "验证通过");
 
         } catch (DateTimeParseException e) {

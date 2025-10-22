@@ -19,6 +19,7 @@ import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.model.entity.BDynamicFormInitiatorPermissions;
+import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.DynamicFormInitiatorPermissionType;
 import com.sf.form.model.enums.FormControlType;
@@ -178,6 +179,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             }
 
             log.info("动态表单数据更新成功: formId={}, dataId={}", formId, dataId);
+
+
+            // 更新流程数据
+            // 2. 构建refInfo
+            String refInfo = buildRefInfo(formMetadata, dataId, insertDTO);
+            BWaveProcess waveProcess = waveProcessService.lambdaQuery().eq(BWaveProcess::getRefId, dataId).one();
+
             return true;
 
         } catch (Exception e) {
