@@ -14,6 +14,8 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
+import com.sf.form.model.dto.process.RollbackProcessNodeDTO;
+import com.sf.form.model.dto.process.TransferProcessNodeDTO;
 import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.entity.BWaveProcessNode;
 import com.sf.form.model.vo.WaveProcessDetailVO;
@@ -88,6 +90,26 @@ public class BWaveProcessController {
         // 开启审批，调用方式
         // waveProcessService.applyNode(ApplyProcessNodeDTO.complete(processNodes.getFirst().getId(), loginId));
         return waveProcessNodeService.applyNode(applyProcessNodeDTO);
+    }
+
+    /**
+     * 节点转交
+     */
+    @SatPermission(apiDesc = "节点转交")
+    @PostMapping("/transferNode")
+    public CommonResponse<String> transferNode(@RequestBody @Valid TransferProcessNodeDTO transferProcessNodeDTO) {
+        transferProcessNodeDTO.setLoginId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessNodeService.transferNode(transferProcessNodeDTO);
+    }
+
+    /**
+     * 节点回退
+     */
+    @SatPermission(apiDesc = "节点回退")
+    @PostMapping("/rollbackNode")
+    public CommonResponse<String> rollbackNode(@RequestBody @Valid RollbackProcessNodeDTO rollbackProcessNodeDTO) {
+        rollbackProcessNodeDTO.setLoginId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessNodeService.rollbackNode(rollbackProcessNodeDTO);
     }
 
 

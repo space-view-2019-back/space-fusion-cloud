@@ -18,6 +18,8 @@ import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.BWaveProcessNodeMapper;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
+import com.sf.form.model.dto.process.RollbackProcessNodeDTO;
+import com.sf.form.model.dto.process.TransferProcessNodeDTO;
 import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.entity.BWaveProcessNode;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
@@ -275,6 +277,88 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
     @Override
     public void sendCardMessage(Long processId, Long userId) {
         sendCardMessage(waveProcessService.getById(processId), Collections.singletonList(userId),Boolean.FALSE);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<String> transferNode(TransferProcessNodeDTO transferProcessNodeDTO) {
+        // 先查出当前节点
+        BWaveProcessNode processNode = this.getById(transferProcessNodeDTO.getNodeId());
+        if (ObjectUtil.isNull(processNode)) {
+            throw new InvalidParamException("节点不存在");
+        }
+        Long processNodeUserId = processNode.getUserId();
+        if (!processNodeUserId.equals(transferProcessNodeDTO.getLoginId())) {
+            throw new InvalidParamException("当前用户非该节点处理人");
+        }
+        // 查询流程
+        BWaveProcess process = waveProcessService.getById(processNode.getProcessId());
+        if (!processNode.validNormalNode(transferProcessNodeDTO.getLoginId(), process.getHandleSequence())) {
+            throw new InvalidParamException("存在未完成的前置节点");
+        }
+        // 转交
+        boolean update = this.lambdaUpdate().eq(BWaveProcessNode::getId, processNode.getId())
+                .set(BWaveProcessNode::getUserId, transferProcessNodeDTO.getTargetUserId()).update();
+        if (!update) {
+            throw new InvalidParamException("转交节点失败");
+        }
+        // 发通知，发给被转交人
+        sendCardMessage(process, Arrays.asList(transferProcessNodeDTO.getTargetUserId()),Boolean.FALSE);
+        return CommonResponse.success();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<String> rollbackNode(RollbackProcessNodeDTO rollbackProcessNodeDTO) {
+        // 先查出当前节点
+        BWaveProcessNode processNode = this.getById(rollbackProcessNodeDTO.getNodeId());
+        if (ObjectUtil.isNull(processNode)) {
+            throw new InvalidParamException("节点不存在");
+        }
+        Long processNodeUserId = processNode.getUserId();
+        if (!processNodeUserId.equals(rollbackProcessNodeDTO.getLoginId())) {
+            throw new InvalidParamException("当前用户非该节点处理人");
+        }
+        // 查询流程
+        BWaveProcess process = waveProcessService.getById(processNode.getProcessId());
+        if (!processNode.validNormalNode(rollbackProcessNodeDTO.getLoginId(), process.getHandleSequence())) {
+            throw new InvalidParamException("存在未完成的前置节点");
+        }
+        if(SfProcessStatusEnum.COMPLETED.equals(process.getProcessStatus()) || SfProcessStatusEnum.REVOKED.equals(process.getProcessStatus())){
+            throw new InvalidParamException("流程已结束，无法回退");
+        }
+        // 无法回退到第一层节点
+        if (Integer.valueOf(2).equals(process.getHandleSequence())) {
+            throw new InvalidParamException("节点无法回退第一层发起人");
+        }
+        // 查看上一层节点
+        Integer parentSeq = process.getHandleSequence() - 1;
+        List<BWaveProcessNode> parentWaveProcessNodeList = this.lambdaQuery().eq(BWaveProcessNode::getProcessId, process.getId()).eq(BWaveProcessNode::getSequence, parentSeq).list();
+        if(CollectionUtil.isEmpty(parentWaveProcessNodeList)){
+            throw new InvalidParamException("上一层无节点，流程错误！");
+        }
+        List<BWaveProcessNode> newParentWaveProcessNodeList = parentWaveProcessNodeList.stream()
+                .filter(bWaveProcessNode -> Objects.nonNull(bWaveProcessNode.getUpdateAt()))
+                .map(bWaveProcessNode -> {
+                bWaveProcessNode.setApprovalStatus(SfProcessStatusEnum.UN_START);
+                bWaveProcessNode.setUpdateAt(null);
+                bWaveProcessNode.setUpdateBy(null);
+                bWaveProcessNode.setDescription(null);
+                return bWaveProcessNode;
+            }).toList();
+        boolean updatedBatch = this.updateBatchById(newParentWaveProcessNodeList);
+        if (!updatedBatch) {
+            throw new InvalidParamException("回退节点失败1");
+        }
+        boolean update = waveProcessService.lambdaUpdate().eq(BWaveProcess::getId, process.getId())
+                .set(BWaveProcess::getHandleSequence, parentSeq).update();
+        if (!update) {
+            throw new InvalidParamException("回退节点失败2");
+        }
+        List<Long> notifyUserIdList = parentWaveProcessNodeList.stream().map(BWaveProcessNode::getUserId).toList();
+        // 发通知，发给上一层所有人
+        sendCardMessage(process, notifyUserIdList,Boolean.FALSE);
+        return CommonResponse.success();
     }
 
     private void validNextHandleNode(BWaveProcess process, BWaveProcessNode processNode, Long loginId, List<BWaveProcessNode> processNodeList, List<BWaveProcessNode> updateProcessNodeList, AtomicInteger handleSeqAtomic,Integer lastSeq) {
