@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.basic.constant.SvgDefaultConstant;
 import com.sf.basic.model.enums.LayoutTypeEnum;
 import com.sf.basic.model.enums.ResourceRelateTypeEnum;
+import com.sf.basic.model.enums.SystemIdentityTypeEnum;
 import com.sf.basic.service.feign.CodeWaveFormFeignService;
 import com.sf.core.model.enums.wave.SfDynamicFormInitiatorPermissionType;
 import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
@@ -257,6 +258,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                         SResource resInfo = new SResource(groupId, 0L, groupIdNameMap.get(groupId), SvgDefaultConstant.MENU_ICON, 1000000, true, groupIdNameMap.get(groupId), systemId);
                         resInfo.setComponent("LowCodeView/index");
                         ResourceVo resVo = ResourceVo.makeDir(resInfo);
+                        resVo.setSystemIdentityType(SystemIdentityTypeEnum.LOW_CODE);
                         systemRouterMap.putIfAbsent(resInfo.getSystemId(), new ArrayList<>());
                         systemRouterMap.get(resInfo.getSystemId()).add(resVo);
                         if(CollectionUtil.isNotEmpty(waveGroupMapIn)){
@@ -266,6 +268,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                                 SResource resInfoMenu = new SResource(waveForm.getFormId(), groupId, waveForm.getFormName(), null, "/LowCodeView/" + waveForm.getFormId(), "LowCodeView/index", null, sortAtomic.decrementAndGet(), LayoutTypeEnum.NORMAL_LAYOUT, true, ResourceRelateTypeEnum.UN_RELATE
                                         , waveForm.getFormName(), systemId, false);
                                 ResourceVo resVoMenu = ResourceVo.makeMenu(resInfoMenu);
+                                resVoMenu.setSystemIdentityType(SystemIdentityTypeEnum.LOW_CODE);
                                 if(isAdmin) {
                                     // 管理员默认都加
                                     resVo.getResources().add(resVoMenu);

@@ -426,21 +426,20 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         CommonResponse<List<Long>> userDeptListResponse = spaceFusionBasicFeignService.getUserDeptList(userId);
         List<Long> allDeptIds = new ArrayList<>();
         if(userDeptListResponse.isStatus()){
-            allDeptIds.addAll(userDeptListResponse.getInfo());
+            List<Long> deptList = userDeptListResponse.getInfo();
+            if(CollectionUtil.isNotEmpty(deptList)) {
+                allDeptIds.addAll(deptList);
+            }
         }
-        if(CollectionUtil.isEmpty(dynamicFormInitiatorPermissionsList)){
-            if(CollectionUtil.isNotEmpty(dynamicFormInitiatorPermissionsList)) {
-                boolean anyMatchUserId = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())
-                        && sfWaveResourceInitiatorPermissionVo.getUserId().equals(userId));
-                // allDeptIds
-                boolean anyMatchDeptId = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())
-                        && allDeptIds.contains(sfWaveResourceInitiatorPermissionVo.getDeptId()));
-                boolean anyMatchAll = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.ALL.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType()));
-                if(anyMatchUserId || anyMatchDeptId || anyMatchAll){
-                    return;
-                } else {
-                    throw new InvalidParamException("当前用户无权限处理当前表单数据");
-                }
+        if(CollectionUtil.isNotEmpty(dynamicFormInitiatorPermissionsList)) {
+            boolean anyMatchUserId = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())
+                    && sfWaveResourceInitiatorPermissionVo.getUserId().equals(userId));
+            // allDeptIds
+            boolean anyMatchDeptId = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())
+                    && allDeptIds.contains(sfWaveResourceInitiatorPermissionVo.getDeptId()));
+            boolean anyMatchAll = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.ALL.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType()));
+            if(anyMatchUserId || anyMatchDeptId || anyMatchAll){
+                return;
             } else {
                 throw new InvalidParamException("当前用户无权限处理当前表单数据");
             }
@@ -1367,7 +1366,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 基础信息
             List<FormControlConfigDTO> controlConfigs = formConfig.getControlConfigs();
             // 根据sortOrder获取前三个字段名
-            List<FormControlConfigDTO> formControlConfigDTOList = controlConfigs.stream().limit(5).toList();
+            List<FormControlConfigDTO> formControlConfigDTOList = controlConfigs.stream().filter(formControlConfigDTO -> !FormControlType.TABLE.equals(formControlConfigDTO.getControlType())).limit(5).toList();
             for (FormControlConfigDTO formControlConfigDTO : formControlConfigDTOList) {
                 // 中文名称+值，获取使用字段名获取
                 customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), String.valueOf(mainData.get(formControlConfigDTO.getFieldName()))));

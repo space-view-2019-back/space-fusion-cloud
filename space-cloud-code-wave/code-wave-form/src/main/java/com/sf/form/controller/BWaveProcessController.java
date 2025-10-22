@@ -216,4 +216,26 @@ public class BWaveProcessController {
                 , userBasicInfoVoMap.get(process.getCreateBy())
         ));
     }
+
+    /**
+     * 节点催办
+     * 向指定节点的处理人发送催办通知
+     *
+     * @param nodeId 需要催办的节点ID
+     * @return 催办结果
+     */
+    @SatPermission(apiDesc = "节点催一催")
+    @PostMapping("/urgeNode")
+    public CommonResponse<Integer> urgeNode(@RequestParam Long nodeId) {
+        // 获取节点信息
+        BWaveProcessNode processNode = waveProcessNodeService.getById(nodeId);
+        // 验证节点是否存在且状态是否允许催办
+        if (ObjectUtil.isNull(processNode)
+                || processNode.getApprovalStatus().unHandle()) {
+            return CommonResponse.errorID();
+        }
+        // 发送催办消息
+        waveProcessNodeService.sendCardMessage(processNode.getProcessId(), processNode.getUserId());
+        return CommonResponse.success();
+    }
 }

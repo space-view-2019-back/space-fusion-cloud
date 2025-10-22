@@ -54,4 +54,6 @@ public interface IBWaveProcessNodeService extends IService<BWaveProcessNode> {
     CommonResponse<String> applyNode(@Valid ApplyProcessNodeDTO applyProcessNodeDTO);
 
     void sendNewMessage(BWaveProcess process, List<Long> userIdList);
+
+    void sendCardMessage(Long processId, Long userId);
 }

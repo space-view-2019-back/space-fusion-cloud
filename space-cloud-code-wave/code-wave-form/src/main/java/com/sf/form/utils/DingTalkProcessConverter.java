@@ -288,7 +288,7 @@ public class DingTalkProcessConverter {
             // 没有用户列表，生成一个空用户ID的记录
             BWaveProcessNode processNode = createProcessNode(processId, node, sequence, nodeIdToSnowflakeIdMap, applyType, null, nextNodeId);
             nodeRecords.add(processNode);
-        } else if (ApplyTypeEnum.AND_APPLY.equals(applyType) || ApplyTypeEnum.OR_APPLY.equals(applyType)) {
+        } else if (SfNodeApplyEnum.AND_APPLY.equals(applyType) || SfNodeApplyEnum.OR_APPLY.equals(applyType) || SfNodeApplyEnum.CC.equals(applyType)) {
             // 与签或或签：为每个用户生成一个节点记录，使用相同的sequence
             for (String userIdStr : userList) {
                 try {
@@ -301,14 +301,15 @@ public class DingTalkProcessConverter {
             }
         } else {
             // 依次审批或抄送节点：只生成一个节点记录，取第一个用户ID
-            Long userId = null;
+            /*Long userId = null;
             try {
                 userId = Long.parseLong(userList.get(0));
             } catch (NumberFormatException e) {
                 log.warn("用户ID格式错误，节点ID：{}，用户ID：{}", node.getNodeId(), userList.get(0));
             }
             BWaveProcessNode processNode = createProcessNode(processId, node, sequence, nodeIdToSnowflakeIdMap, applyType, userId, nextNodeId);
-            nodeRecords.add(processNode);
+            nodeRecords.add(processNode);*/
+            throw new InvalidParamException("节点传参有误，暂不支持此操作");
         }
         
         return nodeRecords;

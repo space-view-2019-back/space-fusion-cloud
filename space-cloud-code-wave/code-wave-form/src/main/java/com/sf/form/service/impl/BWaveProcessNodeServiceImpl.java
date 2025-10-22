@@ -272,6 +272,11 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
         rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
     }
 
+    @Override
+    public void sendCardMessage(Long processId, Long userId) {
+        sendCardMessage(waveProcessService.getById(processId), Collections.singletonList(userId),Boolean.FALSE);
+    }
+
     private void validNextHandleNode(BWaveProcess process, BWaveProcessNode processNode, Long loginId, List<BWaveProcessNode> processNodeList, List<BWaveProcessNode> updateProcessNodeList, AtomicInteger handleSeqAtomic,Integer lastSeq) {
         // 筛选同序列未完成的节点
         List<BWaveProcessNode> curSeqProcessNodeList = findCurSeqProcessNode(processNodeList, processNode.getSequence());
@@ -282,6 +287,10 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
 
             // 当前序列节点都已完成，处理后续节点
             List<BWaveProcessNode> nextSeqProcessNodeList =  handleNextProcessNode(process, processNode, loginId, processNodeList, handleSeqAtomic, lastSeq);
+
+            if(CollectionUtil.isEmpty(nextSeqProcessNodeList)){
+                return;
+            }
 
             BWaveProcessNode firstWaveProcessNode = nextSeqProcessNodeList.getFirst();
             handleSeqAtomic.set(firstWaveProcessNode.getSequence());

@@ -3,6 +3,7 @@ package com.sf.basic.model.vo.resource;
 
 import com.sf.basic.model.entity.SResource;
 import com.sf.basic.model.enums.LayoutTypeEnum;
+import com.sf.basic.model.enums.SystemIdentityTypeEnum;
 import com.sf.basic.model.enums.ResourceRelateTypeEnum;
 import com.sf.basic.model.enums.ResourceTypeEnum;
 import jakarta.validation.constraints.NotNull;
@@ -78,6 +79,11 @@ public class ResourceVo {
      * 按钮集合
      */
     private Map<String, String> buttons;
+
+    /**
+     * 平台标识(暂时是低代码平台菜单使用)
+     */
+    private SystemIdentityTypeEnum systemIdentityType;
 
 
     public ResourceVo(String name, Long systemId, ResourceTypeEnum type, ResourceRelateTypeEnum relatedType, String icon, String path, String component, LayoutTypeEnum layoutType) {
