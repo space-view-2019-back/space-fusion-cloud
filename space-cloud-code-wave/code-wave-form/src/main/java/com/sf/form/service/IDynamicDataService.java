@@ -3,8 +3,10 @@ package com.sf.form.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
+import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.vo.DynamicDataVO;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -126,4 +128,14 @@ public interface IDynamicDataService {
      * @param userId 用户ID
      */
     void validOptData(Long formId, Long userId);
+
+    Map<String, Object> filterDeletedFieldData(Map<String, Object> originalData,
+                                               DynamicFormConfigDTO formConfig,
+                                               boolean isMainTable);
+
+    Map<String, List<Map<String, Object>>> filterDeletedFieldSubData(
+            Map<String, List<Map<String, Object>>> originalSubData,
+            DynamicFormConfigDTO formConfig);
+
+    DynamicFormConfigDTO parseFormConfig(String formConfigJson);
 } 

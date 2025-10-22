@@ -12,18 +12,22 @@ import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
+import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
 import com.sf.form.model.dto.process.RollbackProcessNodeDTO;
 import com.sf.form.model.dto.process.TransferProcessNodeDTO;
 import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.entity.BWaveProcessNode;
+import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.enums.ProcessBusTypeEnum;
 import com.sf.form.model.vo.WaveProcessDetailVO;
 import com.sf.form.model.vo.WaveProcessNodeDetailVo;
 import com.sf.form.model.vo.WaveProcessVO;
 import com.sf.form.model.vo.WaveUserInfoVo;
 import com.sf.form.service.IBWaveProcessNodeService;
 import com.sf.form.service.IBWaveProcessService;
+import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -60,6 +64,9 @@ public class BWaveProcessController {
     private final IBWaveProcessNodeService waveProcessNodeService;
 
     private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private final IDynamicDataService dynamicDataService;
 
     /**
      * 提交流程
@@ -230,10 +237,45 @@ public class BWaveProcessController {
                     processNodeVo.getHandleInfos().sort(Comparator.comparing(WaveUserInfoVo::getHandleTime, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(WaveUserInfoVo::getNickname));
                     nodeVoList.add(processNodeVo);
                 });
+
+        // 获取流程引用信息
+        Map<String, Object> refInfoMap = JacksonUtil.jsonToMap(process.getRefInfo(), String.class, Object.class);
+
+        // 使用DynamicDataServiceImpl的parseFormConfig方法解析formMetadata
+        if (ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(process.getBusType())) {
+            // 将formMetadata转换为DynamicFormConfigDTO
+            Object formMetadataObj = refInfoMap.get("formMetadata");
+            DynamicFormMetadata dynamicFormMetadata = JacksonUtil.parseObject(
+                    JacksonUtil.toJsonString(formMetadataObj),
+                    DynamicFormMetadata.class
+            );
+            String formConfig = dynamicFormMetadata.getFormConfig();
+            DynamicFormConfigDTO formConfigDTO = dynamicDataService.parseFormConfig(formConfig);
+            Object subDataList = refInfoMap.get("subDataList");
+            Object mainData = refInfoMap.get("mainData");
+            // 转换mainData为Map<String, Object>
+            Map<String, Object> mainDataMap = JacksonUtil.parseObject(
+                    JacksonUtil.toJsonString(mainData),
+                    Map.class
+            );
+
+            // 转换subDataList为Map<String, List<Map<String, Object>>>
+            Map<String, List<Map<String, Object>>> subDataListMap = JacksonUtil.parseObject(
+                    JacksonUtil.toJsonString(subDataList),
+                    Map.class
+            );
+            Map<String, Object> mainDataMapResult = dynamicDataService.filterDeletedFieldData(mainDataMap, formConfigDTO, true);
+            Map<String, List<Map<String, Object>>> subDataListMapResult = dynamicDataService.filterDeletedFieldSubData(subDataListMap, formConfigDTO);
+
+            refInfoMap.put("mainData", mainDataMapResult);
+            refInfoMap.put("subDataList", subDataListMapResult);
+            refInfoMap.put("formMetadata", dynamicFormMetadata);
+        }
+
         // 构造并返回流程详情VO
         // 将流程引用信息根据流程类型反序列化为对应的类
         return CommonResponse.success(new WaveProcessDetailVO(
-                JacksonUtil.jsonToMap(process.getRefInfo(), String.class,Object.class),
+                refInfoMap,
                 nodeVoList, applyNode.get(), process.getProcessStatus()
                 , userBasicInfoVoMap.get(process.getCreateBy())
         ));

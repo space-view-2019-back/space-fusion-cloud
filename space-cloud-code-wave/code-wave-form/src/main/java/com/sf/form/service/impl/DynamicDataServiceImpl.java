@@ -472,7 +472,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 解析表单配置JSON
      */
-    private DynamicFormConfigDTO parseFormConfig(String formConfigJson) {
+    public DynamicFormConfigDTO parseFormConfig(String formConfigJson) {
         try {
             return objectMapper.readValue(formConfigJson, DynamicFormConfigDTO.class);
         } catch (Exception e) {
@@ -1161,7 +1161,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * @param isMainTable 是否为主表
      * @return 过滤后的数据
      */
-    private Map<String, Object> filterDeletedFieldData(Map<String, Object> originalData, 
+    public Map<String, Object> filterDeletedFieldData(Map<String, Object> originalData,
                                                        DynamicFormConfigDTO formConfig, 
                                                        boolean isMainTable) {
         if (originalData == null) {
@@ -1235,7 +1235,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 过滤子表数据中已删除字段的数据
      */
-    private Map<String, List<Map<String, Object>>> filterDeletedFieldSubData(
+    public Map<String, List<Map<String, Object>>> filterDeletedFieldSubData(
             Map<String, List<Map<String, Object>>> originalSubData, 
             DynamicFormConfigDTO formConfig) {
         
