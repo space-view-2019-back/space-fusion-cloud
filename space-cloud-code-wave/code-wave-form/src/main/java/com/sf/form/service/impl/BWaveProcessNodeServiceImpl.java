@@ -131,6 +131,7 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public CommonResponse<String> applyNode(ApplyProcessNodeDTO nodeDTO) {
         // 验证操作状态是否合法
         if (!nodeDTO.getProcessStatus().isOperate()) {
