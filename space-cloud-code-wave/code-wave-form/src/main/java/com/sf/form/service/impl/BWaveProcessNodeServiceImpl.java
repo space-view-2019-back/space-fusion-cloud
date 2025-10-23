@@ -15,6 +15,7 @@ import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.system.SystemApiVo;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.BWaveProcessNodeMapper;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
@@ -297,9 +298,13 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
         if (!processNode.validNormalNode(transferProcessNodeDTO.getLoginId(), process.getHandleSequence())) {
             throw new InvalidParamException("存在未完成的前置节点");
         }
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        // 获取当前用户
+        UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(transferProcessNodeDTO.getLoginId());
         // 转交
         boolean update = this.lambdaUpdate().eq(BWaveProcessNode::getId, processNode.getId())
-                .set(BWaveProcessNode::getUserId, transferProcessNodeDTO.getTargetUserId()).update();
+                .set(BWaveProcessNode::getUserId, transferProcessNodeDTO.getTargetUserId())
+                .set(BWaveProcessNode::getDescription, "转交自" + "[" + userBasicInfoVo.getNickname() + "]").update();
         if (!update) {
             throw new InvalidParamException("转交节点失败");
         }
@@ -338,19 +343,42 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
         if(CollectionUtil.isEmpty(parentWaveProcessNodeList)){
             throw new InvalidParamException("上一层无节点，流程错误！");
         }
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        // 获取当前用户
+        UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(rollbackProcessNodeDTO.getLoginId());
         List<BWaveProcessNode> newParentWaveProcessNodeList = parentWaveProcessNodeList.stream()
-                .filter(bWaveProcessNode -> Objects.nonNull(bWaveProcessNode.getUpdateAt()))
+                .filter(bWaveProcessNode -> Objects.nonNull(bWaveProcessNode.getUpdateBy()))
                 .map(bWaveProcessNode -> {
-                bWaveProcessNode.setApprovalStatus(SfProcessStatusEnum.UN_START);
+                bWaveProcessNode.setApprovalStatus(SfProcessStatusEnum.IN_PROGRESS);
                 bWaveProcessNode.setUpdateAt(null);
                 bWaveProcessNode.setUpdateBy(null);
-                bWaveProcessNode.setDescription(null);
+                bWaveProcessNode.setDescription("来自"+"["+userBasicInfoVo.getNickname()+"]"+"的审批回退");
                 return bWaveProcessNode;
             }).toList();
+        List<BWaveProcessNode> newParentWaveProcessNodeListNotApproval =parentWaveProcessNodeList.stream().filter(bWaveProcessNode -> Objects.isNull(bWaveProcessNode.getUpdateBy()))
+                .map(bWaveProcessNode -> {
+                    bWaveProcessNode.setApprovalStatus(SfProcessStatusEnum.IN_PROGRESS);
+                    bWaveProcessNode.setDescription("来自"+"["+userBasicInfoVo.getNickname()+"]"+"的审批回退");
+                    return bWaveProcessNode;
+                }).toList();
+        // 存在部分或签的同一层的用户未审批的，直接改状态
+        if(CollectionUtil.isNotEmpty(newParentWaveProcessNodeListNotApproval)){
+            newParentWaveProcessNodeList.addAll(newParentWaveProcessNodeListNotApproval);
+        }
         boolean updatedBatch = this.updateBatchById(newParentWaveProcessNodeList);
         if (!updatedBatch) {
             throw new InvalidParamException("回退节点失败1");
         }
+        // 更新当前节点
+        processNode.setApprovalStatus(SfProcessStatusEnum.UN_START);
+        processNode.setUpdateAt(null);
+        processNode.setUpdateBy(null);
+        processNode.setDescription(null);
+        boolean updateOne = this.updateById(processNode);
+        if (!updateOne) {
+            throw new InvalidParamException("回退节点失败3");
+        }
+
         boolean update = waveProcessService.lambdaUpdate().eq(BWaveProcess::getId, process.getId())
                 .set(BWaveProcess::getHandleSequence, parentSeq).update();
         if (!update) {
