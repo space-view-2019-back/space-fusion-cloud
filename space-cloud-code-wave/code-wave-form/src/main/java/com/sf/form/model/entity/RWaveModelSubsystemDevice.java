@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.sf.form.enums.SatelliteDeviceStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -52,9 +54,9 @@ public class RWaveModelSubsystemDevice implements Serializable {
     private Integer quantity;
 
     /**
-     * 设备状态：A A类设备, B B类设备, C C类设备, D D类设备,E-A E类设备-A类设备、E-B E类设备-B类设备、E-C E类设备-C类设备、E-D E类设备-D类设备
+     * 设备状态：A A类设备, B B类设备, C C类设备, D D类设备,E_A E类设备-A类设备、E_B E类设备-B类设备、E_C E类设备-C类设备、E_D E类设备-D类设备
      */
-    private String status;
+    private SatelliteDeviceStatusEnum status;
 
     private String remark;
 
