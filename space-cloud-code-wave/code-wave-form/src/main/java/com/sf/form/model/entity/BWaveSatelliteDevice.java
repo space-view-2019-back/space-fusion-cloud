@@ -62,4 +62,9 @@ public class BWaveSatelliteDevice implements Serializable {
      * 更新人ID
      */
     private Long updateBy;
+
+    /**
+     * 删除标志
+     */
+    private Boolean delFlag;
 }
