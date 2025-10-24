@@ -139,7 +139,8 @@
 
 #### VO转换优化
 - 使用 `BeanUtils.copyProperties()` 进行实体到VO的转换
-- 移除了用户ID转用户名的逻辑，前端自行处理用户信息
+- 移除了所有VO中的姓名字段（createByName、updateByName、userName等）
+- 前端需要根据用户ID自行获取用户姓名信息
 - 关联表自动填充关联实体的名称信息
 
 #### DTO转换
@@ -246,4 +247,5 @@ space-cloud-code-wave/code-wave-form/src/main/java/com/sf/form/
 10. 所有接口都使用DTO作为入参，需要确保DTO类正确导入和配置
 11. DTO类包含参数校验注解，需要确保校验框架正确配置
 12. QueryDTO继承对应的实体Page类型（如Page<BWaveModel>），支持分页查询，前端需要传递分页参数
-13. 修复了QueryDTO继承Page<Object>导致的MyBatis-Plus分页查询类型不匹配问题
+14. 移除了所有VO中的姓名字段，前端需要根据用户ID自行获取用户姓名信息
+15. VO类现在只包含实体字段和关联实体的名称信息，不再包含用户姓名

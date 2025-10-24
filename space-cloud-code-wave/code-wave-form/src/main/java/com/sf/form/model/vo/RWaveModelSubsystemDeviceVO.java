@@ -44,13 +44,4 @@ public class RWaveModelSubsystemDeviceVO extends RWaveModelSubsystemDevice {
      */
     private String deviceName;
 
-    /**
-     * 创建人姓名
-     */
-    private String createByName;
-
-    /**
-     * 更新人姓名
-     */
-    private String updateByName;
 }
