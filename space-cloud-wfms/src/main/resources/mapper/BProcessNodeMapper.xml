@@ -83,11 +83,12 @@
         WHERE handle_user_id = #{userId}
         <!-- 时间条件：节点在查询日期范围内 -->
         AND (
-        <!-- 无实际结束时间时，仅需实际开始时间 < 查询日期，也就是查询日期 >= 实际开始时间 -->
-        (actual_end_time IS NULL AND actual_start_time <![CDATA[ < ]]> #{queryDate})
+        <!-- 无实际结束时间时，实际开始时间 < 查询日期queryDate的下一天 -->
+        <!-- 也就是，无实际结束时间时，实际开始时间 <= 查询日期queryDate -->
+        (actual_end_time IS NULL AND actual_start_time <![CDATA[ < ]]> #{queryDate}::timestamp + INTERVAL '1 day')
         OR
-        <!-- 有实际结束时间时，查询日期在 [actual_start_time, actual_end_time] 区间内 -->
-        (actual_end_time IS NOT NULL AND #{queryDate} BETWEEN actual_start_time AND actual_end_time)
+        <!-- 有实际结束时间时，查询日期queryDate在 [actual_start_time, actual_end_time] 区间内 -->
+        (actual_end_time IS NOT NULL AND #{queryDate}::timestamp + INTERVAL '1 day' > actual_start_time AND #{queryDate}::timestamp <![CDATA[ <= ]]> actual_end_time)
         )
     </select>
 
