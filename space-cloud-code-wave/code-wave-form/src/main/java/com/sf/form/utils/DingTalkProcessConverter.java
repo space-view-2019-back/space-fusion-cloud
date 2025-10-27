@@ -1,6 +1,7 @@
 package com.sf.form.utils;
 
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.StrUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
@@ -154,6 +155,11 @@ public class DingTalkProcessConverter {
                     throw new InvalidParamException("firstNode结构传递错误！");
                 }
                 DingTalkProcessNodeSubmitDTO firstNode = firstNodeOption.get();
+
+                String firstNodeCondition = firstNode.getCondition();
+                if(StrUtil.isBlank(firstNodeCondition)){
+                    throw new InvalidParamException("条件分支中第一个节点的condition条件不能为空！");
+                }
                 firstNode.setPrevId(routePrevId);
                 // 找到当前ROUTE后面的condition后面的节点的最后一个节点
                 DingTalkProcessNodeSubmitDTO newfirstNode = copyNode(firstNode);

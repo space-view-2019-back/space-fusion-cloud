@@ -1,8 +1,10 @@
 package com.sf.form.service;
 
+import com.sf.form.enums.ProcessFormPropertiesEditPermTypeEnum;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
+import com.sf.form.model.entity.DynamicFormMetadata;
 
 import java.util.List;
 import java.util.Map;
@@ -23,7 +25,7 @@ public interface IDataValidationService {
      * @param insertDTO 插入数据DTO
      * @return 验证结果
      */
-    ValidationResult validateFormData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO);
+    ValidationResult validateFormData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO, Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap, DynamicFormMetadata formMetadata);
 
 
     /**
@@ -33,7 +35,7 @@ public interface IDataValidationService {
      * @param mainData 主表数据
      * @return 验证结果
      */
-    ValidationResult validateMainTableData(DynamicFormConfigDTO formConfig, Map<String, Object> mainData);
+    ValidationResult validateMainTableData(DynamicFormConfigDTO formConfig, Map<String, Object> mainData, Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap, DynamicFormMetadata formMetadata);
 
     /**
      * 验证子表数据
@@ -44,7 +46,7 @@ public interface IDataValidationService {
      * @return 验证结果
      */
     ValidationResult validateSubTableData(DynamicFormConfigDTO formConfig, String subTableName, 
-                                          List<Map<String, Object>> subDataList);
+                                          List<Map<String, Object>> subDataList, Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap);
 
     /**
      * 验证单个字段值

@@ -13,18 +13,27 @@ import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.DynamicDataMapper;
+import com.sf.form.enums.ProcessFormPropertiesEditPermTypeEnum;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitDTO;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.model.entity.BDynamicFormInitiatorPermissions;
+import com.sf.form.model.entity.BProcessVersion;
 import com.sf.form.model.entity.BWaveProcess;
+import com.sf.form.model.entity.BWaveProcessNode;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.DynamicFormInitiatorPermissionType;
 import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.vo.DynamicDataVO;
+import com.sf.form.model.vo.ProcessConfigInfo;
 import com.sf.form.service.IBDynamicFormInitiatorPermissionsService;
+import com.sf.form.service.IBProcessDefinitionService;
+import com.sf.form.service.IBProcessVersionService;
+import com.sf.form.service.IBWaveProcessNodeService;
 import com.sf.form.service.IBWaveProcessService;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.IDynamicFormMetadataService;
@@ -32,8 +41,10 @@ import com.sf.form.service.IDataValidationService;
 import com.sf.form.service.IBProcessApprovalRecordService;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
+import com.sf.form.validator.DingTalkProcessNodeValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -65,6 +76,12 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private final IBWaveProcessService waveProcessService;
     private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
     private final IBDynamicFormInitiatorPermissionsService dynamicFormInitiatorPermissionsService;
+    private final DingTalkProcessNodeValidator dingTalkProcessNodeValidator;
+    private final IBWaveProcessNodeService waveProcessNodeService;
+    private final IBProcessVersionService processVersionService;
+
+    @Autowired
+    private IBProcessDefinitionService processDefinitionService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -83,9 +100,23 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
 
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
-        
+
+        // 获取当前节点的编辑权限
+        Optional<DingTalkProcessNodeSubmitDTO> firstNodeOption = insertDTO.getProcessNodeConfigList().stream().findFirst();
+        if (!firstNodeOption.isPresent()) {
+            throw new InvalidParamException("流程配置错误！");
+        }
+        DingTalkProcessNodeSubmitDTO firstNode = firstNodeOption.get();
+        ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                formId, ProcessBusTypeEnum.LOW_CODE_BUSINESS.getType());
+
+        if (processConfig == null) {
+            throw new RuntimeException("未找到对应的流程配置，业务ID：" + formId);
+        }
+        Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap = allFormEditPermPropertiesMap(firstNode.getNodeId(), processConfig.getProcessJson());
+
         // 2. 数据验证
-        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO);
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO, allFormEditPermPropertiesMap, formMetadata);
         if (!validationResult.isValid()) {
             if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
                 String errorMessage = validationResult.getFieldErrors().entrySet().stream()
@@ -130,7 +161,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean updateData(Long formId, Long dataId, DynamicDataInsertDTO insertDTO) {
+    public boolean updateData(Long formId, Long dataId,String nodeId, DynamicDataInsertDTO insertDTO) {
         log.info("开始更新动态表单数据: formId={}, dataId={}", formId, dataId);
 
         insertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
@@ -147,9 +178,14 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
 
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
-        
+        BWaveProcess waveProcess = waveProcessService.lambdaQuery().eq(BWaveProcess::getRefId, dataId).one();
+        BWaveProcessNode waveProcessNode = waveProcessNodeService.lambdaQuery().eq(BWaveProcessNode::getId, nodeId).one();
+        Long processVersionId = waveProcess.getProcessVersionId();
+        BProcessVersion processVersion = processVersionService.lambdaQuery().eq(BProcessVersion::getId, processVersionId).one();
+
+        Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap = allFormEditPermPropertiesMap(waveProcessNode.getCacheNodeId(), processVersion.getProcessJson());
         // 3. 数据验证
-        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO);
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO, new HashMap<>(), formMetadata);
         if (!validationResult.isValid()) {
             if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
                 String errorMessage = validationResult.getFieldErrors().entrySet().stream()
@@ -184,8 +220,11 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 更新流程数据
             // 2. 构建refInfo
             String refInfo = buildRefInfo(formMetadata, dataId, insertDTO);
-            BWaveProcess waveProcess = waveProcessService.lambdaQuery().eq(BWaveProcess::getRefId, dataId).one();
-
+            waveProcess.setRefInfo(refInfo);
+            boolean updated = waveProcessService.updateById(waveProcess);
+            if (!updated) {
+                throw new InvalidParamException("更新流程数据失败");
+            }
             return true;
 
         } catch (Exception e) {
@@ -1384,5 +1423,18 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             log.error("构建卡片数据信息失败", e);
             throw new InvalidParamException("构建卡片数据信息失败");
         }
+    }
+
+    /**
+     * 获取所有表单的编辑权限属性Map
+     * @param currentNodeId 当前配置的节点ID
+     * @param processJson
+     * @return
+     */
+    private Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap(String currentNodeId, String processJson){
+        DingTalkProcessNodeDTO dingTalkProcessNodeDTO = dingTalkProcessNodeValidator.parseProcessJson(processJson);
+        Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap =
+                dingTalkProcessNodeDTO.findAllFormEditPermPropertiesMap(currentNodeId);
+        return allFormEditPermPropertiesMap;
     }
 } 
