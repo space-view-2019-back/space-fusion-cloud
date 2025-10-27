@@ -803,6 +803,33 @@ public class ProcessNoteController {
         if (ProcessNodeStatusEnum.unEdit(curNode.getNodeStatus())) {
             return CommonResponse.error("该节点已启动，不能直接删除");
         }
+
+        // 主动关联
+        List<RNodeJoin> rNodeJoinActiveList = nodeJoinService.lambdaQuery().eq(RNodeJoin::getNodeId, processNodeId).list();
+        if (CollectionUtil.isNotEmpty(rNodeJoinActiveList)) {
+            boolean anyMatchJoinProcess = rNodeJoinActiveList.stream().anyMatch(rNodeJoin -> rNodeJoin.getJoinType().equals(NodeJoinType.JOIN_PROCESS));
+            if (anyMatchJoinProcess) {
+                return CommonResponse.error("该节点存在关联流程，不能直接删除，请先解除关联关系");
+            }
+            boolean anyMatchJoinNode = rNodeJoinActiveList.stream().anyMatch(rNodeJoin -> rNodeJoin.getJoinType().equals(NodeJoinType.JOIN_NODE));
+            if (anyMatchJoinNode) {
+                return CommonResponse.error("该节点存在关联节点，不能直接删除，请先解除关联关系");
+            }
+            return CommonResponse.error("该节点存在关联节点，不能直接删除，请先解除关联关系");
+        }
+        // 被动关联
+        List<RNodeJoin> rNodeJoinPassiveList = nodeJoinService.lambdaQuery().eq(RNodeJoin::getTarNodeId, processNodeId).in(RNodeJoin::getJoinType, Arrays.asList(NodeJoinType.JOIN_NODE, NodeJoinType.NODE_JOIN)).list();
+        if (CollectionUtil.isNotEmpty(rNodeJoinPassiveList)) {
+            boolean anyMatchJoinNode = rNodeJoinPassiveList.stream().anyMatch(rNodeJoin -> rNodeJoin.getJoinType().equals(NodeJoinType.JOIN_NODE));
+            if (anyMatchJoinNode) {
+                return CommonResponse.error("该节点是被关联流程，不能直接删除1，请先解除关联关系");
+            }
+            boolean anyMatchNodeJoin= rNodeJoinPassiveList.stream().anyMatch(rNodeJoin -> rNodeJoin.getJoinType().equals(NodeJoinType.NODE_JOIN));
+            if (anyMatchNodeJoin) {
+                return CommonResponse.error("该节点是被关联节点，不能直接删除2，请先解除关联关系");
+            }
+        }
+
         //这里没有直接拿树来做，是为了避免多次查询渲染
         List<BProcessNode> removeList = new ArrayList<>();
         removeList.add(curNode);
