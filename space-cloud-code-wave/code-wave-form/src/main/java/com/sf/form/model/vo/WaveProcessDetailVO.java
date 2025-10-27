@@ -43,6 +43,11 @@ public class WaveProcessDetailVO{
      */
     private UserBasicInfoVo submitUser;
 
+    /**
+     * 当前节点设计id
+     */
+    private String designNodeId;
+
     public WaveProcessDetailVO(Object obj) {
         this.obj = obj;
     }

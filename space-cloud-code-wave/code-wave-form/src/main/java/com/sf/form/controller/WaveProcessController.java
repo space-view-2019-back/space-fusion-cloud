@@ -189,6 +189,7 @@ public class WaveProcessController {
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 
         AtomicReference<Long> applyNode = new AtomicReference<>();
+        AtomicReference<String> applyDesignNode = new AtomicReference<>();
         // 查询并组装节点处理记录
         waveProcessNodeService.lambdaQuery()
                 .eq(BWaveProcessNode::getProcessId, process.getId())
@@ -226,6 +227,7 @@ public class WaveProcessController {
                                 processNode.setApprovalStatus(SfProcessStatusEnum.UN_START);
                             }else if(loginId.equals(processNode.getUserId())){
                                 applyNode.set(processNode.getId());
+                                applyDesignNode.set(processNode.getCacheNodeId());
                             }
                         }
                         basicInfoVo.setNodeStatus(processNode.getApprovalStatus());
@@ -275,6 +277,7 @@ public class WaveProcessController {
                 refInfoMap,
                 nodeVoList, applyNode.get(), process.getProcessStatus()
                 , userBasicInfoVoMap.get(process.getCreateBy())
+                , applyDesignNode.get()
         ));
     }
 
