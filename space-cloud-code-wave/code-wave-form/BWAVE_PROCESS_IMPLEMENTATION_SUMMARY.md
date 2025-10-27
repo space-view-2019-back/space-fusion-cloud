@@ -29,7 +29,7 @@
 - **DingTalkProcessConverter**: 流程转换器，负责将前端数据转换为数据库实体
 
 ### 6. 控制器
-- **BWaveProcessController**: 提供REST API接口
+- **WaveProcessController**: 提供REST API接口
 
 ## 核心特性
 
@@ -218,7 +218,7 @@ space-cloud-code-wave/code-wave-form/
 │   ├── utils/
 │   │   └── DingTalkProcessConverter.java
 │   └── controller/
-│       └── BWaveProcessController.java
+│       └── WaveProcessController.java
 └── BWAVE_PROCESS_USAGE.md
 ```
 
