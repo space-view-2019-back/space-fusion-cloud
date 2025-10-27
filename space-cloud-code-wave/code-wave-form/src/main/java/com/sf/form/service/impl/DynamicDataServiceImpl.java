@@ -185,7 +185,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
         Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap = allFormEditPermPropertiesMap(waveProcessNode.getCacheNodeId(), processVersion.getProcessJson());
         // 3. 数据验证
-        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO, new HashMap<>(), formMetadata);
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO, allFormEditPermPropertiesMap, formMetadata);
         if (!validationResult.isValid()) {
             if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
                 String errorMessage = validationResult.getFieldErrors().entrySet().stream()
@@ -205,13 +205,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             updateMainTableData(formMetadata.getMainTableName(), dataId, processedMainData, 
                                insertDTO.getOperatorId(), formConfig);
 
-            // 6. 更新子表数据（先删除再插入，处理默认值并过滤已删除字段）
+            // 6. 更新子表数据（精确更新传入的字段）
             if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
-                // 删除原有子表数据
-                deleteSubTableData(dataId, insertDTO.getOperatorId(), formConfig);
-                // 插入新的子表数据
                 Map<String, List<Map<String, Object>>> processedSubData = processSubDataWithDefaults(insertDTO.getSubDataList(), formConfig);
-                insertSubTableData(dataId, processedSubData, insertDTO.getOperatorId(), formConfig);
+                updateSubTableData(dataId, processedSubData, insertDTO.getOperatorId(), formConfig);
             }
 
             log.info("动态表单数据更新成功: formId={}, dataId={}", formId, dataId);
@@ -679,6 +676,142 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         for (String subTableName : activeSubTableNames) {
             dynamicDataMapper.logicDeleteSubDataByMainId(subTableName, mainId, operatorId);
         }
+    }
+
+    /**
+     * 更新子表数据（精确更新传入的字段）
+     * 根据记录的id判断是更新还是插入，支持null值更新
+     */
+    private void updateSubTableData(Long mainId, Map<String, List<Map<String, Object>>> subDataList,
+                                    Long operatorId, DynamicFormConfigDTO formConfig) {
+        if (CollectionUtils.isEmpty(subDataList)) {
+            return;
+        }
+
+        // 先过滤出未被逻辑删除的表格控件（表格=子表）
+        Set<String> activeSubTableNames = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> control.getTableConfig() != null)
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .map(control -> control.getTableConfig().getTableName())
+                .collect(Collectors.toSet());
+
+        // 获取子表字段配置
+        Map<String, List<FormControlConfigDTO>> subTableFieldsMap = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> control.getTableConfig() != null)
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .collect(Collectors.toMap(
+                        control -> control.getTableConfig().getTableName(),
+                        control -> control.getTableConfig().getControls().stream()
+                                .filter(c -> !Boolean.TRUE.equals(c.getDeleted()))
+                                .collect(Collectors.toList())
+                ));
+
+        for (Map.Entry<String, List<Map<String, Object>>> entry : subDataList.entrySet()) {
+            String subTableName = entry.getKey();
+            List<Map<String, Object>> dataList = entry.getValue();
+
+            // 只处理未被逻辑删除的子表
+            if (!activeSubTableNames.contains(subTableName)) {
+                log.debug("跳过已删除子表的数据更新: {}", subTableName);
+                continue;
+            }
+
+            if (CollectionUtils.isEmpty(dataList)) {
+                continue;
+            }
+
+            // 获取现有的子表数据
+            List<Map<String, Object>> existingDataList = dynamicDataMapper.selectSubDataByMainId(subTableName, mainId);
+            Map<Long, Map<String, Object>> existingDataMap = existingDataList.stream()
+                    .collect(Collectors.toMap(
+                            data -> ((Number) data.get("id")).longValue(),
+                            data -> data,
+                            (d1, d2) -> d1
+                    ));
+
+            // 处理每条传入的数据
+            for (Map<String, Object> subData : dataList) {
+                Object idObj = subData.get("id");
+                
+                if (idObj != null) {
+                    // 有id，尝试更新现有记录
+                    Long id = ((Number) idObj).longValue();
+                    
+                    if (existingDataMap.containsKey(id)) {
+                        // 记录存在，执行更新
+                        updateSingleSubTableData(subTableName, id, subData, operatorId, subTableFieldsMap.get(subTableName));
+                        log.debug("更新子表记录: table={}, id={}", subTableName, id);
+                    } else {
+                        // 记录不存在，插入新记录
+                        insertSingleSubTableData(subTableName, mainId, subData, operatorId);
+                        log.debug("插入新的子表记录: table={}", subTableName);
+                    }
+                } else {
+                    // 没有id，插入新记录
+                    insertSingleSubTableData(subTableName, mainId, subData, operatorId);
+                    log.debug("插入新的子表记录（无id）: table={}", subTableName);
+                }
+            }
+        }
+    }
+
+    /**
+     * 更新单条子表数据
+     * 只更新传入的字段，支持null值
+     */
+    private void updateSingleSubTableData(String tableName, Long id, Map<String, Object> subData, 
+                                         Long operatorId, List<FormControlConfigDTO> fieldConfigs) {
+        if (CollectionUtils.isEmpty(subData)) {
+            return;
+        }
+
+        StringBuilder sql = new StringBuilder();
+        sql.append("UPDATE ").append(tableName).append(" SET ");
+
+        List<String> setClauses = new ArrayList<>();
+
+        // 获取允许更新的字段列表
+        Set<String> allowedFields = new HashSet<>();
+        if (fieldConfigs != null) {
+            allowedFields = fieldConfigs.stream()
+                    .map(FormControlConfigDTO::getFieldName)
+                    .collect(Collectors.toSet());
+        }
+
+        // 添加业务字段（只更新传入的字段）
+        for (Map.Entry<String, Object> entry : subData.entrySet()) {
+            String fieldName = entry.getKey();
+            Object value = entry.getValue();
+
+            // 跳过id、main_id等系统字段
+            if ("id".equals(fieldName) || "main_id".equals(fieldName)) {
+                continue;
+            }
+
+            // 只更新有效字段
+            if (allowedFields.isEmpty() || allowedFields.contains(fieldName)) {
+                setClauses.add(fieldName + " = " + formatValue(value));
+            }
+        }
+
+        // 添加系统字段
+        if (Objects.nonNull(operatorId)) {
+            setClauses.add("update_by = '" + operatorId + "'");
+        }
+        setClauses.add("update_time = CURRENT_TIMESTAMP");
+
+        if (setClauses.isEmpty()) {
+            log.debug("没有需要更新的字段: table={}, id={}", tableName, id);
+            return;
+        }
+
+        sql.append(String.join(", ", setClauses));
+        sql.append(" WHERE id = ").append(id).append(" AND del_flag = 0");
+
+        log.debug("更新子表SQL: {}", sql);
+        dynamicDataMapper.updateData(sql.toString());
     }
 
     /**
