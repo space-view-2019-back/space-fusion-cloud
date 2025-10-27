@@ -1,5 +1,7 @@
 package com.sf.form.model.dto;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -7,6 +9,7 @@ import lombok.Data;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 钉钉流程节点DTO
@@ -65,4 +68,36 @@ public class DingTalkProcessNodeDTO {
      * 条件节点列表（用于route类型节点）
      */
     private List<DingTalkProcessNodeDTO> conditionNodes;
+
+    /**
+     * 当前节点可配置的表单属性
+     */
+    private List<DingTalkProcessNodeFormPropertiesEditPerm> formEditPermPropertiesList;
+
+
+    /**
+     * 自校验
+     */
+    public void valid() {
+        // 递归校验
+        valid(this);
+    }
+
+    public void valid(DingTalkProcessNodeDTO processJsonParam) {
+        List<DingTalkProcessNodeFormPropertiesEditPerm> permPropertiesList = processJsonParam.getFormEditPermPropertiesList();
+        if(CollectionUtil.isNotEmpty(permPropertiesList)){
+            if(permPropertiesList.stream().anyMatch(dingTalkProcessNodeFormPropertiesEditPerm -> StrUtil.isBlank(dingTalkProcessNodeFormPropertiesEditPerm.getTableName()))){
+                throw new RuntimeException("表单字段权限配置表名不能为空");
+            }
+            if(permPropertiesList.stream().anyMatch(dingTalkProcessNodeFormPropertiesEditPerm -> StrUtil.isBlank(dingTalkProcessNodeFormPropertiesEditPerm.getFieldName()))){
+                throw new RuntimeException("表单字段权限配置字段名不能为空");
+            }
+        }
+        if(Objects.nonNull(processJsonParam.getChildNode())){
+            valid(processJsonParam.getChildNode());
+        }
+        if(CollectionUtil.isNotEmpty(processJsonParam.getConditionNodes())){
+            processJsonParam.getConditionNodes().forEach(dingTalkProcessNodeDTO -> valid(dingTalkProcessNodeDTO));
+        }
+    }
 } 

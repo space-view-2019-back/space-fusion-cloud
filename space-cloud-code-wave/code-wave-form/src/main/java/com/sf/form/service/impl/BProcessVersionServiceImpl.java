@@ -54,7 +54,7 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
     @Transactional(rollbackFor = Exception.class)
     public Long createProcessVersion(ProcessVersionCreateDTO createDTO) {
         log.info("创建流程版本，流程定义ID：{}，是否发布：{}", createDTO.getProcessDefinitionId(), createDTO.getPublished());
-        
+        createDTO.getProcessJson().valid();
         // 检查流程定义是否存在
         var processDefinition = processDefinitionService.getById(createDTO.getProcessDefinitionId());
         if (processDefinition == null) {
@@ -145,6 +145,8 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateProcessVersion(ProcessVersionUpdateDTO updateDTO) {
         log.info("更新流程版本，版本ID：{}", updateDTO.getVersionId());
+
+        updateDTO.getProcessJson().valid();
         
         // 检查版本是否存在且为草稿状态
         BProcessVersion existingVersion = this.getById(updateDTO.getVersionId());
