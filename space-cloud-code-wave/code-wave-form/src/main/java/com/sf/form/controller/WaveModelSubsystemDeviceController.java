@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * 型号设备关联表Controller
+ * 型号设备关联管理控制器
  *
  * @author Wh
  * @since 2025-10-24
@@ -29,7 +29,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/wave/model/subsystem/device")
 @RequiredArgsConstructor
-@SatPermission(apiDesc = "型号设备关联表管理")
+@SatPermission(apiDesc = "型号设备关联管理控制器")
 public class WaveModelSubsystemDeviceController {
 
     private final IRWaveModelSubsystemDeviceService rWaveModelSubsystemDeviceService;

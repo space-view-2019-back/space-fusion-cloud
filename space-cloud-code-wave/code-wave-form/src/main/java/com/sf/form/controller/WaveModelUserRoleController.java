@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * 用户型号角色关联表Controller
+ * 用户型号角色关联管理控制器
  *
  * @author Wh
  * @since 2025-10-24
@@ -29,7 +29,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/wave/model/user/role")
 @RequiredArgsConstructor
-@SatPermission(apiDesc = "用户型号角色关联表管理")
+@SatPermission(apiDesc = "用户型号角色关联管理控制器")
 public class WaveModelUserRoleController {
 
     private final IRWaveModelUserRoleService rWaveModelUserRoleService;

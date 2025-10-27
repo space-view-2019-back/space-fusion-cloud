@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * 型号主表Controller
+ * 型号管理控制器
  *
  * @author Wh
  * @since 2025-10-24
@@ -30,7 +30,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/wave/model")
 @RequiredArgsConstructor
-@SatPermission(apiDesc = "型号主表管理")
+@SatPermission(apiDesc = "型号管理控制器")
 public class WaveModelController {
 
     private final IBWaveModelService bWaveModelService;

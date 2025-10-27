@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * 卫星分系统Controller
+ * 卫星分系统管理控制器
  *
  * @author Wh
  * @since 2025-10-24
@@ -30,7 +30,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/wave/satellite/subsystem")
 @RequiredArgsConstructor
-@SatPermission(apiDesc = "卫星分系统管理")
+@SatPermission(apiDesc = "卫星分系统管理控制器")
 public class WaveSatelliteSubsystemController {
 
     private final IBWaveSatelliteSubsystemService bWaveSatelliteSubsystemService;

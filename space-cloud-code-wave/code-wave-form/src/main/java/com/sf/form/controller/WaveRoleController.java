@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * 角色定义表Controller
+ * 角色定义管理控制器
  *
  * @author Wh
  * @since 2025-10-24
@@ -30,7 +30,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/wave/role")
 @RequiredArgsConstructor
-@SatPermission(apiDesc = "角色定义表管理")
+@SatPermission(apiDesc = "角色定义管理控制器")
 public class WaveRoleController {
 
     private final IBWaveRoleService bWaveRoleService;

@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * 星上设备表Controller
+ * 星上设备管理控制器
  *
  * @author Wh
  * @since 2025-10-24
@@ -30,7 +30,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/wave/satellite/device")
 @RequiredArgsConstructor
-@SatPermission(apiDesc = "星上设备表管理")
+@SatPermission(apiDesc = "星上设备管理控制器")
 public class WaveSatelliteDeviceController {
 
     private final IBWaveSatelliteDeviceService bWaveSatelliteDeviceService;
