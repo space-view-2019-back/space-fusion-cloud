@@ -140,7 +140,7 @@ public class TrainingController {
                         .list().stream().collect(Collectors.toMap(RUserTraining::getTrainingId, RUserTraining::getStatus));
 
                 dataPage.getRecords().forEach(data -> {
-                    data.setStudyStatus(userStatusMap.getOrDefault(data.getCreatedBy(), UserCourseStatusEnum.ING));
+                    data.setStudyStatus(userStatusMap.getOrDefault(data.getId(), UserCourseStatusEnum.ING));
                 });
             }
         }

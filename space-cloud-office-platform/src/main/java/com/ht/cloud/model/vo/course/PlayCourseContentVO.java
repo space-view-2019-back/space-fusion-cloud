@@ -1,6 +1,7 @@
 package com.ht.cloud.model.vo.course;
 
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
 import com.ht.cloud.enums.CourseContentTypeEnum;
 import com.ht.cloud.enums.TransCodingStatusEnum;
 import com.ht.cloud.enums.UserCourseStatusEnum;
@@ -12,6 +13,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Data

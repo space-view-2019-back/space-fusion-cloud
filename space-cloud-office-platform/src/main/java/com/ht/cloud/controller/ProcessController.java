@@ -252,9 +252,11 @@ public class ProcessController {
                 });
         // 构造并返回流程详情VO
         // 将流程引用信息根据流程类型反序列化为对应的类
+
         return CommonResponse.success(new ProcessVo(
                 JacksonUtil.jsonToMap(process.getRefInfo(), String.class,Object.class),
                 process.getType(),
+                processTemplateService.getById(process.getTemplateId()).getSubType(),
                 nodeVoList, applyNode.get(), process.getProcessStatus()
                 , userBasicInfoVoMap.get(process.getCreateBy())
         ));

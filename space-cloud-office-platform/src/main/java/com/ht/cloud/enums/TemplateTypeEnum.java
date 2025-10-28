@@ -40,6 +40,11 @@ public enum TemplateTypeEnum {
      * 4 - 数字化看板
      */
     DIGITAL_BOARD(4, BMeeting.class),
+
+    /**
+     * 5 - 经营管理系统
+     */
+    BIZ_OPS(5, BMeeting.class),
     ;
 
     @EnumValue

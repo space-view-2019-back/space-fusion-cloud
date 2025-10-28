@@ -24,6 +24,8 @@ public class ProcessVo {
      */
     private TemplateTypeEnum templateType;
 
+    private Integer subType;
+
 
     /**
      * 节点详情

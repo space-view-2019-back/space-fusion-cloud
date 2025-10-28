@@ -33,7 +33,6 @@ public class TrainingTimer {
     public void notifyUnTrainingUser() {
         trainingService.lambdaQuery().eq(BTraining::getStatus  ,TrainingStatusEnum.PUBLISHED).list()
             .forEach(training -> {
-
                 List<Long> notifyUserIds = userTrainingService.lambdaQuery()
                         .eq(RUserTraining::getTrainingId,training.getId())
                         .eq(RUserTraining::getStatus,UserCourseStatusEnum.ING)
@@ -43,7 +42,7 @@ public class TrainingTimer {
                     //统一发送卡片通知
                     String content = String.format("您的培训任务《%s》，培训时间 %s~%s，请及时参加~", training.getTitle()
                             , LocalDateTimeUtil.formatNormal(training.getTrainStartTime()) ,LocalDateTimeUtil.formatNormal(training.getTrainEndTime()));
-                    trainingService.sendDingCard(content,training,List.of(1555462090354814970L));
+                    trainingService.sendDingCard(content,training,notifyUserIds);
                 }
             });
     }

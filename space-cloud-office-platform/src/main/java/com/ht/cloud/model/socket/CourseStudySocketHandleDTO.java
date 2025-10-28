@@ -59,9 +59,9 @@ public class CourseStudySocketHandleDTO {
             int subSec = progress - userCourseContent.getLastPositionSeconds();
             
             if (subSec > 1) {
-                log.warn("异常传值: {}, 进度差值: {}, 用户: {}, 课程: {}", 
-                        message, subSec, subscribeDTO.getLoginId(), subscribeDTO.getDataId());
-                sendErrorText(session, String.format("异常传值 %s，进度差值%s", message, subSec));
+//                log.warn("异常传值: {}, 进度差值: {}, 用户: {}, 课程: {}",
+//                        message, subSec, subscribeDTO.getLoginId(), subscribeDTO.getDataId());
+//                sendErrorText(session, String.format("异常传值 %s，进度差值%s", message, subSec));
             } else if (subSec == 1 && progress <= userCourseContent.getCourseContent().getDurationSeconds()) {
                 // 正常进度更新
                 userCourseContent.addStudySec();

@@ -198,7 +198,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
     @Override
     public void handleCallBack(BProcess process,ProcessStatusEnum processStatus){
         switch (process.getType()){
-            case PRODUCTION_PLANNING,DIGITAL_BOARD -> {
+            case PRODUCTION_PLANNING,DIGITAL_BOARD,BIZ_OPS -> {
                 SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
                 dynamicServiceCaller.callService(submitProcessBO,process.getRefId(),processStatus);
             }
@@ -426,7 +426,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         Map<String, CustomCardDataDTO> customCardDataMaps = customCardDataDTOS.stream().collect(Collectors.toMap(CustomCardDataDTO::getValue, Function.identity()));
         customCardDataDTOS.forEach(item->item.setValue(StrUtil.EMPTY));
         switch (process.getType()){
-            case PRODUCTION_PLANNING,DIGITAL_BOARD -> {
+            case PRODUCTION_PLANNING,DIGITAL_BOARD ,BIZ_OPS-> {
                 //数值转换
                 SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
                 submitProcessBO.getCardInfoMap().forEach((cardKey,cardValue)->{
