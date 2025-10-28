@@ -7,8 +7,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.enums.RagPullFileProgressStatusEnum;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.ht.cloud.model.entity.BRagDatasetFile;
+import com.ht.cloud.model.entity.BRagFolder;
 import com.ht.cloud.service.IBRagDatasetFileService;
+import com.ht.cloud.service.IBRagFolderService;
 import com.sf.core.model.bo.CommonResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -27,6 +30,9 @@ public class TestRagFileNew {
 
     @Autowired
     private IBRagDatasetFileService  ragDatasetFileService;
+
+    @Autowired
+    private IBRagFolderService ragFolderService;
 
     @Autowired
     private DocumentManagementClient documentManagementClient;
@@ -58,9 +64,23 @@ public class TestRagFileNew {
                     ragDatasetFileList.removeIf(ragDatasetFile -> {
                         return responseDataIn.getDocs().stream().anyMatch(documentInfo -> documentInfo.getId().equals(ragDatasetFile.getFileOutId()));
                     });
-                    // 转换为文件名List
-                    List<String> fileNameList = ragDatasetFileList.stream().map(BRagDatasetFile::getFileName).collect(Collectors.toList());
-                    log.info("缺失的文件：{}", fileNameList);
+                    
+                    // 获取所有文件夹信息用于构建路径
+                    Long datasetId = ragDatasetFileList.isEmpty() ? null : ragDatasetFileList.get(0).getDatasetId();
+                    final Map<Long, BRagFolder> folderMap = new HashMap<>();
+                    if (datasetId != null) {
+                        List<BRagFolder> allFolders = ragFolderService.list(
+                            new QueryWrapper<BRagFolder>().eq("dataset_id", datasetId));
+                        folderMap.putAll(allFolders.stream().collect(Collectors.toMap(BRagFolder::getId, folder -> folder)));
+                    }
+                    
+                    // 转换为带完整路径的文件名List
+                    List<String> filePathList = ragDatasetFileList.stream().map(file -> {
+                        String fullPath = getFullPath(file.getFolderId(), folderMap);
+                        return fullPath + file.getFileName();
+                    }).collect(Collectors.toList());
+                    
+                    log.info("缺失的文件完整路径：{}", filePathList);
                 } catch (Exception e) {
                     log.error("转换ListDocumentsResponseData失败", e);
                 }
@@ -69,7 +89,26 @@ public class TestRagFileNew {
 
     }
 
-
+    /**
+     * 递归获取文件夹的完整路径
+     * @param folderId 文件夹ID
+     * @param folderMap 文件夹映射表（ID -> BRagFolder）
+     * @return 完整路径（如："根目录/subfolder/" 或 "根目录/"）
+     */
+    private String getFullPath(Long folderId, Map<Long, BRagFolder> folderMap) {
+        if (folderId == null || folderId == 0L) {
+            return "根目录/";
+        }
+        
+        BRagFolder folder = folderMap.get(folderId);
+        if (folder == null) {
+            return "";
+        }
+        
+        // 递归获取父文件夹路径
+        String parentPath = getFullPath(folder.getParentId(), folderMap);
+        return parentPath + folder.getName() + "/";
+    }
 
     /**
      * 查询本地缺失的文件
