@@ -6,12 +6,12 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.model.dto.processPlan.ProcessPlanNodeSaveDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanSaveDTO;
-import com.sf.form.model.entity.BWaveProcessPlan;
-import com.sf.form.dao.mapper.BWaveProcessPlanMapper;
+import com.sf.form.model.entity.BWaveProcessPlanVersion;
+import com.sf.form.dao.mapper.BWaveProcessPlanVersionMapper;
 import com.sf.form.model.entity.BWaveProcessPlanNode;
 import com.sf.form.model.entity.RWaveProcessPlanNodeJoin;
 import com.sf.form.service.IBWaveProcessPlanNodeService;
-import com.sf.form.service.IBWaveProcessPlanService;
+import com.sf.form.service.IBWaveProcessPlanVersionService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.form.service.IRWaveProcessPlanNodeJoinService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
  * @since 2025-10-28
  */
 @Service
-public class BWaveProcessPlanServiceImpl extends ServiceImpl<BWaveProcessPlanMapper, BWaveProcessPlan> implements IBWaveProcessPlanService {
+public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcessPlanVersionMapper, BWaveProcessPlanVersion> implements IBWaveProcessPlanVersionService {
 
     @Autowired
     private IBWaveProcessPlanNodeService waveProcessPlanNodeService;
@@ -44,9 +44,9 @@ public class BWaveProcessPlanServiceImpl extends ServiceImpl<BWaveProcessPlanMap
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> saveProcessPlan(ProcessPlanSaveDTO saveDTO) {
 
-        BWaveProcessPlan processPlan = new BWaveProcessPlan();
+        BWaveProcessPlanVersion processPlan = new BWaveProcessPlanVersion();
         processPlan.setId(IdUtil.getSnowflakeNextId());
-        processPlan.setName(saveDTO.getName());
+        processPlan.setVersionName(saveDTO.getName());
         processPlan.setCreateBy(saveDTO.getLoginId());
         processPlan.setCreateAt(LocalDateTime.now());
 
@@ -68,7 +68,7 @@ public class BWaveProcessPlanServiceImpl extends ServiceImpl<BWaveProcessPlanMap
             }
             BWaveProcessPlanNode waveProcessPlanNode = new BWaveProcessPlanNode();
             waveProcessPlanNode.setId(IdUtil.getSnowflakeNextId());
-            waveProcessPlanNode.setProcessPlanId(processPlan.getId());
+            waveProcessPlanNode.setProcessPlanVersionId(processPlan.getId());
             waveProcessPlanNode.setSequence(processPlanNodeSaveDTO.getSequence());
             waveProcessPlanNode.setCode(processPlanNodeSaveDTO.getCode());
             waveProcessPlanNode.setName(processPlanNodeSaveDTO.getName());
@@ -80,7 +80,7 @@ public class BWaveProcessPlanServiceImpl extends ServiceImpl<BWaveProcessPlanMap
                 RWaveProcessPlanNodeJoin waveProcessPlanNodeJoin = new RWaveProcessPlanNodeJoin();
                 waveProcessPlanNodeJoin.setId(IdUtil.getSnowflakeNextId());
                 waveProcessPlanNodeJoin.setProcessPlanId(processPlan.getId());
-                waveProcessPlanNodeJoin.setProcessPlanNodeId(waveProcessPlanNode.getId());
+                waveProcessPlanNodeJoin.setProcessPlanVersionId(waveProcessPlanNode.getId());
                 waveProcessPlanNodeJoin.setTargetProcessId(processPlanNodeJoinSaveDTO.getTargetProcessId());
                 waveProcessPlanNodeJoin.setCreateBy(saveDTO.getLoginId());
                 waveProcessPlanNodeJoin.setCreateAt(LocalDateTime.now());
@@ -122,13 +122,13 @@ public class BWaveProcessPlanServiceImpl extends ServiceImpl<BWaveProcessPlanMap
         }
 
         // 2. 查询现有流程策划
-        BWaveProcessPlan existingPlan = getById(updateDTO.getId());
+        BWaveProcessPlanVersion existingPlan = getById(updateDTO.getId());
         if (existingPlan == null) {
             throw new InvalidParamException("流程策划不存在");
         }
 
         // 3. 更新基本信息
-        existingPlan.setName(updateDTO.getName());
+        existingPlan.setVersionName(updateDTO.getName());
         existingPlan.setUpdateBy(updateDTO.getLoginId());
         existingPlan.setUpdateAt(LocalDateTime.now());
         updateById(existingPlan);
@@ -142,7 +142,7 @@ public class BWaveProcessPlanServiceImpl extends ServiceImpl<BWaveProcessPlanMap
         }
         boolean removePlanNode = waveProcessPlanNodeService.remove(
                 new LambdaQueryWrapper<BWaveProcessPlanNode>()
-                        .eq(BWaveProcessPlanNode::getProcessPlanId, updateDTO.getId()));
+                        .eq(BWaveProcessPlanNode::getProcessPlanVersionId, updateDTO.getId()));
         if (!removePlanNode) {
             throw new InvalidParamException("处理流程策划节点失败");
         }
@@ -166,7 +166,7 @@ public class BWaveProcessPlanServiceImpl extends ServiceImpl<BWaveProcessPlanMap
 
             BWaveProcessPlanNode waveProcessPlanNode = new BWaveProcessPlanNode();
             waveProcessPlanNode.setId(IdUtil.getSnowflakeNextId());
-            waveProcessPlanNode.setProcessPlanId(updateDTO.getId());
+            waveProcessPlanNode.setProcessPlanVersionId(updateDTO.getId());
             waveProcessPlanNode.setSequence(processPlanNodeSaveDTO.getSequence());
             waveProcessPlanNode.setCode(processPlanNodeSaveDTO.getCode());
             waveProcessPlanNode.setName(processPlanNodeSaveDTO.getName());
@@ -181,7 +181,7 @@ public class BWaveProcessPlanServiceImpl extends ServiceImpl<BWaveProcessPlanMap
                         RWaveProcessPlanNodeJoin waveProcessPlanNodeJoin = new RWaveProcessPlanNodeJoin();
                         waveProcessPlanNodeJoin.setId(IdUtil.getSnowflakeNextId());
                         waveProcessPlanNodeJoin.setProcessPlanId(updateDTO.getId());
-                        waveProcessPlanNodeJoin.setProcessPlanNodeId(waveProcessPlanNode.getId());
+                        waveProcessPlanNodeJoin.setProcessPlanVersionId(waveProcessPlanNode.getId());
                         waveProcessPlanNodeJoin.setTargetProcessId(processPlanNodeJoinSaveDTO.getTargetProcessId());
                         waveProcessPlanNodeJoin.setCreateBy(updateDTO.getLoginId());
                         waveProcessPlanNodeJoin.setCreateAt(LocalDateTime.now());

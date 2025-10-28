@@ -39,7 +39,7 @@ public class RWaveProcessPlanNodeJoin implements Serializable {
     /**
      * 流程策划节点表id
      */
-    private Long processPlanNodeId;
+    private Long processPlanVersionId;
 
     /**
      * 目标流程id

@@ -21,7 +21,7 @@ import lombok.experimental.Accessors;
 @Setter
 @Accessors(chain = true)
 @TableName("b_wave_process_plan")
-public class BWaveProcessPlan implements Serializable {
+public class BWaveProcessPlanVersion implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -34,7 +34,7 @@ public class BWaveProcessPlan implements Serializable {
     /**
      * 名称
      */
-    private String name;
+    private String versionName;
 
     /**
      * 创建时间
@@ -55,4 +55,24 @@ public class BWaveProcessPlan implements Serializable {
      * 更新人ID
      */
     private Long updateBy;
+
+    /**
+     * 版本号
+     */
+    private Integer version;
+
+    /**
+     * 是否发布
+     */
+    private Boolean published;
+
+    /**
+     * 是否最新
+     */
+    private Boolean isLatest;
+
+    /**
+     * 流程策划定义ID
+     */
+    private Long processPlanDefinitionId;
 }

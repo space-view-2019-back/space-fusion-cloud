@@ -1,6 +1,6 @@
 package com.sf.form.dao.mapper;
 
-import com.sf.form.model.entity.BWaveProcessPlan;
+import com.sf.form.model.entity.BWaveProcessPlanVersion;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**
@@ -11,6 +11,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  * @author Wh
  * @since 2025-10-28
  */
-public interface BWaveProcessPlanMapper extends BaseMapper<BWaveProcessPlan> {
+public interface BWaveProcessPlanVersionMapper extends BaseMapper<BWaveProcessPlanVersion> {
 
 }

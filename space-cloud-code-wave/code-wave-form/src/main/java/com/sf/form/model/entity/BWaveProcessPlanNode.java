@@ -32,9 +32,9 @@ public class BWaveProcessPlanNode implements Serializable {
     private Long id;
 
     /**
-     * 流程策划表id
+     * 流程策划节点版本表id
      */
-    private Long processPlanId;
+    private Long processPlanVersionId;
 
     /**
      * 下一个节点的id
