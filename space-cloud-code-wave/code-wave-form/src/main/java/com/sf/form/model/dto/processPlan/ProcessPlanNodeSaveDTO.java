@@ -18,6 +18,10 @@ import java.util.List;
 @Data
 @Accessors(chain = true)
 public class ProcessPlanNodeSaveDTO {
+    /**
+     * 节点ID（更新时可选，新增时为空）
+     */
+    private Long id;
 
     /**
      * 节点序号

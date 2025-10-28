@@ -1,18 +1,11 @@
 package com.sf.form.model.dto.processPlan;
 
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.util.IdUtil;
-import com.sf.form.model.dto.DingTalkProcessNodeDTO;
-import com.sf.form.model.entity.BWaveProcessPlan;
-import com.sf.form.model.enums.ProcessBusTypeEnum;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -24,6 +17,11 @@ import java.util.List;
 @Data
 @Accessors(chain = true)
 public class ProcessPlanSaveDTO {
+    /**
+     * 流程策划ID（更新时必填，新增时可为空）
+     */
+    private Long id;
+
     /**
      * 流程策划名称
      */
