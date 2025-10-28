@@ -13,17 +13,27 @@ import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.DynamicDataMapper;
+import com.sf.form.enums.ProcessFormPropertiesEditPermTypeEnum;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeDTO;
+import com.sf.form.model.dto.DingTalkProcessNodeSubmitDTO;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.model.entity.BDynamicFormInitiatorPermissions;
+import com.sf.form.model.entity.BProcessVersion;
+import com.sf.form.model.entity.BWaveProcess;
+import com.sf.form.model.entity.BWaveProcessNode;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.DynamicFormInitiatorPermissionType;
 import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.vo.DynamicDataVO;
+import com.sf.form.model.vo.ProcessConfigInfo;
 import com.sf.form.service.IBDynamicFormInitiatorPermissionsService;
+import com.sf.form.service.IBProcessDefinitionService;
+import com.sf.form.service.IBProcessVersionService;
+import com.sf.form.service.IBWaveProcessNodeService;
 import com.sf.form.service.IBWaveProcessService;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.IDynamicFormMetadataService;
@@ -31,8 +41,10 @@ import com.sf.form.service.IDataValidationService;
 import com.sf.form.service.IBProcessApprovalRecordService;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
+import com.sf.form.validator.DingTalkProcessNodeValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -64,6 +76,12 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private final IBWaveProcessService waveProcessService;
     private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
     private final IBDynamicFormInitiatorPermissionsService dynamicFormInitiatorPermissionsService;
+    private final DingTalkProcessNodeValidator dingTalkProcessNodeValidator;
+    private final IBWaveProcessNodeService waveProcessNodeService;
+    private final IBProcessVersionService processVersionService;
+
+    @Autowired
+    private IBProcessDefinitionService processDefinitionService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -82,9 +100,23 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
 
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
-        
+
+        // 获取当前节点的编辑权限
+        Optional<DingTalkProcessNodeSubmitDTO> firstNodeOption = insertDTO.getProcessNodeConfigList().stream().findFirst();
+        if (!firstNodeOption.isPresent()) {
+            throw new InvalidParamException("流程配置错误！");
+        }
+        DingTalkProcessNodeSubmitDTO firstNode = firstNodeOption.get();
+        ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                formId, ProcessBusTypeEnum.LOW_CODE_BUSINESS.getType());
+
+        if (processConfig == null) {
+            throw new RuntimeException("未找到对应的流程配置，业务ID：" + formId);
+        }
+        Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap = allFormEditPermPropertiesMap(firstNode.getNodeId(), processConfig.getProcessJson());
+
         // 2. 数据验证
-        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO);
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO, allFormEditPermPropertiesMap, formMetadata);
         if (!validationResult.isValid()) {
             if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
                 String errorMessage = validationResult.getFieldErrors().entrySet().stream()
@@ -129,7 +161,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean updateData(Long formId, Long dataId, DynamicDataInsertDTO insertDTO) {
+    public boolean updateData(Long formId, Long dataId,String nodeId, DynamicDataInsertDTO insertDTO) {
         log.info("开始更新动态表单数据: formId={}, dataId={}", formId, dataId);
 
         insertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
@@ -146,9 +178,14 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
 
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
-        
+        BWaveProcess waveProcess = waveProcessService.lambdaQuery().eq(BWaveProcess::getRefId, dataId).one();
+        BWaveProcessNode waveProcessNode = waveProcessNodeService.lambdaQuery().eq(BWaveProcessNode::getId, nodeId).one();
+        Long processVersionId = waveProcess.getProcessVersionId();
+        BProcessVersion processVersion = processVersionService.lambdaQuery().eq(BProcessVersion::getId, processVersionId).one();
+
+        Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap = allFormEditPermPropertiesMap(waveProcessNode.getCacheNodeId(), processVersion.getProcessJson());
         // 3. 数据验证
-        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO);
+        IDataValidationService.ValidationResult validationResult = dataValidationService.validateFormData(formConfig, insertDTO, allFormEditPermPropertiesMap, formMetadata);
         if (!validationResult.isValid()) {
             if (validationResult.getFieldErrors() != null && !validationResult.getFieldErrors().isEmpty()) {
                 String errorMessage = validationResult.getFieldErrors().entrySet().stream()
@@ -168,16 +205,30 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             updateMainTableData(formMetadata.getMainTableName(), dataId, processedMainData, 
                                insertDTO.getOperatorId(), formConfig);
 
-            // 6. 更新子表数据（先删除再插入，处理默认值并过滤已删除字段）
+            // 6. 更新子表数据（精确更新传入的字段）
             if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
-                // 删除原有子表数据
-                deleteSubTableData(dataId, insertDTO.getOperatorId(), formConfig);
-                // 插入新的子表数据
                 Map<String, List<Map<String, Object>>> processedSubData = processSubDataWithDefaults(insertDTO.getSubDataList(), formConfig);
-                insertSubTableData(dataId, processedSubData, insertDTO.getOperatorId(), formConfig);
+                updateSubTableData(dataId, processedSubData, insertDTO.getOperatorId(), formConfig);
             }
 
             log.info("动态表单数据更新成功: formId={}, dataId={}", formId, dataId);
+
+            // 重新查询完整的数据
+            boolean includeSubTables = !CollectionUtils.isEmpty(insertDTO.getSubDataList());
+            DynamicDataVO dynamicDataVO = getDataById(formId, dataId, includeSubTables);
+            Map<String, Object> mainDataResult = dynamicDataVO.getMainData();
+            Map<String, List<Map<String, Object>>> subDataListResult = dynamicDataVO.getSubDataList();
+            DynamicDataInsertDTO dynamicDataInsertDTOToBuildRefInfo = new DynamicDataInsertDTO();
+            dynamicDataInsertDTOToBuildRefInfo.setMainData(mainDataResult);
+            dynamicDataInsertDTOToBuildRefInfo.setSubDataList(subDataListResult);
+            // 更新流程数据
+            // 2. 构建refInfo
+            String refInfo = buildRefInfo(formMetadata, dataId, dynamicDataInsertDTOToBuildRefInfo);
+            waveProcess.setRefInfo(refInfo);
+            boolean updated = waveProcessService.updateById(waveProcess);
+            if (!updated) {
+                throw new InvalidParamException("更新流程数据失败");
+            }
             return true;
 
         } catch (Exception e) {
@@ -464,7 +515,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 解析表单配置JSON
      */
-    private DynamicFormConfigDTO parseFormConfig(String formConfigJson) {
+    public DynamicFormConfigDTO parseFormConfig(String formConfigJson) {
         try {
             return objectMapper.readValue(formConfigJson, DynamicFormConfigDTO.class);
         } catch (Exception e) {
@@ -632,6 +683,142 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         for (String subTableName : activeSubTableNames) {
             dynamicDataMapper.logicDeleteSubDataByMainId(subTableName, mainId, operatorId);
         }
+    }
+
+    /**
+     * 更新子表数据（精确更新传入的字段）
+     * 根据记录的id判断是更新还是插入，支持null值更新
+     */
+    private void updateSubTableData(Long mainId, Map<String, List<Map<String, Object>>> subDataList,
+                                    Long operatorId, DynamicFormConfigDTO formConfig) {
+        if (CollectionUtils.isEmpty(subDataList)) {
+            return;
+        }
+
+        // 先过滤出未被逻辑删除的表格控件（表格=子表）
+        Set<String> activeSubTableNames = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> control.getTableConfig() != null)
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .map(control -> control.getTableConfig().getTableName())
+                .collect(Collectors.toSet());
+
+        // 获取子表字段配置
+        Map<String, List<FormControlConfigDTO>> subTableFieldsMap = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> control.getTableConfig() != null)
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .collect(Collectors.toMap(
+                        control -> control.getTableConfig().getTableName(),
+                        control -> control.getTableConfig().getControls().stream()
+                                .filter(c -> !Boolean.TRUE.equals(c.getDeleted()))
+                                .collect(Collectors.toList())
+                ));
+
+        for (Map.Entry<String, List<Map<String, Object>>> entry : subDataList.entrySet()) {
+            String subTableName = entry.getKey();
+            List<Map<String, Object>> dataList = entry.getValue();
+
+            // 只处理未被逻辑删除的子表
+            if (!activeSubTableNames.contains(subTableName)) {
+                log.debug("跳过已删除子表的数据更新: {}", subTableName);
+                continue;
+            }
+
+            if (CollectionUtils.isEmpty(dataList)) {
+                continue;
+            }
+
+            // 获取现有的子表数据
+            List<Map<String, Object>> existingDataList = dynamicDataMapper.selectSubDataByMainId(subTableName, mainId);
+            Map<Long, Map<String, Object>> existingDataMap = existingDataList.stream()
+                    .collect(Collectors.toMap(
+                            data -> ((Number) data.get("id")).longValue(),
+                            data -> data,
+                            (d1, d2) -> d1
+                    ));
+
+            // 处理每条传入的数据
+            for (Map<String, Object> subData : dataList) {
+                Object idObj = subData.get("id");
+                
+                if (idObj != null) {
+                    // 有id，尝试更新现有记录
+                    Long id = ((Number) idObj).longValue();
+                    
+                    if (existingDataMap.containsKey(id)) {
+                        // 记录存在，执行更新
+                        updateSingleSubTableData(subTableName, id, subData, operatorId, subTableFieldsMap.get(subTableName));
+                        log.debug("更新子表记录: table={}, id={}", subTableName, id);
+                    } else {
+                        // 记录不存在，插入新记录
+                        insertSingleSubTableData(subTableName, mainId, subData, operatorId);
+                        log.debug("插入新的子表记录: table={}", subTableName);
+                    }
+                } else {
+                    // 没有id，插入新记录
+                    insertSingleSubTableData(subTableName, mainId, subData, operatorId);
+                    log.debug("插入新的子表记录（无id）: table={}", subTableName);
+                }
+            }
+        }
+    }
+
+    /**
+     * 更新单条子表数据
+     * 只更新传入的字段，支持null值
+     */
+    private void updateSingleSubTableData(String tableName, Long id, Map<String, Object> subData, 
+                                         Long operatorId, List<FormControlConfigDTO> fieldConfigs) {
+        if (CollectionUtils.isEmpty(subData)) {
+            return;
+        }
+
+        StringBuilder sql = new StringBuilder();
+        sql.append("UPDATE ").append(tableName).append(" SET ");
+
+        List<String> setClauses = new ArrayList<>();
+
+        // 获取允许更新的字段列表
+        Set<String> allowedFields = new HashSet<>();
+        if (fieldConfigs != null) {
+            allowedFields = fieldConfigs.stream()
+                    .map(FormControlConfigDTO::getFieldName)
+                    .collect(Collectors.toSet());
+        }
+
+        // 添加业务字段（只更新传入的字段）
+        for (Map.Entry<String, Object> entry : subData.entrySet()) {
+            String fieldName = entry.getKey();
+            Object value = entry.getValue();
+
+            // 跳过id、main_id等系统字段
+            if ("id".equals(fieldName) || "main_id".equals(fieldName)) {
+                continue;
+            }
+
+            // 只更新有效字段
+            if (allowedFields.isEmpty() || allowedFields.contains(fieldName)) {
+                setClauses.add(fieldName + " = " + formatValue(value));
+            }
+        }
+
+        // 添加系统字段
+        if (Objects.nonNull(operatorId)) {
+            setClauses.add("update_by = '" + operatorId + "'");
+        }
+        setClauses.add("update_time = CURRENT_TIMESTAMP");
+
+        if (setClauses.isEmpty()) {
+            log.debug("没有需要更新的字段: table={}, id={}", tableName, id);
+            return;
+        }
+
+        sql.append(String.join(", ", setClauses));
+        sql.append(" WHERE id = ").append(id).append(" AND del_flag = 0");
+
+        log.debug("更新子表SQL: {}", sql);
+        dynamicDataMapper.updateData(sql.toString());
     }
 
     /**
@@ -1153,7 +1340,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * @param isMainTable 是否为主表
      * @return 过滤后的数据
      */
-    private Map<String, Object> filterDeletedFieldData(Map<String, Object> originalData, 
+    public Map<String, Object> filterDeletedFieldData(Map<String, Object> originalData,
                                                        DynamicFormConfigDTO formConfig, 
                                                        boolean isMainTable) {
         if (originalData == null) {
@@ -1227,7 +1414,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 过滤子表数据中已删除字段的数据
      */
-    private Map<String, List<Map<String, Object>>> filterDeletedFieldSubData(
+    public Map<String, List<Map<String, Object>>> filterDeletedFieldSubData(
             Map<String, List<Map<String, Object>>> originalSubData, 
             DynamicFormConfigDTO formConfig) {
         
@@ -1376,5 +1563,18 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             log.error("构建卡片数据信息失败", e);
             throw new InvalidParamException("构建卡片数据信息失败");
         }
+    }
+
+    /**
+     * 获取所有表单的编辑权限属性Map
+     * @param currentNodeId 当前配置的节点ID
+     * @param processJson
+     * @return
+     */
+    private Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap(String currentNodeId, String processJson){
+        DingTalkProcessNodeDTO dingTalkProcessNodeDTO = dingTalkProcessNodeValidator.parseProcessJson(processJson);
+        Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap =
+                dingTalkProcessNodeDTO.findAllFormEditPermPropertiesMap(currentNodeId);
+        return allFormEditPermPropertiesMap;
     }
 } 

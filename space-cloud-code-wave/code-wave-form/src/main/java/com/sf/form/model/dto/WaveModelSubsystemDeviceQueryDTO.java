@@ -1,0 +1,40 @@
+package com.sf.form.model.dto;
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.form.enums.SatelliteDeviceStatusEnum;
+import com.sf.form.model.entity.RWaveModelSubsystemDevice;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.experimental.Accessors;
+
+/**
+ * 型号设备关联表查询请求DTO
+ *
+ * @author system
+ * @since 2025-01-15
+ */
+@Data
+@Accessors(chain = true)
+@EqualsAndHashCode(callSuper = false)
+public class WaveModelSubsystemDeviceQueryDTO extends Page<RWaveModelSubsystemDevice> {
+
+    /**
+     * 型号ID
+     */
+    private Long modelId;
+
+    /**
+     * 型号分系统关联ID
+     */
+    private Long modelSubsystemId;
+
+    /**
+     * 设备ID
+     */
+    private Long deviceId;
+
+    /**
+     * 设备状态
+     */
+    private SatelliteDeviceStatusEnum status;
+}

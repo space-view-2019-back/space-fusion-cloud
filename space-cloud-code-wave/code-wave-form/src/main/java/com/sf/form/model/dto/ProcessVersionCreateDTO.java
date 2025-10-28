@@ -1,9 +1,14 @@
 package com.sf.form.model.dto;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.experimental.Accessors;
+
+import java.util.List;
+import java.util.Objects;
 
 /**
  * 流程版本创建请求DTO
@@ -32,4 +37,5 @@ public class ProcessVersionCreateDTO {
      * 是否直接发布（true=发布，false=保存草稿）
      */
     private Boolean published = false;
+
 }

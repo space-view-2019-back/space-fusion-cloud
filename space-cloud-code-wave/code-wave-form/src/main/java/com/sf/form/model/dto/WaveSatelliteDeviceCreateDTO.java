@@ -1,0 +1,33 @@
+package com.sf.form.model.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
+import lombok.experimental.Accessors;
+
+/**
+ * 星上设备表创建请求DTO
+ *
+ * @author system
+ * @since 2025-01-15
+ */
+@Data
+@Accessors(chain = true)
+public class WaveSatelliteDeviceCreateDTO {
+
+    /**
+     * 设备代号
+     */
+    @NotBlank(message = "设备代号不能为空")
+    private String deviceCode;
+
+    /**
+     * 设备名称
+     */
+    @NotBlank(message = "设备名称不能为空")
+    private String deviceName;
+
+    /**
+     * 备注
+     */
+    private String remark;
+}

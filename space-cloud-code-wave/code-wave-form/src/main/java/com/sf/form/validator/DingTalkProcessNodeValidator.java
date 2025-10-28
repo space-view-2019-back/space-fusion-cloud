@@ -293,7 +293,7 @@ public class DingTalkProcessNodeValidator {
     /**
      * 解析流程JSON配置
      */
-    private DingTalkProcessNodeDTO parseProcessJson(String processJson) {
+    public DingTalkProcessNodeDTO parseProcessJson(String processJson) {
         try {
             return objectMapper.readValue(processJson, DingTalkProcessNodeDTO.class);
         } catch (Exception e) {

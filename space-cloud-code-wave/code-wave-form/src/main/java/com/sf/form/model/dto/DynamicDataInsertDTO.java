@@ -41,41 +41,6 @@ public class DynamicDataInsertDTO {
 
 
     /**
-     * 备注信息
-     */
-    private String remark;
-
-    /**
-     * 是否启动审批流程（可选，默认true）
-     * true: 数据插入成功后启动审批流程
-     * false: 仅插入数据，不启动审批流程
-     */
-    private Boolean enableApproval = true;
-
-    /**
-     * 申请理由或备注（启动审批流程时使用）
-     */
-    private String approvalReason;
-
-    /**
-     * 紧急程度（启动审批流程时使用）
-     * 1-普通，2-紧急，3-非常紧急
-     */
-    private Integer urgencyLevel = 1;
-
-    /**
-     * 抄送人员ID列表（启动审批流程时使用）
-     */
-    private List<Long> ccUserIds;
-
-    /**
-     * 是否草稿模式（启动审批流程时使用）
-     * true: 仅保存数据不启动流程
-     * false: 保存数据并立即启动流程
-     */
-    private Boolean isDraft = false;
-
-    /**
      * 钉钉流程节点配置列表（启动审批流程时使用）
      * 用于指定审批流程的节点配置，所有节点都在同一层级
      * 当提供此配置时，系统会根据配置启动对应的审批流程

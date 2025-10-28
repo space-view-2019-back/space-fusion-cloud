@@ -3,7 +3,6 @@ package com.sf.form.controller;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
-import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.enums.SfNodeApplyEnum;
@@ -11,17 +10,22 @@ import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
-import com.sf.form.model.dto.BWaveProcessSubmitDTO;
+import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
+import com.sf.form.model.dto.process.RollbackProcessNodeDTO;
+import com.sf.form.model.dto.process.TransferProcessNodeDTO;
 import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.entity.BWaveProcessNode;
+import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.enums.ProcessBusTypeEnum;
 import com.sf.form.model.vo.WaveProcessDetailVO;
 import com.sf.form.model.vo.WaveProcessNodeDetailVo;
 import com.sf.form.model.vo.WaveProcessVO;
 import com.sf.form.model.vo.WaveUserInfoVo;
 import com.sf.form.service.IBWaveProcessNodeService;
 import com.sf.form.service.IBWaveProcessService;
+import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +37,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -49,7 +52,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/wave-process")
 @SatPermission(apiDesc = "Wave流程控制器")
 @RequiredArgsConstructor
-public class BWaveProcessController {
+public class WaveProcessController {
 
     @Autowired
     private final IBWaveProcessService waveProcessService;
@@ -58,6 +61,9 @@ public class BWaveProcessController {
     private final IBWaveProcessNodeService waveProcessNodeService;
 
     private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private final IDynamicDataService dynamicDataService;
 
     /**
      * 提交流程
@@ -88,6 +94,26 @@ public class BWaveProcessController {
         // 开启审批，调用方式
         // waveProcessService.applyNode(ApplyProcessNodeDTO.complete(processNodes.getFirst().getId(), loginId));
         return waveProcessNodeService.applyNode(applyProcessNodeDTO);
+    }
+
+    /**
+     * 节点转交
+     */
+    @SatPermission(apiDesc = "节点转交")
+    @PostMapping("/transferNode")
+    public CommonResponse<String> transferNode(@RequestBody @Valid TransferProcessNodeDTO transferProcessNodeDTO) {
+        transferProcessNodeDTO.setLoginId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessNodeService.transferNode(transferProcessNodeDTO);
+    }
+
+    /**
+     * 节点回退
+     */
+    @SatPermission(apiDesc = "节点回退")
+    @PostMapping("/rollbackNode")
+    public CommonResponse<String> rollbackNode(@RequestBody @Valid RollbackProcessNodeDTO rollbackProcessNodeDTO) {
+        rollbackProcessNodeDTO.setLoginId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessNodeService.rollbackNode(rollbackProcessNodeDTO);
     }
 
 
@@ -163,6 +189,7 @@ public class BWaveProcessController {
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 
         AtomicReference<Long> applyNode = new AtomicReference<>();
+        AtomicReference<String> applyDesignNode = new AtomicReference<>();
         // 查询并组装节点处理记录
         waveProcessNodeService.lambdaQuery()
                 .eq(BWaveProcessNode::getProcessId, process.getId())
@@ -200,6 +227,7 @@ public class BWaveProcessController {
                                 processNode.setApprovalStatus(SfProcessStatusEnum.UN_START);
                             }else if(loginId.equals(processNode.getUserId())){
                                 applyNode.set(processNode.getId());
+                                applyDesignNode.set(processNode.getCacheNodeId());
                             }
                         }
                         basicInfoVo.setNodeStatus(processNode.getApprovalStatus());
@@ -208,12 +236,48 @@ public class BWaveProcessController {
                     processNodeVo.getHandleInfos().sort(Comparator.comparing(WaveUserInfoVo::getHandleTime, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(WaveUserInfoVo::getNickname));
                     nodeVoList.add(processNodeVo);
                 });
+
+        // 获取流程引用信息
+        Map<String, Object> refInfoMap = JacksonUtil.jsonToMap(process.getRefInfo(), String.class, Object.class);
+
+        // 使用DynamicDataServiceImpl的parseFormConfig方法解析formMetadata
+        if (ProcessBusTypeEnum.LOW_CODE_BUSINESS.equals(process.getBusType())) {
+            // 将formMetadata转换为DynamicFormConfigDTO
+            Object formMetadataObj = refInfoMap.get("formMetadata");
+            DynamicFormMetadata dynamicFormMetadata = JacksonUtil.parseObject(
+                    JacksonUtil.toJsonString(formMetadataObj),
+                    DynamicFormMetadata.class
+            );
+            String formConfig = dynamicFormMetadata.getFormConfig();
+            DynamicFormConfigDTO formConfigDTO = dynamicDataService.parseFormConfig(formConfig);
+            Object subDataList = refInfoMap.get("subDataList");
+            Object mainData = refInfoMap.get("mainData");
+            // 转换mainData为Map<String, Object>
+            Map<String, Object> mainDataMap = JacksonUtil.parseObject(
+                    JacksonUtil.toJsonString(mainData),
+                    Map.class
+            );
+
+            // 转换subDataList为Map<String, List<Map<String, Object>>>
+            Map<String, List<Map<String, Object>>> subDataListMap = JacksonUtil.parseObject(
+                    JacksonUtil.toJsonString(subDataList),
+                    Map.class
+            );
+            Map<String, Object> mainDataMapResult = dynamicDataService.filterDeletedFieldData(mainDataMap, formConfigDTO, true);
+            Map<String, List<Map<String, Object>>> subDataListMapResult = dynamicDataService.filterDeletedFieldSubData(subDataListMap, formConfigDTO);
+
+            refInfoMap.put("mainData", mainDataMapResult);
+            refInfoMap.put("subDataList", subDataListMapResult);
+            refInfoMap.put("formMetadata", dynamicFormMetadata);
+        }
+
         // 构造并返回流程详情VO
         // 将流程引用信息根据流程类型反序列化为对应的类
         return CommonResponse.success(new WaveProcessDetailVO(
-                JacksonUtil.jsonToMap(process.getRefInfo(), String.class,Object.class),
+                refInfoMap,
                 nodeVoList, applyNode.get(), process.getProcessStatus()
                 , userBasicInfoVoMap.get(process.getCreateBy())
+                , applyDesignNode.get()
         ));
     }
 

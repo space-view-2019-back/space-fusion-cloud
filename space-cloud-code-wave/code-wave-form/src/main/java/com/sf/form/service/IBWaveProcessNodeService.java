@@ -3,6 +3,8 @@ package com.sf.form.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
+import com.sf.form.model.dto.process.RollbackProcessNodeDTO;
+import com.sf.form.model.dto.process.TransferProcessNodeDTO;
 import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.entity.BWaveProcessNode;
 import jakarta.validation.Valid;
@@ -56,4 +58,8 @@ public interface IBWaveProcessNodeService extends IService<BWaveProcessNode> {
     void sendNewMessage(BWaveProcess process, List<Long> userIdList);
 
     void sendCardMessage(Long processId, Long userId);
+
+    CommonResponse<String> transferNode(TransferProcessNodeDTO transferProcessNodeDTO);
+
+    CommonResponse<String> rollbackNode(RollbackProcessNodeDTO rollbackProcessNodeDTO);
 }

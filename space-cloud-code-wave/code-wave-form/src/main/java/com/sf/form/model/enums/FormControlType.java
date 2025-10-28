@@ -115,7 +115,12 @@ public enum FormControlType {
     /**
      * 附件上传
      */
-    ATTACHMENT("attachment", "附件上传", "text");
+    ATTACHMENT("attachment", "附件上传", "text"),
+
+    /**
+     * 标题
+     */
+    TITLE("title", "标题", "varchar");
 
     /**
      * 控件类型代码

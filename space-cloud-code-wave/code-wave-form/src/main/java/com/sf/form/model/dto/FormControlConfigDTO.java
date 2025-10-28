@@ -1,5 +1,6 @@
 package com.sf.form.model.dto;
 
+import jakarta.validation.Valid;
 import lombok.Data;
 
 import jakarta.validation.constraints.NotBlank;
@@ -91,6 +92,7 @@ public class FormControlConfigDTO {
      * 表格配置（用于TABLE类型控件）
      * 包含表格的控件列表
      */
+    @Valid
     private TableConfigDTO tableConfig;
 
     /**

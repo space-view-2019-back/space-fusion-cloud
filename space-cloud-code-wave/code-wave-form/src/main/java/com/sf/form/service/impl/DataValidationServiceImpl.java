@@ -5,9 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.form.enums.ProcessFormPropertiesEditPermTypeEnum;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
+import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.FormControlType;
 import com.sf.form.service.IDataValidationService;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
@@ -45,14 +47,14 @@ public class DataValidationServiceImpl implements IDataValidationService {
     private static final Pattern PHONE_PATTERN = Pattern.compile("^[1][3-9][0-9]{9}$");
 
     @Override
-    public ValidationResult validateFormData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO) {
+    public ValidationResult validateFormData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO, Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap, DynamicFormMetadata formMetadata) {
         log.debug("开始验证表单数据: {}", formConfig.getFormName());
 
         Map<String, String> fieldErrors = new HashMap<>();
 
         // 验证主表数据
         if (insertDTO.getMainData() != null) {
-            ValidationResult mainResult = validateMainTableData(formConfig, insertDTO.getMainData());
+            ValidationResult mainResult = validateMainTableData(formConfig, insertDTO.getMainData(), allFormEditPermPropertiesMap, formMetadata);
             if (!mainResult.isValid()) {
                 if (mainResult.getFieldErrors() != null) {
                     fieldErrors.putAll(mainResult.getFieldErrors());
@@ -68,7 +70,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
                 String subTableName = entry.getKey();
                 List<Map<String, Object>> subDataList = entry.getValue();
 
-                ValidationResult subResult = validateSubTableData(formConfig, subTableName, subDataList);
+                ValidationResult subResult = validateSubTableData(formConfig, subTableName, subDataList, allFormEditPermPropertiesMap);
                 if (!subResult.isValid()) {
                     if (subResult.getFieldErrors() != null) {
                         fieldErrors.putAll(subResult.getFieldErrors());
@@ -87,7 +89,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
     }
 
     @Override
-    public ValidationResult validateMainTableData(DynamicFormConfigDTO formConfig, Map<String, Object> mainData) {
+    public ValidationResult validateMainTableData(DynamicFormConfigDTO formConfig, Map<String, Object> mainData, Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap, DynamicFormMetadata formMetadata) {
         log.debug("验证主表数据");
 
         Map<String, String> fieldErrors = new HashMap<>();
@@ -102,7 +104,11 @@ public class DataValidationServiceImpl implements IDataValidationService {
         for (FormControlConfigDTO control : mainTableControls) {
             String fieldName = control.getFieldName();
             Object fieldValue = mainData.get(fieldName);
-
+            // 流程隐藏掉的话就跳过
+            ProcessFormPropertiesEditPermTypeEnum processFormPropertiesEditPermTypeEnum = allFormEditPermPropertiesMap.get(formMetadata.getMainTableName() + "." + fieldName);
+            if(Objects.nonNull(processFormPropertiesEditPermTypeEnum) && processFormPropertiesEditPermTypeEnum.equals(ProcessFormPropertiesEditPermTypeEnum.HIDDEN)){
+                continue;
+            }
             FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel());
             if (!fieldResult.isValid()) {
                 fieldErrors.put(fieldName, fieldResult.getMessage());
@@ -118,7 +124,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
     @Override
     public ValidationResult validateSubTableData(DynamicFormConfigDTO formConfig, String subTableName,
-                                                 List<Map<String, Object>> subDataList) {
+                                                 List<Map<String, Object>> subDataList, Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap) {
         log.debug("验证子表数据: {}", subTableName);
 
         // 查找子表对应的控件配置
@@ -145,7 +151,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
             return validateTableSubTableData(subTableControls, subDataList);
         } else {
             // 表单类型子表验证
-            return validateFormSubTableData(subTableControls, subDataList, subTableName);
+            return validateFormSubTableData(subTableControls, subDataList, subTableName, allFormEditPermPropertiesMap);
         }
     }
 
@@ -174,7 +180,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
      */
     private ValidationResult validateFormSubTableData(List<FormControlConfigDTO> subTableControls,
                                                      List<Map<String, Object>> subDataList, 
-                                                     String subTableName) {
+                                                     String subTableName, Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap) {
         Map<String, String> fieldErrors = new HashMap<>();
 
         // 获取子表字段配置（排除已删除的字段）
@@ -192,6 +198,12 @@ public class DataValidationServiceImpl implements IDataValidationService {
             for (FormControlConfigDTO control : validControls) {
                 String fieldName = control.getFieldName();
                 Object fieldValue = rowData.get(fieldName);
+
+                // 跳过隐藏的字段
+                ProcessFormPropertiesEditPermTypeEnum processFormPropertiesEditPermTypeEnum = allFormEditPermPropertiesMap.get(subTableName + "." + fieldName);
+                if(Objects.nonNull(processFormPropertiesEditPermTypeEnum) && processFormPropertiesEditPermTypeEnum.equals(ProcessFormPropertiesEditPermTypeEnum.HIDDEN)){
+                    continue;
+                }
 
                 FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel());
                 if (!fieldResult.isValid()) {
@@ -295,17 +307,27 @@ public class DataValidationServiceImpl implements IDataValidationService {
                 formatter = DateTimeFormatter.ofPattern(controlConfig.getDateConfig().getFormat());
             } else {
                 // 默认使用ISO格式
-                formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+                throw new InvalidParamException("配置表单的时候未传入日期格式，请联系管理员！");
             }
-
-            LocalDateTime startDateTime = LocalDateTime.parse(startDateStr, formatter);
-            LocalDateTime endDateTime = LocalDateTime.parse(endDateStr, formatter);
-
-            // 验证开始时间不能在结束时间之后
-            if (startDateTime.isAfter(endDateTime)) {
-                return new FieldValidationResult(false, "开始时间不能晚于结束时间");
+            Boolean showTime = controlConfig.getDateConfig().getShowTime();
+            if(Objects.isNull(showTime)){
+                throw new InvalidParamException("配置表单的时候未传入日期标识showTime，请联系管理员！");
             }
-
+            if(showTime){
+                LocalDateTime startDateTime = LocalDateTime.parse(startDateStr, formatter);
+                LocalDateTime endDateTime = LocalDateTime.parse(endDateStr, formatter);
+                // 验证开始时间不能在结束时间之后
+                if (startDateTime.isAfter(endDateTime)) {
+                    return new FieldValidationResult(false, "开始时间不能晚于结束时间");
+                }
+            } else {
+                LocalDate startDate = LocalDate.parse(startDateStr, formatter);
+                LocalDate endDate = LocalDate.parse(endDateStr, formatter);
+                // 验证开始时间不能在结束时间之后
+                if (startDate.isAfter(endDate)) {
+                    return new FieldValidationResult(false, "开始时间不能晚于结束时间");
+                }
+            }
             return new FieldValidationResult(true, "验证通过");
 
         } catch (DateTimeParseException e) {
