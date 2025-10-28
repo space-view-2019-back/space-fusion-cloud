@@ -67,6 +67,7 @@ public class WaveProcessPlanController {
      * 保存流程策划
      */
     @PostMapping("/save")
+    @SatPermission(apiDesc = "保存流程策划")
     public CommonResponse<?> saveProcessPlan(@Valid @RequestBody ProcessPlanSaveDTO saveDTO) {
         saveDTO.setLoginId(SpaceFusionStpUtil.getLoginId());
         return waveProcessPlanService.saveProcessPlan(saveDTO);
