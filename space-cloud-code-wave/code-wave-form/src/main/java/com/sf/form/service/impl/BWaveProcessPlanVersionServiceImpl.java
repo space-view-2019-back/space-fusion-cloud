@@ -81,7 +81,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
                 waveProcessPlanNodeJoin.setId(IdUtil.getSnowflakeNextId());
                 waveProcessPlanNodeJoin.setProcessPlanId(processPlan.getId());
                 waveProcessPlanNodeJoin.setProcessPlanVersionId(waveProcessPlanNode.getId());
-                waveProcessPlanNodeJoin.setTargetProcessId(processPlanNodeJoinSaveDTO.getTargetProcessId());
+                waveProcessPlanNodeJoin.setTargetFormId(processPlanNodeJoinSaveDTO.getTargetProcessId());
                 waveProcessPlanNodeJoin.setCreateBy(saveDTO.getLoginId());
                 waveProcessPlanNodeJoin.setCreateAt(LocalDateTime.now());
                 return waveProcessPlanNodeJoin;
@@ -182,7 +182,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
                         waveProcessPlanNodeJoin.setId(IdUtil.getSnowflakeNextId());
                         waveProcessPlanNodeJoin.setProcessPlanId(updateDTO.getId());
                         waveProcessPlanNodeJoin.setProcessPlanVersionId(waveProcessPlanNode.getId());
-                        waveProcessPlanNodeJoin.setTargetProcessId(processPlanNodeJoinSaveDTO.getTargetProcessId());
+                        waveProcessPlanNodeJoin.setTargetFormId(processPlanNodeJoinSaveDTO.getTargetProcessId());
                         waveProcessPlanNodeJoin.setCreateBy(updateDTO.getLoginId());
                         waveProcessPlanNodeJoin.setCreateAt(LocalDateTime.now());
                         waveProcessPlanNodeJoin.setUpdateBy(updateDTO.getLoginId());
