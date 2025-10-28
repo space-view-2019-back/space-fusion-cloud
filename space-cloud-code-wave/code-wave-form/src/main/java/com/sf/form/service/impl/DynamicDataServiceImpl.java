@@ -213,10 +213,17 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
             log.info("动态表单数据更新成功: formId={}, dataId={}", formId, dataId);
 
-
+            // 重新查询完整的数据
+            boolean includeSubTables = !CollectionUtils.isEmpty(insertDTO.getSubDataList());
+            DynamicDataVO dynamicDataVO = getDataById(formId, dataId, includeSubTables);
+            Map<String, Object> mainDataResult = dynamicDataVO.getMainData();
+            Map<String, List<Map<String, Object>>> subDataListResult = dynamicDataVO.getSubDataList();
+            DynamicDataInsertDTO dynamicDataInsertDTOToBuildRefInfo = new DynamicDataInsertDTO();
+            dynamicDataInsertDTOToBuildRefInfo.setMainData(mainDataResult);
+            dynamicDataInsertDTOToBuildRefInfo.setSubDataList(subDataListResult);
             // 更新流程数据
             // 2. 构建refInfo
-            String refInfo = buildRefInfo(formMetadata, dataId, insertDTO);
+            String refInfo = buildRefInfo(formMetadata, dataId, dynamicDataInsertDTOToBuildRefInfo);
             waveProcess.setRefInfo(refInfo);
             boolean updated = waveProcessService.updateById(waveProcess);
             if (!updated) {
