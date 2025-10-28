@@ -15,9 +15,9 @@ import lombok.experimental.Accessors;
 public class ProcessPlanNodeJoinSaveDTO {
 
     /**
-     * 目标流程id
+     * 目标表单id
      */
-    @NotNull(message = "目标流程id不能为空")
-    private Long targetProcessId;
+    @NotNull(message = "目标表单id不能为空")
+    private Long targetFormId;
 
 } 
