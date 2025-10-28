@@ -15,6 +15,7 @@ import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
 import com.sf.form.model.dto.process.RollbackProcessNodeDTO;
 import com.sf.form.model.dto.process.TransferProcessNodeDTO;
+import com.sf.form.model.dto.processPlan.ProcessPlanSaveDTO;
 import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.entity.BWaveProcessNode;
 import com.sf.form.model.entity.DynamicFormMetadata;
@@ -24,6 +25,7 @@ import com.sf.form.model.vo.WaveProcessNodeDetailVo;
 import com.sf.form.model.vo.WaveProcessVO;
 import com.sf.form.model.vo.WaveUserInfoVo;
 import com.sf.form.service.IBWaveProcessNodeService;
+import com.sf.form.service.IBWaveProcessPlanService;
 import com.sf.form.service.IBWaveProcessService;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
@@ -57,5 +59,16 @@ import java.util.stream.Collectors;
 @SatPermission(apiDesc = "Wave流程策划控制器")
 @RequiredArgsConstructor
 public class WaveProcessPlanController {
-    
+
+    @Autowired
+    private IBWaveProcessPlanService waveProcessPlanService;
+
+    /**
+     * 保存流程策划
+     */
+    @PostMapping("/save")
+    public CommonResponse<?> saveProcessPlan(@Valid @RequestBody ProcessPlanSaveDTO saveDTO) {
+        saveDTO.setLoginId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessPlanService.saveProcessPlan(saveDTO);
+    }
 }

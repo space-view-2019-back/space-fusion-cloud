@@ -1,5 +1,7 @@
 package com.sf.form.service;
 
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.form.model.dto.processPlan.ProcessPlanSaveDTO;
 import com.sf.form.model.entity.BWaveProcessPlan;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -13,4 +15,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBWaveProcessPlanService extends IService<BWaveProcessPlan> {
 
+    CommonResponse<?> saveProcessPlan(ProcessPlanSaveDTO saveDTO);
 }
