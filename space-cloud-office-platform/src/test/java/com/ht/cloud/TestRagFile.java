@@ -2,8 +2,11 @@ package com.ht.cloud;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.enums.RagPullFileProgressStatusEnum;
 import com.ht.cloud.forest.ragflow.client.ChatAssistantManagementClient;
+import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
 import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementRequest;
 import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementResponse;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
@@ -31,6 +34,9 @@ public class TestRagFile {
 
     @Autowired
     private IBRagDatasetFileService  ragDatasetFileService;
+
+    @Autowired
+    private DocumentManagementClient documentManagementClient;
 
 
     /**
