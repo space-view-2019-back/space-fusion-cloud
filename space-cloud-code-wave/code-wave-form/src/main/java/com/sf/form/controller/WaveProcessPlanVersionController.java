@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Wave流程策划控制器
+ * Wave流程策划版本控制器
  * 提供流程相关的API接口
  *
  * @author system
@@ -23,13 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Slf4j
 @RestController
-@RequestMapping("/wave-process-plan")
-@SatPermission(apiDesc = "Wave流程策划控制器")
+@RequestMapping("/wave-process-plan-version")
+@SatPermission(apiDesc = "Wave流程策划版本控制器")
 @RequiredArgsConstructor
-public class WaveProcessPlanController {
+public class WaveProcessPlanVersionController {
 
     @Autowired
-    private IBWaveProcessPlanVersionService waveProcessPlanService;
+    private IBWaveProcessPlanVersionService waveProcessPlanVersionService;
 
     /**
      * 保存流程策划
@@ -38,6 +38,6 @@ public class WaveProcessPlanController {
     @SatPermission(apiDesc = "保存流程策划")
     public CommonResponse<?> saveProcessPlan(@Valid @RequestBody ProcessPlanSaveDTO saveDTO) {
         saveDTO.setLoginId(SpaceFusionStpUtil.getLoginId());
-        return waveProcessPlanService.saveProcessPlan(saveDTO);
+        return waveProcessPlanVersionService.saveProcessPlan(saveDTO);
     }
 }
