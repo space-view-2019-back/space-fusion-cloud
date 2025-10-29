@@ -109,7 +109,7 @@
             LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
         WHERE
             pv.process_plan_definition_id = #{processPlanDefinitionId}
-            AND pv.is_latest = 1
+            AND pv.is_latest = true
         ORDER BY
             pv.version DESC
         LIMIT 1
@@ -134,7 +134,7 @@
             LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
         WHERE
             pv.process_plan_definition_id = #{processPlanDefinitionId}
-            AND pv.published = 1
+            AND pv.published = true
         ORDER BY
             pv.version DESC
         LIMIT 1
@@ -155,11 +155,11 @@
         UPDATE
             b_wave_process_plan_version
         SET
-            is_latest = 0
+            is_latest = false
         WHERE
             process_plan_definition_id = #{processPlanDefinitionId}
             AND id != #{excludeVersionId}
-            AND is_latest = 1
+            AND is_latest = true
     </update>
 
 </mapper>

@@ -46,7 +46,7 @@
                 SELECT version
                 FROM b_wave_process_plan_version pv
                 WHERE pv.process_plan_definition_id = ppd.id
-                  AND pv.is_latest = 1
+                  AND pv.is_latest = true
                 ORDER BY pv.create_at DESC
                 LIMIT 1
             ) AS latest_version,
@@ -54,7 +54,7 @@
                 SELECT version_name
                 FROM b_wave_process_plan_version pv
                 WHERE pv.process_plan_definition_id = ppd.id
-                  AND pv.is_latest = 1
+                  AND pv.is_latest = true
                 ORDER BY pv.create_at DESC
                 LIMIT 1
             ) AS latest_version_name,
@@ -62,7 +62,7 @@
                 SELECT COUNT(*)
                 FROM b_wave_process_plan_version pv
                 WHERE pv.process_plan_definition_id = ppd.id
-                  AND pv.published = 1
+                  AND pv.published = true
             ) AS published_version_count,
             (
                 SELECT COUNT(*)
@@ -94,7 +94,7 @@
                 SELECT version
                 FROM b_wave_process_plan_version pv
                 WHERE pv.process_plan_definition_id = ppd.id
-                  AND pv.is_latest = 1
+                  AND pv.is_latest = true
                 ORDER BY pv.create_at DESC
                 LIMIT 1
             ) AS latest_version,
@@ -102,7 +102,7 @@
                 SELECT version_name
                 FROM b_wave_process_plan_version pv
                 WHERE pv.process_plan_definition_id = ppd.id
-                  AND pv.is_latest = 1
+                  AND pv.is_latest = true
                 ORDER BY pv.create_at DESC
                 LIMIT 1
             ) AS latest_version_name,
@@ -110,7 +110,7 @@
                 SELECT COUNT(*)
                 FROM b_wave_process_plan_version pv
                 WHERE pv.process_plan_definition_id = ppd.id
-                  AND pv.published = 1
+                  AND pv.published = true
             ) AS published_version_count,
             (
                 SELECT COUNT(*)
@@ -165,7 +165,7 @@
             LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
         WHERE
             pv.process_plan_definition_id = #{processPlanDefinitionId}
-            AND pv.published = 1
+            AND pv.published = true
         ORDER BY
             pv.version DESC
         LIMIT 1
