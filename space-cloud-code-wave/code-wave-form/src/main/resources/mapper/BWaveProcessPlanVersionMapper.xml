@@ -32,7 +32,7 @@
             pv.update_by,
             ppd.name AS process_plan_definition_name
         FROM
-            b_wave_process_plan pv
+            b_wave_process_plan_version pv
             LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
         WHERE
             1 = 1
@@ -61,7 +61,7 @@
             pv.update_by,
             ppd.name AS process_plan_definition_name
         FROM
-            b_wave_process_plan pv
+            b_wave_process_plan_version pv
             LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
         WHERE
             pv.id = #{versionId}
@@ -82,7 +82,7 @@
             pv.update_by,
             ppd.name AS process_plan_definition_name
         FROM
-            b_wave_process_plan pv
+            b_wave_process_plan_version pv
             LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
         WHERE
             pv.process_plan_definition_id = #{processPlanDefinitionId}
@@ -105,7 +105,7 @@
             pv.update_by,
             ppd.name AS process_plan_definition_name
         FROM
-            b_wave_process_plan pv
+            b_wave_process_plan_version pv
             LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
         WHERE
             pv.process_plan_definition_id = #{processPlanDefinitionId}
@@ -130,7 +130,7 @@
             pv.update_by,
             ppd.name AS process_plan_definition_name
         FROM
-            b_wave_process_plan pv
+            b_wave_process_plan_version pv
             LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
         WHERE
             pv.process_plan_definition_id = #{processPlanDefinitionId}
@@ -145,7 +145,7 @@
         SELECT
             COALESCE(MAX(version), 0) + 1
         FROM
-            b_wave_process_plan
+            b_wave_process_plan_version
         WHERE
             process_plan_definition_id = #{processPlanDefinitionId}
     </select>
@@ -153,7 +153,7 @@
     <!-- 更新其他版本为非最新版本 -->
     <update id="updateOtherVersionsToNotLatest">
         UPDATE
-            b_wave_process_plan
+            b_wave_process_plan_version
         SET
             is_latest = 0
         WHERE

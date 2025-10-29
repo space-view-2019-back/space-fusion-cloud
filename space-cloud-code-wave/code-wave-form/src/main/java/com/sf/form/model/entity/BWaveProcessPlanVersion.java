@@ -20,7 +20,7 @@ import lombok.experimental.Accessors;
 @Getter
 @Setter
 @Accessors(chain = true)
-@TableName("b_wave_process_plan")
+@TableName("b_wave_process_plan_version")
 public class BWaveProcessPlanVersion implements Serializable {
 
     private static final long serialVersionUID = 1L;
