@@ -5,20 +5,12 @@
     <!-- 分页查询表单元数据 -->
     <select id="selectFormMetadataPage" resultType="com.sf.form.model.entity.DynamicFormMetadata">
         SELECT
-            id,
-            form_name,
-            form_config,
-            main_table_name,
-            sub_table_names,
-            form_description,
-            form_status,
-            create_by,
-            create_time,
-            update_by,
-            update_time,
-            group_id
+            *
         FROM dynamic_form_metadata
         WHERE del_flag = 0
+        <if test="systemId != null">
+            AND system_id = #{systemId}
+        </if>
         <if test="formName != null and formName != ''">
             AND form_name ILIKE CONCAT('%', #{formName}, '%')
         </if>

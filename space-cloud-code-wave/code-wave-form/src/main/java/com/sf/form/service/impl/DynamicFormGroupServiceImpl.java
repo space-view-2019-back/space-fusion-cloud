@@ -49,11 +49,15 @@ public class DynamicFormGroupServiceImpl implements DynamicFormGroupService {
         group.setGroupName(dto.getGroupName());
         group.setCreateBy(SpaceFusionStpUtil.getLoginId());
         group.setCreateTime(LocalDateTime.now());
+        group.setSystemId(dto.getSystemId());
         group.setDelFlag(0);
         
         // 保存到数据库
-        dynamicFormGroupMapper.insert(group);
-        
+        int insert = dynamicFormGroupMapper.insert(group);
+        if (insert <= 0) {
+            throw new RuntimeException("分组创建失败");
+        }
+
         log.info("动态表单分组创建成功，ID: {}", group.getId());
         return group.getId();
     }
@@ -93,6 +97,7 @@ public class DynamicFormGroupServiceImpl implements DynamicFormGroupService {
         Page<BDynamicFormGroup> page = new Page<>(dto.getPageNum(), dto.getPageSize());
         
         LambdaQueryWrapper<BDynamicFormGroup> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(BDynamicFormGroup::getSystemId, dto.getSystemId());
         queryWrapper.eq(BDynamicFormGroup::getDelFlag, 0);
         if (StringUtils.hasText(dto.getGroupName())) {
             queryWrapper.like(BDynamicFormGroup::getGroupName, dto.getGroupName());

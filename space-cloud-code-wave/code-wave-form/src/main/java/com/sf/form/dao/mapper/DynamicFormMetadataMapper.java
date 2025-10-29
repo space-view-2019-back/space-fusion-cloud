@@ -32,6 +32,7 @@ public interface DynamicFormMetadataMapper extends BaseMapper<DynamicFormMetadat
      */
     IPage<DynamicFormMetadata> selectFormMetadataPage(
             Page<DynamicFormMetadata> page,
+            @Param("systemId") Long systemId,
             @Param("formName") String formName,
             @Param("formStatus") Integer formStatus
     );

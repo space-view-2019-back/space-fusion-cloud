@@ -275,13 +275,13 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     }
 
     @Override
-    public IPage<DynamicFormMetadataVO> queryFormMetadataPage(Integer pageNum, Integer pageSize, 
+    public IPage<DynamicFormMetadataVO> queryFormMetadataPage(Integer pageNum, Integer pageSize, Long systemId,
                                                               String formName, Integer formStatus) {
         log.debug("分页查询表单元数据: pageNum={}, pageSize={}, formName={}, formStatus={}", 
                   pageNum, pageSize, formName, formStatus);
 
         Page<DynamicFormMetadata> page = new Page<>(pageNum, pageSize);
-        IPage<DynamicFormMetadata> resultPage = dynamicFormMetadataMapper.selectFormMetadataPage(page, formName, formStatus);
+        IPage<DynamicFormMetadata> resultPage = dynamicFormMetadataMapper.selectFormMetadataPage(page, systemId, formName, formStatus);
 
         // 转换为VO
         IPage<DynamicFormMetadataVO> voPage = new Page<>(resultPage.getCurrent(), resultPage.getSize(), resultPage.getTotal());

@@ -60,4 +60,9 @@ public class BDynamicFormGroup implements Serializable {
      * 删除标记：0=正常 1=已删除
      */
     private Integer delFlag;
+
+    /**
+     * 系统id
+     */
+    private Long systemId;
 }

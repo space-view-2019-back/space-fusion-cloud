@@ -48,7 +48,7 @@ public interface IDynamicFormMetadataService extends IService<DynamicFormMetadat
      * @param formStatus 表单状态
      * @return 分页结果
      */
-    IPage<DynamicFormMetadataVO> queryFormMetadataPage(Integer pageNum, Integer pageSize, String formName, Integer formStatus);
+    IPage<DynamicFormMetadataVO> queryFormMetadataPage(Integer pageNum, Integer pageSize, Long systemId , String formName, Integer formStatus);
 
     /**
      * 根据ID查询表单元数据

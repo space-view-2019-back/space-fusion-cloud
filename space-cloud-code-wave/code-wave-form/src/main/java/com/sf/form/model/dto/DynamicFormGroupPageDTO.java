@@ -22,4 +22,9 @@ public class DynamicFormGroupPageDTO {
      * 分组名称（模糊查询）
      */
     private String groupName;
+
+    /**
+     * 系统id
+     */
+    private Long systemId;
 }

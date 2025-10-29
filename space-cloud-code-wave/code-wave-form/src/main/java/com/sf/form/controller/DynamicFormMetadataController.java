@@ -74,6 +74,7 @@ public class DynamicFormMetadataController {
     public CommonResponse<IPage<DynamicFormMetadataVO>> queryFormList(
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize,
+            @RequestParam Long systemId,
             @RequestParam(required = false) String formName,
             @RequestParam(required = false) Integer formStatus) {
 
@@ -82,7 +83,7 @@ public class DynamicFormMetadataController {
 
         try {
             IPage<DynamicFormMetadataVO> result = dynamicFormMetadataService.queryFormMetadataPage(
-                    pageNum, pageSize, formName, formStatus);
+                    pageNum, pageSize, systemId, formName, formStatus);
             return CommonResponse.success(result);
         } catch (Exception e) {
             log.error("查询表单列表失败", e);
