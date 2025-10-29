@@ -5,6 +5,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.model.dto.processPlan.ProcessPlanDefinitionCreateDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanQueryDTO;
+import com.sf.form.model.dto.processPlan.ProcessPlanDefinitionUpdateDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanVersionCreateDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanVersionUpdateDTO;
 import com.sf.form.model.vo.ProcessPlanDefinitionVO;
@@ -58,6 +59,26 @@ public class WaveProcessPlanVersionController {
         } catch (Exception e) {
             log.error("创建流程策划定义失败", e);
             return CommonResponse.error("创建流程策划定义失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 更新流程策划定义
+     *
+     * @param updateDTO 更新请求
+     * @return 是否成功
+     */
+    @PostMapping("/definition/update")
+    @SatPermission(apiDesc = "更新流程策划定义")
+    public CommonResponse<Boolean> updateProcessPlanDefinition(@Valid @RequestBody ProcessPlanDefinitionUpdateDTO updateDTO) {
+        log.info("收到更新流程策划定义请求，ID：{}", updateDTO.getId());
+
+        try {
+            Boolean result = processPlanDefinitionService.updateProcessPlanDefinition(updateDTO);
+            return CommonResponse.success(result);
+        } catch (Exception e) {
+            log.error("更新流程策划定义失败", e);
+            return CommonResponse.error("更新流程策划定义失败：" + e.getMessage());
         }
     }
 

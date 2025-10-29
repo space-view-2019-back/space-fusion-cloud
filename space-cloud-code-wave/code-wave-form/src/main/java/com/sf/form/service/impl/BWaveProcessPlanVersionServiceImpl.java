@@ -12,6 +12,7 @@ import com.sf.form.model.dto.processPlan.ProcessPlanNodeSaveDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanQueryDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanVersionCreateDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanVersionUpdateDTO;
+import com.sf.form.model.entity.BWaveProcessPlanDefinition;
 import com.sf.form.model.entity.BWaveProcessPlanNode;
 import com.sf.form.model.entity.BWaveProcessPlanVersion;
 import com.sf.form.model.entity.RWaveProcessPlanNodeJoin;
@@ -54,7 +55,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
         log.info("创建流程策划版本，流程策划定义ID：{}，是否发布：{}", createDTO.getProcessPlanDefinitionId(), createDTO.getPublished());
 
         // 检查流程策划定义是否存在
-        var processPlanDefinition = processPlanDefinitionService.getById(createDTO.getProcessPlanDefinitionId());
+        BWaveProcessPlanDefinition processPlanDefinition = processPlanDefinitionService.getById(createDTO.getProcessPlanDefinitionId());
         if (processPlanDefinition == null) {
             throw new InvalidParamException("流程策划定义不存在，ID：" + createDTO.getProcessPlanDefinitionId());
         }

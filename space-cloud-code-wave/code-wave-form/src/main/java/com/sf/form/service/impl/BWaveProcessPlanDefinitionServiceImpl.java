@@ -6,6 +6,7 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.BWaveProcessPlanDefinitionMapper;
 import com.sf.form.model.dto.processPlan.ProcessPlanDefinitionCreateDTO;
+import com.sf.form.model.dto.processPlan.ProcessPlanDefinitionUpdateDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanQueryDTO;
 import com.sf.form.model.entity.BWaveProcessPlanDefinition;
 import com.sf.form.model.vo.ProcessPlanDefinitionVO;
@@ -54,6 +55,26 @@ public class BWaveProcessPlanDefinitionServiceImpl extends ServiceImpl<BWaveProc
 
         log.info("流程策划定义创建成功，ID：{}", processPlanDefinition.getId());
         return processPlanDefinition.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean updateProcessPlanDefinition(ProcessPlanDefinitionUpdateDTO updateDTO) {
+        log.info("更新流程策划定义，ID：{}", updateDTO.getId());
+
+        BWaveProcessPlanDefinition existing = this.getById(updateDTO.getId());
+        if (existing == null) {
+            throw new InvalidParamException("流程策划定义不存在，ID：" + updateDTO.getId());
+        }
+        existing.setName(updateDTO.getName());
+        existing.setDescription(updateDTO.getDescription());
+        existing.setUpdateBy(SpaceFusionStpUtil.getLoginId());
+        existing.setUpdateAt(LocalDateTime.now());
+        boolean result = this.updateById(existing);
+        if (!result) {
+            throw new InvalidParamException("更新流程策划定义失败");
+        }
+        return true;
     }
 
     @Override

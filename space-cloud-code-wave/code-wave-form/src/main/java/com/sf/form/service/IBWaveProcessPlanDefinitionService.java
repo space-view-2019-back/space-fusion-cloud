@@ -3,6 +3,7 @@ package com.sf.form.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.form.model.dto.processPlan.ProcessPlanDefinitionCreateDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanQueryDTO;
+import com.sf.form.model.dto.processPlan.ProcessPlanDefinitionUpdateDTO;
 import com.sf.form.model.entity.BWaveProcessPlanDefinition;
 import com.sf.form.model.vo.ProcessPlanDefinitionVO;
 import com.sf.form.model.vo.ProcessPlanVersionVO;
@@ -27,6 +28,14 @@ public interface IBWaveProcessPlanDefinitionService extends IService<BWaveProces
      * @return 流程策划定义ID
      */
     Long createProcessPlanDefinition(ProcessPlanDefinitionCreateDTO createDTO);
+
+    /**
+     * 更新流程策划定义
+     *
+     * @param updateDTO 更新请求
+     * @return 是否成功
+     */
+    Boolean updateProcessPlanDefinition(ProcessPlanDefinitionUpdateDTO updateDTO);
 
     /**
      * 分页查询流程策划定义列表
