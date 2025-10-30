@@ -146,6 +146,16 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             if(!checkFilesTypeResponse.isStatus()){
                 return CommonResponse.error(checkFilesTypeResponse.getMsg());
             }
+            // 加上前缀去校验文件名
+            List<String> fileNameListToCheckAddPrefix = fileNameListToCheck.stream().map(s -> "[" + ragDataset.getName() + "]" + s).toList();
+            List<BRagDatasetFile> ragDatasetFileListExist = this.lambdaQuery().in(BRagDatasetFile::getFileName, fileNameListToCheckAddPrefix).list();
+            if(CollectionUtil.isNotEmpty(ragDatasetFileListExist)){
+                // 需要去掉前缀，只去掉第一个[xxx]
+                List<String> fileNameList = ragDatasetFileListExist.stream().map(BRagDatasetFile::getFileName)
+                        .map(s -> s.replaceFirst("\\[.*?\\]", ""))
+                        .collect(Collectors.toList());
+                return CommonResponse.error("当前知识库中同名文件已存在：" + String.join(",", fileNameList));
+            }
 
             List<TempFileResult> tempResults = new ArrayList<>();
             List<File> tempFiles = new ArrayList<>();
