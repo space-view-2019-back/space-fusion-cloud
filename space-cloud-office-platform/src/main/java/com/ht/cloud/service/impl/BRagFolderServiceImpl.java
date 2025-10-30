@@ -2,7 +2,6 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.dao.mapper.BRagDatasetFileMapper;
 import com.ht.cloud.enums.RagDatasetInitStatusEnum;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
@@ -13,7 +12,6 @@ import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.model.entity.BRagFolder;
 import com.ht.cloud.dao.mapper.BRagFolderMapper;
-import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.ht.cloud.service.IBRagFolderService;
@@ -21,10 +19,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.utils.RagFileNameUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
-import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
-import lombok.AllArgsConstructor;
-import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -32,17 +27,17 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.text.Collator;
+import com.ibm.icu.text.Collator;
+import com.ibm.icu.text.RuleBasedCollator;
+import com.ibm.icu.util.ULocale;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
@@ -294,15 +289,19 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
                 .collect(Collectors.groupingBy(BRagDatasetFile::getFolderId));
 
         // 构建树形结构
+        // 中文自然排序（数字感知）比较器：在循环外创建并复用
+        Collator collator = Collator.getInstance(new ULocale("zh_CN"));
+        if (collator instanceof RuleBasedCollator) {
+            ((RuleBasedCollator) collator).setNumericCollation(true);
+        }
         Map<Long, BRagFolder> folderMap = new HashMap<>();
         for (BRagFolder folder : allFolders) {
             folder.setChildren(new ArrayList<>());
             List<BRagDatasetFile> files = filesByFolder.getOrDefault(folder.getId(), Collections.emptyList());
             // 暂时只计算当前文件夹的文件进度（后面会计算包含子文件夹的总进度）
             BigDecimal currentProgress = ragDatasetFileService.calcProgressMain(files);
-            // 文件按文件名从小到大排序包含英文中文排序
-            files.sort(Comparator.comparing(BRagDatasetFile::getFileName,
-                    Collator.getInstance(Locale.CHINESE)));
+            // 文件按自然顺序（中文+数字感知）排序
+            files.sort((a, b) -> collator.compare(a.getFileName(), b.getFileName()));
             // 赋值
             folder.setFiles(files);
             folder.setProgress(currentProgress);
