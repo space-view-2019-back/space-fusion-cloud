@@ -18,12 +18,12 @@
     </resultMap>
 
     <!-- 结果映射：流程策划版本VO -->
-    <resultMap id="ProcessPlanVersionVOMap" type="com.sf.form.model.vo.ProcessPlanVersionVO">
+        <resultMap id="ProcessPlanVersionVOMap" type="com.sf.form.model.vo.ProcessPlanVersionVO">
         <id column="id" property="id"/>
         <result column="process_plan_definition_id" property="processPlanDefinitionId"/>
         <result column="version" property="version"/>
         <result column="version_name" property="versionName"/>
-        <result column="published" property="published"/>
+            <result column="status" property="status"/>
         <result column="is_latest" property="isLatest"/>
         <result column="create_at" property="createAt"/>
         <result column="create_by" property="createBy"/>
@@ -62,7 +62,7 @@
                 SELECT COUNT(*)
                 FROM b_wave_process_plan_version pv
                 WHERE pv.process_plan_definition_id = ppd.id
-                  AND pv.published = true
+                  AND pv.status = 2
             ) AS published_version_count,
             (
                 SELECT COUNT(*)
@@ -110,7 +110,7 @@
                 SELECT COUNT(*)
                 FROM b_wave_process_plan_version pv
                 WHERE pv.process_plan_definition_id = ppd.id
-                  AND pv.published = true
+                  AND pv.status = 2
             ) AS published_version_count,
             (
                 SELECT COUNT(*)
@@ -130,7 +130,7 @@
             pv.process_plan_definition_id,
             pv.version,
             pv.version_name,
-            pv.published,
+            pv.status,
             pv.is_latest,
             pv.create_at,
             pv.create_by,
@@ -153,7 +153,7 @@
             pv.process_plan_definition_id,
             pv.version,
             pv.version_name,
-            pv.published,
+            pv.status,
             pv.is_latest,
             pv.create_at,
             pv.create_by,
@@ -165,7 +165,7 @@
             LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
         WHERE
             pv.process_plan_definition_id = #{processPlanDefinitionId}
-            AND pv.published = true
+            AND pv.status = 2
         ORDER BY
             pv.version DESC
         LIMIT 1

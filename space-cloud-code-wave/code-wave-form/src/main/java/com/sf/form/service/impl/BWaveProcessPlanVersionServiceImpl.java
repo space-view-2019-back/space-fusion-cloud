@@ -16,6 +16,7 @@ import com.sf.form.model.entity.BWaveProcessPlanDefinition;
 import com.sf.form.model.entity.BWaveProcessPlanNode;
 import com.sf.form.model.entity.BWaveProcessPlanVersion;
 import com.sf.form.model.entity.RWaveProcessPlanNodeJoin;
+import com.sf.form.model.enums.ProcessPlanVersionStatus;
 import com.sf.form.model.vo.ProcessPlanVersionVO;
 import com.sf.form.service.IBWaveProcessPlanDefinitionService;
 import com.sf.form.service.IBWaveProcessPlanNodeService;
@@ -52,7 +53,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createProcessPlanVersion(ProcessPlanVersionCreateDTO createDTO) {
-        log.info("创建流程策划版本，流程策划定义ID：{}，是否发布：{}", createDTO.getProcessPlanDefinitionId(), createDTO.getPublished());
+        log.info("创建流程策划版本，流程策划定义ID：{}", createDTO.getProcessPlanDefinitionId());
 
         // 检查流程策划定义是否存在
         BWaveProcessPlanDefinition processPlanDefinition = processPlanDefinitionService.getById(createDTO.getProcessPlanDefinitionId());
@@ -60,13 +61,13 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
             throw new InvalidParamException("流程策划定义不存在，ID：" + createDTO.getProcessPlanDefinitionId());
         }
 
-        // 如果流程版本中存在未发布的流程，则告诉前端不能保存多个设计中的流程
-        boolean hadUnpublishedVersion = this.lambdaQuery()
+        // 如果流程版本中存在未发布（非PUBLISHED）的最新版本，则不允许继续创建新的设计中版本
+        boolean hadDesigningVersion = this.lambdaQuery()
                 .eq(BWaveProcessPlanVersion::getProcessPlanDefinitionId, processPlanDefinition.getId())
                 .eq(BWaveProcessPlanVersion::getIsLatest, true)
-                .eq(BWaveProcessPlanVersion::getPublished, false).count() > 0;
-        if (hadUnpublishedVersion) {
-            throw new InvalidParamException("当前流程策划有未发布的版本，请先保存并发布该流程！");
+                .ne(BWaveProcessPlanVersion::getStatus, ProcessPlanVersionStatus.PUBLISHED).count() > 0;
+        if (hadDesigningVersion) {
+            throw new InvalidParamException("当前流程策划有未发布的版本，请先处理完成后再创建新版本！");
         }
 
         // 获取下一个版本号
@@ -80,7 +81,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
         processPlanVersion.setProcessPlanDefinitionId(createDTO.getProcessPlanDefinitionId());
         processPlanVersion.setVersion(nextVersion);
         processPlanVersion.setVersionName(versionName);
-        processPlanVersion.setPublished(createDTO.getPublished());
+        processPlanVersion.setStatus(ProcessPlanVersionStatus.DRAFT);
         processPlanVersion.setIsLatest(true);
         processPlanVersion.setCreateBy(SpaceFusionStpUtil.getLoginId());
         processPlanVersion.setCreateAt(LocalDateTime.now());
@@ -114,7 +115,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
             throw new InvalidParamException("流程策划版本不存在，ID：" + updateDTO.getVersionId());
         }
 
-        if (Boolean.TRUE.equals(existingVersion.getPublished())) {
+        if (existingVersion.getStatus() == ProcessPlanVersionStatus.PUBLISHED) {
             throw new InvalidParamException("已发布的版本不允许修改");
         }
 
@@ -144,14 +145,14 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
             throw new InvalidParamException("流程策划版本不存在，ID：" + versionId);
         }
 
-        if (Boolean.TRUE.equals(processPlanVersion.getPublished())) {
+        if (processPlanVersion.getStatus() == ProcessPlanVersionStatus.PUBLISHED) {
             throw new InvalidParamException("该版本已发布");
         }
 
         // 更新版本为已发布状态
         LambdaUpdateWrapper<BWaveProcessPlanVersion> updateWrapper = new LambdaUpdateWrapper<>();
         updateWrapper.eq(BWaveProcessPlanVersion::getId, versionId)
-                .set(BWaveProcessPlanVersion::getPublished, true)
+                .set(BWaveProcessPlanVersion::getStatus, ProcessPlanVersionStatus.PUBLISHED)
                 .set(BWaveProcessPlanVersion::getUpdateAt, LocalDateTime.now())
                 .set(BWaveProcessPlanVersion::getUpdateBy, SpaceFusionStpUtil.getLoginId());
 
@@ -201,7 +202,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
             throw new InvalidParamException("流程策划版本不存在，ID：" + versionId);
         }
 
-        if (Boolean.TRUE.equals(processPlanVersion.getPublished())) {
+        if (processPlanVersion.getStatus() == ProcessPlanVersionStatus.PUBLISHED) {
             throw new InvalidParamException("已发布的版本不允许删除");
         }
 

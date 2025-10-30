@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
+import com.sf.form.model.enums.ProcessPlanVersionStatus;
 
 /**
  * <p>
@@ -62,9 +63,9 @@ public class BWaveProcessPlanVersion implements Serializable {
     private Integer version;
 
     /**
-     * 是否发布
+     * 版本状态
      */
-    private Boolean published;
+    private ProcessPlanVersionStatus status;
 
     /**
      * 是否最新

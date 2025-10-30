@@ -30,8 +30,5 @@ public class ProcessPlanVersionCreateDTO {
     @NotNull(message = "流程策划节点不能为空")
     private List<ProcessPlanNodeSaveDTO> processPlanNodeList;
 
-    /**
-     * 是否直接发布（true=发布，false=保存草稿）
-     */
-    private Boolean published = false;
+    // 状态由服务端根据业务初始化为 DRAFT
 }

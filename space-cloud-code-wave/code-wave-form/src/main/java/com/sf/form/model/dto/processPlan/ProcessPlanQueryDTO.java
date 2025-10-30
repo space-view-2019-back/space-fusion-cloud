@@ -1,6 +1,7 @@
 package com.sf.form.model.dto.processPlan;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.form.model.enums.ProcessPlanVersionStatus;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -27,9 +28,9 @@ public class ProcessPlanQueryDTO extends Page<Object> {
     private String name;
 
     /**
-     * 是否已发布
+     * 版本状态
      */
-    private Boolean published;
+    private ProcessPlanVersionStatus status;
 
     /**
      * 是否最新版本

@@ -173,7 +173,7 @@ public class WaveProcessPlanVersionController {
     @PostMapping("/create")
     @SatPermission(apiDesc = "创建流程策划版本")
     public CommonResponse<Long> createProcessPlanVersion(@Valid @RequestBody ProcessPlanVersionCreateDTO createDTO) {
-        log.info("收到创建流程策划版本请求，流程策划定义ID：{}，是否发布：{}", createDTO.getProcessPlanDefinitionId(), createDTO.getPublished());
+        log.info("收到创建流程策划版本请求，流程策划定义ID：{}", createDTO.getProcessPlanDefinitionId());
 
         try {
             Long versionId = processPlanVersionService.createProcessPlanVersion(createDTO);

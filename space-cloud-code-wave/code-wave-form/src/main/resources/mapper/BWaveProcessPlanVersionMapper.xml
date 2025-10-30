@@ -8,7 +8,7 @@
         <result column="process_plan_definition_id" property="processPlanDefinitionId"/>
         <result column="version" property="version"/>
         <result column="version_name" property="versionName"/>
-        <result column="published" property="published"/>
+        <result column="status" property="status"/>
         <result column="is_latest" property="isLatest"/>
         <result column="create_at" property="createAt"/>
         <result column="create_by" property="createBy"/>
@@ -24,7 +24,7 @@
             pv.process_plan_definition_id,
             pv.version,
             pv.version_name,
-            pv.published,
+            pv.status,
             pv.is_latest,
             pv.create_at,
             pv.create_by,
@@ -39,8 +39,8 @@
             <if test="query.name != null and query.name != ''">
                 AND ppd.name LIKE CONCAT('%', #{query.name}, '%')
             </if>
-            <if test="query.published != null">
-                AND pv.published = #{query.published}
+            <if test="query.status != null">
+                AND pv.status = #{query.status}
             </if>
         ORDER BY
             pv.create_at DESC
@@ -53,7 +53,7 @@
             pv.process_plan_definition_id,
             pv.version,
             pv.version_name,
-            pv.published,
+            pv.status,
             pv.is_latest,
             pv.create_at,
             pv.create_by,
@@ -74,7 +74,7 @@
             pv.process_plan_definition_id,
             pv.version,
             pv.version_name,
-            pv.published,
+            pv.status,
             pv.is_latest,
             pv.create_at,
             pv.create_by,
@@ -97,7 +97,7 @@
             pv.process_plan_definition_id,
             pv.version,
             pv.version_name,
-            pv.published,
+            pv.status,
             pv.is_latest,
             pv.create_at,
             pv.create_by,
@@ -134,7 +134,7 @@
             LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
         WHERE
             pv.process_plan_definition_id = #{processPlanDefinitionId}
-            AND pv.published = true
+            AND pv.status = 2
         ORDER BY
             pv.version DESC
         LIMIT 1
