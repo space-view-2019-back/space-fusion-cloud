@@ -303,14 +303,15 @@ public class ProcessNodeQueueTimeCalc {
         }
 
         // 计算完成，往前推最晚结束时间,只有主流程需要计算
-        if (ObjectUtil.isNull(processJoin)) {
+//        if (ObjectUtil.isNull(processJoin)) {
             // if(processNodeLink.getTail().getProcessNode().getScheduledEndTime().isAfter(process.getEndTime())){
             //     //不能超过计划结束时间
             //     throw  new InvalidParamException("工期不能超过计划结束时间： "+ LocalDateTimeUtil.formatNormal(process.getEndTime()));
             // }
             // 找最大的时间：
-            processNodeLink.calcLinkEndTime(CommonUtil.getMaxLocalDateTime(process.getEndTime(), processNodeLink.getTail().getProcessNode().getScheduledEndTime()), holidayCfg);
-        }
+//        processNodeLink.calcLinkEndTime(CommonUtil.getMaxLocalDateTime(process.getEndTime(), processNodeLink.getTail().getProcessNode().getScheduledEndTime()), holidayCfg);
+//        }
+        processNodeLink.calcLinkEndTime(CommonUtil.getMaxLocalDateTime(process.getEndTime(), processNodeLink.getTail().getProcessNode().getScheduledEndTime()), holidayCfg);
         processNodeService.updateNodeTimeList(processNodeList);
         if (ObjectUtil.isNotNull(processJoin)) {
             process.setEndTime(processNodeLink.getTail().getProcessNode().getScheduledEndTime());
@@ -418,7 +419,7 @@ public class ProcessNodeQueueTimeCalc {
             BProcessNode srcNode = srcProcessNodeMap.get(cardNode.getId());
             //发生了时间上的改变，需要重置关联方
             boolean changStartTime = timeChange(srcNode.getScheduledStartTime(), cardNode.getScheduledStartTime()),
-                    changEndTime = timeChange(srcNode.getScheduledLastEndTime(), cardNode.getScheduledLastEndTime());
+                    changEndTime = timeChange(srcNode.getScheduledEndTime(), cardNode.getScheduledEndTime());
             if (changStartTime || changEndTime) {
                 Map<NodeJoinType, List<NodeJoinVo>> nodeJoinGroupMap = curNodeJoinList.stream().collect(Collectors.groupingBy(NodeJoinVo::getJoinType));
                 List<NodeJoinVo> joinProcessList = nodeJoinGroupMap.get(NodeJoinType.JOIN_PROCESS),
@@ -429,9 +430,9 @@ public class ProcessNodeQueueTimeCalc {
                     BProcess checkProcess = processService.lambdaQuery().eq(BProcess::getId, tarProcessId).one();
                     log.info("[{}] 当前节点存在【关联的子流程】", messageKey());
                     if (!checkProcess.getStartTime().equals(cardNode.getScheduledStartTime())
-                            || !checkProcess.getEndTime().equals(cardNode.getScheduledLastEndTime())) {
+                            || !checkProcess.getEndTime().equals(cardNode.getScheduledEndTime())) {
                         log.info("[{}] 计算【关联的子流程】", messageKey(srcNode));
-                        int timeHour = CommonUtil.calcBetweenHour(cardNode.getScheduledStartTime(), cardNode.getScheduledLastEndTime(), holidayCfg);
+                        int timeHour = CommonUtil.calcBetweenHour(srcNode.getScheduledStartTime(), cardNode.getScheduledStartTime(), holidayCfg);
                         processService.lambdaUpdate().eq(BProcess::getId, tarProcessId).set(BProcess::getStartTime, cardNode.getScheduledStartTime()).set(BProcess::getEndTime, cardNode.getScheduledLastEndTime()).update();
                         ProcessNodeQueueTimeCalc.makeQueueChange(timeHour, tarProcessId).startCalc();
                     }

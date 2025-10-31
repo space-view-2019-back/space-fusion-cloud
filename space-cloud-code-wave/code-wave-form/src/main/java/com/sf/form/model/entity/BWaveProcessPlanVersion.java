@@ -76,4 +76,9 @@ public class BWaveProcessPlanVersion implements Serializable {
      * 流程策划定义ID
      */
     private Long processPlanDefinitionId;
+
+    /**
+     * 提交OA流程的流程id
+     */
+    private Long applyProcessId;
 }
