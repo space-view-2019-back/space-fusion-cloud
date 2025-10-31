@@ -3,11 +3,15 @@ package com.sf.form.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.form.model.dto.processPlan.ProcessPlanDefinitionCreateDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanQueryDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanDefinitionUpdateDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanVersionCreateDTO;
+import com.sf.form.model.dto.processPlan.ProcessPlanVersionStartApprovalDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanVersionUpdateDTO;
+import com.sf.form.model.dto.remoteProcess.ProcessCallbackDTO;
+import com.sf.form.model.enums.ProcessPlanVersionStatus;
 import com.sf.form.model.vo.ProcessPlanDefinitionVO;
 import com.sf.form.model.vo.ProcessPlanVersionVO;
 import com.sf.form.service.IBWaveProcessPlanDefinitionService;
@@ -205,22 +209,66 @@ public class WaveProcessPlanVersionController {
     }
 
     /**
-     * 发布流程策划版本
+     * 发起流程策划版本审批
+     */
+    @PostMapping("/startApproval")
+    @SatPermission(apiDesc = "发起流程策划版本审批")
+    public CommonResponse<?> startApproval(@Valid @RequestBody ProcessPlanVersionStartApprovalDTO dto) {
+        log.info("收到发起流程策划版本审批请求，版本 {}", dto);
+        return processPlanVersionService.startApproval(dto);
+    }
+
+    /**
+     * 发布流程策划版本审批成功回调
      *
-     * @param versionId 版本ID
+     * @param dto 版本ID
      * @return 发布结果
      */
-    @PostMapping("/publish")
-    @SatPermission(apiDesc = "发布流程策划版本")
-    public CommonResponse<Boolean> publishProcessPlanVersion(@RequestParam Long versionId) {
-        log.info("收到发布流程策划版本请求，版本ID：{}", versionId);
-
+    @PostMapping("/publishApplyCallBackComplete")
+    @SatPermission(apiDesc = "发布流程策划版本审批成功回调", type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<?> publishApplyCallBackComplete(@RequestBody ProcessCallbackDTO dto) {
+        log.info("收到发布流程策划版本请求，版本 {}", dto);
         try {
-            Boolean result = processPlanVersionService.publishProcessPlanVersion(versionId);
-            return CommonResponse.success(result);
+            return processPlanVersionService.publishProcessPlanVersionCallback(dto, ProcessPlanVersionStatus.PUBLISHED);
         } catch (Exception e) {
             log.error("发布流程策划版本失败", e);
             return CommonResponse.error("发布流程策划版本失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 发布流程策划版本审批拒绝回调
+     *
+     * @param dto 版本ID
+     * @return 发布结果
+     */
+    @PostMapping("/publishApplyCallBackReject")
+    @SatPermission(apiDesc = "发布流程策划版本审批拒绝回调", type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<?> publishApplyCallBackReject(@RequestBody ProcessCallbackDTO dto) {
+        log.info("收到发布流程策划版本请求，版本 {}", dto);
+        try {
+            return processPlanVersionService.publishProcessPlanVersionCallback(dto, ProcessPlanVersionStatus.APPROVAL_FAILED);
+        } catch (Exception e) {
+            log.error("拒绝发布流程策划版本失败", e);
+            return CommonResponse.error("拒绝发布流程策划版本失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 发布流程策划版本审批取消回调
+     *
+     * @param dto 版本ID
+     * @return 发布结果
+     */
+    @PostMapping("/publishApplyCallBackCancel")
+    @SatPermission(apiDesc = "发布流程策划版本审批拒绝回调", type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<?> publishApplyCallBackCancel(@RequestBody ProcessCallbackDTO dto) {
+        log.info("收到发布流程策划版本请求，版本 {}", dto);
+        try {
+            return processPlanVersionService.publishProcessPlanVersionCallback(dto, ProcessPlanVersionStatus.DRAFT);
+        } catch (Exception e) {
+            log.error("拒绝发布流程策划版本失败", e);
+            return CommonResponse.error("拒绝发布流程策划版本失败：" + e.getMessage());
         }
     }
 

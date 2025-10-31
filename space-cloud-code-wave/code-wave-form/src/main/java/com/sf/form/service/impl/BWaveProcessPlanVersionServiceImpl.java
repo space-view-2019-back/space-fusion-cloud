@@ -1,17 +1,26 @@
 package com.sf.form.service.impl;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.process.SubmitProcessBO;
+import com.sf.core.model.vo.process.SfProcessNodeVo;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.form.constant.SystemConfigInfo;
 import com.sf.form.dao.mapper.BWaveProcessPlanVersionMapper;
 import com.sf.form.model.dto.processPlan.ProcessPlanNodeSaveDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanQueryDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanVersionCreateDTO;
+import com.sf.form.model.dto.processPlan.ProcessPlanVersionStartApprovalDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanVersionUpdateDTO;
+import com.sf.form.model.dto.remoteProcess.ProcessCallbackDTO;
 import com.sf.form.model.entity.BWaveProcessPlanDefinition;
 import com.sf.form.model.entity.BWaveProcessPlanNode;
 import com.sf.form.model.entity.BWaveProcessPlanVersion;
@@ -23,14 +32,23 @@ import com.sf.form.service.IBWaveProcessPlanNodeService;
 import com.sf.form.service.IBWaveProcessPlanVersionService;
 import com.sf.form.service.IRWaveProcessPlanNodeJoinService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.form.service.feign.SpaceFusionBasicFeignService;
+import com.sf.form.service.feign.SpaceFusionOfficePlatformFeignService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -49,6 +67,8 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
     private final IBWaveProcessPlanDefinitionService processPlanDefinitionService;
     private final IBWaveProcessPlanNodeService waveProcessPlanNodeService;
     private final IRWaveProcessPlanNodeJoinService waveProcessPlanNodeJoinService;
+    private final SpaceFusionOfficePlatformFeignService spaceFusionOfficePlatformFeignService;
+    private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -136,33 +156,35 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Boolean publishProcessPlanVersion(Long versionId) {
-        log.info("发布流程策划版本，版本ID：{}", versionId);
-
+    public CommonResponse<?> publishProcessPlanVersionCallback(ProcessCallbackDTO dto, ProcessPlanVersionStatus status) {
+        Long versionId = dto.getProcessPlanVersionId();
+        log.info("回调发布流程策划版本，版本ID：{}", versionId);
+        log.info("回调发布流程策划版本，版本dto：{}", dto);
+        log.info("回调发布流程策划版本，版本status：{}", status);
         // 检查版本是否存在
         BWaveProcessPlanVersion processPlanVersion = this.getById(versionId);
         if (processPlanVersion == null) {
-            throw new InvalidParamException("流程策划版本不存在，ID：" + versionId);
+            throw new InvalidParamException("回调流程策划版本不存在，ID：" + versionId);
         }
 
         if (processPlanVersion.getStatus() == ProcessPlanVersionStatus.PUBLISHED) {
-            throw new InvalidParamException("该版本已发布");
+            throw new InvalidParamException("回调该版本已发布");
         }
 
         // 更新版本为已发布状态
         LambdaUpdateWrapper<BWaveProcessPlanVersion> updateWrapper = new LambdaUpdateWrapper<>();
         updateWrapper.eq(BWaveProcessPlanVersion::getId, versionId)
-                .set(BWaveProcessPlanVersion::getStatus, ProcessPlanVersionStatus.PUBLISHED)
+                .set(BWaveProcessPlanVersion::getStatus, status)
                 .set(BWaveProcessPlanVersion::getUpdateAt, LocalDateTime.now())
                 .set(BWaveProcessPlanVersion::getUpdateBy, SpaceFusionStpUtil.getLoginId());
 
         boolean result = this.update(updateWrapper);
         if (!result) {
-            throw new InvalidParamException("发布流程策划版本失败");
+            throw new InvalidParamException("回调发布流程策划版本失败");
         }
 
-        log.info("流程策划版本发布成功，版本ID：{}", versionId);
-        return true;
+        log.info("回调发布流程策划版本成功，版本ID：{}", versionId);
+        return CommonResponse.success();
     }
 
     @Override
@@ -206,6 +228,10 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
             throw new InvalidParamException("已发布的版本不允许删除");
         }
 
+        if (processPlanVersion.getStatus() == ProcessPlanVersionStatus.APPROVING) {
+            throw new InvalidParamException("审批中的版本不允许删除");
+        }
+
         // 删除版本关联的节点和关联关系
         deleteVersionNodesAndJoins(versionId);
 
@@ -217,6 +243,41 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
 
         log.info("流程策划版本删除成功，版本ID：{}", versionId);
         return true;
+    }
+
+    @Override
+    public CommonResponse<?> startApproval(ProcessPlanVersionStartApprovalDTO dto) {
+        Long versionId = dto.getVersionId();
+        // 检查版本是否存在
+        BWaveProcessPlanVersion processPlanVersion = this.getById(versionId);
+        if (processPlanVersion == null) {
+            throw new InvalidParamException("流程策划版本不存在，ID：" + versionId);
+        }
+
+        if (processPlanVersion.getStatus() == ProcessPlanVersionStatus.PUBLISHED) {
+            throw new InvalidParamException("该版本已发布");
+        }
+
+        // 查询定义
+        BWaveProcessPlanDefinition processPlanDefinition = processPlanDefinitionService.getById(processPlanVersion.getProcessPlanDefinitionId());
+        if (processPlanDefinition == null) {
+            throw new InvalidParamException("流程策划定义不存在，ID：" + processPlanVersion.getProcessPlanDefinitionId());
+        }
+
+        // 更新版本为审批中
+        LambdaUpdateWrapper<BWaveProcessPlanVersion> updateWrapper = new LambdaUpdateWrapper<>();
+        updateWrapper.eq(BWaveProcessPlanVersion::getId, versionId)
+                .set(BWaveProcessPlanVersion::getStatus, ProcessPlanVersionStatus.APPROVING)
+                .set(BWaveProcessPlanVersion::getUpdateAt, LocalDateTime.now())
+                .set(BWaveProcessPlanVersion::getUpdateBy, SpaceFusionStpUtil.getLoginId());
+
+        boolean result = this.update(updateWrapper);
+        if (!result) {
+            throw new InvalidParamException("更新流程策划版本状态失败");
+        }
+        // 发起远程流程
+        generateCallBack(processPlanDefinition, processPlanVersion, dto.getNodeVos());
+        return CommonResponse.success();
     }
 
     /**
@@ -303,5 +364,76 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
             log.warn("删除流程策划节点数据为空，版本ID：{}", processPlanVersionId);
             throw new InvalidParamException("处理流程策划节点数据失败");
         }
+    }
+
+    public void generateCallBack(BWaveProcessPlanDefinition processPlanDefinition, BWaveProcessPlanVersion processPlanVersion, List<SfProcessNodeVo> nodeVos) {
+        Integer TEMPLATE_GROUP_TYPE = 4;
+        SubmitProcessBO submitProcessBO = new SubmitProcessBO(TEMPLATE_GROUP_TYPE, 1, nodeVos);
+        Map<String, String> cardInfoMap = getCardMap(processPlanDefinition, processPlanVersion);
+
+        submitProcessBO.setDataId(processPlanVersion.getId());
+        // TODO 详情内容放进去
+        submitProcessBO.setCacheData(JacksonUtil.toJsonString(null));
+        submitProcessBO.setCardInfoMap(cardInfoMap);
+        submitProcessBO.setSuccessCallbackUrl(SystemConfigInfo.instance.getApplicationName() + "/wave-process-plan-version/publishApplyCallBackComplete");
+        submitProcessBO.setFailCallbackUrl(SystemConfigInfo.instance.getApplicationName() + "/wave-process-plan-version/publishApplyCallBackReject");
+        submitProcessBO.setCancelCallbackUrl(SystemConfigInfo.instance.getApplicationName() + "/wave-process-plan-version/publishApplyCallBackCancel");
+        ProcessCallbackDTO processCallbackDTO = new ProcessCallbackDTO();
+        processCallbackDTO.setProcessPlanVersionId(processPlanVersion.getId());
+        submitProcessBO.setCallbackData(JacksonUtil.toJsonString(processCallbackDTO));
+
+        // 校对
+        Optional<SfProcessNodeVo> submitNode = nodeVos.stream().filter(item -> Integer.valueOf(1).equals(item.getSequence())).findFirst();
+        List<UserBasicInfoVo> submitNodeHandleInfos = submitNode.get().getHandleInfos();
+        UserBasicInfoVo submitNodeFirstUser = submitNodeHandleInfos.getFirst();
+        submitProcessBO.setLoginId(submitNodeFirstUser.getId());
+
+
+        // 审批
+        Optional<SfProcessNodeVo> applyNode = nodeVos.stream().filter(item -> Integer.valueOf(2).equals(item.getSequence())).findFirst();
+        List<UserBasicInfoVo> applyNodeHandleInfos = applyNode.get().getHandleInfos();
+        List<Long> applyNodeHandleInfosUserIdList = applyNodeHandleInfos.stream().map(applyNodeHandleInfo -> applyNodeHandleInfo.getId()).toList();
+        Map<String, List<Long>> applyKeyUserMaps = new HashMap<>();
+        applyKeyUserMaps.put("wave_process_plan_apply", applyNodeHandleInfosUserIdList);
+
+        // 会签
+        Optional<SfProcessNodeVo> applyNodeAnd = nodeVos.stream().filter(item -> Integer.valueOf(3).equals(item.getSequence())).findFirst();
+        List<UserBasicInfoVo> applyNodeHandleInfosAnd = applyNodeAnd.get().getHandleInfos();
+        List<Long> applyNodeHandleInfosAndUserIdList = applyNodeHandleInfosAnd.stream().map(applyNodeHandleInfo -> applyNodeHandleInfo.getId()).toList();
+        applyKeyUserMaps.put("wave_process_plan_apply_and", applyNodeHandleInfosAndUserIdList);
+
+
+
+        // 批准
+        Optional<SfProcessNodeVo> applyNodeApprove = nodeVos.stream().filter(item -> Integer.valueOf(4).equals(item.getSequence())).findFirst();
+        List<UserBasicInfoVo> applyNodeHandleInfosApprove = applyNodeApprove.get().getHandleInfos();
+        List<Long> applyNodeHandleInfosApproveUserIdList = applyNodeHandleInfosApprove.stream().map(applyNodeHandleInfo -> applyNodeHandleInfo.getId()).toList();
+        applyKeyUserMaps.put("wave_process_plan_approve", applyNodeHandleInfosApproveUserIdList);
+
+        // 所有参数放进去
+        submitProcessBO.setUserMaps(applyKeyUserMaps);
+
+
+//        JacksonUtil.toJsonString(submitProcessBO);
+        //后面要记录每次请求结果
+        CommonResponse<Long> response =  spaceFusionOfficePlatformFeignService.processSubmit(submitProcessBO);
+        if(!response.isStatus()){
+            log.error("流程提交失败，请检查流程模板配置，message："+response.getMsg());
+            throw new InvalidParamException("流程提交失败1，请联系管理员！");
+        } else {
+            this.lambdaUpdate()
+                    .eq(BWaveProcessPlanVersion::getId, processPlanVersion.getId())
+                    .set(BWaveProcessPlanVersion::getApplyProcessId, response.getInfo())
+                    .update();
+        }
+    }
+
+    private Map<String, String> getCardMap(BWaveProcessPlanDefinition processPlanDefinition, BWaveProcessPlanVersion processPlanVersion){
+        Map<String, String> cardInfoMap = new HashMap<>();
+        cardInfoMap.put("definition_name", processPlanDefinition.getName());
+        cardInfoMap.put("version_name", processPlanVersion.getVersionName());
+        cardInfoMap.put("version_create_at", LocalDateTimeUtil.formatNormal(processPlanVersion.getCreateAt()));
+        cardInfoMap.put("version_create_by", spaceFusionBasicFeignService.userBasicMap().getInfo().get(processPlanVersion.getCreateBy()).getNickname());
+        return cardInfoMap;
     }
 }

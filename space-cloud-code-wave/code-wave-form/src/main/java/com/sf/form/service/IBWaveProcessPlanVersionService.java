@@ -1,10 +1,14 @@
 package com.sf.form.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.model.dto.processPlan.ProcessPlanQueryDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanVersionCreateDTO;
+import com.sf.form.model.dto.processPlan.ProcessPlanVersionStartApprovalDTO;
 import com.sf.form.model.dto.processPlan.ProcessPlanVersionUpdateDTO;
+import com.sf.form.model.dto.remoteProcess.ProcessCallbackDTO;
 import com.sf.form.model.entity.BWaveProcessPlanVersion;
+import com.sf.form.model.enums.ProcessPlanVersionStatus;
 import com.sf.form.model.vo.ProcessPlanVersionVO;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -36,13 +40,13 @@ public interface IBWaveProcessPlanVersionService extends IService<BWaveProcessPl
      */
     Boolean updateProcessPlanVersion(ProcessPlanVersionUpdateDTO updateDTO);
 
+
     /**
-     * 发布流程策划版本
-     *
-     * @param versionId 版本ID
-     * @return 发布结果
+     * 回调发布流程策划版本
+     * @param dto
+     * @return
      */
-    Boolean publishProcessPlanVersion(Long versionId);
+    CommonResponse<?> publishProcessPlanVersionCallback(ProcessCallbackDTO dto, ProcessPlanVersionStatus status);
 
     /**
      * 分页查询流程策划版本列表
@@ -91,4 +95,6 @@ public interface IBWaveProcessPlanVersionService extends IService<BWaveProcessPl
      * @return 删除结果
      */
     Boolean deleteProcessPlanVersion(Long versionId);
+
+    CommonResponse<?> startApproval(ProcessPlanVersionStartApprovalDTO dto);
 }
