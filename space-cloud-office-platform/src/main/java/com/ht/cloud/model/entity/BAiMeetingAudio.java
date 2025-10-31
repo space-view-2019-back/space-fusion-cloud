@@ -18,6 +18,7 @@ import lombok.experimental.Accessors;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -151,6 +152,11 @@ public class BAiMeetingAudio implements Serializable {
     @TableField(exist = false)
     private String meetingInfo;
 
+    /**
+     * 会议信息
+     */
+    private MeetingData meetingData;
+
     public BAiMeetingAudio(String fileName, String filePath,Long createBy,String meetingRecordId) {
         this.fileName = fileName;
         this.subject = FileUtil.getPrefix(fileName);
@@ -164,4 +170,29 @@ public class BAiMeetingAudio implements Serializable {
         }
     }
 
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MeetingData{
+        /**
+         * 会议时间
+         */
+        private String date;
+
+        /**
+         * 会议地点
+         */
+        private String location;
+
+        /**
+         * 主持人
+         */
+        private String hostUser;
+
+        /**
+         * 参会人员
+         */
+        private List<String> joinUserList;
+
+    }
 }
