@@ -13,6 +13,7 @@ import com.sf.form.model.dto.processPlan.ProcessPlanVersionUpdateDTO;
 import com.sf.form.model.dto.remoteProcess.ProcessCallbackDTO;
 import com.sf.form.model.enums.ProcessPlanVersionStatus;
 import com.sf.form.model.vo.ProcessPlanDefinitionVO;
+import com.sf.form.model.vo.ProcessPlanVersionDetailVO;
 import com.sf.form.model.vo.ProcessPlanVersionVO;
 import com.sf.form.service.IBWaveProcessPlanDefinitionService;
 import com.sf.form.service.IBWaveProcessPlanVersionService;
@@ -278,7 +279,7 @@ public class WaveProcessPlanVersionController {
      * @param versionId 版本ID
      * @return 版本详情
      */
-    @PostMapping("/detail")
+/*    @PostMapping("/detail")
     @SatPermission(apiDesc = "获取流程策划版本详情")
     public CommonResponse<ProcessPlanVersionVO> getProcessPlanVersionDetail(@RequestParam Long versionId) {
         log.info("收到获取流程策划版本详情请求，版本ID：{}", versionId);
@@ -289,6 +290,26 @@ public class WaveProcessPlanVersionController {
         } catch (Exception e) {
             log.error("获取流程策划版本详情失败", e);
             return CommonResponse.error("获取流程策划版本详情失败：" + e.getMessage());
+        }
+    }*/
+
+    /**
+     * 获取流程策划版本详情（包含节点和关联信息）
+     *
+     * @param versionId 版本ID
+     * @return 版本详情（包含嵌套的节点和关联信息）
+     */
+    @PostMapping("/detail")
+    @SatPermission(apiDesc = "获取流程策划版本详情（包含节点和关联信息）")
+    public CommonResponse<ProcessPlanVersionDetailVO> getProcessPlanVersionDetailWithNodes(@RequestParam Long versionId) {
+        log.info("收到获取流程策划版本详情（包含节点和关联信息）请求，版本ID：{}", versionId);
+
+        try {
+            ProcessPlanVersionDetailVO detail = processPlanVersionService.getProcessPlanVersionDetailWithNodes(versionId);
+            return CommonResponse.success(detail);
+        } catch (Exception e) {
+            log.error("获取流程策划版本详情（包含节点和关联信息）失败", e);
+            return CommonResponse.error("获取流程策划版本详情（包含节点和关联信息）失败：" + e.getMessage());
         }
     }
 

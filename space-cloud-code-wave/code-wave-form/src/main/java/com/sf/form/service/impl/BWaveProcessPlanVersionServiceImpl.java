@@ -1,5 +1,6 @@
 package com.sf.form.service.impl;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -26,6 +27,9 @@ import com.sf.form.model.entity.BWaveProcessPlanNode;
 import com.sf.form.model.entity.BWaveProcessPlanVersion;
 import com.sf.form.model.entity.RWaveProcessPlanNodeJoin;
 import com.sf.form.model.enums.ProcessPlanVersionStatus;
+import com.sf.form.model.vo.ProcessPlanNodeDetailVO;
+import com.sf.form.model.vo.ProcessPlanNodeJoinDetailVO;
+import com.sf.form.model.vo.ProcessPlanVersionDetailVO;
 import com.sf.form.model.vo.ProcessPlanVersionVO;
 import com.sf.form.service.IBWaveProcessPlanDefinitionService;
 import com.sf.form.service.IBWaveProcessPlanNodeService;
@@ -199,6 +203,63 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
     }
 
     @Override
+    public ProcessPlanVersionDetailVO getProcessPlanVersionDetailWithNodes(Long versionId) {
+        log.info("获取流程策划版本详情（包含节点和关联信息），版本ID：{}", versionId);
+
+        // 第一次查询：查询版本信息
+        BWaveProcessPlanVersion version = this.getById(versionId);
+        if (version == null) {
+            throw new InvalidParamException("流程策划版本不存在，ID：" + versionId);
+        }
+
+        ProcessPlanVersionDetailVO detailVO = new ProcessPlanVersionDetailVO();
+        // 复制版本基本信息
+        BeanUtil.copyProperties(version, detailVO);
+
+        // 第二次查询：查询节点列表（按sequence排序）
+        LambdaQueryWrapper<BWaveProcessPlanNode> nodeWrapper = new LambdaQueryWrapper<>();
+        nodeWrapper.eq(BWaveProcessPlanNode::getProcessPlanVersionId, versionId)
+                .orderByAsc(BWaveProcessPlanNode::getSequence);
+        List<BWaveProcessPlanNode> nodes = waveProcessPlanNodeService.list(nodeWrapper);
+
+        // 第三次查询：查询节点关联列表
+        LambdaQueryWrapper<RWaveProcessPlanNodeJoin> joinWrapper = new LambdaQueryWrapper<>();
+        joinWrapper.eq(RWaveProcessPlanNodeJoin::getProcessPlanVersionId, versionId);
+        List<RWaveProcessPlanNodeJoin> joins = waveProcessPlanNodeJoinService.list(joinWrapper);
+
+        // 组装嵌套结构
+        // 将节点关联列表按节点ID分组
+        Map<Long, List<RWaveProcessPlanNodeJoin>> joinMap = joins.stream()
+                .collect(Collectors.groupingBy(RWaveProcessPlanNodeJoin::getProcessPlanNodeId));
+
+        // 组装节点详情列表
+        List<ProcessPlanNodeDetailVO> nodeDetailVOList = nodes.stream()
+                .map(node -> {
+                    ProcessPlanNodeDetailVO nodeDetailVO = new ProcessPlanNodeDetailVO();
+                    // 复制节点基本信息
+                    BeanUtil.copyProperties(node, nodeDetailVO);
+
+                    // 组装节点关联列表
+                    List<RWaveProcessPlanNodeJoin> nodeJoins = joinMap.getOrDefault(node.getId(), new ArrayList<>());
+                    List<ProcessPlanNodeJoinDetailVO> joinDetailVOList = nodeJoins.stream()
+                            .map(join -> {
+                                ProcessPlanNodeJoinDetailVO joinDetailVO = new ProcessPlanNodeJoinDetailVO();
+                                BeanUtil.copyProperties(join, joinDetailVO);
+                                return joinDetailVO;
+                            })
+                            .collect(Collectors.toList());
+                    nodeDetailVO.setProcessPlanNodeJoinList(joinDetailVOList);
+
+                    return nodeDetailVO;
+                })
+                .collect(Collectors.toList());
+
+        detailVO.setProcessPlanNodeList(nodeDetailVOList);
+
+        return detailVO;
+    }
+
+    @Override
     public List<ProcessPlanVersionVO> getVersionsByProcessPlanDefinitionId(Long processPlanDefinitionId) {
         return baseMapper.getVersionsByProcessPlanDefinitionId(processPlanDefinitionId);
     }
@@ -367,7 +428,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
     }
 
     public void generateCallBack(BWaveProcessPlanDefinition processPlanDefinition, BWaveProcessPlanVersion processPlanVersion, List<SfProcessNodeVo> nodeVos) {
-        Integer TEMPLATE_GROUP_TYPE = 4;
+        Integer TEMPLATE_GROUP_TYPE = 6;
         SubmitProcessBO submitProcessBO = new SubmitProcessBO(TEMPLATE_GROUP_TYPE, 1, nodeVos);
         Map<String, String> cardInfoMap = getCardMap(processPlanDefinition, processPlanVersion);
 

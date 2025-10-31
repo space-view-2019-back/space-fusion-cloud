@@ -9,6 +9,7 @@ import com.sf.form.model.dto.processPlan.ProcessPlanVersionUpdateDTO;
 import com.sf.form.model.dto.remoteProcess.ProcessCallbackDTO;
 import com.sf.form.model.entity.BWaveProcessPlanVersion;
 import com.sf.form.model.enums.ProcessPlanVersionStatus;
+import com.sf.form.model.vo.ProcessPlanVersionDetailVO;
 import com.sf.form.model.vo.ProcessPlanVersionVO;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -63,6 +64,14 @@ public interface IBWaveProcessPlanVersionService extends IService<BWaveProcessPl
      * @return 版本详情
      */
     ProcessPlanVersionVO getProcessPlanVersionDetail(Long versionId);
+
+    /**
+     * 获取流程策划版本详情（包含节点和关联信息）
+     *
+     * @param versionId 版本ID
+     * @return 版本详情（包含嵌套的节点和关联信息）
+     */
+    ProcessPlanVersionDetailVO getProcessPlanVersionDetailWithNodes(Long versionId);
 
     /**
      * 获取流程策划定义的所有版本列表
