@@ -130,7 +130,7 @@ public class AiMeetingController {
             if (CollectionUtil.isNotEmpty(meetingRecordIds)) {
                 meetingMap.putAll(meetingService.lambdaQuery().in(BMeeting::getId, meetingRecordIds).list().stream().collect(Collectors.toMap(BMeeting::getId, Function.identity())));
                 Set<Long> meetingRoomId = meetingMap.values().stream().map(BMeeting::getMeetingRoomId).collect(Collectors.toSet());
-                meetingRoomMap.putAll(meetingRoomService.lambdaQuery().in(BMeetingRoom::getId, meetingRecordIds, meetingRoomId).list()
+                meetingRoomMap.putAll(meetingRoomService.lambdaQuery().in(BMeetingRoom::getId, meetingRoomId). list()
                         .stream().collect(Collectors.toMap(BMeetingRoom::getId, Function.identity())));
             }
 
