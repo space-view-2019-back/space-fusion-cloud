@@ -124,7 +124,7 @@ public class AiMeetingController {
             String hostPath = SpringUtil.getBean(IDCustomDictService.class).getObject(OaCustomDictGlobalConstant.REMOTE_AUDIO_FILE_CFG, RemoteFileCfg.class).getHostPath();
             Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
             List<Long> meetingRecordIds = dataPage.getRecords().stream().filter(item -> ObjectUtil.isNotNull(item.getMeetingRecordId())).map(BAiMeetingAudio::getMeetingRecordId).toList();
-            Map<Long, BMeeting> meetingMap = meetingService.lambdaQuery().in(BMeeting::getId, meetingRecordIds).list().stream().collect(Collectors.toMap(BMeeting::getId, Function.identity()))
+            Map<Long, BMeeting> meetingMap = meetingService.lambdaQuery().in(BMeeting::getId, meetingRecordIds).list().stream().collect(Collectors.toMap(BMeeting::getId, Function.identity()));
             Set<Long> meetingRoomId = meetingMap.values().stream().map(BMeeting::getMeetingRoomId).collect(Collectors.toSet());
 
             Map<Long, BMeetingRoom> meetingRoomMap = meetingRoomService.lambdaQuery().in(BMeetingRoom::getId, meetingRecordIds, meetingRoomId).list()
