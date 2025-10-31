@@ -13,7 +13,7 @@
             handle_end_at,
             ai_extract_at,
             extract_result,
-            (select subject from b_meeting where id = meeting_record_id)  meetingInfo
+            meeting_record_id
         from
         b_ai_meeting_audio
         <where>

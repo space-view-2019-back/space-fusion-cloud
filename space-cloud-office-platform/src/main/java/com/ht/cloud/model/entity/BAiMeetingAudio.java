@@ -22,7 +22,7 @@ import java.util.List;
 
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author Wh
@@ -155,6 +155,7 @@ public class BAiMeetingAudio implements Serializable {
     /**
      * 会议信息
      */
+    @TableField(exist = false)
     private MeetingData meetingData;
 
     public BAiMeetingAudio(String fileName, String filePath,Long createBy,String meetingRecordId) {
@@ -174,6 +175,11 @@ public class BAiMeetingAudio implements Serializable {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class MeetingData{
+        /**
+         * 会议主题
+         */
+        private String title;
+
         /**
          * 会议时间
          */

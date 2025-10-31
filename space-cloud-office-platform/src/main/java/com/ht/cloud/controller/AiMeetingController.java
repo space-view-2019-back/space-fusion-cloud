@@ -29,6 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -124,11 +125,14 @@ public class AiMeetingController {
             String hostPath = SpringUtil.getBean(IDCustomDictService.class).getObject(OaCustomDictGlobalConstant.REMOTE_AUDIO_FILE_CFG, RemoteFileCfg.class).getHostPath();
             Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
             List<Long> meetingRecordIds = dataPage.getRecords().stream().filter(item -> ObjectUtil.isNotNull(item.getMeetingRecordId())).map(BAiMeetingAudio::getMeetingRecordId).toList();
-            Map<Long, BMeeting> meetingMap = meetingService.lambdaQuery().in(BMeeting::getId, meetingRecordIds).list().stream().collect(Collectors.toMap(BMeeting::getId, Function.identity()));
-            Set<Long> meetingRoomId = meetingMap.values().stream().map(BMeeting::getMeetingRoomId).collect(Collectors.toSet());
-
-            Map<Long, BMeetingRoom> meetingRoomMap = meetingRoomService.lambdaQuery().in(BMeetingRoom::getId, meetingRecordIds, meetingRoomId).list()
-                    .stream().collect(Collectors.toMap(BMeetingRoom::getId, Function.identity()));
+            Map<Long, BMeetingRoom> meetingRoomMap = new HashMap<>();
+            Map<Long, BMeeting> meetingMap = new HashMap<>();
+            if (CollectionUtil.isNotEmpty(meetingRecordIds)) {
+                meetingMap.putAll(meetingService.lambdaQuery().in(BMeeting::getId, meetingRecordIds).list().stream().collect(Collectors.toMap(BMeeting::getId, Function.identity())));
+                Set<Long> meetingRoomId = meetingMap.values().stream().map(BMeeting::getMeetingRoomId).collect(Collectors.toSet());
+                meetingRoomMap.putAll(meetingRoomService.lambdaQuery().in(BMeetingRoom::getId, meetingRecordIds, meetingRoomId).list()
+                        .stream().collect(Collectors.toMap(BMeetingRoom::getId, Function.identity())));
+            }
 
             dataPage.getRecords().forEach(data -> {
                 data.setExtractResultObj(JacksonUtil.parseObject(data.getExtractResult(), MeetingContentExtractDTO.class));
@@ -139,13 +143,13 @@ public class AiMeetingController {
                 BMeeting meeting = meetingMap.get(data.getMeetingRecordId());
                 if (ObjectUtil.isNotNull(meeting)) {
                     BAiMeetingAudio.MeetingData meetingData = new BAiMeetingAudio.MeetingData();
-
+                    data.setMeetingInfo(meeting.getSubject());
                     String dataInfo = LocalDateTimeUtil.format(meeting.getStartTime(), "YYYY年MM月dd日HH:mm") + " - " + LocalDateTimeUtil.format(meeting.getEndTime(), "HH:mm");
                     meetingData.setDate(dataInfo);
 
                     BMeetingRoom meetingRoom = meetingRoomMap.get(meeting.getMeetingRoomId());
                     meetingData.setLocation(String.format("%s（%s）", meetingRoom.getName(), meetingRoom.getLocation()));
-
+                    meetingData.setTitle(meeting.getSubject());
                     meetingData.setHostUser(userBasicInfoVoMap.get(meeting.getHostUserId()).getNickname());
 
                     meetingData.setJoinUserList(
