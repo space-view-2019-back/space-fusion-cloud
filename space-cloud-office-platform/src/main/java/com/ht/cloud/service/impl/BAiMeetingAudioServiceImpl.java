@@ -173,32 +173,30 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
         if( ObjectUtil.isNull(meetingSummary)){
             return StrUtil.EMPTY;
         }
-
         BMeeting meeting = meetingService.getById(meetingAudio.getMeetingRecordId());
-        if (ObjectUtil.isNull(meeting)) {
-            return "请先关联会议信息！！！！";
-        }
         StringBuilder md = new StringBuilder();
-        md.append("# ").append(meeting.getSubject()).append("\n\n");
-        //2025年3月25日9:00-10:30
-        String dataInfo =  LocalDateTimeUtil.format(meeting.getStartTime(),"YYYY年MM月dd日HH:mm")+" - "+LocalDateTimeUtil.format(meeting.getEndTime(),"HH:mm");
-        md.append("- **会议时间**：").append(dataInfo).append("\n");
+        if(ObjectUtil.isNotNull(meeting)){
+            md.append("# ").append(meeting.getSubject()).append("\n\n");
+            //2025年3月25日9:00-10:30
+            String dataInfo =  LocalDateTimeUtil.format(meeting.getStartTime(),"YYYY年MM月dd日HH:mm")+" - "+LocalDateTimeUtil.format(meeting.getEndTime(),"HH:mm");
+            md.append("- **会议时间**：").append(dataInfo).append("\n");
 
-        BMeetingRoom meetingRoom = meetingRoomService.getById(meeting.getMeetingRoomId());
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            BMeetingRoom meetingRoom = meetingRoomService.getById(meeting.getMeetingRoomId());
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 
-        md.append("- **会议地点**：").append(String.format("%s（%s）",meetingRoom.getName(),meetingRoom.getLocation())).append("\n");
-        md.append("- **主持人**：").append(userBasicInfoVoMap.get(meeting.getHostUserId()).getNickname()).append("\n");
+            md.append("- **会议地点**：").append(String.format("%s（%s）",meetingRoom.getName(),meetingRoom.getLocation())).append("\n");
+            md.append("- **主持人**：").append(userBasicInfoVoMap.get(meeting.getHostUserId()).getNickname()).append("\n");
 
 
-        String joinUsers =  StrUtil.join("、",JacksonUtil.jsonToList( meeting.getMeetingJoinUserIds(),Long.class).stream().map(item->{
-            //
-            if(userBasicInfoVoMap.containsKey(item)){
-                return userBasicInfoVoMap.get(item).getNickname();
-            }
-            return null;
-        }).filter(StrUtil::isNotBlank).toList()) ;
-        md.append("- **参会人员**：").append(joinUsers).append("\n");
+            String joinUsers =  StrUtil.join("、",JacksonUtil.jsonToList( meeting.getMeetingJoinUserIds(),Long.class).stream().map(item->{
+                //
+                if(userBasicInfoVoMap.containsKey(item)){
+                    return userBasicInfoVoMap.get(item).getNickname();
+                }
+                return null;
+            }).filter(StrUtil::isNotBlank).toList()) ;
+            md.append("- **参会人员**：").append(joinUsers).append("\n");
+        }
 
         md.append("- **记录人**：").append("星融联合平台AI助手").append("\n");
         md.append("\n");
