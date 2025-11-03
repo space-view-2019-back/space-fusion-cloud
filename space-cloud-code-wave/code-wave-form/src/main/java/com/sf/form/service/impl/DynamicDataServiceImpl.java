@@ -1,15 +1,12 @@
 package com.sf.form.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.ding.CustomCardDataDTO;
-import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.DynamicDataMapper;
@@ -38,7 +35,6 @@ import com.sf.form.service.IBWaveProcessService;
 import com.sf.form.service.IDynamicDataService;
 import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDataValidationService;
-import com.sf.form.service.IBProcessApprovalRecordService;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
 import com.sf.form.validator.DingTalkProcessNodeValidator;
@@ -72,7 +68,6 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     private final IDynamicFormMetadataService dynamicFormMetadataService;
     private final ObjectMapper objectMapper;
     private final IDataValidationService dataValidationService;
-    private final IBProcessApprovalRecordService processApprovalRecordService;
     private final IBWaveProcessService waveProcessService;
     private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
     private final IBDynamicFormInitiatorPermissionsService dynamicFormInitiatorPermissionsService;

@@ -14,7 +14,6 @@ import com.sf.form.model.entity.BProcessVersion;
 import com.sf.form.model.vo.ProcessVersionVO;
 import com.sf.form.service.IBProcessDefinitionService;
 import com.sf.form.service.IBProcessVersionService;
-import com.sf.form.service.IFlowableProcessService;
 import com.sf.form.utils.DingTalkToBpmnConverter;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
@@ -46,9 +45,6 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
     private final DingTalkToBpmnConverter bpmnConverter;
     private final ObjectMapper objectMapper;
 
-    @Autowired
-    @Lazy
-    private IFlowableProcessService flowableProcessService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -297,34 +293,4 @@ public class BProcessVersionServiceImpl extends ServiceImpl<BProcessVersionMappe
         return baseMapper.getProcessVersionByDeploymentId(deploymentId);
     }
 
-    /**
-     * 部署流程版本到Flowable
-     */
-    private String deployToFlowable(BProcessVersion processVersion, String bpmnXml) {
-        try {
-            // 获取流程定义信息
-            var processDefinition = processDefinitionService.getById(processVersion.getProcessDefinitionId());
-            if (processDefinition == null) {
-                throw new InvalidParamException("流程定义不存在，ID：" + processVersion.getProcessDefinitionId());
-            }
-            
-            // 生成流程定义键和部署名称
-            String processDefinitionKey = "process_" + processDefinition.getBusId() + "_" + processDefinition.getBusType();
-            String deploymentName = "流程定义_" + processDefinition.getBusId() + "_版本_" + processVersion.getVersion();
-            
-            // 调用Flowable服务进行部署
-            String deploymentId = flowableProcessService.deployProcessDefinition(
-                deploymentName, 
-                processDefinitionKey, 
-                bpmnXml
-            );
-            
-            log.info("流程版本部署到Flowable成功，版本ID：{}，部署ID：{}，流程定义键：{}", 
-                processVersion.getId(), deploymentId, processDefinitionKey);
-            return deploymentId;
-        } catch (Exception e) {
-            log.error("部署流程版本到Flowable失败", e);
-            throw new InvalidParamException("部署流程版本失败：" + e.getMessage());
-        }
-    }
 }

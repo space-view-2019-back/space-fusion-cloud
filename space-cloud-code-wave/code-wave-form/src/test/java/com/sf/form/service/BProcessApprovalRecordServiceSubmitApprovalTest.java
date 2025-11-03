@@ -1,15 +1,11 @@
 package com.sf.form.service;
 
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.form.model.dto.ProcessApprovalSubmitDTO;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
-import com.sf.form.service.impl.BProcessApprovalRecordServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
-
-import java.util.Arrays;
 
 /**
  * BProcessApprovalRecordService submitApproval 方法测试
