@@ -17,7 +17,8 @@
 
     <modules>
         <module>code-wave-form</module>
-<!--        <module>code-wave-process</module>-->
+        <module>code-wave-quality-confirm</module>
+        <!--        <module>code-wave-process</module>-->
     </modules>
 
     <!-- 公共依赖可以放在这里 -->
