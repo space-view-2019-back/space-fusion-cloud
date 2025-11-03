@@ -1,4 +1,4 @@
-package com.sf.form.enums;
+package com.sf.form.model.enums;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;

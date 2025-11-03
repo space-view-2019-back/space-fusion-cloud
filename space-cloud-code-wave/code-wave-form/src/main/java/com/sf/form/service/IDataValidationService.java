@@ -1,6 +1,6 @@
 package com.sf.form.service;
 
-import com.sf.form.enums.ProcessFormPropertiesEditPermTypeEnum;
+import com.sf.form.model.enums.ProcessFormPropertiesEditPermTypeEnum;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;

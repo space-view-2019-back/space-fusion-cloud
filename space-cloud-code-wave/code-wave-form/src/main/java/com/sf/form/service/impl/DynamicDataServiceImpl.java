@@ -10,7 +10,7 @@ import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.DynamicDataMapper;
-import com.sf.form.enums.ProcessFormPropertiesEditPermTypeEnum;
+import com.sf.form.model.enums.ProcessFormPropertiesEditPermTypeEnum;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeSubmitDTO;

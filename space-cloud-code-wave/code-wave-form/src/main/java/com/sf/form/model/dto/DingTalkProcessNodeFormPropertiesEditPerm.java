@@ -1,6 +1,6 @@
 package com.sf.form.model.dto;
 
-import com.sf.form.enums.ProcessFormPropertiesEditPermTypeEnum;
+import com.sf.form.model.enums.ProcessFormPropertiesEditPermTypeEnum;
 import lombok.Data;
 
 @Data

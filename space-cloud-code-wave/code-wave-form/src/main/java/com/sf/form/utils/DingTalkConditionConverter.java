@@ -1,8 +1,8 @@
 package com.sf.form.utils;
 
 import com.sf.core.exception.InvalidParamException;
-import com.sf.form.enums.ConditionLogicEnum;
-import com.sf.form.enums.ConditionTypeEnum;
+import com.sf.form.model.enums.ConditionLogicEnum;
+import com.sf.form.model.enums.ConditionTypeEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;

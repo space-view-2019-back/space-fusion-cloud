@@ -1,4 +1,4 @@
-package com.sf.form.enums;
+package com.sf.form.model.enums;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
@@ -14,26 +14,23 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum ProcessFormPropertiesEditPermTypeEnum {
+public enum ConditionTypeEnum {
     
     /**
-     * 只读
+     * 发起人
      */
-    READONLY("READONLY", "只读"),
-
+    DINGTALK_USER("dingtalk_user", "发起人"),
+    
     /**
-     * 隐藏
+     * 单选、多选
      */
-    HIDDEN("HIDDEN", "隐藏"),
-
+    SELECT("select", "单选、多选"),
+    
     /**
-     * 可编辑
+     * 数字输入
      */
-    EDITABLE("EDITABLE", "可编辑");
-
-
-
-
+    INPUT_NUMBER("inputNumber", "数字输入");
+    
     @JsonValue
     private final String code;
     private final String description;
@@ -46,12 +43,12 @@ public enum ProcessFormPropertiesEditPermTypeEnum {
      * @throws IllegalArgumentException 如果代码不存在
      */
     @JsonCreator
-    public static ProcessFormPropertiesEditPermTypeEnum fromCode(String code) {
+    public static ConditionTypeEnum fromCode(String code) {
         if (code == null) {
             throw new IllegalArgumentException("条件类型代码不能为空");
         }
         
-        for (ProcessFormPropertiesEditPermTypeEnum type : values()) {
+        for (ConditionTypeEnum type : values()) {
             if (type.code.equals(code)) {
                 return type;
             }
@@ -71,7 +68,7 @@ public enum ProcessFormPropertiesEditPermTypeEnum {
             return false;
         }
         
-        for (ProcessFormPropertiesEditPermTypeEnum type : values()) {
+        for (ConditionTypeEnum type : values()) {
             if (type.code.equals(code)) {
                 return true;
             }

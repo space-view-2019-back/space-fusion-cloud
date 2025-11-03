@@ -2,7 +2,7 @@ package com.sf.form.model.dto;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
-import com.sf.form.enums.ProcessFormPropertiesEditPermTypeEnum;
+import com.sf.form.model.enums.ProcessFormPropertiesEditPermTypeEnum;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
