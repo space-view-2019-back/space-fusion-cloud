@@ -1,0 +1,100 @@
+package com.sf.form.service.impl;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.form.dao.mapper.BWaveProcessPlanDefinitionMapper;
+import com.sf.form.model.dto.processPlan.ProcessPlanDefinitionCreateDTO;
+import com.sf.form.model.dto.processPlan.ProcessPlanDefinitionUpdateDTO;
+import com.sf.form.model.dto.processPlan.ProcessPlanQueryDTO;
+import com.sf.form.model.entity.BWaveProcessPlanDefinition;
+import com.sf.form.model.vo.ProcessPlanDefinitionVO;
+import com.sf.form.model.vo.ProcessPlanVersionVO;
+import com.sf.form.service.IBWaveProcessPlanDefinitionService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * <p>
+ *  流程策划定义服务实现类
+ * </p>
+ *
+ * @author Wh
+ * @since 2025-10-28
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class BWaveProcessPlanDefinitionServiceImpl extends ServiceImpl<BWaveProcessPlanDefinitionMapper, BWaveProcessPlanDefinition> implements IBWaveProcessPlanDefinitionService {
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long createProcessPlanDefinition(ProcessPlanDefinitionCreateDTO createDTO) {
+        log.info("创建流程策划定义，名称：{}", createDTO.getName());
+
+        // 创建流程策划定义
+        BWaveProcessPlanDefinition processPlanDefinition = new BWaveProcessPlanDefinition();
+        processPlanDefinition.setName(createDTO.getName());
+        processPlanDefinition.setDescription(createDTO.getDescription());
+        processPlanDefinition.setCreateBy(SpaceFusionStpUtil.getLoginId());
+        processPlanDefinition.setCreateAt(LocalDateTime.now());
+        processPlanDefinition.setUpdateAt(LocalDateTime.now());
+        processPlanDefinition.setUpdateBy(SpaceFusionStpUtil.getLoginId());
+
+        boolean result = this.save(processPlanDefinition);
+        if (!result) {
+            throw new InvalidParamException("创建流程策划定义失败");
+        }
+
+        log.info("流程策划定义创建成功，ID：{}", processPlanDefinition.getId());
+        return processPlanDefinition.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean updateProcessPlanDefinition(ProcessPlanDefinitionUpdateDTO updateDTO) {
+        log.info("更新流程策划定义，ID：{}", updateDTO.getId());
+
+        BWaveProcessPlanDefinition existing = this.getById(updateDTO.getId());
+        if (existing == null) {
+            throw new InvalidParamException("流程策划定义不存在，ID：" + updateDTO.getId());
+        }
+        existing.setName(updateDTO.getName());
+        existing.setDescription(updateDTO.getDescription());
+        existing.setUpdateBy(SpaceFusionStpUtil.getLoginId());
+        existing.setUpdateAt(LocalDateTime.now());
+        boolean result = this.updateById(existing);
+        if (!result) {
+            throw new InvalidParamException("更新流程策划定义失败");
+        }
+        return true;
+    }
+
+    @Override
+    public IPage<ProcessPlanDefinitionVO> queryProcessPlanDefinitions(ProcessPlanQueryDTO queryDTO) {
+        Page<ProcessPlanDefinitionVO> page = new Page<>(queryDTO.getCurrent(), queryDTO.getSize());
+        return baseMapper.queryProcessPlanDefinitions(page, queryDTO);
+    }
+
+    @Override
+    public ProcessPlanDefinitionVO getProcessPlanDefinitionDetail(Long id) {
+        return baseMapper.getProcessPlanDefinitionDetail(id);
+    }
+
+    @Override
+    public List<ProcessPlanVersionVO> getProcessPlanVersions(Long processPlanDefinitionId) {
+        return baseMapper.getProcessPlanVersions(processPlanDefinitionId);
+    }
+
+    @Override
+    public ProcessPlanVersionVO getLatestPublishedVersion(Long processPlanDefinitionId) {
+        return baseMapper.getLatestPublishedVersion(processPlanDefinitionId);
+    }
+}
