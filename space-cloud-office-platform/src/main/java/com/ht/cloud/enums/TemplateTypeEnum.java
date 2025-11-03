@@ -47,9 +47,9 @@ public enum TemplateTypeEnum {
     BIZ_OPS(5, BMeeting.class),
 
     /**
-     * 6 - 低代码流程策划设计
+     * 6 - 质量确认系统
      */
-    WAVE_PROCESS_PLAN_DESIGN(6, BMeeting.class),
+    QUALITY_CONFIRM(6, BMeeting.class),
     ;
 
     @EnumValue

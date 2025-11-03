@@ -3,7 +3,9 @@ package com.sf.quality.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.process.ProcessCallbackBO;
 import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.quality.model.dto.processPlan.ProcessPlanDefinitionCreateDTO;
 import com.sf.quality.model.dto.processPlan.ProcessPlanDefinitionUpdateDTO;
 import com.sf.quality.model.dto.processPlan.ProcessPlanQueryDTO;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 流程策划版本管理控制器
@@ -222,12 +225,19 @@ public class WaveProcessPlanVersionController {
     /**
      * 发布流程策划版本审批成功回调
      *
-     * @param dto 版本ID
+     * @param callbackBO 回调BO
      * @return 发布结果
      */
     @PostMapping("/publishApplyCallBackComplete")
     @SatPermission(apiDesc = "发布流程策划版本审批成功回调", type = ApiTypeEnum.SYSTEM_API)
-    public CommonResponse<?> publishApplyCallBackComplete(@RequestBody ProcessCallbackDTO dto) {
+    public CommonResponse<?> publishApplyCallBackComplete(@RequestBody ProcessCallbackBO callbackBO) {
+        log.info("流程处理回调(成功) {}", callbackBO);
+        String callbackData = callbackBO.getCallbackData();
+        ProcessCallbackDTO dto = JacksonUtil.parseObject(callbackData, ProcessCallbackDTO.class);
+        if(Objects.isNull(dto)){
+            log.error("OA流程回参不能为null");
+            return CommonResponse.error("OA流程回参不能为null");
+        }
         log.info("收到发布流程策划版本请求，版本 {}", dto);
         try {
             return processPlanVersionService.publishProcessPlanVersionCallback(dto, ProcessPlanVersionStatus.PUBLISHED);
@@ -240,12 +250,19 @@ public class WaveProcessPlanVersionController {
     /**
      * 发布流程策划版本审批拒绝回调
      *
-     * @param dto 版本ID
+     * @param callbackBO 回调BO
      * @return 发布结果
      */
     @PostMapping("/publishApplyCallBackReject")
     @SatPermission(apiDesc = "发布流程策划版本审批拒绝回调", type = ApiTypeEnum.SYSTEM_API)
-    public CommonResponse<?> publishApplyCallBackReject(@RequestBody ProcessCallbackDTO dto) {
+    public CommonResponse<?> publishApplyCallBackReject(@RequestBody ProcessCallbackBO callbackBO) {
+        log.info("流程处理回调(拒绝) {}", callbackBO);
+        String callbackData = callbackBO.getCallbackData();
+        ProcessCallbackDTO dto = JacksonUtil.parseObject(callbackData, ProcessCallbackDTO.class);
+        if(Objects.isNull(dto)){
+            log.error("OA流程回参不能为null");
+            return CommonResponse.error("OA流程回参不能为null");
+        }
         log.info("收到发布流程策划版本请求，版本 {}", dto);
         try {
             return processPlanVersionService.publishProcessPlanVersionCallback(dto, ProcessPlanVersionStatus.APPROVAL_FAILED);
@@ -258,12 +275,19 @@ public class WaveProcessPlanVersionController {
     /**
      * 发布流程策划版本审批取消回调
      *
-     * @param dto 版本ID
+     * @param callbackBO 回调BO
      * @return 发布结果
      */
     @PostMapping("/publishApplyCallBackCancel")
     @SatPermission(apiDesc = "发布流程策划版本审批拒绝回调", type = ApiTypeEnum.SYSTEM_API)
-    public CommonResponse<?> publishApplyCallBackCancel(@RequestBody ProcessCallbackDTO dto) {
+    public CommonResponse<?> publishApplyCallBackCancel(@RequestBody ProcessCallbackBO callbackBO) {
+        log.info("流程处理回调(取消) {}", callbackBO);
+        String callbackData = callbackBO.getCallbackData();
+        ProcessCallbackDTO dto = JacksonUtil.parseObject(callbackData, ProcessCallbackDTO.class);
+        if(Objects.isNull(dto)){
+            log.error("OA流程回参不能为null");
+            return CommonResponse.error("OA流程回参不能为null");
+        }
         log.info("收到发布流程策划版本请求，版本 {}", dto);
         try {
             return processPlanVersionService.publishProcessPlanVersionCallback(dto, ProcessPlanVersionStatus.DRAFT);

@@ -198,7 +198,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
     @Override
     public void handleCallBack(BProcess process,ProcessStatusEnum processStatus){
         switch (process.getType()){
-            case PRODUCTION_PLANNING,DIGITAL_BOARD,BIZ_OPS -> {
+            case PRODUCTION_PLANNING,DIGITAL_BOARD,BIZ_OPS,QUALITY_CONFIRM -> {
                 SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
                 dynamicServiceCaller.callService(submitProcessBO,process.getRefId(),processStatus);
             }
