@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.sf.form.dao.mapper.BWaveProcessPlanVersionMapper">
+<mapper namespace="com.sf.quality.dao.mapper.BWaveProcessPlanVersionMapper">
 
     <!-- 结果映射：流程策划版本VO -->
-    <resultMap id="ProcessPlanVersionVOMap" type="com.sf.form.model.vo.ProcessPlanVersionVO">
+    <resultMap id="ProcessPlanVersionVOMap" type="com.sf.quality.model.vo.ProcessPlanVersionVO">
         <id column="id" property="id"/>
         <result column="process_plan_definition_id" property="processPlanDefinitionId"/>
         <result column="version" property="version"/>
