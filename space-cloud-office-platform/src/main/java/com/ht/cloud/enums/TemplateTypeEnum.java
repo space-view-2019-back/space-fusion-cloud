@@ -45,6 +45,11 @@ public enum TemplateTypeEnum {
      * 5 - 经营管理系统
      */
     BIZ_OPS(5, BMeeting.class),
+
+    /**
+     * 6 - 低代码流程策划设计
+     */
+    WAVE_PROCESS_PLAN_DESIGN(6, BMeeting.class),
     ;
 
     @EnumValue

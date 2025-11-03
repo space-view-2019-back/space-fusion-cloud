@@ -433,8 +433,11 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
         Map<String, String> cardInfoMap = getCardMap(processPlanDefinition, processPlanVersion);
 
         submitProcessBO.setDataId(processPlanVersion.getId());
-        // TODO 详情内容放进去
-        submitProcessBO.setCacheData(JacksonUtil.toJsonString(null));
+
+        ProcessPlanVersionDetailVO detail = getProcessPlanVersionDetailWithNodes(processPlanVersion.getId());
+
+        // 详情内容放进去
+        submitProcessBO.setCacheData(JacksonUtil.toJsonString(detail));
         submitProcessBO.setCardInfoMap(cardInfoMap);
         submitProcessBO.setSuccessCallbackUrl(SystemConfigInfo.instance.getApplicationName() + "/wave-process-plan-version/publishApplyCallBackComplete");
         submitProcessBO.setFailCallbackUrl(SystemConfigInfo.instance.getApplicationName() + "/wave-process-plan-version/publishApplyCallBackReject");
