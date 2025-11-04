@@ -66,4 +66,19 @@ public class RWaveProcessPlanNodeJoin implements Serializable {
      * 更新人ID
      */
     private Long updateBy;
+
+    /**
+     * 检查/记录人员列表(json数组)
+     */
+    private String checkRecordUserIds;
+
+    /**
+     * 复核人员列表(json数组)
+     */
+    private String reviewUserIds;
+
+    /**
+     * 批准人员列表(json数组)
+     */
+    private String approveUserIds;
 }

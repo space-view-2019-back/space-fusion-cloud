@@ -50,7 +50,8 @@ public class DingTalkProcessConverter {
         }
 
         BWaveProcess process = new BWaveProcess();
-        process.setId(IdUtil.getSnowflakeNextId());
+        // 如果外面传进来的自定义流程id不为空，则使用外面传进来的ID，否则生成雪花ID
+        process.setId(Objects.nonNull(submitDTO.getCustomProcessId()) ? submitDTO.getCustomProcessId() : IdUtil.getSnowflakeNextId());
         process.setSystemId(submitDTO.getSystemId());
         process.setProcessVersionId(submitDTO.getProcessVersionId());
         process.setTitle(submitDTO.getTitle());

@@ -374,6 +374,11 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
                         waveProcessPlanNodeJoin.setTargetFormId(processPlanNodeJoinSaveDTO.getTargetFormId());
                         waveProcessPlanNodeJoin.setCreateBy(SpaceFusionStpUtil.getLoginId());
                         waveProcessPlanNodeJoin.setCreateAt(LocalDateTime.now());
+                        // 组装数据
+                        processPlanNodeJoinSaveDTO.makeData();
+                        waveProcessPlanNodeJoin.setCheckRecordUserIds(processPlanNodeJoinSaveDTO.getCheckRecordUserIds());
+                        waveProcessPlanNodeJoin.setReviewUserIds(processPlanNodeJoinSaveDTO.getReviewUserIds());
+                        waveProcessPlanNodeJoin.setApproveUserIds(processPlanNodeJoinSaveDTO.getApproveUserIds());
                         return waveProcessPlanNodeJoin;
                     }).collect(Collectors.toList());
             waveProcessPlanNodeJoinSaveList.addAll(waveProcessPlanNodeJoinList);
