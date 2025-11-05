@@ -8,8 +8,6 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
-import com.sf.core.model.dto.wave.SfGetFormInfoListDTO;
-import com.sf.core.model.vo.wave.SfDynamicFormMetadataVO;
 import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
 import com.sf.core.model.vo.wave.SfWaveResourceVo;
 import com.sf.core.utils.JacksonUtil;
@@ -18,10 +16,12 @@ import com.sf.form.dao.mapper.DynamicDataMapper;
 import com.sf.form.dao.mapper.DynamicFormMetadataMapper;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
+import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
+import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import com.sf.form.service.IDynamicFormMetadataService;
 import com.sf.form.service.IDynamicTableService;
 import com.sf.form.service.IBDynamicFormInitiatorPermissionsService;
@@ -947,7 +947,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     }
 
     @Override
-    public List<SfDynamicFormMetadataVO> getFormInfoList(SfGetFormInfoListDTO dto) {
+    public List<SimpleDynamicFormMetadataVO> getFormInfoList(SimpleGetFormInfoListDTO dto) {
         if(CollectionUtil.isEmpty(dto.getIdList())){
             return Collections.emptyList();
         }

@@ -1,10 +1,14 @@
 package com.sf.quality.controller;
 
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.quality.model.dto.planExecution.QueryWaveProcessPlanExecutionNodeDataDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
+import com.sf.quality.model.vo.WaveProcessPlanExecutionNodeDataPageVO;
+import com.sf.quality.service.IBWaveProcessPlanExecutionNodeService;
 import com.sf.quality.service.IBWaveProcessPlanExecutionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +33,9 @@ public class WaveProcessPlanExecutionController {
     @Autowired
     private IBWaveProcessPlanExecutionService waveProcessPlanExecutionService;
 
+    @Autowired
+    private IBWaveProcessPlanExecutionNodeService waveProcessPlanExecutionNodeService;
+
     /**
      * 执行对应版本id的流程策划
      */
@@ -38,4 +45,20 @@ public class WaveProcessPlanExecutionController {
         dto.setLoginId(SpaceFusionStpUtil.getLoginId());
         return waveProcessPlanExecutionService.planExecute(dto);
     }
+
+
+    /**
+     * 获取填写发起审批列表
+     */
+    @RequestMapping("/listPlanExecute")
+    @SatPermission(apiDesc = "获取填写发起审批列表")
+    public CommonResponse<Page<WaveProcessPlanExecutionNodeDataPageVO>> listPlanExecute() {
+        QueryWaveProcessPlanExecutionNodeDataDTO dto = new QueryWaveProcessPlanExecutionNodeDataDTO();
+        dto.setUserId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessPlanExecutionNodeService.selectPageData(dto);
+    }
+
+
+
+
 }

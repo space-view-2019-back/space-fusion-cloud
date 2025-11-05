@@ -1,12 +1,10 @@
-package com.sf.core.model.vo.wave;
+package com.sf.form.model.vo;
 
 
-import com.sf.core.model.enums.wave.SfFormStatusEnum;
+import com.sf.form.model.enums.FormStatusEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
-
-import java.time.LocalDateTime;
 
 /**
  * 动态表单元数据VO
@@ -18,7 +16,7 @@ import java.time.LocalDateTime;
 @Data
 @EqualsAndHashCode(callSuper = false)
 @Accessors(chain = true)
-public class SfDynamicFormMetadataVO {
+public class SimpleDynamicFormMetadataVO {
 
     /**
      * 主键ID
@@ -39,7 +37,7 @@ public class SfDynamicFormMetadataVO {
      * 表单状态
      * DRAFT-0-草稿, RELEASED-1-已发布, DISABLED-2-已禁用
      */
-    private SfFormStatusEnum formStatus;
+    private FormStatusEnum formStatus;
 
     /**
      * 组id

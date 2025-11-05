@@ -7,8 +7,10 @@ import com.sf.core.model.dto.wave.SfGetFormInfoListDTO;
 import com.sf.core.model.vo.wave.SfDynamicFormMetadataVO;
 import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
 import com.sf.core.model.vo.wave.SfWaveResourceVo;
+import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.FormStatusEnum;
+import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -90,5 +92,5 @@ public interface DynamicFormMetadataMapper extends BaseMapper<DynamicFormMetadat
      */
     List<SfWaveResourceInitiatorPermissionVo> findAllMenuResourceInitPerm();
 
-    List<SfDynamicFormMetadataVO> getFormInfoList(SfGetFormInfoListDTO dto);
+    List<SimpleDynamicFormMetadataVO> getFormInfoList(SimpleGetFormInfoListDTO dto);
 }

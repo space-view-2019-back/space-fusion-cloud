@@ -1,4 +1,4 @@
-package com.sf.core.model.dto.wave;
+package com.sf.form.model.dto;
 
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
@@ -8,7 +8,7 @@ import java.util.List;
 
 @Data
 @NoArgsConstructor
-public class SfGetFormInfoListDTO {
+public class SimpleGetFormInfoListDTO {
     /**
      * 表单id List
      */

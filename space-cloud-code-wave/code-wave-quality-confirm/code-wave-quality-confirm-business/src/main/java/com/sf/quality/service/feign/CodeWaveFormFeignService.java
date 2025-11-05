@@ -24,7 +24,4 @@ public interface CodeWaveFormFeignService {
     @PostMapping("/wave-menu/findAllMenuResourceInitPerm")
     CommonResponse<List<SfWaveResourceInitiatorPermissionVo>> findAllMenuResourceInitPerm();
 
-
-    @PostMapping("/dynamic-form/getFormInfoList")
-    CommonResponse<List<SfDynamicFormMetadataVO>> getFormInfoList(@RequestBody SfGetFormInfoListDTO dto);
 }

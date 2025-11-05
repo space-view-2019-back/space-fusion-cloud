@@ -18,7 +18,6 @@
     <modules>
         <module>code-wave-quality-confirm</module>
         <module>code-wave-form</module>
-        <module>code-wave-quality-confirm</module>
     </modules>
 
     <!-- 公共依赖可以放在这里 -->

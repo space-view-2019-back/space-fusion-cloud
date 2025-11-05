@@ -2,7 +2,6 @@ package com.sf.quality.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.StrUtil;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
@@ -10,10 +9,11 @@ import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.dto.wave.SfGetFormInfoListDTO;
 import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.SystemCodeEnum;
-import com.sf.core.model.enums.wave.SfDynamicFormInitiatorPermissionType;
 import com.sf.core.model.vo.wave.SfDynamicFormMetadataVO;
-import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.api.form.DynamicFormMetadataApi;
+import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
+import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
 import com.sf.quality.model.entity.BWaveProcessPlanExecution;
@@ -70,6 +70,9 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
     private CodeWaveFormFeignService codeWaveFormFeignService;
 
     @Autowired
+    private DynamicFormMetadataApi dynamicFormMetadataApi;
+
+    @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Autowired
@@ -104,19 +107,19 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
 
 
         List<Long> formIdList = waveProcessPlanNodeJoinList.stream().map(RWaveProcessPlanNodeJoin::getTargetFormId).collect(Collectors.toList());
-        SfGetFormInfoListDTO getFormInfoListDTO = new SfGetFormInfoListDTO();
+        SimpleGetFormInfoListDTO getFormInfoListDTO = new SimpleGetFormInfoListDTO();
         getFormInfoListDTO.setIdList(formIdList);
         getFormInfoListDTO.setNeedAllData(true);
-        CommonResponse<List<SfDynamicFormMetadataVO>> formInfoListResp = codeWaveFormFeignService.getFormInfoList(getFormInfoListDTO);
+        CommonResponse<List<SimpleDynamicFormMetadataVO>> formInfoListResp = dynamicFormMetadataApi.getFormInfoList(getFormInfoListDTO);
         if(!formInfoListResp.isStatus()){
             throw new InvalidParamException("获取表单信息失败");
         }
-        List<SfDynamicFormMetadataVO> formInfoList = formInfoListResp.getInfo();
+        List<SimpleDynamicFormMetadataVO> formInfoList = formInfoListResp.getInfo();
         if(CollectionUtil.isEmpty(formInfoList)){
             throw new InvalidParamException("获取表单信息数据失败");
         }
         // 转成id entity Map
-        Map<Long, SfDynamicFormMetadataVO> formInfoIdMap = formInfoList.stream().collect(Collectors.toMap(SfDynamicFormMetadataVO::getId, SfDynamicFormMetadataVO -> SfDynamicFormMetadataVO));
+        Map<Long, SimpleDynamicFormMetadataVO> formInfoIdMap = formInfoList.stream().collect(Collectors.toMap(SimpleDynamicFormMetadataVO::getId, SimpleDynamicFormMetadataVO -> SimpleDynamicFormMetadataVO));
 
         BWaveProcessPlanExecution waveProcessPlanExecution = new BWaveProcessPlanExecution();
         waveProcessPlanExecution.setProcessPlanVersionId(waveProcessPlanVersion.getId());
@@ -137,7 +140,7 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
             waveProcessPlanExecutionNode.setCreateBy(dto.getLoginId());
             waveProcessPlanExecutionNode.setId(IdUtil.getSnowflakeNextId());
             waveProcessPlanExecutionNode.setStatus(ProcessPlanExecutionNodeStatusEnum.RELEASE_SUCCESS);
-            SfDynamicFormMetadataVO sfDynamicFormMetadataVO = formInfoIdMap.get(waveProcessPlanNodeJoin.getTargetFormId());
+            SimpleDynamicFormMetadataVO sfDynamicFormMetadataVO = formInfoIdMap.get(waveProcessPlanNodeJoin.getTargetFormId());
             if(Objects.isNull(sfDynamicFormMetadataVO)){
                 throw new InvalidParamException("表单信息不存在,id:" + waveProcessPlanNodeJoin.getTargetFormId());
             }
@@ -162,7 +165,7 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
         waveProcessPlanExecutionNodeList.forEach(waveProcessPlanExecutionNode -> {
             RWaveProcessPlanNodeJoin waveProcessPlanNodeJoin = waveProcessPlanNodeJoinIdMap.get(waveProcessPlanExecutionNode.getProcessPlanNodeJoinId());
             String checkRecordUserIds = waveProcessPlanNodeJoin.getCheckRecordUserIds();
-            SfDynamicFormMetadataVO sfDynamicFormMetadataVO = formInfoIdMap.get(waveProcessPlanNodeJoin.getTargetFormId());
+            SimpleDynamicFormMetadataVO sfDynamicFormMetadataVO = formInfoIdMap.get(waveProcessPlanNodeJoin.getTargetFormId());
             // jackson反序列化
             List<Long> checkRecordUserIdList = JacksonUtil.jsonToList(checkRecordUserIds, Long.class);
             sendNotifyCard(waveProcessPlanExecutionNode, sfDynamicFormMetadataVO, checkRecordUserIdList);
@@ -176,7 +179,7 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
      * @param userIdList 用户id列表
      * @return 是否成功
      */
-    public boolean sendNotifyCard(BWaveProcessPlanExecutionNode waveProcessPlanExecutionNode, SfDynamicFormMetadataVO sfDynamicFormMetadataVO, List<Long> userIdList) {
+    public boolean sendNotifyCard(BWaveProcessPlanExecutionNode waveProcessPlanExecutionNode, SimpleDynamicFormMetadataVO sfDynamicFormMetadataVO, List<Long> userIdList) {
         try {
             // 构造钉钉消息内容
             String content = null;

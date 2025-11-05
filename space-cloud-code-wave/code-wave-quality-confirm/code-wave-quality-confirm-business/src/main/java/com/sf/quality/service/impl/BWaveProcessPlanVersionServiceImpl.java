@@ -9,15 +9,16 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.api.form.DynamicFormMetadataApi;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.process.SubmitProcessBO;
-import com.sf.core.model.dto.wave.SfGetFormInfoListDTO;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
-import com.sf.core.model.vo.wave.SfDynamicFormMetadataVO;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
+import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import com.sf.quality.constant.SystemConfigInfo;
 import com.sf.quality.dao.mapper.BWaveProcessPlanVersionMapper;
 import com.sf.quality.model.dto.processPlan.ProcessPlanNodeJoinSaveDTO;
@@ -79,6 +80,9 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
 
     @Autowired
     private CodeWaveFormFeignService codeWaveFormFeignService;
+
+    @Autowired
+    private DynamicFormMetadataApi dynamicFormMetadataApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -524,23 +528,23 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
     private void checkFormExist(List<ProcessPlanNodeSaveDTO> processPlanNodeList) {
         // 获取所有的表单id flatMap
         List<Long> formIdList = processPlanNodeList.stream().map(ProcessPlanNodeSaveDTO::getProcessPlanNodeJoinList).flatMap(List::stream).map(ProcessPlanNodeJoinSaveDTO::getTargetFormId).toList();
-        SfGetFormInfoListDTO getFormInfoListDTO = new SfGetFormInfoListDTO();
+        SimpleGetFormInfoListDTO getFormInfoListDTO = new SimpleGetFormInfoListDTO();
         getFormInfoListDTO.setIdList(formIdList);
         getFormInfoListDTO.setNeedAllData(true);
-        CommonResponse<List<SfDynamicFormMetadataVO>> formInfoListResp = codeWaveFormFeignService.getFormInfoList(getFormInfoListDTO);
+        CommonResponse<List<SimpleDynamicFormMetadataVO>> formInfoListResp = dynamicFormMetadataApi.getFormInfoList(getFormInfoListDTO);
         if(!formInfoListResp.isStatus()){
             throw new InvalidParamException("获取表单信息失败");
         }
-        List<SfDynamicFormMetadataVO> formInfoList = formInfoListResp.getInfo();
+        List<SimpleDynamicFormMetadataVO> formInfoList = formInfoListResp.getInfo();
         if(CollectionUtil.isEmpty(formInfoList)){
             throw new InvalidParamException("获取表单信息数据失败");
         }
         // 转成id entity Map
-        Map<Long, SfDynamicFormMetadataVO> formInfoIdMap = formInfoList.stream().collect(Collectors.toMap(SfDynamicFormMetadataVO::getId, SfDynamicFormMetadataVO -> SfDynamicFormMetadataVO));
+        Map<Long, SimpleDynamicFormMetadataVO> formInfoIdMap = formInfoList.stream().collect(Collectors.toMap(SimpleDynamicFormMetadataVO::getId, SfDynamicFormMetadataVO -> SfDynamicFormMetadataVO));
         processPlanNodeList.forEach(processPlanNodeSaveDTO -> {
             List<ProcessPlanNodeJoinSaveDTO> processPlanNodeJoinList = processPlanNodeSaveDTO.getProcessPlanNodeJoinList();
             processPlanNodeJoinList.forEach(processPlanNodeJoinSaveDTO -> {
-                SfDynamicFormMetadataVO sfDynamicFormMetadataVO = formInfoIdMap.get(processPlanNodeJoinSaveDTO.getTargetFormId());
+                SimpleDynamicFormMetadataVO sfDynamicFormMetadataVO = formInfoIdMap.get(processPlanNodeJoinSaveDTO.getTargetFormId());
                 if(Objects.isNull(sfDynamicFormMetadataVO)){
                     throw new InvalidParamException("表单信息不存在,id:" + processPlanNodeJoinSaveDTO.getTargetFormId());
                 }

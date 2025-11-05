@@ -3,12 +3,12 @@ package com.sf.form.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.dto.wave.SfGetFormInfoListDTO;
 import com.sf.core.model.enums.ApiTypeEnum;
-import com.sf.core.model.vo.wave.SfDynamicFormMetadataVO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
+import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
 import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
+import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import com.sf.form.service.IDynamicFormMetadataService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -265,9 +265,9 @@ public class DynamicFormMetadataController {
      */
     @PostMapping("/getFormInfoList")
     @SatPermission(apiDesc = "根据idList获取表单id Info List", type = ApiTypeEnum.SYSTEM_API)
-    public CommonResponse<List<SfDynamicFormMetadataVO>> getFormInfoList(@RequestBody SfGetFormInfoListDTO dto) {
+    public CommonResponse<List<SimpleDynamicFormMetadataVO>> getFormInfoList(@RequestBody SimpleGetFormInfoListDTO dto) {
         log.debug("根据idList获取表单id Info: {}", dto);
-        List<SfDynamicFormMetadataVO> result = dynamicFormMetadataService.getFormInfoList(dto);
+        List<SimpleDynamicFormMetadataVO> result = dynamicFormMetadataService.getFormInfoList(dto);
         return CommonResponse.success(result);
     }
 

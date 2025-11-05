@@ -10,6 +10,8 @@
     </parent>
 
     <artifactId>code-wave-quality-confirm</artifactId>
+    <packaging>pom</packaging>
+
 
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
@@ -17,4 +19,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
+    <modules>
+        <module>code-wave-quality-confirm-business</module>
+    </modules>
 </project>

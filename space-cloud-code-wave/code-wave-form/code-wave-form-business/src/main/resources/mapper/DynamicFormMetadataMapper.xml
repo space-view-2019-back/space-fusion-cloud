@@ -104,7 +104,7 @@
             b_dynamic_form_initiator_permissions t1
     </select>
 
-    <select id="getFormInfoList" resultType="com.sf.core.model.vo.wave.SfDynamicFormMetadataVO">
+    <select id="getFormInfoList" resultType="com.sf.form.model.vo.SimpleDynamicFormMetadataVO">
         SELECT
             t1.*
         FROM

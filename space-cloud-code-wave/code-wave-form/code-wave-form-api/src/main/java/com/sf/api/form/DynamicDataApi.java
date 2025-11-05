@@ -1,6 +1,5 @@
-package com.sf.form.api;
+package com.sf.api.form;
 
-import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import org.springframework.cloud.openfeign.FeignClient;

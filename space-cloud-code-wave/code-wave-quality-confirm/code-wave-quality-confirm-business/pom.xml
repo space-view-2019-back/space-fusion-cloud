@@ -3,7 +3,7 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <parent>
-        <artifactId>space-cloud-code-wave</artifactId>
+        <artifactId>code-wave-quality-confirm</artifactId>
         <groupId>com.ht.cloud</groupId>
         <version>1.0-SNAPSHOT</version>
     </parent>
@@ -11,6 +11,7 @@
 
     <artifactId>code-wave-quality-confirm-business</artifactId>
     <description>菜单，资源配置等公用功能</description>
+    <packaging>jar</packaging>
 
 
     <dependencies>
