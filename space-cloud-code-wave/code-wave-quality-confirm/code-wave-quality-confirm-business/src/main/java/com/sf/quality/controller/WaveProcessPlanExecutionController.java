@@ -5,14 +5,18 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.quality.model.dto.planExecution.QueryWaveProcessPlanExecutionNodeDataDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
+import com.sf.quality.model.dto.planExecution.WaveStartPlanNodeFormExecuteDTO;
 import com.sf.quality.model.vo.WaveProcessPlanExecutionNodeDataPageVO;
 import com.sf.quality.service.IBWaveProcessPlanExecutionNodeService;
 import com.sf.quality.service.IBWaveProcessPlanExecutionService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -58,7 +62,18 @@ public class WaveProcessPlanExecutionController {
         return waveProcessPlanExecutionNodeService.selectPageData(dto);
     }
 
+    /**
+     * 发起填写和审批
+     */
+    @RequestMapping("/startPlanNodeFormExecute")
+    @SatPermission(apiDesc = "发起填写和审批")
+    public CommonResponse<?> startPlanNodeFormExecute(@Valid @RequestBody WaveStartPlanNodeFormExecuteDTO dto) {
+        dto.setLoginId(SpaceFusionStpUtil.getLoginId());
+        DynamicDataInsertDTO dynamicDataInsertDTO = dto.getDynamicDataInsertDTO();
+        dynamicDataInsertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessPlanExecutionService.startPlanNodeFormExecute(dto);
+    }
 
-
+    
 
 }

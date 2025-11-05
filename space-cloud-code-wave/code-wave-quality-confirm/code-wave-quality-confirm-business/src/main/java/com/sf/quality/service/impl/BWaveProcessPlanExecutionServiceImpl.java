@@ -2,20 +2,21 @@ package com.sf.quality.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
+import com.sf.api.form.DynamicDataApi;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
-import com.sf.core.model.dto.wave.SfGetFormInfoListDTO;
 import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.SystemCodeEnum;
-import com.sf.core.model.vo.wave.SfDynamicFormMetadataVO;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.api.form.DynamicFormMetadataApi;
+import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
 import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
+import com.sf.quality.model.dto.planExecution.WaveStartPlanNodeFormExecuteDTO;
 import com.sf.quality.model.entity.BWaveProcessPlanExecution;
 import com.sf.quality.dao.mapper.BWaveProcessPlanExecutionMapper;
 import com.sf.quality.model.entity.BWaveProcessPlanExecutionNode;
@@ -37,6 +38,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -71,6 +73,9 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
 
     @Autowired
     private DynamicFormMetadataApi dynamicFormMetadataApi;
+
+    @Autowired
+    private DynamicDataApi dynamicDataApi;
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
@@ -171,6 +176,35 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
             sendNotifyCard(waveProcessPlanExecutionNode, sfDynamicFormMetadataVO, checkRecordUserIdList);
         });
 
+        return CommonResponse.success();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> startPlanNodeFormExecute(WaveStartPlanNodeFormExecuteDTO dto) {
+        // 查询节点
+        BWaveProcessPlanExecutionNode processPlanExecutionNode = waveProcessPlanExecutionNodeService.lambdaQuery().eq(BWaveProcessPlanExecutionNode::getProcessPlanExecutionId, dto.getProcessPlanExecutionNodeId()).one();
+        if (Objects.isNull(processPlanExecutionNode)) {
+            throw new InvalidParamException("流程策划执行节点不存在");
+        }
+        if (!Objects.equals(processPlanExecutionNode.getStatus(), ProcessPlanExecutionNodeStatusEnum.RELEASE_SUCCESS)) {
+            throw new InvalidParamException("流程执行节点状态异常");
+        }
+        // 雪花id
+        processPlanExecutionNode.setWaveProcessId(IdUtil.getSnowflakeNextId());
+        processPlanExecutionNode.setStatus(ProcessPlanExecutionNodeStatusEnum.OPEN_PROCESS_SUCCESS);
+        processPlanExecutionNode.setUpdateBy(dto.getLoginId());
+        processPlanExecutionNode.setUpdateAt(LocalDateTime.now());
+        boolean update = waveProcessPlanExecutionNodeService.updateById(processPlanExecutionNode);
+        if (!update) {
+            throw new InvalidParamException("更新流程执行节点失败");
+        }
+        DynamicDataInsertDTO dynamicDataInsertDTO = dto.getDynamicDataInsertDTO();
+        dynamicDataInsertDTO.setCustomProcessId(processPlanExecutionNode.getWaveProcessId());
+        CommonResponse<Long> insertedDataResp= dynamicDataApi.insertDataSysApi(processPlanExecutionNode.getTargetFormId(), dynamicDataInsertDTO);
+        if (!insertedDataResp.isStatus()) {
+            throw new InvalidParamException("插入表单数据或启动流程失败，原因：" + insertedDataResp.getMsg());
+        }
         return CommonResponse.success();
     }
 

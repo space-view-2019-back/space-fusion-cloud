@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 public interface DynamicDataApi {
 
     /**
-     * 插入动态表单数据
+     * 插入动态表单数据(内部)
      * 向指定表单插入主表和子表数据
      *
      * 支持审批流程集成：
@@ -22,8 +22,8 @@ public interface DynamicDataApi {
      * - 支持设置审批理由、紧急程度、抄送人员等参数
      * - 支持草稿模式，仅保存数据不启动流程
      */
-    @PostMapping("/insertData")
-    public CommonResponse<Long> insertData(
+    @PostMapping("/insertDataSysApi")
+    public CommonResponse<Long> insertDataSysApi(
             @RequestParam Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO);
 

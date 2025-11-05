@@ -3,6 +3,7 @@ package com.sf.form.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
@@ -54,6 +55,34 @@ public class DynamicDataController {
             // 验证操作权限
             dynamicDataService.validOptData(formId, loginId);
             insertDTO.setOperatorId(loginId);
+            Long dataId = dynamicDataService.insertData(formId, insertDTO);
+            return CommonResponse.success(dataId);
+        } catch (Exception e) {
+            log.error("插入动态表单数据失败: formId={}", formId, e);
+            return CommonResponse.error(e.getMessage());
+        }
+    }
+
+    /**
+     * 插入动态表单数据（内部）
+     * 向指定表单插入主表和子表数据
+     *
+     * 支持审批流程集成：
+     * - 设置 enableApproval=true 可启动审批流程
+     * - 支持设置审批理由、紧急程度、抄送人员等参数
+     * - 支持草稿模式，仅保存数据不启动流程
+     */
+    @PostMapping("/insertDataSysApi")
+    @SatPermission(apiDesc = "插入动态表单数据", type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<Long> insertDataSysApi(
+            @RequestParam Long formId,
+            @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
+
+        log.info("接收插入动态表单数据请求: formId={}", formId);
+
+        try {
+            // 验证操作权限
+            dynamicDataService.validOptData(formId, insertDTO.getOperatorId());
             Long dataId = dynamicDataService.insertData(formId, insertDTO);
             return CommonResponse.success(dataId);
         } catch (Exception e) {
