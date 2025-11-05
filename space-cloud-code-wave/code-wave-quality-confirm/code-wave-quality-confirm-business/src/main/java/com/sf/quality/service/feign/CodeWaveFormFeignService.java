@@ -2,8 +2,6 @@ package com.sf.quality.service.feign;
 
 
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.dto.wave.SfGetFormInfoListDTO;
-import com.sf.core.model.vo.wave.SfDynamicFormMetadataVO;
 import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
 import com.sf.core.model.vo.wave.SfWaveResourceVo;
 import org.springframework.cloud.openfeign.FeignClient;
