@@ -8,6 +8,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.dto.wave.SfGetFormInfoListDTO;
+import com.sf.core.model.vo.wave.SfDynamicFormMetadataVO;
 import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
 import com.sf.core.model.vo.wave.SfWaveResourceVo;
 import com.sf.core.utils.JacksonUtil;
@@ -36,6 +38,7 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.time.LocalDateTime;
@@ -941,6 +944,14 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     @Override
     public List<SfWaveResourceInitiatorPermissionVo> findAllMenuResourceInitPerm() {
         return dynamicFormMetadataMapper.findAllMenuResourceInitPerm();
+    }
+
+    @Override
+    public List<SfDynamicFormMetadataVO> getFormInfoList(SfGetFormInfoListDTO dto) {
+        if(CollectionUtil.isEmpty(dto.getIdList())){
+            return Collections.emptyList();
+        }
+        return dynamicFormMetadataMapper.getFormInfoList(dto);
     }
 
     /**

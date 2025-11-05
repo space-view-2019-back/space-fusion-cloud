@@ -3,6 +3,8 @@ package com.sf.form.dao.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.core.model.dto.wave.SfGetFormInfoListDTO;
+import com.sf.core.model.vo.wave.SfDynamicFormMetadataVO;
 import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
 import com.sf.core.model.vo.wave.SfWaveResourceVo;
 import com.sf.form.model.entity.DynamicFormMetadata;
@@ -87,4 +89,6 @@ public interface DynamicFormMetadataMapper extends BaseMapper<DynamicFormMetadat
      * @return 菜单资源发起权限列表
      */
     List<SfWaveResourceInitiatorPermissionVo> findAllMenuResourceInitPerm();
-} 
+
+    List<SfDynamicFormMetadataVO> getFormInfoList(SfGetFormInfoListDTO dto);
+}

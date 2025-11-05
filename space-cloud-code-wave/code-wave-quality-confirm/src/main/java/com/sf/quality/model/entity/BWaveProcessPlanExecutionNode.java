@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.sf.quality.model.enums.ProcessPlanExecutionNodeStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -75,4 +77,19 @@ public class BWaveProcessPlanExecutionNode implements Serializable {
      * 更新人ID
      */
     private Long updateBy;
+
+    /**
+     * 发布状态 0成功 1失败
+     */
+    private ProcessPlanExecutionNodeStatusEnum status;
+
+    /**
+     * 系统备注
+     */
+    private String systemRemark;
+
+    /**
+     * 流程策划版本ID，关联到 b_wave_process_plan_version 表的 id
+     */
+    private Long processPlanVersionId;
 }

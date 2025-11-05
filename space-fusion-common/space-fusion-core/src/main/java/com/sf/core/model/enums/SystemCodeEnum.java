@@ -55,6 +55,11 @@ public enum SystemCodeEnum {
      * 低代码流程审批
      */
     CODE_WAVE_PROCESS(7,"space-cloud-office-platform"),
+
+    /**
+     * 质量确认
+     */
+    QUALITY_CONFIRM(8,"quality-confirm"),
     ;
 
     @JsonValue

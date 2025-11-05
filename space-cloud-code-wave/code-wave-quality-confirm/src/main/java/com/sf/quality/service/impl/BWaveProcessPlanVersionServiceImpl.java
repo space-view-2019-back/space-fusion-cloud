@@ -1,6 +1,7 @@
 package com.sf.quality.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -11,12 +12,15 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.process.SubmitProcessBO;
+import com.sf.core.model.dto.wave.SfGetFormInfoListDTO;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.model.vo.wave.SfDynamicFormMetadataVO;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.quality.constant.SystemConfigInfo;
 import com.sf.quality.dao.mapper.BWaveProcessPlanVersionMapper;
+import com.sf.quality.model.dto.processPlan.ProcessPlanNodeJoinSaveDTO;
 import com.sf.quality.model.dto.processPlan.ProcessPlanNodeSaveDTO;
 import com.sf.quality.model.dto.processPlan.ProcessPlanQueryDTO;
 import com.sf.quality.model.dto.processPlan.ProcessPlanVersionCreateDTO;
@@ -36,10 +40,12 @@ import com.sf.quality.service.IBWaveProcessPlanDefinitionService;
 import com.sf.quality.service.IBWaveProcessPlanNodeService;
 import com.sf.quality.service.IBWaveProcessPlanVersionService;
 import com.sf.quality.service.IRWaveProcessPlanNodeJoinService;
+import com.sf.quality.service.feign.CodeWaveFormFeignService;
 import com.sf.quality.service.feign.SpaceFusionBasicFeignService;
 import com.sf.quality.service.feign.SpaceFusionOfficePlatformFeignService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +54,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -69,6 +76,9 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
     private final IRWaveProcessPlanNodeJoinService waveProcessPlanNodeJoinService;
     private final SpaceFusionOfficePlatformFeignService spaceFusionOfficePlatformFeignService;
     private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private CodeWaveFormFeignService codeWaveFormFeignService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -108,6 +118,9 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
         processPlanVersion.setUpdateAt(LocalDateTime.now());
         processPlanVersion.setUpdateBy(SpaceFusionStpUtil.getLoginId());
 
+        // 校验表单
+        checkFormExist(createDTO.getProcessPlanNodeList());
+
         // 保存版本
         boolean result = this.save(processPlanVersion);
         if (!result) {
@@ -138,6 +151,9 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
         if (existingVersion.getStatus() == ProcessPlanVersionStatus.PUBLISHED) {
             throw new InvalidParamException("已发布的版本不允许修改");
         }
+
+        // 校验表单
+        checkFormExist(updateDTO.getProcessPlanNodeList());
 
         // 更新版本更新时间
         existingVersion.setUpdateAt(LocalDateTime.now());
@@ -500,5 +516,40 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
         cardInfoMap.put("version_create_at", LocalDateTimeUtil.formatNormal(processPlanVersion.getCreateAt()));
         cardInfoMap.put("version_create_by", spaceFusionBasicFeignService.userBasicMap().getInfo().get(processPlanVersion.getCreateBy()).getNickname());
         return cardInfoMap;
+    }
+
+    /**
+     * 校验表单是否存在
+     */
+    private void checkFormExist(List<ProcessPlanNodeSaveDTO> processPlanNodeList) {
+        // 获取所有的表单id flatMap
+        List<Long> formIdList = processPlanNodeList.stream().map(ProcessPlanNodeSaveDTO::getProcessPlanNodeJoinList).flatMap(List::stream).map(ProcessPlanNodeJoinSaveDTO::getTargetFormId).toList();
+        SfGetFormInfoListDTO getFormInfoListDTO = new SfGetFormInfoListDTO();
+        getFormInfoListDTO.setIdList(formIdList);
+        getFormInfoListDTO.setNeedAllData(true);
+        CommonResponse<List<SfDynamicFormMetadataVO>> formInfoListResp = codeWaveFormFeignService.getFormInfoList(getFormInfoListDTO);
+        if(!formInfoListResp.isStatus()){
+            throw new InvalidParamException("获取表单信息失败");
+        }
+        List<SfDynamicFormMetadataVO> formInfoList = formInfoListResp.getInfo();
+        if(CollectionUtil.isEmpty(formInfoList)){
+            throw new InvalidParamException("获取表单信息数据失败");
+        }
+        // 转成id entity Map
+        Map<Long, SfDynamicFormMetadataVO> formInfoIdMap = formInfoList.stream().collect(Collectors.toMap(SfDynamicFormMetadataVO::getId, SfDynamicFormMetadataVO -> SfDynamicFormMetadataVO));
+        processPlanNodeList.forEach(processPlanNodeSaveDTO -> {
+            List<ProcessPlanNodeJoinSaveDTO> processPlanNodeJoinList = processPlanNodeSaveDTO.getProcessPlanNodeJoinList();
+            processPlanNodeJoinList.forEach(processPlanNodeJoinSaveDTO -> {
+                SfDynamicFormMetadataVO sfDynamicFormMetadataVO = formInfoIdMap.get(processPlanNodeJoinSaveDTO.getTargetFormId());
+                if(Objects.isNull(sfDynamicFormMetadataVO)){
+                    throw new InvalidParamException("表单信息不存在,id:" + processPlanNodeJoinSaveDTO.getTargetFormId());
+                }
+                if(Integer.valueOf(1).equals(sfDynamicFormMetadataVO.getDelFlag())){
+                    throw new InvalidParamException("节点：["+processPlanNodeSaveDTO.getName()+"]关联的表单信息已删除,名称:" + sfDynamicFormMetadataVO.getFormName());
+                }
+            });
+        });
+
+
     }
 }

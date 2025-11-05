@@ -1,5 +1,7 @@
 package com.sf.quality.service;
 
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
 import com.sf.quality.model.entity.BWaveProcessPlanExecution;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -13,4 +15,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBWaveProcessPlanExecutionService extends IService<BWaveProcessPlanExecution> {
 
+    CommonResponse<?> planExecute(WaveProcessPlanExecuteDTO dto);
 }
