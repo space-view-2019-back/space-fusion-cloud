@@ -1,5 +1,6 @@
 package com.sf.form.model.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.AllArgsConstructor;
@@ -100,7 +101,8 @@ public enum ConditionLogicEnum {
      * 其中一个值不包含
      */
     ANY_NOT_CONTAINS("anyNotContains", "其中一个值不包含", "子表多选框");
-    
+
+    @EnumValue
     @JsonValue
     private final String code;
     private final String description;

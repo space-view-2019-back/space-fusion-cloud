@@ -1,6 +1,7 @@
 package com.sf.form.utils;
 
 import com.sf.core.exception.InvalidParamException;
+import com.sf.form.model.dto.DingTalkConditionDTO;
 import com.sf.form.model.enums.ConditionLogicEnum;
 import com.sf.form.model.enums.ConditionTypeEnum;
 import lombok.extern.slf4j.Slf4j;
@@ -9,7 +10,6 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -24,12 +24,12 @@ import java.util.stream.Collectors;
 public class DingTalkConditionConverter {
 
     /**
-     * 转换钉钉条件为BPMN条件表达式
+     * 转换钉钉条件为BPMN条件表达式（使用DTO）
      *
-     * @param conditions 钉钉条件数组 List<List<Map<String, Object>>>
+     * @param conditions 钉钉条件数组 List<List<DingTalkConditionDTO>>
      * @return 转换后的条件表达式字符串
      */
-    public String convertConditions(List<List<Map<String, Object>>> conditions) {
+    public String convertConditions(List<List<DingTalkConditionDTO>> conditions) {
         if (CollectionUtils.isEmpty(conditions)) {
             log.debug("条件为空，返回默认条件表达式");
             return "${true}";
@@ -58,13 +58,14 @@ public class DingTalkConditionConverter {
         return "${" + expression + "}";
     }
 
+
     /**
-     * 转换单个条件组（AND关系）
+     * 转换单个条件组（AND关系）- DTO版本
      *
      * @param conditionGroup 条件组
      * @return 条件表达式
      */
-    private String convertConditionGroup(List<Map<String, Object>> conditionGroup) {
+    private String convertConditionGroup(List<DingTalkConditionDTO> conditionGroup) {
         if (CollectionUtils.isEmpty(conditionGroup)) {
             return "";
         }
@@ -88,95 +89,40 @@ public class DingTalkConditionConverter {
                 .collect(Collectors.joining(" && ", "(", ")"));
     }
 
+
     /**
-     * 转换单个条件
+     * 转换单个条件 - DTO版本
      *
      * @param condition 单个条件
      * @return 条件表达式
      */
-    private String convertSingleCondition(Map<String, Object> condition) {
-        if (condition == null || condition.isEmpty()) {
+    private String convertSingleCondition(DingTalkConditionDTO condition) {
+        if (condition == null) {
             return "";
         }
 
-        String type = (String) condition.get("type");
-        if (!StringUtils.hasText(type)) {
+        ConditionTypeEnum conditionType = condition.getType();
+        if (conditionType == null) {
             log.warn("条件类型为空: {}", condition);
             return "";
         }
 
-        try {
-            // 使用枚举验证条件类型
-            ConditionTypeEnum conditionType = ConditionTypeEnum.fromCode(type);
-            
-            return switch (conditionType) {
-                case DINGTALK_USER -> convertDingTalkUserCondition(condition);
-                case SELECT -> convertSelectCondition(condition);
-                case INPUT_NUMBER -> convertInputNumberCondition(condition);
-            };
-        } catch (IllegalArgumentException e) {
-            // 不支持的条件类型直接抛出异常
-            throw new InvalidParamException("不支持的条件类型: " + type);
-        }
-    }
-
-    /**
-     * 转换部门条件（发起人条件）
-     */
-    private String convertDeptCondition(Map<String, Object> condition) {
-        String paramKey = (String) condition.get("paramKey");
-        String paramLabel = (String) condition.get("paramLabel");
-        
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> conds = (List<Map<String, Object>>) condition.get("conds");
-        
-        if (CollectionUtils.isEmpty(conds)) {
-            log.debug("发起人条件为空: {}", paramKey);
-            return "true";
-        }
-
-        // 构建发起人条件表达式
-        List<String> condExpressions = conds.stream()
-                .map(cond -> {
-                    String condType = (String) cond.get("type");
-                    String value = (String) cond.get("value");
-                    
-                    if ("user".equals(condType)) {
-                        // 发起人用户ID匹配
-                        return String.format("initiator == '%s'", value);
-                    } else if ("dept".equals(condType)) {
-                        // 发起人部门ID匹配
-                        return String.format("initiatorDept == '%s'", value);
-                    }
-                    return "true";
-                })
-                .filter(expr -> !"true".equals(expr))
-                .collect(Collectors.toList());
-
-        if (condExpressions.isEmpty()) {
-            log.debug("发起人条件表达式为空: {}", paramLabel);
-            return "true";
-        }
-
-        if (condExpressions.size() == 1) {
-            return condExpressions.get(0);
-        }
-
-        // 多个发起人条件用OR连接
-        String result = condExpressions.stream()
-                .collect(Collectors.joining(" || ", "(", ")"));
-        
-        log.debug("发起人条件转换: {} -> {}", paramLabel, result);
-        return result;
+        return switch (conditionType) {
+            case DINGTALK_USER -> convertDingTalkUserCondition(condition);
+            case SELECT -> convertSelectCondition(condition);
+            case INPUT_NUMBER -> convertInputNumberCondition(condition);
+        };
     }
 
 
 
 
+
+
     /**
-     * 获取条件描述（用于日志和调试）
+     * 获取条件描述（用于日志和调试）- DTO版本
      */
-    public String getConditionDescription(List<List<Map<String, Object>>> conditions) {
+    public String getConditionDescription(List<List<DingTalkConditionDTO>> conditions) {
         if (CollectionUtils.isEmpty(conditions)) {
             return "无条件";
         }
@@ -186,19 +132,21 @@ public class DingTalkConditionConverter {
                 .collect(Collectors.joining(" 或者 ", "(", ")"));
     }
 
-    private String getConditionGroupDescription(List<Map<String, Object>> conditionGroup) {
+    private String getConditionGroupDescription(List<DingTalkConditionDTO> conditionGroup) {
         if (CollectionUtils.isEmpty(conditionGroup)) {
             return "空条件";
         }
 
         return conditionGroup.stream()
                 .map(cond -> {
-                    String type = (String) cond.get("type");
-                    String paramLabel = (String) cond.get("paramLabel");
-                    return StringUtils.hasText(paramLabel) ? paramLabel : type;
+                    String label = cond.getLabel();
+                    ConditionTypeEnum type = cond.getType();
+                    String typeStr = type != null ? type.getCode() : "未知";
+                    return StringUtils.hasText(label) ? label : typeStr;
                 })
                 .collect(Collectors.joining(" 且 ", "(", ")"));
     }
+
 
 
 
@@ -323,11 +271,28 @@ public class DingTalkConditionConverter {
     // ========== 新增的条件转换方法 ==========
 
     /**
-     * 转换钉钉用户条件（发起人条件）
+     * 转换钉钉用户条件（发起人条件）- DTO版本
      */
-    private String convertDingTalkUserCondition(Map<String, Object> condition) {
-        String label = (String) condition.get("label");
-        Object value = condition.get("value");
+    private String convertDingTalkUserCondition(DingTalkConditionDTO condition) {
+        String label = condition.getLabel();
+        Object value = condition.getValue();
+        
+     /*   // 如果有userList，使用userList；否则使用value
+        if (condition.getUserList() != null && !condition.getUserList().isEmpty()) {
+            List<String> userList = condition.getUserList();
+            if (userList.size() == 1) {
+                String expression = String.format("initiator == '%s'", userList.get(0));
+                log.debug("发起人条件转换: {} -> {}", label, expression);
+                return expression;
+            } else {
+                String userListStr = userList.stream()
+                        .map(user -> "'" + user + "'")
+                        .collect(Collectors.joining(", "));
+                String expression = String.format("initiator in (%s)", userListStr);
+                log.debug("发起人条件转换: {} -> {}", label, expression);
+                return expression;
+            }
+        }*/
         
         if (value == null) {
             log.debug("发起人条件值为空: {}", label);
@@ -341,66 +306,63 @@ public class DingTalkConditionConverter {
         return expression;
     }
 
+
     /**
-     * 转换选择条件（单选、多选）
+     * 转换选择条件（单选、多选）- DTO版本
      */
-    private String convertSelectCondition(Map<String, Object> condition) {
-        String key = (String) condition.get("key");
-        String label = (String) condition.get("label");
-        Object value = condition.get("value");
-        String parentFieldId = (String) condition.get("parentFieldId");
-        Boolean multiple = (Boolean) condition.get("multiple");
-        String logic = (String) condition.get("logic");
+    private String convertSelectCondition(DingTalkConditionDTO condition) {
+        String key = condition.getKey();
+        String label = condition.getLabel();
+        Object value = condition.getValue();
+        String parentFieldId = condition.getParentFieldId();
+        Boolean multiple = condition.getMultiple();
+        ConditionLogicEnum logicEnum = condition.getLogic();
 
         if (!StringUtils.hasText(key) || value == null) {
             log.debug("选择条件参数不完整: {}", label);
             return "true";
         }
 
-        try {
-            // 验证逻辑操作符
-            ConditionLogicEnum logicEnum = ConditionLogicEnum.fromCode(logic);
-            
-            // 判断是否为子表单
-            if (StringUtils.hasText(parentFieldId)) {
-                return convertSubFormSelectCondition(key, label, value, multiple, logicEnum);
-            } else {
-                return convertFormSelectCondition(key, label, value, multiple, logicEnum);
-            }
-        } catch (IllegalArgumentException e) {
-            throw new InvalidParamException("不支持的选择条件逻辑操作符: " + logic + ", 条件: " + label, e);
+        if (logicEnum == null) {
+            throw new InvalidParamException("选择条件逻辑操作符不能为空, 条件: " + label);
+        }
+
+        // 判断是否为子表单
+        if (StringUtils.hasText(parentFieldId)) {
+            return convertSubFormSelectCondition(key, label, value, multiple, logicEnum);
+        } else {
+            return convertFormSelectCondition(key, label, value, multiple, logicEnum);
         }
     }
 
+
     /**
-     * 转换数字输入条件
+     * 转换数字输入条件 - DTO版本
      */
-    private String convertInputNumberCondition(Map<String, Object> condition) {
-        String key = (String) condition.get("key");
-        String label = (String) condition.get("label");
-        Object value = condition.get("value");
-        String parentFieldId = (String) condition.get("parentFieldId");
-        String logic = (String) condition.get("logic");
+    private String convertInputNumberCondition(DingTalkConditionDTO condition) {
+        String key = condition.getKey();
+        String label = condition.getLabel();
+        Object value = condition.getValue();
+        String parentFieldId = condition.getParentFieldId();
+        ConditionLogicEnum logicEnum = condition.getLogic();
 
         if (!StringUtils.hasText(key) || value == null) {
             log.debug("数字输入条件参数不完整: {}", label);
             return "true";
         }
 
-        try {
-            // 验证逻辑操作符
-            ConditionLogicEnum logicEnum = ConditionLogicEnum.fromCode(logic);
-            
-            // 判断是否为子表单
-            if (StringUtils.hasText(parentFieldId)) {
-                return convertSubFormNumberCondition(key, label, value, logicEnum);
-            } else {
-                return convertFormNumberCondition(key, label, value, logicEnum);
-            }
-        } catch (IllegalArgumentException e) {
-            throw new InvalidParamException("不支持的数字输入条件逻辑操作符: " + logic + ", 条件: " + label, e);
+        if (logicEnum == null) {
+            throw new InvalidParamException("数字输入条件逻辑操作符不能为空, 条件: " + label);
+        }
+
+        // 判断是否为子表单
+        if (StringUtils.hasText(parentFieldId)) {
+            return convertSubFormNumberCondition(key, label, value, logicEnum);
+        } else {
+            return convertFormNumberCondition(key, label, value, logicEnum);
         }
     }
+
 
     /**
      * 转换表单选择条件（非子表单）

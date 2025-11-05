@@ -1,7 +1,9 @@
 package com.sf.form.utils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sf.form.model.dto.DingTalkConditionDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
+import com.sf.form.model.dto.DingTalkProcessNodePropertiesDTO;
 import com.sf.form.model.vo.ProcessConfigInfo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -153,28 +155,25 @@ public class ProcessVariableExtractor {
     /**
      * 从节点属性中提取变量
      */
-    @SuppressWarnings("unchecked")
-    private void extractVariablesFromProperties(Map<String, Object> properties, Set<String> variables) {
-        if (properties == null || properties.isEmpty()) {
+    private void extractVariablesFromProperties(DingTalkProcessNodePropertiesDTO properties, Set<String> variables) {
+        if (properties == null) {
             return;
         }
 
         // 处理条件配置
-        Object conditionsObj = properties.get("conditions");
-        if (conditionsObj instanceof List) {
-            List<List<Map<String, Object>>> conditions = (List<List<Map<String, Object>>>) conditionsObj;
-            for (List<Map<String, Object>> conditionGroup : conditions) {
-                for (Map<String, Object> condition : conditionGroup) {
-                    String paramKey = (String) condition.get("paramKey");
-                    if (StringUtils.hasText(paramKey)) {
-                        variables.add(paramKey);
+        if (properties.hasConditions()) {
+            List<List<DingTalkConditionDTO>> conditions = properties.getConditions();
+            for (List<DingTalkConditionDTO> conditionGroup : conditions) {
+                for (DingTalkConditionDTO condition : conditionGroup) {
+                    String key = condition.getKey();
+                    if (StringUtils.hasText(key)) {
+                        variables.add(key);
                     }
                 }
             }
         }
 
-        // 处理其他可能包含变量引用的属性
-        extractVariablesFromObject(properties, variables);
+        // 注意：其他属性（如userList等）通常不包含变量引用，如果需要可以在这里扩展
     }
 
     /**

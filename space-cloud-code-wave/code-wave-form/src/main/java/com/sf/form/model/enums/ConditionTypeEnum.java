@@ -1,5 +1,6 @@
 package com.sf.form.model.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.AllArgsConstructor;
@@ -30,7 +31,8 @@ public enum ConditionTypeEnum {
      * 数字输入
      */
     INPUT_NUMBER("inputNumber", "数字输入");
-    
+
+    @EnumValue
     @JsonValue
     private final String code;
     private final String description;

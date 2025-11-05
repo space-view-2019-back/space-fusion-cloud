@@ -61,7 +61,7 @@ public class DingTalkProcessNodeDTO {
     /**
      * 节点属性
      */
-    private Map<String, Object> properties;
+    private DingTalkProcessNodePropertiesDTO properties;
 
     /**
      * 子节点

@@ -1,11 +1,11 @@
 package com.sf.form.model.bo;
 
+import com.sf.form.model.dto.DingTalkProcessNodePropertiesDTO;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 钉钉流程节点BO
@@ -50,7 +50,7 @@ public class DingTalkProcessNode {
     /**
      * 节点属性
      */
-    private Map<String, Object> properties;
+    private DingTalkProcessNodePropertiesDTO properties;
 
     /**
      * 子节点

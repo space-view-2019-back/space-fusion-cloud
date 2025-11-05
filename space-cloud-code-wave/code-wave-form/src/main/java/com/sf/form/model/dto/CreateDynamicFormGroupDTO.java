@@ -1,5 +1,6 @@
 package com.sf.form.model.dto;
 
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import jakarta.validation.constraints.NotBlank;
 
@@ -28,5 +29,6 @@ public class CreateDynamicFormGroupDTO {
     /**
      * 系统id
      */
+    @NotNull(message = "系统id不能为空")
     private Long systemId;
 }

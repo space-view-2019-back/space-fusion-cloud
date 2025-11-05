@@ -75,4 +75,10 @@ public class BWaveProcessSubmitDTO {
      */
     @NotNull(message = "操作人不能为空")
     private Long operatorId;
+
+    /**
+     * 自定义流程ID（非必填）
+     * 用于指定自定义流程ID，当提供此配置时，系统生成的流程id为此id
+     */
+    private Long customProcessId;
 }

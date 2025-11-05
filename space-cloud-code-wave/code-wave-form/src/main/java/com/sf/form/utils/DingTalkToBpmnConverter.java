@@ -86,7 +86,8 @@ public class DingTalkToBpmnConverter {
         node.setPrevId(dto.getPrevId());
         node.setIsDefaultName(dto.getIsDefaultName());
         node.setIsdefault(dto.getIsdefault());
-        node.setProperties(dto.getProperties() != null ? dto.getProperties() : new HashMap<>());
+        // 直接使用 DTO
+        node.setProperties(dto.getProperties());
 
         // 转换子节点
         if (dto.getChildNode() != null) {
@@ -439,64 +440,54 @@ public class DingTalkToBpmnConverter {
         
         // 处理审批人配置 - 使用节点前缀变量
         if (node.getProperties() != null) {
-            Map<String, Object> properties = node.getProperties();
+            com.sf.form.model.dto.DingTalkProcessNodePropertiesDTO properties = node.getProperties();
             
             // 处理新的格式：commonApprover + userList/roleList
-            String commonApprover = (String) properties.get("commonApprover");
-            if (StringUtils.hasText(commonApprover)) {
-                DingTalkCommonApproverEnum approverType = DingTalkCommonApproverEnum.fromType(commonApprover);
-                if (approverType != null) {
-                    switch (approverType) {
-                        case SPECIFIED_MEMBER -> {
-                            @SuppressWarnings("unchecked")
-                            List<String> userList = (List<String>) properties.get("userList");
-                            if (userList != null && !userList.isEmpty()) {
-                                if (userList.size() == 1) {
-                                    bpmnXml.append(" flowable:assignee=\"${").append(nodePrefix).append("assignee}\"");
-                                } else {
-                                    bpmnXml.append(" flowable:candidateUsers=\"${").append(nodePrefix).append("candidateUsers}\"");
-                                }
+            DingTalkCommonApproverEnum commonApprover = properties.getCommonApprover();
+            if (commonApprover != null) {
+                switch (commonApprover) {
+                    case SPECIFIED_MEMBER -> {
+                        List<String> userList = properties.getUserList();
+                        if (userList != null && !userList.isEmpty()) {
+                            if (userList.size() == 1) {
+                                bpmnXml.append(" flowable:assignee=\"${").append(nodePrefix).append("assignee}\"");
+                            } else {
+                                bpmnXml.append(" flowable:candidateUsers=\"${").append(nodePrefix).append("candidateUsers}\"");
                             }
                         }
-                        case SELF -> {
-                            bpmnXml.append(" flowable:assignee=\"${initiator}\"");
-                        }
-                        case ROLE -> {
-                            bpmnXml.append(" flowable:candidateGroups=\"${").append(nodePrefix).append("candidateGroups}\"");
-                        }
+                    }
+                    case SELF -> {
+                        bpmnXml.append(" flowable:assignee=\"${initiator}\"");
+                    }
+                    case ROLE -> {
+                        bpmnXml.append(" flowable:candidateGroups=\"${").append(nodePrefix).append("candidateGroups}\"");
                     }
                 }
             }
             
             // 处理审批方式 (actType) - 使用固定的BPMN表达式
-            String actType = (String) properties.get("actType");
-            if (StringUtils.hasText(actType)) {
-                DingTalkActTypeEnum actTypeEnum = DingTalkActTypeEnum.fromType(actType);
-                if (actTypeEnum != null) {
-                    switch (actTypeEnum) {
-                        case AND -> {
-                            // 会签：所有人都需要审批 - 固定表达式
-                            bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances == nrOfActiveInstances}\"");
-                        }
-                        case OR -> {
-                            // 或签：任意一人审批即可 - 固定表达式
-                            bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances >= 1}\"");
-                        }
+            DingTalkActTypeEnum actType = properties.getActType();
+            if (actType != null) {
+                switch (actType) {
+                    case AND -> {
+                        // 会签：所有人都需要审批 - 固定表达式
+                        bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances == nrOfActiveInstances}\"");
+                    }
+                    case OR -> {
+                        // 或签：任意一人审批即可 - 固定表达式
+                        bpmnXml.append(" flowable:completionCondition=\"${nrOfCompletedInstances >= 1}\"");
+                    }
 /*                        case DEFAULT -> {
                             // 依次审批：按顺序，默认行为，不需要特殊配置
                         }*/
-                    }
                 }
             }
             
             // 处理审批类型 (approvalType) - 使用节点前缀
-            String approvalType = (String) properties.get("approvalType");
-            if (StringUtils.hasText(approvalType)) {
-                DingTalkApprovalTypeEnum approvalTypeEnum = DingTalkApprovalTypeEnum.fromType(approvalType);
-                if (approvalTypeEnum == DingTalkApprovalTypeEnum.MANUAL) {
-                    // 人工审批，设置表单键
-                    bpmnXml.append(" flowable:formKey=\"${").append(nodePrefix).append("formKey}\"");
-                }
+            DingTalkApprovalTypeEnum approvalType = properties.getApprovalType();
+            if (approvalType != null && approvalType == DingTalkApprovalTypeEnum.MANUAL) {
+                // 人工审批，设置表单键
+                bpmnXml.append(" flowable:formKey=\"${").append(nodePrefix).append("formKey}\"");
             }
             
             // 旧格式已移除：不再处理 actionerRules 与 activateType
@@ -600,11 +591,10 @@ public class DingTalkToBpmnConverter {
             return false;
         }
         
-        String approvalType = (String) node.getProperties().get("approvalType");
-        if (StringUtils.hasText(approvalType)) {
-            DingTalkApprovalTypeEnum approvalTypeEnum = DingTalkApprovalTypeEnum.fromType(approvalType);
-            return approvalTypeEnum == DingTalkApprovalTypeEnum.AUTO_AGREE || 
-                   approvalTypeEnum == DingTalkApprovalTypeEnum.AUTO_REFUSE;
+        DingTalkApprovalTypeEnum approvalType = node.getProperties().getApprovalType();
+        if (approvalType != null) {
+            return approvalType == DingTalkApprovalTypeEnum.AUTO_AGREE || 
+                   approvalType == DingTalkApprovalTypeEnum.AUTO_REFUSE;
         }
         
         return false;
@@ -614,8 +604,7 @@ public class DingTalkToBpmnConverter {
      * 构建自动审批任务
      */
     private void buildAutoApprovalTask(StringBuilder bpmnXml, DingTalkProcessNode node, String nodeId) {
-        String approvalType = (String) node.getProperties().get("approvalType");
-        DingTalkApprovalTypeEnum approvalTypeEnum = DingTalkApprovalTypeEnum.fromType(approvalType);
+        DingTalkApprovalTypeEnum approvalTypeEnum = node.getProperties().getApprovalType();
         
         String serviceClass;
         String taskName;
@@ -718,19 +707,18 @@ public class DingTalkToBpmnConverter {
             return null; // 返回null表示不需要条件表达式
         }
 
-        Map<String, Object> properties = conditionNode.getProperties();
+        com.sf.form.model.dto.DingTalkProcessNodePropertiesDTO properties = conditionNode.getProperties();
         if (properties == null) {
             return "${true}"; // 默认为真
         }
 
-        @SuppressWarnings("unchecked")
-        List<List<Map<String, Object>>> conditions = (List<List<Map<String, Object>>>) properties.get("conditions");
+        List<List<com.sf.form.model.dto.DingTalkConditionDTO>> conditions = properties.getConditions();
         if (conditions == null || conditions.isEmpty()) {
             return "${true}"; // 默认为真
         }
 
         try {
-            // 使用条件转换器转换复杂条件
+            // 使用条件转换器转换复杂条件（DTO版本）
             String expression = conditionConverter.convertConditions(conditions);
             String description = conditionConverter.getConditionDescription(conditions);
             

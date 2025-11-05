@@ -46,4 +46,10 @@ public class DynamicDataInsertDTO {
      * 当提供此配置时，系统会根据配置启动对应的审批流程
      */
     private List<DingTalkProcessNodeSubmitDTO> processNodeConfigList;
+
+    /**
+     * 自定义流程ID（非必填）
+     * 用于指定自定义流程ID，当提供此配置时，系统生成的流程id为此id
+     */
+    private Long customProcessId;
 } 
