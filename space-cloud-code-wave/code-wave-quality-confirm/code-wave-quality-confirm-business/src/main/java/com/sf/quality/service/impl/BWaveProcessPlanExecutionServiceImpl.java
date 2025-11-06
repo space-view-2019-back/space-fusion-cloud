@@ -53,6 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -168,7 +169,8 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
             }
             if(Integer.valueOf(1).equals(sfDynamicFormMetadataVO.getDelFlag())){
                 BWaveProcessPlanNode bWaveProcessPlanNode = waveProcessPlanNodeIdMap.get(waveProcessPlanNodeJoin.getProcessPlanNodeId());
-                throw new InvalidParamException("节点：["+bWaveProcessPlanNode.getName()+"]关联的表单信息已删除,名称:" + sfDynamicFormMetadataVO.getFormName());
+                String nodeName = Objects.nonNull(bWaveProcessPlanNode) ? bWaveProcessPlanNode.getName() : "未知节点";
+                throw new InvalidParamException("id："+ waveProcessPlanNodeJoin.getProcessPlanNodeId() +"，节点：["+nodeName+"]关联的表单信息已删除,名称:" + sfDynamicFormMetadataVO.getFormName());
             }
             return waveProcessPlanExecutionNode;
         }).collect(Collectors.toList());
@@ -200,7 +202,7 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> startPlanNodeFormExecute(WaveStartPlanNodeFormExecuteDTO dto) {
         // 查询节点
-        BWaveProcessPlanExecutionNode processPlanExecutionNode = waveProcessPlanExecutionNodeService.lambdaQuery().eq(BWaveProcessPlanExecutionNode::getProcessPlanExecutionId, dto.getProcessPlanExecutionNodeId()).one();
+        BWaveProcessPlanExecutionNode processPlanExecutionNode = waveProcessPlanExecutionNodeService.lambdaQuery().eq(BWaveProcessPlanExecutionNode::getId, dto.getProcessPlanExecutionNodeId()).one();
         if (Objects.isNull(processPlanExecutionNode)) {
             throw new InvalidParamException("流程策划执行节点不存在");
         }
@@ -287,13 +289,16 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
         Map<Long, List<RWaveProcessPlanNodeJoin>> joinMap = joins.stream()
                 .collect(Collectors.groupingBy(RWaveProcessPlanNodeJoin::getProcessPlanNodeId));
 
-        List<Long> waveProcessIdList = executionNodes.stream().map(BWaveProcessPlanExecutionNode::getWaveProcessId).toList();
+        List<Long> waveProcessIdList = executionNodes.stream().map(BWaveProcessPlanExecutionNode::getWaveProcessId).filter(Objects::nonNull).toList();
         CommonResponse<List<WaveProcessDataVO>> queryProcessByIdListResp = waveProcessApi.queryProcessByIdList(waveProcessIdList);
         if (!queryProcessByIdListResp.isStatus()) {
             throw new InvalidParamException("查询流程信息失败，原因：" + queryProcessByIdListResp.getMsg());
         }
         List<WaveProcessDataVO> waveProcessDataVOList = queryProcessByIdListResp.getInfo();
-        Map<Long, WaveProcessDataVO> waveProcessDataVOMap = waveProcessDataVOList.stream().collect(Collectors.toMap(WaveProcessDataVO::getId, waveProcessDataVO -> waveProcessDataVO));
+        Map<Long, WaveProcessDataVO> waveProcessDataVOMap = new HashMap<>();
+        if(CollectionUtil.isNotEmpty(waveProcessDataVOList)){
+            waveProcessDataVOMap.putAll(waveProcessDataVOList.stream().collect(Collectors.toMap(WaveProcessDataVO::getId, waveProcessDataVO -> waveProcessDataVO)));
+        }
 
 
         // 组装节点详情列表

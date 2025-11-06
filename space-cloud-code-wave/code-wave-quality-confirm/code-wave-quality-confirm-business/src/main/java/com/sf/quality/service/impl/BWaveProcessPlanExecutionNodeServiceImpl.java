@@ -53,7 +53,9 @@ public class BWaveProcessPlanExecutionNodeServiceImpl extends ServiceImpl<BWaveP
         Map<Long, SimpleDynamicFormMetadataVO> dynamicFormMetadataVOMap = formInfoList.stream().collect(Collectors.toMap(SimpleDynamicFormMetadataVO::getId, SimpleDynamicFormMetadataVO -> SimpleDynamicFormMetadataVO));
         records.stream().forEach(record -> {
             SimpleDynamicFormMetadataVO dynamicFormMetadataVO = dynamicFormMetadataVOMap.get(record.getTargetFormId());
-            record.setTargetFormName(dynamicFormMetadataVO.getFormName());
+            if(Objects.nonNull(dynamicFormMetadataVO)) {
+                record.setTargetFormName(dynamicFormMetadataVO.getFormName());
+            }
             record.setWhetherTargetFormExist(Objects.nonNull(dynamicFormMetadataVO));
         });
         return CommonResponse.success(dataPageVOPage);
