@@ -1,7 +1,11 @@
 package com.sf.biz.model.vo.contract;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.sf.biz.model.entity.RContractNodes;
 import com.sf.biz.model.enums.ContractNodeStatusEnum;
+import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.StrUtil;
 import lombok.Data;
 import lombok.Builder;
 import lombok.NoArgsConstructor;
@@ -10,6 +14,10 @@ import lombok.AllArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 合同节点信息VO
@@ -24,6 +32,11 @@ public class ContractNodeVO {
      * 节点主键ID
      */
     private Long id;
+
+    /**
+     * 节点ID
+     */
+    private Long nodeId;
 
     /**
      * 关联的合同ID
@@ -102,32 +115,19 @@ public class ContractNodeVO {
     private Long updatedBy;
 
     /**
+     * 发票金额
+     */
+    private BigDecimal invoiceTotal;
+
+
+    /**
      * 更新人姓名
      */
     private String updatedByName;
 
-    /**
-     * 状态描述
-     */
-    private String statusDescription;
 
-    /**
-     * 待收款值（当状态为"待收回"时）
-     */
-    private BigDecimal pendingReceivableAmount;
+    private Map<String, AtomicInteger> dingCountMap;
 
-    /**
-     * 预收款值（当状态为"预收款"或"待开票、预收款"时）
-     */
-    private BigDecimal advanceReceivedAmount;
+    private List<RContractNodes.PaymentInfo> paymentInfos;
 
-    /**
-     * 待付款值（当状态为"待付款"时）
-     */
-    private BigDecimal pendingPaymentAmount;
-
-    /**
-     * 预付款值（当状态为"预付款"或"待收票、预付款"时）
-     */
-    private BigDecimal advancePaymentAmount;
 }

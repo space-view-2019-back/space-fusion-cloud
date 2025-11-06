@@ -1,12 +1,18 @@
 package com.sf.biz.model.entity;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
+import com.sf.biz.model.bo.DiffJsonData;
+import com.sf.core.model.enums.DeleteFlagEnum;
 import lombok.*;
 import lombok.experimental.Accessors;
 
@@ -134,4 +140,40 @@ public class BProjects implements Serializable {
      * 更新人ID
      */
     private Long updatedBy;
+
+    /**
+     * 是否来源于同步数据
+     */
+    private boolean fromSync;
+
+    /**
+     * 请求ID
+     */
+    private Long requestId;
+    /**
+     * 版本ID
+     */
+    private Long  versionId;
+
+    /**
+     * 删除标识
+     */
+    private DeleteFlagEnum delFlag = DeleteFlagEnum.NORMAL;
+
+
+    /**
+     * 更改JSON
+     */
+    @TableField(exist = false)
+    private Map<Long, DiffJsonData> diffJsonData = new HashMap<>();
+
+
+    public void resetVersion() {
+        versionId = IdUtil.getSnowflakeNextId();
+    }
+
+    public void resetRequestId() {
+        requestId = IdUtil.getSnowflakeNextId();
+    }
+
 }

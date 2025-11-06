@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.sf.biz.util.DingDingUtil;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -136,4 +138,17 @@ public class BDingProcessInstances implements Serializable {
      * 对于子流程，关联的主流程实例ID
      */
     private String mainProcessInstanceId;
+
+    /**
+     * 合同节点ID
+     */
+    private Long contractNodeId;
+
+
+    public  boolean processCompleted(){
+      return   DingDingUtil.PROCESS_STATUS_COMPLETED.equals(getStatus())
+                && DingDingUtil.PROCESS_RESULT_AGREE.equals(getResult());
+    }
+
+
 }

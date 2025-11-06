@@ -88,6 +88,11 @@ public class ContractVO {
     private Long contractHandlerId;
 
     /**
+     * 所属项目ID
+     */
+    private Long projectId;
+
+    /**
      * 合同经办人姓名
      */
     private String contractHandlerName;
@@ -135,7 +140,13 @@ public class ContractVO {
     private String updatedByName;
 
     /**
+     *   是否为系统节点
+     */
+    private boolean systemNode;
+
+    /**
      * 合同节点列表
      */
     private List<ContractNodeVO> contractNodes;
+
 }

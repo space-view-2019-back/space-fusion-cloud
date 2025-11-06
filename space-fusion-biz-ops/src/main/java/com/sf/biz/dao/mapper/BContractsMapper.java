@@ -1,7 +1,10 @@
 package com.sf.biz.dao.mapper;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.biz.model.dto.contract.ContractPageQueryDTO;
 import com.sf.biz.model.entity.BContracts;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.sf.biz.model.vo.contract.ContractVO;
 
 /**
  * <p>
@@ -13,4 +16,5 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  */
 public interface BContractsMapper extends BaseMapper<BContracts> {
 
+    Page<ContractVO> listPage(ContractPageQueryDTO page);
 }

@@ -9,6 +9,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.sf.core.model.enums.DeleteFlagEnum;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
@@ -88,22 +90,12 @@ public class BContracts implements Serializable {
     /**
      * 所属项目
      */
-    private String projectName;
+    private Long projectId;
 
     /**
      * 合同经办人
      */
     private Long contractHandlerId;
-
-    /**
-     * 合同累计金额
-     */
-    private BigDecimal accumulatedAmount;
-
-    /**
-     * 合同累计比例
-     */
-    private BigDecimal accumulatedRatio;
 
     /**
      * 创建时间
@@ -124,4 +116,17 @@ public class BContracts implements Serializable {
      * 更新人ID
      */
     private Long updatedBy;
+
+    /**
+     *   是否为系统节点
+     */
+    private boolean systemNode;
+
+
+    /**
+     * 删除标识
+     */
+    private DeleteFlagEnum delFlag = DeleteFlagEnum.NORMAL;
+
+
 }
