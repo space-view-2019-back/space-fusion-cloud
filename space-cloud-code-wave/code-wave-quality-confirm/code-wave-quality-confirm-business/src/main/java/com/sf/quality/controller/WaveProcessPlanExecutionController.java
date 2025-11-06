@@ -21,6 +21,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -48,7 +49,7 @@ public class WaveProcessPlanExecutionController {
     /**
      * 执行对应版本id的流程策划
      */
-    @RequestMapping("/planExecute")
+    @PostMapping("/planExecute")
     @SatPermission(apiDesc = "执行对应版本id的流程策划")
     public CommonResponse<?> planExecute(@Valid @RequestBody WaveProcessPlanExecuteDTO dto) {
         dto.setLoginId(SpaceFusionStpUtil.getLoginId());
@@ -59,7 +60,7 @@ public class WaveProcessPlanExecutionController {
     /**
      * 获取填写发起审批列表
      */
-    @RequestMapping("/listPlanExecute")
+    @PostMapping("/listPlanExecute")
     @SatPermission(apiDesc = "获取填写发起审批列表")
     public CommonResponse<Page<WaveProcessPlanExecutionNodeDataPageVO>> listPlanExecute() {
         QueryWaveProcessPlanExecutionNodeDataDTO dto = new QueryWaveProcessPlanExecutionNodeDataDTO();
@@ -70,7 +71,7 @@ public class WaveProcessPlanExecutionController {
     /**
      * 发起填写和审批
      */
-    @RequestMapping("/startPlanNodeFormExecute")
+    @PostMapping("/startPlanNodeFormExecute")
     @SatPermission(apiDesc = "发起填写和审批")
     public CommonResponse<?> startPlanNodeFormExecute(@Valid @RequestBody WaveStartPlanNodeFormExecuteDTO dto) {
         dto.setLoginId(SpaceFusionStpUtil.getLoginId());
@@ -85,7 +86,7 @@ public class WaveProcessPlanExecutionController {
      * @param dto 查询条件
      * @return 审批状态详情
      */
-    @RequestMapping("/getProcessPlanExecutionNodeApprovalDetail")
+    @PostMapping("/getProcessPlanExecutionNodeApprovalDetail")
     @SatPermission(apiDesc = "查询流程策划执行节点审批状态详情")
     public CommonResponse<ProcessPlanExecutionApprovalDetailVO> getProcessPlanExecutionNodeApprovalDetail(@Valid @RequestBody QueryProcessPlanExecutionNodeApprovalDTO dto) {
         log.info("收到查询流程策划执行节点审批状态详情请求，版本ID：{}", dto.getProcessPlanVersionId());
@@ -105,7 +106,7 @@ public class WaveProcessPlanExecutionController {
      * @param dto 查询条件
      * @return 分页结果
      */
-    @RequestMapping("/queryProcessPlanExecutionPage")
+    @PostMapping("/queryProcessPlanExecutionPage")
     @SatPermission(apiDesc = "分页查询流程策划执行实例列表")
     public CommonResponse<IPage<BWaveProcessPlanExecutionPageVO>> queryProcessPlanExecutionPage(@RequestBody QueryBWaveProcessPlanExecutionPageDTO dto) {
         log.info("收到分页查询流程策划执行实例列表请求");

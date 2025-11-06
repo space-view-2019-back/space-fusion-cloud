@@ -5,6 +5,12 @@ import lombok.Data;
 
 @Data
 public class WaveProcessPlanExecutionNodeDataPageVO {
+
+    /**
+     * 执行实例nodeId
+     */
+    private Long executionNodeId;
+
     /**
      * 执行标题
      */
