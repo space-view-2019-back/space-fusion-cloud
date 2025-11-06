@@ -1,10 +1,12 @@
 package com.sf.form.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.ding.CustomCardDataDTO;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.enums.SfNodeApplyEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
@@ -19,6 +21,7 @@ import com.sf.form.model.entity.BWaveProcess;
 import com.sf.form.model.entity.BWaveProcessNode;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.ProcessBusTypeEnum;
+import com.sf.form.model.vo.WaveProcessDataVO;
 import com.sf.form.model.vo.WaveProcessDetailVO;
 import com.sf.form.model.vo.WaveProcessNodeDetailVo;
 import com.sf.form.model.vo.WaveProcessVO;
@@ -34,6 +37,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -301,5 +305,24 @@ public class WaveProcessController {
         // 发送催办消息
         waveProcessNodeService.sendCardMessage(processNode.getProcessId(), processNode.getUserId());
         return CommonResponse.success();
+    }
+
+    /**
+     * 按照流程idList查询流程信息
+     */
+    @SatPermission(apiDesc = "按照流程idList查询流程信息", type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/queryProcessByIdList")
+    public CommonResponse<List<WaveProcessDataVO>> queryProcessByIdList(@RequestBody List<Long> processIdList) {
+        if(CollectionUtil.isEmpty(processIdList)){
+            return CommonResponse.success(Collections.emptyList());
+        }
+        List<WaveProcessDataVO> processDataVOList = waveProcessService.lambdaQuery()
+                .in(BWaveProcess::getId, processIdList)
+                .select(BWaveProcess::getId, BWaveProcess::getProcessStatus)
+                .list()
+                .stream()
+                .map(process -> new WaveProcessDataVO(process.getId(), process.getProcessStatus()))
+                .collect(Collectors.toList());
+        return CommonResponse.success(processDataVOList);
     }
 }

@@ -9,7 +9,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.sf.api.form.DynamicFormMetadataApi;
+import com.sf.api.form.WaveDynamicFormMetadataApi;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.process.SubmitProcessBO;
@@ -82,7 +82,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
     private CodeWaveFormFeignService codeWaveFormFeignService;
 
     @Autowired
-    private DynamicFormMetadataApi dynamicFormMetadataApi;
+    private WaveDynamicFormMetadataApi waveDynamicFormMetadataApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -531,7 +531,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
         SimpleGetFormInfoListDTO getFormInfoListDTO = new SimpleGetFormInfoListDTO();
         getFormInfoListDTO.setIdList(formIdList);
         getFormInfoListDTO.setNeedAllData(true);
-        CommonResponse<List<SimpleDynamicFormMetadataVO>> formInfoListResp = dynamicFormMetadataApi.getFormInfoList(getFormInfoListDTO);
+        CommonResponse<List<SimpleDynamicFormMetadataVO>> formInfoListResp = waveDynamicFormMetadataApi.getFormInfoList(getFormInfoListDTO);
         if(!formInfoListResp.isStatus()){
             throw new InvalidParamException("获取表单信息失败");
         }

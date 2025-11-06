@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @FeignClient("code-wave-form")
 @RequestMapping("/dynamic-data")
-public interface DynamicDataApi {
+public interface WaveDynamicDataApi {
 
     /**
      * 插入动态表单数据(内部)

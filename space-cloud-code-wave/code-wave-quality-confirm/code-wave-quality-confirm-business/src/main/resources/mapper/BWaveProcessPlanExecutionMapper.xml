@@ -2,4 +2,37 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sf.quality.dao.mapper.BWaveProcessPlanExecutionMapper">
 
+    <!-- 结果映射：流程策划执行实例分页VO -->
+    <resultMap id="BWaveProcessPlanExecutionPageVOMap" type="com.sf.quality.model.vo.BWaveProcessPlanExecutionPageVO">
+        <id column="id" property="id"/>
+        <result column="process_plan_version_id" property="processPlanVersionId"/>
+        <result column="process_plan_definition_id" property="processPlanDefinitionId"/>
+        <result column="execution_title" property="executionTitle"/>
+        <result column="create_at" property="createAt"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_at" property="updateAt"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="remark" property="remark"/>
+    </resultMap>
+
+    <!-- 分页查询流程策划执行实例列表 -->
+    <select id="queryProcessPlanExecutionPage" resultMap="BWaveProcessPlanExecutionPageVOMap">
+        SELECT
+            id,
+            process_plan_version_id,
+            process_plan_definition_id,
+            execution_title,
+            create_at,
+            create_by,
+            update_at,
+            update_by,
+            remark
+        FROM
+            b_wave_process_plan_execution
+        <where>
+            <!-- 后续可根据需要添加查询条件 -->
+        </where>
+        ORDER BY create_at DESC
+    </select>
+
 </mapper>

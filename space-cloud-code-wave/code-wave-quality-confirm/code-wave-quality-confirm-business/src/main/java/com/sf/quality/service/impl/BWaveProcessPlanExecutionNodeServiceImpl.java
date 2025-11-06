@@ -2,7 +2,7 @@ package com.sf.quality.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.sf.api.form.DynamicFormMetadataApi;
+import com.sf.api.form.WaveDynamicFormMetadataApi;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
 import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 public class BWaveProcessPlanExecutionNodeServiceImpl extends ServiceImpl<BWaveProcessPlanExecutionNodeMapper, BWaveProcessPlanExecutionNode> implements IBWaveProcessPlanExecutionNodeService {
 
     @Autowired
-    private DynamicFormMetadataApi dynamicFormMetadataApi;
+    private WaveDynamicFormMetadataApi waveDynamicFormMetadataApi;
     @Override
     public CommonResponse<Page<WaveProcessPlanExecutionNodeDataPageVO>> selectPageData(QueryWaveProcessPlanExecutionNodeDataDTO dto) {
         Page<WaveProcessPlanExecutionNodeDataPageVO> dataPageVOPage = baseMapper.selectPageData(dto);
@@ -44,7 +44,7 @@ public class BWaveProcessPlanExecutionNodeServiceImpl extends ServiceImpl<BWaveP
         SimpleGetFormInfoListDTO simpleGetFormInfoListDTO = new SimpleGetFormInfoListDTO();
         simpleGetFormInfoListDTO.setIdList(formIdList);
         simpleGetFormInfoListDTO.setNeedAllData(false);
-        CommonResponse<List<SimpleDynamicFormMetadataVO>> formInfoListResp = dynamicFormMetadataApi.getFormInfoList(simpleGetFormInfoListDTO);
+        CommonResponse<List<SimpleDynamicFormMetadataVO>> formInfoListResp = waveDynamicFormMetadataApi.getFormInfoList(simpleGetFormInfoListDTO);
         if(!formInfoListResp.isStatus()){
             return CommonResponse.error(formInfoListResp.getCode(), formInfoListResp.getMsg());
         }

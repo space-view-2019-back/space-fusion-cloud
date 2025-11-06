@@ -12,7 +12,7 @@ import java.util.List;
 
 @FeignClient("code-wave-form")
 @RequestMapping("/dynamic-form")
-public interface DynamicFormMetadataApi {
+public interface WaveDynamicFormMetadataApi {
 
     /**
      * 根据idList获取表单id Info List(不对外)

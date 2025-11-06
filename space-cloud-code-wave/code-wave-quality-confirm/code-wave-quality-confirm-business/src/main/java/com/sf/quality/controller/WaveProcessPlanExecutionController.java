@@ -6,9 +6,14 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.sf.quality.model.dto.planExecution.QueryBWaveProcessPlanExecutionPageDTO;
+import com.sf.quality.model.dto.planExecution.QueryProcessPlanExecutionNodeApprovalDTO;
 import com.sf.quality.model.dto.planExecution.QueryWaveProcessPlanExecutionNodeDataDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
 import com.sf.quality.model.dto.planExecution.WaveStartPlanNodeFormExecuteDTO;
+import com.sf.quality.model.vo.BWaveProcessPlanExecutionPageVO;
+import com.sf.quality.model.vo.ProcessPlanExecutionApprovalDetailVO;
 import com.sf.quality.model.vo.WaveProcessPlanExecutionNodeDataPageVO;
 import com.sf.quality.service.IBWaveProcessPlanExecutionNodeService;
 import com.sf.quality.service.IBWaveProcessPlanExecutionService;
@@ -74,6 +79,44 @@ public class WaveProcessPlanExecutionController {
         return waveProcessPlanExecutionService.startPlanNodeFormExecute(dto);
     }
 
-    
+    /**
+     * 查询流程策划执行节点审批状态详情
+     *
+     * @param dto 查询条件
+     * @return 审批状态详情
+     */
+    @RequestMapping("/getProcessPlanExecutionNodeApprovalDetail")
+    @SatPermission(apiDesc = "查询流程策划执行节点审批状态详情")
+    public CommonResponse<ProcessPlanExecutionApprovalDetailVO> getProcessPlanExecutionNodeApprovalDetail(@Valid @RequestBody QueryProcessPlanExecutionNodeApprovalDTO dto) {
+        log.info("收到查询流程策划执行节点审批状态详情请求，版本ID：{}", dto.getProcessPlanVersionId());
+
+        try {
+            ProcessPlanExecutionApprovalDetailVO detail = waveProcessPlanExecutionService.getProcessPlanExecutionNodeApprovalDetail(dto);
+            return CommonResponse.success(detail);
+        } catch (Exception e) {
+            log.error("查询流程策划执行节点审批状态详情失败", e);
+            return CommonResponse.error("查询流程策划执行节点审批状态详情失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 分页查询流程策划执行实例列表
+     *
+     * @param dto 查询条件
+     * @return 分页结果
+     */
+    @RequestMapping("/queryProcessPlanExecutionPage")
+    @SatPermission(apiDesc = "分页查询流程策划执行实例列表")
+    public CommonResponse<IPage<BWaveProcessPlanExecutionPageVO>> queryProcessPlanExecutionPage(@RequestBody QueryBWaveProcessPlanExecutionPageDTO dto) {
+        log.info("收到分页查询流程策划执行实例列表请求");
+
+        try {
+            IPage<BWaveProcessPlanExecutionPageVO> page = waveProcessPlanExecutionService.queryProcessPlanExecutionPage(dto);
+            return CommonResponse.success(page);
+        } catch (Exception e) {
+            log.error("分页查询流程策划执行实例列表失败", e);
+            return CommonResponse.error("分页查询流程策划执行实例列表失败：" + e.getMessage());
+        }
+    }
 
 }
