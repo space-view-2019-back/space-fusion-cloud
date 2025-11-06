@@ -31,5 +31,5 @@ public class WaveProcessPlanExecuteDTO {
      */
     private String remark;
 
-    private Long LoginId;
+    private Long loginId;
 }

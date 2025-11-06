@@ -13,10 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.util.List;
 
-@FeignClient("code-wave-form")
-@RequestMapping("/wave-process")
+@FeignClient(value = "code-wave-form", contextId = "waveProcessApi", path = "/wave-process")
 public interface WaveProcessApi {
-
     /**
      * 按照流程idList查询流程信息
      */

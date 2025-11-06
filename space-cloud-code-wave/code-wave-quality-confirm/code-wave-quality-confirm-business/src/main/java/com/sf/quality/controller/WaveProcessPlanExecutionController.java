@@ -50,7 +50,7 @@ public class WaveProcessPlanExecutionController {
      */
     @RequestMapping("/planExecute")
     @SatPermission(apiDesc = "执行对应版本id的流程策划")
-    public CommonResponse<?> planExecute(WaveProcessPlanExecuteDTO dto) {
+    public CommonResponse<?> planExecute(@Valid @RequestBody WaveProcessPlanExecuteDTO dto) {
         dto.setLoginId(SpaceFusionStpUtil.getLoginId());
         return waveProcessPlanExecutionService.planExecute(dto);
     }

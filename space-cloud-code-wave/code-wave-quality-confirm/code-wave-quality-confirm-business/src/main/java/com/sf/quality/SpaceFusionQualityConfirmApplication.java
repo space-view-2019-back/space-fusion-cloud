@@ -16,7 +16,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @MapperScan("com.sf.quality.dao.mapper")
 @EnableDiscoveryClient
-@EnableFeignClients
+@EnableFeignClients(basePackages = {"com.sf.api", "com.sf.quality.service.feign"})
 @SpringBootApplication
 @EnableScheduling
 public class SpaceFusionQualityConfirmApplication {

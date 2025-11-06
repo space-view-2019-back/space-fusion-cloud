@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.util.List;
 
 
-@FeignClient("code-wave-form")
+@FeignClient(name = "code-wave-form", contextId = "codeWaveFormFeignService")
 public interface CodeWaveFormFeignService {
 
     @PostMapping("/wave-menu/findAllMenuResource")
