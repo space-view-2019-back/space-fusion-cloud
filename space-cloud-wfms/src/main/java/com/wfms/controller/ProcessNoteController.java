@@ -401,8 +401,8 @@ public class ProcessNoteController {
                 return CommonResponse.errorID();
             }
             dataDTO.getProcessData().setJoinUseNodeId(dataDTO.getNodeId());
-            dataDTO.getProcessData().setStartTime(processNode.getScheduledStartTime());
-            dataDTO.getProcessData().setEndTime(processNode.getScheduledLastEndTime());
+/*            dataDTO.getProcessData().setStartTime(processNode.getScheduledStartTime());
+            dataDTO.getProcessData().setEndTime(processNode.getScheduledLastEndTime());*/
             CommonResponse<BProcess> response = processController.saveOrUpdate(dataDTO.getProcessData());
             if (response.isStatus()) {
                 BProcess joinProcess = response.getInfo();
