@@ -54,6 +54,18 @@ public class DynamicDataQueryDTO {
     private List<QueryCondition> advancedConditions;
 
     /**
+     * 用户ID
+     * 不需要前端传递，当whetherUserData=true时自动设置为当前登录用户ID
+     */
+    private Long userId;
+
+    /**
+     * 是否查询用户数据
+     * 当为true时，会自动设置userId为当前登录用户ID，并在查询条件中添加userId字段条件
+     */
+    private Boolean whetherUserData = false;
+
+    /**
      * 排序字段
      */
     @Data

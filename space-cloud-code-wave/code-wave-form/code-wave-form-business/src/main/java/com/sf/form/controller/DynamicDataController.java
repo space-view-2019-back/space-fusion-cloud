@@ -34,6 +34,17 @@ public class DynamicDataController {
     private final IDynamicDataService dynamicDataService;
 
     /**
+     * 处理查询DTO中的whetherUserData逻辑
+     * 如果whetherUserData=true，则设置userId为当前登录用户ID
+     */
+    private void processWhetherUserData(DynamicDataQueryDTO queryDTO) {
+        if (queryDTO != null && Boolean.TRUE.equals(queryDTO.getWhetherUserData())) {
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            queryDTO.setUserId(loginId);
+        }
+    }
+
+    /**
      * 插入动态表单数据
      * 向指定表单插入主表和子表数据
      * 
@@ -176,6 +187,8 @@ public class DynamicDataController {
                 formId, queryDTO.getPageNum(), queryDTO.getPageSize());
 
         try {
+            // 处理whetherUserData逻辑
+            processWhetherUserData(queryDTO);
             IPage<DynamicDataVO> result = dynamicDataService.queryDataPage(formId, queryDTO);
             return CommonResponse.success(result);
         } catch (Exception e) {
@@ -193,12 +206,13 @@ public class DynamicDataController {
     public CommonResponse<List<DynamicDataVO>> queryDataList(
             @RequestParam Long formId,
             @RequestParam(required = false) Map<String, Object> queryConditions,
-            @RequestParam(defaultValue = "20") Integer limit) {
+            @RequestParam(defaultValue = "20") Integer limit,
+            @RequestParam(required = false, defaultValue = "false") Boolean whetherUserData) {
 
         log.debug("查询动态表单数据列表: formId={}, limit={}", formId, limit);
 
         try {
-            List<DynamicDataVO> result = dynamicDataService.queryDataList(formId, queryConditions, limit);
+            List<DynamicDataVO> result = dynamicDataService.queryDataList(formId, queryConditions, limit, whetherUserData);
             return CommonResponse.success(result);
         } catch (Exception e) {
             log.error("查询动态表单数据列表失败: formId={}", formId, e);
@@ -214,12 +228,13 @@ public class DynamicDataController {
     @SatPermission(apiDesc = "统计表单数据总数")
     public CommonResponse<Long> countData(
             @RequestParam Long formId,
-            @RequestParam(required = false) Map<String, Object> queryConditions) {
+            @RequestParam(required = false) Map<String, Object> queryConditions,
+            @RequestParam(required = false, defaultValue = "false") Boolean whetherUserData) {
 
         log.debug("统计表单数据总数: formId={}", formId);
 
         try {
-            Long count = dynamicDataService.countData(formId, queryConditions);
+            Long count = dynamicDataService.countData(formId, queryConditions, whetherUserData);
             return CommonResponse.success(count);
         } catch (Exception e) {
             log.error("统计表单数据总数失败: formId={}", formId, e);
@@ -288,6 +303,8 @@ public class DynamicDataController {
         log.info("接收导出表单数据请求: formId={}", formId);
 
         try {
+            // 处理whetherUserData逻辑
+            processWhetherUserData(queryDTO);
             Map<String, Object> exportResult = dynamicDataService.exportData(formId, queryDTO);
             return CommonResponse.success(exportResult);
         } catch (Exception e) {
@@ -309,6 +326,8 @@ public class DynamicDataController {
         log.debug("高级查询动态表单数据: formId={}", formId);
 
         try {
+            // 处理whetherUserData逻辑
+            processWhetherUserData(queryDTO);
             // 确保启用高级查询特性
             if (queryDTO.getAdvancedConditions() == null || queryDTO.getAdvancedConditions().isEmpty()) {
                 log.warn("高级查询接口未提供高级查询条件，使用普通查询");
@@ -334,7 +353,7 @@ public class DynamicDataController {
 
         try {
             Map<String, Object> overview = Map.of(
-                    "totalCount", dynamicDataService.countData(formId, null),
+                    "totalCount", dynamicDataService.countData(formId, null, false),
                     "formId", formId,
                     "queryTime", System.currentTimeMillis()
             );

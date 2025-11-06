@@ -76,9 +76,10 @@ public interface IDynamicDataService {
      *
      * @param formId 表单ID
      * @param queryConditions 查询条件（可选）
+     * @param whetherUserData 是否查询用户数据
      * @return 总记录数
      */
-    Long countData(Long formId, Map<String, Object> queryConditions);
+    Long countData(Long formId, Map<String, Object> queryConditions, Boolean whetherUserData);
 
     /**
      * 批量删除动态表单数据
@@ -117,9 +118,10 @@ public interface IDynamicDataService {
      * @param formId 表单ID
      * @param queryConditions 查询条件
      * @param limit 限制数量
+     * @param whetherUserData 是否查询用户数据
      * @return 数据列表
      */
-    java.util.List<DynamicDataVO> queryDataList(Long formId, Map<String, Object> queryConditions, Integer limit);
+    java.util.List<DynamicDataVO> queryDataList(Long formId, Map<String, Object> queryConditions, Integer limit, Boolean whetherUserData);
 
     /**
      * 验证操作权限

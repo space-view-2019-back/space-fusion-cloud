@@ -347,7 +347,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     }
 
     @Override
-    public Long countData(Long formId, Map<String, Object> queryConditions) {
+    public Long countData(Long formId, Map<String, Object> queryConditions, Boolean whetherUserData) {
         DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
         if (formMetadata == null) {
             throw new InvalidParamException("表单不存在: " + formId);
@@ -357,6 +357,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         DynamicDataQueryDTO queryDTO = new DynamicDataQueryDTO();
         queryDTO.setQueryConditions(queryConditions);
+        queryDTO.setWhetherUserData(whetherUserData != null ? whetherUserData : false);
+        
+        // 如果whetherUserData=true，设置userId为当前登录用户ID
+        if (Boolean.TRUE.equals(queryDTO.getWhetherUserData())) {
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            queryDTO.setUserId(loginId);
+        }
         
         String countSql = buildCountSql(formMetadata.getMainTableName(), queryDTO, formConfig);
         return dynamicDataMapper.selectDataCount(countSql);
@@ -495,11 +502,18 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     }
 
     @Override
-    public List<DynamicDataVO> queryDataList(Long formId, Map<String, Object> queryConditions, Integer limit) {
+    public List<DynamicDataVO> queryDataList(Long formId, Map<String, Object> queryConditions, Integer limit, Boolean whetherUserData) {
         DynamicDataQueryDTO queryDTO = new DynamicDataQueryDTO();
         queryDTO.setQueryConditions(queryConditions);
         queryDTO.setPageSize(limit != null ? limit : 100);
         queryDTO.setPageNum(1);
+        queryDTO.setWhetherUserData(whetherUserData != null ? whetherUserData : false);
+        
+        // 如果whetherUserData=true，设置userId为当前登录用户ID
+        if (Boolean.TRUE.equals(queryDTO.getWhetherUserData())) {
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            queryDTO.setUserId(loginId);
+        }
         
         IPage<DynamicDataVO> page = queryDataPage(formId, queryDTO);
         return page.getRecords();
@@ -857,6 +871,11 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         sql.append("SELECT * FROM ").append(mainTableName);
         sql.append(" WHERE del_flag = 0");
         
+        // 添加userId查询条件（当whetherUserData=true时）
+        if (Boolean.TRUE.equals(queryDTO.getWhetherUserData()) && queryDTO.getUserId() != null) {
+            sql.append(" AND user_id = ").append(formatValue(queryDTO.getUserId()));
+        }
+        
         // 添加查询条件
         if (!CollectionUtils.isEmpty(queryDTO.getQueryConditions())) {
             for (Map.Entry<String, Object> entry : queryDTO.getQueryConditions().entrySet()) {
@@ -898,10 +917,23 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         sql.append("SELECT COUNT(*) FROM ").append(mainTableName);
         sql.append(" WHERE del_flag = 0");
         
+        // 添加userId查询条件（当whetherUserData=true时）
+        if (Boolean.TRUE.equals(queryDTO.getWhetherUserData()) && queryDTO.getUserId() != null) {
+            sql.append(" AND user_id = ").append(formatValue(queryDTO.getUserId()));
+        }
+        
         // 添加查询条件
         if (!CollectionUtils.isEmpty(queryDTO.getQueryConditions())) {
             for (Map.Entry<String, Object> entry : queryDTO.getQueryConditions().entrySet()) {
                 sql.append(" AND ").append(entry.getKey()).append(" = ").append(formatValue(entry.getValue()));
+            }
+        }
+        
+        // 添加高级查询条件
+        if (!CollectionUtils.isEmpty(queryDTO.getAdvancedConditions())) {
+            for (DynamicDataQueryDTO.QueryCondition condition : queryDTO.getAdvancedConditions()) {
+                sql.append(" ").append(condition.getLogicOperator()).append(" ");
+                sql.append(buildConditionSql(condition));
             }
         }
         
