@@ -5,6 +5,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.model.dto.*;
 import com.sf.form.model.vo.DynamicFormGroupVO;
+import com.sf.form.model.vo.DynamicFormGroupWithFormsVO;
 import com.sf.form.service.DynamicFormGroupService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -158,6 +159,25 @@ public class DynamicFormGroupController {
         } catch (Exception e) {
             log.error("检查分组名称是否存在失败", e);
             return CommonResponse.error("检查失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 根据系统ID查询分组及对应的表单列表
+     * 
+     * @param dto 查询DTO，包含系统ID
+     * @return 分组及表单列表
+     */
+    @PostMapping("/groups-with-forms")
+    @SatPermission(apiDesc = "根据系统ID查询分组及表单列表", satellite = false)
+    public CommonResponse<List<DynamicFormGroupWithFormsVO>> getGroupsWithFormsBySystemId(@Valid @RequestBody QueryGroupWithFormsDTO dto) {
+        try {
+            log.info("根据系统ID查询分组及表单列表，系统ID：{}", dto.getSystemId());
+            List<DynamicFormGroupWithFormsVO> result = dynamicFormGroupService.getGroupsWithFormsBySystemId(dto);
+            return CommonResponse.success(result);
+        } catch (Exception e) {
+            log.error("根据系统ID查询分组及表单列表失败", e);
+            return CommonResponse.error("查询失败：" + e.getMessage());
         }
     }
 }

@@ -3,6 +3,7 @@ package com.sf.form.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.form.model.dto.*;
 import com.sf.form.model.vo.DynamicFormGroupVO;
+import com.sf.form.model.vo.DynamicFormGroupWithFormsVO;
 
 import java.util.List;
 
@@ -70,4 +71,12 @@ public interface DynamicFormGroupService {
      * @return 是否存在
      */
     boolean checkGroupNameExists(String groupName, Long excludeId);
+
+    /**
+     * 根据系统ID查询分组及对应的表单列表
+     *
+     * @param dto 查询DTO，包含系统ID
+     * @return 分组及表单列表
+     */
+    List<DynamicFormGroupWithFormsVO> getGroupsWithFormsBySystemId(QueryGroupWithFormsDTO dto);
 }

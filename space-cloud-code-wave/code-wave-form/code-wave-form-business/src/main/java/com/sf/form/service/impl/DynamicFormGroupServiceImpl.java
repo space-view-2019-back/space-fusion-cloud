@@ -7,8 +7,12 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.BDynamicFormGroupMapper;
 import com.sf.form.model.dto.*;
 import com.sf.form.model.entity.BDynamicFormGroup;
+import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.vo.DynamicFormGroupVO;
+import com.sf.form.model.vo.DynamicFormGroupWithFormsVO;
+import com.sf.form.model.vo.DynamicFormMetadataInGroupVO;
 import com.sf.form.service.DynamicFormGroupService;
+import com.sf.form.service.IDynamicFormMetadataService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -17,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -33,6 +38,7 @@ import java.util.stream.Collectors;
 public class DynamicFormGroupServiceImpl implements DynamicFormGroupService {
 
     private final BDynamicFormGroupMapper dynamicFormGroupMapper;
+    private final IDynamicFormMetadataService dynamicFormMetadataService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -181,12 +187,65 @@ public class DynamicFormGroupServiceImpl implements DynamicFormGroupService {
         return dynamicFormGroupMapper.selectCount(queryWrapper) > 0;
     }
 
+    @Override
+    public List<DynamicFormGroupWithFormsVO> getGroupsWithFormsBySystemId(QueryGroupWithFormsDTO dto) {
+        log.info("根据系统ID查询分组及表单列表: systemId={}", dto.getSystemId());
+        
+        // 1. 根据系统ID查询分组列表
+        LambdaQueryWrapper<BDynamicFormGroup> groupQueryWrapper = new LambdaQueryWrapper<>();
+        groupQueryWrapper.eq(BDynamicFormGroup::getSystemId, dto.getSystemId());
+        groupQueryWrapper.eq(BDynamicFormGroup::getDelFlag, 0);
+        groupQueryWrapper.orderByAsc(BDynamicFormGroup::getCreateTime);
+        
+        List<BDynamicFormGroup> groups = dynamicFormGroupMapper.selectList(groupQueryWrapper);
+        
+        if (groups.isEmpty()) {
+            return new ArrayList<>();
+        }
+        
+        // 2. 对每个分组，查询对应的表单列表
+        List<DynamicFormGroupWithFormsVO> result = new ArrayList<>();
+        for (BDynamicFormGroup group : groups) {
+            DynamicFormGroupWithFormsVO groupVO = new DynamicFormGroupWithFormsVO();
+            BeanUtils.copyProperties(group, groupVO);
+            
+            // 根据分组ID和系统ID查询表单列表
+            LambdaQueryWrapper<DynamicFormMetadata> formQueryWrapper = new LambdaQueryWrapper<>();
+            formQueryWrapper.eq(DynamicFormMetadata::getGroupId, group.getId());
+            formQueryWrapper.eq(DynamicFormMetadata::getSystemId, dto.getSystemId());
+            formQueryWrapper.eq(DynamicFormMetadata::getDelFlag, 0);
+            formQueryWrapper.orderByAsc(DynamicFormMetadata::getCreateTime);
+            
+            List<DynamicFormMetadata> forms = dynamicFormMetadataService.list(formQueryWrapper);
+            
+            // 转换为表单VO列表
+            List<DynamicFormMetadataInGroupVO> formVOList = forms.stream()
+                    .map(this::convertFormToVO)
+                    .collect(Collectors.toList());
+            
+            groupVO.setFormList(formVOList);
+            result.add(groupVO);
+        }
+        
+        log.info("查询完成，共{}个分组", result.size());
+        return result;
+    }
+
     /**
      * 将实体转换为VO
      */
     private DynamicFormGroupVO convertToVO(BDynamicFormGroup group) {
         DynamicFormGroupVO vo = new DynamicFormGroupVO();
         BeanUtils.copyProperties(group, vo);
+        return vo;
+    }
+
+    /**
+     * 将表单元数据实体转换为VO
+     */
+    private DynamicFormMetadataInGroupVO convertFormToVO(DynamicFormMetadata form) {
+        DynamicFormMetadataInGroupVO vo = new DynamicFormMetadataInGroupVO();
+        BeanUtils.copyProperties(form, vo);
         return vo;
     }
 }
