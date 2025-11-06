@@ -47,6 +47,7 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import cn.hutool.core.util.IdUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.core.model.enums.SfProcessStatusEnum;
 
 import java.sql.Timestamp;
 import java.util.*;
@@ -295,7 +296,17 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 .setUpdateBy((Long) mainData.get("update_by"))
                 .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null));
 
-        // 6. 查询子表数据
+        // 6. 查询流程状态
+/*        BWaveProcess process = waveProcessService.lambdaQuery()
+                .eq(BWaveProcess::getRefId, dataId)
+                .eq(BWaveProcess::getBusId, formId)
+                .eq(BWaveProcess::getBusType, ProcessBusTypeEnum.LOW_CODE_BUSINESS)
+                .one();
+        if (process != null && process.getProcessStatus() != null) {
+            dataVO.setProcessStatus(process.getProcessStatus());
+        }*/
+
+        // 7. 查询子表数据
         if (includeSubTables != null && includeSubTables) {
             Map<String, List<Map<String, Object>>> subDataMap = querySubTableData(dataId, formConfig);
             // 过滤子表数据中的已删除字段
@@ -326,10 +337,42 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         List<Map<String, Object>> resultList = dynamicDataMapper.selectData(selectSql);
         Long total = dynamicDataMapper.selectDataCount(countSql);
 
-        // 4. 构建分页结果
+        // 4. 收集主表id列表
+        List<Long> mainIdList = resultList.stream()
+                .map(data -> (Long) data.get("id"))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        
+        // 5. 批量查询流程状态
+        Map<Long, SfProcessStatusEnum> processStatusMap = new HashMap<>();
+        if (!CollectionUtils.isEmpty(mainIdList)) {
+            List<BWaveProcess> processList = waveProcessService.lambdaQuery()
+                    .in(BWaveProcess::getRefId, mainIdList)
+                    .eq(BWaveProcess::getBusId, formId)
+                    .eq(BWaveProcess::getBusType, ProcessBusTypeEnum.LOW_CODE_BUSINESS)
+                    .list();
+            
+            // 转成Map，key=refId, value=processStatus
+            processStatusMap = processList.stream()
+                    .filter(process -> process.getRefId() != null && process.getProcessStatus() != null)
+                    .collect(Collectors.toMap(
+                            BWaveProcess::getRefId,
+                            BWaveProcess::getProcessStatus
+                    ));
+        }
+        
+        // 6. 构建分页结果
+        final Map<Long, SfProcessStatusEnum> finalProcessStatusMap = processStatusMap;
         Page<DynamicDataVO> page = new Page<>(queryDTO.getPageNum(), queryDTO.getPageSize(), total);
         List<DynamicDataVO> voList = resultList.stream().map(data -> {
             DynamicDataVO vo = convertToDataVO(data, formMetadata, formConfig);
+            
+            // 设置流程状态
+            Long dataId = (Long) data.get("id");
+            if (dataId != null) {
+                SfProcessStatusEnum processStatus = finalProcessStatusMap.get(dataId);
+                vo.setProcessStatus(processStatus);
+            }
             
             // 查询子表数据
             if (queryDTO.getIncludeSubTables() != null && queryDTO.getIncludeSubTables()) {

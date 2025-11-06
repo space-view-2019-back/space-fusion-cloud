@@ -1,5 +1,6 @@
 package com.sf.form.model.vo;
 
+import com.sf.core.model.enums.SfProcessStatusEnum;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -69,4 +70,9 @@ public class DynamicDataVO {
      * 扩展信息（可选）
      */
     private Map<String, Object> extraInfo;
+
+    /**
+     * 流程状态
+     */
+    private SfProcessStatusEnum processStatus;
 } 
