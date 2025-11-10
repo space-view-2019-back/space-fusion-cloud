@@ -24,14 +24,29 @@ public class WaveModelSubsystemDeviceQueryDTO extends Page<RWaveModelSubsystemDe
     private Long modelId;
 
     /**
+     * 型号名称（模糊查询）
+     */
+    private String modelName;
+
+    /**
      * 型号分系统关联ID
      */
     private Long modelSubsystemId;
 
     /**
+     * 分系统名称（模糊查询）
+     */
+    private String subsystemName;
+
+    /**
      * 设备ID
      */
     private Long deviceId;
+
+    /**
+     * 设备名称（模糊查询）
+     */
+    private String deviceName;
 
     /**
      * 设备状态

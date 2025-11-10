@@ -2,6 +2,7 @@ package com.sf.quality.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -67,6 +69,65 @@ public class WaveModelSubsystemDeviceController {
                 .eq(queryDTO.getStatus() != null, RWaveModelSubsystemDevice::getStatus, queryDTO.getStatus())
                 .eq(RWaveModelSubsystemDevice::getDelFlag, false)
                 .orderByDesc(RWaveModelSubsystemDevice::getCreateAt);
+
+        // 模糊查询：型号名称 -> 过滤 modelId
+        if (StringUtils.hasText(queryDTO.getModelName())) {
+            List<BWaveModel> matchedModels = bWaveModelService.lambdaQuery()
+                    .like(BWaveModel::getModelName, queryDTO.getModelName())
+                    .eq(BWaveModel::getDelFlag, false)
+                    .list();
+            Set<Long> matchedModelIds = matchedModels.stream().map(BWaveModel::getId).collect(Collectors.toSet());
+            if (matchedModelIds.isEmpty()) {
+                Page<RWaveModelSubsystemDeviceVO> empty = new Page<>(queryDTO.getCurrent(), queryDTO.getSize());
+                empty.setTotal(0);
+                empty.setRecords(List.of());
+                return CommonResponse.<IPage<RWaveModelSubsystemDeviceVO>>success(empty);
+            }
+            queryWrapper.in(RWaveModelSubsystemDevice::getModelId, matchedModelIds);
+        }
+
+        // 模糊查询：设备名称 -> 过滤 deviceId
+        if (StringUtils.hasText(queryDTO.getDeviceName())) {
+            List<BWaveSatelliteDevice> matchedDevices = bWaveSatelliteDeviceService.lambdaQuery()
+                    .like(BWaveSatelliteDevice::getDeviceName, queryDTO.getDeviceName())
+                    .eq(BWaveSatelliteDevice::getDelFlag, false)
+                    .list();
+            Set<Long> matchedDeviceIds = matchedDevices.stream().map(BWaveSatelliteDevice::getId).collect(Collectors.toSet());
+            if (matchedDeviceIds.isEmpty()) {
+                Page<RWaveModelSubsystemDeviceVO> empty = new Page<>(queryDTO.getCurrent(), queryDTO.getSize());
+                empty.setTotal(0);
+                empty.setRecords(List.of());
+                return CommonResponse.<IPage<RWaveModelSubsystemDeviceVO>>success(empty);
+            }
+            queryWrapper.in(RWaveModelSubsystemDevice::getDeviceId, matchedDeviceIds);
+        }
+
+        // 模糊查询：分系统名称 -> 先匹配分系统ID，再匹配型号分系统关联ID
+        if (StringUtils.hasText(queryDTO.getSubsystemName())) {
+            List<BWaveSatelliteSubsystem> matchedSubsystems = bWaveSatelliteSubsystemService.lambdaQuery()
+                    .like(BWaveSatelliteSubsystem::getSubsystemName, queryDTO.getSubsystemName())
+                    .eq(BWaveSatelliteSubsystem::getDelFlag, false)
+                    .list();
+            Set<Long> matchedSubsystemIds = matchedSubsystems.stream().map(BWaveSatelliteSubsystem::getId).collect(Collectors.toSet());
+            if (matchedSubsystemIds.isEmpty()) {
+                Page<RWaveModelSubsystemDeviceVO> empty = new Page<>(queryDTO.getCurrent(), queryDTO.getSize());
+                empty.setTotal(0);
+                empty.setRecords(List.of());
+                return CommonResponse.<IPage<RWaveModelSubsystemDeviceVO>>success(empty);
+            }
+            List<RWaveModelSubsystem> matchedModelSubsystems = rWaveModelSubsystemService.lambdaQuery()
+                    .in(RWaveModelSubsystem::getSubsystemId, matchedSubsystemIds)
+                    .eq(RWaveModelSubsystem::getDelFlag, false)
+                    .list();
+            Set<Long> matchedModelSubsystemIds = matchedModelSubsystems.stream().map(RWaveModelSubsystem::getId).collect(Collectors.toSet());
+            if (matchedModelSubsystemIds.isEmpty()) {
+                Page<RWaveModelSubsystemDeviceVO> empty = new Page<>(queryDTO.getCurrent(), queryDTO.getSize());
+                empty.setTotal(0);
+                empty.setRecords(List.of());
+                return CommonResponse.<IPage<RWaveModelSubsystemDeviceVO>>success(empty);
+            }
+            queryWrapper.in(RWaveModelSubsystemDevice::getModelSubsystemId, matchedModelSubsystemIds);
+        }
 
         IPage<RWaveModelSubsystemDevice> modelSubsystemDevicePage = rWaveModelSubsystemDeviceService.page(queryDTO, queryWrapper);
 
