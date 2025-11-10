@@ -36,11 +36,19 @@ public class DynamicDataController {
     /**
      * 处理查询DTO中的whetherUserData逻辑
      * 如果whetherUserData=true，则设置userId为当前登录用户ID
+     * 如果是管理员，则强制将whetherUserData设置为false，允许查看所有数据
      */
     private void processWhetherUserData(DynamicDataQueryDTO queryDTO) {
-        if (queryDTO != null && Boolean.TRUE.equals(queryDTO.getWhetherUserData())) {
-            Long loginId = SpaceFusionStpUtil.getLoginId();
-            queryDTO.setUserId(loginId);
+        if (queryDTO != null) {
+            // 如果是管理员，强制设置为false，允许查看所有数据
+            boolean commonUser = SpaceFusionStpUtil.isCommonUser();
+            if (!commonUser) {
+                queryDTO.setWhetherUserData(false);
+            } else if (Boolean.TRUE.equals(queryDTO.getWhetherUserData())) {
+                // 普通用户且whetherUserData=true时，设置userId为当前登录用户ID
+                Long loginId = SpaceFusionStpUtil.getLoginId();
+                queryDTO.setUserId(loginId);
+            }
         }
     }
 

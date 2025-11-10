@@ -402,11 +402,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         queryDTO.setQueryConditions(queryConditions);
         queryDTO.setWhetherUserData(whetherUserData != null ? whetherUserData : false);
         
-        // 如果whetherUserData=true，设置userId为当前登录用户ID
-        if (Boolean.TRUE.equals(queryDTO.getWhetherUserData())) {
-            Long loginId = SpaceFusionStpUtil.getLoginId();
-            queryDTO.setUserId(loginId);
-        }
+        // 处理whetherUserData逻辑：管理员强制设置为false，普通用户设置userId
+        processWhetherUserDataInService(queryDTO);
         
         String countSql = buildCountSql(formMetadata.getMainTableName(), queryDTO, formConfig);
         return dynamicDataMapper.selectDataCount(countSql);
@@ -552,11 +549,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         queryDTO.setPageNum(1);
         queryDTO.setWhetherUserData(whetherUserData != null ? whetherUserData : false);
         
-        // 如果whetherUserData=true，设置userId为当前登录用户ID
-        if (Boolean.TRUE.equals(queryDTO.getWhetherUserData())) {
-            Long loginId = SpaceFusionStpUtil.getLoginId();
-            queryDTO.setUserId(loginId);
-        }
+        // 处理whetherUserData逻辑：管理员强制设置为false，普通用户设置userId
+        processWhetherUserDataInService(queryDTO);
         
         IPage<DynamicDataVO> page = queryDataPage(formId, queryDTO);
         return page.getRecords();
@@ -573,6 +567,25 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         } catch (Exception e) {
             log.error("解析表单配置失败", e);
             throw new InvalidParamException("表单配置格式错误");
+        }
+    }
+
+    /**
+     * 处理查询DTO中的whetherUserData逻辑（Service层）
+     * 如果whetherUserData=true，则设置userId为当前登录用户ID
+     * 如果是管理员，则强制将whetherUserData设置为false，允许查看所有数据
+     */
+    private void processWhetherUserDataInService(DynamicDataQueryDTO queryDTO) {
+        if (queryDTO != null) {
+            // 如果是管理员，强制设置为false，允许查看所有数据
+            boolean commonUser = SpaceFusionStpUtil.isCommonUser();
+            if (!commonUser) {
+                queryDTO.setWhetherUserData(false);
+            } else if (Boolean.TRUE.equals(queryDTO.getWhetherUserData())) {
+                // 普通用户且whetherUserData=true时，设置userId为当前登录用户ID
+                Long loginId = SpaceFusionStpUtil.getLoginId();
+                queryDTO.setUserId(loginId);
+            }
         }
     }
 

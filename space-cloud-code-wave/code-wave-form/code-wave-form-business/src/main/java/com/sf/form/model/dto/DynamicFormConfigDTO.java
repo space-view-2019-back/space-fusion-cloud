@@ -68,7 +68,6 @@ public class DynamicFormConfigDTO {
     /**
      * 管理员权限配置列表
      */
-    @NotEmpty(message = "管理员权限配置不能为空")
     @Valid
     private List<BDynamicFormAdminPermissionsDTO> adminPermissionList;
 
