@@ -264,7 +264,7 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
                 customSystemName,
                 process.getTitle(),
                 process.getProcessStatus().getDesc(), process.getProcessStatus().imageName(),
-                SystemCodeEnum.CODE_WAVE_PROCESS,
+                SystemCodeEnum.getEnumByCode(systemApiVo.getSysCode()),
                 process.getTitle(),
                 cardDataDTOS,
                 userIdList,

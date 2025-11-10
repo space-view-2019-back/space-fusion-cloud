@@ -1,6 +1,5 @@
 package com.sf.form.model.dto.process;
 
-import com.sf.core.model.enums.SfProcessStatusEnum;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;

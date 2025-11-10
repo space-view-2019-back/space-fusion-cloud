@@ -8,6 +8,9 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.SystemCodeEnum;
+import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
 import com.sf.core.model.vo.wave.SfWaveResourceVo;
 import com.sf.core.utils.JacksonUtil;
@@ -28,10 +31,12 @@ import com.sf.form.service.IBDynamicFormInitiatorPermissionsService;
 import com.sf.form.service.IBDynamicFormAdminPermissionsService;
 import com.sf.form.model.entity.BDynamicFormInitiatorPermissions;
 import com.sf.form.model.entity.BDynamicFormAdminPermissions;
+import com.sf.form.service.feign.SpaceFusionBasicFeignService;
 import com.sf.form.utils.FieldNameGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -43,6 +48,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -67,6 +73,9 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     private final IBDynamicFormInitiatorPermissionsService initiatorPermissionsService;
     private final IBDynamicFormAdminPermissionsService adminPermissionsService;
 
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public DynamicFormMetadataVO createDynamicForm(DynamicFormConfigDTO configDTO) {
@@ -77,6 +86,14 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         // 1. 验证表单名称唯一性
         if (checkFormNameExists(configDTO.getFormName(), null)) {
             throw new InvalidParamException("表单名称已存在: " + configDTO.getFormName());
+        }
+
+        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig(null, configDTO.getSystemId());
+        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
+        // 判断code是否存在于枚举
+        SystemCodeEnum systemCodeEnum = SystemCodeEnum.getEnumByCode(systemApiVo.getSysCode());
+        if (Objects.isNull(systemCodeEnum)) {
+            throw new InvalidParamException("当前应用系统code未存在于枚举，请联系管理员！");
         }
 
         // 2. 生成唯一的主表名称
@@ -184,6 +201,14 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         // 2. 验证表单名称唯一性（排除自己）
         if (checkFormNameExists(configDTO.getFormName(), id)) {
             throw new InvalidParamException("表单名称已存在: " + configDTO.getFormName());
+        }
+
+        CommonResponse<SystemApiVo> systemApiVoCommonResponse = spaceFusionBasicFeignService.platformAppConfig(null, configDTO.getSystemId());
+        SystemApiVo systemApiVo = systemApiVoCommonResponse.getInfo();
+        // 判断code是否存在于枚举
+        SystemCodeEnum systemCodeEnum = SystemCodeEnum.getEnumByCode(systemApiVo.getSysCode());
+        if (Objects.isNull(systemCodeEnum)) {
+            throw new InvalidParamException("当前应用系统code未存在于枚举，请联系管理员！");
         }
 
         // 3. 为所有控件自动生成字段名（如果没有字段名或字段名为空）

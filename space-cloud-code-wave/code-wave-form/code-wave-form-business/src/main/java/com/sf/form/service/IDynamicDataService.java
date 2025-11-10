@@ -37,7 +37,7 @@ public interface IDynamicDataService {
      * @param insertDTO 更新数据DTO
      * @return 是否更新成功
      */
-    boolean updateData(Long formId, Long dataId, String nodeId, DynamicDataInsertDTO insertDTO);
+    boolean updateData(Long formId, Long dataId, Long nodeId, DynamicDataInsertDTO insertDTO);
 
     /**
      * 逻辑删除动态表单数据

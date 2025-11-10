@@ -1,10 +1,14 @@
 package com.sf.form.model.dto;
 
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.EntityValidateUtil;
+import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 动态数据插入DTO
@@ -52,4 +56,19 @@ public class DynamicDataInsertDTO {
      * 用于指定自定义流程ID，当提供此配置时，系统生成的流程id为此id
      */
     private Long customProcessId;
+
+    // （审批参数）编辑的时候必填，新增的时候非必填
+    private ApplyProcessNodeDTO applyProcessNodeDTO;
+
+
+    /**
+     * 校验审批参数
+     */
+    public void validateApplyProcessNodeDTO() {
+        if(Objects.isNull(applyProcessNodeDTO)){
+            throw new InvalidParamException("审批参数不能为空");
+        }
+        // 校验里面的参数
+        EntityValidateUtil.valid(applyProcessNodeDTO);
+    }
 } 

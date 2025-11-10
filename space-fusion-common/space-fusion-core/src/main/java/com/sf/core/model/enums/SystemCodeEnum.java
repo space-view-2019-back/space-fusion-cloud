@@ -79,5 +79,16 @@ public enum SystemCodeEnum {
         return null;
     }
 
+    @JsonCreator
+    public static SystemCodeEnum getEnumByCode(String code) {
+        SystemCodeEnum[] enums = SystemCodeEnum.values();
+        for (SystemCodeEnum temp : enums) {
+            if (temp.code.equals(code)) {
+                return temp;
+            }
+        }
+        return null;
+    }
+
 
 }

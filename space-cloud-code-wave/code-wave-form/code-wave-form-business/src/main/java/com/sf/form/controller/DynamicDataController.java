@@ -119,7 +119,7 @@ public class DynamicDataController {
     public CommonResponse<Boolean> updateData(
             @RequestParam Long formId,
             @RequestParam Long dataId,
-            @RequestParam String nodeId,
+            @RequestParam Long nodeId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
 
         log.info("接收更新动态表单数据请求: formId={}, dataId={}", formId, dataId);
@@ -128,6 +128,7 @@ public class DynamicDataController {
             Long loginId = SpaceFusionStpUtil.getLoginId();
             // 验证操作权限
             dynamicDataService.validOptData(formId, loginId);
+            insertDTO.setOperatorId(loginId);
             boolean success = dynamicDataService.updateData(formId, dataId, nodeId, insertDTO);
             return CommonResponse.success(success);
         } catch (Exception e) {

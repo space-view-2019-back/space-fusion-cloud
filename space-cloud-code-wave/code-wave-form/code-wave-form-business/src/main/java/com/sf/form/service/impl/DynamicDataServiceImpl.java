@@ -10,6 +10,7 @@ import com.sf.core.model.bo.ding.CustomCardDataDTO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.DynamicDataMapper;
+import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
 import com.sf.form.model.enums.ProcessFormPropertiesEditPermTypeEnum;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
@@ -157,10 +158,14 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean updateData(Long formId, Long dataId,String nodeId, DynamicDataInsertDTO insertDTO) {
+    public boolean updateData(Long formId, Long dataId,Long nodeId, DynamicDataInsertDTO insertDTO) {
         log.info("开始更新动态表单数据: formId={}, dataId={}", formId, dataId);
 
-        insertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
+        // 单独校验审批参数
+        insertDTO.validateApplyProcessNodeDTO();
+        ApplyProcessNodeDTO applyProcessNodeDTO = insertDTO.getApplyProcessNodeDTO();
+        applyProcessNodeDTO.setLoginId(insertDTO.getOperatorId());
+
 
         // 1. 获取表单配置
         DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
@@ -201,9 +206,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             updateMainTableData(formMetadata.getMainTableName(), dataId, processedMainData, 
                                insertDTO.getOperatorId(), formConfig);
 
+            Map<String, List<Map<String, Object>>> processedSubData = null;
             // 6. 更新子表数据（精确更新传入的字段）
             if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
-                Map<String, List<Map<String, Object>>> processedSubData = processSubDataWithDefaults(insertDTO.getSubDataList(), formConfig);
+                processedSubData = processSubDataWithDefaults(insertDTO.getSubDataList(), formConfig);
                 updateSubTableData(dataId, processedSubData, insertDTO.getOperatorId(), formConfig);
             }
 
@@ -214,6 +220,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             DynamicDataVO dynamicDataVO = getDataById(formId, dataId, includeSubTables);
             Map<String, Object> mainDataResult = dynamicDataVO.getMainData();
             Map<String, List<Map<String, Object>>> subDataListResult = dynamicDataVO.getSubDataList();
+
+/*            Map<String, Object> mainDataResult = processedMainData;
+            Map<String, List<Map<String, Object>>> subDataListResult = processedSubData;*/
+
             DynamicDataInsertDTO dynamicDataInsertDTOToBuildRefInfo = new DynamicDataInsertDTO();
             dynamicDataInsertDTOToBuildRefInfo.setMainData(mainDataResult);
             dynamicDataInsertDTOToBuildRefInfo.setSubDataList(subDataListResult);
@@ -224,6 +234,11 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             boolean updated = waveProcessService.updateById(waveProcess);
             if (!updated) {
                 throw new InvalidParamException("更新流程数据失败");
+            }
+            // 审批
+            CommonResponse<String> applyNodeResp = waveProcessNodeService.applyNode(applyProcessNodeDTO);
+            if (!applyNodeResp.isStatus()) {
+                throw new InvalidParamException("审批失败: " + applyNodeResp.getMsg());
             }
             return true;
 
