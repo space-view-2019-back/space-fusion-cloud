@@ -5,11 +5,19 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.quality.model.entity.BWaveModel;
+import com.sf.quality.model.entity.BWaveSatelliteDevice;
+import com.sf.quality.model.entity.BWaveSatelliteSubsystem;
 import com.sf.quality.model.dto.WaveModelSubsystemDeviceCreateDTO;
 import com.sf.quality.model.dto.WaveModelSubsystemDeviceQueryDTO;
 import com.sf.quality.model.dto.WaveModelSubsystemDeviceUpdateDTO;
+import com.sf.quality.model.entity.RWaveModelSubsystem;
 import com.sf.quality.model.entity.RWaveModelSubsystemDevice;
 import com.sf.quality.model.vo.RWaveModelSubsystemDeviceVO;
+import com.sf.quality.service.IBWaveModelService;
+import com.sf.quality.service.IBWaveSatelliteDeviceService;
+import com.sf.quality.service.IBWaveSatelliteSubsystemService;
+import com.sf.quality.service.IRWaveModelSubsystemService;
 import com.sf.quality.service.IRWaveModelSubsystemDeviceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +30,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 型号设备关联管理控制器
@@ -37,6 +49,10 @@ import java.util.List;
 public class WaveModelSubsystemDeviceController {
 
     private final IRWaveModelSubsystemDeviceService rWaveModelSubsystemDeviceService;
+    private final IBWaveModelService bWaveModelService;
+    private final IBWaveSatelliteDeviceService bWaveSatelliteDeviceService;
+    private final IBWaveSatelliteSubsystemService bWaveSatelliteSubsystemService;
+    private final IRWaveModelSubsystemService rWaveModelSubsystemService;
 
     /**
      * 分页查询型号设备关联列表
@@ -53,11 +69,46 @@ public class WaveModelSubsystemDeviceController {
                 .orderByDesc(RWaveModelSubsystemDevice::getCreateAt);
 
         IPage<RWaveModelSubsystemDevice> modelSubsystemDevicePage = rWaveModelSubsystemDeviceService.page(queryDTO, queryWrapper);
-        
+
+        // 预取扩展字段所需数据（批量）
+        Set<Long> modelIds = modelSubsystemDevicePage.getRecords().stream().map(RWaveModelSubsystemDevice::getModelId).collect(Collectors.toSet());
+        Set<Long> deviceIds = modelSubsystemDevicePage.getRecords().stream().map(RWaveModelSubsystemDevice::getDeviceId).collect(Collectors.toSet());
+        Set<Long> modelSubsystemIds = modelSubsystemDevicePage.getRecords().stream().map(RWaveModelSubsystemDevice::getModelSubsystemId).collect(Collectors.toSet());
+        Map<Long, BWaveModel> modelMap = modelIds.isEmpty() ? Map.of() :
+                bWaveModelService.listByIds(modelIds).stream().collect(Collectors.toMap(BWaveModel::getId, Function.identity()));
+        Map<Long, BWaveSatelliteDevice> deviceMap = deviceIds.isEmpty() ? Map.of() :
+                bWaveSatelliteDeviceService.listByIds(deviceIds).stream().collect(Collectors.toMap(BWaveSatelliteDevice::getId, Function.identity()));
+        Map<Long, RWaveModelSubsystem> modelSubsystemMap = modelSubsystemIds.isEmpty() ? Map.of() :
+                rWaveModelSubsystemService.listByIds(modelSubsystemIds).stream().collect(Collectors.toMap(RWaveModelSubsystem::getId, Function.identity()));
+        // 分系统名称映射
+        Map<Long, BWaveSatelliteSubsystem> subsystemMap = modelSubsystemMap.isEmpty() ? Map.of() :
+                bWaveSatelliteSubsystemService.listByIds(
+                        modelSubsystemMap.values().stream().map(RWaveModelSubsystem::getSubsystemId).collect(Collectors.toSet())
+                ).stream().collect(Collectors.toMap(BWaveSatelliteSubsystem::getId, Function.identity()));
+
         // 转换为VO
         IPage<RWaveModelSubsystemDeviceVO> voPage = modelSubsystemDevicePage.convert(modelSubsystemDevice -> {
             RWaveModelSubsystemDeviceVO vo = new RWaveModelSubsystemDeviceVO();
             BeanUtils.copyProperties(modelSubsystemDevice, vo);
+            BWaveModel model = modelMap.get(modelSubsystemDevice.getModelId());
+            if (model != null) {
+                vo.setModelCode(model.getModelCode());
+                vo.setModelName(model.getModelName());
+            }
+            BWaveSatelliteDevice device = deviceMap.get(modelSubsystemDevice.getDeviceId());
+            if (device != null) {
+                vo.setDeviceCode(device.getDeviceCode());
+                vo.setDeviceName(device.getDeviceName());
+            }
+            RWaveModelSubsystem modelSubsystem = modelSubsystemMap.get(modelSubsystemDevice.getModelSubsystemId());
+            if (modelSubsystem != null) {
+                vo.setModelSubsystemModelId(modelSubsystem.getModelId());
+                vo.setModelSubsystemSubsystemId(modelSubsystem.getSubsystemId());
+                BWaveSatelliteSubsystem subsystem = subsystemMap.get(modelSubsystem.getSubsystemId());
+                if (subsystem != null) {
+                    vo.setSubsystemName(subsystem.getSubsystemName());
+                }
+            }
             return vo;
         });
 
@@ -76,10 +127,36 @@ public class WaveModelSubsystemDeviceController {
                 .orderByDesc(RWaveModelSubsystemDevice::getCreateAt);
 
         List<RWaveModelSubsystemDevice> modelSubsystemDevices = rWaveModelSubsystemDeviceService.list(queryWrapper);
-        
+
+        // 批量预取扩展字段数据
+        Set<Long> modelIds = modelSubsystemDevices.stream().map(RWaveModelSubsystemDevice::getModelId).collect(Collectors.toSet());
+        Set<Long> deviceIds = modelSubsystemDevices.stream().map(RWaveModelSubsystemDevice::getDeviceId).collect(Collectors.toSet());
+        Set<Long> modelSubsystemIds = modelSubsystemDevices.stream().map(RWaveModelSubsystemDevice::getModelSubsystemId).collect(Collectors.toSet());
+        Map<Long, BWaveModel> modelMap = modelIds.isEmpty() ? Map.of() :
+                bWaveModelService.listByIds(modelIds).stream().collect(Collectors.toMap(BWaveModel::getId, Function.identity()));
+        Map<Long, BWaveSatelliteDevice> deviceMap = deviceIds.isEmpty() ? Map.of() :
+                bWaveSatelliteDeviceService.listByIds(deviceIds).stream().collect(Collectors.toMap(BWaveSatelliteDevice::getId, Function.identity()));
+        Map<Long, RWaveModelSubsystem> modelSubsystemMap = modelSubsystemIds.isEmpty() ? Map.of() :
+                rWaveModelSubsystemService.listByIds(modelSubsystemIds).stream().collect(Collectors.toMap(RWaveModelSubsystem::getId, Function.identity()));
+
         List<RWaveModelSubsystemDeviceVO> voList = modelSubsystemDevices.stream().map(modelSubsystemDevice -> {
             RWaveModelSubsystemDeviceVO vo = new RWaveModelSubsystemDeviceVO();
             BeanUtils.copyProperties(modelSubsystemDevice, vo);
+            BWaveModel model = modelMap.get(modelSubsystemDevice.getModelId());
+            if (model != null) {
+                vo.setModelCode(model.getModelCode());
+                vo.setModelName(model.getModelName());
+            }
+            BWaveSatelliteDevice device = deviceMap.get(modelSubsystemDevice.getDeviceId());
+            if (device != null) {
+                vo.setDeviceCode(device.getDeviceCode());
+                vo.setDeviceName(device.getDeviceName());
+            }
+            RWaveModelSubsystem modelSubsystem = modelSubsystemMap.get(modelSubsystemDevice.getModelSubsystemId());
+            if (modelSubsystem != null) {
+                vo.setModelSubsystemModelId(modelSubsystem.getModelId());
+                vo.setModelSubsystemSubsystemId(modelSubsystem.getSubsystemId());
+            }
             return vo;
         }).toList();
 
@@ -98,10 +175,36 @@ public class WaveModelSubsystemDeviceController {
                 .orderByDesc(RWaveModelSubsystemDevice::getCreateAt);
 
         List<RWaveModelSubsystemDevice> modelSubsystemDevices = rWaveModelSubsystemDeviceService.list(queryWrapper);
-        
+
+        // 批量预取扩展字段数据
+        Set<Long> modelIds = modelSubsystemDevices.stream().map(RWaveModelSubsystemDevice::getModelId).collect(Collectors.toSet());
+        Set<Long> deviceIds = modelSubsystemDevices.stream().map(RWaveModelSubsystemDevice::getDeviceId).collect(Collectors.toSet());
+        Set<Long> modelSubsystemIds = modelSubsystemDevices.stream().map(RWaveModelSubsystemDevice::getModelSubsystemId).collect(Collectors.toSet());
+        Map<Long, BWaveModel> modelMap = modelIds.isEmpty() ? Map.of() :
+                bWaveModelService.listByIds(modelIds).stream().collect(Collectors.toMap(BWaveModel::getId, Function.identity()));
+        Map<Long, BWaveSatelliteDevice> deviceMap = deviceIds.isEmpty() ? Map.of() :
+                bWaveSatelliteDeviceService.listByIds(deviceIds).stream().collect(Collectors.toMap(BWaveSatelliteDevice::getId, Function.identity()));
+        Map<Long, RWaveModelSubsystem> modelSubsystemMap = modelSubsystemIds.isEmpty() ? Map.of() :
+                rWaveModelSubsystemService.listByIds(modelSubsystemIds).stream().collect(Collectors.toMap(RWaveModelSubsystem::getId, Function.identity()));
+
         List<RWaveModelSubsystemDeviceVO> voList = modelSubsystemDevices.stream().map(modelSubsystemDevice -> {
             RWaveModelSubsystemDeviceVO vo = new RWaveModelSubsystemDeviceVO();
             BeanUtils.copyProperties(modelSubsystemDevice, vo);
+            BWaveModel model = modelMap.get(modelSubsystemDevice.getModelId());
+            if (model != null) {
+                vo.setModelCode(model.getModelCode());
+                vo.setModelName(model.getModelName());
+            }
+            BWaveSatelliteDevice device = deviceMap.get(modelSubsystemDevice.getDeviceId());
+            if (device != null) {
+                vo.setDeviceCode(device.getDeviceCode());
+                vo.setDeviceName(device.getDeviceName());
+            }
+            RWaveModelSubsystem modelSubsystem = modelSubsystemMap.get(modelSubsystemDevice.getModelSubsystemId());
+            if (modelSubsystem != null) {
+                vo.setModelSubsystemModelId(modelSubsystem.getModelId());
+                vo.setModelSubsystemSubsystemId(modelSubsystem.getSubsystemId());
+            }
             return vo;
         }).toList();
 
@@ -121,6 +224,21 @@ public class WaveModelSubsystemDeviceController {
 
         RWaveModelSubsystemDeviceVO vo = new RWaveModelSubsystemDeviceVO();
         BeanUtils.copyProperties(modelSubsystemDevice, vo);
+        BWaveModel model = bWaveModelService.getById(modelSubsystemDevice.getModelId());
+        if (model != null) {
+            vo.setModelCode(model.getModelCode());
+            vo.setModelName(model.getModelName());
+        }
+        BWaveSatelliteDevice device = bWaveSatelliteDeviceService.getById(modelSubsystemDevice.getDeviceId());
+        if (device != null) {
+            vo.setDeviceCode(device.getDeviceCode());
+            vo.setDeviceName(device.getDeviceName());
+        }
+        RWaveModelSubsystem modelSubsystem = rWaveModelSubsystemService.getById(modelSubsystemDevice.getModelSubsystemId());
+        if (modelSubsystem != null) {
+            vo.setModelSubsystemModelId(modelSubsystem.getModelId());
+            vo.setModelSubsystemSubsystemId(modelSubsystem.getSubsystemId());
+        }
 
         return CommonResponse.success(vo);
     }

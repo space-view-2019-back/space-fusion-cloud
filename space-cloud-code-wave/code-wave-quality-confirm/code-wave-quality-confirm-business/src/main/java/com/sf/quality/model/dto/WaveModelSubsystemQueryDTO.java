@@ -26,4 +26,14 @@ public class WaveModelSubsystemQueryDTO extends Page<RWaveModelSubsystem> {
      * 分系统ID
      */
     private Long subsystemId;
+
+    /**
+     * 型号名称（模糊）
+     */
+    private String modelName;
+
+    /**
+     * 分系统名称（模糊）
+     */
+    private String subsystemName;
 }

@@ -2,14 +2,19 @@ package com.sf.quality.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.quality.model.entity.BWaveModel;
+import com.sf.quality.model.entity.BWaveSatelliteSubsystem;
 import com.sf.quality.model.dto.WaveModelSubsystemCreateDTO;
 import com.sf.quality.model.dto.WaveModelSubsystemQueryDTO;
 import com.sf.quality.model.dto.WaveModelSubsystemUpdateDTO;
 import com.sf.quality.model.entity.RWaveModelSubsystem;
 import com.sf.quality.model.vo.RWaveModelSubsystemVO;
+import com.sf.quality.service.IBWaveModelService;
+import com.sf.quality.service.IBWaveSatelliteSubsystemService;
 import com.sf.quality.service.IRWaveModelSubsystemService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +27,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 型号分系统关联管理控制器
@@ -37,6 +46,8 @@ import java.util.List;
 public class WaveModelSubsystemController {
 
     private final IRWaveModelSubsystemService rWaveModelSubsystemService;
+    private final IBWaveModelService bWaveModelService;
+    private final IBWaveSatelliteSubsystemService bWaveSatelliteSubsystemService;
 
     /**
      * 分页查询型号分系统关联列表
@@ -45,17 +56,57 @@ public class WaveModelSubsystemController {
     @SatPermission(apiDesc = "分页查询型号分系统关联列表")
     public CommonResponse<IPage<RWaveModelSubsystemVO>> page(@RequestBody @Valid WaveModelSubsystemQueryDTO queryDTO) {
         LambdaQueryWrapper<RWaveModelSubsystem> queryWrapper = new LambdaQueryWrapper<>();
+
+        // 按型号名称模糊筛选
+        if (queryDTO.getModelName() != null && !queryDTO.getModelName().isBlank()) {
+            List<BWaveModel> models = bWaveModelService.list(new LambdaQueryWrapper<BWaveModel>()
+                    .like(BWaveModel::getModelName, queryDTO.getModelName()));
+            Set<Long> modelIdsByName = models.stream().map(BWaveModel::getId).collect(Collectors.toSet());
+            if (modelIdsByName.isEmpty()) {
+                return CommonResponse.success(new Page<RWaveModelSubsystemVO>(queryDTO.getCurrent(), queryDTO.getSize(), 0));
+            }
+            queryWrapper.in(RWaveModelSubsystem::getModelId, modelIdsByName);
+        }
+        // 按分系统名称模糊筛选
+        if (queryDTO.getSubsystemName() != null && !queryDTO.getSubsystemName().isBlank()) {
+            List<BWaveSatelliteSubsystem> subsystems = bWaveSatelliteSubsystemService.list(new LambdaQueryWrapper<BWaveSatelliteSubsystem>()
+                    .like(BWaveSatelliteSubsystem::getSubsystemName, queryDTO.getSubsystemName()));
+            Set<Long> subsystemIdsByName = subsystems.stream().map(BWaveSatelliteSubsystem::getId).collect(Collectors.toSet());
+            if (subsystemIdsByName.isEmpty()) {
+                return CommonResponse.success(new Page<RWaveModelSubsystemVO>(queryDTO.getCurrent(), queryDTO.getSize(), 0));
+            }
+            queryWrapper.in(RWaveModelSubsystem::getSubsystemId, subsystemIdsByName);
+        }
+
         queryWrapper.eq(queryDTO.getModelId() != null, RWaveModelSubsystem::getModelId, queryDTO.getModelId())
                 .eq(queryDTO.getSubsystemId() != null, RWaveModelSubsystem::getSubsystemId, queryDTO.getSubsystemId())
                 .eq(RWaveModelSubsystem::getDelFlag, false)
                 .orderByDesc(RWaveModelSubsystem::getCreateAt);
 
         IPage<RWaveModelSubsystem> modelSubsystemPage = rWaveModelSubsystemService.page(queryDTO, queryWrapper);
-        
+
+        // 预取扩展字段所需数据（批量避免 N+1）
+        Set<Long> modelIds = modelSubsystemPage.getRecords().stream().map(RWaveModelSubsystem::getModelId).collect(Collectors.toSet());
+        Set<Long> subsystemIds = modelSubsystemPage.getRecords().stream().map(RWaveModelSubsystem::getSubsystemId).collect(Collectors.toSet());
+        Map<Long, BWaveModel> modelMap = modelIds.isEmpty() ? Map.of() :
+                bWaveModelService.listByIds(modelIds).stream().collect(Collectors.toMap(BWaveModel::getId, Function.identity()));
+        Map<Long, BWaveSatelliteSubsystem> subsystemMap = subsystemIds.isEmpty() ? Map.of() :
+                bWaveSatelliteSubsystemService.listByIds(subsystemIds).stream().collect(Collectors.toMap(BWaveSatelliteSubsystem::getId, Function.identity()));
+
         // 转换为VO
         IPage<RWaveModelSubsystemVO> voPage = modelSubsystemPage.convert(modelSubsystem -> {
             RWaveModelSubsystemVO vo = new RWaveModelSubsystemVO();
             BeanUtils.copyProperties(modelSubsystem, vo);
+            BWaveModel model = modelMap.get(modelSubsystem.getModelId());
+            if (model != null) {
+                vo.setModelCode(model.getModelCode());
+                vo.setModelName(model.getModelName());
+            }
+            BWaveSatelliteSubsystem subsystem = subsystemMap.get(modelSubsystem.getSubsystemId());
+            if (subsystem != null) {
+                vo.setSubsystemCode(subsystem.getSubsystemCode());
+                vo.setSubsystemName(subsystem.getSubsystemName());
+            }
             return vo;
         });
 
@@ -74,10 +125,28 @@ public class WaveModelSubsystemController {
                 .orderByDesc(RWaveModelSubsystem::getCreateAt);
 
         List<RWaveModelSubsystem> modelSubsystems = rWaveModelSubsystemService.list(queryWrapper);
-        
+
+        // 批量预取扩展字段数据
+        Set<Long> modelIds = modelSubsystems.stream().map(RWaveModelSubsystem::getModelId).collect(Collectors.toSet());
+        Set<Long> subsystemIds = modelSubsystems.stream().map(RWaveModelSubsystem::getSubsystemId).collect(Collectors.toSet());
+        Map<Long, BWaveModel> modelMap = modelIds.isEmpty() ? Map.of() :
+                bWaveModelService.listByIds(modelIds).stream().collect(Collectors.toMap(BWaveModel::getId, Function.identity()));
+        Map<Long, BWaveSatelliteSubsystem> subsystemMap = subsystemIds.isEmpty() ? Map.of() :
+                bWaveSatelliteSubsystemService.listByIds(subsystemIds).stream().collect(Collectors.toMap(BWaveSatelliteSubsystem::getId, Function.identity()));
+
         List<RWaveModelSubsystemVO> voList = modelSubsystems.stream().map(modelSubsystem -> {
             RWaveModelSubsystemVO vo = new RWaveModelSubsystemVO();
             BeanUtils.copyProperties(modelSubsystem, vo);
+            BWaveModel model = modelMap.get(modelSubsystem.getModelId());
+            if (model != null) {
+                vo.setModelCode(model.getModelCode());
+                vo.setModelName(model.getModelName());
+            }
+            BWaveSatelliteSubsystem subsystem = subsystemMap.get(modelSubsystem.getSubsystemId());
+            if (subsystem != null) {
+                vo.setSubsystemCode(subsystem.getSubsystemCode());
+                vo.setSubsystemName(subsystem.getSubsystemName());
+            }
             return vo;
         }).toList();
 
@@ -96,10 +165,28 @@ public class WaveModelSubsystemController {
                 .orderByDesc(RWaveModelSubsystem::getCreateAt);
 
         List<RWaveModelSubsystem> modelSubsystems = rWaveModelSubsystemService.list(queryWrapper);
-        
+
+        // 批量预取扩展字段数据
+        Set<Long> modelIds = modelSubsystems.stream().map(RWaveModelSubsystem::getModelId).collect(Collectors.toSet());
+        Set<Long> subsystemIds = modelSubsystems.stream().map(RWaveModelSubsystem::getSubsystemId).collect(Collectors.toSet());
+        Map<Long, BWaveModel> modelMap = modelIds.isEmpty() ? Map.of() :
+                bWaveModelService.listByIds(modelIds).stream().collect(Collectors.toMap(BWaveModel::getId, Function.identity()));
+        Map<Long, BWaveSatelliteSubsystem> subsystemMap = subsystemIds.isEmpty() ? Map.of() :
+                bWaveSatelliteSubsystemService.listByIds(subsystemIds).stream().collect(Collectors.toMap(BWaveSatelliteSubsystem::getId, Function.identity()));
+
         List<RWaveModelSubsystemVO> voList = modelSubsystems.stream().map(modelSubsystem -> {
             RWaveModelSubsystemVO vo = new RWaveModelSubsystemVO();
             BeanUtils.copyProperties(modelSubsystem, vo);
+            BWaveModel model = modelMap.get(modelSubsystem.getModelId());
+            if (model != null) {
+                vo.setModelCode(model.getModelCode());
+                vo.setModelName(model.getModelName());
+            }
+            BWaveSatelliteSubsystem subsystem = subsystemMap.get(modelSubsystem.getSubsystemId());
+            if (subsystem != null) {
+                vo.setSubsystemCode(subsystem.getSubsystemCode());
+                vo.setSubsystemName(subsystem.getSubsystemName());
+            }
             return vo;
         }).toList();
 
@@ -119,6 +206,16 @@ public class WaveModelSubsystemController {
 
         RWaveModelSubsystemVO vo = new RWaveModelSubsystemVO();
         BeanUtils.copyProperties(modelSubsystem, vo);
+        BWaveModel model = bWaveModelService.getById(modelSubsystem.getModelId());
+        if (model != null) {
+            vo.setModelCode(model.getModelCode());
+            vo.setModelName(model.getModelName());
+        }
+        BWaveSatelliteSubsystem subsystem = bWaveSatelliteSubsystemService.getById(modelSubsystem.getSubsystemId());
+        if (subsystem != null) {
+            vo.setSubsystemCode(subsystem.getSubsystemCode());
+            vo.setSubsystemName(subsystem.getSubsystemName());
+        }
 
         return CommonResponse.success(vo);
     }
