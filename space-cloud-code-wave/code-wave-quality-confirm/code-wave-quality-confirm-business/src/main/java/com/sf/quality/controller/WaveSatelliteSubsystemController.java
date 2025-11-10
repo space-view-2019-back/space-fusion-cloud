@@ -184,4 +184,21 @@ public class WaveSatelliteSubsystemController {
         boolean result = bWaveSatelliteSubsystemService.updateBatchById(subsystems);
         return CommonResponse.success(result);
     }
+
+    /**
+     * 校验分系统代字唯一性
+     */
+    @PostMapping("/checkSubsystemCode")
+    @SatPermission(apiDesc = "校验分系统代字唯一性")
+    public CommonResponse<Boolean> checkSubsystemCode(@RequestParam String subsystemCode, @RequestParam(required = false) Long excludeId) {
+        LambdaQueryWrapper<BWaveSatelliteSubsystem> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(BWaveSatelliteSubsystem::getSubsystemCode, subsystemCode)
+                .eq(BWaveSatelliteSubsystem::getDelFlag, false);
+        if (excludeId != null) {
+            queryWrapper.ne(BWaveSatelliteSubsystem::getId, excludeId);
+        }
+        
+        BWaveSatelliteSubsystem existingSubsystem = bWaveSatelliteSubsystemService.getOne(queryWrapper);
+        return CommonResponse.success(existingSubsystem == null);
+    }
 }
