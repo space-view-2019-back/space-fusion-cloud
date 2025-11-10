@@ -8,9 +8,13 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.quality.model.dto.WaveModelUserRoleCreateDTO;
 import com.sf.quality.model.dto.WaveModelUserRoleQueryDTO;
 import com.sf.quality.model.dto.WaveModelUserRoleUpdateDTO;
+import com.sf.quality.model.entity.BWaveModel;
+import com.sf.quality.model.entity.BWaveRole;
 import com.sf.quality.model.entity.RWaveModelUserRole;
 import com.sf.quality.model.vo.RWaveModelUserRoleVO;
 import com.sf.quality.service.IRWaveModelUserRoleService;
+import com.sf.quality.service.IBWaveModelService;
+import com.sf.quality.service.IBWaveRoleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +26,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.util.StringUtils;
 
 /**
  * 用户型号角色关联管理控制器
@@ -37,6 +45,8 @@ import java.util.List;
 public class WaveModelUserRoleController {
 
     private final IRWaveModelUserRoleService rWaveModelUserRoleService;
+    private final IBWaveModelService bWaveModelService;
+    private final IBWaveRoleService bWaveRoleService;
 
     /**
      * 分页查询用户型号角色关联列表
@@ -45,6 +55,45 @@ public class WaveModelUserRoleController {
     @SatPermission(apiDesc = "分页查询用户型号角色关联列表")
     public CommonResponse<IPage<RWaveModelUserRoleVO>> page(@RequestBody @Valid WaveModelUserRoleQueryDTO queryDTO) {
         LambdaQueryWrapper<RWaveModelUserRole> queryWrapper = new LambdaQueryWrapper<>();
+
+        // 模糊条件：modelName、roleName => 先转成ID集合再 in 过滤
+        // modelName -> modelIds
+        if (StringUtils.hasText(queryDTO.getModelName())) {
+            List<BWaveModel> matchedModels = bWaveModelService.lambdaQuery()
+                    .like(BWaveModel::getModelName, queryDTO.getModelName())
+                    .eq(BWaveModel::getDelFlag, false)
+                    .list();
+            Set<Long> modelIdsByName = matchedModels.stream().map(BWaveModel::getId).collect(Collectors.toSet());
+            if (modelIdsByName.isEmpty()) {
+                IPage<RWaveModelUserRole> empty = rWaveModelUserRoleService.page(queryDTO, new LambdaQueryWrapper<RWaveModelUserRole>().eq(RWaveModelUserRole::getId, -1L));
+                IPage<RWaveModelUserRoleVO> voEmpty = empty.convert(userRole -> {
+                    RWaveModelUserRoleVO vo = new RWaveModelUserRoleVO();
+                    BeanUtils.copyProperties(userRole, vo);
+                    return vo;
+                });
+                return CommonResponse.success(voEmpty);
+            }
+            queryWrapper.in(RWaveModelUserRole::getModelId, modelIdsByName);
+        }
+
+        // roleName -> roleIds
+        if (StringUtils.hasText(queryDTO.getRoleName())) {
+            List<BWaveRole> matchedRoles = bWaveRoleService.lambdaQuery()
+                    .like(BWaveRole::getRoleName, queryDTO.getRoleName())
+                    .eq(BWaveRole::getDelFlag, false)
+                    .list();
+            Set<Long> roleIdsByName = matchedRoles.stream().map(BWaveRole::getId).collect(Collectors.toSet());
+            if (roleIdsByName.isEmpty()) {
+                IPage<RWaveModelUserRole> empty = rWaveModelUserRoleService.page(queryDTO, new LambdaQueryWrapper<RWaveModelUserRole>().eq(RWaveModelUserRole::getId, -1L));
+                IPage<RWaveModelUserRoleVO> voEmpty = empty.convert(userRole -> {
+                    RWaveModelUserRoleVO vo = new RWaveModelUserRoleVO();
+                    BeanUtils.copyProperties(userRole, vo);
+                    return vo;
+                });
+                return CommonResponse.success(voEmpty);
+            }
+            queryWrapper.in(RWaveModelUserRole::getRoleId, roleIdsByName);
+        }
         queryWrapper.eq(queryDTO.getUserId() != null, RWaveModelUserRole::getUserId, queryDTO.getUserId())
                 .eq(queryDTO.getModelId() != null, RWaveModelUserRole::getModelId, queryDTO.getModelId())
                 .eq(queryDTO.getRoleId() != null, RWaveModelUserRole::getRoleId, queryDTO.getRoleId())
@@ -52,11 +101,35 @@ public class WaveModelUserRoleController {
                 .orderByDesc(RWaveModelUserRole::getCreateAt);
 
         IPage<RWaveModelUserRole> userRolePage = rWaveModelUserRoleService.page(queryDTO, queryWrapper);
-        
+
+        // 预取扩展字段：型号名称、角色名称
+        Set<Long> modelIds = userRolePage.getRecords().stream().map(RWaveModelUserRole::getModelId).collect(Collectors.toSet());
+        Set<Long> roleIds = userRolePage.getRecords().stream().map(RWaveModelUserRole::getRoleId).collect(Collectors.toSet());
+
+        Map<Long, String> modelIdToName = modelIds.isEmpty()
+                ? Map.of()
+                : bWaveModelService.lambdaQuery()
+                .in(BWaveModel::getId, modelIds)
+                .eq(BWaveModel::getDelFlag, false)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(BWaveModel::getId, BWaveModel::getModelName));
+
+        Map<Long, String> roleIdToName = roleIds.isEmpty()
+                ? Map.of()
+                : bWaveRoleService.lambdaQuery()
+                .in(BWaveRole::getId, roleIds)
+                .eq(BWaveRole::getDelFlag, false)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(BWaveRole::getId, BWaveRole::getRoleName));
+
         // 转换为VO
         IPage<RWaveModelUserRoleVO> voPage = userRolePage.convert(userRole -> {
             RWaveModelUserRoleVO vo = new RWaveModelUserRoleVO();
             BeanUtils.copyProperties(userRole, vo);
+            vo.setModelName(modelIdToName.get(userRole.getModelId()));
+            vo.setRoleName(roleIdToName.get(userRole.getRoleId()));
             return vo;
         });
 

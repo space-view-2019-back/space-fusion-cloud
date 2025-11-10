@@ -22,13 +22,24 @@ public class WaveModelUserRoleQueryDTO extends Page<RWaveModelUserRole> {
      */
     private Long userId;
 
+
     /**
      * 型号ID
      */
     private Long modelId;
 
     /**
+     * 型号名称（模糊）
+     */
+    private String modelName;
+
+    /**
      * 角色ID
      */
     private Long roleId;
+
+    /**
+     * 角色名称（模糊）
+     */
+    private String roleName;
 }

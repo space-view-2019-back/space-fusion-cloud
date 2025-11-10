@@ -14,4 +14,13 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class RWaveModelUserRoleVO extends RWaveModelUserRole {
 
+    /**
+     * 型号名称（扩展）
+     */
+    private String modelName;
+
+    /**
+     * 角色名称（扩展）
+     */
+    private String roleName;
 }
