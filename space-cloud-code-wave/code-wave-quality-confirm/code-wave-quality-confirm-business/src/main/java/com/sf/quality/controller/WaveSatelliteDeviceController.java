@@ -184,4 +184,21 @@ public class WaveSatelliteDeviceController {
         boolean result = bWaveSatelliteDeviceService.updateBatchById(devices);
         return CommonResponse.success(result);
     }
+
+    /**
+     * 校验设备编码唯一性
+     */
+    @PostMapping("/checkDeviceCode")
+    @SatPermission(apiDesc = "校验设备编码唯一性")
+    public CommonResponse<Boolean> checkDeviceCode(@RequestParam String deviceCode, @RequestParam(required = false) Long excludeId) {
+        LambdaQueryWrapper<BWaveSatelliteDevice> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(BWaveSatelliteDevice::getDeviceCode, deviceCode)
+                .eq(BWaveSatelliteDevice::getDelFlag, false);
+        if (excludeId != null) {
+            queryWrapper.ne(BWaveSatelliteDevice::getId, excludeId);
+        }
+        
+        BWaveSatelliteDevice existingDevice = bWaveSatelliteDeviceService.getOne(queryWrapper);
+        return CommonResponse.success(existingDevice == null);
+    }
 }
