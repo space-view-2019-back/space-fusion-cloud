@@ -3,12 +3,16 @@ package com.sf.basic.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import com.sf.basic.model.entity.DRole;
 import com.sf.basic.model.entity.DRoleGroup;
+import com.sf.basic.model.entity.RUserRole;
 import com.sf.basic.model.vo.role.RoleGroupVO;
 import com.sf.basic.model.vo.role.RoleVO;
 import com.sf.basic.service.IDRoleService;
 import com.sf.basic.service.IDRoleGroupService;
+import com.sf.basic.service.IRUserRoleService;
+import com.sf.basic.service.ISUserService;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -31,6 +35,12 @@ public class RoleController {
 
     @Autowired
     private IDRoleGroupService roleGroupService;
+
+    @Autowired
+    private IRUserRoleService userRoleService;
+
+    @Autowired
+    private ISUserService userService;
 
     /**
      * 获取角色组和角色的树形结构列表。
@@ -66,6 +76,20 @@ public class RoleController {
                     .filter(role -> role.getRoleGroupId() != null)
                     .collect(Collectors.groupingBy(DRole::getRoleGroupId));
 
+            // 获取绑定关系
+            List<RUserRole> userRoleList = userRoleService.lambdaQuery()
+                    .eq(RUserRole::getStatus, 1)
+                    .list();
+            // 按roleId分组 key=roleId, value=userIdList
+            Map<Long, List<Long>> roleIdToUserIdsMap = userRoleList.stream()
+                    .collect(Collectors.groupingBy(RUserRole::getRoleId,
+                            Collectors.mapping(RUserRole::getUserId, Collectors.toList())));
+            // 获取userRoleList所有用户id
+            List<Long> userIds = userRoleList.stream().map(RUserRole::getUserId).toList();
+            // 获取用户
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userService.basicInfoMap(userIds);
+
+
             // 构建角色组VO列表
             List<RoleGroupVO> roleGroupVOList = roleGroupList.stream()
                     .map(roleGroup -> {
@@ -78,6 +102,18 @@ public class RoleController {
                                     .map(RoleVO::transVo)
                                     .collect(Collectors.toList());
                             roleGroupVO.setRoles(roleVOList);
+
+                            // 处理角色下的用户列表
+                            roleVOList.forEach(roleVO -> {
+                                // 获取该角色下的用户列表
+                                List<Long> userIdsByRoleId = roleIdToUserIdsMap.get(roleVO.getId());
+                                if (CollectionUtil.isNotEmpty(userIdsByRoleId)) {
+                                    List<UserBasicInfoVo> userBasicInfoVos = userIdsByRoleId.stream()
+                                            .map(userBasicInfoVoMap::get)
+                                            .collect(Collectors.toList());
+                                    roleVO.setUsers(userBasicInfoVos);
+                                }
+                            });
                         }
                         
                         return roleGroupVO;
