@@ -26,6 +26,7 @@ import com.ht.cloud.utils.RagFileNameUtil;
 import com.ht.cloud.utils.RagFileUtil;
 import com.ht.cloud.utils.ExcelUtils;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ResponseEnum;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -564,10 +565,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             boolean commonUser = SpaceFusionStpUtil.isCommonUser();
             ragDatasetService.validEdit(ragDataset, userId, commonUser);
 
-            
-            // 构建删除文档请求
-            DocumentManagementRequest.DeleteDocumentsRequest request = new DocumentManagementRequest.DeleteDocumentsRequest();
-            request.setIds(fileOutIds);
+
             
             // 先删除本地记录
             List<BRagDatasetFile> files = lambdaQuery()
@@ -576,6 +574,10 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     .list();
             
             if (!files.isEmpty()) {
+                // 数量不一致 抛异常
+                if (files.size() != fileOutIds.size()) {
+                    throw new InvalidParamException("指定删除文件数量和实际不一致");
+                }
                 log.info("删除本地文件记录，文件列表: {}", files.stream().map(BRagDatasetFile::getId).toList());
 
                 boolean anyMatchDefaultFile = files.stream().anyMatch(bRagDatasetFile -> RagDatasetFileTypeEnum.DEFAULT.equals(bRagDatasetFile.getType()));
@@ -603,18 +605,27 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
                     throw new InvalidParamException("减少数据集文件数量失败");
                 }
             } else {
-                log.warn("未找到本地文件记录，只删除远程文档: {}", fileOutIds);
+                throw new InvalidParamException("文件记录均未找到");
             }
-            
-            // 然后调用客户端删除远程文档
-            log.info("删除远程文档，数据集ID: {}, 文件ID列表: {}", datasetOutId, fileOutIds);
-            DocumentManagementResponse response = documentManagementClient.deleteDocuments(datasetOutId, request);
-            
-            // 如果删除失败则返回错误
-            if (!response.isSuccess()) {
-                log.error("删除远程文档失败: {}", response.getMessage());
-                throw new InvalidParamException("删除远程文档失败");
-            }
+
+
+            // 异步删除远程文件
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                fileOutIds.forEach(fileOutId -> {
+                    // 构建删除文档请求
+                    DocumentManagementRequest.DeleteDocumentsRequest request = new DocumentManagementRequest.DeleteDocumentsRequest();
+                    request.setIds(Arrays.asList(fileOutId));
+                    // 然后调用客户端删除远程文档
+                    log.info("删除远程文档，数据集ID: {}, 文件ID列表: {}", datasetOutId, fileOutIds);
+                    DocumentManagementResponse response = documentManagementClient.deleteDocuments(datasetOutId, request);
+                    // 如果删除失败则返回错误
+                    if (!response.isSuccess()) {
+                        log.error("删除远程文档失败: {}", response);
+                        log.error("删除远程文档失败: {}", response.getMessage());
+                    }
+                });
+            });
+
             return CommonResponse.success();
         } catch (Exception e) {
             log.error("删除文档失败", e);

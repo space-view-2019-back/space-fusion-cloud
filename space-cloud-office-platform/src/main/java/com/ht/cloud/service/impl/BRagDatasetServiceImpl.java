@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.enums.RagDatasetInitStatusEnum;
+import com.ht.cloud.enums.RagDatasetViewTypeEnum;
 import com.ht.cloud.forest.ragflow.client.ChatAssistantManagementClient;
 import com.ht.cloud.forest.ragflow.client.DatasetManagementClient;
 import com.ht.cloud.forest.ragflow.model.DatasetManagementRequest;
@@ -248,12 +249,14 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
                 // 是管理员，需要标记出那些是因为自己是管理员才看到的知识库
                 if(!commonUser){
                     item.setCanEdit(true);
-                    String viewerIds = item.getViewerIds();
-                    List<Long> viewerIdList = JacksonUtil.jsonToList(viewerIds, Long.class);
-                    // 合并collaboratorIdList和viewerIdList
                     List<Long> allIds = new ArrayList<>();
+                    if(RagDatasetViewTypeEnum.DEFAULT.equals(item.getViewType())) {
+                        String viewerIds = item.getViewerIds();
+                        List<Long> viewerIdList = JacksonUtil.jsonToList(viewerIds, Long.class);
+                        allIds.addAll(viewerIdList);
+                    }
+                    // 合并collaboratorIdList和viewerIdList
                     allIds.addAll(collaboratorIdList);
-                    allIds.addAll(viewerIdList);
                     if(!allIds.contains(loginId)){
                         item.setAdminShow(true);
                     }
@@ -276,6 +279,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         bRagDataset.setUpdateTime(LocalDateTime.now());
         bRagDataset.setCollaboratorIds(saveRagDatasetDTO.getCollaboratorIds());
         bRagDataset.setViewerIds(saveRagDatasetDTO.getViewerIds());
+        bRagDataset.setViewType(saveRagDatasetDTO.getViewType());
         try {
             boolean update = this.lambdaUpdate().eq(BRagDataset::getId, saveRagDatasetDTO.getId()).update(bRagDataset);
             if (!update) {
@@ -391,6 +395,7 @@ public class BRagDatasetServiceImpl extends ServiceImpl<BRagDatasetMapper, BRagD
         bRagDataset.setUpdateTime(LocalDateTime.now());
         bRagDataset.setFileNum(0);
         bRagDataset.setInitStatus(RagDatasetInitStatusEnum.INIT_COMPLETE);
+        bRagDataset.setViewType(saveRagDatasetDTO.getViewType());
         // 保存
         try {
             this.save(bRagDataset);
