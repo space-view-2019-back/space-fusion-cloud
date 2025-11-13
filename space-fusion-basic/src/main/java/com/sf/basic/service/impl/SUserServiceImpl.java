@@ -142,9 +142,13 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         // 组装wave map数据
         List<SfWaveResourceVo> waveResourceList = null;
         List<SfWaveResourceInitiatorPermissionVo> waveResourceInitiatorPermissionList = null;
-        CommonResponse<List<SfWaveResourceVo>> allWaveMenuResourceResponse = codeWaveFormFeignService.findAllMenuResource();
-        if(allWaveMenuResourceResponse.isStatus()){
-            waveResourceList = allWaveMenuResourceResponse.getInfo();
+        try {
+            CommonResponse<List<SfWaveResourceVo>> allWaveMenuResourceResponse = codeWaveFormFeignService.findAllMenuResource();
+            if (allWaveMenuResourceResponse.isStatus()) {
+                waveResourceList = allWaveMenuResourceResponse.getInfo();
+            }
+        } catch (Exception e) {
+            log.error("获取低代码平台菜单数据失败", e);
         }
 /*        CommonResponse<List<SfWaveResourceInitiatorPermissionVo>> allWaveMenuResourceInitPermResponse = codeWaveFormFeignService.findAllMenuResourceInitPerm();
         if(allWaveMenuResourceInitPermResponse.isStatus()){
