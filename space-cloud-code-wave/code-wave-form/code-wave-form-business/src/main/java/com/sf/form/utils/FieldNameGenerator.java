@@ -114,6 +114,10 @@ public class FieldNameGenerator {
                 return "imagefield";
             case ATTACHMENT:
                 return "attachmentfield";
+            case CUSTOM_TABLE:
+                    return "customtablefield";
+            case TITLE:
+                    return "titlefield";
             default:
                 return "customfield";
         }

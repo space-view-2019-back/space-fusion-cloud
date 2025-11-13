@@ -1655,8 +1655,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 根据sortOrder获取前三个字段名
             List<FormControlConfigDTO> formControlConfigDTOList = controlConfigs.stream().filter(formControlConfigDTO -> !FormControlType.TABLE.equals(formControlConfigDTO.getControlType())).limit(5).toList();
             for (FormControlConfigDTO formControlConfigDTO : formControlConfigDTOList) {
-                // 中文名称+值，获取使用字段名获取
-                customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), String.valueOf(mainData.get(formControlConfigDTO.getFieldName()))));
+                // 如果是标题
+                if(FormControlType.TITLE.equals(formControlConfigDTO.getControlType())){
+                    customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), formControlConfigDTO.getTitleConfig().getTitle()));
+                } else {
+                    // 中文名称+值，获取使用字段名获取
+                    customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), String.valueOf(mainData.get(formControlConfigDTO.getFieldName()))));
+                }
             }
             return JacksonUtil.toJsonString(customCardDataDTOS);
         } catch (Exception e) {

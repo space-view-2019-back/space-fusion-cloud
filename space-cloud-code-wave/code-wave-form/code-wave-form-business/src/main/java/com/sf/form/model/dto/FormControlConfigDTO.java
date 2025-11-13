@@ -1,5 +1,6 @@
 package com.sf.form.model.dto;
 
+import com.sf.form.model.dto.controlConfig.DynamicFormTitleConfigDTO;
 import jakarta.validation.Valid;
 import lombok.Data;
 
@@ -99,6 +100,11 @@ public class FormControlConfigDTO {
      * 文件配置（用于IMAGE、ATTACHMENT类型）
      */
     private FileConfigDTO fileConfig;
+
+    /**
+     * 标题配置（用于TITLE类型）
+     */
+    private DynamicFormTitleConfigDTO titleConfig;
 
     /**
      * 排序号

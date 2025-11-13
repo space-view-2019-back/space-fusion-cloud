@@ -120,7 +120,13 @@ public enum FormControlType {
     /**
      * 标题
      */
-    TITLE("title", "标题", "varchar");
+    TITLE("title", "标题", "varchar"),
+
+    /**
+     * 自定义表格
+     */
+    CUSTOM_TABLE("custom_table", "自定义表格", "text"),
+    ;
 
     /**
      * 控件类型代码
