@@ -94,7 +94,7 @@
             t2.group_name
         FROM
             dynamic_form_metadata t1
-                INNER JOIN b_dynamic_form_group t2 ON t2.id = t1.group_id
+                LEFT JOIN b_dynamic_form_group t2 ON t2.id = t1.group_id
     </select>
 
     <select id="findAllMenuResourceInitPerm" resultType="com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo">

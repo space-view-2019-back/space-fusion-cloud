@@ -50,7 +50,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -259,23 +261,44 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             waveResourceGroupBySystemIdByGroupIdMap.forEach((systemId, groupIdWaveGroupMapIn)->{
                 if(CollectionUtil.isNotEmpty(groupIdWaveGroupMapIn)){
                     groupIdWaveGroupMapIn.forEach((groupId, waveGroupMapIn)->{
-                        SResource resInfo = new SResource(groupId, 0L, groupIdNameMap.get(groupId), SvgDefaultConstant.MENU_ICON, 1000000, true, groupIdNameMap.get(groupId), systemId);
-                        resInfo.setComponent("LowCodeView/index");
-                        ResourceVo resVo = ResourceVo.makeDir(resInfo);
-                        resVo.setSystemIdentityType(SystemIdentityTypeEnum.LOW_CODE);
-                        systemRouterMap.putIfAbsent(resInfo.getSystemId(), new ArrayList<>());
-                        systemRouterMap.get(resInfo.getSystemId()).add(resVo);
+                        AtomicBoolean hadGroup = new AtomicBoolean(true);
+                        if(Objects.isNull(groupId)){
+                            // 直接加菜单，没有分组
+                            hadGroup.set(false);
+                        }
+                        // 存在父目录的时候有
+                        ResourceVo resVo = null;
+                        // 使用原子类引用
+                        AtomicReference<ResourceVo> parentResVo = new AtomicReference<>();
+                        parentResVo.set(resVo);
+                        if(hadGroup.get()) {
+                            SResource resInfo = new SResource(groupId, 0L, groupIdNameMap.get(groupId), SvgDefaultConstant.MENU_ICON, 1000000, true, groupIdNameMap.get(groupId), systemId);
+                            resInfo.setComponent("LowCodeView/index");
+                            resVo = ResourceVo.makeDir(resInfo);
+                            resVo.setSystemIdentityType(SystemIdentityTypeEnum.LOW_CODE);
+                            resVo.setId(groupId);
+                            systemRouterMap.putIfAbsent(resInfo.getSystemId(), new ArrayList<>());
+                            systemRouterMap.get(resInfo.getSystemId()).add(resVo);
+                        }
                         if(CollectionUtil.isNotEmpty(waveGroupMapIn)){
                             // 子菜单
                             AtomicInteger sortAtomic = new AtomicInteger(1);
                             waveGroupMapIn.forEach(waveForm->{
-                                SResource resInfoMenu = new SResource(waveForm.getFormId(), groupId, waveForm.getFormName(), null, "/LowCodeView/" + waveForm.getFormId(), "LowCodeView/index", null, sortAtomic.decrementAndGet(), LayoutTypeEnum.NORMAL_LAYOUT, true, ResourceRelateTypeEnum.UN_RELATE
+                                // hadGroup.get() 用于判断是否有父目录
+                                SResource resInfoMenu = new SResource(waveForm.getFormId(), hadGroup.get() ? groupId : 0L, waveForm.getFormName(), null, "/LowCodeView/" + waveForm.getFormId(), "LowCodeView/index", null, sortAtomic.decrementAndGet(), LayoutTypeEnum.NORMAL_LAYOUT, true, ResourceRelateTypeEnum.UN_RELATE
                                         , waveForm.getFormName(), systemId, false);
                                 ResourceVo resVoMenu = ResourceVo.makeMenu(resInfoMenu);
                                 resVoMenu.setSystemIdentityType(SystemIdentityTypeEnum.LOW_CODE);
                                 if(isAdmin) {
-                                    // 管理员默认都加
-                                    resVo.getResources().add(resVoMenu);
+                                    if(hadGroup.get()) {
+                                        // 管理员默认都加
+                                        // 使用原子类引用
+                                        parentResVo.get().getResources().add(resVoMenu);
+                                    } else {
+                                        // 没有上层的组，直接加到最外层菜单
+                                        systemRouterMap.putIfAbsent(resVoMenu.getSystemId(), new ArrayList<>());
+                                        systemRouterMap.get(resVoMenu.getSystemId()).add(resVoMenu);
+                                    }
                                 } else {
                                     String initPermissionInfo = waveForm.getInitPermissionInfo();
                                     if(StrUtil.isNotBlank(initPermissionInfo)){
@@ -288,11 +311,24 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                                                     && allDeptIds.contains(sfWaveResourceInitiatorPermissionVo.getDeptId()));
                                             boolean anyMatchAll = waveResourceInitiatorPermissionVos.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> SfDynamicFormInitiatorPermissionType.ALL.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType()));
                                             if(anyMatchUserId || anyMatchDeptId || anyMatchAll){
-                                                resVo.getResources().add(resVoMenu);
+                                                if(hadGroup.get()) {
+                                                    // 管理员默认都加
+                                                    // 使用原子类引用
+                                                    parentResVo.get().getResources().add(resVoMenu);
+                                                } else {
+                                                    // 没有上层的组，直接加到最外层菜单
+                                                    systemRouterMap.putIfAbsent(resVoMenu.getSystemId(), new ArrayList<>());
+                                                    systemRouterMap.get(resVoMenu.getSystemId()).add(resVoMenu);
+                                                }
+                                                return;
                                             }
                                         }
                                     }
                                     // 否则不加进去，因为谁都没权限
+                                    // 还需要对上层菜单进行权限过滤
+                                    if(hadGroup.get()) {
+                                        systemRouterMap.get(parentResVo.get().getSystemId()).removeIf(resVoIn -> resVoIn.getId().equals(groupId));
+                                    }
                                 }
                             });
                         }
