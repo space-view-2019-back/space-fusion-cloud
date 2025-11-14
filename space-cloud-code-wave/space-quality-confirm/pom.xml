@@ -9,7 +9,7 @@
         <version>1.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>space-cloud-code-wave-quality-confirm</artifactId>
+    <artifactId>space-quality-confirm</artifactId>
     <packaging>pom</packaging>
 
 
@@ -20,6 +20,6 @@
     </properties>
 
     <modules>
-        <module>space-cloud-code-wave-quality-confirm-business</module>
+        <module>space-quality-confirm-business</module>
     </modules>
 </project>
