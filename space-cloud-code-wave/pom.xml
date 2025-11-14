@@ -16,8 +16,8 @@
     <packaging>pom</packaging>
 
     <modules>
-        <module>code-wave-quality-confirm</module>
-        <module>code-wave-form</module>
+        <module>space-cloud-code-wave-quality-confirm</module>
+        <module>space-cloud-code-wave-form</module>
     </modules>
 
     <!-- 公共依赖可以放在这里 -->

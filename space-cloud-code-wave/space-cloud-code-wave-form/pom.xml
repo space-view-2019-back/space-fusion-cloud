@@ -5,11 +5,12 @@
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.ht.cloud</groupId>
-        <artifactId>code-wave-form</artifactId>
+        <artifactId>space-cloud-code-wave</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>code-wave-form-api</artifactId>
+    <artifactId>space-cloud-code-wave-form</artifactId>
+    <packaging>pom</packaging>
 
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
@@ -17,12 +18,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
-    <dependencies>
-        <!-- space-fusion-core -->
-        <dependency>
-            <groupId>com.ht.cloud</groupId>
-            <artifactId>space-fusion-core</artifactId>
-        </dependency>
-    </dependencies>
+    <modules>
+        <module>space-cloud-code-wave-form-business</module>
+        <module>space-cloud-code-wave-form-api</module>
+    </modules>
 
 </project>
