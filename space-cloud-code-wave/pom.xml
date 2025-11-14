@@ -17,7 +17,7 @@
 
     <modules>
         <module>space-quality-confirm</module>
-        <module>space-cloud-code-wave-form</module>
+        <module>space-code-wave-form</module>
     </modules>
 
     <!-- 公共依赖可以放在这里 -->
