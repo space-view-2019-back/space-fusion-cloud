@@ -97,7 +97,7 @@
         <!-- code-wave-form-api 依赖 -->
         <dependency>
             <groupId>com.ht.cloud</groupId>
-            <artifactId>space-cloud-code-wave-form-api</artifactId>
+            <artifactId>space-code-wave-form-api</artifactId>
             <version>1.0-SNAPSHOT</version>
         </dependency>
 

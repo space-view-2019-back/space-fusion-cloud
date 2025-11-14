@@ -19,8 +19,8 @@
     </properties>
 
     <modules>
-        <module>space-cloud-code-wave-form-business</module>
-        <module>space-cloud-code-wave-form-api</module>
+        <module>space-code-wave-form-business</module>
+        <module>space-code-wave-form-api</module>
     </modules>
 
 </project>
