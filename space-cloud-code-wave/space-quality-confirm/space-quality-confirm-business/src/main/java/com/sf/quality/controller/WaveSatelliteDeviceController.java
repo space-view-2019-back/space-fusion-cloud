@@ -9,8 +9,10 @@ import com.sf.quality.model.dto.WaveSatelliteDeviceCreateDTO;
 import com.sf.quality.model.dto.WaveSatelliteDeviceQueryDTO;
 import com.sf.quality.model.dto.WaveSatelliteDeviceUpdateDTO;
 import com.sf.quality.model.entity.BWaveSatelliteDevice;
+import com.sf.quality.model.entity.RWaveModelSubsystemDevice;
 import com.sf.quality.model.vo.BWaveSatelliteDeviceVO;
 import com.sf.quality.service.IBWaveSatelliteDeviceService;
+import com.sf.quality.service.IRWaveModelSubsystemDeviceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +40,7 @@ import java.util.List;
 public class WaveSatelliteDeviceController {
 
     private final IBWaveSatelliteDeviceService bWaveSatelliteDeviceService;
+    private final IRWaveModelSubsystemDeviceService rWaveModelSubsystemDeviceService;
 
     /**
      * 分页查询星上设备列表
@@ -164,6 +167,15 @@ public class WaveSatelliteDeviceController {
             throw new InvalidParamException("星上设备不存在");
         }
 
+        // 检查是否被型号设备关联
+        long modelSubsystemDeviceCount = rWaveModelSubsystemDeviceService.lambdaQuery()
+                .eq(RWaveModelSubsystemDevice::getDeviceId, id)
+                .eq(RWaveModelSubsystemDevice::getDelFlag, false)
+                .count();
+        if (modelSubsystemDeviceCount > 0) {
+            throw new InvalidParamException("该设备已被型号设备关联使用，无法删除");
+        }
+
         device.setDelFlag(true);
         boolean result = bWaveSatelliteDeviceService.updateById(device);
         return CommonResponse.success(result);
@@ -178,6 +190,15 @@ public class WaveSatelliteDeviceController {
         List<BWaveSatelliteDevice> devices = bWaveSatelliteDeviceService.listByIds(ids);
         if (devices.isEmpty()) {
             throw new InvalidParamException("星上设备不存在");
+        }
+
+        // 检查是否被型号设备关联
+        long modelSubsystemDeviceCount = rWaveModelSubsystemDeviceService.lambdaQuery()
+                .in(RWaveModelSubsystemDevice::getDeviceId, ids)
+                .eq(RWaveModelSubsystemDevice::getDelFlag, false)
+                .count();
+        if (modelSubsystemDeviceCount > 0) {
+            throw new InvalidParamException("存在设备已被型号设备关联使用，无法删除");
         }
 
         devices.forEach(device -> device.setDelFlag(true));

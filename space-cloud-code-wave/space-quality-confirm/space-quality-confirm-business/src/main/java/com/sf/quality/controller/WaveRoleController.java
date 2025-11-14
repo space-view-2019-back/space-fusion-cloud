@@ -9,8 +9,10 @@ import com.sf.quality.model.dto.WaveRoleCreateDTO;
 import com.sf.quality.model.dto.WaveRoleQueryDTO;
 import com.sf.quality.model.dto.WaveRoleUpdateDTO;
 import com.sf.quality.model.entity.BWaveRole;
+import com.sf.quality.model.entity.RWaveModelUserRole;
 import com.sf.quality.model.vo.BWaveRoleVO;
 import com.sf.quality.service.IBWaveRoleService;
+import com.sf.quality.service.IRWaveModelUserRoleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +40,7 @@ import java.util.List;
 public class WaveRoleController {
 
     private final IBWaveRoleService bWaveRoleService;
+    private final IRWaveModelUserRoleService rWaveModelUserRoleService;
 
     /**
      * 分页查询角色列表
@@ -162,6 +165,15 @@ public class WaveRoleController {
             throw new InvalidParamException("角色不存在");
         }
 
+        // 检查是否被用户型号角色关联
+        long modelUserRoleCount = rWaveModelUserRoleService.lambdaQuery()
+                .eq(RWaveModelUserRole::getRoleId, id)
+                .eq(RWaveModelUserRole::getDelFlag, false)
+                .count();
+        if (modelUserRoleCount > 0) {
+            throw new InvalidParamException("该角色已被用户型号角色关联使用，无法删除");
+        }
+
         role.setDelFlag(true);
         boolean result = bWaveRoleService.updateById(role);
         return CommonResponse.success(result);
@@ -187,6 +199,15 @@ public class WaveRoleController {
             if (Boolean.TRUE.equals(role.getDelFlag())) {
                 throw new InvalidParamException("存在已删除的记录，无法重复删除");
             }
+        }
+
+        // 检查是否被用户型号角色关联
+        long modelUserRoleCount = rWaveModelUserRoleService.lambdaQuery()
+                .in(RWaveModelUserRole::getRoleId, ids)
+                .eq(RWaveModelUserRole::getDelFlag, false)
+                .count();
+        if (modelUserRoleCount > 0) {
+            throw new InvalidParamException("存在角色已被用户型号角色关联使用，无法删除");
         }
 
         roles.forEach(role -> role.setDelFlag(true));

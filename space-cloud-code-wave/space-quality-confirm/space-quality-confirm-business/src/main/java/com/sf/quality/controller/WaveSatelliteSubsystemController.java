@@ -9,8 +9,10 @@ import com.sf.quality.model.dto.WaveSatelliteSubsystemCreateDTO;
 import com.sf.quality.model.dto.WaveSatelliteSubsystemQueryDTO;
 import com.sf.quality.model.dto.WaveSatelliteSubsystemUpdateDTO;
 import com.sf.quality.model.entity.BWaveSatelliteSubsystem;
+import com.sf.quality.model.entity.RWaveModelSubsystem;
 import com.sf.quality.model.vo.BWaveSatelliteSubsystemVO;
 import com.sf.quality.service.IBWaveSatelliteSubsystemService;
+import com.sf.quality.service.IRWaveModelSubsystemService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +40,7 @@ import java.util.List;
 public class WaveSatelliteSubsystemController {
 
     private final IBWaveSatelliteSubsystemService bWaveSatelliteSubsystemService;
+    private final IRWaveModelSubsystemService rWaveModelSubsystemService;
 
     /**
      * 分页查询卫星分系统列表
@@ -164,6 +167,15 @@ public class WaveSatelliteSubsystemController {
             throw new InvalidParamException("卫星分系统不存在");
         }
 
+        // 检查是否被型号分系统关联
+        long modelSubsystemCount = rWaveModelSubsystemService.lambdaQuery()
+                .eq(RWaveModelSubsystem::getSubsystemId, id)
+                .eq(RWaveModelSubsystem::getDelFlag, false)
+                .count();
+        if (modelSubsystemCount > 0) {
+            throw new InvalidParamException("该分系统已被型号分系统关联使用，无法删除");
+        }
+
         subsystem.setDelFlag(true);
         boolean result = bWaveSatelliteSubsystemService.updateById(subsystem);
         return CommonResponse.success(result);
@@ -178,6 +190,15 @@ public class WaveSatelliteSubsystemController {
         List<BWaveSatelliteSubsystem> subsystems = bWaveSatelliteSubsystemService.listByIds(ids);
         if (subsystems.isEmpty()) {
             throw new InvalidParamException("卫星分系统不存在");
+        }
+
+        // 检查是否被型号分系统关联
+        long modelSubsystemCount = rWaveModelSubsystemService.lambdaQuery()
+                .in(RWaveModelSubsystem::getSubsystemId, ids)
+                .eq(RWaveModelSubsystem::getDelFlag, false)
+                .count();
+        if (modelSubsystemCount > 0) {
+            throw new InvalidParamException("存在分系统已被型号分系统关联使用，无法删除");
         }
 
         subsystems.forEach(subsystem -> subsystem.setDelFlag(true));

@@ -9,8 +9,14 @@ import com.sf.quality.model.dto.WaveModelCreateDTO;
 import com.sf.quality.model.dto.WaveModelQueryDTO;
 import com.sf.quality.model.dto.WaveModelUpdateDTO;
 import com.sf.quality.model.entity.BWaveModel;
+import com.sf.quality.model.entity.RWaveModelSubsystem;
+import com.sf.quality.model.entity.RWaveModelSubsystemDevice;
+import com.sf.quality.model.entity.RWaveModelUserRole;
 import com.sf.quality.model.vo.BWaveModelVO;
 import com.sf.quality.service.IBWaveModelService;
+import com.sf.quality.service.IRWaveModelSubsystemService;
+import com.sf.quality.service.IRWaveModelSubsystemDeviceService;
+import com.sf.quality.service.IRWaveModelUserRoleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +44,9 @@ import java.util.List;
 public class WaveModelController {
 
     private final IBWaveModelService bWaveModelService;
+    private final IRWaveModelSubsystemService rWaveModelSubsystemService;
+    private final IRWaveModelSubsystemDeviceService rWaveModelSubsystemDeviceService;
+    private final IRWaveModelUserRoleService rWaveModelUserRoleService;
 
     /**
      * 分页查询型号列表
@@ -164,6 +173,33 @@ public class WaveModelController {
             throw new InvalidParamException("型号不存在");
         }
 
+        // 检查是否被型号分系统关联
+        long modelSubsystemCount = rWaveModelSubsystemService.lambdaQuery()
+                .eq(RWaveModelSubsystem::getModelId, id)
+                .eq(RWaveModelSubsystem::getDelFlag, false)
+                .count();
+        if (modelSubsystemCount > 0) {
+            throw new InvalidParamException("该型号已被型号分系统关联使用，无法删除");
+        }
+
+        // 检查是否被型号设备关联
+        long modelSubsystemDeviceCount = rWaveModelSubsystemDeviceService.lambdaQuery()
+                .eq(RWaveModelSubsystemDevice::getModelId, id)
+                .eq(RWaveModelSubsystemDevice::getDelFlag, false)
+                .count();
+        if (modelSubsystemDeviceCount > 0) {
+            throw new InvalidParamException("该型号已被型号设备关联使用，无法删除");
+        }
+
+        // 检查是否被用户型号角色关联
+        long modelUserRoleCount = rWaveModelUserRoleService.lambdaQuery()
+                .eq(RWaveModelUserRole::getModelId, id)
+                .eq(RWaveModelUserRole::getDelFlag, false)
+                .count();
+        if (modelUserRoleCount > 0) {
+            throw new InvalidParamException("该型号已被用户型号角色关联使用，无法删除");
+        }
+
         model.setDelFlag(true);
         boolean result = bWaveModelService.updateById(model);
         return CommonResponse.success(result);
@@ -189,6 +225,33 @@ public class WaveModelController {
             if (Boolean.TRUE.equals(model.getDelFlag())) {
                 throw new InvalidParamException("存在已删除的记录，无法重复删除");
             }
+        }
+
+        // 检查是否被型号分系统关联
+        long modelSubsystemCount = rWaveModelSubsystemService.lambdaQuery()
+                .in(RWaveModelSubsystem::getModelId, ids)
+                .eq(RWaveModelSubsystem::getDelFlag, false)
+                .count();
+        if (modelSubsystemCount > 0) {
+            throw new InvalidParamException("存在型号已被型号分系统关联使用，无法删除");
+        }
+
+        // 检查是否被型号设备关联
+        long modelSubsystemDeviceCount = rWaveModelSubsystemDeviceService.lambdaQuery()
+                .in(RWaveModelSubsystemDevice::getModelId, ids)
+                .eq(RWaveModelSubsystemDevice::getDelFlag, false)
+                .count();
+        if (modelSubsystemDeviceCount > 0) {
+            throw new InvalidParamException("存在型号已被型号设备关联使用，无法删除");
+        }
+
+        // 检查是否被用户型号角色关联
+        long modelUserRoleCount = rWaveModelUserRoleService.lambdaQuery()
+                .in(RWaveModelUserRole::getModelId, ids)
+                .eq(RWaveModelUserRole::getDelFlag, false)
+                .count();
+        if (modelUserRoleCount > 0) {
+            throw new InvalidParamException("存在型号已被用户型号角色关联使用，无法删除");
         }
 
         models.forEach(model -> model.setDelFlag(true));
