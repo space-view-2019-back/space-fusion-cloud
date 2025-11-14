@@ -1315,13 +1315,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         if (isMainTable) {
             // 主表：排除表格类型控件
             relevantControls = formConfig.getControlConfigs().stream()
-                    .filter(control -> control.getTableConfig() == null)  // 排除表格类型控件
+                    .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
                     .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                     .collect(Collectors.toList());
         } else {
             // 子表：通过表格控件的tableConfig.controls获取
             relevantControls = formConfig.getControlConfigs().stream()
-                    .filter(control -> control.getTableConfig() != null)  // 表格类型控件
+                    .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
                     .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                     .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件
                     .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
@@ -1452,13 +1452,14 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         if (isMainTable) {
             // 主表：排除表格类型控件
             validFieldNames = formConfig.getControlConfigs().stream()
-                    .filter(control -> control.getTableConfig() == null)  // 排除表格类型控件
+                    .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
                     .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 排除已删除字段
                     .map(com.sf.form.model.dto.FormControlConfigDTO::getFieldName)
                     .collect(Collectors.toSet());
         } else {
             // 子表：通过表格控件的tableConfig.controls获取
             validFieldNames = formConfig.getControlConfigs().stream()
+                    .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
                     .filter(control -> control.getTableConfig() != null)  // 表格类型控件
                     .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))  // 过滤已删除的字段
                     .flatMap(control -> control.getTableConfig().getControls().stream())  // 获取表格内的控件

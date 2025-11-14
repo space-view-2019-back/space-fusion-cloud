@@ -180,4 +180,14 @@ public class DynamicFormGroupController {
             return CommonResponse.error("查询失败：" + e.getMessage());
         }
     }
+
+    /**
+     * 顺序重排
+     */
+    @PostMapping("/sortReorder")
+    @SatPermission(apiDesc = "顺序重排", satellite = false)
+    public CommonResponse<?> sortReorder(@Valid @RequestBody List<DynamicFormGroupSortReorderDTO> dtoList) {
+        dynamicFormGroupService.sortReorder(dtoList);
+        return CommonResponse.success();
+    }
 }

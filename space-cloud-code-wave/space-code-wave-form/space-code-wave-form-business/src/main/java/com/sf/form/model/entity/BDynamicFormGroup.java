@@ -65,4 +65,9 @@ public class BDynamicFormGroup implements Serializable {
      * 系统id
      */
     private Long systemId;
+
+    /**
+     * 排序号
+     */
+    private Integer sort;
 }

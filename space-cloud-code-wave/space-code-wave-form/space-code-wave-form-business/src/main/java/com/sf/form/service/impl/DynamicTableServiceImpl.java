@@ -533,6 +533,11 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
                 // PostgreSQL推荐使用TIMESTAMP WITH TIME ZONE
                 return "TIMESTAMP WITH TIME ZONE";
 
+            case TITLE:
+                return "VARCHAR(100)";
+            case CUSTOM_TABLE:
+                return "TEXT";
+
             default:
                 log.warn("未知的控件类型: {}, 使用默认数据类型", controlType);
                 return "VARCHAR(255)";

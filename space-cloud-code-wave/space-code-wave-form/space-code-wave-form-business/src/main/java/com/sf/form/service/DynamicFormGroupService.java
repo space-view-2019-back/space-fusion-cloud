@@ -79,4 +79,6 @@ public interface DynamicFormGroupService {
      * @return 分组及表单列表
      */
     List<DynamicFormGroupWithFormsVO> getGroupsWithFormsBySystemId(QueryGroupWithFormsDTO dto);
+
+    void sortReorder(List<DynamicFormGroupSortReorderDTO> dtoList);
 }

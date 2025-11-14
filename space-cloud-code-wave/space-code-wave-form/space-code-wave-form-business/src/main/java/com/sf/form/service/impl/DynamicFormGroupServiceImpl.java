@@ -1,11 +1,16 @@
 package com.sf.form.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.form.dao.mapper.BDynamicFormAdminPermissionsMapper;
 import com.sf.form.dao.mapper.BDynamicFormGroupMapper;
 import com.sf.form.model.dto.*;
+import com.sf.form.model.entity.BDynamicFormAdminPermissions;
 import com.sf.form.model.entity.BDynamicFormGroup;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.vo.DynamicFormGroupVO;
@@ -35,7 +40,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class DynamicFormGroupServiceImpl implements DynamicFormGroupService {
+public class DynamicFormGroupServiceImpl extends ServiceImpl<BDynamicFormGroupMapper, BDynamicFormGroup> implements DynamicFormGroupService {
 
     private final BDynamicFormGroupMapper dynamicFormGroupMapper;
     private final IDynamicFormMetadataService dynamicFormMetadataService;
@@ -56,6 +61,7 @@ public class DynamicFormGroupServiceImpl implements DynamicFormGroupService {
         group.setCreateBy(SpaceFusionStpUtil.getLoginId());
         group.setCreateTime(LocalDateTime.now());
         group.setSystemId(dto.getSystemId());
+        group.setSort(dto.getSort());
         group.setDelFlag(0);
         
         // 保存到数据库
@@ -88,6 +94,7 @@ public class DynamicFormGroupServiceImpl implements DynamicFormGroupService {
         existingGroup.setGroupName(dto.getGroupName());
         existingGroup.setUpdateBy(SpaceFusionStpUtil.getLoginId());
         existingGroup.setUpdateTime(LocalDateTime.now());
+        existingGroup.setSort(dto.getSort());
         
         int result = dynamicFormGroupMapper.updateById(existingGroup);
         
@@ -144,7 +151,15 @@ public class DynamicFormGroupServiceImpl implements DynamicFormGroupService {
         if (group == null || group.getDelFlag() == 1) {
             throw new RuntimeException("分组不存在");
         }
-        
+
+        // 检测是否有表单关联
+        Long groupFormCount = dynamicFormMetadataService.lambdaQuery()
+                .eq(DynamicFormMetadata::getGroupId, id)
+                .eq(DynamicFormMetadata::getDelFlag, 0).count();
+        if (groupFormCount > 0) {
+            throw new RuntimeException("分组下有表单关联，请先解除关联");
+        }
+
         // 逻辑删除
         group.setDelFlag(1);
         group.setUpdateBy(SpaceFusionStpUtil.getLoginId());
@@ -229,6 +244,33 @@ public class DynamicFormGroupServiceImpl implements DynamicFormGroupService {
         
         log.info("查询完成，共{}个分组", result.size());
         return result;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void sortReorder(List<DynamicFormGroupSortReorderDTO> dtoList) {
+        if(CollectionUtil.isEmpty(dtoList)){
+            throw new InvalidParamException("参数不能为空");
+        }
+        List<Long> groupIdList = dtoList.stream().map(DynamicFormGroupSortReorderDTO::getGroupId).toList();
+        if(groupIdList.size() != groupIdList.stream().distinct().count()){
+            throw new InvalidParamException("分组ID不能重复");
+        }
+        // 查询是否有不存在的
+        List<BDynamicFormGroup> dynamicFormGroupList = this.lambdaQuery().in(BDynamicFormGroup::getId, groupIdList).eq(BDynamicFormGroup::getDelFlag, 0).list();
+        if(dynamicFormGroupList.size() != groupIdList.size()){
+            throw new InvalidParamException("部分分组ID不存在");
+        }
+        List<BDynamicFormGroup> updateList = dtoList.stream().map(dynamicFormGroupSortReorderDTO -> {
+            BDynamicFormGroup dynamicFormGroup = new BDynamicFormGroup();
+            dynamicFormGroup.setId(dynamicFormGroupSortReorderDTO.getGroupId());
+            dynamicFormGroup.setSort(dynamicFormGroupSortReorderDTO.getSort());
+            return dynamicFormGroup;
+        }).toList();
+        boolean batch = this.removeBatchByIds(updateList);
+        if(!batch){
+            throw new InvalidParamException("排序失败");
+        }
     }
 
     /**

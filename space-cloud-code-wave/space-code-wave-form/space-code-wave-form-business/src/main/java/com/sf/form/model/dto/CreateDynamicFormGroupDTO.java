@@ -24,7 +24,7 @@ public class CreateDynamicFormGroupDTO {
     /**
      * 排序号
      */
-    private Integer sortOrder;
+    private Integer sort;
 
     /**
      * 系统id

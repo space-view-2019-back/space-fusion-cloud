@@ -30,5 +30,5 @@ public class UpdateDynamicFormGroupDTO {
     /**
      * 排序号
      */
-    private Integer sortOrder;
+    private Integer sort;
 }

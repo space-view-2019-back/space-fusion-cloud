@@ -270,7 +270,6 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                         ResourceVo resVo = null;
                         // 使用原子类引用
                         AtomicReference<ResourceVo> parentResVo = new AtomicReference<>();
-                        parentResVo.set(resVo);
                         if(hadGroup.get()) {
                             SResource resInfo = new SResource(groupId, 0L, groupIdNameMap.get(groupId), SvgDefaultConstant.MENU_ICON, 1000000, true, groupIdNameMap.get(groupId), systemId);
                             resInfo.setComponent("LowCodeView/index");
@@ -280,6 +279,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                             systemRouterMap.putIfAbsent(resInfo.getSystemId(), new ArrayList<>());
                             systemRouterMap.get(resInfo.getSystemId()).add(resVo);
                         }
+                        parentResVo.set(resVo);
                         if(CollectionUtil.isNotEmpty(waveGroupMapIn)){
                             // 子菜单
                             AtomicInteger sortAtomic = new AtomicInteger(1);
