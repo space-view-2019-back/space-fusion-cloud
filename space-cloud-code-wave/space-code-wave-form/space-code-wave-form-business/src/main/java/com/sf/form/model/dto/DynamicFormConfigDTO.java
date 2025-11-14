@@ -55,7 +55,6 @@ public class DynamicFormConfigDTO {
      * 分组ID
      */
     @JsonSerialize(using = ToStringSerializer.class)
-    @NotNull(message = "分组ID不能为空")
     private Long groupId;
 
     /**
