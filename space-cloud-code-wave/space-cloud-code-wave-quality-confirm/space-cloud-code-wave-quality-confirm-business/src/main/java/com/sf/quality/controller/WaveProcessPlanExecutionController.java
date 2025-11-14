@@ -1,0 +1,123 @@
+package com.sf.quality.controller;
+
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.core.annotation.SatPermission;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.form.model.dto.DynamicDataInsertDTO;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.sf.quality.model.dto.planExecution.QueryBWaveProcessPlanExecutionPageDTO;
+import com.sf.quality.model.dto.planExecution.QueryProcessPlanExecutionNodeApprovalDTO;
+import com.sf.quality.model.dto.planExecution.QueryWaveProcessPlanExecutionNodeDataDTO;
+import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
+import com.sf.quality.model.dto.planExecution.WaveStartPlanNodeFormExecuteDTO;
+import com.sf.quality.model.vo.BWaveProcessPlanExecutionPageVO;
+import com.sf.quality.model.vo.ProcessPlanExecutionApprovalDetailVO;
+import com.sf.quality.model.vo.WaveProcessPlanExecutionNodeDataPageVO;
+import com.sf.quality.service.IBWaveProcessPlanExecutionNodeService;
+import com.sf.quality.service.IBWaveProcessPlanExecutionService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 流程策划执行管理控制器
+ * 提供流程策划定义和版本管理的REST API接口
+ *
+ * @author system
+ * @since 2025-01-15
+ */
+@Slf4j
+@RestController
+@RequestMapping("/wave-process-plan-execution")
+@RequiredArgsConstructor
+@SatPermission(apiDesc = "流程策划执行管理控制器")
+public class WaveProcessPlanExecutionController {
+
+    @Autowired
+    private IBWaveProcessPlanExecutionService waveProcessPlanExecutionService;
+
+    @Autowired
+    private IBWaveProcessPlanExecutionNodeService waveProcessPlanExecutionNodeService;
+
+    /**
+     * 执行对应版本id的流程策划
+     */
+    @PostMapping("/planExecute")
+    @SatPermission(apiDesc = "执行对应版本id的流程策划")
+    public CommonResponse<?> planExecute(@Valid @RequestBody WaveProcessPlanExecuteDTO dto) {
+        dto.setLoginId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessPlanExecutionService.planExecute(dto);
+    }
+
+
+    /**
+     * 获取填写发起审批列表
+     */
+    @PostMapping("/listPlanExecute")
+    @SatPermission(apiDesc = "获取填写发起审批列表")
+    public CommonResponse<Page<WaveProcessPlanExecutionNodeDataPageVO>> listPlanExecute() {
+        QueryWaveProcessPlanExecutionNodeDataDTO dto = new QueryWaveProcessPlanExecutionNodeDataDTO();
+        dto.setUserId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessPlanExecutionNodeService.selectPageData(dto);
+    }
+
+    /**
+     * 发起填写和审批
+     */
+    @PostMapping("/startPlanNodeFormExecute")
+    @SatPermission(apiDesc = "发起填写和审批")
+    public CommonResponse<?> startPlanNodeFormExecute(@Valid @RequestBody WaveStartPlanNodeFormExecuteDTO dto) {
+        dto.setLoginId(SpaceFusionStpUtil.getLoginId());
+        DynamicDataInsertDTO dynamicDataInsertDTO = dto.getDynamicDataInsertDTO();
+        dynamicDataInsertDTO.setOperatorId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessPlanExecutionService.startPlanNodeFormExecute(dto);
+    }
+
+    /**
+     * 查询流程策划执行节点审批状态详情
+     *
+     * @param dto 查询条件
+     * @return 审批状态详情
+     */
+    @PostMapping("/getProcessPlanExecutionNodeApprovalDetail")
+    @SatPermission(apiDesc = "查询流程策划执行节点审批状态详情")
+    public CommonResponse<ProcessPlanExecutionApprovalDetailVO> getProcessPlanExecutionNodeApprovalDetail(@Valid @RequestBody QueryProcessPlanExecutionNodeApprovalDTO dto) {
+        log.info("收到查询流程策划执行节点审批状态详情请求，版本ID：{}", dto.getProcessPlanVersionId());
+
+        try {
+            ProcessPlanExecutionApprovalDetailVO detail = waveProcessPlanExecutionService.getProcessPlanExecutionNodeApprovalDetail(dto);
+            return CommonResponse.success(detail);
+        } catch (Exception e) {
+            log.error("查询流程策划执行节点审批状态详情失败", e);
+            return CommonResponse.error("查询流程策划执行节点审批状态详情失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 分页查询流程策划执行实例列表
+     *
+     * @param dto 查询条件
+     * @return 分页结果
+     */
+    @PostMapping("/queryProcessPlanExecutionPage")
+    @SatPermission(apiDesc = "分页查询流程策划执行实例列表")
+    public CommonResponse<IPage<BWaveProcessPlanExecutionPageVO>> queryProcessPlanExecutionPage(@RequestBody QueryBWaveProcessPlanExecutionPageDTO dto) {
+        log.info("收到分页查询流程策划执行实例列表请求");
+
+        try {
+            IPage<BWaveProcessPlanExecutionPageVO> page = waveProcessPlanExecutionService.queryProcessPlanExecutionPage(dto);
+            return CommonResponse.success(page);
+        } catch (Exception e) {
+            log.error("分页查询流程策划执行实例列表失败", e);
+            return CommonResponse.error("分页查询流程策划执行实例列表失败：" + e.getMessage());
+        }
+    }
+
+}

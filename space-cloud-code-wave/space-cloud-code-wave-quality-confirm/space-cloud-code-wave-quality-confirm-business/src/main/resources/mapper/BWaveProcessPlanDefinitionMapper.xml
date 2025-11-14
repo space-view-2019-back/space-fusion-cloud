@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.quality.dao.mapper.BWaveProcessPlanDefinitionMapper">
+
+    <!-- 结果映射：流程策划定义VO -->
+    <resultMap id="ProcessPlanDefinitionVOMap" type="com.sf.quality.model.vo.ProcessPlanDefinitionVO">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="description" property="description"/>
+        <result column="create_at" property="createAt"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_at" property="updateAt"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="latest_version" property="latestVersion"/>
+        <result column="latest_version_name" property="latestVersionName"/>
+        <result column="published_version_count" property="publishedVersionCount"/>
+        <result column="total_version_count" property="totalVersionCount"/>
+    </resultMap>
+
+    <!-- 结果映射：流程策划版本VO -->
+        <resultMap id="ProcessPlanVersionVOMap" type="com.sf.quality.model.vo.ProcessPlanVersionVO">
+        <id column="id" property="id"/>
+        <result column="process_plan_definition_id" property="processPlanDefinitionId"/>
+        <result column="version" property="version"/>
+        <result column="version_name" property="versionName"/>
+            <result column="status" property="status"/>
+        <result column="is_latest" property="isLatest"/>
+        <result column="create_at" property="createAt"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_at" property="updateAt"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="process_plan_definition_name" property="processPlanDefinitionName"/>
+    </resultMap>
+
+    <!-- 分页查询流程策划定义列表 -->
+    <select id="queryProcessPlanDefinitions" resultMap="ProcessPlanDefinitionVOMap">
+        SELECT
+            ppd.id,
+            ppd.name,
+            ppd.description,
+            ppd.create_at,
+            ppd.create_by,
+            ppd.update_at,
+            ppd.update_by,
+            (
+                SELECT version
+                FROM b_wave_process_plan_version pv
+                WHERE pv.process_plan_definition_id = ppd.id
+                  AND pv.is_latest = true
+                ORDER BY pv.create_at DESC
+                LIMIT 1
+            ) AS latest_version,
+            (
+                SELECT version_name
+                FROM b_wave_process_plan_version pv
+                WHERE pv.process_plan_definition_id = ppd.id
+                  AND pv.is_latest = true
+                ORDER BY pv.create_at DESC
+                LIMIT 1
+            ) AS latest_version_name,
+            (
+                SELECT COUNT(*)
+                FROM b_wave_process_plan_version pv
+                WHERE pv.process_plan_definition_id = ppd.id
+                  AND pv.status = 2
+            ) AS published_version_count,
+            (
+                SELECT COUNT(*)
+                FROM b_wave_process_plan_version pv
+                WHERE pv.process_plan_definition_id = ppd.id
+            ) AS total_version_count
+        FROM
+            b_wave_process_plan_definition ppd
+        WHERE
+            1 = 1
+            <if test="query.name != null and query.name != ''">
+                AND ppd.name LIKE CONCAT('%', #{query.name}, '%')
+            </if>
+        ORDER BY
+            ppd.create_at DESC
+    </select>
+
+    <!-- 获取流程策划定义详情 -->
+    <select id="getProcessPlanDefinitionDetail" resultMap="ProcessPlanDefinitionVOMap">
+        SELECT
+            ppd.id,
+            ppd.name,
+            ppd.description,
+            ppd.create_at,
+            ppd.create_by,
+            ppd.update_at,
+            ppd.update_by,
+            (
+                SELECT version
+                FROM b_wave_process_plan_version pv
+                WHERE pv.process_plan_definition_id = ppd.id
+                  AND pv.is_latest = true
+                ORDER BY pv.create_at DESC
+                LIMIT 1
+            ) AS latest_version,
+            (
+                SELECT version_name
+                FROM b_wave_process_plan_version pv
+                WHERE pv.process_plan_definition_id = ppd.id
+                  AND pv.is_latest = true
+                ORDER BY pv.create_at DESC
+                LIMIT 1
+            ) AS latest_version_name,
+            (
+                SELECT COUNT(*)
+                FROM b_wave_process_plan_version pv
+                WHERE pv.process_plan_definition_id = ppd.id
+                  AND pv.status = 2
+            ) AS published_version_count,
+            (
+                SELECT COUNT(*)
+                FROM b_wave_process_plan_version pv
+                WHERE pv.process_plan_definition_id = ppd.id
+            ) AS total_version_count
+        FROM
+            b_wave_process_plan_definition ppd
+        WHERE
+            ppd.id = #{id}
+    </select>
+
+    <!-- 获取流程策划定义的所有版本列表 -->
+    <select id="getProcessPlanVersions" resultMap="ProcessPlanVersionVOMap">
+        SELECT
+            pv.id,
+            pv.process_plan_definition_id,
+            pv.version,
+            pv.version_name,
+            pv.status,
+            pv.is_latest,
+            pv.create_at,
+            pv.create_by,
+            pv.update_at,
+            pv.update_by,
+            ppd.name AS process_plan_definition_name
+        FROM
+            b_wave_process_plan_version pv
+            LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
+        WHERE
+            pv.process_plan_definition_id = #{processPlanDefinitionId}
+        ORDER BY
+            pv.version DESC
+    </select>
+
+    <!-- 获取流程策划定义的最新已发布版本 -->
+    <select id="getLatestPublishedVersion" resultMap="ProcessPlanVersionVOMap">
+        SELECT
+            pv.id,
+            pv.process_plan_definition_id,
+            pv.version,
+            pv.version_name,
+            pv.status,
+            pv.is_latest,
+            pv.create_at,
+            pv.create_by,
+            pv.update_at,
+            pv.update_by,
+            ppd.name AS process_plan_definition_name
+        FROM
+            b_wave_process_plan_version pv
+            LEFT JOIN b_wave_process_plan_definition ppd ON pv.process_plan_definition_id = ppd.id
+        WHERE
+            pv.process_plan_definition_id = #{processPlanDefinitionId}
+            AND pv.status = 2
+        ORDER BY
+            pv.version DESC
+        LIMIT 1
+    </select>
+
+</mapper>

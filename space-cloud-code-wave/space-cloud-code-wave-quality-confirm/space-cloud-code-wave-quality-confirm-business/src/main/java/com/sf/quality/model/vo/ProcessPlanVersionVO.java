@@ -1,0 +1,23 @@
+package com.sf.quality.model.vo;
+
+import com.sf.quality.model.entity.BWaveProcessPlanVersion;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.experimental.Accessors;
+
+/**
+ * 流程策划版本视图对象
+ *
+ * @author system
+ * @since 2025-01-15
+ */
+@Data
+@Accessors(chain = true)
+@EqualsAndHashCode(callSuper = true)
+public class ProcessPlanVersionVO extends BWaveProcessPlanVersion {
+
+    /**
+     * 流程策划定义名称
+     */
+    private String processPlanDefinitionName;
+}
