@@ -320,17 +320,23 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                                                     systemRouterMap.putIfAbsent(resVoMenu.getSystemId(), new ArrayList<>());
                                                     systemRouterMap.get(resVoMenu.getSystemId()).add(resVoMenu);
                                                 }
-                                                return;
                                             }
                                         }
                                     }
                                     // 否则不加进去，因为谁都没权限
                                     // 还需要对上层菜单进行权限过滤
-                                    if(hadGroup.get()) {
+/*                                    if(hadGroup.get()) {
                                         systemRouterMap.get(parentResVo.get().getSystemId()).removeIf(resVoIn -> resVoIn.getId().equals(groupId));
-                                    }
+                                    }*/
                                 }
                             });
+                        }
+                        // 如果当前组内没有数据则移除
+                        if(hadGroup.get()){
+                            List<ResourceVo> resources = resVo.getResources();
+                            if(CollectionUtil.isEmpty(resources)){
+                                systemRouterMap.get(resVo.getSystemId()).removeIf(resVoIn -> resVoIn.getId().equals(groupId));
+                            }
                         }
                     });
                 }
