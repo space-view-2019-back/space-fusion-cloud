@@ -1,6 +1,7 @@
 package com.sf.form.model.dto;
 
 import com.sf.form.model.enums.ProcessBusTypeEnum;
+import com.sf.form.model.vo.ProcessConfigInfo;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -81,4 +82,10 @@ public class BWaveProcessSubmitDTO {
      * 用于指定自定义流程ID，当提供此配置时，系统生成的流程id为此id
      */
     private Long customProcessId;
+
+
+    /**
+     * 如果是外部传入，则不需要二次查询（非必填）
+     */
+    private ProcessConfigInfo processConfig;
 }

@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -61,8 +62,12 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
         EntityValidateUtil.valid(submitDTO);
 
         // 1. 获取流程配置信息
-        ProcessConfigInfo processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
-                submitDTO.getBusId(), submitDTO.getBusType().getType());
+        // 如果是外面传入则使用外面的
+        ProcessConfigInfo processConfig = submitDTO.getProcessConfig();
+        if(Objects.isNull(processConfig)){
+            processConfig = processDefinitionService.getProcessConfigByBusIdAndType(
+                    submitDTO.getBusId(), submitDTO.getBusType().getType());
+        }
 
         if (processConfig == null) {
             throw new RuntimeException("未找到对应的流程配置，业务ID：" + submitDTO.getRefId() + "，业务类型：" + submitDTO.getBusType());

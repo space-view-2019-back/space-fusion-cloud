@@ -145,7 +145,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             log.info("动态表单数据插入成功: formId={}, dataId={}", formId, mainId);
             
             // 6. 启动审批流程（生成流程节点和提起审批）
-            startApprovalProcess(formId, mainId, insertDTO, formMetadata, formConfig);
+            startApprovalProcess(formId, mainId, insertDTO, formMetadata, formConfig, processConfig);
 
             
             return mainId;
@@ -1599,7 +1599,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * @param insertDTO 插入数据DTO
      * @param formMetadata 表单元数据
      */
-    private void startApprovalProcess(Long formId, Long dataId, DynamicDataInsertDTO insertDTO, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig) {
+    private void startApprovalProcess(Long formId, Long dataId, DynamicDataInsertDTO insertDTO, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig, ProcessConfigInfo processConfig) {
         log.info("开始启动审批流程: formId={}, dataId={}", formId, dataId);
         try {
             // 2. 构建refInfo
@@ -1617,6 +1617,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             submitDTO.setOperatorId(insertDTO.getOperatorId());
             // 自定义流程id，用于被远程调用
             submitDTO.setCustomProcessId(insertDTO.getCustomProcessId());
+            submitDTO.setProcessConfig(processConfig);
             waveProcessService.submitProcess(submitDTO);
         } catch (Exception e) {
             log.error("启动审批流程失败: formId={}, dataId={}", formId, dataId, e);
