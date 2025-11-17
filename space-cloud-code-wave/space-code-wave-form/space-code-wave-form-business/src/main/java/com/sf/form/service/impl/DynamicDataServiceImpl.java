@@ -11,6 +11,7 @@ import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.form.dao.mapper.DynamicDataMapper;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
+import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.enums.ProcessFormPropertiesEditPermTypeEnum;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
@@ -91,9 +92,12 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
 
         // 1. 获取表单配置
-        DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+        DynamicFormMetadata formMetadata = dynamicFormMetadataService.lambdaQuery().eq(DynamicFormMetadata::getId,formId).eq(DynamicFormMetadata::getDelFlag, 0).one();
         if (formMetadata == null) {
             throw new InvalidParamException("表单不存在: " + formId);
+        }
+        if (!FormStatusEnum.RELEASED.equals(formMetadata.getFormStatus())) {
+            throw new InvalidParamException("表单未启用: " + formId);
         }
 
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
@@ -171,9 +175,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
 
         // 1. 获取表单配置
-        DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+        DynamicFormMetadata formMetadata = dynamicFormMetadataService.lambdaQuery().eq(DynamicFormMetadata::getId,formId).eq(DynamicFormMetadata::getDelFlag, 0).one();
         if (formMetadata == null) {
             throw new InvalidParamException("表单不存在: " + formId);
+        }
+
+        if (!FormStatusEnum.RELEASED.equals(formMetadata.getFormStatus())) {
+            throw new InvalidParamException("表单未启用: " + formId);
         }
 
         // 2. 检查数据是否存在

@@ -176,18 +176,20 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         DynamicFormMetadataVO dynamicFormMetadataVO = convertToVO(metadata);
 
         // 放在最后，异步5秒后刷新菜单数据方法
-        refreshMenuDelay(configDTO);
+        if(FormStatusEnum.RELEASED.equals(configDTO.getFormStatus())) {
+            refreshMenuDelay(configDTO.getInitiatorPermissionList());
+        }
 
         return dynamicFormMetadataVO;
     }
 
 
-    private void refreshMenuDelay(DynamicFormConfigDTO configDTO){
+    private void refreshMenuDelay(List<DynamicFormInitiatorPermissionsDTO> dynamicFormInitiatorPermissionsList){
         // 使用示例
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             try {
                 Thread.sleep(5000); // 只会阻塞当前虚拟线程
-                refreshMenu(configDTO);
+                refreshMenu(dynamicFormInitiatorPermissionsList);
                 // 其他任务不受影响继续执行
             } catch (InterruptedException e) {
                 log.error("菜单刷新任务延迟中被中断", e);
@@ -196,8 +198,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         });
     }
 
-    private void refreshMenu(DynamicFormConfigDTO configDTO) {
-        List<DynamicFormInitiatorPermissionsDTO> dynamicFormInitiatorPermissionsList = configDTO.getInitiatorPermissionList();
+    private void refreshMenu(List<DynamicFormInitiatorPermissionsDTO> dynamicFormInitiatorPermissionsList) {
         if(CollectionUtil.isNotEmpty(dynamicFormInitiatorPermissionsList)) {
             boolean anyMatchAll = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.ALL.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType()));
             if(anyMatchAll){
@@ -221,7 +222,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
                     userIdList.addAll(specificUserIdList);
                 }
                 // 获取所有deptIdList
-                List<Long> deptIdList = dynamicFormInitiatorPermissionsList.stream().filter(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())).map(DynamicFormInitiatorPermissionsDTO::getOrgId).filter(Objects::nonNull).toList();
+                List<Long> deptIdList = dynamicFormInitiatorPermissionsList.stream().filter(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())).map(DynamicFormInitiatorPermissionsDTO::getDeptId).filter(Objects::nonNull).toList();
                 if(CollectionUtil.isNotEmpty(deptIdList)){
                     CommonResponse<Map<Long, List<UserBasicInfoVo>>> deptIdEmployeesInfoResp= spaceFusionBasicFeignService.getDeptIdEmployeesInfo(deptIdList);
                     if(deptIdEmployeesInfoResp.isStatus()){
@@ -262,10 +263,13 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         configDTO.validateUpdate();
 
         // 1. 查询现有表单
-        DynamicFormMetadata existingMetadata = getById(id);
+        DynamicFormMetadata existingMetadata = this.lambdaQuery().eq(DynamicFormMetadata::getId, id).eq(DynamicFormMetadata::getDelFlag, 0).one();
         if (existingMetadata == null) {
             throw new InvalidParamException("表单不存在: " + id);
         }
+
+        // 原状态
+        FormStatusEnum originFormStatus = existingMetadata.getFormStatus();
 
         // 2. 验证表单名称唯一性（排除自己）
         if (checkFormNameExists(configDTO.getFormName(), id)) {
@@ -370,8 +374,10 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
 
         DynamicFormMetadataVO dynamicFormMetadataVO = convertToVO(existingMetadata);
 
-        // 放在最后，异步5秒后刷新菜单数据方法
-        refreshMenuDelay(configDTO);
+        if(!originFormStatus.equals(configDTO.getFormStatus()) && (FormStatusEnum.RELEASED.equals(configDTO.getFormStatus()) || FormStatusEnum.DISABLED.equals(configDTO.getFormStatus()))) {
+            // 放在最后，异步5秒后刷新菜单数据方法
+            refreshMenuDelay(configDTO.getInitiatorPermissionList());
+        }
 
         return dynamicFormMetadataVO;
     }
@@ -857,9 +863,23 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         if (metadata == null) {
             throw new InvalidParamException("表单不存在: " + id);
         }
+        List<BDynamicFormInitiatorPermissions> dynamicFormInitiatorPermissionsList = initiatorPermissionsService.lambdaQuery().eq(BDynamicFormInitiatorPermissions::getFormId, id).list();
+
+        FormStatusEnum originFormStatus = metadata.getFormStatus();
 
         metadata.setFormStatus(status);
-        return updateById(metadata);
+
+        boolean updated = updateById(metadata);
+        if(updated){
+            if(!originFormStatus.equals(status) && (FormStatusEnum.RELEASED.equals(status) || FormStatusEnum.DISABLED.equals(status))){
+              // 放在最后，异步5秒后刷新菜单数据方法
+                if(CollectionUtil.isNotEmpty(dynamicFormInitiatorPermissionsList)){
+                    List<DynamicFormInitiatorPermissionsDTO> dynamicFormInitiatorPermissionsDTOS = dynamicFormInitiatorPermissionsList.stream().map(BDynamicFormInitiatorPermissions::convertToDTO).toList();
+                    refreshMenuDelay(dynamicFormInitiatorPermissionsDTOS);
+                }
+            }
+        }
+        return updated;
     }
 
     /**

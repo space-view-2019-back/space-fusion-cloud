@@ -95,6 +95,9 @@
         FROM
             dynamic_form_metadata t1
                 LEFT JOIN b_dynamic_form_group t2 ON t2.id = t1.group_id
+        WHERE
+            t1.del_flag = 0
+            AND t1.form_status = 1
     </select>
 
     <select id="findAllMenuResourceInitPerm" resultType="com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo">

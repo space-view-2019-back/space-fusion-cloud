@@ -62,7 +62,7 @@ public class DynamicFormMetadata {
 
     /**
      * 表单状态
-     * DRAFT-0-草稿, RELEASED-1-已发布, DISABLED-2-已禁用
+     * DRAFT-0-草稿, RELEASED-1-已启用, DISABLED-2-已禁用
      */
     @TableField("form_status")
     private FormStatusEnum formStatus;

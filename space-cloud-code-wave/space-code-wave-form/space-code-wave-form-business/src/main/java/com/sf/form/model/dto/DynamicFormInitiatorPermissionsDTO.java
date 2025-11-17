@@ -1,18 +1,11 @@
 package com.sf.form.model.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.sf.form.model.entity.BDynamicFormInitiatorPermissions;
 import com.sf.form.model.enums.DynamicFormInitiatorPermissionType;
 import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.experimental.Accessors;
 
-import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
@@ -40,7 +33,7 @@ public class DynamicFormInitiatorPermissionsDTO {
      * 指定组织ID
      */
     @JsonSerialize(using = ToStringSerializer.class)
-    private Long orgId;
+    private Long deptId;
 
     /**
      * 将DynamicFormInitiatorPermissionsDTO转换为BDynamicFormInitiatorPermissions
@@ -53,7 +46,7 @@ public class DynamicFormInitiatorPermissionsDTO {
         entity.setFormId(formId);
         entity.setPermissionType(this.permissionType);
         entity.setUserId(this.userId);
-        entity.setDeptId(this.orgId);
+        entity.setDeptId(this.deptId);
         entity.setCreatedAt(LocalDateTime.now());
         return entity;
     }

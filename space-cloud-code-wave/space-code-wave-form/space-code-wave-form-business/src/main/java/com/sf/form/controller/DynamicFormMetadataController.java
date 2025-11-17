@@ -133,10 +133,10 @@ public class DynamicFormMetadataController {
     }
 
     /**
-     * 发布表单
+     * 启用表单
      */
     @PostMapping("/publish")
-    @SatPermission(apiDesc = "发布表单")
+    @SatPermission(apiDesc = "启用表单")
     public CommonResponse<Boolean> publishForm(@RequestParam Long id) {
 
         log.info("接收发布表单请求: ID={}", id);

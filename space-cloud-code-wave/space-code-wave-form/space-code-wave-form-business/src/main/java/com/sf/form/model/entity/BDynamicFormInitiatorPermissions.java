@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+import com.sf.form.model.dto.DynamicFormInitiatorPermissionsDTO;
 import com.sf.form.model.enums.DynamicFormInitiatorPermissionType;
 import lombok.Getter;
 import lombok.Setter;
@@ -57,4 +58,12 @@ public class BDynamicFormInitiatorPermissions implements Serializable {
      * 创建时间
      */
     private LocalDateTime createdAt;
+
+    public DynamicFormInitiatorPermissionsDTO convertToDTO() {
+        DynamicFormInitiatorPermissionsDTO dto = new DynamicFormInitiatorPermissionsDTO();
+        dto.setPermissionType(this.permissionType);
+        dto.setUserId(this.userId);
+        dto.setDeptId(this.deptId);
+        return dto;
+    }
 }

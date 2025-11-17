@@ -40,6 +40,7 @@ public class DynamicFormConfigDTO {
      * 表单状态
      * 0-草稿, 1-已发布, 2-已禁用
      */
+    @NotNull(message = "表单状态不能为空")
     private FormStatusEnum formStatus;
 
     /**
