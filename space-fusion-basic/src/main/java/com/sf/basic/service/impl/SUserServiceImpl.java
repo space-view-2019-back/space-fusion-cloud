@@ -194,13 +194,15 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             Map<Long, List<Long>> deptParentPathMap = ServiceUtil.instance.getDeptParentPathMap();
 
             List<Long> allDeptIds = new ArrayList<>();
-            allDeptIds.addAll(deptIds);
-            deptIds.forEach(deptId->{
-                List<Long> deptParentIdList = deptParentPathMap.get(deptId);
-                if(CollectionUtil.isNotEmpty(deptParentIdList)){
-                    allDeptIds.addAll(deptParentIdList);
-                }
-            });
+            if(CollectionUtil.isNotEmpty(deptIds)) {
+                allDeptIds.addAll(deptIds);
+                deptIds.forEach(deptId -> {
+                    List<Long> deptParentIdList = deptParentPathMap.get(deptId);
+                    if (CollectionUtil.isNotEmpty(deptParentIdList)) {
+                        allDeptIds.addAll(deptParentIdList);
+                    }
+                });
+            }
 
             //找到普通的权限，按系统进行遍历 1.项目组权限 2.个人权限 3.部门权限
             Map<Long, List<RTeamPermission>> resourcePermissionSystemGroup = userMapper.commonUserResourcePermission(userInfo.getUserId(),allDeptIds).stream().collect(Collectors.groupingBy(RTeamPermission::getSystemId));

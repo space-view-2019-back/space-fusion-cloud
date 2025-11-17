@@ -2,6 +2,7 @@ package com.sf.form.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.form.model.dto.BWaveProcessSubmitDTO;
 import com.sf.form.model.dto.QueryWaveProcessCenterDTO;
@@ -46,4 +47,6 @@ public interface IBWaveProcessService extends IService<BWaveProcess> {
     Page<WaveProcessVO> centerPage(QueryWaveProcessCenterDTO queryDto);
 
     BWaveProcess getDetail(@Param("dataId") Long dataId, @Param("refId") Long refId);
+
+    CommonResponse<?> cancelProcess(Long processId);
 }

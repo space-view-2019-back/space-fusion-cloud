@@ -150,9 +150,10 @@ public class DynamicDataController {
         log.info("接收删除动态表单数据请求: formId={}, dataId={}", formId, dataId);
         try {
             Long loginId = SpaceFusionStpUtil.getLoginId();
+            boolean commonUser = SpaceFusionStpUtil.isCommonUser();
             // 验证操作权限
             dynamicDataService.validOptData(formId, loginId);
-            boolean success = dynamicDataService.deleteData(formId, dataId, loginId);
+            boolean success = dynamicDataService.deleteData(formId, dataId, loginId, commonUser);
             return CommonResponse.success(success);
         } catch (Exception e) {
             log.error("删除动态表单数据失败: formId={}, dataId={}", formId, dataId, e);
@@ -216,7 +217,7 @@ public class DynamicDataController {
             @RequestParam Long formId,
             @RequestParam(required = false) Map<String, Object> queryConditions,
             @RequestParam(defaultValue = "20") Integer limit,
-            @RequestParam(required = false, defaultValue = "false") Boolean whetherUserData) {
+            @RequestParam(required = false, defaultValue = "true") Boolean whetherUserData) {
 
         log.debug("查询动态表单数据列表: formId={}, limit={}", formId, limit);
 
@@ -264,9 +265,10 @@ public class DynamicDataController {
         log.info("接收批量删除动态表单数据请求: formId={}, count={}", formId, dataIds.length);
         try {
             Long loginId = SpaceFusionStpUtil.getLoginId();
+            boolean commonUser = SpaceFusionStpUtil.isCommonUser();
             // 验证操作权限
             dynamicDataService.validOptData(formId, loginId);
-            int successCount = dynamicDataService.batchDeleteData(formId, dataIds, loginId);
+            int successCount = dynamicDataService.batchDeleteData(formId, dataIds, loginId, commonUser);
             return CommonResponse.success(successCount);
         } catch (Exception e) {
             log.error("批量删除动态表单数据失败: formId={}", formId, e);

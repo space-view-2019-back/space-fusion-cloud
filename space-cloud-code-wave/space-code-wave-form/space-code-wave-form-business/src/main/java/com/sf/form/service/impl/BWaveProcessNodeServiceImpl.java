@@ -195,6 +195,17 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
                 .list();
         List<BWaveProcessNode> updateProcessNodeList = new ArrayList<>();
 
+        if(CollectionUtil.isEmpty(processNodeList)){
+            // 更新主流程信息
+            waveProcessService.lambdaUpdate().eq(BWaveProcess::getId, processNode.getProcessId())
+                    .set(BWaveProcess::getUpdateAt, processNode.getUpdateAt())
+                    .set(BWaveProcess::getUpdateBy, processNode.getUpdateBy())
+                    .set(BWaveProcess::getHandleSequence, processNode.getSequence())
+                    .set(BWaveProcess::getProcessStatus, SfProcessStatusEnum.COMPLETED)
+                    .update();
+            return;
+        }
+
         AtomicInteger handleSeqAtomic = new AtomicInteger(0);
 
         Integer lastSeq = processNodeList.getLast().getSequence();

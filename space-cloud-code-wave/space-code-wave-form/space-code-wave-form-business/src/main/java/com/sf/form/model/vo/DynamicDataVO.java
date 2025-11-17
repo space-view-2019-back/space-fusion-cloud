@@ -71,6 +71,11 @@ public class DynamicDataVO {
      */
     private Map<String, Object> extraInfo;
 
+    /*
+     * 流程id
+     */
+    private Long processId;
+
     /**
      * 流程状态
      */

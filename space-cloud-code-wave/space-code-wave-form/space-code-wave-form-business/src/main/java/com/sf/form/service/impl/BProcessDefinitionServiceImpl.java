@@ -120,7 +120,7 @@ public class BProcessDefinitionServiceImpl extends ServiceImpl<BProcessDefinitio
             configInfo.setBpmnXml(latestPublishedVersion.getConvertedXml());
             configInfo.setProcessJson(latestPublishedVersion.getProcessJson());
         } else {
-            throw new InvalidParamException("请联系表单管理员，创建并发布流程！！！");
+            return null;
         }
         
         log.info("获取流程配置成功，流程定义ID：{}，是否有已发布版本：{}", 

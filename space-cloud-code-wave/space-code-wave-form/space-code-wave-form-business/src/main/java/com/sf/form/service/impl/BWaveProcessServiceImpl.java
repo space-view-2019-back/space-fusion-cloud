@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -167,5 +168,20 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
             throw new InvalidParamException("dataId和refId必须传其中一个");
         }
         return waveProcessMapper.getDetail(dataId, refId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> cancelProcess(Long processId) {
+        boolean updateCancel = this.lambdaUpdate()
+                .eq(BWaveProcess::getId, processId)
+                .notIn(BWaveProcess::getProcessStatus, Arrays.asList(SfProcessStatusEnum.REVOKED, SfProcessStatusEnum.REJECTED))
+                .set(BWaveProcess::getProcessStatus, SfProcessStatusEnum.REVOKED)
+                .set(BWaveProcess::getHandleSequence, 0)
+                .update();
+        if(!updateCancel){
+            throw new InvalidParamException("流程撤销失败");
+        }
+        return CommonResponse.success();
     }
 }

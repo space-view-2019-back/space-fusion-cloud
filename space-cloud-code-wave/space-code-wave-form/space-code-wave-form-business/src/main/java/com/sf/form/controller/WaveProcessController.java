@@ -325,4 +325,13 @@ public class WaveProcessController {
                 .collect(Collectors.toList());
         return CommonResponse.success(processDataVOList);
     }
+
+    /**
+     * 取消流程
+     */
+    @SatPermission(apiDesc = "取消流程")
+    @PostMapping("/cancelProcess")
+    public CommonResponse<?> cancelProcess(@RequestParam Long processId) {
+        return waveProcessService.cancelProcess(processId);
+    }
 }

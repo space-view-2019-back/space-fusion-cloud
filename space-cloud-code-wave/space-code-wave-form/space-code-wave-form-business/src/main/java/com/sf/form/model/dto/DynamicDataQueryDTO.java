@@ -63,7 +63,7 @@ public class DynamicDataQueryDTO {
      * 是否查询用户数据
      * 当为true时，会自动设置userId为当前登录用户ID，并在查询条件中添加userId字段条件
      */
-    private Boolean whetherUserData = false;
+    private Boolean whetherUserData = true;
 
     /**
      * 排序字段

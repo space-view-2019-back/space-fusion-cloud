@@ -558,7 +558,9 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         sql.append("create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
         sql.append("update_by int8, ");
         sql.append("update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ");
-        sql.append("del_flag INTEGER DEFAULT 0");
+        sql.append("del_flag INTEGER DEFAULT 0, ");
+        // 开启流程的流程id
+        sql.append("process_id int8");
 
         // 添加主表控件字段（非表格控件）
         List<FormControlConfigDTO> mainTableControls = configDTO.getControlConfigs().stream()
