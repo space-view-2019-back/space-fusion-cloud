@@ -335,9 +335,10 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                         }
                         // 如果当前组内没有数据则移除
                         if(hadGroup.get()){
+                            // resVo是当前组对应目录的vo，直接查询下面有没有菜单，没有的话直接清除这个目录
                             List<ResourceVo> resources = resVo.getResources();
                             if(CollectionUtil.isEmpty(resources)){
-                                systemRouterMap.get(resVo.getSystemId()).removeIf(resVoIn -> resVoIn.getId().equals(groupId));
+                                systemRouterMap.get(resVo.getSystemId()).removeIf(resVoIn -> groupId.equals(resVoIn.getId()));
                             }
                         }
                     });
