@@ -75,4 +75,9 @@ public class DynamicDataVO {
      * 流程状态
      */
     private SfProcessStatusEnum processStatus;
+
+    /**
+     * 流程发起时间
+     */
+    private LocalDateTime processStartTime;
 } 

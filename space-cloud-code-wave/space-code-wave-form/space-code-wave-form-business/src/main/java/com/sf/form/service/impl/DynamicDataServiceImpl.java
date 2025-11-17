@@ -359,7 +359,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 .collect(Collectors.toList());
         
         // 5. 批量查询流程状态
-        Map<Long, SfProcessStatusEnum> processStatusMap = new HashMap<>();
+        Map<Long, BWaveProcess> processMap = new HashMap<>();
         if (!CollectionUtils.isEmpty(mainIdList)) {
             List<BWaveProcess> processList = waveProcessService.lambdaQuery()
                     .in(BWaveProcess::getRefId, mainIdList)
@@ -368,16 +368,16 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                     .list();
             
             // 转成Map，key=refId, value=processStatus
-            processStatusMap = processList.stream()
+            processMap = processList.stream()
                     .filter(process -> process.getRefId() != null && process.getProcessStatus() != null)
                     .collect(Collectors.toMap(
                             BWaveProcess::getRefId,
-                            BWaveProcess::getProcessStatus
+                            x -> x
                     ));
         }
         
         // 6. 构建分页结果
-        final Map<Long, SfProcessStatusEnum> finalProcessStatusMap = processStatusMap;
+        final Map<Long, BWaveProcess> finalProcessMap = processMap;
         Page<DynamicDataVO> page = new Page<>(queryDTO.getPageNum(), queryDTO.getPageSize(), total);
         List<DynamicDataVO> voList = resultList.stream().map(data -> {
             DynamicDataVO vo = convertToDataVO(data, formMetadata, formConfig);
@@ -385,8 +385,11 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 设置流程状态
             Long dataId = (Long) data.get("id");
             if (dataId != null) {
-                SfProcessStatusEnum processStatus = finalProcessStatusMap.get(dataId);
-                vo.setProcessStatus(processStatus);
+                BWaveProcess waveProcess = finalProcessMap.get(dataId);
+                if (Objects.nonNull(waveProcess)) {
+                    vo.setProcessStatus(waveProcess.getProcessStatus());
+                    vo.setProcessStartTime(waveProcess.getCreateAt());
+                }
             }
             
             // 查询子表数据

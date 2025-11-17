@@ -1,7 +1,9 @@
 package com.sf.form.service.feign;
 
 
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.system.SystemApiVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -76,5 +78,11 @@ public interface SpaceFusionBasicFeignService {
      */
     @PostMapping("/dept/getUserDeptList")
     CommonResponse<List<Long>> getUserDeptList(Long userId);
+
+    /**
+     * 刷新用户菜单权限
+     */
+    @PostMapping(value = "/user/refreshUserMenuPermission")
+    CommonResponse<?> refreshUserMenuPermission(@RequestBody List<Long> userIdList);
 
 }

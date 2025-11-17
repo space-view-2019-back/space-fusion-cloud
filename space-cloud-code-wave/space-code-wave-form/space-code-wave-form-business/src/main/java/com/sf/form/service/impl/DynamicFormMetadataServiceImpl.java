@@ -8,9 +8,11 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.system.SystemApiVo;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
 import com.sf.core.model.vo.wave.SfWaveResourceVo;
 import com.sf.core.utils.JacksonUtil;
@@ -18,9 +20,11 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.dao.mapper.DynamicDataMapper;
 import com.sf.form.dao.mapper.DynamicFormMetadataMapper;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
+import com.sf.form.model.dto.DynamicFormInitiatorPermissionsDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
+import com.sf.form.model.enums.DynamicFormInitiatorPermissionType;
 import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.enums.FormStatusEnum;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
@@ -169,7 +173,72 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("创建数据库表失败: " + e.getMessage());
         }
 
-        return convertToVO(metadata);
+        DynamicFormMetadataVO dynamicFormMetadataVO = convertToVO(metadata);
+
+        // 放在最后，异步5秒后刷新菜单数据方法
+        refreshMenuDelay(configDTO);
+
+        return dynamicFormMetadataVO;
+    }
+
+
+    private void refreshMenuDelay(DynamicFormConfigDTO configDTO){
+        // 使用示例
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            try {
+                Thread.sleep(5000); // 只会阻塞当前虚拟线程
+                refreshMenu(configDTO);
+                // 其他任务不受影响继续执行
+            } catch (InterruptedException e) {
+                log.error("菜单刷新任务延迟中被中断", e);
+                Thread.currentThread().interrupt();
+            }
+        });
+    }
+
+    private void refreshMenu(DynamicFormConfigDTO configDTO) {
+        List<DynamicFormInitiatorPermissionsDTO> dynamicFormInitiatorPermissionsList = configDTO.getInitiatorPermissionList();
+        if(CollectionUtil.isNotEmpty(dynamicFormInitiatorPermissionsList)) {
+            boolean anyMatchAll = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.ALL.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType()));
+            if(anyMatchAll){
+                // 所有处理，然后return
+                CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMapResp = spaceFusionBasicFeignService.userBasicMap();
+                Map<Long, UserBasicInfoVo> userBasicMap = userBasicMapResp.getInfo();
+                // userBasicMap获取所有key就是userId转成List
+                List<Long> userIdList = userBasicMap.values().stream().map(UserBasicInfoVo::getId).toList();
+                spaceFusionBasicFeignService.refreshUserMenuPermission(userIdList);
+                return;
+            }
+
+            // 如果没有指定所有，则去看有没有指定成员
+            // anyMatchSpecific
+            boolean anyMatchSpecific = dynamicFormInitiatorPermissionsList.stream().anyMatch(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType()));
+            if(anyMatchSpecific){
+                // 获取所有userId
+                List<Long> userIdList = new ArrayList<>();
+                List<Long> specificUserIdList = dynamicFormInitiatorPermissionsList.stream().filter(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())).map(DynamicFormInitiatorPermissionsDTO::getUserId).filter(Objects::nonNull).toList();
+                if(CollectionUtil.isNotEmpty(specificUserIdList)){
+                    userIdList.addAll(specificUserIdList);
+                }
+                // 获取所有deptIdList
+                List<Long> deptIdList = dynamicFormInitiatorPermissionsList.stream().filter(sfWaveResourceInitiatorPermissionVo -> DynamicFormInitiatorPermissionType.SPECIFIC.equals(sfWaveResourceInitiatorPermissionVo.getPermissionType())).map(DynamicFormInitiatorPermissionsDTO::getOrgId).filter(Objects::nonNull).toList();
+                if(CollectionUtil.isNotEmpty(deptIdList)){
+                    CommonResponse<Map<Long, List<UserBasicInfoVo>>> deptIdEmployeesInfoResp= spaceFusionBasicFeignService.getDeptIdEmployeesInfo(deptIdList);
+                    if(deptIdEmployeesInfoResp.isStatus()){
+                        List<UserBasicInfoVo> userBasicInfoVos = deptIdEmployeesInfoResp.getInfo().values().stream().flatMap(List::stream).toList();
+                        if(CollectionUtil.isNotEmpty(userBasicInfoVos)){
+                            userIdList.addAll(userBasicInfoVos.stream().map(UserBasicInfoVo::getId).toList());
+                        }
+                    } else {
+                        log.error("获取部门员工信息失败: {} msg:{}", deptIdList, deptIdEmployeesInfoResp.getMsg());
+                    }
+                }
+                // 最后刷新
+                if(CollectionUtil.isNotEmpty(userIdList)){
+                    spaceFusionBasicFeignService.refreshUserMenuPermission(userIdList);
+                }
+            }
+        }
     }
 
     private void validTableAndSubTableNameGenerate(DynamicFormConfigDTO configDTO, String mainTableName) {
@@ -299,7 +368,12 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
             throw new InvalidParamException("表结构同步失败: " + e.getMessage());
         }
 
-        return convertToVO(existingMetadata);
+        DynamicFormMetadataVO dynamicFormMetadataVO = convertToVO(existingMetadata);
+
+        // 放在最后，异步5秒后刷新菜单数据方法
+        refreshMenuDelay(configDTO);
+
+        return dynamicFormMetadataVO;
     }
 
     @Override
