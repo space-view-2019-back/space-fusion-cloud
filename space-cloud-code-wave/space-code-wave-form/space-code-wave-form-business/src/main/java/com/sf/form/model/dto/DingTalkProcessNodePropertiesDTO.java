@@ -27,7 +27,7 @@ public class DingTalkProcessNodePropertiesDTO {
     private List<String> userList;
 
     /**
-     * 角色列表源
+     * 角色列表来源
      */
     @JsonInclude(JsonInclude.Include.ALWAYS)
     private WaveProcessRoleSourceEnum roleSource;
