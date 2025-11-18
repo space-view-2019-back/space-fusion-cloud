@@ -191,9 +191,14 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
         DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
         Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap = new HashMap<>();
-        BWaveProcess waveProcess = waveProcessService.lambdaQuery().eq(BWaveProcess::getRefId, dataId).one();
-        if(Objects.nonNull(waveProcess)){
+        // nodeId不为空的话，校验编辑，重新对流程的refInfo赋值
+        BWaveProcess waveProcess = null;
+        if(Objects.nonNull(nodeId)){
             BWaveProcessNode waveProcessNode = waveProcessNodeService.lambdaQuery().eq(BWaveProcessNode::getId, nodeId).one();
+            if(Objects.isNull(waveProcessNode)){
+                throw new InvalidParamException("流程节点不存在: " + nodeId);
+            }
+            waveProcess = waveProcessService.lambdaQuery().eq(BWaveProcess::getId, waveProcessNode.getProcessId()).one();
             Long processVersionId = waveProcess.getProcessVersionId();
             BProcessVersion processVersion = processVersionService.lambdaQuery().eq(BProcessVersion::getId, processVersionId).one();
             allFormEditPermPropertiesMap.putAll(allFormEditPermPropertiesMap(waveProcessNode.getCacheNodeId(), processVersion.getProcessJson()));
@@ -229,7 +234,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
             log.info("动态表单数据更新成功: formId={}, dataId={}", formId, dataId);
 
-            if(Objects.nonNull(waveProcess)) {
+            if(Objects.nonNull(nodeId)) {
                 // 重新查询完整的数据
                 boolean includeSubTables = !CollectionUtils.isEmpty(insertDTO.getSubDataList());
                 DynamicDataVO dynamicDataVO = getDataById(formId, dataId, includeSubTables);
@@ -284,6 +289,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             if (mainDataMap == null) {
                 throw new InvalidParamException("数据不存在: " + dataId);
             }
+            Object processIdObj = mainDataMap.get("process_id");
             // 如果是普通用户需要校验userId是不是自己
             if(commonUser){
                 Object userIdObj = mainDataMap.get("userId");
@@ -306,9 +312,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 throw new InvalidParamException(String.format("删除数据失败: formId={}, dataId={}", formId, dataId));
             }
 
-            BWaveProcess waveProcess = waveProcessService.lambdaQuery().eq(BWaveProcess::getRefId, dataId).one();
-            if(Objects.nonNull(waveProcess)){
-                CommonResponse<?> commonResponse = waveProcessService.cancelProcess(waveProcess.getId());
+            if(Objects.nonNull(processIdObj)){
+                Long processId = (Long)processIdObj;
+                CommonResponse<?> commonResponse = waveProcessService.cancelProcess(processId);
                 if(!commonResponse.isStatus()){
                     log.error("取消流程失败: formId={}, dataId={}", formId, dataId);
                     throw new InvalidParamException(String.format("取消流程失败: formId={}, dataId={}", formId, dataId));
@@ -354,7 +360,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 .setCreateBy((Long) mainData.get("create_by"))
                 .setCreateTime(createTime != null ? createTime.toLocalDateTime() : null)
                 .setUpdateBy((Long) mainData.get("update_by"))
-                .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null));
+                .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null))
+                .setProcessId(Objects.nonNull(mainData.get("process_id")) ? (Long) mainData.get("process_id") : null);
 
         // 6. 查询流程状态
 /*        BWaveProcess process = waveProcessService.lambdaQuery()
