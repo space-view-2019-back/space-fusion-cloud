@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -127,5 +128,30 @@ public class RoleController {
             log.error("获取角色组和角色树形结构失败", e);
             return CommonResponse.error("获取角色组和角色树形结构失败: " + e.getMessage());
         }
+    }
+
+    /**
+     * 根据角色列表获取用户映射（key=groupId value=userIdList）
+     */
+    @SatPermission(apiDesc = "根据角色列表获取用户映射")
+    @PostMapping("/getUserMapByRoles")
+    public CommonResponse<Map<Long, List<Long>>> getUserMapByRoles(@RequestBody List<Long> roleIdList) {
+        if(CollectionUtil.isEmpty(roleIdList)){
+            return CommonResponse.errorMsg("角色ID不能为空");
+        }
+        // 获取绑定关系
+        List<RUserRole> userRoleList = userRoleService.lambdaQuery()
+                .in(RUserRole::getRoleId, roleIdList)
+                .eq(RUserRole::getStatus, 1)
+                .list();
+        if (CollectionUtil.isEmpty(userRoleList)) {
+            log.info("未找到任何用户");
+            return CommonResponse.success(Map.of());
+        }
+        // 按roleId分组 key=roleId, value=userIdList
+        Map<Long, List<Long>> roleIdToUserIdsMap = userRoleList.stream()
+                .collect(Collectors.groupingBy(RUserRole::getRoleId,
+                        Collectors.mapping(RUserRole::getUserId, Collectors.toList())));
+        return CommonResponse.success(roleIdToUserIdsMap);
     }
 }

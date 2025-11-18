@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.sf.form.model.enums.DingTalkActTypeEnum;
 import com.sf.form.model.enums.DingTalkApprovalTypeEnum;
 import com.sf.form.model.enums.DingTalkCommonApproverEnum;
+import com.sf.form.model.enums.WaveProcessRoleSourceEnum;
 import lombok.Data;
 
 import java.util.ArrayList;
@@ -24,6 +25,12 @@ public class DingTalkProcessNodePropertiesDTO {
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<String> userList;
+
+    /**
+     * 角色列表源
+     * 不传，是默认角色来源Basic
+     */
+    private WaveProcessRoleSourceEnum roleSource;
 
     /**
      * 角色列表（用于approver节点）
