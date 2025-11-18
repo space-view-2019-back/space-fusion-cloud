@@ -40,12 +40,12 @@ public class FieldNameGenerator {
 
         do {
             String suffix = generateRandomSuffix();
-            fieldName = prefix + suffix;
+            fieldName = prefix + "_" + suffix;
             attempts++;
             
             if (attempts > maxAttempts) {
                 log.warn("字段名生成达到最大尝试次数，使用时间戳后缀: {}", fieldName);
-                fieldName = prefix + System.currentTimeMillis() % 100000000L;
+                fieldName = prefix + "_" + System.currentTimeMillis() % 100000000L;
                 break;
             }
         } while (existingFieldNames.contains(fieldName.toLowerCase()));
