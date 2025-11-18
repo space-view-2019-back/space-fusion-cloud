@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import com.ibm.icu.text.Collator;
 import com.ibm.icu.text.RuleBasedCollator;
 import com.ibm.icu.util.ULocale;
@@ -336,9 +337,6 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
 
         // 递归计算包含所有子文件夹的总进度
         calculateTotalProgress(rootNode);
-        for (BRagFolder child : rootChildren) {
-            calculateTotalProgress(child);
-        }
 
         // 返回只包含根节点的列表
         return Collections.singletonList(rootNode);
@@ -346,22 +344,42 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
 
     /**
      * 递归计算文件夹的总进度（包含所有子文件夹的进度）
+     * 进度值在0-1之间，通过计算平均值来确保不超过1
      * @param folder 文件夹
-     * @return 总进度
+     * @return 总进度（平均值）
      */
     private BigDecimal calculateTotalProgress(BRagFolder folder) {
-        BigDecimal totalProgress = folder.getProgress() != null ? folder.getProgress() : BigDecimal.ZERO;
-
+        // 当前文件夹内文件的平均进度（已经在第302行计算好了）BigDecimal currentProgress = ragDatasetFileService.calcProgressMain(files);
+        BigDecimal currentProgress = folder.getProgress() != null ? folder.getProgress() : BigDecimal.ZERO;
+        
         // 如果有子文件夹，递归计算所有子文件夹的进度
         if (folder.getChildren() != null && !folder.getChildren().isEmpty()) {
+            List<BigDecimal> allProgresses = new ArrayList<>();
+            // 添加当前文件夹的进度
+            allProgresses.add(currentProgress);
+            
+            // 递归计算并收集所有子文件夹的进度
             for (BRagFolder child : folder.getChildren()) {
                 BigDecimal childProgress = calculateTotalProgress(child);
-                totalProgress = totalProgress.add(childProgress != null ? childProgress : BigDecimal.ZERO);
+                if (childProgress != null) {
+                    allProgresses.add(childProgress);
+                }
+            }
+            
+            // 计算平均值（所有文件和子文件夹的平均进度）
+            if (!allProgresses.isEmpty()) {
+                BigDecimal sum = allProgresses.stream()
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                currentProgress = sum.divide(
+                        BigDecimal.valueOf(allProgresses.size()), 
+                        4, 
+                        RoundingMode.HALF_UP
+                );
             }
         }
-
-        // 更新当前文件夹的进度为总进度
-        folder.setProgress(totalProgress);
-        return totalProgress;
+        
+        // 更新当前文件夹的进度为总进度（平均值）
+        folder.setProgress(currentProgress);
+        return currentProgress;
     }
 }
