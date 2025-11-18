@@ -195,14 +195,13 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
                 .list();
         List<BWaveProcessNode> updateProcessNodeList = new ArrayList<>();
 
+        // 只有一个节点 或者 当前节点是最后一个节点
         if(CollectionUtil.isEmpty(processNodeList)){
             // 更新主流程信息
-            waveProcessService.lambdaUpdate().eq(BWaveProcess::getId, processNode.getProcessId())
-                    .set(BWaveProcess::getUpdateAt, processNode.getUpdateAt())
-                    .set(BWaveProcess::getUpdateBy, processNode.getUpdateBy())
-                    .set(BWaveProcess::getHandleSequence, processNode.getSequence())
-                    .set(BWaveProcess::getProcessStatus, SfProcessStatusEnum.COMPLETED)
-                    .update();
+             // 无后续节点，流程结束
+            process.setProcessStatus(SfProcessStatusEnum.COMPLETED);
+            //改变住流程的状态
+            updateBProcessSendCard(process, processNode, loginId);
             return;
         }
 
