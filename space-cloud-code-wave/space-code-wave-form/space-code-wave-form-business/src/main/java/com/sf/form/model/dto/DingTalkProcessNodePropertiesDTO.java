@@ -28,8 +28,8 @@ public class DingTalkProcessNodePropertiesDTO {
 
     /**
      * 角色列表源
-     * 不传，是默认角色来源Basic
      */
+    @JsonInclude(JsonInclude.Include.ALWAYS)
     private WaveProcessRoleSourceEnum roleSource;
 
     /**
