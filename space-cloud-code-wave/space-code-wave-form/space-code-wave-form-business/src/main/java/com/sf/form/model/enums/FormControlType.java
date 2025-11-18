@@ -1,10 +1,12 @@
 package com.sf.form.model.enums;
 
+import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.sf.core.utils.DateUtil;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -164,7 +166,6 @@ public enum FormControlType {
         {
             case CHECKBOX:
             case DROPDOWN_MULTI:
-            case DATE_RANGE:
             case CONTACT_PERSON_MULTI:
             case IMAGE:
             case ATTACHMENT:
@@ -179,6 +180,48 @@ public enum FormControlType {
                         // 判断是否为JSONArray类型
                         if (parsedObj instanceof JSONArray) {
                             return parsedObj;
+                        }
+                    } catch (Exception e) {
+                        // JSON解析失败，返回默认值
+                        return obj;
+                    }
+                }
+                return obj;
+           case DATE_RANGE:
+                if(Objects.nonNull(obj)){
+                    try {
+                        String objStr = obj.toString().trim();
+
+                        // 如果已经是List或JSONArray类型，直接返回
+                        if (obj instanceof java.util.List) {
+                            return obj;
+                        } else if (obj instanceof JSONArray) {
+                            return ((JSONArray) obj).toJavaList(String.class);
+                        }
+
+                        // 检查是否是数组格式 [xxx, xxx] 或 [xxx,xxx]
+                        if (objStr.startsWith("[") && objStr.endsWith("]")) {
+                            // 去掉首尾的 []
+                            String content = objStr.substring(1, objStr.length() - 1).trim();
+
+                            // 按逗号分割
+                            String[] parts = content.split(",");
+
+                            if (parts.length >= 2) {
+                                // 取第一个和最后一个元素，去掉空格
+                                String first = parts[0].trim();
+                                String last = parts[parts.length - 1].trim();
+                                return java.util.Arrays.asList(first, last);
+                            } else if (parts.length == 1) {
+                                // 只有一个元素
+                                return java.util.Arrays.asList(parts[0].trim());
+                            }
+                        }
+
+                        // 如果不是数组格式，尝试使用JSON解析
+                        List<String> dateRangeList = JSON.parseArray(objStr, String.class);
+                        if (dateRangeList != null && !dateRangeList.isEmpty()) {
+                            return dateRangeList;
                         }
                     } catch (Exception e) {
                         // JSON解析失败，返回默认值

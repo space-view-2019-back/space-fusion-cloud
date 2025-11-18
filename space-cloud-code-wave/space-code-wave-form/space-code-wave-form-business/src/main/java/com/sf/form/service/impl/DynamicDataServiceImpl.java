@@ -1717,11 +1717,38 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 基础信息
             List<FormControlConfigDTO> controlConfigs = formConfig.getControlConfigs();
             // 根据sortOrder获取前三个字段名
-            List<FormControlConfigDTO> formControlConfigDTOList = controlConfigs.stream().filter(formControlConfigDTO -> !FormControlType.TABLE.equals(formControlConfigDTO.getControlType())).limit(5).toList();
+            List<FormControlConfigDTO> formControlConfigDTOList = controlConfigs.stream()
+                    .filter(formControlConfigDTO -> ( Boolean.FALSE.equals(formControlConfigDTO.getDeleted())
+                            && !FormControlType.TABLE.equals(formControlConfigDTO.getControlType())
+                            && !FormControlType.CUSTOM_TABLE.equals(formControlConfigDTO.getControlType())
+                            && !FormControlType.CONTACT_PERSON_MULTI.equals(formControlConfigDTO.getControlType())
+                            && !FormControlType.IMAGE.equals(formControlConfigDTO.getControlType())
+                            && !FormControlType.ATTACHMENT.equals(formControlConfigDTO.getControlType())
+                    ))
+                    .limit(5).toList();
             for (FormControlConfigDTO formControlConfigDTO : formControlConfigDTOList) {
                 // 如果是标题
                 if(FormControlType.TITLE.equals(formControlConfigDTO.getControlType())){
                     customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), formControlConfigDTO.getTitleConfig().getTitle()));
+                } else if(FormControlType.RADIO.equals(formControlConfigDTO.getControlType()) || FormControlType.DROPDOWN_SINGLE.equals(formControlConfigDTO.getControlType())){
+                    List<FormControlConfigDTO.OptionDTO> options = formControlConfigDTO.getOptions();
+                    for (FormControlConfigDTO.OptionDTO option : options) {
+                        if(option.getValue().equals(mainData.get(formControlConfigDTO.getFieldName()))){
+                            customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), option.getLabel()));
+                            break;
+                        }
+                    }
+                } else if(FormControlType.CHECKBOX.equals(formControlConfigDTO.getControlType()) || FormControlType.DROPDOWN_MULTI.equals(formControlConfigDTO.getControlType())) {
+                    List<FormControlConfigDTO.OptionDTO> options = formControlConfigDTO.getOptions();
+                    // 选中的option的label需要用逗号隔开
+                    Object checkboxObj = mainData.get(formControlConfigDTO.getFieldName());
+                    // json转成String 数组
+                    List<String> checkboxList = JacksonUtil.jsonToList(checkboxObj.toString(), String.class);
+                    String checkboxLabel = options.stream()
+                            .filter(option -> checkboxList.contains(option.getValue()))
+                            .map(FormControlConfigDTO.OptionDTO::getLabel)
+                            .collect(Collectors.joining(","));
+                    customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), checkboxLabel));
                 } else {
                     // 中文名称+值，获取使用字段名获取
                     customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), String.valueOf(mainData.get(formControlConfigDTO.getFieldName()))));
