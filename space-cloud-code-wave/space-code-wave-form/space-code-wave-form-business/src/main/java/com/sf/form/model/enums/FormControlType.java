@@ -1,6 +1,7 @@
 package com.sf.form.model.enums;
 
 import com.alibaba.fastjson.JSONArray;
+import com.sf.core.utils.DateUtil;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -169,6 +170,10 @@ public enum FormControlType {
             case ATTACHMENT:
                 if(Objects.nonNull(obj)){
                     try {
+                        // 如果已经是List或JSONArray类型，直接返回
+                        if (obj instanceof java.util.List || obj instanceof JSONArray) {
+                            return obj;
+                        }
                         // 先解析JSON对象
                         Object parsedObj = JSONArray.parse(obj.toString());
                         // 判断是否为JSONArray类型
@@ -181,6 +186,24 @@ public enum FormControlType {
                     }
                 }
                 return obj;
+            case DATE:
+                if (Objects.isNull(obj)) {
+                    return null;
+                }
+                try {
+                    // 如果已经是字符串格式的日期，直接返回
+                    String objStr = obj.toString();
+                    // 尝试解析为时间戳（可能是字符串类型的时间戳，如 "1762272000000"）
+                    long timestamp = Long.parseLong(objStr);
+                    // 将时间戳转换为格式化的日期字符串：yyyy-MM-dd HH:mm:ss
+                    return DateUtil.formatByDefault(timestamp);
+                } catch (NumberFormatException e) {
+                    // 如果不是数字格式，可能是已经格式化的日期字符串，直接返回
+                    return obj;
+                } catch (Exception e) {
+                    // 其他异常，返回原值
+                    return obj;
+                }
             default: return obj;
         }
     }

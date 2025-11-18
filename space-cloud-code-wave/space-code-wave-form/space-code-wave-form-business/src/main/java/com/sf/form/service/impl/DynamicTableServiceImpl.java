@@ -530,8 +530,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
                 return "VARCHAR(100)";
 
             case DATE:
-                // PostgreSQL推荐使用TIMESTAMP WITH TIME ZONE
-                return "TIMESTAMP WITH TIME ZONE";
+                return "TIMESTAMP(6)";
 
             case TITLE:
                 return "VARCHAR(100)";
