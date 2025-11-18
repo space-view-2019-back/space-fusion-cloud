@@ -119,7 +119,7 @@ public class DynamicDataController {
     public CommonResponse<Boolean> updateData(
             @RequestParam Long formId,
             @RequestParam Long dataId,
-            @RequestParam Long nodeId,
+            @RequestParam(required = false) Long nodeId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
 
         log.info("接收更新动态表单数据请求: formId={}, dataId={}", formId, dataId);
