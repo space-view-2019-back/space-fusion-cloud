@@ -111,7 +111,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
             }
             FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel());
             if (!fieldResult.isValid()) {
-                fieldErrors.put(fieldName, fieldResult.getMessage());
+                fieldErrors.put(fieldName, "【"+ control.getLabel() +"】"+fieldResult.getMessage());
             }
         }
 
@@ -207,7 +207,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
                 FieldValidationResult fieldResult = validateFieldValue(control, fieldValue, control.getLabel());
                 if (!fieldResult.isValid()) {
-                    fieldErrors.put(String.format("%s_row_%d_%s", subTableName, i + 1, fieldName), 
+                    fieldErrors.put(String.format("%s_row_%d_%s", subTableName, i + 1, fieldName),
                                    String.format("子表【%s】第%d行的【%s】%s", subTableName, i + 1, control.getLabel(), fieldResult.getMessage()));
                 }
             }
@@ -221,7 +221,7 @@ public class DataValidationServiceImpl implements IDataValidationService {
     }
 
     @Override
-    public FieldValidationResult validateFieldValue(FormControlConfigDTO controlConfig, Object fieldValue, String fieldName) {
+    public FieldValidationResult validateFieldValue(FormControlConfigDTO controlConfig, Object fieldValue, String fieldLabelName) {
         // 必填验证
         if (Boolean.TRUE.equals(controlConfig.getRequired()) && isEmpty(fieldValue)) {
             return new FieldValidationResult(false, "不能为空");
@@ -568,6 +568,21 @@ public class DataValidationServiceImpl implements IDataValidationService {
                 ValidationResult precisionResult = validateNumberPrecision(controlConfig.getNumberConfig(), fieldValue);
                 if (!precisionResult.isValid()) {
                     return new FieldValidationResult(false, precisionResult.getMessage());
+                }
+            } else {
+                 // 默认最多10位
+                int maxIntegerDigits = 10;
+                int integerDigits = decimal.precision() - decimal.scale();
+                if (integerDigits > maxIntegerDigits) {
+                    return new FieldValidationResult(false,
+                        String.format("整数位数超过限制，最多%d位", maxIntegerDigits));
+                }
+
+                // 默认最多2位
+                int maxDecimalDigits =  2;
+                if (decimal.scale() > maxDecimalDigits) {
+                    return new FieldValidationResult(false,
+                        String.format("小数位数超过限制，最多%d位", maxDecimalDigits));
                 }
             }
             
