@@ -15,11 +15,14 @@ import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 
@@ -47,17 +50,24 @@ public class WorkUserReportTotalVo {
 
         AtomicInteger workTimeTempTotal = new AtomicInteger(), factWorkTimeTempTotal = new AtomicInteger();
 
-        List<AtomicInteger> detailDataCountList = new ArrayList<>();
+        List<AtomicReference<BigDecimal>> detailDataCountList = new ArrayList<>();
         for (int idx = 0; idx < reportVos.get(0).getDetailDataList().size(); idx++) {
-            detailDataCountList.add(new AtomicInteger());
+            detailDataCountList.add(new AtomicReference<BigDecimal>());
         }
         reportVos.stream().filter(item -> !"序号".equals(item.getSeqNo())).forEach(workUserReportVo -> {
             workTimeTempTotal.addAndGet(workUserReportVo.getWorkTimeTempTotal());
             factWorkTimeTempTotal.addAndGet(workUserReportVo.getFactWorkTimeTempTotal());
-            for (int idx = 0; idx < workUserReportVo.getDetailDataMinutesList().size(); idx++) {
-                String data = workUserReportVo.getDetailDataMinutesList().get(idx);
+            for (int idx = 0; idx < workUserReportVo.getDetailDataList().size(); idx++) {
+                String data = workUserReportVo.getDetailDataList().get(idx);
                 if (!SystemGlobalConstant.EMPTY_DATA.equals(data)) {
-                    detailDataCountList.get(idx).addAndGet(Integer.parseInt(data));
+//                    detailDataCountList.get(idx).addAndGet(Integer.parseInt(data));
+                    AtomicReference<BigDecimal> bigDecimalAtomicReference = detailDataCountList.get(idx);
+                    if(Objects.isNull(bigDecimalAtomicReference.get()))
+                    {
+                        bigDecimalAtomicReference.set(new BigDecimal(BigInteger.ZERO));
+                    }
+                    BigDecimal detailDataCount = bigDecimalAtomicReference.get();
+                    bigDecimalAtomicReference.set(detailDataCount.add(new BigDecimal(data)));
                 }
             }
         });
@@ -65,7 +75,7 @@ public class WorkUserReportTotalVo {
         BigDecimal workTimeTempTotalTransHours= TimeNumberConverUtil.minutesConvertToHours(workTimeTempTotal.get());
         BigDecimal factWorkTimeTempTotalTransHours= TimeNumberConverUtil.minutesConvertToHours(factWorkTimeTempTotal.get());
 
-        totalVo.setDetailDataList(detailDataCountList.stream().map(item -> item.get() > 0 ? String.valueOf(item.get()) : SystemGlobalConstant.EMPTY_DATA).collect(Collectors.toList()));
+        totalVo.setDetailDataList(detailDataCountList.stream().map(item -> (Objects.nonNull(item.get()) && item.get().compareTo(BigDecimal.ZERO) > 0) ? String.valueOf(item.get()) : SystemGlobalConstant.EMPTY_DATA).collect(Collectors.toList()));
         totalVo.setWorkTimeTotal(workTimeTempTotalTransHours.compareTo(BigDecimal.ZERO) > 0 ? String.valueOf(workTimeTempTotalTransHours) : SystemGlobalConstant.EMPTY_DATA);
         totalVo.setFactWorkTimeTotal(factWorkTimeTempTotalTransHours.compareTo(BigDecimal.ZERO) > 0 ? String.valueOf(factWorkTimeTempTotalTransHours) : SystemGlobalConstant.EMPTY_DATA);
 

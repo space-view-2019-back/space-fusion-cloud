@@ -3,6 +3,7 @@ package com.wfms.vo.work;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.wfms.constant.SystemGlobalConstant;
 import com.wfms.entity.BProcessNode;
@@ -42,21 +43,27 @@ public class WorkWbsNodeReportVo {
     private Set<String> techGroupSet = new HashSet<>();
 
     @ApiModelProperty(value = "最早开始时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime firstStartTime;
 
     @ApiModelProperty(value = "最早完成时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime firstEndTime;
 
     @ApiModelProperty(value = "最晚开始时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime lastStartTime;
 
     @ApiModelProperty(value = "最晚完成时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime lastEndTime;
 
     @ApiModelProperty(value = "实际开始时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime startTime;
 
     @ApiModelProperty(value = "实际完成时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime endTime;
 
     @ApiModelProperty(value = "实际工期")
