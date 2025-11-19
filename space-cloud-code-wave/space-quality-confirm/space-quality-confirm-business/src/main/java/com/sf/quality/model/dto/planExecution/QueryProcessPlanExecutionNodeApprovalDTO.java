@@ -15,9 +15,9 @@ import lombok.experimental.Accessors;
 public class QueryProcessPlanExecutionNodeApprovalDTO {
 
     /**
-     * 流程策划版本ID
+     * 流程策划执行实例ID
      */
-    @NotNull(message = "流程策划版本ID不能为空")
-    private Long processPlanVersionId;
+    @NotNull(message = "流程策划执行实例ID不能为空")
+    private Long processPlanExecutionId;
 }
 

@@ -252,32 +252,40 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
 
     @Override
     public ProcessPlanExecutionApprovalDetailVO getProcessPlanExecutionNodeApprovalDetail(QueryProcessPlanExecutionNodeApprovalDTO dto) {
-        log.info("获取流程策划执行节点审批状态详情，版本ID：{}", dto.getProcessPlanVersionId());
+        log.info("获取流程策划执行节点审批状态详情，执行实例ID：{}", dto.getProcessPlanExecutionId());
 
-        // 第一次查询：查询版本信息
-        BWaveProcessPlanVersion version = waveProcessPlanVersionService.getById(dto.getProcessPlanVersionId());
+        // 第一次查询：查询执行实例信息
+        BWaveProcessPlanExecution execution = this.getById(dto.getProcessPlanExecutionId());
+        if (execution == null) {
+            throw new InvalidParamException("流程策划执行实例不存在，ID：" + dto.getProcessPlanExecutionId());
+        }
+
+        Long processPlanVersionId = execution.getProcessPlanVersionId();
+
+        // 第二次查询：查询版本信息
+        BWaveProcessPlanVersion version = waveProcessPlanVersionService.getById(processPlanVersionId);
         if (version == null) {
-            throw new InvalidParamException("流程策划版本不存在，ID：" + dto.getProcessPlanVersionId());
+            throw new InvalidParamException("流程策划版本不存在，ID：" + processPlanVersionId);
         }
 
         ProcessPlanExecutionApprovalDetailVO detailVO = new ProcessPlanExecutionApprovalDetailVO();
         // 复制版本基本信息
         BeanUtil.copyProperties(version, detailVO);
 
-        // 第二次查询：查询节点列表（按sequence排序）
+        // 第三次查询：查询节点列表（按sequence排序）
         LambdaQueryWrapper<BWaveProcessPlanNode> nodeWrapper = new LambdaQueryWrapper<>();
-        nodeWrapper.eq(BWaveProcessPlanNode::getProcessPlanVersionId, dto.getProcessPlanVersionId())
+        nodeWrapper.eq(BWaveProcessPlanNode::getProcessPlanVersionId, processPlanVersionId)
                 .orderByAsc(BWaveProcessPlanNode::getSequence);
         List<BWaveProcessPlanNode> nodes = waveProcessPlanNodeService.list(nodeWrapper);
 
-        // 第三次查询：查询节点关联列表
+        // 第四次查询：查询节点关联列表
         LambdaQueryWrapper<RWaveProcessPlanNodeJoin> joinWrapper = new LambdaQueryWrapper<>();
-        joinWrapper.eq(RWaveProcessPlanNodeJoin::getProcessPlanVersionId, dto.getProcessPlanVersionId());
+        joinWrapper.eq(RWaveProcessPlanNodeJoin::getProcessPlanVersionId, processPlanVersionId);
         List<RWaveProcessPlanNodeJoin> joins = waveProcessPlanNodeJoinService.list(joinWrapper);
 
-        // 第四次查询：查询执行节点列表（用于判断流程是否完成）
+        // 第五次查询：查询执行节点列表（用于判断流程是否完成）- 使用执行实例ID查询
         LambdaQueryWrapper<BWaveProcessPlanExecutionNode> executionNodeWrapper = new LambdaQueryWrapper<>();
-        executionNodeWrapper.eq(BWaveProcessPlanExecutionNode::getProcessPlanVersionId, dto.getProcessPlanVersionId());
+        executionNodeWrapper.eq(BWaveProcessPlanExecutionNode::getProcessPlanExecutionId, dto.getProcessPlanExecutionId());
         List<BWaveProcessPlanExecutionNode> executionNodes = waveProcessPlanExecutionNodeService.list(executionNodeWrapper);
 
         // 将执行节点按processPlanNodeId +"_"+ processPlanNodeJoinId,对应唯一的BWaveProcessPlanExecutionNode，用于判断每个关联的form是否已完成流程

@@ -89,7 +89,7 @@ public class WaveProcessPlanExecutionController {
     @PostMapping("/getProcessPlanExecutionNodeApprovalDetail")
     @SatPermission(apiDesc = "查询流程策划执行节点审批状态详情")
     public CommonResponse<ProcessPlanExecutionApprovalDetailVO> getProcessPlanExecutionNodeApprovalDetail(@Valid @RequestBody QueryProcessPlanExecutionNodeApprovalDTO dto) {
-        log.info("收到查询流程策划执行节点审批状态详情请求，版本ID：{}", dto.getProcessPlanVersionId());
+        log.info("收到查询流程策划执行节点审批状态详情请求，执行实例ID：{}", dto.getProcessPlanExecutionId());
 
         try {
             ProcessPlanExecutionApprovalDetailVO detail = waveProcessPlanExecutionService.getProcessPlanExecutionNodeApprovalDetail(dto);
