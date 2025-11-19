@@ -213,6 +213,9 @@ public class WorkTimeController {
 //            }
 //            return CommonResponse.success(Math.toIntExact(betHour));
 //        }
+        if(ObjectUtil.isNull(dingClockRecord.getOnWorkTime()) || ObjectUtil.isNull(dingClockRecord.getOffWorkTime())){
+            return new CommonResponse<>(true, ResponseEnum.OK, "未打卡或请假", BigDecimal.valueOf(-100));
+        }
         // 按分钟算，因为在流程节点填写分钟的话需要精确，所以直接改成分钟
         if (LocalDateTime.now().toLocalDate().equals(dingClockRecord.getOnWorkTime().toLocalDate())) {
             dingClockRecord.setOffWorkTime(LocalDateTime.now());
@@ -224,9 +227,6 @@ public class WorkTimeController {
                 betMinutes = 0;
             }
             return CommonResponse.success(TimeNumberConverUtil.minutesConvertToHours(Math.toIntExact(betMinutes)));
-        }
-        if(ObjectUtil.isNull(dingClockRecord.getOnWorkTime()) || ObjectUtil.isNull(dingClockRecord.getOffWorkTime())){
-            return new CommonResponse<>(true, ResponseEnum.OK, "未打卡或请假", BigDecimal.valueOf(-100));
         }
         return CommonResponse.success(new BigDecimal(9));
     }
