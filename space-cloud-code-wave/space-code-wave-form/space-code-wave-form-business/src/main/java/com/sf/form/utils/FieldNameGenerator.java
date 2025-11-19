@@ -1,5 +1,6 @@
 package com.sf.form.utils;
 
+import com.sf.core.exception.InvalidParamException;
 import com.sf.form.model.enums.FormControlType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -115,11 +116,15 @@ public class FieldNameGenerator {
             case ATTACHMENT:
                 return "attachmentfield";
             case CUSTOM_TABLE:
-                    return "customtablefield";
+                return "customtablefield";
             case TITLE:
-                    return "titlefield";
+                return "titlefield";
+            case DROPDOWN_SINGLE:
+                return "dropdownsingle";
+            case DROPDOWN_MULTI:
+                return "dropdownmulti";
             default:
-                return "customfield";
+                throw new InvalidParamException("暂不支持的控件类型！");
         }
     }
 

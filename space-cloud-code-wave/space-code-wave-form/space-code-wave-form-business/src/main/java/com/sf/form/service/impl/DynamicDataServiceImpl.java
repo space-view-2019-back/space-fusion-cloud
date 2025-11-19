@@ -147,8 +147,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                                insertDTO.getOperatorId(), formConfig, customProcessId);
 
             // 5. 插入子表数据（处理默认值并过滤已删除字段）
+            Map<String, List<Map<String, Object>>> processedSubData = null;
             if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
-                Map<String, List<Map<String, Object>>> processedSubData = processSubDataWithDefaults(insertDTO.getSubDataList(), formConfig);
+                processedSubData = processSubDataWithDefaults(insertDTO.getSubDataList(), formConfig);
                 insertSubTableData(mainId, processedSubData, insertDTO.getOperatorId(), formConfig);
             }
 
@@ -156,7 +157,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
             if(Objects.nonNull(processConfig)) {
                 // 6. 启动审批流程（生成流程节点和提起审批）
-                startApprovalProcess(formId, mainId, insertDTO, formMetadata, formConfig, processConfig);
+                startApprovalProcess(formId, mainId, insertDTO, formMetadata, formConfig, processConfig, userBasicInfoVoMap, processedMainData, processedSubData);
             }
 
             
@@ -249,7 +250,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 dynamicDataInsertDTOToBuildRefInfo.setSubDataList(subDataListResult);
                 // 更新流程数据
                 // 2. 构建refInfo
-                String refInfo = buildRefInfo(formMetadata, dataId, dynamicDataInsertDTOToBuildRefInfo);
+                String refInfo = buildRefInfo(formMetadata, dataId, dynamicDataInsertDTOToBuildRefInfo, mainDataResult, subDataListResult);
                 waveProcess.setRefInfo(refInfo);
                 boolean updated = waveProcessService.updateById(waveProcess);
                 if (!updated) {
@@ -704,6 +705,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         log.debug("插入主表SQL: {}", sql);
         dynamicDataMapper.insertData(sql.toString());
+
+        // 插入数据之后
+        // 添加ID字段
+        mainData.put("id", mainId);
     }
 
     /**
@@ -775,10 +780,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         // 添加系统字段
         columns.add("id");
-        values.add(String.valueOf(IdUtil.getSnowflakeNextId()));
+        String id = String.valueOf(IdUtil.getSnowflakeNextId());
+        values.add(id);
+
         
         columns.add("main_id");
         values.add(String.valueOf(mainId));
+
         
         // 添加用户ID字段
         Long userId = SpaceFusionStpUtil.getLoginId();
@@ -805,6 +813,12 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         log.debug("插入子表SQL: {}", sql);
         dynamicDataMapper.insertData(sql.toString());
+
+        // 插入数据之后
+         // 添加ID字段
+        subData.put("id", id);
+         // 添加主表ID字段
+        subData.put("main_id", String.valueOf(mainId));
     }
 
     /**
@@ -1658,11 +1672,12 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * @param insertDTO 插入数据DTO
      * @param formMetadata 表单元数据
      */
-    private void startApprovalProcess(Long formId, Long dataId, DynamicDataInsertDTO insertDTO, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig, ProcessConfigInfo processConfig) {
+    private void startApprovalProcess(Long formId, Long dataId, DynamicDataInsertDTO insertDTO, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig, ProcessConfigInfo processConfig, Map<Long, UserBasicInfoVo> userBasicInfoVoMap
+                                        , Map<String, Object> processedMainData, Map<String, List<Map<String, Object>>> processedSubData) {
         log.info("开始启动审批流程: formId={}, dataId={}", formId, dataId);
         try {
             // 2. 构建refInfo
-            String refInfo = buildRefInfo(formMetadata, dataId, insertDTO);
+            String refInfo = buildRefInfo(formMetadata, dataId, insertDTO, processedMainData, processedSubData);
             BWaveProcessSubmitDTO submitDTO = new BWaveProcessSubmitDTO();
             submitDTO.setSystemId(formMetadata.getSystemId());
             submitDTO.setBusType(ProcessBusTypeEnum.LOW_CODE_BUSINESS);
@@ -1671,7 +1686,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             String title = insertDTO.getOperatorName() + "发起了" + formMetadata.getFormName() + "申请";
             submitDTO.setTitle(title);
             submitDTO.setRefInfo(refInfo);
-            submitDTO.setCardData(buildCardDataInfo(title, insertDTO.getMainData(), formMetadata, formConfig));
+            submitDTO.setCardData(buildCardDataInfo(title, insertDTO.getMainData(), formMetadata, formConfig, userBasicInfoVoMap));
             submitDTO.setProcessNodeConfigList(insertDTO.getProcessNodeConfigList());
             submitDTO.setOperatorId(insertDTO.getOperatorId());
             // 自定义流程id，用于被远程调用，也用于数据插入生成自定义流程id
@@ -1692,12 +1707,12 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * @param insertDTO 插入数据DTO
      * @return refInfo JSON字符串
      */
-    private String buildRefInfo(DynamicFormMetadata formMetadata, Long dataId, DynamicDataInsertDTO insertDTO) {
+    private String buildRefInfo(DynamicFormMetadata formMetadata, Long dataId, DynamicDataInsertDTO insertDTO, Map<String, Object> processedMainData, Map<String, List<Map<String, Object>>> processedSubData) {
         try {
             Map<String, Object> refInfo = new HashMap<>();
             refInfo.put("formMetadata", formMetadata);
-            refInfo.put("mainData", insertDTO.getMainData());
-            refInfo.put("subDataList", insertDTO.getSubDataList());
+            refInfo.put("mainData", processedMainData);
+            refInfo.put("subDataList", processedSubData);
             refInfo.put("dataId", dataId);
             return objectMapper.writeValueAsString(refInfo);
         } catch (Exception e) {
@@ -1710,7 +1725,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
      * 构建卡片数据信息
      * 基于ProcessCardMessageService的buildProcessCardInfoMap方法构建基础卡片数据
      */
-    private String buildCardDataInfo(String title, Map<String, Object> mainData, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig) {
+    private String buildCardDataInfo(String title, Map<String, Object> mainData, DynamicFormMetadata formMetadata, DynamicFormConfigDTO formConfig, Map<Long, UserBasicInfoVo> userBasicInfoVoMap) {
         try {
             List<CustomCardDataDTO> customCardDataDTOS = new ArrayList<>();
             customCardDataDTOS.addFirst(CustomCardDataDTO.makeDTO("icon_file", "主题", title));
@@ -1721,16 +1736,19 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                     .filter(formControlConfigDTO -> ( Boolean.FALSE.equals(formControlConfigDTO.getDeleted())
                             && !FormControlType.TABLE.equals(formControlConfigDTO.getControlType())
                             && !FormControlType.CUSTOM_TABLE.equals(formControlConfigDTO.getControlType())
-                            && !FormControlType.CONTACT_PERSON_MULTI.equals(formControlConfigDTO.getControlType())
                             && !FormControlType.IMAGE.equals(formControlConfigDTO.getControlType())
                             && !FormControlType.ATTACHMENT.equals(formControlConfigDTO.getControlType())
-                    ))
-                    .limit(5).toList();
+                            && !FormControlType.DEPARTMENT.equals(formControlConfigDTO.getControlType())
+                            && !FormControlType.DEPARTMENT_MULTI.equals(formControlConfigDTO.getControlType())
+                    )).toList();
             for (FormControlConfigDTO formControlConfigDTO : formControlConfigDTOList) {
                 // 如果是标题
                 if(FormControlType.TITLE.equals(formControlConfigDTO.getControlType())){
                     customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), formControlConfigDTO.getTitleConfig().getTitle()));
                 } else if(FormControlType.RADIO.equals(formControlConfigDTO.getControlType()) || FormControlType.DROPDOWN_SINGLE.equals(formControlConfigDTO.getControlType())){
+                    if(Objects.isNull(mainData.get(formControlConfigDTO.getFieldName()))){
+                        continue;
+                    }
                     List<FormControlConfigDTO.OptionDTO> options = formControlConfigDTO.getOptions();
                     for (FormControlConfigDTO.OptionDTO option : options) {
                         if(option.getValue().equals(mainData.get(formControlConfigDTO.getFieldName()))){
@@ -1742,6 +1760,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                     List<FormControlConfigDTO.OptionDTO> options = formControlConfigDTO.getOptions();
                     // 选中的option的label需要用逗号隔开
                     Object checkboxObj = mainData.get(formControlConfigDTO.getFieldName());
+                    if(Objects.isNull(checkboxObj)) {
+                        continue;
+                    }
                     // json转成String 数组
                     List<String> checkboxList = JacksonUtil.jsonToList(checkboxObj.toString(), String.class);
                     String checkboxLabel = options.stream()
@@ -1749,9 +1770,32 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                             .map(FormControlConfigDTO.OptionDTO::getLabel)
                             .collect(Collectors.joining(","));
                     customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), checkboxLabel));
+                } else if(FormControlType.CONTACT_PERSON.equals(formControlConfigDTO.getControlType())) {
+                    if(Objects.isNull(mainData.get(formControlConfigDTO.getFieldName()))){
+                        continue;
+                    }
+                    // 从userBasicInfoVoMap获取名称
+                    UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(Long.parseLong(mainData.get(formControlConfigDTO.getFieldName()).toString()));
+                    customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), userBasicInfoVo.getNickname()));
+                } else if(FormControlType.CONTACT_PERSON_MULTI.equals(formControlConfigDTO.getControlType())) {
+                    if(Objects.isNull(mainData.get(formControlConfigDTO.getFieldName()))){
+                        continue;
+                    }
+                     Object multiPersonObj = mainData.get(formControlConfigDTO.getFieldName());
+                     List<Long> multiPersonList = JacksonUtil.jsonToList(multiPersonObj.toString(), Long.class);
+                     String multiPersonLabel = multiPersonList.stream()
+                            .map(personId -> userBasicInfoVoMap.get(personId))
+                             .filter(Objects::nonNull)
+                             .map(UserBasicInfoVo::getNickname)
+                            .collect(Collectors.joining(","));
+                     customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), multiPersonLabel));
                 } else {
                     // 中文名称+值，获取使用字段名获取
                     customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), String.valueOf(mainData.get(formControlConfigDTO.getFieldName()))));
+                }
+                // 主题+可以解析的前五条
+                if(customCardDataDTOS.size() >= 6 ){
+                    break;
                 }
             }
             return JacksonUtil.toJsonString(customCardDataDTOS);

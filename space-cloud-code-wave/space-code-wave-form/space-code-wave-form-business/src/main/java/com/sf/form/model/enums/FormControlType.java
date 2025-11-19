@@ -167,6 +167,7 @@ public enum FormControlType {
             case CHECKBOX:
             case DROPDOWN_MULTI:
             case CONTACT_PERSON_MULTI:
+            case DEPARTMENT_MULTI:
             case IMAGE:
             case ATTACHMENT:
                 if(Objects.nonNull(obj)){
