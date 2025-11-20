@@ -59,6 +59,8 @@ public interface IBWaveProcessNodeService extends IService<BWaveProcessNode> {
 
     void sendCardMessage(Long processId, Long userId);
 
+    void sendCardMessageJustUpdate(BWaveProcess process, Long userId);
+
     CommonResponse<String> transferNode(TransferProcessNodeDTO transferProcessNodeDTO);
 
     CommonResponse<String> rollbackNode(RollbackProcessNodeDTO rollbackProcessNodeDTO);

@@ -173,6 +173,14 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
     @Override
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> cancelProcess(Long processId) {
+        BWaveProcess process = this.getProcessById(processId);
+        if (process == null) {
+            throw new InvalidParamException("流程不存在，流程ID：" + processId);
+        }
+        if(SfProcessStatusEnum.REVOKED.equals(process.getProcessStatus()) || SfProcessStatusEnum.REJECTED.equals(process.getProcessStatus())){
+            throw new InvalidParamException("流程已撤销或拒绝，流程ID：" + processId);
+        }
+        process.setProcessStatus(SfProcessStatusEnum.REVOKED);
         boolean updateCancel = this.lambdaUpdate()
                 .eq(BWaveProcess::getId, processId)
                 .notIn(BWaveProcess::getProcessStatus, Arrays.asList(SfProcessStatusEnum.REVOKED, SfProcessStatusEnum.REJECTED))
@@ -182,6 +190,7 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
         if(!updateCancel){
             throw new InvalidParamException("流程撤销失败");
         }
+        processNodeService.sendCardMessageJustUpdate(process,process.getCreateBy());
         return CommonResponse.success();
     }
 

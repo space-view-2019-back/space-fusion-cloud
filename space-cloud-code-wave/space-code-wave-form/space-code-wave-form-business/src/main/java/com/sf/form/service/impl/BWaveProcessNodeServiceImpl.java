@@ -291,6 +291,10 @@ public class BWaveProcessNodeServiceImpl extends ServiceImpl<BWaveProcessNodeMap
         sendCardMessage(waveProcessService.getById(processId), Collections.singletonList(userId),Boolean.FALSE);
     }
 
+    public void sendCardMessageJustUpdate(BWaveProcess process, Long userId) {
+        sendCardMessage(process, Collections.singletonList(userId),Boolean.TRUE);
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<String> transferNode(TransferProcessNodeDTO transferProcessNodeDTO) {
