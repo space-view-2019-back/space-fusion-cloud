@@ -15,10 +15,10 @@ import lombok.experimental.Accessors;
 @Accessors(chain = true)
 public class WaveProcessPlanExecuteDTO {
     /**
-     * 流程策划版本id
+     * 流程策划id
      */
-    @NotNull(message = "流程策划版本id不能为空")
-    private Long processPlanVersionId;
+    @NotNull(message = "流程策划id不能为空")
+    private Long processPlanDefinitionId;
 
     /**
      * 执行标题

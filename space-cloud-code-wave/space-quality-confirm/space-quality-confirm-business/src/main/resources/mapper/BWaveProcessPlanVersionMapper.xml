@@ -122,7 +122,7 @@
             pv.process_plan_definition_id,
             pv.version,
             pv.version_name,
-            pv.published,
+            pv.status,
             pv.is_latest,
             pv.create_at,
             pv.create_by,

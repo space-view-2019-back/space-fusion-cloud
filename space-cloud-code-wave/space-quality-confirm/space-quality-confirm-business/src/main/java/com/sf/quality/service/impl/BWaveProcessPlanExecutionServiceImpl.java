@@ -38,6 +38,7 @@ import com.sf.quality.model.vo.BWaveProcessPlanExecutionPageVO;
 import com.sf.quality.model.vo.ProcessPlanExecutionApprovalDetailVO;
 import com.sf.quality.model.vo.ProcessPlanExecutionNodeApprovalDetailVO;
 import com.sf.quality.model.vo.ProcessPlanExecutionNodeJoinApprovalDetailVO;
+import com.sf.quality.model.vo.ProcessPlanVersionVO;
 import com.sf.quality.service.IBWaveProcessPlanExecutionNodeService;
 import com.sf.quality.service.IBWaveProcessPlanExecutionService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -105,8 +106,13 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<?> planExecute(WaveProcessPlanExecuteDTO dto) {
 
+        ProcessPlanVersionVO latestPublishedVersion = waveProcessPlanVersionService.getLatestPublishedVersion(dto.getProcessPlanDefinitionId());
+        if(Objects.isNull(latestPublishedVersion)){
+            throw new InvalidParamException("流程策划版本未发布完成或者不存在");
+        }
+
         BWaveProcessPlanVersion waveProcessPlanVersion = waveProcessPlanVersionService.lambdaQuery()
-                .eq(BWaveProcessPlanVersion::getId, dto.getProcessPlanVersionId())
+                .eq(BWaveProcessPlanVersion::getId, latestPublishedVersion.getId())
                 .eq(BWaveProcessPlanVersion::getStatus, ProcessPlanVersionStatus.PUBLISHED)
                 .oneOpt()
                 .orElseThrow(() -> new InvalidParamException("流程策划版本未发布或者不存在"));
