@@ -107,7 +107,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             formId, ProcessBusTypeEnum.LOW_CODE_BUSINESS.getType());
 
         Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap = new HashMap<>();
-        if(Objects.nonNull(processConfig)) {
+
+        boolean isStartProcess = Objects.nonNull(processConfig);
+
+        if(isStartProcess) {
             // 获取当前节点的编辑权限
             Optional<DingTalkProcessNodeSubmitDTO> firstNodeOption = insertDTO.getProcessNodeConfigList().stream().findFirst();
             if (!firstNodeOption.isPresent()) {
@@ -136,7 +139,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         // 3. 生成主键ID
         Long mainId = IdUtil.getSnowflakeNextId();
         Long customProcessId = null;
-        if(Objects.nonNull(processConfig) && Objects.isNull(insertDTO.getCustomProcessId())) {  // 如果从最外部传进来则使用最外部的
+        if(isStartProcess && Objects.isNull(insertDTO.getCustomProcessId())) {  // 如果从最外部传进来则使用最外部的
             // 生成流程id
             customProcessId = IdUtil.getSnowflakeNextId();
             insertDTO.setCustomProcessId(customProcessId);
@@ -145,7 +148,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 4. 插入主表数据（处理默认值并过滤已删除字段）
             Map<String, Object> processedMainData = processDataWithDefaults(insertDTO.getMainData(), formConfig, true);
             insertMainTableData(formMetadata.getMainTableName(), mainId, processedMainData, 
-                               insertDTO.getOperatorId(), formConfig, customProcessId);
+                               insertDTO.getOperatorId(), formConfig, insertDTO.getCustomProcessId());
 
             // 5. 插入子表数据（处理默认值并过滤已删除字段）
             Map<String, List<Map<String, Object>>> processedSubData = null;
@@ -156,14 +159,14 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
             log.info("动态表单数据插入成功: formId={}, dataId={}", formId, mainId);
 
-            if(Objects.nonNull(processConfig)) {
+            if(isStartProcess) {
                 // 6. 启动审批流程（生成流程节点和提起审批）
                 startApprovalProcess(formId, mainId, insertDTO, formMetadata, formConfig, processConfig, userBasicInfoVoMap, processedMainData, processedSubData);
             }
 
             DynamicInsertDataVo dynamicInsertDataVo = new DynamicInsertDataVo();
             dynamicInsertDataVo.setMainId(mainId);
-            dynamicInsertDataVo.setWhetherStartProcess(Objects.nonNull(processConfig));
+            dynamicInsertDataVo.setWhetherStartProcess(isStartProcess);
             return dynamicInsertDataVo;
 
         } catch (Exception e) {
