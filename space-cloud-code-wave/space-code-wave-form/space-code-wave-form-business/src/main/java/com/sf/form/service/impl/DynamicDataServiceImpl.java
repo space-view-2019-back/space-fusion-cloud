@@ -138,11 +138,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
         // 3. 生成主键ID
         Long mainId = IdUtil.getSnowflakeNextId();
-        Long customProcessId = null;
         if(isStartProcess && Objects.isNull(insertDTO.getCustomProcessId())) {  // 如果从最外部传进来则使用最外部的
             // 生成流程id
-            customProcessId = IdUtil.getSnowflakeNextId();
-            insertDTO.setCustomProcessId(customProcessId);
+            insertDTO.setCustomProcessId(IdUtil.getSnowflakeNextId());
         }
         try {
             // 4. 插入主表数据（处理默认值并过滤已删除字段）
