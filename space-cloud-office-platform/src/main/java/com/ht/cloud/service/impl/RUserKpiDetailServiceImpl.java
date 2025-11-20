@@ -891,6 +891,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
            throw new InvalidParamException("用户绩效考核详情已评估，不能再次评估！");
         }
 
+        // 已归档不能评估
+        if(oldStatus.equals(KpiUserKpiDetailStatusEnum.ARCHIVE)){
+            throw new InvalidParamException("用户绩效考核详情已归档，不能评估！");
+        }
+
         // 获取总评记录
         BUserKpi userKpiOld = userKpiService.lambdaQuery().eq(BUserKpi::getId, userKpiDetailOld.getUserKpiId()).one();
         // 是否存在
@@ -1541,6 +1546,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         }
         // 如果当前不是待复核和有异议状态，抛出异常
         KpiUserKpiDetailStatusEnum status = userKpiDetailOld.getStatus();
+        // 已归档无法复核
+        if(KpiUserKpiDetailStatusEnum.ARCHIVE.equals(status)){
+            throw new InvalidParamException("已归档无法复核");
+        }
         if(!KpiUserKpiDetailStatusEnum.REVIEW.equals(status) && !KpiUserKpiDetailStatusEnum.USER_DISAGREE.equals(status)){
             throw new InvalidParamException("当前状态无法进行复核");
         }
@@ -1614,6 +1623,10 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         }
         // 如果当前不是待确认状态，抛出异常
         KpiUserKpiDetailStatusEnum status = userKpiDetail.getStatus();
+        // 已归档无法确认
+        if(KpiUserKpiDetailStatusEnum.ARCHIVE.equals(status)){
+            throw new InvalidParamException("已归档无法确认");
+        }
         if(!KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM.equals(status)){
             throw new InvalidParamException("当前状态无法进行确认");
         }

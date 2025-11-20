@@ -269,12 +269,12 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         // 转换成id
         List<Long> userKpiIdList = userKpiList.stream().map(BUserKpi::getId).collect(Collectors.toList());
         // 查询所有明细
-        List<RUserKpiDetail> userKpiDetailList = userKpiDetailService.lambdaQuery().in(RUserKpiDetail::getUserKpiId, userKpiIdList).list();
+//        List<RUserKpiDetail> userKpiDetailList = userKpiDetailService.lambdaQuery().in(RUserKpiDetail::getUserKpiId, userKpiIdList).list();
         // 校验是不是所有都提交了stream all
-        boolean allEvaluated = userKpiDetailList.stream().allMatch(detail -> KpiUserKpiDetailStatusEnum.EVALUATED.equals(detail.getStatus()));
+/*        boolean allEvaluated = userKpiDetailList.stream().allMatch(detail -> KpiUserKpiDetailStatusEnum.EVALUATED.equals(detail.getStatus()));
         if(!allEvaluated){
             throw new InvalidParamException("计划未完成，请等待所有人的计划完成！");
-        }
+        }*/
         // 归档
         boolean update = this.lambdaUpdate().eq(BKpiExaminePlan::getId, id).eq(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.PUBLISHED)
                 .set(BKpiExaminePlan::getPushStatus, KpiExaminePlanStatusEnum.ARCHIVE)
@@ -284,7 +284,6 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
             throw new InvalidParamException("计划归档失败！");
         }
         boolean updateUserKpiDetail = userKpiDetailService.lambdaUpdate().in(RUserKpiDetail::getUserKpiId, userKpiIdList)
-                .eq(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.EVALUATED)
                 .set(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.ARCHIVE)
                 .update();
         if(!updateUserKpiDetail){
