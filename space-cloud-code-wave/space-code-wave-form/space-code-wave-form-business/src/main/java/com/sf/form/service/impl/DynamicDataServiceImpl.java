@@ -1018,7 +1018,11 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         // 添加userId查询条件（当whetherUserData=true时）
         if (Boolean.TRUE.equals(queryDTO.getWhetherUserData()) && queryDTO.getUserId() != null) {
-            sql.append(" AND user_id = ").append(formatValue(queryDTO.getUserId()));
+            sql.append(" AND (user_id = ").append(formatValue(queryDTO.getUserId()))
+               .append(" OR EXISTS (SELECT 1 FROM b_wave_process tt1 ")
+               .append("INNER JOIN b_wave_process_node tt2 ON tt2.process_id = tt1.id ")
+               .append("WHERE tt1.id = ").append(mainTableName).append(".process_id ")
+               .append("AND tt2.user_id = ").append(formatValue(queryDTO.getUserId())).append("))");
         }
         
         // 添加查询条件
@@ -1064,7 +1068,11 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         // 添加userId查询条件（当whetherUserData=true时）
         if (Boolean.TRUE.equals(queryDTO.getWhetherUserData()) && queryDTO.getUserId() != null) {
-            sql.append(" AND user_id = ").append(formatValue(queryDTO.getUserId()));
+            sql.append(" AND (user_id = ").append(formatValue(queryDTO.getUserId()))
+               .append(" OR EXISTS (SELECT 1 FROM b_wave_process tt1 ")
+               .append("INNER JOIN b_wave_process_node tt2 ON tt2.process_id = tt1.id ")
+               .append("WHERE tt1.id = ").append(mainTableName).append(".process_id ")
+               .append("AND tt2.user_id = ").append(formatValue(queryDTO.getUserId())).append("))");
         }
         
         // 添加查询条件

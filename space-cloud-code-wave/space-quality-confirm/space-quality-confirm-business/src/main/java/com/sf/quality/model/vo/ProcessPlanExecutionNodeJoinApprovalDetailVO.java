@@ -1,5 +1,6 @@
 package com.sf.quality.model.vo;
 
+import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.quality.model.entity.RWaveProcessPlanNodeJoin;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -25,5 +26,10 @@ public class ProcessPlanExecutionNodeJoinApprovalDetailVO extends RWaveProcessPl
      * 流程是否已完成（true表示已完成，false表示未完成）
      */
     private Boolean processCompleted;
+
+    /**
+     * 审批状态
+     */
+    private SfProcessStatusEnum processStatus;
 }
 

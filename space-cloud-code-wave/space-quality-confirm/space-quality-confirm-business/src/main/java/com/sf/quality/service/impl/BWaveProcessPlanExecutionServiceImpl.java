@@ -109,7 +109,7 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
                 .eq(BWaveProcessPlanVersion::getId, dto.getProcessPlanVersionId())
                 .eq(BWaveProcessPlanVersion::getStatus, ProcessPlanVersionStatus.PUBLISHED)
                 .oneOpt()
-                .orElseThrow(() -> new RuntimeException("流程策划版本未发布或者不存在"));
+                .orElseThrow(() -> new InvalidParamException("流程策划版本未发布或者不存在"));
         List<BWaveProcessPlanNode> waveProcessPlanNodeList = waveProcessPlanNodeService.lambdaQuery()
                 .eq(BWaveProcessPlanNode::getProcessPlanVersionId, waveProcessPlanVersion.getId())
                 .list();
@@ -330,19 +330,23 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
                                     WaveProcessDataVO waveProcessDataVO = waveProcessDataVOMap.get(executionNode.getWaveProcessId());
                                     if (executionNode.getWaveProcessId() == null) {
                                         joinDetailVO.setProcessCompleted(false);
+                                        joinDetailVO.setProcessStatus(SfProcessStatusEnum.UN_START);
                                     } else {
                                         // 空就是没有完成
                                         if(Objects.isNull(waveProcessDataVO)){
                                             joinDetailVO.setProcessCompleted(false);
+                                            joinDetailVO.setProcessStatus(SfProcessStatusEnum.UN_START);
                                         } else {
                                             Boolean isCompleted = SfProcessStatusEnum.COMPLETED.equals(waveProcessDataVO.getProcessStatus());
                                             joinDetailVO.setProcessCompleted(isCompleted); // 临时设置，需要实现远程查询
+                                            joinDetailVO.setProcessStatus(waveProcessDataVO.getProcessStatus());
                                         }
                                     }
                                 } else {
                                     // 如果没有执行节点，说明流程还未启动
                                     joinDetailVO.setWaveProcessId(null);
                                     joinDetailVO.setProcessCompleted(false);
+                                    joinDetailVO.setProcessStatus(SfProcessStatusEnum.UN_START);
                                 }
 
                                 return joinDetailVO;
