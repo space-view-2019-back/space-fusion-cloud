@@ -163,6 +163,17 @@ public class WaveProcessController {
     }
 
     /**
+     * 待审批统计
+     *
+     * @return 分页后的流程信息列表
+     */
+    @SatPermission(apiDesc = "待审批统计",type = ApiTypeEnum.PUBLIC_API)
+    @GetMapping("/handApplyCount")
+    public CommonResponse<Integer> handApplyCount() {
+        return CommonResponse.success(waveProcessService.handApplyCount(SpaceFusionStpUtil.getLoginId()));
+    }
+
+    /**
      * 获取流程详情
      * 包含流程基本信息、引用信息和所有节点的处理记录
      *
@@ -334,4 +345,5 @@ public class WaveProcessController {
     public CommonResponse<?> cancelProcess(@RequestParam Long processId) {
         return waveProcessService.cancelProcess(processId);
     }
+
 }

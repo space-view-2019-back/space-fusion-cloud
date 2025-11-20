@@ -19,4 +19,6 @@ public interface BWaveProcessMapper extends BaseMapper<BWaveProcess> {
     Page<WaveProcessVO> centerPage(QueryWaveProcessCenterDTO queryDto);
 
     BWaveProcess getDetail(@Param("dataId") Long dataId, @Param("refId") Long refId);
+
+    Integer handApplyCount(@Param("loginId") Long loginId);
 }

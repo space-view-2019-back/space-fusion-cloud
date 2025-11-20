@@ -49,4 +49,6 @@ public interface IBWaveProcessService extends IService<BWaveProcess> {
     BWaveProcess getDetail(@Param("dataId") Long dataId, @Param("refId") Long refId);
 
     CommonResponse<?> cancelProcess(Long processId);
+
+    Integer handApplyCount(Long loginId);
 }

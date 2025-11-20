@@ -184,4 +184,10 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
         }
         return CommonResponse.success();
     }
+
+
+    @Override
+    public Integer handApplyCount(Long loginId) {
+        return waveProcessMapper.handApplyCount(loginId);
+    }
 }

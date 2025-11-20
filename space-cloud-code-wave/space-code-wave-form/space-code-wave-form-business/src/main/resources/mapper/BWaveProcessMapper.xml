@@ -27,7 +27,7 @@
                 p.process_status = 2          -- 流程进行中
                 AND pn.node_status = 2        -- 节点待处理
                 AND p.handle_sequence = pn.sequence -- 流程指针指向当前节点
-                AND pn.update_by = #{loginId} -- 并且处理人是我
+                AND pn.user_id = #{loginId} -- 并且处理人是我
             </when>
             <when test="type == 2">
                 -- 已办：我曾经处理过的流程 (节点状态不是“处理中”)
@@ -35,7 +35,7 @@
                 SELECT 1
                 FROM b_wave_process_node pn
                 WHERE pn.process_id = p.id
-                AND pn.update_by = #{loginId}
+                AND pn.user_id = #{loginId}
                 AND pn.node_status != 2 -- 关键条件：我处理过，所以节点状态不应是“处理中”
                 )
                 AND p.create_by != #{loginId} -- 通常“已办”不包含“我发起的”正在处理的流程，根据业务确认是否需要
@@ -50,7 +50,7 @@
                 SELECT 1
                 FROM b_wave_process_node pn
                 WHERE pn.process_id = p.id
-                AND pn.update_by = #{loginId} -- 只要处理人有我
+                AND pn.user_id = #{loginId} -- 只要处理人有我
                 )
             </when>
             <otherwise>
@@ -77,5 +77,20 @@
                and ref_id = #{refId}
             </if>
         </where>
+    </select>
+
+    <select id="handApplyCount" resultType="java.lang.Integer">
+        SELECT
+            count(1)
+        FROM
+            b_wave_process p
+                -- 待办：我需要处理的，且正轮到我处理的节点
+                -- 直接 JOIN r_process_node 表进行条件过滤，这是最高效的方式
+                JOIN b_wave_process_node pn ON p.id = pn.process_id
+        WHERE
+            p.process_status = 2          -- 流程进行中
+          AND pn.node_status = 2        -- 节点待处理
+          AND p.handle_sequence = pn.sequence -- 流程指针指向当前节点
+          AND pn.user_id = #{loginId} -- 并且处理人是我
     </select>
 </mapper>
