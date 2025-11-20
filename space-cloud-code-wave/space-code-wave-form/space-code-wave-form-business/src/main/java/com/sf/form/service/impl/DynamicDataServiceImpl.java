@@ -28,6 +28,7 @@ import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.DynamicFormInitiatorPermissionType;
 import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.vo.DynamicDataVO;
+import com.sf.form.model.vo.DynamicInsertDataVo;
 import com.sf.form.model.vo.ProcessConfigInfo;
 import com.sf.form.service.IBDynamicFormInitiatorPermissionsService;
 import com.sf.form.service.IBProcessDefinitionService;
@@ -83,7 +84,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long insertData(Long formId, DynamicDataInsertDTO insertDTO) {
+    public DynamicInsertDataVo insertData(Long formId, DynamicDataInsertDTO insertDTO) {
         log.info("开始插入动态表单数据: formId={}", formId);
 
 
@@ -160,8 +161,10 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 startApprovalProcess(formId, mainId, insertDTO, formMetadata, formConfig, processConfig, userBasicInfoVoMap, processedMainData, processedSubData);
             }
 
-            
-            return mainId;
+            DynamicInsertDataVo dynamicInsertDataVo = new DynamicInsertDataVo();
+            dynamicInsertDataVo.setMainId(mainId);
+            dynamicInsertDataVo.setWhetherStartProcess(Objects.nonNull(processConfig));
+            return dynamicInsertDataVo;
 
         } catch (Exception e) {
             log.error("插入动态表单数据失败: formId={}", formId, e);
@@ -676,10 +679,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         values.add(String.valueOf(mainId));
         
         // 添加用户ID字段
-        Long userId = SpaceFusionStpUtil.getLoginId();
-        if (userId != null) {
+        if (operatorId != null) {
             columns.add("user_id");
-            values.add(String.valueOf(userId));
+            values.add(String.valueOf(operatorId));
         }
         
         if (Objects.nonNull(operatorId)) {

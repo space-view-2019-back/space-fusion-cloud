@@ -2,6 +2,7 @@ package com.sf.api.form;
 
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
+import com.sf.form.model.vo.DynamicInsertDataVo;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,7 +24,7 @@ public interface WaveDynamicDataApi {
      * - 支持草稿模式，仅保存数据不启动流程
      */
     @PostMapping("/insertDataSysApi")
-    public CommonResponse<Long> insertDataSysApi(
+    public CommonResponse<DynamicInsertDataVo> insertDataSysApi(
             @RequestParam Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO);
 

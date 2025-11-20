@@ -92,4 +92,9 @@ public class BWaveProcessPlanExecutionNode implements Serializable {
      * 流程策划版本ID，关联到 b_wave_process_plan_version 表的 id
      */
     private Long processPlanVersionId;
+
+    /**
+     * 是否开启流程
+     */
+    private Boolean whetherStartProcess;
 }

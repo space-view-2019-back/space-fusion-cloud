@@ -8,6 +8,7 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.vo.DynamicDataVO;
+import com.sf.form.model.vo.DynamicInsertDataVo;
 import com.sf.form.service.IDynamicDataService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -63,7 +64,7 @@ public class DynamicDataController {
      */
     @PostMapping("/insertData")
     @SatPermission(apiDesc = "插入动态表单数据")
-    public CommonResponse<Long> insertData(
+    public CommonResponse<DynamicInsertDataVo> insertData(
             @RequestParam Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
 
@@ -74,8 +75,8 @@ public class DynamicDataController {
             // 验证操作权限
             dynamicDataService.validOptData(formId, loginId);
             insertDTO.setOperatorId(loginId);
-            Long dataId = dynamicDataService.insertData(formId, insertDTO);
-            return CommonResponse.success(dataId);
+            DynamicInsertDataVo dynamicInsertDataVo = dynamicDataService.insertData(formId, insertDTO);
+            return CommonResponse.success(dynamicInsertDataVo);
         } catch (Exception e) {
             log.error("插入动态表单数据失败: formId={}", formId, e);
             return CommonResponse.error(e.getMessage());
@@ -93,7 +94,7 @@ public class DynamicDataController {
      */
     @PostMapping("/insertDataSysApi")
     @SatPermission(apiDesc = "插入动态表单数据", type = ApiTypeEnum.SYSTEM_API)
-    public CommonResponse<Long> insertDataSysApi(
+    public CommonResponse<DynamicInsertDataVo> insertDataSysApi(
             @RequestParam Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO) {
 
@@ -102,8 +103,8 @@ public class DynamicDataController {
         try {
             // 验证操作权限
             dynamicDataService.validOptData(formId, insertDTO.getOperatorId());
-            Long dataId = dynamicDataService.insertData(formId, insertDTO);
-            return CommonResponse.success(dataId);
+            DynamicInsertDataVo dynamicInsertDataVo = dynamicDataService.insertData(formId, insertDTO);
+            return CommonResponse.success(dynamicInsertDataVo);
         } catch (Exception e) {
             log.error("插入动态表单数据失败: formId={}", formId, e);
             return CommonResponse.error(e.getMessage());

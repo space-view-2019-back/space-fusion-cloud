@@ -3,6 +3,8 @@ package com.sf.quality.model.vo;
 import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class WaveProcessPlanExecutionNodeDataPageVO {
 
@@ -37,6 +39,16 @@ public class WaveProcessPlanExecutionNodeDataPageVO {
     private Long targetFormId;
 
     /**
+     * 复核人员列表(json数组)
+     */
+    private String reviewUserIds;
+
+    /**
+     * 批准人员列表(json数组)
+     */
+    private String approveUserIds;
+
+    /**
      * 表单名称
      */
     @TableField(exist = false)
@@ -47,4 +59,11 @@ public class WaveProcessPlanExecutionNodeDataPageVO {
      */
     @TableField(exist = false)
     private Boolean whetherTargetFormExist = true;
+
+    @TableField(exist = false)
+    private List<Long> reviewUserIdList;
+
+    @TableField(exist = false)
+    private List<Long> approveUserIdList;
+
 }

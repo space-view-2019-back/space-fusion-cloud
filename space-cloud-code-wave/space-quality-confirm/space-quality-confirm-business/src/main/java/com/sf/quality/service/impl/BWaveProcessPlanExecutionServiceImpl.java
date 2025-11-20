@@ -15,6 +15,7 @@ import com.sf.core.utils.JacksonUtil;
 import com.sf.api.form.WaveDynamicFormMetadataApi;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
+import com.sf.form.model.vo.DynamicInsertDataVo;
 import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import com.sf.form.model.vo.WaveProcessDataVO;
 import com.sf.mq.service.IRocketMQService;
@@ -216,8 +217,8 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
             throw new InvalidParamException("流程执行节点状态异常");
         }
         // 雪花id
-        processPlanExecutionNode.setWaveProcessId(IdUtil.getSnowflakeNextId());
-        processPlanExecutionNode.setStatus(ProcessPlanExecutionNodeStatusEnum.OPEN_PROCESS_SUCCESS);
+        Long customProcessId = IdUtil.getSnowflakeNextId();
+        processPlanExecutionNode.setStatus(ProcessPlanExecutionNodeStatusEnum.SUBMIT_SUCCESS);
         processPlanExecutionNode.setUpdateBy(dto.getLoginId());
         processPlanExecutionNode.setUpdateAt(LocalDateTime.now());
         boolean update = waveProcessPlanExecutionNodeService.updateById(processPlanExecutionNode);
@@ -225,10 +226,22 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
             throw new InvalidParamException("更新流程执行节点失败");
         }
         DynamicDataInsertDTO dynamicDataInsertDTO = dto.getDynamicDataInsertDTO();
-        dynamicDataInsertDTO.setCustomProcessId(processPlanExecutionNode.getWaveProcessId());
-        CommonResponse<Long> insertedDataResp= waveDynamicDataApi.insertDataSysApi(processPlanExecutionNode.getTargetFormId(), dynamicDataInsertDTO);
+        dynamicDataInsertDTO.setCustomProcessId(customProcessId);
+        CommonResponse<DynamicInsertDataVo> insertedDataResp= waveDynamicDataApi.insertDataSysApi(processPlanExecutionNode.getTargetFormId(), dynamicDataInsertDTO);
         if (!insertedDataResp.isStatus()) {
             throw new InvalidParamException("插入表单数据或启动流程失败，原因：" + insertedDataResp.getMsg());
+        }
+        DynamicInsertDataVo dynamicInsertDataVo = insertedDataResp.getInfo();
+        Boolean whetherStartProcess = dynamicInsertDataVo.getWhetherStartProcess();
+        if (whetherStartProcess) {
+            boolean updateProcessInfo = waveProcessPlanExecutionNodeService.lambdaUpdate()
+                    .eq(BWaveProcessPlanExecutionNode::getId, dto.getProcessPlanExecutionNodeId())
+                    .set(BWaveProcessPlanExecutionNode::getWhetherStartProcess, Boolean.TRUE)
+                    .set(BWaveProcessPlanExecutionNode::getWaveProcessId, customProcessId)
+                    .update();
+            if (!updateProcessInfo) {
+                log.error("更新流程执行节点失败:processPlanExecutionNodeId:{},waveProcessId:{}", dto.getProcessPlanExecutionNodeId(), customProcessId);
+            }
         }
         return CommonResponse.success();
     }
@@ -333,20 +346,35 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
                                 BWaveProcessPlanExecutionNode executionNode = executionNodeMap.get(join.getProcessPlanNodeId() + "_" + join.getId());
                                 if (Objects.nonNull(executionNode)) {
                                     joinDetailVO.setWaveProcessId(executionNode.getWaveProcessId());
-                                    WaveProcessDataVO waveProcessDataVO = waveProcessDataVOMap.get(executionNode.getWaveProcessId());
-                                    if (executionNode.getWaveProcessId() == null) {
-                                        joinDetailVO.setProcessCompleted(false);
-                                        joinDetailVO.setProcessStatus(SfProcessStatusEnum.UN_START);
-                                    } else {
-                                        // 空就是没有完成
-                                        if(Objects.isNull(waveProcessDataVO)){
+                                    
+                                    // 判断是否开启了流程
+                                    Boolean whetherStartProcess = executionNode.getWhetherStartProcess();
+                                    ProcessPlanExecutionNodeStatusEnum nodeStatus = executionNode.getStatus();
+                                    
+                                    // 无流程提交：whetherStartProcess为false且status为SUBMIT_SUCCESS
+                                    if (Boolean.FALSE.equals(whetherStartProcess) && ProcessPlanExecutionNodeStatusEnum.SUBMIT_SUCCESS.equals(nodeStatus)) {
+                                        // 无流程提交的数据当做已完成
+                                        joinDetailVO.setProcessCompleted(true);
+                                        joinDetailVO.setProcessStatus(SfProcessStatusEnum.COMPLETED);
+                                    } 
+                                    // 开启了流程：需要检查流程状态
+                                    else if (Boolean.TRUE.equals(whetherStartProcess) && executionNode.getWaveProcessId() != null) {
+                                        WaveProcessDataVO waveProcessDataVO = waveProcessDataVOMap.get(executionNode.getWaveProcessId());
+                                        if (Objects.isNull(waveProcessDataVO)) {
+                                            // 流程数据不存在，认为未开始
                                             joinDetailVO.setProcessCompleted(false);
                                             joinDetailVO.setProcessStatus(SfProcessStatusEnum.UN_START);
                                         } else {
+                                            // 根据流程状态判断是否完成
                                             Boolean isCompleted = SfProcessStatusEnum.COMPLETED.equals(waveProcessDataVO.getProcessStatus());
-                                            joinDetailVO.setProcessCompleted(isCompleted); // 临时设置，需要实现远程查询
+                                            joinDetailVO.setProcessCompleted(isCompleted);
                                             joinDetailVO.setProcessStatus(waveProcessDataVO.getProcessStatus());
                                         }
+                                    } 
+                                    // 其他情况：未提交或未开始
+                                    else {
+                                        joinDetailVO.setProcessCompleted(false);
+                                        joinDetailVO.setProcessStatus(SfProcessStatusEnum.UN_START);
                                     }
                                 } else {
                                     // 如果没有执行节点，说明流程还未启动

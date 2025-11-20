@@ -5,6 +5,7 @@ import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.vo.DynamicDataVO;
+import com.sf.form.model.vo.DynamicInsertDataVo;
 
 import java.util.List;
 import java.util.Map;
@@ -26,7 +27,7 @@ public interface IDynamicDataService {
      * @param insertDTO 插入数据DTO
      * @return 插入成功的数据ID
      */
-    Long insertData(Long formId, DynamicDataInsertDTO insertDTO);
+    DynamicInsertDataVo insertData(Long formId, DynamicDataInsertDTO insertDTO);
 
     /**
      * 更新动态表单数据

@@ -26,9 +26,9 @@ public enum ProcessPlanExecutionNodeStatusEnum {
     RELEASE_SUCCESS(1, "发布成功"),
 
     /**
-     * 2开启流程成功
+     * 提交数据成功
      */
-    OPEN_PROCESS_SUCCESS(2, "开启流程成功");
+    SUBMIT_SUCCESS(2, "提交数据成功");
 
 
 

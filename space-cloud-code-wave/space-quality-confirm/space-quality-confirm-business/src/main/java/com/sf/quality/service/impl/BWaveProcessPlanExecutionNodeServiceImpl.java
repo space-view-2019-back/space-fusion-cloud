@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.api.form.WaveDynamicFormMetadataApi;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
 import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import com.sf.quality.model.dto.planExecution.QueryWaveProcessPlanExecutionNodeDataDTO;
@@ -57,6 +58,8 @@ public class BWaveProcessPlanExecutionNodeServiceImpl extends ServiceImpl<BWaveP
                 record.setTargetFormName(dynamicFormMetadataVO.getFormName());
             }
             record.setWhetherTargetFormExist(Objects.nonNull(dynamicFormMetadataVO));
+            record.setReviewUserIdList(JacksonUtil.jsonToList(record.getReviewUserIds(), Long.class));
+            record.setApproveUserIdList(JacksonUtil.jsonToList(record.getApproveUserIds(), Long.class));
         });
         return CommonResponse.success(dataPageVOPage);
     }
