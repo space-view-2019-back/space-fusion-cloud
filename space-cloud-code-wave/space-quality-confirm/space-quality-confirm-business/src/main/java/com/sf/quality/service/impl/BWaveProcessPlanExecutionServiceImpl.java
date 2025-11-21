@@ -217,8 +217,10 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
             throw new InvalidParamException("流程执行节点状态异常");
         }
         // 雪花id
-        Long customProcessId = IdUtil.getSnowflakeNextId();
+        Long customProcessId = IdUtil.getSnowflakeNextId(); // 自定义流程id
+        Long customMainId = IdUtil.getSnowflakeNextId();    // 自定义主表id
         processPlanExecutionNode.setStatus(ProcessPlanExecutionNodeStatusEnum.SUBMIT_SUCCESS);
+        processPlanExecutionNode.setTargetFormDataMainId(customMainId);
         processPlanExecutionNode.setUpdateBy(dto.getLoginId());
         processPlanExecutionNode.setUpdateAt(LocalDateTime.now());
         boolean update = waveProcessPlanExecutionNodeService.updateById(processPlanExecutionNode);
@@ -227,21 +229,25 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
         }
         DynamicDataInsertDTO dynamicDataInsertDTO = dto.getDynamicDataInsertDTO();
         dynamicDataInsertDTO.setCustomProcessId(customProcessId);
+        dynamicDataInsertDTO.setCustomMainId(customMainId);
         CommonResponse<DynamicInsertDataVo> insertedDataResp= waveDynamicDataApi.insertDataSysApi(processPlanExecutionNode.getTargetFormId(), dynamicDataInsertDTO);
         if (!insertedDataResp.isStatus()) {
             throw new InvalidParamException("插入表单数据或启动流程失败，原因：" + insertedDataResp.getMsg());
         }
-        DynamicInsertDataVo dynamicInsertDataVo = insertedDataResp.getInfo();
-        Boolean whetherStartProcess = dynamicInsertDataVo.getWhetherStartProcess();
-        if (whetherStartProcess) {
+        try {
+            DynamicInsertDataVo dynamicInsertDataVo = insertedDataResp.getInfo();
+            Boolean whetherStartProcess = dynamicInsertDataVo.getWhetherStartProcess();
             boolean updateProcessInfo = waveProcessPlanExecutionNodeService.lambdaUpdate()
                     .eq(BWaveProcessPlanExecutionNode::getId, dto.getProcessPlanExecutionNodeId())
-                    .set(BWaveProcessPlanExecutionNode::getWhetherStartProcess, Boolean.TRUE)
-                    .set(BWaveProcessPlanExecutionNode::getWaveProcessId, customProcessId)
+                    .set(BWaveProcessPlanExecutionNode::getWhetherStartProcess, whetherStartProcess)
+                    .set(whetherStartProcess, BWaveProcessPlanExecutionNode::getWaveProcessId, customProcessId)
                     .update();
             if (!updateProcessInfo) {
-                log.error("更新流程执行节点失败:processPlanExecutionNodeId:{},waveProcessId:{}", dto.getProcessPlanExecutionNodeId(), customProcessId);
+                log.error("更新流程执行节点失败:processPlanExecutionNodeId:{},mainId:{},waveProcessId:{}", dto.getProcessPlanExecutionNodeId(), customMainId, customProcessId);
             }
+        } catch (Exception e) {
+            log.error("更新流程执行节点失败exception", e);
+            log.error("更新流程执行节点失败exception:processPlanExecutionNodeId:{},mainId:{},waveProcessId:{}", dto.getProcessPlanExecutionNodeId(), customMainId, customProcessId, e);
         }
         return CommonResponse.success();
     }
@@ -407,6 +413,96 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
     @Override
     public IPage<BWaveProcessPlanExecutionPageVO> queryProcessPlanExecutionPage(QueryBWaveProcessPlanExecutionPageDTO dto) {
         log.info("分页查询流程策划执行实例列表");
-        return baseMapper.queryProcessPlanExecutionPage(dto);
+        
+        // 先查询分页数据
+        IPage<BWaveProcessPlanExecutionPageVO> page = baseMapper.queryProcessPlanExecutionPage(dto);
+        
+        if (page == null || CollectionUtil.isEmpty(page.getRecords())) {
+            return page;
+        }
+        
+        // 获取所有执行实例ID
+        List<Long> executionIdList = page.getRecords().stream()
+                .map(BWaveProcessPlanExecution::getId)
+                .collect(Collectors.toList());
+        
+        // 查询所有执行节点
+        List<BWaveProcessPlanExecutionNode> allExecutionNodes = waveProcessPlanExecutionNodeService.lambdaQuery()
+                .in(BWaveProcessPlanExecutionNode::getProcessPlanExecutionId, executionIdList)
+                .list();
+        
+        if (CollectionUtil.isEmpty(allExecutionNodes)) {
+            // 如果没有执行节点，所有实例都标记为未审批完
+            page.getRecords().forEach(record -> 
+                record.setApprovalStatus(ProcessPlanNodeApprovalStatusEnum.NOT_APPROVED)
+            );
+            return page;
+        }
+        
+        // 按执行实例ID分组
+        Map<Long, List<BWaveProcessPlanExecutionNode>> executionNodeMap = allExecutionNodes.stream()
+                .collect(Collectors.groupingBy(BWaveProcessPlanExecutionNode::getProcessPlanExecutionId));
+        
+        // 获取所有需要查询流程状态的流程ID
+        List<Long> waveProcessIdList = allExecutionNodes.stream()
+                .map(BWaveProcessPlanExecutionNode::getWaveProcessId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        
+        // 查询流程状态
+        Map<Long, WaveProcessDataVO> waveProcessDataVOMap = new HashMap<>();
+        if (CollectionUtil.isNotEmpty(waveProcessIdList)) {
+            try {
+                CommonResponse<List<WaveProcessDataVO>> queryProcessByIdListResp = waveProcessApi.queryProcessByIdList(waveProcessIdList);
+                if (queryProcessByIdListResp.isStatus() && CollectionUtil.isNotEmpty(queryProcessByIdListResp.getInfo())) {
+                    waveProcessDataVOMap.putAll(
+                        queryProcessByIdListResp.getInfo().stream()
+                            .collect(Collectors.toMap(WaveProcessDataVO::getId, vo -> vo))
+                    );
+                }
+            } catch (Exception e) {
+                log.error("查询流程状态失败", e);
+            }
+        }
+        
+        // 为每个执行实例计算审批状态
+        page.getRecords().forEach(record -> {
+            List<BWaveProcessPlanExecutionNode> executionNodes = executionNodeMap.get(record.getId());
+            
+            if (CollectionUtil.isEmpty(executionNodes)) {
+                record.setApprovalStatus(ProcessPlanNodeApprovalStatusEnum.NOT_APPROVED);
+                return;
+            }
+            
+            // 判断所有节点是否都已完成
+            boolean allCompleted = executionNodes.stream().allMatch(node -> {
+                // 判断单个节点是否完成
+                Boolean whetherStartProcess = node.getWhetherStartProcess();
+                ProcessPlanExecutionNodeStatusEnum nodeStatus = node.getStatus();
+                
+                // 无流程提交：whetherStartProcess为false且status为SUBMIT_SUCCESS
+                if (Boolean.FALSE.equals(whetherStartProcess) && ProcessPlanExecutionNodeStatusEnum.SUBMIT_SUCCESS.equals(nodeStatus)) {
+                    return true;
+                }
+                
+                // 开启了流程：需要检查流程状态
+                if (Boolean.TRUE.equals(whetherStartProcess) && node.getWaveProcessId() != null) {
+                    WaveProcessDataVO waveProcessDataVO = waveProcessDataVOMap.get(node.getWaveProcessId());
+                    if (waveProcessDataVO != null) {
+                        return SfProcessStatusEnum.COMPLETED.equals(waveProcessDataVO.getProcessStatus());
+                    }
+                }
+                
+                // 其他情况认为未完成
+                return false;
+            });
+            
+            record.setApprovalStatus(allCompleted 
+                ? ProcessPlanNodeApprovalStatusEnum.COMPLETED 
+                : ProcessPlanNodeApprovalStatusEnum.NOT_APPROVED);
+        });
+        
+        return page;
     }
 }

@@ -1,6 +1,7 @@
 package com.sf.quality.model.vo;
 
 import com.sf.quality.model.entity.BWaveProcessPlanExecution;
+import com.sf.quality.model.enums.ProcessPlanNodeApprovalStatusEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -16,5 +17,9 @@ import lombok.experimental.Accessors;
 @EqualsAndHashCode(callSuper = true)
 public class BWaveProcessPlanExecutionPageVO extends BWaveProcessPlanExecution {
 
+    /**
+     * 执行实例审批状态：0-未审批完，1-已审批完
+     */
+    private ProcessPlanNodeApprovalStatusEnum approvalStatus;
 }
 

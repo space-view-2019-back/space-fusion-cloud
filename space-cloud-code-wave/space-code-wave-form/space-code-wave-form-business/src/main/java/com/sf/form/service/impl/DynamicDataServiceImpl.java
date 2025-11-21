@@ -1,6 +1,7 @@
 package com.sf.form.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -137,8 +138,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         // 3. 联动处理已在前端完成，后端只需保存数据
 
         // 3. 生成主键ID
-        Long mainId = IdUtil.getSnowflakeNextId();
+        Long mainId = Objects.nonNull(insertDTO.getCustomMainId()) ?  insertDTO.getCustomMainId() : IdUtil.getSnowflakeNextId();
         if(isStartProcess && Objects.isNull(insertDTO.getCustomProcessId())) {  // 如果从最外部传进来则使用最外部的
+            // 如果开启流程，并且外部没有传进来自定义的流程id，流程id统一在这里生成，因为主表需要保存流程id
             // 生成流程id
             insertDTO.setCustomProcessId(IdUtil.getSnowflakeNextId());
         }
@@ -366,7 +368,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 .setCreateTime(createTime != null ? createTime.toLocalDateTime() : null)
                 .setUpdateBy((Long) mainData.get("update_by"))
                 .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null))
-                .setProcessId(Objects.nonNull(mainData.get("process_id")) ? (Long) mainData.get("process_id") : null);
+                .setProcessId(Objects.nonNull(mainData.get("process_id")) ? (Long) mainData.get("process_id") : null)
+                .setOldProcessRecord(Objects.nonNull(mainData.get("old_process_record")) ? mainData.get("old_process_record").toString() : null);
 
         // 6. 查询流程状态
 /*        BWaveProcess process = waveProcessService.lambdaQuery()
@@ -1196,7 +1199,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 .setCreateTime(createTime != null ? createTime.toLocalDateTime() : null)
                 .setUpdateBy((Long) data.get("update_by"))
                 .setUpdateTime((updateTime != null ? updateTime.toLocalDateTime() : null))
-                .setProcessId(Objects.nonNull(data.get("process_id")) ? (Long) data.get("process_id") : null);
+                .setProcessId(Objects.nonNull(data.get("process_id")) ? (Long) data.get("process_id") : null)
+                .setOldProcessRecord(Objects.nonNull(data.get("old_process_record")) ? data.get("old_process_record").toString() : null);
     }
 
 
@@ -1564,6 +1568,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         validFieldNames.add("del_flag");
         validFieldNames.add("main_id"); // 子表的主表关联字段
         validFieldNames.add("process_id"); // 发起流程id
+        validFieldNames.add("old_process_record"); // 旧流程审批记录
 
         // 移除已删除字段的数据
         filteredData.entrySet().removeIf(entry -> !validFieldNames.contains(entry.getKey()));

@@ -97,4 +97,9 @@ public class BWaveProcessPlanExecutionNode implements Serializable {
      * 是否开启流程
      */
     private Boolean whetherStartProcess;
+
+    /**
+     * 目标表单主表数据主键id
+     */
+    private Long targetFormDataMainId;
 }

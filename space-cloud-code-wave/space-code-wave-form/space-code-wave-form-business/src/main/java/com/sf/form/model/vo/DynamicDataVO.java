@@ -85,4 +85,9 @@ public class DynamicDataVO {
      * 流程发起时间
      */
     private LocalDateTime processStartTime;
+
+    /**
+     * 旧流程审批记录
+     */
+    private String oldProcessRecord;
 } 

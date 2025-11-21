@@ -188,7 +188,7 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         // 使用示例
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             try {
-                Thread.sleep(5000); // 只会阻塞当前虚拟线程
+                Thread.sleep(2000); // 只会阻塞当前虚拟线程
                 refreshMenu(dynamicFormInitiatorPermissionsList);
                 // 其他任务不受影响继续执行
             } catch (InterruptedException e) {

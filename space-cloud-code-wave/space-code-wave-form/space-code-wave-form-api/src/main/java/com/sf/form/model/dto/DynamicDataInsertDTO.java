@@ -57,6 +57,12 @@ public class DynamicDataInsertDTO {
      */
     private Long customProcessId;
 
+    /**
+     * 自定义mainId（非必填）
+     * 用于指定自定义主表id，当提供此配置时，系统生成的主表id为此id
+     */
+    private Long customMainId;
+
     // （审批参数）编辑的时候必填，新增的时候非必填
     private ApplyProcessNodeDTO applyProcessNodeDTO;
 

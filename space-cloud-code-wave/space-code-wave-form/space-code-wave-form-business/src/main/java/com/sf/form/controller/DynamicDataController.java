@@ -75,6 +75,10 @@ public class DynamicDataController {
             // 验证操作权限
             dynamicDataService.validOptData(formId, loginId);
             insertDTO.setOperatorId(loginId);
+            // 外部调用必须使用服务内生成的id
+            insertDTO.setCustomMainId(null);
+            insertDTO.setCustomProcessId(null);
+
             DynamicInsertDataVo dynamicInsertDataVo = dynamicDataService.insertData(formId, insertDTO);
             return CommonResponse.success(dynamicInsertDataVo);
         } catch (Exception e) {

@@ -8,6 +8,10 @@
             t3.code as node_code,
             t3.name as node_name,
             t4.name as definition_name,
+            t1.wave_process_id,
+            t1.status,
+            t1.whether_start_process,
+            t1.target_form_data_main_id,
             t1.target_form_id,
             t5.review_user_ids,
             t5.approve_user_ids
@@ -18,7 +22,7 @@
                 INNER JOIN b_wave_process_plan_definition t4 on t4.id = t2.process_plan_definition_id
                 INNER JOIN r_wave_process_plan_node_join t5 on t5.id = t1.process_plan_node_join_id
         WHERE
-            t1.status = 1
+            t1.status in (1,2)
             and t5.check_record_user_ids ~ ('"'|| #{userId} || '"')
     </select>
 </mapper>

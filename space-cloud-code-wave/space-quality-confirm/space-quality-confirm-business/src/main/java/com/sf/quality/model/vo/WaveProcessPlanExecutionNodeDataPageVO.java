@@ -1,6 +1,7 @@
 package com.sf.quality.model.vo;
 
 import com.baomidou.mybatisplus.annotation.TableField;
+import com.sf.quality.model.enums.ProcessPlanExecutionNodeStatusEnum;
 import lombok.Data;
 
 import java.util.List;
@@ -37,6 +38,21 @@ public class WaveProcessPlanExecutionNodeDataPageVO {
      * 目标表单ID
      */
     private Long targetFormId;
+
+    /**
+     * 状态
+     */
+    private ProcessPlanExecutionNodeStatusEnum status;
+
+    /**
+     * 是否开启流程
+     */
+    private Boolean whetherStartProcess;
+
+    /**
+     * 目标表单主表数据主键id
+     */
+    private Long targetFormDataMainId;
 
     /**
      * 复核人员列表(json数组)
