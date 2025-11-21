@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.Map;
 
@@ -308,13 +309,14 @@ public class DynamicDataController {
 
     /**
      * 导出表单数据
-     * 根据查询条件导出表单数据
+     * 根据查询条件导出表单数据为Excel文件
      */
     @PostMapping("/exportData")
     @SatPermission(apiDesc = "导出表单数据")
-    public CommonResponse<Map<String, Object>> exportData(
+    public void exportData(
             @RequestParam Long formId,
-            @RequestBody DynamicDataQueryDTO queryDTO) {
+            @RequestBody DynamicDataQueryDTO queryDTO,
+            HttpServletResponse response) {
 
         log.info("接收导出表单数据请求: formId={}", formId);
 
@@ -322,10 +324,46 @@ public class DynamicDataController {
             // 处理whetherUserData逻辑
             processWhetherUserData(queryDTO);
             Map<String, Object> exportResult = dynamicDataService.exportData(formId, queryDTO);
-            return CommonResponse.success(exportResult);
+            
+            // 获取表单名称和数据
+            String formName = (String) exportResult.get("formName");
+            @SuppressWarnings("unchecked")
+            List<String> headers = (List<String>) exportResult.get("headers");
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> data = (List<Map<String, Object>>) exportResult.get("data");
+            
+            // 设置响应头
+            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            response.setCharacterEncoding("UTF-8");
+            String fileName = java.net.URLEncoder.encode(formName + "_" + System.currentTimeMillis(), "UTF-8");
+            response.setHeader("Content-Disposition", "attachment;filename=" + fileName + ".xlsx");
+            
+            // 使用hutool生成Excel
+            cn.hutool.poi.excel.ExcelWriter writer = cn.hutool.poi.excel.ExcelUtil.getWriter(true);
+            
+            // 写入表头
+            for (int i = 0; i < headers.size(); i++) {
+                writer.addHeaderAlias(headers.get(i), headers.get(i));
+            }
+            writer.setOnlyAlias(true);
+            
+            // 写入数据
+            writer.write(data, true);
+            
+            // 输出到响应流
+            writer.flush(response.getOutputStream());
+            writer.close();
+            
+            log.info("表单数据导出成功: formId={}, formName={}, 记录数={}", formId, formName, data.size());
+            
         } catch (Exception e) {
             log.error("导出表单数据失败: formId={}", formId, e);
-            return CommonResponse.error(e.getMessage());
+            try {
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"status\":false,\"msg\":\"" + e.getMessage() + "\"}");
+            } catch (Exception ex) {
+                log.error("写入错误响应失败", ex);
+            }
         }
     }
 

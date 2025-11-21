@@ -209,13 +209,13 @@ public enum FormControlType {
                             String[] parts = content.split(",");
 
                             if (parts.length >= 2) {
-                                // 取第一个和最后一个元素，去掉空格
-                                String first = parts[0].trim();
-                                String last = parts[parts.length - 1].trim();
+                                // 取第一个和最后一个元素，去掉空格和双引号
+                                String first = parts[0].trim().replaceAll("^\"|\"$", "");
+                                String last = parts[parts.length - 1].trim().replaceAll("^\"|\"$", "");
                                 return java.util.Arrays.asList(first, last);
                             } else if (parts.length == 1) {
-                                // 只有一个元素
-                                return java.util.Arrays.asList(parts[0].trim());
+                                // 只有一个元素，去掉空格和双引号
+                                return java.util.Arrays.asList(parts[0].trim().replaceAll("^\"|\"$", ""));
                             }
                         }
 

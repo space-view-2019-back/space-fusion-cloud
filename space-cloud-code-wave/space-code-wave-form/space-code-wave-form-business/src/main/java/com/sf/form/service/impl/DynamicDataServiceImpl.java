@@ -56,6 +56,7 @@ import com.sf.core.model.enums.SfProcessStatusEnum;
 import java.sql.Timestamp;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.LinkedHashMap;
 
 /**
  * 动态数据Service实现类
@@ -505,8 +506,375 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     public Map<String, Object> exportData(Long formId, DynamicDataQueryDTO queryDTO) {
-        // TODO: 实现数据导出功能
-        throw new InvalidParamException("数据导出功能暂未实现");
+        log.info("开始导出表单数据: formId={}", formId);
+        
+        try {
+            // 1. 获取表单配置
+            DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+            if (formMetadata == null) {
+                throw new InvalidParamException("表单不存在: " + formId);
+            }
+            
+            DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+            
+            // 2. 查询所有数据（不分页）
+            queryDTO.setPageNum(1);
+            queryDTO.setPageSize(100000); // 设置一个较大的值
+            queryDTO.setIncludeSubTables(true); // 包含子表数据
+            
+            IPage<DynamicDataVO> dataPage = queryDataPage(formId, queryDTO);
+            List<DynamicDataVO> dataList = dataPage.getRecords();
+            
+            if (CollectionUtils.isEmpty(dataList)) {
+                throw new InvalidParamException("没有可导出的数据");
+            }
+            
+            // 3. 获取用户信息映射
+            Map<Long, UserBasicInfoVo> userBasicInfoMap = new HashMap<>();
+            CommonResponse<Map<Long, UserBasicInfoVo>> userMapResponse = spaceFusionBasicFeignService.userBasicMap();
+            if (userMapResponse.isStatus() && userMapResponse.getInfo() != null) {
+                userBasicInfoMap = userMapResponse.getInfo();
+            }
+            
+            // 4. 构建导出数据
+            List<Map<String, Object>> exportDataList = buildExportData(dataList, formConfig, userBasicInfoMap);
+            
+            // 5. 构建Excel表头
+            List<String> headers = buildExportHeaders(formConfig);
+            
+            Map<String, Object> result = new HashMap<>();
+            result.put("headers", headers);
+            result.put("data", exportDataList);
+            result.put("formName", formMetadata.getFormName());
+            
+            log.info("表单数据导出成功: formId={}, 记录数={}", formId, exportDataList.size());
+            return result;
+            
+        } catch (Exception e) {
+            log.error("导出表单数据失败: formId={}", formId, e);
+            throw new InvalidParamException("导出数据失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 构建导出表头
+     */
+    private List<String> buildExportHeaders(DynamicFormConfigDTO formConfig) {
+        List<String> headers = new ArrayList<>();
+        
+        // 1. 序号
+        headers.add("序号");
+        
+        // 2. 主表字段（排除TABLE和CUSTOM_TABLE类型）
+        List<FormControlConfigDTO> mainControls = formConfig.getControlConfigs().stream()
+                .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> !FormControlType.CUSTOM_TABLE.equals(control.getControlType()))
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .sorted((c1, c2) -> {
+                    Integer order1 = c1.getSortOrder() != null ? c1.getSortOrder() : 0;
+                    Integer order2 = c2.getSortOrder() != null ? c2.getSortOrder() : 0;
+                    return order1.compareTo(order2);
+                })
+                .collect(Collectors.toList());
+        
+        for (FormControlConfigDTO control : mainControls) {
+            headers.add(control.getLabel());
+        }
+        
+        // 3. 发起人
+        headers.add("发起人");
+        
+        // 4. 审批状态
+        headers.add("审批状态");
+        
+        // 5. 子表字段
+        List<FormControlConfigDTO> tableControls = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .collect(Collectors.toList());
+        
+        for (FormControlConfigDTO tableControl : tableControls) {
+            if (tableControl.getTableConfig() != null && !CollectionUtils.isEmpty(tableControl.getTableConfig().getControls())) {
+                List<FormControlConfigDTO> subControls = tableControl.getTableConfig().getControls().stream()
+                        .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                        .sorted((c1, c2) -> {
+                            Integer order1 = c1.getSortOrder() != null ? c1.getSortOrder() : 0;
+                            Integer order2 = c2.getSortOrder() != null ? c2.getSortOrder() : 0;
+                            return order1.compareTo(order2);
+                        })
+                        .collect(Collectors.toList());
+                
+                for (FormControlConfigDTO subControl : subControls) {
+                    headers.add(subControl.getLabel());
+                }
+            }
+        }
+        
+        return headers;
+    }
+    
+    /**
+     * 构建导出数据
+     * 如果有子表数据，需要平铺展示（每条子表记录一行，主表字段重复）
+     */
+    private List<Map<String, Object>> buildExportData(List<DynamicDataVO> dataList, 
+                                                      DynamicFormConfigDTO formConfig,
+                                                      Map<Long, UserBasicInfoVo> userBasicInfoMap) {
+        List<Map<String, Object>> exportDataList = new ArrayList<>();
+        int sequenceNumber = 1;
+        
+        // 获取主表控件配置（排除TABLE和CUSTOM_TABLE类型）
+        List<FormControlConfigDTO> mainControls = formConfig.getControlConfigs().stream()
+                .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> !FormControlType.CUSTOM_TABLE.equals(control.getControlType()))
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .sorted((c1, c2) -> {
+                    Integer order1 = c1.getSortOrder() != null ? c1.getSortOrder() : 0;
+                    Integer order2 = c2.getSortOrder() != null ? c2.getSortOrder() : 0;
+                    return order1.compareTo(order2);
+                })
+                .collect(Collectors.toList());
+        
+        // 获取子表控件配置
+        List<FormControlConfigDTO> tableControls = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .collect(Collectors.toList());
+        
+        for (DynamicDataVO dataVO : dataList) {
+            Map<String, Object> mainData = dataVO.getMainData();
+            
+            // 检查是否有子表数据，计算最大行数
+            int maxSubRows = 0;
+            Map<String, List<Map<String, Object>>> subDataMap = new HashMap<>();
+            
+            if (!CollectionUtils.isEmpty(dataVO.getSubDataList())) {
+                for (FormControlConfigDTO tableControl : tableControls) {
+                    String subTableName = tableControl.getTableConfig().getTableName();
+                    List<Map<String, Object>> subDataList = dataVO.getSubDataList().get(subTableName);
+                    
+                    if (!CollectionUtils.isEmpty(subDataList)) {
+                        maxSubRows = Math.max(maxSubRows, subDataList.size());
+                        subDataMap.put(subTableName, subDataList);
+                    }
+                }
+            }
+            
+            // 如果有子表数据，按照最大行数生成行；否则只生成一行
+            int rowsToGenerate = maxSubRows > 0 ? maxSubRows : 1;
+            
+            for (int i = 0; i < rowsToGenerate; i++) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                
+                // 序号
+                row.put("序号", sequenceNumber++);
+                
+                // 主表字段
+                for (FormControlConfigDTO control : mainControls) {
+                    String fieldName = control.getFieldName();
+                    Object value = mainData.get(fieldName);
+                    row.put(control.getLabel(), formatExportValue(control, value, userBasicInfoMap));
+                }
+                
+                // 发起人
+                Long userId = (Long) mainData.get("user_id");
+                String initiatorName = "";
+                if (userId != null && userBasicInfoMap.containsKey(userId)) {
+                    initiatorName = userBasicInfoMap.get(userId).getNickname();
+                }
+                row.put("发起人", initiatorName);
+                
+                // 审批状态
+                String processStatus = "";
+                if (dataVO.getProcessStatus() != null) {
+                    processStatus = dataVO.getProcessStatus().getDesc();
+                }
+                row.put("审批状态", processStatus);
+                
+                // 子表字段
+                for (FormControlConfigDTO tableControl : tableControls) {
+                    if (tableControl.getTableConfig() != null && !CollectionUtils.isEmpty(tableControl.getTableConfig().getControls())) {
+                        String subTableName = tableControl.getTableConfig().getTableName();
+                        List<Map<String, Object>> subDataList = subDataMap.get(subTableName);
+                        
+                        List<FormControlConfigDTO> subControls = tableControl.getTableConfig().getControls().stream()
+                                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                                .sorted((c1, c2) -> {
+                                    Integer order1 = c1.getSortOrder() != null ? c1.getSortOrder() : 0;
+                                    Integer order2 = c2.getSortOrder() != null ? c2.getSortOrder() : 0;
+                                    return order1.compareTo(order2);
+                                })
+                                .collect(Collectors.toList());
+                        
+                        for (FormControlConfigDTO subControl : subControls) {
+                            String fieldName = subControl.getFieldName();
+                            Object value = "";
+                            
+                            // 如果有子表数据，且当前行索引小于子表数据大小，则获取对应值
+                            if (subDataList != null && i < subDataList.size()) {
+                                Map<String, Object> subRow = subDataList.get(i);
+                                value = subRow.get(fieldName);
+                            }
+                            
+                            row.put(subControl.getLabel(), formatExportValue(subControl, value, userBasicInfoMap));
+                        }
+                    }
+                }
+                
+                exportDataList.add(row);
+            }
+        }
+        
+        return exportDataList;
+    }
+    
+    /**
+     * 格式化导出值
+     */
+    private String formatExportValue(FormControlConfigDTO control, Object value, Map<Long, UserBasicInfoVo> userBasicInfoMap) {
+        if (value == null) {
+            return "";
+        }
+        
+        try {
+            FormControlType controlType = control.getControlType();
+            
+            switch (controlType) {
+                case RADIO:
+                case DROPDOWN_SINGLE:
+                    // 单选：将value转换为label
+                    if (!CollectionUtils.isEmpty(control.getOptions())) {
+                        for (FormControlConfigDTO.OptionDTO option : control.getOptions()) {
+                            if (option.getValue().equals(value.toString())) {
+                                return option.getLabel();
+                            }
+                        }
+                    }
+                    return value.toString();
+                    
+                case CHECKBOX:
+                case DROPDOWN_MULTI:
+                    // 多选：将value数组转换为label，用逗号分隔
+                    if (!CollectionUtils.isEmpty(control.getOptions())) {
+                        List<String> selectedLabels = new ArrayList<>();
+                        List<String> selectedValues = new ArrayList<>();
+                        
+                        if (value instanceof List) {
+                            selectedValues = ((List<?>) value).stream()
+                                    .map(Object::toString)
+                                    .collect(Collectors.toList());
+                        } else {
+                            try {
+                                @SuppressWarnings("unchecked")
+                                List<Object> rawList = objectMapper.readValue(value.toString(), List.class);
+                                selectedValues = rawList.stream()
+                                        .map(Object::toString)
+                                        .collect(Collectors.toList());
+                            } catch (Exception e) {
+                                return value.toString();
+                            }
+                        }
+                        
+                        for (String selectedValue : selectedValues) {
+                            for (FormControlConfigDTO.OptionDTO option : control.getOptions()) {
+                                if (option.getValue().equals(selectedValue)) {
+                                    selectedLabels.add(option.getLabel());
+                                    break;
+                                }
+                            }
+                        }
+                        return String.join(",", selectedLabels);
+                    }
+                    return value.toString();
+                    
+                case CONTACT_PERSON:
+                    // 单个联系人：显示姓名
+                    try {
+                        Long userId = Long.parseLong(value.toString());
+                        if (userBasicInfoMap.containsKey(userId)) {
+                            return userBasicInfoMap.get(userId).getNickname();
+                        }
+                    } catch (Exception e) {
+                        log.warn("解析联系人ID失败: {}", value);
+                    }
+                    return value.toString();
+                    
+                case CONTACT_PERSON_MULTI:
+                    // 多个联系人：显示姓名，用逗号分隔
+                    List<String> names = new ArrayList<>();
+                    List<Long> userIds = new ArrayList<>();
+                    
+                    if (value instanceof List) {
+                        userIds = ((List<?>) value).stream()
+                                .map(v -> Long.parseLong(v.toString()))
+                                .collect(Collectors.toList());
+                    } else {
+                        try {
+                            @SuppressWarnings("unchecked")
+                            List<Object> rawList = objectMapper.readValue(value.toString(), List.class);
+                            userIds = rawList.stream()
+                                    .map(v -> Long.parseLong(v.toString()))
+                                    .collect(Collectors.toList());
+                        } catch (Exception e) {
+                            return value.toString();
+                        }
+                    }
+                    
+                    for (Long userId : userIds) {
+                        if (userBasicInfoMap.containsKey(userId)) {
+                            names.add(userBasicInfoMap.get(userId).getNickname());
+                        }
+                    }
+                    return String.join(",", names);
+                    
+                case IMAGE:
+                case ATTACHMENT:
+                    // 图片和附件：显示URL列表
+                    if (value instanceof List) {
+                        return String.join(",", ((List<?>) value).stream()
+                                .map(Object::toString)
+                                .collect(Collectors.toList()));
+                    }
+                    try {
+                        @SuppressWarnings("unchecked")
+                        List<Object> rawList = objectMapper.readValue(value.toString(), List.class);
+                        List<String> urls = rawList.stream()
+                                .map(Object::toString)
+                                .collect(Collectors.toList());
+                        return String.join(",", urls);
+                    } catch (Exception e) {
+                        return value.toString();
+                    }
+                    
+                case DATE:
+                    // 日期：格式化显示
+                    return value.toString();
+                    
+                case DATE_RANGE:
+                    // 日期区间：格式化显示
+                    if (value instanceof List) {
+                        return String.join(" 至 ", ((List<?>) value).stream()
+                                .map(Object::toString)
+                                .collect(Collectors.toList()));
+                    }
+                    try {
+                        @SuppressWarnings("unchecked")
+                        List<Object> rawList = objectMapper.readValue(value.toString(), List.class);
+                        List<String> dateRange = rawList.stream()
+                                .map(Object::toString)
+                                .collect(Collectors.toList());
+                        return String.join(" 至 ", dateRange);
+                    } catch (Exception e) {
+                        return value.toString();
+                    }
+                    
+                default:
+                    return value.toString();
+            }
+        } catch (Exception e) {
+            log.warn("格式化导出值失败: controlType={}, value={}", control.getControlType(), value, e);
+            return value != null ? value.toString() : "";
+        }
     }
 
     @Override

@@ -621,6 +621,35 @@ public class DataValidationServiceImpl implements IDataValidationService {
                 if (Boolean.TRUE.equals(controlConfig.getDateConfig().getShowTime())) {
                     LocalDateTime.parse(dateStr, formatter);
                 } else {
+                    // 处理日期字符串可能包含时分秒的情况
+                    if (dateStr.contains(" ") || dateStr.contains("T")) {
+                        // 提取时分秒部分
+                        String timePart;
+                        String datePart;
+                        
+                        if (dateStr.contains(" ")) {
+                            String[] parts = dateStr.split(" ", 2);
+                            datePart = parts[0];
+                            timePart = parts.length > 1 ? parts[1] : "";
+                        } else {
+                            String[] parts = dateStr.split("T", 2);
+                            datePart = parts[0];
+                            timePart = parts.length > 1 ? parts[1] : "";
+                        }
+                        
+                        // 检查时分秒是否为全0
+                        if (StringUtils.hasText(timePart)) {
+                            // 匹配 00:00:00 或 00:00:00.0 或 00:00:00.000 等格式
+                            if (timePart.matches("00:00:00(\\.0+)?")) {
+                                // 时分秒为全0，只保留日期部分
+                                dateStr = datePart;
+                            } else {
+                                // 时分秒不为全0，返回错误
+                                return new FieldValidationResult(false, "日期格式不正确，不应包含非零时分秒");
+                            }
+                        }
+                    }
+                    
                     LocalDate.parse(dateStr, formatter);
                 }
             } else {
