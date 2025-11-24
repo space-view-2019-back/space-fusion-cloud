@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.wave.SfWaveDictVO;
 import com.sf.quality.model.dto.WaveSatelliteSubsystemCreateDTO;
 import com.sf.quality.model.dto.WaveSatelliteSubsystemQueryDTO;
 import com.sf.quality.model.dto.WaveSatelliteSubsystemUpdateDTO;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 卫星分系统管理控制器
@@ -221,5 +223,27 @@ public class WaveSatelliteSubsystemController {
         
         BWaveSatelliteSubsystem existingSubsystem = bWaveSatelliteSubsystemService.getOne(queryWrapper);
         return CommonResponse.success(existingSubsystem == null);
+    }
+
+    /**
+     * 获取卫星分系统字典列表
+     */
+    @PostMapping("/dict/list")
+    @SatPermission(apiDesc = "获取卫星分系统字典列表")
+    public CommonResponse<List<SfWaveDictVO>> dictList() {
+        LambdaQueryWrapper<BWaveSatelliteSubsystem> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(BWaveSatelliteSubsystem::getDelFlag, false)
+                .orderByDesc(BWaveSatelliteSubsystem::getCreateAt);
+
+        List<BWaveSatelliteSubsystem> subsystems = bWaveSatelliteSubsystemService.list(queryWrapper);
+        
+        List<SfWaveDictVO> dictList = subsystems.stream().map(subsystem -> {
+            SfWaveDictVO dict = new SfWaveDictVO();
+            dict.setLabel(subsystem.getSubsystemName());
+            dict.setValue(subsystem.getSubsystemName());
+            return dict;
+        }).collect(Collectors.toList());
+
+        return CommonResponse.success(dictList);
     }
 }

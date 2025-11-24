@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.wave.SfWaveDictVO;
 import com.sf.quality.model.dto.WaveSatelliteDeviceCreateDTO;
 import com.sf.quality.model.dto.WaveSatelliteDeviceQueryDTO;
 import com.sf.quality.model.dto.WaveSatelliteDeviceUpdateDTO;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 星上设备管理控制器
@@ -221,5 +223,27 @@ public class WaveSatelliteDeviceController {
         
         BWaveSatelliteDevice existingDevice = bWaveSatelliteDeviceService.getOne(queryWrapper);
         return CommonResponse.success(existingDevice == null);
+    }
+
+    /**
+     * 获取星上设备字典列表
+     */
+    @PostMapping("/dict/list")
+    @SatPermission(apiDesc = "获取星上设备字典列表")
+    public CommonResponse<List<SfWaveDictVO>> dictList() {
+        LambdaQueryWrapper<BWaveSatelliteDevice> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(BWaveSatelliteDevice::getDelFlag, false)
+                .orderByDesc(BWaveSatelliteDevice::getCreateAt);
+
+        List<BWaveSatelliteDevice> devices = bWaveSatelliteDeviceService.list(queryWrapper);
+        
+        List<SfWaveDictVO> dictList = devices.stream().map(device -> {
+            SfWaveDictVO dict = new SfWaveDictVO();
+            dict.setLabel(device.getDeviceName());
+            dict.setValue(device.getDeviceName());
+            return dict;
+        }).collect(Collectors.toList());
+
+        return CommonResponse.success(dictList);
     }
 }

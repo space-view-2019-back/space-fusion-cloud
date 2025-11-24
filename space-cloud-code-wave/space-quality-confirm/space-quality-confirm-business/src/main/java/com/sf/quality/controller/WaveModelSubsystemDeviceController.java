@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.wave.SfWaveDictVO;
 import com.sf.quality.model.entity.BWaveModel;
 import com.sf.quality.model.entity.BWaveSatelliteDevice;
 import com.sf.quality.model.entity.BWaveSatelliteSubsystem;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -391,5 +393,67 @@ public class WaveModelSubsystemDeviceController {
         modelSubsystemDevices.forEach(modelSubsystemDevice -> modelSubsystemDevice.setDelFlag(true));
         boolean result = rWaveModelSubsystemDeviceService.updateBatchById(modelSubsystemDevices);
         return CommonResponse.success(result);
+    }
+
+    /**
+     * 获取型号设备字典列表
+     * 第一层是型号，第二层是设备
+     */
+    @PostMapping("/dict/list")
+    @SatPermission(apiDesc = "获取型号设备字典列表")
+    public CommonResponse<List<SfWaveDictVO>> dictList() {
+        // 查询所有型号设备关联
+        LambdaQueryWrapper<RWaveModelSubsystemDevice> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(RWaveModelSubsystemDevice::getDelFlag, false)
+                .orderByDesc(RWaveModelSubsystemDevice::getCreateAt);
+        List<RWaveModelSubsystemDevice> modelSubsystemDevices = rWaveModelSubsystemDeviceService.list(queryWrapper);
+
+        // 批量查询型号和设备信息
+        Set<Long> modelIds = modelSubsystemDevices.stream().map(RWaveModelSubsystemDevice::getModelId).collect(Collectors.toSet());
+        Set<Long> deviceIds = modelSubsystemDevices.stream().map(RWaveModelSubsystemDevice::getDeviceId).collect(Collectors.toSet());
+        
+        Map<Long, BWaveModel> modelMap = modelIds.isEmpty() ? Map.of() :
+                bWaveModelService.listByIds(modelIds).stream().collect(Collectors.toMap(BWaveModel::getId, Function.identity()));
+        Map<Long, BWaveSatelliteDevice> deviceMap = deviceIds.isEmpty() ? Map.of() :
+                bWaveSatelliteDeviceService.listByIds(deviceIds).stream().collect(Collectors.toMap(BWaveSatelliteDevice::getId, Function.identity()));
+
+        // 按型号分组
+        Map<Long, List<RWaveModelSubsystemDevice>> modelGroupMap = modelSubsystemDevices.stream()
+                .collect(Collectors.groupingBy(RWaveModelSubsystemDevice::getModelId));
+
+        // 构建字典树
+        List<SfWaveDictVO> dictList = new ArrayList<>();
+        for (Map.Entry<Long, List<RWaveModelSubsystemDevice>> entry : modelGroupMap.entrySet()) {
+            Long modelId = entry.getKey();
+            BWaveModel model = modelMap.get(modelId);
+            if (model == null) {
+                continue;
+            }
+
+            SfWaveDictVO modelDict = new SfWaveDictVO();
+            modelDict.setLabel(model.getModelName());
+            modelDict.setValue(model.getModelName());
+
+            // 构建该型号下的设备列表
+            List<SfWaveDictVO> deviceList = entry.getValue().stream()
+                    .map(msd -> {
+                        BWaveSatelliteDevice device = deviceMap.get(msd.getDeviceId());
+                        if (device != null) {
+                            SfWaveDictVO deviceDict = new SfWaveDictVO();
+                            deviceDict.setLabel(device.getDeviceName());
+                            deviceDict.setValue(device.getDeviceName());
+                            return deviceDict;
+                        }
+                        return null;
+                    })
+                    .filter(dict -> dict != null)
+                    .distinct()  // 去重，因为同一型号可能有多个相同设备
+                    .collect(Collectors.toList());
+
+            modelDict.setChildren(deviceList);
+            dictList.add(modelDict);
+        }
+
+        return CommonResponse.success(dictList);
     }
 }

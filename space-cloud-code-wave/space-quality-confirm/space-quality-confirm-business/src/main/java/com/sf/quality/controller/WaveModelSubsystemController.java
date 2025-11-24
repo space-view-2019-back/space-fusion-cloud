@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.wave.SfWaveDictVO;
 import com.sf.quality.model.entity.BWaveModel;
 import com.sf.quality.model.entity.BWaveSatelliteSubsystem;
 import com.sf.quality.model.dto.WaveModelSubsystemCreateDTO;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -304,5 +306,66 @@ public class WaveModelSubsystemController {
         modelSubsystems.forEach(modelSubsystem -> modelSubsystem.setDelFlag(true));
         boolean result = rWaveModelSubsystemService.updateBatchById(modelSubsystems);
         return CommonResponse.success(result);
+    }
+
+    /**
+     * 获取型号分系统字典列表
+     * 第一层是型号，children是该型号下的分系统
+     */
+    @PostMapping("/dict/list")
+    @SatPermission(apiDesc = "获取型号分系统字典列表")
+    public CommonResponse<List<SfWaveDictVO>> dictList() {
+        // 查询所有型号分系统关联
+        LambdaQueryWrapper<RWaveModelSubsystem> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(RWaveModelSubsystem::getDelFlag, false)
+                .orderByDesc(RWaveModelSubsystem::getCreateAt);
+        List<RWaveModelSubsystem> modelSubsystems = rWaveModelSubsystemService.list(queryWrapper);
+
+        // 批量查询型号和分系统信息
+        Set<Long> modelIds = modelSubsystems.stream().map(RWaveModelSubsystem::getModelId).collect(Collectors.toSet());
+        Set<Long> subsystemIds = modelSubsystems.stream().map(RWaveModelSubsystem::getSubsystemId).collect(Collectors.toSet());
+        
+        Map<Long, BWaveModel> modelMap = modelIds.isEmpty() ? Map.of() :
+                bWaveModelService.listByIds(modelIds).stream().collect(Collectors.toMap(BWaveModel::getId, Function.identity()));
+        Map<Long, BWaveSatelliteSubsystem> subsystemMap = subsystemIds.isEmpty() ? Map.of() :
+                bWaveSatelliteSubsystemService.listByIds(subsystemIds).stream().collect(Collectors.toMap(BWaveSatelliteSubsystem::getId, Function.identity()));
+
+        // 按型号分组
+        Map<Long, List<RWaveModelSubsystem>> modelGroupMap = modelSubsystems.stream()
+                .collect(Collectors.groupingBy(RWaveModelSubsystem::getModelId));
+
+        // 构建字典树
+        List<SfWaveDictVO> dictList = new ArrayList<>();
+        for (Map.Entry<Long, List<RWaveModelSubsystem>> entry : modelGroupMap.entrySet()) {
+            Long modelId = entry.getKey();
+            BWaveModel model = modelMap.get(modelId);
+            if (model == null) {
+                continue;
+            }
+
+            SfWaveDictVO modelDict = new SfWaveDictVO();
+            modelDict.setLabel(model.getModelName());
+            modelDict.setValue(model.getModelName());
+
+            // 构建该型号下的分系统列表
+            List<SfWaveDictVO> subsystemList = entry.getValue().stream()
+                    .map(ms -> {
+                        BWaveSatelliteSubsystem subsystem = subsystemMap.get(ms.getSubsystemId());
+                        if (subsystem != null) {
+                            SfWaveDictVO subsystemDict = new SfWaveDictVO();
+                            subsystemDict.setLabel(subsystem.getSubsystemName());
+                            subsystemDict.setValue(subsystem.getSubsystemName());
+                            return subsystemDict;
+                        }
+                        return null;
+                    })
+                    .filter(dict -> dict != null)
+                    .collect(Collectors.toList());
+
+            modelDict.setChildren(subsystemList);
+            dictList.add(modelDict);
+        }
+
+        return CommonResponse.success(dictList);
     }
 }

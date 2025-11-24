@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.wave.SfWaveDictVO;
 import com.sf.quality.model.dto.WaveModelCreateDTO;
 import com.sf.quality.model.dto.WaveModelQueryDTO;
 import com.sf.quality.model.dto.WaveModelUpdateDTO;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 型号管理控制器
@@ -274,5 +276,27 @@ public class WaveModelController {
         
         BWaveModel existingModel = bWaveModelService.getOne(queryWrapper);
         return CommonResponse.success(existingModel == null);
+    }
+
+    /**
+     * 获取型号字典列表
+     */
+    @PostMapping("/dict/list")
+    @SatPermission(apiDesc = "获取型号字典列表")
+    public CommonResponse<List<SfWaveDictVO>> dictList() {
+        LambdaQueryWrapper<BWaveModel> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(BWaveModel::getDelFlag, false)
+                .orderByDesc(BWaveModel::getCreateAt);
+
+        List<BWaveModel> models = bWaveModelService.list(queryWrapper);
+        
+        List<SfWaveDictVO> dictList = models.stream().map(model -> {
+            SfWaveDictVO dict = new SfWaveDictVO();
+            dict.setLabel(model.getModelName());
+            dict.setValue(model.getModelName());
+            return dict;
+        }).collect(Collectors.toList());
+
+        return CommonResponse.success(dictList);
     }
 }
