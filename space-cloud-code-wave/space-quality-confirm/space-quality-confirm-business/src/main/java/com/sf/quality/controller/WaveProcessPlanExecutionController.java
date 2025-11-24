@@ -62,8 +62,7 @@ public class WaveProcessPlanExecutionController {
      */
     @PostMapping("/listPlanExecute")
     @SatPermission(apiDesc = "获取填写发起审批列表")
-    public CommonResponse<Page<WaveProcessPlanExecutionNodeDataPageVO>> listPlanExecute() {
-        QueryWaveProcessPlanExecutionNodeDataDTO dto = new QueryWaveProcessPlanExecutionNodeDataDTO();
+    public CommonResponse<Page<WaveProcessPlanExecutionNodeDataPageVO>> listPlanExecute(@RequestBody QueryWaveProcessPlanExecutionNodeDataDTO dto) {
         dto.setUserId(SpaceFusionStpUtil.getLoginId());
         return waveProcessPlanExecutionNodeService.selectPageData(dto);
     }

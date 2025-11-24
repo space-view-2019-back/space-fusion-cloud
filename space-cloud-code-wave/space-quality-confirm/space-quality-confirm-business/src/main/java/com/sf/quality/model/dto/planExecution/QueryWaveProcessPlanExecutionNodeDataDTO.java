@@ -16,7 +16,7 @@ import java.util.List;
 @Data
 public class QueryWaveProcessPlanExecutionNodeDataDTO extends Page<Object> {
     /**
-     * 用户id
+     * 用户id（前端不传）
      */
     private Long userId;
 } 
