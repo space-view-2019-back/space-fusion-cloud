@@ -1,4 +1,4 @@
-package com.sf.form.model.entity;
+package com.sf.quality.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -11,7 +11,7 @@ import lombok.experimental.Accessors;
 
 /**
  * <p>
- * 型号角色绑定用户表
+ * 型号绑定角色表
  * </p>
  *
  * @author Wh
@@ -20,8 +20,8 @@ import lombok.experimental.Accessors;
 @Getter
 @Setter
 @Accessors(chain = true)
-@TableName("r_wave_model_role_user")
-public class RWaveModelRoleUser implements Serializable {
+@TableName("r_wave_model_role")
+public class RWaveModelRole implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -32,14 +32,14 @@ public class RWaveModelRoleUser implements Serializable {
     private Long id;
 
     /**
-     * 型号角色绑定ID，关联r_wave_model_role.id
+     * 型号ID，关联b_wave_model.id
      */
-    private Long modelRoleId;
+    private Long modelId;
 
     /**
-     * 用户id
+     * 角色ID，关联b_wave_role.id
      */
-    private Long userId;
+    private Long roleId;
 
     /**
      * 创建时间

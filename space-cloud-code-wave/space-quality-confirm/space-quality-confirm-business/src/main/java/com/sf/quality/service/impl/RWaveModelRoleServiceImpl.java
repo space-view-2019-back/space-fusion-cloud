@@ -1,8 +1,8 @@
-package com.sf.form.service.impl;
+package com.sf.quality.service.impl;
 
-import com.sf.form.model.entity.RWaveModelRole;
-import com.sf.form.dao.mapper.RWaveModelRoleMapper;
-import com.sf.form.service.IRWaveModelRoleService;
+import com.sf.quality.model.entity.RWaveModelRole;
+import com.sf.quality.dao.mapper.RWaveModelRoleMapper;
+import com.sf.quality.service.IRWaveModelRoleService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.stereotype.Service;
 

@@ -12,12 +12,12 @@ import com.sf.quality.model.dto.WaveModelUpdateDTO;
 import com.sf.quality.model.entity.BWaveModel;
 import com.sf.quality.model.entity.RWaveModelSubsystem;
 import com.sf.quality.model.entity.RWaveModelSubsystemDevice;
-import com.sf.quality.model.entity.RWaveModelUserRole;
+import com.sf.quality.model.entity.RWaveModelRole;
 import com.sf.quality.model.vo.BWaveModelVO;
 import com.sf.quality.service.IBWaveModelService;
 import com.sf.quality.service.IRWaveModelSubsystemService;
 import com.sf.quality.service.IRWaveModelSubsystemDeviceService;
-import com.sf.quality.service.IRWaveModelUserRoleService;
+import com.sf.quality.service.IRWaveModelRoleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,7 +48,7 @@ public class WaveModelController {
     private final IBWaveModelService bWaveModelService;
     private final IRWaveModelSubsystemService rWaveModelSubsystemService;
     private final IRWaveModelSubsystemDeviceService rWaveModelSubsystemDeviceService;
-    private final IRWaveModelUserRoleService rWaveModelUserRoleService;
+    private final IRWaveModelRoleService rWaveModelRoleService;
 
     /**
      * 分页查询型号列表
@@ -193,13 +193,13 @@ public class WaveModelController {
             throw new InvalidParamException("该型号已被型号设备关联使用，无法删除");
         }
 
-        // 检查是否被用户型号角色关联
-        long modelUserRoleCount = rWaveModelUserRoleService.lambdaQuery()
-                .eq(RWaveModelUserRole::getModelId, id)
-                .eq(RWaveModelUserRole::getDelFlag, false)
+        // 检查是否被型号角色关联
+        long modelRoleCount = rWaveModelRoleService.lambdaQuery()
+                .eq(RWaveModelRole::getModelId, id)
+                .eq(RWaveModelRole::getDelFlag, false)
                 .count();
-        if (modelUserRoleCount > 0) {
-            throw new InvalidParamException("该型号已被用户型号角色关联使用，无法删除");
+        if (modelRoleCount > 0) {
+            throw new InvalidParamException("该型号已被型号角色关联使用，无法删除");
         }
 
         model.setDelFlag(true);
@@ -247,13 +247,13 @@ public class WaveModelController {
             throw new InvalidParamException("存在型号已被型号设备关联使用，无法删除");
         }
 
-        // 检查是否被用户型号角色关联
-        long modelUserRoleCount = rWaveModelUserRoleService.lambdaQuery()
-                .in(RWaveModelUserRole::getModelId, ids)
-                .eq(RWaveModelUserRole::getDelFlag, false)
+        // 检查是否被型号角色关联
+        long modelRoleCount = rWaveModelRoleService.lambdaQuery()
+                .in(RWaveModelRole::getModelId, ids)
+                .eq(RWaveModelRole::getDelFlag, false)
                 .count();
-        if (modelUserRoleCount > 0) {
-            throw new InvalidParamException("存在型号已被用户型号角色关联使用，无法删除");
+        if (modelRoleCount > 0) {
+            throw new InvalidParamException("存在型号已被型号角色关联使用，无法删除");
         }
 
         models.forEach(model -> model.setDelFlag(true));

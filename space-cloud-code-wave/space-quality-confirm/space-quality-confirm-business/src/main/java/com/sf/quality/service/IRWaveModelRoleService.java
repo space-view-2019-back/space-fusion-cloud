@@ -1,6 +1,6 @@
-package com.sf.form.service;
+package com.sf.quality.service;
 
-import com.sf.form.model.entity.RWaveModelRole;
+import com.sf.quality.model.entity.RWaveModelRole;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**

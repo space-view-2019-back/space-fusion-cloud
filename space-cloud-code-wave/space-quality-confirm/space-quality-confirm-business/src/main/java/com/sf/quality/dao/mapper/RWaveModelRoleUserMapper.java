@@ -1,6 +1,6 @@
-package com.sf.form.dao.mapper;
+package com.sf.quality.dao.mapper;
 
-import com.sf.form.model.entity.RWaveModelRoleUser;
+import com.sf.quality.model.entity.RWaveModelRoleUser;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**
