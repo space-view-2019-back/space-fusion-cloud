@@ -28,6 +28,7 @@ import com.sf.form.model.entity.BWaveProcessNode;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.DynamicFormInitiatorPermissionType;
 import com.sf.form.model.enums.FormControlType;
+import com.sf.form.model.enums.WaveFormOptionSourceTypeEnum;
 import com.sf.form.model.vo.DynamicDataVO;
 import com.sf.form.model.vo.DynamicInsertDataVo;
 import com.sf.form.model.vo.ProcessConfigInfo;
@@ -2133,7 +2134,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                     if(Objects.isNull(mainData.get(formControlConfigDTO.getFieldName()))){
                         continue;
                     }
+                    if(WaveFormOptionSourceTypeEnum.REMOTE.equals(formControlConfigDTO.getOptionSourceType())){
+                        continue;
+                    }
                     List<FormControlConfigDTO.OptionDTO> options = formControlConfigDTO.getOptions();
+                    if(CollectionUtil.isEmpty(options)){
+                        continue;
+                    }
                     for (FormControlConfigDTO.OptionDTO option : options) {
                         if(option.getValue().equals(mainData.get(formControlConfigDTO.getFieldName()))){
                             customCardDataDTOS.add(CustomCardDataDTO.makeDTO("icon_signal", formControlConfigDTO.getLabel(), option.getLabel()));
@@ -2141,7 +2148,13 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                         }
                     }
                 } else if(FormControlType.CHECKBOX.equals(formControlConfigDTO.getControlType()) || FormControlType.DROPDOWN_MULTI.equals(formControlConfigDTO.getControlType())) {
+                    if(WaveFormOptionSourceTypeEnum.REMOTE.equals(formControlConfigDTO.getOptionSourceType())){
+                        continue;
+                    }
                     List<FormControlConfigDTO.OptionDTO> options = formControlConfigDTO.getOptions();
+                    if(CollectionUtil.isEmpty(options)){
+                        continue;
+                    }
                     // 选中的option的label需要用逗号隔开
                     Object checkboxObj = mainData.get(formControlConfigDTO.getFieldName());
                     if(Objects.isNull(checkboxObj)) {

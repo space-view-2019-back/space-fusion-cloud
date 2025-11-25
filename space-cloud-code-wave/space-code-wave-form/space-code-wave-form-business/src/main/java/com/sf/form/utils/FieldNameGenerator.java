@@ -97,8 +97,6 @@ public class FieldNameGenerator {
                 return "description";
             case PHONE:
                 return "phonefield";
-            case TIME_SWITCH:
-                return "timeswitch";
             case RESPONSIBLE_PERSON:
                 return "responsibleperson";
             case DEPARTMENT:

@@ -11,12 +11,10 @@ import com.sf.quality.model.dto.WaveModelQueryDTO;
 import com.sf.quality.model.dto.WaveModelUpdateDTO;
 import com.sf.quality.model.entity.BWaveModel;
 import com.sf.quality.model.entity.RWaveModelSubsystem;
-import com.sf.quality.model.entity.RWaveModelSubsystemDevice;
 import com.sf.quality.model.entity.RWaveModelRole;
 import com.sf.quality.model.vo.BWaveModelVO;
 import com.sf.quality.service.IBWaveModelService;
 import com.sf.quality.service.IRWaveModelSubsystemService;
-import com.sf.quality.service.IRWaveModelSubsystemDeviceService;
 import com.sf.quality.service.IRWaveModelRoleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -47,7 +45,6 @@ public class WaveModelController {
 
     private final IBWaveModelService bWaveModelService;
     private final IRWaveModelSubsystemService rWaveModelSubsystemService;
-    private final IRWaveModelSubsystemDeviceService rWaveModelSubsystemDeviceService;
     private final IRWaveModelRoleService rWaveModelRoleService;
 
     /**
@@ -83,7 +80,7 @@ public class WaveModelController {
         LambdaQueryWrapper<BWaveModel> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.like(StringUtils.hasText(queryDTO.getModelCode()), BWaveModel::getModelCode, queryDTO.getModelCode())
                 .like(StringUtils.hasText(queryDTO.getModelName()), BWaveModel::getModelName, queryDTO.getModelName())
-                .eq(BWaveModel::getDelFlag, false)
+                .eq(!queryDTO.getNeedAllData(), BWaveModel::getDelFlag, false)
                 .orderByDesc(BWaveModel::getCreateAt);
 
         List<BWaveModel> models = bWaveModelService.list(queryWrapper);
@@ -176,21 +173,12 @@ public class WaveModelController {
         }
 
         // 检查是否被型号分系统关联
-        long modelSubsystemCount = rWaveModelSubsystemService.lambdaQuery()
+        List<RWaveModelSubsystem> modelSubsystems = rWaveModelSubsystemService.lambdaQuery()
                 .eq(RWaveModelSubsystem::getModelId, id)
                 .eq(RWaveModelSubsystem::getDelFlag, false)
-                .count();
-        if (modelSubsystemCount > 0) {
+                .list();
+        if (!modelSubsystems.isEmpty()) {
             throw new InvalidParamException("该型号已被型号分系统关联使用，无法删除");
-        }
-
-        // 检查是否被型号设备关联
-        long modelSubsystemDeviceCount = rWaveModelSubsystemDeviceService.lambdaQuery()
-                .eq(RWaveModelSubsystemDevice::getModelId, id)
-                .eq(RWaveModelSubsystemDevice::getDelFlag, false)
-                .count();
-        if (modelSubsystemDeviceCount > 0) {
-            throw new InvalidParamException("该型号已被型号设备关联使用，无法删除");
         }
 
         // 检查是否被型号角色关联
@@ -230,21 +218,12 @@ public class WaveModelController {
         }
 
         // 检查是否被型号分系统关联
-        long modelSubsystemCount = rWaveModelSubsystemService.lambdaQuery()
+        List<RWaveModelSubsystem> modelSubsystems = rWaveModelSubsystemService.lambdaQuery()
                 .in(RWaveModelSubsystem::getModelId, ids)
                 .eq(RWaveModelSubsystem::getDelFlag, false)
-                .count();
-        if (modelSubsystemCount > 0) {
+                .list();
+        if (!modelSubsystems.isEmpty()) {
             throw new InvalidParamException("存在型号已被型号分系统关联使用，无法删除");
-        }
-
-        // 检查是否被型号设备关联
-        long modelSubsystemDeviceCount = rWaveModelSubsystemDeviceService.lambdaQuery()
-                .in(RWaveModelSubsystemDevice::getModelId, ids)
-                .eq(RWaveModelSubsystemDevice::getDelFlag, false)
-                .count();
-        if (modelSubsystemDeviceCount > 0) {
-            throw new InvalidParamException("存在型号已被型号设备关联使用，无法删除");
         }
 
         // 检查是否被型号角色关联

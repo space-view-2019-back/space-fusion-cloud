@@ -23,6 +23,11 @@ public class ProcessPlanQueryDTO extends Page<Object> {
     private Long processPlanDefinitionId;
 
     /**
+     * 型号ID
+     */
+    private Long modelId;
+
+    /**
      * 流程策划名称（模糊查询）
      */
     private String name;

@@ -16,12 +16,6 @@ import lombok.experimental.Accessors;
 public class WaveModelSubsystemDeviceCreateDTO {
 
     /**
-     * 型号ID，关联b_wave_model.id
-     */
-    @NotNull(message = "型号ID不能为空")
-    private Long modelId;
-
-    /**
      * 型号分系统关联ID，关联r_wave_model_subsystem.id
      */
     @NotNull(message = "型号分系统关联ID不能为空")

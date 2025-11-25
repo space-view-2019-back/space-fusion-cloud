@@ -7,6 +7,7 @@ import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
 import com.sf.form.model.enums.FormStatusEnum;
+import com.sf.form.model.vo.DynamicFormMetadataListVO;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
 import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import com.sf.form.service.IDynamicFormMetadataService;
@@ -76,7 +77,7 @@ public class DynamicFormMetadataController {
      */
     @GetMapping
     @SatPermission(apiDesc = "分页查询动态表单列表")
-    public CommonResponse<IPage<DynamicFormMetadataVO>> queryFormList(
+    public CommonResponse<IPage<DynamicFormMetadataListVO>> queryFormList(
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize,
             @RequestParam Long systemId,
@@ -87,7 +88,7 @@ public class DynamicFormMetadataController {
                 pageNum, pageSize, formName, formStatus);
 
         try {
-            IPage<DynamicFormMetadataVO> result = dynamicFormMetadataService.queryFormMetadataPage(
+            IPage<DynamicFormMetadataListVO> result = dynamicFormMetadataService.queryFormMetadataPage(
                     pageNum, pageSize, systemId, formName, formStatus);
             return CommonResponse.success(result);
         } catch (Exception e) {

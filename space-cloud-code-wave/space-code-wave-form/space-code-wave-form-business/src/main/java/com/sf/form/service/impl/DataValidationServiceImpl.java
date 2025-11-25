@@ -11,6 +11,7 @@ import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.FormControlConfigDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.FormControlType;
+import com.sf.form.model.enums.WaveFormOptionSourceTypeEnum;
 import com.sf.form.service.IDataValidationService;
 import com.sf.form.service.feign.SpaceFusionBasicFeignService;
 import lombok.RequiredArgsConstructor;
@@ -672,6 +673,9 @@ public class DataValidationServiceImpl implements IDataValidationService {
      * 验证选项字段（单选、多选）
      */
     private FieldValidationResult validateOptionField(FormControlConfigDTO controlConfig, Object fieldValue) {
+        if(WaveFormOptionSourceTypeEnum.REMOTE.equals(controlConfig.getOptionSourceType())){
+            return new FieldValidationResult(true, "[validateOptionField]远程选项，跳过验证");
+        }
         if (CollectionUtils.isEmpty(controlConfig.getOptions())) {
             return new FieldValidationResult(true, "[validateOptionField]无选项配置，跳过验证");
         }

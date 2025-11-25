@@ -46,4 +46,9 @@ public class BWaveProcessPlanDefinition implements Serializable {
     private LocalDateTime updateAt;
 
     private Long updateBy;
+
+    /**
+     * 型号id
+     */
+    private Long modelId;
 }

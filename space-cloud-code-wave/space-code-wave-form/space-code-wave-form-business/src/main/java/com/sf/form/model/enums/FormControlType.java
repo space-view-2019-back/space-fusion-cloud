@@ -75,10 +75,6 @@ public enum FormControlType {
      */
     PHONE("phone", "电话", "varchar"),
 
-    /**
-     * 开关时间
-     */
-    TIME_SWITCH("time_switch", "开关时间", "text"),
 
     /**
      * 负责人

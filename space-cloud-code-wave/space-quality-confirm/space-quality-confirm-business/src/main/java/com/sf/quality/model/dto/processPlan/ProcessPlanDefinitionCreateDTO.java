@@ -1,6 +1,7 @@
 package com.sf.quality.model.dto.processPlan;
 
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -13,6 +14,12 @@ import lombok.experimental.Accessors;
 @Data
 @Accessors(chain = true)
 public class ProcessPlanDefinitionCreateDTO {
+
+    /**
+     * 型号ID
+     */
+    @NotNull(message = "型号ID不能为空")
+    private Long modelId;
 
     /**
      * 流程策划名称

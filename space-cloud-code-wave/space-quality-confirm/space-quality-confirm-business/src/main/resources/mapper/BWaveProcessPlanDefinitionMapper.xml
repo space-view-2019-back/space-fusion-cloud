@@ -5,6 +5,7 @@
     <!-- 结果映射：流程策划定义VO -->
     <resultMap id="ProcessPlanDefinitionVOMap" type="com.sf.quality.model.vo.ProcessPlanDefinitionVO">
         <id column="id" property="id"/>
+        <result column="model_id" property="modelId"/>
         <result column="name" property="name"/>
         <result column="description" property="description"/>
         <result column="create_at" property="createAt"/>
@@ -36,6 +37,7 @@
     <select id="queryProcessPlanDefinitions" resultMap="ProcessPlanDefinitionVOMap">
         SELECT
             ppd.id,
+            ppd.model_id,
             ppd.name,
             ppd.description,
             ppd.create_at,
@@ -73,6 +75,9 @@
             b_wave_process_plan_definition ppd
         WHERE
             1 = 1
+            <if test="query.modelId != null">
+                AND ppd.model_id = #{query.modelId}
+            </if>
             <if test="query.name != null and query.name != ''">
                 AND ppd.name LIKE CONCAT('%', #{query.name}, '%')
             </if>
@@ -84,6 +89,7 @@
     <select id="getProcessPlanDefinitionDetail" resultMap="ProcessPlanDefinitionVOMap">
         SELECT
             ppd.id,
+            ppd.model_id,
             ppd.name,
             ppd.description,
             ppd.create_at,

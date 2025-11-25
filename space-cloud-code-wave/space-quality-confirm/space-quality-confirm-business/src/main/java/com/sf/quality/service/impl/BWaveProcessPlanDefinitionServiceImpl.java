@@ -37,10 +37,11 @@ public class BWaveProcessPlanDefinitionServiceImpl extends ServiceImpl<BWaveProc
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createProcessPlanDefinition(ProcessPlanDefinitionCreateDTO createDTO) {
-        log.info("创建流程策划定义，名称：{}", createDTO.getName());
+        log.info("创建流程策划定义，名称：{}，型号ID：{}", createDTO.getName(), createDTO.getModelId());
 
         // 创建流程策划定义
         BWaveProcessPlanDefinition processPlanDefinition = new BWaveProcessPlanDefinition();
+        processPlanDefinition.setModelId(createDTO.getModelId());
         processPlanDefinition.setName(createDTO.getName());
         processPlanDefinition.setDescription(createDTO.getDescription());
         processPlanDefinition.setCreateBy(SpaceFusionStpUtil.getLoginId());
@@ -60,12 +61,13 @@ public class BWaveProcessPlanDefinitionServiceImpl extends ServiceImpl<BWaveProc
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateProcessPlanDefinition(ProcessPlanDefinitionUpdateDTO updateDTO) {
-        log.info("更新流程策划定义，ID：{}", updateDTO.getId());
+        log.info("更新流程策划定义，ID：{}，型号ID：{}", updateDTO.getId(), updateDTO.getModelId());
 
         BWaveProcessPlanDefinition existing = this.getById(updateDTO.getId());
         if (existing == null) {
             throw new InvalidParamException("流程策划定义不存在，ID：" + updateDTO.getId());
         }
+        existing.setModelId(updateDTO.getModelId());
         existing.setName(updateDTO.getName());
         existing.setDescription(updateDTO.getDescription());
         existing.setUpdateBy(SpaceFusionStpUtil.getLoginId());

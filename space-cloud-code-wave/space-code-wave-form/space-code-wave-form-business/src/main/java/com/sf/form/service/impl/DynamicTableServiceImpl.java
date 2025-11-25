@@ -513,7 +513,6 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             case CHECKBOX:
             case DROPDOWN_MULTI:
             case DATE_RANGE:
-            case TIME_SWITCH:
             case DEPARTMENT_MULTI:
             case CONTACT_PERSON_MULTI:
             case TABLE:

@@ -8,6 +8,7 @@ import com.sf.core.model.vo.wave.SfWaveResourceVo;
 import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.FormStatusEnum;
+import com.sf.form.model.vo.DynamicFormMetadataListVO;
 import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -32,8 +33,8 @@ public interface DynamicFormMetadataMapper extends BaseMapper<DynamicFormMetadat
      * @param formStatus 表单状态
      * @return 分页结果
      */
-    IPage<DynamicFormMetadata> selectFormMetadataPage(
-            Page<DynamicFormMetadata> page,
+    IPage<DynamicFormMetadataListVO> selectFormMetadataPage(
+            Page<DynamicFormMetadataListVO> page,
             @Param("systemId") Long systemId,
             @Param("formName") String formName,
             @Param("formStatus") Integer formStatus

@@ -1,6 +1,7 @@
 package com.sf.form.model.dto;
 
 import com.sf.form.model.dto.controlConfig.DynamicFormTitleConfigDTO;
+import com.sf.form.model.enums.WaveFormOptionSourceTypeEnum;
 import jakarta.validation.Valid;
 import lombok.Data;
 
@@ -78,6 +79,12 @@ public class FormControlConfigDTO {
      * 控件特有配置
      */
     private Map<String, Object> controlConfig;
+
+    /**
+     * 选项来源类型
+     * 枚举值，如: DEFAULT_LOCAL, REMOTE等
+     */
+    private WaveFormOptionSourceTypeEnum optionSourceType = WaveFormOptionSourceTypeEnum.DEFAULT_LOCAL;
 
     /**
      * 选项列表（用于radio、checkbox等）

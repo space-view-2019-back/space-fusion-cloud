@@ -1,33 +1,29 @@
 package com.sf.quality.model.vo;
 
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
-import java.util.List;
-
 /**
- * 型号角色用户字典VO
+ * 型号角色用户字典VO（第二层：用户）
  *
- * @author system
- * @since 2025-11-24
+ * @author Wh
+ * @since 2025-11-25
  */
 @Data
+@NoArgsConstructor
+@AllArgsConstructor
 @Accessors(chain = true)
 public class WaveModelRoleUserDictVO {
 
     /**
-     * 显示名称（型号名称、角色名称或用户昵称）
+     * 字典标签（用户昵称）
      */
     private String label;
 
     /**
-     * 值（型号ID、角色ID或用户ID）
+     * 字典值（用户ID）
      */
     private Long value;
-
-    /**
-     * 子节点列表
-     */
-    private List<WaveModelRoleUserDictVO> children;
 }
-

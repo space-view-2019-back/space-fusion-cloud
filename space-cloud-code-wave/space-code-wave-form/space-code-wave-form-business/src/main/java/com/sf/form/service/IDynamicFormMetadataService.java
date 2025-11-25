@@ -8,6 +8,7 @@ import com.sf.form.model.dto.DynamicFormConfigDTO;
 import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.FormStatusEnum;
+import com.sf.form.model.vo.DynamicFormMetadataListVO;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
 import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 
@@ -50,7 +51,7 @@ public interface IDynamicFormMetadataService extends IService<DynamicFormMetadat
      * @param formStatus 表单状态
      * @return 分页结果
      */
-    IPage<DynamicFormMetadataVO> queryFormMetadataPage(Integer pageNum, Integer pageSize, Long systemId , String formName, Integer formStatus);
+    IPage<DynamicFormMetadataListVO> queryFormMetadataPage(Integer pageNum, Integer pageSize, Long systemId , String formName, Integer formStatus);
 
     /**
      * 根据ID查询表单元数据

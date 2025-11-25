@@ -5,6 +5,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
+import java.util.List;
+
 /**
  * 型号绑定角色字典VO
  *
@@ -26,4 +28,14 @@ public class WaveModelRoleDictVO {
      * 字典值（记录ID）
      */
     private Long value;
+
+    /**
+     * 子节点列表（用户列表）
+     */
+    private List<WaveModelRoleUserDictVO> children;
+
+    public WaveModelRoleDictVO(String label, Long value) {
+        this.label = label;
+        this.value = value;
+    }
 }

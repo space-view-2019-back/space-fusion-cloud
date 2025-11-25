@@ -18,6 +18,12 @@ public class ProcessPlanDefinitionUpdateDTO {
     private Long id;
 
     /**
+     * 型号ID
+     */
+    @NotNull(message = "型号ID不能为空")
+    private Long modelId;
+
+    /**
      * 流程策划名称
      */
     private String name;

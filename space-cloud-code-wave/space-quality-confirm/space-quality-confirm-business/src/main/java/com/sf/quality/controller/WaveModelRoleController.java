@@ -5,7 +5,10 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.quality.dao.mapper.RWaveModelRoleUserMapper;
 import com.sf.quality.model.entity.RWaveModelRole;
+import com.sf.quality.model.entity.RWaveModelRoleUser;
 import com.sf.quality.service.IRWaveModelRoleService;
 import com.sf.quality.model.dto.WaveModelRoleCreateDTO;
 import com.sf.quality.model.dto.WaveModelRoleDictQueryDTO;
@@ -15,8 +18,10 @@ import com.sf.quality.model.entity.BWaveModel;
 import com.sf.quality.model.entity.BWaveRole;
 import com.sf.quality.model.vo.RWaveModelRoleVO;
 import com.sf.quality.model.vo.WaveModelRoleDictVO;
+import com.sf.quality.model.vo.WaveModelRoleUserDictVO;
 import com.sf.quality.service.IBWaveModelService;
 import com.sf.quality.service.IBWaveRoleService;
+import com.sf.quality.service.feign.SpaceFusionBasicFeignService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,6 +55,8 @@ public class WaveModelRoleController {
     private final IRWaveModelRoleService rWaveModelRoleService;
     private final IBWaveModelService bWaveModelService;
     private final IBWaveRoleService bWaveRoleService;
+    private final RWaveModelRoleUserMapper rWaveModelRoleUserMapper;
+    private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     /**
      * 分页查询型号绑定角色列表
@@ -318,12 +326,17 @@ public class WaveModelRoleController {
 
     /**
      * 分页查询型号绑定角色字典（型号名称-角色名称）
+     * 第一层：型号名称-角色名称（label），值为 RWaveModelRole 的 ID
+     * 第二层：用户名称（label），值为用户ID
      */
     @PostMapping("/dict")
     @SatPermission(apiDesc = "分页查询型号绑定角色字典")
     public CommonResponse<IPage<WaveModelRoleDictVO>> getDict(@RequestBody @Valid WaveModelRoleDictQueryDTO queryDTO) {
         // 构建查询条件
         LambdaQueryWrapper<RWaveModelRole> queryWrapper = new LambdaQueryWrapper<>();
+        
+        // 根据型号ID过滤
+        queryWrapper.eq(queryDTO.getModelId() != null, RWaveModelRole::getModelId, queryDTO.getModelId());
         
         // 根据needAllData决定是否过滤已删除数据
         if (!Boolean.TRUE.equals(queryDTO.getNeedAllData())) {
@@ -335,24 +348,12 @@ public class WaveModelRoleController {
         // 分页查询
         IPage<RWaveModelRole> page = rWaveModelRoleService.page(queryDTO, queryWrapper);
         
-        // 提取所有型号ID和角色ID
-        Set<Long> modelIds = page.getRecords().stream()
-                .map(RWaveModelRole::getModelId)
-                .collect(Collectors.toSet());
+        // 提取所有角色ID
         Set<Long> roleIds = page.getRecords().stream()
                 .map(RWaveModelRole::getRoleId)
                 .collect(Collectors.toSet());
 
-        // 批量查询型号和角色信息
-        Map<Long, String> modelIdToName = modelIds.isEmpty()
-                ? Map.of()
-                : bWaveModelService.lambdaQuery()
-                .in(BWaveModel::getId, modelIds)
-                .eq(!Boolean.TRUE.equals(queryDTO.getNeedAllData()), BWaveModel::getDelFlag, false)
-                .list()
-                .stream()
-                .collect(Collectors.toMap(BWaveModel::getId, BWaveModel::getModelName));
-
+        // 批量查询角色信息
         Map<Long, String> roleIdToName = roleIds.isEmpty()
                 ? Map.of()
                 : bWaveRoleService.lambdaQuery()
@@ -362,13 +363,48 @@ public class WaveModelRoleController {
                 .stream()
                 .collect(Collectors.toMap(BWaveRole::getId, BWaveRole::getRoleName));
 
-        // 转换为字典VO
-        IPage<WaveModelRoleDictVO> dictPage = page.convert(modelRole -> {
-            String modelName = modelIdToName.getOrDefault(modelRole.getModelId(), "未知型号");
+        // 查询所有用户信息（使用 userBasicMap）
+        CommonResponse<Map<Long, UserBasicInfoVo>> userResponse = spaceFusionBasicFeignService.userBasicMap();
+        Map<Long, UserBasicInfoVo> userMap = userResponse != null && userResponse.getInfo() != null 
+                ? userResponse.getInfo() 
+                : Map.of();
+
+        // 转换为字典VO并添加用户子节点
+        List<WaveModelRoleDictVO> dictList = new ArrayList<>();
+        for (RWaveModelRole modelRole : page.getRecords()) {
             String roleName = roleIdToName.getOrDefault(modelRole.getRoleId(), "未知角色");
-            String label = modelName + "-" + roleName;
-            return new WaveModelRoleDictVO(label, modelRole.getId());
-        });
+            
+            WaveModelRoleDictVO dictVO = new WaveModelRoleDictVO();
+            dictVO.setLabel(roleName);
+            dictVO.setValue(modelRole.getRoleId());
+
+            // 查询该型号-角色下的所有用户（通过 modelRoleId 关联）
+            LambdaQueryWrapper<RWaveModelRoleUser> userRoleWrapper = new LambdaQueryWrapper<>();
+            userRoleWrapper.eq(RWaveModelRoleUser::getModelRoleId, modelRole.getId())
+                    .eq(RWaveModelRoleUser::getDelFlag, false);
+            
+            List<RWaveModelRoleUser> userRoles = rWaveModelRoleUserMapper.selectList(userRoleWrapper);
+            
+            // 构建用户子节点列表
+            List<WaveModelRoleUserDictVO> userChildren = userRoles.stream()
+                    .map(userRole -> {
+                        UserBasicInfoVo user = userMap.get(userRole.getUserId());
+                        if (user != null) {
+                            return new WaveModelRoleUserDictVO(user.getNickname(), userRole.getUserId());
+                        }
+                        return null;
+                    })
+                    .filter(userDict -> userDict != null)
+                    .distinct()
+                    .collect(Collectors.toList());
+            
+            dictVO.setChildren(userChildren);
+            dictList.add(dictVO);
+        }
+
+        // 构建分页返回结果
+        IPage<WaveModelRoleDictVO> dictPage = page.convert(record -> null);
+        dictPage.setRecords(dictList);
 
         return CommonResponse.success(dictPage);
     }

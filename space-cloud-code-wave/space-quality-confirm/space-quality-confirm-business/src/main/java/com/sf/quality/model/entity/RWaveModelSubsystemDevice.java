@@ -34,11 +34,6 @@ public class RWaveModelSubsystemDevice implements Serializable {
     private Long id;
 
     /**
-     * 型号ID，关联b_wave_model.id
-     */
-    private Long modelId;
-
-    /**
      * 型号分系统关联ID，关联r_wave_model_subsystem.id
      */
     private Long modelSubsystemId;

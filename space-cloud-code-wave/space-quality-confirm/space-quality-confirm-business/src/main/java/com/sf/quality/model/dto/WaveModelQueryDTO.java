@@ -26,4 +26,9 @@ public class WaveModelQueryDTO extends Page<BWaveModel> {
      * 型号名称（模糊查询）
      */
     private String modelName;
+
+    /**
+     * 是否需要所有数据
+     */
+    private Boolean needAllData =  false;
 }

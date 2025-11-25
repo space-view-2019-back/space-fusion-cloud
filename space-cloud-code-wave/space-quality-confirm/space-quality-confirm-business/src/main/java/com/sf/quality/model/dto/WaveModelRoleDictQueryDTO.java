@@ -18,6 +18,11 @@ import lombok.experimental.Accessors;
 public class WaveModelRoleDictQueryDTO extends Page<RWaveModelRole> {
 
     /**
+     * 型号ID
+     */
+    private Long modelId;
+
+    /**
      * 是否需要所有数据（包括已删除的）
      * true: 查询所有数据（包括已删除）
      * false: 只查询未删除的数据

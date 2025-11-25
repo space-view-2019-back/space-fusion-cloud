@@ -27,6 +27,7 @@ import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.DynamicFormInitiatorPermissionType;
 import com.sf.form.model.enums.FormControlType;
 import com.sf.form.model.enums.FormStatusEnum;
+import com.sf.form.model.vo.DynamicFormMetadataListVO;
 import com.sf.form.model.vo.DynamicFormMetadataVO;
 import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import com.sf.form.service.IDynamicFormMetadataService;
@@ -383,18 +384,18 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
     }
 
     @Override
-    public IPage<DynamicFormMetadataVO> queryFormMetadataPage(Integer pageNum, Integer pageSize, Long systemId,
+    public IPage<DynamicFormMetadataListVO> queryFormMetadataPage(Integer pageNum, Integer pageSize, Long systemId,
                                                               String formName, Integer formStatus) {
         log.debug("分页查询表单元数据: pageNum={}, pageSize={}, formName={}, formStatus={}", 
                   pageNum, pageSize, formName, formStatus);
 
-        Page<DynamicFormMetadata> page = new Page<>(pageNum, pageSize);
-        IPage<DynamicFormMetadata> resultPage = dynamicFormMetadataMapper.selectFormMetadataPage(page, systemId, formName, formStatus);
+        Page<DynamicFormMetadataListVO> page = new Page<>(pageNum, pageSize);
+        IPage<DynamicFormMetadataListVO> resultPage = dynamicFormMetadataMapper.selectFormMetadataPage(page, systemId, formName, formStatus);
 
         // 转换为VO
-        IPage<DynamicFormMetadataVO> voPage = new Page<>(resultPage.getCurrent(), resultPage.getSize(), resultPage.getTotal());
+        IPage<DynamicFormMetadataListVO> voPage = new Page<>(resultPage.getCurrent(), resultPage.getSize(), resultPage.getTotal());
         voPage.setRecords(resultPage.getRecords().stream()
-                .map(this::convertToVO)
+                .map(this::convertListVO)
                 .collect(Collectors.toList()));
 
         return voPage;
@@ -1039,6 +1040,23 @@ public class DynamicFormMetadataServiceImpl extends ServiceImpl<DynamicFormMetad
         }
         
         return vo.setFormStatusWithText(metadata.getFormStatus());
+    }
+
+    /**
+     * 转换为VO
+     */
+    private DynamicFormMetadataListVO convertListVO(DynamicFormMetadataListVO metadata) {
+
+        // 过滤逻辑删除的控件后返回给前端
+        DynamicFormConfigDTO filteredConfig = filterDeletedControls(parseFormConfig(metadata.getFormConfig()));
+        try {
+            metadata.setFormConfig(objectMapper.writeValueAsString(filteredConfig));
+        } catch (JsonProcessingException e) {
+            log.error("过滤后的表单配置JSON序列化失败", e);
+            // 如果序列化失败，使用原始配置
+        }
+
+        return metadata.setFormStatusWithText(metadata.getFormStatus());
     }
 
     @Override
