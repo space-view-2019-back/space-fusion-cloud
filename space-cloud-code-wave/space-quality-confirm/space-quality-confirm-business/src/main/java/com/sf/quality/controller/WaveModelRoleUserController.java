@@ -10,6 +10,7 @@ import com.sf.quality.model.entity.RWaveModelRoleUser;
 import com.sf.quality.service.IRWaveModelRoleService;
 import com.sf.quality.service.IRWaveModelRoleUserService;
 import com.sf.quality.model.dto.WaveModelRoleUserCreateDTO;
+import com.sf.quality.model.dto.WaveModelRoleUserListQueryDTO;
 import com.sf.quality.model.dto.WaveModelRoleUserQueryDTO;
 import com.sf.quality.model.dto.WaveModelRoleUserUpdateDTO;
 import com.sf.quality.model.entity.BWaveModel;
@@ -17,6 +18,8 @@ import com.sf.quality.model.entity.BWaveRole;
 import com.sf.quality.model.vo.RWaveModelRoleUserVO;
 import com.sf.quality.service.IBWaveModelService;
 import com.sf.quality.service.IBWaveRoleService;
+import com.sf.quality.service.feign.SpaceFusionBasicFeignService;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -50,6 +53,7 @@ public class WaveModelRoleUserController {
     private final IRWaveModelRoleService rWaveModelRoleService;
     private final IBWaveModelService bWaveModelService;
     private final IBWaveRoleService bWaveRoleService;
+    private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     /**
      * 分页查询型号角色绑定用户列表
@@ -261,6 +265,15 @@ public class WaveModelRoleUserController {
             throw new InvalidParamException("型号角色绑定不存在");
         }
 
+        // 校验用户ID是否存在
+        CommonResponse<Map<Long, UserBasicInfoVo>> response = spaceFusionBasicFeignService.userBasicMap();
+        if (!response.isStatus()) {
+            throw new InvalidParamException("查询用户信息失败");
+        }
+        if (response.getInfo() == null || !response.getInfo().containsKey(createDTO.getUserId())) {
+            throw new InvalidParamException("用户ID不存在或用户已离职");
+        }
+
         // 检查关联是否已存在
         RWaveModelRoleUser existingModelRoleUser = rWaveModelRoleUserService.lambdaQuery()
                 .eq(RWaveModelRoleUser::getModelRoleId, createDTO.getModelRoleId())
@@ -297,6 +310,15 @@ public class WaveModelRoleUserController {
                 .one();
         if (modelRole == null) {
             throw new InvalidParamException("型号角色绑定不存在");
+        }
+
+        // 校验用户ID是否存在
+        CommonResponse<Map<Long, UserBasicInfoVo>> response = spaceFusionBasicFeignService.userBasicMap();
+        if (!response.isStatus()) {
+            throw new InvalidParamException("查询用户信息失败");
+        }
+        if (response.getInfo() == null || !response.getInfo().containsKey(updateDTO.getUserId())) {
+            throw new InvalidParamException("用户ID不存在或用户已离职");
         }
 
         // 检查关联是否与其他记录重复
@@ -346,6 +368,74 @@ public class WaveModelRoleUserController {
         modelRoleUsers.forEach(modelRoleUser -> modelRoleUser.setDelFlag(true));
         boolean result = rWaveModelRoleUserService.updateBatchById(modelRoleUsers);
         return CommonResponse.success(result);
+    }
+
+    /**
+     * 根据型号角色ID查询绑定的用户ID列表（分页）
+     * 根据needAllData参数决定是否过滤离职用户
+     */
+    @PostMapping("/getUserIdList")
+    @SatPermission(apiDesc = "根据型号角色ID查询绑定的用户ID列表")
+    public CommonResponse<List<Long>> getUserIdList(@RequestBody @Valid WaveModelRoleUserListQueryDTO queryDTO) {
+        // 检查型号角色是否存在
+        RWaveModelRole modelRole = rWaveModelRoleService.lambdaQuery()
+                .eq(RWaveModelRole::getId, queryDTO.getModelRoleId())
+                .eq(RWaveModelRole::getDelFlag, false)
+                .one();
+        if (modelRole == null) {
+            throw new InvalidParamException("型号角色绑定不存在");
+        }
+
+        // 构建查询条件
+        LambdaQueryWrapper<RWaveModelRoleUser> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(RWaveModelRoleUser::getModelRoleId, queryDTO.getModelRoleId());
+        
+        // 根据needAllData决定是否过滤已删除数据
+        if (!Boolean.TRUE.equals(queryDTO.getNeedAllData())) {
+            queryWrapper.eq(RWaveModelRoleUser::getDelFlag, false);
+        }
+        
+        queryWrapper.orderByDesc(RWaveModelRoleUser::getCreateAt);
+
+        // 分页查询
+        IPage<RWaveModelRoleUser> page = rWaveModelRoleUserService.page(queryDTO, queryWrapper);
+        
+        // 提取所有用户ID
+        List<Long> userIds = page.getRecords().stream()
+                .map(RWaveModelRoleUser::getUserId)
+                .distinct()
+                .collect(Collectors.toList());
+
+        // 根据needAllData决定是否过滤离职用户
+        if (Boolean.TRUE.equals(queryDTO.getNeedAllData())) {
+            // 需要所有数据，包括离职用户，调用 getBasicInfoAll
+            CommonResponse<Map<Long, UserBasicInfoVo>> response = spaceFusionBasicFeignService.getBasicInfoAll();
+            if (!response.isStatus()) {
+                throw new InvalidParamException("查询用户信息失败");
+            }
+            if (response.getInfo() != null) {
+                Map<Long, UserBasicInfoVo> allUserMap = response.getInfo();
+                // 过滤出存在于用户基础信息中的用户ID
+                userIds = userIds.stream()
+                        .filter(allUserMap::containsKey)
+                        .collect(Collectors.toList());
+            }
+        } else {
+            // 只需要在线用户，调用 userBasicMap 过滤离职用户
+            CommonResponse<Map<Long, UserBasicInfoVo>> response = spaceFusionBasicFeignService.userBasicMap();
+            if (!response.isStatus()) {
+                throw new InvalidParamException("查询所有用户信息失败");
+            }
+            if (response.getInfo() != null) {
+                Map<Long, UserBasicInfoVo> onlineUserMap = response.getInfo();
+                // 过滤出在线用户
+                userIds = userIds.stream()
+                        .filter(onlineUserMap::containsKey)
+                        .collect(Collectors.toList());
+            }
+        }
+
+        return CommonResponse.success(userIds);
     }
 }
 

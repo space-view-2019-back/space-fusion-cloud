@@ -8,11 +8,13 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.quality.model.entity.RWaveModelRole;
 import com.sf.quality.service.IRWaveModelRoleService;
 import com.sf.quality.model.dto.WaveModelRoleCreateDTO;
+import com.sf.quality.model.dto.WaveModelRoleDictQueryDTO;
 import com.sf.quality.model.dto.WaveModelRoleQueryDTO;
 import com.sf.quality.model.dto.WaveModelRoleUpdateDTO;
 import com.sf.quality.model.entity.BWaveModel;
 import com.sf.quality.model.entity.BWaveRole;
 import com.sf.quality.model.vo.RWaveModelRoleVO;
+import com.sf.quality.model.vo.WaveModelRoleDictVO;
 import com.sf.quality.service.IBWaveModelService;
 import com.sf.quality.service.IBWaveRoleService;
 import jakarta.validation.Valid;
@@ -312,6 +314,63 @@ public class WaveModelRoleController {
         modelRoles.forEach(modelRole -> modelRole.setDelFlag(true));
         boolean result = rWaveModelRoleService.updateBatchById(modelRoles);
         return CommonResponse.success(result);
+    }
+
+    /**
+     * 分页查询型号绑定角色字典（型号名称-角色名称）
+     */
+    @PostMapping("/dict")
+    @SatPermission(apiDesc = "分页查询型号绑定角色字典")
+    public CommonResponse<IPage<WaveModelRoleDictVO>> getDict(@RequestBody @Valid WaveModelRoleDictQueryDTO queryDTO) {
+        // 构建查询条件
+        LambdaQueryWrapper<RWaveModelRole> queryWrapper = new LambdaQueryWrapper<>();
+        
+        // 根据needAllData决定是否过滤已删除数据
+        if (!Boolean.TRUE.equals(queryDTO.getNeedAllData())) {
+            queryWrapper.eq(RWaveModelRole::getDelFlag, false);
+        }
+        
+        queryWrapper.orderByDesc(RWaveModelRole::getCreateAt);
+
+        // 分页查询
+        IPage<RWaveModelRole> page = rWaveModelRoleService.page(queryDTO, queryWrapper);
+        
+        // 提取所有型号ID和角色ID
+        Set<Long> modelIds = page.getRecords().stream()
+                .map(RWaveModelRole::getModelId)
+                .collect(Collectors.toSet());
+        Set<Long> roleIds = page.getRecords().stream()
+                .map(RWaveModelRole::getRoleId)
+                .collect(Collectors.toSet());
+
+        // 批量查询型号和角色信息
+        Map<Long, String> modelIdToName = modelIds.isEmpty()
+                ? Map.of()
+                : bWaveModelService.lambdaQuery()
+                .in(BWaveModel::getId, modelIds)
+                .eq(!Boolean.TRUE.equals(queryDTO.getNeedAllData()), BWaveModel::getDelFlag, false)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(BWaveModel::getId, BWaveModel::getModelName));
+
+        Map<Long, String> roleIdToName = roleIds.isEmpty()
+                ? Map.of()
+                : bWaveRoleService.lambdaQuery()
+                .in(BWaveRole::getId, roleIds)
+                .eq(!Boolean.TRUE.equals(queryDTO.getNeedAllData()), BWaveRole::getDelFlag, false)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(BWaveRole::getId, BWaveRole::getRoleName));
+
+        // 转换为字典VO
+        IPage<WaveModelRoleDictVO> dictPage = page.convert(modelRole -> {
+            String modelName = modelIdToName.getOrDefault(modelRole.getModelId(), "未知型号");
+            String roleName = roleIdToName.getOrDefault(modelRole.getRoleId(), "未知角色");
+            String label = modelName + "-" + roleName;
+            return new WaveModelRoleDictVO(label, modelRole.getId());
+        });
+
+        return CommonResponse.success(dictPage);
     }
 }
 
