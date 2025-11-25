@@ -419,5 +419,43 @@ public class DynamicDataController {
         }
     }
 
+    /**
+     * 导入表单数据
+     * 从Excel文件导入表单数据
+     */
+    @PostMapping("/importData")
+    @SatPermission(apiDesc = "导入表单数据")
+    public CommonResponse<Map<String, Object>> importData(
+            @RequestParam Long formId,
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+
+        log.info("接收导入表单数据请求: formId={}, fileName={}", formId, file.getOriginalFilename());
+
+        try {
+            // 验证文件
+            if (file.isEmpty()) {
+                return CommonResponse.error("上传文件为空");
+            }
+            
+            String fileName = file.getOriginalFilename();
+            if (fileName == null || (!fileName.endsWith(".xlsx") && !fileName.endsWith(".xls"))) {
+                return CommonResponse.error("文件格式不正确，仅支持Excel文件(.xlsx, .xls)");
+            }
+            
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            // 验证操作权限
+            dynamicDataService.validOptData(formId, loginId);
+            
+            Map<String, Object> result = dynamicDataService.importData(formId, file, loginId);
+            
+            log.info("表单数据导入完成: formId={}, 结果={}", formId, result);
+            return CommonResponse.success(result);
+            
+        } catch (Exception e) {
+            log.error("导入表单数据失败: formId={}", formId, e);
+            return CommonResponse.error(e.getMessage());
+        }
+    }
+
 
 } 

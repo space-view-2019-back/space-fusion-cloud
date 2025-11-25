@@ -2201,4 +2201,381 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 dingTalkProcessNodeDTO.findAllFormEditPermPropertiesMap(currentNodeId);
         return Optional.ofNullable(allFormEditPermPropertiesMap).orElse(new HashMap<>());
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> importData(Long formId, org.springframework.web.multipart.MultipartFile file, Long operatorId) {
+        log.info("开始导入表单数据: formId={}", formId);
+        
+        try {
+            // 1. 获取表单配置
+            DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+            if (formMetadata == null) {
+                throw new InvalidParamException("表单不存在: " + formId);
+            }
+            
+            DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+            
+            // 2. 读取Excel文件
+            cn.hutool.poi.excel.ExcelReader reader = cn.hutool.poi.excel.ExcelUtil.getReader(file.getInputStream());
+            List<Map<String, Object>> excelData = reader.readAll();
+            reader.close();
+            
+            if (CollectionUtils.isEmpty(excelData)) {
+                throw new InvalidParamException("Excel文件中没有数据");
+            }
+            
+            // 3. 获取用户信息映射（用于反向查找用户ID）
+            Map<Long, UserBasicInfoVo> userBasicInfoMap = new HashMap<>();
+            Map<String, Long> userNameToIdMap = new HashMap<>();
+            CommonResponse<Map<Long, UserBasicInfoVo>> userMapResponse = spaceFusionBasicFeignService.userBasicMap();
+            if (userMapResponse.isStatus() && userMapResponse.getInfo() != null) {
+                userBasicInfoMap = userMapResponse.getInfo();
+                // 构建姓名到ID的映射
+                for (Map.Entry<Long, UserBasicInfoVo> entry : userBasicInfoMap.entrySet()) {
+                    userNameToIdMap.put(entry.getValue().getNickname(), entry.getKey());
+                }
+            }
+            
+            // 4. 解析Excel数据为表单数据
+            List<DynamicDataInsertDTO> insertDTOList = parseExcelToFormData(
+                excelData, formConfig, userNameToIdMap);
+            
+            // 5. 批量插入数据
+            int successCount = 0;
+            int failCount = 0;
+            List<String> errorMessages = new ArrayList<>();
+            
+            for (int i = 0; i < insertDTOList.size(); i++) {
+                try {
+                    DynamicDataInsertDTO insertDTO = insertDTOList.get(i);
+                    insertDTO.setOperatorId(operatorId);
+                    insertData(formId, insertDTO);
+                    successCount++;
+                } catch (Exception e) {
+                    failCount++;
+                    errorMessages.add(String.format("第%d条数据导入失败: %s", i + 1, e.getMessage()));
+                    log.error("导入第{}条数据失败", i + 1, e);
+                }
+            }
+            
+            Map<String, Object> result = new HashMap<>();
+            result.put("totalCount", insertDTOList.size());
+            result.put("successCount", successCount);
+            result.put("failCount", failCount);
+            result.put("errorMessages", errorMessages);
+            
+            log.info("表单数据导入完成: formId={}, 成功={}, 失败={}", formId, successCount, failCount);
+            return result;
+            
+        } catch (Exception e) {
+            log.error("导入表单数据失败: formId={}", formId, e);
+            throw new InvalidParamException("导入数据失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 解析Excel数据为表单数据
+     * 支持子表数据识别：当主表字段相同时，识别为同一条数据的子表记录
+     */
+    private List<DynamicDataInsertDTO> parseExcelToFormData(
+            List<Map<String, Object>> excelData,
+            DynamicFormConfigDTO formConfig,
+            Map<String, Long> userNameToIdMap) {
+        
+        List<DynamicDataInsertDTO> result = new ArrayList<>();
+        
+        // 获取主表控件配置（排除TABLE和CUSTOM_TABLE类型）
+        List<FormControlConfigDTO> mainControls = formConfig.getControlConfigs().stream()
+                .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> !FormControlType.CUSTOM_TABLE.equals(control.getControlType()))
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .collect(Collectors.toList());
+        
+        // 获取子表控件配置
+        List<FormControlConfigDTO> tableControls = formConfig.getControlConfigs().stream()
+                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .collect(Collectors.toList());
+        
+        // 构建label到控件的映射
+        Map<String, FormControlConfigDTO> labelToMainControlMap = mainControls.stream()
+                .collect(Collectors.toMap(FormControlConfigDTO::getLabel, c -> c, (c1, c2) -> c1));
+        
+        Map<String, FormControlConfigDTO> labelToSubControlMap = new HashMap<>();
+        Map<String, String> subLabelToTableNameMap = new HashMap<>();
+        for (FormControlConfigDTO tableControl : tableControls) {
+            if (tableControl.getTableConfig() != null && 
+                !CollectionUtils.isEmpty(tableControl.getTableConfig().getControls())) {
+                String tableName = tableControl.getTableConfig().getTableName();
+                for (FormControlConfigDTO subControl : tableControl.getTableConfig().getControls()) {
+                    if (!Boolean.TRUE.equals(subControl.getDeleted())) {
+                        labelToSubControlMap.put(subControl.getLabel(), subControl);
+                        subLabelToTableNameMap.put(subControl.getLabel(), tableName);
+                    }
+                }
+            }
+        }
+        
+        // 用于记录上一条主表数据的特征（用于判断是否为同一条数据的子表）
+        Map<String, Object> lastMainData = null;
+        DynamicDataInsertDTO currentDTO = null;
+        
+        for (Map<String, Object> excelRow : excelData) {
+            // 跳过序号列
+            excelRow.remove("序号");
+            
+            // 解析主表数据
+            Map<String, Object> mainData = new LinkedHashMap<>();
+            boolean hasMainData = false;
+            
+            for (Map.Entry<String, Object> entry : excelRow.entrySet()) {
+                String label = entry.getKey();
+                Object value = entry.getValue();
+                
+                // 跳过发起人和审批状态（这些是系统字段）
+                if ("发起人".equals(label) || "审批状态".equals(label)) {
+                    continue;
+                }
+                
+                // 特殊处理：审批记录字段映射到系统字段 old_process_record
+                if ("审批记录".equals(label)) {
+                    if (value != null && !"".equals(value.toString().trim())) {
+                        mainData.put("old_process_record", value.toString());
+                        hasMainData = true;
+                    }
+                    continue;
+                }
+                
+                // 主表字段
+                if (labelToMainControlMap.containsKey(label)) {
+                    FormControlConfigDTO control = labelToMainControlMap.get(label);
+                    Object parsedValue = parseImportValue(control, value, userNameToIdMap);
+                    mainData.put(control.getFieldName(), parsedValue);
+                    
+                    // 判断是否有非空主表数据
+                    if (parsedValue != null && !"".equals(parsedValue)) {
+                        hasMainData = true;
+                    }
+                }
+            }
+            
+            // 判断是否为新的主表记录
+            boolean isNewMainRecord = false;
+            if (hasMainData) {
+                // 如果主表数据与上一条不同，则为新记录
+                if (lastMainData == null || !isSameMainData(mainData, lastMainData, mainControls)) {
+                    isNewMainRecord = true;
+                    lastMainData = new LinkedHashMap<>(mainData);
+                }
+            }
+            
+            // 解析子表数据
+            Map<String, List<Map<String, Object>>> subDataList = new HashMap<>();
+            for (Map.Entry<String, Object> entry : excelRow.entrySet()) {
+                String label = entry.getKey();
+                Object value = entry.getValue();
+                
+                // 子表字段
+                if (labelToSubControlMap.containsKey(label)) {
+                    FormControlConfigDTO control = labelToSubControlMap.get(label);
+                    String tableName = subLabelToTableNameMap.get(label);
+                    
+                    // 获取或创建该子表的数据列表
+                    subDataList.putIfAbsent(tableName, new ArrayList<>());
+                    List<Map<String, Object>> tableDataList = subDataList.get(tableName);
+                    
+                    // 如果是新行，创建新的子表记录
+                    if (tableDataList.isEmpty()) {
+                        tableDataList.add(new LinkedHashMap<>());
+                    }
+                    
+                    // 添加子表字段值
+                    Map<String, Object> subRow = tableDataList.get(tableDataList.size() - 1);
+                    Object parsedValue = parseImportValue(control, value, userNameToIdMap);
+                    subRow.put(control.getFieldName(), parsedValue);
+                }
+            }
+            
+            // 如果是新的主表记录，创建新的DTO
+            if (isNewMainRecord) {
+                currentDTO = new DynamicDataInsertDTO();
+                currentDTO.setMainData(mainData);
+                currentDTO.setSubDataList(new HashMap<>());
+                result.add(currentDTO);
+            }
+            
+            // 添加子表数据到当前DTO
+            if (currentDTO != null && !subDataList.isEmpty()) {
+                for (Map.Entry<String, List<Map<String, Object>>> entry : subDataList.entrySet()) {
+                    String tableName = entry.getKey();
+                    List<Map<String, Object>> tableData = entry.getValue();
+                    
+                    currentDTO.getSubDataList().putIfAbsent(tableName, new ArrayList<>());
+                    
+                    // 过滤掉空的子表记录
+                    for (Map<String, Object> subRow : tableData) {
+                        boolean hasData = subRow.values().stream()
+                                .anyMatch(v -> v != null && !"".equals(v));
+                        if (hasData) {
+                            currentDTO.getSubDataList().get(tableName).add(subRow);
+                        }
+                    }
+                }
+            }
+        }
+        
+        return result;
+    }
+
+    /**
+     * 判断两条主表数据是否相同
+     * 通过比较所有主表字段值来判断
+     */
+    private boolean isSameMainData(Map<String, Object> data1, Map<String, Object> data2,
+                                   List<FormControlConfigDTO> mainControls) {
+        if (data1 == null || data2 == null) {
+            return false;
+        }
+        
+        for (FormControlConfigDTO control : mainControls) {
+            String fieldName = control.getFieldName();
+            Object value1 = data1.get(fieldName);
+            Object value2 = data2.get(fieldName);
+            
+            // 都为空，认为相同
+            if ((value1 == null || "".equals(value1)) && (value2 == null || "".equals(value2))) {
+                continue;
+            }
+            
+            // 一个为空一个不为空，不同
+            if ((value1 == null || "".equals(value1)) || (value2 == null || "".equals(value2))) {
+                return false;
+            }
+            
+            // 都不为空，比较值
+            if (!value1.toString().equals(value2.toString())) {
+                return false;
+            }
+        }
+        
+        return true;
+    }
+
+    /**
+     * 解析导入的值
+     * 根据控件类型将Excel中的文本值转换为数据库存储格式
+     */
+    private Object parseImportValue(FormControlConfigDTO control, Object value,
+                                    Map<String, Long> userNameToIdMap) {
+        if (value == null || "".equals(value.toString().trim())) {
+            return null;
+        }
+        
+        String strValue = value.toString().trim();
+        FormControlType controlType = control.getControlType();
+        
+        try {
+            switch (controlType) {
+                case RADIO:
+                case DROPDOWN_SINGLE:
+                    // 单选：将label转换为value
+                    if (!CollectionUtils.isEmpty(control.getOptions())) {
+                        for (FormControlConfigDTO.OptionDTO option : control.getOptions()) {
+                            if (option.getLabel().equals(strValue)) {
+                                return option.getValue();
+                            }
+                        }
+                    }
+                    return strValue;
+                    
+                case CHECKBOX:
+                case DROPDOWN_MULTI:
+                    // 多选：将逗号分隔的label转换为value数组
+                    if (!CollectionUtils.isEmpty(control.getOptions())) {
+                        String[] labels = strValue.split("[,，]");
+                        List<String> values = new ArrayList<>();
+                        for (String label : labels) {
+                            label = label.trim();
+                            for (FormControlConfigDTO.OptionDTO option : control.getOptions()) {
+                                if (option.getLabel().equals(label)) {
+                                    values.add(option.getValue());
+                                    break;
+                                }
+                            }
+                        }
+                        return values;
+                    }
+                    return strValue;
+                    
+                case CONTACT_PERSON:
+                    // 联系人单选：将姓名转换为用户ID
+                    if (userNameToIdMap.containsKey(strValue)) {
+                        return userNameToIdMap.get(strValue);
+                    }
+                    return null;
+                    
+                case CONTACT_PERSON_MULTI:
+                    // 联系人多选：将逗号分隔的姓名转换为用户ID数组
+                    String[] names = strValue.split("[,，]");
+                    List<Long> userIds = new ArrayList<>();
+                    for (String name : names) {
+                        name = name.trim();
+                        if (userNameToIdMap.containsKey(name)) {
+                            userIds.add(userNameToIdMap.get(name));
+                        }
+                    }
+                    return userIds;
+                    
+                case NUMBER:
+                    // 数字：转换为数值类型
+                    try {
+                        if (strValue.contains(".")) {
+                            return Double.parseDouble(strValue);
+                        } else {
+                            return Long.parseLong(strValue);
+                        }
+                    } catch (NumberFormatException e) {
+                        log.warn("数字格式错误: {}", strValue);
+                        return null;
+                    }
+                    
+                case DATE:
+                    // 日期：保持字符串格式或转换为时间戳
+                    return strValue;
+                    
+                case DATE_RANGE:
+                    // 日期区间：解析为数组
+                    if (strValue.contains("至")) {
+                        String[] dates = strValue.split("至");
+                        List<String> dateList = new ArrayList<>();
+                        for (String date : dates) {
+                            dateList.add(date.trim());
+                        }
+                        return dateList;
+                    }
+                    return strValue;
+                    
+                case IMAGE:
+                case ATTACHMENT:
+                    // 图片/附件：解析为URL数组
+                    String[] urls = strValue.split("[,，]");
+                    List<String> urlList = new ArrayList<>();
+                    for (String url : urls) {
+                        url = url.trim();
+                        if (!url.isEmpty()) {
+                            urlList.add(url);
+                        }
+                    }
+                    return urlList;
+                    
+                default:
+                    // 其他类型：直接返回字符串
+                    return strValue;
+            }
+        } catch (Exception e) {
+            log.error("解析导入值失败: controlType={}, value={}", controlType, value, e);
+            return strValue;
+        }
+    }
 } 

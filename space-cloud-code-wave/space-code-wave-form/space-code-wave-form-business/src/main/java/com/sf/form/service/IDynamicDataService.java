@@ -141,4 +141,15 @@ public interface IDynamicDataService {
             DynamicFormConfigDTO formConfig);
 
     DynamicFormConfigDTO parseFormConfig(String formConfigJson);
+
+    /**
+     * 导入表单数据
+     * 从Excel文件导入表单数据
+     *
+     * @param formId 表单ID
+     * @param file Excel文件
+     * @param operatorId 操作人ID
+     * @return 导入结果统计
+     */
+    Map<String, Object> importData(Long formId, org.springframework.web.multipart.MultipartFile file, Long operatorId);
 } 
