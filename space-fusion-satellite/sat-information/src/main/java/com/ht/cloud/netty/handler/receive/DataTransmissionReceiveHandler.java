@@ -50,7 +50,7 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
             String frameRegex = msg.getSatellite().getRegularFrameParseConfig().getFrameRegex();
             transDataList.stream()
                     .forEach(item -> {
-                        RegexUtil.getAll(item.getFrame(), frameRegex).forEach(telemetryItem -> {
+                        RegexUtil.getAll(frameRegex,item.getFrame()).forEach(telemetryItem->{
                             log.info("【{}】@ 随路遥测 {} ", msg.getSatellite().getCnName(), telemetryItem);
                             telemetryReceiveHandler.channelRead0(ctx, new NettyMessage(InformationTypeEnum.TELEMETRY, msg.getSendSrc(), telemetryItem, msg.getSatellite()));
                         });

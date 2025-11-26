@@ -3,8 +3,11 @@ package com.ht.cloud.lifecycle;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
+import com.ht.cloud.constant.SatRocketMQGlobalConstant;
+import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.*;
@@ -12,12 +15,15 @@ import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.websocket.WebSocketServer;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.service.IRedisService;
+import com.sf.core.utils.DateUtil;
+import com.sf.core.utils.HexUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 @Slf4j
@@ -33,29 +39,12 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBProviderTcpService providerTcpService;
 
-    @Autowired
-    private IBProviderService providerService;
-
-    @Autowired
-    private IBSecretkeyService secretkeyService;
-
-    @Autowired
-    private IBSatelliteService satelliteService;
-
-    @Autowired
-    private IBTelemetryPlanService telemetryPlanService;
-
-
-    @Autowired
-    private IBStationService stationService;
-
-
     @Override
     public void run(ApplicationArguments args) {
         ServiceUtil.instance.initMemoryData();
         initTelemetryExitTime();
         initTcpConfig();
-//        handleTransData();
+
     }
 
     private void initTcpConfig() {

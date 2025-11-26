@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * @program: sat-manager-cloud
@@ -88,4 +89,18 @@ public class ParamDataQueryConditionDTO extends QuerySatelliteListDTO {
      * 是否归一化
      */
     private boolean calcScore;
+
+    public static ParamDataQueryConditionDTO makeSbtQuery(List<Long> paramIds, LocalDateTime startTime, LocalDateTime endTime){
+        TelemetryTypeEnum[] paramTypes = new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME,TelemetryTypeEnum.CAN_REALTIME};
+        LocalDateTime[] searchTimeRange= new LocalDateTime[]{startTime,endTime};
+
+        ParamDataQueryConditionDTO queryConditionDTO = new ParamDataQueryConditionDTO();
+        queryConditionDTO.setParamIds(paramIds.toArray(new Long[0]));
+        queryConditionDTO.setParamTypes(paramTypes);
+        queryConditionDTO.setSearchTimeRange(searchTimeRange);
+        queryConditionDTO.setTimeType(TimeTypeEnum.SATELLITE_TIME);
+        queryConditionDTO.setAccurateSatelliteTime(Boolean.TRUE);
+
+        return  queryConditionDTO;
+    }
 }

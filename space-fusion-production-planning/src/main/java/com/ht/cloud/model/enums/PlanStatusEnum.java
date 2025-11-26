@@ -43,7 +43,13 @@ public enum PlanStatusEnum {
     /**
      * 已终止
      */
-    STOP("STOP", "已终止","red"),;
+    STOP("STOP", "已终止","red"),
+
+    /**
+     *提前完成
+     */
+    COMPLETE_IN_ADVANCE("COMPLETE_IN_ADVANCE", "提前完成","green"),
+    ;
 
     /**
      * 存储在数据库中的值

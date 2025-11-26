@@ -4,44 +4,52 @@
 
     <select id="getTemplateConfig" resultType="com.ht.cloud.model.vo.ProcessNodeVo">
         select id,
-               node_name,
-               node_type,
-               sequence,
-               template_id,
-               apply_type,
-               required,
-               confirm_info,
-               apply_key,
-               auto_apply,
-               user_ids as handle_by
+        node_name,
+        node_type,
+        sequence,
+        template_id,
+        apply_type,
+        required,
+        confirm_info,
+        apply_key,
+        auto_apply,
+        group_key,
+        user_ids as handle_by
         from r_process_node_template
         where template_id = (select id
-                             from b_process_template
-                             where  type = #{templateType}
-                            <if test="systemId != null">
-                                and system_id = #{systemId}
-                            </if>
-                             <if test="subTemplateType != null">
-                                 and sub_type  = #{subTemplateType}
-                             </if>
-         )
+        from b_process_template
+        where type = #{templateType}
+        <if test="systemId != null">
+            and system_id = #{systemId}
+        </if>
+        <if test="subTemplateType != null">
+            and sub_type = #{subTemplateType}
+        </if>
+        )
+        <if test="groupKey != null">
+            and group_key= #{groupKey}
+        </if>
         order by sequence asc
     </select>
 
     <select id="getTemplateConfigById" resultType="com.ht.cloud.model.vo.ProcessNodeVo">
         select id,
-               node_name,
-               node_type,
-               sequence,
-               template_id,
-               apply_type,
-               required,
-               confirm_info,
-               apply_key,
-               auto_apply,
-               user_ids as handle_by
+        node_name,
+        node_type,
+        sequence,
+        template_id,
+        apply_type,
+        required,
+        confirm_info,
+        apply_key,
+        auto_apply,
+        group_key,
+        user_ids as handle_by
         from r_process_node_template
         where template_id = #{templateId}
+        <if test="groupKey != null">
+            and group_key= #{groupKey}
+        </if>
         order by sequence asc
     </select>
 

@@ -19,7 +19,8 @@ public enum TelemetryTypeEnum {
     CAN_DELAYED((byte) 4, "CAN延时"),
     MIXED((byte) 5, "混合"),
     CAN_MIXED((byte) 6, "CAN混合"),
-    DATA_TRANSMISSION((byte) 7, "数传除CAN外虚拟信道数据");
+    DATA_TRANSMISSION((byte) 7, "数传除CAN外虚拟信道数据"),
+    BDS_REALTIME((byte) 8, "北斗报文实时"),;
 
     @JsonValue
     @EnumValue

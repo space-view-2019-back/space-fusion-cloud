@@ -2,7 +2,7 @@ package com.sf.biz.model.dto.receivable;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.sf.biz.model.entity.RContractNodes;
+import com.sf.biz.model.entity.RContractsSubjectNodes;
 import com.sf.biz.model.entity.RReceivableSchemeNode;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import jakarta.validation.constraints.NotNull;
@@ -47,7 +47,7 @@ public  class SchemeNodeDTO {
     @NotNull
     private Long contractNodeId;
 
-    public RReceivableSchemeNode transEty(Long mainId, Long loginId, Map<Long, RContractNodes> contractNodes,Map<Long, String> contracts, Map<Long, String> projects) {
+    public RReceivableSchemeNode transEty(Long mainId, Long loginId, Map<Long, RContractsSubjectNodes> contractNodes, Map<Long, String> contracts, Map<Long, String> projects) {
         RReceivableSchemeNode node = new RReceivableSchemeNode();
         node.setProjectId(getProjectId());
         node.setContractId(getContractId());
@@ -55,10 +55,10 @@ public  class SchemeNodeDTO {
         node.setDelFlag(DeleteFlagEnum.NORMAL);
         node.setProjectNumber(projects.get(projectId));
         node.setContractNumber(contracts.get(contractId));
-        RContractNodes rContractNodes   = contractNodes.get(contractNodeId);
-        node.setNodeName(rContractNodes.getNodeName());
-        node.setNodeAmount(rContractNodes.getNodeAmountIncludingTax());
-        node.setPlannedDate(rContractNodes.getPlannedDate());
+        RContractsSubjectNodes rContractsSubjectNodes = contractNodes.get(contractNodeId);
+        node.setNodeName(rContractsSubjectNodes.getNodeName());
+        node.setNodeAmount(rContractsSubjectNodes.getTaxNodeAmount());
+        node.setPlannedDate(rContractsSubjectNodes.getPlannedDate());
         node.setSchemeId(mainId);
         if (ObjectUtil.isNull(getId())) {
             node.setCreatedAt(LocalDateTime.now());

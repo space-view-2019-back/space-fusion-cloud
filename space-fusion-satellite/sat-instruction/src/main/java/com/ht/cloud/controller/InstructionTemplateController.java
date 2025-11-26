@@ -3,7 +3,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.model.bo.instruction.InstructionFactory;
+import com.ht.cloud.model.bo.InstructionFactory;
 import com.ht.cloud.model.dto.QueryEfTemplateDetailDto;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.dto.template.*;
@@ -11,14 +11,15 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.BlockCategoryTypeEnum;
 import com.ht.cloud.model.vo.ef.*;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.SatStpUtil;
-import com.ht.cloud.utils.StringUtil;
+import com.sf.api.feign.SpaceFusionBasicFeignService;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.StrUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestController
 @RequestMapping("/instructionTemplate")
+@SatPermission(satellite = true,apiDesc = "指令模板")
 public class InstructionTemplateController {
     @Autowired
     public IBInstructionTemplateService instructionTemplateService;
@@ -69,6 +71,7 @@ public class InstructionTemplateController {
     /**
      * 根据卫星ID获取指令模板及模板详情
      */
+    @SatPermission(satellite = true,apiDesc = "根据卫星ID获取指令模板及模板详情")
     @RequestMapping("/getInstructionTemplateDetails")
     public CommonResponse<?> getInstructionTemplateDetails(@RequestBody @Valid QueryTemplateDetailDTO templateDetailDto) {
 
@@ -160,6 +163,7 @@ public class InstructionTemplateController {
      *
      * @param templateDTO BInstructionTemplate对象
      */
+    @SatPermission(satellite = true,apiDesc = "添加或更新指令模板")
     @RequestMapping("/saveOrUpdateInstructionTemplate")
     public CommonResponse<?> saveOrUpdateInstructionTemplate(@RequestBody @Valid SaveInstructionTemplateDTO templateDTO) {
         /* 删除指令模板详情r_template_block_category相关数据 */
@@ -181,6 +185,7 @@ public class InstructionTemplateController {
      * 根据卫星ID获取数据块模板及详情
      */
     @PostMapping("/getDataBlockTemplateDetails")
+    @SatPermission(satellite = true,apiDesc = "根据卫星ID获取数据块模板及详情")
     public CommonResponse<?> getDataBlockTemplateDetails(@Valid @RequestBody QuerySatelliteDTO satelliteDTO) {
         List<BBlockCategory> blockCategories = this.blockCategoryService.lambdaQuery()
                 .eq(BBlockCategory::getSatelliteId, satelliteDTO.getSatelliteId())
@@ -213,6 +218,7 @@ public class InstructionTemplateController {
     /**
      * 添加或更新数据块模板
      */
+    @SatPermission(satellite = true,apiDesc = "添加或更新数据块模板")
     @PostMapping("/saveOrUpdateDataBlockTemplate")
     public CommonResponse<?> saveOrUpdateDataBlockContentTemplate(@RequestBody @Valid SaveDataBlockCategoryDTO saveDataBlockCategoryDTO) {
         EntityValidateUtil.valid(saveDataBlockCategoryDTO.getDataBlockInstructionCategoryTypeList());
@@ -233,6 +239,7 @@ public class InstructionTemplateController {
         return CommonResponse.success();
     }
 
+    @SatPermission(satellite = true,apiDesc = "改变对外开放类型")
     @PostMapping("/changeOpenApiStatus")
     public CommonResponse<?> changeOpenApiStatus(@RequestBody @Valid ChangeTemplateOpenStatusDTO openStatusDTO) {
         if (ObjectUtil.isNull(instructionTemplateService.getById(openStatusDTO.getId()))) {
@@ -246,6 +253,7 @@ public class InstructionTemplateController {
     /**
      * 根据卫星ID获取数据块数据域模板及详情
      */
+    @SatPermission(satellite = true,apiDesc = "根据卫星ID获取数据块数据域模板及详情")
     @PostMapping("/getDataBlockContentTemplateDetails")
     public CommonResponse<?> getDataBlockContentTemplateDetails(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
         List<BDataBlockType> dataBlockTypes = this.dataBlockTypeService.lambdaQuery()
@@ -268,6 +276,7 @@ public class InstructionTemplateController {
      *
      * @param dataBlockTypeDTO BDataBlockType对象
      */
+    @SatPermission(satellite = true,apiDesc = "根据卫星ID获取数据块数据域模板及详情")
     @RequestMapping("/saveOrUpdateDataBlockContentTemplate")
     public CommonResponse<?> saveOrUpdateDataBlockContentTemplate(@RequestBody SaveDataBlockTypeDTO dataBlockTypeDTO) {
         EntityValidateUtil.valid(dataBlockTypeDTO.getDataBlockTypeDetailList());
@@ -290,6 +299,7 @@ public class InstructionTemplateController {
     /**
      * 根据卫星ID获取指令块模板及详情
      */
+    @SatPermission(satellite = true,apiDesc = "根据卫星ID获取指令块模板及详情")
     @RequestMapping("/getInstructionBlockTemplateDetails")
     public CommonResponse<?> getInstructionBlockTemplateDetails(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
         List<BBlockCategory> blockCategories = this.blockCategoryService.lambdaQuery()
@@ -313,6 +323,7 @@ public class InstructionTemplateController {
     /**
      * 添加或更新指令块模板
      */
+    @SatPermission(satellite = true,apiDesc = "添加或更新指令块模板")
     @RequestMapping("/saveOrUpdateInstructionBlockTemplate")
     public CommonResponse<?> saveOrUpdateInstructionBlockTemplate(@RequestBody @Valid SaveInstructionBlockCategoryDTO saveBlockCategoryDTO) {
         EntityValidateUtil.valid(saveBlockCategoryDTO.getInstructionBlockCategoryDetailList());
@@ -334,6 +345,7 @@ public class InstructionTemplateController {
     /**
      * 根据指令模板生成模板指令
      */
+    @SatPermission(satellite = true,apiDesc = "根据指令模板生成模板指令")
     @PostMapping("/generateTemplateInstruction")
     public CommonResponse<?> generateTemplateInstruction(@RequestBody @Valid GenerateTempInstructionDTO templateParam) {
         try {
@@ -349,10 +361,11 @@ public class InstructionTemplateController {
     }
 
     /**
-     * 根据指令模板生成指令
+     * 根据指令模板生成自定义指令
      *
      * @param templateParam 指令模板生成所用入参对象
      */
+    @SatPermission(satellite = true,apiDesc = "根据指令模板生成自定义指令")
     @PostMapping("/generateCustomTemplateInstruction")
     public CommonResponse<?> generateCustomTemplateInstruction(@RequestBody @Valid GenerateTempCustomInstructionDTO templateParam) {
         try {
@@ -373,6 +386,7 @@ public class InstructionTemplateController {
     /**
      * 删除指令模板
      */
+    @SatPermission(satellite = true,apiDesc = "根据指令模板生成自定义指令")
     @PostMapping("/remove")
     public CommonResponse<?> remove(@RequestBody @Valid RemoveTemplateDTO dto) {
         Long id = dto.getId();
@@ -456,7 +470,7 @@ public class InstructionTemplateController {
     public CommonResponse<List<EfInsTempVo>> getAssignList(@RequestBody @Valid QueryEfTemplateDetailDto templateDetailDto) {
         // 统一转大写
         Long satelliteId = null;
-        if (StringUtil.isNotEmpty(templateDetailDto.getSatelliteIdentify())) {
+        if (StrUtil.isNotBlank(templateDetailDto.getSatelliteIdentify())) {
             templateDetailDto.setSatelliteIdentify(templateDetailDto.getSatelliteIdentify().toUpperCase());
             satelliteId = satelliteService.getAssignSatellite(templateDetailDto.getSatelliteIdentify());
             if (ObjectUtil.isNull(satelliteId)) {
@@ -557,6 +571,5 @@ public class InstructionTemplateController {
         });
         return CommonResponse.success(insTempVoList);
     }
-
 
 }

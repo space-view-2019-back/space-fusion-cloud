@@ -13,6 +13,7 @@ import com.ht.cloud.model.vo.screen.ScreenProviderVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.SatHttpUtil;
 import com.ht.cloud.utils.SatStpUtil;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -30,6 +31,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
+@SatPermission(satellite = true, apiDesc = "供应商接口")
 @RequestMapping("/provider")
 public class ProviderController {
 
@@ -49,12 +51,7 @@ public class ProviderController {
     private IBProviderService providerService;
 
     /**
-     * 获取供应商列表。
-     * <p>
-     * 查询并返回所有供应商的信息，并按供应商名称降序排序。
-     * </p>
-     *
-     * @return 返回包含供应商列表的响应对象
+     * 获取供应商列表
      */
     @GetMapping("/list")
     public CommonResponse<List<BProvider>> list() {
@@ -62,13 +59,7 @@ public class ProviderController {
     }
 
     /**
-     * 获取大屏供应商列表。
-     * <p>
-     * 根据菜单ID查询当前用户拥有权限的供应商列表，并返回相关的站点信息。系统会获取用户授权的卫星ID，通过这些ID查询对应的供应商信息，并结合站点数据进行整理，按站点名称排序后返回。
-     * </p>
-     *
-     * @param menuId 菜单ID，用于获取用户权限相关的卫星ID
-     * @return 返回包含供应商列表的响应对象
+     * 获取大屏供应商列表
      */
     @GetMapping(value = "/screenList")
     public CommonResponse<List<ScreenProviderVo>> totalInfo(@RequestParam Long menuId) {
@@ -76,6 +67,9 @@ public class ProviderController {
         return CommonResponse.success(providerService.getAuthProvider(authSatellite.getSatelliteIds()));
     }
 
+    /**
+     * 获取站点列表
+     */
     @GetMapping(value = "/stationList")
     public CommonResponse<List<ScreenProviderVo>> stationList() {
         return CommonResponse.success(providerService.getAuthProvider(new ArrayList<>()));
@@ -83,14 +77,9 @@ public class ProviderController {
 
     /**
      * 设备工作计划更动通知接口
-     *
-     * @param satelliteCatlogNum 卫星两行根数代号
-     * @param stationId          地面站ID
-     * @param startTime          设备原预定的使用开始时间
-     * @param endTime            设备原预定的使用结束时间
-     * @return
      */
-    @RequestMapping(value = "/workPlanChange/notify", method = {RequestMethod.POST, RequestMethod.GET})
+    @PostMapping(value = "/workPlanChange/notify")
+    @SatPermission(satellite = true, apiDesc = "设备工作计划更动通知接口")
     public CommonResponse<Boolean> workPlanChange(@RequestParam String satelliteCatlogNum,
                                                   @RequestParam String stationId, @RequestParam String startTime, @RequestParam String endTime) {
         log.info("satelliteCatlogNum#{},stationId#{},startTime#{},endTime#{}", satelliteCatlogNum, stationId, startTime, endTime);
@@ -120,12 +109,10 @@ public class ProviderController {
     }
 
     /**
-     * 3.2.2 设备应急使用申请响应接口
-     *
-     * @param applyVo 应急使用申请响应数组
-     * @return
+     * 设备应急使用申请响应接口
      */
-    @RequestMapping(value = "/emergencyApply/notify", method = {RequestMethod.POST, RequestMethod.GET})
+    @PostMapping(value = "/emergencyApply/notify")
+    @SatPermission(satellite = true, apiDesc = "设备应急使用申请响应接口")
     public CommonResponse<Boolean> sendInstruction(@RequestBody RespEmergencyApplyHeaderVO applyVo) {
         log.info("ReqEmergencyApplyVO#", JacksonUtil.toJsonString(applyVo));
         List<RespEmergencyApplyVO> appList = applyVo.getResponses();
@@ -147,7 +134,11 @@ public class ProviderController {
         return CommonResponse.success();
     }
 
-    @RequestMapping(value = "/workPlan/List", method = {RequestMethod.POST, RequestMethod.GET})
+    /**
+     * 工作计划列表
+     */
+    @PostMapping(value = "/workPlan/List")
+    @SatPermission(satellite = true, apiDesc = "工作计划列表")
     public CommonResponse<Object> workPlanList(@RequestBody ReqWorkPlanVO planVo) {
         BSatellite sat = satelliteService.lambdaQuery().eq(BSatellite::getId, planVo.getSatelliteId()).one();
         planVo.setSatelliteCatlogNum(sat.getStationCatalogNumber());

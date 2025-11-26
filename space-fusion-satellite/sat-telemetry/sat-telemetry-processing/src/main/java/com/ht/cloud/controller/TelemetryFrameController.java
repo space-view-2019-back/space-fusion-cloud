@@ -9,10 +9,13 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.constant.SatCustomDictGlobalConstant;
+import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.model.bo.FrameExtract;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
+import com.ht.cloud.model.dto.bds.ReceiveBdsFrameDTO;
 import com.ht.cloud.model.dto.frame.QueryFrameDto;
 import com.ht.cloud.model.dto.telemetry.QueryFrameTdPageDTO;
 import com.ht.cloud.model.entity.BFrameData;
@@ -510,8 +513,11 @@ public class TelemetryFrameController {
     @PostMapping("/getSatelliteTime")
     public CommonResponse<String> getSatelliteTime(Long satelliteId, Long taskId, Boolean delay) {
         Timestamp satelliteTime = CacheManager.getSatelliteTime(satelliteId, taskId, DelayFlagEnum.getEnum(delay));
-        String formattedTime = DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
-        return CommonResponse.success(formattedTime);
+        if(ObjectUtil.isNotNull(satelliteTime)){
+            String formattedTime = DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
+            return CommonResponse.success(formattedTime);
+        }
+        return null;
     }
 
     /**
@@ -539,5 +545,53 @@ public class TelemetryFrameController {
     public CommonResponse<Page<ShowFrameVo>> listPage(@Valid @RequestBody QueryFrameTdPageDTO query) {
         return CommonResponse.success(tdFrameDataService.listPage(query));
     }
+
+    @RequestMapping("/receiveBds")
+    public CommonResponse<String> receiveBds(@RequestBody @Valid ReceiveBdsFrameDTO receiveBdsFrameDTO) {
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+                IdUtil.getSnowflakeNextId(),
+                DateUtil.toTimestamp(LocalDateTime.now()),
+                TelemetryParseConfig.DataTypeEnum.REALTIME,
+                Boolean.FALSE);
+        TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(receiveBdsFrameDTO.getSatelliteId(),
+                HexUtil.hexToBytes(receiveBdsFrameDTO.getBdsData()),  parseConfig);
+        try {
+            tcpData.setBds(Boolean.TRUE);
+            rocketMQService.syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG
+                    .concat(tcpData.getSatelliteId().toString()), tcpData);
+        } catch (Exception e) {
+            log.error("遥测帧解析异常", e);
+        }
+        return CommonResponse.success();
+    }
+
+//    @PostMapping("/updateAlnesPushChannel")
+//    public CommonResponse<?> updateAlnesPushChannel(@RequestBody @Valid UpdateAlnesPushChannel updateAlnesPushChannel) {
+//        if(!JacksonUtil.jsonToList(enumerateService.getByLabel("ALNES_PUSH_CHANNEL_USER").getValue(),Long.class).contains(ExtendedStpUtil.getLoginInfo().getId())){
+//            return CommonResponse.error("无权限更新！");
+//        }
+//        boolean updateSuccess= satelliteService.lambdaUpdate().set(BSatellite::getPushChannel,updateAlnesPushChannel.getPushChannel())
+//                .eq(BSatellite::getId,updateAlnesPushChannel.getSatelliteId())
+//                .update();
+//        if(!updateSuccess){
+//            return CommonResponse.error("更新推送渠道失败！");
+//        }
+//        BSatellite satellite = CacheManager.getSatellite(updateAlnesPushChannel.getSatelliteId());
+//        log.info("{} 切换卫星 推送渠道[{}] ==>> [{}]",ExtendedStpUtil.getLoginInfo().getNickname(),satellite.getPushChannel(),updateAlnesPushChannel.getPushChannel());
+//        satellite.setPushChannel(updateAlnesPushChannel.getPushChannel());
+//        return CommonResponse.success();
+//    }
+//
+//    @PostMapping("/getAlnesPushChannel")
+//    public CommonResponse<ShowAlnesPushChannel> getAlnesPushChannel(@RequestBody @Valid UpdateAlnesPushChannel updateAlnesPushChannel) {
+//        BSatellite satellite = CacheManager.getSatellite(updateAlnesPushChannel.getSatelliteId());
+//        if(ObjectUtil.isNull(satellite)){
+//            return CommonResponse.error("更新推送渠道失败！");
+//        }
+//        return CommonResponse.success(new ShowAlnesPushChannel(
+//                JacksonUtil.jsonToList(enumerateService.getByLabel(SatCustomDictGlobalConstant.TELEMETRY_ALNES_PUSH_CHANNEL_USER).getValue(),Long.class).contains(ExtendedStpUtil.getLoginInfo().getId())
+//                , satellite.getPushChannel()));
+//    }
+
 
 }

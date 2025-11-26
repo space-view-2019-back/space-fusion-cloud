@@ -8,6 +8,7 @@ import com.sf.biz.model.vo.version.DataVersionQueryVO;
 import com.sf.biz.service.IBDataVersionService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.biz.util.ServiceUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +22,7 @@ import java.util.Map;
  * @author Wh
  * @since 2025-10-21
  */
+@Slf4j
 @Service
 public class BDataVersionServiceImpl extends ServiceImpl<BDataVersionMapper, BDataVersion> implements IBDataVersionService {
 
@@ -33,22 +35,23 @@ public class BDataVersionServiceImpl extends ServiceImpl<BDataVersionMapper, BDa
     }
 
     @Override
-    public void rollbackData(Long versionId,String tableName, Long dataId, Map<String, String> changeDataMap) {
+    public void rollbackData(Long versionId,String tableName, Long dataId, Map<String, Object> changeDataMap) {
         dataVersionMapper.resetDataVersion(versionId,tableName,dataId);
         // 示例：将Map中的 key/value 转换为 SQL 的表字段和值
         // 如：changeDataMap.put("cloIdx","1"); 目标生成：clo_idx = '1'
         StringBuilder setSql = new StringBuilder();
 
-        changeDataMap.keySet().stream().filter(item-> !ServiceUtil.IGNORE_KEYS.contains(item)).forEach(key->{
+        changeDataMap.keySet().stream().forEach(key->{
             String column = humpToUnderline(key);
-            String value = changeDataMap.get(key);
+            String value = String.valueOf(changeDataMap.get(key));
             if (!setSql.isEmpty()) {
                 setSql.append(", ");
             }
             setSql.append(column).append(" = '").append(value).append("'");
         });
         // 构建最终 SQL: UPDATE tableName SET ... WHERE id = ?
-        String sql = String.format("UPDATE %s SET %s WHERE id = %d", tableName, setSql.toString(), dataId);
+        String sql = String.format("UPDATE %s SET %s WHERE id = %d", tableName, setSql, dataId);
+        log.info("rollbackData ==>> {}",sql);
         // 实际执行 SQL（你可根据业务场景选择，建议调用 Mapper 层封装执行，为了演示直接调 Mapper）
         dataVersionMapper.executeUpdateSql(sql);
     }

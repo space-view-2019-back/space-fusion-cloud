@@ -5,7 +5,7 @@ import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.feign.SatBasicFeignService;
+import com.sf.api.feign.SatBasicFeignService;
 import com.sf.core.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

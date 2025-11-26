@@ -1,17 +1,13 @@
 package com.sf.biz.model.dto.contract;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.sf.biz.model.entity.RContractNodes;
-import com.sf.biz.model.enums.ContractNodeStatusEnum;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 
 /**
  * 合同节点更新DTO

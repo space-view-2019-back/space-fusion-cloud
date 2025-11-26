@@ -1,5 +1,7 @@
 package com.ht.cloud.service.feign;
 
+import com.ht.cloud.model.dto.ins.SyncInstructionDTO;
+import com.ht.cloud.model.entity.BInstruction;
 import com.ht.cloud.model.vo.InstructionTemplateParamVO;
 import com.sf.core.model.bo.CommonResponse;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -8,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.util.List;
 import java.util.Map;
 
 
@@ -57,4 +60,6 @@ public interface SatInstructionFeignService {
     @GetMapping(value = "/instructionApplication/sendAcceptResult")
     CommonResponse<Object> sendAcceptResult(@RequestParam("dataId") Long dataId);
 
+    @PostMapping(value = "instruction/syncInstruction")
+    CommonResponse<String> syncInstruction(@RequestBody SyncInstructionDTO syncInstructionDTO);
 }

@@ -1,6 +1,7 @@
 package com.sf.biz.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -26,6 +27,7 @@ import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -61,12 +63,13 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
     private IBContractsService contractsService;
 
     @Autowired
-    private IRContractNodesService contractNodesService;
+    private IRContractsSubjectNodesService contractNodesService;
 
     @Autowired
     private BReceivableSchemeMapper receivableSchemeMapper;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Long create(SchemeCreateDTO createDTO, LoginUserInfo currentUser) {
         List<BDataVersion> versionList = new ArrayList<>();
         log.info("开始收款计划：{}，创建人：{}", createDTO.getSchemeName(), currentUser.getUsername());
@@ -82,7 +85,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
         saveData.setId(IdUtil.getSnowflakeNextId());
 
         DiffJsonData diffJsonData = ServiceUtil.getDiffObjData(null, saveData);
-        versionList.add(BDataVersion.createVersionEty(saveData.getVersionId(), saveData.getRequestId(), DataVersionEnum.RECEIVABLE_PLAN_MAIN,
+        versionList.add(BDataVersion.createVersionEty(saveData.getVersionId(), saveData.getRequestId(), DataVersionEnum.RECEIVABLE_SCHEME,
                 saveData.getId(), saveData, currentUser));
 
         this.save(saveData);
@@ -105,7 +108,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
             throw new InvalidParamException("合同ID异常");
         }
 
-        Map<Long, RContractNodes> contractNodes = contractNodesService.getContractNodes(Boolean.FALSE, contractNodeIds);
+        Map<Long, RContractsSubjectNodes> contractNodes = contractNodesService.getContractNodes(Boolean.FALSE, contractNodeIds);
         if(contractNodeIds.size() != contractNodes.size()){
             throw new InvalidParamException("合同节点ID异常");
         }
@@ -118,7 +121,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
                     DiffJsonData nodeJsonData = ServiceUtil.getDiffObjData(null, node);
                     saveData.getDiffJsonData().put(node.getId(), nodeJsonData);
 
-                    versionList.add(BDataVersion.createVersionEty(node.getVersionId(), saveData.getRequestId(), DataVersionEnum.RECEIVABLE_PLAN_NODE,
+                    versionList.add(BDataVersion.createVersionEty(node.getVersionId(), saveData.getRequestId(), DataVersionEnum.RECEIVABLE_SCHEME_NODE,
                             node.getId(), node, currentUser));
                 });
 
@@ -135,23 +138,18 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Long updateScheme(SchemeUpdateDTO createDTO, LoginUserInfo loginInfo) {
         // 1. 校验主记录是否存在
         BReceivableScheme cacheData = validProcess(createDTO.getId());
         BReceivableScheme revenueScheme = BeanUtil.copyProperties(createDTO, BReceivableScheme.class);
+
+        List<DiffJsonData> diffJsonDataList = new ArrayList<>();
         DiffJsonData diffJsonData = ServiceUtil.getDiffObjData(cacheData, revenueScheme);
         List<BDataVersion> versionList = new ArrayList<>();
-        if (ObjectUtil.isNotNull(diffJsonData)) {
-            cacheData.setUpdatedAt(LocalDateTime.now());
-            cacheData.setUpdatedBy(loginInfo.getUserId());
-            cacheData.resetRequestId();
-            cacheData.resetVersion();
-            this.updateById(cacheData);
-            cacheData.getDiffJsonData().put(revenueScheme.getId(), diffJsonData);
-            versionList.add(BDataVersion.updateVersionEty(cacheData.getVersionId(), cacheData.getRequestId(), DataVersionEnum.REVENUE_PLAN_MAIN,
-                    cacheData.getId(), cacheData, diffJsonData, loginInfo));
+        diffJsonDataList.add(diffJsonData);
 
-        }
+
 
         // 3. 查询数据库已有的所有节点
         List<RReceivableSchemeNode> dbNodes = receivableSchemeNodeService.lambdaQuery()
@@ -178,8 +176,10 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
                 .forEach(node -> {
                     node.resetVersion();
                     node.setDelFlag(DeleteFlagEnum.REMOVE);
-                    cacheData.getDiffJsonData().put(node.getId(), DiffJsonData.makeDelete());
-                    versionList.add(BDataVersion.removeVersionEntity(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.RECEIVABLE_PLAN_NODE,
+                    DiffJsonData nodeDiffJsonData =  DiffJsonData.makeDelete();
+                    diffJsonDataList.add(nodeDiffJsonData);
+                    cacheData.getDiffJsonData().put(node.getId(), nodeDiffJsonData);
+                    versionList.add(BDataVersion.removeVersionEntity(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.RECEIVABLE_SCHEME_NODE,
                             node.getId(), node, loginInfo));
                 });
 
@@ -198,7 +198,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
             throw new InvalidParamException("合同ID异常");
         }
 
-        Map<Long, RContractNodes> contractNodes = contractNodesService.getContractNodes(Boolean.FALSE, contractNodeIds);
+        Map<Long, RContractsSubjectNodes> contractNodes = contractNodesService.getContractNodes(Boolean.FALSE, contractNodeIds);
         if(contractNodeIds.size() != contractNodes.size()){
             throw new InvalidParamException("合同节点ID异常");
         }
@@ -209,8 +209,9 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
                 // 新增
                 toSave.add(node);
                 DiffJsonData nodeDiffJsonData = ServiceUtil.getDiffObjData(null, node);
+                diffJsonDataList.add(nodeDiffJsonData);
                 cacheData.getDiffJsonData().put(node.getId(), nodeDiffJsonData);
-                versionList.add(BDataVersion.createVersionEty(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.RECEIVABLE_PLAN_NODE,
+                versionList.add(BDataVersion.createVersionEty(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.RECEIVABLE_SCHEME_NODE,
                         node.getId(), node, loginInfo));
             } else {
                 // 更新
@@ -218,13 +219,30 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
                 if (exist != null) {
                     toUpdate.add(node);
                     DiffJsonData nodeDiffJsonData = ServiceUtil.getDiffObjData(exist, node);
+                    diffJsonDataList.add(nodeDiffJsonData);
                     cacheData.getDiffJsonData().put(node.getId(), nodeDiffJsonData);
-                    versionList.add(BDataVersion.updateVersionEty(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.RECEIVABLE_PLAN_NODE,
+                    versionList.add(BDataVersion.updateVersionEty(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.RECEIVABLE_SCHEME_NODE,
                             node.getId(), JacksonUtil.toJsonString(cacheData), nodeDiffJsonData, loginInfo));
 
                 }
             }
         }
+        diffJsonDataList.removeIf(item->ObjectUtil.equals(OperationTypeEnum.NORMAL, item.getOperationType()));
+        if(CollectionUtil.isNotEmpty(diffJsonDataList)){
+            throw new InvalidParamException("数据未改动过，禁止发起审批");
+        }
+        if (!ObjectUtil.equals(OperationTypeEnum.NORMAL, diffJsonData.getOperationType())) {
+            ServiceUtil.mergeCopyProperties(createDTO,cacheData);
+            cacheData.setUpdatedAt(LocalDateTime.now());
+            cacheData.setUpdatedBy(loginInfo.getUserId());
+            cacheData.resetRequestId();
+            cacheData.resetVersion();
+            this.updateById(cacheData);
+            cacheData.getDiffJsonData().put(revenueScheme.getId(), diffJsonData);
+            versionList.add(BDataVersion.updateVersionEty(cacheData.getVersionId(), cacheData.getRequestId(), DataVersionEnum.RECEIVABLE_SCHEME,
+                    cacheData.getId(), cacheData, diffJsonData, loginInfo));
+        }
+
         if (!toSave.isEmpty()) {
             cacheData.getNodeList().addAll(toSave);
             receivableSchemeNodeService.saveBatch(toSave);
@@ -251,6 +269,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void removeScheme(RemoveProcessDTO removeProcessDTO, LoginUserInfo loginInfo) {
         BReceivableScheme revenueScheme = validProcess(removeProcessDTO.getDataId());
 
@@ -258,7 +277,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
         revenueScheme.getDiffJsonData().put(revenueScheme.getId(), DiffJsonData.makeDelete());
         revenueScheme.resetVersion();
         revenueScheme.resetRequestId();
-        versionList.add(BDataVersion.removeVersionEntity(revenueScheme.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.RECEIVABLE_PLAN_MAIN,
+        versionList.add(BDataVersion.removeVersionEntity(revenueScheme.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.RECEIVABLE_SCHEME,
                 revenueScheme.getId(), revenueScheme, loginInfo));
         List<RReceivableSchemeNode> dbNodes = receivableSchemeNodeService.lambdaQuery()
                 .eq(RReceivableSchemeNode::getSchemeId, revenueScheme.getId())
@@ -268,7 +287,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
             node.setDelFlag(DeleteFlagEnum.REMOVE);
             revenueScheme.getNodeList().add(node);
             revenueScheme.getDiffJsonData().put(node.getId(), DiffJsonData.makeDelete());
-            versionList.add(BDataVersion.removeVersionEntity(node.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.RECEIVABLE_PLAN_NODE,
+            versionList.add(BDataVersion.removeVersionEntity(node.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.RECEIVABLE_SCHEME_NODE,
                     node.getId(), node, loginInfo));
         });
         receivableSchemeNodeService.updateBatchById(revenueScheme.getNodeList());
@@ -287,6 +306,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
                 getCardData(revenueScheme),
                 removeProcessDTO.getNodeVos()
         );
+        updateById(revenueScheme);
     }
 
     @Override
@@ -296,8 +316,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
 
     public Map<String, String> getCardData(BReceivableScheme revenueScheme) {
         Map<String, String> cardData = new HashMap<>();
-//        cardData.put("scheme_name", revenueScheme.getSchemeName());
-//        cardData.put("scheme_date_range", String.format("%s~%s", LocalDateTimeUtil.format(revenueScheme.getSchemeStartDate(), "yyyy年MM月"), LocalDateTimeUtil.format(revenueScheme.getSchemeEndDate(), "yyyy年MM月")));
+        cardData.put("scheme_name", revenueScheme.getSchemeName());
         return cardData;
     }
 

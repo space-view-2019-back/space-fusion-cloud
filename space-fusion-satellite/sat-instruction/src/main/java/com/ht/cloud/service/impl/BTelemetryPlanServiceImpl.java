@@ -36,6 +36,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
     @Autowired
     private IBSatelliteService satelliteService;
 
+
     @Autowired
     private IBStationService stationService;
 
@@ -67,4 +68,5 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         telemetryPlan.setSendStation(sendStation);
         return telemetryPlan;
     }
+
 }

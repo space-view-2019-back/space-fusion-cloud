@@ -16,6 +16,7 @@ import com.ht.cloud.model.dto.QueryAnySatelliteDTO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.utils.SatStpUtil;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.StrUtil;
 import jakarta.validation.Valid;
@@ -32,20 +33,19 @@ import java.util.Objects;
 
 
 /**
- * @program: sat_manager
- * @description: Orekit Controller
- * @author: JiachengLai
- * @create: 2020-06-28
- **/
-
+ * 运管大盘CZML
+ */
 @Slf4j
 @RestController
 @RequestMapping("/cesium")
+@SatPermission(apiDesc = "预览")
 public class CesiumController {
+
     /**
      * 根据卫星id生成CZML
      */
     @RequestMapping(value = "/getCzmlByCondition")
+    @SatPermission(apiDesc = "获取卫星授权的CZML",satellite = true)
     public CommonResponse<String> getCzmlByCondition(@RequestBody @Valid QueryAnySatelliteDTO satelliteDTO) {
         LoginUserAuthSatellite authedSatelliteIds = SatStpUtil.authedSatelliteIds(satelliteDTO);
 

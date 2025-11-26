@@ -14,8 +14,7 @@ import com.ht.cloud.model.bo.TelemetryInfo;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
-import com.ht.cloud.model.enums.ServiceLogTypeEnum;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.utils.AESUtil;
 import com.sf.core.utils.HexUtil;
 import com.sf.core.utils.StrUtil;
@@ -251,7 +250,7 @@ public class NettyClient {
             /*更新发送到测控中心的内容(直接指令加密入库)*/
             RTelemetryPlanInstruction instruction = ServiceUtil.instance.getTelemetryPlanInstructionService().getById(data.getDataId());
             String saveSendData = sendData, saveSendStation = data.getRawContent();
-            if (InstructionTypeEnum.DIRECT_INSTRUCTION.getType().equals(instruction.getInstructionType())) {
+            if (InstructionTypeEnum.DIRECT_INSTRUCTION.equals(instruction.getInstructionType())) {
                 saveSendData = AESUtil.encrypt(sendData);
                 saveSendStation = AESUtil.encrypt(data.getRawContent());
             }
@@ -259,7 +258,8 @@ public class NettyClient {
                     .set(RTelemetryPlanInstruction::getTelemetryPlanId, data.getTelemetryPlanId())
                     .set(RTelemetryPlanInstruction::getContentSend, saveSendData)
                     .set(RTelemetryPlanInstruction::getContentBlock, saveSendStation)
-                    .set(RTelemetryPlanInstruction::getSendStationId, data.getStationId())
+                    .set(RTelemetryPlanInstruction::getStationMark, data.getStation().getBitMark())
+                    .set(RTelemetryPlanInstruction::getStationName, data.getStation().getName())
                     .eq(RTelemetryPlanInstruction::getId, data.getDataId())
                     .update();
             /*3秒内没有拿到应答值，直接认为失败*/

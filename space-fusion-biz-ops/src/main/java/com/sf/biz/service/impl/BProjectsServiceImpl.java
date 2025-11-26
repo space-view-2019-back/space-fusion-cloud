@@ -95,8 +95,8 @@ public class BProjectsServiceImpl extends ServiceImpl<BProjectsMapper, BProjects
         Map<String, String> cardData = new HashMap<>();
         cardData.put("project_name", data.getProjectName());
         cardData.put("project_number", data.getProjectNumber());
-        cardData.put("customer_name", data.getCustomerName());
-        cardData.put("project_category", data.getProjectCategory());
+//        cardData.put("customer_name", data.getCustomerName());
+//        cardData.put("project_category", data.getProjectCategory());
         cardData.put("project_leader", spaceFusionBasicFeignService.getBasicInfoAll().getInfo().get(data.getProjectLeaderId()).getNickname());
         return cardData;
     }

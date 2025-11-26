@@ -3,7 +3,7 @@
 <mapper namespace="com.sf.biz.dao.mapper.BDataVersionMapper">
 
     <update id="removeData">
-        delete from  ${tableName} where  id = ${dataId}
+        update   ${tableName} set del_flag = 1  where  id = ${dataId}
     </update>
 
     <update id="executeUpdateSql">
@@ -15,7 +15,7 @@
     </update>
 
     <select id="getLast" resultType="com.sf.biz.model.entity.BDataVersion">
-        select * from b_data_version where id  = (select max(id)
+        select id,version_type,data_id,request_id from b_data_version where id  = (select max(id)
                                                    from b_data_version
                                                    where data_id = #{dataId} and handle_type = 1)
     </select>

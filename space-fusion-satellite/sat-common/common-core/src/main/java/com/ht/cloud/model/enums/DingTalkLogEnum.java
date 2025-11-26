@@ -29,6 +29,7 @@ public enum DingTalkLogEnum {
     PLAN_STATION_HY_APP(17, "寰宇计划资源申请通知"),
     AIS_RECEIVE_ERROR(18, "AIS数据接收异常"),
     HY_TASK_PUSH(19, "HY任务推送"),
+    ORBIT_RAAN_EXCEPTION(20, "卫星漂移判定异常"),
     ;
 
     @JsonValue

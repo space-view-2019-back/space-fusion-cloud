@@ -1,17 +1,14 @@
 package com.sf.biz.model.dto.contract;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.sf.biz.model.dto.BaseDTO;
 import com.sf.biz.model.enums.ContractNatureEnum;
-import lombok.Data;
-import lombok.Builder;
-import lombok.NoArgsConstructor;
-import lombok.AllArgsConstructor;
+import com.sf.biz.util.ServiceUtil;
+import jakarta.validation.constraints.*;
+import lombok.*;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Size;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -20,10 +17,10 @@ import java.util.List;
  * 合同创建DTO
  */
 @Data
-@Builder
+@EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
 @AllArgsConstructor
-public class ContractCreateDTO {
+public class ContractCreateDTO extends BaseDTO {
 
     /**
      * 合同名称
@@ -47,19 +44,6 @@ public class ContractCreateDTO {
     private String counterpartyUnit;
 
     /**
-     * 合同税率
-     */
-    @NotNull(message = "合同税率不能为空")
-    @DecimalMin(value = "0", message = "合同税率不能小于0")
-    private BigDecimal taxRate;
-
-    /**
-     * 合同标的
-     */
-    @Size(max = 500, message = "合同标的长度不能超过500字符")
-    private String contractSubject;
-
-    /**
      * 合同性质
      */
     @NotNull(message = "合同性质不能为空")
@@ -79,24 +63,10 @@ public class ContractCreateDTO {
     private String procurementMethod;
 
     /**
-     * 所属项目
-     */
-    @NotNull(message = "所属项目"+"不能为空")
-    private Long projectId;
-
-    /**
      * 合同经办人ID
      */
     @NotNull(message = "合同经办人不能为空")
     private Long contractHandlerId;
-
-    /**
-     * 合同节点列表
-     */
-    @Valid
-    @NotNull(message = "合同节点列表不能为空")
-    @Size(min = 1, message = "至少需要一个合同节点")
-    private List<ContractNodeCreateDTO> contractNodes;
 
     /**
      *   是否为系统节点
@@ -104,18 +74,87 @@ public class ContractCreateDTO {
     private boolean systemNode;
 
     /**
-     * 合同节点创建DTO
+     * 合同标的列表
+     */
+    @Valid
+    @NotNull
+    @Size(min = 1)
+    private List<ContractSubjectDTO> subjectList;
+
+
+    /**
+     * 合同标的
      */
     @Data
-    @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class ContractNodeCreateDTO {
+    @EqualsAndHashCode(callSuper = true)
+    public static class ContractSubjectDTO extends BaseDTO {
+
+
+        /**
+         * 含税单价
+         */
+        @DecimalMin(value = ServiceUtil.MIN_AMOUNT)
+        @NotNull
+        private BigDecimal taxAmount;
+
+        /**
+         * 合同税率
+         */
+        @DecimalMin(value = ServiceUtil.MIN_TAX, message = "合同税率不能小于0")
+        @NotNull
+        private BigDecimal taxRate;
+
+        /**
+         * 标的内容
+         */
+        @Size(max = 100)
+        @NotBlank
+        private String subjectContent;
+
+        /**
+         * 所属项目ID
+         */
+        @NotNull
+        private Long projectId;
+
+        /**
+         * 数量
+         */
+        @Min(value = 1)
+        @NotNull
+        private Integer quantity;
+
+        @Valid
+        @NotNull
+        @Size(min = 1)
+        private List<ContractSubjectNodeDTO> subjectNodeList;
+
+    }
+
+
+
+    /**
+     * 合同节点创建DTO
+     */
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @EqualsAndHashCode(callSuper = true)
+    public static class ContractSubjectNodeDTO  extends BaseDTO{
+
 
         /**
          * 节点ID
          */
         private Long nodeId;
+
+        /**
+         * 合同标的ID
+         */
+        private Long contractSubjectId;
 
         /**
          * 节点名称
@@ -136,13 +175,19 @@ public class ContractCreateDTO {
          */
         @NotNull(message = "节点金额(含税)不能为空")
         @DecimalMin(value = "0.000001", message = "节点金额(含税)必须大于0.000001")
-        private BigDecimal nodeAmountIncludingTax;
+        private BigDecimal taxNodeAmount;
 
         /**
          * 实际完成时间
          */
         @JsonFormat(pattern = "yyyy-MM-dd")
         private LocalDate actualCompletionDate;
+
+        /**
+         * 确认人ID
+         */
+        @NotNull
+        private Long confirmUserId;
 
     }
 }

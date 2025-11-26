@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
@@ -15,6 +14,7 @@ import com.ht.cloud.model.enums.OperateType;
 import com.ht.cloud.service.IBInstructionGroupService;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.ISInstructionUpdateLogService;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
+@SatPermission(satellite = true, apiDesc = "指令分组")
 @RequestMapping("instructionGroup")
 public class InstructionGroupController {
 
@@ -48,8 +49,11 @@ public class InstructionGroupController {
     @Autowired
     private ISInstructionUpdateLogService instructionUpdateLogService;
 
+    /**
+     * 保存或更新指令分组
+     */
     @PostMapping("/saveOrUpdate")
-    @SaCheckPermission(value = "insManagement:display")
+    @SatPermission(satellite = true, apiDesc = "保存或更新指令分组")
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody SaveInsGroupDTO dataDto) {
         Long curUserId = StpUtil.getLoginIdAsLong();
         LocalDateTime now = LocalDateTime.now();
@@ -95,12 +99,9 @@ public class InstructionGroupController {
 
     /**
      * 获取分组列表
-     *
-     * @param satelliteId
-     * @return
      */
     @PostMapping("/getList")
-    @SaCheckPermission(value = "insManagement:display")
+    @SatPermission(satellite = true, apiDesc = "获取分组列表")
     public CommonResponse<?> getList(@Param("satelliteId") Long satelliteId) {
         List<BInstructionGroup> instructionGroupList = instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode, BInstructionGroup::getName, BInstructionGroup::getId, BInstructionGroup::getDescription).eq(BInstructionGroup::getSatelliteId, satelliteId).orderByAsc(BInstructionGroup::getCode).list();
         instructionGroupList.forEach(item -> {
@@ -109,15 +110,21 @@ public class InstructionGroupController {
         return CommonResponse.success(instructionGroupList);
     }
 
+    /**
+     * 获取分组映射
+     */
     @PostMapping("/getMapping")
-    @SaCheckPermission(value = "insManagement:display")
+    @SatPermission(satellite = true, apiDesc = "获取分组映射")
     public CommonResponse<Map<Long, String>> getList() {
         return CommonResponse.success(instructionGroupService.lambdaQuery().select(BInstructionGroup::getName, BInstructionGroup::getCode, BInstructionGroup::getId)
                 .list().stream().collect(Collectors.toMap(BInstructionGroup::getId, BInstructionGroup::showCode)));
     }
 
+    /**
+     * 删除指令分组
+     */
     @PostMapping("/remove")
-    @SaCheckPermission(value = "insManagement:display")
+    @SatPermission(satellite = true, apiDesc = "删除指令分组")
     public CommonResponse<?> saveOrUpdate(@Param("groupId") Long groupId) {
         BInstructionGroup instructionGroup = instructionGroupService.getById(groupId);
         if (ObjectUtil.isNull(instructionGroup)) {

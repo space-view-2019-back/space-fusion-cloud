@@ -4,9 +4,11 @@ import com.ht.cloud.model.enums.TemplateType;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
+@EqualsAndHashCode(callSuper = true)
 @Data
-public class RemoveTemplateDTO {
+public class RemoveTemplateDTO extends QueryTemplateDetailDTO{
 
     /**
      * ID

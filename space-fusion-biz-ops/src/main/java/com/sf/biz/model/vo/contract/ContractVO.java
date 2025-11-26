@@ -1,16 +1,18 @@
 package com.sf.biz.model.vo.contract;
 
+import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.sf.biz.model.dto.BaseDTO;
+import com.sf.biz.model.entity.RContractsSubjectNodes;
 import com.sf.biz.model.enums.ContractNatureEnum;
-import lombok.Data;
-import lombok.Builder;
-import lombok.NoArgsConstructor;
-import lombok.AllArgsConstructor;
+import com.sf.biz.model.enums.ContractNodeStatusEnum;
+import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 合同信息VO
@@ -19,12 +21,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ContractVO {
-
-    /**
-     * 主键ID
-     */
-    private Long id;
+public class ContractVO extends BaseDTO {
 
     /**
      * 合同名称
@@ -40,26 +37,6 @@ public class ContractVO {
      * 对方单位
      */
     private String counterpartyUnit;
-
-    /**
-     * 总金额(含税)
-     */
-    private BigDecimal totalAmountIncludingTax;
-
-    /**
-     * 合同税率
-     */
-    private BigDecimal taxRate;
-
-    /**
-     * 总金额(未税)
-     */
-    private BigDecimal totalAmountExcludingTax;
-
-    /**
-     * 合同标的
-     */
-    private String contractSubject;
 
     /**
      * 合同性质
@@ -78,75 +55,203 @@ public class ContractVO {
     private String procurementMethod;
 
     /**
-     * 所属项目
-     */
-    private String projectName;
-
-    /**
      * 合同经办人ID
      */
     private Long contractHandlerId;
 
     /**
-     * 所属项目ID
+     * 是否为系统节点
      */
-    private Long projectId;
+    private boolean systemNode;
+
 
     /**
-     * 合同经办人姓名
+     * 总金额(含税)
      */
-    private String contractHandlerName;
+    private BigDecimal taxTotalAmount;
+
 
     /**
-     * 合同累计金额
+     * 总金额(未税)
      */
-    private BigDecimal accumulatedAmount;
+    private BigDecimal totalAmount;
 
     /**
-     * 合同累计比例
+     * 合同税率
      */
-    private BigDecimal accumulatedRatio;
+    private Set<BigDecimal> taxRates = new LinkedHashSet<>();
 
     /**
-     * 创建时间
+     * 合同项目
      */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime createdAt;
+    private Set<String> projectNames = new LinkedHashSet<>();
 
     /**
-     * 创建人ID
+     *  完成率
      */
-    private Long createdBy;
+    private BigDecimal  accumulatedRatio;
 
-    /**
-     * 创建人姓名
-     */
-    private String createdByName;
 
     /**
      * 更新时间
      */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime updatedAt;
+    protected LocalDateTime updatedAt;
 
     /**
-     * 更新人ID
+     * 合同标的列表
      */
-    private Long updatedBy;
+    private List<ContractSubjectVO> subjectList;
 
     /**
-     * 更新人姓名
+     * 节点确认金额（含税）
      */
-    private String updatedByName;
+    private BigDecimal taxValidNodeAmount;
+
+    public void addTaxRate(BigDecimal taxRate) {
+        taxRates.add(taxRate);
+    }
+
+    public void addProjectName(String projectName) {
+        projectNames.add(projectName);
+    }
+
 
     /**
-     *   是否为系统节点
+     * 合同标的
      */
-    private boolean systemNode;
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @EqualsAndHashCode(callSuper = true)
+    public static class ContractSubjectVO extends BaseDTO {
+
+        /**
+         * 含税单价
+         */
+        private BigDecimal taxAmount;
+
+        /**
+         * 含税
+         */
+        private BigDecimal amount;
+
+        /**
+         * 合同税率
+         */
+        private BigDecimal taxRate;
+
+        /**
+         * 标的内容
+         */
+        private String subjectContent;
+
+        /**
+         * 所属项目ID
+         */
+        private Long projectId;
+
+        /**
+         * 所属项目名称
+         */
+        private String projectName;
+
+        /**
+         * 数量
+         */
+        private Integer quantity;
+
+        /**
+         * 更新时间
+         */
+        @JsonFormat(pattern = DatePattern.NORM_DATETIME_PATTERN)
+        protected LocalDateTime updatedAt;
+
+
+        private List<ContractSubjectNodeVO> subjectNodeList;
+
+
+        /**
+         * 节点确认金额（含税）
+         */
+        private BigDecimal taxValidNodeAmount;
+
+    }
+
 
     /**
-     * 合同节点列表
+     * 合同节点创建DTO
      */
-    private List<ContractNodeVO> contractNodes;
 
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @EqualsAndHashCode(callSuper = true)
+    public static class ContractSubjectNodeVO extends BaseDTO {
+
+
+        /**
+         * 节点ID
+         */
+        private Long nodeId;
+
+        /**
+         * 节点名称
+         */
+        private String nodeName;
+
+        /**
+         * 计划时间
+         */
+        @JsonFormat(pattern = DatePattern.NORM_DATE_PATTERN)
+        private LocalDate plannedDate;
+
+
+        /**
+         * 节点金额（含税）
+         */
+        private BigDecimal taxNodeAmount;
+
+        /**
+         * 节点确认金额（含税）
+         */
+        private BigDecimal taxValidNodeAmount;
+
+        /**
+         * 实际完成时间
+         */
+        @JsonFormat(pattern = DatePattern.NORM_DATE_PATTERN)
+        private LocalDate actualCompletionDate;
+
+        /**
+         * 节点状态
+         */
+        private ContractNodeStatusEnum nodeStatus;
+
+
+        /**
+         * 更新时间
+         */
+        @JsonFormat(pattern = DatePattern.NORM_DATETIME_PATTERN)
+        protected LocalDateTime updatedAt;
+
+        /**
+         * 确认人ID
+         */
+        private Long confirmUserId;
+
+        /**
+         * 是否完成节点发票
+         */
+        private Boolean completeNodeInvoice;
+
+        /**
+         * 发票金额
+         */
+        private BigDecimal invoiceTotal;
+
+        private Map<String, AtomicInteger> dingCountMap;
+
+        private List<RContractsSubjectNodes.PaymentInfo> paymentInfos;
+
+    }
 }

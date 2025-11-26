@@ -419,7 +419,7 @@ public class ProcessNodeQueueTimeCalc {
             BProcessNode srcNode = srcProcessNodeMap.get(cardNode.getId());
             //发生了时间上的改变，需要重置关联方
             boolean changStartTime = timeChange(srcNode.getScheduledStartTime(), cardNode.getScheduledStartTime()),
-                    changEndTime = timeChange(srcNode.getScheduledEndTime(), cardNode.getScheduledEndTime());
+                    changEndTime = timeChange(srcNode.getScheduledLastEndTime(), cardNode.getScheduledLastEndTime());
             if (changStartTime || changEndTime) {
                 Map<NodeJoinType, List<NodeJoinVo>> nodeJoinGroupMap = curNodeJoinList.stream().collect(Collectors.groupingBy(NodeJoinVo::getJoinType));
                 List<NodeJoinVo> joinProcessList = nodeJoinGroupMap.get(NodeJoinType.JOIN_PROCESS),
@@ -430,9 +430,9 @@ public class ProcessNodeQueueTimeCalc {
                     BProcess checkProcess = processService.lambdaQuery().eq(BProcess::getId, tarProcessId).one();
                     log.info("[{}] 当前节点存在【关联的子流程】", messageKey());
                     if (!checkProcess.getStartTime().equals(cardNode.getScheduledStartTime())
-                            || !checkProcess.getEndTime().equals(cardNode.getScheduledEndTime())) {
+                            || !checkProcess.getEndTime().equals(cardNode.getScheduledLastEndTime())) {
                         log.info("[{}] 计算【关联的子流程】", messageKey(srcNode));
-                        int timeHour = CommonUtil.calcBetweenHour(srcNode.getScheduledStartTime(), cardNode.getScheduledStartTime(), holidayCfg);
+                        int timeHour = CommonUtil.calcBetweenHour(cardNode.getScheduledStartTime(), cardNode.getScheduledLastEndTime(), holidayCfg);
                         processService.lambdaUpdate().eq(BProcess::getId, tarProcessId).set(BProcess::getStartTime, cardNode.getScheduledStartTime()).set(BProcess::getEndTime, cardNode.getScheduledLastEndTime()).update();
                         ProcessNodeQueueTimeCalc.makeQueueChange(timeHour, tarProcessId).startCalc();
                     }

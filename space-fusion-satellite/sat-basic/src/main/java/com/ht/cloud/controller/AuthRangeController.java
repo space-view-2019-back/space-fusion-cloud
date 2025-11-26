@@ -29,7 +29,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "授权范围接口")
+@SatPermission(apiDesc = "授权范围接口",satellite = true)
 @RequestMapping("authRange")
 public class AuthRangeController {
 
@@ -38,49 +38,28 @@ public class AuthRangeController {
 
 
     /**
-     * 查询可编辑授权列表。
-     * <p>
-     * 根据提供的授权范围查询参数和当前登录用户ID，返回符合条件的可编辑授权列表。
-     * </p>
-     *
-     * @param authRangeDto 包含授权范围查询条件的DTO对象
-     * @return 包含可编辑授权列表的响应对象
+     * 查询可编辑授权列表
      */
     @PostMapping("/queryEditList")
-    @SatPermission(apiDesc = "查询可编辑授权列表")
+    @SatPermission(satellite = true, apiDesc = "查询可编辑授权列表")
     public CommonResponse<List<VueSelectVO>> queryEditList(@RequestBody @Valid QueryAuthRangeDto authRangeDto) {
         return CommonResponse.success(authRangeService.queryEditList(authRangeDto, SatStpUtil.getLoginId()));
     }
 
 
     /**
-     * 获取授权列表。
-     * <p>
-     * 返回符合条件的授权列表。
-     * </p>
-     *
-     * @param authRangeDto 包含授权范围查询条件的DTO对象
-     * @return 返回符合条件的授权列表
+     * 获取授权列表
      */
     @PostMapping("/queryList")
-    @SatPermission(apiDesc = "获取授权列表")
+    @SatPermission(satellite = true, apiDesc = "获取授权列表")
     public CommonResponse<List<AuthRangeVo>> queryList(@RequestBody @Valid QueryAuthRangeDto authRangeDto) {
         return CommonResponse.success(authRangeService.queryList(authRangeDto, SatStpUtil.getLoginId()));
     }
 
     /**
-     * 保存授权信息。
-     * <p>
-     * 该方法用于保存或更新授权范围信息。如果传入的授权范围数据中包含关联的参数ID列表（`refIds`），
-     * 则将其保存到数据库中。如果存在授权范围ID（`id`），则执行更新操作，否则执行插入操作。
-     * - 如果 `refId` 和 `refIds` 都为空，则返回错误提示，要求必须包含关联信息。
-     * - 如果 `refId` 不为空，则将其加入 `refIds` 中，清空其他的 `refIds` 列表。
-     * - 根据是否传入授权范围ID决定是更新已有授权范围还是保存新的授权范围。
-     *
-     * @param saveAuthRangeDto 包含授权范围信息和关联参数ID的DTO
-     * @return 返回操作结果，成功时返回空数据
+     * 保存授权信息
      */
-    @SatPermission(apiDesc = "保存授权信息")
+    @SatPermission(satellite = true, apiDesc = "保存授权信息")
     @PostMapping("/save")
     public CommonResponse<List<VueSelectVO>> save(@RequestBody @Valid SaveAuthRangeDto saveAuthRangeDto) {
         // 校验传入的授权范围数据，确保至少有一个关联参数ID
@@ -124,18 +103,9 @@ public class AuthRangeController {
 
 
     /**
-     * 移除授权的某个参数。
-     * <p>
-     * 该方法用于根据传入的授权范围DTO，移除指定的授权范围参数ID。
-     * - 首先根据传入的授权范围ID查询授权范围数据。
-     * - 如果该授权范围数据不存在，返回验证失败提示。
-     * - 如果该授权范围数据存在，将移除指定的参数ID，并更新授权范围数据。
-     * - 如果所有参数都被移除，直接删除授权范围数据；如果仍有参数存在，更新授权范围的参数列表。
-     *
-     * @param authRangeDto 包含授权范围ID和需要移除的参数ID的DTO
-     * @return 返回操作结果，成功时返回空数据
+     * 移除授权的某个参数
      */
-    @SatPermission(apiDesc = "移除授权的某个参数")
+    @SatPermission(satellite = true, apiDesc = "移除授权的某个参数")
     @PostMapping("/moveRef")
     public CommonResponse<List<VueSelectVO>> moveRef(@RequestBody @Valid CancelAuthRangeDto authRangeDto) {
         // 根据传入的授权范围ID查询授权范围数据
@@ -167,15 +137,9 @@ public class AuthRangeController {
 
 
     /**
-     * 移除授权。
-     * <p>
-     * 根据传入的授权范围DTO对象，移除指定的授权记录。
-     * </p>
-     *
-     * @param authRangeDto 包含要移除的授权范围信息的DTO对象
-     * @return 返回操作成功的响应
+     * 移除授权
      */
-    @SatPermission(apiDesc = "移除授权")
+    @SatPermission(satellite = true, apiDesc = "移除授权")
     @PostMapping("/moveAuth")
     public CommonResponse<List<VueSelectVO>> moveAuth(@RequestBody @Valid MoveAuthRangeDto authRangeDto) {
         // 调用授权范围服务，根据ID移除授权范围记录

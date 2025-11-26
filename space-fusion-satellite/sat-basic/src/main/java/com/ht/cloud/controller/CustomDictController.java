@@ -11,9 +11,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-
+/**
+ * 自定义字典管理
+ */
 @Slf4j
 @RestController
+@SatPermission(satellite = true, apiDesc = "自定义字典管理")
 @RequestMapping("/customDict")
 public class CustomDictController {
 
@@ -21,15 +24,10 @@ public class CustomDictController {
     private IDCustomDictService customDictService;
 
     /**
-     * 获取供应商列表。
-     * <p>
-     * 查询并返回所有供应商的信息，并按供应商名称降序排序。
-     * </p>
-     *
-     * @return 返回包含供应商列表的响应对象
+     * 字典值获取
      */
     @PostMapping("/get")
-    @SatPermission(apiDesc = "字典值获取", type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(satellite = true, apiDesc = "字典值获取", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<String> get(@RequestParam String label) {
         return CommonResponse.success(customDictService.getValue(label));
     }

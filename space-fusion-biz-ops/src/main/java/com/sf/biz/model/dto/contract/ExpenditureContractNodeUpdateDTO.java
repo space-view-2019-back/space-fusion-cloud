@@ -1,7 +1,7 @@
 package com.sf.biz.model.dto.contract;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.sf.biz.model.entity.RContractNodes;
+import com.sf.biz.model.entity.RContractsSubjectNodes;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -69,7 +69,7 @@ public class ExpenditureContractNodeUpdateDTO {
 
 
     @NotEmpty
-    private List<RContractNodes.PaymentInfo> paymentInfos;
+    private List<RContractsSubjectNodes.PaymentInfo> paymentInfos;
 
 
 }

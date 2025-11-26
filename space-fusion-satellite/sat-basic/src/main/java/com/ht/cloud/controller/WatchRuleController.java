@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestController
 @RequestMapping("/watchRule")
-@SatPermission(apiDesc = "判读规则")
+@SatPermission(satellite = true, apiDesc = "判读规则")
 public class WatchRuleController {
 
     @Autowired
@@ -86,7 +86,7 @@ public class WatchRuleController {
      * @return 返回中文格式的表达式字符串
      */
     @PostMapping(value = "/transToChineseExp")
-    @SatPermission(apiDesc = "规则表达式转中文")
+    @SatPermission(satellite = true, apiDesc = "规则表达式转中文")
     public CommonResponse<String> transToChineseExp(@Valid @RequestBody RuleCalcExpVo expDto) {
         try {
             return CommonResponse.success(watchRuleService.transToChineseExp(expDto));
@@ -103,7 +103,7 @@ public class WatchRuleController {
      * @return 返回系统后台表达式字符串
      */
     @PostMapping(value = "/transToExp")
-    @SatPermission(apiDesc = "中文表达式转规则")
+    @SatPermission(satellite = true, apiDesc = "中文表达式转规则")
     public CommonResponse<String> transToExp(@Valid @RequestBody RuleCalcExpVo expVo) {
         try {
             return CommonResponse.success(watchRuleService.transToExp(expVo));
@@ -120,7 +120,7 @@ public class WatchRuleController {
      * @return 返回表达式的结构化视图对象
      */
     @PostMapping(value = "/analysisExp")
-    @SatPermission(apiDesc = "解析表达式")
+    @SatPermission(satellite = true, apiDesc = "解析表达式")
     public CommonResponse<RuleCalcExpVo> analysisExp(@Valid @RequestBody TransExpDto expDto) {
         try {
             return CommonResponse.success(watchRuleService.analysisExp(expDto.getExp(), expDto.getSatelliteId()));
@@ -138,7 +138,7 @@ public class WatchRuleController {
      * @return 返回操作结果
      */
     @PostMapping(value = "/saveOrUpdateList")
-    @SatPermission(apiDesc = "保存或更新规则配置")
+    @SatPermission(satellite = true, apiDesc = "保存或更新规则配置")
     public CommonResponse<?> saveOrUpdateList(@Valid @RequestBody List<SaveWatchRuleConfigDTO> configDTOList) {
         try {
             return watchRuleService.saveOrUpdateConfig(configDTOList, StpUtil.getLoginIdAsLong());
@@ -155,7 +155,7 @@ public class WatchRuleController {
      * @return 返回操作结果
      */
     @PostMapping("/operateRule")
-    @SatPermission(apiDesc = "操作（审批/校验）规则")
+    @SatPermission(satellite = true, apiDesc = "操作（审批/校验）规则")
     public CommonResponse<?> operateRule(@Valid @RequestBody OperateRuleDTO dataDto) {
         Long curUserId = StpUtil.getLoginIdAsLong();
         dataDto.setLoginId(curUserId);
@@ -300,7 +300,7 @@ public class WatchRuleController {
      * @return 返回分页的判读规则列表
      */
     @PostMapping(value = "/queryList")
-    @SatPermission(apiDesc = "查询判读规则列表")
+    @SatPermission(satellite = true, apiDesc = "查询判读规则列表")
     public CommonResponse<Page<QueryWatchVo>> queryList(@Valid @RequestBody QueryJudeRuleDTO query) {
         query.setQueryInfo(StrUtil.queryAllFmt(query.getQueryInfo()));
         return CommonResponse.success(watchRuleService.queryList(query));
@@ -313,7 +313,7 @@ public class WatchRuleController {
      * @return 返回待办数量
      */
     @PostMapping(value = "/unHandleCount")
-    @SatPermission(apiDesc = "查询待办规则数量")
+    @SatPermission(satellite = true, apiDesc = "查询待办规则数量")
     public CommonResponse<?> unHandleCount(@Valid @RequestBody QueryJudeRuleDTO query) {
         String loginId = StpUtil.getLoginIdAsString();
         return CommonResponse.success(watchRuleService.unHandleCount(loginId));
@@ -326,7 +326,7 @@ public class WatchRuleController {
      * @return 返回操作结果
      */
     @PostMapping(value = "/remove")
-    @SatPermission(apiDesc = "申请删除规则")
+    @SatPermission(satellite = true, apiDesc = "申请删除规则")
     public CommonResponse<?> remove(@RequestParam Long versionId) {
         BWatchApplyCache data = watchApplyCacheService.getEditData(versionId);
         if (ObjectUtil.isNull(data)) {
@@ -376,7 +376,7 @@ public class WatchRuleController {
      * @return 返回操作结果
      */
     @PostMapping("/changeStatus")
-    @SatPermission(apiDesc = "变更规则状态")
+    @SatPermission(satellite = true, apiDesc = "变更规则状态")
     public CommonResponse<?> changeStatus(@RequestBody UpdateWatchRuleStatusDTO useStatusDTO) {
         OperateType operateType = useStatusDTO.isEnable() ? OperateType.ENABLE : OperateType.DISABLE;
         BWatchApplyCache data = watchApplyCacheService.getEditData(useStatusDTO.getVersionId());
@@ -424,7 +424,7 @@ public class WatchRuleController {
      * @return 返回操作结果
      */
     @PostMapping(value = "/cancelApply")
-    @SatPermission(apiDesc = "撤销规则申请")
+    @SatPermission(satellite = true, apiDesc = "撤销规则申请")
     public CommonResponse<?> cancelApply(@RequestParam Long versionId) {
         Long curUserId = StpUtil.getLoginIdAsLong();
         BWatchApplyCache watchApplyCache = watchApplyCacheService.lambdaQuery().eq(BWatchApplyCache::getVersionId, versionId)
@@ -454,7 +454,7 @@ public class WatchRuleController {
      * @return 返回申请中心列表
      */
     @PostMapping("/applyCenter")
-    @SatPermission(apiDesc = "查询申请中心")
+    @SatPermission(satellite = true, apiDesc = "查询申请中心")
     public CommonResponse<Page<BWatchApplyCache>> applyCenter(@Valid @RequestBody QueryApplyCenterWatchDTO query) {
         Long loginId = StpUtil.getLoginIdAsLong();
         query.setLoginId(loginId);
@@ -469,7 +469,7 @@ public class WatchRuleController {
      * @return 返回操作结果
      */
     @PostMapping(value = "/applyTransfer")
-    @SatPermission(apiDesc = "转交规则申请")
+    @SatPermission(satellite = true, apiDesc = "转交规则申请")
     public CommonResponse<?> applyTransfer(@Valid @RequestBody RuleApplyTransmitDTO transmitDTO) {
         Long curUserId = StpUtil.getLoginIdAsLong();
         if (ObjectUtil.equals(transmitDTO.getTransmitUserId(), curUserId)) {
@@ -514,7 +514,7 @@ public class WatchRuleController {
      * 异常结果规则应用。
      */
     @PostMapping(value = "/useAnomalyResult")
-    @SatPermission(apiDesc = "异常结果规则应用")
+    @SatPermission(satellite = true, apiDesc = "异常结果规则应用")
     public CommonResponse<?> useAnomalyResult(@Valid @RequestBody UseAnomalyResultDTO resultDTO) {
         BWatchRule watchRule = watchRuleService.getById(resultDTO.getWatchRuleId());
         if (ObjectUtil.isNull(watchRule) || watchRule.getHandleFlag().intValue() == 1) {
@@ -529,7 +529,7 @@ public class WatchRuleController {
      * 异常结果规则生成。
      */
     @PostMapping(value = "/generateAnomalyResult")
-    @SatPermission(apiDesc = "异常结果规则生成")
+    @SatPermission(satellite = true, apiDesc = "异常结果规则生成")
     public CommonResponse<?> generateAnomalyResult(@Valid @RequestBody GenerateAnomalyAnalyzeTask generateAnomalyAnalyzeTask) {
         BAnomalyAnalyzeTask anomalyAnalyzeTask = generateAnomalyAnalyzeTask.makeEty(SpaceFusionStpUtil.getLoginId());
         long count = anomalyAnalyzeTaskService.lambdaQuery().eq(BAnomalyAnalyzeTask::getSatelliteId, generateAnomalyAnalyzeTask.getSatelliteId())
@@ -551,7 +551,7 @@ public class WatchRuleController {
      * @return 返回按时间倒序排列的日志列表
      */
     @PostMapping(value = "/queryApplyLog")
-    @SatPermission(apiDesc = "查询规则申请日志")
+    @SatPermission(satellite = true, apiDesc = "查询规则申请日志")
     public CommonResponse<?> queryApplyLog(@Valid @RequestBody QueryApplyLogDTO logDTO) {
         return CommonResponse.success(watchRuleLogService.lambdaQuery()
                 .eq(SWatchRuleLog::getVersionId, logDTO.getVersionId()).orderByDesc(SWatchRuleLog::getCreateTime).list());
@@ -581,7 +581,7 @@ public class WatchRuleController {
      * @return 包含参数类型ID与公式列表映射关系的响应对象
      */
     @PostMapping(value = "/querySatelliteParam")
-    @SatPermission(apiDesc = "根据卫星ID获取配置的遥测参数集合")
+    @SatPermission(satellite = true, apiDesc = "根据卫星ID获取配置的遥测参数集合")
     public CommonResponse<Map<Long, List<String>>> querySatelliteParam(@Valid @RequestBody QuerySatelliteDTO satelliteDTO) {
         Map<Long, List<String>> retMap = new HashMap<>();
         watchRuleService.lambdaQuery().select(BWatchRule::getTypeId, BWatchRule::getChineseFormula)
@@ -602,7 +602,7 @@ public class WatchRuleController {
      * *
      */
     @PostMapping(value = "/queryByParam")
-    @SatPermission(apiDesc = "根据参数ID获取正确的阈值范围")
+    @SatPermission(satellite = true, apiDesc = "根据参数ID获取正确的阈值范围")
     public CommonResponse<Map<Long, List<RuleParamVo>>> querySatelliteParam(@Valid @RequestBody QueryParamWatchRuleDTO watchRuleDTO) {
         Map<Long, List<RuleParamVo>> retMap = new HashMap<>();
         watchRuleService.lambdaQuery().select(BWatchRule::getTypeId, BWatchRule::getFormula, BWatchRule::getFormulaResult)

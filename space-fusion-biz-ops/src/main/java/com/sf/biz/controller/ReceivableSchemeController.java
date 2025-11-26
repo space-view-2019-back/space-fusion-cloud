@@ -7,7 +7,7 @@ import com.sf.biz.model.dto.process.RemoveProcessDTO;
 import com.sf.biz.model.dto.receivable.SchemeCreateDTO;
 import com.sf.biz.model.dto.receivable.SchemeQueryDTO;
 import com.sf.biz.model.dto.receivable.SchemeUpdateDTO;
-import com.sf.biz.model.entity.RContractNodes;
+import com.sf.biz.model.entity.RContractsSubjectNodes;
 import com.sf.biz.model.entity.RReceivableSchemeNode;
 import com.sf.biz.model.vo.receivable.FinancialReportVO;
 import com.sf.biz.model.vo.receivable.SchemeQueryVO;
@@ -53,7 +53,7 @@ public class ReceivableSchemeController {
     private IBContractsService contractsService;
 
     @Autowired
-    private IRContractNodesService contractNodesService;
+    private IRContractsSubjectNodesService contractNodesService;
 
 
 
@@ -130,7 +130,7 @@ public class ReceivableSchemeController {
 
         Map<Long, String> projects = projectsService.getProjects(Boolean.FALSE, projectIds);
         Map<Long, String> contracts = contractsService.getContracts(Boolean.FALSE, contractIds);
-        Map<Long, RContractNodes> contractNodes = contractNodesService.getContractNodes(Boolean.FALSE, contractNodeIds);
+        Map<Long, RContractsSubjectNodes> contractNodes = contractNodesService.getContractNodes(Boolean.FALSE, contractNodeIds);
         return CommonResponse.success( rReceivableSchemeNodes.stream().map(item->SchemeQueryVO.makeNodeVo(item,contractNodes,contracts,projects)).toList());
     }
 
@@ -154,7 +154,7 @@ public class ReceivableSchemeController {
         Map<Long, String> projects = projectsService.getProjects(Boolean.FALSE, projectIds);
 
         Set<Long> contractNodeIds =   rReceivableSchemeNodes.stream().map(RReceivableSchemeNode::getContractNodeId).collect(Collectors.toSet());
-        Map<Long, RContractNodes> contractNodes = contractNodesService.getContractNodes(Boolean.FALSE, contractNodeIds);
+        Map<Long, RContractsSubjectNodes> contractNodes = contractNodesService.getContractNodes(Boolean.FALSE, contractNodeIds);
 
         rReceivableSchemeNodes.forEach(item->{
             financialReportBO.addContractNode(projects.get(item.getProjectId()), contractNodes.get(item.getContractNodeId()));

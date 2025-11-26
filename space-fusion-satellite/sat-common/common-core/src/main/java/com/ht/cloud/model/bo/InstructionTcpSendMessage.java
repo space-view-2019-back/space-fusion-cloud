@@ -1,5 +1,6 @@
 package com.ht.cloud.model.bo;
 
+import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -45,7 +46,7 @@ public class InstructionTcpSendMessage {
     /**
      * 地面站ID
      */
-    private Long stationId;
+    private BStation station;
 
     public InstructionTcpSendMessage(Long satelliteId, Long providerId, Long telemetryPlanId) {
         this.satelliteId = satelliteId;

@@ -27,9 +27,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import com.ibm.icu.text.Collator;
-import com.ibm.icu.text.RuleBasedCollator;
-import com.ibm.icu.util.ULocale;
+//import com.ibm.icu.text.Collator;
+//import com.ibm.icu.text.RuleBasedCollator;
+//import com.ibm.icu.util.ULocale;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -287,36 +287,36 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
         // 按文件夹ID分组文件
         Map<Long, List<BRagDatasetFile>> filesByFolder = ragDatasetFileList.stream()
                 .collect(Collectors.groupingBy(BRagDatasetFile::getFolderId));
-
-        // 构建树形结构
-        // 中文自然排序（数字感知）比较器：在循环外创建并复用
-        Collator collator = Collator.getInstance(new ULocale("zh_CN"));
-        if (collator instanceof RuleBasedCollator) {
-            ((RuleBasedCollator) collator).setNumericCollation(true);
-        }
-        Map<Long, BRagFolder> folderMap = new HashMap<>();
-        for (BRagFolder folder : allFolders) {
-            folder.setChildren(new ArrayList<>());
-            List<BRagDatasetFile> files = filesByFolder.getOrDefault(folder.getId(), Collections.emptyList());
-            // 暂时只计算当前文件夹的文件进度（后面会计算包含子文件夹的总进度）
-            BigDecimal currentProgress = ragDatasetFileService.calcProgressMain(files);
-            // 文件按自然顺序（中文+数字感知）排序
-            files.sort((a, b) -> collator.compare(a.getFileName(), b.getFileName()));
-            // 赋值
-            folder.setFiles(files);
-            folder.setProgress(currentProgress);
-            folderMap.put(folder.getId(), folder);
-        }
-
-        // 构建父子关系
-        for (BRagFolder folder : allFolders) {
-            if (folder.getParentId() != 0L) {
-                BRagFolder parent = folderMap.get(folder.getParentId());
-                if (parent != null) {
-                    parent.getChildren().add(folder);
-                }
-            }
-        }
+//
+//        // 构建树形结构
+//        // 中文自然排序（数字感知）比较器：在循环外创建并复用
+//        Collator collator = Collator.getInstance(new ULocale("zh_CN"));
+//        if (collator instanceof RuleBasedCollator) {
+//            ((RuleBasedCollator) collator).setNumericCollation(true);
+//        }
+//        Map<Long, BRagFolder> folderMap = new HashMap<>();
+//        for (BRagFolder folder : allFolders) {
+//            folder.setChildren(new ArrayList<>());
+//            List<BRagDatasetFile> files = filesByFolder.getOrDefault(folder.getId(), Collections.emptyList());
+//            // 暂时只计算当前文件夹的文件进度（后面会计算包含子文件夹的总进度）
+//            BigDecimal currentProgress = ragDatasetFileService.calcProgressMain(files);
+//            // 文件按自然顺序（中文+数字感知）排序
+//            files.sort((a, b) -> collator.compare(a.getFileName(), b.getFileName()));
+//            // 赋值
+//            folder.setFiles(files);
+//            folder.setProgress(currentProgress);
+//            folderMap.put(folder.getId(), folder);
+//        }
+//
+//        // 构建父子关系
+//        for (BRagFolder folder : allFolders) {
+//            if (folder.getParentId() != 0L) {
+//                BRagFolder parent = folderMap.get(folder.getParentId());
+//                if (parent != null) {
+//                    parent.getChildren().add(folder);
+//                }
+//            }
+//        }
 
         // 构建根节点
         BRagFolder rootNode = new BRagFolder();

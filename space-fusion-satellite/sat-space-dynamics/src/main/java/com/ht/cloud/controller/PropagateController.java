@@ -8,10 +8,15 @@ import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.utils.AscendingNodeUtil;
+import com.sf.api.dto.space.OrbitalPeriodDTO;
+import com.sf.api.dto.space.PeriodNumberDTO;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,14 +26,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * @program: sat-manager-cloud
- * @description:
- * @author: JiachengLai
- * @create: 2022-09-13
- **/
+ * 轨道周期接口
+ */
 @Slf4j
 @RestController
 @RequestMapping("/propagate")
+@SatPermission(apiDesc = "轨道周期",satellite = true)
 public class PropagateController {
 
     @Autowired
@@ -37,21 +40,22 @@ public class PropagateController {
     @Autowired
     private IBSatelliteService satelliteService;
 
+    @SatPermission(apiDesc = "轨道周期",satellite = true)
+
     @RequestMapping("/propagatePeriodNumber")
-    public CommonResponse<Integer> propagatePeriodNumber(
-            Long satelliteId,
-            @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime taskStartTime) {
+    public CommonResponse<Integer> propagatePeriodNumber(@RequestBody @Valid PeriodNumberDTO periodNumberDTO) {
         /* 获取卫星轨道周期计数偏移量 */
-        BSatellite satellite = satelliteService.getById(satelliteId);
+        BSatellite satellite = satelliteService.getById(periodNumberDTO.getSatelliteId());
         Integer periodNumOffset = satellite.getPeriodNumOffset();
         if (ObjectUtil.isNull(periodNumOffset)) {
-            throw new RuntimeException(String.format("卫星[%s]未设置与地面站的轨道周期计数偏差", satelliteId));
+            throw new RuntimeException(String.format("卫星[%s]未设置与地面站的轨道周期计数偏差", periodNumberDTO.getSatelliteId()));
         }
 
+        LocalDateTime taskStartTime =  periodNumberDTO.getStartTime();
         /* 寻找最近两行 */
-        BTle tle = CacheManager.getClosestTle(satelliteId, taskStartTime);
+        BTle tle = CacheManager.getClosestTle(periodNumberDTO.getSatelliteId(), taskStartTime);
         if (ObjectUtil.isNull(tle)) {
-            throw new RuntimeException(String.format("卫星[%s]找不到最近两行数！", satelliteId));
+            throw new RuntimeException(String.format("卫星[%s]找不到最近两行数！", periodNumberDTO.getSatelliteId()));
         }
 
         /* 寻找两行时间最近的升交点赤经 */
@@ -75,23 +79,12 @@ public class PropagateController {
 
     /**
      * 获取时间段的平均推到周期
-     *
-     * @param satelliteId
-     * @param startTime
-     * @param endTime
      * @return
      */
     @RequestMapping("/getOrbitalPeriod")
-    public CommonResponse<Long> getOrbitalPeriod(
-            Long satelliteId,
-            @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
-            @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
-        /* 获取卫星轨道周期计数偏移量 */
-        BSatellite satellite = satelliteService.getById(satelliteId);
-        if (ObjectUtil.isNull(satellite)) {
-            return CommonResponse.error("当前卫星不存在两行数");
-        }
-        List<BTle> tleList = tleService.lambdaQuery().eq(BTle::getSatelliteId, satelliteId).between(BTle::getTleTime, startTime, endTime).list();
+    public CommonResponse<Long> getOrbitalPeriod(@RequestBody @Valid OrbitalPeriodDTO orbitalPeriodDTO) {
+        List<BTle> tleList = tleService.lambdaQuery().eq(BTle::getSatelliteId, orbitalPeriodDTO.getSatelliteId())
+                .between(BTle::getTleTime, orbitalPeriodDTO.getStartTime(), orbitalPeriodDTO.getEndTime()).list();
         if (CollectionUtil.isEmpty(tleList)) {
             return CommonResponse.error("当前卫星不存在两行数");
         }

@@ -23,9 +23,10 @@ import com.ht.cloud.model.vo.screen.TelemetryTotalVo;
 import com.ht.cloud.model.vo.telemetry.LastTelemetryPlanVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.service.feign.SatSpaceDynamicsFeignService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.SatStpUtil;
+import com.sf.api.dto.space.PeriodNumberDTO;
+import com.sf.api.feign.SatSpaceDynamicsFeignService;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
@@ -54,7 +55,7 @@ import java.util.stream.Collectors;
  */
 
 @RestController
-@SatPermission(apiDesc = "测控计划")
+@SatPermission(satellite = true, apiDesc = "测控计划")
 @RequestMapping("/telemetryPlan")
 public class TelemetryPlanController {
 
@@ -122,7 +123,7 @@ public class TelemetryPlanController {
      * @return CommonResponse<Object> 操作成功时返回一个通用的成功响应。
      */
     @PostMapping(value = "/saveBatch")
-    @SatPermission(apiDesc = "批量保存测控任务")
+    @SatPermission(satellite = true, apiDesc = "批量保存测控任务")
     public CommonResponse<Object> saveBatch(@RequestBody @Valid BatchSaveTelemetryPlanDto saveTelemetryPlanDto) {
         List<SaveTelemetryPlanDto> telemetryPlanDtoList = saveTelemetryPlanDto.getTelemetryPlanDtoList();
         EntityValidateUtil.valid(telemetryPlanDtoList);
@@ -152,7 +153,7 @@ public class TelemetryPlanController {
      * @param taskPlan 包含任务计划信息的请求对象，经过校验，包括卫星ID和任务详细信息。
      * @return CommonResponse<Object> 操作成功时返回一个通用的成功响应。
      */
-    @SatPermission(apiDesc = "添加或修改测控任务")
+    @SatPermission(satellite = true, apiDesc = "添加或修改测控任务")
     @PostMapping("/update")
     public CommonResponse<Object> update(@RequestBody @Valid SaveTelemetryPlanDto taskPlan) {
         batchSaveTelemetryPlan(taskPlan.getSatelliteId(), Arrays.asList(taskPlan));
@@ -188,8 +189,8 @@ public class TelemetryPlanController {
         /* 设置任务圈号 */
         Integer periodNumOffset = satellite.getPeriodNumOffset();
         if (ObjectUtil.isNotNull(periodNumOffset)) {
-            CommonResponse<Integer> response = satSpaceDynamicsFeignService.propagatePeriodNumber(satellite.getId()
-                    , DateUtil.formatByDefault(taskPlan.getScheduledStartTime()));
+            CommonResponse<Integer> response = satSpaceDynamicsFeignService.propagatePeriodNumber(
+                    new PeriodNumberDTO(satellite.getId(),taskPlan.getScheduledStartTime()));
             ety.setPeriodNum(response.getInfo());
         }
         /* 设置圈次信息 */
@@ -357,7 +358,7 @@ public class TelemetryPlanController {
      * @return CommonResponse<Object> 操作成功时返回一个通用的成功响应。
      */
     @PostMapping("/updateDesc")
-    @SatPermission(apiDesc = "添加或修改圈次描述")
+    @SatPermission(satellite = true, apiDesc = "添加或修改圈次描述")
     public CommonResponse<Object> updateDesc(@RequestBody @Valid UpdateTaskDescDTO taskDescDTO) {
         telemetryPlanService.lambdaUpdate()
                 .set(BTelemetryPlan::getDescription, taskDescDTO.getDesc())
@@ -367,7 +368,7 @@ public class TelemetryPlanController {
     }
 
     @PostMapping("/batchRemove")
-    @SatPermission(apiDesc = "批量删除测控任务")
+    @SatPermission(satellite = true, apiDesc = "批量删除测控任务")
     public CommonResponse<?> batchRemove(@RequestBody @Valid BatchRemoveDTO batchRemoveDTO) {
         /* 先找到对应指令 */
         List<RTelemetryPlanInstruction> insList = planInstructionService.lambdaQuery()
@@ -393,7 +394,7 @@ public class TelemetryPlanController {
 
 
     @PostMapping(value = "/getTelemetryPlanIns")
-    @SatPermission(apiDesc = "批量删除测控任务")
+    @SatPermission(satellite = true, apiDesc = "批量删除测控任务")
     public CommonResponse<List<RTelemetryPlanInstruction>> getTelemetryPlanIns(@RequestBody @Valid QueryDataDTO queryDataDTO) {
         List<RTelemetryPlanInstruction> dataList = telemetryPlanInstructionService.lambdaQuery()
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, queryDataDTO.getDataId())
@@ -404,7 +405,7 @@ public class TelemetryPlanController {
 
 
     @RequestMapping(value = "/getUploadInstructions", method = RequestMethod.POST)
-    @SatPermission(apiDesc = "获取软件上注指令")
+    @SatPermission(satellite = true, apiDesc = "获取软件上注指令")
     public CommonResponse<Object> getUploadInstructions(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
         List<RTelemetryPlanInstruction> dataList = telemetryPlanInstructionService.lambdaQuery()
                 .select(RTelemetryPlanInstruction::getId,
@@ -431,7 +432,7 @@ public class TelemetryPlanController {
      * @return 包含最近一次遥测圈次信息的响应对象，若无相关数据则返回空
      */
     @PostMapping(value = "/getLastTelemetryPlan")
-    @SatPermission(apiDesc = "获取卫星最近的圈次信息")
+    @SatPermission(satellite = true, apiDesc = "获取卫星最近的圈次信息")
     public CommonResponse<LastTelemetryPlanVO> getLastTelemetryPlan(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
         return CommonResponse.success(telemetryPlanService.getLastTelemetryPlan(satelliteDTO));
     }
@@ -441,7 +442,7 @@ public class TelemetryPlanController {
      * 添加/编辑圈次指令
      */
     @RequestMapping("/saveOrUpdatePlanIns")
-    @SatPermission(apiDesc = "添加/编辑圈次指令")
+    @SatPermission(satellite = true, apiDesc = "添加/编辑圈次指令")
     public CommonResponse<?> saveOrUpdatePlanIns(@RequestBody @Valid SaveTelemetryPlanInstructionDto telemetryPlanInstructionDto) {
         Long telemetryPlanId = telemetryPlanInstructionDto.getTelemetryPlanId();
         BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
@@ -494,7 +495,7 @@ public class TelemetryPlanController {
      * 批量添加/编辑圈次指令
      */
     @RequestMapping("/batchSavePlanIns")
-    @SatPermission(apiDesc = "批量添加圈次指令")
+    @SatPermission(satellite = true, apiDesc = "批量添加圈次指令")
     public CommonResponse<?> batchSavePlanIns(@Valid @RequestBody BatchSaveTelemetryInsDTO savePlanInsDTO) {
         Long telemetryPlanId = savePlanInsDTO.getTelemetryPlanId();
         BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
@@ -555,7 +556,7 @@ public class TelemetryPlanController {
      * @param removeTelemetryInsDto 圈次指令id
      */
     @PostMapping("/removePlanIns")
-    @SatPermission(apiDesc = "圈次指令id")
+    @SatPermission(satellite = true, apiDesc = "圈次指令id")
     public CommonResponse<?> removePlanIns(@Valid @RequestBody RemoveTelemetryInsDto removeTelemetryInsDto) {
         boolean removeSuccess = planInstructionService.lambdaUpdate()
                 .eq(RTelemetryPlanInstruction::getId, removeTelemetryInsDto.getInsId())
@@ -580,7 +581,7 @@ public class TelemetryPlanController {
      * @return 返回包含圈次统计数据的响应对象
      */
     @PostMapping("/getTelemetryPlanTotal")
-    @SatPermission(apiDesc = "获取过境圈次统计信息")
+    @SatPermission(satellite = true, apiDesc = "获取过境圈次统计信息")
     public CommonResponse<TelemetryTotalVo> getTelemetryPlanTotal(@RequestBody @Valid QueryAnySatelliteDTO satelliteListDTO) {
         LoginUserAuthSatellite loginUserAuthSatellite = SatStpUtil.authedSatelliteIds(satelliteListDTO);
         List<TelemetryInfoVo> planList = telemetryPlanService.getScreenPlanList(loginUserAuthSatellite);
@@ -653,7 +654,7 @@ public class TelemetryPlanController {
      */
 
     @PostMapping("/getInstructionsByPlanId")
-    @SatPermission(apiDesc = "获取测控圈次对应的上注指令")
+    @SatPermission(satellite = true, apiDesc = "获取测控圈次对应的上注指令")
     public CommonResponse<List<RTelemetryPlanInstruction>> getInstructionsByPlanId(@RequestBody @Valid QueryTelemetryInsDto queryTelemetryInsDto) {
         List<RTelemetryPlanInstruction> list = planInstructionService.lambdaQuery()
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, queryTelemetryInsDto.getPlanId())

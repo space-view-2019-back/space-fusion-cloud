@@ -20,37 +20,33 @@ public enum InstructionStatusEnum {
      * 52-移除
      * 53 跳过发送
      */
-    HANDLE_WAITING(0, 1, 0),
-    BEFORE_JUDGE_ING(12, 1, 0),
-    BEFORE_JUDGE_SUCCESS(13, 1, 1),
-    SEND_SUCCESS(21, 2, 2),
-    SEND_ERROR(22, 2, 3),
-    STATION_SUCCESS(23, 2, 4),
-    STATION_ERROR(24, 2, 5),
-    AFTER_JUDGE_ERROR(34, 2, 0),
-    HANDLE_SUCCESS(41, 3, 6),
-    STOP_SEND(51, 0, 0),
-    REMOVE(52, 0, 0),
-    SKIP_SEND(53, 0, 0);
+    HANDLE_WAITING(0,  QualityTypeEnum.TELEMETRY_FRAME_SUCCESS),
+    BEFORE_JUDGE_ING(12,  QualityTypeEnum.TELEMETRY_FRAME_SUCCESS),
+    BEFORE_JUDGE_SUCCESS(13,  QualityTypeEnum.BEFORE_JUDGE_SUCCESS),
+    SEND_WAITING(21, QualityTypeEnum.INSTRUCTION_SEND_WAITING),
+
+    STATION_SUCCESS(23, QualityTypeEnum.STATION_ACK_SUCCESS),
+    STATION_ERROR(24,  QualityTypeEnum.STATION_ACK_ERROR),
+
+    SEND_SUCCESS(25,  QualityTypeEnum.INSTRUCTION_SEND_SUCCESS),
+    SEND_ERROR(26,  QualityTypeEnum.INSTRUCTION_SEND_SUCCESS),
+
+    AFTER_JUDGE_ERROR(34, QualityTypeEnum.AFTER_JUDGE_ERROR),
+    HANDLE_SUCCESS(41, QualityTypeEnum.HANDLE_SUCCESS),
+
+    STOP_SEND(51, QualityTypeEnum.TELEMETRY_FRAME_SUCCESS),
+    REMOVE(52,  QualityTypeEnum.TELEMETRY_FRAME_SUCCESS),
+    SKIP_SEND(53,  QualityTypeEnum.TELEMETRY_FRAME_SUCCESS);
 
     @JsonValue
     @EnumValue
     private Integer status;
 
     /**
-     * 消息类型【
-     * 1.指令未发送
-     * 2.指令发送失败
-     * 3.指令发送成功
-     * 】
-     */
-    private Integer efStatus;
-
-    /**
      * 质量类型，参考：QualityTypeEnum
      */
+    private QualityTypeEnum qualityType;
 
-    private Integer qualityType;
 
     @JsonCreator
     public static InstructionStatusEnum getEnum(Integer status) {

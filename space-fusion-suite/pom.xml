@@ -15,6 +15,7 @@
     <modules>
         <module>suite-libre-office</module>
         <module>suite-file-monitor</module>
+        <module>suite-file-replace</module>
     </modules>
 
     <properties>

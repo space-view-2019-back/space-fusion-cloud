@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.dto.ding.QueryDingBootDTO;
 import com.ht.cloud.model.dto.ding.SaveDingBootDTO;
@@ -71,7 +70,6 @@ public class DingRobotController {
      * @return
      */
     @PostMapping(value = "/save")
-    @SaCheckPermission(value = "保存机器人配置")
     public CommonResponse<Object> save(@RequestBody @Valid SaveDingBootDTO bootDTO) {
         if (ObjectUtil.isNotNull(bootDTO.getId())
                 && ObjectUtil.isNull(dingTalkRobotService.removeById(bootDTO.getId()))) {

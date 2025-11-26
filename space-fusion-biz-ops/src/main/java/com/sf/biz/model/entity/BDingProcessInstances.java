@@ -1,6 +1,7 @@
 package com.sf.biz.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
@@ -139,10 +140,10 @@ public class BDingProcessInstances implements Serializable {
      */
     private String mainProcessInstanceId;
 
-    /**
-     * 合同节点ID
-     */
-    private Long contractNodeId;
+    @TableField(exist = false)
+    private boolean bind;
+
+
 
 
     public  boolean processCompleted(){

@@ -16,6 +16,8 @@ public class QueryProcessTemplateDTO {
 
     private Integer subTemplateType;
 
+    private Integer groupKey;
+
     private Long systemId;
 
     /**

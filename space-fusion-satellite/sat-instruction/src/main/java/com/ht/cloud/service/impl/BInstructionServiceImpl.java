@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BInstructionMapper;
-import com.ht.cloud.model.bo.instruction.InstructionFactory;
+import com.ht.cloud.model.bo.InstructionFactory;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.entity.BInstruction;
 import com.ht.cloud.model.enums.InstructionTypeEnum;

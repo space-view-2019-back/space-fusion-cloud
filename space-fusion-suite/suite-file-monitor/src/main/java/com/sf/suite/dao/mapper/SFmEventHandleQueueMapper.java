@@ -1,6 +1,6 @@
 package com.sf.suite.dao.mapper;
 
-import com.sf.suite.model.entity.SFmEventHandleQueue;
+import com.ht.cloud.model.entity.SFmEventHandleQueue;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**

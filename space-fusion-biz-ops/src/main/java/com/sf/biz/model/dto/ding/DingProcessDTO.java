@@ -1,5 +1,9 @@
 package com.sf.biz.model.dto.ding;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.biz.model.dto.BaseDTO;
+import com.sf.biz.model.entity.BContracts;
+import com.sf.biz.model.entity.BDingProcessInstances;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -17,7 +21,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class DingProcessDTO {
+public class DingProcessDTO  extends Page<BDingProcessInstances> {
 
 
     /**

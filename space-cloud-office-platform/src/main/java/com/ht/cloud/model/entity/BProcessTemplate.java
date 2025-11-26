@@ -54,6 +54,9 @@ public class BProcessTemplate implements Serializable {
      */
     private TemplateTypeEnum type;
 
+    /**
+     * 模板类型（各业务类型） 后面用业务ID来代替
+     */
     private Integer subType;
 
     /**

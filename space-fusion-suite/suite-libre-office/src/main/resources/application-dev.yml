@@ -1,15 +1,19 @@
 server:
-  port: 8092
+  port: 8090
 spring:
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
   main:
     allow-circular-references: true
   application:
-    name: space-fusion-basic
+    name: suite-libre-office
   data:
     redis:
-      host: 127.0.0.1
+      host: 10.67.194.2
       port: 6379
-      password: qxsjcloud
+      password: sf@2025#$1Redis
       database: 0
       timeout: 30000
       lettuce:
@@ -19,12 +23,11 @@ spring:
           max-idle: 8
           min-idle: 0
         shutdown-timeout: 100
-
 jodconverter:
   local:
     enabled: true
     max-tasks-per-process: 100
-    port-numbers: 2001, 2002,2003,2004,2005
+    port-numbers: 2001, 2002
     format-options:
       pdf:
         store:

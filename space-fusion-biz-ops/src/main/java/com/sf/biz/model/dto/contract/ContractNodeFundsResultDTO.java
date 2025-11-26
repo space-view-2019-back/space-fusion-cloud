@@ -28,7 +28,7 @@ public class ContractNodeFundsResultDTO {
     /**
      * 确认节点金额（含税）
      */
-    private BigDecimal validNodeAmountIncludingTax;
+    private BigDecimal taxValidNodeAmount;
 
     /**
      * 节点收/支时间

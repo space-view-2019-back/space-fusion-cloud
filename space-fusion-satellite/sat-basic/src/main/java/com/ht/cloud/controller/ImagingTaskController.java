@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -17,13 +16,15 @@ import com.ht.cloud.model.vo.ImagingTaskEditVO;
 import com.ht.cloud.model.vo.InstructionTemplateParamVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.service.feign.SatSpaceDynamicsFeignService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.sf.api.dto.space.PeriodNumberDTO;
+import com.sf.api.feign.SatSpaceDynamicsFeignService;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
+import com.sf.core.annotation.SatPermission;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -35,12 +36,10 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * @program: sat-manager-cloud
- * @description: 成像任务Controller
- * @author: JiachengLai
- * @create: 2021-09-16
- **/
+ * 成像任务管理
+ */
 @RestController
+@SatPermission(satellite = true, apiDesc = "成像任务管理")
 @RequestMapping("/imagingTask")
 public class ImagingTaskController {
 
@@ -71,11 +70,9 @@ public class ImagingTaskController {
 
     /**
      * 批量保存成像任务
-     *
-     * @param taskEditVOList 成像任务List
      */
     @PostMapping("/saveBatch")
-    @SaCheckPermission(value = "taskManagement:manage")
+    @SatPermission(satellite = true, apiDesc = "批量保存成像任务")
     public CommonResponse<?> saveBatch(@RequestBody List<ImagingTaskEditVO> taskEditVOList) {
         for (ImagingTaskEditVO taskEditVO : taskEditVOList) {
             CommonResponse<?> response = this.update(taskEditVO);
@@ -92,11 +89,9 @@ public class ImagingTaskController {
 
     /**
      * 更新成像任务
-     *
-     * @param taskEditVO 成像任务
      */
     @PostMapping("/update")
-    @SaCheckPermission(value = "taskManagement:manage")
+    @SatPermission(satellite = true, apiDesc = "更新成像任务")
     public CommonResponse<?> update(@RequestBody ImagingTaskEditVO taskEditVO) {
         BImagingTask task = taskEditVO.getImagingTask();
         LocalDateTime scheduledStartTime = task.getScheduledStartTime();
@@ -130,8 +125,8 @@ public class ImagingTaskController {
         /* 设置任务圈号 */
         Integer periodNumOffset = satellite.getPeriodNumOffset();
         if (ObjectUtil.isNotNull(periodNumOffset)) {
-            CommonResponse<Integer> response = satSpaceDynamicsFeignService.propagatePeriodNumber(satellite.getId()
-                    , DateUtil.formatByDefault(scheduledStartTime));
+            CommonResponse<Integer> response = satSpaceDynamicsFeignService.propagatePeriodNumber(
+                    new PeriodNumberDTO(satellite.getId(),scheduledStartTime));
             task.setPeriodNum(response.getInfo());
         }
 
@@ -263,7 +258,7 @@ public class ImagingTaskController {
      * @param taskId b_imaging_task表id
      */
     @PostMapping("/delete")
-    @SaCheckPermission(value = "taskManagement:manage")
+    @SatPermission(satellite = true, apiDesc = "删除成像任务圈次")
     public CommonResponse<?> delete(Long taskId) {
         /* 再删除对应的任务指令 */
         boolean isRemoveIns = this.telemetryPlanInstructionService.lambdaUpdate()
@@ -278,7 +273,7 @@ public class ImagingTaskController {
     }
 
     @PostMapping("/listPaging")
-    @SaCheckPermission(value = "taskManagement:display")
+    @SatPermission(satellite = true, apiDesc = "成像任务列表（分页）")
     public CommonResponse<?> listPaging(@RequestBody ImagingTaskEditVO taskVo) {
         /* 参数校验 */
         BImagingTask imagingTask = taskVo.getImagingTask();
@@ -329,7 +324,7 @@ public class ImagingTaskController {
     }
 
     @PostMapping("/showDetail")
-    @SaCheckPermission(value = "taskManagement:display")
+    @SatPermission(satellite = true, apiDesc = "展示成像任务详情")
     public CommonResponse<?> showDetail(@RequestParam Long id) {
         BImagingTask imagingTask = imagingTaskService.getById(id);
         if (ObjectUtil.isEmpty(imagingTask)) {

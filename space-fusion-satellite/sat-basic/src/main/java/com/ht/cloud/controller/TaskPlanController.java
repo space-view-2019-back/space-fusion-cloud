@@ -38,7 +38,7 @@ import java.util.*;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = " 任务管理接口（测控、数传合并")
+@SatPermission(satellite = true, apiDesc = " 任务管理接口（测控、数传合并")
 @RequestMapping("/taskPlan")
 public class TaskPlanController {
     @Autowired
@@ -64,11 +64,9 @@ public class TaskPlanController {
 
     /**
      * 查询数传、测控、成像等任务列表
-     *
-     * @param condition 查询条件
      */
     @PostMapping("/list")
-    @SatPermission(apiDesc = " 查询数传、测控、成像列表合集")
+    @SatPermission(satellite = true, apiDesc = " 查询数传、测控、成像列表合集")
     public CommonResponse<?> list(@RequestBody @Valid QueryTelemetryPlanVO condition) {
 
         LoginUserAuthSatellite authSatellite = SatStpUtil.authedSatelliteIds(condition.getMenuId(), condition.getSatelliteId());
@@ -170,7 +168,7 @@ public class TaskPlanController {
      * @return CommonResponse<Object> 返回分页后的任务列表数据
      */
     @PostMapping(value = "/listPage")
-    @SatPermission(apiDesc = "/listPage")
+    @SatPermission(satellite = true, apiDesc = "/listPage")
     public CommonResponse<Object> listPage(@RequestBody @Valid QueryTelemetryPlanVO query) {
         // 分页对象初始化
         Page<Object> page = query.getPage();
@@ -264,7 +262,7 @@ public class TaskPlanController {
      * @param batchCheckConflictPlanBO 待冲突检测圈次
      */
     @PostMapping("/checkConflictBatch")
-    @SatPermission(apiDesc = "批量任务冲突检测")
+    @SatPermission(satellite = true, apiDesc = "批量任务冲突检测")
     public CommonResponse<?> checkConflictBatch(@RequestBody @Valid BatchCheckConflictPlanBO batchCheckConflictPlanBO) {
         EntityValidateUtil.valid(batchCheckConflictPlanBO.getConflictPlanBOList());
         Map<String, PlanConflictResultBO> idResultMap = new HashMap<>();
@@ -280,7 +278,7 @@ public class TaskPlanController {
      * @param plan 待冲突检测圈次
      */
     @PostMapping("/checkConflict")
-    @SatPermission(apiDesc = "任务冲突检测")
+    @SatPermission(satellite = true, apiDesc = "任务冲突检测")
     public CommonResponse<?> checkConflict(@RequestBody @Valid CheckConflictPlanBO plan) {
         final int tolerantMin = 5; // 前后拓展时间
         String planKey = plan.getKey();

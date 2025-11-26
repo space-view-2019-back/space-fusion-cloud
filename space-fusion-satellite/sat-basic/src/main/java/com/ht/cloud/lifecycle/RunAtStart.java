@@ -54,8 +54,6 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBPackageService packageService;
 
-    @Autowired
-    private IDEnumerateService enumerateService;
 
     @Autowired
     private IBSatelliteService satelliteService;
@@ -69,7 +67,7 @@ public class RunAtStart implements ApplicationRunner {
         this.runQuartzTask();
         initStationProvider();
 //        initParamType();
-        initAnomalyAnalyzeTask();
+//        initAnomalyAnalyzeTask();
     }
 
     private void initAnomalyAnalyzeTask() {
@@ -83,27 +81,27 @@ public class RunAtStart implements ApplicationRunner {
         }
     }
 
-    private void initParamType() {
-        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            packageService.lambdaQuery().eq(BPackage::getSatelliteId, 1719910407815847938L).list().forEach(item -> {
-                List<HandleParamVo> paramVoList = paramService.getHandleParamList(item.getId());
-                log.info("同步【{}】下的参数分类,共{}个", item.showCode(), paramVoList.size());
-                String requestUrl = enumerateService.getByLabel("ANALYSIS_HUB_URL").getValue();
-                String retInfo = SatHttpUtil.executePostJson(requestUrl + "params/classify", paramVoList);
-                if (StrUtil.isNotBlank(retInfo)) {
-                    Map<Long, String> retMap = JacksonUtil.jsonToMap(retInfo, Long.class, String.class);
-                    Map<Long, Integer> transMap = new HashMap<>();
-                    List<HandleParamVo> handleParamVoList = new ArrayList<>();
-                    retMap.forEach((key, val) -> {
-                        handleParamVoList.add(HandleParamVo.makeHandle(key, ParamTypeEnum.getEnumByType(val)));
-                    });
-                    paramService.batchUpdateParams(handleParamVoList);
-                }
-            });
-        });
-
-
-    }
+//    private void initParamType() {
+//        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+//            packageService.lambdaQuery().eq(BPackage::getSatelliteId, 1719910407815847938L).list().forEach(item -> {
+//                List<HandleParamVo> paramVoList = paramService.getHandleParamList(item.getId());
+//                log.info("同步【{}】下的参数分类,共{}个", item.showCode(), paramVoList.size());
+//                String requestUrl = enumerateService.getByLabel("ANALYSIS_HUB_URL").getValue();
+//                String retInfo = SatHttpUtil.executePostJson(requestUrl + "params/classify", paramVoList);
+//                if (StrUtil.isNotBlank(retInfo)) {
+//                    Map<Long, String> retMap = JacksonUtil.jsonToMap(retInfo, Long.class, String.class);
+//                    Map<Long, Integer> transMap = new HashMap<>();
+//                    List<HandleParamVo> handleParamVoList = new ArrayList<>();
+//                    retMap.forEach((key, val) -> {
+//                        handleParamVoList.add(HandleParamVo.makeHandle(key, ParamTypeEnum.getEnumByType(val)));
+//                    });
+//                    paramService.batchUpdateParams(handleParamVoList);
+//                }
+//            });
+//        });
+//
+//
+//    }
 
     private void initStationProvider() {
         Map<Long, BProvider> proMap = providerService.lambdaQuery().list().stream().collect(Collectors.toMap(BProvider::getId, e -> e));

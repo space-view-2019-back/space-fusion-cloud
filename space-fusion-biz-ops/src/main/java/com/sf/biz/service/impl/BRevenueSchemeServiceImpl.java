@@ -1,6 +1,7 @@
 package com.sf.biz.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -79,7 +80,7 @@ public class BRevenueSchemeServiceImpl extends ServiceImpl<BRevenueSchemeMapper,
         revenueScheme.setId(IdUtil.getSnowflakeNextId());
 
         DiffJsonData diffJsonData = ServiceUtil.getDiffObjData(null, revenueScheme);
-        versionList.add(BDataVersion.createVersionEty(revenueScheme.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.REVENUE_PLAN_MAIN,
+        versionList.add(BDataVersion.createVersionEty(revenueScheme.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.REVENUE_SCHEME,
                 revenueScheme.getId(), revenueScheme, currentUser));
 
         this.save(revenueScheme);
@@ -93,7 +94,7 @@ public class BRevenueSchemeServiceImpl extends ServiceImpl<BRevenueSchemeMapper,
                     DiffJsonData nodeJsonData = ServiceUtil.getDiffObjData(null, node);
                     revenueScheme.getDiffJsonData().put(node.getId(), nodeJsonData);
 
-                    versionList.add(BDataVersion.createVersionEty(node.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.REVENUE_PLAN_NODE,
+                    versionList.add(BDataVersion.createVersionEty(node.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.REVENUE_SCHEME_NODE,
                             node.getId(), node, currentUser));
                 });
         revenueSchemeNodeService.saveBatch(revenueScheme.getNodeList());
@@ -116,18 +117,7 @@ public class BRevenueSchemeServiceImpl extends ServiceImpl<BRevenueSchemeMapper,
         BRevenueScheme revenueScheme = BeanUtil.copyProperties(createDTO, BRevenueScheme.class);
         DiffJsonData diffJsonData = ServiceUtil.getDiffObjData(cacheData, revenueScheme);
         List<BDataVersion> versionList = new ArrayList<>();
-        if (ObjectUtil.isNotNull(diffJsonData)) {
-            cacheData.setUpdatedAt(LocalDateTime.now());
-            cacheData.setUpdatedBy(loginInfo.getUserId());
-            cacheData.resetRequestId();
-            cacheData.resetVersion();
-            this.updateById(cacheData);
-            cacheData.getDiffJsonData().put(revenueScheme.getId(), diffJsonData);
-
-            versionList.add(BDataVersion.updateVersionEty(cacheData.getVersionId(), cacheData.getRequestId(), DataVersionEnum.REVENUE_PLAN_MAIN,
-                    cacheData.getId(), JacksonUtil.toJsonString(cacheData), diffJsonData, loginInfo));
-
-        }
+        List<DiffJsonData> diffJsonDataList = new ArrayList<>();
 
         // 3. 查询数据库已有的所有节点
         List<RRevenueSchemeNode> dbNodes = revenueSchemeNodeService.lambdaQuery()
@@ -153,9 +143,10 @@ public class BRevenueSchemeServiceImpl extends ServiceImpl<BRevenueSchemeMapper,
                 .filter(x -> !reqIds.contains(x.getId()))
                 .forEach(node -> {
                     node.resetVersion();
-                    node.setDelFlag(DeleteFlagEnum.REMOVE);
-                    cacheData.getDiffJsonData().put(node.getId(), DiffJsonData.makeDelete());
-                    versionList.add(BDataVersion.removeVersionEntity(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.REVENUE_PLAN_NODE,
+                    DiffJsonData nodeDiffJsonData =  DiffJsonData.makeDelete();
+                    diffJsonDataList.add(nodeDiffJsonData);
+                    cacheData.getDiffJsonData().put(node.getId(), nodeDiffJsonData);
+                    versionList.add(BDataVersion.removeVersionEntity(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.REVENUE_SCHEME_NODE,
                             node.getId(), node, loginInfo));
                 });
 
@@ -165,8 +156,9 @@ public class BRevenueSchemeServiceImpl extends ServiceImpl<BRevenueSchemeMapper,
                 // 新增
                 toSave.add(node);
                 DiffJsonData nodeDiffJsonData = ServiceUtil.getDiffObjData(null, node);
+                diffJsonDataList.add(nodeDiffJsonData);
                 cacheData.getDiffJsonData().put(node.getId(), nodeDiffJsonData);
-                versionList.add(BDataVersion.createVersionEty(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.REVENUE_PLAN_NODE,
+                versionList.add(BDataVersion.createVersionEty(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.REVENUE_SCHEME_NODE,
                         node.getId(), node, loginInfo));
             } else {
                 // 更新
@@ -174,12 +166,28 @@ public class BRevenueSchemeServiceImpl extends ServiceImpl<BRevenueSchemeMapper,
                 if (exist != null) {
                     toUpdate.add(node);
                     DiffJsonData nodeDiffJsonData = ServiceUtil.getDiffObjData(exist, node);
+                    diffJsonDataList.add(nodeDiffJsonData);
                     cacheData.getDiffJsonData().put(node.getId(), nodeDiffJsonData);
-                    versionList.add(BDataVersion.updateVersionEty(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.REVENUE_PLAN_NODE,
+                    versionList.add(BDataVersion.updateVersionEty(node.getVersionId(), cacheData.getRequestId(), DataVersionEnum.REVENUE_SCHEME_NODE,
                             node.getId(), JacksonUtil.toJsonString(cacheData), nodeDiffJsonData, loginInfo));
 
                 }
             }
+        }
+        diffJsonDataList.removeIf(item->ObjectUtil.equals(OperationTypeEnum.NORMAL, item.getOperationType()));
+        if(CollectionUtil.isNotEmpty(diffJsonDataList)){
+            throw new InvalidParamException("数据未改动过，禁止发起审批");
+        }
+        if (!ObjectUtil.equals(OperationTypeEnum.NORMAL, diffJsonData.getOperationType())) {
+            ServiceUtil.mergeCopyProperties(createDTO,cacheData);
+            cacheData.setUpdatedAt(LocalDateTime.now());
+            cacheData.setUpdatedBy(loginInfo.getUserId());
+            cacheData.resetRequestId();
+            cacheData.resetVersion();
+            this.updateById(cacheData);
+            cacheData.getDiffJsonData().put(revenueScheme.getId(), diffJsonData);
+            versionList.add(BDataVersion.updateVersionEty(cacheData.getVersionId(), cacheData.getRequestId(), DataVersionEnum.REVENUE_SCHEME_NODE,
+                    cacheData.getId(), cacheData, diffJsonData, loginInfo));
         }
         if (!toSave.isEmpty()) {
             cacheData.getNodeList().addAll(toSave);
@@ -214,7 +222,7 @@ public class BRevenueSchemeServiceImpl extends ServiceImpl<BRevenueSchemeMapper,
         revenueScheme.getDiffJsonData().put(revenueScheme.getId(), DiffJsonData.makeDelete());
         revenueScheme.resetVersion();
         revenueScheme.resetRequestId();
-        versionList.add(BDataVersion.removeVersionEntity(revenueScheme.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.REVENUE_PLAN_MAIN,
+        versionList.add(BDataVersion.removeVersionEntity(revenueScheme.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.REVENUE_SCHEME,
                 revenueScheme.getId(), revenueScheme, loginInfo));
         List<RRevenueSchemeNode> dbNodes = revenueSchemeNodeService.lambdaQuery()
                 .eq(RRevenueSchemeNode::getSchemeId, revenueScheme.getId())
@@ -224,7 +232,7 @@ public class BRevenueSchemeServiceImpl extends ServiceImpl<BRevenueSchemeMapper,
             node.setDelFlag(DeleteFlagEnum.REMOVE);
             revenueScheme.getNodeList().add(node);
             revenueScheme.getDiffJsonData().put(node.getId(), DiffJsonData.makeDelete());
-            versionList.add(BDataVersion.removeVersionEntity(node.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.REVENUE_PLAN_NODE,
+            versionList.add(BDataVersion.removeVersionEntity(node.getVersionId(), revenueScheme.getRequestId(), DataVersionEnum.REVENUE_SCHEME_NODE,
                     node.getId(), node, loginInfo));
         });
         revenueSchemeNodeService.updateBatchById(revenueScheme.getNodeList());

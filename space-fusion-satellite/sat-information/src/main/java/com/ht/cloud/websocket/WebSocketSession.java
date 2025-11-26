@@ -8,6 +8,7 @@ import com.ht.cloud.model.vo.param.PushParamDataVo;
 import com.sf.core.utils.JacksonUtil;
 import io.netty.channel.Channel;
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 
 import java.util.Iterator;
@@ -18,6 +19,7 @@ import java.util.concurrent.CopyOnWriteArraySet;
 /**
  * WebSocketSession 类用于管理 WebSocket 客户端会话，包括添加客户端、发送消息等操作。
  */
+@Slf4j
 public class WebSocketSession {
 
     /**
@@ -113,6 +115,7 @@ public class WebSocketSession {
                 sendMessage(infoWebSocket.getChannel(), isSpecialMessage ? JacksonUtil.toJsonString(content) : content.toString());
             }
         }
+
     }
 
 

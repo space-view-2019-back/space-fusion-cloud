@@ -3,7 +3,7 @@ import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.model.bo.WebSocketMessage;
 import com.ht.cloud.websocket.WebSocketSession;
 import com.sf.core.utils.JacksonUtil;
-import com.sf.mq.utils.KryoUtils;
+import com.sf.mq.utils.DslJsonUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -22,7 +22,6 @@ public class WebSocketMsgConsumer {
     private RocketMQProperties rocketMqProperties;
 
     public void start() throws Exception {
-        KryoUtils.registerClass(WebSocketMessage.class);
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(SatRocketMQGlobalConstant.CONSUMER_WEBSOCKET_PUSH_MSG_GROUP);
         consumer.setNamesrvAddr(rocketMqProperties.getNameServer());
         // 消费者去broker拉取消息时，一次拉取多少条
@@ -40,7 +39,8 @@ public class WebSocketMsgConsumer {
         consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
             for (Message msg : msgs) {
                 try {
-                    WebSocketMessage message =   KryoUtils.deserialize(msg.getBody());
+//                    WebSocketMessage message =   DslJsonUtil.deserialize(msg.getBody(),WebSocketMessage.class);
+                    WebSocketMessage message = JacksonUtil.parseObject(new String(msg.getBody()), WebSocketMessage.class);
                     WebSocketSession.sendMessage(message);
                 } catch (Exception e) {
                     log.error("存在推送错误的数据，跳过》》》", e);

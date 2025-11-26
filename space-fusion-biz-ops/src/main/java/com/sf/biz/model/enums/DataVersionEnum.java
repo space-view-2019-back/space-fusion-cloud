@@ -16,12 +16,12 @@ public enum DataVersionEnum {
     /**
      * 收入计划
      */
-    REVENUE_PLAN_MAIN(1,"收入计划"),
+    REVENUE_SCHEME(1,"收入计划"),
 
     /**
      * 收入计划节点
      */
-    REVENUE_PLAN_NODE(2,"收入计划节点"),
+    REVENUE_SCHEME_NODE(2,"收入计划节点"),
 
 
     /**
@@ -32,12 +32,18 @@ public enum DataVersionEnum {
     /**
      * 收款计划
      */
-    RECEIVABLE_PLAN_MAIN(4,"收款计划"),
+    RECEIVABLE_SCHEME(4,"收款计划"),
 
     /**
      * 收款计划节点
      */
-    RECEIVABLE_PLAN_NODE(5,"收款计划节点"),
+    RECEIVABLE_SCHEME_NODE(5,"收款计划节点"),
+
+    /**
+     * 预算计划
+     */
+    BUDGET_SCHEME(6,"预算计划"),
+
 
     ;
    ;

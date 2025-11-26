@@ -2,18 +2,12 @@ package com.sf.biz.model.vo.receivable;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.sf.biz.model.entity.RContractNodes;
+import com.sf.biz.model.entity.RContractsSubjectNodes;
 import com.sf.biz.model.entity.RReceivableSchemeNode;
-import com.sf.biz.model.entity.RRevenueSchemeNode;
 import com.sf.biz.util.CalcUtil;
-import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.utils.JacksonUtil;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -196,7 +190,7 @@ public class SchemeQueryVO {
 
     }
 
-    public static SchemeNodeVo makeNodeVo(RReceivableSchemeNode node, Map<Long, RContractNodes> contractNodes, Map<Long, String> contracts, Map<Long, String> projects) {
+    public static SchemeNodeVo makeNodeVo(RReceivableSchemeNode node, Map<Long, RContractsSubjectNodes> contractNodes, Map<Long, String> contracts, Map<Long, String> projects) {
         SchemeNodeVo vo = new SchemeNodeVo();
         vo.setNodeAmount(node.getNodeAmount());
         vo.setId(node.getId());
@@ -207,21 +201,23 @@ public class SchemeQueryVO {
         vo.setContractNodeId(node.getContractNodeId());
         vo.setProjectNumber(projects.get(node.getProjectId()));
         vo.setContractNumber(contracts.get(node.getContractId()));
-        RContractNodes contractNode   = contractNodes.get(node.getContractNodeId());
-        vo.setNodeName(contractNode.getNodeName());
-        vo.setNodeAmount(contractNode.getNodeAmountIncludingTax());
-        vo.setPlannedDate(contractNode.getPlannedDate());
-        vo.setActualAmount(contractNode.getInvoiceTotal());
+        RContractsSubjectNodes contractNode   = contractNodes.get(node.getContractNodeId());
+        if(ObjectUtil.isNotEmpty(contractNode)) {
+            vo.setNodeName(contractNode.getNodeName());
+            vo.setNodeAmount(contractNode.getTaxNodeAmount());
+            vo.setPlannedDate(contractNode.getPlannedDate());
+            vo.setActualAmount(contractNode.getInvoiceTotal());
 
-        List<RContractNodes.PaymentInfo> paymentInfos = JacksonUtil.jsonToList(contractNode.getPaymentInfo(), RContractNodes.PaymentInfo.class);
-        if(CollectionUtil.isNotEmpty(paymentInfos)){
-            RContractNodes.PaymentInfo lastPaymentInfo  =  paymentInfos.getLast();
-            vo.setActualDate(lastPaymentInfo.getDate());
-            vo.setActualSubDay(LocalDateTimeUtil.between(vo.getActualDate().atStartOfDay(),vo.getPlannedDate().atStartOfDay(), ChronoUnit.DAYS));
+            List<RContractsSubjectNodes.PaymentInfo> paymentInfos = JacksonUtil.jsonToList(contractNode.getPaymentInfo(), RContractsSubjectNodes.PaymentInfo.class);
+            if(CollectionUtil.isNotEmpty(paymentInfos)){
+                RContractsSubjectNodes.PaymentInfo lastPaymentInfo  =  paymentInfos.getLast();
+                vo.setActualDate(lastPaymentInfo.getDate());
+                vo.setActualSubDay(LocalDateTimeUtil.between(vo.getActualDate().atStartOfDay(),vo.getPlannedDate().atStartOfDay(), ChronoUnit.DAYS));
+            }
+            vo.setActualSubAmount(CalcUtil.saveScale6(
+                    contractNode.getInvoiceTotal().subtract(contractNode.getTaxNodeAmount())
+            ));
         }
-        vo.setActualSubAmount(CalcUtil.saveScale6(
-                contractNode.getInvoiceTotal().subtract(contractNode.getNodeAmountIncludingTax())
-        ));
         return vo;
     }
 

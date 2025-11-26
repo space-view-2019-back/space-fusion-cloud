@@ -16,6 +16,7 @@ import com.ht.cloud.service.feign.ISatTelemetryConsumerFeignService;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.ht.cloud.utils.gnss.KalmanSatelliteStatePredictor;
 import com.ht.cloud.utils.orbit.OrbitUtil;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.ThreadUtil;
@@ -39,15 +40,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
-/**
- * @program: sat-manager-cloud
- * @description: 天目GNSS定轨接口
- * @author: JiachengLai
- * @create: 2024-04-08
- **/
+
 @Slf4j
 @RestController
 @RequestMapping("/gnssOrbitDeterminate")
+
 public class GnssOrbitDeterminateController {
     @Autowired
     private IBParamService paramService;

@@ -6,6 +6,7 @@ import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.telemetry.frame.AlnesTypeTelemetryFrame;
 import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
+import com.ht.cloud.telemetry.frame.BdsTelemetryFrame;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import lombok.extern.slf4j.Slf4j;
 
@@ -25,6 +26,9 @@ public class TelemetryFrameFactory {
         try {
             switch (frameType) {
                 case REGULAR -> {
+                    if(message.isBds()){
+                        return new BdsTelemetryFrame(satellite, parseConfig, message.getData());
+                    }
                     return new RegularTelemetryFrame(satellite, parseConfig, message.getData());
                 }
                 case ALNES -> {

@@ -28,6 +28,8 @@ public enum DataProcessTypeEnum {
      * 收款计划
      */
     RECEIVABLE_PLAN(3,"收款计划", "b_receivable_scheme", "r_receivable_scheme_node"),
+
+    BUDGET_SCHEME(4,"预算计划", "b_budget_scheme", StrUtil.EMPTY),
    ;
 
     /**

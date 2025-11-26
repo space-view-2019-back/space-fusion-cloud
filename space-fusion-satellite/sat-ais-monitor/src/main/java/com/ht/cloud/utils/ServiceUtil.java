@@ -100,7 +100,7 @@ public class ServiceUtil {
         initParseQueue();
         initDataThread();
         initAisThreadMap();
-        initTcpClient();
+//        initTcpClient();
 //        aisPushHistoryService.pushExceptionData();
         initHandleQueue();
     }

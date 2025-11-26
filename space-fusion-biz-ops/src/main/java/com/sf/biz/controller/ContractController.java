@@ -2,39 +2,34 @@ package com.sf.biz.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.biz.model.dto.contract.*;
 import com.sf.biz.model.entity.BContracts;
 import com.sf.biz.model.entity.BProjects;
-import com.sf.biz.model.entity.RContractNodes;
-import com.sf.biz.model.enums.ContractNodeStatusEnum;
+import com.sf.biz.model.entity.RContractsSubject;
+import com.sf.biz.model.entity.RContractsSubjectNodes;
 import com.sf.biz.model.vo.contract.ContractVO;
-import com.sf.biz.model.vo.contract.ContractNodeVO;
 import com.sf.biz.service.IBContractsService;
 import com.sf.biz.service.IBProjectsService;
-import com.sf.biz.service.IRContractNodesService;
+import com.sf.biz.service.IRContractsSubjectNodesService;
+import com.sf.biz.service.IRContractsSubjectService;
 import com.sf.biz.util.CalcUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import jakarta.validation.Valid;
-
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 
@@ -56,46 +51,24 @@ public class ContractController {
     private IBContractsService contractsService;
 
     @Autowired
-    private IRContractNodesService contractNodesService;
+    private IRContractsSubjectNodesService contractNodesService;
+
+    @Autowired
+    private IRContractsSubjectService contractsSubjectService;
 
     /**
-     * 创建合同
+     * 保存合同
      *
      * @param contractCreateDTO 合同创建DTO
      * @return 合同ID
      */
-    @SatPermission(apiDesc = "创建合同")
-    @PostMapping("/create")
+    @SatPermission(apiDesc = "保存合同")
+    @PostMapping("/save")
     public CommonResponse<Long> createContract(@Valid @RequestBody ContractCreateDTO contractCreateDTO) {
-        log.info("开始创建合同，合同名称：{}", contractCreateDTO.getContractName());
+        log.info("开始保存合同，合同名称：{}", contractCreateDTO.getContractName());
         // 设置创建人
         Long currentUserId = SpaceFusionStpUtil.getLoginId();
-        if (contractCreateDTO.isSystemNode()) {
-            for (ContractCreateDTO.ContractNodeCreateDTO contractNode : contractCreateDTO.getContractNodes()) {
-                if (ObjectUtil.isNull(contractNode.getNodeId())) {
-                    return CommonResponse.error("使用系统节点，nodeId必填");
-                }
-            }
-        }
-        Long contractId = contractsService.createContract(contractCreateDTO, currentUserId);
-        return CommonResponse.success(contractId);
-    }
-
-    /**
-     * 更新合同
-     *
-     * @param contractUpdateDTO 合同更新DTO
-     * @return 是否更新成功
-     */
-    @SatPermission(apiDesc = "更新合同")
-    @PostMapping("/update")
-    public CommonResponse<Boolean> updateContract(@Valid @RequestBody ContractUpdateDTO contractUpdateDTO) {
-        log.info("开始更新合同，合同ID：{}", contractUpdateDTO.getId());
-        // 设置更新人
-        Long currentUserId = SpaceFusionStpUtil.getLoginId();
-
-        Boolean result = contractsService.updateContract(contractUpdateDTO, currentUserId);
-        return CommonResponse.success(result);
+        return contractsService.saveContract(contractCreateDTO, currentUserId);
     }
 
     /**
@@ -108,9 +81,7 @@ public class ContractController {
     @PostMapping("/detail")
     public CommonResponse<ContractVO> getContractDetail(@Valid @RequestBody ContractDetailQueryDTO contractDetailQueryDTO) {
         log.info("获取合同详情，合同ID：{}", contractDetailQueryDTO.getContractId());
-        ContractVO contractVO = contractsService.getContractDetail(contractDetailQueryDTO.getContractId());
-        calcContractNodes(contractVO);
-        return CommonResponse.success(contractVO);
+        return CommonResponse.success(contractsService.getContractDetail(contractDetailQueryDTO.getContractId()));
     }
 
     /**
@@ -123,31 +94,9 @@ public class ContractController {
     @PostMapping("/page")
     public CommonResponse<Page<ContractVO>> getContractPage(@Valid @RequestBody ContractPageQueryDTO contractPageQueryDTO) {
         Page<ContractVO> result = contractsService.listPage(contractPageQueryDTO);
-        if(CollectionUtil.isNotEmpty(result.getRecords())){
-            for (ContractVO record : result.getRecords()) {
-                calcContractNodes(record);
-            }
-        }
         return CommonResponse.success(result);
     }
-    public void calcContractNodes(ContractVO record){
-        AtomicReference<BigDecimal> accumulatedAmount = new AtomicReference<>(BigDecimal.ZERO);
-        record.setAccumulatedAmount(BigDecimal.ZERO);
-        AtomicInteger completeCount = new AtomicInteger();
-        record.setTotalAmountExcludingTax(calculateExcludingTax(record.getTotalAmountIncludingTax(),record.getTaxRate()));
-        if(CollectionUtil.isNotEmpty(record.getContractNodes())){
-            record.setTotalAmountIncludingTax(CalcUtil.saveScale6(record.getContractNodes().stream().map(ContractNodeVO::getNodeAmountIncludingTax).toList()));
-            record.getContractNodes().forEach(item->{
-                accumulatedAmount.set(accumulatedAmount.get().add(item.getNodeAmountIncludingTax()));
-                if(ContractNodeStatusEnum.SETTLED.equals(item.getNodeStatus())){
-                    completeCount.incrementAndGet();
-                }
-            });
-            record.setAccumulatedRatio(CalcUtil.saveScale0(new BigDecimal((completeCount.get()/record.getContractNodes().size())*100)));
-        }
-        record.setAccumulatedAmount(accumulatedAmount.get());
 
-    }
 
     /**
      * 删除合同
@@ -167,12 +116,11 @@ public class ContractController {
     /**
      * 合同节点保存
      *
-     * @param contractNodeSaveDTO 合同节点更新DTO
      * @return 是否更新成功
      */
     @SatPermission(apiDesc = "合同节点保存")
     @PostMapping("/node/save")
-    public CommonResponse<Boolean> saveContractNode(@Valid @RequestBody ContractNodeSaveDTO contractNodeSaveDTO) {
+    public CommonResponse<Boolean> saveContractNode(@Valid @RequestBody ContractCreateDTO.ContractSubjectNodeDTO contractNodeSaveDTO) {
         log.info("开始更新合同节点，节点ID：{}", contractNodeSaveDTO.getId());
         Boolean result = contractsService.saveContractNode(contractNodeSaveDTO, SpaceFusionStpUtil.getLoginId());
         return CommonResponse.success(result);
@@ -237,10 +185,9 @@ public class ContractController {
      */
     @SatPermission(apiDesc = "获取合同节点详情")
     @PostMapping("/node/detail")
-    public CommonResponse<ContractNodeVO> getContractNodeDetail(@Valid @RequestBody ContractNodeDetailQueryDTO contractNodeDetailQueryDTO) {
+    public CommonResponse<ContractVO.ContractSubjectNodeVO> getContractNodeDetail(@Valid @RequestBody ContractNodeDetailQueryDTO contractNodeDetailQueryDTO) {
         log.info("获取合同节点详情，节点ID：{}", contractNodeDetailQueryDTO.getNodeId());
-        ContractNodeVO contractNodeVO = contractsService.getContractNodeDetail(contractNodeDetailQueryDTO.getNodeId());
-        return CommonResponse.success(contractNodeVO);
+        return CommonResponse.success(contractsService.getContractNodeDetail(contractNodeDetailQueryDTO.getNodeId()));
     }
 
 
@@ -312,22 +259,23 @@ public class ContractController {
         List<BProjects> projectsList = projectsService.lambdaQuery()
                 .eq(BProjects::getDelFlag, DeleteFlagEnum.NORMAL)
                 .list();
-
         if (CollectionUtil.isEmpty(projectsList)) {
             return CommonResponse.success(Collections.emptyList());
         }
 
-        // 2. 批量查询项目下所有“正常”合同
-        List<BContracts> contractsList = contractsService.lambdaQuery()
-                .eq(BContracts::getDelFlag, DeleteFlagEnum.NORMAL)
+        // 2. 批量查询项目下所有“正常”合同标的
+        List<RContractsSubject> contractsSubjectList = contractsSubjectService.lambdaQuery()
+                .select(RContractsSubject::getSubjectContent, RContractsSubject::getId, RContractsSubject::getProjectId)
+                .eq(RContractsSubject::getDelFlag, DeleteFlagEnum.NORMAL)
                 .list();
-        if (CollectionUtil.isEmpty(contractsList)) {
+        if (CollectionUtil.isEmpty(contractsSubjectList)) {
             return CommonResponse.success(Collections.emptyList());
         }
 
         // 3. 批量查询合同下所有“正常”节点
-        List<RContractNodes> nodeList = contractNodesService.lambdaQuery()
-                .eq(RContractNodes::getDelFlag, DeleteFlagEnum.NORMAL)
+        List<RContractsSubjectNodes> nodeList = contractNodesService.lambdaQuery()
+                .select(RContractsSubjectNodes::getNodeName,RContractsSubjectNodes::getPlannedDate, RContractsSubjectNodes::getId, RContractsSubjectNodes::getContractSubjectId)
+                .eq(RContractsSubjectNodes::getDelFlag, DeleteFlagEnum.NORMAL)
                 .list();
 
         if (CollectionUtil.isEmpty(nodeList)) {
@@ -335,22 +283,22 @@ public class ContractController {
         }
         // 4. 减少循环次数，用map做分组
         // 合同节点按合同ID分组
-        Map<Long, List<RContractNodes>> nodesByContractId = nodeList.stream()
-                .collect(Collectors.groupingBy(RContractNodes::getContractId));
+        Map<Long, List<RContractsSubjectNodes>> nodesByContractId = nodeList.stream()
+                .collect(Collectors.groupingBy(RContractsSubjectNodes::getContractSubjectId));
 
         // 合同按项目ID分组
-        Map<Long, List<BContracts>> contractsByProjectId = contractsList.stream()
-                .collect(Collectors.groupingBy(BContracts::getProjectId));
+        Map<Long, List<RContractsSubject>> contractsByProjectId = contractsSubjectList.stream()
+                .collect(Collectors.groupingBy(RContractsSubject::getProjectId));
 
         List<VueSelectVO> vueSelectVOS = new ArrayList<>();
         for (BProjects project : projectsList) {
-            List<BContracts> contractListForProject = contractsByProjectId.get(project.getId());
+            List<RContractsSubject> contractListForProject = contractsByProjectId.get(project.getId());
             if (CollectionUtil.isEmpty(contractListForProject)) {
                 continue;
             }
             List<VueSelectVO> contractSelectVOList = new ArrayList<>();
-            for (BContracts contract : contractListForProject) {
-                List<RContractNodes> nodeListForContract = nodesByContractId.get(contract.getId());
+            for (RContractsSubject contract : contractListForProject) {
+                List<RContractsSubjectNodes> nodeListForContract = nodesByContractId.get(contract.getId());
                 if (CollectionUtil.isEmpty(nodeListForContract)) {
                     continue;
                 }
@@ -359,13 +307,13 @@ public class ContractController {
                             VueSelectVO nodeVO = new VueSelectVO();
                             nodeVO.setLabel(node.getNodeName());
                             nodeVO.setKey(LocalDateTimeUtil.formatNormal(node.getPlannedDate()));
-                            nodeVO.setKey1( CalcUtil.amountFmt(node.getNodeAmountIncludingTax()));
+                            nodeVO.setKey1( CalcUtil.amountFmt(node.getTaxNodeAmount()));
                             nodeVO.setValue(String.valueOf(node.getId()));
                             return nodeVO;
                         }).collect(Collectors.toList());
 
                 VueSelectVO contractVO = new VueSelectVO();
-                contractVO.setLabel(contract.getContractName());
+                contractVO.setLabel(contract.getSubjectContent());
                 contractVO.setValue(String.valueOf(contract.getId()));
                 contractVO.setChildren(nodeSelectVOList);
                 contractSelectVOList.add(contractVO);
@@ -383,18 +331,5 @@ public class ContractController {
     }
 
 
-    /**
-     * 计算未税金额
-     * @param includingTax 含税金额
-     * @param taxRate 税率
-     * @return 未税金额
-     */
-    private BigDecimal calculateExcludingTax(BigDecimal includingTax, BigDecimal taxRate) {
-        if (includingTax == null || taxRate == null) {
-            return BigDecimal.ZERO;
-        }
-        // 未税金额 = 含税金额 / (1 + 税率)
-        BigDecimal divisor = BigDecimal.ONE.add(taxRate.divide(CalcUtil.BIG_DEC_100));
-        return CalcUtil.saveScale6(divisor);
-    }
+
 }

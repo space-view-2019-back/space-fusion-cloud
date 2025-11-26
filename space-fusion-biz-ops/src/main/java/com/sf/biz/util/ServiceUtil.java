@@ -1,5 +1,7 @@
 package com.sf.biz.util;
 
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.bean.copier.CopyOptions;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -12,6 +14,9 @@ import com.sf.core.utils.StrUtil;
 import java.util.*;
 
 public class ServiceUtil {
+
+    public static final String MIN_AMOUNT = "0.000001";
+    public static final String MIN_TAX = "0";
 
     public static final Integer TEMPLATE_GROUP_TYPE = 5;
     public static final Long SYSTEM_ID = -1L;
@@ -71,18 +76,31 @@ public class ServiceUtil {
 
     }
 
+    /**
+     * 合并COPY 属性
+     * @param source
+     * @param target
+     */
+    public  static void  mergeCopyProperties (Object source, Object target){
+        BeanUtil.copyProperties(source, target,
+                CopyOptions.create().setIgnoreNullValue(true));
+    }
+
+
+
 
     public static void main(String[] args) {
 
         BProjects existingProject = new BProjects();
         existingProject.setProjectName("projectName");
+        existingProject.setCustomerName("setCustomerName");
 
         BProjects existingProject1 = new BProjects();
         existingProject1.setProjectName("projectName2");
 
-        DiffJsonData nodeDiffJsonData = ServiceUtil.getDiffObjData(existingProject, existingProject1);
+        ServiceUtil.mergeCopyProperties(existingProject1, existingProject);
 
-        System.out.println(nodeDiffJsonData);
+        System.out.println(existingProject);
 
     }
 

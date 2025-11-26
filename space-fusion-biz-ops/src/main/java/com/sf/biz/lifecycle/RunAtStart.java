@@ -1,6 +1,8 @@
 package com.sf.biz.lifecycle;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.biz.constant.SfBizDictGlobalConstant;
@@ -11,7 +13,6 @@ import com.sf.biz.model.entity.RDataProcess;
 import com.sf.biz.model.enums.DataVersionEnum;
 import com.sf.biz.model.vo.third.ThirdModelVo;
 import com.sf.biz.service.*;
-import com.sf.biz.service.feign.SpaceFusionOfficePlatformFeignService;
 import com.sf.biz.service.feign.SpaceFusionProductionPlanningFeignService;
 import com.sf.biz.util.DingDingUtil;
 import com.sf.core.model.bo.CommonResponse;
@@ -25,6 +26,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +65,7 @@ public class RunAtStart implements ApplicationRunner {
         log.info("脚本3：定时同步型号信息");
 //        syncProcessInstances();
         syncModelInfo();
+//        syncAllProcessInstances();
     }
 
     /**
@@ -71,10 +74,20 @@ public class RunAtStart implements ApplicationRunner {
      */
     @Scheduled(fixedRate = 5 * 60 * 1000) // 5分钟
     public void syncProcessInstances() {
-        log.info("开始同步钉钉流程实例列表...");
-        // 获取最近1小时内的流程实例
-        LocalDateTime endTime = LocalDateTime.now();
-        LocalDateTime startTime = endTime.minusHours(1);
+        syncProcessInstances(LocalDateTime.now());
+    }
+
+    private void syncAllProcessInstances() {
+        LocalDateTime localDate = LocalDateTimeUtil.parse("2025-01-01 00:00:00", DatePattern.NORM_DATETIME_PATTERN);
+        while (localDate.getYear() < 2026) {
+            syncProcessInstances(localDate);
+            localDate = localDate.plusMonths(1);
+        }
+    }
+
+    private void syncProcessInstances(LocalDateTime endTime) {
+        LocalDateTime startTime = endTime.minusDays(3);
+        log.info("开始同步钉钉流程实例列表... {} 至 {}",startTime,endTime);
         Map<String, String> processCodeMap = JacksonUtil.jsonToMap(customDictService.getValue(SfBizDictGlobalConstant.DING_PROCESS_CRAWL_JOB), String.class, String.class);
         processCodeMap.forEach((processName, processCode) -> {
             try {
@@ -83,7 +96,6 @@ public class RunAtStart implements ApplicationRunner {
                 log.error("同步钉钉流程实例列表失败: {}", e.getMessage(), e);
             }
         });
-
     }
 
     @Scheduled(cron = "0 30 9 * * ?")
@@ -117,17 +129,12 @@ public class RunAtStart implements ApplicationRunner {
         try {
             log.info("开始更新钉钉流程实例状态...");
             // 查询所有未完成的流程实例
-            List<BDingProcessInstances> incompleteInstances = dingProcessInstancesService.list(
-                    new LambdaQueryWrapper<BDingProcessInstances>()
-                            .eq(BDingProcessInstances::getStatus, DingDingUtil.PROCESS_STATUS_RUNNING)
-                            .isNotNull(BDingProcessInstances::getProcessInstanceId)
-            );
-
+            List<BDingProcessInstances> incompleteInstances = dingProcessInstancesService.lambdaQuery()
+                    .eq(BDingProcessInstances::getStatus, DingDingUtil.PROCESS_STATUS_RUNNING).list();
             if (CollectionUtil.isEmpty(incompleteInstances)) {
                 log.info("没有需要更新的流程实例");
                 return;
             }
-
             log.info("发现 {} 个需要更新的流程实例", incompleteInstances.size());
             // 逐个更新流程实例状态
             for (BDingProcessInstances instance : incompleteInstances) {
@@ -146,6 +153,7 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     public void syncProcessInstances(String processName, String processCode, LocalDateTime startTime, LocalDateTime endTime) {
+        log.info("获取【{}】 {} 至 {} 的实例 ", processName, startTime,endTime);
         // 调用钉钉API获取流程实例列表
         List<String> processInstanceIds = DingDingUtil.dingUtil.getWorkflowList(processCode, startTime, endTime);
 

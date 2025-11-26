@@ -28,10 +28,13 @@ import org.springframework.web.bind.annotation.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * 地面站管理
+ */
 @Slf4j
 @RestController
 @RequestMapping("/station")
-@SatPermission(apiDesc = "地面站管理")
+@SatPermission(satellite = true, apiDesc = "地面站管理")
 public class StationController {
     @Autowired
     private IBStationService stationService;
@@ -59,7 +62,7 @@ public class StationController {
     private IRocketMQService rocketMQService;
 
     /**
-     * 获取satellite
+     * 地面站列表
      */
     @RequestMapping("/List")
     @SatPermission(apiDesc = "地面站列表")
@@ -107,10 +110,10 @@ public class StationController {
     }
 
     /**
-     * 新建或修改站点
+     * 添加或修改
      */
     @PostMapping("/saveOrUpdateStation")
-    @SatPermission(apiDesc = "添加或修改")
+    @SatPermission(satellite = true, apiDesc = "添加或修改")
     public CommonResponse<Object> saveOrUpdateStation(@RequestBody @Valid SaveStationDTO saveStationDTO) {
 
 
@@ -144,13 +147,10 @@ public class StationController {
     }
 
     /**
-     * @param dataId      ID
-     * @param status      状态
-     * @param description 描述
-     * @return
+     * 状态切换
      */
     @PostMapping("/changeStatus")
-    @SatPermission(apiDesc = "状态切换")
+    @SatPermission(satellite = true, apiDesc = "状态切换")
     public CommonResponse<Object> changeStatus(@RequestParam("dataId") Long dataId, @RequestParam("status") boolean status,
                                                @RequestParam("description") String description) {
 
@@ -167,12 +167,10 @@ public class StationController {
     }
 
     /**
-     * @param dataId    ID
-     * @param isEnabled 状态(true/false)
-     * @return
+     * 地面站功能状态切换
      */
     @PostMapping("/changeDetailStatus")
-    @SatPermission(apiDesc = "地面站功能状态切换")
+    @SatPermission(satellite = true, apiDesc = "地面站功能状态切换")
     public CommonResponse<Object> changeDetailStatus(@RequestParam("dataId") Long dataId, @RequestParam("isEnabled") boolean isEnabled) {
         stationDetailService.lambdaUpdate().set(RStationDetail::getStatus, isEnabled)
                 .eq(RStationDetail::getStationId, dataId)
@@ -190,7 +188,7 @@ public class StationController {
     /**
      * 删除站点
      */
-    @SatPermission(apiDesc = "删除站点")
+    @SatPermission(satellite = true, apiDesc = "删除站点")
     @PostMapping("/removeStation")
     public CommonResponse<Object> removeStation(Long[] id) {
         /* 删除站点 */
@@ -202,8 +200,11 @@ public class StationController {
     }
 
 
+    /**
+     * 站点接收详情
+     */
     @PostMapping("/receiveInfo")
-    @SatPermission(apiDesc = "站点接收详情")
+    @SatPermission(satellite = true, apiDesc = "站点接收详情")
     public CommonResponse<StationVO> receiveInfo(@RequestBody @Valid StationReceiveDTO receiveDTO) {
         StationVO ret = new StationVO();
 
@@ -227,8 +228,11 @@ public class StationController {
         return CommonResponse.success(ret);
     }
 
+    /**
+     * 接收站点切换
+     */
     @PostMapping("/change")
-    @SatPermission(apiDesc = "接收站点切换")
+    @SatPermission(satellite = true, apiDesc = "接收站点切换")
     public CommonResponse<Object> change(Long telemetryPlanId, Long stationId) {
         // if (null == telemetryPlanId
         //         || null == stationId) {
@@ -311,15 +315,10 @@ public class StationController {
 
 
     /**
-     * 获取卫星站点列表。
-     * <p>
-     * 该方法根据传入的 `querySatelliteDTO` 参数，获取指定卫星ID的授权卫星站点列表。
-     * 通过调用 `providerService.getAuthProvider` 方法查询卫星站点信息，并返回给前端。
-     *
-     * @param querySatelliteDTO 包含卫星ID等查询条件的DTO对象
-     * @return 返回包含授权卫星站点列表的 `CommonResponse<List<ScreenProviderVo>>` 对象
+     * 获取卫星站点列表
      */
     @PostMapping(value = "/satelliteList")
+    @SatPermission(satellite = true, apiDesc = "获取卫星站点列表")
     public CommonResponse<List<ScreenProviderVo>> satelliteList(@RequestBody @Valid QuerySatelliteDTO querySatelliteDTO) {
         // 获取授权卫星站点列表
         return CommonResponse.success(providerService.getAuthProvider(Collections.singletonList(querySatelliteDTO.getSatelliteId())));

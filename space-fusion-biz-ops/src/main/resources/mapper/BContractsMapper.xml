@@ -4,10 +4,8 @@
 
     <select id="listPage" resultType="com.sf.biz.model.vo.contract.ContractVO">
         SELECT
-        bc.*,
-        bp.project_name
+        bc.*
         FROM b_contracts bc
-        LEFT JOIN b_projects bp ON bc.project_id = bp.id
         <where>
             bc.del_flag = 0
             <if test="id != null">

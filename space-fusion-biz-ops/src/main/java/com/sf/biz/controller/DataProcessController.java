@@ -8,6 +8,7 @@ import com.sf.biz.model.bo.CallbackData;
 import com.sf.biz.model.bo.DiffJsonData;
 import com.sf.biz.model.entity.BDataVersion;
 import com.sf.biz.model.entity.RDataProcess;
+import com.sf.biz.model.enums.DataProcessTypeEnum;
 import com.sf.biz.model.enums.DataVersionHandleEnum;
 import com.sf.biz.model.enums.OperationTypeEnum;
 import com.sf.biz.service.IBDataVersionService;
@@ -113,7 +114,7 @@ public class DataProcessController {
             CallbackData callbackData = JacksonUtil.parseObject(callbackBO.getCallbackData(), CallbackData.class);
             Map<Long, DiffJsonData> diffJsonDataMap = callbackData.getDiffJsonDataMap();
 
-            resetData(callbackData.getProcessTypeEnum().getTableName(),dataProcess.getDataId(),dataProcess.getProcessId(), diffJsonDataMap.get(dataProcess.getDataId()));
+            resetData(callbackData.getProcessTypeEnum().getTableName(),dataProcess.getDataId(),dataProcess.getRequestId(), diffJsonDataMap.get(dataProcess.getDataId()));
             diffJsonDataMap.remove(callbackBO.getRefId());
             if(CollectionUtil.isNotEmpty(diffJsonDataMap) && StrUtil.isNotBlank(callbackData.getProcessTypeEnum().getSubTableName())){
                 diffJsonDataMap.forEach((dataId,item)->{
@@ -124,28 +125,31 @@ public class DataProcessController {
         return CommonResponse.success();
     }
 
-    private void resetData(String tableName,Long dataId,Long requestId , DiffJsonData diffJsonData) {
+    private void resetData(String tableName, Long dataId, Long requestId , DiffJsonData diffJsonData) {
+
         switch (diffJsonData.getOperationType()){
             case CREATE -> {
                 dataVersionService.removeData(tableName,dataId);
-                dataVersionService.lambdaUpdate().eq(BDataVersion::getDataId, dataId).remove();
             }
             case UPDATE,DELETE -> {
                 //找到当前数据的最后一个版本，将数据拿出来进行回退
                 BDataVersion dataVersion =  dataVersionService.getLast(dataId);
-                dataVersion.setHandleType(DataVersionHandleEnum.APPLY_ROLLBACK);
-                dataVersion.setRequestId(requestId);
-                dataVersion.setCreatedBy(ServiceUtil.SYSTEM_ID);
-                dataVersion.setId(IdUtil.getSnowflakeNextId());
 
-                String changeData = dataVersion.getVersionData();
+                dataVersion.setHandleType(DataVersionHandleEnum.APPLY_ROLLBACK);
+                dataVersion.setCreatedBy(ServiceUtil.SYSTEM_ID);
+                dataVersion.setCreatedAt(LocalDateTime.now());
+                dataVersion.setId(IdUtil.getSnowflakeNextId());
                 dataVersion.setChangeData(StrUtil.EMPTY_JSON);
+                dataVersion.setVersionData(StrUtil.EMPTY_JSON);
+
                 dataVersionService.save(dataVersion);
-                Map<String, String> changeDataMap = new HashMap<>();
+
+                Map<String, Object> changeDataMap = new HashMap<>();
+
                 if(OperationTypeEnum.DELETE.equals(diffJsonData.getOperationType())){
                     changeDataMap.put("delFlag",String.valueOf(DeleteFlagEnum.NORMAL.getCode()));
                 }else{
-                    changeDataMap =JacksonUtil.jsonToMap(changeData, String.class, String.class);
+                    changeDataMap =diffJsonData.getJsonData();
                 }
                 dataVersionService.rollbackData(dataVersion.getId(), tableName,dataId,changeDataMap);
             }

@@ -1,7 +1,5 @@
 package com.sf.biz.util;
 
-import com.sf.biz.model.vo.contract.ContractNodeVO;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
@@ -92,6 +90,21 @@ public class CalcUtil {
 
     public static String amountFmt(BigDecimal amount){
         return DECIMAL_FORMAT.get().format(amount);
+    }
+
+    /**
+     * 计算未税金额
+     * @param includingTax 含税金额
+     * @param taxRate 税率
+     * @return 未税金额
+     */
+    public static BigDecimal calculateTax(BigDecimal includingTax, BigDecimal taxRate) {
+        if (includingTax == null || taxRate == null) {
+            return BigDecimal.ZERO;
+        }
+        // 未税金额 = 含税金额 / (1 + 税率)
+        BigDecimal divisor = BigDecimal.ONE.add(taxRate.divide(CalcUtil.BIG_DEC_100));
+        return CalcUtil.saveScale6(divisor);
     }
 
 }

@@ -11,6 +11,6 @@ public class QuerySatelliteDTO {
      */
 
     @NotNull
-    private Long satelliteId;
+    protected Long satelliteId;
 
 }

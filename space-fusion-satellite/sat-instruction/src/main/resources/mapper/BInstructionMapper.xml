@@ -14,4 +14,5 @@
         and is_disable = false
         and type = 2
     </select>
+
 </mapper>

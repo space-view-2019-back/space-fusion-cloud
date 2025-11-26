@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BTleParseResultMapper">
+
+    <update id="updateRelativeInfo">
+        <foreach collection="dataList" item="item" separator=";">
+            update b_tle_parse_result
+            set
+            relative_arg_lat = #{item.relativeArgLat},
+            arg_lat_drift_rate = #{item.relativeArgLatRate},
+            relative_raan =#{item.relativeRaan},
+            relative_raan_rate =#{item.relativeRaanRate},
+            out_of_bounds =#{item.outOfBounds},
+            update_at =#{item.updateAt}
+            where id = #{item.id}
+        </foreach>
+    </update>
+
+    <select id="findLatestParseResult" resultType="com.ht.cloud.model.entity.BTleParseResult">
+        select *
+        from
+            b_tle_parse_result
+        where satellite_id IN
+        <foreach item='item' index='index' collection='satelliteIds' open='(' separator=',' close=')'>
+            #{item}
+        </foreach>
+        and epoch_time = #{dateTime}
+    </select>
+</mapper>

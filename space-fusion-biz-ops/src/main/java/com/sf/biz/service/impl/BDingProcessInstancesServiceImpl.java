@@ -5,15 +5,17 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceResponseBody;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.biz.constant.SfBizDictGlobalConstant;
+import com.sf.biz.model.dto.ding.DingProcessDTO;
 import com.sf.biz.model.entity.BDingProcessInstances;
 import com.sf.biz.dao.mapper.BDingProcessInstancesMapper;
-import com.sf.biz.model.entity.RContractNodes;
+import com.sf.biz.model.entity.RContractsSubjectNodes;
 import com.sf.biz.service.IBContractsService;
 import com.sf.biz.service.IBDingProcessInstancesService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.biz.service.IDCustomDictService;
-import com.sf.biz.service.IRContractNodesService;
+import com.sf.biz.service.IRContractsSubjectNodesService;
 import com.sf.biz.util.CalcUtil;
 import com.sf.biz.util.DingDingUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -43,13 +45,16 @@ public class BDingProcessInstancesServiceImpl extends ServiceImpl<BDingProcessIn
 
 
     @Autowired
-    private IRContractNodesService contractNodesService;
+    private IRContractsSubjectNodesService contractNodesService;
 
     @Autowired
     private IBContractsService contractsService;
 
     @Autowired
     private IDCustomDictService customDictService;
+
+    @Autowired
+    private BDingProcessInstancesMapper dingProcessInstancesMapper;
 
     /**
      * 更新实例的其他字段（状态未变化时）
@@ -134,20 +139,21 @@ public class BDingProcessInstancesServiceImpl extends ServiceImpl<BDingProcessIn
         processInstances.setFinishTime(convertToLocalDateTime(processDetail.getFinishTime()));
         processInstances.setOperationRecords(JacksonUtil.toJsonString(processDetail.getOperationRecords()));
         updateById(processInstances);
-        if (ObjectUtil.isNotNull(processInstances.getContractNodeId())
-                && processInstances.processCompleted()
-        ) {
-            calcContractNodeData(processInstances.getProcessCode(),contractNodesService.getById(processInstances.getContractNodeId()) ,Boolean.TRUE);
+        if (processInstances.processCompleted() ) {
+            RContractsSubjectNodes contractsSubjectNodes =   dingProcessInstancesMapper.getJoinEty(processInstances.getId());
+            if(ObjectUtil.isNotNull(contractsSubjectNodes)){
+                calcContractNodeData(processInstances.getProcessCode(),contractsSubjectNodes,Boolean.TRUE);
+            }
         }
     }
 
 
     @Override
-    public void calcContractNodeData(String processCode, RContractNodes contractNodes){
+    public void calcContractNodeData(String processCode, RContractsSubjectNodes contractNodes){
         calcContractNodeData(processCode,contractNodes,Boolean.FALSE);
     }
 
-    public void calcContractNodeData(String processCode, RContractNodes contractNodes ,boolean fromJob){
+    public void calcContractNodeData(String processCode, RContractsSubjectNodes contractNodes , boolean fromJob){
         Map<String,String> processCodeMap = JacksonUtil.jsonToMap(customDictService.getValue(SfBizDictGlobalConstant.DING_PROCESS_CRAWL_JOB), String.class,String.class);
         if(processCodeMap.containsKey(processCode)){
             processCode = processCodeMap.get(processCode);
@@ -159,9 +165,8 @@ public class BDingProcessInstancesServiceImpl extends ServiceImpl<BDingProcessIn
             return;
         }
         //可能会关联多个，找到其他的关联记录
-        List<BDingProcessInstances> cacheList = lambdaQuery().eq(BDingProcessInstances::getContractNodeId, contractNodes.getId())
-                .eq(BDingProcessInstances::getProcessCode, processCode)
-                .list();
+        List<BDingProcessInstances> cacheList = dingProcessInstancesMapper.getJoinList(contractNodes.getId(),processCode);
+
         long completedCount =  cacheList.stream().filter(BDingProcessInstances::processCompleted).count();
         //全部审批都通过了，进行状态更迭
         if(completedCount == cacheList.size()){
@@ -183,8 +188,8 @@ public class BDingProcessInstancesServiceImpl extends ServiceImpl<BDingProcessIn
         }
     }
 
-    private void handlePaymentResult(RContractNodes contractNodes,List<BDingProcessInstances> dingProcessInstancesListL) {
-        List<RContractNodes.PaymentInfo> paymentInfos = new ArrayList<>();
+    private void handlePaymentResult(RContractsSubjectNodes contractNodes, List<BDingProcessInstances> dingProcessInstancesListL) {
+        List<RContractsSubjectNodes.PaymentInfo> paymentInfos = new ArrayList<>();
         //到款金额（元）
         BigDecimal total = CalcUtil.saveScale4(
                 dingProcessInstancesListL.stream().filter(BDingProcessInstances::processCompleted).map((instances) -> {
@@ -192,15 +197,15 @@ public class BDingProcessInstancesServiceImpl extends ServiceImpl<BDingProcessIn
                     LocalDate date    = LocalDateTimeUtil.parseDate(valuesList.stream().filter(item -> "DDDateField_GMGFLQCCHI00".equals(item.getId())).findFirst().get().getValue(),
                                 DatePattern.NORM_DATE_PATTERN) ;
                     BigDecimal amount =  CalcUtil.saveScale6(new BigDecimal(valuesList.stream().filter(item -> "TextField-K2AD4O5B".equals(item.getId())).findFirst().get().getValue()).divide(CalcUtil.BIG_DEC_10000));
-                    paymentInfos.add(new RContractNodes.PaymentInfo(amount,date));
+                    paymentInfos.add(new RContractsSubjectNodes.PaymentInfo(amount,date));
                     return amount ;
                 }).toList());
-        contractNodes.setValidNodeAmountIncludingTax(total);
-        paymentInfos.sort(Comparator.comparing(RContractNodes.PaymentInfo::getDate).reversed());
+        contractNodes.setTaxValidNodeAmount(total);
+        paymentInfos.sort(Comparator.comparing(RContractsSubjectNodes.PaymentInfo::getDate).reversed());
         contractNodes.setPaymentInfo(JacksonUtil.toJsonString(paymentInfos));
     }
 
-    private void handleInvoiceApply(RContractNodes contractNodes,List<BDingProcessInstances> dingProcessInstancesListL) {
+    private void handleInvoiceApply(RContractsSubjectNodes contractNodes, List<BDingProcessInstances> dingProcessInstancesListL) {
         //本次开具金额（元）
         BigDecimal total = CalcUtil.saveScale4(
                 dingProcessInstancesListL.stream().filter(BDingProcessInstances::processCompleted).map((instances) -> {
@@ -208,7 +213,7 @@ public class BDingProcessInstancesServiceImpl extends ServiceImpl<BDingProcessIn
                     return  CalcUtil.saveScale6(new BigDecimal(valuesList.stream().filter(item -> "MoneyField-JSY8TC1O".equals(item.getId())).findFirst().get().getValue()).divide(CalcUtil.BIG_DEC_10000));
                 }).toList());
         contractNodes.setInvoiceTotal(total);
-        contractNodes.setCompleteNodeInvoice(CalcUtil.isGreaterEqThan(total, contractNodes.getNodeAmountIncludingTax()));
+        contractNodes.setCompleteNodeInvoice(CalcUtil.isGreaterEqThan(total, contractNodes.getTaxNodeAmount()));
     }
 
 
@@ -221,6 +226,11 @@ public class BDingProcessInstancesServiceImpl extends ServiceImpl<BDingProcessIn
             return;
         }
         save(processDetail, instance);
+    }
+
+    @Override
+    public Page<BDingProcessInstances> listPage(DingProcessDTO dingProcessDTO) {
+        return dingProcessInstancesMapper.listPage(dingProcessDTO);
     }
 
 

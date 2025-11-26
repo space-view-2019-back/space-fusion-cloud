@@ -17,6 +17,11 @@ public class BasicConfig {
         return new ResourceServiceServiceImpl();
     }
 
+    @Bean
+    public IRocketMQServiceImpl rocketMQService() {
+        return new IRocketMQServiceImpl();
+    }
+
 
     @Bean
     public GlobalExceptionHandler globalExceptionHandler() {

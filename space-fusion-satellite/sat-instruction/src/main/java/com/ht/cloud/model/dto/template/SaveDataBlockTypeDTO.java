@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.entity.BBlockCategory;
 import com.ht.cloud.model.entity.BDataBlockType;
 import com.ht.cloud.model.entity.BDataBlockTypeDetail;
@@ -20,7 +21,7 @@ import java.util.List;
 
 @Data
 @EqualsAndHashCode(callSuper = false)
-public class SaveDataBlockTypeDTO {
+public class SaveDataBlockTypeDTO extends QuerySatelliteDTO {
 
     /**
      * 主键-int8雪花算法
@@ -37,12 +38,6 @@ public class SaveDataBlockTypeDTO {
      * 类型描述
      */
     private String description;
-
-    /**
-     * 卫星id，b_satellite表主键
-     */
-    @NotNull
-    private Long satelliteId;
 
     /**
      * 某一数据块类型中的数据块条内容详情

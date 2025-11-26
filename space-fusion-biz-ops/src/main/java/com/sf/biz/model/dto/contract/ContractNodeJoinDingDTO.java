@@ -28,8 +28,8 @@ public class ContractNodeJoinDingDTO {
     /**
      * 钉钉流程实例列表
      */
-    @NotEmpty(message = "钉钉流程实例列表")
-    private  List<Long> dingProcessInstances;
+    @NotNull
+    private  Long dingProcessInstanceId;
 
     /**
      * 钉钉流程类型

@@ -1,6 +1,6 @@
 package com.sf.suite.service.impl;
 
-import com.sf.suite.model.entity.DCustomDict;
+import com.ht.cloud.model.entity.DCustomDict;
 import com.sf.suite.dao.mapper.DCustomDictMapper;
 import com.sf.suite.service.IDCustomDictService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;

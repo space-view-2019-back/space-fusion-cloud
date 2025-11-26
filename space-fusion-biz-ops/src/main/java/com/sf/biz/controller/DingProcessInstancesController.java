@@ -4,11 +4,13 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceResponseBody;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.biz.constant.SfBizDictGlobalConstant;
 import com.sf.biz.model.dto.ding.DingProcessDTO;
 import com.sf.biz.model.dto.model.QueryModelSelectVO;
 import com.sf.biz.model.entity.BDingProcessInstances;
 import com.sf.biz.model.vo.contract.ContractPlanVO;
+import com.sf.biz.model.vo.contract.ContractVO;
 import com.sf.biz.model.vo.ding.DingProcessVO;
 import com.sf.biz.service.IBDingProcessInstancesService;
 import com.sf.biz.service.IDCustomDictService;
@@ -61,31 +63,24 @@ public class DingProcessInstancesController {
      */
     @SatPermission(apiDesc = "获取钉钉流程列表")
     @PostMapping("/list")
-    public CommonResponse<DingProcessVO> list(@RequestBody @Valid DingProcessDTO dingProcessDTO) {
+    public CommonResponse<Page<DingProcessVO>> list(@RequestBody @Valid DingProcessDTO dingProcessDTO) {
         Map<String,String> processCodeMap = JacksonUtil.jsonToMap(customDictService.getValue(SfBizDictGlobalConstant.DING_PROCESS_CRAWL_JOB), String.class,String.class);
         if(!processCodeMap.containsKey(dingProcessDTO.getProcessType())){
             return CommonResponse.error("processType");
         }
-
-       String queryTitle =  SpaceFusionStpUtil.isCommonUser() ?  SpaceFusionStpUtil.getLoginInfo().getUsername()+ "提交的"+dingProcessDTO.getProcessType():"";
-
+        dingProcessDTO.setProcessType(processCodeMap.get(dingProcessDTO.getProcessType()));
         List<String> titleList = new ArrayList<>();
         titleList.add("ID");
         titleList.add("标题");
         titleList.add("提交部门");
         titleList.add("提交时间");
         titleList.add("状态");
+
         DingProcessVO dingProcessVO = new DingProcessVO(titleList);
-        List<BDingProcessInstances> dingProcessInstancesListL = dingProcessInstancesService.lambdaQuery()
-                .eq(BDingProcessInstances::getProcessCode, processCodeMap.get(dingProcessDTO.getProcessType()))
-//                .eq(BDingProcessInstances::getStatus, DingDingUtil.PROCESS_STATUS_COMPLETED)
-                .eq(StrUtil.isNotBlank(queryTitle), BDingProcessInstances::getTitle, queryTitle)
-                .ne(BDingProcessInstances::getResult, DingDingUtil.PROCESS_RESULT_REFUSE)
-                .and(item ->
-                        item.eq(BDingProcessInstances::getContractNodeId, dingProcessDTO.getContractNodeId()).or().isNull(BDingProcessInstances::getContractNodeId)
-                ).orderByAsc(BDingProcessInstances::getContractNodeId)
-                .orderByDesc(BDingProcessInstances::getCreateTime)
-                .list();
+
+        Page<BDingProcessInstances>  pageInfo = dingProcessInstancesService.listPage(dingProcessDTO);
+
+        List<BDingProcessInstances> dingProcessInstancesListL = pageInfo.getRecords();
         if(CollectionUtil.isNotEmpty(dingProcessInstancesListL)){
             AtomicInteger atomicInteger = new AtomicInteger(0);
             dingProcessInstancesListL.forEach((instances) -> {
@@ -108,12 +103,14 @@ public class DingProcessInstancesController {
                     String data = StrUtil.isBlank(item.getValue())?"无":item.getValue();
                     dataList.add(data);
                 });
-                dataList.add(dingProcessDTO.getContractNodeId().equals(instances.getContractNodeId())?"是":"否");
-
+                dataList.add(instances.isBind()?"是":"否");
                 dingProcessVO.getDataList().add(dataList);
             });
         }
-        return CommonResponse.success(dingProcessVO);
+
+        Page<DingProcessVO> retPage = new Page<>(pageInfo.getCurrent(), pageInfo.getSize(),pageInfo.getTotal());
+        retPage.setRecords(List.of(dingProcessVO));
+        return CommonResponse.success(retPage);
     }
 
 }

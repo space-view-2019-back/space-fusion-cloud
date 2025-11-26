@@ -4,7 +4,7 @@ package com.sf.biz.model.bo.receivable;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.sf.biz.model.entity.RContractNodes;
+import com.sf.biz.model.entity.RContractsSubjectNodes;
 import com.sf.biz.model.vo.receivable.FinancialReportVO;
 import com.sf.biz.util.CalcUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -119,18 +119,18 @@ public class FinancialReportBO {
         return new FinancialReportBO(reportTitle);
     }
 
-    public void addContractNode(String projectName,RContractNodes node){
+    public void addContractNode(String projectName, RContractsSubjectNodes node){
 
         String timeFmt = dateFmt( node.getPlannedDate());
 
         timePeriods.add(timeFmt);
         ReportItem plannedItem =  data.getPlannedItemTimeMap().computeIfAbsent(timeFmt, k -> new ReportItem());
-        plannedItem.addAmount(node.getNodeAmountIncludingTax());
+        plannedItem.addAmount(node.getTaxNodeAmount());
 
         ReportItem plannedProjectItem =  data.getPlannedItemProjectMap().computeIfAbsent(projectName, k -> new ReportItem(projectName));
-        plannedProjectItem.addAmount(timeFmt,node.getNodeAmountIncludingTax());
+        plannedProjectItem.addAmount(timeFmt,node.getTaxNodeAmount());
 
-        List<RContractNodes.PaymentInfo> paymentInfos = JacksonUtil.jsonToList(node.getPaymentInfo(), RContractNodes.PaymentInfo.class);
+        List<RContractsSubjectNodes.PaymentInfo> paymentInfos = JacksonUtil.jsonToList(node.getPaymentInfo(), RContractsSubjectNodes.PaymentInfo.class);
         if(CollectionUtil.isNotEmpty(paymentInfos)){
 
             ReportItem actualProjectItem =  data.getActualItemProjectMap().computeIfAbsent(projectName, k -> new ReportItem(projectName));

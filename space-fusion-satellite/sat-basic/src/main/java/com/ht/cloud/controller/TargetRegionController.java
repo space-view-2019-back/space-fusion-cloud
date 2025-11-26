@@ -13,11 +13,13 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 
-
+/**
+ * 目标区域规划
+ */
 @Slf4j
 @RestController
 @RequestMapping("targetRegion")
-@SatPermission(apiDesc = "目标区域规划）")
+@SatPermission(satellite = true, apiDesc = "目标区域规划）")
 public class TargetRegionController {
 
     @Autowired
@@ -25,8 +27,6 @@ public class TargetRegionController {
 
     /**
      * 列表查询
-     *
-     * @return
      */
     @SatPermission(apiDesc = "列表查询")
     @GetMapping("/list")
@@ -37,11 +37,8 @@ public class TargetRegionController {
 
     /**
      * 删除
-     *
-     * @param dataId 数据ID
-     * @return
      */
-    @SatPermission(apiDesc = "删除目标区域")
+    @SatPermission(satellite = true, apiDesc = "删除目标区域")
     @PostMapping("/remove")
     public CommonResponse<?> remove(@RequestParam Long dataId) {
         targetRegionService.lambdaUpdate().eq(BTargetRegion::getId, dataId).remove();
@@ -50,11 +47,8 @@ public class TargetRegionController {
 
     /**
      * 保存或修改
-     *
-     * @param regionDTO
-     * @return
      */
-    @SatPermission(apiDesc = "保存或修改目标区域")
+    @SatPermission(satellite = true, apiDesc = "保存或修改目标区域")
     @PostMapping("/save")
     public CommonResponse<?> save(@RequestBody SaveTargetRegionDTO regionDTO) {
         Long loginId = StpUtil.getLoginIdAsLong();

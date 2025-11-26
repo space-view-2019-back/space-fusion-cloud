@@ -1,6 +1,6 @@
 package com.sf.suite.service.impl;
 
-import com.sf.suite.model.entity.BFmComputer;
+import com.ht.cloud.model.entity.BFmComputer;
 import com.sf.suite.dao.mapper.BFmComputerMapper;
 import com.sf.suite.service.IBFmComputerService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;

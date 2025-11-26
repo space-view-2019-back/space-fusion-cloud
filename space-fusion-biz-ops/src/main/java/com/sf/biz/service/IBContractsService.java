@@ -4,9 +4,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.biz.model.dto.contract.*;
 import com.sf.biz.model.entity.BContracts;
-import com.sf.biz.model.enums.ContractNatureEnum;
-import com.sf.biz.model.vo.contract.ContractNodeVO;
 import com.sf.biz.model.vo.contract.ContractVO;
+import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 
 import java.util.Map;
@@ -28,15 +27,8 @@ public interface IBContractsService extends IService<BContracts> {
      * @param currentUserId 当前用户ID
      * @return 合同ID
      */
-    Long createContract(ContractCreateDTO contractCreateDTO, Long currentUserId);
+    CommonResponse<Long> saveContract(ContractCreateDTO contractCreateDTO, Long currentUserId);
 
-    /**
-     * 更新合同及合同节点
-     * @param contractUpdateDTO 合同更新DTO
-     * @param currentUserId 当前用户ID
-     * @return 是否更新成功
-     */
-    Boolean updateContract(ContractUpdateDTO contractUpdateDTO, Long currentUserId);
 
     /**
      * 根据ID获取合同详情（包含节点信息）
@@ -66,7 +58,7 @@ public interface IBContractsService extends IService<BContracts> {
      * @param currentUserId 当前用户ID
      * @return 是否更新成功
      */
-    Boolean saveContractNode(ContractNodeSaveDTO contractNodeSaveDTO, Long currentUserId);
+    Boolean saveContractNode(ContractCreateDTO.ContractSubjectNodeDTO contractNodeSaveDTO, Long currentUserId);
 
     /**
      * 单独删除合同节点
@@ -80,7 +72,7 @@ public interface IBContractsService extends IService<BContracts> {
      * @param nodeId 节点ID
      * @return 节点详情VO
      */
-    ContractNodeVO getContractNodeDetail(Long nodeId);
+    ContractVO.ContractSubjectNodeVO getContractNodeDetail(Long nodeId);
 
 
     Boolean updateReceivableContractNode(@Valid ReceivableContractNodeUpdateDTO contractNodeUpdateDTO, Long currentUserId);

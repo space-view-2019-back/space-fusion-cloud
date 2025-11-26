@@ -54,13 +54,14 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
                     && !clientInfo.getType().equals(info.getType())) {
                 WebSocketSession.getWebSocketMap().get(clientInfo.getType()).remove(clientInfo);
             }
+            clientInfo.setType(pushEnum);
             switch (pushEnum) {
                 case USER, RELEASE_LOG -> {
                     // 用户类型，需解析订阅
                     handleUserPush(info, ctx.channel());
                 }
 
-                case PARAM, PACKAGE -> {
+                case PARAM, PACKAGE-> {
                     // 参数类型，需追加订阅
                     handleParamPush(info, ctx.channel());
                 }
@@ -143,8 +144,10 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
         List<Object> paramIdList = new ArrayList<>();
         switch (subscribeDto.getType()) {
             case PACKAGE -> {
-                // 这里要获取用户授权的包ID下面的所有参数ID
-                paramIdList.addAll(ServiceUtil.instance.getPackageParamIdMap().get(subscribeDto.getParams()));
+                Arrays.asList(subscribeDto.getParams().split(SatSystemGlobalConstant.COMMA)).forEach(paramId -> {
+                    // 这里要获取用户授权的包ID下面的所有参数ID
+                    paramIdList.addAll(ServiceUtil.instance.getPackageParamIdMap().get(paramId));
+                });
             }
             case PARAM -> {
                 paramIdList.addAll(clientInfo.getParamsSet());

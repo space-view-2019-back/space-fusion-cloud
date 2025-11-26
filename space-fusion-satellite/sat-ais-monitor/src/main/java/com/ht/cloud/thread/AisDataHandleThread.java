@@ -86,16 +86,17 @@ public class AisDataHandleThread extends Thread {
         }
         ServiceUtil.instance.getAisHistoryService().save(aisHistory);
         if (!errorData) {
-            if (hasPermission) {
-                try {
-                    ServiceUtil.instance.getNewSingleThreadPool().execute(new AisCxwPushThread(handleCxwAisData(aisFile, aisHistory)));
-                } catch (Exception e) {
-                    log.error("CXW数据转换异常！！！", e);
-                }
-            }
-            handleInfo.setHistoryId(aisHistory.getId());
-            log.info("parse AIS数据  ####{}", JacksonUtil.toJsonString(handleInfo));
-            ServiceUtil.instance.getNewSingleThreadPool().execute(new AisDataParseThread(handleInfo));
+            //取消解析和船讯网的推送
+//            if (hasPermission) {
+//                try {
+//                    ServiceUtil.instance.getNewSingleThreadPool().execute(new AisCxwPushThread(handleCxwAisData(aisFile, aisHistory)));
+//                } catch (Exception e) {
+//                    log.error("CXW数据转换异常！！！", e);
+//                }
+//            }
+//            handleInfo.setHistoryId(aisHistory.getId());
+//            log.info("parse AIS数据  ####{}", JacksonUtil.toJsonString(handleInfo));
+//            ServiceUtil.instance.getNewSingleThreadPool().execute(new AisDataParseThread(handleInfo));
             ServiceUtil.instance.getAisHistoryService().pushOhx(aisHistory, aisFile);
         }
         log.info("移除文件{}", aisFile.getName());

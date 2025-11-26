@@ -21,7 +21,7 @@ public interface IBDataVersionService extends IService<BDataVersion> {
 
     void removeData(String tableName, Long dataId);
 
-    void rollbackData(Long versionId, String tableName, Long dataId, Map<String, String> changeDataMap);
+    void rollbackData(Long versionId, String tableName, Long dataId, Map<String, Object> changeDataMap);
 
     BDataVersion getLast(Long dataId);
 

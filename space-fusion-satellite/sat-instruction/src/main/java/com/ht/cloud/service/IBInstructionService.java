@@ -20,4 +20,5 @@ public interface IBInstructionService extends IService<BInstruction> {
     String generateInstruction(Long satelliteId, String content, Integer insType);
 
     List<InstructionListVo> listIns(QuerySatelliteDTO satelliteDTO);
+
 }

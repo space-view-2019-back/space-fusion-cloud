@@ -2,13 +2,16 @@ package com.ht.cloud.model.dto.ins;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
+@EqualsAndHashCode(callSuper = true)
 @Data
-public class SaveInsDTO {
+public class SaveInsDTO extends QuerySatelliteDTO {
 
     /**
      * id 雪花算法
@@ -51,11 +54,6 @@ public class SaveInsDTO {
     @NotNull(message = "指令分组ID必填")
     private Long groupId;
 
-    /**
-     * 卫星ID
-     */
-    @NotNull(message = "卫星ID必填")
-    private Long satelliteId;
 
     /**
      * 参数code

@@ -2,17 +2,14 @@ package com.sf.biz.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.biz.model.dto.process.RemoveProcessDTO;
-import com.sf.biz.model.dto.receivable.SchemeNodeDTO;
 import com.sf.biz.model.dto.revenue.SchemeCreateDTO;
 import com.sf.biz.model.dto.revenue.SchemeQueryDTO;
 import com.sf.biz.model.dto.revenue.SchemeUpdateDTO;
-import com.sf.biz.model.entity.RContractNodes;
 import com.sf.biz.model.entity.RRevenueSchemeNode;
 import com.sf.biz.model.vo.revenue.SchemeQueryVO;
 import com.sf.biz.service.IBRevenueSchemeService;
 import com.sf.biz.service.IRRevenueSchemeNodeService;
 import com.sf.core.annotation.SatPermission;
-import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -24,9 +21,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 
 /**

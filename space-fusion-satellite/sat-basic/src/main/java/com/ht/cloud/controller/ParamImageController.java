@@ -8,6 +8,7 @@ import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.service.IBParamImageService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +24,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
+@SatPermission(satellite = true, apiDesc = "参数成像接口")
 @RequestMapping("paramImage")
 public class ParamImageController {
 
@@ -37,15 +39,10 @@ public class ParamImageController {
     private IBTelemetryPlanService telemetryPlanService;
 
     /**
-     * 获取图片列表数据。
-     * <p>
-     * 根据查询条件（卫星ID、时间范围等）从数据库中查询符合条件的图片数据，并根据需要进行去重和排序。
-     * 如果不需要去重，则返回所有符合条件的图片数据；如果需要去重，则按图片ID分组并只返回每组最新的图片。
-     *
-     * @param imageDto 查询参数对象，包含卫星ID、时间范围、是否唯一等查询条件。
-     * @return CommonResponse<?> 返回查询结果，成功时返回图片列表，失败时返回错误信息。
+     * 获取图片列表数据
      */
     @PostMapping("/list")
+    @SatPermission(satellite = true, apiDesc = "获取图片列表数据")
     public CommonResponse<?> list(@RequestBody @Valid QueryParamImageDto imageDto) {
         List<BParamImage> paramImageList = paramImageService.lambdaQuery().eq(BParamImage::getSatelliteId, imageDto.getSatelliteId())
                 .between(BParamImage::getStartTime, imageDto.getStartTime(), imageDto.getEndTime()).orderByDesc(BParamImage::getStartTime)
@@ -86,8 +83,6 @@ public class ParamImageController {
 
     /**
      * 卫星列表
-     *
-     * @return
      */
     @GetMapping("/satelliteList")
     public CommonResponse<?> satelliteList() {

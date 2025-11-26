@@ -36,15 +36,12 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * @program: sat-manager-cloud
- * @description:
- * @author: JiachengLai
- * @create: 2022-03-16
- **/
+ * 任务数据管理（遥测帧，数传产出等）
+ */
 @Slf4j
 @RestController
 @RequestMapping("/taskData")
-@SatPermission(apiDesc = "任务数据管理（遥测帧，数传产出等）")
+@SatPermission(satellite = true, apiDesc = "任务数据管理（遥测帧，数传产出等）")
 public class TaskDataController {
 
     @Autowired
@@ -64,7 +61,7 @@ public class TaskDataController {
      * 查询任务数据列表（分页）
      */
     @PostMapping("/listPaging")
-    @SatPermission(apiDesc = "查询任务数据列表（分页）")
+    @SatPermission(satellite = true, apiDesc = "查询任务数据列表（分页）")
     public CommonResponse<?> listPaging(@RequestBody @Valid TaskDataQueryDTO queryDTO) {
         Long satelliteId = queryDTO.getSatelliteId();
         TaskDataTypeEnum taskDataType = queryDTO.getTaskDataType();
@@ -186,8 +183,11 @@ public class TaskDataController {
     /**
      * 处理任务数据
      */
+    /**
+     * 处理任务数据
+     */
     @PostMapping("/handleTaskData")
-    @SatPermission(apiDesc = "查询任务数据列表（分页）")
+    @SatPermission(satellite = true, apiDesc = "处理任务数据")
     public CommonResponse<?> handleTaskData(@Validated @RequestBody TaskDataHandleTypeDTO handleInfo) {
         List<Object> parentSelect = handleInfo.getSelected();
         if (ObjectUtil.isEmpty(parentSelect)) {
@@ -261,7 +261,7 @@ public class TaskDataController {
      * 获取卫星文件处理类型
      */
     @PostMapping("/getHandleConfig")
-    @SatPermission(apiDesc = "获取卫星文件处理类型")
+    @SatPermission(satellite = true, apiDesc = "获取卫星文件处理类型")
     public CommonResponse<?> getHandleConfig(@Valid @RequestBody QuerySatelliteDTO satelliteDTO) {
         BSatellite sat = satelliteService.lambdaQuery().select(BSatellite::getHandleDataConfig).eq(BSatellite::getId, satelliteDTO.getSatelliteId()).one();
         return CommonResponse.success(sat.getHandleDataConfig());
@@ -269,7 +269,6 @@ public class TaskDataController {
 
 
     // @PostMapping("/getHistoryLog")
-    // @SaCheckPermission(value = "dataManagement:display")
     // @SatPermission(apiDesc = "获取文件处理日志")
     // public CommonResponse<?> getHistoryLog(@RequestParam Long id) {
     //     BTaskData taskData = taskDataService.getById(id);
@@ -351,7 +350,7 @@ public class TaskDataController {
      * 获取任务文件类型接口
      */
     @PostMapping("/getTaskDataType")
-    @SatPermission(apiDesc = "获取任务文件类型接口")
+    @SatPermission(satellite = true, apiDesc = "获取任务文件类型接口")
     public CommonResponse<?> getTaskDataType() {
         List<VueSelectVO> ret = new ArrayList<>();
         for (TaskDataTypeEnum temp : TaskDataTypeEnum.values()) {
