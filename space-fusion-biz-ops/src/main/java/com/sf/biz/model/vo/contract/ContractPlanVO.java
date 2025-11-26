@@ -1,5 +1,8 @@
 package com.sf.biz.model.vo.contract;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonGetter;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -19,6 +22,11 @@ public class ContractPlanVO {
     private Long id;
 
     /**
+     * modelId
+     */
+    private Long modelId;
+
+    /**
      * 计划内容
      */
     private String planContent;
@@ -34,6 +42,11 @@ public class ContractPlanVO {
     private LocalDate completeEndDate;
 
     /**
+     * 责任人
+     */
+    private String responsiblePersonUser;
+
+    /**
      * 责任人ID
      */
     private Long responsiblePersonId;
@@ -42,4 +55,5 @@ public class ContractPlanVO {
      * 附件列表
      */
     private List<String> fileHistoryList;
+
 }

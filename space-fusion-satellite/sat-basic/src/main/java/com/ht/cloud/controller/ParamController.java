@@ -5,6 +5,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.model.bo.LoginUserAuthSatellite;
 import com.ht.cloud.model.dto.QueryAnySatelliteDTO;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
+import com.ht.cloud.model.dto.QuerySatellitesDTO;
 import com.ht.cloud.model.dto.SearchParamDTO;
 import com.ht.cloud.model.dto.auth.QueryAuthParamDTO;
 import com.ht.cloud.model.entity.BPackage;
@@ -13,6 +14,8 @@ import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.RAuthRange;
 import com.ht.cloud.model.enums.AuthTypeEnum;
 import com.ht.cloud.model.vo.ParamTotalVo;
+import com.ht.cloud.model.vo.param.PackageGroup;
+import com.ht.cloud.model.vo.param.PackageParamGroup;
 import com.ht.cloud.model.vo.param.SearchParamVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatSpaceDynamicsFeignService;
@@ -32,10 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 
@@ -44,7 +44,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "参数权限")
+@SatPermission(satellite = true, apiDesc = "参数权限")
 @RequestMapping("/param")
 public class ParamController {
 
@@ -79,17 +79,9 @@ public class ParamController {
     private IRAuthRangeService authRangeService;
 
     /**
-     * 获取用户参数分配信息。
-     * <p>
-     * 根据用户权限，检索并返回当前用户在指定卫星下的参数分配信息。
-     * 如果用户是普通用户，从缓存中获取参数权限并将权限信息添加至权限处理对象；
-     * 否则，将获取所有卫星参数权限。
-     * </p>
-     *
-     * @param satelliteDTO 包含卫星ID的查询参数对象
-     * @return 包含参数分配信息的响应对象，包含一个 VueBigSelectVO 对象的列表
+     * 获取用户参数分配信息
      */
-    @SatPermission(apiDesc = "获取用户参数分配信息")
+    @SatPermission(satellite = true, apiDesc = "获取用户参数分配信息")
     @PostMapping(value = "/getParamAssignInfo")
     public CommonResponse<List<VueBigSelectVO>> getParamAssignInfo(@RequestBody @Valid QueryAuthParamDTO satelliteDTO) {
         PermissionHandleDto permissionHandleDto = new PermissionHandleDto();
@@ -124,18 +116,55 @@ public class ParamController {
         return CommonResponse.success(retVo);
     }
 
+
     /**
-     * 获取授权范围参数。
-     * <p>
-     * 根据提供的卫星ID，查询并返回与该卫星相关的授权参数订阅信息。
-     * 对于每个授权范围项，生成包含详细信息的 `VueBigSelectVO` 对象，包含其名称及子参数信息。
-     * 子参数信息按名称排序，最后返回的授权列表也按名称排序。
-     * </p>
-     *
-     * @param satelliteDTO 包含卫星ID的查询参数对象
-     * @return 包含授权范围参数信息的响应对象列表
+     * 获取参数包分组
      */
-    @SatPermission(apiDesc = "获取授权范围参数")
+    @SatPermission(satellite = true, apiDesc = "获取参数包分组")
+    @PostMapping(value = "/paramGroup")
+    public CommonResponse<List<PackageGroup>> paramGroup(@RequestBody @Valid QuerySatellitesDTO satelliteDTO) {
+        // 使用 Map 便于根据包名去重和聚合
+        Map<String, PackageGroup> packageGroupMap = new LinkedHashMap<>();
+        if (!SatStpUtil.isCommonUser()) {
+            satelliteDTO.getSatelliteIds().forEach(satelliteId -> {
+                // 获取该卫星下的包集合
+                List<BPackage> pkgList = ServiceUtil.instance.getSatellitePackageMap().get(satelliteId);
+                if (pkgList != null) {
+                    pkgList.forEach(pkg -> {
+                        BPackage cachePkg = ServiceUtil.instance.getPackageMap().get(pkg.getId());
+                        if (cachePkg == null) {
+                            return;
+                        }
+                        // 以包名为唯一键进行聚合
+                        PackageGroup packageGroup = packageGroupMap.computeIfAbsent(cachePkg.showCode(),
+                                k -> new PackageGroup(cachePkg.showCode())
+                        );
+                        packageGroup.getPkgId().put(cachePkg.getSatelliteId(), pkg.getId());
+                        // 获取该包下所有参数
+                        List<BParam> paramList = ServiceUtil.instance.getPackageParamMap().get(pkg.getId());
+                        if (paramList != null) {
+                            paramList.forEach(bParam -> {
+                                packageGroup.addPackageParam(bParam);
+                            });
+                        }
+                    });
+                }
+            });
+        }
+        List<PackageGroup> packageGroups = packageGroupMap.values().stream().sorted(Comparator.comparing(PackageGroup::getPkgCode)).toList();
+        for (PackageGroup group : packageGroups) {
+            // 先按参数code（pc）排序，再按参数名称（pn）排序
+            group.getParamList().sort(Comparator.comparing(PackageParamGroup::getPc)
+                    .thenComparing(PackageParamGroup::getPn));
+        }
+        return CommonResponse.success(packageGroups);
+    }
+
+
+    /**
+     * 获取授权范围参数
+     */
+    @SatPermission(satellite = true, apiDesc = "获取授权范围参数")
     @PostMapping(value = "/getAuthRangeParam")
     public CommonResponse<List<VueBigSelectVO>> getAuthRangeParam(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
         List<VueBigSelectVO> retList = new ArrayList<>();
@@ -145,7 +174,7 @@ public class ParamController {
                 .list().forEach(authRange -> {
                     VueBigSelectVO vueBigSelectVO = VueBigSelectVO.makeDtl(authRange.getAuthName(), authRange.getId());
                     RAuthRange.transListId(authRange.getRefIds()).forEach(subParam -> {
-                         vueBigSelectVO.getC().add(paramService.getParamVo(subParam));
+                        vueBigSelectVO.getC().add(paramService.getParamVo(subParam));
                     });
                     Collections.sort(vueBigSelectVO.getC(), Comparator.comparing(VueBigSelectVO::getL));
                     retList.add(vueBigSelectVO);
@@ -156,16 +185,9 @@ public class ParamController {
 
 
     /**
-     * 获取当前卫星的报警参数。
-     * <p>
-     * 根据提供的卫星ID，查询并返回与该卫星相关的报警参数信息。
-     * 返回的结果列表按照参数名称进行排序。
-     * </p>
-     *
-     * @param satelliteDTO 包含卫星ID的查询参数对象
-     * @return 包含报警参数信息的响应对象列表（当前为空列表）
+     * 获取当前卫星的报警参数
      */
-    @SatPermission(apiDesc = "获取当前卫星的报警参数")
+    @SatPermission(satellite = true, apiDesc = "获取当前卫星的报警参数")
     @PostMapping(value = "/getErrorParam")
     public CommonResponse<List<VueBigSelectVO>> getErrorParam(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
         List<VueBigSelectVO> retList = new ArrayList<>();
@@ -175,16 +197,10 @@ public class ParamController {
 
 
     /**
-     * 获取卫星参数统计。
-     * <p>
-     * 该方法根据卫星ID查询相关卫星信息，计算卫星的状态统计信息，具体包括：正常卫星数量、错误卫星数量、预警卫星数量、异常卫星数量。
-     * </p>
-     *
-     * @param satelliteDTO 卫星ID，如果为空则查询所有卫星
-     * @return 返回包含卫星状态统计信息的响应对象
+     * 获取卫星参数统计
      */
-
     @PostMapping("/getParamTotal")
+    @SatPermission(satellite = true, apiDesc = "获取卫星参数统计")
     public CommonResponse<ParamTotalVo> getParamTotal(@RequestBody @Valid QueryAnySatelliteDTO satelliteDTO) {
         LoginUserAuthSatellite authSatellite = SatStpUtil.authedSatelliteIds(satelliteDTO);
         List<BSatellite> satelliteList = satelliteService.lambdaQuery()
@@ -202,15 +218,10 @@ public class ParamController {
 
 
     /**
-     * 参数检索。
-     * <p>
-     * 根据卫星ID和参数信息，查询并返回符合条件的参数列表。系统根据提供的条件（卫星ID和参数代码或名称）检索相关参数，并返回参数信息以及对应包的相关数据。
-     * </p>
-     *
-     * @param searchParamDTO 包含检索条件的对象，包含卫星ID和参数信息
-     * @return 返回包含检索到的参数列表的响应对象
+     * 参数检索
      */
     @PostMapping("/searchParam")
+    @SatPermission(satellite = true, apiDesc = "参数检索")
     public CommonResponse<List<SearchParamVo>> refreshParamCache(@Valid @RequestBody SearchParamDTO searchParamDTO) {
         return CommonResponse.success(paramService.lambdaQuery().eq(BParam::getSatelliteId, searchParamDTO.getSatelliteId())
                 .and(item -> item.like(BParam::getParaCode, searchParamDTO.getParamInfo()).or().like(BParam::getParaName, searchParamDTO.getParamInfo()))
@@ -226,7 +237,6 @@ public class ParamController {
 //     * 获取周期统计下拉框
 //     */
 //    @PostMapping("/getCycleTotalSelect")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<List<SelectVO>> getCycleTotalSelect(@RequestParam("satelliteId") Long satelliteId,
 //                                                              @RequestParam("startTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
 //                                                              @RequestParam("endTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
@@ -252,7 +262,6 @@ public class ParamController {
 //     * @return
 //     */
 //    @PostMapping("/queryReportDetail")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<List<List<ReportTotalDetailBO>>> queryReportDetail(@Valid @RequestBody ReportQueryBO queryBO) {
 //        String queryMd5 = MD5Utils.toMD5(JacksonUtil.toJsonString(queryBO.toString()));
 //        if (redisService.hasKey(queryMd5)) {
@@ -297,7 +306,6 @@ public class ParamController {
 //     * @return
 //     */
 //    @PostMapping("/showReportDetail")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<List<List<ReportTotalDetailBO>>> showReportDetail(@RequestParam Long reportId) {
 //        BParamReport bParamReport = paramReportService.lambdaQuery().select(BParamReport::getReportContent).eq(BParamReport::getId, reportId).last(SystemGlobalConstant.LAST_ONE).one();
 //        if (ObjectUtil.isNull(bParamReport)) {
@@ -315,7 +323,6 @@ public class ParamController {
 //     * @return
 //     */
 //    @PostMapping("/showConditionDetail")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<ReportQueryBO> showConditionDetail(@RequestParam Long conditionId, @RequestParam Long satelliteId) {
 //        BParamCondition paramCondition = paramConditionService.lambdaQuery()
 //                .select(BParamCondition::getConditionContent, BParamCondition::getConditionType, BParamCondition::getSatelliteId).eq(BParamCondition::getId, conditionId)
@@ -377,7 +384,6 @@ public class ParamController {
 //     * 校验内容查询条件是否切换
 //     */
 //    @PostMapping("/checkUpdateReport")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<Boolean> checkSaveReport(@Valid @RequestBody ValidReportTotalBO totalBO) {
 //        String queryJson = JacksonUtil.toJsonString(totalBO.getQueryInfo().toString()), jsonMd5 = MD5Utils.toMD5(queryJson);
 //        /* 避免参数修改 */
@@ -393,7 +399,6 @@ public class ParamController {
 //     * 更新报表内容
 //     */
 //    @PostMapping("/updateReport")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<?> updateReport(@Valid @RequestBody SaveReportTotalBO totalBO) {
 //        SUser loginUser = SatStpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
 //        /* 二次权限判断 */
@@ -422,7 +427,6 @@ public class ParamController {
 //     * @return
 //     */
 //    @PostMapping("/saveOrUpdateReport")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<?> saveOrUpdateReport(@Valid @RequestBody ReportTotalBO totalBO) {
 //        String queryJson = JacksonUtil.toJsonString(totalBO.getQueryInfo()), jsonMd5 = MD5Utils.toMD5(queryJson),
 //                jsonMd5Key = String.format(RedisGlobalConstant.STRING_SMC_BASIC_PARAM_REPORT, jsonMd5);
@@ -484,7 +488,6 @@ public class ParamController {
 //     * @return
 //     */
 //    @PostMapping("/saveOrUpdateCondition")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<?> saveOrUpdatCondition(@Valid @RequestBody ReportConditionBO totalBO) {
 //        totalBO.getQueryInfo().setSatelliteId(totalBO.getSatelliteId());
 //        String queryJson = JacksonUtil.toJsonString(totalBO.getQueryInfo());
@@ -531,14 +534,12 @@ public class ParamController {
 //    }
 //
 //    @GetMapping("/getConditionList")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<List<BParamCondition>> getConditionList(@RequestParam Long satelliteId) {
 //        SUser loginUser = SatStpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
 //        return CommonResponse.success(paramConditionService.getParamConditionList(null, satelliteId, loginUser));
 //    }
 //
 //    @GetMapping("/getReportList")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<List<BParamReport>> getReportList(@RequestParam Long satelliteId) {
 //        SUser loginUser = SatStpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
 //        return CommonResponse.success(paramReportService.getParamReportList(null, satelliteId, loginUser));
@@ -551,7 +552,6 @@ public class ParamController {
 //     * @return
 //     */
 //    @PostMapping("/removeParamCondition")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<?> removeParamCondition(@RequestParam Long conditionId) {
 //        paramConditionService.removeById(conditionId);
 //        paramConditionPermissionService.lambdaUpdate().eq(RParamConditionPermission::getParamConditionId, conditionId).remove();
@@ -565,7 +565,6 @@ public class ParamController {
 //     * @return
 //     */
 //    @PostMapping("/removeParamReport")
-//    @SaCheckPermission(value = "healthMonitor:display")
 //    public CommonResponse<?> removeParamReport(@RequestParam Long reportId) {
 //        paramReportService.removeById(reportId);
 //        paramReportPermissionService.lambdaUpdate().eq(RParamReportPermission::getParamReportId, reportId).remove();
@@ -596,6 +595,9 @@ public class ParamController {
 //        return CommonResponse.success(selectVOS);
 //    }
 
+    /**
+     * 刷新参数缓存
+     */
     @RequestMapping("/refreshParamCache")
     public CommonResponse<?> refreshParamCache(@RequestParam("data") String aesData) {
         String data = Sm4Util.decrypt(aesData);

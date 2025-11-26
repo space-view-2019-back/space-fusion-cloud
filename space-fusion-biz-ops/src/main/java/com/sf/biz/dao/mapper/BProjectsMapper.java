@@ -1,7 +1,10 @@
 package com.sf.biz.dao.mapper;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.sf.biz.model.dto.project.ProjectPageQueryDTO;
 import com.sf.biz.model.entity.BProjects;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.sf.biz.model.vo.ProjectPageVO;
 
 /**
  * <p>
@@ -13,4 +16,5 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  */
 public interface BProjectsMapper extends BaseMapper<BProjects> {
 
+    Page<ProjectPageVO> listPage(ProjectPageQueryDTO queryDTO);
 }

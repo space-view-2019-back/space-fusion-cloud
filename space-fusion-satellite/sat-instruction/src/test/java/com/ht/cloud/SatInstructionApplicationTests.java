@@ -2,8 +2,8 @@ package com.ht.cloud;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.model.bo.instruction.InstructionFactory;
-import com.ht.cloud.model.bo.instruction.UploadInstruction;
+import com.ht.cloud.model.bo.InstructionFactory;
+import com.ht.cloud.model.bo.UploadInstruction;
 import com.ht.cloud.model.entity.BInstructionRule;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.service.IBInstructionRuleService;

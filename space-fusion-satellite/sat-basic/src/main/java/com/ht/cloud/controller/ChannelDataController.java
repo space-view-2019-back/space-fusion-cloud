@@ -10,6 +10,7 @@ import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.enums.FileTypeEnum;
 import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IBSatelliteService;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
@@ -29,6 +30,7 @@ import java.nio.charset.StandardCharsets;
  */
 @Slf4j
 @RestController
+@SatPermission(satellite = true, apiDesc = "数传虚拟信道数据")
 @RequestMapping("channelData")
 public class ChannelDataController {
 
@@ -38,7 +40,11 @@ public class ChannelDataController {
     @Autowired
     private IBFtpConfigService ftpConfigService;
 
+    /**
+     * 数传虚拟信道数据通知
+     */
     @PostMapping("/notify")
+    @SatPermission(satellite = true, apiDesc = "数传虚拟信道数据通知")
     public CommonResponse<?> notify(@RequestBody @Valid ChannelDataNotifyDto notifyDto) {
         log.info("数传虚拟信道数据通知：{}", JacksonUtil.toJsonString(notifyDto));
         Long satelliteId = satelliteService.getAssignSatellite(notifyDto.getSatelliteIdentify());

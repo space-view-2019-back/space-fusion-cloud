@@ -35,9 +35,6 @@ public class ImportMonthlyDto extends ImportPlanBaseDto {
     @NotBlank(message = "输入条件"+"不能为空")
     private String inputConditions;
 
-    @Alias("*完成形式")
-    @NotBlank(message = "完成形式"+"不能为空")
-    private String completionFormat;
 
     @Alias("*创建校对人")
     @NotBlank(message = "创建校对人"+"不能为空")
@@ -46,7 +43,7 @@ public class ImportMonthlyDto extends ImportPlanBaseDto {
     @Override
     public BAssessmentPlans transEty(PlanTypeEnum planType, Long loginId) {
         BAssessmentPlans assessmentPlans = transEtyIng(planType,loginId);
-        assessmentPlans.setCompletionFormat(completionFormat);
+        assessmentPlans.setCompletionFormat(getCompletionFormat());
         assessmentPlans.setInputConditions(inputConditions);
         assessmentPlans.setDevelopmentStage(developmentStage);
         return assessmentPlans;

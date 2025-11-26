@@ -21,31 +21,41 @@ public enum QualityTypeEnum {
      */
     BEFORE_JUDGE_SUCCESS(1),
 
+    /**
+     * 指令发送正确 （令）
+     */
+    INSTRUCTION_SEND_WAITING(21),
+
 
     /**
      * 指令发送正确 （令）
      */
-    INSTRUCTION_SUCCESS(2),
+    INSTRUCTION_SEND_SUCCESS(2),
 
     /**
      * 指令发送错误 （令）
      */
-    INSTRUCTION_ERROR(3),
+    INSTRUCTION_SEND_ERROR(3),
 
     /**
      * 地面站响应成功 （站）
      */
-    STATION_SUCCESS(4),
+    STATION_ACK_SUCCESS(4),
 
     /**
      * 地面站响应失败（站）
      */
-    STATION_ERROR(5),
+    STATION_ACK_ERROR(5),
 
     /**
      * 上注成功  (后)
      */
     HANDLE_SUCCESS(6),
+
+    /**
+     * 后判失败
+     */
+    AFTER_JUDGE_ERROR(61),
 
     /**
      * 参数异常 (警)

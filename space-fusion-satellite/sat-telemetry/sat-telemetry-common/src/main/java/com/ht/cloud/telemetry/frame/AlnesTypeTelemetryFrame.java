@@ -50,7 +50,6 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
     public FrameUnpackResult unpack() throws Exception {
         final TimeInterval timer = new TimeInterval();
         timer.start("遥测解析计时");
-
         /* 提取遥测包 */
         this.regularTelemetryPackage = extractPackages();
 
@@ -76,29 +75,43 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
      * 信息类型(2B)+信息长度(2B)+信息时间(6B)+平台遥测参数组（n，取决于信息长度）
      */
     public RegularTelemetryPackage extractPackages() {
+        // 信息类型+信息长度+信息时间=80b
         /* 数据提取 */
         byte[] pkgCode = ByteUtil.subByLength(this.data, 0, 2); // 信息类型，0B~2B
         byte[] pkgLen = ByteUtil.subByLength(this.data, 2, 2); // 信息长度，2B~4B
+        byte[] satelliteTimeBytes = ByteUtil.subByLength(this.data, 4, 6); // 信息时间，4B~10B
         byte[] pkgData = ByteUtil.sub(this.data, 10, this.data.length); // 平台遥测参数组10B~10B+信息长度
-
+        int len = ByteUtil.toInt(pkgLen),pkgDataLen =pkgData.length;
         /* 校验数据正确性 */
         Long satelliteId = satellite.getId();
         BPackage pkg = CacheManager.getBPackage(satelliteId, pkgCode);
-        if (!validate(pkg, pkgCode, pkgLen, pkgData)) {
+        if (!validate(pkg, pkgCode, len, pkgDataLen)) {
             return null;
         }
-
+        if( len-10 == pkgDataLen){
+            //长度一致，使用旧解析
+            this.delayFlag = DelayFlagEnum.REALTIME;
+        }else{
+            pkgData = ByteUtil.sub(this.data, 10, len);
+            //渠道信息 01:S频道, 06:X频道
+            String channelData = ByteUtil.toHex(ByteUtil.subByLength(this.data, len, 1)) ,
+                    // 00 实时  01延时
+                    liveMark = ByteUtil.toHex(ByteUtil.subByLength(this.data, len+1, 1));
+            this.delayFlag = "00".equals(liveMark)? DelayFlagEnum.REALTIME:DelayFlagEnum.DELAYED;
+            if(parseConfig.getPushByWebsocket()){
+                if(StrUtil.isNotBlank(satellite.getPushChannel())){
+                    parseConfig.setPushByWebsocket(satellite.getPushChannel().equals(channelData));
+                    log.info("渠道 {} 推送 ：{}",channelData,parseConfig.getPushByWebsocket());
+                }
+            }
+        }
         /* 星时解析 */
-        byte[] satelliteTimeBytes = ByteUtil.subByLength(this.data, 4, 6); // 信息时间，4B~10B
         this.satelliteTime = parseSatelliteTime(this.satellite, satelliteTimeBytes);
         // 星时校验
         if (this.satelliteTime.toInstant().isAfter(DateUtil.plusDays(this.insertTime, 1).toInstant())) {
             log.error("卫星[{}]星时错误{},已丢弃！", this.satelliteCnName, DateUtil.formatAccurately(satelliteTime));
             return null;
         }
-        // 设定延遥标识
-        this.delayFlag = this.satellite.getDelayOffsetRange() < 0L ? DelayFlagEnum.REALTIME :
-                (DelayFlagEnum.getEnum(DateUtil.durationSeconds(this.satelliteTime, this.insertTime) > this.satellite.getDelayOffsetRange()));
 
         // 将星时放入缓存
         CacheManager.cacheAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
@@ -106,15 +119,15 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         // 获取防重复处理过的星上时间
         this.satelliteTime = CacheManager.getAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
 
-        // 如果图形数据，直接校验是否正确，便于后面统计
+        //如果图形数据，直接校验是否正确，便于后面统计
         Boolean valid = packageDataValid(pkgData, pkg);
 
         // 构造遥测包
         RegularTelemetryPackage telemetryPackage = new RegularTelemetryPackage(
-                parseConfig,
+                this.taskId,
                 this.satellite, this.insertTime, pkg,
                 this.delayFlag, false, valid,
-                this.parseConfig.isParseParam(),
+                this.parseConfig.getParseParam(),
                 pkgData);
 
         telemetryPackage.setSatelliteTime(this.satelliteTime);
@@ -135,22 +148,21 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
     /**
      * 校验遥测包是否正确
      */
-    public boolean validate(BPackage pkg, byte[] pkgCode, byte[] pkgLen, byte[] pkgData) {
+    public boolean validate(BPackage pkg, byte[] pkgCode, int pkgLen, int pkgDataLen) {
         // 校验包类型
         if (pkg == null) {
-            log.error("{}包类型({})不存在！", satellite.getCnName(), pkgCode);
+            log.error("{}包类型({})不存在！", satellite.getCnName(), ByteUtil.toHex(pkgCode));
             return false;
         }
         // 校验包长度
-        int len = ByteUtil.toInt(pkgLen); // 信息类型+信息长度+信息时间=80b
         Integer rightPkgLen = pkg.getPkgLen();
-        if (!rightPkgLen.equals(len)) {
-            log.error("{}包类型({})包长度与数据库配置不一致，当前包长度[{}]，数据库配置包长度[{}]！", satellite.getCnName(), pkg.getPkgDesc(), len, rightPkgLen);
+        if (!rightPkgLen.equals(pkgLen)) {
+            log.error("{}包类型({})包长度与数据库配置不一致，当前包长度[{}]，数据库配置包长度[{}]！", satellite.getCnName(), pkg.getPkgDesc(), pkgLen, rightPkgLen);
             return false;
         }
         // 校验数据长度
-        int pkgDataLen = pkgData.length + 10; // 信息类型+信息长度+信息时间=80b，信息长度包含（信息类型+信息长度+信息时间+信息内容）
-        if (pkgDataLen != rightPkgLen) {
+        pkgDataLen = pkgDataLen + 10; // 信息类型+信息长度+信息时间=80b，信息长度包含（信息类型+信息长度+信息时间+信息内容）
+        if (pkgDataLen < rightPkgLen) {
             log.error("{}包类型({})数据长度[{}]与包长度[{}]不一致！", this.satellite.getCnName(), pkg.getPkgDesc(), pkgDataLen, rightPkgLen);
             return false;
         }

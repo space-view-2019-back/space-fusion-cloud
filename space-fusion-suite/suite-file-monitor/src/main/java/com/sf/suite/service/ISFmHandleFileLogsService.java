@@ -1,6 +1,6 @@
 package com.sf.suite.service;
 
-import com.sf.suite.model.entity.SFmHandleFileLogs;
+import com.ht.cloud.model.entity.SFmHandleFileLogs;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**

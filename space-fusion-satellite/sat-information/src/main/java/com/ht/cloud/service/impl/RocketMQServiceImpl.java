@@ -54,7 +54,11 @@ public class RocketMQServiceImpl implements RocketMQService {
 
     @Override
     public void syncSendOrderly(String destination, Object message) {
-        rocketMQOrderlyTemplate.syncSendOrderly(destination, JacksonUtil.toJsonString(message), orderlyIdGenerator.nextId(this).toString());
+        SendResult sendResult =  rocketMQOrderlyTemplate.syncSendOrderly(destination, JacksonUtil.toJsonString(message), orderlyIdGenerator.nextId(this).toString());
+        // 发送失败
+        if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
+            log.error(destination + "发送失败..." + sendResult.getMsgId());
+        }
     }
 
     @Override

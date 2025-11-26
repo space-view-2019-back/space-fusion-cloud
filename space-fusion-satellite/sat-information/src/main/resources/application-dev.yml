@@ -5,6 +5,7 @@ server:
 spring:
   application:
     name: sat-information
+    group: space-fusion-satellite
   cloud:
     nacos:
       discovery:
@@ -18,9 +19,9 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      url: jdbc:postgresql://116.205.233.38:7432/sat_guardian_permission
-      username: sat-root
-      password: QxsjCloud@2019
+      url: jdbc:postgresql://10.67.194.2:5432/space_fusion_satellite
+      username: sf_admin
+      password: SfAdmin@2025#$
       #配置初始化大小/最小/最大
       initial-size: 1
       min-idle: 1

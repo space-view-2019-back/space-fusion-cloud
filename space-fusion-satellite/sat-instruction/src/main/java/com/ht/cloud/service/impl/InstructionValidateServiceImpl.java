@@ -39,8 +39,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
         String ruleDesc = instructionRule.getRuleDesc();
         switch (instructionRule.getRuleType()) {
             case RuleTypeConstant.DESC_NORMAL:// 判断正常值
-                paramData = getParamData(telemetryPlanId, param.getId());
-                return validateNormalStatus(paramData, ruleDesc);
+                return validateNormalStatus(getParamData(telemetryPlanId, param.getId()), ruleDesc);
             case RuleTypeConstant.MODULAR_ADDITION: // 模加
                 return validateModularAddition(telemetryPlanId, paramData, ruleDesc);
             case RuleTypeConstant.EXPRESSION_CALC: // 表达式计算
@@ -147,15 +146,12 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
      */
     @Override
     public BParam getParamByCache(Long paramId) {
-        if (null != paramId) {
-            Object paramObj = ServiceUtil.instance.getParamCache().get(paramId.toString());
-            if (ObjectUtils.isEmpty(paramObj)) {
-                log.error("查找param失败，id为{}", paramId);
-                return null;
-            }
-            return JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+        BParam param =  ServiceUtil.instance.getParamCache(paramId);
+        if (ObjectUtils.isEmpty(param)) {
+            log.error("查找param失败，id为{}", paramId);
+            return null;
         }
-        return null;
+        return param;
     }
 
     @Override

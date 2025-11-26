@@ -4,6 +4,8 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @NoArgsConstructor
 public class QueryModelSelectVO {
@@ -14,9 +16,9 @@ public class QueryModelSelectVO {
     private String planType = "CONTRACT";
 
     @NotNull
-    private Long modelId;
+    private List<Long> modelIds;
 
-    public QueryModelSelectVO(Long modelId) {
-        this.modelId = modelId;
+    public QueryModelSelectVO(List<Long> modelIds) {
+        this.modelIds = modelIds;
     }
 }

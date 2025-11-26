@@ -4,13 +4,14 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.InstructionApplicationController;
 import com.ht.cloud.model.entity.BInstruction;
+import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BProviderServiceNotify;
 import com.ht.cloud.model.enums.ApplyStatus;
 import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.InformationFeignService;
-import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
+import com.sf.api.feign.SatBasicFeignService;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.DateUtil;
@@ -26,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -113,6 +115,9 @@ public class ServiceUtil {
     private BProviderServiceNotify insHighSpeedUploadNotify;
 
     @Autowired
+    private IBParamService paramsService;
+
+    @Autowired
 
     private InstructionApplicationController instructionApplicationController;
 
@@ -130,14 +135,22 @@ public class ServiceUtil {
     /**
      * 参数MAP
      */
-    private volatile Map<Object, Object> paramMap = null;
+    private Map<Long, BParam> paramCacheMap = null;
 
     @PostConstruct
     private void init() {
         instance = this;
-        initEfNotifyApi();
+        initParamCacheMap();
+//        initEfNotifyApi();
         init128Byte();
         initInstructionMap();
+    }
+
+    private void initParamCacheMap() {
+        paramCacheMap =  paramsService.lambdaQuery().select(BParam::getId,BParam::getParaCode,BParam::getParaName).list()
+                .stream().collect(Collectors.toMap(BParam::getId, Function.identity()));
+
+
     }
 
     private void init128Byte() {
@@ -171,16 +184,8 @@ public class ServiceUtil {
         }
     }
 
-    public Map<Object, Object> getParamCache() {
-        if (paramMap == null) {
-            synchronized (ServiceUtil.class) {
-                paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-                if (paramMap == null) {
-                    return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-                }
-            }
-        }
-        return paramMap;
+    public BParam getParamCache(Long paramId) {
+        return paramCacheMap.get(paramId);
     }
 
     /**

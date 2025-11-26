@@ -1,10 +1,13 @@
 package com.sf.biz.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.sf.biz.util.DingDingUtil;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -136,4 +139,17 @@ public class BDingProcessInstances implements Serializable {
      * 对于子流程，关联的主流程实例ID
      */
     private String mainProcessInstanceId;
+
+    @TableField(exist = false)
+    private boolean bind;
+
+
+
+
+    public  boolean processCompleted(){
+      return   DingDingUtil.PROCESS_STATUS_COMPLETED.equals(getStatus())
+                && DingDingUtil.PROCESS_RESULT_AGREE.equals(getResult());
+    }
+
+
 }

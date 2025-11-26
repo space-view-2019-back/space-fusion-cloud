@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.dto.template.QueryProcessTemplateDTO;
 import com.ht.cloud.model.entity.BProcessTemplate;
@@ -102,8 +103,13 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
 
     @Override
     public List<ProcessNodeVo> validTemplateConfig(Long templateId, List<SfProcessNodeVo> processNodeVos, Long loginId, Map<String, List<Long>> userMaps) {
+        Integer groupKey = null;
+        List<SfProcessNodeVo> groupVos =   processNodeVos.stream().filter(item-> ObjUtil.isNotNull(item.getGroupKey())).toList();
+        if(CollectionUtil.isNotEmpty(groupVos)){
+            groupKey = groupVos.getFirst().getGroupKey();;
+        }
         // 获取原始模板配置
-        List<ProcessNodeVo> processNodeVoConfig = processTemplateMapper.getTemplateConfigById(templateId);
+        List<ProcessNodeVo> processNodeVoConfig = processTemplateMapper.getTemplateConfigById(templateId,groupKey);
         if (processNodeVos.size() != processNodeVoConfig.size() ) {
             throw new InvalidParamException("流程节点配置异常");
         }
@@ -126,7 +132,7 @@ public class BProcessTemplateServiceImpl extends ServiceImpl<BProcessTemplateMap
 
     @Override
     public List<ProcessNodeVo> emptyTemplateConfig(Long templateId,Long loginId, Map<String, List<Long>> userMaps) {
-        List<ProcessNodeVo> processNodeVoConfig = processTemplateMapper.getTemplateConfigById(templateId)
+        List<ProcessNodeVo> processNodeVoConfig = processTemplateMapper.getTemplateConfigById(templateId,null)
                 .stream().filter(item->item.getSequence() == 1 || userMaps.containsKey(item.getApplyKey())).toList();
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap =  initTemplate(processNodeVoConfig, loginId);
         processNodeVoConfig.forEach(item->item.handleJoinInfo(userBasicInfoVoMap,userMaps));

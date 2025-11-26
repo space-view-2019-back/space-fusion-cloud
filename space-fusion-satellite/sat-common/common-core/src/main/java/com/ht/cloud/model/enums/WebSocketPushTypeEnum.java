@@ -25,6 +25,13 @@ public enum WebSocketPushTypeEnum {
      */
     PACKAGE(2, "遥测包"),
 
+
+    /**
+     * (延时)遥测包更新情况
+     */
+    DELAY_PACKAGE(21, "(延时)遥测包"),
+
+
     /**
      * 推送参数更新情况（适用自定义参数组合）
      */

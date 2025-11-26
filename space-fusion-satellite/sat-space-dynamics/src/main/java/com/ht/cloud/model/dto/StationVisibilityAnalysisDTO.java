@@ -1,6 +1,7 @@
 package com.ht.cloud.model.dto;
 
 import com.ht.cloud.model.entity.BStation;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -17,6 +18,7 @@ public class StationVisibilityAnalysisDTO {
     /**
      * 卫星id
      */
+    @NotNull
     private Long satelliteId;
 
     /**

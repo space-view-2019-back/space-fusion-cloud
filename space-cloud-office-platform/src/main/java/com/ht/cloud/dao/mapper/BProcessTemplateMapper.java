@@ -20,5 +20,5 @@ public interface BProcessTemplateMapper extends BaseMapper<BProcessTemplate> {
 
     List<ProcessNodeVo> getTemplateConfig(QueryProcessTemplateDTO templateDTO);
 
-    List<ProcessNodeVo> getTemplateConfigById(@Param("templateId") Long templateId);
+    List<ProcessNodeVo> getTemplateConfigById(@Param("templateId") Long templateId,@Param("groupKey") Integer groupKey);
 }

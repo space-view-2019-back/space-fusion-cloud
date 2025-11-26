@@ -1,13 +1,16 @@
 package com.sf.core.model.vo;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @NoArgsConstructor
@@ -23,6 +26,9 @@ public class VueSelectVO implements Serializable {
 
     private List<VueSelectVO> children;
 
+    @JsonIgnore
+    private Map<String, VueSelectVO> uniqueLabelMap;
+
     public VueSelectVO(String label, Object value) {
         this.label = label;
         this.value = value.toString();
@@ -34,7 +40,7 @@ public class VueSelectVO implements Serializable {
         this.key = key;
     }
 
-    public VueSelectVO(String label, String value, String key,String key1) {
+    public VueSelectVO(String label, String value, String key, String key1) {
         this.label = label;
         this.value = value;
         this.key = key;
@@ -56,6 +62,12 @@ public class VueSelectVO implements Serializable {
         return vueSelectVO;
     }
 
+    public static VueSelectVO makeUniqueLabel(String label, Object value) {
+        VueSelectVO vueSelectVO = makeDtl(label, value);
+        vueSelectVO.setUniqueLabelMap(new HashMap<>());
+        return vueSelectVO;
+    }
+
     public static VueSelectVO makeVo(String label, Object value) {
         return new VueSelectVO(label, value);
     }
@@ -65,7 +77,7 @@ public class VueSelectVO implements Serializable {
     }
 
     public static VueSelectVO makeVo(String label, Object value, String key, String key1) {
-        return new VueSelectVO(label, value.toString(), key,key1);
+        return new VueSelectVO(label, value.toString(), key, key1);
     }
 
     public VueSelectVO(String value) {
@@ -92,6 +104,13 @@ public class VueSelectVO implements Serializable {
 
     public void appendChildren(VueSelectVO vo) {
         children.add(vo);
+    }
+
+    public VueSelectVO appendUniqueChildren(VueSelectVO vo) {
+        return uniqueLabelMap.computeIfAbsent(vo.getLabel(), k -> {
+            appendChildren(vo);
+            return vo;
+        });
     }
 
 }

@@ -112,6 +112,7 @@ public class TelemetryDataThread extends Thread {
             info.setEndTime(LocalDateTime.now());
             info.setAlreadyPushMsg(false);
             ServiceUtil.instance.getRedisService().hSet(tStaKey, msg.getSendSrc(), JacksonUtil.toJsonString(info));
+            log.info("转发至 {}",satellite.getCnName());
             /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
             TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(
                     satellite.getId(), HexUtil.hexToBytes(msg.getTelemetryData()),

@@ -32,4 +32,5 @@ public interface IRTelemetryPlanInstructionService extends IService<RTelemetryPl
     String pushSendList(QueryInstructionQueueDto queueDto);
 
     List<RTelemetryPlanInstruction> getSendList(Long telemetryPlanId);
+
 }

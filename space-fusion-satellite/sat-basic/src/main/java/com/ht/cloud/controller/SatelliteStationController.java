@@ -6,6 +6,7 @@ import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.model.entity.RSatelliteStation;
 import com.ht.cloud.model.entity.RStationDetail;
 import com.ht.cloud.service.*;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -17,8 +18,12 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * 卫星地面站关联管理
+ */
 @Slf4j
 @RestController
+@SatPermission(satellite = true, apiDesc = "卫星地面站关联管理")
 @RequestMapping("satelliteStation")
 @RefreshScope
 public class SatelliteStationController {
@@ -39,7 +44,6 @@ public class SatelliteStationController {
 //     * @param rSatelliteStation
 //     * @return
 //     */
-//    @SaCheckPermission(value = "satelliteManagement:display")
 //    @ResponseBody
 //    @RequestMapping(value = "/saveOrUpdate", method = {RequestMethod.POST})
 //    public CommonResponse saveOrUpdate(@RequestBody RSatelliteStation rSatelliteStation, HttpServletRequest request) {
@@ -70,7 +74,6 @@ public class SatelliteStationController {
 //     * @param satelliteStation
 //     * @return
 //     */
-//    @SaCheckPermission(value = "satelliteManagement:display")
 //    @RequestMapping(value = "/deleteSatelliteStation")
 //    public CommonResponse<String> deleteSatelliteStation(String satelliteStation, HttpServletRequest request) {
 //        RSatelliteStation satelliteStation1 = JacksonUtil.parseObject(satelliteStation, RSatelliteStation.class);
@@ -105,7 +108,6 @@ public class SatelliteStationController {
 //     * @param satelliteId
 //     * @return
 //     */
-//    @SaCheckPermission(value = "satelliteManagement:display")
 //    @RequestMapping(value = "/querySatelliteStation")
 //    public CommonResponse<Map<Long, List<SatelliteStationBO>>> querySatelliteStation(Long satelliteId) {
 //        List<SatelliteStationBO> list = satelliteStationService.getInfoBySatId(satelliteId);
@@ -116,10 +118,7 @@ public class SatelliteStationController {
 //
 
     /**
-     * 根据卫星id 和地面站任务类型显示合适的地面站
-     *
-     * @param satelliteId 卫星id
-     * @param functions   地面站需要拥有的功能，例如：测控、数传、测控|数传
+     * 根据卫星id和地面站任务类型显示合适的地面站
      */
     @RequestMapping("/getStationBySatelliteIdAndFunction")
     public CommonResponse<List<BStation>> getStationBySatelliteIdAndFunction(Long satelliteId, String functions) {

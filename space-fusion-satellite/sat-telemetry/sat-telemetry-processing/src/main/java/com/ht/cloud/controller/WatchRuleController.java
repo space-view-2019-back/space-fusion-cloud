@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.IdUtil;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
@@ -36,7 +35,6 @@ public class WatchRuleController {
     private TelemetryFrameController telemetryFrameController;
 
     @PostMapping(value = "/resetCache")
-    @SaCheckPermission(value = "内部使用")
     public CommonResponse<Object> resetCache(@RequestBody ResetWatchRule resetWatchRule) {
         log.info("resetCache 查询条件==》》{}", resetWatchRule);
         watchRuleService.resetCache(resetWatchRule);
@@ -44,7 +42,6 @@ public class WatchRuleController {
     }
 
     @PostMapping("/analyze")
-    @SaCheckPermission(value = "内部使用")
     public CommonResponse<ShowWatchRuleTotal> analyze(@RequestBody QueryWatchParamTotal queryWatchParamTotal) {
         try {
             String queryCondition = JacksonUtil.toJsonString(queryWatchParamTotal);
@@ -60,7 +57,6 @@ public class WatchRuleController {
     }
 
     @RequestMapping("/test")
-    @SaCheckPermission(value = "内部使用")
     public CommonResponse<?> test() {
         TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
                 .telemetryPlanId(IdUtil.getSnowflakeNextId())

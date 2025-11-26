@@ -1,10 +1,13 @@
 package com.ht.cloud.model.dto.template;
 
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
+@EqualsAndHashCode(callSuper = true)
 @Data
-public class ChangeTemplateOpenStatusDTO {
+public class ChangeTemplateOpenStatusDTO extends QuerySatelliteDTO {
 
     /**
      * 主键-int8雪花算法

@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.enums.TimeTypeEnum;
@@ -38,7 +37,6 @@ public class FrameDataController {
     IRedisService redisService;
 
     @RequestMapping("/unpackFrameData")
-    @SaCheckPermission(value = "内部使用")
     public void unpackFrameData(Long satelliteId, LocalDateTime startTime, LocalDateTime endTime) {
         List<LocalDateTime[]> splits = DateUtil.splitByDay(startTime, endTime, 7);
         splits.forEach(split -> {

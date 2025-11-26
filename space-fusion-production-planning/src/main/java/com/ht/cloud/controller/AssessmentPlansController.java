@@ -56,6 +56,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -211,7 +212,7 @@ public class AssessmentPlansController {
                 return CommonResponse.error("sheet 页码为【计划列表】无计划");
             }
             for (int idx = 0; idx < dataList.size(); idx++) {
-                String showIdx = String.format("第几行 %s : ", idx + 1);
+                String showIdx = String.format("第 %s 行 : ", idx + 1);
                 ImportPlanBaseDto importPlanBaseDto = (ImportPlanBaseDto) dataList.get(idx);
                 try {
                     EntityValidateUtil.valid(importPlanBaseDto);
@@ -519,7 +520,8 @@ public class AssessmentPlansController {
         if (!cacheData.isDataLock()) {
             return CommonResponse.error("该任务未下发，禁止完成");
         }
-        if (!PlanStatusEnum.IN_PROGRESS.equals(cacheData.getStatus()) && !PlanStatusEnum.OVERDUE.equals(cacheData.getStatus())) {
+        if (!PlanStatusEnum.IN_PROGRESS.equals(cacheData.getStatus()) && !PlanStatusEnum.OVERDUE.equals(cacheData.getStatus())
+                && !PlanStatusEnum.NOT_STARTED.equals(cacheData.getStatus())) {
             return CommonResponse.error("节点状态异常：" + completePlanDTO.getDataId());
         }
         if (PlanStatusEnum.OVERDUE.equals(cacheData.getStatus())
@@ -576,20 +578,28 @@ public class AssessmentPlansController {
                     assessmentPlansService.sendCardInfo(List.of(cacheData), PlanStatusEnum.STOP);
                 }
                 case COMPLETE -> {
-                    assessmentPlansService.lambdaUpdate()
-                            .eq(BAssessmentPlans::getId, cacheData.getId())
-                            .set(BAssessmentPlans::isProcessLock, Boolean.FALSE)
-                            .set(BAssessmentPlans::getProcessStatus, SfProcessStatusEnum.COMPLETED)
-                            .set(BAssessmentPlans::getStatus, PlanStatusEnum.IN_PROGRESS.equals(cacheData.getStatus()) ? PlanStatusEnum.COMPLETED_ON_TIME : PlanStatusEnum.COMPLETED_LATE)
-                            .update();
                     CompletePlanDTO completePlanDTO = JacksonUtil.parseObject(callbackBO.getCallbackData(), CompletePlanDTO.class);
+                    PlanStatusEnum statusEnum =  PlanStatusEnum.COMPLETED_LATE;
+                    Integer overdueMinute = null;
+                    switch (cacheData.getStatus()) {
+                        case IN_PROGRESS -> {
+                            statusEnum = PlanStatusEnum.COMPLETED_ON_TIME;
+                        }
+                        case NOT_STARTED -> {
+                            statusEnum = PlanStatusEnum.COMPLETE_IN_ADVANCE;
+                            overdueMinute = (int)LocalDateTimeUtil.between(completePlanDTO.getEndTime().atStartOfDay(),cacheData.getEndDate().atStartOfDay(), ChronoUnit.MINUTES) ;
+                        }
+                    }
                     assessmentPlansService.lambdaUpdate()
-                            .set(BAssessmentPlans::isProcessLock, Boolean.FALSE)
                             .eq(BAssessmentPlans::getId, cacheData.getId())
+                            .set(BAssessmentPlans::isProcessLock, Boolean.FALSE)
                             .set(BAssessmentPlans::getCompleteStartDate, completePlanDTO.getStartTime())
                             .set(BAssessmentPlans::getCompleteEndDate, completePlanDTO.getEndTime())
                             .set(BAssessmentPlans::getDelayType, completePlanDTO.getDelayType())
                             .set(BAssessmentPlans::getDelayDesc, completePlanDTO.getDelayDesc())
+                            .set(ObjectUtil.isNotNull(overdueMinute), BAssessmentPlans::getOverdueMinute, overdueMinute)
+                            .set(BAssessmentPlans::getProcessStatus, SfProcessStatusEnum.COMPLETED)
+                            .set(BAssessmentPlans::getStatus, statusEnum)
                             .set(PlanStatusEnum.OVERDUE.equals(cacheData.getStatus()), BAssessmentPlans::getOverdueReason, completePlanDTO.overdueReason())
                             .update();
                 }
@@ -724,7 +734,7 @@ public class AssessmentPlansController {
         // 按计划ID分组附件
         Map<Long, List<BFileHistory>> fileHistoryMap = allFileHistories.stream()
                 .collect(Collectors.groupingBy(BFileHistory::getDataId));
-        Map<String, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.getUserNameMapping(OfficeStatusEnum.WORK).getInfo();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.getBasicInfoAll().getInfo();
 
         RemoteFileCfg remoteFileCfg = JacksonUtil.parseObject(customDictService.getValue(SfCoreDictGlobalConstant.REMOTE_FILE_CFG), RemoteFileCfg.class);
         // 转换为VO

@@ -18,8 +18,10 @@ import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.ht.cloud.utils.geojson.GeoToolsUtil;
 import com.ht.cloud.utils.imaging.AreaVisibilityAnalysisUtil;
 import com.ht.cloud.utils.imaging.FovUtil;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.*;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -48,16 +50,14 @@ import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/**
- * @program: sat_manager
- * @description: Orekit Controller
- * @author: JiachengLai
- * @create: 2020-06-28
- **/
 
+/**
+ * 轨道分析
+ */
 @Slf4j
 @RestController
 @RequestMapping("/orekit")
+@SatPermission(apiDesc = "轨道分析",satellite = true)
 public class OrekitController {
 
     @Autowired
@@ -69,6 +69,7 @@ public class OrekitController {
      * @param analysisDTO 可见性分析条件，包含卫星id、地面站数组、开始/结束时间等
      * @return 可见性分析结果
      */
+    @SatPermission(apiDesc = "测控分析可见性",satellite = true)
     @RequestMapping("/analyseStationVisibility")
     public CommonResponse<List<StationVisibilityResult>> analyseStationVisibility(@RequestBody StationVisibilityAnalysisDTO analysisDTO) {
         /* 地面站校验 */
@@ -150,6 +151,7 @@ public class OrekitController {
      * 成像区域可见性分析
      */
     @PostMapping("/analyseAreaVisibility")
+    @SatPermission(apiDesc = "成像区域可见性分析",satellite = true)
     public CommonResponse<?> analyseAreaVisibility(@Valid @RequestBody ImagingAnalysisConditionDTO condition) {
         /* 卫星数据校验 */
         Long satelliteId = condition.getSatelliteId();
@@ -188,6 +190,7 @@ public class OrekitController {
     /**
      * 成像区域可见性分析批量
      */
+    @SatPermission(apiDesc = "成像区域可见性分析批量",satellite = true)
     @PostMapping("/analyseAllYawAngleVisibilityBatch")
     public CommonResponse<?> analyseAllYawAngleVisibilityBatch(@Valid @RequestBody List<ImagingAnalysisConditionDTO> conditions) {
         int size = conditions.size();
@@ -272,6 +275,7 @@ public class OrekitController {
      * 获取某时间段内卫星视场轨迹
      */
     @PostMapping("/analyseFovTrack")
+    @SatPermission(apiDesc = "获取某时间段内卫星视场轨迹",satellite = true)
     public CommonResponse<?> analyseFovTrack(@RequestBody ImagingAnalysisConditionDTO condition) {
         /* 卫星数据校验 */
         Long satelliteId = condition.getSatelliteId();
@@ -305,6 +309,7 @@ public class OrekitController {
     /**
      * 分析卫星对目标区域的可见侧摆角范围
      */
+    @SatPermission(apiDesc = "分析卫星对目标区域的可见侧摆角范围",satellite = true)
     @PostMapping("/analyseYawAngleRange")
     public CommonResponse<?> analyseYawAngleRange(@Valid @RequestBody ImagingAnalysisConditionDTO condition) throws IOException {
         Long satelliteId = condition.getSatelliteId();

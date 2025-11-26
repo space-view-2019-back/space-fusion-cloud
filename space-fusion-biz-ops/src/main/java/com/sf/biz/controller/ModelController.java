@@ -1,5 +1,6 @@
 package com.sf.biz.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.sf.biz.model.dto.model.QueryModelSelectVO;
 import com.sf.biz.model.vo.contract.ContractPlanVO;
 import com.sf.biz.service.feign.SpaceFusionProductionPlanningFeignService;
@@ -16,7 +17,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 型号接口
@@ -36,25 +40,6 @@ public class ModelController {
     @Autowired
     private SpaceFusionProductionPlanningFeignService spaceFusionProductionPlanningFeignService;
 
-    /**
-     * 获取型号选择列表
-     * <p>
-     * 获取所有可用的型号信息，用于下拉选择框等场景。
-     * 返回的数据格式为VueSelectVO，便于前端Vue组件使用。
-     * </p>
-     * 
-     * @return CommonResponse<List<VueSelectVO>> 包含型号选择列表的通用响应对象
-     * @apiNote 该接口返回所有可用的型号信息，无筛选条件
-     */
-    @SatPermission(apiDesc = "获取型号选择列表")
-    @PostMapping("/getModelSelect")
-    public CommonResponse<List<VueSelectVO>> getModelSelect() {
-        log.info("开始获取型号选择列表");
-        CommonResponse<List<VueSelectVO>> response = spaceFusionProductionPlanningFeignService.getModelSelect();
-        log.info("获取型号选择列表完成，返回数据条数: {}", 
-                response.getInfo() != null ? response.getInfo().size() : 0);
-        return response;
-    }
 
     /**
      * 根据条件获取计划型号选择列表
@@ -70,11 +55,18 @@ public class ModelController {
      */
     @SatPermission(apiDesc = "根据条件获取计划型号选择列表")
     @PostMapping("/contractPlanList")
-    public CommonResponse<List<ContractPlanVO>> contractPlanList(@Valid @RequestBody QueryModelSelectVO queryModelSelectVO) {
+    public CommonResponse<Map<Long,List<ContractPlanVO>> > contractPlanList(@Valid @RequestBody QueryModelSelectVO queryModelSelectVO) {
         log.info("开始根据条件获取计划型号选择列表，查询条件: {}", queryModelSelectVO);
         CommonResponse<List<ContractPlanVO>> response = spaceFusionProductionPlanningFeignService.contractPlanList(queryModelSelectVO);
-        log.info("根据条件获取计划型号选择列表完成，返回数据条数: {}", 
-                response.getInfo() != null ? response.getInfo().size() : 0);
-        return response;
+        List<ContractPlanVO> list = response.getInfo();
+        Map<Long,List<ContractPlanVO>> groupContract = null;
+        if(CollectionUtil.isNotEmpty(list)){
+           groupContract =   list.stream().collect(Collectors.groupingBy(ContractPlanVO::getModelId));
+            groupContract.forEach((key,vals)->{
+                vals.sort(Comparator.comparing(ContractPlanVO::getPlanContent));
+            });
+        }
+        return CommonResponse.success(groupContract);
     }
+
 }

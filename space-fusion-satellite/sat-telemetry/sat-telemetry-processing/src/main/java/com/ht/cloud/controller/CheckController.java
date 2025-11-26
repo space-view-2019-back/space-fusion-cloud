@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -36,7 +35,6 @@ public class CheckController {
      * 判读订阅
      */
     @RequestMapping("/subscribe")
-    @SaCheckPermission(value = "内部使用")
     public CommonResponse<Long> subscribe(@RequestBody CheckSubscribe checkSubscribe) {
         log.info("接收到判读订阅请求，描述：{}，详情：{}", checkSubscribe.getDescription(), JacksonUtil.toJsonString(checkSubscribe));
         /* 生成订阅id */
@@ -56,7 +54,6 @@ public class CheckController {
      * 判读订阅
      */
     @RequestMapping("/cancelSubscribe")
-    @SaCheckPermission(value = "内部使用")
     public CommonResponse<?> cancelSubscribe(Long subscribeId) {
         CheckSubscribe subscribe = CheckThreadFactory.getCheckSubscribe(subscribeId);
         if (ObjectUtil.isNull(subscribe)) {
@@ -73,7 +70,6 @@ public class CheckController {
     }
 
     @RequestMapping("/testTrigger")
-    @SaCheckPermission(value = "内部使用")
     public CommonResponse<?> testTrigger(Long paramId) {
         BParam param = this.paramService.getById(paramId);
 
@@ -97,7 +93,6 @@ public class CheckController {
     }
 
     @RequestMapping("/fakeParamData")
-    @SaCheckPermission(value = "内部使用")
     public void fakeParamData() throws InterruptedException {
         int count = 0;
         while (true) {

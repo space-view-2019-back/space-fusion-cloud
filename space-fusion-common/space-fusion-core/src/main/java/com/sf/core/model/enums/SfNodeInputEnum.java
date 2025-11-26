@@ -57,6 +57,7 @@ public enum SfNodeInputEnum {
      * 7 - 远程审批人信息获取，通过applyKey进行远程调用，并获取KEY信息
      */
     REMOTE_SERVICE_APPLY_NOTIFY(7,Boolean.TRUE),
+
     ;
 
     @EnumValue

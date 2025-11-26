@@ -58,4 +58,13 @@ public class ByteXorUtil {
         }
         return result;
     }
+
+    public static long calculateBdsSignChecksum(byte[] data) {
+        long sum = 0;
+        for (int i = 0; i < data.length; i++) {
+            sum += (data[i] & 0xFF);
+        }
+        return sum & 0xFFL; // 取低2字节
+    }
+
 }

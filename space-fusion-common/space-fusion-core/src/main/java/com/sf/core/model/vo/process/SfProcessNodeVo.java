@@ -73,6 +73,11 @@ public class SfProcessNodeVo {
     protected String description;
 
     /**
+     * 分组KEY(目前只支持单个条件)
+     */
+    protected Integer groupKey;
+
+    /**
      * 处理人信息
      */
     protected List<UserBasicInfoVo> handleInfos = new ArrayList<>();

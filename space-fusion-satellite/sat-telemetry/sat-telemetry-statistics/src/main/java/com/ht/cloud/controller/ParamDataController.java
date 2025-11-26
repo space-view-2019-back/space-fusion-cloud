@@ -1,7 +1,7 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.NumberUtil;
@@ -10,9 +10,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermission;
+import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermissionDetail;
 import com.ht.cloud.model.dto.InstructionJoinParamDTO;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.QueryParamDataDTO;
+import com.ht.cloud.model.dto.QuerySbtParamDataDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
 import com.ht.cloud.model.dto.telemetry.ParamJoinParamDTO;
 import com.ht.cloud.model.dto.telemetry.QueryPackageParamDTO;
@@ -52,6 +55,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListSet;
@@ -522,7 +526,6 @@ public class ParamDataController {
      * 历史数据统计
      */
     @RequestMapping("/analyze")
-    @SaCheckPermission(value = "内部使用")
     public CommonResponse<Map<Long, Map<String, List<ParamReportVO>>>> analyze(@RequestBody BatchParamAnalyzeDTO batchParamAnalyzeDTO) {
         try {
             String queryCondition = JacksonUtil.toJsonString(batchParamAnalyzeDTO);
@@ -537,7 +540,6 @@ public class ParamDataController {
     }
 
     @RequestMapping("/queryParam")
-    @SaCheckPermission(value = "内部使用")
     public CommonResponse<Map<String, List<BParamData>>> queryParam(@RequestBody QueryParamDataDTO queryCondition) {
         /* 历史数据查询 */
         List<BParamData> paramDatas = this.paramDataService.queryFromPackage(queryCondition.getParamIdList().toArray(new Long[0]),
@@ -555,7 +557,6 @@ public class ParamDataController {
     }
 
     @RequestMapping("/paramList")
-    @SaCheckPermission(value = "内部使用")
     public CommonResponse<List<AnomalyAnalyzeParamVo>> paramList(@RequestBody QueryParamDataDTO queryCondition) {
         //这里都是用的同一个包里面的参数，所以
         /* 历史数据查询 */
@@ -648,6 +649,39 @@ public class ParamDataController {
     @PostMapping("/joiInstruction")
     public CommonResponse<Page<InstructionJoinParamVo>> joinParam(@RequestBody @Valid InstructionJoinParamDTO query) {
         return CommonResponse.success(telemetryPlanInstructionLogService.joinParam(query));
+    }
+
+    @PostMapping("/sbtQuery")
+    public CommonResponse<?> sbtParamData(@RequestBody @Valid QuerySbtParamDataDTO querySbtParamDataDTO) {
+        SbtDcsAssignPermission sbtDcsAssignPermission = new SbtDcsAssignPermission();
+//                JacksonUtil.parseObject(enumerateService.getByLabel("SBT_DCS_PARAM_PER").getValue(),SbtDcsAssignPermission.class);
+        long  betMin =  LocalDateTimeUtil.between(querySbtParamDataDTO.getStartTime(),querySbtParamDataDTO.getEndTime() , ChronoUnit.MINUTES);
+        if(betMin > sbtDcsAssignPermission.getMaxBetMin()){
+            return CommonResponse.errorMsg("查询间隔不能超过 "+sbtDcsAssignPermission.getMaxBetMin()+" 分钟");
+        }
+
+        if(!sbtDcsAssignPermission.hasPermission(querySbtParamDataDTO.getSatelliteCode())){
+            return CommonResponse.errorMsg("无该卫星权限 "+querySbtParamDataDTO.getSatelliteCode());
+        }
+        SbtDcsAssignPermissionDetail sbtDcsAssignPermissionDetail = sbtDcsAssignPermission.getPermissions()
+                .get(querySbtParamDataDTO.getSatelliteCode());
+        List<Long> paramIdList  =  new ArrayList<>();
+        if(CollectionUtil.isNotEmpty(querySbtParamDataDTO.getParamNameList())){
+            List<String> paramNameList  =  new ArrayList<>();
+            paramNameList.addAll(querySbtParamDataDTO.getParamNameList());
+            sbtDcsAssignPermissionDetail.getPermissionDetail().keySet().forEach(paramName->{
+                paramNameList.remove(paramName);
+            });
+            if(CollectionUtil.isNotEmpty(paramNameList)){
+                return CommonResponse.errorMsg("异常参数权限 "+CollectionUtil.join(paramNameList,","));
+            }
+            querySbtParamDataDTO.getParamNameList().forEach(paramName->{
+                paramIdList.add(sbtDcsAssignPermissionDetail.getPermissionDetail().get(paramName));
+            });
+        }else {
+            paramIdList.addAll(sbtDcsAssignPermissionDetail.getPermissionDetail().values().stream().collect(Collectors.toList()));
+        }
+        return CommonResponse.success(query(ParamDataQueryConditionDTO.makeSbtQuery(paramIdList,querySbtParamDataDTO.getStartTime(),querySbtParamDataDTO.getEndTime())));
     }
 
 }

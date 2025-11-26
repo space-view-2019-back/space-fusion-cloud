@@ -28,6 +28,11 @@ public class InstructionMessageDetailVo {
         this.judgeStatus = judgeStatus;
     }
 
+    public InstructionMessageDetailVo(Long id,  InsJudgeStatusEnum judgeStatus) {
+        this.id = id;
+        this.judgeStatus = judgeStatus;
+    }
+
     public InstructionMessageDetailVo(Long id, String description) {
         super();
         this.id = id;
@@ -38,4 +43,5 @@ public class InstructionMessageDetailVo {
         this.id = id;
         this.judgeStatus = InsJudgeStatusEnum.WAIT;
     }
+
 }

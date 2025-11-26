@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.BReceivableSchemeMapper">
+
+
+    <select id="listPage" resultType="com.sf.biz.model.vo.receivable.SchemeQueryVO">
+        select brs.* ,
+        rdp.process_status,
+        rdp.process_id,
+        rdp.process_lock
+        from b_receivable_scheme brs
+        inner join r_data_process rdp
+        on rdp.request_id  =  brs.request_id
+        where del_flag = 0
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(schemeName)">
+            and brs.scheme_name ~ #{schemeName}
+        </if>
+        order by created_at desc
+    </select>
+
+
+</mapper>

@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.entity.BBlockCategory;
 import com.ht.cloud.model.entity.BInstructionBlockCategoryDetail;
 import com.ht.cloud.model.entity.RDataBlockInstructionCategoryType;
@@ -17,8 +18,9 @@ import java.io.Serializable;
 import java.util.List;
 
 
+@EqualsAndHashCode(callSuper = true)
 @Data
-public class SaveBlockCategoryDTO {
+public class SaveBlockCategoryDTO extends QuerySatelliteDTO {
 
 
     /**
@@ -41,12 +43,6 @@ public class SaveBlockCategoryDTO {
      * 块种类描述
      */
     private String description;
-
-    /**
-     * 卫星id，对应b_satellite表id
-     */
-    @NotNull
-    private Long satelliteId;
 
     /**
      * 块种类显示顺序

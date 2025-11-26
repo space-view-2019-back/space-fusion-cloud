@@ -1,6 +1,6 @@
 package com.sf.suite.service.impl;
 
-import com.sf.suite.model.entity.SFmEventHandleQueue;
+import com.ht.cloud.model.entity.SFmEventHandleQueue;
 import com.sf.suite.dao.mapper.SFmEventHandleQueueMapper;
 import com.sf.suite.service.ISFmEventHandleQueueService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;

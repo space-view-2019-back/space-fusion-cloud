@@ -1,6 +1,6 @@
 package com.sf.suite.dao.mapper;
 
-import com.sf.suite.model.entity.SFmHandleFileLogs;
+import com.ht.cloud.model.entity.SFmHandleFileLogs;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**

@@ -84,9 +84,6 @@ public class ServiceUtil {
     @Autowired
     public SatTelemetryStatisticsFeignService satTelemetryStatisticsFeignService;
 
-    @Autowired
-    private IDEnumerateService enumerateService;
-
     /*=======================遥测参数相关缓存==================================*/
     /**
      *
@@ -131,6 +128,7 @@ public class ServiceUtil {
 
     public void initSatelliteParamCache(Long initSatId) {
         ServiceUtil.instance.getPackageParamMap().clear();
+        List<BParam> emptyParamList = new ArrayList<>();
         log.info("=========initSatelliteParamCache=====ST====");
         ServiceUtil.instance.setPackageParamMap(ServiceUtil.instance.getParamService().lambdaQuery()
                 .select(BParam::getId, BParam::getPkgId, BParam::getParaCode, BParam::getParaName, BParam::getProcId, BParam::getProcDesc, BParam::getParamType, BParam::getSatelliteId)
@@ -143,7 +141,7 @@ public class ServiceUtil {
                     ServiceUtil.instance.getSatellitePackageMap().put(satelliteId, packageList);
                     packageList.forEach(pkgInfo -> {
                         ServiceUtil.instance.getPackageMap().put(pkgInfo.getId(), pkgInfo);
-                        List<BParam> paramList = ServiceUtil.instance.getPackageParamMap().get(pkgInfo.getId());
+                        List<BParam> paramList = ServiceUtil.instance.getPackageParamMap().getOrDefault(pkgInfo.getId(),emptyParamList );
                         Collections.sort(paramList, Comparator.comparing(BParam::showCode));
                         paramList.forEach(paramInfo -> {
                             ServiceUtil.instance.getParamMap().put(paramInfo.getId(), paramInfo);

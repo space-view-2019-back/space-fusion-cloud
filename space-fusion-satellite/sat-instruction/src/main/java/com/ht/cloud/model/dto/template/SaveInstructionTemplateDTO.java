@@ -2,6 +2,7 @@ package com.ht.cloud.model.dto.template;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.entity.BInstructionTemplate;
 import com.ht.cloud.model.entity.RTemplateBlockCategory;
 import com.ht.cloud.model.enums.InstructionTemplateType;
@@ -24,9 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
-public class SaveInstructionTemplateDTO {
-
-    private static final long serialVersionUID = 1L;
+public class SaveInstructionTemplateDTO extends QuerySatelliteDTO {
 
     /**
      * 主键-int8雪花算法
@@ -44,11 +43,6 @@ public class SaveInstructionTemplateDTO {
      */
     private String description;
 
-    /**
-     * 卫星ID，对应b_satellite表ID
-     */
-    @NotNull
-    private Long satelliteId;
 
     /**
      * 模板类型，1-数传 2-成像

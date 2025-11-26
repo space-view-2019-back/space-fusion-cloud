@@ -1,0 +1,23 @@
+package com.sf.api.feign;
+
+
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+
+import java.util.Map;
+
+
+@FeignClient("space-fusion-basic")
+public interface SpaceFusionBasicFeignService {
+
+    /**
+     * 用户映射集合
+     *
+     * @return
+     */
+    @GetMapping("/user/getBasicInfo")
+    CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap();
+
+}

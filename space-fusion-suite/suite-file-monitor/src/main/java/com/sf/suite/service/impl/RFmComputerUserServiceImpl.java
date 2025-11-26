@@ -1,6 +1,6 @@
 package com.sf.suite.service.impl;
 
-import com.sf.suite.model.entity.RFmComputerUser;
+import com.ht.cloud.model.entity.RFmComputerUser;
 import com.sf.suite.dao.mapper.RFmComputerUserMapper;
 import com.sf.suite.service.IRFmComputerUserService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;

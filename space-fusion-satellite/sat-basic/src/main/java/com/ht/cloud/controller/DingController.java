@@ -6,6 +6,7 @@ import com.ht.cloud.model.dto.QueryAnySatelliteDTO;
 import com.ht.cloud.model.entity.SDingTalkLog;
 import com.ht.cloud.service.ISDingTalkLogService;
 import com.ht.cloud.utils.SatStpUtil;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +25,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
+@SatPermission(satellite = true, apiDesc = "钉钉接口")
 @RequestMapping("/ding")
 public class DingController {
 
@@ -32,16 +34,10 @@ public class DingController {
 
 
     /**
-     * 获取钉钉消息发送列表。
-     * <p>
-     * 根据传入的卫星信息，查询过去一天内发送的钉钉消息记录。返回的消息包括标题和内容，并按发送时间降序排序。
-     * </p>
-     *
-     * @param satelliteDTO 包含卫星ID的请求参数
-     * @return 返回包含钉钉消息列表的响应对象
+     * 获取钉钉消息发送列表
      */
-
     @PostMapping(value = "/messageList")
+    @SatPermission(satellite = true, apiDesc = "获取钉钉消息发送列表")
     public CommonResponse<List<SDingTalkLog>> messageList(@RequestBody @Valid QueryAnySatelliteDTO satelliteDTO) {
         LoginUserAuthSatellite authSatellite = SatStpUtil.authedSatelliteIds(satelliteDTO);
         LocalDateTime endTime = LocalDateTime.now(), startTime = endTime.minusDays(1);

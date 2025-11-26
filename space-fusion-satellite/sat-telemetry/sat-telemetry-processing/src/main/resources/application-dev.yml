@@ -17,9 +17,9 @@ spring:
         pgMaster:
           driver-class-name: org.postgresql.Driver
           type: com.alibaba.druid.pool.DruidDataSource
-          url: jdbc:postgresql://116.205.233.38:7432/sat_guardian_permission
-          username: sat-root
-          password: QxsjCloud@2019
+          url: jdbc:postgresql://localhost:5432/satmanager_cloud
+          username: postgres
+          password: 123456
           #druid相关配置
           druid:
             #监控统计拦截的filters
@@ -44,9 +44,9 @@ spring:
         tdMaster:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: com.taosdata.jdbc.TSDBDriver
-          url: jdbc:TAOS://127.0.0.1:6030/satmanager_cloud
+          url: jdbc:TAOS://8.138.255.249:6030/satplatform_cloud
           username: root
-          password: taosdata
+          password: SpaceView2019@TD
           #druid相关配置
           druid:
             #监控统计拦截的filters

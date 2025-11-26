@@ -2,4 +2,21 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sf.biz.dao.mapper.BProjectsMapper">
 
+    <select id="listPage" resultType="com.sf.biz.model.vo.ProjectPageVO">
+
+        select brs.* ,
+        rdp.process_status,
+        rdp.process_id,
+        rdp.process_lock
+        from b_projects brs
+        inner join r_data_process rdp
+        on rdp.request_id = brs.request_id
+        where del_flag = 0
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(projectQuery)">
+            and ( brs.project_name ~ #{projectQuery} or brs.project_abbreviation ~ #{projectQuery} or brs.project_number
+            ~ #{projectQuery})
+        </if>
+        order by  created_at desc
+
+    </select>
 </mapper>

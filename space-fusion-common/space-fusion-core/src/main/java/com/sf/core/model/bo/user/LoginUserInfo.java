@@ -32,10 +32,19 @@ public class LoginUserInfo {
 
     private String avatar;
 
+    /**
+     * 是否未超级管理员
+     */
     private boolean superAdmin;
 
+    /**
+     * 通用权限的系统单
+     */
     private Set<Long> commonSystemSet;
 
+    /**
+     * 管理权限的系统
+     */
     private Set<String> adminSystemSet;
 
     @Override

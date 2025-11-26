@@ -123,4 +123,5 @@ public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetry
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
 
     }
+
 }

@@ -18,7 +18,7 @@ public class LoginUserAuthSatellite {
     private List<Long> satelliteIds;
 
     public boolean isCommonUser() {
-        return userInfo.isCommonUser();
+        return false;
     }
 
     public LoginUserAuthSatellite(LoginUserInfo userInfo) {

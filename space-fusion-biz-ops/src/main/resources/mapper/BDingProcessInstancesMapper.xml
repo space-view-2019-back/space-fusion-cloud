@@ -2,4 +2,41 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sf.biz.dao.mapper.BDingProcessInstancesMapper">
 
+    <select id="getJoinList" resultType="com.sf.biz.model.entity.BDingProcessInstances">
+        select *
+        from b_ding_process_instances
+        where id in (select ding_instances_id
+                     from r_ding_process
+                     where data_id = #{dataId}
+                       and process_code = #{processCode})
+    </select>
+    <select id="getJoinEty" resultType="com.sf.biz.model.entity.RContractsSubjectNodes">
+        select *
+        from r_contracts_subject_nodes
+        where id = (select data_id
+                    from r_ding_process
+                    where ding_instances_id = #{dataId})
+    </select>
+
+    <select id="listPage" resultType="com.sf.biz.model.entity.BDingProcessInstances">
+        select bdpr.*,true as bind
+        from b_ding_process_instances bdpr
+        where id in (select ding_instances_id
+                     from r_ding_process
+                     where data_id = #{contractNodeId}
+                       and process_code = #{processType})
+        union all
+        select bdpr.*,false as bind
+        from b_ding_process_instances bdpr
+        where process_code = #{processType}
+        and id not in (select ding_instances_id
+                     from r_ding_process
+                     where data_id = #{contractNodeId}
+          and process_code = #{processType})
+        and result = 'agree'
+
+        order by bind desc, create_time desc
+
+    </select>
+
 </mapper>

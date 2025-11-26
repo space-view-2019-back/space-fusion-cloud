@@ -9,6 +9,7 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.utils.HtqgkclUtil;
 import com.ht.cloud.utils.SatStpUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
+@SatPermission(satellite = true, apiDesc = "天气参数管理")
 @RequestMapping("htqgkclParam")
 public class HtqgkclParamController {
 
@@ -37,7 +39,11 @@ public class HtqgkclParamController {
     @Autowired
     private IBSatelliteService satelliteService;
 
+    /**
+     * 解析天气参数文件
+     */
     @PostMapping("/parseFile")
+    @SatPermission(satellite = true, apiDesc = "解析天气参数文件")
     public CommonResponse<String> parseFile(MultipartFile file) {
         File tempFile = new File(ServiceUtil.instance.getTempPath() + file.getOriginalFilename());
         try {
@@ -67,7 +73,11 @@ public class HtqgkclParamController {
     }
 
 
+    /**
+     * 天气参数列表（分页）
+     */
     @PostMapping("/listPage")
+    @SatPermission(satellite = true, apiDesc = "天气参数列表（分页）")
     public CommonResponse<Page<BHtqgkclParam>> listPage(@RequestBody QueryHtqgkclParamDto dto) {
         return CommonResponse.success(htqgkclParamService.listPage(dto));
     }

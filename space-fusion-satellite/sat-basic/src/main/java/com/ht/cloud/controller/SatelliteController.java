@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "卫星接口")
+@SatPermission(satellite = true, apiDesc = "卫星接口")
 @RequestMapping("/satellite")
 public class SatelliteController {
 
@@ -73,11 +73,9 @@ public class SatelliteController {
 
     /**
      * 更新卫星信息
-     *
-     * @param vo
-     * @return
      */
     @PostMapping(value = "/updateSatellite")
+    @SatPermission(satellite = true, apiDesc = "更新卫星信息")
     public CommonResponse updateSatellite(@Valid @RequestBody SaveSatelliteVo vo) {
         BSatellite satellite = satelliteService.getById(vo.getId());
         if (ObjectUtil.isNull(satellite)) {
@@ -102,11 +100,9 @@ public class SatelliteController {
 
     /**
      * 卫星列表
-     *
-     * @param condition
-     * @return
      */
     @PostMapping(value = "/list")
+    @SatPermission(satellite = true, apiDesc = "卫星列表")
     public CommonResponse<List<ShowSatelliteVo>> list(@RequestBody QuerySatelliteListDTO condition) {
 
         List<ShowSatelliteVo> showSatelliteVos = satelliteService.getList(condition.getConstellationId(), condition.getCnName());
@@ -126,12 +122,9 @@ public class SatelliteController {
 
     /**
      * 更新卫星头像
-     *
-     * @param satelliteId
-     * @param file
-     * @return
      */
     @PostMapping("/updateAvatar")
+    @SatPermission(satellite = true, apiDesc = "更新卫星头像")
     public CommonResponse<String> updateAvatar(@RequestParam Long satelliteId, MultipartFile file) {
         BSatellite satellite = satelliteService.getById(satelliteId);
         if (ObjectUtil.isNull(satellite)) {
@@ -159,10 +152,9 @@ public class SatelliteController {
 
     /**
      * 启用/禁用卫星
-     *
-     * @return
      */
     @PostMapping(value = "/toggleSatelliteStatus")
+    @SatPermission(satellite = true, apiDesc = "启用/禁用卫星")
     public CommonResponse<?> toggleSatelliteStatus(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
         BSatellite satellite = satelliteService.getById(satelliteDTO.getSatelliteId());
         Boolean status = satellite.getStatus();
@@ -174,6 +166,7 @@ public class SatelliteController {
      * 获取卫星指令发送虚拟信道识别字
      */
     @PostMapping("/getInstructionVirtualChannel")
+    @SatPermission(satellite = true, apiDesc = "获取卫星指令发送虚拟信道识别字")
     public CommonResponse<Map<String, String>> getInstructionVirtualChannel(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
         BSatellite satellite = this.satelliteService.getById(satelliteDTO.getSatelliteId());
         String instructionVirtualChannel = satellite.getInstructionVirtualChannel();
@@ -182,7 +175,6 @@ public class SatelliteController {
 
     /**
      * 卫星授权分组信息
-     * @return
      */
     @SatPermission(apiDesc = "卫星授权分组信息")
     @GetMapping(value = "/queryAuthedSatellite")
@@ -192,8 +184,6 @@ public class SatelliteController {
 
     /**
      * 卫星上行锁定状态
-     *
-     * @return
      */
     @SatPermission(apiDesc = "卫星上行锁定状态")
     @GetMapping(value = "/lockStatus")
@@ -204,8 +194,6 @@ public class SatelliteController {
 
     /**
      * 卫星统计
-     *
-     * @return
      */
     @SatPermission(apiDesc = "卫星统计")
     @GetMapping(value = "/totalInfo")

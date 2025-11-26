@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@SatPermission(apiDesc = "指令序列接口")
+@SatPermission(satellite = true, apiDesc = "指令序列接口")
 @RequestMapping("/userSequence")
 public class UserSequenceController {
 
@@ -61,13 +61,9 @@ public class UserSequenceController {
 
     /**
      * 保存或更新用户序列信息
-     *
-     * @param userSeqDTO 包含用户序列的相关数据传输对象
-     * @return CommonResponse<?> 返回操作结果，成功返回通用响应
      */
     @PostMapping(value = "/saveOrUpdate")
-    @SatPermission(apiDesc = "保存或更新用户序列信息")
-    // 权限注解，描述操作为“添加/修改序列”
+    @SatPermission(satellite = true, apiDesc = "保存或更新用户序列信息")
     public CommonResponse<?> saveOrUpdate(@RequestBody @Valid SaveUserSeqDTO userSeqDTO) {
         // 获取当前登录用户的ID
         Long loginId = SpaceFusionStpUtil.getLoginId();
@@ -105,13 +101,9 @@ public class UserSequenceController {
 
     /**
      * 批量保存用户序列及其指令
-     *
-     * @param seqDTO 包含批量保存序列及指令数据的传输对象
-     * @return CommonResponse<?> 返回操作结果，成功返回通用响应
      */
     @PostMapping(value = "/batchSave")
-    @SatPermission(apiDesc = "批量保存用户序列及其指令")
-    // 权限注解，描述操作为“批量添加序列”
+    @SatPermission(satellite = true, apiDesc = "批量保存用户序列及其指令")
     public CommonResponse<?> batchSave(@RequestBody BatchSaveInstructionSeqDTO seqDTO) {
         // 获取卫星信息，通过卫星ID从数据库中查询
         BSatellite satellite = satelliteService.getById(seqDTO.getSatelliteId());
@@ -189,13 +181,9 @@ public class UserSequenceController {
 
     /**
      * 查询用户的指令序列
-     *
-     * @param satelliteDTO 查询条件，包括卫星ID等信息
-     * @return CommonResponse<List < BUserSequence>> 返回用户指令序列列表
      */
     @PostMapping(value = "/list")
-    @SatPermission(apiDesc = "查询用户的指令序列")
-    // 权限注解，描述操作为“查询用户指令序列”
+    @SatPermission(satellite = true, apiDesc = "查询用户的指令序列")
     public CommonResponse<List<BUserSequence>> list(@Valid @RequestBody QuerySatelliteDTO satelliteDTO) {
         // 获取当前登录用户的ID
         Long userId = SpaceFusionStpUtil.getLoginId();
@@ -243,13 +231,9 @@ public class UserSequenceController {
 
     /**
      * 删除用户指令序列
-     *
-     * @param removeUserSeqDTO 包含删除指令序列所需数据的传输对象
-     * @return CommonResponse<?> 返回操作结果，成功返回通用响应
      */
     @PostMapping(value = "/remove")
-    @SatPermission(apiDesc = "删除用户指令序列")
-    // 权限注解，描述操作为“删除指令序列”
+    @SatPermission(satellite = true, apiDesc = "删除用户指令序列")
     public CommonResponse<?> remove(@RequestBody @Valid RemoveUserSeqDTO removeUserSeqDTO) {
 
         /* 删除指定ID的用户序列指令 */

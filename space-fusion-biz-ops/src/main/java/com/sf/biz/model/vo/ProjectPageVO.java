@@ -1,6 +1,8 @@
 package com.sf.biz.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.sf.core.model.enums.SfProcessStatusEnum;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -90,18 +92,35 @@ public class ProjectPageVO {
     private LocalDateTime createdAt;
 
     /**
-     * 创建人姓名
-     */
-    private String createdByName;
-
-    /**
      * 更新时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updatedAt;
 
     /**
-     * 更新人姓名
+     * 是否来源于同步数据
      */
-    private String updatedByName;
+    private boolean fromSync;
+
+    /**
+     * 流程ID
+     */
+    private Long processId;
+
+    /**
+     * 版本ID
+     */
+    private Long versionId;
+
+    /**
+     * 审批状态
+     */
+    private SfProcessStatusEnum processStatus;
+
+    /**
+     * 流程锁定
+     */
+    private boolean processLock;
+
+
 }

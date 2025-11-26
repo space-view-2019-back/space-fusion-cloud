@@ -130,6 +130,11 @@ public class RTelemetryPlanInstruction implements Serializable {
     private String stationMark;
 
     /**
+     * 地面站名称
+     */
+    private String stationName;
+
+    /**
      * 指令插入人员
      */
     private Long insertUserId;
@@ -144,10 +149,6 @@ public class RTelemetryPlanInstruction implements Serializable {
      */
     private Long applicationId;
 
-    /**
-     * 指令实际发往的地面站ID
-     */
-    private Long sendStationId;
 
     @Builder.Default
     @TableField(exist = false)

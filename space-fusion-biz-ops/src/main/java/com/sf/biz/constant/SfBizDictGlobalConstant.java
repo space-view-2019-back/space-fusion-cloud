@@ -7,4 +7,5 @@ public class SfBizDictGlobalConstant {
      */
     public static final String DING_PROCESS_CRAWL_JOB = "DING_PROCESS_CRAWL_JOB";
 
+
 }

@@ -33,12 +33,12 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      * 各进制与十进制的转换关系存储
      * 测试存满约占16.9MB内容
      */
-    private static final Cache<RadixString, Integer> radixIntDecMap = Caffeine.newBuilder().maximumSize(99999).build();
+    private static final Cache<RadixString, Integer> radixIntDecMap = Caffeine.newBuilder().maximumSize(999).build();
     /**
      * 各进制与十进制的转换关系存储
      * 测试存满约占19.4MB内容
      */
-    private static final Cache<RadixString, Long> radixLongDecMap = Caffeine.newBuilder().maximumSize(99999).build();
+    private static final Cache<RadixString, Long> radixLongDecMap = Caffeine.newBuilder().maximumSize(999).build();
 
     /**
      * 将各进制转换为十进制

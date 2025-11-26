@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -17,13 +16,15 @@ import com.ht.cloud.model.vo.DataTransmissionTaskEditVO;
 import com.ht.cloud.model.vo.InstructionTemplateParamVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.service.feign.SatSpaceDynamicsFeignService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.sf.api.dto.space.PeriodNumberDTO;
+import com.sf.api.feign.SatSpaceDynamicsFeignService;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
+import com.sf.core.annotation.SatPermission;
 import jakarta.validation.Valid;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -40,14 +41,11 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
- * @program: sat-manager-cloud
- * @description:
- * @author: JiachengLai
- * @create: 2021-08-26
- **/
-
+ * 数传任务管理
+ */
 @Slf4j
 @RestController
+@SatPermission(satellite = true, apiDesc = "数传任务管理")
 @RequestMapping("/dataTransmissionTask")
 public class DataTransmissionTaskController {
 
@@ -89,11 +87,9 @@ public class DataTransmissionTaskController {
 
     /**
      * 批量保存数传任务
-     *
-     * @param taskEditVOList 数传任务List
      */
     @PostMapping("/saveBatch")
-    @SaCheckPermission(value = "taskManagement:manage")
+    @SatPermission(satellite = true, apiDesc = "批量保存数传任务")
     public CommonResponse<?> saveBatch(@RequestBody List<DataTransmissionTaskEditVO> taskEditVOList) {
         taskEditVOList.forEach(taskEditVO -> {
             CommonResponse<?> response = this.update(taskEditVO);
@@ -106,11 +102,9 @@ public class DataTransmissionTaskController {
 
     /**
      * 更新数传任务
-     *
-     * @param taskEditVO 数传任务
      */
     @PostMapping("/update")
-    @SaCheckPermission(value = "taskManagement:manage")
+    @SatPermission(satellite = true, apiDesc = "更新数传任务")
     @SuppressWarnings(value = "unchecked")
     public CommonResponse<?> update(@RequestBody DataTransmissionTaskEditVO taskEditVO) {
         BDataTransmissionTask task = taskEditVO.getDataTransmissionTask();
@@ -143,8 +137,8 @@ public class DataTransmissionTaskController {
         /* 设置任务圈号 */
         Integer periodNumOffset = satellite.getPeriodNumOffset();
         if (ObjectUtil.isNotNull(periodNumOffset)) {
-            CommonResponse<Integer> response = satSpaceDynamicsFeignService.propagatePeriodNumber(satellite.getId()
-                    , DateUtil.formatByDefault(scheduledStartTime));
+            CommonResponse<Integer> response = satSpaceDynamicsFeignService.propagatePeriodNumber(
+                    new PeriodNumberDTO( satellite.getId(),scheduledStartTime));
             task.setPeriodNum(response.getInfo());
         }
 
@@ -276,7 +270,7 @@ public class DataTransmissionTaskController {
      * @param taskId b_data_transmission_task表id
      */
     @PostMapping("/delete")
-    @SaCheckPermission(value = "taskManagement:manage")
+    @SatPermission(satellite = true, apiDesc = "删除数传任务")
     public CommonResponse<?> delete(Long taskId) {
         /* 再删除对应的任务指令 */
         boolean isRemoveIns = this.telemetryPlanInstructionService.lambdaUpdate()
@@ -292,11 +286,9 @@ public class DataTransmissionTaskController {
 
     /**
      * 展示数传任务圈次（分页）
-     *
-     * @param taskVo 查询条件
      */
     @PostMapping("/listPaging")
-    @SaCheckPermission(value = "taskManagement:display")
+    @SatPermission(satellite = true, apiDesc = "展示数传任务圈次（分页）")
     public CommonResponse<?> listPaging(@RequestBody DataTransmissionTaskEditVO taskVo) {
         /* 参数校验 */
         BDataTransmissionTask task = taskVo.getDataTransmissionTask();
@@ -379,8 +371,10 @@ public class DataTransmissionTaskController {
                 .remove();
     }
 
+    /**
+     * 根据条件查询数传任务列表（分页）
+     */
     @RequestMapping("listPageByYjz")
-    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<Page<BDataTransmissionTask>> listPageByYjz(@Valid @RequestBody QueryDataTransDto queryDto) {
         //     SUser user = SatStpUtil.getUserInfo(cn.dev33.satoken.stp.StpUtil.getLoginIdAsLong());
         //     Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
@@ -471,11 +465,9 @@ public class DataTransmissionTaskController {
 
     /**
      * 获取虚拟信道连续性质量
-     *
-     * @param taskId b_data_transmission_task表id
      */
     @PostMapping("/getVirtualChannelQuality")
-    @SaCheckPermission(value = "taskManagement:display")
+    @SatPermission(satellite = true, apiDesc = "获取虚拟信道连续性质量")
     public CommonResponse<?> getVirtualChannelQuality(Long taskId) {
         List<BDataTransmissionFrameLog> logList = this.dataTransmissionFrameLogService.lambdaQuery()
                 .eq(BDataTransmissionFrameLog::getDataTransmissionTaskId, taskId)

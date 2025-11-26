@@ -47,7 +47,8 @@ public class AppSendResultDetailVo {
     }
 
     public static AppSendResultDetailVo makeResult(RTelemetryPlanInstruction ety) {
-        Integer messageType = ety.getSendStatus().getEfStatus();
+        Integer messageType = ety.getSendStatus().getStatus();
+//        Integer messageType = ety.getSendStatus().getEfStatus();
         return new AppSendResultDetailVo(ety.getId(), messageType, ObjectUtil.isNull(ety.getUpdateTime()) ? LocalDateTime.now() : ety.getUpdateTime(), ety.getSendDesc());
     }
 }

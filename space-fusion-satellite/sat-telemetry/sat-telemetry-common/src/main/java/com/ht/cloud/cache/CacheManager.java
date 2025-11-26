@@ -137,7 +137,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     /**
      * 建立遥测包与遥测参数的缓存（仅用于遥测解析，因为会过滤掉解析规则错误的参数）
      */
-    public static final String CURVE_REGEX = "^Q\\d{3}|CV_[0-9A-Z]{3,10}$";
+    public static final String CURVE_REGEX = "^Q\\d{3}|CV_[0-9A-F]{3,10}$";
     public static final String DESCRIPTION_REGEX = "^(\\d+-[^|]+)(\\|(\\d+-[^|]+))*$";
     /**
      * 卫星对象缓存
@@ -497,6 +497,8 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     private static void buildPkgIdBPackageCache() {
         pkgIdBPkgCache = SpringUtil
                 .getBean(IBPackageService.class)
+                .lambdaQuery()
+                .eq(BPackage::isAitFlag,Boolean.FALSE)
                 .list()
                 .stream()
                 .collect(Collectors.toMap(BPackage::getId, e -> e));
@@ -807,6 +809,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         satIdPkgsMap = SpringUtil.getBean(IBPackageService.class)
                 .lambdaQuery()
                 .orderByAsc(BPackage::getUpdateTime)
+                .eq(BPackage::isAitFlag, Boolean.FALSE)
                 .list()
                 .stream()
                 .collect(Collectors.groupingBy(BPackage::getSatelliteId));

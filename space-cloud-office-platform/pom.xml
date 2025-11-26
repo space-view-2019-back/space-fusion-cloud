@@ -54,7 +54,7 @@
         <dependency>
             <groupId>com.ibm.icu</groupId>
             <artifactId>icu4j</artifactId>
-            <version>74.2</version>
+            <version>78.1</version>
         </dependency>
 
         <!-- poi-ooxml -->

@@ -185,13 +185,8 @@ public class RunAtStart implements ApplicationRunner {
                 } else {
                     log.info("数传文件中的地面站标识{}在数据库中不存在!!!", bitMark);
                 }
-                DEnumerate enumCfg = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "DataTransIntervalTime").one();
-                Map<Long, Integer> cfgMap = JacksonUtil.parseObject(enumCfg.getValue(), new TypeReference<Map<Long, Integer>>() {
-                });
-                int threshold = 30;
-                if (null != cfgMap.get(satellite.getId())) {
-                    threshold = cfgMap.get(satellite.getId());
-                }
+
+                int threshold = 720;
                 start = taskStartTime.minusMinutes(threshold);
                 end = taskStartTime.plusMinutes(threshold);
                 dingMsg = String.format(dingMsgFmt, fileName, LocalDateTimeUtil.formatNormal(start), LocalDateTimeUtil.formatNormal(end));

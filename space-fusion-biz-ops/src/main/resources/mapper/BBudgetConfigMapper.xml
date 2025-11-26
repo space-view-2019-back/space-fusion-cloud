@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.BBudgetConfigMapper">
+    <update id="updateLevelSort">
+        update b_budget_config set
+        <choose>
+            <when test='hasTopNode and !moveUp'>
+                sort = sort-1
+                where parent_id = #{swapEntity.parentId} and sort <![CDATA[ > ]]> #{oldSort} and sort <![CDATA[<= ]]>
+                #{swapEntity.sort}
+            </when>
+            <when test='hasTopNode and moveUp'>
+                sort = sort + 1
+                where parent_id = #{swapEntity.parentId} and sort <![CDATA[ >= ]]>  #{swapEntity.sort} and sort
+                <![CDATA[< ]]> #{oldSort}
+            </when>
+            <otherwise>
+                sort = sort + 1
+                where parent_id = #{swapEntity.parentId} and sort <![CDATA[ >= ]]> #{swapEntity.sort}
+            </otherwise>
+        </choose>
+        and id != #{swapEntity.id}
+        and budget_type = #{swapEntity.budgetType}
+    </update>
+
+    <select id="calcSort" resultType="java.lang.Integer">
+        select max(sort)
+        from b_budget_config
+        where budget_type = #{budgetType}
+        and  parent_id = #{parentId}
+        <if test="id != null">
+            and id != #{id}
+        </if>
+    </select>
+</mapper>

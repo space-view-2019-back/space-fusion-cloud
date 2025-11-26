@@ -3,7 +3,7 @@ package com.sf.suite.model.dto;
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.sf.core.utils.JacksonUtil;
-import com.sf.suite.model.entity.SFmEventHandleQueue;
+import com.ht.cloud.model.entity.SFmEventHandleQueue;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 

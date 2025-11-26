@@ -12,7 +12,7 @@ public class MenuUtil {
     /**
      * 分类的最大层级
      */
-    public static final Integer MAX_LEVEL = 3;
+    public static final Integer MAX_LEVEL = 5;
 
     public static boolean isRootParent(Long parentId) {
         return ObjectUtil.isEmpty(parentId) || parentId.intValue() == DEF_PARENT_ID;

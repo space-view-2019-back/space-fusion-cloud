@@ -1,19 +1,15 @@
 package com.sf.suite.thread;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.sf.core.service.IRedisService;
-import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.ThreadUtil;
 import com.sf.suite.constant.SfSuiteRedisGlobalConstant;
 import com.sf.suite.factory.EventHandleThreadPoolSingleton;
 import com.sf.suite.factory.EventPullThreadPoolSingleton;
-import com.sf.suite.model.entity.BFmComputer;
-import com.sf.suite.model.entity.RFmComputerUser;
-import com.sf.suite.model.entity.SFmEventHandleQueue;
-import com.sf.suite.model.entity.SFmHandleFileLogs;
+import com.ht.cloud.model.entity.BFmComputer;
+import com.ht.cloud.model.entity.RFmComputerUser;
+import com.ht.cloud.model.entity.SFmEventHandleQueue;
+import com.ht.cloud.model.entity.SFmHandleFileLogs;
 import com.sf.suite.model.enums.FileHandleStatusEnum;
-import com.sf.suite.service.ISFmEventHandleQueueService;
-import com.sf.suite.service.ISFmHandleFileLogsService;
 import com.sf.suite.util.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 

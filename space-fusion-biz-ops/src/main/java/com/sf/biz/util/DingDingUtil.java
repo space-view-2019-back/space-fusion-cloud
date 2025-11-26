@@ -43,6 +43,12 @@ import java.util.*;
 @Component
 public class DingDingUtil {
 
+    public static final String PROCESS_STATUS_COMPLETED = "COMPLETED";
+    public static final String PROCESS_STATUS_RUNNING = "RUNNING";
+    public static final String PROCESS_STATUS_TERMINATED = "TERMINATED";
+    public static final String PROCESS_RESULT_AGREE = "agree";
+    public static final String PROCESS_RESULT_REFUSE = "refuse";
+
     private static final String APP_KEY = "dingdvybe7yf9crstz7c";
     private static final String APP_SECRET = "p1EMToxBpDQ8u5DgDQKa1uvOPDQ9vnQZZsA9D9PS6ztxvdLXEl0vSrmF11vFVvHx";
 
@@ -318,8 +324,8 @@ public class DingDingUtil {
 
         // dingDingUtil.callbackUrl();
 //        dingDingUtil.removeCalendarsUser("bnIvT3BMQjI2cHZHeTdYSjVaUTB0dz09","AwFDTSE3iPk4yPff1CXGckAiEiE",Arrays.asList("hZVdcwCktRtcFw6aTbgkYQiEiE"));
-//        dingDingUtil.getWorkflowList(processCode, LocalDateTime.now().minusMonths(1), LocalDateTime.now());
-        dingDingUtil.getProcessInstance("7sn0QHb8Qkyb_EILSeQtiA08561758589222");
+        dingDingUtil.getWorkflowList(processCode, LocalDateTime.now().minusMonths(1), LocalDateTime.now());
+//        dingDingUtil.getProcessInstance("7sn0QHb8Qkyb_EILSeQtiA08561758589222");
     }
 
     public static com.aliyun.dingtalktodo_1_0.Client createClient() throws Exception {
@@ -520,10 +526,10 @@ public class DingDingUtil {
                 getOaWorkflowList(processCode, startTime, endTime, Long.parseLong(retNextToken), processIdList);
             }
         } catch (TeaException err) {
+            log.error("getOaWorkflowList {}",err.getMessage());
             if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
                 // err 中含有 code 和 message 属性，可帮助开发定位问题
             }
-
         } catch (Exception _err) {
             TeaException err = new TeaException(_err.getMessage(), _err);
             if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {

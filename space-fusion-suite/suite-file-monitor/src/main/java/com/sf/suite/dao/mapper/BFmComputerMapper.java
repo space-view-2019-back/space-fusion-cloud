@@ -1,6 +1,6 @@
 package com.sf.suite.dao.mapper;
 
-import com.sf.suite.model.entity.BFmComputer;
+import com.ht.cloud.model.entity.BFmComputer;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**

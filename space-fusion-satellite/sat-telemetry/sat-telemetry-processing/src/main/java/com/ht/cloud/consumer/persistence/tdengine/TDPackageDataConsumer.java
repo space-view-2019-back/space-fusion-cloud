@@ -4,13 +4,12 @@ import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.constant.TDengineConstant;
-import com.ht.cloud.model.entity.BFrameData;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.utils.ByteUtil;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
-import com.sf.mq.utils.KryoUtils;
+import com.sf.mq.utils.DslJsonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -82,7 +81,6 @@ public class TDPackageDataConsumer implements CommandLineRunner {
      * @throws Exception 可能抛出的异常
      */
     private void buildConsumer(String topic, String group) throws Exception {
-        KryoUtils.registerClass(BPackageData.class);
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(group);
         consumer.setNamesrvAddr(this.rocketMQProperties.getNameServer());
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
@@ -100,7 +98,7 @@ public class TDPackageDataConsumer implements CommandLineRunner {
 
             for (MessageExt messageExt : list) {
                 try {
-                    BPackageData pkgData =  KryoUtils.deserialize(messageExt.getBody());
+                    BPackageData pkgData = DslJsonUtil.deserialize(messageExt.getBody(),BPackageData.class);
                     if (pkgData == null) {
                         continue;
                     }

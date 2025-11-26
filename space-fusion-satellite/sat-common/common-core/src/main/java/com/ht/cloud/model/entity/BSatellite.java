@@ -244,6 +244,11 @@ public class BSatellite implements Serializable {
 
     private String aisConfig;
 
+    /**
+     *   微厘数推送渠道 (01:S频道, 06:X频道，如果为空，推送全部)
+     */
+    private String pushChannel;
+
     /*====================自定义参数=========================*/
 
     /**

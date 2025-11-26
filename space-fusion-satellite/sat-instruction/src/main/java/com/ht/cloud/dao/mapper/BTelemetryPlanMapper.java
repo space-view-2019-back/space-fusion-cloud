@@ -3,6 +3,8 @@ package com.ht.cloud.dao.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.model.entity.BTelemetryPlan;
 
+import java.util.List;
+
 /**
  * <p>
  * Mapper 接口

@@ -358,25 +358,25 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
     private BigDecimal calculateTotalProgress(BRagFolder folder) {
         // 当前文件夹内文件的平均进度（已经在第302行计算好了）
         BigDecimal currentProgress = folder.getProgress() != null ? folder.getProgress() : BigDecimal.ZERO;
-        
+
         // 判断文件夹是否有文件
         List<BRagDatasetFile> files = folder.getFiles();
         boolean hasFiles = files != null && !files.isEmpty();
-        
+
         // 判断文件夹是否有子文件夹
         List<BRagFolder> children = folder.getChildren();
         boolean hasChildren = children != null && !children.isEmpty();
-        
+
         // 如果文件夹既没有文件也没有子文件夹（完全空），视为100%完成
         if (!hasFiles && !hasChildren) {
             folder.setProgress(BigDecimal.ONE);
             return BigDecimal.ONE;
         }
-        
+
         // 后序遍历：先递归处理所有子节点（从叶子节点开始向上计算）
         if (hasChildren) {
             List<BigDecimal> allProgresses = new ArrayList<>();
-            
+
             // 先递归计算所有子文件夹的进度（从最底层叶子节点开始）
             for (BRagFolder child : children) {
                 // 递归调用：会先处理子节点的所有子节点，直到叶子节点
@@ -386,26 +386,26 @@ public class BRagFolderServiceImpl extends ServiceImpl<BRagFolderMapper, BRagFol
                     allProgresses.add(childProgress);
                 }
             }
-            
+
             // 只有当当前文件夹有文件时，才添加文件进度到平均值计算
             // 这样可以避免空文件夹的0%进度拉低整体进度
             if (hasFiles) {
                 allProgresses.add(currentProgress);
             }
-            
+
             // 计算平均值（当前文件夹的文件进度（如果有）+ 所有子文件夹的总进度）
             if (!allProgresses.isEmpty()) {
                 BigDecimal sum = allProgresses.stream()
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
                 currentProgress = sum.divide(
-                        BigDecimal.valueOf(allProgresses.size()), 
-                        4, 
+                        BigDecimal.valueOf(allProgresses.size()),
+                        4,
                         RoundingMode.HALF_UP
                 );
             }
         }
         // 如果没有子文件夹但有文件，直接使用文件进度（currentProgress已经在上面计算好了）
-        
+
         // 更新当前文件夹的进度为总进度（平均值）
         folder.setProgress(currentProgress);
         return currentProgress;

@@ -1,6 +1,6 @@
 package com.sf.suite.service;
 
-import com.sf.suite.model.entity.RFmComputerUser;
+import com.ht.cloud.model.entity.RFmComputerUser;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**

@@ -60,6 +60,7 @@ public class InstructionMessageHeaderVo extends InstructionMessageDetailVo {
     public InstructionMessageHeaderVo(Long id, String description, InstructionStatusEnum sendStatus) {
         super(id, description);
         this.sendStatus = sendStatus;
+        this.judgeLog = new HashMap<>();
     }
 
     public void putJudeLog(Map<String, List<InstructionMessageDetailVo>> judgeLog) {
