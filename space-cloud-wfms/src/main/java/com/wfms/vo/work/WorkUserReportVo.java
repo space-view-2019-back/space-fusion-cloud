@@ -111,10 +111,11 @@ public class WorkUserReportVo {
     public void calcWorkTime(Map<Long, Integer> styleSortMap, BDingClockRecord dingClockRecord) {
         workTimeTotal = TimeNumberConverUtil.minutesConvertToHours(workTimeTempTotal).toString();
         factWorkTimeTempTotal = workTimeTempTotal;
-        if (ObjectUtil.isNotNull(dingClockRecord)
+        // 20251119临时不减60分钟
+/*        if (ObjectUtil.isNotNull(dingClockRecord)
                 && dingClockRecord.decrOneHour()) {
             factWorkTimeTempTotal = workTimeTempTotal - 60; // -60分钟
-        }
+        }*/
         factWorkTimeTotal = TimeNumberConverUtil.minutesConvertToHours(factWorkTimeTempTotal).toString();
         detailDataList = CommonUtil.newArrayList(styleSortMap.size(), SystemGlobalConstant.EMPTY_DATA);
         detailDataMinutesList = CommonUtil.newArrayList(styleSortMap.size(), SystemGlobalConstant.EMPTY_DATA);

@@ -1541,6 +1541,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         }
         // 如果当前不是待复核和有异议状态，抛出异常
         KpiUserKpiDetailStatusEnum status = userKpiDetailOld.getStatus();
+
         if(!KpiUserKpiDetailStatusEnum.REVIEW.equals(status) && !KpiUserKpiDetailStatusEnum.USER_DISAGREE.equals(status)){
             throw new InvalidParamException("当前状态无法进行复核");
         }
@@ -1554,6 +1555,11 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(Objects.isNull(kpiExaminePlan)){
             throw new InvalidParamException("计划不存在");
         }
+        // 计划已归档无法复核
+        if(KpiExaminePlanStatusEnum.ARCHIVE.equals(kpiExaminePlan.getPushStatus())){
+            throw new InvalidParamException("计划已归档，无法进行复核");
+        }
+
         // 校验操作权限
         String ownerIds = kpiExaminePlan.getOwnerIds();
         List<Long> onwerIdList = JacksonUtil.jsonToList(ownerIds, Long.class);
@@ -1617,7 +1623,22 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         if(!KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM.equals(status)){
             throw new InvalidParamException("当前状态无法进行确认");
         }
+        // 查询userKpi
+        BUserKpi userKpi = userKpiService.lambdaQuery().eq(BUserKpi::getId, userKpiDetail.getUserKpiId()).one();
+        if(Objects.isNull(userKpi)){
+            throw new InvalidParamException("评级记录不存在");
+        }
+        // 查询计划
+        BKpiExaminePlan kpiExaminePlan = kpiExaminePlanService.lambdaQuery().eq(BKpiExaminePlan::getId, userKpi.getKpiPlanId()).one();
+        if(Objects.isNull(kpiExaminePlan)){
+            throw new InvalidParamException("计划不存在");
+        }
+        // 计划已归档无法确认
+        if(KpiExaminePlanStatusEnum.ARCHIVE.equals(kpiExaminePlan.getPushStatus())){
+            throw new InvalidParamException("计划已归档，无法进行确认");
+        }
         boolean update = this.lambdaUpdate().eq(RUserKpiDetail::getId, dto.getId())
+                .eq(RUserKpiDetail::getStatus, KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM)
                 .set(RUserKpiDetail::getStatus, dto.getStatus())
                 .update();
         if(!update){

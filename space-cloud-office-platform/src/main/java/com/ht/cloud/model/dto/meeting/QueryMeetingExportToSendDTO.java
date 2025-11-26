@@ -37,6 +37,11 @@ public class QueryMeetingExportToSendDTO {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime endTime;
 
+    /**
+     * 会议室id List
+     */
+    private List<Long> meetingRoomIdList;
+
 
     private MeetingStatusEnum meetingStatusEnum;
 

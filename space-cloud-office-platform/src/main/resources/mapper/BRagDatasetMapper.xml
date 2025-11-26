@@ -8,8 +8,11 @@
             b_rag_dataset t1
         <where>
             <if test="commonUser">
-                (EXISTS ( SELECT 1 FROM r_rag_dataset_viewers WHERE dataset_id = t1.id AND user_id = #{userId}) or
-                EXISTS ( SELECT 1 FROM r_rag_dataset_collaborators WHERE dataset_id = t1.id AND user_id = #{userId}))
+                (
+                t1.view_type = 1 or
+                EXISTS ( SELECT 1 FROM r_rag_dataset_viewers WHERE dataset_id = t1.id AND user_id = #{userId}) or
+                EXISTS ( SELECT 1 FROM r_rag_dataset_collaborators WHERE dataset_id = t1.id AND user_id = #{userId})
+                )
             </if>
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(name)">
                 AND t1.name ILIKE '%' || #{name} || '%'
@@ -31,8 +34,11 @@
         FROM
         b_rag_dataset t1
         <where>
-            (EXISTS ( SELECT 1 FROM r_rag_dataset_viewers WHERE dataset_id = t1.id AND user_id = #{userId}) or
-            EXISTS ( SELECT 1 FROM r_rag_dataset_collaborators WHERE dataset_id = t1.id AND user_id = #{userId}))
+            (
+            t1.view_type = 1 or
+            EXISTS ( SELECT 1 FROM r_rag_dataset_viewers WHERE dataset_id = t1.id AND user_id = #{userId}) or
+            EXISTS ( SELECT 1 FROM r_rag_dataset_collaborators WHERE dataset_id = t1.id AND user_id = #{userId})
+            )
             <if test="datasetOutIdList != null and !datasetOutIdList.isEmpty()">
                 AND dataset_out_id IN
                 <foreach collection="datasetOutIdList" item="id"

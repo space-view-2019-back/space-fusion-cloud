@@ -106,6 +106,13 @@
             <if test="endTime != null">
                 AND t1.end_time <![CDATA[ <= ]]> #{endTime}
             </if>
+            <if test="meetingRoomIdList != null and !meetingRoomIdList.isEmpty()">
+                AND t1.meeting_room_id IN
+                <foreach collection="meetingRoomIdList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
             AND t1.status = #{meetingStatusEnum}
         </where>
         ORDER BY t1.start_time ASC

@@ -191,5 +191,22 @@ public class DeptController {
         return CommonResponse.success(deptIds);
     }
 
+    /**
+     * 获取用户ids对应的自己所有部门Map
+     */
+    @SatPermission(apiDesc = "获取用户ids对应的自己所有部门Map")
+    @PostMapping("/getUserDeptListMap")
+    public CommonResponse<Map<Long, List<Long>>> getUserDeptListMap(@RequestBody List<Long> userIds) {
+        if(CollectionUtil.isEmpty(userIds)){
+            return CommonResponse.success(new HashMap<>());
+        }
+        Map<Long, List<Long>> retMap = new HashMap<>();
+        userIds.forEach(userId -> {
+            List<Long> deptIds = ServiceUtil.instance.getUserDeptPathMap().get(userId);
+            retMap.put(userId, deptIds);
+        });
+        return CommonResponse.success(retMap);
+    }
+
 
 }

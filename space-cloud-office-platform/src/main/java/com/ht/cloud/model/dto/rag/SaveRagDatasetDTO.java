@@ -1,9 +1,11 @@
 package com.ht.cloud.model.dto.rag;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.ht.cloud.enums.RagDatasetViewTypeEnum;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -54,9 +56,13 @@ public class SaveRagDatasetDTO {
     /**
      * 查看人idList
      */
-    @NotEmpty(message = "查看人不能为空")
-    @Size(min = 1, message = "至少需要一个查看人")
     private List<Long> viewerIdList;
+
+    /**
+     * 查看权限类型
+     */
+    @NotNull(message = "查看权限类型必传")
+    private RagDatasetViewTypeEnum viewType;
 
     /**
      * 协作人ids，不需要传

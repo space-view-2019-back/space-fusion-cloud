@@ -55,6 +55,11 @@ public enum SystemCodeEnum {
      * 低代码流程审批
      */
     CODE_WAVE_PROCESS(7,"space-cloud-office-platform"),
+
+    /**
+     * 质量确认
+     */
+    QUALITY_CONFIRM(8,"quality-confirm"),
     ;
 
     @JsonValue
@@ -68,6 +73,17 @@ public enum SystemCodeEnum {
         SystemCodeEnum[] enums = SystemCodeEnum.values();
         for (SystemCodeEnum temp : enums) {
             if (temp.type.equals(type)) {
+                return temp;
+            }
+        }
+        return null;
+    }
+
+    @JsonCreator
+    public static SystemCodeEnum getEnumByCode(String code) {
+        SystemCodeEnum[] enums = SystemCodeEnum.values();
+        for (SystemCodeEnum temp : enums) {
+            if (temp.code.equals(code)) {
                 return temp;
             }
         }

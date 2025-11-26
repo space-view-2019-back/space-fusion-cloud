@@ -787,5 +787,22 @@ public class UserController {
 
     }
 
-
+    /**
+     * 刷新用户菜单权限
+     */
+    @PostMapping(value = "/refreshUserMenuPermission")
+    @SatPermission(apiDesc = "刷新用户菜单权限", type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<?> refreshUserMenuPermission(@RequestBody List<Long> userIdList) {
+        if(CollectionUtil.isEmpty(userIdList)){
+            return CommonResponse.error("传入用户List为空！");
+        }
+        userIdList.forEach(userId -> {
+            try {
+                userService.refreshPermission(userId);
+            } catch (Exception e) {
+                log.error("刷新用户菜单权限失败,userId:" + userId, e);
+            }
+        });
+        return CommonResponse.success();
+    }
 }

@@ -257,6 +257,12 @@ public class DingDingUtil {
                             URLEncodeUtil.encode(String.format("%s/%s/%s", hostUrl
                                     , ServiceUtil.instance.getSystemService().lambdaQuery().eq(BSystem::getSysCode, dingCardNotifyBO.getSystemCode().getCode()).one().getId(), dingCardNotifyBO.getDataId())))
             );
+        } else if(DingCardRedirectEnum.CODE_WAVE_PROCESS.equals(dingCardNotifyBO.getRedirect())){
+            cardInfoMap.put("req_url",
+                    String.format("dingtalk://dingtalkclient/page/link?pc_slide=true&url=%s",
+                            URLEncodeUtil.encode(String.format("%s/%s/%s", hostUrl
+                                    , dingCardNotifyBO.getDataId(), ServiceUtil.instance.getSystemService().lambdaQuery().eq(BSystem::getSysCode, dingCardNotifyBO.getSystemCode().getCode()).one().getId())))
+            );
         } else {
             cardInfoMap.put("req_url",
                     String.format("dingtalk://dingtalkclient/page/link?pc_slide=true&url=%s",

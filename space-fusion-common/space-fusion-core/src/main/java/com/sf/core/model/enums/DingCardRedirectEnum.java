@@ -75,6 +75,11 @@ public enum DingCardRedirectEnum {
      * 低代码流程审批
      */
     CODE_WAVE_PROCESS("CODE_WAVE_PROCESS"),
+
+    /**
+     * 质量确认
+     */
+    QUALITY_CONFIRM("QUALITY_CONFIRM"),
     ;
 
     @JsonValue

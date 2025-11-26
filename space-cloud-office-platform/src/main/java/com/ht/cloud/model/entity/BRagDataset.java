@@ -7,6 +7,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 import com.ht.cloud.enums.RagDatasetInitStatusEnum;
+import com.ht.cloud.enums.RagDatasetViewTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -87,4 +88,9 @@ public class BRagDataset implements Serializable {
      * 初始化状态
      */
     private RagDatasetInitStatusEnum initStatus;
+
+    /**
+     * 查看权限类型
+     */
+    private RagDatasetViewTypeEnum viewType;
 }

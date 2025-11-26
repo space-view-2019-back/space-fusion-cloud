@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.quality.dao.mapper.BWaveProcessPlanExecutionNodeMapper">
+    <select id="selectPageData" resultType="com.sf.quality.model.vo.WaveProcessPlanExecutionNodeDataPageVO">
+        SELECT
+            t1.id as execution_node_id,
+            t2.execution_title,
+            t3.code as node_code,
+            t3.name as node_name,
+            t4.name as definition_name,
+            t1.wave_process_id,
+            t1.status,
+            t1.whether_start_process,
+            t1.target_form_data_main_id,
+            t1.target_form_id,
+            t5.review_user_ids,
+            t5.approve_user_ids
+        FROM
+            b_wave_process_plan_execution_node t1
+                INNER JOIN b_wave_process_plan_execution t2 ON t2.id = t1.process_plan_execution_id
+                INNER JOIN b_wave_process_plan_node t3 ON t3.id = t1.process_plan_node_id
+                INNER JOIN b_wave_process_plan_definition t4 on t4.id = t2.process_plan_definition_id
+                INNER JOIN r_wave_process_plan_node_join t5 on t5.id = t1.process_plan_node_join_id
+        WHERE
+            t1.status in (1,2)
+            and t5.check_record_user_ids ~ ('"'|| #{userId} || '"')
+    </select>
+</mapper>

@@ -45,6 +45,11 @@ public enum TemplateTypeEnum {
      * 5 - 经营管理系统
      */
     BIZ_OPS(5, BMeeting.class),
+
+    /**
+     * 6 - 质量确认系统
+     */
+    QUALITY_CONFIRM(6, BMeeting.class),
     ;
 
     @EnumValue

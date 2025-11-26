@@ -1,8 +1,11 @@
 package com.sf.basic.model.vo.role;
 
 import com.sf.basic.model.entity.DRole;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.Data;
 import lombok.experimental.Accessors;
+
+import java.util.List;
 
 /**
  * 角色VO
@@ -49,6 +52,11 @@ public class RoleVO {
      * 角色状态 0-禁用 1-启用
      */
     private Integer status;
+
+    /**
+     * 角色下的用户列表
+     */
+    private List<UserBasicInfoVo> users;
 
     /**
      * 转换为VO
