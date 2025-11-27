@@ -1,11 +1,11 @@
 
 
-import com.sf.schedule.SpaceFusionCodeWaveFormApplication;
+import com.sf.schedule.SpaceFusionScheduleApplication;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @Slf4j
-@SpringBootTest(classes = SpaceFusionCodeWaveFormApplication.class)
+@SpringBootTest(classes = SpaceFusionScheduleApplication.class)
 public class Test {
 
 

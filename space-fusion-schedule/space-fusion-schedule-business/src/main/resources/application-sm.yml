@@ -4,8 +4,8 @@ spring:
   main:
     allow-circular-references: true
   application:
-    name: code-wave-form
-    group: code-wave-form
+    name: space-fusion-schedule
+    group: space-fusion-schedule
   cloud:
     nacos:
       discovery:
@@ -16,7 +16,7 @@ spring:
     druid:
       filters: stat
       driver-class-name: org.postgresql.Driver
-      url: jdbc:postgresql://127.0.0.1:5432/space-fusion-code-wave-form
+      url: jdbc:postgresql://127.0.0.1:5432/space-fusion-schedule
       username: sf_admin
       password: SfAdmin@2025#$
 #      url: jdbc:postgresql://10.67.194.2:5432/space-fusion-baisc

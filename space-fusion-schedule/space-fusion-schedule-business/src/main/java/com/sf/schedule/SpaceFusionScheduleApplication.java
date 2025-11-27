@@ -19,8 +19,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableFeignClients
 @SpringBootApplication
 @EnableScheduling
-public class SpaceFusionCodeWaveFormApplication {
+public class SpaceFusionScheduleApplication {
     public static void main(String[] args) {
-        SpringApplication.run(SpaceFusionCodeWaveFormApplication.class, args);
+        SpringApplication.run(SpaceFusionScheduleApplication.class, args);
     }
 }
