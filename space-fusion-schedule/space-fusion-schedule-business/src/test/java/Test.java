@@ -1,0 +1,21 @@
+
+
+import com.sf.schedule.SpaceFusionCodeWaveFormApplication;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.test.context.SpringBootTest;
+
+@Slf4j
+@SpringBootTest(classes = SpaceFusionCodeWaveFormApplication.class)
+public class Test {
+
+
+
+    @org.junit.jupiter.api.Test
+    public void testOne(){
+    }
+
+    @org.junit.jupiter.api.Test
+    public void test2() {
+        System.out.printf("2333333");
+    }
+}

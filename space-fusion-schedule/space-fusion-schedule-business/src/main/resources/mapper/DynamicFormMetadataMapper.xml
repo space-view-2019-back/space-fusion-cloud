@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.schedule.dao.mapper.DynamicFormMetadataMapper">
+
+    <!-- 分页查询表单元数据 -->
+    <select id="selectFormMetadataPage" resultType="com.sf.schedule.model.vo.DynamicFormMetadataListVO">
+        SELECT
+            t1.*,t2.group_name
+        FROM dynamic_form_metadata t1
+        left join b_dynamic_form_group t2 on t2.id = t1.group_id
+        WHERE t1.del_flag = 0
+        <if test="systemId != null">
+            AND t1.system_id = #{systemId}
+        </if>
+        <if test="formName != null and formName != ''">
+            AND t1.form_name ILIKE CONCAT('%', #{formName}, '%')
+        </if>
+        <if test="formStatus != null">
+            AND t1.form_status = #{formStatus}
+        </if>
+        ORDER BY t2.group_name,t1.form_name DESC
+    </select>
+
+    <!-- 根据表单名称查询（排除指定ID） -->
+    <select id="selectByFormNameExcludeId" resultType="com.sf.schedule.model.entity.DynamicFormMetadata">
+        SELECT
+            id,
+            form_name,
+            form_config,
+            main_table_name,
+            sub_table_names,
+            form_description,
+            form_status,
+            create_by,
+            create_time,
+            update_by,
+            update_time
+        FROM dynamic_form_metadata
+        WHERE del_flag = 0
+            AND form_name = #{formName}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+        LIMIT 1
+    </select>
+
+    <!-- 根据主表名称查询 -->
+    <select id="selectByMainTableName" resultType="com.sf.schedule.model.entity.DynamicFormMetadata">
+        SELECT
+            id,
+            form_name,
+            form_config,
+            main_table_name,
+            sub_table_names,
+            form_description,
+            form_status,
+            create_by,
+            create_time,
+            update_by,
+            update_time
+        FROM dynamic_form_metadata
+        WHERE del_flag = 0
+            AND main_table_name = #{mainTableName}
+        LIMIT 1
+    </select>
+
+    <!-- 统计表单数量按状态 -->
+    <select id="countByFormStatus" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM dynamic_form_metadata
+        WHERE del_flag = 0
+        <if test="formStatus != null">
+            AND form_status = #{formStatus}
+        </if>
+    </select>
+
+    <!-- 检查子表名称是否存在 -->
+    <select id="checkSubTableNameExists" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM dynamic_form_metadata
+        WHERE del_flag = 0
+            AND sub_table_names IS NOT NULL
+            AND sub_table_names != '[]'
+            AND sub_table_names LIKE CONCAT('%"', #{subTableName}, '"%')
+    </select>
+
+    <select id="findAllMenuResource" resultType="com.sf.core.model.vo.wave.SfWaveResourceVo">
+        SELECT
+            t1.id AS form_id,
+            t1.form_name,
+            t1.init_permission_info,
+            t1.admin_permission_info,
+            t1.system_id,
+            t2.id AS group_id,
+            t2.group_name
+        FROM
+            dynamic_form_metadata t1
+                LEFT JOIN b_dynamic_form_group t2 ON t2.id = t1.group_id
+        WHERE
+            t1.del_flag = 0
+            AND t1.form_status = 1
+    </select>
+
+    <select id="findAllMenuResourceInitPerm" resultType="com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo">
+        SELECT
+            *
+        FROM
+            b_dynamic_form_initiator_permissions t1
+    </select>
+
+    <select id="getFormInfoList" resultType="com.sf.form.model.vo.SimpleDynamicFormMetadataVO">
+        SELECT
+            t1.*
+        FROM
+            dynamic_form_metadata t1
+        <where>
+            <if test="idList != null and !idList.isEmpty()">
+                AND t1.id IN
+                <foreach collection="idList" item="id"
+                         open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+            <if test="!needAllData">
+                and t1.del_flag = 0
+            </if>
+        </where>
+    </select>
+</mapper> 

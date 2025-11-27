@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.schedule.dao.mapper.BProcessVersionMapper">
+
+    <!-- 分页查询流程版本列表 -->
+    <select id="queryProcessVersions" resultType="com.sf.schedule.model.vo.ProcessVersionVO">
+        SELECT 
+            pv.id,
+            pv.process_definition_id as processDefinitionId,
+            pv.version,
+            pv.version_name as versionName,
+            pv.process_json as processJson,
+            pv.converted_xml as convertedXml,
+            pv.published,
+            pv.deployment_id as deploymentId,
+            pv.is_latest as isLatest,
+            pv.create_by as createBy,
+            pv.create_at as createAt,
+            pv.update_at as updateAt,
+            pv.update_by as updateBy,
+            pd.bus_id as busId,
+            pd.bus_type as busType
+        FROM b_process_version pv
+        LEFT JOIN b_process_definition pd ON pv.process_definition_id = pd.id
+        <where>
+            <if test="query.processDefinitionId != null">
+                AND pv.process_definition_id = #{query.processDefinitionId}
+            </if>
+            <if test="query.busId != null">
+                AND pd.bus_id = #{query.busId}
+            </if>
+            <if test="query.busType != null">
+                AND pd.bus_type = #{query.busType}
+            </if>
+            <if test="query.versionName != null and query.versionName != ''">
+                AND pv.version_name LIKE CONCAT('%', #{query.versionName}, '%')
+            </if>
+            <if test="query.published != null">
+                AND pv.published = #{query.published}
+            </if>
+            <if test="query.isLatest != null">
+                AND pv.is_latest = #{query.isLatest}
+            </if>
+        </where>
+        ORDER BY pv.version DESC
+    </select>
+
+    <!-- 获取流程版本详情 -->
+    <select id="getProcessVersionDetail" resultType="com.sf.schedule.model.vo.ProcessVersionVO">
+        SELECT 
+            pv.id,
+            pv.process_definition_id as processDefinitionId,
+            pv.version,
+            pv.version_name as versionName,
+            pv.process_json as processJson,
+            pv.converted_xml as convertedXml,
+            pv.published,
+            pv.deployment_id as deploymentId,
+            pv.is_latest as isLatest,
+            pv.create_by as createBy,
+            pv.create_at as createAt,
+            pv.update_at as updateAt,
+            pv.update_by as updateBy,
+            pd.bus_id as busId,
+            pd.bus_type as busType
+        FROM b_process_version pv
+        LEFT JOIN b_process_definition pd ON pv.process_definition_id = pd.id
+        WHERE pv.id = #{versionId}
+    </select>
+
+    <!-- 获取流程定义的所有版本列表 -->
+    <select id="getVersionsByProcessDefinitionId" resultType="com.sf.schedule.model.vo.ProcessVersionVO">
+        SELECT 
+            pv.id,
+            pv.process_definition_id as processDefinitionId,
+            pv.version,
+            pv.version_name as versionName,
+            pv.process_json as processJson,
+            pv.converted_xml as convertedXml,
+            pv.published,
+            pv.deployment_id as deploymentId,
+            pv.is_latest as isLatest,
+            pv.create_by as createBy,
+            pv.create_at as createAt,
+            pv.update_at as updateAt,
+            pv.update_by as updateBy,
+            pd.bus_id as busId,
+            pd.bus_type as busType
+        FROM b_process_version pv
+        LEFT JOIN b_process_definition pd ON pv.process_definition_id = pd.id
+        WHERE pv.process_definition_id = #{processDefinitionId}
+        ORDER BY pv.version DESC
+    </select>
+
+    <!-- 获取流程定义的最新版本 -->
+    <select id="getLatestVersion" resultType="com.sf.schedule.model.vo.ProcessVersionVO">
+        SELECT 
+            pv.id,
+            pv.process_definition_id as processDefinitionId,
+            pv.version,
+            pv.version_name as versionName,
+            pv.process_json as processJson,
+            pv.converted_xml as convertedXml,
+            pv.published,
+            pv.deployment_id as deploymentId,
+            pv.is_latest as isLatest,
+            pv.create_by as createBy,
+            pv.create_at as createAt,
+            pv.update_at as updateAt,
+            pv.update_by as updateBy,
+            pd.bus_id as busId,
+            pd.bus_type as busType
+        FROM b_process_version pv
+        LEFT JOIN b_process_definition pd ON pv.process_definition_id = pd.id
+        WHERE pv.process_definition_id = #{processDefinitionId}
+        ORDER BY pv.version DESC
+        LIMIT 1
+    </select>
+
+    <!-- 获取流程定义的最新已发布版本 -->
+    <select id="getLatestPublishedVersion" resultType="com.sf.schedule.model.vo.ProcessVersionVO">
+        SELECT 
+            pv.id,
+            pv.process_definition_id as processDefinitionId,
+            pv.version,
+            pv.version_name as versionName,
+            pv.process_json as processJson,
+            pv.converted_xml as convertedXml,
+            pv.published,
+            pv.deployment_id as deploymentId,
+            pv.is_latest as isLatest,
+            pv.create_by as createBy,
+            pv.create_at as createAt,
+            pv.update_at as updateAt,
+            pv.update_by as updateBy,
+            pd.bus_id as busId,
+            pd.bus_type as busType
+        FROM b_process_version pv
+        LEFT JOIN b_process_definition pd ON pv.process_definition_id = pd.id
+        WHERE pv.process_definition_id = #{processDefinitionId}
+        AND pv.published = true
+        ORDER BY pv.version DESC
+        LIMIT 1
+    </select>
+
+    <!-- 根据业务ID和业务类型获取最新已发布版本 -->
+    <select id="getLatestPublishedVersionByBusiness" resultType="com.sf.schedule.model.vo.ProcessVersionVO">
+        SELECT 
+            pv.id,
+            pv.process_definition_id as processDefinitionId,
+            pv.version,
+            pv.version_name as versionName,
+            pv.process_json as processJson,
+            pv.converted_xml as convertedXml,
+            pv.published,
+            pv.deployment_id as deploymentId,
+            pv.is_latest as isLatest,
+            pv.create_by as createBy,
+            pv.create_at as createAt,
+            pv.update_at as updateAt,
+            pv.update_by as updateBy,
+            pd.bus_id as busId,
+            pd.bus_type as busType
+        FROM b_process_version pv
+        LEFT JOIN b_process_definition pd ON pv.process_definition_id = pd.id
+        WHERE pd.bus_id = #{busId}
+        AND pd.bus_type = #{busType}
+        AND pv.published = true
+        ORDER BY pv.version DESC
+        LIMIT 1
+    </select>
+
+    <!-- 获取流程定义的下一个版本号 -->
+    <select id="getNextVersionNumber" resultType="java.lang.Integer">
+        SELECT COALESCE(MAX(version), 0) + 1
+        FROM b_process_version
+        WHERE process_definition_id = #{processDefinitionId}
+    </select>
+
+    <!-- 更新其他版本为非最新版本 -->
+    <update id="updateOtherVersionsToNotLatest">
+        UPDATE b_process_version
+        SET is_latest = false
+        WHERE process_definition_id = #{processDefinitionId}
+        AND id != #{excludeVersionId}
+    </update>
+
+    <!-- 根据部署ID获取流程版本 -->
+    <select id="getProcessVersionByDeploymentId" resultType="com.sf.schedule.model.vo.ProcessVersionVO">
+        SELECT 
+            pv.id,
+            pv.process_definition_id as processDefinitionId,
+            pv.version,
+            pv.version_name as versionName,
+            pv.process_json as processJson,
+            pv.converted_xml as convertedXml,
+            pv.published,
+            pv.deployment_id as deploymentId,
+            pv.is_latest as isLatest,
+            pv.create_by as createBy,
+            pv.create_at as createAt,
+            pv.update_at as updateAt,
+            pv.update_by as updateBy,
+            pd.bus_id as busId,
+            pd.bus_type as busType
+        FROM b_process_version pv
+        LEFT JOIN b_process_definition pd ON pv.process_definition_id = pd.id
+        WHERE pv.deployment_id = #{deploymentId}
+    </select>
+
+</mapper>

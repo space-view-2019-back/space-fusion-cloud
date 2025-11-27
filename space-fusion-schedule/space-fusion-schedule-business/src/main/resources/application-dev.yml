@@ -1,0 +1,94 @@
+server:
+  port: 8061
+spring:
+  main:
+    allow-circular-references: true
+  application:
+    name: code-wave-form
+    group: code-wave-form
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+  datasource:
+    name: postgre_datasource
+    type: com.alibaba.druid.pool.DruidDataSource
+    druid:
+      filters: stat
+      driver-class-name: org.postgresql.Driver
+      url: jdbc:postgresql://localhost:5432/space-fusion-code-wave-form
+      username: postgres
+      password: 123456
+#      url: jdbc:postgresql://10.67.194.2:5432/space-fusion-baisc
+#      username: sf_admin
+#      password: SfAdmin@2025#$
+      initial-size: 1
+      min-idle: 1
+      max-active: 20
+      max-wait: 6000
+      time-between-eviction-runs-millis: 60000
+      min-evictable-idle-time-millis: 300000
+      validation-query: SELECT 'x'
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+      pool-prepared-statements: false
+      max-pool-prepared-statement-per-connection-size: 20
+      async-init: true
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: qxsjcloud
+      database: 0
+      timeout: 30000
+      lettuce:
+        pool:
+          max-wait: -1
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+        shutdown-timeout: 100
+
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: space-fusion-basic-producer
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  # SQL 日志输出
+  configuration:
+    # 开启 SQL 日志
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 显示执行的 SQL 语句
+    map-underscore-to-camel-case: true
+
+# Flowable 配置
+flowable:
+  # 数据库模式更新策略
+  database-schema-update: true
+  # 启用异步执行器
+  async-executor-activate: true
+  # 不检查流程定义（提高启动速度）
+  check-process-definitions: false
+  # 流程定义缓存限制
+  process-definition-cache-limit: 1
+  # 启用安全 XML 解析
+  enable-safe-xml: true
+  # 启用安全 BPMN XML 解析
+  enable-safe-bpmn-xml: true
+  # 历史级别配置
+  history-level: full
+  # 启用流程定义缓存
+  enable-process-definition-cache: true
+  # 启用流程实例缓存
+  enable-process-instance-cache: true
+  # 启用任务缓存
+  enable-task-cache: true
+  # 启用身份信息缓存
+  enable-identity-link-cache: true
+  # 启用变量缓存
+  enable-variable-cache: true
+  # 启用事件调度器
+  enable-event-dispatcher: true

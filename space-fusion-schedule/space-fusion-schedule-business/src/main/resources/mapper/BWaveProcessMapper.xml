@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.schedule.dao.mapper.BWaveProcessMapper">
+    <select id="centerPage" resultType="com.sf.schedule.model.vo.WaveProcessVO">
+        SELECT
+        p.id,
+        p.ref_id,
+        p.card_data,
+        p.title,
+        p.process_status,
+        p.create_at,
+        p.create_by,
+        current_node.id as node_id,
+        -- 关键优化点1：使用 LEFT JOIN 替代 SELECT 中的相关子查询
+        current_node.node_name AS handle_node
+        FROM
+        b_wave_process p
+        -- 将相关子查询提升为 LEFT JOIN，这个 JOIN 对所有 type 都可能有用
+        LEFT JOIN b_wave_process_node current_node
+        ON p.id = current_node.process_id AND p.handle_sequence = current_node.sequence
+        <choose>
+            <when test="type == 1">
+                -- 待办：我需要处理的，且正轮到我处理的节点
+                -- 直接 JOIN r_process_node 表进行条件过滤，这是最高效的方式
+                INNER JOIN b_wave_process_node pn ON p.id = pn.process_id
+                WHERE
+                p.process_status = 2          -- 流程进行中
+                AND pn.node_status = 2        -- 节点待处理
+                AND p.handle_sequence = pn.sequence -- 流程指针指向当前节点
+                AND pn.user_id = #{loginId} -- 并且处理人是我
+            </when>
+            <when test="type == 2">
+                -- 已办：我曾经处理过的流程 (节点状态不是“处理中”)
+                WHERE EXISTS (
+                SELECT 1
+                FROM b_wave_process_node pn
+                WHERE pn.process_id = p.id
+                AND pn.user_id = #{loginId}
+                AND pn.node_status != 2 -- 关键条件：我处理过，所以节点状态不应是“处理中”
+                )
+                AND p.create_by != #{loginId} -- 通常“已办”不包含“我发起的”正在处理的流程，根据业务确认是否需要
+            </when>
+            <when test="type == 3">
+                -- 我发起的
+                WHERE p.create_by = #{loginId}
+            </when>
+            <when test="type == 4">
+                -- 我的流程：所有与我相关的流程（我处理过或待我处理）
+                WHERE EXISTS (
+                SELECT 1
+                FROM b_wave_process_node pn
+                WHERE pn.process_id = p.id
+                AND pn.user_id = #{loginId} -- 只要处理人有我
+                )
+            </when>
+            <otherwise>
+                -- 默认行为，可以抛出错误或返回空，这里为了安全加一个永远为假的条件
+                WHERE 1 = 0
+            </otherwise>
+        </choose>
+        -- 将公共的过滤条件放在 choose 之外
+        <if test="systemId != null">
+            AND p.system_id = #{systemId}
+        </if>
+        ORDER BY p.update_at DESC
+    </select>
+
+    <select id="getDetail" resultType="com.sf.schedule.model.entity.BWaveProcess">
+        select
+            *
+        from b_wave_process
+        <where>
+            <if test="dataId != null">
+               and id = #{dataId}
+            </if>
+            <if test="refId != null">
+               and ref_id = #{refId}
+            </if>
+        </where>
+    </select>
+
+    <select id="handApplyCount" resultType="java.lang.Integer">
+        SELECT
+            count(1)
+        FROM
+            b_wave_process p
+                -- 待办：我需要处理的，且正轮到我处理的节点
+                -- 直接 JOIN r_process_node 表进行条件过滤，这是最高效的方式
+                JOIN b_wave_process_node pn ON p.id = pn.process_id
+        WHERE
+            p.process_status = 2          -- 流程进行中
+          AND pn.node_status = 2        -- 节点待处理
+          AND p.handle_sequence = pn.sequence -- 流程指针指向当前节点
+          AND pn.user_id = #{loginId} -- 并且处理人是我
+    </select>
+</mapper>
