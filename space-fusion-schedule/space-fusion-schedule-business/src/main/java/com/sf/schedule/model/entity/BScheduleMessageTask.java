@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.sf.schedule.model.enums.ScheduleMessageBusTypeEnum;
+import com.sf.schedule.model.enums.ScheduleMessageStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -29,14 +32,14 @@ public class BScheduleMessageTask implements Serializable {
     private Long id;
 
     /**
-     * 考试任务id
+     * 业务id
      */
     private Long busId;
 
     /**
      * 通知类型
      */
-    private Integer busType;
+    private ScheduleMessageBusTypeEnum busType;
 
     /**
      * 触发时间
@@ -46,7 +49,7 @@ public class BScheduleMessageTask implements Serializable {
     /**
      * 状态
      */
-    private Integer status;
+    private ScheduleMessageStatusEnum status;
 
     private LocalDateTime createTime;
 
