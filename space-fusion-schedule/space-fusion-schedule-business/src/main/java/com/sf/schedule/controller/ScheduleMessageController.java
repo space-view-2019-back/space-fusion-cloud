@@ -61,7 +61,7 @@ public class ScheduleMessageController {
      */
     @SatPermission(apiDesc = "删除")
     @PostMapping("/deleteData")
-    public CommonResponse<?> deleteData(@RequestBody ScheduleMessageDeleteDTO ScheduleMessageDeleteDTO) {
+    public CommonResponse<?> deleteData(@RequestBody @Valid ScheduleMessageDeleteDTO ScheduleMessageDeleteDTO) {
         return scheduleMessageService.deleteData(ScheduleMessageDeleteDTO);
     }
 }
