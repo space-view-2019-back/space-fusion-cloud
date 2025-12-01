@@ -16,29 +16,29 @@ public interface ScheduleMessageApi {
     /**
      * 新增定时任务
      *
-     * @param ScheduleMessageAddDTO
+     * @param scheduleMessageAddDTO
      * @return
      */
     @PostMapping("/add")
-    CommonResponse<?> add(@RequestBody @Valid ScheduleMessageAddDTO ScheduleMessageAddDTO);
+    CommonResponse<?> add(@RequestBody @Valid ScheduleMessageAddDTO scheduleMessageAddDTO);
 
     /**
      * 删除并新增定时任务
      *
-     * @param ScheduleMessageDeleteAndAddDTO
+     * @param scheduleMessageDeleteAndAddDTO
      * @return CommonResponse
      */
     @PostMapping("/deleteAndAdd")
-    CommonResponse<?> deleteAndAdd(@RequestBody @Valid ScheduleMessageDeleteAndAddDTO ScheduleMessageDeleteAndAddDTO);
+    CommonResponse<?> deleteAndAdd(@RequestBody @Valid ScheduleMessageDeleteAndAddDTO scheduleMessageDeleteAndAddDTO);
 
 
     /**
      * 删除定时任务
      *
-     * @param ScheduleMessageDeleteDTO
+     * @param scheduleMessageDeleteDTO
      * @returnb CommonResponse
      */
     @PostMapping("/deleteData")
-    CommonResponse<?> deleteData(@RequestBody @Valid ScheduleMessageDeleteDTO ScheduleMessageDeleteDTO);
+    CommonResponse<?> deleteData(@RequestBody @Valid ScheduleMessageDeleteDTO scheduleMessageDeleteDTO);
 
 }

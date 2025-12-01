@@ -33,35 +33,35 @@ public class ScheduleMessageController {
 
     /**
      * 新增定时任务
-     * @param ScheduleMessageAddDTO
+     * @param scheduleMessageAddDTO
      * @return
      */
     @SatPermission(apiDesc = "新增")
     @PostMapping("/add")
-    public CommonResponse<?> add(@RequestBody @Valid ScheduleMessageAddDTO ScheduleMessageAddDTO) {
-        return scheduleMessageService.add(ScheduleMessageAddDTO);
+    public CommonResponse<?> add(@RequestBody @Valid ScheduleMessageAddDTO scheduleMessageAddDTO) {
+        return scheduleMessageService.add(scheduleMessageAddDTO);
     }
 
     /**
      * 删除并新增定时任务
-     * @param ScheduleMessageDeleteAndAddDTO
+     * @param scheduleMessageDeleteAndAddDTO
      * @return CommonResponse
      */
     @SatPermission(apiDesc = "删除并新增")
     @PostMapping("/deleteAndAdd")
-    public CommonResponse<?> deleteAndAdd(@RequestBody @Valid ScheduleMessageDeleteAndAddDTO ScheduleMessageDeleteAndAddDTO) {
-        return scheduleMessageService.deleteAndAdd(ScheduleMessageDeleteAndAddDTO);
+    public CommonResponse<?> deleteAndAdd(@RequestBody @Valid ScheduleMessageDeleteAndAddDTO scheduleMessageDeleteAndAddDTO) {
+        return scheduleMessageService.deleteAndAdd(scheduleMessageDeleteAndAddDTO);
     }
 
 
     /**
      * 删除定时任务
-     * @param ScheduleMessageDeleteDTO
+     * @param scheduleMessageDeleteDTO
      * @returnb CommonResponse
      */
     @SatPermission(apiDesc = "删除")
     @PostMapping("/deleteData")
-    public CommonResponse<?> deleteData(@RequestBody @Valid ScheduleMessageDeleteDTO ScheduleMessageDeleteDTO) {
-        return scheduleMessageService.deleteData(ScheduleMessageDeleteDTO);
+    public CommonResponse<?> deleteData(@RequestBody @Valid ScheduleMessageDeleteDTO scheduleMessageDeleteDTO) {
+        return scheduleMessageService.deleteData(scheduleMessageDeleteDTO);
     }
 }
