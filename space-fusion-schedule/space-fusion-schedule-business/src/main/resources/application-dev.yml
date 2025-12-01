@@ -92,3 +92,25 @@ flowable:
   enable-variable-cache: true
   # 启用事件调度器
   enable-event-dispatcher: true
+
+# XXL-JOB 配置
+xxl:
+  job:
+    admin:
+      # 调度中心部署地址（集群部署存在多个地址则用逗号分隔）
+      addresses: http://127.0.0.1:8080/xxl-job-admin
+    # 执行器与调度中心通信令牌（需保持一致）
+    accessToken: default_token
+    executor:
+      # 执行器应用名称（与 XXL-JOB Admin 中配置的名称一致）
+      appname: space-fusion-schedule-executor
+      # 执行器注册地址（默认为空，使用内置服务自动注册）
+      address:
+      # 执行器 IP（默认为空，自动获取本机IP）
+      ip:
+      # 执行器端口（默认9999，同一机器部署多个执行器需设置不同端口）
+      port: 9999
+      # 执行器日志文件存储路径（需对该路径有读写权限）
+      logpath: /data/applogs/xxl-job/jobhandler
+      # 执行器日志文件保留天数（过期日志自动清理，限制值大于等于3时生效）
+      logretentiondays: 30
