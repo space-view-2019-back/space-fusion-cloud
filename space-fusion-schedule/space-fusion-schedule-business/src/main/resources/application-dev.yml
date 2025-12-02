@@ -1,5 +1,5 @@
 server:
-  port: 8061
+  port: 8063
 spring:
   main:
     allow-circular-references: true
@@ -64,43 +64,14 @@ mybatis-plus:
     # 显示执行的 SQL 语句
     map-underscore-to-camel-case: true
 
-# Flowable 配置
-flowable:
-  # 数据库模式更新策略
-  database-schema-update: true
-  # 启用异步执行器
-  async-executor-activate: true
-  # 不检查流程定义（提高启动速度）
-  check-process-definitions: false
-  # 流程定义缓存限制
-  process-definition-cache-limit: 1
-  # 启用安全 XML 解析
-  enable-safe-xml: true
-  # 启用安全 BPMN XML 解析
-  enable-safe-bpmn-xml: true
-  # 历史级别配置
-  history-level: full
-  # 启用流程定义缓存
-  enable-process-definition-cache: true
-  # 启用流程实例缓存
-  enable-process-instance-cache: true
-  # 启用任务缓存
-  enable-task-cache: true
-  # 启用身份信息缓存
-  enable-identity-link-cache: true
-  # 启用变量缓存
-  enable-variable-cache: true
-  # 启用事件调度器
-  enable-event-dispatcher: true
-
 # XXL-JOB 配置
 xxl:
   job:
     admin:
       # 调度中心部署地址（集群部署存在多个地址则用逗号分隔）
-      addresses: http://127.0.0.1:8080/xxl-job-admin
+      addresses: http://localhost:8080/xxl-job-admin
     # 执行器与调度中心通信令牌（需保持一致）
-    accessToken: default_token
+    accessToken: YQn8KEMPbPJuyGwYmU8PmaF1fSjUBFey
     executor:
       # 执行器应用名称（与 XXL-JOB Admin 中配置的名称一致）
       appname: space-fusion-schedule-executor
@@ -109,8 +80,11 @@ xxl:
       # 执行器 IP（默认为空，自动获取本机IP）
       ip:
       # 执行器端口（默认9999，同一机器部署多个执行器需设置不同端口）
-      port: 9999
+      port: 9992
       # 执行器日志文件存储路径（需对该路径有读写权限）
       logpath: /data/applogs/xxl-job/jobhandler
       # 执行器日志文件保留天数（过期日志自动清理，限制值大于等于3时生效）
       logretentiondays: 30
+      # 超时时间
+      timeout: 3
+      excludedpackage: org.springframework,spring

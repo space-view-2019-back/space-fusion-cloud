@@ -46,6 +46,8 @@ public class ScheduleMessageJobHandler {
         int successCount = 0;
         int failCount = 0;
 
+        log.info("开始执行哈哈哈哈哈哈哈哈");
+
         try {
             // ========== 业务逻辑开始 ==========
 
