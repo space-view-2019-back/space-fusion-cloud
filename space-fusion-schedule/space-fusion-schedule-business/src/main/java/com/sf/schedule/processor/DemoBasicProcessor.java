@@ -50,7 +50,7 @@ public class DemoBasicProcessor implements BasicProcessor {
         omsLogger.info("实例参数: {}", instanceParams);
         
         log.info("[DemoBasicProcessor] 任务开始执行, jobId={}, instanceId={}", jobId, instanceId);
-        
+        log.info("定时调用1111111111");
         try {
             // TODO: 在这里编写实际的业务逻辑
             // 示例：模拟业务处理
