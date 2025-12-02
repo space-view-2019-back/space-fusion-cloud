@@ -54,3 +54,27 @@ rocketmq:
   name-server: 127.0.0.1:9876
   producer:
     group: code-wave-form-producer
+
+# PowerJob 配置
+powerjob:
+  worker:
+    # 是否启用 PowerJob Worker
+    enabled: true
+    # 应用名称，需要在 PowerJob Server 控制台中注册
+    app-name: space-fusion-schedule
+    # PowerJob Server 地址（集群部署可用逗号分隔多个地址）
+    server-address: 127.0.0.1:7700
+    # 通信协议：HTTP 或 AKKA（推荐使用 HTTP，兼容性更好）
+    protocol: http
+    # Worker 端口（用于接收 Server 的调度请求）
+    port: 27777
+    # 存储策略：DISK（磁盘存储）或 MEMORY（内存存储）
+    store-strategy: DISK
+    # 任务返回结果最大长度（超过会被截断）
+    max-result-length: 4096
+    # 追加的结果最大长度
+    max-appended-wf-context-length: 4096
+    # 处理器线程池最大线程数
+    max-heavyweight-task-num: 64
+    # 轻量级任务最大线程数
+    max-lightweight-task-num: 1024
