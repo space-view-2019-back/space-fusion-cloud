@@ -35,4 +35,21 @@
         ORDER BY create_at DESC
     </select>
 
+    <select id="onlineModelStat" resultType="com.sf.quality.model.vo.stat.QualityConfirmOnlineModelStatVO">
+        SELECT
+            t3.name as processPlanName,t1.execution_title as executionTitle,count(*) as targetTableCount
+        FROM
+            b_wave_process_plan_execution t1
+                INNER JOIN b_wave_process_plan_execution_node t2 ON t2.process_plan_execution_id = t1.id
+                INNER JOIN b_wave_process_plan_definition t3 ON t3.id = t1.process_plan_definition_id
+        <where>
+            <if test="modelId != null">
+                AND t3.model_id = #{modelId}
+            </if>
+        </where>
+        GROUP BY
+            t3.id,
+            t1.id
+    </select>
+
 </mapper>
