@@ -6,11 +6,13 @@ import com.sf.quality.model.dto.planExecution.QueryBWaveProcessPlanExecutionPage
 import com.sf.quality.model.dto.planExecution.QueryProcessPlanExecutionNodeApprovalDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
 import com.sf.quality.model.dto.planExecution.WaveStartPlanNodeFormExecuteDTO;
+import com.sf.quality.model.dto.stat.QualityConfirmModelStatDTO;
 import com.sf.quality.model.dto.stat.QualityConfirmOnlineModelStatDTO;
 import com.sf.quality.model.entity.BWaveProcessPlanExecution;
 import com.sf.quality.model.vo.BWaveProcessPlanExecutionPageVO;
 import com.sf.quality.model.vo.ProcessPlanExecutionApprovalDetailVO;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.quality.model.vo.stat.QualityConfirmModelStatOriginDataVO;
 import com.sf.quality.model.vo.stat.QualityConfirmOnlineModelStatVO;
 
 import java.util.List;
@@ -46,4 +48,6 @@ public interface IBWaveProcessPlanExecutionService extends IService<BWaveProcess
     IPage<BWaveProcessPlanExecutionPageVO> queryProcessPlanExecutionPage(QueryBWaveProcessPlanExecutionPageDTO dto);
 
     List<QualityConfirmOnlineModelStatVO> onlineModelStat(QualityConfirmOnlineModelStatDTO dto);
+
+    List<QualityConfirmModelStatOriginDataVO> modelStat(QualityConfirmModelStatDTO dto);
 }
