@@ -9,11 +9,15 @@ import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.form.model.vo.WaveProcessDataVO;
 import com.sf.quality.model.dto.stat.QualityConfirmModelStatDTO;
 import com.sf.quality.model.dto.stat.QualityConfirmOnlineModelStatDTO;
+import com.sf.quality.model.dto.stat.QualityConfirmToBeCheckStatDTO;
 import com.sf.quality.model.enums.ProcessPlanExecutionNodeStatusEnum;
+import com.sf.quality.model.enums.ProcessPlanNodeApprovalStatusEnum;
 import com.sf.quality.model.vo.stat.QualityConfirmModelStatOriginDataVO;
 import com.sf.quality.model.vo.stat.QualityConfirmModelStatVO;
 import com.sf.quality.model.vo.stat.QualityConfirmOnlineModelStatMainVO;
 import com.sf.quality.model.vo.stat.QualityConfirmOnlineModelStatVO;
+import com.sf.quality.model.vo.stat.QualityConfirmToBeCheckStatOriginDataVO;
+import com.sf.quality.model.vo.stat.QualityConfirmToBeCheckStatVO;
 import com.sf.quality.service.IBWaveProcessPlanExecutionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -150,6 +154,123 @@ public class QualityConfirmDashboardController {
             qualityConfirmModelStatVO.setCollectingFormCount(allCollectingCount);
             qualityConfirmModelStatVO.setCompletedFormCount(allCompletedCount);
             qualityConfirmModelStatVOList.add(qualityConfirmModelStatVO);
+        });
+        return CommonResponse.success(qualityConfirmModelStatVOList);
+    }
+
+    /**
+     * 待检查统计
+     * @param dto
+     * @return
+     */
+    @PostMapping("/toBeCheckStat")
+    @SatPermission(apiDesc = "待检查统计")
+    public CommonResponse<List<QualityConfirmToBeCheckStatVO>> toBeCheckStat(@RequestBody @Valid QualityConfirmToBeCheckStatDTO dto){
+        List<QualityConfirmToBeCheckStatOriginDataVO> originDataList = waveProcessPlanExecutionService.toBeCheckStat(dto);
+        if(CollectionUtil.isEmpty(originDataList)){
+            return CommonResponse.success();
+        }
+        // processPlanId对应processPlanName的Map
+        Map<Long, String> processPlanIdNameMap = originDataList.stream()
+                .collect(Collectors.toMap(
+                        QualityConfirmToBeCheckStatOriginDataVO::getProcessPlanDefinitionId,
+                        QualityConfirmToBeCheckStatOriginDataVO::getProcessPlanName,
+                        (existing, replacement) -> existing // 如果有重复键，保留第一个值
+                ));
+        // processPlanExecutionId对应executionTitle的Map
+        Map<Long, String> processPlanExecutionIdTitleMap = originDataList.stream()
+                .collect(Collectors.toMap(
+                        QualityConfirmToBeCheckStatOriginDataVO::getProcessPlanExecutionId,
+                        QualityConfirmToBeCheckStatOriginDataVO::getExecutionTitle,
+                        (existing, replacement) -> existing // 如果有重复键，保留第一个值
+                ));
+        // 获取所有是SUBMIT_SUCCESS但是whetherStartProcess是true的流程id
+        List<Long> submitProcessIdList = originDataList.stream().filter(originData -> ProcessPlanExecutionNodeStatusEnum.SUBMIT_SUCCESS.equals(originData.getPlanExecutionNodeStatus()) && Boolean.TRUE.equals(originData.getWhetherStartProcess())).map(QualityConfirmToBeCheckStatOriginDataVO::getWaveProcessId).distinct().collect(Collectors.toList());
+        // 查询流程状态
+        Map<Long, WaveProcessDataVO> waveProcessDataVOMap = new HashMap<>();
+        if(CollectionUtil.isNotEmpty(submitProcessIdList)){
+            try {
+                CommonResponse<List<WaveProcessDataVO>> queryProcessByIdListResp = waveProcessApi.queryProcessByIdList(submitProcessIdList);
+                if (queryProcessByIdListResp.isStatus() && CollectionUtil.isNotEmpty(queryProcessByIdListResp.getInfo())) {
+                    waveProcessDataVOMap.putAll(
+                            queryProcessByIdListResp.getInfo().stream()
+                                    .collect(Collectors.toMap(WaveProcessDataVO::getId, vo -> vo))
+                    );
+                }
+            } catch (Exception e) {
+                log.error("查询流程状态失败", e);
+                throw new InvalidParamException("查询流程状态失败");
+            }
+        }
+
+        List<QualityConfirmToBeCheckStatVO> qualityConfirmModelStatVOList = new ArrayList<>();
+        // processPlanId_processPlanExecutionId对应QualityConfirmModelStatOriginDataVOList的Map
+        Map<String, List<QualityConfirmToBeCheckStatOriginDataVO>> processPlanIdProcessPlanExecutionIdMap = originDataList.stream().collect(Collectors.groupingBy(originData -> originData.getProcessPlanDefinitionId() + "_" + originData.getProcessPlanExecutionId()));
+        processPlanIdProcessPlanExecutionIdMap.forEach((processPlanIdProcessPlanExecutionId, originDataListIn) -> {
+            // 计算planExecutionNodeStatus是RELEASE_SUCCESS的数量
+            long onlyReleaseCollectingCount= originDataListIn.stream().filter(originData -> ProcessPlanExecutionNodeStatusEnum.RELEASE_SUCCESS.equals(originData.getPlanExecutionNodeStatus())).count();
+            // 计算planExecutionNodeStatus是SUBMIT_SUCCESS但是whetherStartProcess是false并且targetFormDataMainId是null的数量
+//            long onlyTableButNotSubmit = originDataListIn.stream().filter(originData -> ProcessPlanExecutionNodeStatusEnum.SUBMIT_SUCCESS.equals(originData.getPlanExecutionNodeStatus()) && Boolean.FALSE.equals(originData.getWhetherStartProcess()) && originData.getTargetFormDataMainId() == null).count();
+            // 计算planExecutionNodeStatus是SUBMIT_SUCCESS但是whetherStartProcess是false并且targetFormDataMainId不是null的数量
+            long onlyTableButSubmit = originDataListIn.stream().filter(originData -> ProcessPlanExecutionNodeStatusEnum.SUBMIT_SUCCESS.equals(originData.getPlanExecutionNodeStatus()) && Boolean.FALSE.equals(originData.getWhetherStartProcess()) && originData.getTargetFormDataMainId() != null).count();
+
+            long allCompletedCount = 0L;
+            long allCollectingCount = 0L;
+            // 原子类Long
+            AtomicLong completedCountAtomicProcess = new AtomicLong();
+            AtomicLong collectingCountAtomicProcess = new AtomicLong();
+            originDataListIn.forEach(originData -> {
+                // 开启了流程：需要检查流程状态
+                if (ProcessPlanExecutionNodeStatusEnum.SUBMIT_SUCCESS.equals(originData.getPlanExecutionNodeStatus()) &&
+                        Boolean.TRUE.equals(originData.getWhetherStartProcess()) && originData.getWaveProcessId() != null) {
+                    WaveProcessDataVO waveProcessDataVO = waveProcessDataVOMap.get(originData.getWaveProcessId());
+                    if (waveProcessDataVO != null) {
+                        if(SfProcessStatusEnum.COMPLETED.equals(waveProcessDataVO.getProcessStatus())){
+                            completedCountAtomicProcess.incrementAndGet();
+                        }else{
+                            collectingCountAtomicProcess.incrementAndGet();
+                        }
+                    }
+                }
+            });
+            allCompletedCount = onlyTableButSubmit + completedCountAtomicProcess.get();
+            allCollectingCount = onlyReleaseCollectingCount + collectingCountAtomicProcess.get();
+            // 组装QualityConfirmModelStatVO
+            QualityConfirmToBeCheckStatVO qualityConfirmToBeCheckStatVO = new QualityConfirmToBeCheckStatVO();
+            String[] splitId = processPlanIdProcessPlanExecutionId.split("_");
+            qualityConfirmToBeCheckStatVO.setProcessPlanId(Long.valueOf(splitId[0]));
+            qualityConfirmToBeCheckStatVO.setProcessPlanName(processPlanIdNameMap.get(Long.valueOf(splitId[0])));
+            qualityConfirmToBeCheckStatVO.setProcessPlanExecutionId(Long.valueOf(splitId[1]));
+            qualityConfirmToBeCheckStatVO.setExecutionTitle(processPlanExecutionIdTitleMap.get(Long.valueOf(splitId[1])));
+            qualityConfirmToBeCheckStatVO.setCollectingFormCount(allCollectingCount);
+            qualityConfirmToBeCheckStatVO.setCompletedFormCount(allCompletedCount);
+
+            // 判断所有节点是否都已完成
+            boolean allCompleted = originDataListIn.stream().allMatch(node -> {
+                // 判断单个节点是否完成
+                Boolean whetherStartProcess = node.getWhetherStartProcess();
+                ProcessPlanExecutionNodeStatusEnum nodeStatus = node.getPlanExecutionNodeStatus();
+
+                // 无流程提交：whetherStartProcess为false且status为SUBMIT_SUCCESS
+                if (ProcessPlanExecutionNodeStatusEnum.SUBMIT_SUCCESS.equals(nodeStatus) && Boolean.FALSE.equals(whetherStartProcess)) {
+                    return true;
+                }
+
+                // 开启了流程：需要检查流程状态
+                if (Boolean.TRUE.equals(whetherStartProcess) && node.getWaveProcessId() != null) {
+                    WaveProcessDataVO waveProcessDataVO = waveProcessDataVOMap.get(node.getWaveProcessId());
+                    if (waveProcessDataVO != null) {
+                        return SfProcessStatusEnum.COMPLETED.equals(waveProcessDataVO.getProcessStatus());
+                    }
+                }
+
+                // 其他情况认为未完成
+                return false;
+            });
+            qualityConfirmToBeCheckStatVO.setApprovalStatus(allCompleted
+                    ? ProcessPlanNodeApprovalStatusEnum.COMPLETED
+                    : ProcessPlanNodeApprovalStatusEnum.NOT_APPROVED);
+            qualityConfirmModelStatVOList.add(qualityConfirmToBeCheckStatVO);
         });
         return CommonResponse.success(qualityConfirmModelStatVOList);
     }
