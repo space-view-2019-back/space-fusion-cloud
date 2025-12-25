@@ -76,10 +76,19 @@ public class QualityConfirmDashboardController {
             return CommonResponse.success();
         }
         // processPlanId对应processPlanName的Map
-        Map<Long, String> processPlanIdNameMap = originDataList.stream().collect(Collectors.toMap(QualityConfirmModelStatOriginDataVO::getProcessPlanId, QualityConfirmModelStatOriginDataVO::getProcessPlanName));
+        Map<Long, String> processPlanIdNameMap = originDataList.stream()
+            .collect(Collectors.toMap(
+                QualityConfirmModelStatOriginDataVO::getProcessPlanDefinitionId,
+                QualityConfirmModelStatOriginDataVO::getProcessPlanName,
+                (existing, replacement) -> existing // 如果有重复键，保留第一个值
+            ));
         // processPlanExecutionId对应executionTitle的Map
-        Map<Long, String> processPlanExecutionIdTitleMap = originDataList.stream().collect(Collectors.toMap(QualityConfirmModelStatOriginDataVO::getProcessPlanExecutionId, QualityConfirmModelStatOriginDataVO::getExecutionTitle));
-
+        Map<Long, String> processPlanExecutionIdTitleMap = originDataList.stream()
+                .collect(Collectors.toMap(
+                        QualityConfirmModelStatOriginDataVO::getProcessPlanExecutionId,
+                        QualityConfirmModelStatOriginDataVO::getExecutionTitle,
+                        (existing, replacement) -> existing // 如果有重复键，保留第一个值
+                ));
         // 获取所有是SUBMIT_SUCCESS但是whetherStartProcess是true的流程id
         List<Long> submitProcessIdList = originDataList.stream().filter(originData -> ProcessPlanExecutionNodeStatusEnum.SUBMIT_SUCCESS.equals(originData.getPlanExecutionNodeStatus()) && Boolean.TRUE.equals(originData.getWhetherStartProcess())).map(QualityConfirmModelStatOriginDataVO::getWaveProcessId).distinct().collect(Collectors.toList());
         // 查询流程状态
@@ -101,7 +110,7 @@ public class QualityConfirmDashboardController {
 
         List<QualityConfirmModelStatVO> qualityConfirmModelStatVOList = new ArrayList<>();
         // processPlanId_processPlanExecutionId对应QualityConfirmModelStatOriginDataVOList的Map
-        Map<String, List<QualityConfirmModelStatOriginDataVO>> processPlanIdProcessPlanExecutionIdMap = originDataList.stream().collect(Collectors.groupingBy(originData -> originData.getProcessPlanId() + "_" + originData.getProcessPlanExecutionId()));
+        Map<String, List<QualityConfirmModelStatOriginDataVO>> processPlanIdProcessPlanExecutionIdMap = originDataList.stream().collect(Collectors.groupingBy(originData -> originData.getProcessPlanDefinitionId() + "_" + originData.getProcessPlanExecutionId()));
         processPlanIdProcessPlanExecutionIdMap.forEach((processPlanIdProcessPlanExecutionId, originDataListIn) -> {
             // 计算planExecutionNodeStatus是RELEASE_SUCCESS的数量
             long onlyReleaseCollectingCount= originDataListIn.stream().filter(originData -> ProcessPlanExecutionNodeStatusEnum.RELEASE_SUCCESS.equals(originData.getPlanExecutionNodeStatus())).count();

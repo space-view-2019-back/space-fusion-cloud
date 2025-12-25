@@ -9,7 +9,7 @@ public class QualityConfirmModelStatOriginDataVO {
     /**
      * 流程策划ID
      */
-    private Long processPlanId;
+    private Long processPlanDefinitionId;
 
     /**
      * 流程策划名称
