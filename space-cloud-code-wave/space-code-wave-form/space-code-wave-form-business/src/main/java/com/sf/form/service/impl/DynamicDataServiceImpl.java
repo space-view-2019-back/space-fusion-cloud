@@ -1788,7 +1788,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
         
         // 为每个字段处理默认值
-        for (com.sf.form.model.dto.FormControlConfigDTO control : relevantControls) {
+/*        for (com.sf.form.model.dto.FormControlConfigDTO control : relevantControls) {
             String fieldName = control.getFieldName();
             
             // 如果字段值为空且有默认值，则设置默认值
@@ -1800,7 +1800,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                     log.debug("为字段 {} 设置默认值: {}", fieldName, control.getDefaultValue());
                 }
             }
-        }
+        }*/
         
         // 移除已删除字段的数据
         Set<String> validFieldNames = relevantControls.stream()
@@ -1860,7 +1860,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 Map<String, Object> processedRow = new HashMap<>(subDataRow);
                 
                 // 为子表行数据处理默认值
-                for (com.sf.form.model.dto.FormControlConfigDTO control : subTableControls) {
+               /* for (com.sf.form.model.dto.FormControlConfigDTO control : subTableControls) {
                     String fieldName = control.getFieldName();
                     
                     if (!processedRow.containsKey(fieldName) || processedRow.get(fieldName) == null || 
@@ -1871,7 +1871,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                             log.debug("为子表 {} 字段 {} 设置默认值: {}", subTableName, fieldName, control.getDefaultValue());
                         }
                     }
-                }
+                }*/
                 
                 // 移除已删除字段的数据
                 Set<String> validFieldNames = subTableControls.stream()
