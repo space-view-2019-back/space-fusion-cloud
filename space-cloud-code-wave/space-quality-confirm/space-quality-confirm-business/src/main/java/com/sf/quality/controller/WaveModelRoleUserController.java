@@ -497,7 +497,7 @@ public class WaveModelRoleUserController {
             // 使用第一个sheet(sheet索引为0)
             List<ModelRoleUserImportDTO> dataList = com.sf.quality.utils.ExcelUtils.readerSheetData(
                     reader,
-                    "0",  // 传入字符串"0"表示第一个sheet
+                    "Sheet1",  // 传入字符串"0"表示第一个sheet
                     ModelRoleUserImportDTO.class
             );
 
