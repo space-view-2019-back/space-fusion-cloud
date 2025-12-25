@@ -457,5 +457,66 @@ public class DynamicDataController {
         }
     }
 
+    /**
+     * 导出表单数据导入模板
+     * 生成包含表头的空Excel模板，供用户下载后填写数据再导入
+     */
+    @PostMapping("/exportTemplate")
+    @SatPermission(apiDesc = "导出表单数据导入模板")
+    public void exportTemplate(
+            @RequestParam Long formId,
+            HttpServletResponse response) {
+
+        log.info("接收导出表单导入模板请求: formId={}", formId);
+
+        try {
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            // 验证操作权限
+            dynamicDataService.validOptData(formId, loginId);
+            
+            Map<String, Object> templateResult = dynamicDataService.exportTemplate(formId);
+            
+            // 获取表单名称和表头
+            String formName = (String) templateResult.get("formName");
+            @SuppressWarnings("unchecked")
+            List<String> headers = (List<String>) templateResult.get("headers");
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> data = (List<Map<String, Object>>) templateResult.get("data");
+            
+            // 设置响应头
+            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            response.setCharacterEncoding("UTF-8");
+            String fileName = java.net.URLEncoder.encode(formName + "_导入模板", "UTF-8");
+            response.setHeader("Content-Disposition", "attachment;filename=" + fileName + ".xlsx");
+            
+            // 使用hutool生成Excel
+            cn.hutool.poi.excel.ExcelWriter writer = cn.hutool.poi.excel.ExcelUtil.getWriter(true);
+            
+            // 写入表头
+            for (int i = 0; i < headers.size(); i++) {
+                writer.addHeaderAlias(headers.get(i), headers.get(i));
+            }
+            writer.setOnlyAlias(true);
+            
+            // 写入空数据（只有表头，没有数据行）
+            writer.write(data, true);
+            
+            // 输出到响应流
+            writer.flush(response.getOutputStream());
+            writer.close();
+            
+            log.info("表单导入模板导出成功: formId={}, formName={}", formId, formName);
+            
+        } catch (Exception e) {
+            log.error("导出表单导入模板失败: formId={}", formId, e);
+            try {
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"status\":false,\"msg\":\"" + e.getMessage() + "\"}");
+            } catch (Exception ex) {
+                log.error("写入错误响应失败", ex);
+            }
+        }
+    }
+
 
 } 

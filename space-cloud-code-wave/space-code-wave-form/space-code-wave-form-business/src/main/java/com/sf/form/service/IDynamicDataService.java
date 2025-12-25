@@ -152,4 +152,13 @@ public interface IDynamicDataService {
      * @return 导入结果统计
      */
     Map<String, Object> importData(Long formId, org.springframework.web.multipart.MultipartFile file, Long operatorId);
+
+    /**
+     * 导出表单数据导入模板
+     * 生成包含表头的空Excel模板，用于数据导入
+     *
+     * @param formId 表单ID
+     * @return 模板数据Map，包含表头和表单名称
+     */
+    Map<String, Object> exportTemplate(Long formId);
 } 

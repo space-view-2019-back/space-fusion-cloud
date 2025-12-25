@@ -2287,6 +2287,37 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
     }
 
+    @Override
+    public Map<String, Object> exportTemplate(Long formId) {
+        log.info("开始导出表单导入模板: formId={}", formId);
+        
+        try {
+            // 1. 获取表单配置
+            DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+            if (formMetadata == null) {
+                throw new InvalidParamException("表单不存在: " + formId);
+            }
+            
+            DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+            
+            // 2. 构建Excel表头（复用已有的方法）
+            List<String> headers = buildExportHeaders(formConfig);
+            
+            // 3. 构建返回结果
+            Map<String, Object> result = new HashMap<>();
+            result.put("headers", headers);
+            result.put("formName", formMetadata.getFormName());
+            result.put("data", new ArrayList<>()); // 模板不包含数据行，只有表头
+            
+            log.info("表单导入模板导出成功: formId={}, 表头数量={}", formId, headers.size());
+            return result;
+            
+        } catch (Exception e) {
+            log.error("导出表单导入模板失败: formId={}", formId, e);
+            throw new InvalidParamException("导出模板失败: " + e.getMessage());
+        }
+    }
+
     /**
      * 解析Excel数据为表单数据
      * 支持子表数据识别：当主表字段相同时，识别为同一条数据的子表记录
