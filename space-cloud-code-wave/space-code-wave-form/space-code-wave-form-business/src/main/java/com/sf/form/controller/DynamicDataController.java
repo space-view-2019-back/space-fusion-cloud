@@ -425,7 +425,7 @@ public class DynamicDataController {
      */
     @PostMapping("/importData")
     @SatPermission(apiDesc = "导入表单数据")
-    public CommonResponse<Map<String, Object>> importData(
+        public CommonResponse<Map<String, Object>> importData(
             @RequestParam Long formId,
             @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
 
@@ -480,8 +480,6 @@ public class DynamicDataController {
             String formName = (String) templateResult.get("formName");
             @SuppressWarnings("unchecked")
             List<String> headers = (List<String>) templateResult.get("headers");
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> data = (List<Map<String, Object>>) templateResult.get("data");
             
             // 设置响应头
             response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -492,20 +490,14 @@ public class DynamicDataController {
             // 使用hutool生成Excel
             cn.hutool.poi.excel.ExcelWriter writer = cn.hutool.poi.excel.ExcelUtil.getWriter(true);
             
-            // 写入表头
-            for (int i = 0; i < headers.size(); i++) {
-                writer.addHeaderAlias(headers.get(i), headers.get(i));
-            }
-            writer.setOnlyAlias(true);
-            
-            // 写入空数据（只有表头，没有数据行）
-            writer.write(data, true);
+            // 手动写入表头行（解决空数据时表头不显示的问题）
+            writer.writeHeadRow(headers);
             
             // 输出到响应流
             writer.flush(response.getOutputStream());
             writer.close();
             
-            log.info("表单导入模板导出成功: formId={}, formName={}", formId, formName);
+            log.info("表单导入模板导出成功: formId={}, formName={}, 表头数量={}", formId, formName, headers.size());
             
         } catch (Exception e) {
             log.error("导出表单导入模板失败: formId={}", formId, e);
@@ -515,6 +507,47 @@ public class DynamicDataController {
             } catch (Exception ex) {
                 log.error("写入错误响应失败", ex);
             }
+        }
+    }
+
+    /**
+     * 解析导入的Excel文件并返回主表数据
+     * 仅解析Excel内容返回给前端，不执行实际的数据导入操作
+     * 只返回第一条数据（主表），不处理子表、附件、自定义表格和图片
+     * 返回的数据格式为控件key-value对，供前端填充表单控件使用
+     */
+    @PostMapping("/parseImportData")
+    @SatPermission(apiDesc = "解析导入Excel数据")
+    public CommonResponse<Map<String, Object>> parseImportData(
+            @RequestParam Long formId,
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+
+        log.info("接收解析导入Excel数据请求: formId={}, fileName={}", formId, file.getOriginalFilename());
+
+        try {
+            // 验证文件
+            if (file.isEmpty()) {
+                return CommonResponse.error("上传文件为空");
+            }
+            
+            String fileName = file.getOriginalFilename();
+            if (fileName == null || (!fileName.endsWith(".xlsx") && !fileName.endsWith(".xls"))) {
+                return CommonResponse.error("文件格式不正确，仅支持Excel文件(.xlsx, .xls)");
+            }
+            
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            // 验证操作权限
+            dynamicDataService.validOptData(formId, loginId);
+            
+            // 调用service层解析Excel并返回主表数据
+            Map<String, Object> result = dynamicDataService.parseImportData(formId, file);
+            
+            log.info("Excel数据解析完成: formId={}, 主表字段数={}", formId, result.size());
+            return CommonResponse.success(result);
+            
+        } catch (Exception e) {
+            log.error("解析导入Excel数据失败: formId={}", formId, e);
+            return CommonResponse.error(e.getMessage());
         }
     }
 

@@ -161,4 +161,15 @@ public interface IDynamicDataService {
      * @return 模板数据Map，包含表头和表单名称
      */
     Map<String, Object> exportTemplate(Long formId);
+
+    /**
+     * 解析导入的Excel文件并返回主表数据
+     * 仅解析Excel内容返回给前端，不执行实际的数据导入操作
+     * 只返回第一条数据（主表），不处理子表、附件、自定义表格和图片
+     *
+     * @param formId 表单ID
+     * @param file Excel文件
+     * @return 主表数据Map，key为控件字段key，value为Excel中对应的值
+     */
+    Map<String, Object> parseImportData(Long formId, org.springframework.web.multipart.MultipartFile file);
 } 
