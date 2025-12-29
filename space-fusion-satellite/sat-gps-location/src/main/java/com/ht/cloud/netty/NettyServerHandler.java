@@ -1,8 +1,11 @@
 package com.ht.cloud.netty;
 
 import com.ht.cloud.netty.handler.LocationInfoHandler;
+import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.handler.timeout.IdleState;
+import io.netty.handler.timeout.IdleStateEvent;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.UnsupportedEncodingException;
@@ -10,11 +13,18 @@ import java.io.UnsupportedEncodingException;
 /**
  * Netty服务端处理器
  * 处理接收到的GPS数据
+ * 标记为Sharable，允许在多个Channel中共享同一个实例
  */
 @Slf4j
+@ChannelHandler.Sharable
 public class NettyServerHandler extends ChannelInboundHandlerAdapter {
     
     private final GpsDataParser gpsDataParser = new GpsDataParser();
+    
+    // 这里可以注入Spring管理的Bean
+    // 例如：
+    // @Autowired
+    // private GpsDataService gpsDataService;
     
     @Override
     public void channelActive(ChannelHandlerContext ctx) throws Exception {
@@ -132,6 +142,19 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
             
         } catch (Exception e) {
             log.error("处理数据时发生异常", e);
+        }
+    }
+    
+    @Override
+    public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
+        if (evt instanceof IdleStateEvent) {
+            IdleStateEvent event = (IdleStateEvent) evt;
+            if (event.state() == IdleState.READER_IDLE) {
+                log.warn("客户端长时间未发送数据，关闭连接: {}", ctx.channel().remoteAddress());
+                ctx.close();
+            }
+        } else {
+            super.userEventTriggered(ctx, evt);
         }
     }
     

@@ -19,9 +19,9 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      url: jdbc:postgresql://10.67.194.2:5432/space_fusion_satellite
-      username: sf_admin
-      password: SfAdmin@2025#$
+      url: jdbc:postgresql://localhost:5432/recive-gps-data
+      username: postgres
+      password: 123456
       #配置初始化大小/最小/最大
       initial-size: 1
       min-idle: 1
@@ -59,3 +59,13 @@ rocketmq:
   name-server: 127.0.0.1:9876
   producer:
     group: sat-information
+
+# Netty服务器配置
+netty:
+  server:
+    enabled: true          # 是否启用Netty服务器
+    port: 8888            # Netty服务器监听端口
+    boss-threads: 1       # Boss线程数
+    worker-threads: 8     # Worker线程数（默认为CPU核心数*2）
+    so-backlog: 128       # TCP连接队列大小
+    so-keep-alive: true   # 是否保持长连接

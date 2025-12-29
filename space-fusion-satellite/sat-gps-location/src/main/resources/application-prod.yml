@@ -58,3 +58,13 @@ rocketmq:
   name-server: 192.168.1.12:9876
   producer:
     group: sat-information
+
+# Netty服务器配置
+netty:
+  server:
+    enabled: true          # 是否启用Netty服务器
+    port: 8888            # Netty服务器监听端口
+    boss-threads: 1       # Boss线程数
+    worker-threads: 8     # Worker线程数
+    so-backlog: 128       # TCP连接队列大小
+    so-keep-alive: true   # 是否保持长连接
