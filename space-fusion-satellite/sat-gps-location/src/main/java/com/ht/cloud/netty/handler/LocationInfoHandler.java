@@ -1,6 +1,8 @@
 package com.ht.cloud.netty.handler;
 
 import com.ht.cloud.netty.GpsDataParser;
+import com.ht.cloud.netty.dto.Msg0200LocationInfo;
+import com.ht.cloud.netty.parser.ByteFieldParser;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -12,7 +14,9 @@ import java.util.List;
  * 
  * 消息体由位置基本信息和位置附加信息项列表组成
  * 
- * 参考协议：2.1 位置信息汇报【0200】
+ * 参考协议：JT/T 808-2019 表16（位置基本信息）
+ * 
+ * 使用注解方式进行字段解析，大幅简化代码
  */
 @Slf4j
 public class LocationInfoHandler implements MessageHandler {
@@ -31,74 +35,29 @@ public class LocationInfoHandler implements MessageHandler {
         }
         
         try {
-            LocationInfo locationInfo = new LocationInfo();
-            int offset = 0;
+            // ========== 使用注解解析器自动解析位置基本信息 ==========
+            // 替代了原来100多行的手动解析代码
+            Msg0200LocationInfo locationInfo = ByteFieldParser.parse(body, Msg0200LocationInfo.class);
             
-            // ========== 解析位置基本信息（表16）==========
-            
-            // 1. 报警标志 (DWORD, 4字节, 偏移0)
-            // 报警标志位定义见表18
-            long alarmFlag = readDWord(body, offset);
-            locationInfo.setAlarmFlag(alarmFlag);
-            offset += 4;
-            
-            // 2. 状态 (DWORD, 4字节, 偏移4)
-            // 状态位定义见表17
-            long status = readDWord(body, offset);
-            locationInfo.setStatus(status);
-            offset += 4;
-            
-            // 解析状态位
-            parseStatus(status, locationInfo);
-            
-            // 3. 纬度 (DWORD, 4字节, 偏移8)
-            // 以度为单位的纬度值乘以10的6次方，精确到百万分之一度
-            long latitudeRaw = readDWord(body, offset);
-            double latitude = latitudeRaw / 1000000.0;
-            locationInfo.setLatitude(latitude);
-            offset += 4;
-            
-            // 4. 经度 (DWORD, 4字节, 偏移12)
-            // 以度为单位的经度值乘以10的6次方，精确到百万分之一度
-            long longitudeRaw = readDWord(body, offset);
-            double longitude = longitudeRaw / 1000000.0;
-            locationInfo.setLongitude(longitude);
-            offset += 4;
-            
-            // 5. 高程 (WORD, 2字节, 偏移16)
-            // 海拔高度，单位为米(m)
-            int altitude = readWord(body, offset);
-            locationInfo.setAltitude(altitude);
-            offset += 2;
-            
-            // 6. 速度 (WORD, 2字节, 偏移18)
-            // 1/10km/h
-            int speedRaw = readWord(body, offset);
-            double speed = speedRaw / 10.0;
-            locationInfo.setSpeed(speed);
-            offset += 2;
-            
-            // 7. 方向 (WORD, 2字节, 偏移20)
-            // 0-359，正北为0，顺时针
-            int direction = readWord(body, offset);
-            locationInfo.setDirection(direction);
-            offset += 2;
-            
-            // 8. 时间 (BCD[6], 6字节, 偏移21)
-            // YY-MM-DD-hh-mm-ss (GMT+8，本标准中之后涉及及的时间均采用此时区)
-            byte[] timeBytes = new byte[6];
-            System.arraycopy(body, offset, timeBytes, 0, 6);
-            String time = bcdToTimeString(timeBytes);
-            locationInfo.setTime(time);
-            offset += 6;
+            if (locationInfo == null) {
+                log.error("位置信息解析失败");
+                return null;
+            }
             
             // ========== 解析位置附加信息项列表（表19）==========
             // 位置附加信息项列表由各位置附加信息项组合，也可没有
-            
+            // 附加信息是动态长度的，不适合用固定偏移量注解，仍使用原来的方式
+            int offset = 28; // 位置基本信息固定28字节
             if (offset < body.length) {
                 List<AdditionalInfo> additionalInfoList = parseAdditionalInfo(body, offset);
                 locationInfo.setAdditionalInfoList(additionalInfoList);
             }
+            
+            log.debug("位置信息解析成功: 经度={}, 纬度={}, 速度={}km/h, 时间={}", 
+                    locationInfo.getLongitude(), 
+                    locationInfo.getLatitude(),
+                    locationInfo.getSpeed(),
+                    locationInfo.getTime());
             
             return locationInfo;
             
@@ -110,7 +69,12 @@ public class LocationInfoHandler implements MessageHandler {
     
     /**
      * 解析状态位（表17）
+     * 注意：现在状态位通过 @BitField 注解自动解析，此方法已废弃但保留用于兼容
+     * 
+     * @deprecated 使用 @BitField 注解替代
      */
+    @Deprecated
+    @SuppressWarnings("unused")
     private void parseStatus(long status, LocationInfo locationInfo) {
         // bit0: ACC状态 (0=关, 1=开)
         locationInfo.setAccOn((status & 0x01) == 1);
@@ -234,13 +198,16 @@ public class LocationInfoHandler implements MessageHandler {
     
     /**
      * 读取WORD类型数据（2字节，大端序）
+     * 注意：现在通过 ByteFieldParser 自动处理，此方法保留用于附加信息解析
      */
+    @SuppressWarnings("unused")
     private int readWord(byte[] data, int offset) {
         return ((data[offset] & 0xFF) << 8) | (data[offset + 1] & 0xFF);
     }
     
     /**
      * 读取DWORD类型数据（4字节，大端序）
+     * 注意：现在通过 ByteFieldParser 自动处理，此方法保留用于附加信息解析
      */
     private long readDWord(byte[] data, int offset) {
         return ((data[offset] & 0xFFL) << 24)
@@ -252,7 +219,12 @@ public class LocationInfoHandler implements MessageHandler {
     /**
      * BCD码转时间字符串
      * YY-MM-DD-hh-mm-ss
+     * 注意：现在通过 ByteFieldParser 自动处理，此方法保留用于兼容
+     * 
+     * @deprecated 使用 ByteFieldParser 替代
      */
+    @Deprecated
+    @SuppressWarnings("unused")
     private String bcdToTimeString(byte[] bcd) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < bcd.length; i++) {

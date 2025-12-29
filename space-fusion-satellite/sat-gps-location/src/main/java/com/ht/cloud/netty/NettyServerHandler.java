@@ -176,16 +176,18 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
         // 根据消息ID分别处理
         switch (messageId) {
             case 0x0200:
-                // 位置信息汇报
-                if (parsedBody instanceof LocationInfoHandler.LocationInfo) {
+                // 位置信息汇报 - 支持新旧两种格式
+                if (parsedBody instanceof com.ht.cloud.netty.dto.Msg0200LocationInfo) {
+                    printLocationInfoNew((com.ht.cloud.netty.dto.Msg0200LocationInfo) parsedBody);
+                } else if (parsedBody instanceof LocationInfoHandler.LocationInfo) {
                     printLocationInfo((LocationInfoHandler.LocationInfo) parsedBody);
                 }
                 break;
                 
             // 后续可以添加其他消息类型的处理
             // case 0x0100:
-            //     if (parsedBody instanceof TerminalRegisterInfo) {
-            //         printTerminalRegisterInfo((TerminalRegisterInfo) parsedBody);
+            //     if (parsedBody instanceof Msg0100TerminalRegister) {
+            //         printTerminalRegisterInfo((Msg0100TerminalRegister) parsedBody);
             //     }
             //     break;
                 
@@ -193,6 +195,54 @@ public class NettyServerHandler extends ChannelInboundHandlerAdapter {
                 log.info("  消息类型 0x{} 的详细解析尚未实现", 
                     String.format("%04X", messageId));
                 break;
+        }
+    }
+    
+    /**
+     * 打印位置信息汇报详情（新版本，使用Msg0200LocationInfo）
+     */
+    private void printLocationInfoNew(com.ht.cloud.netty.dto.Msg0200LocationInfo locationInfo) {
+        log.info("  ===== 位置基本信息 =====");
+        
+        // 报警标志
+        log.info("  报警标志: 0x{}", String.format("%08X", locationInfo.getAlarmFlag()));
+        if (locationInfo.isEmergencyAlarm()) log.info("    - 紧急报警");
+        if (locationInfo.isOverspeedAlarm()) log.info("    - 超速报警");
+        if (locationInfo.isFatigueDriving()) log.info("    - 疲劳驾驶");
+        if (locationInfo.isDangerWarning()) log.info("    - 危险预警");
+        if (locationInfo.isGnssFault()) log.info("    - GNSS模块故障");
+        
+        // 状态
+        log.info("  状态: 0x{}", String.format("%08X", locationInfo.getStatus()));
+        log.info("    - ACC: {}", locationInfo.isAccOn() ? "开" : "关");
+        log.info("    - 定位: {}", locationInfo.isPositioned() ? "已定位" : "未定位");
+        log.info("    - 油路: {}", locationInfo.isOilCutOff() ? "断开" : "正常");
+        log.info("    - 电路: {}", locationInfo.isPowerCutOff() ? "断开" : "正常");
+        
+        // 位置信息
+        String latDirection = locationInfo.isSouthLatitude() ? "南纬" : "北纬";
+        String lonDirection = locationInfo.isWestLongitude() ? "西经" : "东经";
+        log.info("  位置: {}{}, {}{}", 
+            latDirection, locationInfo.getLatitude(),
+            lonDirection, locationInfo.getLongitude());
+        
+        log.info("  高程: {} 米", locationInfo.getAltitude());
+        log.info("  速度: {} km/h", locationInfo.getSpeed());
+        log.info("  方向: {}°", locationInfo.getDirection());
+        log.info("  时间: {}", locationInfo.getTime());
+        
+        // 附加信息
+        if (locationInfo.getAdditionalInfoList() != null && 
+            !locationInfo.getAdditionalInfoList().isEmpty()) {
+            log.info("  ===== 位置附加信息 =====");
+            for (LocationInfoHandler.AdditionalInfo info : locationInfo.getAdditionalInfoList()) {
+                log.info("  [0x{}] {}", 
+                    String.format("%02X", info.getId()), 
+                    info.getDescription());
+                if (info.getParsedValue() != null) {
+                    log.info("      值: {}", info.getParsedValue());
+                }
+            }
         }
     }
     
