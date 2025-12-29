@@ -3,7 +3,7 @@ package com.ht.cloud.netty.dto;
 import com.ht.cloud.netty.annotation.BitField;
 import com.ht.cloud.netty.annotation.ByteField;
 import com.ht.cloud.netty.annotation.ByteField.DataType;
-import com.ht.cloud.netty.handler.LocationInfoHandler;
+import com.ht.cloud.netty.annotation.MessageType;
 import lombok.Data;
 
 import java.util.List;
@@ -17,6 +17,7 @@ import java.util.List;
  * @author GPS解析系统
  */
 @Data
+@MessageType(value = 0x0200, description = "位置信息汇报", protocol = "JT/T 808")
 public class Msg0200LocationInfo {
     
     // ========== 位置基本信息（使用@ByteField注解）==========
@@ -223,6 +224,6 @@ public class Msg0200LocationInfo {
      * 由各位置附加信息项组合，也可没有
      * 注意：此字段不使用注解解析，需要单独处理
      */
-    private List<LocationInfoHandler.AdditionalInfo> additionalInfoList;
+    private List<AdditionalInfo> additionalInfoList;
 }
 

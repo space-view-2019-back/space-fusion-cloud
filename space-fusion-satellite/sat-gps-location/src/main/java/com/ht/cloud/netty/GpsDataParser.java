@@ -1,6 +1,5 @@
 package com.ht.cloud.netty;
-import com.ht.cloud.netty.handler.MessageHandler;
-import com.ht.cloud.netty.handler.MessageHandlerFactory;
+import com.ht.cloud.netty.handler.UniversalMessageHandler;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -166,21 +165,21 @@ public class GpsDataParser {
             System.arraycopy(data, bodyStartOffset, body, 0, actualBodyLength);
             gpsData.setBody(body);
             
-            // ========== 根据消息ID调用专门的处理器 ==========
-            // 检查是否有对应的消息处理器
-            MessageHandler handler = MessageHandlerFactory.getHandler(messageId);
-            if (handler != null) {
-                log.debug("找到消息处理器: 0x{} -> {}", 
+            // ========== 使用通用注解驱动Handler解析消息体 ==========
+            if (UniversalMessageHandler.supports(messageId)) {
+                log.debug("解析消息: 0x{} ({})", 
                     String.format("%04X", messageId), 
-                    handler.getClass().getSimpleName());
+                    UniversalMessageHandler.getMessageDescription(messageId));
                 
-                // 调用处理器解析消息体
-                Object parsedBody = handler.parseMessageBody(body, gpsData);
+                // 调用通用Handler自动解析
+                Object parsedBody = UniversalMessageHandler.parseMessageBody(messageId, body, gpsData);
                 gpsData.setParsedMessageBody(parsedBody);
                 
-                log.debug("消息体解析完成: 0x{}", String.format("%04X", messageId));
+                if (parsedBody != null) {
+                    log.debug("消息解析成功: 0x{}", String.format("%04X", messageId));
+                }
             } else {
-                log.debug("消息ID 0x{} 暂无专门的处理器，保留原始消息体", 
+                log.debug("消息ID 0x{} 未注册DTO类，保留原始消息体", 
                     String.format("%04X", messageId));
             }
         } else {

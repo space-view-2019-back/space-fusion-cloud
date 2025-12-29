@@ -2,6 +2,7 @@ package com.ht.cloud.netty.dto;
 
 import com.ht.cloud.netty.annotation.ByteField;
 import com.ht.cloud.netty.annotation.ByteField.DataType;
+import com.ht.cloud.netty.annotation.MessageType;
 import lombok.Data;
 
 /**
@@ -12,6 +13,7 @@ import lombok.Data;
  * @author GPS解析系统
  */
 @Data
+@MessageType(value = 0x0100, description = "终端注册", protocol = "JT/T 808")
 public class Msg0100TerminalRegister {
     
     /**

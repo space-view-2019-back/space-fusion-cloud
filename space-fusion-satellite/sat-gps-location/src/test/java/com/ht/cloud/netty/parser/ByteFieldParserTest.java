@@ -146,9 +146,10 @@ class ByteFieldParserTest {
         
         Msg0200LocationInfo locationInfo = ByteFieldParser.parse(shortData, Msg0200LocationInfo.class);
         
-        // 应该返回null或部分字段为null
-        // 这取决于required标记
-        log.info("数据长度不足测试通过！");
+        // 应该返回null或部分字段为null（这取决于required标记）
+        // 由于数据长度不足，部分字段可能无法解析
+        assertNotNull(locationInfo); // 对象会创建，但部分字段可能为null
+        log.info("数据长度不足测试通过！解析结果: {}", locationInfo != null ? "对象已创建" : "解析失败");
     }
     
     /**
