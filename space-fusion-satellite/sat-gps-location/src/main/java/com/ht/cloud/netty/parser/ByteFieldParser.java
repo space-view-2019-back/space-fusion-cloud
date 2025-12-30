@@ -160,8 +160,16 @@ public class ByteFieldParser {
                     return bcdToTimeString(bcdBytes);
                     
                 case STRING:
-                    byte[] strBytes = new byte[length];
-                    System.arraycopy(data, offset, strBytes, 0, length);
+                    // 支持动态长度：length=-1表示读取从offset到末尾的所有字节
+                    int actualLength = length;
+                    if (length <= 0) {
+                        actualLength = data.length - offset;
+                    }
+                    // 确保不越界
+                    actualLength = Math.min(actualLength, data.length - offset);
+                    
+                    byte[] strBytes = new byte[actualLength];
+                    System.arraycopy(data, offset, strBytes, 0, actualLength);
                     return new String(strBytes, charset).trim();
                     
                 case BYTES:

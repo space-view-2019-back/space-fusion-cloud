@@ -19,8 +19,15 @@ public class Msg0102TerminalAuth {
     /**
      * 鉴权码 (STRING, 可变长度)
      * 由平台下发的鉴权码（注册应答消息中）
+     * 
+     * length=-1 表示读取整个消息体（从offset到末尾的所有字节）
+     * 因为鉴权码长度是可变的，取决于平台下发的鉴权码实际长度
+     * 
+     * 示例：
+     *   鉴权码 "285111" → 6字节 (0x32 0x38 0x35 0x31 0x31 0x31)
+     *   鉴权码 "1552955987470" → 13字节
      */
-    @ByteField(offset = 0, type = DataType.STRING, length = 50, description = "鉴权码", required = true)
+    @ByteField(offset = 0, type = DataType.STRING, length = -1, description = "鉴权码", required = true)
     private String authCode;
 }
 
