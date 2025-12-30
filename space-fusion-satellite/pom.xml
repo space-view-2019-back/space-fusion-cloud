@@ -25,7 +25,6 @@
         <module>sat-service-suite</module>
         <module>sat-api</module>
         <module>sat-ait-handle</module>
-        <module>sat-gps-location</module>
     </modules>
 
 </project>
