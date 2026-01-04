@@ -115,6 +115,13 @@ public class KpiIndicatorTemplateDTO {
         BKpiIndicatorTemplate entity = new BKpiIndicatorTemplate();
         if(ObjectUtil.isNull(this.id)){
             this.id = IdUtil.getSnowflakeNextId();
+            // 设置创建人，通常从当前用户中获取
+            entity.setCreatedBy(this.userId);
+            // 设置创建时间
+            entity.setCreatedAt(LocalDateTime.now());
+        } else {
+            entity.setUpdatedBy(this.userId);
+            entity.setUpdatedAt(LocalDateTime.now());
         }
         entity.setId(this.id);
         entity.setName(this.name);
@@ -125,10 +132,6 @@ public class KpiIndicatorTemplateDTO {
         entity.setCategoryWeightMustBe100(this.categoryWeightMustBe100);
         entity.setPerCategoryWeightMustBe100(this.perCategoryWeightMustBe100);
         entity.setConversionFactor(this.conversionFactor);
-        // 设置创建人，通常从当前用户中获取
-        entity.setCreatedBy(this.userId);
-        // 设置创建时间
-        entity.setCreatedAt(LocalDateTime.now());
         // 设置默认值
         entity.setDelFlag(DeleteFlagEnum.NORMAL);
         entity.setStatus(EnableStatusEnum.ENABLE);
