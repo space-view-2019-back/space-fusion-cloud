@@ -9,6 +9,7 @@ import com.sf.quality.model.entity.RWaveModelRole;
 import com.sf.quality.model.entity.RWaveModelRoleUser;
 import com.sf.quality.service.IRWaveModelRoleService;
 import com.sf.quality.service.IRWaveModelRoleUserService;
+import com.sf.quality.model.dto.ModelRoleUserImportDTO;
 import com.sf.quality.model.dto.WaveModelRoleUserCreateDTO;
 import com.sf.quality.model.dto.WaveModelRoleUserListQueryDTO;
 import com.sf.quality.model.dto.WaveModelRoleUserQueryDTO;
@@ -20,6 +21,11 @@ import com.sf.quality.service.IBWaveModelService;
 import com.sf.quality.service.IBWaveRoleService;
 import com.sf.quality.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.poi.excel.ExcelReader;
+import cn.hutool.poi.excel.ExcelUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +36,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -436,6 +448,226 @@ public class WaveModelRoleUserController {
         }
 
         return CommonResponse.success(userIds);
+    }
+
+    /**
+     * 批量导入型号角色用户Excel并保存到数据库
+     * Excel文件名为型号名称,Excel中包含职位(角色)和处名(姓名)列
+     */
+    @PostMapping("/importExcel")
+    @SatPermission(apiDesc = "批量导入型号角色用户Excel")
+    public CommonResponse<?> importExcel(@RequestParam("file") MultipartFile file) {
+        try (InputStream inputStream = file.getInputStream();
+             ExcelReader reader = ExcelUtil.getReader(inputStream)) {
+
+            // 从文件名中提取型号名称(去除扩展名)
+            String originalFilename = file.getOriginalFilename();
+            if (StrUtil.isBlank(originalFilename)) {
+                return CommonResponse.error("文件名不能为空");
+            }
+            String modelName = originalFilename.substring(0, originalFilename.lastIndexOf("."));
+            if (StrUtil.isBlank(modelName)) {
+                return CommonResponse.error("型号名称不能为空");
+            }
+
+            // 查询或创建型号
+            BWaveModel model = bWaveModelService.lambdaQuery()
+                    .eq(BWaveModel::getModelName, modelName)
+                    .eq(BWaveModel::getDelFlag, false)
+                    .one();
+            
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            LocalDateTime now = LocalDateTime.now();
+            
+            if (model == null) {
+                // 创建新型号
+                model = new BWaveModel();
+                model.setModelName(modelName);
+                model.setModelCode(modelName); // 使用名称作为编码
+                model.setCreateBy(loginId);
+                model.setUpdateBy(loginId);
+                model.setCreateAt(now);
+                model.setUpdateAt(now);
+                model.setDelFlag(false);
+                bWaveModelService.save(model);
+                log.info("创建新型号: {}, ID: {}", modelName, model.getId());
+            }
+
+            // 读取Excel数据,ExcelUtils会自动处理@TableField注解的映射
+            // 使用第一个sheet(sheet索引为0)
+            List<ModelRoleUserImportDTO> dataList = com.sf.quality.utils.ExcelUtils.readerSheetData(
+                    reader,
+                    "Sheet1",  // 传入字符串"0"表示第一个sheet
+                    ModelRoleUserImportDTO.class
+            );
+
+            if (CollectionUtil.isEmpty(dataList)) {
+                return CommonResponse.error("导入的Excel数据为空");
+            }
+
+            // 收集所有姓名,用于批量查询用户
+            List<String> nickNameList = dataList.stream()
+                    .map(ModelRoleUserImportDTO::getNickname)
+                    .filter(StrUtil::isNotBlank)
+                    .distinct()
+                    .toList();
+            
+            if (CollectionUtil.isEmpty(nickNameList)) {
+                return CommonResponse.error("Excel中没有有效的姓名数据");
+            }
+
+            // 调用Feign接口查询所有用户基本信息
+            CommonResponse<Map<Long, UserBasicInfoVo>> response = spaceFusionBasicFeignService.userBasicMap();
+            if (!response.isStatus() || response.getInfo() == null) {
+                return CommonResponse.error("查询用户信息失败");
+            }
+            
+            Map<Long, UserBasicInfoVo> userBasicMap = response.getInfo();
+            
+            // 构建姓名到用户ID的映射
+            Map<String, Long> nicknameToUserIdMap = new HashMap<>();
+            for (Map.Entry<Long, UserBasicInfoVo> entry : userBasicMap.entrySet()) {
+                if (entry.getValue() != null && StrUtil.isNotBlank(entry.getValue().getNickname())) {
+                    nicknameToUserIdMap.put(entry.getValue().getNickname(), entry.getKey());
+                }
+            }
+
+            // 检查哪些用户不存在
+            List<String> notExistUsers = new ArrayList<>();
+            for (String nickname : nickNameList) {
+                if (!nicknameToUserIdMap.containsKey(nickname)) {
+                    notExistUsers.add(nickname);
+                }
+            }
+            
+            if (CollectionUtil.isNotEmpty(notExistUsers)) {
+                return CommonResponse.error("以下用户不存在或已离职: " + String.join(", ", notExistUsers) + ",请检查数据后重新导入！");
+            }
+
+            // 处理每一行数据
+            int rowNum = 2; // Excel首行为表头
+            int successCount = 0;
+            List<String> errorMessages = new ArrayList<>();
+            
+            for (ModelRoleUserImportDTO dto : dataList) {
+                try {
+                    // 校验数据
+                    if (StrUtil.isBlank(dto.getRoleName())) {
+                        errorMessages.add("第" + rowNum + "行: 职位不能为空");
+                        rowNum++;
+                        continue;
+                    }
+                    if (StrUtil.isBlank(dto.getNickname())) {
+                        errorMessages.add("第" + rowNum + "行: 姓名不能为空");
+                        rowNum++;
+                        continue;
+                    }
+
+                    String roleName = dto.getRoleName().trim();
+                    String nickname = dto.getNickname().trim();
+                    
+                    // 检查用户是否存在
+                    if (!nicknameToUserIdMap.containsKey(nickname)) {
+                        errorMessages.add("第" + rowNum + "行: 用户[" + nickname + "]不存在或已离职");
+                        rowNum++;
+                        continue;
+                    }
+                    
+                    Long userId = nicknameToUserIdMap.get(nickname);
+
+                    // 查询或创建角色
+                    BWaveRole role = bWaveRoleService.lambdaQuery()
+                            .eq(BWaveRole::getRoleName, roleName)
+                            .eq(BWaveRole::getDelFlag, false)
+                            .one();
+                    
+                    if (role == null) {
+                        // 创建新角色
+                        role = new BWaveRole();
+                        role.setRoleName(roleName);
+                        role.setCreateBy(loginId);
+                        role.setUpdateBy(loginId);
+                        role.setCreateAt(now);
+                        role.setUpdateAt(now);
+                        role.setDelFlag(false);
+                        bWaveRoleService.save(role);
+                        log.info("创建新角色: {}, ID: {}", roleName, role.getId());
+                    }
+
+                    // 查询或创建型号角色关联
+                    RWaveModelRole modelRole = rWaveModelRoleService.lambdaQuery()
+                            .eq(RWaveModelRole::getModelId, model.getId())
+                            .eq(RWaveModelRole::getRoleId, role.getId())
+                            .eq(RWaveModelRole::getDelFlag, false)
+                            .one();
+                    
+                    if (modelRole == null) {
+                        // 创建型号角色关联
+                        modelRole = new RWaveModelRole();
+                        modelRole.setModelId(model.getId());
+                        modelRole.setRoleId(role.getId());
+                        modelRole.setCreateBy(loginId);
+                        modelRole.setUpdateBy(loginId);
+                        modelRole.setCreateAt(now);
+                        modelRole.setUpdateAt(now);
+                        modelRole.setDelFlag(false);
+                        rWaveModelRoleService.save(modelRole);
+                        log.info("创建型号角色关联 - 型号: {}, 角色: {}, 关联ID: {}", 
+                                modelName, roleName, modelRole.getId());
+                    }
+
+                    // 检查型号角色用户关联是否已存在
+                    RWaveModelRoleUser existingModelRoleUser = rWaveModelRoleUserService.lambdaQuery()
+                            .eq(RWaveModelRoleUser::getModelRoleId, modelRole.getId())
+                            .eq(RWaveModelRoleUser::getUserId, userId)
+                            .eq(RWaveModelRoleUser::getDelFlag, false)
+                            .one();
+                    
+                    if (existingModelRoleUser != null) {
+                        log.info("第{}行: 型号[{}]角色[{}]用户[{}]关联已存在,跳过", 
+                                rowNum, modelName, roleName, nickname);
+                        rowNum++;
+                        continue;
+                    }
+
+                    // 创建型号角色用户关联
+                    RWaveModelRoleUser modelRoleUser = new RWaveModelRoleUser();
+                    modelRoleUser.setModelRoleId(modelRole.getId());
+                    modelRoleUser.setUserId(userId);
+                    modelRoleUser.setCreateBy(loginId);
+                    modelRoleUser.setUpdateBy(loginId);
+                    modelRoleUser.setCreateAt(now);
+                    modelRoleUser.setUpdateAt(now);
+                    modelRoleUser.setDelFlag(false);
+                    rWaveModelRoleUserService.save(modelRoleUser);
+                    
+                    successCount++;
+                    log.info("第{}行导入成功 - 型号: {}, 角色: {}, 用户: {}", 
+                            rowNum, modelName, roleName, nickname);
+                    
+                } catch (Exception e) {
+                    log.error("第{}行数据处理异常", rowNum, e);
+                    errorMessages.add("第" + rowNum + "行: 数据处理异常 - " + e.getMessage());
+                }
+                
+                rowNum++;
+            }
+
+            // 返回结果
+            if (CollectionUtil.isNotEmpty(errorMessages)) {
+                String errorMsg = String.join("\n", errorMessages);
+                return CommonResponse.error("导入完成,成功" + successCount + "条,失败" + errorMessages.size() + "条:\n" + errorMsg);
+            }
+            
+            return CommonResponse.success("导入成功,共导入" + successCount + "条数据");
+
+        } catch (IOException e) {
+            log.error("文件读取失败", e);
+            return CommonResponse.error("文件读取失败: " + e.getMessage());
+        } catch (Exception e) {
+            log.error("数据处理异常", e);
+            return CommonResponse.error("数据处理失败: " + e.getMessage());
+        }
     }
 }
 

@@ -120,4 +120,14 @@ public class BKpiIndicatorTemplate implements Serializable {
      */
     private String hrId;
 
+    /**
+     * 更新时间
+     */
+    private LocalDateTime updatedAt;
+
+    /**
+     * 更新人
+     */
+    private Long updatedBy;
+
 }

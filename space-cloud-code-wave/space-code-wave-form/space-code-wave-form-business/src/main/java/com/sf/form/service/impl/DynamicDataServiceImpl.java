@@ -113,7 +113,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
         boolean isStartProcess = Objects.nonNull(processConfig);
 
-        if(isStartProcess) {
+        if(isStartProcess && CollectionUtil.isNotEmpty(insertDTO.getProcessNodeConfigList())) {
             // 获取当前节点的编辑权限
             Optional<DingTalkProcessNodeSubmitDTO> firstNodeOption = insertDTO.getProcessNodeConfigList().stream().findFirst();
             if (!firstNodeOption.isPresent()) {
@@ -1788,7 +1788,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
         
         // 为每个字段处理默认值
-        for (com.sf.form.model.dto.FormControlConfigDTO control : relevantControls) {
+/*        for (com.sf.form.model.dto.FormControlConfigDTO control : relevantControls) {
             String fieldName = control.getFieldName();
             
             // 如果字段值为空且有默认值，则设置默认值
@@ -1800,7 +1800,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                     log.debug("为字段 {} 设置默认值: {}", fieldName, control.getDefaultValue());
                 }
             }
-        }
+        }*/
         
         // 移除已删除字段的数据
         Set<String> validFieldNames = relevantControls.stream()
@@ -1860,7 +1860,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 Map<String, Object> processedRow = new HashMap<>(subDataRow);
                 
                 // 为子表行数据处理默认值
-                for (com.sf.form.model.dto.FormControlConfigDTO control : subTableControls) {
+               /* for (com.sf.form.model.dto.FormControlConfigDTO control : subTableControls) {
                     String fieldName = control.getFieldName();
                     
                     if (!processedRow.containsKey(fieldName) || processedRow.get(fieldName) == null || 
@@ -1871,7 +1871,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                             log.debug("为子表 {} 字段 {} 设置默认值: {}", subTableName, fieldName, control.getDefaultValue());
                         }
                     }
-                }
+                }*/
                 
                 // 移除已删除字段的数据
                 Set<String> validFieldNames = subTableControls.stream()
@@ -2287,9 +2287,71 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         }
     }
 
+    @Override
+    public Map<String, Object> exportTemplate(Long formId) {
+        log.info("开始导出表单导入模板: formId={}", formId);
+        
+        try {
+            // 1. 获取表单配置
+            DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+            if (formMetadata == null) {
+                throw new InvalidParamException("表单不存在: " + formId);
+            }
+            
+            DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+            
+            // 2. 构建Excel表头（仅包含主表字段，过滤子表、附件、图片字段）
+            List<String> headers = buildTemplateHeaders(formConfig);
+            
+            // 3. 构建返回结果
+            Map<String, Object> result = new HashMap<>();
+            result.put("headers", headers);
+            result.put("formName", formMetadata.getFormName());
+            result.put("data", new ArrayList<>()); // 模板不包含数据行，只有表头
+            
+            log.info("表单导入模板导出成功: formId={}, 表头数量={}", formId, headers.size());
+            return result;
+            
+        } catch (Exception e) {
+            log.error("导出表单导入模板失败: formId={}", formId, e);
+            throw new InvalidParamException("导出模板失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 构建模板表头（用于导入模板）
+     * 不包含：子表字段、附件字段、图片字段、发起人、审批状态
+     */
+    private List<String> buildTemplateHeaders(DynamicFormConfigDTO formConfig) {
+        List<String> headers = new ArrayList<>();
+        
+        // 1. 序号
+//        headers.add("序号");
+        
+        // 2. 主表字段（过滤TABLE、CUSTOM_TABLE、ATTACHMENT、IMAGE类型）
+        List<FormControlConfigDTO> mainControls = formConfig.getControlConfigs().stream()
+                .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> !FormControlType.CUSTOM_TABLE.equals(control.getControlType()))
+                .filter(control -> !FormControlType.ATTACHMENT.equals(control.getControlType()))
+                .filter(control -> !FormControlType.IMAGE.equals(control.getControlType()))
+                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
+                .sorted((c1, c2) -> {
+                    Integer order1 = c1.getSortOrder() != null ? c1.getSortOrder() : 0;
+                    Integer order2 = c2.getSortOrder() != null ? c2.getSortOrder() : 0;
+                    return order1.compareTo(order2);
+                })
+                .collect(Collectors.toList());
+        
+        for (FormControlConfigDTO control : mainControls) {
+            headers.add(control.getLabel());
+        }
+        
+        return headers;
+    }
+
     /**
      * 解析Excel数据为表单数据
-     * 支持子表数据识别：当主表字段相同时，识别为同一条数据的子表记录
+     * 注意：不支持子表数据导入，不支持附件和图片字段导入
      */
     private List<DynamicDataInsertDTO> parseExcelToFormData(
             List<Map<String, Object>> excelData,
@@ -2298,41 +2360,18 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         
         List<DynamicDataInsertDTO> result = new ArrayList<>();
         
-        // 获取主表控件配置（排除TABLE和CUSTOM_TABLE类型）
+        // 获取主表控件配置（排除TABLE、CUSTOM_TABLE、ATTACHMENT、IMAGE类型）
         List<FormControlConfigDTO> mainControls = formConfig.getControlConfigs().stream()
                 .filter(control -> !FormControlType.TABLE.equals(control.getControlType()))
                 .filter(control -> !FormControlType.CUSTOM_TABLE.equals(control.getControlType()))
-                .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
-                .collect(Collectors.toList());
-        
-        // 获取子表控件配置
-        List<FormControlConfigDTO> tableControls = formConfig.getControlConfigs().stream()
-                .filter(control -> FormControlType.TABLE.equals(control.getControlType()))
+                .filter(control -> !FormControlType.ATTACHMENT.equals(control.getControlType()))
+                .filter(control -> !FormControlType.IMAGE.equals(control.getControlType()))
                 .filter(control -> !Boolean.TRUE.equals(control.getDeleted()))
                 .collect(Collectors.toList());
         
         // 构建label到控件的映射
         Map<String, FormControlConfigDTO> labelToMainControlMap = mainControls.stream()
                 .collect(Collectors.toMap(FormControlConfigDTO::getLabel, c -> c, (c1, c2) -> c1));
-        
-        Map<String, FormControlConfigDTO> labelToSubControlMap = new HashMap<>();
-        Map<String, String> subLabelToTableNameMap = new HashMap<>();
-        for (FormControlConfigDTO tableControl : tableControls) {
-            if (tableControl.getTableConfig() != null && 
-                !CollectionUtils.isEmpty(tableControl.getTableConfig().getControls())) {
-                String tableName = tableControl.getTableConfig().getTableName();
-                for (FormControlConfigDTO subControl : tableControl.getTableConfig().getControls()) {
-                    if (!Boolean.TRUE.equals(subControl.getDeleted())) {
-                        labelToSubControlMap.put(subControl.getLabel(), subControl);
-                        subLabelToTableNameMap.put(subControl.getLabel(), tableName);
-                    }
-                }
-            }
-        }
-        
-        // 用于记录上一条主表数据的特征（用于判断是否为同一条数据的子表）
-        Map<String, Object> lastMainData = null;
-        DynamicDataInsertDTO currentDTO = null;
         
         for (Map<String, Object> excelRow : excelData) {
             // 跳过序号列
@@ -2360,7 +2399,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                     continue;
                 }
                 
-                // 主表字段
+                // 主表字段（不再处理子表字段）
                 if (labelToMainControlMap.containsKey(label)) {
                     FormControlConfigDTO control = labelToMainControlMap.get(label);
                     Object parsedValue = parseImportValue(control, value, userNameToIdMap);
@@ -2373,106 +2412,16 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
                 }
             }
             
-            // 判断是否为新的主表记录
-            boolean isNewMainRecord = false;
+            // 如果有主表数据，创建新的DTO（每行Excel数据对应一条记录，不再支持子表）
             if (hasMainData) {
-                // 如果主表数据与上一条不同，则为新记录
-                if (lastMainData == null || !isSameMainData(mainData, lastMainData, mainControls)) {
-                    isNewMainRecord = true;
-                    lastMainData = new LinkedHashMap<>(mainData);
-                }
-            }
-            
-            // 解析子表数据
-            Map<String, List<Map<String, Object>>> subDataList = new HashMap<>();
-            for (Map.Entry<String, Object> entry : excelRow.entrySet()) {
-                String label = entry.getKey();
-                Object value = entry.getValue();
-                
-                // 子表字段
-                if (labelToSubControlMap.containsKey(label)) {
-                    FormControlConfigDTO control = labelToSubControlMap.get(label);
-                    String tableName = subLabelToTableNameMap.get(label);
-                    
-                    // 获取或创建该子表的数据列表
-                    subDataList.putIfAbsent(tableName, new ArrayList<>());
-                    List<Map<String, Object>> tableDataList = subDataList.get(tableName);
-                    
-                    // 如果是新行，创建新的子表记录
-                    if (tableDataList.isEmpty()) {
-                        tableDataList.add(new LinkedHashMap<>());
-                    }
-                    
-                    // 添加子表字段值
-                    Map<String, Object> subRow = tableDataList.get(tableDataList.size() - 1);
-                    Object parsedValue = parseImportValue(control, value, userNameToIdMap);
-                    subRow.put(control.getFieldName(), parsedValue);
-                }
-            }
-            
-            // 如果是新的主表记录，创建新的DTO
-            if (isNewMainRecord) {
-                currentDTO = new DynamicDataInsertDTO();
-                currentDTO.setMainData(mainData);
-                currentDTO.setSubDataList(new HashMap<>());
-                result.add(currentDTO);
-            }
-            
-            // 添加子表数据到当前DTO
-            if (currentDTO != null && !subDataList.isEmpty()) {
-                for (Map.Entry<String, List<Map<String, Object>>> entry : subDataList.entrySet()) {
-                    String tableName = entry.getKey();
-                    List<Map<String, Object>> tableData = entry.getValue();
-                    
-                    currentDTO.getSubDataList().putIfAbsent(tableName, new ArrayList<>());
-                    
-                    // 过滤掉空的子表记录
-                    for (Map<String, Object> subRow : tableData) {
-                        boolean hasData = subRow.values().stream()
-                                .anyMatch(v -> v != null && !"".equals(v));
-                        if (hasData) {
-                            currentDTO.getSubDataList().get(tableName).add(subRow);
-                        }
-                    }
-                }
+                DynamicDataInsertDTO dto = new DynamicDataInsertDTO();
+                dto.setMainData(mainData);
+                dto.setSubDataList(new HashMap<>()); // 不导入子表数据
+                result.add(dto);
             }
         }
         
         return result;
-    }
-
-    /**
-     * 判断两条主表数据是否相同
-     * 通过比较所有主表字段值来判断
-     */
-    private boolean isSameMainData(Map<String, Object> data1, Map<String, Object> data2,
-                                   List<FormControlConfigDTO> mainControls) {
-        if (data1 == null || data2 == null) {
-            return false;
-        }
-        
-        for (FormControlConfigDTO control : mainControls) {
-            String fieldName = control.getFieldName();
-            Object value1 = data1.get(fieldName);
-            Object value2 = data2.get(fieldName);
-            
-            // 都为空，认为相同
-            if ((value1 == null || "".equals(value1)) && (value2 == null || "".equals(value2))) {
-                continue;
-            }
-            
-            // 一个为空一个不为空，不同
-            if ((value1 == null || "".equals(value1)) || (value2 == null || "".equals(value2))) {
-                return false;
-            }
-            
-            // 都不为空，比较值
-            if (!value1.toString().equals(value2.toString())) {
-                return false;
-            }
-        }
-        
-        return true;
     }
 
     /**
@@ -2589,6 +2538,153 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         } catch (Exception e) {
             log.error("解析导入值失败: controlType={}, value={}", controlType, value, e);
             return strValue;
+        }
+    }
+
+    @Override
+    public Map<String, Object> parseImportData(Long formId, org.springframework.web.multipart.MultipartFile file) {
+        log.info("开始解析导入Excel数据: formId={}", formId);
+        
+        try {
+            // 1. 获取表单配置
+            DynamicFormMetadata formMetadata = dynamicFormMetadataService.getById(formId);
+            if (formMetadata == null) {
+                throw new InvalidParamException("表单不存在: " + formId);
+            }
+            
+            DynamicFormConfigDTO formConfig = parseFormConfig(formMetadata.getFormConfig());
+            
+            // 2. 读取Excel文件（按行列读取，避免重复列名被覆盖）
+            cn.hutool.poi.excel.ExcelReader reader = cn.hutool.poi.excel.ExcelUtil.getReader(file.getInputStream());
+            
+            // 读取表头（第一行）
+            List<Object> headerRow = reader.readRow(0);
+            if (CollectionUtils.isEmpty(headerRow)) {
+                reader.close();
+                throw new InvalidParamException("Excel文件表头为空");
+            }
+            
+            // 读取数据行数
+            int rowCount = reader.getRowCount();
+            if (rowCount <= 1) {
+                reader.close();
+                throw new InvalidParamException("Excel文件中没有数据");
+            }
+            
+            // 只取第一条数据（第二行，索引为1）
+            if (rowCount > 2) {
+                log.info("Excel中有{}条数据，仅解析第一条", rowCount - 1);
+            }
+            List<Object> dataRow = reader.readRow(1);
+            reader.close();
+            
+            if (CollectionUtils.isEmpty(dataRow)) {
+                throw new InvalidParamException("Excel第一条数据为空");
+            }
+            
+            // 3. 获取用户信息映射（用于反向查找用户ID）
+            Map<String, Long> userNameToIdMap = new HashMap<>();
+            CommonResponse<Map<Long, UserBasicInfoVo>> userMapResponse = spaceFusionBasicFeignService.userBasicMap();
+            if (userMapResponse.isStatus() && userMapResponse.getInfo() != null) {
+                Map<Long, UserBasicInfoVo> userBasicInfoMap = userMapResponse.getInfo();
+                // 构建姓名到ID的映射
+                for (Map.Entry<Long, UserBasicInfoVo> entry : userBasicInfoMap.entrySet()) {
+                    userNameToIdMap.put(entry.getValue().getNickname(), entry.getKey());
+                }
+            }
+            
+            // 4. 获取主表控件配置（排除表格类型控件），保持JSON配置中的顺序
+            List<FormControlConfigDTO> mainControls = formConfig.getControlConfigs().stream()
+                    .filter(c -> c.getTableConfig() == null)  // 排除表格类型控件
+                    .filter(c -> !Boolean.TRUE.equals(c.getDeleted()))  // 过滤已删除的字段
+                    .collect(Collectors.toList());
+            
+            // 创建label到控件列表的映射（支持同名label）
+            Map<String, List<FormControlConfigDTO>> labelToControlsMap = new LinkedHashMap<>();
+            for (FormControlConfigDTO control : mainControls) {
+                String label = control.getLabel();
+                labelToControlsMap.computeIfAbsent(label, k -> new ArrayList<>()).add(control);
+            }
+            
+            // 5. 按列索引匹配表头和数据
+            Map<String, Object> mainData = new LinkedHashMap<>();
+            
+            // 用于跟踪每个label已经使用了多少次（处理重名情况）
+            Map<String, Integer> labelUsageCount = new HashMap<>();
+            
+            // 遍历所有列
+            for (int colIndex = 0; colIndex < headerRow.size(); colIndex++) {
+                Object headerObj = headerRow.get(colIndex);
+                if (headerObj == null) {
+                    continue;
+                }
+                
+                String label = headerObj.toString().trim();
+                
+                // 跳过序号列
+                if ("序号".equals(label)) {
+                    continue;
+                }
+                
+                // 跳过系统字段
+                if ("发起人".equals(label) || "审批状态".equals(label)) {
+                    continue;
+                }
+                
+                // 获取对应列的数据值
+                Object value = colIndex < dataRow.size() ? dataRow.get(colIndex) : null;
+                
+                // 特殊处理：审批记录字段映射到系统字段 old_process_record
+                if ("审批记录".equals(label)) {
+                    if (value != null && !"".equals(value.toString().trim())) {
+                        mainData.put("old_process_record", value.toString());
+                    }
+                    continue;
+                }
+                
+                // 主表字段
+                if (labelToControlsMap.containsKey(label)) {
+                    // 获取该label对应的所有控件列表
+                    List<FormControlConfigDTO> controlsWithSameLabel = labelToControlsMap.get(label);
+                    
+                    // 获取当前label已经使用的次数
+                    int usageCount = labelUsageCount.getOrDefault(label, 0);
+                    
+                    // 如果超出控件数量，记录警告并跳过
+                    if (usageCount >= controlsWithSameLabel.size()) {
+                        log.warn("Excel中label={}的列数({})超过了表单配置中的控件数量({})", 
+                                label, usageCount + 1, controlsWithSameLabel.size());
+                        continue;
+                    }
+                    
+                    // 按顺序取对应的控件
+                    FormControlConfigDTO control = controlsWithSameLabel.get(usageCount);
+                    
+                    // 更新使用次数
+                    labelUsageCount.put(label, usageCount + 1);
+                    
+                    // 跳过不需要转换的类型：附件、图片、自定义表格
+                    FormControlType controlType = control.getControlType();
+                    if (controlType == FormControlType.ATTACHMENT || 
+                        controlType == FormControlType.IMAGE || 
+                        controlType == FormControlType.CUSTOM_TABLE) {
+                        log.debug("跳过控件类型: {} - {}", control.getFieldName(), controlType);
+                        continue;
+                    }
+                    
+                    // 解析值
+                    Object parsedValue = parseImportValue(control, value, userNameToIdMap);
+                    // 使用fieldName作为key（这是前端控件的key）
+                    mainData.put(control.getFieldName(), parsedValue);
+                }
+            }
+            
+            log.info("Excel数据解析完成: formId={}, 主表字段数={}", formId, mainData.size());
+            return mainData;
+            
+        } catch (Exception e) {
+            log.error("解析导入Excel数据失败: formId={}", formId, e);
+            throw new InvalidParamException("解析数据失败: " + e.getMessage());
         }
     }
 } 

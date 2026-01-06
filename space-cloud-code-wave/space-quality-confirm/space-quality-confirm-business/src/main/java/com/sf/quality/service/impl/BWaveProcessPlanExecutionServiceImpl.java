@@ -26,6 +26,10 @@ import com.sf.quality.model.dto.planExecution.QueryBWaveProcessPlanExecutionPage
 import com.sf.quality.model.dto.planExecution.QueryProcessPlanExecutionNodeApprovalDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
 import com.sf.quality.model.dto.planExecution.WaveStartPlanNodeFormExecuteDTO;
+import com.sf.quality.model.dto.stat.QualityConfirmModelImplementationStatDTO;
+import com.sf.quality.model.dto.stat.QualityConfirmModelStatDTO;
+import com.sf.quality.model.dto.stat.QualityConfirmOnlineModelStatDTO;
+import com.sf.quality.model.dto.stat.QualityConfirmToBeCheckStatDTO;
 import com.sf.quality.model.entity.BWaveProcessPlanExecution;
 import com.sf.quality.dao.mapper.BWaveProcessPlanExecutionMapper;
 import com.sf.quality.model.entity.BWaveProcessPlanExecutionNode;
@@ -40,6 +44,10 @@ import com.sf.quality.model.vo.ProcessPlanExecutionApprovalDetailVO;
 import com.sf.quality.model.vo.ProcessPlanExecutionNodeApprovalDetailVO;
 import com.sf.quality.model.vo.ProcessPlanExecutionNodeJoinApprovalDetailVO;
 import com.sf.quality.model.vo.ProcessPlanVersionVO;
+import com.sf.quality.model.vo.stat.QualityConfirmModelImplementationStatOriginDataVO;
+import com.sf.quality.model.vo.stat.QualityConfirmModelStatOriginDataVO;
+import com.sf.quality.model.vo.stat.QualityConfirmOnlineModelStatVO;
+import com.sf.quality.model.vo.stat.QualityConfirmToBeCheckStatOriginDataVO;
 import com.sf.quality.service.IBWaveProcessPlanExecutionNodeService;
 import com.sf.quality.service.IBWaveProcessPlanExecutionService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -504,5 +512,21 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
         });
         
         return page;
+    }
+
+    public List<QualityConfirmOnlineModelStatVO> onlineModelStat(QualityConfirmOnlineModelStatDTO dto){
+        return baseMapper.onlineModelStat(dto);
+    }
+
+    public List<QualityConfirmModelStatOriginDataVO> modelStat(QualityConfirmModelStatDTO dto){
+        return baseMapper.modelStat(dto);
+    }
+
+    public List<QualityConfirmToBeCheckStatOriginDataVO> toBeCheckStat(QualityConfirmToBeCheckStatDTO dto){
+        return baseMapper.toBeCheckStat(dto);
+    }
+
+    public List<QualityConfirmModelImplementationStatOriginDataVO> modelImplementationStat(QualityConfirmModelImplementationStatDTO dto){
+        return baseMapper.modelImplementationStat(dto);
     }
 }

@@ -185,6 +185,9 @@ public class KpiIndicatorController {
     @SatPermission(apiDesc = "KPI考核模板添加")
     @PostMapping("/saveTemplate")
     public CommonResponse<Long> saveTemplate(@RequestBody @Valid KpiIndicatorTemplateDTO kpiIndicatorDTO) {
+
+        kpiIndicatorDTO.setUserId(SpaceFusionStpUtil.getLoginId());
+
         log.info("KPI考核模板添加: {}", kpiIndicatorDTO);
         if(kpiIndicatorDTO.getWeightList().size() > 1){
             if(kpiIndicatorDTO.isIndicatorWeightMustBe100() && kpiIndicatorDTO.isPerCategoryWeightMustBe100()){

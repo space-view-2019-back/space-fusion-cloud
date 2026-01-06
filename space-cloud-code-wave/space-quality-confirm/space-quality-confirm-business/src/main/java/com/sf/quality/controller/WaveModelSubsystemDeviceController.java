@@ -7,6 +7,8 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.wave.SfWaveDictVO;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.quality.model.dto.ModelSubsystemDeviceImportDTO;
 import com.sf.quality.model.entity.BWaveModel;
 import com.sf.quality.model.entity.BWaveSatelliteDevice;
 import com.sf.quality.model.entity.BWaveSatelliteSubsystem;
@@ -15,12 +17,17 @@ import com.sf.quality.model.dto.WaveModelSubsystemDeviceQueryDTO;
 import com.sf.quality.model.dto.WaveModelSubsystemDeviceUpdateDTO;
 import com.sf.quality.model.entity.RWaveModelSubsystem;
 import com.sf.quality.model.entity.RWaveModelSubsystemDevice;
+import com.sf.quality.model.enums.SatelliteDeviceStatusEnum;
 import com.sf.quality.model.vo.RWaveModelSubsystemDeviceVO;
 import com.sf.quality.service.IBWaveModelService;
 import com.sf.quality.service.IBWaveSatelliteDeviceService;
 import com.sf.quality.service.IBWaveSatelliteSubsystemService;
 import com.sf.quality.service.IRWaveModelSubsystemService;
 import com.sf.quality.service.IRWaveModelSubsystemDeviceService;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.poi.excel.ExcelReader;
+import cn.hutool.poi.excel.ExcelUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,9 +37,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.util.StringUtils;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -552,5 +564,359 @@ public class WaveModelSubsystemDeviceController {
         }
 
         return CommonResponse.success(dictList);
+    }
+
+    /**
+     * 批量导入型号分系统设备Excel并保存到数据库
+     * Excel文件名为型号名称,表格包含序号、分系统/设备、产品代号、数量、设备状态等列
+     */
+    @PostMapping("/importExcel")
+    @SatPermission(apiDesc = "批量导入型号分系统设备Excel")
+    public CommonResponse<?> importExcel(@RequestParam("file") MultipartFile file) {
+        try (InputStream inputStream = file.getInputStream();
+             ExcelReader reader = ExcelUtil.getReader(inputStream)) {
+
+            // 从文件名中提取型号名称(去除扩展名)
+            String originalFilename = file.getOriginalFilename();
+            if (StrUtil.isBlank(originalFilename)) {
+                return CommonResponse.error("文件名不能为空");
+            }
+            String modelName = originalFilename.substring(0, originalFilename.lastIndexOf("."));
+            if (StrUtil.isBlank(modelName)) {
+                return CommonResponse.error("型号名称不能为空");
+            }
+
+            // 查询或创建型号
+            BWaveModel model = bWaveModelService.lambdaQuery()
+                    .eq(BWaveModel::getModelName, modelName)
+                    .eq(BWaveModel::getDelFlag, false)
+                    .one();
+            
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            LocalDateTime now = LocalDateTime.now();
+            
+            if (model == null) {
+                // 创建新型号
+                model = new BWaveModel();
+                model.setModelName(modelName);
+                model.setModelCode(modelName); // 使用名称作为编码
+                model.setCreateBy(loginId);
+                model.setUpdateBy(loginId);
+                model.setCreateAt(now);
+                model.setUpdateAt(now);
+                model.setDelFlag(false);
+                bWaveModelService.save(model);
+                log.info("创建新型号: {}, ID: {}", modelName, model.getId());
+            }
+
+            // 读取Excel数据
+            reader.addHeaderAlias("序号", "sequenceNumber");
+            reader.addHeaderAlias("分系统/设备", "name");
+            reader.addHeaderAlias("产品代号", "productCode");
+            reader.addHeaderAlias("数量（台/套）", "quantity");
+            reader.addHeaderAlias("设备状态", "status");
+            reader.setSheet(0);
+            List<ModelSubsystemDeviceImportDTO> dataList = reader.readAll(ModelSubsystemDeviceImportDTO.class);
+
+            if (CollectionUtil.isEmpty(dataList)) {
+                return CommonResponse.error("导入的Excel数据为空");
+            }
+
+            // 存储分系统信息，用于后续设备关联
+            Map<Integer, SubsystemContext> subsystemContextMap = new HashMap<>();
+            int rowNum = 2; // Excel首行为表头
+            int successCount = 0;
+            List<String> errorMessages = new ArrayList<>();
+            SubsystemContext currentSubsystem = null;
+            
+            for (ModelSubsystemDeviceImportDTO dto : dataList) {
+                try {
+                    // 校验数据
+                    if (StrUtil.isBlank(dto.getSequenceNumber())) {
+                        errorMessages.add("第" + rowNum + "行: 序号不能为空");
+                        rowNum++;
+                        continue;
+                    }
+                    if (StrUtil.isBlank(dto.getName())) {
+                        errorMessages.add("第" + rowNum + "行: 分系统/设备名称不能为空");
+                        rowNum++;
+                        continue;
+                    }
+                    if (StrUtil.isBlank(dto.getProductCode())) {
+                        errorMessages.add("第" + rowNum + "行: 产品代号不能为空");
+                        rowNum++;
+                        continue;
+                    }
+
+                    String sequenceNumber = dto.getSequenceNumber().trim();
+                    String name = dto.getName().trim();
+                    String productCode = dto.getProductCode().trim();
+                    
+                    // 判断是分系统还是设备
+                    if (isChineseNumber(sequenceNumber)) {
+                        // 处理分系统行
+                        int subsystemIndex = chineseNumberToInt(sequenceNumber);
+                        
+                        // 查询或创建分系统
+                        BWaveSatelliteSubsystem subsystem = bWaveSatelliteSubsystemService.lambdaQuery()
+                                .eq(BWaveSatelliteSubsystem::getSubsystemCode, productCode)
+                                .eq(BWaveSatelliteSubsystem::getDelFlag, false)
+                                .one();
+                        
+                        if (subsystem == null) {
+                            // 创建新分系统
+                            subsystem = new BWaveSatelliteSubsystem();
+                            subsystem.setSubsystemCode(productCode);
+                            subsystem.setSubsystemName(name);
+                            subsystem.setCreateBy(loginId);
+                            subsystem.setUpdateBy(loginId);
+                            subsystem.setCreateAt(now);
+                            subsystem.setUpdateAt(now);
+                            subsystem.setDelFlag(false);
+                            bWaveSatelliteSubsystemService.save(subsystem);
+                            log.info("创建新分系统: {}, 代号: {}, ID: {}", name, productCode, subsystem.getId());
+                        }
+
+                        // 查询或创建型号分系统关联
+                        RWaveModelSubsystem modelSubsystem = rWaveModelSubsystemService.lambdaQuery()
+                                .eq(RWaveModelSubsystem::getModelId, model.getId())
+                                .eq(RWaveModelSubsystem::getSubsystemId, subsystem.getId())
+                                .eq(RWaveModelSubsystem::getDelFlag, false)
+                                .one();
+                        
+                        if (modelSubsystem == null) {
+                            // 创建型号分系统关联
+                            modelSubsystem = new RWaveModelSubsystem();
+                            modelSubsystem.setModelId(model.getId());
+                            modelSubsystem.setSubsystemId(subsystem.getId());
+                            modelSubsystem.setCreateBy(loginId);
+                            modelSubsystem.setUpdateBy(loginId);
+                            modelSubsystem.setCreateAt(now);
+                            modelSubsystem.setUpdateAt(now);
+                            modelSubsystem.setDelFlag(false);
+                            rWaveModelSubsystemService.save(modelSubsystem);
+                            log.info("创建型号分系统关联 - 型号: {}, 分系统: {}, 关联ID: {}", 
+                                    modelName, name, modelSubsystem.getId());
+                        }
+
+                        // 保存分系统上下文
+                        currentSubsystem = new SubsystemContext();
+                        currentSubsystem.setSubsystemIndex(subsystemIndex);
+                        currentSubsystem.setSubsystem(subsystem);
+                        currentSubsystem.setModelSubsystem(modelSubsystem);
+                        subsystemContextMap.put(subsystemIndex, currentSubsystem);
+                        
+                        successCount++;
+                        log.info("第{}行导入成功(分系统) - 型号: {}, 分系统: {}", rowNum, modelName, name);
+                        
+                    } else if (isDeviceNumber(sequenceNumber)) {
+                        // 处理设备行
+                        String[] parts = sequenceNumber.split("\\.");
+                        int subsystemIndex = Integer.parseInt(parts[0]);
+                        
+                        // 获取所属分系统
+                        SubsystemContext subsystemContext = subsystemContextMap.get(subsystemIndex);
+                        if (subsystemContext == null) {
+                            errorMessages.add("第" + rowNum + "行: 设备所属的分系统[序号:" + subsystemIndex + "]未找到");
+                            rowNum++;
+                            continue;
+                        }
+
+                        // 校验数量
+                        if (StrUtil.isBlank(dto.getQuantity())) {
+                            errorMessages.add("第" + rowNum + "行: 设备数量不能为空");
+                            rowNum++;
+                            continue;
+                        }
+                        Integer quantity;
+                        try {
+                            // 提取数字部分
+                            String quantityStr = dto.getQuantity().trim().replaceAll("[^0-9]", "");
+                            quantity = Integer.parseInt(quantityStr);
+                        } catch (NumberFormatException e) {
+                            errorMessages.add("第" + rowNum + "行: 设备数量格式错误");
+                            rowNum++;
+                            continue;
+                        }
+
+                        // 解析设备状态
+                        SatelliteDeviceStatusEnum status = null;
+                        if (StrUtil.isNotBlank(dto.getStatus())) {
+                            String statusStr = dto.getStatus().trim();
+                            if (!SatelliteDeviceStatusEnum.isValidCode(statusStr)) {
+                                errorMessages.add("第" + rowNum + "行: 设备状态[" + statusStr + "]无效，有效值为: A, B, C, D, E-A, E-B, E-C, E-D");
+                                rowNum++;
+                                continue;
+                            }
+                            status = SatelliteDeviceStatusEnum.fromCode(statusStr);
+                        }
+
+                        // 查询或创建设备
+                        BWaveSatelliteDevice device = bWaveSatelliteDeviceService.lambdaQuery()
+                                .eq(BWaveSatelliteDevice::getDeviceCode, productCode)
+                                .eq(BWaveSatelliteDevice::getDelFlag, false)
+                                .one();
+                        
+                        if (device == null) {
+                            // 创建新设备
+                            device = new BWaveSatelliteDevice();
+                            device.setDeviceCode(productCode);
+                            device.setDeviceName(name);
+                            device.setCreateBy(loginId);
+                            device.setUpdateBy(loginId);
+                            device.setCreateAt(now);
+                            device.setUpdateAt(now);
+                            device.setDelFlag(false);
+                            bWaveSatelliteDeviceService.save(device);
+                            log.info("创建新设备: {}, 代号: {}, ID: {}", name, productCode, device.getId());
+                        }
+
+                        // 检查型号分系统设备关联是否已存在
+                        RWaveModelSubsystemDevice existingDevice = rWaveModelSubsystemDeviceService.lambdaQuery()
+                                .eq(RWaveModelSubsystemDevice::getModelSubsystemId, subsystemContext.getModelSubsystem().getId())
+                                .eq(RWaveModelSubsystemDevice::getDeviceId, device.getId())
+                                .eq(RWaveModelSubsystemDevice::getDelFlag, false)
+                                .one();
+                        
+                        if (existingDevice != null) {
+                            log.info("第{}行: 型号[{}]分系统[{}]设备[{}]关联已存在,跳过", 
+                                    rowNum, modelName, subsystemContext.getSubsystem().getSubsystemName(), name);
+                            rowNum++;
+                            continue;
+                        }
+
+                        // 创建型号分系统设备关联
+                        RWaveModelSubsystemDevice modelSubsystemDevice = new RWaveModelSubsystemDevice();
+                        modelSubsystemDevice.setModelSubsystemId(subsystemContext.getModelSubsystem().getId());
+                        modelSubsystemDevice.setDeviceId(device.getId());
+                        modelSubsystemDevice.setQuantity(quantity);
+                        modelSubsystemDevice.setStatus(status);
+                        modelSubsystemDevice.setCreateBy(loginId);
+                        modelSubsystemDevice.setUpdateBy(loginId);
+                        modelSubsystemDevice.setCreateAt(now);
+                        modelSubsystemDevice.setUpdateAt(now);
+                        modelSubsystemDevice.setDelFlag(false);
+                        rWaveModelSubsystemDeviceService.save(modelSubsystemDevice);
+                        
+                        successCount++;
+                        log.info("第{}行导入成功(设备) - 型号: {}, 分系统: {}, 设备: {}, 数量: {}, 状态: {}", 
+                                rowNum, modelName, subsystemContext.getSubsystem().getSubsystemName(), 
+                                name, quantity, status != null ? status.getCode() : "无");
+                        
+                    } else {
+                        errorMessages.add("第" + rowNum + "行: 序号格式错误，应为中文数字(如：一、二、三)或数字格式(如：1.1、1.2)");
+                    }
+                    
+                } catch (Exception e) {
+                    log.error("第{}行数据处理异常", rowNum, e);
+                    errorMessages.add("第" + rowNum + "行: 数据处理异常 - " + e.getMessage());
+                }
+                
+                rowNum++;
+            }
+
+            // 返回结果
+            if (CollectionUtil.isNotEmpty(errorMessages)) {
+                String errorMsg = String.join("\n", errorMessages);
+                return CommonResponse.error("导入完成,成功" + successCount + "条,失败" + errorMessages.size() + "条:\n" + errorMsg);
+            }
+            
+            return CommonResponse.success("导入成功,共导入" + successCount + "条数据");
+
+        } catch (IOException e) {
+            log.error("文件读取失败", e);
+            return CommonResponse.error("文件读取失败: " + e.getMessage());
+        } catch (Exception e) {
+            log.error("数据处理异常", e);
+            return CommonResponse.error("数据处理失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 判断是否为中文数字
+     */
+    private boolean isChineseNumber(String str) {
+        return str.matches("[一二三四五六七八九十百千万]+");
+    }
+
+    /**
+     * 判断是否为设备序号（数字.数字格式）
+     */
+    private boolean isDeviceNumber(String str) {
+        return str.matches("\\d+\\.\\d+");
+    }
+
+    /**
+     * 将中文数字转换为阿拉伯数字
+     */
+    private int chineseNumberToInt(String chineseNumber) {
+        Map<Character, Integer> chineseMap = new HashMap<>();
+        chineseMap.put('一', 1);
+        chineseMap.put('二', 2);
+        chineseMap.put('三', 3);
+        chineseMap.put('四', 4);
+        chineseMap.put('五', 5);
+        chineseMap.put('六', 6);
+        chineseMap.put('七', 7);
+        chineseMap.put('八', 8);
+        chineseMap.put('九', 9);
+        chineseMap.put('十', 10);
+        
+        if (chineseNumber.length() == 1) {
+            return chineseMap.getOrDefault(chineseNumber.charAt(0), 0);
+        }
+        
+        // 处理十几的情况，如：十一、十二
+        if (chineseNumber.startsWith("十")) {
+            if (chineseNumber.length() == 1) {
+                return 10;
+            }
+            return 10 + chineseMap.getOrDefault(chineseNumber.charAt(1), 0);
+        }
+        
+        // 处理几十的情况，如：二十、三十
+        if (chineseNumber.endsWith("十")) {
+            return chineseMap.getOrDefault(chineseNumber.charAt(0), 0) * 10;
+        }
+        
+        // 处理几十几的情况，如：二十一、三十二
+        if (chineseNumber.contains("十")) {
+            String[] parts = chineseNumber.split("十");
+            int tens = chineseMap.getOrDefault(parts[0].charAt(0), 0) * 10;
+            int ones = parts.length > 1 ? chineseMap.getOrDefault(parts[1].charAt(0), 0) : 0;
+            return tens + ones;
+        }
+        
+        return 0;
+    }
+
+    /**
+     * 分系统上下文，用于存储分系统信息和关联关系
+     */
+    private static class SubsystemContext {
+        @SuppressWarnings("unused")
+        private int subsystemIndex;
+        private BWaveSatelliteSubsystem subsystem;
+        private RWaveModelSubsystem modelSubsystem;
+
+        public void setSubsystemIndex(int subsystemIndex) {
+            this.subsystemIndex = subsystemIndex;
+        }
+
+        public BWaveSatelliteSubsystem getSubsystem() {
+            return subsystem;
+        }
+
+        public void setSubsystem(BWaveSatelliteSubsystem subsystem) {
+            this.subsystem = subsystem;
+        }
+
+        public RWaveModelSubsystem getModelSubsystem() {
+            return modelSubsystem;
+        }
+
+        public void setModelSubsystem(RWaveModelSubsystem modelSubsystem) {
+            this.modelSubsystem = modelSubsystem;
+        }
     }
 }

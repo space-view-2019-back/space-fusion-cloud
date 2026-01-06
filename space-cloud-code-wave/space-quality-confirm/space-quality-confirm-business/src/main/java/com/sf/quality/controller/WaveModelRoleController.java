@@ -10,6 +10,7 @@ import com.sf.quality.dao.mapper.RWaveModelRoleUserMapper;
 import com.sf.quality.model.entity.RWaveModelRole;
 import com.sf.quality.model.entity.RWaveModelRoleUser;
 import com.sf.quality.service.IRWaveModelRoleService;
+import com.sf.quality.service.IRWaveModelRoleUserService;
 import com.sf.quality.model.dto.WaveModelRoleCreateDTO;
 import com.sf.quality.model.dto.WaveModelRoleDictQueryDTO;
 import com.sf.quality.model.dto.WaveModelRoleQueryDTO;
@@ -56,6 +57,7 @@ public class WaveModelRoleController {
     private final IBWaveModelService bWaveModelService;
     private final IBWaveRoleService bWaveRoleService;
     private final RWaveModelRoleUserMapper rWaveModelRoleUserMapper;
+    private final IRWaveModelRoleUserService rWaveModelRoleUserService;
     private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     /**
@@ -303,6 +305,15 @@ public class WaveModelRoleController {
             throw new InvalidParamException("型号绑定角色不存在");
         }
 
+        // 检查是否有绑定用户
+        long userCount = rWaveModelRoleUserService.lambdaQuery()
+                .eq(RWaveModelRoleUser::getModelRoleId, id)
+                .eq(RWaveModelRoleUser::getDelFlag, false)
+                .count();
+        if (userCount > 0) {
+            throw new InvalidParamException("该型号角色已绑定用户，无法删除");
+        }
+
         modelRole.setDelFlag(true);
         boolean result = rWaveModelRoleService.updateById(modelRole);
         return CommonResponse.success(result);
@@ -314,9 +325,29 @@ public class WaveModelRoleController {
     @PostMapping("/batchDelete")
     @SatPermission(apiDesc = "批量删除型号绑定角色")
     public CommonResponse<Boolean> batchDelete(@RequestBody List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new InvalidParamException("请选择要删除的记录");
+        }
+
         List<RWaveModelRole> modelRoles = rWaveModelRoleService.listByIds(ids);
         if (modelRoles.isEmpty()) {
             throw new InvalidParamException("型号绑定角色不存在");
+        }
+
+        // 检查是否所有记录都存在且未删除
+        for (RWaveModelRole modelRole : modelRoles) {
+            if (Boolean.TRUE.equals(modelRole.getDelFlag())) {
+                throw new InvalidParamException("存在已删除的记录，无法重复删除");
+            }
+        }
+
+        // 检查是否有绑定用户
+        long userCount = rWaveModelRoleUserService.lambdaQuery()
+                .in(RWaveModelRoleUser::getModelRoleId, ids)
+                .eq(RWaveModelRoleUser::getDelFlag, false)
+                .count();
+        if (userCount > 0) {
+            throw new InvalidParamException("存在型号角色已绑定用户，无法删除");
         }
 
         modelRoles.forEach(modelRole -> modelRole.setDelFlag(true));
