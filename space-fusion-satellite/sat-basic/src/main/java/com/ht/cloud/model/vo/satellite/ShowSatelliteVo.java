@@ -45,6 +45,8 @@ public class ShowSatelliteVo {
      */
     private String catalogNumber;
 
+
+
     /**
      * 地面站分配给卫星的目录号
      */
@@ -96,7 +98,13 @@ public class ShowSatelliteVo {
     /**
      * 主任设计师
      */
+    @JsonIgnore
     private String chiefDesigner;
+
+    /**
+     * 主任设计师
+     */
+    private List<Long> chiefDesignerList;
 
     /**
      * 运管负责人

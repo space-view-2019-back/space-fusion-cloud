@@ -9,20 +9,26 @@ import com.ht.cloud.model.bo.CheckSubscribe;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.service.IBParamService;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Set;
 
+/**
+ * 判读订阅接口
+ */
 @Slf4j
 @RestController
 @RequestMapping("/check")
+@SatPermission(apiDesc = "判读订阅接口", satellite = true)
 public class CheckController {
 
     @Autowired
@@ -34,7 +40,8 @@ public class CheckController {
     /**
      * 判读订阅
      */
-    @RequestMapping("/subscribe")
+    @SatPermission(apiDesc = "判读订阅", satellite = true)
+    @PostMapping("/subscribe")
     public CommonResponse<Long> subscribe(@RequestBody CheckSubscribe checkSubscribe) {
         log.info("接收到判读订阅请求，描述：{}，详情：{}", checkSubscribe.getDescription(), JacksonUtil.toJsonString(checkSubscribe));
         /* 生成订阅id */
@@ -51,9 +58,10 @@ public class CheckController {
     }
 
     /**
-     * 判读订阅
+     * 取消判读订阅
      */
-    @RequestMapping("/cancelSubscribe")
+    @SatPermission(apiDesc = "取消判读订阅", satellite = true)
+    @PostMapping("/cancelSubscribe")
     public CommonResponse<?> cancelSubscribe(Long subscribeId) {
         CheckSubscribe subscribe = CheckThreadFactory.getCheckSubscribe(subscribeId);
         if (ObjectUtil.isNull(subscribe)) {
@@ -69,7 +77,11 @@ public class CheckController {
         return CommonResponse.success();
     }
 
-    @RequestMapping("/testTrigger")
+    /**
+     * 测试触发判读
+     */
+    @SatPermission(apiDesc = "测试触发判读", satellite = true)
+    @PostMapping("/testTrigger")
     public CommonResponse<?> testTrigger(Long paramId) {
         BParam param = this.paramService.getById(paramId);
 
@@ -92,7 +104,11 @@ public class CheckController {
         return CommonResponse.success();
     }
 
-    @RequestMapping("/fakeParamData")
+    /**
+     * 模拟参数数据
+     */
+    @SatPermission(apiDesc = "模拟参数数据", satellite = true)
+    @PostMapping("/fakeParamData")
     public void fakeParamData() throws InterruptedException {
         int count = 0;
         while (true) {

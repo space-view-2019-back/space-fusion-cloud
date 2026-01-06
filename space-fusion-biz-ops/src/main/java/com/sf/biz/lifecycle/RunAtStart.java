@@ -15,6 +15,7 @@ import com.sf.biz.model.vo.third.ThirdModelVo;
 import com.sf.biz.service.*;
 import com.sf.biz.service.feign.SpaceFusionProductionPlanningFeignService;
 import com.sf.biz.util.DingDingUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.JacksonUtil;
@@ -116,7 +117,7 @@ public class RunAtStart implements ApplicationRunner {
                 }
             }
         } catch (Exception e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         }
     }
 

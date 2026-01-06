@@ -41,6 +41,7 @@ import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.ExcelUtils;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.DateUtil;
@@ -339,14 +340,14 @@ public class MeetingController {
     private void validUserName(String from, int sort, Map<String, UserBasicInfoVo> userNameToIdMap, String userName) {
         if (StrUtil.isBlank(userName)
                 || !userNameToIdMap.containsKey(userName)) {
-            throw new RuntimeException(String.format("第 %s 行，%s数据异常：当前值：%s", sort, from, userName));
+           throw new InvalidParamException(String.format("第 %s 行，%s数据异常：当前值：%s", sort, from, userName));
         }
     }
 
     private void validMeetingRoom(String from, int sort, Map<String, Long> roomNameToIdMap, String roomName) {
         if (StrUtil.isBlank(roomName)
                 || !roomNameToIdMap.containsKey(roomName)) {
-            throw new RuntimeException(String.format("第 %s 行，%s数据异常：当前值：%s", sort, from, roomName));
+           throw new InvalidParamException(String.format("第 %s 行，%s数据异常：当前值：%s", sort, from, roomName));
         }
     }
 

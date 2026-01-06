@@ -7,8 +7,8 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @EnableDiscoveryClient
-@EnableFeignClients
 @SpringBootApplication
+@EnableFeignClients(basePackages = {"com.ht.cloud.service.feign", "com.sf.api.feign"})
 @EnableScheduling
 public class SatInformationApplication {
     public static void main(String[] args) {

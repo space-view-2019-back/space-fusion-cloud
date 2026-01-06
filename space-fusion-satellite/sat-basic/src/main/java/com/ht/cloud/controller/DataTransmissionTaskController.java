@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.task.QueryDataTransDto;
+import com.ht.cloud.model.dto.telemetry.UpdateTelemetryDutyLogDto;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.BlockCategoryTypeEnum;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
@@ -16,15 +17,18 @@ import com.ht.cloud.model.vo.DataTransmissionTaskEditVO;
 import com.ht.cloud.model.vo.InstructionTemplateParamVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.api.dto.space.PeriodNumberDTO;
 import com.sf.api.feign.SatSpaceDynamicsFeignService;
+import com.sf.api.feign.SpaceFusionBasicFeignService;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.annotation.SatPermission;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +48,7 @@ import java.util.stream.Collectors;
  * 数传任务管理
  */
 @Slf4j
+@Tag(name = "dataTransmissionTaskController", description = "数传任务管理相关的接口，包括数传任务的创建、更新、删除、查询等功能")
 @RestController
 @SatPermission(satellite = true, apiDesc = "数传任务管理")
 @RequestMapping("/dataTransmissionTask")
@@ -88,9 +93,10 @@ public class DataTransmissionTaskController {
     /**
      * 批量保存数传任务
      */
+    @Operation(summary = "批量保存数传任务", description = "批量保存多个数传任务，支持一次性创建或更新多个数传任务")
     @PostMapping("/saveBatch")
     @SatPermission(satellite = true, apiDesc = "批量保存数传任务")
-    public CommonResponse<?> saveBatch(@RequestBody List<DataTransmissionTaskEditVO> taskEditVOList) {
+    public CommonResponse<?> saveBatch(@RequestBody @Valid List<DataTransmissionTaskEditVO> taskEditVOList) {
         taskEditVOList.forEach(taskEditVO -> {
             CommonResponse<?> response = this.update(taskEditVO);
             if (!response.isStatus()) {
@@ -103,10 +109,10 @@ public class DataTransmissionTaskController {
     /**
      * 更新数传任务
      */
+    @Operation(summary = "更新数传任务", description = "更新单个数传任务的信息，包括任务时间、关联的测控计划、指令模板等")
     @PostMapping("/update")
     @SatPermission(satellite = true, apiDesc = "更新数传任务")
-    @SuppressWarnings(value = "unchecked")
-    public CommonResponse<?> update(@RequestBody DataTransmissionTaskEditVO taskEditVO) {
+    public CommonResponse<String> update(@RequestBody   @Valid DataTransmissionTaskEditVO taskEditVO) {
         BDataTransmissionTask task = taskEditVO.getDataTransmissionTask();
         LocalDateTime scheduledStartTime = task.getScheduledStartTime();
         LocalDateTime scheduledEndTime = task.getScheduledEndTime();
@@ -321,7 +327,7 @@ public class DataTransmissionTaskController {
             Map<Long, BProvider> IdBProviderMap = this.providerService.list().stream().collect(Collectors.toMap(BProvider::getId, e -> e));
 
             Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-
+            Map<Long, String>  satelliteMap = satelliteService.getSatelliteMap();
             Map<Long, String> idTemplateNameMap = this.instructionTemplateService.list().stream().collect(Collectors.toMap(BInstructionTemplate::getId, BInstructionTemplate::getName));
 
             List<Long> taskIds = records.stream().map(BDataTransmissionTask::getId).collect(Collectors.toList());
@@ -331,10 +337,11 @@ public class DataTransmissionTaskController {
                     .list()
                     .stream().collect(Collectors.groupingBy(RTelemetryPlanInstruction::getTaskId));
             records.forEach(record -> {
+                record.setSatelliteName(satelliteMap.get(record.getSatelliteId()));
+
                 /* 设置数传任务指令 */
                 List<RTelemetryPlanInstruction> planInstructions = idPlanInsListMap.get(record.getId());
                 record.setPlanInstructions(planInstructions);
-
                 /* 设置地面站运营商 */
                 BStation station = record.getStation();
                 if (ObjectUtil.isNotNull(station)) {
@@ -374,7 +381,8 @@ public class DataTransmissionTaskController {
     /**
      * 根据条件查询数传任务列表（分页）
      */
-    @RequestMapping("listPageByYjz")
+    @PostMapping("listPageByYjz")
+    @SatPermission(satellite = true, apiDesc = "数传任务列表（分页）")
     public CommonResponse<Page<BDataTransmissionTask>> listPageByYjz(@Valid @RequestBody QueryDataTransDto queryDto) {
         //     SUser user = SatStpUtil.getUserInfo(cn.dev33.satoken.stp.StpUtil.getLoginIdAsLong());
         //     Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
@@ -414,15 +422,15 @@ public class DataTransmissionTaskController {
         templateParam.setStartTime(DateUtil.formatByDefault(task.getScheduledStartTime()));
         templateParam.setEndTime(DateUtil.formatByDefault(task.getScheduledEndTime()));
         templateParam.setIdSelectedOptionMap(templateOptions);
-        CommonResponse<Object> response = this.satInstructionFeignService.generateCustomTemplateInstruction(templateParam);
+        CommonResponse<List<String>> response = this.satInstructionFeignService.generateCustomTemplateInstruction(templateParam);
         if (!response.isStatus()) {
-            throw new RuntimeException(String.format("数传任务指令生成失败，原因为：%s", response.getMsg()));
+           throw new InvalidParamException(String.format("数传任务指令生成失败，原因为：%s", response.getMsg()));
         }
 
         /* 添加指令到测控圈次指令表中 */
         Long telemetryPlanId = task.getTelemetryPlanId();
         ArrayList<RTelemetryPlanInstruction> telemetryPlanInstructions = new ArrayList<>();
-        List<String> instructionList = (List<String>) response.getInfo();
+        List<String> instructionList = response.getInfo();
         List<BBlockCategory> blockCategoryList = instructionTemplate.getBlockCategoryList();
 
         List<RTelemetryPlanInstruction> planInstructions = telemetryPlanInstructionService.lambdaQuery()
@@ -462,6 +470,17 @@ public class DataTransmissionTaskController {
         /* 数传任务及数传任务指令入库 */
         this.telemetryPlanInstructionService.saveBatch(telemetryPlanInstructions);
     }
+
+    @Operation(summary = "更新数传值班日志", description = "更新指定传值的值班日志")
+    @SatPermission(satellite = true, apiDesc = "更新传值值班日志")
+    @PostMapping("/updateDutyLog")
+    public CommonResponse<Boolean> updateDutyLog(@RequestBody @Valid UpdateTelemetryDutyLogDto updateTelemetryDutyLogDto) {
+        return CommonResponse.success(dataTransmissionTaskService.lambdaUpdate().eq(BDataTransmissionTask::getId, updateTelemetryDutyLogDto.getId())
+                .eq(BDataTransmissionTask::getSatelliteId,updateTelemetryDutyLogDto.getSatelliteId())
+                .set(BDataTransmissionTask::getDutyLog,updateTelemetryDutyLogDto.getDutyLog())
+                .update());
+    }
+
 
     /**
      * 获取虚拟信道连续性质量

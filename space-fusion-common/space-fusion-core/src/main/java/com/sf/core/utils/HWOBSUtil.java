@@ -1,23 +1,19 @@
 package com.sf.core.utils;
 
 import cn.hutool.core.date.TimeInterval;
-import com.obs.services.ObsClient;
-import com.obs.services.ObsConfiguration;
-import com.obs.services.exception.ObsException;
-import com.obs.services.model.*;
-import com.obs.services.model.ObsObject;
-import com.sf.core.factory.VirtualThreadExecutorSingleton;
-import lombok.Data;
+import com.aliyun.oss.*;
+import com.aliyun.oss.common.auth.DefaultCredentialProvider;
+import com.aliyun.oss.common.comm.SignVersion;
+import com.aliyun.oss.model.GetObjectRequest;
+import com.aliyun.oss.model.OSSObjectSummary;
+import com.aliyun.oss.model.UploadFileResult;
+import com.sf.core.exception.InvalidParamException;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -28,166 +24,62 @@ import java.util.stream.Collectors;
 
 @Slf4j
 public class HWOBSUtil {
-    private static ObsClient obsClient;
-    private static final String REALM_NAME = "obs.cn-south-1.myhuaweicloud.com";
-
-    /**
-     * 构造ObsClient
-     */
+    private static final OSS ossClient;
+    //构造Client
     static {
-        ObsConfiguration config = new ObsConfiguration();
-        config.setSocketTimeout(30000);
-        config.setConnectionTimeout(10000);
-        config.setEndPoint("https://" + REALM_NAME);
-        obsClient = new ObsClient(AESUtil.decrypt("5326A9C1B78EE3F092C86BD5C8718EB97EE40905580A920807E5DC412B31783A")
-                , AESUtil.decrypt("C95BF324882EFEC277D5CC2A4A0E711EB4E4D4151E91BE045B41E3D649C63D2C31ABB66B947BE722BD49A1159EF1C2D6"), config);
+        DefaultCredentialProvider provider = new DefaultCredentialProvider(AESUtil.decrypt("EA0EC7A0F6BB7B9B3BB90B74570FD704D49F05B6B739047AFD62152373BB1F6A")
+                , AESUtil.decrypt("D1B56C8106D68D6C9874E0B21174A945F3F307A31502B5E41CE1470AD74B5305"));
+        ClientBuilderConfiguration clientBuilderConfiguration = new ClientBuilderConfiguration();
+        // 显式声明使用V4签名算法
+        clientBuilderConfiguration.setSignatureVersion(SignVersion.V4);
+
+        // 初始化OSS客户端
+        // 填写Bucket所在地域。以华东1（杭州）为例，Region填写为cn-hangzhou。
+        String REGION = "cn-guangzhou";
+        // Endpoint以华东1（杭州）为例，其它Region请按实际情况填写。
+        String ENDPOINT = "https://oss-cn-guangzhou.aliyuncs.com";
+        ossClient = OSSClientBuilder.create()
+                .credentialsProvider(provider)
+                .clientConfiguration(clientBuilderConfiguration)
+                .region(REGION)
+                .endpoint(ENDPOINT)
+                .build();
     }
+
+
+    public static void main(String[] args) throws Exception {
+//            multipartUpload("qxsj-plat-ais","test/test.dat",new File("D:\\111\\222\\test2.dat"));
+//            multipartUpload("qxsj-plat-ais","test",new File("D:\\111\\222\\1111"));
+//            multipartDownload("qxsj-plat-ais","test/test.dat","D:\\111\\222\\test2.dat");
+//        multipartDownloadFolder("qxsj-plat-ais","test/1111","D:\\111\\222");
+        String bucketFilePath = "D:\\111\\222\\1111";
+        File file = new File("D:\\111\\222\\1111222.dat");
+
+        if(!FileUtil.getSuffix(bucketFilePath).equals(FileUtil.getSuffix(file.getName()))){
+            bucketFilePath =  bucketFilePath+File.separator+file.getName();
+        }
+
+        System.out.println(bucketFilePath);
+    }
+
 
     /**
      * 判断文件是否存在
      */
     public static Boolean hasObjectMetadata(String bucketName, String bucketFilePath) {
         try {
-            ObjectMetadata object = obsClient.getObjectMetadata(bucketName, bucketFilePath);
-            return object != null;
-        } catch (Exception e) {
-            return false;
+            // 判断文件是否存在。如果返回值为true，则文件存在，否则存储空间或者文件不存在。
+            // 设置是否进行重定向或者镜像回源。默认值为true，表示忽略302重定向和镜像回源；如果设置isINoss为false，则进行302重定向或者镜像回源。
+            //boolean isINoss = true;
+            return  ossClient.doesObjectExist(bucketName, bucketFilePath);
+        } catch (OSSException oe) {
+            log.info("hasObjectMetadata OSSException :{}", oe.getMessage());
+        } catch (ClientException ce) {
+            log.info("hasObjectMetadata ClientException :{}", ce.getMessage());
         }
+        return false;
     }
 
-    /**
-     * 按文件夹分组列举所有对象
-     *
-     * @param bucketName       桶名称
-     * @param bucketFolderPath 桶中文件夹路径
-     * @param ignoreFolder     是否忽略文件夹对象
-     */
-    public static List<ObsObject> listObjects(String bucketName, String bucketFolderPath, Boolean ignoreFolder) {
-        List<ObsObject> obsList = new ArrayList<>();
-        ListObjectsRequest request = new ListObjectsRequest(bucketName);
-        request.setMaxKeys(1000);
-        // 设置需要遍历的桶中文件夹
-        if (StrUtil.isNotEmpty(bucketFolderPath)) {
-            request.setPrefix(bucketFolderPath);
-        }
-        // 设置文件夹分隔符"/"
-        request.setDelimiter("/");
-        listObjectsByPrefix(obsList, request, obsClient.listObjects(request));
-        /* 判断是否忽略文件夹对象 */
-        if (ignoreFolder) {
-            obsList = obsList.stream()
-                    .filter(e -> {
-                        String objectKey = e.getObjectKey();
-                        ObjectMetadata metadata = e.getMetadata();
-                        return !objectKey.endsWith("/") && metadata.getContentLength() != 0;
-                    })
-                    .collect(Collectors.toList());
-        }
-
-        return obsList;
-    }
-
-    /**
-     * 遍历递归获取所有的文件信息
-     *
-     * @param bucketName
-     * @param bucketFolderPath
-     * @param marker
-     * @return
-     */
-    public static List<ObsObject> listAllObjects(String bucketName, String bucketFolderPath, String marker) {
-        List<ObsObject> obsList = new ArrayList<>();
-        ListObjectsRequest request = new ListObjectsRequest(bucketName);
-        request.setMaxKeys(1000);
-        request.setMarker(marker);
-        request.setPrefix(bucketFolderPath);
-        // 设置文件夹分隔符"/"
-        request.setDelimiter("/");
-        ObjectListing objectListing = obsClient.listObjects(request);
-        obsList.addAll(objectListing.getObjects());
-        if (StrUtil.isNotEmpty(objectListing.getNextMarker())) {
-            obsList.addAll(listAllObjects(bucketName, bucketFolderPath, objectListing.getNextMarker()));
-        }
-        return obsList;
-    }
-
-
-    /**
-     * 递归列出子文件夹中对象
-     */
-    static void listObjectsByPrefix(List<ObsObject> obsList, ListObjectsRequest request, ObjectListing result) throws ObsException {
-        for (String prefix : result.getCommonPrefixes()) {
-            request.setPrefix(prefix);
-            result = obsClient.listObjects(request);
-            obsList.addAll(result.getObjects());
-            // 这里目前只需要拿一级的路径,多级开启递归
-            listObjectsByPrefix(obsList, request, result);
-        }
-    }
-
-    /**
-     * 获取对象URL
-     *
-     * @param bucketName     bucket名称
-     * @param bucketFilePath 文件上传到bucket中的路径,含文件名
-     * @return 对象URL
-     */
-    public static String getObjectUrl(String bucketName, String bucketFilePath) {
-        String objectUrl = String.format("https://%s.%s/%s", bucketName, REALM_NAME, bucketFilePath);
-        // try {
-        //     Matcher matcher = RegexUtil.getMatcher("[\\u4e00-\\u9fa5]", objectUrl);
-        //     while (matcher.find()) {
-        //         String tmp = matcher.group();
-        //         objectUrl = objectUrl.replaceAll(tmp, java.net.URLEncoder.encode(tmp, "UTF-8"));
-        //     }
-        // } catch (UnsupportedEncodingException e) {
-        //     log.info("获取OBS中对象URL时Encode失败，桶:{},桶路径:{},ObjectURL:{}", bucketName, bucketFilePath, objectUrl);
-        //     e.printStackTrace();
-        // }
-        log.info("获取OBS中对象URL，桶:{},桶路径:{},ObjectURL:{}", bucketName, bucketFilePath, objectUrl);
-        return objectUrl;
-    }
-
-    /**
-     * 分段上传文件
-     *
-     * @param bucketName     bucket名称
-     * @param bucketFilePath 文件上传到bucket中的路径,含文件名
-     * @param filePath       需上传的文件路径,含文件名
-     * @return 上传结果
-     */
-    public static OBSResult breakpointResumeUpload(String bucketName, String bucketFilePath, String filePath) {
-        UploadFileRequest request = new UploadFileRequest(bucketName, bucketFilePath);
-        // 设置待上传的本地文件，localfile为待上传的本地文件路径，需要指定到具体的文件名
-        request.setUploadFile(filePath);
-        // 设置分段上传时的最大并发数
-        request.setTaskNum(5);
-        // 设置分段大小为10MB
-        request.setPartSize(10 * 1024 * 1024);
-        // 开启断点续传模式
-        request.setEnableCheckpoint(true);
-        // 文件默认权限公共读
-        request.setAcl(AccessControlList.REST_CANNED_PUBLIC_READ);
-        try {
-            // 进行断点续传上传
-            CompleteMultipartUploadResult result = obsClient.uploadFile(request);
-            return OBSResult.success(bucketName, bucketFilePath, result.getObjectUrl());
-        } catch (ObsException e) {
-            // 发生异常时可再次调用断点续传上传接口进行重新上传(这里直接返回失败结果 不做重试)
-            return OBSResult.error(bucketName, bucketFilePath, e);
-        }
-    }
-
-    /**
-     * @param bucketName     bucket名称
-     * @param bucketFilePath 文件上传到bucket中的路径,含文件名
-     * @param filePath       需上传的文件路径,含文件名
-     * @return 上传结果
-     * 分段上传文件（根据文件路径）
-     */
-    public static OBSResult multipartUpload(String bucketName, String bucketFilePath, String filePath) {
-        return HWOBSUtil.multipartUpload(bucketName, bucketFilePath, new File(filePath));
-    }
 
     /**
      * @param bucketName     bucket名称
@@ -196,141 +88,191 @@ public class HWOBSUtil {
      * @return 上传结果
      * 分段上传文件
      */
-    public static OBSResult multipartUpload(String bucketName, String bucketFilePath, File file) {
-        String fileName = file.getName();
-        log.info("OBS服务：文件开始分段上传...(桶名称{}，路径：{}，上传文件名：{})", bucketName, bucketFilePath, fileName);
-        try {
-            /* 初始化分段上传任务 */
-            InitiateMultipartUploadRequest request = new InitiateMultipartUploadRequest();
-            request.setBucketName(bucketName);
-            request.setObjectKey(bucketFilePath);
-            request.setAcl(AccessControlList.REST_CANNED_PUBLIC_READ);
-            InitiateMultipartUploadResult result = obsClient.initiateMultipartUpload(request);
-
-            /* 开始上传段 */
-            UploadPartResult uploadPartResult = obsClient.uploadPart(bucketName, bucketFilePath, result.getUploadId(), 1, new FileInputStream(file));
-
-            /* 合并段 */
-            CompleteMultipartUploadRequest completeMultipartUploadRequest = new CompleteMultipartUploadRequest();
-            completeMultipartUploadRequest.setBucketName(bucketName);
-            completeMultipartUploadRequest.setObjectKey(bucketFilePath);
-            completeMultipartUploadRequest.setUploadId(result.getUploadId());
-            PartEtag partEtag = new PartEtag();
-            partEtag.setPartNumber(uploadPartResult.getPartNumber());
-            partEtag.setEtag(uploadPartResult.getEtag());
-            completeMultipartUploadRequest.getPartEtag().add(partEtag);
-            obsClient.completeMultipartUpload(completeMultipartUploadRequest);
-
-            String objectUrl = HWOBSUtil.getObjectUrl(bucketName, bucketFilePath);
-            log.info("OBS服务：文件分段上传成功！（桶名称{}，路径：{}，上传文件名：{}）", bucketName, bucketFilePath, fileName);
-            return OBSResult.success(bucketName, bucketFilePath, objectUrl);
-        } catch (ObsException e) {
-            return OBSResult.error(bucketName, bucketFilePath, e);
-        } catch (FileNotFoundException e) {
-            return OBSResult.error(bucketName, bucketFilePath, "找不到进行分段上传的文件" + file.getAbsolutePath());
+    public static String multipartUpload(String bucketName, String bucketFilePath, File file) {
+        if(!FileUtil.getSuffix(bucketFilePath).equals(FileUtil.getSuffix(file.getName()))){
+            bucketFilePath =  bucketFilePath+File.separator+file.getName();
         }
+        try {
+            com.aliyun.oss.model.ObjectMetadata meta = new com.aliyun.oss.model.ObjectMetadata();
+            // 通过UploadFileRequest设置多个参数。
+            // 依次填写Bucket名称（例如examplebucket）以及Object完整路径（例如exampledir/exampleobject.txt），Object完整路径中不能包含Bucket名称。
+
+            com.aliyun.oss.model.UploadFileRequest uploadFileRequest = new com.aliyun.oss.model.UploadFileRequest(bucketName,bucketFilePath);
+
+            // 通过UploadFileRequest设置单个参数。
+            // 填写本地文件的完整路径，例如D:\\localpath\\examplefile.txt。如果未指定本地路径，则默认从示例程序所属项目对应本地路径中上传文件。
+            uploadFileRequest.setUploadFile(file.getPath());
+            // 指定上传并发线程数，默认值为1。
+            uploadFileRequest.setTaskNum(5);
+            // 指定上传的分片大小，单位为字节，取值范围为100 KB~5 GB。默认值为100 KB。
+            uploadFileRequest.setPartSize(1024 * 1024);
+            // 开启断点续传，默认关闭。
+            uploadFileRequest.setEnableCheckpoint(true);
+            // 记录本地分片上传结果的文件。上传过程中的进度信息会保存在该文件中，如果某一分片上传失败，再次上传时会根据文件中记录的点继续上传。上传完成后，该文件会被删除。
+            // 如果未设置该值，默认与待上传的本地文件同路径，名称为${uploadFile}.ucp。
+            uploadFileRequest.setCheckpointFile("yourCheckpointFile");
+            // 文件的元数据。
+            uploadFileRequest.setObjectMetadata(meta);
+            // 设置上传回调，参数为Callback类型。
+            //uploadFileRequest.setCallback("yourCallbackEvent");
+            // 断点续传上传。
+            UploadFileResult uploadFileResult =  ossClient.uploadFile(uploadFileRequest);
+            return uploadFileResult.getMultipartUploadResult().getLocation();
+        } catch (OSSException oe) {
+            log.info("multipartUpload OSSException :{}", oe.getMessage());
+        } catch (Throwable ce) {
+            log.info("multipartUpload ClientException :{}", ce.getMessage());
+        }
+        return null;
+
     }
 
-
-    public static OBSResult multipartUploadByFileName(String bucketName, String bucketFilePath, File file) {
-        if (bucketFilePath.substring(0, 1).equals("/")) {
-            bucketFilePath = bucketFilePath.substring(1);
-        }
-        if (bucketFilePath.substring(bucketFilePath.length() - 1, bucketFilePath.length()).equals("/")) {
-            bucketFilePath = bucketFilePath.substring(0, bucketFilePath.length() - 1);
-        }
-        String fileName = file.getName();
-        bucketFilePath = bucketFilePath + "/" + fileName;
-        log.info("OBS服务：文件开始分段上传...(桶名称{}，路径：{}，上传文件名：{})", bucketName, bucketFilePath, fileName);
-        try {
-            /* 初始化分段上传任务 */
-            InitiateMultipartUploadRequest request = new InitiateMultipartUploadRequest();
-            request.setBucketName(bucketName);
-            request.setObjectKey(bucketFilePath);
-            request.setAcl(AccessControlList.REST_CANNED_PUBLIC_READ);
-            InitiateMultipartUploadResult result = obsClient.initiateMultipartUpload(request);
-
-            /* 开始上传段 */
-            UploadPartResult uploadPartResult = obsClient.uploadPart(bucketName, bucketFilePath, result.getUploadId(), 1, new FileInputStream(file));
-
-            /* 合并段 */
-            CompleteMultipartUploadRequest completeMultipartUploadRequest = new CompleteMultipartUploadRequest();
-            completeMultipartUploadRequest.setBucketName(bucketName);
-            completeMultipartUploadRequest.setObjectKey(bucketFilePath);
-            completeMultipartUploadRequest.setUploadId(result.getUploadId());
-            PartEtag partEtag = new PartEtag();
-            partEtag.setPartNumber(uploadPartResult.getPartNumber());
-            partEtag.setEtag(uploadPartResult.getEtag());
-            completeMultipartUploadRequest.getPartEtag().add(partEtag);
-            obsClient.completeMultipartUpload(completeMultipartUploadRequest);
-
-            String objectUrl = HWOBSUtil.getObjectUrl(bucketName, bucketFilePath);
-            log.info("OBS服务：文件分段上传成功！（桶名称{}，路径：{}，上传文件名：{}）", bucketName, bucketFilePath, fileName);
-            return OBSResult.success(bucketName, bucketFilePath, objectUrl);
-        } catch (ObsException e) {
-            return OBSResult.error(bucketName, bucketFilePath, e);
-        } catch (FileNotFoundException e) {
-            return OBSResult.error(bucketName, bucketFilePath, "找不到进行分段上传的文件" + file.getAbsolutePath());
-        }
+    public static String multipartUploadByFileName(String bucketName, String bucketFilePath, File file) {
+        return multipartUpload(bucketName, bucketFilePath, file);
     }
 
     /**
      * 断点续传下载（文件）
      */
-    public static OBSResult multipartDownload(String bucketName, String bucketFilePath, String downloadFilePath) {
-        DownloadFileRequest request = new DownloadFileRequest(bucketName, bucketFilePath);
-        // 设置下载对象的本地文件路径
-        request.setDownloadFile(downloadFilePath);
-        // 设置分段下载时的最大并发数
-        request.setTaskNum(5);
-        // 设置分段大小为10MB
-        request.setPartSize(10 * 1024 * 1024);
-        // 开启断点续传模式
-        request.setEnableCheckpoint(true);
+    public static boolean multipartDownload(String bucketName, String bucketPath, String downloadPath) {
+        TimeInterval timer = DateUtil.timer();
         try {
-            // 进行断点续传下载
-            DownloadFileResult result = obsClient.downloadFile(request);
-        } catch (ObsException e) {
-            // 发生异常时可再次调用断点续传下载接口进行重新下载
-            log.error("OBS中文件" + bucketFilePath + "下载失败！！", bucketFilePath);
+            // 下载Object到本地文件，并保存到指定的本地路径中。如果指定的本地文件存在会覆盖，不存在则新建。
+            // 如果未指定本地路径，则下载后的文件默认保存到示例程序所属项目对应本地路径中。
+            ossClient.getObject(new com.aliyun.oss.model.GetObjectRequest(bucketName, bucketPath), new File(downloadPath));
+            log.info("multipartDownload OBS[{}/{}]下载到[{}]成功！耗时[{}]ms", bucketName, bucketPath, downloadPath, timer.intervalMs());
+            return true;
+        }catch (OSSException oe) {
+            log.info("multipartDownload OSSException :{}", oe.getMessage());
+        } catch (ClientException ce) {
+            log.info("multipartDownload ClientException :{}", ce.getMessage());
         }
-        return OBSResult.success(bucketName, bucketFilePath);
+        return false;
     }
+
 
     /**
      * 断点续传下载（文件夹）
      */
-    public static OBSResult multipartDownloadFolder(String bucketName, String bucketPath, String downloadPath) {
-        List<ObsObject> obsObjects = HWOBSUtil.listObjects(bucketName, bucketPath, true);
+    public static void multipartDownloadFolder(String bucketName, String bucketPath, String localDownloadPath) {
         TimeInterval timer = DateUtil.timer();
-        CountDownLatch countDownLatch = new CountDownLatch(obsObjects.size());
-        obsObjects.forEach(obsObject -> {
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                String objectKey = downloadPath + obsObject.getObjectKey();
-                try {
-                    HWOBSUtil.multipartDownload(bucketName, obsObject.getObjectKey(), objectKey);
-                } catch (Exception e) {
-                    log.error(String.format("文件[%s]下载失败，原因：", objectKey), e);
-                } finally {
-                    countDownLatch.countDown();
+        String nextMarker = null,folderPrefix=StrUtil.EMPTY;
+        com.aliyun.oss.model.ObjectListing objectListing;
+        log.info("开始批量下载文件...");
+        log.info("源路径: {}", bucketName);
+        log.info("本地路径: {}", localDownloadPath);
+        log.info("----------------------------------------");
+
+        String  folder =  FileUtil.getName(bucketPath);
+
+        do {
+            // 列举文件
+            com.aliyun.oss.model.ListObjectsRequest listObjectsRequest = new com.aliyun.oss.model.ListObjectsRequest(bucketName)
+                    .withPrefix(folderPrefix)
+                    .withMarker(nextMarker)
+                    .withMaxKeys(1000); // 每次最多列举1000个文件
+
+            objectListing = ossClient.listObjects(listObjectsRequest);
+            List<OSSObjectSummary> sums = objectListing.getObjectSummaries();
+
+            for (OSSObjectSummary s : sums) {
+                // 跳过文件夹（以/结尾的对象）
+                if (s.getKey().endsWith("/")) {
+                    continue;
                 }
-            });
-        });
-        try {
-            countDownLatch.await();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-        log.info("OBS[{}/{}]下载到[{}]成功！耗时[{}]ms", bucketName, bucketPath, downloadPath, timer.intervalMs());
-        return OBSResult.success(bucketName, bucketPath);
+                try {
+                    // 构造本地文件路径
+                    String localFilePath = constructLocalFilePath(localDownloadPath, s.getKey().replace(bucketPath,folder), folderPrefix);
+                    // 创建本地文件的父目录
+                    File localFile = new File(localFilePath);
+                    createDirectoryIfNotExists(localFile.getParent());
+
+                    // 检查文件是否已存在，避免重复下载
+                    if (localFile.exists() && localFile.length() == s.getSize()) {
+                        log.info("文件已存在，跳过下载: {}", s.getKey());
+                        continue;
+                    }
+
+                    // 下载文件
+                    log.info("正在下载: {} -> {}", s.getKey(), localFilePath);
+
+                    // 使用临时文件避免下载过程中的文件损坏
+                    File tempFile = new File(localFilePath + ".tmp");
+                    try {
+                        ossClient.getObject(new GetObjectRequest(bucketName, s.getKey()), tempFile);
+
+                        // 下载完成后重命名为最终文件
+                        if (tempFile.renameTo(localFile)) {
+                            log.info("下载完成: {} (大小: {})", s.getKey(), s.getSize());
+                        } else {
+                            throw new IOException("无法重命名临时文件: " + tempFile.getPath() + " -> " + localFile.getPath());
+                        }
+                    } finally {
+                        // 清理临时文件
+                        if (tempFile.exists()) {
+                            tempFile.delete();
+                        }
+                    }
+
+                } catch (Exception e) {
+                    log.error("下载文件失败: {}, 错误: {}", s.getKey(), e.getMessage());
+                    // 记录详细错误信息用于调试
+                    if (e instanceof OSSException oe) {
+                        log.error("OSS错误码: {}, 请求ID: {}", oe.getErrorCode(), oe.getRequestId());
+                    }
+                }
+            }
+            nextMarker = objectListing.getNextMarker();
+        } while (objectListing.isTruncated());
+        log.info("multipartDownloadFolder OBS[{}/{}]下载到[{}]成功！耗时[{}]ms", bucketName, bucketPath, localDownloadPath, timer.intervalMs());
     }
 
     /**
-     * 判断存储桶是否存在
+     * 创建目录（如果不存在）
+     * @param dirPath 目录路径
      */
-    public static Boolean hasBucket(String bucketName) {
-        return obsClient.headBucket(bucketName);
+    private static void createDirectoryIfNotExists(String dirPath) {
+        if (dirPath == null || dirPath.isEmpty()) {
+            return;
+        }
+
+        try {
+            File dir = new File(dirPath);
+            if (!dir.exists()) {
+                boolean created = dir.mkdirs();
+                if (created) {
+                    log.info("创建目录: {}", dirPath);
+                } else if (!dir.exists()) {
+                    throw new IOException("无法创建目录: " + dirPath);
+                }
+            }
+        } catch (Exception e) {
+            log.error("创建目录失败: " + dirPath + ", 错误: " + e.getMessage());
+           throw new InvalidParamException("创建目录失败", e);
+        }
     }
+
+    /**
+     * 构造本地文件路径
+     * @param localDownloadPath 本地下载根目录
+     * @param objectKey OSS对象键
+     * @param folderPrefix 文件夹前缀
+     * @return 本地文件完整路径
+     */
+    private static String constructLocalFilePath(String localDownloadPath, String objectKey, String folderPrefix) {
+        // 移除前缀，保持相对路径结构
+        String relativePath = objectKey;
+        if (folderPrefix != null && !folderPrefix.isEmpty() && objectKey.startsWith(folderPrefix)) {
+            relativePath = objectKey.substring(folderPrefix.length());
+        }
+
+        // 确保路径分隔符正确
+        String normalizedPath = localDownloadPath.endsWith(File.separator) ?
+                localDownloadPath : localDownloadPath + File.separator;
+
+        return normalizedPath + relativePath.replace("/", File.separator);
+    }
+
 
     /**
      * 根据前缀列举所有对象
@@ -341,175 +283,8 @@ public class HWOBSUtil {
      * @return 符合前缀的对象路径 (eg:["MD1/CAN数据/telemetry_frame/test_123_20220412012345_01.dat"])
      */
     public static List<String> listByPrefix(String bucketName, String prefix, Integer size) {
-        if (!hasBucket(bucketName)) {
-            throw new RuntimeException(String.format("桶%s不存在!", bucketName));
-        }
-
-        ListObjectsRequest request = new ListObjectsRequest(bucketName);
-        request.setMaxKeys(size);
-        request.setPrefix(prefix);
-        ObjectListing result = obsClient.listObjects(request);
-        return result.getObjects()
-                .stream()
-                .map(ObsObject::getObjectKey)
-                .collect(Collectors.toList());
+        return new ArrayList<>();
     }
 
-    /**
-     * 关闭OBS客户端
-     */
-    public static void closeObsClient() {
-        if (obsClient != null) {
-            try {
-                obsClient.close();
-                obsClient = null;
-            } catch (IOException e) {
-            }
-        }
-    }
 
-    public static void main(String[] args) {
-        HWOBSUtil.multipartDownload("qxsjcloud",
-                "plan_frame_dat/planFrameData_驭星_七台河站-7.5_海南一号02星_2022-11-11 10:15:18.dat"
-                , "E:\\1.dat");
-    }
-
-    @Data
-    public static class OBSResult {
-        /**
-         * 操作文件的桶名称
-         */
-        private String bucketName;
-
-        /**
-         * 操作文件在OBS桶中的路径
-         */
-        private String objectKey;
-
-        /**
-         * 上传文件时，文件的名称
-         */
-        private String fileName;
-
-        /**
-         * 上传文件成功后，文件的ObsUrl
-         */
-        private String objectUrl;
-
-        /**
-         * 是否操作成功
-         */
-        private Boolean status;
-
-        /**
-         * 错误消息(缺少必填参数等...)
-         */
-        private String msg;
-
-        /**
-         * ObsException
-         */
-        private ObsException obsException;
-
-        /**
-         * 从OBS服务端返回的响应码
-         */
-        private Integer responseCode = null;
-
-        /**
-         * 从OBS服务端返回的错误码
-         */
-        private String errorCode = null;
-
-        /**
-         * 从OBS服务端返回的详细错误信息
-         */
-        private String errorMessage = null;
-
-        /**
-         * 从OBS服务端返回的请求ID
-         */
-        private String errorRequestId = null;
-
-        /**
-         * 服务端ID
-         */
-        private String errorHostId = null;
-
-        public OBSResult(String bucketName, String objectKey) {
-            this.bucketName = bucketName;
-            this.objectKey = objectKey;
-        }
-
-        /**
-         * OBS操作成功
-         *
-         * @param bucketName 桶名称
-         * @param objectKey  文件上传到bucket中的路径,含文件名
-         */
-        public static OBSResult success(String bucketName, String objectKey) {
-            OBSResult obsResult = new OBSResult(bucketName, objectKey);
-            obsResult.setStatus(true);
-            log.info("OBS操作成功，桶:{}，桶路径:{}", bucketName, objectKey);
-            return obsResult;
-        }
-
-        /**
-         * OBS操作成功
-         *
-         * @param bucketName 桶名称
-         * @param objectKey  文件上传到bucket中的路径,含文件名
-         * @param objectUrl  上传文件成功后，文件的ObsUrl
-         */
-        public static OBSResult success(String bucketName, String objectKey, String objectUrl) {
-            OBSResult obsResult = new OBSResult(bucketName, objectKey);
-            obsResult.setStatus(true);
-            obsResult.setObjectUrl(objectUrl);
-            log.info("OBS操作成功，桶:{}，桶路径:{},ObjectURL:{}", bucketName, objectKey, objectUrl);
-            return obsResult;
-        }
-
-        /**
-         * OBS操作错误
-         *
-         * @param bucketName   桶名称
-         * @param objectKey    文件上传到bucket中的路径,含文件名
-         * @param obsException OBS异常
-         */
-        public static OBSResult error(String bucketName, String objectKey, ObsException obsException) {
-            OBSResult obsResult = new OBSResult(bucketName, objectKey);
-            obsResult.setStatus(false);
-            obsResult.setMsg("OBS错误！");
-            obsResult.setObsException(obsException);
-            int httpCode = obsException.getResponseCode();
-            String errorCode = obsException.getErrorCode();
-            String errorMessage = obsException.getErrorMessage();
-            String errorRequestId = obsException.getErrorRequestId();
-            String errorHostId = obsException.getErrorHostId();
-            obsResult.setResponseCode(httpCode);
-            obsResult.setErrorCode(errorCode);
-            obsResult.setErrorMessage(errorMessage);
-            obsResult.setErrorRequestId(errorRequestId);
-            obsResult.setErrorHostId(errorHostId);
-            log.error("OBS操作失败，桶:{}，桶路径:{}\nHTTPCode:{}\nErrorCode:{},\nErrorMessage:{},\nRequestId:{},\nHostId:{}",
-                    bucketName, objectKey, httpCode, errorCode, errorMessage, errorRequestId, errorHostId);
-            return obsResult;
-        }
-
-        /**
-         * 其他非OBS自身错误
-         *
-         * @param bucketName 桶名称
-         * @param objectKey  文件上传到bucket中的路径,含文件名
-         * @param errorMsg   错误信息
-         */
-        public static OBSResult error(String bucketName, String objectKey, String errorMsg) {
-            OBSResult obsResult = new OBSResult(bucketName, objectKey);
-            obsResult.setStatus(false);
-            obsResult.setMsg(errorMsg);
-            log.error("OBS工具类方法错误，桶:{}，桶路径:{},错误消息:{}",
-                    bucketName, objectKey, errorMsg);
-            return obsResult;
-        }
-    }
 }

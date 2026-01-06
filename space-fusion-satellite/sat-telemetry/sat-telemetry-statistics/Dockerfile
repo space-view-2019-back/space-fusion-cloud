@@ -1,41 +1,73 @@
-# 使用最新的 OpenJDK 21 镜像作为基础镜像
-FROM eclipse-temurin:21 AS builder
-WORKDIR /build
+# ==========================================
+# 阶段 1: Java 应用构建 (提取 Layer)
+# ==========================================
+FROM swr.cn-south-1.myhuaweicloud.com/space-fusion/openjdk:21-ea-21-oracle AS builder
 
-# 设定 JAR 文件路径，可以根据需要进行修改
+WORKDIR /build
 ARG JAR_FILE=target/sat-telemetry-statistics-1.0-SNAPSHOT.jar
 
-# 复制 JAR 文件到工作目录并进行解压
+# 复制 JAR 文件并进行解压分层
 COPY ${JAR_FILE} app.jar
 RUN java -Djarmode=layertools -jar app.jar extract && rm app.jar
 
-# 使用最新的 OpenJDK 21-jre 镜像作为运行时镜像
-FROM eclipse-temurin:21-jre
-LABEL maintainer="qxsj@szhtdfh.com"
+
+# ==========================================
+# 阶段 2: 最终运行镜像 (直接安装 TDengine)
+# ==========================================
+FROM swr.cn-south-1.myhuaweicloud.com/space-fusion/openjdk:21-ea-21-oracle
+
+# 设置时区
 ENV TZ=Asia/Shanghai
 
-# 安装 TDengine 客户端
-ENV TD_GZ=3.3.4.8-Linux-x64.tar.gz
-ENV TD_VER=3.3.4.8
-RUN wget https://www.taosdata.com/assets-download/3.0/TDengine-client-$TD_GZ && \
-    tar -xzvf TDengine-client-$TD_GZ && \
-    cd  TDengine-client-$TD_VER && \
+# 定义 TDengine 版本和文件名变量
+# 注意：ARG 只在构建时有效，如果要在 RUN 中使用，需要在该阶段重新定义
+ARG TD_VERSION=3.3.6.0
+ENV TD_FILENAME=TDengine-client-${TD_VERSION}-Linux-x64.tar.gz
+ENV TD_DIR_NAME=TDengine-client-${TD_VERSION}
+
+# --- 步骤 1: 复制并安装 TDengine 客户端 ---
+# 将本地的安装包复制到临时目录
+COPY td-tools/${TD_FILENAME} /tmp/${TD_FILENAME}
+
+# 建议在全局 ENV 中明确设置语言环境，替代配置文件中的 locale
+ENV TZ=Asia/Shanghai
+ENV LANG=zh_CN.UTF-8
+ENV LC_ALL=zh_CN.UTF-8
+
+# 执行安装流程：解压 -> 安装 -> 生成配置 -> 清理垃圾
+# 执行安装流程
+RUN cd /tmp && \
+    tar -xzvf ${TD_FILENAME} && \
+    cd ${TD_DIR_NAME} && \
     chmod +x install_client.sh && \
     ./install_client.sh && \
-    echo -e "\ntimezone              Asia/Shanghai\nlocale                zh_CN.UTF-8" > /etc/taos/taos.cfg \
+    # --- 修改重点开始 ---
+    # 1. 不要写入 locale，它是无效配置
+    # 2. 使用 >> 追加配置，防止覆盖默认生成的 firstEp 等参数
+    # 3. 确保 timezone 格式正确
+    echo "timezone              Asia/Shanghai" >> /etc/taos/taos.cfg && \
+    # --- 修改重点结束 ---
+    cd / && \
+    rm -rf /tmp/${TD_FILENAME} /tmp/${TD_DIR_NAME}
 
-# 设置工作目录为应用程序目录
-WORKDIR sat-telemetry-statistics
+# --- 步骤 2: 复制 Java 应用层 ---
+WORKDIR /sat-telemetry-statistics
 
-# 从构建阶段复制解压后的文件
 COPY --from=builder /build/dependencies/ ./
 COPY --from=builder /build/snapshot-dependencies/ ./
 COPY --from=builder /build/spring-boot-loader/ ./
 COPY --from=builder /build/application/ ./
 
-# 暴露服务端口，可以根据需要进行修改
-EXPOSE 8022
+# --- 步骤 3: 环境变量与启动 ---
 
-# 设置容器启动命令
-ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ZGenerational -XX:+ExitOnOutOfMemoryError"
-CMD sleep 5; java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher
+# 显式指定库路径 (双重保险，防止 Java 找不到 .so 文件)
+# install_client.sh 通常安装在 /usr/lib 或 /usr/local/lib
+ENV LD_LIBRARY_PATH=/usr/lib:/usr/local/lib:$LD_LIBRARY_PATH
+
+EXPOSE 8021
+
+ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ExitOnOutOfMemoryError"
+
+# 启动命令
+# 加上 ls 检查，确保心里有底
+CMD /bin/sh -c "echo 'Check libtaos:' && ls -l /usr/lib/libtaos* || ls -l /usr/local/lib/libtaos* ; sleep 2; exec java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher"

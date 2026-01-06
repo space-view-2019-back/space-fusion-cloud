@@ -6,6 +6,7 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatTelemetryStatisticsFeignService;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.core.service.IRedisService;
 import jakarta.annotation.PostConstruct;
@@ -164,12 +165,12 @@ public class ServiceUtil {
         planStationHyAppNotify = providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, 3L)
                 .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.PLAN_STATION_HY_APP.getFunCode()).one();
         if (ObjectUtil.isNull(planStationHyAppNotify)) {
-            throw new RuntimeException("【寰宇地面站计划资源申请】配置异常");
+           throw new InvalidParamException("【寰宇地面站计划资源申请】配置异常");
         }
         stationListHySyncNotify = providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, 3L)
                 .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.STATION_LIST_HY_SYNC.getFunCode()).one();
         if (ObjectUtil.isNull(stationListHySyncNotify)) {
-            throw new RuntimeException("【寰宇地面站列表同步】配置异常");
+           throw new InvalidParamException("【寰宇地面站列表同步】配置异常");
         }
     }
 

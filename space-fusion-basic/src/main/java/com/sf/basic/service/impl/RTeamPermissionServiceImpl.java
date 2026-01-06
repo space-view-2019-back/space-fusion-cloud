@@ -3,19 +3,20 @@ package com.sf.basic.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.basic.controller.SystemController;
 import com.sf.basic.dao.mapper.RTeamPermissionMapper;
 import com.sf.basic.model.dto.team.QueryAssignPermissionDTO;
 import com.sf.basic.model.entity.BTeam;
 import com.sf.basic.model.entity.RTeamMember;
 import com.sf.basic.model.entity.RTeamPermission;
-import com.sf.basic.service.IBTeamService;
-import com.sf.basic.service.IRTeamMemberService;
-import com.sf.basic.service.IRTeamPermissionService;
-import com.sf.basic.service.ISResourceService;
+import com.sf.basic.model.enums.ResourceRelateTypeEnum;
+import com.sf.basic.service.*;
+import com.sf.basic.service.feign.SatBasicFeignService;
 import com.sf.basic.utils.MenuUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.permission.PermissionHandleDto;
+import com.sf.core.model.dto.satellie.SatBasicSatellitesDTO;
 import com.sf.core.model.enums.ResourcePermissionTypeEnum;
 import com.sf.core.model.enums.TeamMemberPermissionTypeEnum;
 import com.sf.core.model.enums.UserRoleEnum;
@@ -24,6 +25,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -48,6 +51,13 @@ public class RTeamPermissionServiceImpl extends ServiceImpl<RTeamPermissionMappe
 
     @Autowired
     private IRTeamMemberService teamMemberService;
+
+
+    @Autowired(required = false)
+    private SatBasicFeignService satBasicFeignService;
+
+    @Autowired
+    private IBSystemService systemService;
 
 
     @Override
@@ -85,7 +95,6 @@ public class RTeamPermissionServiceImpl extends ServiceImpl<RTeamPermissionMappe
         handlePermission(permissionHandleDto,
                 lambdaQuery().select(RTeamPermission::getType, RTeamPermission::getId, RTeamPermission::getReferenceId, RTeamPermission::getSatelliteId)
                         .eq(RTeamPermission::getSubjectId, subjectId)
-//                        .in(!ResourcePermissionTypeEnum.RESOURCE.equals(assignPermissionDTO.getResourceType()), RTeamPermission::getSatelliteId, assignPermissionDTO.getSatelliteId())
                         .in(RTeamPermission::getType, queryType)
                         .list());
     }
@@ -96,7 +105,6 @@ public class RTeamPermissionServiceImpl extends ServiceImpl<RTeamPermissionMappe
         }
         Map<Long, List<RTeamPermission>> teamPermissionMap = teamPermissionList.stream().filter(item -> ResourcePermissionTypeEnum.RESOURCE.equals(item.getType())).collect(Collectors.groupingBy(RTeamPermission::getReferenceId));
         resourceService.transAssignPermission(permissionHandleDto, teamPermissionMap);
-
         teamPermissionList.stream().filter(item -> !ResourcePermissionTypeEnum.RESOURCE.equals(item.getType())).forEach(teamPermission -> {
             appendPermission(permissionHandleDto, teamPermission);
         });
@@ -211,11 +219,13 @@ public class RTeamPermissionServiceImpl extends ServiceImpl<RTeamPermissionMappe
 //                appendSatelliteInstructionPermission(permissionHandleDto, assignPermissionDTO.getSatelliteId());
             }
             case RESOURCE -> {
-                if (ObjectUtil.isNotNull(assignPermissionDTO.getPermissionId())) {
-//                    assignPermissionDTO.setSatelliteIds(teamService.getById(assignPermissionDTO.getPermissionId()).transSatellitedList());
+
+                Map<Long, String> satelliteMap = new HashMap<>();
+                if(ResourceRelateTypeEnum.SATELLITE.equals( systemService.getById(permissionHandleDto.getSystemId()).getRelatedType())
+                        && ObjectUtil.isNotNull(satBasicFeignService)){
+                    satelliteMap = satBasicFeignService.satelliteNameMapping().getInfo();
                 }
-//                resourceService.transSystemPermission(permissionHandleDto, assignPermissionDTO.getSatelliteIds());
-                resourceService.transSystemPermission(permissionHandleDto, List.of());
+                resourceService.transSystemPermission(permissionHandleDto, satelliteMap);
             }
         }
     }

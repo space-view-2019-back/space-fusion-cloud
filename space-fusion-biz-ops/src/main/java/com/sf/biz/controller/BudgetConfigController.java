@@ -8,6 +8,7 @@ import com.sf.biz.model.dto.budget.SaveBudgetConfigDTO;
 import com.sf.biz.model.dto.budget.SwapBudgetConfigDTO;
 import com.sf.biz.model.entity.BBudgetConfig;
 import com.sf.biz.model.enums.BudgetConfigTypeEnum;
+import com.sf.biz.model.enums.BudgetTypeEnum;
 import com.sf.biz.model.enums.DataTypeEnum;
 import com.sf.biz.model.vo.budget.BudgetConfigPreviewDetailVO;
 import com.sf.biz.model.vo.budget.BudgetConfigPreviewVO;
@@ -241,24 +242,36 @@ public class BudgetConfigController {
 
         //版本列
         int versionSize = 0;
-        BudgetConfigPreviewDetailVO vo1 =   BudgetConfigPreviewDetailVO.makeCopy(maxLevel+1,"立项周期预算", DataTypeEnum.BIG_DECIMAL),
-                vo2 =  new BudgetConfigPreviewDetailVO(maxLevel+2,"立项周期测算过程",DataTypeEnum.STRING),
+        if(BudgetTypeEnum.PROJECT.equals(dto.getBudgetType()) ){
+            BudgetConfigPreviewDetailVO vo1 =   BudgetConfigPreviewDetailVO.makeCopy(maxLevel+1,"立项周期预算", DataTypeEnum.BIG_DECIMAL),
+                    vo2 =  new BudgetConfigPreviewDetailVO(maxLevel+2,"立项周期测算过程",DataTypeEnum.STRING),
 
-                vo3 =  BudgetConfigPreviewDetailVO.makeCopy(maxLevel+versionSize+3,String.format("%s年度初始预算", LocalDate.now().getYear()), DataTypeEnum.BIG_DECIMAL),
-                vo4 = new BudgetConfigPreviewDetailVO(maxLevel+versionSize+4,"年度测算过程",DataTypeEnum.STRING);
+                    vo3 =  BudgetConfigPreviewDetailVO.makeCopy(maxLevel+versionSize+3,String.format("%s年度初始预算", LocalDate.now().getYear()), DataTypeEnum.BIG_DECIMAL),
+                    vo4 = new BudgetConfigPreviewDetailVO(maxLevel+versionSize+4,"年度测算过程",DataTypeEnum.STRING);
 
-        titleList.add(vo1);
-        titleList.add(vo2);
+            titleList.add(vo1);
+            titleList.add(vo2);
 
-        titleList.add(vo3);
-        titleList.add(vo4);
+            titleList.add(vo3);
+            titleList.add(vo4);
 
-        budgetConfigPreviewDetailVOList.stream().filter(item->item.getLevel().equals(maxLevel)).forEach(item->{
-            item.getChildren().add(item.addChildren(vo1));
-            item.getChildren().add(item.addChildren(vo2));
-            item.getChildren().add(item.addChildren(vo3));
-            item.getChildren().add(item.addChildren(vo4));
-        });
+            budgetConfigPreviewDetailVOList.stream().filter(item->item.getLevel().equals(maxLevel)).forEach(item->{
+                item.getChildren().add(item.addChildren(vo1));
+                item.getChildren().add(item.addChildren(vo2));
+                item.getChildren().add(item.addChildren(vo3));
+                item.getChildren().add(item.addChildren(vo4));
+            });
+        }else{
+            BudgetConfigPreviewDetailVO
+                    vo3 =  BudgetConfigPreviewDetailVO.makeCopy(maxLevel+versionSize+3,String.format("%s年度初始预算", LocalDate.now().getYear()), DataTypeEnum.BIG_DECIMAL),
+                    vo4 = new BudgetConfigPreviewDetailVO(maxLevel+versionSize+4,"年度测算过程",DataTypeEnum.STRING);
+            titleList.add(vo3);
+            titleList.add(vo4);
+            budgetConfigPreviewDetailVOList.stream().filter(item->item.getLevel().equals(maxLevel)).forEach(item->{
+                item.getChildren().add(item.addChildren(vo3));
+                item.getChildren().add(item.addChildren(vo4));
+            });
+        }
 
         budgetConfigPreviewDetailVOList.stream().filter(item -> BudgetConfigTypeEnum.ADD.equals(item.getConfigType())).forEach(item -> {
             item.getChildren().forEach(subItem -> {

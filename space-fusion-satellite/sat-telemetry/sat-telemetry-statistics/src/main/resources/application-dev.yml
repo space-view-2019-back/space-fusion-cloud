@@ -6,6 +6,8 @@ spring:
   application:
     name: sat-telemetry-statistics
     group: space-fusion-satellite
+  main:
+    allow-bean-definition-overriding: true
   cloud:
     nacos:
       discovery:

@@ -87,7 +87,7 @@ public class BDataTransmissionTaskServiceImpl extends ServiceImpl<BDataTransmiss
     public void receiveEnd(TelemetryReceiveBO receiveInfo, BStation receiveStation) {
         BSatellite satellite = receiveInfo.getSatellite();
         BDataTransmissionTask currentTask = receiveInfo.getCurrDataTask();
-        LocalDateTime now = LocalDateTime.now().minusMinutes(SatInfoGlobalConstant.TELEMETRY_EXIT_TIME);
+        LocalDateTime now = LocalDateTime.now().minusMinutes(SatInfoGlobalConstant.TELEMETRY_EXIT_SEC_TIME);
         Long taskDataId = currentTask.getId();
         long actualDuration = Duration.between(currentTask.getActualStartTime(), now).toMillis() / 1000;
         lambdaUpdate()

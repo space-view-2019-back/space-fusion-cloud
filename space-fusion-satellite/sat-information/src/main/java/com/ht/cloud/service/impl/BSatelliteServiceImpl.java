@@ -6,7 +6,6 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IDEnumerateService;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
@@ -34,9 +33,6 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     @Autowired
     private IRedisService redisService;
-
-    @Autowired
-    private IDEnumerateService enumerateService;
 
     @Autowired
     private BSatelliteMapper satelliteMapper;
@@ -72,11 +68,11 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     @Override
     public Map<String, BSatellite> getSatelliteAutoListHY() {
         Map<String, BSatellite> retMap = new HashMap<>();
-        Map<String, Long> sateAutoMa = JacksonUtil.jsonToMap(enumerateService.getOneByLabel("SATELLITE_AUTO_LIST_HY").getValue(), String.class, Long.class);
-        Map<Long, BSatellite> transSateMap = lambdaQuery().in(BSatellite::getId, sateAutoMa.values()).list().stream().collect(Collectors.toMap(BSatellite::getId, Function.identity()));
-        sateAutoMa.forEach((sateCode, sateId) -> {
-            retMap.put(sateCode, transSateMap.get(sateId));
-        });
+//        Map<String, Long> sateAutoMa = JacksonUtil.jsonToMap(enumerateService.getOneByLabel("SATELLITE_AUTO_LIST_HY").getValue(), String.class, Long.class);
+//        Map<Long, BSatellite> transSateMap = lambdaQuery().in(BSatellite::getId, sateAutoMa.values()).list().stream().collect(Collectors.toMap(BSatellite::getId, Function.identity()));
+//        sateAutoMa.forEach((sateCode, sateId) -> {
+//            retMap.put(sateCode, transSateMap.get(sateId));
+//        });
         return retMap;
     }
 

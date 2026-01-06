@@ -2,6 +2,7 @@ package com.ht.cloud.model.bo.datatransmission;
 
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
 import com.ht.cloud.utils.ByteUtil;
+import com.sf.core.exception.InvalidParamException;
 import lombok.Data;
 
 import java.math.BigInteger;
@@ -119,7 +120,7 @@ public class ErrorControlValidator {
                 calculator.update(calcData);
                 return calculator.getValue();
             default:
-                throw new RuntimeException(String.format("不支持的数传帧校验方式:[%s]", method));
+               throw new InvalidParamException(String.format("不支持的数传帧校验方式:[%s]", method));
         }
     }
 }

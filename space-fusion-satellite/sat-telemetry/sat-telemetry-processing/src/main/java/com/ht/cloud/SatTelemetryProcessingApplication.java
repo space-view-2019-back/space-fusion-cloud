@@ -12,7 +12,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  * @create: 2021-03-15
  **/
 @EnableDiscoveryClient
-@EnableFeignClients
+@EnableFeignClients(basePackages = {"com.ht.cloud.service.feign", "com.sf.api.feign"})
 @SpringBootApplication
 public class SatTelemetryProcessingApplication {
     public static void main(String[] args) {

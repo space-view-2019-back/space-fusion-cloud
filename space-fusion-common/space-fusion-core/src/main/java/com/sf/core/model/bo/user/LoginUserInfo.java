@@ -62,4 +62,11 @@ public class LoginUserInfo {
         this.superAdmin = UserRoleEnum.ADMIN.equals(getRole());
     }
 
+    public LoginUserInfo transVo() {
+        LoginUserInfo loginUserInfo = new LoginUserInfo(userId, username, department, position, null);
+        loginUserInfo.setAvatar(avatar);
+        return loginUserInfo;
+    }
+
+
 }

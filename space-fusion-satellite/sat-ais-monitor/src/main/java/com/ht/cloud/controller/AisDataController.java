@@ -15,7 +15,6 @@ import com.ht.cloud.model.enums.AisSourceEnum;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.thread.AisDataHandleThread;
 import com.ht.cloud.utils.*;
-import com.obs.services.model.ObsObject;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.*;
 import jakarta.validation.Valid;
@@ -74,7 +73,7 @@ public class AisDataController {
      * @param file 上传的文件
      * @return 返回一个表示操作结果的通用响应对象
      */
-    @RequestMapping("/pushByRemoteFile")
+    @PostMapping("/pushByRemoteFile")
     public CommonResponse<?> pushByRemoteFile(@RequestParam MultipartFile file) {
         AisExtractConfig aisExtractConfig = satelliteService.getAisExtractConfig(file.getOriginalFilename());
         File tempFile = new File(ServiceUtil.instance.getTempPath() + file.getOriginalFilename());
@@ -111,11 +110,11 @@ public class AisDataController {
 //        Date checkDate = DateUtil.toDate(LocalDateTimeUtil.parse("2024-08-28 11:27:11", DatePattern.NORM_DATETIME_PATTERN));
         Date checkDate = DateUtil.toDate(LocalDateTimeUtil.parse("2024-08-28 14:53:11", DatePattern.NORM_DATETIME_PATTERN));
 //        Date  checkDate = DateUtil.toDate(LocalDateTimeUtil.parse("2024-08-28 00:00:00", DatePattern.NORM_DATETIME_PATTERN));
-        List<ObsObject> obsObjList = HWOBSUtil.listObjects("qxsj-plat-ais", "dfh-ais", true);
-        obsObjList.stream().filter(obsObject -> obsObject.getMetadata().getLastModified().after(checkDate)).forEach(obsObject -> {
-            playByObs(new PushObsAisDto(obsObject.getObjectKey(), AisSourceEnum.TM_DATA));
-//            aisDataController.pushByObs(pushObsAisDto);
-        });
+//        List<ObsObject> obsObjList = HWOBSUtil.listObjects("qxsj-plat-ais", "dfh-ais", true);
+//        obsObjList.stream().filter(obsObject -> obsObject.getMetadata().getLastModified().after(checkDate)).forEach(obsObject -> {
+//            playByObs(new PushObsAisDto(obsObject.getObjectKey(), AisSourceEnum.TM_DATA));
+////            aisDataController.pushByObs(pushObsAisDto);
+//        });
     }
 
     private static void playByObs(PushObsAisDto pushObsAisDto) {
@@ -191,20 +190,20 @@ public class AisDataController {
         Date checkDate = DateUtil.toDate(LocalDateTimeUtil.parse("2024-09-02 00:00:00", DatePattern.NORM_DATETIME_PATTERN));
         String aisPath = "E:\\data\\ais\\";
         satelliteList.forEach(satellite -> {
-            List<ObsObject> obsObjList = HWOBSUtil.listObjects(SatSystemGlobalConstant.AIS_BUCKET_NAME, "dfh-ais/" + satellite.getEnName(), true);
-            obsObjList.stream().filter(obsObject -> obsObject.getMetadata().getContentLength() > 1 && obsObject.getMetadata().getLastModified().after(checkDate)).forEach(obsObject -> {
-                String aisName = FileUtil.getName(obsObject.getObjectKey());
-//
-//                String downAisPath = aisPath+ aisName;
-//                HWOBSUtil.multipartDownload(obsObject.getBucketName(),obsObject.getObjectKey(),downAisPath);
-//                String aisObsPath = String.format("dfh-ais/%s/%s", satellite.getEnName(), aisName);
-//                HWOBSUtil.multipartUpload(SystemGlobalConstant.AIS_BUCKET_NAME,aisObsPath,downAisPath);
-//
-                playByObs(new PushObsAisDto(obsObject.getObjectKey(), AisSourceEnum.DEPT_23));
-//                playByObs(new PushObsAisDto(aisObsPath, AisSourceEnum.DEPT_23));
-                count.incrementAndGet();
-                ThreadUtil.safeSleep(1000 * 30);
-            });
+//            List<ObsObject> obsObjList = HWOBSUtil.listObjects(SatSystemGlobalConstant.AIS_BUCKET_NAME, "dfh-ais/" + satellite.getEnName(), true);
+//            obsObjList.stream().filter(obsObject -> obsObject.getMetadata().getContentLength() > 1 && obsObject.getMetadata().getLastModified().after(checkDate)).forEach(obsObject -> {
+//                String aisName = FileUtil.getName(obsObject.getObjectKey());
+////
+////                String downAisPath = aisPath+ aisName;
+////                HWOBSUtil.multipartDownload(obsObject.getBucketName(),obsObject.getObjectKey(),downAisPath);
+////                String aisObsPath = String.format("dfh-ais/%s/%s", satellite.getEnName(), aisName);
+////                HWOBSUtil.multipartUpload(SystemGlobalConstant.AIS_BUCKET_NAME,aisObsPath,downAisPath);
+////
+//                playByObs(new PushObsAisDto(obsObject.getObjectKey(), AisSourceEnum.DEPT_23));
+////                playByObs(new PushObsAisDto(aisObsPath, AisSourceEnum.DEPT_23));
+//                count.incrementAndGet();
+//                ThreadUtil.safeSleep(1000 * 30);
+//            });
         });
         System.out.println("=============================");
         System.out.println("=============================");

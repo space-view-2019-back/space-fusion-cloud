@@ -138,7 +138,7 @@ public abstract class BaseTelemetryFrame {
                 this.satelliteId,
                 this.data, this.frameCount, this.valid,
                 this.satelliteTime, this.insertTime,
-                this.taskId, this.parseConfig.getCanFlag() ? TelemetryTypeEnum.CAN_MIXED : TelemetryTypeEnum.MIXED);
+                this.taskId, this.parseConfig.isCanFlag() ? TelemetryTypeEnum.CAN_MIXED : TelemetryTypeEnum.MIXED);
     }
 
     /**

@@ -106,7 +106,7 @@
         <foreach collection="query.satelliteIds" item="id" separator="," open="(" close=")">
             #{id}
         </foreach>
-        <if test="@com.ht.cloud.utils.CollectionUtil@isNotEmpty(query.telemetryTypes)">
+        <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.telemetryTypes)">
             AND type IN
             <foreach collection="query.telemetryTypes" item="type" separator="," open="(" close=")">
                 #{type.type}

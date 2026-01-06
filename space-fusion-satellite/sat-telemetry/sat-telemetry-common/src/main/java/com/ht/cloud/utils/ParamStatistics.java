@@ -11,6 +11,7 @@ import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.utils.statistics.CountChangeStatistics;
 import com.ht.cloud.utils.statistics.ProportionStatistics;
 import com.ht.cloud.utils.statistics.ValueStatistics;
+import com.sf.core.exception.InvalidParamException;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -84,7 +85,7 @@ public class ParamStatistics {
             case PROPORTION -> {
                 this.proportionStatistics = new ProportionStatistics();
             }
-            default -> throw new RuntimeException("暂不支持的统计方式！");
+            default ->throw new InvalidParamException("暂不支持的统计方式！");
         }
     }
 

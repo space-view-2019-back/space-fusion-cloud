@@ -1,5 +1,6 @@
 package com.ht.cloud.utils;
 
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.HWOBSUtil;
 import lombok.extern.slf4j.Slf4j;
 
@@ -32,7 +33,7 @@ public class PublicStorageUtil {
     public static File getFile(String path) throws Exception {
         File file = new File(ROOT_PATH + path);
         if (!file.exists()) {
-            throw new RuntimeException(String.format("路径中指定文件[%s%s]不存在！", ROOT_PATH, path));
+           throw new InvalidParamException(String.format("路径中指定文件[%s%s]不存在！", ROOT_PATH, path));
         }
         log.info(String.format("路径中指定文件[%s%s]获取成功！", ROOT_PATH, path));
         return file;
@@ -65,7 +66,7 @@ public class PublicStorageUtil {
 
     public static void main(String[] args) {
         String path = "E:\\testOrekitData\\";
-        HWOBSUtil.multipartDownloadFolder("common-assets", "orekit-data", path);
+        HWOBSUtil.multipartDownloadFolder("qx-common-assets", "orekit-data", path);
         System.out.println();
     }
 }

@@ -6,7 +6,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.ObjectMapperSingleton;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 import java.util.Map;
@@ -18,6 +20,7 @@ import java.util.Set;
  * @author: JiachengLai
  * @create: 2020-10-22
  **/
+@Slf4j
 public class JacksonUtil {
     /**
      * 将对象转换为 JSON 字符串。
@@ -45,7 +48,7 @@ public class JacksonUtil {
         try {
             return ObjectMapperSingleton.getInstance().writeValueAsString(o);
         } catch (JsonProcessingException e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         }
     }
 
@@ -63,7 +66,7 @@ public class JacksonUtil {
         try {
             return ObjectMapperSingleton.getInstance().readValue(json, clazz);
         } catch (JsonProcessingException e) {
-            e.printStackTrace();
+           log.error(e.getMessage());
         }
         return null;
     }
@@ -79,7 +82,7 @@ public class JacksonUtil {
         try {
             return ObjectMapperSingleton.getInstance().readValue(json, clazz);
         } catch (Exception e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         }
     }
 

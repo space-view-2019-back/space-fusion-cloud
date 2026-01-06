@@ -78,7 +78,7 @@ public class PkgController {
                 );
                 satelites.forEach(satelite -> {
                     // 获取该卫星下的包集合
-                    List<BParaClass> pkgList = ServiceUtil.instance.getSatellitePackageMap().get(sysClass.getGuId());
+                    List<BParaClass> pkgList = ServiceUtil.instance.getSatellitePackageMap().get(BParaClass.getPkgKey(sysClass.getGuId(),dbName));
                     if (CollectionUtil.isNotEmpty(pkgList)) {
                         pkgList.forEach(pkg -> {
                             PackageGroup packageGroup = systemClassGroup.addPackage(pkg);

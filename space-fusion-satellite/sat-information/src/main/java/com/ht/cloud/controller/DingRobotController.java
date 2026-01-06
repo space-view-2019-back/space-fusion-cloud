@@ -8,13 +8,17 @@ import com.ht.cloud.model.entity.RSatelliteDingRobot;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.vo.ding.DingBootVo;
 import com.ht.cloud.service.*;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.EntityValidateUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+import com.sf.mq.service.IRocketMQService;
 
 import java.util.Arrays;
 import java.util.List;
@@ -23,6 +27,8 @@ import java.util.stream.Collectors;
 /**
  * 钉钉机器人接口
  */
+@Tag(name = "dingRobotController", description = "提供钉钉机器人的配置、查询、管理等功能")
+@SatPermission(apiDesc = "钉钉机器人接口")
 @RestController
 @RequestMapping("dingRobot")
 public class DingRobotController {
@@ -37,17 +43,16 @@ public class DingRobotController {
     private IRSatelliteDingRobotService satelliteDingRobotService;
 
     @Autowired
-    private RocketMQService rocketMQService;
+    private IRocketMQService rocketMQService;
 
     @Autowired
     private IBSatelliteService satelliteService;
 
     /**
-     * 查询钉钉机器人-分页
-     *
-     * @return
+     * 查询钉钉机器人列表
      */
-    @ResponseBody
+    @Operation(summary = "查询钉钉机器人列表", description = "根据条件查询钉钉机器人配置列表")
+    @SatPermission(apiDesc = "查询钉钉机器人列表")
     @PostMapping(value = "/list")
     public CommonResponse<List<DingBootVo>> list(@RequestBody QueryDingBootDTO dingBootDTO) {
         dingBootDTO.setSys(null);
@@ -57,8 +62,10 @@ public class DingRobotController {
     /**
      * 获取机器人消息类型
      *
-     * @return
+     * @return 消息类型列表
      */
+    @Operation(summary = "获取机器人消息类型列表", description = "获取所有可用的钉钉机器人消息类型")
+    @SatPermission(apiDesc = "获取机器人消息类型列表")
     @GetMapping(value = "/msgTypeList")
     public CommonResponse<List<VueSelectVO>> msgTypeList() {
         return CommonResponse.success(Arrays.stream(DingTalkLogEnum.values()).map(DingTalkLogEnum::transVo).collect(Collectors.toList()));
@@ -66,9 +73,9 @@ public class DingRobotController {
 
     /**
      * 保存机器人配置
-     *
-     * @return
      */
+    @Operation(summary = "保存钉钉机器人配置", description = "新增或更新钉钉机器人配置，包括webhook、签名密钥、名称和卫星消息配置")
+    @SatPermission(apiDesc = "保存机器人配置")
     @PostMapping(value = "/save")
     public CommonResponse<Object> save(@RequestBody @Valid SaveDingBootDTO bootDTO) {
         if (ObjectUtil.isNotNull(bootDTO.getId())
@@ -86,9 +93,9 @@ public class DingRobotController {
 
     /**
      * 移除机器人
-     *
-     * @return
      */
+    @Operation(summary = "删除钉钉机器人", description = "删除指定的钉钉机器人配置及其关联的卫星配置")
+    @SatPermission(apiDesc = "移除机器人")
     @PostMapping(value = "/remove")
     public CommonResponse<Object> remove(@RequestParam Long dataId) {
         // 移除关联表数据

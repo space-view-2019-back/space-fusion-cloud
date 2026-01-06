@@ -4,6 +4,7 @@ import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.bo.watch.QueryWatchTime;
 import com.ht.cloud.model.enums.ReportCycleTypeEnum;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.StrUtil;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -96,7 +97,7 @@ public class QuerySatelliteUnitTotal implements Serializable {
                 }
             }
         } else {
-            throw new RuntimeException("暂不支持");
+           throw new InvalidParamException("暂不支持");
         }
         return retList;
     }

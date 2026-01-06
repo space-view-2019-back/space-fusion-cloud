@@ -14,6 +14,7 @@
     <description>星云办公平台</description>
 
     <dependencies>
+
         <!-- sf-core -->
         <dependency>
             <groupId>com.ht.cloud</groupId>
@@ -25,7 +26,6 @@
             <groupId>com.ht.cloud</groupId>
             <artifactId>space-fusion-rocketmq</artifactId>
         </dependency>
-
 
         <dependency>
             <groupId>com.ht.cloud</groupId>
@@ -97,6 +97,7 @@
             <artifactId>openai-java</artifactId>
             <version>0.32.0</version>
         </dependency>
+
         <dependency>
             <groupId>org.redisson</groupId>
             <artifactId>redisson-spring-boot-starter</artifactId>

@@ -14,6 +14,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.forest.ragflow.client.ChatAssistantManagementClient;
 import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementRequest;
 import com.ht.cloud.forest.ragflow.model.ChatAssistantManagementResponse;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -138,7 +139,7 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
             if (!response.isSuccess()) {
                 log.error("RagFlow创建聊天助手失败, userId: {}, name: {}, error: {}", 
                         userId, request.getName(), response.getMessage());
-                throw new RuntimeException("创建远程聊天助手失败: " + response.getMessage());
+               throw new InvalidParamException("创建远程聊天助手失败: " + response.getMessage());
             }
             
             // 从响应中获取外部聊天助手ID
@@ -147,7 +148,7 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
             
             if (data == null || data.getId() == null) {
                 log.error("RagFlow创建聊天助手成功但未返回ID, userId: {}, name: {}", userId, request.getName());
-                throw new RuntimeException("创建远程聊天助手成功但未返回ID");
+               throw new InvalidParamException("创建远程聊天助手成功但未返回ID");
             }
             
             String chatOutId = data.getId();
@@ -159,13 +160,13 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
             
             if (!updateResult) {
                 log.error("更新聊天助手外部ID失败, userId: {}, chatOutId: {}", userId, chatOutId);
-                throw new RuntimeException("更新聊天助手外部ID失败");
+               throw new InvalidParamException("更新聊天助手外部ID失败");
             }
             
             return CommonResponse.success(chatAssistant);
         } catch (Exception e) {
             log.error("创建聊天助手失败", e);
-            throw new RuntimeException("创建聊天助手失败: " + e.getMessage());
+           throw new InvalidParamException("创建聊天助手失败: " + e.getMessage());
         }
     }
 
@@ -255,13 +256,13 @@ public class RRagUserChatAssistantServiceImpl extends ServiceImpl<RRagUserChatAs
             
             if (!updateResult) {
                 log.error("更新聊天助手记录失败, chatOutId: {}", chatOutId);
-                throw new RuntimeException("更新聊天助手记录失败");
+               throw new InvalidParamException("更新聊天助手记录失败");
             }*/
             
             return CommonResponse.success();
         } catch (Exception e) {
             log.error("更新聊天助手知识库失败", e);
-            throw new RuntimeException("更新聊天助手知识库失败");
+           throw new InvalidParamException("更新聊天助手知识库失败");
         }
     }
     

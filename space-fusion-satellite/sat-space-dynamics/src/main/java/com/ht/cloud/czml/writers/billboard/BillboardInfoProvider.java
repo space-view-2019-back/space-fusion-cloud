@@ -3,6 +3,7 @@ package com.ht.cloud.czml.writers.billboard;
 import cesiumlanguagewriter.BillboardCesiumWriter;
 import cesiumlanguagewriter.CesiumResource;
 import cesiumlanguagewriter.PacketCesiumWriter;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.StrUtil;
 import lombok.Data;
 
@@ -57,7 +58,7 @@ public class BillboardInfoProvider {
             // 如果既未提供图片引用字符串也未提供图片资源对象，则抛出异常，因为广告牌的图片资源不能为空
             billboardCesiumWriter.writeImageProperty(this.imageProperty);
         } else {
-            throw new RuntimeException("传入billboard图片资源不能为空");
+           throw new InvalidParamException("传入billboard图片资源不能为空");
         }
 
         // 设置广告牌的可见性，控制其在CZML视图中是否显示

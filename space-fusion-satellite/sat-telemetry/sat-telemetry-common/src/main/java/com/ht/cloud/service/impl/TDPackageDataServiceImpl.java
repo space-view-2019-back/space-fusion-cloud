@@ -17,6 +17,7 @@ import com.ht.cloud.service.IBPackageService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.utils.*;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.SqlExecutor;
@@ -246,7 +247,7 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
                     ShowPackageVo showFrameVo = ShowPackageVo.makeVo(frameData);
                     frameVoList.add(showFrameVo);
                 } catch (Exception e) {
-                    throw new RuntimeException(e);
+                   throw new InvalidParamException(e.getMessage());
                 }
             });
         }

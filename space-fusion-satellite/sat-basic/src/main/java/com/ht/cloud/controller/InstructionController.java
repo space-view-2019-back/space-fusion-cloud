@@ -10,8 +10,11 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.model.bo.excel.IndirectInstructionBo;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
 import com.ht.cloud.model.dto.QueryInstructionRecordDTO;
@@ -31,11 +34,14 @@ import com.ht.cloud.model.vo.ins.InstructionJoinParamVo;
 import com.ht.cloud.model.vo.ins.InstructionLogVo;
 import com.ht.cloud.model.vo.ins.InstructionRecordVo;
 import com.ht.cloud.model.vo.telemetry.TelemetryVO;
+import com.ht.cloud.model.vo.unit.SatelliteUnitConfigVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.ExcelUtils;
 import com.ht.cloud.utils.JsonUtil;
 import com.ht.cloud.utils.SatStpUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.permission.PermissionHandleDto;
@@ -43,13 +49,18 @@ import com.sf.core.model.bo.permission.UserPermissionBO;
 import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.vo.VueBigSelectVO;
 import com.sf.core.model.vo.VueSelectVO;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.MD5Utils;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -66,6 +77,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
  * 指令管理
  */
 @Slf4j
+@Tag(name = "instructionController", description = "指令管理相关的接口，包括指令的创建、更新、删除、查询、审批等功能")
 @RestController
 @SatPermission(satellite = true, apiDesc = "指令管理")
 @RequestMapping("instruction")
@@ -81,6 +93,9 @@ public class InstructionController {
     private ISInstructionUpdateLogService instructionUpdateLogService;
 
     @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
     private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
 
     @Autowired
@@ -92,13 +107,18 @@ public class InstructionController {
     @Autowired
     private SatInstructionFeignService satInstructionFeignService;
 
+    @Autowired
+    private IDCustomDictService customDictService;
+
     /**
      * 添加或更新指令
+     *
      * @param dataDto
      * @return
      */
-    @SatPermission(satellite = true,apiDesc = "添加或更新指令")
+    @Operation(summary = "添加或更新指令", description = "添加新指令或更新现有指令信息，包括指令的基本信息、审核流程等")
     @PostMapping("/saveOrUpdate")
+    @SatPermission(satellite = true, apiDesc = "添加或更新指令")
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody SaveInsDTO dataDto) {
         BSatellite satellite = satelliteService.getById(dataDto.getSatelliteId());
         if (StrUtil.isBlank(satellite.getChiefDesigner())) {
@@ -124,8 +144,8 @@ public class InstructionController {
             applyList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(item -> new InstructionApplyInfoDTO(Long.valueOf(item), ApplyStatus.APPLY)).collect(Collectors.toList());
             verifyList = Arrays.asList(new InstructionApplyInfoDTO(instruction.getVerifyId(), ApplyStatus.VERIFY));
         } else {
-                //#############
-             List<Long> ygUserList = List.of();
+            //#############
+            List<Long> ygUserList = List.of();
             /* 校验通过后，才能更新修改内容 */
             instruction = instructionService.getById(dataDto.getId());
             if (ObjectUtil.isNull(instruction)) {
@@ -177,6 +197,7 @@ public class InstructionController {
         return CommonResponse.success();
     }
 
+    @Operation(summary = "根据指令模板生成自定义指令", description = "通过Excel模板批量导入指令数据，生成自定义指令")
     @PostMapping("/exportExcel")
     @SatPermission(satellite = true, apiDesc = "根据指令模板生成自定义指令")
     public CommonResponse<?> exportExcel(MultipartFile file, @RequestParam Long satelliteId) {
@@ -263,13 +284,35 @@ public class InstructionController {
         }
     }
 
+
+    /**
+     * 获取运管人员信息
+     * @return
+     */
+    @SatPermission(apiDesc = "获取运管人员信息")
+    @PostMapping("/ygUser")
+    public CommonResponse<List<VueSelectVO>> ygUser( ) {
+        List<VueSelectVO> vueSelectVOList = new ArrayList<>();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        getYgUsers().forEach(item->{
+            UserBasicInfoVo user = userBasicInfoVoMap.get(item);
+            vueSelectVOList.add(VueSelectVO.makeVo(user.getNickname(), user.getId(), user.getAvatar(), String.valueOf(user.getDeptId())));
+        });
+        return CommonResponse.success(vueSelectVOList);
+    }
+
+    private List<Long> getYgUsers() {
+        return JacksonUtil.jsonToList(customDictService.getValue(SatCustomDictGlobalConstant.SATELLITE_YG_USERS), Long.class);
+    }
+
     /**
      * 指令序列模板解析
+     *
      * @param file
      * @param satelliteId
      * @return
      */
-    @SatPermission(apiDesc = "指令序列模板解析",satellite = true)
+    @SatPermission(apiDesc = "指令序列模板解析", satellite = true)
     @PostMapping("/instructionSeqAnalysis")
     public CommonResponse<BatchSaveInstructionSeqDTO> instructionSeqAnalysis(MultipartFile file, @RequestParam Long satelliteId) {
         BSatellite satellite = satelliteService.getById(satelliteId);
@@ -385,9 +428,10 @@ public class InstructionController {
 
     /**
      * 指令批量导入
+     *
      * @return
      */
-    @SatPermission(apiDesc = "指令批量导入",satellite = true)
+    @SatPermission(apiDesc = "指令批量导入", satellite = true)
     @PostMapping("/excelBatchImport")
     public CommonResponse<?> excelBatchImport(@Valid @RequestBody BatchSaveInsDTO saveInsDTO) {
         BSatellite satellite = satelliteService.getById(saveInsDTO.getSatelliteId());
@@ -404,7 +448,7 @@ public class InstructionController {
         try {
             Long curUserId = StpUtil.getLoginIdAsLong();
             // 加密校对（卫星ID+内容+用户ID），避免修改参数
-            String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + curUserId );
+            String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + curUserId);
             if (!StrUtil.equals(signKey, saveInsDTO.getSignKey())) {
                 return CommonResponse.error("签名错误");
             }
@@ -491,10 +535,11 @@ public class InstructionController {
 
     /**
      * 指令审批
+     *
      * @param dataDto
      * @return
      */
-    @SatPermission(apiDesc = "指令审批",satellite = true)
+    @SatPermission(apiDesc = "指令审批", satellite = true)
     @PostMapping("/operateIns")
     public CommonResponse<?> operateIns(@Valid @RequestBody OperateInsDTO dataDto) {
         Long curUserId = StpUtil.getLoginIdAsLong();
@@ -613,11 +658,12 @@ public class InstructionController {
 
     /**
      * 获取操作人员列表
+     *
      * @param getOperateUser
      * @return
      */
     @PostMapping("/getOperateUser")
-    @SatPermission(apiDesc = "获取操作人员列表",satellite = true)
+    @SatPermission(apiDesc = "获取操作人员列表", satellite = true)
     public CommonResponse<Map<ApplyStatus, List<VueSelectVO>>> getOperateUser(@RequestBody GetOperateUser getOperateUser) {
         BSatellite satellite = satelliteService.getById(getOperateUser.getSatelliteId());
         if (ObjectUtil.isNull(satellite)) {
@@ -644,16 +690,15 @@ public class InstructionController {
          */
         Map<ApplyStatus, List<VueSelectVO>> retMap = new HashMap<>();
         List<Long> chiefDesignerList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(Long::valueOf).toList();
-        //##############
-        List<Long> ygUserList = List.of();
+        List<Long> ygUserList = getYgUsers();
 
         List<Long> applyUserList = new ArrayList<>();
         List<Long> verifyUserList = new ArrayList<>();
 
         switch (getOperateUser.getOperateType()) {
             case ADD -> {
-//                verifyUserList = userService.lambdaQuery().eq(SUser::getSource, "公司内部").eq(SUser::getStatus, UserStatusEnum.ENABLED).select(SUser::getId).list().stream().map(item -> item.getId()).collect(Collectors.toList());
-//                applyUserList.addAll(chiefDesignerList);
+                verifyUserList = spaceFusionBasicFeignService.userBasicMap().getInfo().keySet().stream().toList();
+                applyUserList.addAll(chiefDesignerList);
             }
             case UPDATE -> {
                 verifyUserList.add(instruction.getVerifyId());
@@ -671,21 +716,30 @@ public class InstructionController {
             }
         }
 
-//        retMap.put(ApplyStatus.VERIFY, userService.lambdaQuery().select(SUser::getNickname, SUser::getId).in(SUser::getId, verifyUserList).list().stream().map(item -> new SelectVO(item.getNickname(), item.getId().toString())).collect(Collectors.toList()));
-//
-//        retMap.put(ApplyStatus.APPLY, userService.lambdaQuery().select(SUser::getNickname, SUser::getId).in(SUser::getId, applyUserList).list().stream().map(item -> new SelectVO(item.getNickname(), item.getId().toString())).collect(Collectors.toList()));
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        retMap.put(ApplyStatus.VERIFY, verifyUserList.stream().map(item -> {
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(item);
+            return new VueSelectVO(userBasicInfoVo.getNickname(), userBasicInfoVo.getId());
 
+        }).collect(Collectors.toList()));
+
+        retMap.put(ApplyStatus.APPLY, applyUserList.stream().map(item -> {
+            UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(item);
+            return new VueSelectVO(userBasicInfoVo.getNickname(), userBasicInfoVo.getId());
+
+        }).collect(Collectors.toList()));
         return CommonResponse.success(retMap);
     }
 
 
     /**
      * 修改指令状态
+     *
      * @param useStatusDTO
      * @return
      */
     @PostMapping("/changeStatus")
-    @SatPermission(apiDesc = "修改指令状态",satellite = true)
+    @SatPermission(apiDesc = "修改指令状态", satellite = true)
     public CommonResponse<?> changeStatus(@RequestBody UpdateInsUseStatusDTO useStatusDTO) {
         OperateType operateType = useStatusDTO.isEnable() ? OperateType.ENABLE : OperateType.DISABLE;
 
@@ -694,7 +748,7 @@ public class InstructionController {
             return CommonResponse.error("不可修改状态的指令，请检查");
         }
         //##############
-        List<Long> ygUserList = List.of();
+        List<Long> ygUserList = getYgUsers();
 
         BSatellite satellite = satelliteService.getById(instruction.getSatelliteId());
         List<InstructionApplyInfoDTO> applyList = ygUserList.stream().map(item -> new InstructionApplyInfoDTO(item, ApplyStatus.APPLY)).collect(Collectors.toList());
@@ -742,9 +796,9 @@ public class InstructionController {
     /**
      * 获取指令列表
      */
-    @SatPermission(apiDesc = "获取指令列表",satellite = true)
+    @SatPermission(apiDesc = "获取指令列表", satellite = true)
     @PostMapping("/getList")
-    public CommonResponse<?> getList(@Valid @RequestBody QueryInsDTO query) {
+    public CommonResponse<List<BInstruction>> getList(@Valid @RequestBody QueryInsDTO query) {
         List<BInstruction> instructionGroupList = instructionService.lambdaQuery()
                 .select(BInstruction::getId,
                         BInstruction::getCode,
@@ -794,17 +848,16 @@ public class InstructionController {
 
     /**
      * 获取审批列表
+     *
      * @param query
      * @return
      */
-    @SatPermission(apiDesc = "获取审批列表",satellite = true)
     @PostMapping("/getManageList")
+    @SatPermission(satellite = true, apiDesc = "获取审批列表")
     public CommonResponse<?> getManageList(@Valid @RequestBody QueryApplyInsDTO query) {
         Long loginId = StpUtil.getLoginIdAsLong();
         query.setLoginIdStr(loginId);
-        //#############
-        List<Long> satelliteIdList = List.of();
-        query.setSatelliteIdList(satelliteIdList);
+
         Page<BInstruction> pageData = instructionService.getManageList(query);
         List<BInstruction> instructionGroupList = pageData.getRecords();
         if (CollectionUtil.isNotEmpty(instructionGroupList)) {
@@ -828,10 +881,11 @@ public class InstructionController {
 
     /**
      * 我发起的流程
+     *
      * @param query
      * @return
      */
-    @SatPermission(apiDesc = "我发起的流程",satellite = true)
+    @SatPermission(apiDesc = "我发起的流程", satellite = true)
     @PostMapping("/myApplyList")
     public CommonResponse<?> myApplyList(@Valid @RequestBody QueryApplyCenterInsDTO query) {
         Long loginId = StpUtil.getLoginIdAsLong();
@@ -876,10 +930,11 @@ public class InstructionController {
 
     /**
      * 待审批统计
+     *
      * @param query
      * @return
      */
-    @SatPermission(apiDesc = "待审批统计",satellite = true)
+    @SatPermission(apiDesc = "待审批统计", satellite = true)
     @PostMapping("/getManageCount")
     public CommonResponse<?> getManageCount(@Valid @RequestBody QueryApplyInsDTO query) {
         Long loginId = StpUtil.getLoginIdAsLong();
@@ -889,16 +944,17 @@ public class InstructionController {
         return CommonResponse.success(instructionService.manageCount(query));
     }
 
-    private List<Long> getYgUserList(){
+    private List<Long> getYgUserList() {
         return List.of();
     }
 
     /**
      * 批量删除指令
+     *
      * @return
      */
     @PostMapping("/remove")
-    @SatPermission(apiDesc = "批量删除指令",satellite = true)
+    @SatPermission(apiDesc = "批量删除指令", satellite = true)
     public CommonResponse<?> remove(@RequestBody BatchRemoveInsDTO removeInsDTO) {
         List<BInstruction> instructionList = instructionService.lambdaQuery().in(BInstruction::getId, removeInsDTO.getDataList()).notIn(BInstruction::getStatus, Arrays.asList(ApplyStatus.VERIFY, ApplyStatus.APPLY)).list();
         if (CollectionUtil.isEmpty(instructionList)
@@ -941,33 +997,29 @@ public class InstructionController {
     }
 
 
-//    /**
-//     * 获取指令日志列表
-//     *
-//     * @return
-//     */
-//    @PostMapping("/getInsLogList")
-//    @SatPermission(apiDesc = "获取指令日志列表",satellite = true)
-//    public CommonResponse<List<InstructionLogVo>> getInsLogList(@Param("insId") Long insId) {
-//        List<SInstructionUpdateLog> instructionUpdateLogs = instructionUpdateLogService.lambdaQuery()
-//                .eq(SInstructionUpdateLog::getInsId, insId)
-////                .eq(SInstructionUpdateLog::getVersionId,instructionService.getById(insId).getVersionId())
-//                .orderByAsc(SInstructionUpdateLog::getCreateTime).list();
-//        if (CollectionUtil.isNotEmpty(instructionUpdateLogs)) {
-//            Map<Long, SUser> userMap = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getUsername)
-//                    .in(SUser::getId, instructionUpdateLogs.stream().map(item -> item.getCreateUserId()).collect(Collectors.toSet())
-//                    ).list().stream().collect(Collectors.toMap(SUser::getId, item -> item));
-//            instructionUpdateLogs.forEach(item -> {
-//                item.setUserInfo(userMap.get(item.getCreateUserId()));
-//            });
-//            return CommonResponse.success(instructionUpdateLogs.stream().map(item -> {
-//                InstructionLogVo vo = transInsLogVo(item);
-//                vo.setUserInfo(userMap.get(item.getCreateUserId()));
-//                return vo;
-//            }).collect(Collectors.toList()));
-//        }
-//        return CommonResponse.success();
-//    }
+    /**
+     * 获取指令日志列表
+     *
+     * @return
+     */
+    @PostMapping("/getInsLogList")
+    @SatPermission(satellite = true, apiDesc = "获取指令日志列表")
+    public CommonResponse<List<InstructionLogVo>> getInsLogList(@Param("insId") Long insId) {
+        List<SInstructionUpdateLog> instructionUpdateLogs = instructionUpdateLogService.lambdaQuery()
+                .eq(SInstructionUpdateLog::getInsId, insId)
+//                .eq(SInstructionUpdateLog::getVersionId,instructionService.getById(insId).getVersionId())
+                .orderByAsc(SInstructionUpdateLog::getCreateTime).list();
+        if (CollectionUtil.isNotEmpty(instructionUpdateLogs)) {
+            Map<Long, UserBasicInfoVo> basicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+
+            return CommonResponse.success(instructionUpdateLogs.stream().map(item -> {
+                InstructionLogVo vo = transInsLogVo(item);
+                vo.setUserInfo(basicInfoVoMap.get(item.getCreateUserId()));
+                return vo;
+            }).collect(Collectors.toList()));
+        }
+        return CommonResponse.success();
+    }
 
     public InstructionLogVo transInsLogVo(SInstructionUpdateLog updateLog) {
         InstructionLogVo vo = new InstructionLogVo(updateLog.getInsStatus(), updateLog.getOperateType(), updateLog.getBeforeInsInfo(), updateLog.getAfterInsInfo(), updateLog.getDescription(), updateLog.getCreateTime());
@@ -1131,5 +1183,15 @@ public class InstructionController {
             return CommonResponse.error(e.getMessage());
         }
     }
+
+    /**
+     * 获取指令模板
+     */
+    @PostMapping("/getExcelTemplate")
+    @SatPermission(satellite = true, apiDesc = "获取指令模板")
+    public CommonResponse<String> getExcelTemplate() {
+        return CommonResponse.success(customDictService.getDemoURL("INS_ADD_DEMO"));
+    }
+
 
 }

@@ -6,7 +6,6 @@ import cn.hutool.extra.expression.ExpressionUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.model.bo.CheckSubscribe;
 import com.ht.cloud.model.entity.BParamData;
-import com.ht.cloud.service.IDEnumerateService;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.RegexUtil;
@@ -148,10 +147,9 @@ public class CheckThreadFactory {
      */
     public static void onCheckSuccess(CheckSubscribe subscribe) throws Exception {
         log.info("规则判读线程“{}”，判读成功，触发callback！", subscribe.getDescription());
-        String backendUrl = SpringUtil.getBean(IDEnumerateService.class).getByLabel("BACKEND_URL").getValue() + subscribe.getCallbackUrl();
-        String callbackParam = subscribe.getCallbackParam();
-        Object response = null;
-
+//        String backendUrl = SpringUtil.getBean(IDEnumerateService.class).getByLabel("BACKEND_URL").getValue() + subscribe.getCallbackUrl();
+//        String callbackParam = subscribe.getCallbackParam();
+//        Object response = null;
 //        switch (subscribe.getCallbackType()) {
 //            case FORM:
 //                response = HttpUtil.requestByGateway(HttpUtil.RequestType.POST_FORM, backendUrl, callbackParam, null);
@@ -162,7 +160,7 @@ public class CheckThreadFactory {
 //            default:
 //                // do nothing
 //        }
-        log.info("规则判读线程“{}”，callback触发成功！返回内容:{}", subscribe.getDescription(), JacksonUtil.toJsonString(response));
+//        log.info("规则判读线程“{}”，callback触发成功！返回内容:{}", subscribe.getDescription(), JacksonUtil.toJsonString(response));
     }
 
     /**

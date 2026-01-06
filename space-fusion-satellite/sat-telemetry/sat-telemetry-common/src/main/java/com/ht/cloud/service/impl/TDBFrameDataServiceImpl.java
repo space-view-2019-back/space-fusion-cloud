@@ -17,6 +17,7 @@ import com.ht.cloud.model.vo.frame.ShowFrameVo;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.utils.*;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.SqlExecutor;
@@ -202,7 +203,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
                     );
                     frameVoList.add(showFrameVo);
                 } catch (Exception e) {
-                    throw new RuntimeException(e);
+                   throw new InvalidParamException(e.getMessage());
                 }
             });
         }

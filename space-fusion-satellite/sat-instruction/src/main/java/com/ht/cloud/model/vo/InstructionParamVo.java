@@ -2,6 +2,7 @@ package com.ht.cloud.model.vo;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.entity.BParamData;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -44,20 +45,26 @@ public class InstructionParamVo implements Serializable {
 
     /**
      * b_param表id
-     */
+     */@JsonIgnore
     private Long paramId;
 
-    /**
-     * 排序
-     */
-    private Integer sort;
+//    /**
+//     * 排序
+//     */
+//    private Integer sort;
 
-    public InstructionParamVo(String paraCode, String paraName, Long paramId, Integer sort) {
+    /**
+     * 判读属性描述
+     */
+    @JsonIgnore
+    private String stageDesc;
+
+    public InstructionParamVo(String paraCode, String paraName, Long paramId, String stageDesc) {
         super();
-        this.paraCode = paraCode;
+        this.paraCode = String.format("[%s]%s",stageDesc,paraCode);
         this.paraName = paraName;
         this.paramId = paramId;
-        this.sort = sort;
+        this.stageDesc = stageDesc;
     }
 
     public void putValue(BParamData paramData) {

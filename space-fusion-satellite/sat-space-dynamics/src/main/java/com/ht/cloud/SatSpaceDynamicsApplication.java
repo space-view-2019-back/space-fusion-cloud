@@ -15,7 +15,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @EnableScheduling
 @EnableDiscoveryClient
-@EnableFeignClients
+@EnableFeignClients(basePackages = {"com.ht.cloud.service.feign", "com.sf.api.feign"})
 @SpringBootApplication
 public class SatSpaceDynamicsApplication {
     public static void main(String[] args) {

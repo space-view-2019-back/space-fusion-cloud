@@ -1,17 +1,15 @@
 package com.ht.cloud.filter;
 
-import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.reactor.context.SaReactorSyncHolder;
-import cn.dev33.satoken.same.SaSameUtil;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.utils.CacheUtil;
-import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.constant.SfCoreRedisGlobalConstant;
 import com.sf.core.model.bo.api.RequestApi;
-import com.sf.core.model.enums.ResponseEnum;
-import com.sf.core.utils.JacksonUtil;
-import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import com.sf.core.service.IRedisService;
+import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Publisher;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,8 +18,7 @@ import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferUtils;
-import org.springframework.core.io.buffer.DefaultDataBufferFactory;
-import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.http.server.reactive.ServerHttpResponse;
@@ -31,7 +28,10 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 全局过滤器类，负责在Spring Cloud Gateway中处理HTTP请求和响应。
@@ -52,8 +52,9 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
 
     private final String SATELLITE_ID = "satelliteId";
     private final String SATELLITE_IDS = "satelliteIds";
-    // 限流阈值
-    private static final int TIME_WINDOW = 1; // 秒
+    @Autowired
+    private IRedisService redisService;
+
 
     /**
      * 过滤器方法，对请求进行处理。
@@ -68,6 +69,11 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
         // 当前请求地址，包含微服务名
         String reqUrl = request.getPath().value();
+        //w
+        if(reqUrl.contains("v3/api-docs")){
+            // 如果请求没有请求体，直接继续执行过滤器链
+            return chain.filter(exchange.mutate().response(getDecoratedResponse(exchange.getResponse(), StrUtil.EMPTY)).build());
+        }
         RequestApi requestApi = cacheUtil.getCacheApi(reqUrl);
         if (ObjectUtil.isNull(requestApi)) {
             return forbidden(exchange, "异常地址", reqUrl);
@@ -77,80 +83,67 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
             case SYSTEM_API -> {
                 return forbidden(exchange, "非法访问API", reqUrl);
             }
-            case OPEN_API, PUBLIC_API ->{
+            case OPEN_API,PUBLIC_API ->{
                 try {
                     // 先 set 上下文，再调用 Sa-Token 同步 API，并在 finally 里清除上下文
                     SaReactorSyncHolder.setContext(exchange);
                     StpUtil.checkLogin();
+//                    if(ApiTypeEnum.OPEN_API.equals(requestApi.getType())){
+//                        Mono<Void> validResult = validPermission(exchange, chain, reqUrl, requestApi, request);
+//                        if (ObjectUtil.isNotNull(validResult)) return validResult;
+//                    }
                 }catch (Exception e){
                     return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(CustomGatewayFilter.errorResponseAuth)));
                 }finally {
                     SaReactorSyncHolder.clearContext();
                 }
-                // limitKey = SpaceFusionStpUtil.getLoginId()+ limitKey;
             }
         }
 
-       // if(!validRequestLimit(limitKey)){
-       //     return requestLimit(exchange,  limitKey);
-       //  }
 
-        // JSON内容错处理
-        // if (requestApi.needValid()) {
-        //     if(!MediaType.APPLICATION_JSON.includes(request.getHeaders().getContentType())){
-        //         return forbidden(exchange, "异常参数", reqUrl);
-        //     }
-        //     /* 获取用户的权限 */
-        //     List<String> permssionList = StpUtil.getPermissionList();
-        //     // 鉴权
-        //     return DataBufferUtils.join(request.getBody())
-        //             .flatMap(dataBuffer -> {
-        //                 // 将DataBuffer转换为字符串
-        //                 String body = dataBuffer.toString(StandardCharsets.UTF_8);
-        //                 // 释放DataBuffer
-        //                 DataBufferUtils.release(dataBuffer);
-        //                 JSONObject jsonObject = JSONObject.parseObject(body);
-        //                 // 获取单个卫星ID或多个卫星ID,如前端乱传参数，以单星为主
-        //                 List<String> satelliteIds = new ArrayList<>();
-        //                 Optional.ofNullable(jsonObject.getString(SATELLITE_ID)).ifPresent(satelliteIds::add);
-        //                 Optional.ofNullable(jsonObject.getJSONArray(SATELLITE_IDS)).ifPresent(array ->
-        //                         array.forEach(id -> satelliteIds.add(id.toString()))
-        //                 );
-        //                 String apiUrl = reqUrl.substring(1);
-        //                 // 构建权限校验的请求路径列表
-        //                 List<String> permissionUrls = new ArrayList<>();
-        //                 if (CollectionUtil.isEmpty(satelliteIds)) {
-        //                     // 如果没有卫星ID，按普通接口权限校验
-        //                     permissionUrls.add(apiUrl);
-        //                 } else {
-        //                     // 如果有卫星ID，按卫星ID进行权限校验
-        //                     for (String satelliteId : satelliteIds) {
-        //                         permissionUrls.add(apiUrl + StrUtil.C_SLASH + satelliteId);
-        //                     }
-        //                 }
-        //                 // 校验请求路径是否有权限
-        //                 for (String permissionUrl : permissionUrls) {
-        //                     if (!permssionList.contains(permissionUrl)) {
-        //                         return forbidden(exchange, "越权访问", permissionUrl);
-        //                     }
-        //                 }
-        //                 // 重新创建一个新的DataBuffer
-        //                 DataBuffer newDataBuffer = exchange.getResponse().bufferFactory().wrap(body.getBytes(StandardCharsets.UTF_8));
-        //                 // 继续执行过滤器链
-        //                 return chain.filter(exchange.mutate().request(getRequest(newDataBuffer, request)).response(exchange.getResponse()).build());
-        //             });
-        // }
         // 如果请求没有请求体，直接继续执行过滤器链
         return chain.filter(exchange.mutate().response(getDecoratedResponse(exchange.getResponse(),limitKey)).build());
     }
 
-    public boolean validRequestLimit(String redisKey) {
-        if (cacheUtil.getRedisService().hasKey(redisKey)) {
-            return false;
+    private Mono<Void> validPermission(ServerWebExchange exchange, GatewayFilterChain chain, String reqUrl, RequestApi requestApi, ServerHttpRequest request) {
+        String apiUrl = reqUrl.substring(1);
+        String userKey =SfCoreRedisGlobalConstant.getUserPermissionApiKey(StpUtil.getLoginId());
+        if(!redisService.sIsMember( userKey,apiUrl)){
+            return forbidden(exchange, "未授权访问API", apiUrl);
         }
-        cacheUtil.getRedisService().set(redisKey, "1",TIME_WINDOW);
-        return true;
+        //         JSON内容错处理
+        if (requestApi.needValid() && MediaType.APPLICATION_JSON.includes(request.getHeaders().getContentType())) {
+            // 鉴权
+            return DataBufferUtils.join(request.getBody())
+                    .flatMap(dataBuffer -> {
+                        // 将DataBuffer转换为字符串
+                        String body = dataBuffer.toString(StandardCharsets.UTF_8);
+                        // 释放DataBuffer
+                        DataBufferUtils.release(dataBuffer);
+                        JSONObject jsonObject = JSONObject.parseObject(body);
+                        // 获取单个卫星ID或多个卫星ID,如前端乱传参数，以单星为主
+                        List<String> satelliteIds = new ArrayList<>();
+                        Optional.ofNullable(jsonObject.getString(SATELLITE_ID)).ifPresent(satelliteIds::add);
+                        Optional.ofNullable(jsonObject.getJSONArray(SATELLITE_IDS)).ifPresent(array ->
+                                array.forEach(id -> satelliteIds.add(id.toString()))
+                        );
+                        if (CollectionUtil.isNotEmpty(satelliteIds)) {
+                            for (String satelliteId : satelliteIds) {
+                                String permissionUrl = apiUrl + StrUtil.C_SLASH + satelliteId;
+                                if (!redisService.sIsMember(userKey, permissionUrl)) {
+                                    return forbidden(exchange, "未授权访问SAT#API", permissionUrl);
+                                }
+                            }
+                        }
+                        // 重新创建一个新的DataBuffer
+                        DataBuffer newDataBuffer = exchange.getResponse().bufferFactory().wrap(body.getBytes(StandardCharsets.UTF_8));
+                        // 继续执行过滤器链
+                        return chain.filter(exchange.mutate().request(getRequest(newDataBuffer, request)).response(exchange.getResponse()).build());
+                    });
+        }
+        return null;
     }
+
 
     // 设置响应状态为403 Forbidden，并终止过滤器链
     private Mono<Void> forbidden(ServerWebExchange exchange, String msgKey, String url) {
@@ -180,7 +173,7 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
             @Override
             @SuppressWarnings(value = "unchecked")
             public Mono<Void> writeWith(Publisher<? extends DataBuffer> body) {
-                cacheUtil.getRedisService().del(redisKey);
+//                cacheUtil.getRedisService().del(redisKey);
                 return super.writeWith(body);
             }
         };

@@ -7,6 +7,7 @@ import com.ht.cloud.service.IGStyleService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -63,6 +64,7 @@ public class SateliteController {
                 List<VueSelectVO> styleSat = new ArrayList<>();
                 for (var sat : sateliteList) {
                     if (style.getStyleGuid().equals(sat.getParentGuid())) {
+//                        VueSelectVO satNode = new VueSelectVO(sat.getSateliteName(),sat.getSateliteSerialnum());
                         VueSelectVO satNode = new VueSelectVO(sat.getSateliteName(),sat.getSateliteGuid());
                         styleSat.add(satNode);
                     }
@@ -76,12 +78,12 @@ public class SateliteController {
                 for (var bath : bathList) {
                     if (style.getStyleGuid().equals(bath.getStyleGuid())) {
                         VueSelectVO bathNode = new VueSelectVO(bath.getBathName(),bath.getBathGuid());
-
                         // 获取属于当前BATH_GUID的所有卫星
                         List<VueSelectVO> sateliteChildren = new ArrayList<>();
                         for (var sat : sateliteList) {
                             if (bath.getBathGuid().equals(sat.getParentGuid())) {
                                 VueSelectVO satNode = new VueSelectVO(sat.getSateliteName(),sat.getSateliteGuid());
+//                                VueSelectVO satNode = new VueSelectVO(sat.getSateliteName(),sat.getSateliteGuid());
                                 sateliteChildren.add(satNode);
                             }
                         }

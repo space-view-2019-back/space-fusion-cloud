@@ -8,6 +8,7 @@ import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
 import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.utils.*;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.enums.RadixEnum;
 import com.sf.core.utils.HexUtil;
 import com.sf.core.utils.RegexUtil;
@@ -131,7 +132,7 @@ public class ProtocolParam {
             case SOURCE_CODE ->
                 // 源码类型
                     0.00;
-            default -> throw new RuntimeException(String.format("不存在的解析协议[%s]!", procIdType.getType()));
+            default ->throw new InvalidParamException(String.format("不存在的解析协议[%s]!", procIdType.getType()));
         };
     }
 
@@ -141,7 +142,7 @@ public class ProtocolParam {
 
     private static Double handleFormula(BParam param, Long taskId) {
         // TODO：等待适配
-        throw new RuntimeException(String.format("卫星[%s]参数[%s]解析异常！暂未适配公式解析！", param.getSatelliteId(), param.getParaCode()));
+       throw new InvalidParamException(String.format("卫星[%s]参数[%s]解析异常！暂未适配公式解析！", param.getSatelliteId(), param.getParaCode()));
     }
 
     /**
@@ -324,14 +325,14 @@ public class ProtocolParam {
         /* 获取温度解析配置 */
         BTemperature temperature = CacheManager.getTemperature(satelliteId, paraCode);
         if (temperature == null) {
-            throw new RuntimeException("找不到对应温度解析规则！");
+           throw new InvalidParamException("找不到对应温度解析规则！");
         }
 
         /* 获取热敏电阻配置 */
         Long thermistorId = temperature.getThermistorId();
         BThermistor thermistor = CacheManager.getThermistor(thermistorId);
         if (thermistor == null) {
-            throw new RuntimeException("温度解析异常,找不到对应热敏电阻类型！");
+           throw new InvalidParamException("温度解析异常,找不到对应热敏电阻类型！");
         }
 
         /* 获取热敏电阻电压 */
@@ -342,7 +343,7 @@ public class ProtocolParam {
         try {
             thermistorVoltage = AviatorUtil.executeDouble(voltageFormula);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("温度解析异常,热敏电阻电压计算异常，算式为[%s]！", voltageFormula));
+           throw new InvalidParamException(String.format("温度解析异常,热敏电阻电压计算异常，算式为[%s]！", voltageFormula));
         }
 
         /* 判断基准电压类型 */
@@ -354,12 +355,12 @@ public class ProtocolParam {
             // 获取参数代号的对应参数
             BParam matchedParam = CacheManager.getBParam(satelliteId, referenceVoltage);
             if (ObjectUtil.isNull(matchedParam)) {
-                throw new RuntimeException(String.format("温度解析异常,基准电压参数[%s]不存在！", referenceVoltage));
+               throw new InvalidParamException(String.format("温度解析异常,基准电压参数[%s]不存在！", referenceVoltage));
             }
             // 获取参数历史值
             BParamData matchedParamData = CacheManager.getParamData(taskId, matchedParam.getId(), delayFlag);
             if (ObjectUtil.isNull(matchedParamData)) {
-                throw new RuntimeException(String.format("温度解析异常,基准电压参数[%s]无历史值！", referenceVoltage));
+               throw new InvalidParamException(String.format("温度解析异常,基准电压参数[%s]无历史值！", referenceVoltage));
             }
             referenceVoltageValue = Double.parseDouble(matchedParamData.getParamValue().toString());
         } else {
@@ -375,7 +376,7 @@ public class ProtocolParam {
         } else if (resistanceType == 2) {
             thermistorValue = ((referenceVoltageValue - thermistorVoltage) * fixedResistance) / thermistorVoltage;
         } else {
-            throw new RuntimeException(String.format("温度解析异常,上拉电阻类型[%s]异常！", resistanceType));
+           throw new InvalidParamException(String.format("温度解析异常,上拉电阻类型[%s]异常！", resistanceType));
         }
 
         /* 计算热敏电阻温度 */
@@ -391,10 +392,10 @@ public class ProtocolParam {
         try {
             thermistorTemperature = AviatorUtil.executeDouble(trFormula);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("%s 温度解析异常,热敏电阻温度计算异常,算式：[%s]！", param.getParaCode(), trFormula));
+           throw new InvalidParamException(String.format("%s 温度解析异常,热敏电阻温度计算异常,算式：[%s]！", param.getParaCode(), trFormula));
         }
         if (thermistorTemperature.equals(Double.NaN)) {
-            throw new RuntimeException(String.format("%s 温度解析异常,热敏电阻温度计算值为NAN,算式：[%s]！", param.getParaCode(), trFormula));
+           throw new InvalidParamException(String.format("%s 温度解析异常,热敏电阻温度计算值为NAN,算式：[%s]！", param.getParaCode(), trFormula));
         }
         return thermistorTemperature;
     }

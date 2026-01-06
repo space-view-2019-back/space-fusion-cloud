@@ -38,7 +38,6 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <skipTests>true</skipTests>
 
-
         <!-- docker image repository -->
         <docker.image.prefix>swr.cn-south-1.myhuaweicloud.com</docker.image.prefix>
 
@@ -68,7 +67,7 @@
         <dynamic-datasource.version>4.3.1</dynamic-datasource.version>
         <mybatis-plus-boot-starter.version>3.5.7</mybatis-plus-boot-starter.version>
         <mybatis-spring.version>3.0.3</mybatis-spring.version>
-        <taos-jdbcdriver.version>3.4.0</taos-jdbcdriver.version>
+        <taos-jdbcdriver.version>3.6.3</taos-jdbcdriver.version>
         <!-- <taos-jdbcdriver.version>2.0.36</taos-jdbcdriver.version> -->
         <postgresql-connector.version>42.6.0</postgresql-connector.version>
 
@@ -85,7 +84,6 @@
         <!-- tools -->
         <hutool.version>5.8.29</hutool.version>
         <jackson-datatype.version>2.15.2</jackson-datatype.version>
-        <huaweicloud-obs.version>3.23.9</huaweicloud-obs.version>
         <sa-token.version>1.43.0</sa-token.version>
         <netty-all.version>4.1.72.Final</netty-all.version>
         <aviator.version>5.4.1</aviator.version>
@@ -101,10 +99,12 @@
 
         <!-- geotools -->
         <geotools.version>31.3</geotools.version>
+        <openapi.version>2.5.0</openapi.version>
     </properties>
 
     <!-- 仅在这里声明必须的依赖 -->
     <dependencies>
+
         <!-- lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -182,6 +182,12 @@
                 <version>${common-ai.version}</version>
             </dependency>
 
+            <dependency>
+                <groupId>com.ht.cloud</groupId>
+                <artifactId>space-fusion-openapi</artifactId>
+                <version>${space-fusion.version}</version>
+            </dependency>
+
 
             <dependency>
                 <groupId>com.ht.cloud</groupId>
@@ -193,6 +199,11 @@
                 <groupId>com.ht.cloud</groupId>
                 <artifactId>space-fusion-rocketmq</artifactId>
                 <version>${space-fusion.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.ht.cloud</groupId>
+                <artifactId>space-fusion-openapi</artifactId>
             </dependency>
 
             <!--Spring Boot 相关依赖-->
@@ -225,6 +236,13 @@
                 <groupId>org.apache.rocketmq</groupId>
                 <artifactId>rocketmq-spring-boot-starter</artifactId>
                 <version>${rocketmq-starter.version}</version>
+            </dependency>
+
+            <!-- openapi -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${openapi.version}</version>
             </dependency>
 
             <!-- rocketmq-tools -->
@@ -278,12 +296,6 @@
                 <artifactId>postgresql</artifactId>
                 <version>${postgresql-connector.version}</version>
                 <scope>compile</scope>
-            </dependency>
-            <!-- 华为OBS -->
-            <dependency>
-                <groupId>com.huaweicloud</groupId>
-                <artifactId>esdk-obs-java</artifactId>
-                <version>${huaweicloud-obs.version}</version>
             </dependency>
             <!-- jackson -->
             <dependency>

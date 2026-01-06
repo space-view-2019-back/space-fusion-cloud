@@ -1,23 +1,15 @@
 package com.ht.cloud.model.dto.plan;
 
 import cn.hutool.core.date.DatePattern;
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.ht.cloud.config.valid.ValidPlan;
 import com.ht.cloud.model.entity.BAssessmentPlans;
-import com.ht.cloud.model.entity.BModel;
 import com.ht.cloud.model.enums.PlanStatusEnum;
 import com.ht.cloud.model.enums.PlanTypeEnum;
-import com.sf.core.model.vo.process.SfProcessNodeVo;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import org.apache.logging.log4j.core.config.plugins.validation.constraints.NotBlank;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**

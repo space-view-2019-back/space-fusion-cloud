@@ -47,7 +47,7 @@ public class ResourceServiceServiceImpl implements ResourceService {
             log.info("application group {} ", group);
             scanResourceList();
         } catch (Exception e) {
-            log.error("{} 扫描失败 ", serverName);
+            log.error("{} 扫描失败 ", serverName,e);
         }
     }
 
@@ -88,7 +88,7 @@ public class ResourceServiceServiceImpl implements ResourceService {
             serviceApi.getRequestApiList().add(new RequestApi(requestPath, apiPermission));
             // 处理有效的权限配置，将其加入权限映射中。
             if (ApiTypeEnum.OPEN_API.equals(apiPermission.type())) {
-                log.info("加载API {}", apiPath);
+//                log.info("加载API {}", apiPath);
                 permissionMap.put(apiPath, apiPermission.satellite());
                 SatPermission controllerPermission = method.getBeanType().getAnnotation(SatPermission.class);
                 RequestMapping controllerMapping = method.getBeanType().getAnnotation(RequestMapping.class);

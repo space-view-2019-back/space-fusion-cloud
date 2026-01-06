@@ -12,7 +12,6 @@
         rdt.id as rid,
         rdt.satellite_id,
         rdt.msg_types as msg_cfg
-
         from b_ding_talk_robot sdt
         inner join r_satellite_ding_robot rdt
         on sdt.id = rdt.ding_robot_id
@@ -20,7 +19,7 @@
             and sdt.enable = #{enable}
         </if>
         <if test="satelliteId != null">
-            on rdt.satellite_id = #{satelliteId}
+            and rdt.satellite_id = #{satelliteId}
         </if>
         where sdt.test = #{test}
         <if test="sys == null">

@@ -19,6 +19,7 @@ import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.utils.*;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.*;
@@ -132,7 +133,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         byte[] frameMatchIdentifier = config.getFrameMatchIdentifier();
         int index = ByteUtil.indexOf(this.data, frameMatchIdentifier);
         if (index == -1) {
-            throw new RuntimeException("传入数据中不存在遥测帧信息");
+           throw new InvalidParamException("传入数据中不存在遥测帧信息");
         }
         this.data = ByteUtil.subByLength(this.data, index, config.getFrameByteLen());
         this.fixedPackageData = ByteUtil.subByLength(this.data, config.getFixedPackageDataByteStart(), config.getFixedPackageDataByteLen());
@@ -300,7 +301,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         byte[] pkgZoneData = switch (this.frameParseConfig.getCheckSumDataType()) {
             case "decryptedData" -> this.decryptedData;
             case "encryptedData" -> this.encryptedData;
-            default -> throw new RuntimeException("差错控制域所用数据类型错误！");
+            default ->throw new InvalidParamException("差错控制域所用数据类型错误！");
         };
         return ByteUtil.concat(
                 this.frameParseConfig.getFrameMatchIdentifier(),

@@ -18,8 +18,8 @@ import com.ht.cloud.model.vo.param.PackageGroup;
 import com.ht.cloud.model.vo.param.PackageParamGroup;
 import com.ht.cloud.model.vo.param.SearchParamVo;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatSpaceDynamicsFeignService;
 import com.ht.cloud.utils.*;
+import com.sf.api.feign.SatSpaceDynamicsFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
@@ -30,6 +30,8 @@ import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.Sm4Util;
 import com.sf.core.utils.StrUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +44,7 @@ import java.util.stream.Collectors;
 /**
  * 参数接口
  */
+@Tag(name = "paramController", description = "参数相关的接口，包括参数查询、保存、删除、权限管理等功能")
 @Slf4j
 @RestController
 @SatPermission(satellite = true, apiDesc = "参数权限")
@@ -81,6 +84,7 @@ public class ParamController {
     /**
      * 获取用户参数分配信息
      */
+    @Operation(summary = "获取用户参数分配信息", description = "获取用户参数分配信息")
     @SatPermission(satellite = true, apiDesc = "获取用户参数分配信息")
     @PostMapping(value = "/getParamAssignInfo")
     public CommonResponse<List<VueBigSelectVO>> getParamAssignInfo(@RequestBody @Valid QueryAuthParamDTO satelliteDTO) {
@@ -120,6 +124,7 @@ public class ParamController {
     /**
      * 获取参数包分组
      */
+    @Operation(summary = "获取参数包分组", description = "获取参数包分组")
     @SatPermission(satellite = true, apiDesc = "获取参数包分组")
     @PostMapping(value = "/paramGroup")
     public CommonResponse<List<PackageGroup>> paramGroup(@RequestBody @Valid QuerySatellitesDTO satelliteDTO) {
@@ -164,6 +169,7 @@ public class ParamController {
     /**
      * 获取授权范围参数
      */
+    @Operation(summary = "获取授权范围参数", description = "获取授权范围参数")
     @SatPermission(satellite = true, apiDesc = "获取授权范围参数")
     @PostMapping(value = "/getAuthRangeParam")
     public CommonResponse<List<VueBigSelectVO>> getAuthRangeParam(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
@@ -187,6 +193,7 @@ public class ParamController {
     /**
      * 获取当前卫星的报警参数
      */
+    @Operation(summary = "获取当前卫星的报警参数", description = "获取当前卫星的报警参数")
     @SatPermission(satellite = true, apiDesc = "获取当前卫星的报警参数")
     @PostMapping(value = "/getErrorParam")
     public CommonResponse<List<VueBigSelectVO>> getErrorParam(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
@@ -199,6 +206,7 @@ public class ParamController {
     /**
      * 获取卫星参数统计
      */
+    @Operation(summary = "获取卫星参数统计", description = "获取卫星参数统计信息")
     @PostMapping("/getParamTotal")
     @SatPermission(satellite = true, apiDesc = "获取卫星参数统计")
     public CommonResponse<ParamTotalVo> getParamTotal(@RequestBody @Valid QueryAnySatelliteDTO satelliteDTO) {
@@ -220,9 +228,10 @@ public class ParamController {
     /**
      * 参数检索
      */
+    @Operation(summary = "参数检索", description = "根据条件检索参数")
     @PostMapping("/searchParam")
     @SatPermission(satellite = true, apiDesc = "参数检索")
-    public CommonResponse<List<SearchParamVo>> refreshParamCache(@Valid @RequestBody SearchParamDTO searchParamDTO) {
+    public CommonResponse<List<SearchParamVo>> searchParam(@Valid @RequestBody SearchParamDTO searchParamDTO) {
         return CommonResponse.success(paramService.lambdaQuery().eq(BParam::getSatelliteId, searchParamDTO.getSatelliteId())
                 .and(item -> item.like(BParam::getParaCode, searchParamDTO.getParamInfo()).or().like(BParam::getParaName, searchParamDTO.getParamInfo()))
                 .list().stream().map(item -> {
@@ -598,7 +607,8 @@ public class ParamController {
     /**
      * 刷新参数缓存
      */
-    @RequestMapping("/refreshParamCache")
+    @PostMapping("/refreshParamCache")
+    @SatPermission(satellite = true, apiDesc = "刷新参数缓存")
     public CommonResponse<?> refreshParamCache(@RequestParam("data") String aesData) {
         String data = Sm4Util.decrypt(aesData);
         if (StrUtil.isEmpty(data)) {

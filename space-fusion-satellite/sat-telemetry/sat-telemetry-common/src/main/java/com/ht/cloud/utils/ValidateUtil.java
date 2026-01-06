@@ -1,5 +1,7 @@
 package com.ht.cloud.utils;
 
+import com.sf.core.exception.InvalidParamException;
+
 import java.util.Arrays;
 import java.util.stream.Collectors;
 
@@ -93,11 +95,11 @@ public class ValidateUtil {
     }
 
     public static Boolean upward(Number v1, Number v2, Number carryVal) {
-        throw new RuntimeException("暂未适配上升趋势判断！");
+       throw new InvalidParamException("暂未适配上升趋势判断！");
     }
 
     public static Boolean downward(Number v1, Number v2) {
-        throw new RuntimeException("暂未适配下降趋势判断！");
+       throw new InvalidParamException("暂未适配下降趋势判断！");
     }
 
     /**
@@ -122,33 +124,18 @@ public class ValidateUtil {
     }
 
     /**
-     * 范围变化校验
      *
+     * @param pre
+     * @param cur
+     * @param valDiff
+     * @param carryVal
+     * @param desc
      * @return true-状态正常 false-状态异常
      */
-    public static Boolean rangeChange(Number pre, Number cur, Number negativeThreshold, Number positiveThreshold, Number carryVal) {
-        /* 如果当前值=之前值 */
-        if (remain(pre, cur)) {
-            return true;
-        }
-        double dPre = pre.doubleValue();
-        double dCur = cur.doubleValue();
-        double dCarryVal = carryVal.doubleValue();
-        /* 如果当前值>之前值 */
-        if (gt(cur, pre)) {
-            /* 需要考虑是否递减值进位 */
-            double minDValue = Math.min((dCur - dPre - dCarryVal), (dCur - dPre));
-            return between(minDValue, negativeThreshold, positiveThreshold);
-        }
-
-        /* 如果当前值<之前值 */
-        if (lt(cur, pre)) {
-            /* 需要考虑是否递增进位 */
-            double minDValue = Math.min((dCur - dPre + dCarryVal), (dPre - dCur));
-            return between(minDValue, negativeThreshold, positiveThreshold);
-        }
-
-        return false;
+    public static Boolean rangeChange(Number pre, Number cur, Number valDiff, Number carryVal, boolean desc) {
+        double diff = (desc ? pre.doubleValue() - cur.doubleValue() : cur.doubleValue() - pre.doubleValue());
+        // 如果diff小于0则加上进制值，最后比较是否在允许范围内
+        return (diff < 0 ? diff + carryVal.doubleValue() : diff) <= valDiff.doubleValue();
     }
 
 }

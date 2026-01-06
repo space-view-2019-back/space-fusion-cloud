@@ -104,13 +104,13 @@ public class DingTalkMsgConsumer {
         sysSatellite.setCnName("系统监测");
         satList.add(sysSatellite);
         satList.forEach(sat -> {
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                try {
-                    start(sat);
-                } catch (Exception e) {
-                    log.info(e.getMessage(), e);
-                }
-            });
+//            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+//                try {
+//                    start(sat);
+//                } catch (Exception e) {
+//                    log.info(e.getMessage(), e);
+//                }
+//            });
         });
         log.info("DingTalkMsgConsumer  start");
     }

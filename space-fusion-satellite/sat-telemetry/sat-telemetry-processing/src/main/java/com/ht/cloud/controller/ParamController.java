@@ -8,6 +8,7 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
 import com.ht.cloud.model.enums.SyncTypeEnum;
 import com.ht.cloud.service.*;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
@@ -15,6 +16,7 @@ import com.sf.core.utils.Sm4Util;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,10 +26,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-
+/**
+ * 遥测参数接口
+ */
 @Slf4j
 @RestController
 @RequestMapping("/param")
+@SatPermission(apiDesc = "遥测参数接口", satellite = true)
 public class ParamController {
 
     @Autowired
@@ -54,7 +59,8 @@ public class ParamController {
      * @param aesData 加密数据
      * @return
      */
-    @RequestMapping("/syncParam")
+    @SatPermission(apiDesc = "同步遥测参数解析", satellite = true)
+    @PostMapping("/syncParam")
     public CommonResponse<?> syncParam(@RequestParam("data") String aesData) {
         String data = Sm4Util.decrypt(aesData);
         if (StrUtil.isEmpty(data)) {

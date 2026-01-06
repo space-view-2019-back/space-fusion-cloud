@@ -61,7 +61,7 @@ public class SatSystemGlobalConstant {
 
     public static final List<String> IMAGE_LIST = Arrays.asList("jpg", "JPG", "png", "PNG");
     public static final String OBS_IMAGE_PATH = "sat-manager/image-data/";
-    public static final String OBS_BUCKET_COMMON_ASSETS = "common-assets";
+    public static final String OBS_BUCKET_COMMON_ASSETS = "qx-common-assets";
 
 
     public static final Long TEMP_FRAME_PRO_ID = 99L;

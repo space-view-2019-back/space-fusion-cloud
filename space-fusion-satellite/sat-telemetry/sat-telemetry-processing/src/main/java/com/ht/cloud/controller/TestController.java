@@ -5,7 +5,9 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.telemetry.ParamProcessCache;
+import com.sf.core.annotation.SatPermission;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -17,18 +19,19 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.stream.Collectors;
 
 /**
- * @program: sat-manager-cloud
- * @description:
- * @author: JiachengLai
- * @create: 2024-04-15
- **/
-
+ * 测试接口
+ */
 @Slf4j
 @RestController
 @RequestMapping("/test")
+@SatPermission(apiDesc = "测试接口", satellite = true)
 public class TestController {
 
-    @RequestMapping(value = "/watchParamIdProcessCacheMap")
+    /**
+     * 查看参数ID处理缓存映射
+     */
+    @SatPermission(apiDesc = "查看参数ID处理缓存映射", satellite = true)
+    @PostMapping(value = "/watchParamIdProcessCacheMap")
     public LinkedHashMap<String, Integer> watchParamIdProcessCacheMap() {
         ConcurrentMap<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdProcessCacheConcurrentMap = CacheManager.getParamIdProcessCacheMap().asMap();
 

@@ -12,7 +12,6 @@ public class QuerySatellitesDTO {
     /**
      * 卫星ID
      */
-
     @NotEmpty
     private List<Long> satelliteIds;
 

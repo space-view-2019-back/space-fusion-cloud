@@ -1,6 +1,7 @@
 package com.ht.cloud.utils;
 
 import com.github.liaochong.myexcel.utils.TempFileOperator;
+import com.sf.core.exception.InvalidParamException;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
@@ -52,7 +53,7 @@ public class AttachmentExportUtil {
             setAttachmentConfig(fileName, response);
             workbook.write(response.getOutputStream());
         } catch (IOException var7) {
-            throw new RuntimeException(var7);
+           throw new InvalidParamException(var7.getMessage());
         } finally {
             clear(workbook);
         }
@@ -125,7 +126,7 @@ public class AttachmentExportUtil {
                 setAttachmentConfig(fileName, response);
                 fs.writeFilesystem(response.getOutputStream());
             } catch (InvalidFormatException | GeneralSecurityException | IOException var54) {
-                throw new RuntimeException(var54);
+               throw new InvalidParamException(var54.getMessage());
             } finally {
                 clear(workbook);
                 TempFileOperator.deleteTempFile(path);
@@ -153,7 +154,7 @@ public class AttachmentExportUtil {
             setAttachmentConfig(fileName, response);
             response.getOutputStream().write(Files.readAllBytes(path));
         } catch (IOException var7) {
-            throw new RuntimeException(var7);
+           throw new InvalidParamException(var7.getMessage());
         } finally {
             TempFileOperator.deleteTempFile(path);
         }

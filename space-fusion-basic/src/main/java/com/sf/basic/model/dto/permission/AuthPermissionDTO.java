@@ -48,6 +48,7 @@ public class AuthPermissionDTO {
     private Long satelliteId;
 
     public RTeamPermission makeTeam(Long subjectId, Long assignedAt,Long systemId) {
+
         return new RTeamPermission(TeamMemberPermissionTypeEnum.TEAM, subjectId, assignedAt, satelliteId, type, Long.valueOf(dataId),systemId);
     }
 

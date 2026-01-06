@@ -6,6 +6,7 @@ import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionUploadThread;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.mq.utils.DslJsonUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -43,16 +44,14 @@ public class InstructionMessageConsumer {
             for (Message msg : msgs) {
                 // 返回失败消息会自行重发
                 if (ObjectUtils.isNotEmpty(msg)) {
-                    String data = new String(msg.getBody());
-                    log.info("接收到数据==>> " + data);
-                    InstructionQueueMessage queueMessage = JacksonUtil.parseObject(data, InstructionQueueMessage.class);
+                    InstructionQueueMessage queueMessage = DslJsonUtil.deserialize(msg.getBody(), InstructionQueueMessage.class);
                     // 获取对应线程
                     InstructionUploadThread uploadThread = InstructionSendCenter.satIdSendThreadMap.get(queueMessage.getTelemetryPlanId());
                     switch (queueMessage.getThreadStatus()) {
                         case NORMAL:
                             /*如果队列是发送暂停状态，继续发送*/
                             if (ObjectUtils.isNotEmpty(uploadThread)) {
-                                uploadThread.normalQueue("MQ-继续");
+                                uploadThread.normalQueue("遥测接收-正常");
                             } else if (ObjectUtils.isEmpty(uploadThread)) {
                                 uploadThread = new InstructionUploadThread(queueMessage);
                                 VirtualThreadExecutorSingleton.getInstance().execute(uploadThread);
@@ -60,12 +59,12 @@ public class InstructionMessageConsumer {
                             break;
                         case PAUSED:
                             if (ObjectUtils.isNotEmpty(uploadThread)) {
-                                uploadThread.pausedQueue("MQ-暂停");
+                                uploadThread.pausedQueue("遥测接收-中断");
                             }
                             break;
                         case STOPPED:
                             if (ObjectUtils.isNotEmpty(uploadThread)) {
-                                uploadThread.stopQueue("MQ-终止");
+                                uploadThread.stopQueue("遥测接收-终止");
                             }
                         default:
                             break;

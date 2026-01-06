@@ -179,7 +179,6 @@ public class KpiTimer {
             }
         }
         log.info("提醒复核统计结果：{}", planOwnerIdCountMap);
-        
         // 异步发送卡片消息
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             for (Map.Entry<Long, Integer> entry : planOwnerIdCountMap.entrySet()) {

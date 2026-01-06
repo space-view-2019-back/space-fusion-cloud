@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
@@ -12,10 +13,7 @@ import com.ht.cloud.model.dto.queue.InsertQueueInstructionDTO;
 import com.ht.cloud.model.dto.queue.OperationQueueDTO;
 import com.ht.cloud.model.dto.queue.RemoveQueueInstructionDTO;
 import com.ht.cloud.model.entity.*;
-import com.ht.cloud.model.enums.InstructionStatusEnum;
-import com.ht.cloud.model.enums.InstructionTypeEnum;
-import com.ht.cloud.model.enums.QueueInsertType;
-import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
+import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.InsertInsCustomBlockVo;
 import com.ht.cloud.model.vo.InsertInstructionVo;
 import com.ht.cloud.sender.InstructionSendCenter;
@@ -24,11 +22,15 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.utils.SatStpUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.user.LoginUserInfo;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.EntityValidateUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -44,6 +46,7 @@ import java.util.stream.Collectors;
 /**
  * 指令队列接口
  */
+@Tag(name = "instructionQueueController", description = "提供指令队列的查询、暂停、继续、终止、插入、移除等操作功能")
 @RestController
 @Slf4j
 @SatPermission(satellite = true,apiDesc = "指令队列接口")
@@ -75,11 +78,10 @@ public class InstructionQueueController {
      * 3. 最终将推送的队列信息通过 WebSocket 推送至客户端。
      * @return 返回操作结果的响应对象，成功时返回默认的成功响应。
      */
-    @SatPermission(satellite = true,apiDesc = "获取指令发送队列")
+    @Operation(summary = "获取指令发送队列", description = "根据遥测计划ID获取指令发送队列，并推送队列信息到WebSocket")
+    @SatPermission(apiDesc = "获取指令发送队列",type = ApiTypeEnum.SYSTEM_API)
     @PostMapping(value = "/getSendList")
-    public CommonResponse<?> getInsList(@RequestBody @Valid OperationQueueDTO operationQueueDTO) {
-        // 创建一个查询指令队列的DTO对象，传入遥测计划ID
-        QueryInstructionQueueDto queueDto = new QueryInstructionQueueDto(operationQueueDTO.getSatelliteId());
+    public CommonResponse<String> getInsList(@RequestBody @Valid QueryInstructionQueueDto queueDto) {
         // 根据遥测计划ID从指令上传线程的映射表中获取对应的线程对象
         InstructionUploadThread thread = InstructionSendCenter.satIdSendThreadMap.get(queueDto.getTelemetryPlanId());
         // 如果找到了对应的上传线程，则推送当前队列消息
@@ -89,8 +91,9 @@ public class InstructionQueueController {
         } else {
             // 如果线程不存在，检查是否需要重启该线程
             // 查询遥测计划日志，检查该计划是否有相关的日志记录
-            STelemetryPlanLog queueLog = telemetryPlanLogService.lambdaQuery().eq(STelemetryPlanLog::getTelemetryPlanId, queueDto.getTelemetryPlanId()) // 根据遥测计划ID查询
-                    .eq(STelemetryPlanLog::getType, queueDto.getTelemetryPlanId()) // 根据遥测计划ID类型查询
+            STelemetryPlanLog queueLog = telemetryPlanLogService.lambdaQuery()
+                    .eq(STelemetryPlanLog::getTelemetryPlanId, queueDto.getTelemetryPlanId()) // 根据遥测计划ID查询
+                    .eq(STelemetryPlanLog::getType, TelemetryLogType.QUEUE) // 根据遥测计划ID类型查询
                     .one(); // 查询唯一一条记录
             // 定义一个变量用于存储推送的JSON数据
             String pushJson = null;
@@ -101,12 +104,12 @@ public class InstructionQueueController {
                 // 如果没有找到日志记录，调用推送发送列表服务获取推送内容
                 pushJson = telemetryPlanInstructionService.pushSendList(queueDto);
             }
-
-            // 创建一个WebSocket消息对象，用于推送指令队列信息
-            WebSocketMessage webSocketMsg = new WebSocketMessage(WebSocketPushTypeEnum.INSTRUCTION, queueDto.getTelemetryPlanId().toString(), pushJson);
-
-            // 异步发送WebSocket消息到RocketMQ
-            ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMsg);
+            if(StrUtil.isNotBlank(pushJson)){
+                // 创建一个WebSocket消息对象，用于推送指令队列信息
+                WebSocketMessage webSocketMsg = WebSocketMessage.makeJson(WebSocketPushTypeEnum.INSTRUCTION, queueDto.getTelemetryPlanId().toString(), pushJson);
+                // 异步发送WebSocket消息到RocketMQ
+                ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMsg);
+            }
         }
         // 返回成功响应
         return CommonResponse.success();
@@ -121,6 +124,7 @@ public class InstructionQueueController {
      * @param operationQueueDTO 包含遥测计划 ID 和操作信息的 DTO 对象。
      * @return 返回操作结果的响应对象，成功时返回默认的成功响应。
      */
+    @Operation(summary = "暂停指令队列", description = "暂停指定遥测计划的指令队列发送")
     @SatPermission(satellite = true,apiDesc = "暂停指令队列")
     @PostMapping(value = "/suspendInsSending")
     public CommonResponse<Object> suspendInsSending(@RequestBody @Valid OperationQueueDTO operationQueueDTO) {
@@ -138,8 +142,9 @@ public class InstructionQueueController {
      * @param operationQueueDTO 包含遥测计划 ID 和操作信息的 DTO 对象。
      * @return 返回操作结果的响应对象，成功时返回默认的成功响应。
      */
+    @Operation(summary = "继续指令队列", description = "继续指定遥测计划的指令队列发送")
     @SatPermission(satellite = true,apiDesc = "继续指令队列")
-    @RequestMapping(value = "/resumeInsSending")
+    @PostMapping(value = "/resumeInsSending")
     public CommonResponse<Object> resumeInsSending(@RequestBody @Valid OperationQueueDTO operationQueueDTO) {
         resumeInsSending(operationQueueDTO.getTelemetryPlanId(), SatStpUtil.getLoginInfo());
         return CommonResponse.success();
@@ -155,8 +160,9 @@ public class InstructionQueueController {
      * @param operationQueueDTO 包含遥测计划 ID 和操作信息的 DTO 对象。
      * @return 返回操作结果的响应对象，成功时返回默认的成功响应，若线程不存在则返回错误响应。
      */
+    @Operation(summary = "终止指令队列", description = "手动终止指定遥测计划的指令队列发送")
     @SatPermission(satellite = true,apiDesc = "终止指令队列")
-    @RequestMapping(value = "/stopInsSending")
+    @PostMapping(value = "/stopInsSending")
     public CommonResponse<Object> stopInsSending(@RequestBody @Valid OperationQueueDTO operationQueueDTO) {
         // 获取指定遥测计划ID对应的指令上传线程
         InstructionUploadThread thread = InstructionSendCenter.getUploadThread(operationQueueDTO.getTelemetryPlanId());
@@ -193,8 +199,9 @@ public class InstructionQueueController {
      * @param operationQueueDTO 包含遥测计划 ID 和操作信息的 DTO 对象。
      * @return 返回操作结果的响应对象，成功时返回默认的成功响应，若线程停止或不存在则返回错误响应。
      */
+    @Operation(summary = "跳过当前指令", description = "跳过当前指令的判断，直接继续执行下一个指令")
     @SatPermission(satellite = true,apiDesc = "跳过当前指令")
-    @RequestMapping(value = "/skipJudge")
+    @PostMapping(value = "/skipJudge")
     public CommonResponse<Object> skipJudge(@RequestBody @Valid OperationQueueDTO operationQueueDTO) {
         InstructionUploadThread thread = suspendInsSending(operationQueueDTO.getTelemetryPlanId(), SatStpUtil.getLoginInfo());
         /* 指令发送线程存在，且是正常状态 */
@@ -212,10 +219,12 @@ public class InstructionQueueController {
      * @param queueInstructionDTO 包含遥测计划 ID、指令 ID 等信息的 DTO 对象。
      * @return 返回操作结果的响应对象，成功时返回默认的成功响应，若验证失败则返回相应的错误信息。
      */
+    @Operation(summary = "移除指令队列中的指令", description = "从指令队列中移除指定的指令，只有在暂停状态下才允许移除")
     @SatPermission(satellite = true,apiDesc = "移除指令队列中的指令")
-    @RequestMapping(value = "/removeIns")
+    @PostMapping(value = "/removeIns")
     public CommonResponse<Object> removeIns(@RequestBody @Valid RemoveQueueInstructionDTO queueInstructionDTO) {
-        RTelemetryPlanInstruction dbPlanIns = telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_WAITING.getStatus()).eq(RTelemetryPlanInstruction::getTelemetryPlanId, queueInstructionDTO.getTelemetryPlanId()).eq(RTelemetryPlanInstruction::getId, queueInstructionDTO.getDataId()).one();
+        RTelemetryPlanInstruction dbPlanIns = telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_WAITING.getStatus())
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, queueInstructionDTO.getTelemetryPlanId()).eq(RTelemetryPlanInstruction::getId, queueInstructionDTO.getDataId()).one();
         if (ObjectUtils.isEmpty(dbPlanIns)) {
             return CommonResponse.error("圈次指令ID错误");
         }
@@ -238,8 +247,9 @@ public class InstructionQueueController {
      * @param queueInstructionDTO 包含指令信息（如指令内容、指令类型等）的 DTO 对象。
      * @return 返回操作结果的响应对象，成功时返回默认的成功响应。
      */
+    @Operation(summary = "插入指令至指令队列", description = "将指定的指令插入到指令队列中，支持在队首或队尾插入")
     @SatPermission(satellite = true,apiDesc = "插入指令至指令队列")
-    @RequestMapping(value = "/insertIns")
+    @PostMapping(value = "/insertIns")
     public CommonResponse<?> insertQueueInstruction(@RequestBody @Valid InsertQueueInstructionDTO queueInstructionDTO) {
         return insertQueueInstruction(queueInstructionDTO, SatStpUtil.getLoginInfo());
     }
@@ -251,13 +261,16 @@ public class InstructionQueueController {
         /* 当前卫星有过境，可以做插入指令的操作 */
         InstructionUploadThread uploadThread = suspendInsSending(queueInstructionDTO.getTelemetryPlanId(), loginUserInfo);
 
-        List<Long> queryInstructionIds = queueInstructionDTO.getInstructionVos().stream().filter(item -> ObjectUtil.isNull(item.getDataBlock())).map(InsertInstructionVo::getId).collect(Collectors.toList());
+        List<Long> queryInstructionIds = queueInstructionDTO.getInstructionVos().stream().filter(item -> ObjectUtil.isNull(item.getDataBlock()))
+                .map(InsertInstructionVo::getId).collect(Collectors.toList());
         Map<Long, BInstruction> instructionMap = new HashMap<>();
         if (CollectionUtils.isNotEmpty(queryInstructionIds)) {
             instructionMap.putAll(instructionService.lambdaQuery().in(BInstruction::getId, queryInstructionIds).list().stream().collect(Collectors.toMap(BInstruction::getId, Function.identity())));
-            if (instructionMap.size() != queryInstructionIds.size()) {
-                return CommonResponse.validateFailed("instructionVos");
-            }
+            queryInstructionIds.forEach(item->{
+                if (!instructionMap.containsKey(item)) {
+                    throw new InvalidParamException("错误的指令ID: "+item);
+                }
+            });
         }
 
         if (ObjectUtil.isNotNull(queueInstructionDTO.getStationId())) {
@@ -275,12 +288,7 @@ public class InstructionQueueController {
             redisService.set(statcionKey.concat("send"), station.getBitMark());
             telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getSendStationId, station.getId()).set(BTelemetryPlan::getUpdateTime, LocalDateTime.now()).eq(BTelemetryPlan::getId, queueInstructionDTO.getTelemetryPlanId()).update();
         }
-
-        RTelemetryPlanInstruction nodeInstruction = uploadThread.getNodeInstruction(queueInstructionDTO.getInsertType());
-        int dbSort = uploadThread.getMessageHeader().getMessageList().size();
-        if (ObjectUtil.isNotNull(nodeInstruction)) {
-            dbSort = nodeInstruction.getSort();
-        }
+        int dbSort = uploadThread.getNodeInstructionSort(QueueInsertType.FIRST_NODE);
         /* 生成指令队列 */
         List<RTelemetryPlanInstruction> addList = new ArrayList<>();
         AtomicInteger insAtomic = new AtomicInteger(dbSort);
@@ -299,16 +307,16 @@ public class InstructionQueueController {
                 insType = instruction.getType();
                 desc = instruction.getName();
             }
-            addList.add(instructionVo.makeEty(desc, insType, content, insAtomic.incrementAndGet(), nodeInstruction.getTelemetryPlanId(), loginUserInfo.getUserId(), queueInstructionDTO.getSatelliteId()));
+            addList.add(instructionVo.makeEty(desc, insType, content, insAtomic.incrementAndGet(), queueInstructionDTO.getTelemetryPlanId(), loginUserInfo.getUserId(), queueInstructionDTO.getSatelliteId()));
         });
         List<InsertInstructionVo> insLists = queueInstructionDTO.getInstructionVos();
 
         /* 更新当前插入节点之后的指令排序 */
-        telemetryPlanInstructionService.updateTelemetryPlanInstruction(dbSort, insLists.size(), nodeInstruction.getTelemetryPlanId());
+        telemetryPlanInstructionService.updateTelemetryPlanInstruction(dbSort, insLists.size(), queueInstructionDTO.getTelemetryPlanId());
         /* 批量插入 */
         telemetryPlanInstructionService.saveBatch(addList);
         /*按所选方式进行节点插入*/
-        if (queueInstructionDTO.getInsertType().equals(QueueInsertType.FIRST_NODE)) {
+        if (QueueInsertType.FIRST_NODE.equals( queueInstructionDTO.getInsertType())) {
             uploadThread.addInstructionToFirst(addList);
         } else {
             uploadThread.addInstructionToLast(addList);
@@ -332,8 +340,9 @@ public class InstructionQueueController {
      * @param instructionDTO 包含指令信息、遥测计划、卫星ID、地面站ID等的DTO对象
      * @return 返回包含更新后的遥测计划的 `CommonResponse` 对象
      */
+    @Operation(summary = "插入盲发指令", description = "插入盲发指令到指令队列，如果不存在正在过境的遥测计划则创建新的")
     @SatPermission(satellite = true,apiDesc = "插入盲发指令")
-    @RequestMapping(value = "/insertBlindIns")
+    @PostMapping(value = "/insertBlindIns")
     public CommonResponse<BTelemetryPlan> insertBlindIns(@RequestBody @Valid InsertQueueBlindInstructionDTO instructionDTO) {
         BStation sendStation = null;
 
@@ -380,7 +389,7 @@ public class InstructionQueueController {
 
         // 如果有正在过境的遥测计划，获取对应的上传线程
         if (ObjectUtil.isNotNull(receiveTelemetry)) {
-            uploadThread = InstructionSendCenter.satIdSendThreadMap.get(receiveTelemetry.toString());
+            uploadThread = InstructionSendCenter.satIdSendThreadMap.get(receiveTelemetry);
             telemetryPlan = telemetryPlanService.getById(Long.valueOf(receiveTelemetry.toString()));
         } else {
             // 如果没有正在过境的遥测计划，则创建新的遥测计划和上传线程
@@ -392,12 +401,7 @@ public class InstructionQueueController {
         }
 
         // 获取队列中的最后一条指令并确定其排序
-        RTelemetryPlanInstruction nodeInstruction = uploadThread.getNodeInstruction(QueueInsertType.LAST_NODE);
-        int dbSort = uploadThread.getMessageHeader().getMessageList().size();
-        if (ObjectUtil.isNotNull(nodeInstruction)) {
-            dbSort = nodeInstruction.getSort();
-        }
-
+        int dbSort = uploadThread.getNodeInstructionSort(QueueInsertType.FIRST_NODE);
         // 生成新的遥测计划指令实体
         RTelemetryPlanInstruction telemetryPlanInstruction = instructionDTO.makeEty(desc, insType, content, dbSort + 1, telemetryPlan.getId(), SatStpUtil.getLoginId(), instructionDTO.getSatelliteId());
 
@@ -431,7 +435,7 @@ public class InstructionQueueController {
         InstructionUploadThread thread = InstructionSendCenter.getUploadThread(telemetryPlanId);
         /* 指令发送线程存在，且是正常状态 */
         if (thread.isPaused()) {
-            thread.pausedQueue("用户【" + loginUser.getUsername() + "】手动继续发送指令");
+            thread.normalQueue("用户【" + loginUser.getUsername() + "】手动继续发送指令");
         }
     }
 

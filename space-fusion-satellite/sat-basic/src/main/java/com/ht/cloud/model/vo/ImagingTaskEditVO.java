@@ -3,7 +3,9 @@ package com.ht.cloud.model.vo;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.entity.BImagingTask;
 import com.ht.cloud.model.entity.BInstructionTemplate;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import lombok.Data;
+import org.springframework.data.annotation.TypeAlias;
 
 import java.util.Map;
 

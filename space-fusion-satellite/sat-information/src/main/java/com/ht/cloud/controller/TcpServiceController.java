@@ -15,6 +15,7 @@ import com.ht.cloud.model.bo.TempSatelliteFrameData;
 import com.ht.cloud.model.dto.tcp.OperateTcpStatusDTO;
 import com.ht.cloud.model.dto.tcp.ProviderTcpDTO;
 import com.ht.cloud.model.dto.tcp.QueryTcpListDTO;
+import com.ht.cloud.model.dto.tcp.TestTcp;
 import com.ht.cloud.model.entity.BProviderTcp;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.RTcpConfig;
@@ -31,12 +32,12 @@ import com.ht.cloud.vo.tcp.ProviderTcpVo;
 import com.ht.cloud.vo.TmFrameVo;
 import com.ht.cloud.vo.tcp.TcpConfigVo;
 import com.ht.cloud.websocket.WebSocketServer;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.service.IRedisService;
-import com.sf.core.utils.EntityValidateUtil;
-import com.sf.core.utils.JacksonUtil;
-import com.sf.core.utils.Sm4Util;
-import com.sf.core.utils.StrUtil;
+import com.sf.core.utils.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -49,6 +50,8 @@ import java.util.List;
 /**
  * TCP服务接口
  */
+@Tag(name = "tcpServiceController", description = "提供TCP服务的配置、管理、状态控制等功能")
+@SatPermission(apiDesc = "TCP服务接口")
 @RestController
 @Slf4j
 @RequestMapping("/tcpService")
@@ -70,15 +73,10 @@ public class TcpServiceController {
     private IRedisService redisService;
 
     /**
-     * 获取TCP服务列表。
-     * <p>
-     * 该方法根据传入的查询条件（如卫星ID、是否禁用等）从数据库中查询符合条件的TCP服务列表，并附加相关的卫星信息、服务类型描述、接收状态、连接状态等信息。
-     * </p>
-     *
-     * @param queryTcpListDTO 查询条件，包括卫星ID、是否禁用等
-     * @return 返回符合查询条件的TCP服务列表及相关信息
+     * 获取TCP服务列表
      */
-
+    @Operation(summary = "获取TCP服务列表", description = "根据查询条件获取TCP服务列表，包含卫星信息、服务类型、接收状态、连接状态等详细信息")
+    @SatPermission(apiDesc = "获取TCP服务列表")
     @PostMapping(value = "/list")
     public CommonResponse<List<ProviderTcpVo>> list(@RequestBody QueryTcpListDTO queryTcpListDTO) {
         queryTcpListDTO.setTest(ServiceUtil.instance.isTest());
@@ -86,7 +84,6 @@ public class TcpServiceController {
         if (CollectionUtil.isNotEmpty(providerTcpVoList)) {
             providerTcpVoList.forEach(tcpInfo -> {
                 if (CollectionUtil.isNotEmpty(tcpInfo.getTcpConfigs())) {
-
                     List<String> redisKeys = tcpInfo.getTcpConfigs().stream().map(item -> {
                         item.setSatelliteName(ServiceUtil.instance.getSatelliteMap().get(item.getSatelliteId()).getCnName());
                         return String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_RECEIVE_DATA, tcpInfo.getId(), item.getSatelliteId());
@@ -117,12 +114,11 @@ public class TcpServiceController {
 
     /**
      * 保存TCP配置
-     *
-     * @param data
-     * @return
      */
-    @RequestMapping(value = "/save", method = RequestMethod.POST)
-    public CommonResponse<?> saveOrUpdate(@RequestBody ProviderTcpDTO data) {
+    @Operation(summary = "保存TCP配置", description = "新增或更新TCP服务配置，包括服务端/客户端配置、端口、协议类型等信息")
+    @SatPermission(apiDesc = "保存TCP配置")
+    @PostMapping(value = "/save")
+    public CommonResponse<?> saveOrUpdate(@RequestBody @Valid ProviderTcpDTO data) {
         boolean isTestMode = ServiceUtil.instance.isTest();
         if (data.isServer()) {
             // 检查端口冲突
@@ -156,27 +152,27 @@ public class TcpServiceController {
 
         tcpConfigService.lambdaUpdate().eq(RTcpConfig::getTcpId, providerTcp.getId()).remove();
         List<RTcpConfig> tcpConfigs = data.tranCfgEty(providerTcp.getId());
-        tcpConfigService.saveBatch(tcpConfigs);
+        providerTcp.setTcpConfigs(tcpConfigs);
 
+        tcpConfigService.saveBatch(tcpConfigs);
         if (isAdd) {
             providerTcpService.save(providerTcp);
             // 如果是新增，直接启动服务
-            operation(data.getId(), NettyOperEnum.START);
+            operation(providerTcp, NettyOperEnum.START);
         } else {
             providerTcpService.updateById(providerTcp);
             // 修改直接渲染过滤卫星白名单
-            operation(data.getId(), NettyOperEnum.RETSART);
+            operation(providerTcp, NettyOperEnum.RETSART);
         }
         return CommonResponse.success();
     }
 
     /**
-     * TCP状态变更接口，用于切换指定TCP的启用状态。
-     *
-     * @param operateTcpStatusDTO TCP状态变更请求数据传输对象，包含需要变更的TCP信息
-     * @return CommonResponse<Object> 返回操作结果的通用响应对象
+     * TCP状态变更
      */
-    @RequestMapping(value = "/operateStatus", method = RequestMethod.POST)
+    @Operation(summary = "TCP状态变更", description = "启用或禁用指定的TCP服务，会启动或停止对应的Netty服务")
+    @SatPermission(apiDesc = "TCP状态变更")
+    @PostMapping(value = "/operateStatus")
     public CommonResponse<Object> operateStatus(@RequestBody @Valid OperateTcpStatusDTO operateTcpStatusDTO) {
         // 根据请求中的TCP ID查询数据库中的TCP信息
         BProviderTcp dbData = providerTcpService.getById(operateTcpStatusDTO.getTcpId());
@@ -188,16 +184,20 @@ public class TcpServiceController {
         log.info("【{}】TCP状态切换 {}==>>{}", operateTcpStatusDTO.getTcpId(), dbData.isEnable(), operateTcpStatusDTO.isEnable());
         // 判断状态是否需要变更
         if (operateTcpStatusDTO.isEnable() != dbData.isEnable()) {
-            if (operateTcpStatusDTO.isEnable()) {
-                // 如果启用状态变更为启用，启用服务
-                operation(dbData.getId(), NettyOperEnum.START);
-            } else {
-                // 如果状态变更为禁用，停止服务
-                operation(dbData.getId(), NettyOperEnum.STOP);
-            }
             // 更新数据库中的TCP信息
             providerTcpService.lambdaUpdate().set(BProviderTcp::isEnable, operateTcpStatusDTO.isEnable())
                     .eq(BProviderTcp::getId, operateTcpStatusDTO.getTcpId()).update();
+
+            if (operateTcpStatusDTO.isEnable()) {
+
+                dbData.setTcpConfigs(
+                        tcpConfigService.lambdaQuery().eq(RTcpConfig::getTcpId, operateTcpStatusDTO.getTcpId()).list());
+                // 如果启用状态变更为启用，启用服务
+                operation(dbData, NettyOperEnum.START);
+            } else {
+                // 如果状态变更为禁用，停止服务
+                operation(dbData, NettyOperEnum.STOP);
+            }
         }
         // 返回成功响应
         return CommonResponse.success();
@@ -206,30 +206,26 @@ public class TcpServiceController {
 
     /**
      * 删除TCP
-     *
-     * @param tcpId
-     * @return
      */
+    @Operation(summary = "删除TCP服务", description = "删除指定的TCP服务配置，会先停止服务再删除")
+    @SatPermission(apiDesc = "删除TCP")
     @PostMapping(value = "/remove")
     public CommonResponse<Object> remove(@RequestParam Long tcpId) {
         BProviderTcp dbData = providerTcpService.getById(tcpId);
         if (ObjectUtil.isEmpty(dbData)) {
             return CommonResponse.errorID();
         }
-        operation(tcpId, NettyOperEnum.STOP);
+        operation(dbData, NettyOperEnum.STOP);
         providerTcpService.removeById(tcpId);
         return CommonResponse.success();
     }
 
 
-    private CommonResponse<Object> operation(Long serviceId, NettyOperEnum operEnum) {
-        boolean isTestMode = ServiceUtil.instance.isTest();
-        BProviderTcp tcpInfo = providerTcpService.lambdaQuery().eq(BProviderTcp::isTest, isTestMode)
-                .eq(BProviderTcp::getId, serviceId)
-                .eq(BProviderTcp::isEnable, true).one();
-        if (ObjectUtil.isNull(tcpInfo)) {
-            return CommonResponse.error("服务不存在");
-        }
+    /**
+     * TCP操作
+     */
+    private CommonResponse<Object> operation( BProviderTcp tcpInfo, NettyOperEnum operEnum) {
+
         ProviderTcpTypeEnum typeEnum = tcpInfo.getType();
         switch (typeEnum) {
             case WEBSOCKET:
@@ -278,6 +274,9 @@ public class TcpServiceController {
         return CommonResponse.success();
     }
 
+    /**
+     * Netty客户端操作
+     */
     private CommonResponse<Object> operationNettyClient(BProviderTcp tcpInfo, NettyOperEnum operEnum) {
         NettyClient recInfo = NettyClientFactory.getClient(tcpInfo);
         if (NettyOperEnum.START.equals(operEnum)) {
@@ -303,6 +302,9 @@ public class TcpServiceController {
     }
 
 
+    /**
+     * Netty服务端操作
+     */
     private CommonResponse<Object> operationNettyServer(BProviderTcp tcpInfo, NettyOperEnum operEnum) {
         NettyServer server = NettyServerFactory.getServer(tcpInfo.getId());
         if (NettyOperEnum.START.equals(operEnum)) {
@@ -327,6 +329,9 @@ public class TcpServiceController {
         return CommonResponse.success();
     }
 
+    /**
+     * 启动TCP服务
+     */
     private void start(BProviderTcp tcpInfo) {
         tcpInfo.setTcpConfigs(
                 tcpConfigService.lambdaQuery().eq(RTcpConfig::getTcpId, tcpInfo.getId()).list()
@@ -334,10 +339,18 @@ public class TcpServiceController {
         new NettyServer(tcpInfo).start();
     }
 
+    /**
+     * 停止TCP服务
+     */
     private void stop(NettyServer server) {
         server.close();
     }
 
+    /**
+     * 发送指令
+     */
+    @Operation(summary = "发送指令", description = "通过TCP连接发送指令到指定卫星")
+    @SatPermission(apiDesc = "发送指令")
     @PostMapping(value = "/sendInstruction")
     public CommonResponse<Boolean> sendInstruction(@RequestBody InstructionTcpSendMessage tcpSendMessage) {
         log.info("sendInstruction===>> {}", tcpSendMessage);
@@ -357,6 +370,19 @@ public class TcpServiceController {
     }
 
 
+    @SatPermission(apiDesc = "test")
+    @PostMapping(value = "/test")
+    public CommonResponse<Boolean> test(@RequestBody @Valid TestTcp testTcp) {
+
+      return CommonResponse.success();
+    }
+
+
+    /**
+     * 重连TCP服务
+     */
+    @Operation(summary = "重连TCP服务", description = "重新连接指定供应商和卫星的指令发送TCP服务")
+    @SatPermission(apiDesc = "重连TCP服务")
     @PostMapping(value = "/reconnectServer")
     public CommonResponse<Boolean> reconnectServer(@RequestBody InstructionQueueMessage data) {
         String msgInfo = String.format("指令服务重连 卫星【%s】,供应商【%s】,", data.getSatelliteId(), data.getProviderId());
@@ -380,6 +406,11 @@ public class TcpServiceController {
         return CommonResponse.success();
     }
 
+    /**
+     * 接收遥测帧
+     */
+    @Operation(summary = "接收遥测帧", description = "接收供应商推送的加密遥测帧数据，解密后进行处理")
+    @SatPermission(apiDesc = "接收遥测帧")
     @PostMapping(value = "/receiveFrame")
     public CommonResponse<Boolean> receiveFrame(@RequestParam("data") String aesData) {
         String data = Sm4Util.decrypt(aesData);
@@ -403,6 +434,11 @@ public class TcpServiceController {
     }
 
 
+    /**
+     * 接收临时测试帧
+     */
+    @Operation(summary = "接收临时测试帧", description = "接收临时测试用的遥测帧数据，用于测试场景")
+    @SatPermission(apiDesc = "接收临时测试帧")
     @PostMapping(value = "/receiveTempFrame")
     public CommonResponse<Boolean> receiveTempFrame(@RequestBody @Valid TempSatelliteFrameData satelliteFrameData) {
         log.info("接收到临时测试数据 {} ", satelliteFrameData);

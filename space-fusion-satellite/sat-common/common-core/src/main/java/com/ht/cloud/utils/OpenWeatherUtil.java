@@ -6,6 +6,7 @@ import cn.hutool.http.HttpUtil;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.jayway.jsonpath.JsonPath;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.DateUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -45,7 +46,7 @@ public class OpenWeatherUtil {
         /* 校验选项 */
         for (String include : includes) {
             if (!excludesOptions.contains(include)) {
-                throw new RuntimeException(String.format("不存在的include选项%s", include));
+               throw new InvalidParamException(String.format("不存在的include选项%s", include));
             }
         }
 

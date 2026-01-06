@@ -40,11 +40,6 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
     }
 
     @Override
-    public void batchInsert(List<BTelemetryPlan> planList) {
-        telemetryPlanMapper.batchInsert(planList);
-    }
-
-    @Override
     public List<SDingTalkLog> getDingLog(BTelemetryPlan telemetryPlan) {
         return telemetryPlanMapper.getDingLog(telemetryPlan);
     }
@@ -63,7 +58,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
 
     @Override
     public LastTelemetryPlanVO getLastTelemetryPlan(QuerySatelliteDTO satelliteDTO) {
-        LocalDateTime endTime = LocalDateTime.now(), startTime = endTime.minusYears(2);
+        LocalDateTime endTime = LocalDateTime.now().plusDays(1), startTime = endTime.minusDays(7);
         return telemetryPlanMapper.getLastTelemetryPlan(satelliteDTO, startTime, endTime);
     }
 

@@ -2,6 +2,7 @@ package com.sf.form.model.dto;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.form.model.enums.ProcessFormPropertiesEditPermTypeEnum;
 import com.sf.form.model.enums.DingTalkNodeTypeEnum;
 import jakarta.validation.constraints.NotNull;
@@ -91,10 +92,10 @@ public class DingTalkProcessNodeDTO {
         List<DingTalkProcessNodeFormPropertiesEditPerm> permPropertiesList = processJsonParam.getFormEditPermPropertiesList();
         if(CollectionUtil.isNotEmpty(permPropertiesList)){
             if(permPropertiesList.stream().anyMatch(dingTalkProcessNodeFormPropertiesEditPerm -> StrUtil.isBlank(dingTalkProcessNodeFormPropertiesEditPerm.getTableName()))){
-                throw new RuntimeException("表单字段权限配置表名不能为空");
+               throw new InvalidParamException("表单字段权限配置表名不能为空");
             }
             if(permPropertiesList.stream().anyMatch(dingTalkProcessNodeFormPropertiesEditPerm -> StrUtil.isBlank(dingTalkProcessNodeFormPropertiesEditPerm.getFieldName()))){
-                throw new RuntimeException("表单字段权限配置字段名不能为空");
+               throw new InvalidParamException("表单字段权限配置字段名不能为空");
             }
         }
         if(Objects.nonNull(processJsonParam.getChildNode())){

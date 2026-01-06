@@ -27,6 +27,12 @@
             <artifactId>common-core</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>space-fusion-openapi</artifactId>
+            <version>${space-fusion.version}</version>
+        </dependency>
+
         <!-- space-fusion-rocketmq -->
         <dependency>
             <groupId>com.ht.cloud</groupId>

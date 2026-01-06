@@ -79,11 +79,6 @@
             <version>${poi-ooxml.version}</version>
         </dependency>
 
-        <!-- obs -->
-        <dependency>
-            <groupId>com.huaweicloud</groupId>
-            <artifactId>esdk-obs-java</artifactId>
-        </dependency>
     </dependencies>
 
     <build>

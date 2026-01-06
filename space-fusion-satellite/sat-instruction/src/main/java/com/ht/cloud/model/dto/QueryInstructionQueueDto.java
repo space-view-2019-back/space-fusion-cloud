@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class QueryInstructionQueueDto extends QuerySatelliteDTO {
+public class QueryInstructionQueueDto  {
 
     /**
      * 圈次ID

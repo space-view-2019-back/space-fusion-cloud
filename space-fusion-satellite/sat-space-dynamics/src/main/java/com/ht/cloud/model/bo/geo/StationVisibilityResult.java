@@ -35,7 +35,7 @@ public class StationVisibilityResult {
     /**
      * 若目标是地面站，则有地面站运营商
      */
-    private BProvider targetProvider;
+    private String targetProvider;
 
     /**
      * 开始时间（UTC+8）

@@ -71,7 +71,7 @@ public class AisDataHandleThread extends Thread {
         } else {
             aisFile = new File(handleInfo.getDataPath());
             obsPath = AisPushChannelEnum.PUSH_DFH.getObsPath(aisExtractConfig.getSatEnName(), threadName);
-            HWOBSUtil.multipartUpload(SatSystemGlobalConstant.AIS_BUCKET_NAME, obsPath, aisFile).getObjectUrl();
+            HWOBSUtil.multipartUpload(SatSystemGlobalConstant.AIS_BUCKET_NAME, obsPath, aisFile);
         }
         BAisHistory aisHistory = BAisHistory.makeHistory(aisExtractConfig.getSatId(), threadName, obsPath, handleInfo.getSourceType());
         aisHistory.setFileSize(aisFile.length());

@@ -122,7 +122,7 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 指令重新发送次数
      */
     @Builder.Default
-    private Integer resendCount = 0;
+    private int resendCount = 0;
 
     /**
      * 地面站标识

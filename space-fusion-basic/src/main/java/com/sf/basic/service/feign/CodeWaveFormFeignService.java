@@ -8,13 +8,15 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 
 import java.util.List;
+import org.springframework.context.annotation.Profile;
 
-
+@Profile("!sat")
 @FeignClient("code-wave-form")
 public interface CodeWaveFormFeignService {
 
     @PostMapping("/wave-menu/findAllMenuResource")
     CommonResponse<List<SfWaveResourceVo>> findAllMenuResource();
+
 
 
     @PostMapping("/wave-menu/findAllMenuResourceInitPerm")

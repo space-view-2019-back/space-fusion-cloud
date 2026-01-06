@@ -8,6 +8,7 @@ import com.ht.cloud.model.entity.BInstructionRule;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.service.IBInstructionRuleService;
 import com.ht.cloud.service.IBParamService;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.RegexUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -79,7 +80,7 @@ public class SatInstructionApplicationTests {
                                 BParam srcParam = srcParamIdMap.get(paramId);
                                 BParam tarParam = tarParamCodeMap.get(srcParam.getParaCode());
                                 if (ObjectUtil.isNull(tarParam)) {
-                                    throw new RuntimeException("代号不匹配" + srcParam.getParaCode());
+                                   throw new InvalidParamException("代号不匹配" + srcParam.getParaCode());
                                 }
                                 bInstructionRule.setRuleDesc(bInstructionRule.getRuleDesc().replaceAll(paramInfo, tarParam.getId().toString()));
                             });
@@ -88,7 +89,7 @@ public class SatInstructionApplicationTests {
                             BParam srcParam = srcParamIdMap.get(bInstructionRule.getParamId());
                             BParam tarParam = tarParamCodeMap.get(srcParam.getParaCode());
                             if (ObjectUtil.isNull(tarParam)) {
-                                throw new RuntimeException("代号不匹配" + srcParam.getParaCode());
+                               throw new InvalidParamException("代号不匹配" + srcParam.getParaCode());
                             }
                             bInstructionRule.setParamId(tarParam.getId());
                         }

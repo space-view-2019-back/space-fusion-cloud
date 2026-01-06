@@ -21,10 +21,13 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.service.IRedisService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,6 +42,7 @@ import java.util.stream.Collectors;
 /**
  * 指令相关接口
  */
+@Tag(name = "instructionController", description = "提供指令查询、生成、包装等功能")
 @RestController
 @Slf4j
 @SatPermission(satellite = true,apiDesc = "指令相关接口")
@@ -67,8 +71,9 @@ public class InstructionController {
      * @param instructionContentDTO 包含指令 ID 列表的 DTO 对象。
      * @return 返回包含处理后的指令列表的响应对象。
      */
+    @Operation(summary = "显示指令包装内容", description = "根据传入的指令ID列表，查询数据库中的指令记录，并生成指令内容的包装块")
     @SatPermission(satellite = true,apiDesc = "显示指令包装内容")
-    @RequestMapping(value = "/showInsContent")
+    @PostMapping(value = "/showInsContent")
     public CommonResponse<List<BInstruction>> showInsContent(@RequestBody @Valid ShowInstructionContentDTO instructionContentDTO) {
         List<BInstruction> instructionList = instructionService.lambdaQuery().select(BInstruction::getId, BInstruction::getSatelliteId, BInstruction::getContent, BInstruction::getType, BInstruction::getName).in(BInstruction::getId, instructionContentDTO.getInstructionIds()).list();
         instructionList.forEach(instruction -> {
@@ -87,8 +92,9 @@ public class InstructionController {
      *
      * @return 返回key-指令类型 value-指令List的Map
      */
+    @Operation(summary = "获取指令分组", description = "根据卫星ID查询可用的指令分组，返回按指令类型分组的指令列表")
     @SatPermission(satellite = true,apiDesc = "获取指令分组")
-    @RequestMapping(value = "/queryInstructionGroupBySatelliteId")
+    @PostMapping(value = "/queryInstructionGroupBySatelliteId")
     public CommonResponse<Map<String, List<BInstruction>>> queryInstructionGroupBySatelliteId(QuerySatelliteDTO satelliteDTO) {
         List<BInstructionGroup> instructionGroupList = instructionGroupService.lambdaQuery().eq(BInstructionGroup::getSatelliteId, satelliteDTO.getSatelliteId()).orderByDesc(BInstructionGroup::getCode).list();
         CollectionUtil.sort(instructionGroupList, Comparator.comparing(BInstructionGroup::showCode));
@@ -122,8 +128,9 @@ public class InstructionController {
      * @param insType     指令类型
      * @return 包装好的指令内容
      */
+    @Operation(summary = "根据卫星ID包装指令内容", description = "根据传入的卫星ID、指令内容和指令类型，生成包装后的指令内容")
     @SatPermission(satellite = true,apiDesc = "根据卫星ID包装指令内容")
-    @RequestMapping(value = "/generateInstruction")
+    @PostMapping(value = "/generateInstruction")
     public CommonResponse<String> generateInstruction(Long satelliteId, String content, Integer insType) {
         String insInfo = instructionService.generateInstruction(satelliteId, content, insType);
         if (StringUtils.isEmpty(insInfo)) {
@@ -173,8 +180,9 @@ public class InstructionController {
     /**
      * 获取卫星间接指令
      */
+    @Operation(summary = "获取卫星间接指令", description = "根据卫星ID获取该卫星的所有间接指令列表")
     @SatPermission(satellite = true,apiDesc = "获取卫星间接指令")
-    @RequestMapping(value = "/getIndirectInstruction")
+    @PostMapping(value = "/getIndirectInstruction")
     public CommonResponse<List<InstructionListVo>> getIndirectInstruction(@RequestBody QuerySatelliteDTO satelliteDTO) {
         return CommonResponse.success(instructionService.listIns(satelliteDTO));
     }
@@ -186,7 +194,8 @@ public class InstructionController {
      * @param channel     虚拟信道识别字(十六进制)
      * @param data        "遥控注入数据"中的数据域（十六进制）
      */
-    @RequestMapping(value = "/generateInstructionBlock")
+    @Operation(summary = "遥控注入数据生成", description = "将遥控注入数据中的数据域包装为遥控注入数据")
+    @PostMapping(value = "/generateInstructionBlock")
     @SatPermission(satellite = true,apiDesc = "遥控注入数据生成",type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> generateInstructionBlock(Long satelliteId, String channel, String data) {
         InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
@@ -203,8 +212,9 @@ public class InstructionController {
      * @param satelliteDTO 包含卫星ID等查询条件的DTO对象
      * @return 返回包含生成的正则表达式的 `CommonResponse<String>` 对象
      */
+    @Operation(summary = "获取卫星的指令块正则表达式", description = "根据卫星ID生成基于该卫星指令码的正则表达式，用于验证指令块格式")
     @SatPermission(satellite = true,apiDesc = "获取卫星的指令块正则表达式")
-    @RequestMapping(value = "/blockRegexp")
+    @PostMapping(value = "/blockRegexp")
     public CommonResponse<String> blockRegexp(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
         // 根据卫星ID查询对应的卫星信息
         BSatellite satellite = satelliteService.getById(satelliteDTO.getSatelliteId());
@@ -218,9 +228,10 @@ public class InstructionController {
 
     }
 
+    @Operation(summary = "指令同步", description = "同步指令信息，更新指令缓存映射")
     @SatPermission(apiDesc = "指令同步",type = ApiTypeEnum.SYSTEM_API)
-    @RequestMapping(value = "/syncInstruction")
-    public CommonResponse<String> blockRegexp(@RequestBody @Valid SyncInstructionDTO syncInstructionDTO) {
+    @PostMapping(value = "/syncInstruction")
+    public CommonResponse<String> syncInstruction(@RequestBody @Valid SyncInstructionDTO syncInstructionDTO) {
         syncInstructionDTO.getInstructionList().forEach(item->{
             switch ( item.getOperateType()){
                 case UPDATE,ADD,ENABLE -> ServiceUtil.instance.getInstructionMap().put(item.getId(),item.getCode());

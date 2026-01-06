@@ -76,7 +76,6 @@ public class StationVisibilityAnalysisUtil {
         /* 获取地面站id、运营商与地面站任务类型 */
         Long stationId = station.getId();
         String stationName = station.getName();
-        BProvider provider = station.getProvider();
         String taskType = station.getTaskType();
         /* 获取地面站经纬高 */
         final double longitude = Math.toRadians(station.getLongitude());
@@ -104,7 +103,7 @@ public class StationVisibilityAnalysisUtil {
                                 visiblePlan.setTargetName(stationName);
                                 visiblePlan.setTargetType(1);
                                 visiblePlan.setTargetId(stationId);
-                                visiblePlan.setTargetProvider(provider);
+                                visiblePlan.setTargetProvider(station.getProviderName());
                                 visiblePlan.setStartTime(currentTime);
                                 visiblePlan.setMaxElevation(minElevation);
                                 visiblePlan.setTaskType(taskType);

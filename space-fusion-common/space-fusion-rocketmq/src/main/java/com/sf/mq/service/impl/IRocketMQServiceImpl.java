@@ -53,24 +53,6 @@ public class IRocketMQServiceImpl implements IRocketMQService {
     }
 
     @Override
-    public void asyncSend(String destination, Object data) {
-        rocketMQTemplate.asyncSend(destination, DslJsonUtil.serialize(data), new SendCallback() {
-            @Override
-            public void onSuccess(SendResult sendResult) {
-                // 发送失败
-                if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
-                    log.error(destination + "发送失败..." + sendResult.getMsgId());
-                }
-            }
-
-            @Override
-            public void onException(Throwable e) {
-                log.error(e.getMessage(), e);
-            }
-        });
-    }
-
-    @Override
     public void asyncSendOrderly(String destination, Object data) {
         rocketMQTemplate.asyncSendOrderly(destination, DslJsonUtil.serialize(data), IdUtil.getSnowflakeNextIdStr(), new SendCallback() {
             @Override

@@ -23,7 +23,7 @@
         auth_detail,
         ref_ids,
         auth_ids,
-        (select nickname from s_user where id = create_at) as createAt,
+        create_at as createAt,
         true as edit
         from r_auth_range
         where satellite_id = #{query.satelliteId}
@@ -42,7 +42,7 @@
         auth_detail,
         ref_ids,
         auth_ids,
-        (select nickname from s_user where id = create_at) as createAt,
+        create_at as createAt,
         true as edit
         from r_auth_range
         where

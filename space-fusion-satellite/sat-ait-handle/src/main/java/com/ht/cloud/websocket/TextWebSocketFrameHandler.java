@@ -1,10 +1,13 @@
 package com.ht.cloud.websocket;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.WebSocketClientInfo;
 import com.ht.cloud.model.dto.WebSocketSubscribeDto;
 import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
+import com.ht.cloud.model.vo.instruction.InstructionLogs;
+import com.ht.cloud.util.ServiceUtil;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import io.netty.channel.Channel;
@@ -14,6 +17,9 @@ import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 
 @Slf4j
 public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSocketFrame> {
@@ -48,6 +54,11 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
                     // 参数类型，需追加订阅
                     handleParamPush(info, ctx.channel());
                 }
+                case INSTRUCTION-> {
+                    // 参数类型，需追加订阅
+                    handleParamPush(info, ctx.channel());
+                    handleInstruction(info, ctx.channel());
+                }
                 default -> {
                     // 其他类型，直接替换订阅
                     handleOtherPush(info);
@@ -61,6 +72,15 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
         WebSocketSession.sendMessage(ctx.channel(), null);
     }
 
+    private void handleInstruction(WebSocketSubscribeDto info, Channel channel) {
+       List<InstructionLogs> instructionLogsList = clientInfo.getParamsSet()
+                .stream()
+                .map(item-> ServiceUtil.instance.getCommand(ServiceUtil.instance.getSatCodeMap().get(Long.valueOf(item)).toString()))
+                        .filter(Objects::nonNull).sorted(Comparator.comparing(InstructionLogs::getSendCommandTime)).toList();
+       if(CollectionUtil.isNotEmpty(instructionLogsList)){
+           WebSocketSession.sendMessage(channel, JacksonUtil.toJsonString(instructionLogsList));
+       }
+    }
 
 
     private boolean handleOtherPush(WebSocketSubscribeDto subscribeDto) {

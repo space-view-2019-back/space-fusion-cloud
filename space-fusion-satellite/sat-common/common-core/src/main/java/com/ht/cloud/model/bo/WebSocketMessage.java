@@ -2,6 +2,7 @@ package com.ht.cloud.model.bo;
 
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -41,24 +42,28 @@ public class WebSocketMessage implements Serializable {
      * @param target   推送目标，如果是空，推送所有，如果是iD集合，用逗号(,)隔开
      * @param content  消息内容
      */
-    public WebSocketMessage(WebSocketPushTypeEnum pushType, String target, String content) {
+    public WebSocketMessage(WebSocketPushTypeEnum pushType, String target, Object content) {
+        this(pushType,target);
+        this.content = JacksonUtil.toJsonString(content);
+    }
+
+    /**
+     * @param pushType 推送类型
+     * @param target   推送目标，如果是空，推送所有，如果是iD集合，用逗号(,)隔开
+     */
+    public WebSocketMessage(WebSocketPushTypeEnum pushType, String target) {
         super();
-        this.content = content;
         this.type = pushType;
         if (StrUtil.isNotBlank(target)) {
             this.targetSet.addAll(Arrays.asList(target.split(SatSystemGlobalConstant.COMMA)));
         }
     }
 
-    /**
-     * @param pushType  推送类型
-     * @param targetSet iD集合
-     * @param content   消息内容
-     */
-    public WebSocketMessage(WebSocketPushTypeEnum pushType, Set<String> targetSet, String content) {
-        super();
-        this.content = content;
-        this.targetSet = targetSet;
-        this.type = pushType;
+    public static WebSocketMessage makeJson(WebSocketPushTypeEnum pushType, String target, String content){
+        WebSocketMessage webSocketMessage = new WebSocketMessage(pushType, target);
+        webSocketMessage.setContent(content);
+        return webSocketMessage;
     }
+
+
 }

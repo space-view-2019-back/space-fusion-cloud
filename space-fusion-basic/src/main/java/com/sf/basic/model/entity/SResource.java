@@ -115,7 +115,7 @@ public class SResource implements Serializable {
      */
     private String description;
 
-    public String transPermissionCode(Object satelliteId) {
+    public String transPermissionCode(Long satelliteId) {
         return String.format("%s:%s", permissionCode, satelliteId);
     }
 

@@ -142,7 +142,7 @@ public class TDPackageDataConsumer implements CommandLineRunner {
         saveTimer.restart();
         try {
             // 执行插入操作
-            this.packageDataService.saveBatch(sqlBuilder.toString());
+//            this.packageDataService.saveBatch(sqlBuilder.toString());
         } finally {
             // 打印入库速度
             double saveCostMS = DateUtil.nano2ms(saveTimer.interval());

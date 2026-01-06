@@ -1254,7 +1254,7 @@ public class XmuImageProcessor extends ImageProcessor {
         } catch (Exception e) {
             log.info(hexVal, e);
         }
-        throw new RuntimeException("error");
+       throw new InvalidParamException("error");
     }
 
     public BigDecimal transToBigDecimal(String hexVal) {
@@ -1266,7 +1266,7 @@ public class XmuImageProcessor extends ImageProcessor {
         } catch (Exception e) {
             log.info(hexVal, e);
         }
-        throw new RuntimeException("error");
+       throw new InvalidParamException("error");
     }
 
     private BigDecimal transBitInt(String hex) {

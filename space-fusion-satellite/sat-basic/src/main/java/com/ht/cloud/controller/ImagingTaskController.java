@@ -16,15 +16,18 @@ import com.ht.cloud.model.vo.ImagingTaskEditVO;
 import com.ht.cloud.model.vo.InstructionTemplateParamVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.api.dto.space.PeriodNumberDTO;
 import com.sf.api.feign.SatSpaceDynamicsFeignService;
+import com.sf.api.feign.SpaceFusionBasicFeignService;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.annotation.SatPermission;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -38,6 +41,7 @@ import java.util.stream.Collectors;
 /**
  * 成像任务管理
  */
+@Tag(name = "imagingTaskController", description = "成像任务管理相关的接口，包括成像任务的创建、更新、删除、查询等功能")
 @RestController
 @SatPermission(satellite = true, apiDesc = "成像任务管理")
 @RequestMapping("/imagingTask")
@@ -71,6 +75,7 @@ public class ImagingTaskController {
     /**
      * 批量保存成像任务
      */
+    @Operation(summary = "批量保存成像任务", description = "批量保存多个成像任务，支持一次性创建或更新多个成像任务")
     @PostMapping("/saveBatch")
     @SatPermission(satellite = true, apiDesc = "批量保存成像任务")
     public CommonResponse<?> saveBatch(@RequestBody List<ImagingTaskEditVO> taskEditVOList) {
@@ -90,6 +95,7 @@ public class ImagingTaskController {
     /**
      * 更新成像任务
      */
+    @Operation(summary = "更新成像任务", description = "更新单个成像任务的信息，包括任务时间、关联的测控计划、指令模板等")
     @PostMapping("/update")
     @SatPermission(satellite = true, apiDesc = "更新成像任务")
     public CommonResponse<?> update(@RequestBody ImagingTaskEditVO taskEditVO) {
@@ -354,15 +360,15 @@ public class ImagingTaskController {
         templateParam.setStartTime(DateUtil.formatByDefault(task.getScheduledStartTime()));
         templateParam.setEndTime(DateUtil.formatByDefault(task.getScheduledEndTime()));
         templateParam.setIdSelectedOptionMap(templateOptions);
-        CommonResponse<Object> response = this.satInstructionFeignService.generateCustomTemplateInstruction(templateParam);
+        CommonResponse<List<String>> response = this.satInstructionFeignService.generateCustomTemplateInstruction(templateParam);
         if (!response.isStatus()) {
-            throw new RuntimeException(String.format("成像任务指令生成失败，原因为：", response.getMsg()));
+            throw new InvalidParamException(String.format("成像任务指令生成失败，原因为：%s", response.getMsg()));
         }
 
         /* 添加指令到测控圈次指令表中 */
         Long telemetryPlanId = task.getTelemetryPlanId();
         ArrayList<RTelemetryPlanInstruction> telemetryPlanInstructions = new ArrayList<>();
-        List<String> instructionList = (List<String>) response.getInfo();
+        List<String> instructionList = response.getInfo();
         List<BBlockCategory> blockCategoryList = instructionTemplate.getBlockCategoryList();
 
         List<RTelemetryPlanInstruction> planInstructions = telemetryPlanInstructionService.lambdaQuery()

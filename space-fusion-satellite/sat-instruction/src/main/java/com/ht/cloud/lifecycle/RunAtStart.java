@@ -33,8 +33,8 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
 
-        String data = "{\"providerId\":\"99\",\"telemetryPlanId\":\"1990620994709454850\",\"satelliteId\":\"1719910407815847936\",\"threadStatus\":0}";
-        VirtualThreadExecutorSingleton.getInstance().execute(new InstructionUploadThread(Objects.requireNonNull(JacksonUtil.parseObject(data, InstructionQueueMessage.class))));
+//        String data = "{\"providerId\":\"99\",\"telemetryPlanId\":\"1990620994709454850\",\"satelliteId\":\"1719910407815847936\",\"threadStatus\":0}";
+//        VirtualThreadExecutorSingleton.getInstance().execute(new InstructionUploadThread(Objects.requireNonNull(JacksonUtil.parseObject(data, InstructionQueueMessage.class))));
 //
 //        Map<Object, Object> redisObjMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SEND_QUEUE);
 //        if (CollectionUtil.isNotEmpty(redisObjMap)) {

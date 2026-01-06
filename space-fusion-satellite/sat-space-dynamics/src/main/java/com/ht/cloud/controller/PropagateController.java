@@ -11,11 +11,15 @@ import com.ht.cloud.utils.AscendingNodeUtil;
 import com.sf.api.dto.space.OrbitalPeriodDTO;
 import com.sf.api.dto.space.PeriodNumberDTO;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,6 +32,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * 轨道周期接口
  */
+@Tag(name = "propagateController", description = "轨道周期相关的接口，包括轨道周期数推导、平均轨道周期计算等功能")
 @Slf4j
 @RestController
 @RequestMapping("/propagate")
@@ -40,22 +45,25 @@ public class PropagateController {
     @Autowired
     private IBSatelliteService satelliteService;
 
-    @SatPermission(apiDesc = "轨道周期",satellite = true)
-
-    @RequestMapping("/propagatePeriodNumber")
+    /**
+     * 推导轨道周期数
+     */
+    @Operation(summary = "推导轨道周期数", description = "根据给定的时间和卫星信息，推导对应的轨道周期数")
+    @SatPermission(apiDesc = "推导轨道周期数", satellite = true)
+    @PostMapping("/propagatePeriodNumber")
     public CommonResponse<Integer> propagatePeriodNumber(@RequestBody @Valid PeriodNumberDTO periodNumberDTO) {
         /* 获取卫星轨道周期计数偏移量 */
         BSatellite satellite = satelliteService.getById(periodNumberDTO.getSatelliteId());
         Integer periodNumOffset = satellite.getPeriodNumOffset();
         if (ObjectUtil.isNull(periodNumOffset)) {
-            throw new RuntimeException(String.format("卫星[%s]未设置与地面站的轨道周期计数偏差", periodNumberDTO.getSatelliteId()));
+           throw new InvalidParamException(String.format("卫星[%s]未设置与地面站的轨道周期计数偏差", periodNumberDTO.getSatelliteId()));
         }
 
         LocalDateTime taskStartTime =  periodNumberDTO.getStartTime();
         /* 寻找最近两行 */
         BTle tle = CacheManager.getClosestTle(periodNumberDTO.getSatelliteId(), taskStartTime);
         if (ObjectUtil.isNull(tle)) {
-            throw new RuntimeException(String.format("卫星[%s]找不到最近两行数！", periodNumberDTO.getSatelliteId()));
+           throw new InvalidParamException(String.format("卫星[%s]找不到最近两行数！", periodNumberDTO.getSatelliteId()));
         }
 
         /* 寻找两行时间最近的升交点赤经 */
@@ -63,7 +71,7 @@ public class PropagateController {
         LocalDateTime startTime = tleTime.minusMinutes(100);
         List<LocalDateTime> ascendingNodeTimes = AscendingNodeUtil.propagateAscendingNodeTimes(tle, startTime, tleTime);
         if (CollectionUtil.isEmpty(ascendingNodeTimes)) {
-            throw new RuntimeException(String.format("过升交点时间推导失败！start：[%s]，end：[%s]", startTime, tleTime));
+           throw new InvalidParamException(String.format("过升交点时间推导失败！start：[%s]，end：[%s]", startTime, tleTime));
         }
 
         /* 计算给定时间的轨道周期 */
@@ -78,10 +86,11 @@ public class PropagateController {
     }
 
     /**
-     * 获取时间段的平均推到周期
-     * @return
+     * 获取时间段的平均轨道周期
      */
-    @RequestMapping("/getOrbitalPeriod")
+    @Operation(summary = "获取平均轨道周期", description = "计算指定时间段内卫星的平均轨道周期（单位：分钟）")
+    @SatPermission(apiDesc = "获取时间段的平均轨道周期", satellite = true)
+    @PostMapping("/getOrbitalPeriod")
     public CommonResponse<Long> getOrbitalPeriod(@RequestBody @Valid OrbitalPeriodDTO orbitalPeriodDTO) {
         List<BTle> tleList = tleService.lambdaQuery().eq(BTle::getSatelliteId, orbitalPeriodDTO.getSatelliteId())
                 .between(BTle::getTleTime, orbitalPeriodDTO.getStartTime(), orbitalPeriodDTO.getEndTime()).list();
@@ -98,11 +107,6 @@ public class PropagateController {
 
     /**
      * 推测给定时间轨道周期数
-     *
-     * @param guessTime             给定时间
-     * @param passAscendingNodeTime 最近的过升交点时间
-     * @param periodNum             轨道周期数
-     * @param orbitalPeriodNanoSec  轨道周期（纳秒）
      */
     private Integer propagatePeriodNumber(LocalDateTime guessTime,
                                           LocalDateTime passAscendingNodeTime,

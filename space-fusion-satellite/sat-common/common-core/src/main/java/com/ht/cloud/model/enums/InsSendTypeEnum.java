@@ -10,9 +10,8 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum InsSendTypeEnum {
 
-    AUTO(1, "需要前后判"),
-    UN_SEND(3, "仅记录"),
-    BLIND_SEND(5, "直接发送"),
+    AUTO(1, "自动-需要前后判"),
+    MANUAL_SEND(4, "手动-直接发送"),
     UPLOAD_SEND(6, "软件上注");
 
     @JsonValue

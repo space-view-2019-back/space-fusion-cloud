@@ -1,10 +1,13 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+
+import com.ht.cloud.util.ServiceUtil;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -42,5 +45,14 @@ public class BParaClass implements Serializable {
 
     public String showCode() {
         return className +  modifyDesc;
+    }
+
+
+    public static String getPkgKey(Long groupId,String dbName){
+        return String.format("%s_%s", groupId, dbName);
+    }
+
+    public String groupKey(String dbName) {
+        return getPkgKey(parentGuid, dbName);
     }
 }

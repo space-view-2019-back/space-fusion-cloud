@@ -14,6 +14,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,7 @@ import java.nio.charset.StandardCharsets;
  * 数传虚拟信道数据
  */
 @Slf4j
+@Tag(name = "channelDataController", description = "数传虚拟信道数据相关的接口，包括数据通知等功能")
 @RestController
 @SatPermission(satellite = true, apiDesc = "数传虚拟信道数据")
 @RequestMapping("channelData")

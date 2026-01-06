@@ -10,6 +10,7 @@ import com.ht.cloud.model.enums.BlockCategoryTypeEnum;
 import com.ht.cloud.model.enums.CustomBlockGenerateFormat;
 import com.ht.cloud.model.enums.DataBlockValueType;
 import com.ht.cloud.utils.ServiceUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.StrUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -93,7 +94,7 @@ public abstract class BaseInstruction {
                 }
                 break;
                 default:
-                    throw new RuntimeException("不存在的指令类型！");
+                   throw new InvalidParamException("不存在的指令类型！");
             }
             templateInstructionList.add(instruction);
         });
@@ -135,7 +136,7 @@ public abstract class BaseInstruction {
                     instruction = this.generateDataBlock(categoryId, startTime, endTime, idSelectedOptionMap);
                     break;
                 default:
-                    throw new RuntimeException("不存在的指令类型！");
+                   throw new InvalidParamException("不存在的指令类型！");
             }
             templateInstructionList.add(instruction);
         });

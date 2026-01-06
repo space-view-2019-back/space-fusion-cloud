@@ -20,7 +20,7 @@ import java.util.List;
  */
 public interface BWatchRuleMapper extends BaseMapper<BWatchRule> {
 
-    Page<BWatchRule> queryList(@Param("query") QueryJudeRuleDTO dto);
+    List<BWatchRule> queryList(@Param("query") QueryJudeRuleDTO dto);
 
     List<BWatchApplyCache> getOperateList(OperateRuleDTO dataDto);
 

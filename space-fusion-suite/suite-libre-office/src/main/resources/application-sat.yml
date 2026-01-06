@@ -1,0 +1,50 @@
+server:
+  port: 8090
+spring:
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+  main:
+    allow-circular-references: true
+  application:
+    name: suite-libre-office
+  data:
+    redis:
+      host: 10.67.194.2
+      port: 6379
+      password: sf@2025#$1Redis
+      database: 0
+      timeout: 30000
+      lettuce:
+        pool:
+          max-wait: -1
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+        shutdown-timeout: 100
+jodconverter:
+  local:
+    enabled: true
+    max-tasks-per-process: 100
+    port-numbers: 2001, 2002
+    format-options:
+      pdf:
+        store:
+          TEXT:
+            FilterData:
+              SelectPdfVersion: 2
+              EmbedStandardFonts: true
+              UpdateFields: false
+          DRAWING:
+            FilterData:
+              SelectPdfVersion: 2
+              EmbedStandardFonts: true
+          SPREADSHEET:
+            FilterData:
+              SelectPdfVersion: 2
+              EmbedStandardFonts: true
+          PRESENTATION:
+            FilterData:
+              SelectPdfVersion: 2
+              EmbedStandardFonts: true

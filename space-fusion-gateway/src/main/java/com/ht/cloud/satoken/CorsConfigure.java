@@ -37,13 +37,16 @@ public class CorsConfigure implements WebMvcConfigurer {
             String reqOrigin = SaHolder.getRequest().getHeader("Origin");
             String origin = "";
             // 设置允许跨域的域名
-            if ("prod".equals(activeProfile)) {
+            if ("sat".equals(activeProfile)) {
+                origin = reqOrigin;
                 // 来源为空，或不在名单内，需要拒绝掉请求
-                if (StrUtil.isNotBlank(reqOrigin) && reqOrigin.contains(".qxsjcloud.com")) {
-                    origin = reqOrigin;
-                }
+//                if (StrUtil.isNotBlank(reqOrigin) && reqOrigin.contains(".qxsjcloud.com")) {
+//                    origin = reqOrigin;
+//                }
                 // 商密网过滤配置
-            } else if ("sm".equals(activeProfile)) {
+            } else
+
+                if ("sm".equals(activeProfile)) {
                 // 来源为空，或不在名单内，需要拒绝掉请求
                 if (StrUtil.isNotBlank(reqOrigin)
                         && (reqOrigin.contains(".qxsjcloud.com") || reqOrigin.contains("10.67.194.2"))) {

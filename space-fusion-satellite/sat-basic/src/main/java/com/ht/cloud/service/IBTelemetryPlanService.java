@@ -25,8 +25,6 @@ import java.util.List;
 public interface IBTelemetryPlanService extends IService<BTelemetryPlan> {
     List<BTelemetryPlan> queryTelemetryPlan(Wrapper<BTelemetryPlan> queryWrapper);
 
-    void batchInsert(List<BTelemetryPlan> planList);
-
     List<SDingTalkLog> getDingLog(BTelemetryPlan telemetryPlan);
 
     List<InsTotalBO> getInsTotal(BTelemetryPlan telemetryPlan);

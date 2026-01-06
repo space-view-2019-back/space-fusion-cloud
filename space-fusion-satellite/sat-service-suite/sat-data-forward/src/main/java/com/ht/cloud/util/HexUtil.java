@@ -62,7 +62,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
             } else if (c >= 'a' && c <= 'f') {
                 index = c - 87; // c - 'a' + 10
             } else {
-                throw new RuntimeException("错误的十六进制字符：" + c);
+               throw new RuntimeException("错误的十六进制字符：" + c);
             }
             stringBuilder.append(dictionary[index]);
         }
@@ -182,7 +182,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     public static byte[] binToBytes(String bin) {
         int binLen = bin.length();
         if (binLen % 8 != 0) {
-            throw new RuntimeException("传入的二进制字符串长度不为整字节数！");
+           throw new RuntimeException("传入的二进制字符串长度不为整字节数！");
         }
         byte[] b = new byte[binLen >> 3];
         for (int i = 0; i < b.length; i++) {

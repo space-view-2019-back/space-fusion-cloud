@@ -41,7 +41,7 @@ public class DEnumerateServiceImpl extends ServiceImpl<DEnumerateMapper, DEnumer
         if (labelDEnumCacheMap.containsKey(labelName)) {
             return labelDEnumCacheMap.get(labelName);
         }
-        throw new RuntimeException(String.format("字典中不存在label为[{%s}]的数据！", labelName));
+       throw new InvalidParamException(String.format("字典中不存在label为[{%s}]的数据！", labelName));
     }
 
 }

@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -14,10 +13,10 @@ import com.ht.cloud.model.dto.rule.*;
 import com.ht.cloud.model.dto.watch.QueryApplyCenterWatchDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
-import com.ht.cloud.model.vo.QueryWatchVo;
 import com.ht.cloud.model.vo.rule.RuleCalcExpVo;
 import com.ht.cloud.model.vo.rule.RuleParamVo;
 import com.ht.cloud.model.vo.rule.RuleTypeVo;
+import com.ht.cloud.model.vo.watch.QueryWatchGroupVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatTelemetryProcessingFeignService;
 import com.ht.cloud.thread.AnomalyAnalyzeThread;
@@ -27,7 +26,10 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
+import com.sf.core.utils.ThreadUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +42,7 @@ import java.util.stream.Collectors;
 /**
  * 判读规则
  */
+@Tag(name = "watchRuleController", description = "判读规则相关的接口，包括规则查询、保存、删除、应用等功能")
 @Slf4j
 @RestController
 @RequestMapping("/watchRule")
@@ -69,6 +72,7 @@ public class WatchRuleController {
      *
      * @return 返回按类型分组的规则类型列表
      */
+    @Operation(summary = "获取规则类型列表", description = "获取所有参数判读规则类型，并按类型分组")
     @GetMapping(value = "/ruleTypeList")
     @SatPermission(apiDesc = "获取规则类型列表")
     public CommonResponse<?> ruleTypeList() {
@@ -85,6 +89,7 @@ public class WatchRuleController {
      * @param expDto 包含表达式信息的请求体
      * @return 返回中文格式的表达式字符串
      */
+    @Operation(summary = "规则表达式转中文", description = "将规则表达式转换为中文可读格式")
     @PostMapping(value = "/transToChineseExp")
     @SatPermission(satellite = true, apiDesc = "规则表达式转中文")
     public CommonResponse<String> transToChineseExp(@Valid @RequestBody RuleCalcExpVo expDto) {
@@ -102,6 +107,7 @@ public class WatchRuleController {
      * @param expVo 包含中文表达式信息的请求体
      * @return 返回系统后台表达式字符串
      */
+    @Operation(summary = "中文表达式转规则", description = "将中文可读的表达式转换为系统后台表达式")
     @PostMapping(value = "/transToExp")
     @SatPermission(satellite = true, apiDesc = "中文表达式转规则")
     public CommonResponse<String> transToExp(@Valid @RequestBody RuleCalcExpVo expVo) {
@@ -119,6 +125,7 @@ public class WatchRuleController {
      * @param expDto 包含待解析表达式和卫星ID的请求体
      * @return 返回表达式的结构化视图对象
      */
+    @Operation(summary = "解析表达式", description = "解析给定的表达式，返回其结构化表示")
     @PostMapping(value = "/analysisExp")
     @SatPermission(satellite = true, apiDesc = "解析表达式")
     public CommonResponse<RuleCalcExpVo> analysisExp(@Valid @RequestBody TransExpDto expDto) {
@@ -137,6 +144,7 @@ public class WatchRuleController {
      * @param configDTOList 包含多个规则配置的列表
      * @return 返回操作结果
      */
+    @Operation(summary = "保存或更新规则配置", description = "批量保存或更新判读规则配置")
     @PostMapping(value = "/saveOrUpdateList")
     @SatPermission(satellite = true, apiDesc = "保存或更新规则配置")
     public CommonResponse<?> saveOrUpdateList(@Valid @RequestBody List<SaveWatchRuleConfigDTO> configDTOList) {
@@ -154,6 +162,7 @@ public class WatchRuleController {
      * @param dataDto 包含操作信息（如ID列表，是否成功，描述等）的请求体
      * @return 返回操作结果
      */
+    @Operation(summary = "操作（审批/校验）规则", description = "对规则进行操作（审批/校验）")
     @PostMapping("/operateRule")
     @SatPermission(satellite = true, apiDesc = "操作（审批/校验）规则")
     public CommonResponse<?> operateRule(@Valid @RequestBody OperateRuleDTO dataDto) {
@@ -294,14 +303,15 @@ public class WatchRuleController {
     }
 
     /**
-     * 根据查询条件分页查询判读规则列表。
+     * 查询判读规则列表。
      *
      * @param query 查询条件
      * @return 返回分页的判读规则列表
      */
+    @Operation(summary = "查询判读规则列表", description = "查询判读规则列表")
     @PostMapping(value = "/queryList")
     @SatPermission(satellite = true, apiDesc = "查询判读规则列表")
-    public CommonResponse<Page<QueryWatchVo>> queryList(@Valid @RequestBody QueryJudeRuleDTO query) {
+    public CommonResponse<List<QueryWatchGroupVo>> queryList(@Valid @RequestBody QueryJudeRuleDTO query) {
         query.setQueryInfo(StrUtil.queryAllFmt(query.getQueryInfo()));
         return CommonResponse.success(watchRuleService.queryList(query));
     }
@@ -312,6 +322,7 @@ public class WatchRuleController {
      * @param query 查询参数（可能未使用）
      * @return 返回待办数量
      */
+    @Operation(summary = "查询待办规则数量", description = "查询当前登录用户的待处理（待办）规则申请数量")
     @PostMapping(value = "/unHandleCount")
     @SatPermission(satellite = true, apiDesc = "查询待办规则数量")
     public CommonResponse<?> unHandleCount(@Valid @RequestBody QueryJudeRuleDTO query) {
@@ -325,6 +336,7 @@ public class WatchRuleController {
      * @param versionId 要删除规则的版本ID
      * @return 返回操作结果
      */
+    @Operation(summary = "申请删除规则", description = "提交一个删除判读规则的申请")
     @PostMapping(value = "/remove")
     @SatPermission(satellite = true, apiDesc = "申请删除规则")
     public CommonResponse<?> remove(@RequestParam Long versionId) {
@@ -337,13 +349,13 @@ public class WatchRuleController {
             }
             return CommonResponse.error("存在不可删除的判读规则，请检查");
         }else{
-          long count =  watchApplyCacheService.lambdaQuery().eq(BWatchApplyCache::getRuleId, data.getRuleId()).eq(BWatchApplyCache::getApplyStatus,ApplyStatus.APPLY_SUCCESS).count();
-          if(count < 1){
-              boolean remove = watchRuleService.lambdaUpdate().eq(BWatchRule::getVersionId, versionId).remove();
-              if(remove) {
-                  return CommonResponse.success();
-              }
-          }
+            long count =  watchApplyCacheService.lambdaQuery().eq(BWatchApplyCache::getRuleId, data.getRuleId()).eq(BWatchApplyCache::getApplyStatus,ApplyStatus.APPLY_SUCCESS).count();
+            if(count < 1){
+                boolean remove = watchRuleService.lambdaUpdate().eq(BWatchRule::getVersionId, versionId).remove();
+                if(remove) {
+                    return CommonResponse.success();
+                }
+            }
         }
 
         /* 批量删除指令申请 */
@@ -375,6 +387,7 @@ public class WatchRuleController {
      * @param useStatusDTO 包含版本ID和目标状态的请求体
      * @return 返回操作结果
      */
+    @Operation(summary = "变更规则状态", description = "提交一个变更规则状态（启用/禁用）的申请")
     @PostMapping("/changeStatus")
     @SatPermission(satellite = true, apiDesc = "变更规则状态")
     public CommonResponse<?> changeStatus(@RequestBody UpdateWatchRuleStatusDTO useStatusDTO) {
@@ -411,6 +424,7 @@ public class WatchRuleController {
      * @param errorId 错误ID
      * @return 返回错误的详细信息
      */
+    @Operation(summary = "查询错误信息详情", description = "根据错误ID查询并显示错误的详细信息")
     @GetMapping(value = "/showErrorInfo")
     @SatPermission(apiDesc = "查询错误信息详情")
     public CommonResponse<?> showErrorInfo(@RequestParam Long errorId) {
@@ -423,6 +437,7 @@ public class WatchRuleController {
      * @param versionId 规则版本ID
      * @return 返回操作结果
      */
+    @Operation(summary = "撤销规则申请", description = "撤销一个处于待校验或待审批状态的规则申请")
     @PostMapping(value = "/cancelApply")
     @SatPermission(satellite = true, apiDesc = "撤销规则申请")
     public CommonResponse<?> cancelApply(@RequestParam Long versionId) {
@@ -453,6 +468,7 @@ public class WatchRuleController {
      * @param query 查询条件
      * @return 返回申请中心列表
      */
+    @Operation(summary = "查询申请中心", description = "查询当前登录用户的申请中心（我的待办）列表")
     @PostMapping("/applyCenter")
     @SatPermission(satellite = true, apiDesc = "查询申请中心")
     public CommonResponse<Page<BWatchApplyCache>> applyCenter(@Valid @RequestBody QueryApplyCenterWatchDTO query) {
@@ -468,6 +484,7 @@ public class WatchRuleController {
      * @param transmitDTO 包含版本ID、转交用户ID和描述的请求体
      * @return 返回操作结果
      */
+    @Operation(summary = "转交规则申请", description = "将一个待处理的规则申请转交给其他用户")
     @PostMapping(value = "/applyTransfer")
     @SatPermission(satellite = true, apiDesc = "转交规则申请")
     public CommonResponse<?> applyTransfer(@Valid @RequestBody RuleApplyTransmitDTO transmitDTO) {
@@ -513,21 +530,27 @@ public class WatchRuleController {
     /**
      * 异常结果规则应用。
      */
+    @Operation(summary = "异常结果规则应用", description = "异常结果规则应用")
     @PostMapping(value = "/useAnomalyResult")
     @SatPermission(satellite = true, apiDesc = "异常结果规则应用")
     public CommonResponse<?> useAnomalyResult(@Valid @RequestBody UseAnomalyResultDTO resultDTO) {
         BWatchRule watchRule = watchRuleService.getById(resultDTO.getWatchRuleId());
-        if (ObjectUtil.isNull(watchRule) || watchRule.getHandleFlag().intValue() == 1) {
+        if (ObjectUtil.isNull(watchRule) || watchRule.getHandleFlag() == 1) {
             return CommonResponse.errorID();
         }
         EntityValidateUtil.valid(resultDTO.getNormalRange());
         watchRuleService.userAnomalyResult(watchRule, resultDTO.getNormalRange());
+        VirtualThreadExecutorSingleton.getInstance().execute(()->{
+            ThreadUtil.sleep(1500);
+            satTelemetryProcessingFeignService.resetCache(new ResetWatchRule(List.of(resultDTO.getWatchRuleId())));
+        });
         return CommonResponse.success();
     }
 
     /**
      * 异常结果规则生成。
      */
+    @Operation(summary = "异常结果规则生成", description = "异常结果规则生成")
     @PostMapping(value = "/generateAnomalyResult")
     @SatPermission(satellite = true, apiDesc = "异常结果规则生成")
     public CommonResponse<?> generateAnomalyResult(@Valid @RequestBody GenerateAnomalyAnalyzeTask generateAnomalyAnalyzeTask) {
@@ -550,6 +573,7 @@ public class WatchRuleController {
      * @param logDTO 包含版本ID的请求体
      * @return 返回按时间倒序排列的日志列表
      */
+    @Operation(summary = "查询规则申请日志", description = "根据版本ID查询规则的申请与操作日志")
     @PostMapping(value = "/queryApplyLog")
     @SatPermission(satellite = true, apiDesc = "查询规则申请日志")
     public CommonResponse<?> queryApplyLog(@Valid @RequestBody QueryApplyLogDTO logDTO) {
@@ -580,6 +604,7 @@ public class WatchRuleController {
      * @param satelliteDTO 包含卫星ID的请求数据对象
      * @return 包含参数类型ID与公式列表映射关系的响应对象
      */
+    @Operation(summary = "根据卫星ID获取配置的遥测参数集合", description = "根据卫星ID获取配置的遥测参数集合，并按参数类型ID进行分组")
     @PostMapping(value = "/querySatelliteParam")
     @SatPermission(satellite = true, apiDesc = "根据卫星ID获取配置的遥测参数集合")
     public CommonResponse<Map<Long, List<String>>> querySatelliteParam(@Valid @RequestBody QuerySatelliteDTO satelliteDTO) {
@@ -601,6 +626,7 @@ public class WatchRuleController {
      * <p>
      * *
      */
+    @Operation(summary = "根据参数ID获取正确的阈值范围", description = "根据参数ID获取正确的阈值范围")
     @PostMapping(value = "/queryByParam")
     @SatPermission(satellite = true, apiDesc = "根据参数ID获取正确的阈值范围")
     public CommonResponse<Map<Long, List<RuleParamVo>>> querySatelliteParam(@Valid @RequestBody QueryParamWatchRuleDTO watchRuleDTO) {
@@ -615,7 +641,7 @@ public class WatchRuleController {
                     if (ruleCalcExpVo.getChildren().size() == 1) {
                         RuleParamVo paramVo = ruleCalcExpVo.getChildren().getFirst().getForm();
                         if (paramVo.getRuleType().getType().equals("阈值类")) {
-                            if(!watchRule.getFormulaResult()){
+                            if(watchRule.getFormulaResult()){
                                 paramVo.setRuleType(paramVo.getRuleType().negate());
                             }
                             retMap.computeIfAbsent(watchRule.getTypeId(), k -> new ArrayList<>()).add(paramVo);

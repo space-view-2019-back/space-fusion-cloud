@@ -21,10 +21,13 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.ThreadUtil;
 import com.sf.core.utils.TimerUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
 import org.orekit.time.AbsoluteDate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,10 +44,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
 
+/**
+ * GNSS定轨
+ */
+@Tag(name = "gnssOrbitDeterminateController", description = "GNSS定轨相关的接口，用于预测指定时间的卫星状态")
+@SatPermission(apiDesc = "GNSS定轨", satellite = true)
 @Slf4j
 @RestController
 @RequestMapping("/gnssOrbitDeterminate")
-
 public class GnssOrbitDeterminateController {
     @Autowired
     private IBParamService paramService;
@@ -57,11 +64,10 @@ public class GnssOrbitDeterminateController {
 
     /**
      * 预测指定时间的卫星状态
-     *
-     * @param gnssPredictDTO 预测参数DTO
-     * @return 预测结果响应
      */
-    @RequestMapping("/predictSatelliteState")
+    @Operation(summary = "预测卫星状态", description = "使用GNSS数据和卡尔曼滤波算法预测指定时间的卫星状态，并与TLE预测结果进行对比")
+    @SatPermission(apiDesc = "预测指定时间的卫星状态", satellite = true)
+    @PostMapping("/predictSatelliteState")
     public CommonResponse<?> predictSatelliteState(@RequestBody GnssPredictDTO gnssPredictDTO) {
         TimerUtil.timer("GNSS定轨接口调用");
         // 查询GNSS参数
@@ -237,12 +243,6 @@ public class GnssOrbitDeterminateController {
 
     /**
      * 查询GNSS数据
-     *
-     * @param satelliteId          卫星ID
-     * @param params               参数列表
-     * @param t0                   查询的起始时间
-     * @param inputGnssDataMinutes 查询的时间范围（分钟）
-     * @return 返回查询到的GNSS数据列表
      */
     private List<Map<String, Object>> queryGnssDataList(Long satelliteId, List<BParam> params, LocalDateTime t0, Integer inputGnssDataMinutes) {
         LocalDateTime start = t0.minusMinutes(inputGnssDataMinutes);

@@ -25,6 +25,7 @@ import com.sf.basic.model.entity.BSystem;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.bo.ding.DingCreateTodoTaskBO;
 import com.sf.core.model.bo.ding.DingCreateTodoTaskContentBO;
@@ -861,7 +862,7 @@ public class DingDingUtil {
                     .setContentList(contentList)
             );
         } catch (Exception e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         }
     }
 

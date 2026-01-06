@@ -4,26 +4,31 @@ import com.ht.cloud.controller.MemoryController;
 import com.ht.cloud.factory.provider.SatProvider;
 import com.ht.cloud.model.entity.BProvider;
 import com.ht.cloud.model.entity.BSatellite;
-import com.ht.cloud.model.entity.DEnumerate;
+import com.ht.cloud.model.entity.BVehicle;
+import com.ht.cloud.model.entity.BVehicleSensorData;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.vo.ding.DingBootVo;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.thread.TelemetryDataThread;
+import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.service.IRedisService;
+import com.sf.mq.service.IRocketMQService;
 import jakarta.annotation.PostConstruct;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat_manager
@@ -39,14 +44,18 @@ public class ServiceUtil {
     /* 用于调用 @Autowired注入的参数 */
     public static ServiceUtil instance;
 
+
+    @Autowired
+    private IBVehicleService vehicleService;
+
+    @Autowired
+    private IBVehicleSensorDataService vehicleSensorDataService;
+
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
 
     @Autowired
     private IBSatelliteService satelliteService;
-
-    @Autowired
-    private IDEnumerateService enumerateService;
 
     @Autowired
     private ISDingTalkLogService dingTalkLogService;
@@ -71,11 +80,12 @@ public class ServiceUtil {
 
     /*===================MQ 服务调用==========================*/
     @Autowired
-    private RocketMQService rocketMQService;
+    private IRocketMQService rocketMQService;
 
     /*===================open feign 服务调用==========================*/
+
     @Autowired
-    private SatBasicFeignService satBasicFeignService;
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Autowired
     private SatInstructionFeignService satInstructionFeignService;
@@ -107,6 +117,12 @@ public class ServiceUtil {
      */
     private Map<Long, BSatellite> satelliteMap = new HashMap<>();
 
+
+    /**
+     * 车辆信息缓存
+     */
+    private Map<String, BVehicle> vehicleDataMap = new HashMap<>();
+
     /**
      * 包和参数的关联，缓存值内存(用于WebSocket推送最新参数)
      */
@@ -131,11 +147,21 @@ public class ServiceUtil {
     @PostConstruct
     public void init() {
         instance = this;
+        initVehicleData();
     }
 
+    public void initVehicleData() {
+        vehicleDataMap = vehicleService.list().stream().collect(Collectors.toMap(BVehicle::getCarName, Function.identity()));
+        vehicleDataMap.values().forEach(item->{
+            item.setLastVehicleSensorData(new BVehicleSensorData());
+        });
+    }
+
+    @Value("${spring.profiles.active}")
+    private String activeProfile;
+
     public Boolean isTest() {
-        DEnumerate demoEnum = enumerateService.getOneByLabel("IsTestMode");
-        return "1".equals(demoEnum.getValue());
+        return !"pro".equals(activeProfile);
     }
 
     public void initMemoryData() {

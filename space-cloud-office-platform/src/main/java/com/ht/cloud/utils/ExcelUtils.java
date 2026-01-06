@@ -2,28 +2,21 @@ package com.ht.cloud.utils;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.RandomUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
 import cn.hutool.poi.excel.ExcelWriter;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.ht.cloud.model.dto.MergeExcelDTO;
-import com.ht.cloud.model.dto.meeting.MeetingRoomUseInfoExcelReadDTO;
-import com.taobao.api.internal.mapping.ApiField;
+import com.sf.core.exception.InvalidParamException;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.poi.xwpf.usermodel.XWPFDocument;
-import org.apache.poi.xwpf.usermodel.XWPFParagraph;
-import org.apache.poi.xwpf.usermodel.XWPFRun;
 
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
-import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.URLEncoder;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -76,7 +69,7 @@ public class ExcelUtils {
         try {
             writer.flush(new FileOutputStream(outFile));
         } catch (FileNotFoundException e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         } finally {
             writer.close();
         }

@@ -22,6 +22,7 @@ import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.MD5Utils;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +43,7 @@ import java.util.stream.Collectors;
  * 指令序列接口
  */
 @Slf4j
+@Tag(name = "userSequenceController", description = "指令序列接口相关的功能，包括指令序列的创建、更新、删除、查询等功能")
 @RestController
 @SatPermission(satellite = true, apiDesc = "指令序列接口")
 @RequestMapping("/userSequence")
@@ -72,7 +74,7 @@ public class UserSequenceController {
         BUserSequence userSequence = userSeqDTO.transEty(loginId);
 
         /* 判断传入的序列是新增还是更新操作 */
-        if (userSeqDTO.isAdd()) {
+        if (!userSeqDTO.isAdd()) {
             // 如果是新增操作，则先删除已有的用户序列指令（如果有的话）
             userSequenceInstructionService.removeUserSequenceInstruction(userSequence.getId());
         }

@@ -2,6 +2,7 @@ package com.ht.cloud.model.dto.ins;
 
 import com.ht.cloud.model.enums.ApplyStatus;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.util.List;
@@ -27,11 +28,11 @@ public class QueryInsDTO {
     /**
      * 卫星ID
      */
+    @NotNull
     private Long satelliteId;
 
     private String insData;
 
-    private List<Long> satelliteIdList;
 
     private boolean showDetail = false;
     private boolean count = false;

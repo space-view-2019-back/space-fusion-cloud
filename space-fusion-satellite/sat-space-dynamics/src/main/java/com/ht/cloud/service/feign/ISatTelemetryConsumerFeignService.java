@@ -31,6 +31,6 @@ public interface ISatTelemetryConsumerFeignService {
     /**
      * 根据遥测帧表获取里指定星时最近的数据星时
      */
-    @RequestMapping("/telemetryFrame/queryLatestSatelliteTime")
+    @PostMapping("/telemetryFrame/queryLatestSatelliteTime")
     CommonResponse<LocalDateTime> queryLatestSatelliteTime(@RequestParam Long satelliteId, @RequestParam TelemetryTypeEnum[] typeEnums, @RequestParam String t0);
 }

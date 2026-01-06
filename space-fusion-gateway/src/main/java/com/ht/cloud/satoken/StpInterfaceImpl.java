@@ -29,7 +29,8 @@ public class StpInterfaceImpl implements StpInterface {
      */
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
-        return JacksonUtil.jsonToList(redisService.hGet(SfCoreRedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_API, loginId.toString()), String.class);
+//        return JacksonUtil.jsonToList(redisService.hGet(SfCoreRedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_API, loginId.toString()), String.class);
+        return new ArrayList<>();
     }
 
     /**

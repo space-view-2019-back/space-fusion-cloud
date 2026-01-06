@@ -98,7 +98,7 @@ public class AisCxwDataHandle {
 
     public RAisPushHistory endAppend() {
         String bucketFilePath = AisPushChannelEnum.PUSH_CXY.getObsPath(aisExtractConfig.getSatEnName(), fileName);
-        HWOBSUtil.multipartUpload(SatSystemGlobalConstant.AIS_BUCKET_NAME, bucketFilePath, outFile).getObjectUrl();
+        HWOBSUtil.multipartUpload(SatSystemGlobalConstant.AIS_BUCKET_NAME, bucketFilePath, outFile);
         outFile.delete();
         RAisPushHistory aisPushHistory = RAisPushHistory.makeCxw(cxyHistory.getId(), JacksonUtil.toJsonString(extractResultTotal), 0, AisPushStatusEnum.WAIT, bucketFilePath);
         aisPushHistory.appendDesc("船讯网报文生成完成，等待推送");
