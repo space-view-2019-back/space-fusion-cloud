@@ -27,6 +27,7 @@ import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.RegexUtil;
 import com.sf.core.utils.ThreadUtil;
 import lombok.Getter;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -104,6 +105,9 @@ public class InstructionUploadThread extends Thread {
      */
     private volatile boolean stopped = false;
 
+    @Setter
+    private volatile boolean blindThread = false;
+
     /**
      * 星时是否已就绪
      */
@@ -136,9 +140,11 @@ public class InstructionUploadThread extends Thread {
 
     @Override
     public void run() {
-        // 等待星时就绪
-        waitForSatelliteTime();
+        if(!blindThread){
+            // 等待星时就绪
+            waitForSatelliteTime();
 
+        }
         // 如果已停止，直接返回
         if (stopped) {
             log.info("{} 指令发送线程，已结束！", getName());
@@ -583,8 +589,6 @@ public class InstructionUploadThread extends Thread {
                 }
                 if (skipJudge) {
                     log.info("跳过【{}】", sendStationInfo);
-                    setInstructionStatus(InstructionStatusEnum.STATION_ERROR, sendStationInfo + "失败");
-                    pushInstructionData(InsJudgeStatusEnum.FAIL, SatSystemGlobalConstant.DEF_PARENT_ID, StrUtil.EMPTY);
                     return false;
                 }
             } catch (Exception e) {
@@ -593,10 +597,12 @@ public class InstructionUploadThread extends Thread {
             // 失败等待在发送
             ThreadUtil.safeSleep(queueSendConfig.getSendTcpSleepInterval());
         }
+        setInstructionStatus(InstructionStatusEnum.STATION_ERROR, sendStationInfo + "失败");
         pushInstructionData(InsJudgeStatusEnum.FAIL, SatSystemGlobalConstant.DEF_PARENT_ID, StrUtil.EMPTY);
         DingTalkMessage dingMsg = new DingTalkMessage(instructionQueueMessage.getSatelliteId(), "指令发往" + sendStationInfo + "异常",
                 "圈次【" + currInstruction.getId() + "】,指令发往" + sendStationInfo + "出现异常，详情请查看日志", DingTalkLogEnum.SEND_TO_STATION);
         ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
+
         pausedQueue(dingMsg.getContent());
         return false;
     }
@@ -936,7 +942,8 @@ public class InstructionUploadThread extends Thread {
      */
     public int getNodeInstructionSort(QueueInsertType insertType) {
         // 如果指令列表为空，则返回 null
-        if (sendInstructionList.isEmpty()) {
+        if (sendInstructionList.isEmpty()
+                || ObjectUtil.isNull(currInstruction)) {
             return 0;
         }
         // 根据传入的插入类型（FIRST_NODE 或 LAST_NODE）返回队列中的节点

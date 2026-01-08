@@ -3,8 +3,11 @@
 <mapper namespace="com.ht.cloud.dao.mapper.BWatchApplyCacheMapper">
 
     <select id="applyCenter" resultType="com.ht.cloud.model.entity.BWatchApplyCache">
-        select * from
-        b_watch_apply_cache
+        select
+            bwac.*,
+            ( select satellite_id from b_watch_rule where id = bwac.rule_id) as satellite_id
+        from
+        b_watch_apply_cache bwac
         <where>
             <choose>
                 <when test="queryType == 3">

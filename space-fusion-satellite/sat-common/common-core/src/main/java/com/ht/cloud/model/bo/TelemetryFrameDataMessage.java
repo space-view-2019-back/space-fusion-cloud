@@ -1,5 +1,6 @@
 package com.ht.cloud.model.bo;
 
+import com.dslplatform.json.CompiledJson;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -11,10 +12,7 @@ import lombok.NoArgsConstructor;
  * @author: JiachengLai
  * @create: 2021-03-31
  **/
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
+@CompiledJson
 public class TelemetryFrameDataMessage {
     /**
      * 卫星ID
@@ -57,6 +55,41 @@ public class TelemetryFrameDataMessage {
     public TelemetryFrameDataMessage(Long satelliteId, byte[] data, TelemetryParseConfig parseConfig) {
         this.satelliteId = satelliteId;
         this.data = data;
+        this.parseConfig = parseConfig;
+    }
+
+    public TelemetryFrameDataMessage() {
+    }
+
+    public Long getSatelliteId() {
+        return satelliteId;
+    }
+
+    public void setSatelliteId(Long satelliteId) {
+        this.satelliteId = satelliteId;
+    }
+
+    public byte[] getData() {
+        return data;
+    }
+
+    public void setData(byte[] data) {
+        this.data = data;
+    }
+
+    public boolean isBds() {
+        return bds;
+    }
+
+    public void setBds(boolean bds) {
+        this.bds = bds;
+    }
+
+    public TelemetryParseConfig getParseConfig() {
+        return parseConfig;
+    }
+
+    public void setParseConfig(TelemetryParseConfig parseConfig) {
         this.parseConfig = parseConfig;
     }
 }

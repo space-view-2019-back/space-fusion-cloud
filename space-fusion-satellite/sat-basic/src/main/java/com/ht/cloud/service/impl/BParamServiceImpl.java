@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BParamMapper;
+import com.ht.cloud.model.dto.auth.QueryAuthParamDTO;
 import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.vo.param.HandleParamVo;
@@ -39,30 +40,34 @@ public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> impleme
 
     @Override
     public VueBigSelectVO getParamVo(Long dataId) {
-         return makeVo(ServiceUtil.instance.getParamMap().get(dataId));
+        return makeVo(ServiceUtil.instance.getParamMap().get(dataId));
     }
 
-    private  VueBigSelectVO makeVo(BParam bParam) {
-        return VueBigSelectVO.makeDtl(bParam.showCode(),bParam.getId(),bParam.getPkgId());
-    }
-
-    @Override
-    public void appendSatelliteParamPermission(PermissionHandleDto permissionHandleDto, Long dataId) {
-         ServiceUtil.instance.getSatellitePackageMap().getOrDefault(dataId,new ArrayList<>()).forEach(bPackage -> {
-             appendPackagePermission(permissionHandleDto, bPackage.getId());
-         });
+    private VueBigSelectVO makeVo(BParam bParam) {
+        return VueBigSelectVO.makeDtl(bParam.showCode(), bParam.getId(), bParam.getPkgId());
     }
 
     @Override
-    public VueBigSelectVO appendPackagePermission(PermissionHandleDto permissionHandleDto, Long dataId) {
-         BPackage bPackage = ServiceUtil.instance.getPackageMap().get(dataId);
-         VueBigSelectVO pkgVo = makeVo(bPackage);
-         ServiceUtil.instance.getPackageParamMap().get(bPackage.getId()).forEach(bParam -> {
-             VueBigSelectVO paramVo = makeVo(bParam);
-             pkgVo.getC().add(paramVo);
-         });
-         permissionHandleDto.addVo(pkgVo);
-         return pkgVo;
+    public void appendSatelliteParamPermission(PermissionHandleDto permissionHandleDto, QueryAuthParamDTO satelliteDTO, Long dataId) {
+        ServiceUtil.instance.getSatellitePackageMap().getOrDefault(dataId, new ArrayList<>()).forEach(bPackage -> {
+            appendPackagePermission(permissionHandleDto, satelliteDTO, bPackage.getId());
+        });
+    }
+
+    public VueBigSelectVO appendPackagePermission(PermissionHandleDto permissionHandleDto, QueryAuthParamDTO satelliteDTO, Long dataId) {
+        BPackage bPackage = ServiceUtil.instance.getPackageMap().get(dataId);
+        VueBigSelectVO pkgVo = makeVo(bPackage);
+        if (!satelliteDTO.isOnlyPackage()) {
+            ServiceUtil.instance.getPackageParamMap().get(bPackage.getId()).forEach(bParam -> {
+                VueBigSelectVO paramVo = makeVo(bParam);
+                if(satelliteDTO.isShowDesc()){
+                    paramVo.setK(bParam.getProcDesc());
+                }
+                pkgVo.getC().add(paramVo);
+            });
+            permissionHandleDto.addVo(pkgVo);
+        }
+        return pkgVo;
     }
 
     @Override
@@ -75,8 +80,8 @@ public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> impleme
         paramMapper.batchUpdateParams(handleParamVoList);
     }
 
-    private  VueBigSelectVO makeVo(BPackage bPackage) {
-        return VueBigSelectVO.makeDtl(bPackage.showCode(),bPackage.getId());
+    private VueBigSelectVO makeVo(BPackage bPackage) {
+        return VueBigSelectVO.makeDtl(bPackage.showCode(), bPackage.getId());
     }
 
 //     public VueBigSelectVO getVo(BPackage bPackage) {

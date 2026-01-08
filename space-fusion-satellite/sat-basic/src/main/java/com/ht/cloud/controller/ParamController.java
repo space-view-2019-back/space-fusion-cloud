@@ -111,7 +111,7 @@ public class ParamController {
                 });
             }
         } else {
-            paramService.appendSatelliteParamPermission(permissionHandleDto, satelliteDTO.getSatelliteId());
+            paramService.appendSatelliteParamPermission(permissionHandleDto,satelliteDTO, satelliteDTO.getSatelliteId());
         }
         List<VueBigSelectVO> retVo = permissionHandleDto.getVueBigSelectVOList();
         if (satelliteDTO.isOnlyPackage()) {

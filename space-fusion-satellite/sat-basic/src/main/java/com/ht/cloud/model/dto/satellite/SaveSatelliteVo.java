@@ -2,6 +2,7 @@ package com.ht.cloud.model.dto.satellite;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.sf.core.utils.JacksonUtil;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -69,6 +70,7 @@ public class SaveSatelliteVo {
     /**
      * 主任设计师
      */
+    @NotEmpty
     private List<Long> chiefDesignerList;
 
     private String chiefDesigner;

@@ -36,11 +36,10 @@ public class CheckConflictPlanBO extends QuerySatelliteDTO {
     /**
      * 地面站id
      */
-    @NotNull
     private Long stationId;
 
     /**
-     * 任务预计开始时间
+     * 任务预计开始时间BaseProvider
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @NotNull

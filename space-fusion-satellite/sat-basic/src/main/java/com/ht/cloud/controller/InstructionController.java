@@ -689,7 +689,7 @@ public class InstructionController {
          * 删除     主任设计师 （或签） 运管人员（或签）
          */
         Map<ApplyStatus, List<VueSelectVO>> retMap = new HashMap<>();
-        List<Long> chiefDesignerList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(Long::valueOf).toList();
+        List<Long> chiefDesignerList = JacksonUtil.jsonToList(satellite.getChiefDesigner(),Long.class);
         List<Long> ygUserList = getYgUsers();
 
         List<Long> applyUserList = new ArrayList<>();

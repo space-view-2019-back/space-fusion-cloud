@@ -19,6 +19,7 @@ public enum HuanYuApiEnum {
     STATION_LIST_HY_SYNC("station_list_hy_sync", "寰宇地面站列表同步"),
     SATELLITE_FORMATION_PUSH("satellite_formation_push", "卫星编队构型控结果推送"),
     ZTE_TLE_PUSH("zte_tle_push", "中移TLE推送"),
+    ZTE_GNSS_PUSH("zte_gnss_push", "中移GNSS推送"),
     ;
 
     private String funCode;

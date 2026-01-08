@@ -1,6 +1,7 @@
 package com.ht.cloud.model.vo;
 
 import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.dslplatform.json.CompiledJson;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
@@ -15,17 +16,14 @@ import java.sql.Timestamp;
  * @create: 2022-08-25
  **/
 
-@Data
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
+@CompiledJson
 public class TelemetryParseConfig {
 
     /**
      * 测控圈次id
      */
     private Long telemetryPlanId;
-
 
     /**
      * 遥测帧接收时间
@@ -37,8 +35,6 @@ public class TelemetryParseConfig {
      * 数据类型
      */
     public DataTypeEnum dataTypeEnum;
-
-
     /* ++++++++++++++++++++++++++遥测解析配置++++++++++++++++++++++++++ */
 
     /**
@@ -70,19 +66,20 @@ public class TelemetryParseConfig {
     /**
      * 是否解析自定义参数
      */
-    private Boolean parseCustomizedParam;
+    private boolean parseCustomizedParam;
+
     /* ++++++++++++++++++++++++++健康判读解析配置++++++++++++++++++++++++++ */
     /**
      * 是否发送至健康判读
      */
     @Builder.Default
-    private Boolean sendToHealthCheckQueue = true;
+    private boolean sendToHealthCheckQueue = true;
 
     /**
      * 是否入库
      */
     @Builder.Default
-    private Boolean saveToDB = true;
+    private boolean saveToDB = true;
 
     /**
      * 是否WebSocket推送
@@ -96,6 +93,22 @@ public class TelemetryParseConfig {
         this.dataTypeEnum = dataTypeEnum;
         this.canFlag = canFlag;
 
+    }
+
+
+    public TelemetryParseConfig(Long telemetryPlanId, Timestamp frameInsertTime, DataTypeEnum dataTypeEnum, boolean canFlag, boolean skipDelayedPackage, boolean parseParam, boolean decryptData, boolean tempParse, boolean parseCustomizedParam, boolean sendToHealthCheckQueue, boolean saveToDB, boolean pushByWebsocket) {
+        this.telemetryPlanId = telemetryPlanId;
+        this.frameInsertTime = frameInsertTime;
+        this.dataTypeEnum = dataTypeEnum;
+        this.canFlag = canFlag;
+        this.skipDelayedPackage = skipDelayedPackage;
+        this.parseParam = parseParam;
+        this.decryptData = decryptData;
+        this.tempParse = tempParse;
+        this.parseCustomizedParam = parseCustomizedParam;
+        this.sendToHealthCheckQueue = sendToHealthCheckQueue;
+        this.saveToDB = saveToDB;
+        this.pushByWebsocket = pushByWebsocket;
     }
 
     public TelemetryParseConfig(DataTypeEnum dataTypeEnum) {
@@ -165,5 +178,105 @@ public class TelemetryParseConfig {
             }
             return null;
         }
+    }
+
+
+    public TelemetryParseConfig() {
+    }
+
+    public Long getTelemetryPlanId() {
+        return telemetryPlanId;
+    }
+
+    public void setTelemetryPlanId(Long telemetryPlanId) {
+        this.telemetryPlanId = telemetryPlanId;
+    }
+
+    public Timestamp getFrameInsertTime() {
+        return frameInsertTime;
+    }
+
+    public void setFrameInsertTime(Timestamp frameInsertTime) {
+        this.frameInsertTime = frameInsertTime;
+    }
+
+    public DataTypeEnum getDataTypeEnum() {
+        return dataTypeEnum;
+    }
+
+    public void setDataTypeEnum(DataTypeEnum dataTypeEnum) {
+        this.dataTypeEnum = dataTypeEnum;
+    }
+
+    public boolean isCanFlag() {
+        return canFlag;
+    }
+
+    public void setCanFlag(boolean canFlag) {
+        this.canFlag = canFlag;
+    }
+
+    public boolean isSkipDelayedPackage() {
+        return skipDelayedPackage;
+    }
+
+    public void setSkipDelayedPackage(boolean skipDelayedPackage) {
+        this.skipDelayedPackage = skipDelayedPackage;
+    }
+
+    public boolean isParseParam() {
+        return parseParam;
+    }
+
+    public void setParseParam(boolean parseParam) {
+        this.parseParam = parseParam;
+    }
+
+    public boolean isDecryptData() {
+        return decryptData;
+    }
+
+    public void setDecryptData(boolean decryptData) {
+        this.decryptData = decryptData;
+    }
+
+    public boolean isTempParse() {
+        return tempParse;
+    }
+
+    public void setTempParse(boolean tempParse) {
+        this.tempParse = tempParse;
+    }
+
+    public boolean isParseCustomizedParam() {
+        return parseCustomizedParam;
+    }
+
+    public void setParseCustomizedParam(boolean parseCustomizedParam) {
+        this.parseCustomizedParam = parseCustomizedParam;
+    }
+
+    public boolean isSendToHealthCheckQueue() {
+        return sendToHealthCheckQueue;
+    }
+
+    public void setSendToHealthCheckQueue(boolean sendToHealthCheckQueue) {
+        this.sendToHealthCheckQueue = sendToHealthCheckQueue;
+    }
+
+    public boolean isSaveToDB() {
+        return saveToDB;
+    }
+
+    public void setSaveToDB(boolean saveToDB) {
+        this.saveToDB = saveToDB;
+    }
+
+    public boolean isPushByWebsocket() {
+        return pushByWebsocket;
+    }
+
+    public void setPushByWebsocket(boolean pushByWebsocket) {
+        this.pushByWebsocket = pushByWebsocket;
     }
 }

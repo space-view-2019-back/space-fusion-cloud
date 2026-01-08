@@ -3,6 +3,7 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.dto.auth.QueryAuthParamDTO;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.vo.param.HandleParamVo;
 import com.sf.core.model.bo.permission.PermissionHandleDto;
@@ -25,9 +26,7 @@ public interface IBParamService extends IService<BParam> {
 
     VueBigSelectVO getParamVo(Long dataId);
 
-    void appendSatelliteParamPermission(PermissionHandleDto permissionHandleDto, Long dataId);
-
-    VueBigSelectVO appendPackagePermission(PermissionHandleDto permissionHandleDto, Long dataId);
+    void appendSatelliteParamPermission(PermissionHandleDto permissionHandleDto, QueryAuthParamDTO satelliteDTO, Long dataId);
 
     List<HandleParamVo> getHandleParamList(Long pkgId);
 

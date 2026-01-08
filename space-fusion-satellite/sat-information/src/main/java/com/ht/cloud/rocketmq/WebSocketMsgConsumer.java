@@ -14,6 +14,8 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.util.Objects;
+
 @Slf4j
 @Component
 public class WebSocketMsgConsumer {
@@ -39,8 +41,7 @@ public class WebSocketMsgConsumer {
         consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
             for (Message msg : msgs) {
                 try {
-                    WebSocketMessage message =   DslJsonUtil.deserialize(msg.getBody(),WebSocketMessage.class);
-                    WebSocketSession.sendMessage(message);
+                    WebSocketSession.sendMessage(Objects.requireNonNull(DslJsonUtil.deserialize(msg.getBody(), WebSocketMessage.class)));
                 } catch (Exception e) {
                     log.error("存在推送错误的数据，跳过》》》", e);
                 }

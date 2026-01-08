@@ -4,8 +4,6 @@ import com.ht.cloud.controller.MemoryController;
 import com.ht.cloud.factory.provider.SatProvider;
 import com.ht.cloud.model.entity.BProvider;
 import com.ht.cloud.model.entity.BSatellite;
-import com.ht.cloud.model.entity.BVehicle;
-import com.ht.cloud.model.entity.BVehicleSensorData;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.vo.ding.DingBootVo;
 import com.ht.cloud.service.*;
@@ -44,12 +42,6 @@ public class ServiceUtil {
     /* 用于调用 @Autowired注入的参数 */
     public static ServiceUtil instance;
 
-
-    @Autowired
-    private IBVehicleService vehicleService;
-
-    @Autowired
-    private IBVehicleSensorDataService vehicleSensorDataService;
 
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
@@ -117,12 +109,6 @@ public class ServiceUtil {
      */
     private Map<Long, BSatellite> satelliteMap = new HashMap<>();
 
-
-    /**
-     * 车辆信息缓存
-     */
-    private Map<String, BVehicle> vehicleDataMap = new HashMap<>();
-
     /**
      * 包和参数的关联，缓存值内存(用于WebSocket推送最新参数)
      */
@@ -147,14 +133,6 @@ public class ServiceUtil {
     @PostConstruct
     public void init() {
         instance = this;
-        initVehicleData();
-    }
-
-    public void initVehicleData() {
-        vehicleDataMap = vehicleService.list().stream().collect(Collectors.toMap(BVehicle::getCarName, Function.identity()));
-        vehicleDataMap.values().forEach(item->{
-            item.setLastVehicleSensorData(new BVehicleSensorData());
-        });
     }
 
     @Value("${spring.profiles.active}")

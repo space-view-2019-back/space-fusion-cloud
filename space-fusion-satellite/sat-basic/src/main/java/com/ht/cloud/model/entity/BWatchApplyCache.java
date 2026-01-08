@@ -72,6 +72,12 @@ public class BWatchApplyCache implements Serializable {
     private Long versionId;
 
     /**
+     * 卫星ID
+     */
+    @TableField(exist = false)
+    private Long satelliteId;
+
+    /**
      * 操作状态
      */
     private OperateType operateType;

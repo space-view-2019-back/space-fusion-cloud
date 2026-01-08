@@ -15,11 +15,13 @@ import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.QueryInstructionQueueDto;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.SpringUtil;
+import com.sf.core.utils.StrUtil;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
@@ -27,6 +29,7 @@ import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -61,7 +64,6 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
                     // 用户类型，需解析订阅
                     handleUserPush(info, ctx.channel());
                 }
-
                 case PARAM, PACKAGE-> {
                     // 参数类型，需追加订阅
                     handleParamPush(info, ctx.channel());
@@ -142,42 +144,47 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
 
     private void pushLastParam(WebSocketSubscribeDto subscribeDto, Channel channel) {
         // 特殊处理适配
-        List<Object> paramIdList = new ArrayList<>();
+        Map<String, List<Object>> paramPackageMap = new HashMap<>();
+        AtomicBoolean atmPackage = new AtomicBoolean(false);
         switch (subscribeDto.getType()) {
             case PACKAGE -> {
-                Arrays.asList(subscribeDto.getParams().split(SatSystemGlobalConstant.COMMA)).forEach(paramId -> {
+                Arrays.asList(subscribeDto.getParams().split(SatSystemGlobalConstant.COMMA)).forEach(packageId -> {
                     // 这里要获取用户授权的包ID下面的所有参数ID
-                    paramIdList.addAll(ServiceUtil.instance.getPackageParamIdMap().get(paramId));
+                    paramPackageMap.put(packageId, Collections.singletonList(ServiceUtil.instance.getPackageParamIdMap().get(packageId)));
                 });
+                atmPackage.set(true);
             }
             case PARAM -> {
-                paramIdList.addAll(clientInfo.getParamsSet());
+                paramPackageMap.put(StrUtil.AT, Collections.singletonList(clientInfo.getParamsSet()));
             }
         }
-        if (CollectionUtil.isNotEmpty(paramIdList)) {
-            List<Object> paramDataList = ServiceUtil.instance.getRedisService().hGetBatch(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdList);
-            if (WebSocketSession.isPackageMessage(subscribeDto.getType())) {
-                PushPackageDataVo packageData = new PushPackageDataVo();
-                AtomicReference<BParamData> reference = new AtomicReference<>();
-                packageData.setParamDataList(paramDataList.stream().filter(ObjectUtil::isNotNull).map(data -> {
-                    BParamData paramData = JacksonUtil.parseObject(data.toString(), BParamData.class);
-                    reference.set(paramData);
-                    return new PushParamDataVo(paramData);
-                }).collect(Collectors.toList()));
-                BParamData paramData = reference.get();
-                if (ObjectUtil.isNotNull(paramData)) {
-                    packageData.setPackageId(paramData.getPackageId());
-                    packageData.setInsertTime(paramData.getInsertTime());
-                    packageData.setSatelliteTime(paramData.getSatelliteTime());
-                    // 存在包数据，推送
-                    WebSocketSession.sendMessage(channel, JacksonUtil.toJsonString(packageData));
+
+        if (CollectionUtil.isNotEmpty(paramPackageMap)) {
+            paramPackageMap.forEach((packageId, paramIdList) -> {
+                List<Object> paramDataList = ServiceUtil.instance.getRedisService().hGetBatch(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdList);
+                if (atmPackage.get()) {
+                    PushPackageDataVo packageData = new PushPackageDataVo();
+                    AtomicReference<BParamData> reference = new AtomicReference<>();
+                    packageData.setParamDataList(paramDataList.stream().filter(ObjectUtil::isNotNull).map(data -> {
+                        BParamData paramData = JacksonUtil.parseObject(data.toString(), BParamData.class);
+                        reference.set(paramData);
+                        return new PushParamDataVo(paramData);
+                    }).collect(Collectors.toList()));
+                    BParamData paramData = reference.get();
+                    if (ObjectUtil.isNotNull(paramData)) {
+                        packageData.setPackageId(paramData.getPackageId());
+                        packageData.setInsertTime(paramData.getInsertTime());
+                        packageData.setSatelliteTime(paramData.getSatelliteTime());
+                        // 存在包数据，推送
+                        WebSocketSession.sendMessage(channel, JacksonUtil.toJsonString(packageData));
+                    }
+                } else {
+                    paramDataList.stream().filter(data -> ObjectUtil.isNotNull(data)).forEach(data -> {
+                        BParamData paramData = JacksonUtil.parseObject(data.toString(), BParamData.class);
+                        WebSocketSession.sendMessage(channel, JacksonUtil.toJsonString(PushParamDataVo.makeErrorVo(paramData)));
+                    });
                 }
-            } else {
-                paramDataList.stream().filter(data -> ObjectUtil.isNotNull(data)).forEach(data -> {
-                    BParamData paramData = JacksonUtil.parseObject(data.toString(), BParamData.class);
-                    WebSocketSession.sendMessage(channel, JacksonUtil.toJsonString(PushParamDataVo.makeErrorVo(paramData)));
-                });
-            }
+            });
         }
     }
 

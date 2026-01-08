@@ -1,7 +1,5 @@
 package com.ht.cloud.rocketmq;
 
-import cn.hutool.core.util.ObjectUtil;
-import com.alibaba.fastjson.JSON;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.DingTalkMessage;
@@ -9,22 +7,17 @@ import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.service.IBDingTalkRobotService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
-import com.sf.core.utils.JacksonUtil;
-import com.sf.core.utils.StrUtil;
+import com.sf.mq.utils.DslJsonUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
-
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
-import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyContext;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
 import org.apache.rocketmq.common.message.Message;
-import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -60,37 +53,15 @@ public class DingTalkMsgConsumer {
         consumer.setPullThresholdForQueue(2500);
 
         consumer.subscribe(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(sat.getId())), "*");
-
-        consumer.setMessageListener(new MessageListenerOrderly() {
-            @Override
-            public ConsumeOrderlyStatus consumeMessage(List<MessageExt> msgs, ConsumeOrderlyContext context) {
-                for (Message msg : msgs) {
-//                    // 返回失败消息会自行重发
-//                    if (ObjectUtil.isNull(msg)) {
-//                        log.info("消息体为空直接返回成功，不做处理");
-//                        return ConsumeOrderlyStatus.SUCCESS;
-//                    }
-//                    String msgBody = new String(msg.getBody());
-//
-//                    List<DingTalkMessage> messageList = new ArrayList<>();
-//                    // 截取第一个字符串，判读是否为数组
-//                    if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
-//                        messageList = JacksonUtil.jsonToList(msgBody, DingTalkMessage.class);
-//                    } else {
-//                        messageList.add(JacksonUtil.parseObject(msgBody, DingTalkMessage.class));
-//                    }
-//                    for (int index = 0, msgLength = messageList.size(); index < msgLength; index++) {
-//                        DingTalkMessage message = messageList.get(index);
-//                        // 检查实体格式
-//                        if (message.isErrorMessage()) {
-//                            log.error("message 格式错误，请检查" + JSON.toJSONString(message));
-//                            return ConsumeOrderlyStatus.SUCCESS;
-//                        }
-//                        dingTalkRobotService.sendDingTalkMessage(message);
-//                    }
+        consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
+            for (Message msg : msgs) {
+                try {
+                    dingTalkRobotService.sendDingTalkMessage(DslJsonUtil.deserialize(msg.getBody(), DingTalkMessage.class));
+                } catch (Exception e) {
+                    log.error("机器人发送失败，跳过》》》", e);
                 }
-                return ConsumeOrderlyStatus.SUCCESS;
             }
+            return ConsumeOrderlyStatus.SUCCESS;
         });
         log.info("钉钉机器人消费：{}", sat.getCnName());
         consumer.start();
@@ -104,13 +75,13 @@ public class DingTalkMsgConsumer {
         sysSatellite.setCnName("系统监测");
         satList.add(sysSatellite);
         satList.forEach(sat -> {
-//            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-//                try {
-//                    start(sat);
-//                } catch (Exception e) {
-//                    log.info(e.getMessage(), e);
-//                }
-//            });
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                try {
+                    start(sat);
+                } catch (Exception e) {
+                    log.info(e.getMessage(), e);
+                }
+            });
         });
         log.info("DingTalkMsgConsumer  start");
     }

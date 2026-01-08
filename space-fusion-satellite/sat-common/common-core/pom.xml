@@ -40,6 +40,13 @@
             <groupId>com.dtflys.forest</groupId>
             <artifactId>forest-spring-boot3-starter</artifactId>
         </dependency>
+
+        <!-- DSL-JSON 核心库 -->
+        <dependency>
+            <groupId>com.dslplatform</groupId>
+            <artifactId>dsl-json</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>

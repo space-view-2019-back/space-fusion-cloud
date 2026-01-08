@@ -83,7 +83,7 @@ public class SatelliteController {
     @Operation(summary = "更新卫星信息", description = "更新卫星信息")
     @PostMapping(value = "/updateSatellite")
     @SatPermission(satellite = true, apiDesc = "更新卫星信息")
-    public CommonResponse updateSatellite(@Valid @RequestBody SaveSatelliteVo vo) {
+    public CommonResponse<String> updateSatellite(@Valid @RequestBody SaveSatelliteVo vo) {
         BSatellite satellite = satelliteService.getById(vo.getId());
         if (ObjectUtil.isNull(satellite)) {
             return CommonResponse.error("Id 错误");

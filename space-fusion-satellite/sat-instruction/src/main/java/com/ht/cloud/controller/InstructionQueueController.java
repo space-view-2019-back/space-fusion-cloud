@@ -396,6 +396,7 @@ public class InstructionQueueController {
             telemetryPlan = telemetryPlanService.getBlindLastPlan(instructionDTO.getSatelliteId(), sendStation);
             sendStation = telemetryPlan.getSendStation();
             uploadThread = new InstructionUploadThread(new InstructionQueueMessage(telemetryPlan.getSendStation().getProviderId(), telemetryPlan.getId(), instructionDTO.getSatelliteId()));
+            uploadThread.setBlindThread(true);
             // 先运行一个空指令队列
             VirtualThreadExecutorSingleton.getInstance().execute(uploadThread);
         }

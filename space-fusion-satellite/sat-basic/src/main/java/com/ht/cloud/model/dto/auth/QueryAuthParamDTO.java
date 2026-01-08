@@ -13,4 +13,10 @@ public class QueryAuthParamDTO extends QuerySatelliteDTO {
      */
     private boolean onlyPackage;
 
+
+    /**
+     * 显示描述
+     */
+    private boolean showDesc;
+
 }

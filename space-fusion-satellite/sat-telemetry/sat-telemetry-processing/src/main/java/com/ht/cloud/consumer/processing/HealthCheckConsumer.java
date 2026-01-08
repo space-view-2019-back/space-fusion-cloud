@@ -376,8 +376,11 @@ public class HealthCheckConsumer {
         // 圈次标识错误，有效期三天
         SpringUtil.getBean(IRedisService.class).set(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR, telemetryPlanIdId), Boolean.FALSE.toString(), 60 * 60 * 24 * 3);
         try {
-            /* 钉钉消息推送 */
-            SpringUtil.getBean(IRocketMQService.class).asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(dingMessageList.get(0).getSatelliteId().toString()), dingMessageList);
+            dingMessageList.forEach(message ->{
+                /* 钉钉消息推送 */
+                //钉钉发送批量问题，单个发送
+                SpringUtil.getBean(IRocketMQService.class).asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(message.getSatelliteId().toString()), message);
+            });
         } catch (Exception e) {
             log.error("健康判读钉钉消息推送异常!", e);
         }

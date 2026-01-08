@@ -5,7 +5,6 @@ import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.netty.client.NettyClient;
-import com.ht.cloud.netty.server.AsciiNettyServer;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.ServiceUtil;
@@ -50,16 +49,9 @@ public class RunAtStart implements ApplicationRunner {
 
         runNettyClientFactory(clientTcpList);
         runNettyServerFactory(serverTcpList);
-        runNettyAsciiServerFactory(asciiServerList);
 
         List<BProviderTcp> socketTcpList = providerTcpService.lambdaQuery().eq(BProviderTcp::getType, ProviderTcpTypeEnum.WEBSOCKET).list();
         runWebSocketServerFactory(socketTcpList);
-    }
-
-    private void runNettyAsciiServerFactory(List<BProviderTcp> asciiServerList) {
-        asciiServerList.forEach(serverInfo -> {
-            new AsciiNettyServer(serverInfo).start();
-        });
     }
 
 
