@@ -5,6 +5,7 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.DateUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.orekit.frames.Frame;
@@ -51,7 +52,7 @@ public class AscendingNodeUtil {
      */
     public static List<LocalDateTime> propagateAscendingNodeTimes(BTle bTle, LocalDateTime startTime, LocalDateTime endTime) {
         if (ObjectUtil.isNull(bTle)) {
-            throw new RuntimeException("找不到卫星[{}]对应的tle数据！");
+           throw new InvalidParamException("找不到卫星[{}]对应的tle数据！");
         }
 
         /* 转UTC时间 */

@@ -3,6 +3,7 @@ package com.ht.cloud.utils.gnss;
 import com.ht.cloud.model.bo.SatelliteState;
 import com.ht.cloud.model.bo.gnss.GnssPvtData;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
+import com.sf.core.exception.InvalidParamException;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.optim.nonlinear.vector.leastsquares.LeastSquaresOptimizer;
@@ -153,7 +154,7 @@ public class BatchLSEstimatorSatelliteStatePredictor {
             log.info("轨道估计完成。迭代次数: " + estimator.getIterationsCount());
         } catch (Exception e) {
             log.error("轨道估计失败", e);
-            throw new RuntimeException("轨道估计失败", e);
+           throw new InvalidParamException("轨道估计失败", e);
         }
     }
 

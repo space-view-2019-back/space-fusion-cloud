@@ -4,16 +4,18 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ht.cloud.model.entity.BWatchRule;
 import com.ht.cloud.model.vo.QueryWatchVo;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
-public class QueryJudeRuleDTO extends Page<QueryWatchVo> {
-
+public class QueryJudeRuleDTO{
     private static final long serialVersionUID = 1L;
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
@@ -26,4 +28,7 @@ public class QueryJudeRuleDTO extends Page<QueryWatchVo> {
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String queryInfo;
 
+    @NotEmpty
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private List<Long> paramIds;
 }

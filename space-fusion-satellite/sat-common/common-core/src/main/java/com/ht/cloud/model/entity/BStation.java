@@ -150,6 +150,12 @@ public class BStation implements Serializable {
     private Set<String> functions;
 
     /**
+     * 功能信息
+     */
+    @TableField(exist = false)
+    private String functionInfo;
+
+    /**
      * 可见性分析时所用最高仰角
      */
     @TableField(exist = false)

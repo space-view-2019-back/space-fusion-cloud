@@ -94,7 +94,8 @@ public class AitDynamicDataSourceCache  {
     }
 
     private String buildDataSourceKey(String styleCode) {
-        return StrUtil.join("-", AitCustomGlobalConstant.REQ_DB, styleCode);
+//        return StrUtil.join("-", AitCustomGlobalConstant.REQ_DB, styleCode);
+        return styleCode;
     }
 
 

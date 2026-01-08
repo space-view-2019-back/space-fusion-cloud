@@ -255,7 +255,6 @@ public class TeamController {
         return assignTamMemberPermission(assignTeamPermissionDTO);
     }
 
-
     private CommonResponse<?> assignTamMemberPermission(@Valid @RequestBody AssignPermissionDTO teamMemberDTO) {
         List<RTeamMember> teamMemberList = teamMemberService.lambdaQuery().in(RTeamMember::getId, teamMemberDTO.getPermissionIds()).list();
         if (teamMemberList.size() != teamMemberDTO.getPermissionIds().size()) {
@@ -284,7 +283,7 @@ public class TeamController {
             List<RTeamPermission> saveList = new ArrayList<>();
             Long systemId = teamMemberList.getFirst().getSystemId();
             teamMemberList.forEach(teamMember -> {
-                saveList.addAll(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeamMember(teamMember, loginId,systemId)).collect(Collectors.toList()));
+                saveList.addAll(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeamMember(teamMember, loginId,systemId)).toList());
             });
             // 为指定成员添加权限
             teamPermissionService.saveBatch(saveList);
@@ -328,8 +327,6 @@ public class TeamController {
         //     throw new InvalidParamException("资源授权时必传:卫星ID");
         // }
     }
-
-
 
 
     /**

@@ -1,10 +1,13 @@
-# 测试环境配置
+# 开发环境配置
 server:
   port: 8022
 
 spring:
   application:
     name: sat-telemetry-statistics
+    group: space-fusion-satellite
+  main:
+    allow-bean-definition-overriding: true
   cloud:
     nacos:
       discovery:
@@ -16,15 +19,12 @@ spring:
         pgMaster:
           driver-class-name: org.postgresql.Driver
           type: com.alibaba.druid.pool.DruidDataSource
-          #          url: jdbc:postgresql://10.67.194.38:5432/satmanager_cloud
-          #          username: spaceview
-          #          password: SpaceView2019@PG
-          #          url: jdbc:postgresql://116.205.233.38:7432/sat_guardian_permission
-          #          username: sat-root
-          #          password: QxsjCloud@2019
-          url: jdbc:postgresql://139.9.38.49:7432/satmanager_cloud
-          username: sat-root
-          password: QxsjCloud@2019
+          #          url: jdbc:postgresql://10.67.194.2:5432/space_fusion_satellite
+          #          username: sf_admin
+          #          password: SfAdmin@2025#$
+          url: jdbc:postgresql://localhost:5432/space_fusion_satellite
+          username: postgres
+          password: 123456
           #druid相关配置
           druid:
             #监控统计拦截的filters
@@ -49,14 +49,9 @@ spring:
         tdMaster:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: com.taosdata.jdbc.TSDBDriver
-
-          #taos -h master1.tdengine.qxsjcloud.com:6030/satplatform_cloud -u root -pQxsjCloud@2019
-          url: jdbc:TAOS://master1.tdengine.qxsjcloud.com:6030/satplatform_cloud
+          url: jdbc:TAOS://127.0.0.1:6030/space_fusion_satellite
           username: root
-          password: QxsjCloud@2019
-          #          url: jdbc:TAOS://127.0.0.1:6030/satmanager_cloud
-          #          username: root
-          #          password: SpaceView2019@TD
+          password: SpaceView2019@TD
           #druid相关配置
           druid:
             #监控统计拦截的filters

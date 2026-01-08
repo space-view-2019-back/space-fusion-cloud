@@ -21,13 +21,12 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -38,8 +37,11 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 
-
-@SatPermission(apiDesc = "轨道接口")
+/**
+ * 轨道接口
+ */
+@Tag(name = "orbitController", description = "轨道相关的接口，包括卫星编队、平根轨道查询等功能")
+@SatPermission(apiDesc = "轨道接口", satellite = true)
 @Slf4j
 @RestController
 @RequestMapping("/orbit")
@@ -58,13 +60,23 @@ public class OrbitController {
 
 
 
-    @RequestMapping("/sateFormation")
+    /**
+     * 卫星编队
+     */
+    @Operation(summary = "卫星编队", description = "查询指定时间的卫星编队信息")
+    @SatPermission(apiDesc = "卫星编队", satellite = true)
+    @PostMapping("/sateFormation")
     public CommonResponse<SateFormationVo> sateFormation(@RequestBody @Valid QuerySateFormationDto sateFormationDto) {
         return CommonResponse.success(tleService.sateFormation(sateFormationDto));
     }
 
 
-    @RequestMapping("/sateFormationTest")
+    /**
+     * 卫星编队测试
+     */
+    @Operation(summary = "卫星编队测试", description = "测试卫星编队功能并推送结果")
+    @SatPermission(apiDesc = "卫星编队测试", satellite = true)
+    @PostMapping("/sateFormationTest")
     public CommonResponse<SateFormationVo> sateFormationTest(@RequestBody @Valid QuerySateFormationDto sateFormationDto) {
         notifyService.pushSatelliteFormation(tleService.sateFormation(sateFormationDto));
         return CommonResponse.success(null);
@@ -72,10 +84,10 @@ public class OrbitController {
 
     /**
      * 获取某时刻的平根轨道列表
-     * @return
      */
-    @SatPermission(apiDesc = "获取某时刻的平根轨道列表",satellite = true)
-    @RequestMapping("/meanOrbitList")
+    @Operation(summary = "获取平根轨道列表", description = "查询指定时间范围内多个卫星的平根轨道数据列表")
+    @SatPermission(apiDesc = "获取某时刻的平根轨道列表", satellite = true)
+    @PostMapping("/meanOrbitList")
     public CommonResponse<?> meanOrbitList(@RequestBody @Valid QueryMeanOrbitDTO queryMeanOrbitDTO) {
 
         List<BTleParseResult> tleParseResultList = tleParseResultService.lambdaQuery()
@@ -91,16 +103,16 @@ public class OrbitController {
 
     /**
      * 获取某时刻的平根轨道图表
-     * @return
      */
-    @RequestMapping("/meanOrbitChart")
-    @SatPermission(apiDesc = "获取某时刻的平根轨道图表",satellite = true)
+    @Operation(summary = "获取平根轨道图表", description = "查询指定卫星在时间范围内的平根轨道图表数据，包括RAAN、倾角、近地点幅角、半长轴、偏心率等参数")
+    @SatPermission(apiDesc = "获取某时刻的平根轨道图表", satellite = true)
+    @PostMapping("/meanOrbitChart")
     public CommonResponse<?> meanOrbitChart(@RequestBody @Valid QuerySignSatMeanOrbitDTO queryMeanOrbitDTO) {
 
         List<BTleParseResult> tleParseResultList = tleParseResultService.lambdaQuery()
                 .eq(BTleParseResult::getSatelliteId,queryMeanOrbitDTO.getSatelliteId())
                 .between(BTleParseResult::getEpochTime,queryMeanOrbitDTO.getStartTime(),queryMeanOrbitDTO.getEndTime())
-                .eq(BTleParseResult::getTleParse,Boolean.TRUE)
+                .eq(BTleParseResult::getTleParse,Boolean.FALSE)
                 .orderByAsc(BTleParseResult::getEpochTime).list();
 
         Map<String, List<List<Object>>> chartData = new HashMap<>();
@@ -132,8 +144,12 @@ public class OrbitController {
         return CommonResponse.success(chartData);
     }
 
-    @SatPermission(apiDesc = "获取某时刻的相对相位图",satellite = true)
-    @RequestMapping("/meanOrbitElementChart")
+    /**
+     * 获取某时刻的相对相位图
+     */
+    @Operation(summary = "获取相对相位图", description = "查询指定时刻多个卫星的相对相位图数据")
+    @SatPermission(apiDesc = "获取某时刻的相对相位图", satellite = true)
+    @PostMapping("/meanOrbitElementChart")
     public CommonResponse<?> meanOrbitElementChart(@RequestBody @Valid QueryMeanOrbitElementDTO queryMeanOrbitElementDTO) {
         List<BTleParseResult> tleParseResultList = tleParseResultService.findLatestParseResult(queryMeanOrbitElementDTO);
         Map<Integer, List<MeanOrbitElementVO>> chartData = new HashMap<>();
@@ -157,8 +173,12 @@ public class OrbitController {
         });
         return CommonResponse.success(chartData);
     }
-    @SatPermission(apiDesc = "测试内部",satellite = true,type = ApiTypeEnum.SYSTEM_API)
-    @RequestMapping("/test2")
+    /**
+     * 测试内部
+     */
+    @Operation(summary = "测试内部接口", description = "内部测试接口，用于解析TLE数据")
+    @SatPermission(apiDesc = "测试内部", satellite = true, type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/test2")
     public CommonResponse<?> test() {
         // 1. 获取所有唯一的卫星ID
         List<Long> satelliteIds = tleService.lambdaQuery()

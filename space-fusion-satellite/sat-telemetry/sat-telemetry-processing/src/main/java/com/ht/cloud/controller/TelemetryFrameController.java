@@ -24,7 +24,9 @@ import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.vo.ShowAlnesPushChannel;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
+import com.ht.cloud.model.vo.UpdateAlnesPushChannel;
 import com.ht.cloud.model.vo.frame.FrameQualityDataVo;
 import com.ht.cloud.model.vo.frame.FrameTotalVo;
 import com.ht.cloud.model.vo.frame.ShowFrameVo;
@@ -34,11 +36,14 @@ import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.telemetry.FrameQualityData;
 import com.ht.cloud.thread.TelemetryPlaybackThread;
 import com.ht.cloud.utils.*;
+import com.sf.api.feign.SatBasicFeignService;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.*;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.mq.service.IRocketMQService;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletResponse;
@@ -54,10 +59,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -67,10 +69,10 @@ import java.util.stream.Collectors;
 /**
  * 遥测帧接口
  */
-
 @Slf4j
 @RestController
 @RequestMapping("/telemetryFrame")
+@SatPermission(apiDesc = "遥测帧接口", satellite = true)
 public class TelemetryFrameController {
 
     @Autowired
@@ -85,6 +87,9 @@ public class TelemetryFrameController {
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
 
+    @Autowired
+    private SatBasicFeignService basicFeignService;
+
 
     /**
      * 获取遥测帧统计信息。
@@ -97,7 +102,7 @@ public class TelemetryFrameController {
      * @param queryFrameDto 包含遥测计划ID和卫星ID的查询参数对象
      * @return 包含遥测帧统计信息的响应对象，包括总帧数、有效帧数和错误帧数
      */
-    @SatPermission(apiDesc = "获取遥测帧统计信息",type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "获取遥测帧统计信息", satellite = true)
     @PostMapping(value = "/getFrameTotal")
     public CommonResponse<FrameTotalVo> getFrameTotal(@RequestBody @Valid QueryFrameDto queryFrameDto) {
         BTelemetryPlan telemetryPlan = this.telemetryPlanService.lambdaQuery()
@@ -141,7 +146,7 @@ public class TelemetryFrameController {
      * @param queryFrameDto 包含遥测计划ID和卫星ID的查询参数对象
      * @return 包含帧质量数据的响应对象，包括时间序列、有效帧数、错误帧数和缺失帧数的列表
      */
-    @SatPermission(apiDesc = "查询遥测帧质量数据",type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "查询遥测帧质量数据", satellite = true)
     @PostMapping("/queryFrameQualityData")
     public CommonResponse<FrameQualityDataVo> queryFrameQualityData(@RequestBody @Valid QueryFrameDto queryFrameDto) {
         /* 若圈次不存在，返回空数据 */
@@ -239,7 +244,7 @@ public class TelemetryFrameController {
      * @param config 包含卫星ID和十六进制帧数据的回放配置对象
      * @return 回放状态的响应对象，包含成功或错误消息
      */
-    @SatPermission(apiDesc = "playBackByString",type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "字符串回放遥测帧", satellite = true)
     @PostMapping("/playBackByString")
     public CommonResponse<?> playBackByString(@RequestBody FramePlaybackConfig config) {
         String hexData = config.getHexData();
@@ -301,6 +306,7 @@ public class TelemetryFrameController {
      * @param config 包含Dat文件路径和可选删除文件标记的回放配置对象
      * @return 回放状态的响应对象，包含成功或错误消息
      */
+    @SatPermission(apiDesc = "通过Dat文件路径回放遥测帧数据", satellite = true)
     @PostMapping("/playBackByDat")
     public CommonResponse<?> playbackByDat(@RequestBody FramePlaybackConfig config) {
         try {
@@ -319,6 +325,8 @@ public class TelemetryFrameController {
 
 
     /**
+     * 通过远程文件回放遥测帧数据
+     *
      * @param file            文件流
      * @param interval        回放间隔
      * @param healthCheck     是否参数健康判读
@@ -326,6 +334,7 @@ public class TelemetryFrameController {
      * @param insertTime      插入时间（yyyy-MM-dd HH:mm:ss）
      * @return
      */
+    @SatPermission(apiDesc = "通过远程文件回放遥测帧数据", satellite = true)
     @PostMapping("/playBackByRemoteFile")
     public CommonResponse<?> playBackByRemoteFile(@RequestParam MultipartFile file,
                                                   @RequestParam Integer interval,
@@ -365,7 +374,8 @@ public class TelemetryFrameController {
      * @param response HTTP响应对象，用于返回提取后的.dat文件
      * @return 提取状态的响应对象，包含成功或错误消息
      */
-    @RequestMapping("/aitFrameExtract")
+    @SatPermission(apiDesc = "提取并导出AIT遥测帧数据", satellite = true)
+    @PostMapping("/aitFrameExtract")
     public CommonResponse<?> aitFrameExtract(@RequestParam MultipartFile file, HttpServletResponse response) {
         CommonResponse<FrameExtract> extractRet = extractFileData(file);
         if (!extractRet.isStatus()) {
@@ -402,7 +412,7 @@ public class TelemetryFrameController {
             outputStream.write(HexUtil.hexToBytes(frameBuilder.toString()));
             outputStream.close();
         } catch (IOException e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         }
 
     }
@@ -452,14 +462,14 @@ public class TelemetryFrameController {
      * @param config 包含OBS文件路径、存储桶名称等信息的回放配置对象
      * @return 回放状态的响应对象，包含成功或错误消息
      */
-
-    @RequestMapping("/playBackObsDat")
+    @SatPermission(apiDesc = "回放OBS存储中的遥测DAT文件", satellite = true)
+    @PostMapping("/playBackObsDat")
     public CommonResponse<?> playbackObsDat(@RequestBody FramePlaybackConfig config) {
         String tempName = UUID.randomUUID() + ".dat";
         String tempPath = System.getProperty("java.io.tmpdir") + tempName;
         String obsFilePath = config.getObsFilePath();
-        HWOBSUtil.OBSResult result = HWOBSUtil.multipartDownload(config.getBucketName(), obsFilePath, tempPath);
-        if (!result.getStatus()) {
+        boolean result = HWOBSUtil.multipartDownload(config.getBucketName(), obsFilePath, tempPath);
+        if (!result) {
             return CommonResponse.error("OBS文件" + obsFilePath + "下载失败!!!");
         }
         config.setFilePath(tempPath);
@@ -480,6 +490,7 @@ public class TelemetryFrameController {
      * @param queryFrameDto 包含遥测计划ID和卫星ID的查询参数对象
      * @return 回放状态的响应对象，包含成功消息、确认消息或错误消息
      */
+    @SatPermission(apiDesc = "启动或检查圈次遥测数据回放", satellite = true)
     @PostMapping("/telemetryPlayback")
     public CommonResponse<String> telemetryPlayback(@RequestBody @Valid QueryFrameDto queryFrameDto) {
         String threadKey = SatStpUtil.getLoginId().toString();
@@ -510,6 +521,7 @@ public class TelemetryFrameController {
      * @param satelliteId 卫星id
      * @param delay       延遥标识，true-延遥 false-实遥
      */
+    @SatPermission(apiDesc = "获取卫星当前解析帧星时", satellite = true)
     @PostMapping("/getSatelliteTime")
     public CommonResponse<String> getSatelliteTime(Long satelliteId, Long taskId, Boolean delay) {
         Timestamp satelliteTime = CacheManager.getSatelliteTime(satelliteId, taskId, DelayFlagEnum.getEnum(delay));
@@ -523,6 +535,7 @@ public class TelemetryFrameController {
     /**
      * 根据遥测帧表获取里指定星时最近的数据星时
      */
+    @SatPermission(apiDesc = "根据遥测帧表获取里指定星时最近的数据星时", satellite = true)
     @PostMapping("/queryLatestSatelliteTime")
     public CommonResponse<LocalDateTime> queryLatestSatelliteTime(Long satelliteId, TelemetryTypeEnum[] typeEnums, LocalDateTime t0) {
         BFrameData bFrameData = tdFrameDataService.queryLatestSatelliteTime(satelliteId, typeEnums, t0);
@@ -541,12 +554,17 @@ public class TelemetryFrameController {
      * @param query 查询条件，包括分页信息及其它过滤条件
      * @return 返回包含遥测帧数据的分页结果响应对象
      */
+    @SatPermission(apiDesc = "查询遥测帧数据", satellite = true)
     @PostMapping("/listPage")
     public CommonResponse<Page<ShowFrameVo>> listPage(@Valid @RequestBody QueryFrameTdPageDTO query) {
         return CommonResponse.success(tdFrameDataService.listPage(query));
     }
 
-    @RequestMapping("/receiveBds")
+    /**
+     * 接收北斗数据
+     */
+    @SatPermission(apiDesc = "接收北斗数据", satellite = true)
+    @PostMapping("/receiveBds")
     public CommonResponse<String> receiveBds(@RequestBody @Valid ReceiveBdsFrameDTO receiveBdsFrameDTO) {
         TelemetryParseConfig parseConfig = new TelemetryParseConfig(
                 IdUtil.getSnowflakeNextId(),
@@ -565,33 +583,37 @@ public class TelemetryFrameController {
         return CommonResponse.success();
     }
 
-//    @PostMapping("/updateAlnesPushChannel")
-//    public CommonResponse<?> updateAlnesPushChannel(@RequestBody @Valid UpdateAlnesPushChannel updateAlnesPushChannel) {
-//        if(!JacksonUtil.jsonToList(enumerateService.getByLabel("ALNES_PUSH_CHANNEL_USER").getValue(),Long.class).contains(ExtendedStpUtil.getLoginInfo().getId())){
-//            return CommonResponse.error("无权限更新！");
-//        }
-//        boolean updateSuccess= satelliteService.lambdaUpdate().set(BSatellite::getPushChannel,updateAlnesPushChannel.getPushChannel())
-//                .eq(BSatellite::getId,updateAlnesPushChannel.getSatelliteId())
-//                .update();
-//        if(!updateSuccess){
-//            return CommonResponse.error("更新推送渠道失败！");
-//        }
-//        BSatellite satellite = CacheManager.getSatellite(updateAlnesPushChannel.getSatelliteId());
-//        log.info("{} 切换卫星 推送渠道[{}] ==>> [{}]",ExtendedStpUtil.getLoginInfo().getNickname(),satellite.getPushChannel(),updateAlnesPushChannel.getPushChannel());
-//        satellite.setPushChannel(updateAlnesPushChannel.getPushChannel());
-//        return CommonResponse.success();
-//    }
-//
-//    @PostMapping("/getAlnesPushChannel")
-//    public CommonResponse<ShowAlnesPushChannel> getAlnesPushChannel(@RequestBody @Valid UpdateAlnesPushChannel updateAlnesPushChannel) {
-//        BSatellite satellite = CacheManager.getSatellite(updateAlnesPushChannel.getSatelliteId());
-//        if(ObjectUtil.isNull(satellite)){
-//            return CommonResponse.error("更新推送渠道失败！");
-//        }
-//        return CommonResponse.success(new ShowAlnesPushChannel(
-//                JacksonUtil.jsonToList(enumerateService.getByLabel(SatCustomDictGlobalConstant.TELEMETRY_ALNES_PUSH_CHANNEL_USER).getValue(),Long.class).contains(ExtendedStpUtil.getLoginInfo().getId())
-//                , satellite.getPushChannel()));
-//    }
+    @SatPermission(apiDesc = "更新微厘推送渠道", satellite = true)
+    @PostMapping("/updateAlnesPushChannel")
+    public CommonResponse<?> updateAlnesPushChannel(@RequestBody @Valid UpdateAlnesPushChannel updateAlnesPushChannel) {
+        if(!Objects.requireNonNull(JacksonUtil.jsonToList(basicFeignService.customDictGet(SatCustomDictGlobalConstant.ALNES_PUSH_CHANNEL_USER).getInfo(), Long.class)).contains(SpaceFusionStpUtil.getLoginId())){
+            return CommonResponse.error("无权限更新！");
+        }
+        boolean updateSuccess= satelliteService.lambdaUpdate().set(BSatellite::getPushChannel,updateAlnesPushChannel.getPushChannel())
+                .in(BSatellite::getId,updateAlnesPushChannel.getSatelliteIds())
+                .update();
+        if(!updateSuccess){
+            return CommonResponse.error("更新推送渠道失败！");
+        }
+        log.info("{} 切换卫星 推送渠道[{}] ==>> [{}]", SpaceFusionStpUtil.getLoginInfo().getUsername(),updateAlnesPushChannel.getSatelliteIds().stream().map(satelliteId->{
+            BSatellite satellite = CacheManager.getBSatellite(satelliteId);
+            satellite.setPushChannel(updateAlnesPushChannel.getPushChannel());
+            return CacheManager.getBSatelliteCnName(satelliteId);
+        }).toList(),updateAlnesPushChannel.getPushChannel());
+        return CommonResponse.success();
+    }
 
+    @SatPermission(apiDesc = "获取微厘推送渠道", satellite = true)
+    @PostMapping("/getAlnesPushChannel")
+    public CommonResponse<ShowAlnesPushChannel> getAlnesPushChannel(@RequestBody @Valid UpdateAlnesPushChannel updateAlnesPushChannel) {
+        List<String> pushChannelList = new ArrayList<>(updateAlnesPushChannel.getSatelliteIds().stream().map(satelliteId -> CacheManager.getBSatellite(satelliteId).getPushChannel()).toList());
+        pushChannelList.removeIf(StrUtil::isBlank);
+        if(CollectionUtil.isEmpty(pushChannelList)){
+            pushChannelList.add(StrUtil.EMPTY);
+        }
+        return CommonResponse.success(new ShowAlnesPushChannel(
+                Objects.requireNonNull(JacksonUtil.jsonToList(basicFeignService.customDictGet(SatCustomDictGlobalConstant.ALNES_PUSH_CHANNEL_USER).getInfo(), Long.class)).contains(SpaceFusionStpUtil.getLoginId())
+                , pushChannelList.getFirst()));
+    }
 
 }

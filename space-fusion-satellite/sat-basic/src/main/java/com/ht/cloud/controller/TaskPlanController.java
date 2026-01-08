@@ -14,14 +14,16 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.TaskTypeEnum;
 import com.ht.cloud.model.vo.QueryTelemetryPlanVO;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.SatStpUtil;
+import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +39,7 @@ import java.util.*;
  * 任务数据管理接口（测控、数传合并）
  */
 @Slf4j
+@Tag(name = "taskPlanController", description = "任务管理接口（测控、数传合并）相关的功能，包括任务的查询、保存、冲突检查等功能")
 @RestController
 @SatPermission(satellite = true, apiDesc = " 任务管理接口（测控、数传合并")
 @RequestMapping("/taskPlan")
@@ -65,6 +68,7 @@ public class TaskPlanController {
     /**
      * 查询数传、测控、成像等任务列表
      */
+    @Operation(summary = "查询任务列表", description = "查询数传、测控、成像等任务列表，支持按时间、卫星、地面站等条件筛选")
     @PostMapping("/list")
     @SatPermission(satellite = true, apiDesc = " 查询数传、测控、成像列表合集")
     public CommonResponse<?> list(@RequestBody @Valid QueryTelemetryPlanVO condition) {
@@ -191,7 +195,7 @@ public class TaskPlanController {
                 retList.forEach(item -> {
                     item.setReceiveStation(stationService.getStation(item.getReceiveStationId())); // 设置接收站信息
                     item.setSendStation(stationService.getStation(item.getSendStationId())); // 设置发送站信息
-                    item.setSatellite(satelliteService.getSatellite(item.getSatelliteId())); // 设置卫星信息
+                    item.setSatelliteName(satelliteService.getSatellite(item.getSatelliteId()).getCnName()); // 设置卫星信息
                     item.setCaretakerUser(userMap.get(item.getCaretakerUserId())); // 设置任务负责人信息
                 });
                 dataList.addAll(retList);
@@ -199,7 +203,7 @@ public class TaskPlanController {
         }
 
         // 如果任务类型是数传任务或任意任务类型
-        if (TaskTypeEnum.TELEMETRY_PLAN.equals(query.getMissionType()) || TaskTypeEnum.ANY.equals(query.getMissionType())) {
+        if (TaskTypeEnum.DATA_TRANSMISSION_TASK.equals(query.getMissionType()) || TaskTypeEnum.ANY.equals(query.getMissionType())) {
             // 查询数传任务
             List<BDataTransmissionTask> retList = dataTransmissionTaskService.lambdaQuery()
                     .in(BDataTransmissionTask::getSatelliteId, query.getSatelliteId()) // 根据卫星ID查询
@@ -211,7 +215,7 @@ public class TaskPlanController {
                 // 补充任务的详细信息
                 retList.forEach(item -> {
                     item.setStation(stationService.getStation(item.getStationId())); // 设置测站信息
-                    item.setSatellite(satelliteService.getSatellite(item.getSatelliteId())); // 设置卫星信息
+                    item.setSatelliteName(satelliteService.getSatellite(item.getSatelliteId()).getCnName()); // 设置卫星信息
                 });
                 dataList.addAll(retList);
             }

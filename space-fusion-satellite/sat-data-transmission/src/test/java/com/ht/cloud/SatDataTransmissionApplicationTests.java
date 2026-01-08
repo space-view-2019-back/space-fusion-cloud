@@ -141,7 +141,7 @@ public class SatDataTransmissionApplicationTests {
                         new DataTransmissionHandler(satelliteId.longValue(), IdUtil.getSnowflakeNextId(), file.getPath(),
                                 file.getPath().replaceAll("\\.dat", cn.hutool.core.util.StrUtil.EMPTY) + File.separator).handleFile();
                     } catch (Exception e) {
-                        throw new RuntimeException(e);
+                       throw new InvalidParamException(e);
                     }
                 }
             }

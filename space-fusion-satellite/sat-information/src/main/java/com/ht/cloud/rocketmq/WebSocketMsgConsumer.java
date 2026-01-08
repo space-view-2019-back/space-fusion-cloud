@@ -39,8 +39,7 @@ public class WebSocketMsgConsumer {
         consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
             for (Message msg : msgs) {
                 try {
-//                    WebSocketMessage message =   DslJsonUtil.deserialize(msg.getBody(),WebSocketMessage.class);
-                    WebSocketMessage message = JacksonUtil.parseObject(new String(msg.getBody()), WebSocketMessage.class);
+                    WebSocketMessage message =   DslJsonUtil.deserialize(msg.getBody(),WebSocketMessage.class);
                     WebSocketSession.sendMessage(message);
                 } catch (Exception e) {
                     log.error("存在推送错误的数据，跳过》》》", e);

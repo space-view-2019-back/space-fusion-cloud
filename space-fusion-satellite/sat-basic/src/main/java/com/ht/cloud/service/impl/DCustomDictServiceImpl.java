@@ -1,9 +1,11 @@
 package com.ht.cloud.service.impl;
 
+import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.model.entity.DCustomDict;
 import com.ht.cloud.dao.mapper.DCustomDictMapper;
 import com.ht.cloud.service.IDCustomDictService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.utils.JacksonUtil;
 import org.springframework.stereotype.Service;
 
 /**
@@ -26,4 +28,10 @@ public class DCustomDictServiceImpl extends ServiceImpl<DCustomDictMapper, DCust
         return this.lambdaQuery()
                 .eq(DCustomDict::getLabel, labelName).one().getValue();
     }
+
+    @Override
+    public String getDemoURL(String demoName) {
+        return    JacksonUtil.jsonToMap(getValue(SatCustomDictGlobalConstant.SATELLITE_DEMO_CONFIG),String.class,String.class).get(demoName);
+    }
+
 }

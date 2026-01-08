@@ -2,6 +2,7 @@ package com.ht.cloud.model.dto.meeting;
 
 import com.ht.cloud.model.dto.meeting.stream.AudioStreamNotifyDTO;
 import com.ht.cloud.model.entity.BAiMeetingAudio;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.CommonUtil;
 import com.sf.core.utils.FileUtil;
 import jakarta.websocket.Session;
@@ -114,7 +115,7 @@ public class AIMeetingAudioDTO {
             this.out = new FileOutputStream(file);
             writeWavHeaderPlaceholder();
         } catch (Exception e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         }
         this.session = session;
         this.aiMeetingAudio = aiMeetingAudio;

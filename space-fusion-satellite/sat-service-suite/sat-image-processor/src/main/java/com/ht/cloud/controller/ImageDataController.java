@@ -25,7 +25,7 @@ public class ImageDataController {
     @Autowired
     private IRedisService redisService;
 
-    @RequestMapping(value = "/handle")
+    @PostMapping(value = "/handle")
     public CommonResponse<Object> handle(@RequestBody DataTransFileInfo fileInfo) {
         if (ObjectUtil.isEmpty(fileInfo)) {
             log.error("参数未空");

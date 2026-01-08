@@ -18,11 +18,15 @@ import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.ht.cloud.utils.geojson.GeoToolsUtil;
 import com.ht.cloud.utils.imaging.AreaVisibilityAnalysisUtil;
 import com.ht.cloud.utils.imaging.FovUtil;
+import com.sf.api.dto.space.PeriodNumberDTO;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.RotationOrder;
@@ -54,23 +58,22 @@ import java.util.concurrent.TimeUnit;
 /**
  * 轨道分析
  */
+@Tag(name = "orekitController", description = "轨道分析相关的接口，包括测控分析、成像区域可见性分析等功能")
 @Slf4j
 @RestController
 @RequestMapping("/orekit")
-@SatPermission(apiDesc = "轨道分析",satellite = true)
+@SatPermission(apiDesc = "轨道分析", satellite = true)
 public class OrekitController {
 
     @Autowired
     private PropagateController propagateController;
 
     /**
-     * 根据卫星id、地面站数组、开始/结束时间批量分析可见性
-     *
-     * @param analysisDTO 可见性分析条件，包含卫星id、地面站数组、开始/结束时间等
-     * @return 可见性分析结果
+     * 测控分析可见性
      */
-    @SatPermission(apiDesc = "测控分析可见性",satellite = true)
-    @RequestMapping("/analyseStationVisibility")
+    @Operation(summary = "测控分析可见性", description = "分析卫星与地面站之间的可见性，包括测控和数传两种任务类型")
+    @SatPermission(apiDesc = "测控分析可见性", satellite = true)
+    @PostMapping("/analyseStationVisibility")
     public CommonResponse<List<StationVisibilityResult>> analyseStationVisibility(@RequestBody StationVisibilityAnalysisDTO analysisDTO) {
         /* 地面站校验 */
         List<BStation> stations = analysisDTO.getStations();
@@ -129,7 +132,7 @@ public class OrekitController {
                         }
                         next.setTaskType(taskType);
                         next.setMinElevation(station.getMinElevation());
-                        CommonResponse<Integer> response = propagateController.propagatePeriodNumber(satelliteId, next.getStartTime());
+                        CommonResponse<Integer> response = propagateController.propagatePeriodNumber(new PeriodNumberDTO(satelliteId, next.getStartTime()) );
                         next.setPeriodNum(response.getInfo().toString());
                     }
                     stationVisibilityResults.addAll(planList);
@@ -150,8 +153,9 @@ public class OrekitController {
     /**
      * 成像区域可见性分析
      */
+    @Operation(summary = "成像区域可见性分析", description = "分析卫星对指定目标区域的成像可见性")
+    @SatPermission(apiDesc = "成像区域可见性分析", satellite = true)
     @PostMapping("/analyseAreaVisibility")
-    @SatPermission(apiDesc = "成像区域可见性分析",satellite = true)
     public CommonResponse<?> analyseAreaVisibility(@Valid @RequestBody ImagingAnalysisConditionDTO condition) {
         /* 卫星数据校验 */
         Long satelliteId = condition.getSatelliteId();
@@ -171,7 +175,7 @@ public class OrekitController {
             LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
             BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
             if (closestTle == null) {
-                throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
+               throw new InvalidParamException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
             }
             Double yawAngle = condition.getYawAngle();
             List<ImagingVisibilityResult> visibleDetails = AreaVisibilityAnalysisUtil.analysis(
@@ -190,7 +194,8 @@ public class OrekitController {
     /**
      * 成像区域可见性分析批量
      */
-    @SatPermission(apiDesc = "成像区域可见性分析批量",satellite = true)
+    @Operation(summary = "批量成像区域可见性分析", description = "批量分析多个目标的成像区域可见性")
+    @SatPermission(apiDesc = "成像区域可见性分析批量", satellite = true)
     @PostMapping("/analyseAllYawAngleVisibilityBatch")
     public CommonResponse<?> analyseAllYawAngleVisibilityBatch(@Valid @RequestBody List<ImagingAnalysisConditionDTO> conditions) {
         int size = conditions.size();
@@ -219,7 +224,7 @@ public class OrekitController {
     }
 
     /**
-     * 成像区域可见性分析
+     * 成像区域可见性分析（内部方法）
      */
     public List<ImagingVisibilityResult> analyseAllYawAngleVisibility(@Valid @RequestBody ImagingAnalysisConditionDTO condition) {
         TimeInterval timer = DateUtil.timer();
@@ -231,7 +236,7 @@ public class OrekitController {
         BSatellite satellite = CacheManager.getSatellite(satelliteId);
         BSatellite.FovConfig fovConfig = satellite.getFovConfig();
         if (ObjectUtil.isNull(fovConfig)) {
-            throw new RuntimeException(String.format("[%s]相机视场配置为空！", satellite.getCnName()));
+           throw new InvalidParamException(String.format("[%s]相机视场配置为空！", satellite.getCnName()));
         }
 
         /* 成像可见性分析 */
@@ -239,7 +244,7 @@ public class OrekitController {
         LocalDateTime tleMiddleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
         BTle closestTle = CacheManager.getClosestTle(satelliteId, tleMiddleTime);
         if (closestTle == null) {
-            throw new RuntimeException(String.format("[%s]找不到对应的两行数！", satellite.getCnName()));
+           throw new InvalidParamException(String.format("[%s]找不到对应的两行数！", satellite.getCnName()));
         }
         int orbitalPeriodSec = (int) Math.ceil(DateUtil.nanosToSeconds(closestTle.getOrbitalPeriod()));
         List<LocalDateTime[]> splits = DateUtil.splitBySecond(scheduledStartTime, scheduledEndTime, orbitalPeriodSec);
@@ -259,7 +264,7 @@ public class OrekitController {
                             split[1]));
                 } catch (Exception e) {
                     e.printStackTrace();
-                    throw new RuntimeException(String.format("成像任务规划失败，原因为：%s", e.getMessage()));
+                   throw new InvalidParamException(String.format("成像任务规划失败，原因为：%s", e.getMessage()));
                 } finally {
                     countDownLatch.countDown();
                 }
@@ -274,8 +279,9 @@ public class OrekitController {
     /**
      * 获取某时间段内卫星视场轨迹
      */
+    @Operation(summary = "获取卫星视场轨迹", description = "获取指定时间段内卫星的视场轨迹数据")
+    @SatPermission(apiDesc = "获取某时间段内卫星视场轨迹", satellite = true)
     @PostMapping("/analyseFovTrack")
-    @SatPermission(apiDesc = "获取某时间段内卫星视场轨迹",satellite = true)
     public CommonResponse<?> analyseFovTrack(@RequestBody ImagingAnalysisConditionDTO condition) {
         /* 卫星数据校验 */
         Long satelliteId = condition.getSatelliteId();
@@ -292,7 +298,7 @@ public class OrekitController {
         LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
         BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
         if (closestTle == null) {
-            throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
+           throw new InvalidParamException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
         }
         try {
             Geometry footprintGeometry = FovUtil.calculateFovFootprintGeometry(
@@ -309,7 +315,8 @@ public class OrekitController {
     /**
      * 分析卫星对目标区域的可见侧摆角范围
      */
-    @SatPermission(apiDesc = "分析卫星对目标区域的可见侧摆角范围",satellite = true)
+    @Operation(summary = "分析可见侧摆角范围", description = "分析卫星对目标区域的可见侧摆角范围")
+    @SatPermission(apiDesc = "分析卫星对目标区域的可见侧摆角范围", satellite = true)
     @PostMapping("/analyseYawAngleRange")
     public CommonResponse<?> analyseYawAngleRange(@Valid @RequestBody ImagingAnalysisConditionDTO condition) throws IOException {
         Long satelliteId = condition.getSatelliteId();
@@ -328,7 +335,7 @@ public class OrekitController {
         LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
         BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
         if (closestTle == null) {
-            throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
+           throw new InvalidParamException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
         }
 
         // 获取初始轨道

@@ -61,5 +61,5 @@ public interface IBTelemetryPlanService extends IService<BTelemetryPlan> {
 
     void pushTelemetryQualityVo(String telemetryPlanId);
 
-    String getTelemetryQualityVo(String telemetryPlanId);
+    String getTelemetryQualityVo(String telemetryPlanId,LocalDateTime endTime);
 }

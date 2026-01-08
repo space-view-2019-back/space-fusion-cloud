@@ -118,7 +118,7 @@ public class BProjectsServiceImpl extends ServiceImpl<BProjectsMapper, BProjects
                     .eq(BProjects::getDelFlag, DeleteFlagEnum.NORMAL)
                     .ne(BProjects::getId, updateDTO.getId());
             if (this.count(queryWrapper) > 0) {
-                throw new RuntimeException("项目编号已存在：" + updateDTO.getProjectNumber());
+               throw new InvalidParamException("项目编号已存在：" + updateDTO.getProjectNumber());
             }
         }
         

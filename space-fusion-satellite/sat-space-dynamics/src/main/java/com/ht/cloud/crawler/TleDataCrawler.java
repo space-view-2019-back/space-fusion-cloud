@@ -1,15 +1,18 @@
 package com.ht.cloud.crawler;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.dtflys.forest.exceptions.ForestRuntimeException;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.forest.entity.dto.SpaceTrackLoginDTO;
 import com.ht.cloud.forest.impl.TleClient;
 import com.ht.cloud.model.bo.geo.TLE;
+import com.ht.cloud.model.bo.tle.TleParse;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.service.IBTleService;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.RegexUtil;
 import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
@@ -46,7 +49,7 @@ public class TleDataCrawler implements CommandLineRunner {
      */
     @Override
     public void run(String... args) {
-        crawlAllSources();
+//        crawlAllSources();
     }
 
     /**
@@ -122,6 +125,16 @@ public class TleDataCrawler implements CommandLineRunner {
 
         // 批量保存有效的TLE数据
         if (CollectionUtil.isNotEmpty(crawledTleList)) {
+            crawledTleList.forEach(tle -> {
+                tle.setId(IdUtil.getSnowflakeNextId());
+                BSatellite satellite = CacheManager.getSatellite(tle.getSatelliteId());
+                try {
+                    new TleParse(tle,satellite).parse();
+                } catch (Exception e) {
+                    log.info("{} TLE解析异常",satellite.getCnName(),e);
+                }
+
+            });
             SpringUtil.getBean(IBTleService.class).saveBatch(crawledTleList);
         }
     }
@@ -231,6 +244,6 @@ public class TleDataCrawler implements CommandLineRunner {
         if (matcher.find()) {
             return matcher.group(1);
         }
-        throw new RuntimeException(String.format("[%s]获取两行数catId失败！", line1));
+       throw new InvalidParamException(String.format("[%s]获取两行数catId失败！", line1));
     }
 }

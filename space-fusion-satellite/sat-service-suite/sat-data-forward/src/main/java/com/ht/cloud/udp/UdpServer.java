@@ -43,7 +43,7 @@ public class UdpServer {
             System.out.println("UDP服务端启动，监听端口：" + port);
             channel.closeFuture().await();
         } catch (Exception e) {
-            throw new RuntimeException(e);
+          log.error("UDP服务端启动启动失败");
         } finally {
             group.shutdownGracefully();
         }

@@ -60,6 +60,8 @@
             <scope>compile</scope>
         </dependency>
 
+
+
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk15on</artifactId>
@@ -126,13 +128,6 @@
             <groupId>org.glassfish.jaxb</groupId>
             <artifactId>jaxb-runtime</artifactId>
             <version>2.3.3</version>
-        </dependency>
-        <!-- oss -->
-
-        <!-- obs -->
-        <dependency>
-            <groupId>com.huaweicloud</groupId>
-            <artifactId>esdk-obs-java</artifactId>
         </dependency>
 
         <!-- poi-ooxml -->

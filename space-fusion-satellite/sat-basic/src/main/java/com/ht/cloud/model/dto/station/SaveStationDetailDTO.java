@@ -51,25 +51,21 @@ public class SaveStationDetailDTO {
     /**
      * G/T(db/k)
      */
-    @NotNull
     private Double gPerT;
 
     /**
      * EIRP(dbw)
      */
-    @NotNull
     private Double eirp;
 
     /**
      * 接收灵敏度(dbm)
      */
-    @NotNull
     private Double receiverSensitivity;
 
     /**
      * 天线增益(dbi)
      */
-    @NotNull
     private Double antennaGain;
 
     public RStationDetail transEty(Long stationId) {

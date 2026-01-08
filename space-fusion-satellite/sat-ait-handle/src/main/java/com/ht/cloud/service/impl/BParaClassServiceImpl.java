@@ -34,17 +34,19 @@ public class BParaClassServiceImpl extends ServiceImpl<BParaClassMapper, BParaCl
 
     @Override
     public void initParamClass(AitDynamicDataSourceCache aitDynamicDataSourceCache, String dsKey) {
-        Map<Long,List<BParaClass>> saPackageGroups  =   aitDynamicDataSourceCache.executeDB(dsKey,()-> lambdaQuery()
-                .list()).stream().collect(Collectors.groupingBy(BParaClass::getParentGuid));
+        Map<String,List<BParaClass>> saPackageGroups  =   aitDynamicDataSourceCache.executeDB(dsKey,()-> lambdaQuery()
+                .list()).stream().collect(Collectors.groupingBy(item->item.groupKey(dsKey)));
 
         saPackageGroups.forEach((key,vals)->{
             log.info("{} 遥测包#{} 数量 为：{}",dsKey,key,vals.size());
         });
 
        Map<String,List<BParam>> satParamGroups  = aitDynamicDataSourceCache.executeDB(dsKey,()-> paramService.lambdaQuery()
-                .list()).stream().filter(item->ServiceUtil.instance.getSatCodeMap().containsKey(item.getParentGuid())).collect(Collectors.groupingBy(BParam::groupCode));
+                .list()).stream()
+               .filter(item->ServiceUtil.instance.getSatCodeMap().containsKey(item.getParentGuid()))
+               .collect(Collectors.groupingBy(BParam::groupCode));
         satParamGroups.forEach((key,vals)->{
-            log.info("{} 遥测参数#{} 数量 为：{}",dsKey,key,vals.size());
+//            log.info("{} 遥测参数#{} 数量 为：{}",dsKey,key,vals.size());
             if(ServiceUtil.instance.getPackageParamMap().containsKey(key)){
                 System.out.println("1");
             }

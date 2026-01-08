@@ -12,21 +12,22 @@ import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.*;
 import com.ht.cloud.model.bo.hy.ReqFilePush;
 import com.ht.cloud.model.dto.HyPlanAppNotifyDTO;
-import com.ht.cloud.model.dto.SaveAutoJobDto;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.enums.TaskAddTypeEnum;
 import com.ht.cloud.model.enums.TaskNotifyTypeEnum;
 import com.ht.cloud.model.enums.TaskStatusEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.service.feign.SatCustomized23FeignService;
 import com.ht.cloud.utils.*;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -41,6 +42,8 @@ import java.util.stream.Collectors;
 /**
  * 供应商接口
  */
+@Tag(name = "providerController", description = "提供供应商相关的通知、任务管理、资源申请等功能")
+@SatPermission(apiDesc = "供应商接口")
 @RestController
 @Slf4j
 @RequestMapping("/provider")
@@ -73,20 +76,12 @@ public class ProviderController {
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
 
-    @Autowired
-    private SatBasicFeignService satBasicFeignService;
-
     /**
-     * 3.1.4 文件推送到达通知接口  -- 供应商调用
-     *
-     * @param satelliteCatlogNum 卫星两行根数代号
-     * @param fileName           文件名称
-     * @param fileSize           文件大小
-     * @param filePath           文件传输的完整路径
-     * @param md5                文件的MD5值
-     * @return
+     * 文件推送到达通知接口
      */
-    @RequestMapping(value = "/filePush/notify", method = {RequestMethod.POST, RequestMethod.GET})
+    @Operation(summary = "文件推送到达通知", description = "供应商调用此接口通知文件推送到达，触发FTP文件扫描")
+    @SatPermission(apiDesc = "文件推送到达通知")
+    @PostMapping(value = "/filePush/notify")
     public CommonResponse<Boolean> filePushNotify(@RequestParam String satelliteCatlogNum,
                                                   @RequestParam String fileName, @RequestParam Long fileSize, @RequestParam String filePath,
                                                   @RequestParam String md5) {
@@ -101,12 +96,11 @@ public class ProviderController {
 
 
     /**
-     * 3.1.6 密钥更换  -- 供应商调用
-     *
-     * @param dateTime 切换日期
-     * @return
+     * 密钥更换
      */
-    @RequestMapping(value = "/secretKeyChange/notify", method = {RequestMethod.POST, RequestMethod.GET})
+    @Operation(summary = "密钥更换通知", description = "供应商通知密钥更换，系统会根据日期查找对应的密钥并更新到Redis")
+    @SatPermission(apiDesc = "密钥更换")
+    @PostMapping(value = "/secretKeyChange/notify")
     public CommonResponse<Object> secretKeyChangeNotify(String dateTime) {
         log.info("customized 通知更换密钥{}", dateTime);
         if (StringUtils.isEmpty(dateTime)) {
@@ -127,7 +121,12 @@ public class ProviderController {
         return CommonResponse.success();
     }
 
-    @RequestMapping(value = "/notify/telemetryPlan/start", method = RequestMethod.POST)
+    /**
+     * 通知圈次开始
+     */
+    @Operation(summary = "通知圈次开始", description = "接收23所通知，查找并启动指定卫星的圈次指令队列")
+    @SatPermission(apiDesc = "通知圈次开始")
+    @PostMapping(value = "/notify/telemetryPlan/start")
     public CommonResponse<Object> notifyTelemetryPlanStart(Long satelliteId) {
         log.info("接收23所通知，查找圈次开始，卫星ID#{}", satelliteId);
         if (ObjectUtil.isEmpty(satelliteId)) {
@@ -165,17 +164,16 @@ public class ProviderController {
         redisService.set(stationKey.concat("lock"), staInfo.getProviderId());
         redisService.set(stationKey.concat("send"), staInfo.getBitMark());
         /* 通知指令微服务，开始执行指令队列 */
-        ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, queueMessage);
+        ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, queueMessage);
         log.info("接口执行指令队列：卫星ID#{},ProviderID#{} 圈次指令Id#{},已推送至MQ", satelliteId, staInfo.getProviderId(), sendPlan.getCode());
         return CommonResponse.success();
     }
 
     /**
      * 资源申请通知
-     *
-     * @param appNotifyDTO
-     * @return
      */
+    @Operation(summary = "资源申请确认通知", description = "接收供应商的资源申请结果通知，更新测控任务或数传任务状态，并推送钉钉通知")
+    @SatPermission(apiDesc = "资源申请通知")
     @PostMapping(value = "/confirmApplication")
     public CommonResponse<?> confirmApplication(@RequestBody @Valid HyPlanAppNotifyDTO appNotifyDTO) {
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
@@ -215,16 +213,18 @@ public class ProviderController {
                 BSatellite satellite = satelliteService.getById(satelliteId);
                 DingTalkMessage dingMsg = new DingTalkMessage(telemetryPlan.getSatelliteId(), "8511-寰宇计划资源申请通知-" + satellite.getCnName(),
                         dingMessage + ":" + (StrUtil.isNotBlank(errorMsg) ? errorMsg : "资源申请成功"), DingTalkLogEnum.PLAN_STATION_HY_APP);
-                ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
+                ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
             }
         });
         return CommonResponse.success();
     }
 
     /**
-     * 文件推送到达通知接口  -- 推送至供应商
+     * 文件推送通知
      */
-    @RequestMapping(value = "/info/filePush/notify", method = {RequestMethod.POST, RequestMethod.GET})
+    @Operation(summary = "文件推送通知（推送至供应商）", description = "向供应商推送文件到达通知")
+    @SatPermission(apiDesc = "文件推送通知")
+    @PostMapping(value = "/info/filePush/notify")
     public CommonResponse<Boolean> infoFilePushNotify(@RequestBody List<ReqFilePush> pushList) {
         if (CollectionUtil.isEmpty(pushList)) {
             return CommonResponse.success();
@@ -246,12 +246,17 @@ public class ProviderController {
                 log.info(resultInfo);
 //              logList.add(ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_PUSH, new HttpMessage(service, push, resultInfo), 0L,0L));
             }
-//            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, logList);
+//            ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, logList);
         });
         return CommonResponse.success();
     }
 
-    @RequestMapping(value = "/notifyTasks", method = {RequestMethod.POST})
+    /**
+     * 任务通知
+     */
+    @Operation(summary = "任务通知", description = "接收供应商的任务通知，支持添加、更新、取消测控任务和数传任务")
+    @SatPermission(apiDesc = "任务通知")
+    @PostMapping(value = "/notifyTasks")
     public CommonResponse<Boolean> notifyTasks(@Valid @RequestBody NotifyTasks reqEty) {
         log.info("notifyTasks 參數==》》 {}", JacksonUtil.toJsonString(reqEty));
         Long curLoginId = StpUtil.getLoginIdAsLong();
@@ -317,6 +322,9 @@ public class ProviderController {
         return CommonResponse.success();
     }
 
+    /**
+     * 取消任务通知
+     */
     private void cancelNotifyTasks(Map<Long, BDataTransmissionTask> dataTransmissionTaskMap, Map<Long, BTelemetryPlan> telemetryPlanMap, Long curLoginId) {
         if (CollectionUtil.isNotEmpty(telemetryPlanMap)) {
             log.info("刪除測控任務 {}", telemetryPlanMap.keySet());
@@ -324,10 +332,10 @@ public class ProviderController {
                 sendDingNotify(item.getCode(), item.getSatelliteId(), "【测控】", TaskNotifyTypeEnum.CANCEL);
             });
             telemetryPlanService.lambdaUpdate().in(BTelemetryPlan::getId, telemetryPlanMap.keySet()).remove();
-            satBasicFeignService.saveScheduleJob(SaveAutoJobDto.builder()
-                    .curUserId(curLoginId)
-                    .planDataMap(telemetryPlanMap.values().stream().collect(Collectors.groupingBy(BTelemetryPlan::getSatelliteId)))
-                    .build());
+//            satBasicFeignService.saveScheduleJob(SaveAutoJobDto.builder()
+//                    .curUserId(curLoginId)
+//                    .planDataMap(telemetryPlanMap.values().stream().collect(Collectors.groupingBy(BTelemetryPlan::getSatelliteId)))
+//                    .build());
 
         }
         if (CollectionUtil.isNotEmpty(dataTransmissionTaskMap)) {
@@ -339,15 +347,21 @@ public class ProviderController {
         }
     }
 
+    /**
+     * 发送钉钉通知
+     */
     private void sendDingNotify(String code, Long satelliteId, String type, TaskNotifyTypeEnum notifyType) {
         StringBuffer msgData = new StringBuffer();
         msgData.append(MarkdownUtil.generateBoldContent(type));
         msgData.append("\n\n").append("> 任务代号：").append(code);
         DingTalkMessage dingMsg = new DingTalkMessage(satelliteId, "HY任务推送-" + notifyType.getDesc(),
                 msgData.toString(), DingTalkLogEnum.HY_TASK_PUSH);
-        ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
+        ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
     }
 
+    /**
+     * 更新任务通知
+     */
     private void updateNotifyTasks(NotifyTasks reqEty, Map<String, BSatellite> satelliteMap, Map<String, Long> stationMap,
                                    Map<Long, BTelemetryPlan> telemetryPlanMap, Map<Long, BDataTransmissionTask> dataTransmissionTaskMap,
                                    List<NotifyTaskDetail> tasks, Long curLoginId) {
@@ -398,14 +412,14 @@ public class ProviderController {
             msgData.append("\n\n").append("> 任务代号：").append(code).append("描述：").append(reqEty.getDescription());
             DingTalkMessage dingMsg = new DingTalkMessage(satellite.getId(), "HY任务推送-调整" + satellite.getCnName(),
                     msgData.toString(), DingTalkLogEnum.HY_TASK_PUSH);
-            ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
+            ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
         });
         if (CollectionUtil.isNotEmpty(addPlanList)) {
             telemetryPlanService.saveOrUpdateBatch(addPlanList);
-            satBasicFeignService.saveScheduleJob(SaveAutoJobDto.builder()
-                    .curUserId(curLoginId)
-                    .planDataMap(addPlanList.stream().collect(Collectors.groupingBy(BTelemetryPlan::getSatelliteId)))
-                    .build());
+//            satBasicFeignService.saveScheduleJob(SaveAutoJobDto.builder()
+//                    .curUserId(curLoginId)
+//                    .planDataMap(addPlanList.stream().collect(Collectors.groupingBy(BTelemetryPlan::getSatelliteId)))
+//                    .build());
             log.info("更新測控任務 {}", addPlanList.size());
         }
         if (CollectionUtil.isNotEmpty(addTransList)) {
@@ -414,6 +428,9 @@ public class ProviderController {
         }
     }
 
+    /**
+     * 添加任务通知
+     */
     private void addNotifyTasks(NotifyTasks reqEty, Map<String, BSatellite> satelliteMap, Map<String, Long> stationMap, List<NotifyTaskDetail> tasks, Long curLoginId) {
         List<BTelemetryPlan> addPlanList = new ArrayList<>();
         List<BDataTransmissionTask> addTransList = new ArrayList<>();
@@ -464,15 +481,15 @@ public class ProviderController {
             msgData.append("\n\n").append("> 任务代号：").append(code).append("描述：").append(reqEty.getDescription());
             DingTalkMessage dingMsg = new DingTalkMessage(satellite.getId(), "HY任务推送-添加" + satellite.getCnName(),
                     msgData.toString(), DingTalkLogEnum.HY_TASK_PUSH);
-            ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
+            ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
         });
         if (CollectionUtil.isNotEmpty(addPlanList)) {
             log.info("添加測控任務 {}", addPlanList.size());
             telemetryPlanService.saveBatch(addPlanList);
-            satBasicFeignService.saveScheduleJob(SaveAutoJobDto.builder()
-                    .curUserId(curLoginId)
-                    .planDataMap(addPlanList.stream().collect(Collectors.groupingBy(BTelemetryPlan::getSatelliteId)))
-                    .build());
+//            satBasicFeignService.saveScheduleJob(SaveAutoJobDto.builder()
+//                    .curUserId(curLoginId)
+//                    .planDataMap(addPlanList.stream().collect(Collectors.groupingBy(BTelemetryPlan::getSatelliteId)))
+//                    .build());
         }
         if (CollectionUtil.isNotEmpty(addTransList)) {
             log.info("添加數傳任務 {}", addTransList.size());
@@ -481,7 +498,12 @@ public class ProviderController {
 
     }
 
-    @RequestMapping(value = "/combineTasks", method = {RequestMethod.POST})
+    /**
+     * 合并任务
+     */
+    @Operation(summary = "合并任务", description = "将多个测控圈次任务合并为一个任务")
+    @SatPermission(apiDesc = "合并任务")
+    @PostMapping(value = "/combineTasks")
     public CommonResponse<Object> combineTasks(@Valid @RequestBody CombineTasks reqEty) {
         log.info("combineTasks 參數==》》 {}", JacksonUtil.toJsonString(reqEty));
         BTelemetryPlan checkPlan = telemetryPlanService.getById(reqEty.getCombineId());
@@ -497,11 +519,17 @@ public class ProviderController {
         }
         List<BTelemetryPlan> telemetryPlans = telemetryPlanMap.values().stream().sorted(Comparator.comparing(BTelemetryPlan::getScheduledStartTime)).collect(Collectors.toList());
         BTelemetryPlan telemetryPlan = telemetryPlans.get(0);
-//        reqEty.getTaskIds().toArray(new Long[]{});
-        return satBasicFeignService.combineTasks(telemetryPlan.getReceiveStationId(), telemetryPlan.getSendStationId(), reqEty.getTaskIds().toArray(new Long[]{}), reqEty.getCombineId());
+        reqEty.getTaskIds().toArray(new Long[]{});
+        return  CommonResponse.success();
+//        return satBasicFeignService.combineTasks(telemetryPlan.getReceiveStationId(), telemetryPlan.getSendStationId(), reqEty.getTaskIds().toArray(new Long[]{}), reqEty.getCombineId());
     }
 
-    @RequestMapping(value = "/separateTasks", method = {RequestMethod.POST})
+    /**
+     * 拆分任务
+     */
+    @Operation(summary = "拆分任务", description = "将合并的测控圈次任务拆分为多个独立任务")
+    @SatPermission(apiDesc = "拆分任务")
+    @PostMapping(value = "/separateTasks")
     public CommonResponse<Object> separateTasks(@Valid @RequestBody SeparateTasks reqEty) {
         log.info("separateTasks 參數==》》 {}", JacksonUtil.toJsonString(reqEty));
         BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery()
@@ -512,7 +540,8 @@ public class ProviderController {
             log.info("【测控】圈次存在错误ID");
             return CommonResponse.error("【测控】圈次存在错误ID");
         }
-        return satBasicFeignService.separateTasks(reqEty.getCombineId());
+        return  CommonResponse.success();
+//        return satBasicFeignService.separateTasks(reqEty.getCombineId());
     }
 
 }

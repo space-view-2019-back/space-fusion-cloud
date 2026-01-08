@@ -4,6 +4,7 @@ import com.ht.cloud.model.entity.BBlockCategory;
 import com.ht.cloud.model.entity.BInstruction;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.utils.ServiceUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.AESUtil;
 import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -40,7 +41,7 @@ public class InstructionFactory {
         BSatellite satellite = ServiceUtil.instance.getSatelliteService().getById(satelliteId);
 
         if (satellite == null) {
-            throw new RuntimeException(String.format("构造指令生成类时，传入的卫星id(%s)不存在", satelliteId));
+           throw new InvalidParamException(String.format("构造指令生成类时，传入的卫星id(%s)不存在", satelliteId));
         }
         String methodCodeMapJson = satellite.getInstructionMethodCodeMap();
         Map<String, String> methodCodeMap = JacksonUtil.parseObject(methodCodeMapJson, Map.class);
@@ -65,7 +66,7 @@ public class InstructionFactory {
     public String generateDirectInstructionFrame(Long directInsId) {
         BInstruction instruction = ServiceUtil.instance.getInstructionService().getById(directInsId);
         if (instruction == null) {
-            throw new RuntimeException("不存在此指令id");
+           throw new InvalidParamException("不存在此指令id");
         }
         return this.generateDirectInstructionFrame(instruction.getContent());
     }
@@ -78,7 +79,7 @@ public class InstructionFactory {
     public String generateIndirectInstructionBlock(Long indirectInsId) {
         BInstruction instruction = ServiceUtil.instance.getInstructionService().getById(indirectInsId);
         if (instruction == null) {
-            throw new RuntimeException("不存在此指令id");
+           throw new InvalidParamException("不存在此指令id");
         }
         return baseInstruction.generateIndirectInstructionBlock(instruction.getContent());
     }
@@ -109,7 +110,7 @@ public class InstructionFactory {
     public String generateIndirectInstructionFrame(Long indirectInsId) {
         BInstruction instruction = ServiceUtil.instance.getInstructionService().getById(indirectInsId);
         if (instruction == null) {
-            throw new RuntimeException("不存在此指令id");
+           throw new InvalidParamException("不存在此指令id");
         }
         return this.generateIndirectInstructionFrame(instruction.getContent());
     }

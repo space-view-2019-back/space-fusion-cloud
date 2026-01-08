@@ -58,7 +58,7 @@ public final class DslJsonUtil {
             return localWriter.toString();
         } catch (IOException e) {
             // 对于基于字符串的写入器，这几乎不可能发生
-            throw new RuntimeException("序列化对象到JSON时失败", e);
+           throw new RuntimeException("序列化对象到JSON时失败", e);
         }
     }
 
@@ -78,7 +78,7 @@ public final class DslJsonUtil {
             byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
             return dslJson.deserialize(clazz, bytes, bytes.length);
         } catch (IOException e) {
-            throw new RuntimeException("反序列化JSON到对象失败, 目标类型: " + clazz.getSimpleName(), e);
+           throw new RuntimeException("反序列化JSON到对象失败, 目标类型: " + clazz.getSimpleName(), e);
         }
     }
 
@@ -95,7 +95,7 @@ public final class DslJsonUtil {
             try {
                 return dslJson.deserialize(clazz, bytes, bytes.length);
             } catch (IOException e) {
-                throw new RuntimeException("反序列化JSON到对象失败, 目标类型: " + clazz.getSimpleName(), e);
+               throw new RuntimeException("反序列化JSON到对象失败, 目标类型: " + clazz.getSimpleName(), e);
             }
         }
         return null;
@@ -118,7 +118,7 @@ public final class DslJsonUtil {
             // [修正] 使用 dsl-json 专门为List提供的 deserializeList 方法
             return dslJson.deserializeList(elementClass, bytes, bytes.length);
         } catch (IOException e) {
-            throw new RuntimeException("反序列化JSON到List失败, 元素类型: " + elementClass.getSimpleName(), e);
+           throw new RuntimeException("反序列化JSON到List失败, 元素类型: " + elementClass.getSimpleName(), e);
         }
     }
 
@@ -143,7 +143,7 @@ public final class DslJsonUtil {
             // 调用通用的 deserialize 方法，并传入我们构建的完整泛型 Type。
             return (Map<K, V>) dslJson.deserialize(mapType, bytes, bytes.length);
         } catch (IOException e) {
-            throw new RuntimeException("反序列化JSON到Map失败, 键类型: " + keyClass.getSimpleName() + ", 值类型: " + valueClass.getSimpleName(), e);
+           throw new RuntimeException("反序列化JSON到Map失败, 键类型: " + keyClass.getSimpleName() + ", 值类型: " + valueClass.getSimpleName(), e);
         }
     }
 

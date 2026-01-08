@@ -6,7 +6,7 @@ import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.service.IBPackageDataService;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
-import com.sf.mq.utils.KryoUtils;
+import com.sf.mq.utils.DslJsonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -63,7 +63,6 @@ public class PGPackageDataConsumer implements CommandLineRunner {
      * @throws Exception 可能抛出的异常
      */
     private void buildConsumer(String topic, String group) throws Exception {
-        KryoUtils.registerClass(BPackageData.class);
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(group);
         consumer.setNamesrvAddr(this.rocketMQProperties.getNameServer());
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
@@ -78,7 +77,7 @@ public class PGPackageDataConsumer implements CommandLineRunner {
 
             for (MessageExt messageExt : list) {
                 try {
-                    BPackageData packageData =  KryoUtils.deserialize(messageExt.getBody());
+                    BPackageData packageData =  DslJsonUtil.deserialize(messageExt.getBody(),BPackageData.class);
                     if (packageData == null) {
                         continue;
                     }
@@ -109,7 +108,7 @@ public class PGPackageDataConsumer implements CommandLineRunner {
         saveTimer.restart();
         try {
             // 执行插入操作
-            this.packageDataService.saveBatch(batchSaveList);
+//            this.packageDataService.saveBatch(batchSaveList);
         } finally {
             // 打印入库速度
             double saveCostMS = DateUtil.nano2ms(saveTimer.interval());

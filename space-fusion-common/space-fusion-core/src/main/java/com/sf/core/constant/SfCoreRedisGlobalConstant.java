@@ -6,7 +6,6 @@ package com.sf.core.constant;
  */
 public class SfCoreRedisGlobalConstant {
 
-
     /**
      * 系统资源路径(鉴权使用)
      */
@@ -38,7 +37,7 @@ public class SfCoreRedisGlobalConstant {
     /**
      * 用户权限列表
      */
-    public static String HASH_SMC_SF_BASIC_USER_PERMISSION_API = "SMC:SF_BASIC:USER_PERMISSION_API";
+    public static String HASH_SMC_SF_BASIC_USER_PERMISSION_API = "SMC:SF_BASIC:USER_PERMISSION_API:%s";
 
     /**
      * 文件转换KEY缓存
@@ -62,5 +61,10 @@ public class SfCoreRedisGlobalConstant {
      * 文件转换结果订阅
      */
     public static final String TOPIC_LIBRE_OFFICE_TRANS_HANDLE_RESULT = "TOPIC_LIBRE_OFFICE_TRANS_HANDLE_RESULT";
+
+
+    public static String  getUserPermissionApiKey(Object userId){
+        return String.format(HASH_SMC_SF_BASIC_USER_PERMISSION_API, userId);
+    }
 
 }

@@ -12,10 +12,12 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.InformationFeignService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.sf.api.feign.SatBasicFeignService;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.StrUtil;
+import com.sf.mq.service.IRocketMQService;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.Setter;
@@ -43,7 +45,7 @@ public class ServiceUtil {
     public static ServiceUtil instance;
 
     @Autowired
-    private RocketMQService rocketMQService;
+    private IRocketMQService rocketMQService;
 
     @Autowired
     private IRedisService redisService;
@@ -147,7 +149,7 @@ public class ServiceUtil {
     }
 
     private void initParamCacheMap() {
-        paramCacheMap =  paramsService.lambdaQuery().select(BParam::getId,BParam::getParaCode,BParam::getParaName).list()
+        paramCacheMap =  paramsService.lambdaQuery().select(BParam::getId,BParam::getParaCode,BParam::getParaName,BParam::getProcDesc).list()
                 .stream().collect(Collectors.toMap(BParam::getId, Function.identity()));
 
 
@@ -170,17 +172,17 @@ public class ServiceUtil {
         insAppNotify = providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, 99L)
                 .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.INS_APPLICATION.getFunCode()).one();
         if (ObjectUtil.isNull(insAppNotify)) {
-            throw new RuntimeException("【上注指令申请结果推送】配置异常");
+           throw new InvalidParamException("【上注指令申请结果推送】配置异常");
         }
         insUploadNotify = providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, 99L)
                 .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.INS_UPLOAD_RET.getFunCode()).one();
         if (ObjectUtil.isNull(insUploadNotify)) {
-            throw new RuntimeException("【上注指令发送结果推送】配置异常");
+           throw new InvalidParamException("【上注指令发送结果推送】配置异常");
         }
         insHighSpeedUploadNotify = providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, 99L)
                 .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.INS_SPEED_UPLOAD_UPLOAD_RET.getFunCode()).one();
         if (ObjectUtil.isNull(insHighSpeedUploadNotify)) {
-            throw new RuntimeException("【高速遥控上注结果推送】配置异常");
+           throw new InvalidParamException("【高速遥控上注结果推送】配置异常");
         }
     }
 

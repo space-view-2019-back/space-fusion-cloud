@@ -14,6 +14,7 @@ import com.ht.cloud.model.entity.RDataBlockInstructionCategoryType;
 import com.ht.cloud.model.enums.CustomBlockGenerateFormat;
 import com.ht.cloud.model.enums.DataBlockValueType;
 import com.ht.cloud.utils.*;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.enums.RadixEnum;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.*;
@@ -60,7 +61,7 @@ public class NormalInstruction extends BaseInstruction {
     public static String getFrameLengthBin(String data) {
         int dataByteLen = data.length() >> 1;
         if (!Arrays.asList(9, 57, 121, 249).contains(dataByteLen)) {
-            throw new RuntimeException("遥测注入数据中的数据域长度不为9|57|121|249字节");
+           throw new InvalidParamException("遥测注入数据中的数据域长度不为9|57|121|249字节");
         }
         int injectionDataByteLen = 5 + dataByteLen + 2; // 主导头5字节，差错控制域2字节
         return StrUtil.padPre(Integer.toBinaryString(injectionDataByteLen - 1), 10, '0');
@@ -126,7 +127,7 @@ public class NormalInstruction extends BaseInstruction {
                     if (StrUtil.isEmpty(selectedOption)) {
                         String instructionDefault = categoryDetail.getInstructionDefault();
                         if (StrUtil.isEmpty(instructionDefault)) {
-                            throw new RuntimeException("数据块生成异常，可选指令默认值为空！");
+                           throw new InvalidParamException("数据块生成异常，可选指令默认值为空！");
                         }
                         instructionCode = JacksonUtil.parseObject(instructionOption, HashMap.class).get(instructionDefault).toString();
                     } else {
@@ -140,7 +141,7 @@ public class NormalInstruction extends BaseInstruction {
                     if (StrUtil.isEmpty(selectedOption)) {
                         String instructionDefault = categoryDetail.getInstructionDefault();
                         if (StrUtil.isEmpty(instructionDefault)) {
-                            throw new RuntimeException("数据块生成异常，可选指令默认值为空！");
+                           throw new InvalidParamException("数据块生成异常，可选指令默认值为空！");
                         }
                         instructionCode = instructionDefault;
                     } else {
@@ -149,7 +150,7 @@ public class NormalInstruction extends BaseInstruction {
                 }
                 break;
                 default:
-                    throw new RuntimeException("指令块生成异常，不存在的instructionType！");
+                   throw new InvalidParamException("指令块生成异常，不存在的instructionType！");
             }
 
             /* 获取任务时间 */
@@ -163,7 +164,7 @@ public class NormalInstruction extends BaseInstruction {
                     insBaseTime = (long) (Duration.between(baseTime, endTime).toMillis() / 1e3);
                     break;
                 default:
-                    throw new RuntimeException("指令块生成异常，不存在的offsetTimeType！");
+                   throw new InvalidParamException("指令块生成异常，不存在的offsetTimeType！");
             }
             instructionBlockContents.add(new InstructionBlockContent(insBaseTime + offsetTime, instructionCode));
         }
@@ -254,7 +255,7 @@ public class NormalInstruction extends BaseInstruction {
                     insBaseTime = (long) (Duration.between(baseTime, endTime).toMillis() / 1e3);
                     break;
                 default:
-                    throw new RuntimeException("数据块生成异常，不存在的offsetTimeType！");
+                   throw new InvalidParamException("数据块生成异常，不存在的offsetTimeType！");
             }
             /* 组程控数据块中的具体内容 */
             BDataBlockType dataBlockType = ServiceUtil.instance.getDataBlockTypeService().lambdaQuery().eq(BDataBlockType::getId, categoryType.getTypeId()).one();
@@ -277,7 +278,7 @@ public class NormalInstruction extends BaseInstruction {
                         String selectedOption = idSelectedOptionMap.get(blockTypeDetailId);
                         if (selectedOption == null) {
                             if (valueDefault == null) {
-                                throw new RuntimeException("数据块生成异常，可选数据块默认值为空！");
+                               throw new InvalidParamException("数据块生成异常，可选数据块默认值为空！");
                             }
                             content = JacksonUtil.parseObject(valueOption, HashMap.class).get(valueDefault).toString();
                         } else {
@@ -290,7 +291,7 @@ public class NormalInstruction extends BaseInstruction {
                         String selectedOption = idSelectedOptionMap.get(blockTypeDetailId);
                         if (selectedOption == null) {
                             if (valueDefault == null) {
-                                throw new RuntimeException("数据块生成异常，自定义输入数据为空！");
+                               throw new InvalidParamException("数据块生成异常，自定义输入数据为空！");
                             } else {
                                 selectedOption = valueDefault;
                             }
@@ -299,7 +300,7 @@ public class NormalInstruction extends BaseInstruction {
                     }
                     break;
                     default:
-                        throw new RuntimeException("数据块生成异常，不存在的Type！");
+                       throw new InvalidParamException("数据块生成异常，不存在的Type！");
                 }
                 dataBlockContentList.add(new DataBlockContent(categoryType.getChannelCode(), insBaseTime + offsetTime, content));
             });
@@ -331,7 +332,7 @@ public class NormalInstruction extends BaseInstruction {
                     insBaseTime = (long) (Duration.between(baseTime, endTime).toMillis() / 1e3);
                     break;
                 default:
-                    throw new RuntimeException("数据块生成异常，不存在的offsetTimeType！");
+                   throw new InvalidParamException("数据块生成异常，不存在的offsetTimeType！");
             }
             /* 组程控数据块中的具体内容 */
             BDataBlockType dataBlockType = ServiceUtil.instance.getDataBlockTypeService().lambdaQuery().eq(BDataBlockType::getId, categoryType.getTypeId()).one();
@@ -367,7 +368,7 @@ public class NormalInstruction extends BaseInstruction {
                         // 可选值
                         if (selectedOption == null) {
                             if (valueDefault == null) {
-                                throw new RuntimeException("数据块生成异常，可选数据块默认值为空！");
+                               throw new InvalidParamException("数据块生成异常，可选数据块默认值为空！");
                             }
                             content = JacksonUtil.parseObject(valueOption, HashMap.class).get(valueDefault).toString();
                         } else {
@@ -378,7 +379,7 @@ public class NormalInstruction extends BaseInstruction {
                         // 用户输入值
                         if (selectedOption == null) {
                             if (valueDefault == null) {
-                                throw new RuntimeException("数据块生成异常，自定义输入数据为空！");
+                               throw new InvalidParamException("数据块生成异常，自定义输入数据为空！");
                             } else {
                                 selectedOption = valueDefault;
                             }
@@ -392,7 +393,7 @@ public class NormalInstruction extends BaseInstruction {
                         // 数据块(这种必须填写完整)
                         if (selectedOption == null) {
                             if (valueDefault == null) {
-                                throw new RuntimeException("数据块生成异常，【数据块】输入数据为空！");
+                               throw new InvalidParamException("数据块生成异常，【数据块】输入数据为空！");
                             } else {
                                 selectedOption = valueDefault;
                             }
@@ -407,7 +408,7 @@ public class NormalInstruction extends BaseInstruction {
                         // 角度转换
                         if (selectedOption == null) {
                             if (valueDefault == null) {
-                                throw new RuntimeException("数据块生成异常，【角度转换】输入数据为空！");
+                               throw new InvalidParamException("数据块生成异常，【角度转换】输入数据为空！");
                             } else {
                                 selectedOption = valueDefault;
                             }
@@ -422,7 +423,7 @@ public class NormalInstruction extends BaseInstruction {
 
                 if (StrUtil.isNotBlank(blockTypeDetail.getValueRegex())
                         && !content.matches(blockTypeDetail.getValueRegex())) {
-                    throw new RuntimeException("【输入数据】不满足正在表达式， " + blockTypeDetail.getDescription() + " >>>>>   " + blockTypeDetail.getValueRegex());
+                   throw new InvalidParamException("【输入数据】不满足正在表达式， " + blockTypeDetail.getDescription() + " >>>>>   " + blockTypeDetail.getValueRegex());
                 }
                 DataBlockContent dataBlockContent = new DataBlockContent(categoryType.getChannelCode(), insBaseTime + offsetTime, content, blockTypeDetail.getDescription(), generateFormat);
                 dataBlockContent.setValueType(blockTypeDetail.getValueType());
@@ -581,7 +582,7 @@ public class NormalInstruction extends BaseInstruction {
             }
             /* 判断当前块条内容长度是否够30字节，否则补A */
             if (blockContent.length() > 60) {
-                throw new RuntimeException("数据块生成异常，数据块中条内容总长度大于30字节！");
+               throw new InvalidParamException("数据块生成异常，数据块中条内容总长度大于30字节！");
             }
             stringBuilder.append(StrUtil.padAfter(blockContent.toString(), 60, "A"));
         });
@@ -617,7 +618,7 @@ public class NormalInstruction extends BaseInstruction {
             blockContent.append(calcBlockContent);
             int blockByteSize = blockContent.length() >> 2;
             if (blockByteSize > 128) {
-                throw new RuntimeException("数据块生成异常，数据块中条内容总长度支持：" + byteSize + "字节！");
+               throw new InvalidParamException("数据块生成异常，数据块中条内容总长度支持：" + byteSize + "字节！");
             }
             stringBuilder.append(blockContent);
         });
@@ -685,12 +686,12 @@ public class NormalInstruction extends BaseInstruction {
         int length = content.length();
         int byteLen = length >> 1;
         if (byteLen % 16 != 0) {
-            throw new RuntimeException("计算方式字的指令长度不为16的倍数");
+           throw new InvalidParamException("计算方式字的指令长度不为16的倍数");
         }
 
         String methodCode = this.methodCodeMap.get(String.valueOf(byteLen));
         if (StrUtil.isEmpty(methodCode)) {
-            throw new RuntimeException("计算方式字的指令长度不合规");
+           throw new InvalidParamException("计算方式字的指令长度不合规");
         } else {
             return methodCode;
         }

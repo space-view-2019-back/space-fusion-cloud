@@ -16,6 +16,7 @@
         <module>space-fusion-core</module>
         <module>space-fusion-rocketmq</module>
         <module>space-fusion-ai</module>
+        <module>space-fusion-openapi</module>
     </modules>
 
 

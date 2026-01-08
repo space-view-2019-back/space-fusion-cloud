@@ -87,13 +87,15 @@ public class TelemetryParseConfig {
     /**
      * 是否WebSocket推送
      */
-    private Boolean pushByWebsocket;
+    private boolean pushByWebsocket;
 
     public TelemetryParseConfig(Long taskId, Timestamp frameInsertTime, DataTypeEnum dataTypeEnum, Boolean canFlag) {
+        this(dataTypeEnum);
         this.telemetryPlanId = taskId;
         this.frameInsertTime = frameInsertTime;
         this.dataTypeEnum = dataTypeEnum;
         this.canFlag = canFlag;
+
     }
 
     public TelemetryParseConfig(DataTypeEnum dataTypeEnum) {

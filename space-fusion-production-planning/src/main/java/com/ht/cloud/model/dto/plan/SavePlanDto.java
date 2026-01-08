@@ -1,15 +1,14 @@
 package com.ht.cloud.model.dto.plan;
 
-import cn.hutool.core.annotation.Alias;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.config.valid.ValidPlan;
 import com.ht.cloud.model.entity.BAssessmentPlans;
 import com.ht.cloud.model.enums.PlanTypeEnum;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import org.apache.logging.log4j.core.config.plugins.validation.constraints.NotBlank;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;

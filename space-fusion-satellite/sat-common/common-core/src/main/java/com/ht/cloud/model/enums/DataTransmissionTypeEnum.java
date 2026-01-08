@@ -1,5 +1,6 @@
 package com.ht.cloud.model.enums;
 
+import com.sf.core.exception.InvalidParamException;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -20,7 +21,7 @@ public enum DataTransmissionTypeEnum {
                 return temp;
             }
         }
-        throw new RuntimeException("不存在该枚举项");
+       throw new InvalidParamException("不存在该枚举项");
     }
 
     public static DataTransmissionTypeEnum getEnumByDescription(String description) {
@@ -30,6 +31,6 @@ public enum DataTransmissionTypeEnum {
                 return temp;
             }
         }
-        throw new RuntimeException("不存在该枚举项");
+       throw new InvalidParamException("不存在该枚举项");
     }
 }

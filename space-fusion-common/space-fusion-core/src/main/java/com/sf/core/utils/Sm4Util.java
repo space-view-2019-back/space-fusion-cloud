@@ -1,5 +1,6 @@
 package com.sf.core.utils;
 
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import lombok.extern.slf4j.Slf4j;
 import org.bouncycastle.crypto.engines.SM4Engine;
@@ -31,7 +32,7 @@ public class Sm4Util {
             PaddedBufferedBlockCipher cipher = new PaddedBufferedBlockCipher(cbcBlockCipher);
             return cipher;
         } catch (Exception e) {
-            throw new RuntimeException("Failed to initialize cipher", e);
+           throw new InvalidParamException("Failed to initialize cipher", e);
         }
     });
 

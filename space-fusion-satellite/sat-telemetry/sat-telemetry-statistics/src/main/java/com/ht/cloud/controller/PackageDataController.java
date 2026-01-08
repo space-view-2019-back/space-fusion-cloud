@@ -18,9 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 
 /**
- *
+ * 遥测包接口
  */
-@SatPermission(apiDesc = "遥测包接口")
+@SatPermission(apiDesc = "遥测包接口", satellite = true)
 @Slf4j
 @RestController
 @RequestMapping("/packageData")
@@ -31,16 +31,12 @@ public class PackageDataController {
     private ITDBPackageDataService packageDataService;
 
     /**
-     * 查询遥测帧数据包。
-     * <p>
-     * 根据提供的查询条件，分页查询遥测帧数据包并返回结果。系统会使用查询条件进行数据过滤，返回符合条件的遥测数据包信息。
-     * </p>
+     * 查询遥测帧数据包
      *
      * @param query 查询条件，包括分页信息及其它过滤条件
      * @return 返回包含遥测数据包列表的分页结果响应对象
      */
-
-    @SatPermission(apiDesc = "遥测包数据查询",type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "遥测包数据查询", type = ApiTypeEnum.WHITE_API, satellite = true)
     @PostMapping("/listPage")
     public CommonResponse<Page<ShowPackageVo>> listPage(@Valid @RequestBody QueryPackagePageDTO query) {
         return CommonResponse.success(packageDataService.listPage(query));

@@ -1006,22 +1006,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         taskIdFrameDataListCache.put(taskId, frameDataList);
     }
 
-    /**
-     * 追加测控圈次遥测帧
-     *
-     * @param taskId    测控圈次id
-     * @param frameData 遥测帧
-     */
-    public static void appendTaskFrameData(Long taskId, BFrameData frameData) {
-        String time = QualityInfoBo.getTime(frameData.getInsertTime());
-        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_QUALITY_INFO, taskId);
-        Object rdsObj = SpringUtil.getBean(IRedisService.class).hGet(redisKey, time);
-        QualityInfoBo qualityInfoBo = JacksonUtil.parseObject(rdsObj, QualityInfoBo.class);
-        if (ObjectUtil.isNull(rdsObj)) {
-            qualityInfoBo = new QualityInfoBo();
-        }
-        qualityInfoBo.getTypeList().add(QualityTypeEnum.TELEMETRY_FRAME_SUCCESS);
-    }
 
     /**
      * 取出测控圈次遥测帧
@@ -1185,24 +1169,24 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     private void loadingAesKey() {
         satelliteAesKeyMap = new HashMap<>();
-        DEnumerate aesConfig = SpringUtil.getBean(IDEnumerateService.class).getByLabel("SAT_AES_KEY");
-        if (ObjectUtil.isNotNull(aesConfig)) {
-            Map<String, List> aseKeyMap = JacksonUtil.jsonToMap(aesConfig.getValue(), String.class, List.class);
-            aseKeyMap.forEach((aesKeyEncInfo, satIdInfos) -> {
-                log.info("========Aes秘钥加载========== {}", satIdInfos);
-                AtomicInteger sortAtomic = new AtomicInteger(0);
-                String aesKeyData = AESUtil.decrypt(aesKeyEncInfo);
-                for (String aesKeyInfo : aesKeyData.split("#")) {
-                    String[] aesKeyInfos = aesKeyInfo.split("@");
-                    boolean isTelemetry = Boolean.valueOf(aesKeyInfos[0]);
-                    int seq = !isTelemetry ? sortAtomic.incrementAndGet() : sortAtomic.get();
-                    for (Object satObj : satIdInfos) {
-                        Long satId = Long.parseLong(satObj.toString());
-                        satelliteAesKeyMap.put(getAesKeyFmt(satId, isTelemetry, seq), aesKeyInfos[1]);
-                    }
-                }
-            });
-        }
+//        DEnumerate aesConfig = SpringUtil.getBean(IDEnumerateService.class).getByLabel("SAT_AES_KEY");
+//        if (ObjectUtil.isNotNull(aesConfig)) {
+//            Map<String, List> aseKeyMap = JacksonUtil.jsonToMap(aesConfig.getValue(), String.class, List.class);
+//            aseKeyMap.forEach((aesKeyEncInfo, satIdInfos) -> {
+//                log.info("========Aes秘钥加载========== {}", satIdInfos);
+//                AtomicInteger sortAtomic = new AtomicInteger(0);
+//                String aesKeyData = AESUtil.decrypt(aesKeyEncInfo);
+//                for (String aesKeyInfo : aesKeyData.split("#")) {
+//                    String[] aesKeyInfos = aesKeyInfo.split("@");
+//                    boolean isTelemetry = Boolean.valueOf(aesKeyInfos[0]);
+//                    int seq = !isTelemetry ? sortAtomic.incrementAndGet() : sortAtomic.get();
+//                    for (Object satObj : satIdInfos) {
+//                        Long satId = Long.parseLong(satObj.toString());
+//                        satelliteAesKeyMap.put(getAesKeyFmt(satId, isTelemetry, seq), aesKeyInfos[1]);
+//                    }
+//                }
+//            });
+//        }
         log.info("========Aes秘钥加载完毕========== ");
     }
 

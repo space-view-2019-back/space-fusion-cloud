@@ -24,12 +24,10 @@ import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
-import com.ht.cloud.model.vo.param.AnomalyAnalyzeParamVo;
-import com.ht.cloud.model.vo.param.InstructionJoinParamVo;
-import com.ht.cloud.model.vo.param.PackageParamVo;
-import com.ht.cloud.model.vo.param.ParamJoinParamVo;
+import com.ht.cloud.model.vo.param.*;
 import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.InstructionFeignService;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.thread.AlnesImageGenerateThread;
 import com.ht.cloud.util.BatchParamStatistics;
@@ -37,10 +35,11 @@ import com.ht.cloud.utils.AttachmentExportUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.HexUtil;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -64,12 +63,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * @program: sat-manager-cloud
- * @description: 遥测参数对应controller
- * @author: JiachengLai
- * @create: 2021-04-28
- **/
-@SatPermission(apiDesc = "遥测参数接口")
+ * 遥测参数接口
+ */
+@Tag(name = "paramDataController", description = "遥测参数相关的接口，包括参数数据查询、导出、分析等功能")
+@SatPermission(apiDesc = "遥测参数接口", satellite = true)
 @Slf4j
 @RestController
 @RequestMapping("/paramData")
@@ -98,7 +95,8 @@ public class ParamDataController {
      *
      * @param queryCondition 查询条件
      */
-    @SatPermission(apiDesc = "历史遥测参数数据(按照星时分组)")
+    @Operation(summary = "历史遥测参数数据(按照星时分组)", description = "查询历史遥测参数数据，按照星时分组")
+    @SatPermission(apiDesc = "历史遥测参数数据(按照星时分组)", satellite = true)
     @PostMapping("/query")
     public CommonResponse<?> query(@RequestBody ParamDataQueryConditionDTO queryCondition) {
         /* 参数校验 */
@@ -133,7 +131,8 @@ public class ParamDataController {
      *
      * @param queryCondition 查询条件
      */
-    @SatPermission(apiDesc = "获得历史遥测遥测参数数据(为Table显示特殊优化，遥测参数查询页面专用)")
+    @Operation(summary = "获得历史遥测参数数据(为Table显示特殊优化)", description = "获得历史遥测参数数据，为Table显示特殊优化，遥测参数查询页面专用")
+    @SatPermission(apiDesc = "获得历史遥测遥测参数数据(为Table显示特殊优化，遥测参数查询页面专用)", satellite = true)
     @PostMapping("/queryForTable")
     public CommonResponse<List<Map<String, Object>>> queryForTable(@RequestBody ParamDataQueryConditionDTO queryCondition) {
         /* 参数校验 */
@@ -291,13 +290,14 @@ public class ParamDataController {
     }
 
     /**
-     *
+     * 获得历史遥测遥测参数数据(为Echarts显示特殊优化，遥测参数曲线页面专用)
      *
      * @param queryCondition 查询条件
      */
-    @SatPermission(apiDesc = "获得历史遥测遥测参数数据(为Echarts显示特殊优化，遥测参数曲线页面专用)")
+    @Operation(summary = "获得历史遥测参数数据(为Echarts显示特殊优化)", description = "获得历史遥测参数数据，为Echarts显示特殊优化，遥测参数曲线页面专用")
+    @SatPermission(apiDesc = "获得历史遥测遥测参数数据(为Echarts显示特殊优化，遥测参数曲线页面专用)", satellite = true)
     @PostMapping("/queryForEcharts")
-    public CommonResponse<?> queryForEcharts(@RequestBody ParamDataQueryConditionDTO queryCondition) {
+    public CommonResponse<Map<String, ParamChartInfoVO>> queryForEcharts(@RequestBody ParamDataQueryConditionDTO queryCondition) {
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
         LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
@@ -307,11 +307,10 @@ public class ParamDataController {
         if (ArrayUtil.isEmpty(searchTimeRange)) {
             return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
         }
-
         /* 历史数据查询 */
-        List<BParamData> paramDatas = this.paramDataService.queryFromPackage(paramIds,
+        List<BParamData>  paramDatas = this.paramDataService.queryFromPackage(paramIds,
                 queryCondition.getTimeType(), queryCondition.getParamTypes(), queryCondition.isShowErrorSatelliteTimeData(),
-                searchTimeRange[0], searchTimeRange[1]);
+                searchTimeRange[0], searchTimeRange[1]);;
 
         /* 处理为前端Table显示专用格式
          *  {
@@ -319,51 +318,33 @@ public class ParamDataController {
          *      paramId2: [[satelliteTime1,paramValue1,paramValueDetail1,0.0],[satelliteTime2,paramValue2,paramValueDetail2,0.0],....]
          *  }
          *  */
-
-        Map<String, ConcurrentSkipListSet<Object[]>> paramIdDataMap = new ConcurrentHashMap<>();
-        /*
-         * KEY 参数值ID
-         * 最大绝对值
-         */
-        Map<String, Double> paramIdPeakMap = new ConcurrentHashMap<>();
+        Map<String, ParamChartInfoVO> paramInfoDataMap = new ConcurrentHashMap<>();
         paramDatas.parallelStream()
                 .forEach(paramData -> {
                     String paramId = paramData.getParamId().toString();
-                    ConcurrentSkipListSet<Object[]> set = paramIdDataMap.computeIfAbsent(
-                            paramId,
-                            k -> new ConcurrentSkipListSet<Object[]>(
-                                    Comparator.comparing(a -> (Timestamp) a[0]))
-                    );
-                    set.add(new Object[]{paramData.getSatelliteTime(), paramData.getParamValue(), paramData.getParamValueDetail(), 0.0});
-                    // 计算出参数的最大值和最小值
-                    if (queryCondition.isCalcScore()) {
-                        Double cacheParamVal = paramIdPeakMap.getOrDefault(paramId, 0.0), curAbsVal = Math.abs(paramData.getParamValue());
-                        if (curAbsVal > cacheParamVal) {
-                            paramIdPeakMap.put(paramId, curAbsVal);
-                        }
-                    }
-                });
 
-        // 线性归一化（Min - Max 归一化）
-        if (queryCondition.isCalcScore()) {
-            paramIdDataMap.forEach((paramId, dataSet) -> {
-                double paramPeakVal = paramIdPeakMap.get(paramId);
-                dataSet.forEach(objects -> {
-                    objects[3] = NumberUtil.div((double) objects[1], paramPeakVal, 2);
+                    ParamChartInfoVO chartInfoVO = paramInfoDataMap.computeIfAbsent(
+                            paramId,
+                            k -> new ParamChartInfoVO()
+                    );
+                    chartInfoVO.add(paramData);
+
                 });
-            });
-        }
-        return CommonResponse.success(paramIdDataMap);
+        paramInfoDataMap.forEach((key, value) -> {
+            value.end();
+        });
+        return CommonResponse.success(paramInfoDataMap);
     }
 
     /**
      * 历史遥测 导出Excel
      *
-     * @param queryCondition
-     * @param response
-     * @throws Exception
+     * @param queryCondition 查询条件
+     * @param response HTTP响应对象
+     * @throws Exception 异常
      */
-    @SatPermission(apiDesc = "历史遥测 导出Excel")
+    @Operation(summary = "历史遥测导出Excel", description = "导出历史遥测参数数据到Excel文件")
+    @SatPermission(apiDesc = "历史遥测 导出Excel", satellite = true)
     @PostMapping("/exportToExcel")
     public void exportToExcel(@RequestBody ParamDataQueryConditionDTO queryCondition, HttpServletResponse response) throws Exception {
         TimeInterval timer = DateUtil.timer();
@@ -525,7 +506,9 @@ public class ParamDataController {
     /**
      * 历史数据统计
      */
-    @RequestMapping("/analyze")
+    @Operation(summary = "历史数据统计", description = "对历史遥测参数数据进行统计分析")
+    @SatPermission(apiDesc = "历史数据统计", satellite = true)
+    @PostMapping("/analyze")
     public CommonResponse<Map<Long, Map<String, List<ParamReportVO>>>> analyze(@RequestBody BatchParamAnalyzeDTO batchParamAnalyzeDTO) {
         try {
             String queryCondition = JacksonUtil.toJsonString(batchParamAnalyzeDTO);
@@ -539,7 +522,15 @@ public class ParamDataController {
         }
     }
 
-    @RequestMapping("/queryParam")
+    /**
+     * 查询参数数据
+     *
+     * @param queryCondition 查询条件
+     * @return 返回参数数据
+     */
+    @Operation(summary = "查询参数数据", description = "查询参数数据")
+    @SatPermission(apiDesc = "查询参数数据", satellite = true)
+    @PostMapping("/queryParam")
     public CommonResponse<Map<String, List<BParamData>>> queryParam(@RequestBody QueryParamDataDTO queryCondition) {
         /* 历史数据查询 */
         List<BParamData> paramDatas = this.paramDataService.queryFromPackage(queryCondition.getParamIdList().toArray(new Long[0]),
@@ -556,7 +547,15 @@ public class ParamDataController {
         return CommonResponse.success(result);
     }
 
-    @RequestMapping("/paramList")
+    /**
+     * 参数列表查询
+     *
+     * @param queryCondition 查询条件
+     * @return 返回参数列表
+     */
+    @Operation(summary = "参数列表查询", description = "查询参数列表")
+    @SatPermission(apiDesc = "参数列表查询", satellite = true)
+    @PostMapping("/paramList")
     public CommonResponse<List<AnomalyAnalyzeParamVo>> paramList(@RequestBody QueryParamDataDTO queryCondition) {
         //这里都是用的同一个包里面的参数，所以
         /* 历史数据查询 */
@@ -568,7 +567,15 @@ public class ParamDataController {
         return CommonResponse.success(paramDatas);
     }
 
-    @RequestMapping("/imageGenerate")
+    /**
+     * 图像生成
+     *
+     * @param telemetryPlan 遥测计划
+     * @return 返回生成结果
+     */
+    @Operation(summary = "图像生成", description = "根据遥测计划生成图像")
+    @SatPermission(apiDesc = "图像生成", satellite = true)
+    @PostMapping("/imageGenerate")
     public CommonResponse<?> imageGenerate(@RequestBody BTelemetryPlan telemetryPlan) {
         if (ObjectUtil.isNull(telemetryPlan)) {
             log.info("图像生成未匹配到圈次");
@@ -582,15 +589,13 @@ public class ParamDataController {
     }
 
     /**
-     * 遥测包解析。
-     * <p>
-     * 根据提供的遥测包数据，解析其参数内容并返回解析结果。系统会根据卫星ID和包编号获取相关配置信息，对遥测包进行解析，并提取参数数据以结构化形式返回。
-     * </p>
+     * 遥测包解析
      *
      * @param packageParamDTO 包含遥测包解析所需数据的对象，包括卫星ID、包编号和遥测数据
      * @return 返回包含解析参数列表的响应对象
      */
-    @SatPermission(apiDesc = "遥测包解析")
+    @Operation(summary = "遥测包解析", description = "解析遥测包数据，返回参数列表")
+    @SatPermission(apiDesc = "遥测包解析", satellite = true)
     @PostMapping("/unpackPackage")
     public CommonResponse<List<PackageParamVo>> unpackPackage(@RequestBody @Valid QueryPackageParamDTO packageParamDTO) {
         TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE);
@@ -613,6 +618,13 @@ public class ParamDataController {
         }).sorted(Comparator.comparing(PackageParamVo::getParaCode)).collect(Collectors.toList()));
     }
 
+    /**
+     * 计算索引列表
+     *
+     * @param length 长度
+     * @param start 起始位置
+     * @return 返回索引列表
+     */
     private List<Integer> calcIdx(Integer length, Integer start) {
         List<Integer> retList = new ArrayList<>();
         for (int index = 1; index <= length; index++) {
@@ -622,35 +634,39 @@ public class ParamDataController {
     }
 
     /**
-     * 参数关联参数。
-     * <p>
-     * 根据提供的查询条件，查询并返回参数关联参数的信息。
-     * </p>
+     * 参数关联参数
      *
      * @param query 查询条件，包括参数关联的相关信息
      * @return 返回包含指令关联参数列表的响应对象
      */
-    @SatPermission(apiDesc = "参数关联参数")
+    @Operation(summary = "参数关联参数", description = "参数关联参数查询")
+    @SatPermission(apiDesc = "参数关联参数", satellite = true)
     @PostMapping("/joinParam")
     public CommonResponse<List<ParamJoinParamVo>> joinParam(@Valid @RequestBody ParamJoinParamDTO query) {
         return CommonResponse.success(paramDataService.joinParam(query));
     }
 
     /**
-     * 指令关联参数查询。
-     * <p>
-     * 根据提供的查询条件，查询并返回指令关联的参数信息。系统会根据查询条件获取相关联的指令参数数据，并以结构化形式返回。
-     * </p>
+     * 指令关联参数查询
      *
      * @param query 查询条件，包括指令和参数关联的相关信息
      * @return 返回包含指令关联参数列表的响应对象
      */
-    @SatPermission(apiDesc = "指令关联参数查询")
+    @Operation(summary = "指令关联参数查询", description = "查询指令关联的参数数据")
+    @SatPermission(apiDesc = "指令关联参数查询", satellite = true)
     @PostMapping("/joiInstruction")
     public CommonResponse<Page<InstructionJoinParamVo>> joinParam(@RequestBody @Valid InstructionJoinParamDTO query) {
         return CommonResponse.success(telemetryPlanInstructionLogService.joinParam(query));
     }
 
+    /**
+     * SBT参数数据查询
+     *
+     * @param querySbtParamDataDTO 查询条件
+     * @return 返回查询结果
+     */
+    @Operation(summary = "SBT参数数据查询", description = "SBT参数数据查询")
+    @SatPermission(apiDesc = "SBT参数数据查询", satellite = true)
     @PostMapping("/sbtQuery")
     public CommonResponse<?> sbtParamData(@RequestBody @Valid QuerySbtParamDataDTO querySbtParamDataDTO) {
         SbtDcsAssignPermission sbtDcsAssignPermission = new SbtDcsAssignPermission();

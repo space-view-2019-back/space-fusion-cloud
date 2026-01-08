@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.TDBPackageDataMapper">
+
+    <update id="createSTable">
+        CREATE STABLE IF NOT EXISTS
+            b_package_data (
+            satellite_time TIMESTAMP,
+            data BINARY(500),
+            valid BOOL,
+            insert_time TIMESTAMP
+            )
+        TAGS
+            (package_id BIGINT, type TINYINT)
+    </update>
+
     <select id="query" resultType="com.ht.cloud.model.entity.BPackageData">
         SELECT
         satellite_time,
@@ -58,7 +71,7 @@
         <foreach collection="query.packageIds" item="id" separator="," open="(" close=")">
             #{id}
         </foreach>
-        <if test="@com.ht.cloud.utils.CollectionUtil@isNotEmpty(query.telemetryTypes)">
+        <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.telemetryTypes)">
             AND type IN
             <foreach collection="query.telemetryTypes" item="type" separator="," open="(" close=")">
                 #{type.type}

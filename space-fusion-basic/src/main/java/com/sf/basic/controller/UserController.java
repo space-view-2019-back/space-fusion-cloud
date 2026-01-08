@@ -1,5 +1,6 @@
 package com.sf.basic.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
@@ -30,6 +31,7 @@ import com.sf.basic.service.ISSmsCodeLogService;
 import com.sf.basic.service.ISUserContractService;
 import com.sf.basic.service.ISUserExtService;
 import com.sf.basic.service.ISUserService;
+import com.sf.basic.socket.GlobalWebSocket;
 import com.sf.basic.thread.WorkUserSync;
 import com.sf.basic.utils.DingDingUtil;
 import com.sf.basic.utils.ServiceUtil;
@@ -41,6 +43,8 @@ import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.bo.user.LoginUserInfo;
+import com.sf.core.model.bo.websocket.SendWebSocketMessage;
+import com.sf.core.model.bo.websocket.WebSocketMsgTypeEnum;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.enums.UserRoleEnum;
@@ -186,9 +190,8 @@ public class UserController {
         if (ObjectUtil.isEmpty(user)) {
             throw new InvalidParamException("禁止登录:" + userKey);
         }
-        if (Objects.requireNonNull(user.getStatus()) == UserStatusEnum.ENABLED) {// do nothing
-        } else {
-            new InvalidParamException("禁止登录:" + userKey);
+        if (!UserStatusEnum.ENABLED.equals(user.getStatus()) ) {
+            throw new InvalidParamException("禁止登录:" + userKey);
         }
         /* 记录用户登录日志 */
         Long userId = user.getId();
@@ -269,7 +272,7 @@ public class UserController {
     public CommonResponse<String> reCaptcha(@RequestBody @Valid UserReCaptchaDto reCaptchaDto) {
         Map<String, Object> paramMap = new HashMap<>();
         Boolean googleSuccess = true;
-        if (!"dev".equals(activeProfile)) {
+        if (isProd()) {
             paramMap.put("secret", "6LdNmkcqAAAAAPhNs3reXcJw7fvBDFV5mwiUmqZX");
             paramMap.put("response", reCaptchaDto.getGoogleResponse());
             String googleRet = HttpUtil.post("https://recaptcha.net/recaptcha/api/siteverify", paramMap);
@@ -351,6 +354,11 @@ public class UserController {
     }
 
 
+    private  boolean isProd(){
+        return !"dev".equals(activeProfile) &&  !"sat".equals(activeProfile) ;
+
+    }
+
     /**
      * 发送短信验证码。
      * <p>
@@ -377,7 +385,7 @@ public class UserController {
         }
         String  randomCode = "123456";
         int exTime = 10;
-        if(!"dev".equals(activeProfile)){
+        if (isProd()) {
             randomCode = String.valueOf((int) ((Math.random() * 9 + 1) * 100000));
             if (!SmsUtil.sendSms(1, exTime, List.of(mobile), randomCode)) {
                 throw new InvalidParamException("发送失败，请稍后尝试");
@@ -477,7 +485,7 @@ public class UserController {
     @PostMapping(value = "/getUserDetail")
     @SatPermission(apiDesc = "获取用户信息", type = ApiTypeEnum.PUBLIC_API)
     public CommonResponse<LoginUserInfo> getUserDetail() {
-        return CommonResponse.success(SpaceFusionStpUtil.getLoginInfo());
+        return CommonResponse.success(SpaceFusionStpUtil.getLoginInfo().transVo());
     }
 
     /**
@@ -668,7 +676,7 @@ public class UserController {
      * @param userDto 包含用户ID和状态信息的对象。
      * @return CommonResponse<?> 操作成功时返回通用响应对象，若ID错误则返回错误信息。
      */
-    @RequestMapping("/changeUserStatus")
+    @PostMapping("/changeUserStatus")
     @SatPermission(apiDesc = "切换用户状态")
     public CommonResponse<?> changeUserStatus(@Valid @RequestBody UserStatusDTO userDto) {
         SUser user = userService.getById(userDto.getUserId());
@@ -803,6 +811,26 @@ public class UserController {
                 log.error("刷新用户菜单权限失败,userId:" + userId, e);
             }
         });
+        return CommonResponse.success();
+    }
+
+
+    /**
+     * 推送socket消息
+     */
+    @PostMapping(value = "/pushSocketMsg")
+    @SatPermission(apiDesc = "推送socket消息", type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<String> pushSocketMsg(@RequestBody @Valid SendWebSocketMessage sendWebSocketMessage) {
+        Set<String> userIds = new HashSet<>();
+
+        userService.basicInfoMap().forEach((userName,userId)->{
+           if(StpUtil.isLogin(userId)){
+               userIds.add(String.valueOf(userId));
+           }
+        });
+        sendWebSocketMessage.setUserIds(userIds);
+        GlobalWebSocket.sendMessage(sendWebSocketMessage);
+
         return CommonResponse.success();
     }
 }

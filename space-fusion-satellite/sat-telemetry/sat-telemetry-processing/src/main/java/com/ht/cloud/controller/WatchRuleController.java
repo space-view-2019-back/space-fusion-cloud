@@ -9,6 +9,7 @@ import com.ht.cloud.model.bo.watch.ShowWatchRuleTotal;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBWatchRuleService;
 import com.ht.cloud.utils.BatchWatchParamAnalyze;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -23,10 +24,14 @@ import org.springframework.web.bind.annotation.RestController;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 
+/**
+ * 判读规则接口
+ */
 @Slf4j
 @RestController
 @RequestMapping("watchRule")
 @RefreshScope
+@SatPermission(apiDesc = "判读规则接口", satellite = true)
 public class WatchRuleController {
 
     @Autowired
@@ -34,6 +39,10 @@ public class WatchRuleController {
     @Autowired
     private TelemetryFrameController telemetryFrameController;
 
+    /**
+     * 重置缓存
+     */
+    @SatPermission(apiDesc = "重置缓存", satellite = true)
     @PostMapping(value = "/resetCache")
     public CommonResponse<Object> resetCache(@RequestBody ResetWatchRule resetWatchRule) {
         log.info("resetCache 查询条件==》》{}", resetWatchRule);
@@ -41,6 +50,10 @@ public class WatchRuleController {
         return CommonResponse.success();
     }
 
+    /**
+     * 分析判读规则
+     */
+    @SatPermission(apiDesc = "分析判读规则", satellite = true)
     @PostMapping("/analyze")
     public CommonResponse<ShowWatchRuleTotal> analyze(@RequestBody QueryWatchParamTotal queryWatchParamTotal) {
         try {
@@ -56,7 +69,11 @@ public class WatchRuleController {
         }
     }
 
-    @RequestMapping("/test")
+    /**
+     * 测试接口
+     */
+    @SatPermission(apiDesc = "测试接口", satellite = true)
+    @PostMapping("/test")
     public CommonResponse<?> test() {
         TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
                 .telemetryPlanId(IdUtil.getSnowflakeNextId())

@@ -17,7 +17,7 @@ public enum TelemetryLogType {
     QUEUE(0),
 
     /**
-     * 指令图日志
+     * 遥测帧质量日志
      */
     QUALITY(1),
 

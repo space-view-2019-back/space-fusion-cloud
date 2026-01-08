@@ -33,7 +33,7 @@ public class InsertQueueBlindInstructionDTO extends QuerySatelliteDTO {
     public RTelemetryPlanInstruction makeEty(String description, InstructionTypeEnum insType, String content, Integer sort, Long telemetryPlanId, Long insertUserId, Long satelliteId) {
         RTelemetryPlanInstruction telemetryPlanInstruction = new RTelemetryPlanInstruction(insType, content, sort, telemetryPlanId, telemetryPlanId, insertUserId, satelliteId);
         telemetryPlanInstruction.setInstructionId(instructionId);
-        telemetryPlanInstruction.setInstructionSendType(InsSendTypeEnum.BLIND_SEND);
+        telemetryPlanInstruction.setInstructionSendType(InsSendTypeEnum.MANUAL_SEND);
         telemetryPlanInstruction.setTaskType(TaskTypeEnum.TELEMETRY_PLAN);
         telemetryPlanInstruction.setDescription(description);
         return telemetryPlanInstruction;

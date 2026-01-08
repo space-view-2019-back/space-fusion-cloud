@@ -14,6 +14,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,7 @@ import java.util.List;
  * 授权范围接口
  */
 @Slf4j
+@Tag(name = "authRangeController", description = "授权范围接口相关的功能，包括授权范围的查询、保存、移除等功能")
 @RestController
 @SatPermission(apiDesc = "授权范围接口",satellite = true)
 @RequestMapping("authRange")

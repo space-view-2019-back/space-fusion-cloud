@@ -21,6 +21,18 @@ public enum WebSocketMsgTypeEnum {
      */
     PERMISSION_REFRESH(1, "权限刷新"),
 
+    /**
+     * 遥测入境提醒
+     */
+    TELEMETRY_RECEIVE_START(2, "遥测入境提醒"),
+
+    /**
+     * 普通消息
+     */
+    COMMON_MESSAGE(3, "普通消息"),
+
+
+
     ;
 
     @JsonValue

@@ -3,6 +3,7 @@ package com.sf.basic.utils;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.http.HttpUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.Base64Util;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -146,7 +147,7 @@ public class SmsUtil {
         try {
             send_content = URLEncoder.encode( content, "GBK");
         } catch (UnsupportedEncodingException e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         }
         String strUrl = "https://sdk3.028lk.com:9988/BatchSend2.aspx";
         String param = "CorpID=" + CorpID + "&Pwd=" + Pwd + "&Mobile=" + mobile

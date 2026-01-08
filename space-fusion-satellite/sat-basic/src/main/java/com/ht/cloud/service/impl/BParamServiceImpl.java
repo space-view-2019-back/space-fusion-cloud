@@ -14,6 +14,7 @@ import com.sf.core.model.vo.VueBigSelectVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -47,7 +48,7 @@ public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> impleme
 
     @Override
     public void appendSatelliteParamPermission(PermissionHandleDto permissionHandleDto, Long dataId) {
-         ServiceUtil.instance.getSatellitePackageMap().get(dataId).forEach(bPackage -> {
+         ServiceUtil.instance.getSatellitePackageMap().getOrDefault(dataId,new ArrayList<>()).forEach(bPackage -> {
              appendPackagePermission(permissionHandleDto, bPackage.getId());
          });
     }

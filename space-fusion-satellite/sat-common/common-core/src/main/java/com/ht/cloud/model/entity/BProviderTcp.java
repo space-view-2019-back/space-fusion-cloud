@@ -132,7 +132,11 @@ public class BProviderTcp {
     }
 
     public boolean nettyServer() {
-        return !ProviderTcpTypeEnum.WEBSOCKET.equals(type) && server;
+        return !ProviderTcpTypeEnum.WEBSOCKET.equals(type) && !asciiServer()  && server;
+    }
+
+    public boolean asciiServer() {
+        return ProviderTcpTypeEnum.VEHICLE_SENSOR.equals(type) && server;
     }
 
     public boolean nettySocket() {

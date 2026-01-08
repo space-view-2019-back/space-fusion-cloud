@@ -340,7 +340,7 @@ public class DataHandleThread extends Thread {
                     item.setPackageId(pkgFlagMap.get(item.getPackageCode()));
                     if (ObjectUtil.isNull(item.getPackageId())) {
                         // 这里避免漏了配置，直接丢出去
-                        throw new RuntimeException("未配置包： " + item.getPackageCode());
+                       throw new InvalidParamException("未配置包： " + item.getPackageCode());
                     }
                 });
                 log.info("数据推数至MQ {}", packageDataList.size());

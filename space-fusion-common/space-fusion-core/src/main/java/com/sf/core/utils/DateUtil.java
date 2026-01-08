@@ -1,6 +1,7 @@
 package com.sf.core.utils;
 
 import cn.hutool.core.date.DateTime;
+import com.sf.core.exception.InvalidParamException;
 
 import java.io.File;
 import java.sql.Timestamp;
@@ -166,7 +167,7 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         try {
             date = sdf.parse(dateStr.toString());
         } catch (ParseException e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         }
         return new Timestamp(date.getTime());
     }

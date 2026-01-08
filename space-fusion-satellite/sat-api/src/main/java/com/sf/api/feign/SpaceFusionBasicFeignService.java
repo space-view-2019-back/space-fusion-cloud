@@ -2,9 +2,12 @@ package com.sf.api.feign;
 
 
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.websocket.SendWebSocketMessage;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import jakarta.validation.Valid;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.Map;
 
@@ -19,5 +22,13 @@ public interface SpaceFusionBasicFeignService {
      */
     @GetMapping("/user/getBasicInfo")
     CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap();
+
+    /**
+     * 推送socket消息
+     *
+     * @return
+     */
+    @GetMapping("/user/pushSocketMsg")
+    CommonResponse<String> pushSocketMsg(@RequestBody @Valid SendWebSocketMessage sendWebSocketMessage);
 
 }

@@ -11,9 +11,11 @@ import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.ThreadUtil;
+import com.sf.mq.utils.DslJsonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -89,7 +91,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
                         String satelliteId = satellite.getId().toString();
                         buildConsumer(SatRocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId), SatRocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP.concat(satelliteId));
                     } catch (Exception e) {
-                        throw new RuntimeException(e);
+                       throw new InvalidParamException(e.getMessage());
                     }
                 });
 
@@ -97,7 +99,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
         try {
             canFrameConsumer = buildConsumer(SatRocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, SatRocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
         } catch (Exception e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         }
 
         this.scheduleConsumer();
@@ -165,7 +167,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
         consumer.subscribe(topic, "*");
         consumer.setMessageListener((MessageListenerOrderly) (list, consumeConcurrentlyContext) -> {
             for (MessageExt messageExt : list) {
-                TelemetryFrameDataMessage frameDataMessage = JacksonUtil.parseObject(new String(messageExt.getBody()), TelemetryFrameDataMessage.class);
+                TelemetryFrameDataMessage frameDataMessage = DslJsonUtil.deserialize(messageExt.getBody(), TelemetryFrameDataMessage.class);
                 if (frameDataMessage == null) {
                     return ConsumeOrderlyStatus.SUCCESS;
                 }

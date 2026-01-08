@@ -10,8 +10,8 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum InstructionStageTypeEnum {
 
-    BEFORE_JUDGE(1, "前判"),
-    AFTER_JUDGE(2, "后判"),
+    BEFORE_JUDGE(1, "私有前判"),
+    AFTER_JUDGE(2, "私有后判"),
     COMMON_BEFORE_JUDGE(3, "公共前判"),
     COMMON_AFTER_JUDGE(4, "公共后判");
 

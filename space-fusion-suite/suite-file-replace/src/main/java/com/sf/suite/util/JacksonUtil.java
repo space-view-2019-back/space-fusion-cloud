@@ -45,7 +45,7 @@ public class JacksonUtil {
         try {
             return ObjectMapperSingleton.getInstance().writeValueAsString(o);
         } catch (JsonProcessingException e) {
-            throw new RuntimeException(e);
+           throw new RuntimeException(e);
         }
     }
 
@@ -79,7 +79,7 @@ public class JacksonUtil {
         try {
             return ObjectMapperSingleton.getInstance().readValue(json, clazz);
         } catch (Exception e) {
-            throw new RuntimeException(e);
+           throw new RuntimeException(e);
         }
     }
 

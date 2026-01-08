@@ -1,6 +1,7 @@
 package com.sf.core.model.bo.ding;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.DingCardTypeEnum;
 import com.sf.core.model.enums.SystemCodeEnum;
@@ -203,7 +204,7 @@ public class DingCardNotifyBO {
 
     public static DingCardNotifyBO makeCustom(SystemCodeEnum systemCode, Map<String, String> cardInfoMap, List<Long> receiverUserIds, Long dataId, Long cardId) {
         if (ObjectUtil.isNull(cardId)) {
-            throw new RuntimeException("cardId 错误，当前值：" + cardId);
+           throw new InvalidParamException("cardId 错误，当前值：" + cardId);
         }
         DingCardNotifyBO dingCardNotifyBO = new DingCardNotifyBO(DingCardTypeEnum.CUSTOM_ID_CARD, cardInfoMap, receiverUserIds, systemCode, dataId, cardId);
         EntityValidateUtil.valid(dingCardNotifyBO);
@@ -222,7 +223,7 @@ public class DingCardNotifyBO {
      */
     public static DingCardNotifyBO makeCustom(SystemCodeEnum systemCode, Map<String, String> cardInfoMap, Map<String, Object> cardJsonParamsMap, List<Long> receiverUserIds, Long dataId, Long cardId) {
         if (ObjectUtil.isNull(cardId)) {
-            throw new RuntimeException("cardId 错误，当前值：" + cardId);
+           throw new InvalidParamException("cardId 错误，当前值：" + cardId);
         }
         DingCardNotifyBO dingCardNotifyBO = new DingCardNotifyBO(DingCardTypeEnum.CUSTOM_ID_CARD, cardInfoMap,cardJsonParamsMap, receiverUserIds, systemCode, dataId, cardId,DingCardRedirectEnum.DEFAULT, null);
         EntityValidateUtil.valid(dingCardNotifyBO);

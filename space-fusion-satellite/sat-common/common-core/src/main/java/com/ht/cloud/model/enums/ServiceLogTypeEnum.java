@@ -1,6 +1,7 @@
 package com.ht.cloud.model.enums;
 
 import com.ht.cloud.constant.SatGlobalConstant;
+import com.sf.core.exception.InvalidParamException;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -93,7 +94,7 @@ public enum ServiceLogTypeEnum {
                 return temp;
             }
         }
-        throw new RuntimeException("type 错误");
+       throw new InvalidParamException("type 错误");
     }
 
 }

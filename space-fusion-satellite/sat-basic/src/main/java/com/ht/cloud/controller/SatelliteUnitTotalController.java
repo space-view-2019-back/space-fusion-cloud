@@ -11,10 +11,11 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatTelemetryProcessingFeignService;
 import com.ht.cloud.service.feign.SatTelemetryStatisticsFeignService;
-import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
+import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
+@Tag(name = "satelliteUnitTotalController", description = "部组统计相关的接口，包括卫星部组数据的统计查询等功能")
 @RestController
 @RequestMapping("/satelliteUnitTotal")
 @SatPermission(satellite = true, apiDesc = "部组统计")

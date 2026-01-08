@@ -10,6 +10,7 @@ import com.ht.cloud.utils.OpenWeatherUtil;
 import com.ht.cloud.utils.OrekitUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.ht.cloud.utils.geojson.GeoToolsUtil;
+import com.sf.core.exception.InvalidParamException;
 import lombok.extern.slf4j.Slf4j;
 import org.geotools.api.feature.simple.SimpleFeature;
 import org.hipparchus.geometry.euclidean.threed.RotationOrder;
@@ -115,7 +116,7 @@ public class AreaVisibilityAnalysisUtil {
         SimpleFeature simpleFeature = GeoToolsUtil.readFeature(geoJson);
         final SphericalPolygonsSet targetPolygonsSet = buildSphericalPolygonsSet(simpleFeature);
         if (targetPolygonsSet == null) {
-            throw new RuntimeException("卫星可见性分析目标区域为空！");
+           throw new InvalidParamException("卫星可见性分析目标区域为空！");
         }
 
         /* 设定成像视场 */

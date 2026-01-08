@@ -13,10 +13,7 @@ import com.sf.basic.model.dto.release.ReleaseLogDTO;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 
@@ -31,8 +28,7 @@ public class ReleaseLogController {
     @Autowired
     private ISReleaseLogService releaseLogService;
 
-    @RequestMapping(value = "/saveOrUpdate")
-    @SaCheckPermission(value = "editionPublish:manage")
+    @PostMapping(value = "/saveOrUpdate")
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody ReleaseLogDTO dto) {
         SReleaseLog log = new SReleaseLog();
         if (ObjectUtil.isNotEmpty(dto.getId())) {
@@ -53,23 +49,20 @@ public class ReleaseLogController {
     }
 
 
-    @RequestMapping(value = "/listPage")
-    @SaCheckPermission(value = "editionPublish:display")
+    @PostMapping(value = "/listPage")
     public CommonResponse<?> listPage(@RequestBody QueryReleaseLogDTO dto) {
         dto.setContent(StrUtil.isBlank(dto.getContent()) ? null : dto.getContent());
         dto.setTitle(StrUtil.isBlank(dto.getTitle()) ? null : dto.getTitle());
         return CommonResponse.success(releaseLogService.listPage(dto));
     }
 
-    @RequestMapping(value = "/remove")
-    @SaCheckPermission(value = "editionPublish:manage")
+    @PostMapping(value = "/remove")
     public CommonResponse<?> remove(@RequestParam("id") Long id) {
         releaseLogService.removeById(id);
         return CommonResponse.success();
     }
 
-    @RequestMapping(value = "/push")
-    @SaCheckPermission(value = "editionPublish:manage")
+    @PostMapping(value = "/push")
     public CommonResponse<?> push(@RequestParam("id") Long id) {
         SReleaseLog log = releaseLogService.getById(id);
         if (ObjectUtil.isEmpty(log)) {

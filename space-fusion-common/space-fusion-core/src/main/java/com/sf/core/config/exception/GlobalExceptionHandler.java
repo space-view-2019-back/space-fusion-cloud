@@ -42,7 +42,6 @@ public class GlobalExceptionHandler {
     @ResponseBody
     @ExceptionHandler(value = InvalidParamException.class)
     public CommonResponse<String> handleInvalidParamException(InvalidParamException e) {
-        log.error(e.getMessage());
         return CommonResponse.error(ResponseEnum.FAILED, e.getMessage());
     }
 

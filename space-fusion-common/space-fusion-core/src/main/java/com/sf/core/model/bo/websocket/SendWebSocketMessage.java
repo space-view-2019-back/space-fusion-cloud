@@ -2,6 +2,9 @@ package com.sf.core.model.bo.websocket;
 
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -27,8 +30,8 @@ public class SendWebSocketMessage {
     /**
      * 详见 WebSocketMsgTypeEnum
      */
+    @NotNull
     private WebSocketMsgTypeEnum type;
-
 
     /**
      * @param pushType  推送类型
@@ -53,6 +56,10 @@ public class SendWebSocketMessage {
 
     public static SendWebSocketMessage makeVo(WebSocketMsgTypeEnum pushType, Set<String> userIds, String content) {
         return new SendWebSocketMessage(pushType, userIds, content);
+    }
+
+    public static SendWebSocketMessage makeVo(WebSocketMsgTypeEnum pushType,String content) {
+        return new SendWebSocketMessage(pushType, content);
     }
 
     public static SendWebSocketMessage makeVo(WebSocketMsgTypeEnum pushType, Set<String> userIds) {

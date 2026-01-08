@@ -8,7 +8,7 @@ public interface RocketMQService {
      * @param destination 渠道
      * @param message     消息对象
      */
-    void asyncSend(String destination, Object message);
+    void asyncSendOrderly(String destination, Object message);
 
     /**
      * 异步有序推送消息到MQ消息队列

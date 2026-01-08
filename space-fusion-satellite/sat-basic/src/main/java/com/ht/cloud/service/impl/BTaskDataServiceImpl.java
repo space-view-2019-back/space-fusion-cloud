@@ -16,7 +16,6 @@ import com.ht.cloud.model.enums.TaskDataSubTypeEnum;
 import com.ht.cloud.model.enums.TaskDataTypeEnum;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBTaskDataService;
-import com.ht.cloud.service.feign.SatDataTransFeignService;
 import com.ht.cloud.service.feign.SatTelemetryProcessingFeignService;
 import com.ht.cloud.utils.CommonUtil;
 import com.sf.mq.service.IRocketMQService;
@@ -43,9 +42,6 @@ import java.util.List;
 public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData> implements IBTaskDataService {
 
     @Autowired
-    private SatDataTransFeignService dataTransFeignService;
-
-    @Autowired
     private SatTelemetryProcessingFeignService satTelemetryProcessingFeignService;
 
     @Autowired
@@ -68,7 +64,7 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
             default:
                 lambdaUpdate().set(BTaskData::getGroupId, handleInfo.getGroupId()).eq(BTaskData::getId, taskData.getId()).update();
                 updateTaskDataStatus(taskData.getId(), handleInfo.getInsertUserId(), TaskDataStatusEnum.WAITING);
-                return dataTransFeignService.manualHandle(handleInfo);
+                return CommonResponse.success();
         }
     }
 

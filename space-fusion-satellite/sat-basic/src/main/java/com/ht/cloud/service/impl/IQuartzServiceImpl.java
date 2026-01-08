@@ -6,6 +6,7 @@ import com.ht.cloud.quartz.QuartzFactory;
 import com.ht.cloud.service.IQuartzService;
 import com.ht.cloud.service.ISScheduleJobService;
 import com.ht.cloud.utils.quartz.QuartzUtils;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.StrUtil;
 import org.quartz.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,7 +83,7 @@ public class IQuartzServiceImpl implements IQuartzService {
         } catch (ObjectAlreadyExistsException e) {
 
         } catch (Exception e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         }
     }
 

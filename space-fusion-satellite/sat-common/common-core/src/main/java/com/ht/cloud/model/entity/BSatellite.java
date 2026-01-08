@@ -249,6 +249,11 @@ public class BSatellite implements Serializable {
      */
     private String pushChannel;
 
+    /**
+     *  是否在轨管理(t-是 f-否)
+     */
+    private Boolean manage;
+
     /*====================自定义参数=========================*/
 
     /**

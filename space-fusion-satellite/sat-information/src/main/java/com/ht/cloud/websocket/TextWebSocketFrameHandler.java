@@ -14,6 +14,7 @@ import com.ht.cloud.model.vo.param.PushParamDataVo;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.QueryInstructionQueueDto;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.EntityValidateUtil;
@@ -108,7 +109,7 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
     private void handleInstructionPush(WebSocketSubscribeDto subscribeDto) {
         handleOtherPush(subscribeDto);
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            SpringUtil.getBean(SatInstructionFeignService.class).getSendList(Long.valueOf(subscribeDto.getParams()));
+            SpringUtil.getBean(SatInstructionFeignService.class).getSendList(new QueryInstructionQueueDto(Long.valueOf(subscribeDto.getParams())));
         });
     }
 
@@ -197,27 +198,41 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
     @Override
     public void handlerAdded(ChannelHandlerContext ctx) {
         clientInfo = new WebSocketClientInfo(ctx.channel());
+        log.info("handlerAdded {}", ctx.channel().id());
     }
 
     @Override
-    public void handlerRemoved(ChannelHandlerContext ctx) {
-        printWebSocketSubscribeDetail();
-        WebSocketSession.getWebSocketMap().get(clientInfo.getType()).remove(clientInfo);
-        printWebSocketSubscribeDetail();
+    public void handlerRemoved(ChannelHandlerContext ctx) throws Exception {
+//        channelInactive(ctx);
     }
+
+
+//    @Override
+//    public void channelInactive(ChannelHandlerContext ctx)  throws Exception{
+//        log.info("WebSocket连接断开: {}", ctx.channel().id().asLongText());
+//        // 确保从所有可能的集合中移除客户端信息
+//        if (clientInfo != null && clientInfo.getType() != null) {
+//            WebSocketSession.getWebSocketMap().get(clientInfo.getType()).remove(clientInfo);
+//        }
+//        super.channelInactive(ctx);
+//    }
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        log.info(cause.getMessage(), cause);
-        clientInfo.resetChannel(ctx.channel());
-        WebSocketSession.getWebSocketMap().get(clientInfo.getType()).remove(clientInfo);
+        log.error("WebSocket连接异常: {}", cause.getMessage(), cause);
+        // 确保从所有可能的集合中移除客户端信息
+        if (clientInfo != null && clientInfo.getType() != null) {
+            WebSocketSession.getWebSocketMap().get(clientInfo.getType()).remove(clientInfo);
+        }
+        // 关闭连接
         ctx.close();
     }
 
+
     private void printWebSocketSubscribeDetail() {
-        log.info("=======WebSocket【类型统计】===========");
-        WebSocketSession.getWebSocketMap().forEach((pushType, cacheSet) -> {
-            log.info("WebSocket 类型：{},客户端数量{}", pushType, cacheSet.size());
-        });
+//        log.info("=======WebSocket【类型统计】===========");
+//        WebSocketSession.getWebSocketMap().forEach((pushType, cacheSet) -> {
+//            log.info("WebSocket 类型：{},客户端数量{}", pushType, cacheSet.size());
+//        });
     }
 }

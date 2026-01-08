@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class CheckController {
 
-    @RequestMapping(value = "/gdal")
+    @PostMapping(value = "/gdal")
     public CommonResponse<Object> gdal() {
         gdal.AllRegister();
         gdal.SetConfigOption("GDAL_FILENAME_IS_UTF8", "YES");
@@ -21,7 +21,7 @@ public class CheckController {
         return CommonResponse.success(" GTiff驱动可用!!!");
     }
 
-    @RequestMapping(value = "/opencv")
+    @PostMapping(value = "/opencv")
     public CommonResponse<Object> opencv() {
         ServiceUtil.loadOpencv();
         try {

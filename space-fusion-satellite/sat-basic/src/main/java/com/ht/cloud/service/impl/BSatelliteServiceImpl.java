@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -70,8 +71,11 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     }
 
     @Override
-    public Map<Long, BSatellite> getSatelliteMap() {
-        return lambdaQuery().select(BSatellite::getId, BSatellite::getCnName).eq(BSatellite::getStatus, Boolean.TRUE).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
+    public Map<Long, String> getSatelliteMap() {
+        return lambdaQuery().select(BSatellite::getId, BSatellite::getCnName)
+                .eq(BSatellite::getManage,Boolean.TRUE)
+                .list().stream()
+                .collect(Collectors.toMap(BSatellite::getId,BSatellite::getCnName));
     }
 
     /**
@@ -83,8 +87,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     public Map<String, List<BSatellite>> authMap(boolean commonUser, List<Long> satelliteIds) {
         /* 获取用户拥有权限的卫星 */
         List<BSatellite> satellites = lambdaQuery()
-                .select(BSatellite::getId, BSatellite::getConstellationId, BSatellite::getCnName, BSatellite::getEnName)
-                .in(commonUser, BSatellite::getId, satelliteIds)
+                .select(BSatellite::getId, BSatellite::getConstellationId, BSatellite::getCnName, BSatellite::getEnName,BSatellite::getCodeRateConfig,BSatellite::getInstructionSatelliteCode)
+                .in(CollectionUtil.isNotEmpty(satelliteIds), BSatellite::getId, satelliteIds)
                 .orderByAsc(BSatellite::getConstellationId, BSatellite::getSort)
                 .list();
 

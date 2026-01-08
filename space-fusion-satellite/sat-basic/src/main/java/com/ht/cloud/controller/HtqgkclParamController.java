@@ -11,6 +11,7 @@ import com.ht.cloud.utils.SatStpUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,6 +29,7 @@ import java.util.List;
  * 天气
  */
 @Slf4j
+@Tag(name = "htqgkclParamController", description = "天气参数管理相关的接口，包括天气参数的解析、查询等功能")
 @RestController
 @SatPermission(satellite = true, apiDesc = "天气参数管理")
 @RequestMapping("htqgkclParam")

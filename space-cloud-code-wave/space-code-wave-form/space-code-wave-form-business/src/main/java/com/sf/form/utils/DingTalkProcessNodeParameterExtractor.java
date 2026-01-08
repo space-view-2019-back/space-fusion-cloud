@@ -1,6 +1,7 @@
 package com.sf.form.utils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.form.model.dto.DingTalkConditionDTO;
 import com.sf.form.model.dto.DingTalkProcessNodeDTO;
 import com.sf.form.model.dto.DingTalkProcessNodePropertiesDTO;
@@ -66,7 +67,7 @@ public class DingTalkProcessNodeParameterExtractor {
             
         } catch (Exception e) {
             log.error("提取钉钉流程节点参数失败", e);
-            throw new RuntimeException("提取流程参数失败: " + e.getMessage(), e);
+           throw new InvalidParamException("提取流程参数失败: " + e.getMessage(), e);
         }
     }
 
@@ -97,7 +98,7 @@ public class DingTalkProcessNodeParameterExtractor {
 
         } catch (Exception e) {
             log.error("提取钉钉流程提交节点参数失败", e);
-            throw new RuntimeException("提取流程参数失败: " + e.getMessage(), e);
+           throw new InvalidParamException("提取流程参数失败: " + e.getMessage(), e);
         }
     }
 
@@ -148,7 +149,7 @@ public class DingTalkProcessNodeParameterExtractor {
 
         } catch (Exception e) {
             log.error("从节点列表提取钉钉流程节点参数失败", e);
-            throw new RuntimeException("提取流程参数失败: " + e.getMessage(), e);
+           throw new InvalidParamException("提取流程参数失败: " + e.getMessage(), e);
         }
     }
 

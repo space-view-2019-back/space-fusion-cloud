@@ -42,7 +42,6 @@ public class QueryAssignPermissionDTO {
     @NotNull
     private Long systemId;
 
-//
 //    /**
 //     * 卫星ID
 //     */
@@ -52,7 +51,5 @@ public class QueryAssignPermissionDTO {
 //     * 权限类型：为0时必传
 //     */
 //    private List<Long> satelliteIds;
-//
-
 
 }

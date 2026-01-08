@@ -171,7 +171,7 @@ public class BTelemetryPlan implements Serializable {
      * b_satellite表中satelliteId对应的实体
      */
     @TableField(exist = false)
-    private BSatellite satellite;
+    private String satelliteName;
 
     @TableField(exist = false)
     private boolean hasError = false;
@@ -275,7 +275,8 @@ public class BTelemetryPlan implements Serializable {
         this.actualEndTime = actualEndTime;
     }
 
-    public BTelemetryPlan(Long receiveStationId, Long sendStationId, LocalDateTime scheduledStartTime, LocalDateTime scheduledEndTime, String maxElevation, String minElevation, Long caretakerUserId, Long satelliteId) {
+    public BTelemetryPlan(Long id, Long receiveStationId, Long sendStationId, LocalDateTime scheduledStartTime, LocalDateTime scheduledEndTime, String maxElevation, String minElevation, Long caretakerUserId, Long satelliteId) {
+        this.id = id;
         this.receiveStationId = receiveStationId;
         this.sendStationId = sendStationId;
         this.scheduledStartTime = scheduledStartTime;

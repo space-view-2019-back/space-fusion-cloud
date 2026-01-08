@@ -23,10 +23,6 @@ import java.util.List;
 public interface BDataTransmissionTaskMapper extends BaseMapper<BDataTransmissionTask> {
 
     @Results({
-            /* 关联查询任务卫星 */
-            @Result(column = "satellite_id", property = "satelliteId"),
-            @Result(column = "satellite_id", property = "satellite",
-                    one = @One(select = "com.ht.cloud.dao.mapper.BSatelliteMapper.selectById")),
             /* 关联查询地面站 */
             @Result(column = "station_id", property = "stationId"),
             @Result(column = "station_id", property = "station",
@@ -40,10 +36,6 @@ public interface BDataTransmissionTaskMapper extends BaseMapper<BDataTransmissio
     IPage<BDataTransmissionTask> listPaging(Page<BDataTransmissionTask> page, @Param(Constants.WRAPPER) LambdaQueryWrapper<BDataTransmissionTask> wrapper);
 
     @Results({
-            /* 关联查询任务卫星 */
-            @Result(column = "satellite_id", property = "satelliteId"),
-            @Result(column = "satellite_id", property = "satellite",
-                    one = @One(select = "com.ht.cloud.dao.mapper.BSatelliteMapper.selectById")),
             /* 关联查询地面站 */
             @Result(column = "station_id", property = "stationId"),
             @Result(column = "station_id", property = "station",

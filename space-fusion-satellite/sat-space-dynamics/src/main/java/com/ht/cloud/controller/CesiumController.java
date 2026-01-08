@@ -19,8 +19,11 @@ import com.ht.cloud.utils.SatStpUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.StrUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,17 +38,19 @@ import java.util.Objects;
 /**
  * 运管大盘CZML
  */
+@Tag(name = "cesiumController", description = "Cesium三维可视化相关的接口，用于生成CZML格式的卫星轨道数据")
+@SatPermission(apiDesc = "运管大盘CZML", satellite = true)
 @Slf4j
 @RestController
 @RequestMapping("/cesium")
-@SatPermission(apiDesc = "预览")
 public class CesiumController {
 
     /**
      * 根据卫星id生成CZML
      */
-    @RequestMapping(value = "/getCzmlByCondition")
-    @SatPermission(apiDesc = "获取卫星授权的CZML",satellite = true)
+    @Operation(summary = "生成CZML数据", description = "根据卫星ID生成CZML格式的数据，用于Cesium三维可视化展示")
+    @SatPermission(apiDesc = "根据卫星id生成CZML", satellite = true)
+    @PostMapping(value = "/getCzmlByCondition")
     public CommonResponse<String> getCzmlByCondition(@RequestBody @Valid QueryAnySatelliteDTO satelliteDTO) {
         LoginUserAuthSatellite authedSatelliteIds = SatStpUtil.authedSatelliteIds(satelliteDTO);
 

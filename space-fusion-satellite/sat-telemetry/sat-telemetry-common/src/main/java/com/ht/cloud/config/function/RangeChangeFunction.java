@@ -15,18 +15,29 @@ public class RangeChangeFunction extends BaseFunction {
         if (ObjectUtil.isEmpty(historyData)) {
             return true;
         }
-        Boolean isAdd = Boolean.valueOf(verifyDTO.getValueList().get(0).toString());
-        Double start = verifyDTO.getParamData().getParamValue(), end = Double.valueOf(verifyDTO.getValueList().get(1).toString());
-        if (!isAdd) {
-            end = verifyDTO.getParamData().getParamValue();
-            start = Double.valueOf(verifyDTO.getValueList().get(1).toString());
-        }
+        boolean isAdd = Boolean.parseBoolean(verifyDTO.getValueList().get(0).toString());
+        Double diffRang = Double.valueOf(verifyDTO.getValueList().get(1).toString());
         return ValidateUtil.rangeChange(historyData.getParamValue(), verifyDTO.getParamData().getParamValue(),
-                start, end, verifyDTO.getParam().getMaxValue());
+                diffRang, verifyDTO.getParam().getMaxValue(),isAdd);
     }
 
     @Override
     protected ParamJudgeTypeEnum judgeType() {
         return ParamJudgeTypeEnum.RANGE_CHANGE;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(ValidateUtil.rangeChange(14, 15, 4, 255,Boolean.FALSE));
+        System.out.println(ValidateUtil.rangeChange(14, 20, 4, 255,Boolean.FALSE));
+        System.out.println(ValidateUtil.rangeChange(253, 2, 4, 255,Boolean.FALSE));
+        System.out.println(ValidateUtil.rangeChange(253, 12, 4, 255,Boolean.FALSE));
+        System.out.println(ValidateUtil.rangeChange(15, 12, 4, 255,Boolean.FALSE));
+        System.out.println("========================");
+        System.out.println(ValidateUtil.rangeChange(15, 10, 4, 255,Boolean.TRUE));
+        System.out.println(ValidateUtil.rangeChange(15, 12, 4, 255,Boolean.TRUE));
+        System.out.println(ValidateUtil.rangeChange(2, 255, 4, 255,Boolean.TRUE));
+        System.out.println(ValidateUtil.rangeChange(2, 251, 4, 255,Boolean.TRUE));
+        System.out.println(ValidateUtil.rangeChange(2, 6, 4, 255,Boolean.TRUE));
+
     }
 }

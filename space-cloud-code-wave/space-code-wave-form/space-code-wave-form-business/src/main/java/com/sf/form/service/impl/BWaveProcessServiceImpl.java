@@ -71,7 +71,7 @@ public class BWaveProcessServiceImpl extends ServiceImpl<BWaveProcessMapper, BWa
         }
 
         if (processConfig == null) {
-            throw new RuntimeException("未找到对应的流程配置，业务ID：" + submitDTO.getRefId() + "，业务类型：" + submitDTO.getBusType());
+           throw new InvalidParamException("未找到对应的流程配置，业务ID：" + submitDTO.getRefId() + "，业务类型：" + submitDTO.getBusType());
         }
 
         submitDTO.setProcessVersionId(processConfig.getLatestPublishedVersion().getId());

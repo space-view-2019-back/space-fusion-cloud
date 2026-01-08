@@ -41,13 +41,11 @@ public class SaveTelemetryPlanDto {
     /**
      * 最高仰角
      */
-    @NotBlank
     private String maxElevation;
 
     /**
      * 最低仰角
      */
-    @NotBlank
     private String minElevation;
 
     /**
@@ -80,8 +78,24 @@ public class SaveTelemetryPlanDto {
      */
     private Long mergeId;
 
+    /**
+     * 实际开始时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime actualStartTime;
+
+    /**
+     * 实际结束时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime actualEndTime;
+
+
     public BTelemetryPlan transEty() {
-        return new BTelemetryPlan(receiveStationId, sendStationId, scheduledStartTime, scheduledEndTime, maxElevation, minElevation, caretakerUserId, satelliteId);
+        BTelemetryPlan telemetryPlan = new BTelemetryPlan(id, receiveStationId, sendStationId, scheduledStartTime, scheduledEndTime, maxElevation, minElevation, caretakerUserId, satelliteId);
+        telemetryPlan.setActualStartTime(actualStartTime);
+        telemetryPlan.setActualEndTime(actualEndTime);
+        return telemetryPlan;
     }
 
 }

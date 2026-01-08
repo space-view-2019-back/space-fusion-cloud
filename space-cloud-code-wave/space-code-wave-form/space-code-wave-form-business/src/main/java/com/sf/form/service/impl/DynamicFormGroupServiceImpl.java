@@ -52,7 +52,7 @@ public class DynamicFormGroupServiceImpl extends ServiceImpl<BDynamicFormGroupMa
         
         // 检查分组名称是否已存在
         if (checkGroupNameExists(dto.getGroupName(), null)) {
-            throw new RuntimeException("分组名称已存在");
+           throw new InvalidParamException("分组名称已存在");
         }
         
         // 创建分组实体
@@ -67,7 +67,7 @@ public class DynamicFormGroupServiceImpl extends ServiceImpl<BDynamicFormGroupMa
         // 保存到数据库
         int insert = dynamicFormGroupMapper.insert(group);
         if (insert <= 0) {
-            throw new RuntimeException("分组创建失败");
+           throw new InvalidParamException("分组创建失败");
         }
 
         log.info("动态表单分组创建成功，ID: {}", group.getId());
@@ -82,12 +82,12 @@ public class DynamicFormGroupServiceImpl extends ServiceImpl<BDynamicFormGroupMa
         // 检查分组是否存在
         BDynamicFormGroup existingGroup = dynamicFormGroupMapper.selectById(dto.getId());
         if (existingGroup == null || existingGroup.getDelFlag() == 1) {
-            throw new RuntimeException("分组不存在");
+           throw new InvalidParamException("分组不存在");
         }
         
         // 检查分组名称是否已存在（排除当前分组）
         if (checkGroupNameExists(dto.getGroupName(), dto.getId())) {
-            throw new RuntimeException("分组名称已存在");
+           throw new InvalidParamException("分组名称已存在");
         }
         
         // 更新分组信息
@@ -149,7 +149,7 @@ public class DynamicFormGroupServiceImpl extends ServiceImpl<BDynamicFormGroupMa
         // 检查分组是否存在
         BDynamicFormGroup group = dynamicFormGroupMapper.selectById(id);
         if (group == null || group.getDelFlag() == 1) {
-            throw new RuntimeException("分组不存在");
+           throw new InvalidParamException("分组不存在");
         }
 
         // 检测是否有表单关联
@@ -157,7 +157,7 @@ public class DynamicFormGroupServiceImpl extends ServiceImpl<BDynamicFormGroupMa
                 .eq(DynamicFormMetadata::getGroupId, id)
                 .eq(DynamicFormMetadata::getDelFlag, 0).count();
         if (groupFormCount > 0) {
-            throw new RuntimeException("分组下有表单关联，请先解除关联");
+           throw new InvalidParamException("分组下有表单关联，请先解除关联");
         }
 
         // 逻辑删除

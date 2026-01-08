@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.model.bo.LoginUserAuthSatellite;
+import com.ht.cloud.model.dto.station.QueryStationFunctionDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.TaskStatusEnum;
 import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
@@ -17,6 +18,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -30,6 +32,7 @@ import java.util.List;
  * 供应商接口
  */
 @Slf4j
+@Tag(name = "providerController", description = "供应商接口相关的功能，包括供应商数据查询等功能")
 @RestController
 @SatPermission(satellite = true, apiDesc = "供应商接口")
 @RequestMapping("/provider")
@@ -53,6 +56,7 @@ public class ProviderController {
     /**
      * 获取供应商列表
      */
+    @SatPermission( apiDesc = "获取供应商列表")
     @GetMapping("/list")
     public CommonResponse<List<BProvider>> list() {
         return CommonResponse.success(providerService.lambdaQuery().orderByDesc(BProvider::getName).list());
@@ -61,18 +65,11 @@ public class ProviderController {
     /**
      * 获取大屏供应商列表
      */
+    @SatPermission( apiDesc = "获取大屏供应商列表")
     @GetMapping(value = "/screenList")
     public CommonResponse<List<ScreenProviderVo>> totalInfo(@RequestParam Long menuId) {
         LoginUserAuthSatellite authSatellite = SatStpUtil.authedSatelliteIds(menuId, null);
-        return CommonResponse.success(providerService.getAuthProvider(authSatellite.getSatelliteIds()));
-    }
-
-    /**
-     * 获取站点列表
-     */
-    @GetMapping(value = "/stationList")
-    public CommonResponse<List<ScreenProviderVo>> stationList() {
-        return CommonResponse.success(providerService.getAuthProvider(new ArrayList<>()));
+        return CommonResponse.success(providerService.getAuthProvider(new QueryStationFunctionDTO(authSatellite.getSatelliteIds())));
     }
 
     /**

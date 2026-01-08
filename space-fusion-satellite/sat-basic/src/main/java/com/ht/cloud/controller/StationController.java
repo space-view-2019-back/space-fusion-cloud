@@ -6,9 +6,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
-import com.ht.cloud.model.dto.station.QueryStationDTO;
-import com.ht.cloud.model.dto.station.SaveStationDTO;
-import com.ht.cloud.model.dto.station.StationReceiveDTO;
+import com.ht.cloud.model.dto.station.*;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.vo.StationVO;
 import com.ht.cloud.model.vo.screen.ScreenProviderVo;
@@ -20,6 +18,8 @@ import com.sf.core.service.IRedisService;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +31,7 @@ import java.util.stream.Collectors;
 /**
  * 地面站管理
  */
+@Tag(name = "stationController", description = "地面站管理相关的接口，包括地面站查询、保存、删除、状态管理等功能")
 @Slf4j
 @RestController
 @RequestMapping("/station")
@@ -64,9 +65,10 @@ public class StationController {
     /**
      * 地面站列表
      */
-    @RequestMapping("/List")
-    @SatPermission(apiDesc = "地面站列表")
-    public CommonResponse<List<BStation>> listStationsByCondition(@RequestBody QueryStationDTO queryCondition) {
+    @Operation(summary = "地面站列表", description = "查询地面站列表")
+    @PostMapping("/list")
+    @SatPermission(satellite = true, apiDesc = "地面站列表")
+    public CommonResponse<List<BStation>> list(@RequestBody QueryStationDTO queryCondition) {
 
         /* 获取地面站信息 */
         List<BStation> stations = stationService.lambdaQuery()
@@ -76,10 +78,10 @@ public class StationController {
                 .orderByAsc(BStation::getId).list();
         List<BStation> retStaList = new ArrayList<>();
         if (CollectionUtil.isNotEmpty(stations)) {
-            List<Long> staionIds = stations.stream().map(BStation::getId).toList();
-            Set<Long> proIds = stations.stream().map(item -> item.getProviderId()).collect(Collectors.toSet());
+            List<Long> stationIds = stations.stream().map(BStation::getId).toList();
+            Set<Long> proIds = stations.stream().map(BStation::getProviderId).collect(Collectors.toSet());
             Map<Long, BProvider> providerMap = providerService.lambdaQuery().in(BProvider::getId, proIds).list().stream().collect(Collectors.toMap(BProvider::getId, e -> e));
-            Map<Long, List<RStationDetail>> staionDetailMap = stationDetailService.lambdaQuery().in(RStationDetail::getStationId, staionIds)
+            Map<Long, List<RStationDetail>> staionDetailMap = stationDetailService.lambdaQuery().in(RStationDetail::getStationId, stationIds)
                     .eq(ObjectUtil.isNotNull(queryCondition.getStatus()), RStationDetail::getStatus, queryCondition.getStatus())
                     .list().stream().collect(Collectors.groupingBy(RStationDetail::getStationId));
             /* 获取地面站频段和功能信息 */
@@ -112,17 +114,16 @@ public class StationController {
     /**
      * 添加或修改
      */
+    @Operation(summary = "添加或修改地面站", description = "添加或修改地面站信息")
     @PostMapping("/saveOrUpdateStation")
     @SatPermission(satellite = true, apiDesc = "添加或修改")
     public CommonResponse<Object> saveOrUpdateStation(@RequestBody @Valid SaveStationDTO saveStationDTO) {
-
-
         /* 若为新建站点，默认设置站点启用 */
-        boolean isAdd = ObjectUtil.isNotNull(saveStationDTO.getId());
+        boolean isAdd = ObjectUtil.isNull(saveStationDTO.getId());
         boolean validError = stationService.lambdaQuery()
                 .eq(BStation::getProviderId, saveStationDTO.getProviderId())
                 .eq(BStation::getBitMark, saveStationDTO.getBitMark())
-                .ne(!isAdd, BStation::getId, saveStationDTO.getId()).count() > 0;
+                .ne(isAdd, BStation::getId, saveStationDTO.getId()).count() > 0;
         if (validError) {
             return CommonResponse.error("站标识存在");
         }
@@ -149,19 +150,15 @@ public class StationController {
     /**
      * 状态切换
      */
+    @Operation(summary = "状态切换", description = "切换地面站状态")
     @PostMapping("/changeStatus")
     @SatPermission(satellite = true, apiDesc = "状态切换")
-    public CommonResponse<Object> changeStatus(@RequestParam("dataId") Long dataId, @RequestParam("status") boolean status,
-                                               @RequestParam("description") String description) {
-
-
-        stationService.lambdaUpdate().set(BStation::getStatus, status)
-                .set(StrUtil.isNotBlank(description), BStation::getDescription, description)
-                .eq(BStation::getId, dataId)
+    public CommonResponse<Object> changeStatus(@Valid @RequestBody StationChangeStatus stationChangeStatus) {
+        stationService.lambdaUpdate().set(BStation::getStatus, stationChangeStatus.isEnabled())
+                .in(BStation::getId, stationChangeStatus.getDataIds())
                 .update();
-
-        stationDetailService.lambdaUpdate().set(RStationDetail::getStatus, status)
-                .eq(RStationDetail::getStationId, dataId)
+        stationDetailService.lambdaUpdate().set(RStationDetail::getStatus, stationChangeStatus.isEnabled())
+                .in(RStationDetail::getStationId, stationChangeStatus.getDataIds())
                 .update();
         return CommonResponse.success();
     }
@@ -171,16 +168,43 @@ public class StationController {
      */
     @PostMapping("/changeDetailStatus")
     @SatPermission(satellite = true, apiDesc = "地面站功能状态切换")
-    public CommonResponse<Object> changeDetailStatus(@RequestParam("dataId") Long dataId, @RequestParam("isEnabled") boolean isEnabled) {
-        stationDetailService.lambdaUpdate().set(RStationDetail::getStatus, isEnabled)
-                .eq(RStationDetail::getStationId, dataId)
-                .update();
-
-        boolean updateParent = stationDetailService.needUpdateParent(dataId);
-        if (updateParent) {
-            stationService.lambdaUpdate().set(BStation::getStatus, isEnabled)
-                    .eq(BStation::getId, dataId)
+    public CommonResponse<Object> changeDetailStatus(@Valid @RequestBody StationChangeStatus stationChangeStatus) {
+        List<Long> stationIds = stationDetailService.lambdaQuery()
+                .select(RStationDetail::getStationId, RStationDetail::getId)
+                .in(RStationDetail::getId, stationChangeStatus.getDataIds())
+                .list().stream().map(RStationDetail::getStationId).toList();
+        if (CollectionUtil.isNotEmpty(stationIds)) {
+            stationDetailService.lambdaUpdate().set(RStationDetail::getStatus, stationChangeStatus.isEnabled())
+                    .in(RStationDetail::getId, stationChangeStatus.getDataIds())
                     .update();
+
+            Map<Long, List<RStationDetail>> stationDetailGroup =
+                    stationDetailService.lambdaQuery()
+                            .select(RStationDetail::getStationId, RStationDetail::getId, RStationDetail::getStatus)
+                            .in(RStationDetail::getId, stationChangeStatus.getDataIds())
+                            .list().stream().collect(Collectors.groupingBy(RStationDetail::getStationId));
+
+            List<Long> changeStationIds  = new ArrayList<>();
+            if(stationChangeStatus.isEnabled()) {
+                stationDetailGroup.forEach((stationId,detalList)->{
+                    if(detalList.stream().anyMatch(RStationDetail::getStatus)){
+                        changeStationIds.add(stationId);
+                    }
+                });
+            }else{
+                stationDetailGroup.forEach((stationId,detalList)->{
+                    if(detalList.stream().collect(Collectors.groupingBy(RStationDetail::getStatus)).keySet().size() == 1){
+                        changeStationIds.add(stationId);
+                    }
+                });
+            }
+
+            if(CollectionUtil.isNotEmpty(changeStationIds)){
+                stationService.lambdaUpdate()
+                        .set(BStation::getStatus, stationChangeStatus.isEnabled())
+                        .in(BStation::getId, changeStationIds)
+                        .update();
+            }
         }
         return CommonResponse.success();
     }
@@ -188,6 +212,7 @@ public class StationController {
     /**
      * 删除站点
      */
+    @Operation(summary = "删除站点", description = "删除指定的地面站")
     @SatPermission(satellite = true, apiDesc = "删除站点")
     @PostMapping("/removeStation")
     public CommonResponse<Object> removeStation(Long[] id) {
@@ -203,34 +228,34 @@ public class StationController {
     /**
      * 站点接收详情
      */
+    @Operation(summary = "站点接收详情", description = "查询站点接收详情")
     @PostMapping("/receiveInfo")
     @SatPermission(satellite = true, apiDesc = "站点接收详情")
     public CommonResponse<StationVO> receiveInfo(@RequestBody @Valid StationReceiveDTO receiveDTO) {
         StationVO ret = new StationVO();
 
-        // BTelemetryPlan planInfo = telemetryPlanService.getById(receiveDTO.getTelemetryPlanId());
-        // if (null != planInfo) {
-        //     ret.setPlanned(planInfo.getReceiveStationId());
-        //     // 最新地面站标识
-        //     String statcionKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, satelliteId);
-        //
-        //     String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, receiveDTO.getTelemetryPlanId());
-        //
-        //     Object ingStaId = redisService.get(statcionKey);
-        //     if (null != ingStaId) {
-        //         ret.setReceive(stationService.getStationByCache(ingStaId.toString()).getId());
-        //     }
-        //     ingStaId = redisService.get(statcionKey.concat("send"));
-        //     if (null != ingStaId) {
-        //         ret.setSend(stationService.getStationByCache(ingStaId.toString()).getId());
-        //     }
-        // }
+        BTelemetryPlan planInfo = telemetryPlanService.getById(receiveDTO.getTelemetryPlanId());
+        if (null != planInfo) {
+            ret.setPlanned(planInfo.getReceiveStationId());
+            // 最新地面站标识
+            String statcionKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, receiveDTO.getSatelliteId());
+//             String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, receiveDTO.getTelemetryPlanId());
+            Object ingStaId = redisService.get(statcionKey);
+            if (null != ingStaId) {
+                ret.setReceive(stationService.getStationByCache(ingStaId.toString()).getId());
+            }
+            ingStaId = redisService.get(statcionKey.concat("send"));
+            if (null != ingStaId) {
+                ret.setSend(stationService.getStationByCache(ingStaId.toString()).getId());
+            }
+        }
         return CommonResponse.success(ret);
     }
 
     /**
      * 接收站点切换
      */
+    @Operation(summary = "接收站点切换", description = "切换接收站点")
     @PostMapping("/change")
     @SatPermission(satellite = true, apiDesc = "接收站点切换")
     public CommonResponse<Object> change(Long telemetryPlanId, Long stationId) {
@@ -317,11 +342,12 @@ public class StationController {
     /**
      * 获取卫星站点列表
      */
-    @PostMapping(value = "/satelliteList")
+    @Operation(summary = "获取卫星站点列表", description = "获取卫星站点列表")
+    @PostMapping(value = "/selectList")
     @SatPermission(satellite = true, apiDesc = "获取卫星站点列表")
-    public CommonResponse<List<ScreenProviderVo>> satelliteList(@RequestBody @Valid QuerySatelliteDTO querySatelliteDTO) {
+    public CommonResponse<List<ScreenProviderVo>> selectList(@RequestBody @Valid QueryStationFunctionDTO querySatelliteDTO) {
         // 获取授权卫星站点列表
-        return CommonResponse.success(providerService.getAuthProvider(Collections.singletonList(querySatelliteDTO.getSatelliteId())));
+        return CommonResponse.success(providerService.getAuthProvider(querySatelliteDTO));
     }
 
 }

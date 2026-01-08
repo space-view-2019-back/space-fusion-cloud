@@ -3,22 +3,21 @@ package com.ht.cloud.controller;
 import com.ht.cloud.model.bo.ParseDatConfig;
 import com.ht.cloud.startup.ParamDataPusher;
 import com.ht.cloud.thread.DataTransPackageThread;
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * @program: sat-manager-cloud
- * @description: 遥测参数对应controller
- * @author: JiachengLai
- * @create: 2021-04-28
- **/
-
+ * 遥测参数数据接口
+ */
 @Slf4j
 @RestController
 @RequestMapping("/paramData")
+@SatPermission(apiDesc = "遥测参数数据接口", satellite = true)
 public class ParamDataController {
     /**
      * 解析数传遥测包
@@ -26,7 +25,8 @@ public class ParamDataController {
      * @param parseDatConfig
      * @return
      */
-    @RequestMapping("/parseDatPackage")
+    @SatPermission(apiDesc = "解析数传遥测包", satellite = true)
+    @PostMapping("/parseDatPackage")
     public CommonResponse<String> parseDatPackage(@RequestBody ParseDatConfig parseDatConfig) {
         ParamDataPusher.singleThreadPool.execute(new DataTransPackageThread(parseDatConfig));
         return CommonResponse.success();
@@ -42,7 +42,8 @@ public class ParamDataController {
      * @param packageData 自定义包数据（hex）
      * @param planId      圈次id
      */
-    @RequestMapping("/handleCustomizedPackage")
+    @SatPermission(apiDesc = "解析协议类型自定义包", satellite = true)
+    @PostMapping("/handleCustomizedPackage")
     public void handleCustomizedPackage(Long satelliteId, String packageName, String packageData, Long planId) {
         // BSatellite satellite = this.satelliteService.getById(satelliteId);
         //
@@ -54,7 +55,7 @@ public class ParamDataController {
         //
         // /* 校验自定义包timeConfig字段 */
         // if (ObjectUtil.isNull(customizedPackage.getTimeConfigObj())) {
-        //     throw new RuntimeException("自定义包timeConfig字段为空或格式错误！");
+        //    throw new InvalidParamException("自定义包timeConfig字段为空或格式错误！");
         // }
         //
         // /* 根据自定义包查询包内自定义参 */

@@ -46,7 +46,7 @@ public interface SatInstructionFeignService {
      * @param templateParam 指令模板生成所用入参对象
      */
     @PostMapping(value = "instructionTemplate/generateCustomTemplateInstruction")
-    CommonResponse<Object> generateCustomTemplateInstruction(@RequestBody InstructionTemplateParamVO templateParam);
+    CommonResponse<List<String>> generateCustomTemplateInstruction(@RequestBody InstructionTemplateParamVO templateParam);
 
     /**
      * 根据卫星ID获取指令模板及模板详情

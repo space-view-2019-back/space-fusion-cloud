@@ -10,6 +10,7 @@ import com.ht.cloud.model.entity.BWatchRule;
 import com.ht.cloud.model.vo.QueryWatchVo;
 import com.ht.cloud.model.vo.param.NormalRange;
 import com.ht.cloud.model.vo.rule.RuleCalcExpVo;
+import com.ht.cloud.model.vo.watch.QueryWatchGroupVo;
 import com.sf.core.model.bo.CommonResponse;
 import org.apache.ibatis.annotations.Param;
 
@@ -35,7 +36,7 @@ public interface IBWatchRuleService extends IService<BWatchRule> {
 
     CommonResponse<?> saveOrUpdateConfig(List<SaveWatchRuleConfigDTO> configDTOList, Long insertUserId);
 
-    Page<QueryWatchVo> queryList(@Param("query") QueryJudeRuleDTO dto);
+    List<QueryWatchGroupVo> queryList(@Param("query") QueryJudeRuleDTO dto);
 
     CommonResponse<?> removeEty(List<Long> removeIds);
 

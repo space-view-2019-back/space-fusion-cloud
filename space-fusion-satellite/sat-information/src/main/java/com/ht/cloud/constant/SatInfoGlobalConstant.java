@@ -33,6 +33,6 @@ public class SatInfoGlobalConstant {
     /**
      * 圈次出境时间分钟
      */
-    public static Integer TELEMETRY_EXIT_TIME = 1;
+    public static Integer TELEMETRY_EXIT_SEC_TIME = 1;
 
 }

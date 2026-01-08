@@ -99,7 +99,7 @@ public class NettyClient {
             if (!providerTcp.isServer() && !channel.isActive()) {
                 NettyClientFactory.removeClient(providerTcp);
                 // 清理掉正确的连接状态
-                ServiceUtil.instance.getRedisService().del(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getTcpDesc()));
+                ServiceUtil.instance.getRedisService().del(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getId()));
                 ServiceUtil.instance.getTcpProviderMap().remove(providerTcp.getTcpDesc());
             }
         } catch (Exception e) {
@@ -167,12 +167,12 @@ public class NettyClient {
             // 推送至日志MQ,清除信息
 //            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_LINK_RETENTION, tcpReceive,
 //                    null, getProvider().getId());
-//            ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+//            ServiceUtil.instance.getRocketMQService().asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
             tcpReceive.setEndTime(null);
             tcpReceive.setStartTime(null);
         }
         if (!providerTcp.isServer()) {
-            ServiceUtil.instance.getRedisService().set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getTcpDesc()), "1");
+            ServiceUtil.instance.getRedisService().set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getId()), "1");
             NettyClientFactory.putClient(providerTcp, this);
         }
         //
@@ -186,11 +186,11 @@ public class NettyClient {
 
             DingTalkMessage msg = new DingTalkMessage(SatSystemGlobalConstant.SYS_SATELLITE_ID, clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ",
                     DingTalkLogEnum.SERVICE_DISCONNECT);
-            ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
+            ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
             connectFailTimes = 0;
             tcpReceive.setStartTime(LocalDateTime.now());
             log.info("##{} {} {}:{} 尝试连接次数{}", this.providerTcp.getId(), clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(), connectFailTimes);
-            ServiceUtil.instance.getRedisService().del(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getTcpDesc()));
+            ServiceUtil.instance.getRedisService().del(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getId()));
         }
         this.isConnectInterrupted = true;
     }
@@ -236,7 +236,7 @@ public class NettyClient {
             // 指令发送
             /*格式包装*/
             InstructionData sendDataInfo = this.getProviderFactory().generateInstructionData(data.getRawContent(), userSatellite.get());
-            String sendData = sendDataInfo.getSendData();
+            String sendData = sendDataInfo.getSendData().toUpperCase();
             log.info("指令发送至地面站内容{}", sendData);
             if (this.getProviderTcp().isServer()) {
                 NettyServerFactory.getServer(this.getProviderTcp().getId()).writeMsg(sendData);

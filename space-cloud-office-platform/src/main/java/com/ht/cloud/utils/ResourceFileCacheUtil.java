@@ -1,5 +1,7 @@
 package com.ht.cloud.utils;
 
+import com.sf.core.exception.InvalidParamException;
+
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -23,7 +25,7 @@ public class ResourceFileCacheUtil {
                  BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
                 return reader.lines().collect(Collectors.joining("\n"));
             } catch (Exception e) {
-                throw new RuntimeException("读取资源失败：" + path, e);
+               throw new InvalidParamException("读取资源失败：" + path, e);
             }
         });
     }

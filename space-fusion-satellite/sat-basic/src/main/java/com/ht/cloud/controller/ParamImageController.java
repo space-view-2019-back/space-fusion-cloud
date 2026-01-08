@@ -10,6 +10,7 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,7 @@ import java.util.stream.Collectors;
  * 参数成像接口
  */
 @Slf4j
+@Tag(name = "paramImageController", description = "参数成像接口相关的功能，包括参数成像数据的查询等功能")
 @RestController
 @SatPermission(satellite = true, apiDesc = "参数成像接口")
 @RequestMapping("paramImage")

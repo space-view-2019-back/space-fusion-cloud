@@ -73,7 +73,7 @@ public class XmlUtils {
                     filedName = xmlFiled.value();
                 }
             } else {
-                throw new RuntimeException(cls.getName() + " @@@ " + filedName + "必须配置 XmlFiled");
+               throw new InvalidParamException(cls.getName() + " @@@ " + filedName + "必须配置 XmlFiled");
             }
             if (ObjectUtil.isNull(filedObj)) {
                 setAttributeOrValue(xmlFiled, metadata, filedName, StrUtil.EMPTY);

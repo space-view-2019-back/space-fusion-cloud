@@ -13,6 +13,7 @@
         from b_instruction where satellite_id = #{satelliteId}
         and is_disable = false
         and type = 2
+        order by code asc
     </select>
 
 </mapper>

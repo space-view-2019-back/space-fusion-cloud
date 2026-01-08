@@ -6,7 +6,7 @@ import com.ht.cloud.model.entity.BFrameData;
 import com.ht.cloud.service.IBFrameDataService;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
-import com.sf.mq.utils.KryoUtils;
+import com.sf.mq.utils.DslJsonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -62,7 +62,6 @@ public class PGFrameDataConsumer implements CommandLineRunner {
      * @throws Exception 可能抛出的异常
      */
     private void buildConsumer(String topic, String group) throws Exception {
-        KryoUtils.registerClass(BFrameData.class);
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(group);
         consumer.setNamesrvAddr(this.rocketMQProperties.getNameServer());
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
@@ -77,7 +76,7 @@ public class PGFrameDataConsumer implements CommandLineRunner {
 
             for (MessageExt messageExt : list) {
                 try {
-                    BFrameData frameData =  KryoUtils.deserialize(messageExt.getBody());
+                    BFrameData frameData =  DslJsonUtil.deserialize(messageExt.getBody(),BFrameData.class);
                     if (frameData == null) {
                         continue;
                     }

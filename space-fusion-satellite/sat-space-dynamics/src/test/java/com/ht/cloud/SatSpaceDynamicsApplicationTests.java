@@ -12,6 +12,8 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.utils.AscendingNodeUtil;
 import com.ht.cloud.utils.OrekitUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.DateUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
@@ -89,7 +91,7 @@ public class SatSpaceDynamicsApplicationTests {
         BSatellite satellite = satelliteService.getById(satelliteId);
         Integer periodNumOffset = satellite.getPeriodNumOffset();
         if (ObjectUtil.isNull(satellite.getPeriodNumOffset())) {
-            throw new RuntimeException(String.format("卫星[%s]未设置与地面站的轨道周期计数偏差", satelliteId));
+           throw new InvalidParamException(String.format("卫星[%s]未设置与地面站的轨道周期计数偏差", satelliteId));
         }
 
         ExcelReader reader = ExcelUtil.getReader("E:\\Download\\海南02星.xls");
@@ -105,7 +107,7 @@ public class SatSpaceDynamicsApplicationTests {
             LocalDateTime startTime = tleTime.minusMinutes(100);
             List<LocalDateTime> ascendingNodeTimes = AscendingNodeUtil.propagateAscendingNodeTimes(bTle, startTime, tleTime);
             if (CollectionUtil.isEmpty(ascendingNodeTimes)) {
-                throw new RuntimeException(String.format("过升交点时间推导失败！start：[%s]，end：[%s]", startTime, tleTime));
+               throw new InvalidParamException(String.format("过升交点时间推导失败！start：[%s]，end：[%s]", startTime, tleTime));
             }
 
             /* 计算给定时间的轨道周期 */

@@ -14,13 +14,17 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StringUtil;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.RegexUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,11 +36,11 @@ import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
- * @description:
+ * @description: 指令规则相关接口
  * @author: JiachengLai
  * @create: 2021-04-25
  **/
-
+@Tag(name = "instructionRuleController", description = "提供指令规则校验、打印等功能")
 @Slf4j
 @RestController
 @RequestMapping("/insRule")
@@ -53,7 +57,8 @@ public class InstructionRuleController {
 
 
 
-    @RequestMapping(value = "/printRuleInfo")
+    @Operation(summary = "打印规则信息", description = "根据卫星ID打印所有指令规则信息，用于调试和查看")
+    @PostMapping(value = "/printRuleInfo")
     public CommonResponse<String> printRuleInfo(@RequestParam("satId") Long satId) {
         BSatellite satellite = satelliteService.getById(satId);
         List<BInstructionRule> instructionRuleList = instructionRuleService.lambdaQuery().eq(BInstructionRule::getSatelliteId, satId).eq(BInstructionRule::getStatus, Boolean.TRUE).list();
@@ -70,7 +75,7 @@ public class InstructionRuleController {
                     if (ObjectUtils.isNotEmpty(rule.getParamId())) {
                         BParam bParam = paramMap.get(rule.getParamId());
                         if (null == bParam) {
-                            throw new RuntimeException("查找param失败，id:" + rule.getId());
+                           throw new InvalidParamException("查找param失败，id:" + rule.getId());
                         }
                         RuleTypeEnum ruleTypeEnum = RuleTypeEnum.getEnum(rule.getRuleType());
                         log.info("参数{}，类型： {}, 规则：{}", bParam.getParaCode() + "_" + bParam.getParaName(), ruleTypeEnum.getDescription(), rule.getRuleDesc());
@@ -106,7 +111,7 @@ public class InstructionRuleController {
                                     // 剩余的字符串
                                     ruleDesc = ruleDesc.substring(valIndex);
                                 } else {
-                                    throw new RuntimeException("查找关联 param失败，id:" + rule.getId());
+                                   throw new InvalidParamException("查找关联 param失败，id:" + rule.getId());
                                 }
                             }
                         }
@@ -126,7 +131,8 @@ public class InstructionRuleController {
         return CommonResponse.success();
     }
 
-    @RequestMapping(value = "/check")
+    @Operation(summary = "规则校验", description = "对指定卫星的指令规则进行校验，包括通用前判、通用后判等")
+    @PostMapping(value = "/check")
     @SatPermission(satellite = true,apiDesc = "规则校验",type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<Object> check(Long satelliteId) {
         BSatellite satellite = satelliteService.getById(satelliteId);

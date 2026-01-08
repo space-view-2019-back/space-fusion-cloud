@@ -38,7 +38,6 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
     @Select("select * from b_telemetry_plan ${ew.customSqlSegment}")
     List<BTelemetryPlan> queryTelemetryPlan(@Param(Constants.WRAPPER) Wrapper<BTelemetryPlan> wrapper);
 
-    void batchInsert(List<BTelemetryPlan> planList);
 
     @Select("select title,content,insert_time,id from s_ding_talk_log where satellite_id = #{plan.satelliteId} and insert_time  BETWEEN #{plan.actualStartTime}  and #{plan.actualEndTime} ")
     List<SDingTalkLog> getDingLog(@Param("plan") BTelemetryPlan telemetryPlan);

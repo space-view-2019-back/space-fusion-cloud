@@ -13,11 +13,13 @@ import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.model.entity.SScheduleJob;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.enums.TaskTypeEnum;
-import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
-import com.sf.mq.service.IRocketMQService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.ISScheduleJobService;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.StrUtil;
+import com.sf.mq.service.IRocketMQService;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.quartz.JobDataMap;
@@ -60,8 +62,6 @@ public class QuartzJob {
     @Autowired
     private IRocketMQService rocketMQService;
 
-    @Autowired
-    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @PostConstruct
     public void init() {
@@ -133,7 +133,7 @@ public class QuartzJob {
         dingTalkMsg.setShowMobileList(false);
 
         /* 通知钉钉群里负责人 */
-        quartzJob.rocketMQService.asyncSend(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
+        quartzJob.rocketMQService.asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
         try {
             // socket通知用户，卫星即将过境
             // userSubscribeController.pushUserSatelliteMsg(satellite.getId(), warningTitle, markdownMsg);

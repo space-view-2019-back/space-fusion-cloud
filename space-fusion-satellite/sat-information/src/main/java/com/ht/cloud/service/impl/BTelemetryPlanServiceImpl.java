@@ -84,7 +84,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
     @Override
     public void suspendSendInstructions(Long planId, Long providerId, BSatellite satellite) {
         /* 通知指令微服务，暂停执行指令队列*/
-        ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, new InstructionQueueMessage(planId, ThreadStatusEnum.PAUSED));
+        ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, new InstructionQueueMessage(planId, ThreadStatusEnum.PAUSED));
         log.info("卫星ID {},圈次指令Id  {},已推送至MQ，等待暂停", satellite.getCnName(), planId);
     }
 
@@ -140,7 +140,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                 }
                 DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), content.toString(),
                         DingTalkLogEnum.TELEMETRY_SUMMARY);
-                ServiceUtil.instance.getRocketMQService().asyncSend(
+                ServiceUtil.instance.getRocketMQService().asyncSendOrderly(
                         SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
             }
         } else {
@@ -259,14 +259,14 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
 
     @Override
     public void receiveEnd(TelemetryReceiveBO receiveInfo, BStation receiveStation) {
-        LocalDateTime endTime = LocalDateTime.now().minusMinutes(SatInfoGlobalConstant.TELEMETRY_EXIT_TIME);
+        LocalDateTime endTime = LocalDateTime.now().minusMinutes(SatInfoGlobalConstant.TELEMETRY_EXIT_SEC_TIME);
         BSatellite satellite = receiveInfo.getSatellite();
         BTelemetryPlan currentPlan = receiveInfo.getCurrentPlan();
         BProvider provider = receiveInfo.getProvider();
         currentPlan.setActualEndTime(endTime);
         // 超过十分钟，认为已经出境，需要中断指令发送
         /* 通知指令微服务，中止执行指令队列*/
-        ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, new InstructionQueueMessage(currentPlan.getId(), ThreadStatusEnum.STOPPED));
+        ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, new InstructionQueueMessage(currentPlan.getId(), ThreadStatusEnum.STOPPED));
         log.info("卫星ID {},圈次指令Id  {},已推送至MQ，等待中止操作", satellite.getCnName(), currentPlan.getCode());
 
         // 存放最新地面站标识
@@ -275,8 +275,10 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satellite.getId());
 
         // 保存指令图日志
-        String qualityLog = getTelemetryQualityVo(currentPlan.getId().toString());
+        String qualityLog = getTelemetryQualityVo(currentPlan.getId().toString(),endTime);
+
         telemetryPlanLogService.save(new STelemetryPlanLog(currentPlan.getId(), qualityLog, TelemetryLogType.QUALITY));
+
         redisService.del(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_QUALITY_INFO, currentPlan.getId()));
 
         ServiceUtil.instance.getTelemetryPlanService().lambdaUpdate()
@@ -285,11 +287,11 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                 .set(BooleanUtil.isTrue(currentPlan.getIsAutoAdd()), BTelemetryPlan::getScheduledEndTime, endTime)
                 .eq(BTelemetryPlan::getId, currentPlan.getId()).update();
         String satelliteReceiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK, satellite.getId());
-        try {
-            ServiceUtil.instance.getSecretkeyService().validateChangeSecretKey(provider.getId(), satellite.getId());
-        } catch (Exception e) {
-            log.error("validateChangeSecretKey", e);
-        }
+//        try {
+//            ServiceUtil.instance.getSecretkeyService().validateChangeSecretKey(provider.getId(), satellite.getId());
+//        } catch (Exception e) {
+//            log.error("validateChangeSecretKey", e);
+//        }
         // 当圈次的遥测统计、上注指令统计等信息
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             ServiceUtil.instance.getTelemetryPlanService().sendTelemetrySummary(1, satellite, currentPlan.getId(), currentPlan.getActualStartTime(), endTime);
@@ -332,48 +334,50 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
 
     @Override
     public void pushTelemetryQualityVo(String telemetryPlanId) {
-        String pushJson = getTelemetryQualityVo(telemetryPlanId);
-        WebSocketMessage socketMessage = new WebSocketMessage(WebSocketPushTypeEnum.TELEMETRY_QUALITY, telemetryPlanId, pushJson);
+        String pushJson = getTelemetryQualityVo(telemetryPlanId,LocalDateTime.now());
+        WebSocketMessage socketMessage = WebSocketMessage.makeJson(WebSocketPushTypeEnum.TELEMETRY_QUALITY, telemetryPlanId, pushJson);
         WebSocketSession.sendMessage(socketMessage);
     }
 
     @Override
-    public String getTelemetryQualityVo(String telemetryPlanId) {
+    public String getTelemetryQualityVo(String telemetryPlanId,LocalDateTime endTime) {
         BTelemetryPlan telemetryPlan = getById(Long.valueOf(telemetryPlanId));
         if (ObjectUtil.isNotNull(telemetryPlan.getActualEndTime())) {
             STelemetryPlanLog telemetryPlanLog = telemetryPlanLogService.lambdaQuery().eq(STelemetryPlanLog::getTelemetryPlanId, Long.valueOf(telemetryPlanId))
                     .eq(STelemetryPlanLog::getType, TelemetryLogType.QUALITY).one();
-            return telemetryPlanLog.getLogInfo();
-        }
-
-        LocalDateTime endTime = LocalDateTime.now(), startTime = telemetryPlan.getActualStartTime();
-        long betweenSeconds = Duration.between(startTime, endTime).getSeconds();
-
-        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_QUALITY_INFO, telemetryPlanId);
-        Map<Object, Object> redObjMap = redisService.hGetAll(redisKey);
-        FrameQualityVo qualityVo = new FrameQualityVo();
-
-        for (int seconds = 0; seconds <= betweenSeconds; seconds++) {
-            String currentTime = QualityInfoBo.getTime(startTime.plusSeconds(seconds));
-            // 追加时间线
-            qualityVo.getTimeList().add(currentTime);
-            QualityInfoBo qualityInfoBo = JacksonUtil.parseObject(redObjMap.get(currentTime), QualityInfoBo.class);
-            int empty = 1, right = 0;
-            // 类型判定
-            if (ObjectUtil.isNotNull(qualityInfoBo)) {
-                if (qualityInfoBo.getTypeList().contains(QualityTypeEnum.TELEMETRY_FRAME_SUCCESS)) {
-                    empty = 0;
-                    right = 1;
-                    qualityInfoBo.getTypeList().remove(QualityTypeEnum.TELEMETRY_FRAME_SUCCESS);
-                }
-                if (CollectionUtil.isNotEmpty(qualityInfoBo.getTypeList())) {
-                    qualityVo.getTags().add(new FrameQualityTagVo(seconds, qualityInfoBo.getTypeList()));
-                }
+            if(ObjectUtil.isNotNull(telemetryPlanLog)) {
+                return telemetryPlanLog.getLogInfo();
             }
-            qualityVo.getEmptyList().add(empty);
-            qualityVo.getRightList().add(right);
+        }else  if(ObjectUtil.isNotNull(telemetryPlan.getActualStartTime())){
+
+            String redisKey = String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_QUALITY_INFO, telemetryPlanId);
+            Map<Object, Object> redObjMap = redisService.hGetAll(redisKey);
+            FrameQualityVo qualityVo = new FrameQualityVo();
+            LocalDateTime startTime = telemetryPlan.getActualStartTime();
+            long betweenSeconds = Duration.between(startTime, endTime).getSeconds();
+            for (int seconds = 0; seconds <= betweenSeconds; seconds++) {
+                String currentTime = QualityInfoBo.getTime(startTime.plusSeconds(seconds));
+                // 追加时间线
+                qualityVo.getTimeList().add(currentTime);
+                QualityInfoBo qualityInfoBo = JacksonUtil.parseObject(redObjMap.get(currentTime), QualityInfoBo.class);
+                int empty = 1, right = 0;
+                // 类型判定
+                if (ObjectUtil.isNotNull(qualityInfoBo)) {
+                    if (qualityInfoBo.getTypeList().contains(QualityTypeEnum.TELEMETRY_FRAME_SUCCESS)) {
+                        empty = 0;
+                        right = 1;
+                        qualityInfoBo.getTypeList().remove(QualityTypeEnum.TELEMETRY_FRAME_SUCCESS);
+                    }
+                    if (CollectionUtil.isNotEmpty(qualityInfoBo.getTypeList())) {
+                        qualityVo.getTags().add(new FrameQualityTagVo(seconds, qualityInfoBo.getTypeList()));
+                    }
+                }
+                qualityVo.getEmptyList().add(empty);
+                qualityVo.getRightList().add(right);
+            }
+            return qualityVo.toJson();
         }
-        return qualityVo.toJson();
+       return StrUtil.EMPTY_JSON;
     }
 
     private void notifySendIns(BSatellite satellite, BProvider provider, BTelemetryPlan telemetryPlan) {
@@ -381,7 +385,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         // 正常圈次,由信息交互直接唤醒指令发送,自动响应的圈次,由其他的微服务唤起发送指令
         if (!telemetryPlan.getUploadFlag()) {
             /* 通知指令微服务，开始执行指令队列 */
-            ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, new InstructionQueueMessage(provider.getId(), telemetryPlan.getId(), satellite.getId()));
+            ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, new InstructionQueueMessage(provider.getId(), telemetryPlan.getId(), satellite.getId()));
             log.info("普通圈次，卫星 {},圈次指令Id  {},已推送至MQ，等待前判", satellite.getCnName(), telemetryPlan.getCode());
         } else {
             log.info("数据上注圈次，等待唤醒指令微服务");

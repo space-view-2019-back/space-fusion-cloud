@@ -11,7 +11,5 @@ public interface IRocketMQService {
 
     void syncBatchSendOrderly(String destination, List<?> dataList);
 
-    void asyncSend(String destination, Object dara);
-
     void asyncSendOrderly(String destination, Object data);
 }

@@ -11,6 +11,7 @@ import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.ITDBFrameDataService;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.ThreadUtil;
@@ -165,7 +166,7 @@ public class TelemetryPlaybackThread extends Thread {
             log.error("回放线程错误 {}", getName());
             Thread.currentThread().interrupt();
         } catch (Exception e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e.getMessage());
         }
     }
 

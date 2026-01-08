@@ -25,6 +25,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +42,7 @@ import java.util.stream.Collectors;
  * 卫星组件管理
  */
 @Slf4j
+@Tag(name = "satelliteUnitController", description = "卫星组件管理相关的接口，包括卫星组件的查询、保存、验证等功能")
 @RestController
 @RequestMapping("/satelliteUnit")
 @SatPermission(satellite = true, apiDesc = "卫星组件管理")

@@ -1,5 +1,6 @@
 package com.ht.cloud.utils;
 
+import com.sf.core.utils.StrUtil;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -80,5 +81,9 @@ public class NumberFormatUtil {
             return intPart + ".0" + fracPart + unit;
         }
         return intPart + "." + fracPart + unit;
+    }
+
+    public static String formatToFourDecimalWithUnit(double paramVal) {
+        return formatToFourDecimalWithUnit(paramVal, StrUtil.EMPTY);
     }
 }

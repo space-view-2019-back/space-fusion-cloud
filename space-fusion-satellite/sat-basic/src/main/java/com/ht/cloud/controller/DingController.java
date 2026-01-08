@@ -8,6 +8,7 @@ import com.ht.cloud.service.ISDingTalkLogService;
 import com.ht.cloud.utils.SatStpUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +25,7 @@ import java.util.List;
  * 钉钉接口
  */
 @Slf4j
+@Tag(name = "dingController", description = "钉钉接口相关的功能，包括钉钉消息发送等功能")
 @RestController
 @SatPermission(satellite = true, apiDesc = "钉钉接口")
 @RequestMapping("/ding")

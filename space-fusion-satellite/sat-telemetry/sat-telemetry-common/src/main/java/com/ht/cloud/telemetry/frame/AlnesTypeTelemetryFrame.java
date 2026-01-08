@@ -98,11 +98,8 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
                     // 00 实时  01延时
                     liveMark = ByteUtil.toHex(ByteUtil.subByLength(this.data, len+1, 1));
             this.delayFlag = "00".equals(liveMark)? DelayFlagEnum.REALTIME:DelayFlagEnum.DELAYED;
-            if(parseConfig.getPushByWebsocket()){
-                if(StrUtil.isNotBlank(satellite.getPushChannel())){
-                    parseConfig.setPushByWebsocket(satellite.getPushChannel().equals(channelData));
-                    log.info("渠道 {} 推送 ：{}",channelData,parseConfig.getPushByWebsocket());
-                }
+            if(parseConfig.isPushByWebsocket() && StrUtil.isNotBlank(satellite.getPushChannel())){
+                parseConfig.setPushByWebsocket(channelData.equals(satellite.getPushChannel()));
             }
         }
         /* 星时解析 */
@@ -124,10 +121,10 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
 
         // 构造遥测包
         RegularTelemetryPackage telemetryPackage = new RegularTelemetryPackage(
-                this.taskId,
+                parseConfig,
                 this.satellite, this.insertTime, pkg,
                 this.delayFlag, false, valid,
-                this.parseConfig.getParseParam(),
+                this.parseConfig.isParseParam(),
                 pkgData);
 
         telemetryPackage.setSatelliteTime(this.satelliteTime);

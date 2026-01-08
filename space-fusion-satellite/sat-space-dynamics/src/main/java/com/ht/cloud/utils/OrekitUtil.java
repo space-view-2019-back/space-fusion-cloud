@@ -67,8 +67,8 @@ public class OrekitUtil implements CommandLineRunner {
         }
         File orekitData = null;
         try {
-            // 尝试获取 Orekit 数据文件夹的引用，该文件夹存储在公共存储中的 "common-assets" 下的 "orekit-data" 目录。
-            orekitData = PublicStorageUtil.getFolderByOBS(PublicStorageUtil.getRootPath(), "common-assets", "orekit-data-january2024");
+            // 尝试获取 Orekit 数据文件夹的引用，该文件夹存储在公共存储中的 "qx-common-assets" 下的 "orekit-data" 目录。
+            orekitData = PublicStorageUtil.getFolderByOBS(PublicStorageUtil.getRootPath(), "qx-common-assets", "space-cloud-satellite/orekit-data-january2024");
         } catch (Exception e) {
             e.printStackTrace();
         }

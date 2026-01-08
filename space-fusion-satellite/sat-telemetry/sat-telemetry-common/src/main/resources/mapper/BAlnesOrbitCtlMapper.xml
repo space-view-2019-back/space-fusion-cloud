@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BAlnesOrbitCtlMapper">
+
+    <select id="listPage" resultType="com.ht.cloud.model.entity.BAlnesOrbitCtl">
+        select
+            *
+        from b_alnes_orbit_ctl
+        <where>
+            <if test="satelliteId != null">
+                and satellite_id = #{satelliteId}
+            </if>
+
+            <if test="startTime != null">
+                and start_time  <![CDATA[ >= ]]> #{startTime}
+            </if>
+
+            <if test="status != null">
+                and status  =  #{status}
+            </if>
+            <if test="endTime != null">
+                and start_time  <![CDATA[ <= ]]> #{endTime}
+            </if>
+        </where>
+        order by create_at desc
+    </select>
+
+</mapper>

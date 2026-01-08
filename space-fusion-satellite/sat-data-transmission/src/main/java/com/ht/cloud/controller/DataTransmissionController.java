@@ -74,7 +74,7 @@ public class DataTransmissionController {
     /**
      * 根据圈号获取数传
      */
-    @RequestMapping(value = "/getTaskByPeriodNum")
+    @PostMapping(value = "/getTaskByPeriodNum")
     public CommonResponse<DataTransmissionTaskVO> getTaskByPeriodNum(@RequestParam Long satelliteId, @RequestParam Integer periodNum) {
         BDataTransmissionTask task = dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getSatelliteId, satelliteId)
                 .eq(BDataTransmissionTask::getPeriodNum, periodNum)
@@ -97,7 +97,7 @@ public class DataTransmissionController {
     /**
      * 根据圈号获取数传
      */
-    @RequestMapping(value = "/getTaskPeriodNum")
+    @PostMapping(value = "/getTaskPeriodNum")
     public CommonResponse<String> getTaskPeriodNum(@RequestParam String datName) {
         BDataTransmissionTask task = dataTransmissionTaskService.lambdaQuery().like(BDataTransmissionTask::getDatFilePath, datName)
                 .last(SatSystemGlobalConstant.LAST_ONE).one();
@@ -111,7 +111,7 @@ public class DataTransmissionController {
     /**
      * 根据圈号获取数传
      */
-    @RequestMapping(value = "/getPeriodNumList")
+    @PostMapping(value = "/getPeriodNumList")
     public CommonResponse<Set<Integer>> getPeriodNumList(@RequestParam Long satelliteId,
                                                          @RequestParam LocalDateTime startTime,
                                                          @RequestParam LocalDateTime endTime) {
@@ -124,7 +124,7 @@ public class DataTransmissionController {
     /**
      * 今日数传圈次统计
      */
-    @RequestMapping(value = "/todayTotal")
+    @PostMapping(value = "/todayTotal")
     public CommonResponse<Long> todayTotal(@RequestParam Long satelliteId) {
         LocalDateTime now = LocalDateTime.now();
         return CommonResponse.success(
@@ -138,7 +138,7 @@ public class DataTransmissionController {
     /**
      * 处理数传数据
      */
-    @RequestMapping(value = "/handleDataTransmissionFile")
+    @PostMapping(value = "/handleDataTransmissionFile")
     public CommonResponse<Object> handleDataTransmissionFile(Long satelliteId, Long taskId, String sourceFilePath, String outputFolderPath) {
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
@@ -190,7 +190,7 @@ public class DataTransmissionController {
      * @param handleConfig
      * @return
      */
-    @RequestMapping(value = "/manualHandle")
+    @PostMapping(value = "/manualHandle")
     public CommonResponse<Object> manualHandle(@RequestBody TaskDataHandleDTO handleConfig) {
         List<TaskDataHandleTypeDTO> handleInfos = handleConfig.getHandleDetail();
         handleInfos.sort((a, b) -> a.getHandleType().compareTo(b.getHandleType()));
@@ -228,7 +228,7 @@ public class DataTransmissionController {
     }
 
 
-    @RequestMapping(value = "/handleDat")
+    @PostMapping(value = "/handleDat")
     public CommonResponse<Object> handleDat(@RequestBody ChannelDatPushInfo pushInfo) {
         log.info("接收到请求处理DAT==>>>", JacksonUtil.toJsonString(pushInfo));
         String sourceFilePath = pushInfo.getPushPathList().get(0);
@@ -325,7 +325,7 @@ public class DataTransmissionController {
      * @param taskDataId
      * @return
      */
-    @RequestMapping(value = "/manualHandleChannelDat")
+    @PostMapping(value = "/manualHandleChannelDat")
     public CommonResponse<Object> autoHandleChannelDat(@RequestParam String channelDatPath, @RequestParam Long taskDataId) {
         BTaskData taskData = taskDataService.getById(taskDataId);
         if (ObjectUtil.isEmpty(taskData)) {

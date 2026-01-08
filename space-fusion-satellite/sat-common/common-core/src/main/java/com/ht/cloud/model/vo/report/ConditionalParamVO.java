@@ -2,6 +2,7 @@ package com.ht.cloud.model.vo.report;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.model.enums.ConditionEnum;
+import com.sf.core.exception.InvalidParamException;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -65,7 +66,7 @@ public class ConditionalParamVO {
                 return this.statusSet.contains(paramValue);
             }
             default:
-                throw new RuntimeException("参数筛选条件不存在！");
+               throw new InvalidParamException("参数筛选条件不存在！");
         }
     }
 }

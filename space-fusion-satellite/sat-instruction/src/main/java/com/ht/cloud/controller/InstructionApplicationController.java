@@ -23,6 +23,8 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.RegexUtil;
 import com.sf.core.utils.StrUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +40,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 
+@Tag(name = "instructionApplicationController", description = "提供指令上注申请的提交、查询、审批、结果查询等功能")
 @Slf4j
 @RestController
 @RequestMapping("/instructionApplication")
@@ -54,17 +57,20 @@ public class InstructionApplicationController {
     @Autowired
     private IBSatelliteService satelliteService;
 
+    @Operation(summary = "分页查询指令申请", description = "分页查询指令上注申请列表")
     @PostMapping(value = "/listPage")
     public CommonResponse<Page<BInstructionApplication>> listPage(@RequestBody QueryInsAppDto queryInsAppDto) {
         return CommonResponse.success(instructionApplicationService.listPage(queryInsAppDto));
     }
 
+    @Operation(summary = "获取待处理申请数量", description = "查询未处理的指令上注申请数量")
     @GetMapping(value = "/unHandleCount")
     public CommonResponse<Long> unHandleCount() {
         return CommonResponse.success(instructionApplicationService.lambdaQuery().isNull(BInstructionApplication::getHandleTime).count());
     }
 
 
+    @Operation(summary = "拒绝指令申请", description = "拒绝指令上注申请，并清除相关指令")
     @PostMapping(value = "/reject")
     public CommonResponse<?> reject(@RequestBody @Valid InsAppRejectDto rejectDto) {
         BInstructionApplication instructionApplication = instructionApplicationService.lambdaQuery().eq(BInstructionApplication::getId, rejectDto.getDataId())
@@ -94,6 +100,7 @@ public class InstructionApplicationController {
      * @param applicationId
      * @return
      */
+    @Operation(summary = "获取指令申请审批结果", description = "根据申请ID获取指令上注申请的审批结果")
     @GetMapping(value = "/acceptResult")
     public CommonResponse<AppAcceptResultVo> acceptResult(@RequestParam("applicationId") Long applicationId, @RequestParam("notifyEf") boolean notifyEf) {
         List<BInstructionApplication> instructionApplicationList = instructionApplicationService.lambdaQuery().select(BInstructionApplication::getApplicationId
@@ -159,6 +166,7 @@ public class InstructionApplicationController {
      * @param requestDto
      * @return
      */
+    @Operation(summary = "提交指令上注申请", description = "提交指令上注申请，支持通过指令模板生成指令并提交申请")
     @PostMapping(value = "/submit")
     public CommonResponse<AppSendResultVo> submit(@RequestBody @Valid SendEfTemplateRequestDto requestDto) {
         // 相同的时间点不允许重复申请
@@ -284,7 +292,7 @@ public class InstructionApplicationController {
             BSatellite satellite = satelliteService.getById(satelliteId);
             DingTalkMessage dingMsg = new DingTalkMessage(satelliteId, "8511-指令上注申请@" + satellite.getCnName(),
                     "发起原因【" + requestDto.getDescription() + "共计" + instructionApplicationList.size() + "条】，请及时处理！！！", DingTalkLogEnum.INS_UPLOAD_APP);
-            ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
+            ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
         });
         return CommonResponse.success();
     }

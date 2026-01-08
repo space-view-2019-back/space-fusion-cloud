@@ -14,6 +14,8 @@ import com.ht.cloud.model.vo.NettyMessage;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.utils.*;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.websocket.SendWebSocketMessage;
+import com.sf.core.model.bo.websocket.WebSocketMsgTypeEnum;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.HexUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -41,13 +43,13 @@ public class TelemetryDataThread extends Thread {
     /**
      * TCP 信息
      */
-    private com.ht.cloud.model.entity.BProviderTcp providerTcp;
+    private BProviderTcp providerTcp;
 
     @Getter
     private TelemetryReceiveBO receiveInfo;
 
     private boolean isReceiveTelemetry;
-    private Long TELEMETRY_TIME = 60L * SatInfoGlobalConstant.TELEMETRY_EXIT_TIME;
+    private Long TELEMETRY_TIME = 60L * SatInfoGlobalConstant.TELEMETRY_EXIT_SEC_TIME;
 
 
     public TelemetryDataThread(TelemetryReceiveBO receiveInfo) {
@@ -80,13 +82,16 @@ public class TelemetryDataThread extends Thread {
             String title = String.format("%s 接收开始", providerTcp.getType().getDesc());
             String warningMsg = MarkdownUtil.generateBoldContent(title);
             DingTalkMessage dingMsg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY);
-            ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(satellite.getId())), dingMsg);
+            ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(satellite.getId())), dingMsg);
             log.info("{}#{}", provider.getName(), title);
             BStation receiveStation = getReceiveStation();
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 try {
+
+                    String content = String.format("%s_%s,入境时间:%s", satellite.getCnName(),title,DateUtil.formatByDefault(now));
                     /* 通知 user模块，遥测开始 */
-                    ServiceUtil.instance.getSatBasicFeignService().pushUserSatelliteMsg(satellite.getId(), satellite.getCnName().concat(StringUtils.SPACE).concat(title), "开始时间：".concat(DateUtil.formatByDefault(now)));
+                    ServiceUtil.instance.getSpaceFusionBasicFeignService().pushSocketMsg( SendWebSocketMessage.makeVo(WebSocketMsgTypeEnum.TELEMETRY_RECEIVE_START,content));
+
                 } catch (Exception e) {
                     log.info(e.getMessage(), e);
                 }
@@ -112,7 +117,6 @@ public class TelemetryDataThread extends Thread {
             info.setEndTime(LocalDateTime.now());
             info.setAlreadyPushMsg(false);
             ServiceUtil.instance.getRedisService().hSet(tStaKey, msg.getSendSrc(), JacksonUtil.toJsonString(info));
-            log.info("转发至 {}",satellite.getCnName());
             /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
             TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(
                     satellite.getId(), HexUtil.hexToBytes(msg.getTelemetryData()),
@@ -147,7 +151,7 @@ public class TelemetryDataThread extends Thread {
                 String staMsgFmt = " %s【%s】出现未知地面站标识【%s】";
                 String staWarningMsg = String.format(staMsgFmt, providerTcp.getName(), satellite.getCnName(), stationMark);
                 DingTalkMessage staMsg = new DingTalkMessage(satellite.getId(), providerTcp.getType().getDesc() + " 检测到未知地面站", staWarningMsg, DingTalkLogEnum.STATION_EXCEPTION);
-                ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(satellite.getId())), staMsg);
+                ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(satellite.getId())), staMsg);
             }
         }
         return receiveStation;
@@ -170,7 +174,7 @@ public class TelemetryDataThread extends Thread {
     }
 
     private void receiveSuspend() {
-        log.info("{}@暂停,预计出境:{}", satellite.getCnName(), LocalDateTimeUtil.formatNormal(LocalDateTimeUtil.of(receiveInfo.getUpdateTime()).plusMinutes(SatInfoGlobalConstant.TELEMETRY_EXIT_TIME)));
+        log.info("{}@暂停,预计出境:{}", satellite.getCnName(), LocalDateTimeUtil.formatNormal(LocalDateTimeUtil.of(receiveInfo.getUpdateTime()).plusMinutes(SatInfoGlobalConstant.TELEMETRY_EXIT_SEC_TIME)));
         /* 状态不是开始，需要发送通知 */
         if (!ReceiveStatusEnum.SUSPEND.equals(receiveInfo.getStatus())) {
             LocalDateTime now = LocalDateTime.now();
@@ -179,7 +183,7 @@ public class TelemetryDataThread extends Thread {
             String warningMsg = MarkdownUtil.generateBoldContent(title);
             DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), warningMsg,
                     DingTalkLogEnum.EXIT_ENTRY);
-            ServiceUtil.instance.getRocketMQService().asyncSend(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
+            ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
             log.info("{}#{} 发送消息到钉钉", satellite.getCnName(), title);
             /* 实时数传暂停，不需要做其他操作 */
             if (isReceiveTelemetry) {
@@ -187,19 +191,18 @@ public class TelemetryDataThread extends Thread {
                 /* 暂停指令发送程序 */
                 if (ObjectUtil.isNotEmpty(insTcp)) {
                     ServiceUtil.instance.getTelemetryPlanService().suspendSendInstructions(receiveInfo.getCurrentPlan().getId(), provider.getId(), satellite);
-                    TelemetryInfo logInfo = new TelemetryInfo(receiveInfo.getStartTime(), now, provider.getName(), satellite.getCnName());
+//                    TelemetryInfo logInfo = new TelemetryInfo(receiveInfo.getStartTime(), now, provider.getName(), satellite.getCnName());
                     // 推送至日志MQ,清除信息
 //                    SServiceLog serviceLog = ServiceLogUtil.getLogInfo(
 //                            ServiceLogTypeEnum.INFORMATION_TCP_TELEMETRY_RECEIVE, logInfo, null, satellite.getId());
-//                    ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG,
+//                    ServiceUtil.instance.getRocketMQService().asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG,
 //                            serviceLog);
                 }
             }
             try {
-                /* 通知 user模块，遥测结束 */
-                ServiceUtil.instance.getSatBasicFeignService().pushUserSatelliteMsg(satellite.getId(),
-                        satellite.getCnName().concat(StringUtils.SPACE).concat(title),
-                        "结束时间：".concat(DateUtil.formatByDefault(now)));
+                String content = String.format("%s_%s,出境时间:%s", satellite.getCnName(),title,DateUtil.formatByDefault(now));
+                /* 通知 user模块，遥测开始 */
+                ServiceUtil.instance.getSpaceFusionBasicFeignService().pushSocketMsg( SendWebSocketMessage.makeVo(WebSocketMsgTypeEnum.COMMON_MESSAGE,content));
             } catch (Exception e) {
                 log.info(e.getMessage(), e);
             }
@@ -209,7 +212,7 @@ public class TelemetryDataThread extends Thread {
 
     @Override
     public void run() {
-        int endMillis = 60 * 1000 * SatInfoGlobalConstant.TELEMETRY_EXIT_TIME, sleep = 10 * 1000;
+        int endMillis = 60 * 1000 * SatInfoGlobalConstant.TELEMETRY_EXIT_SEC_TIME, sleep = 10 * 1000;
         long subMillis = 0;
         /* 判断是否出境 */
         while (subMillis < endMillis) {

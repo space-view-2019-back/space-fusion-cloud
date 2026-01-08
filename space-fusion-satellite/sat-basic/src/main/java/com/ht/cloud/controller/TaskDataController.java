@@ -12,6 +12,7 @@ import com.ht.cloud.model.dto.TaskDataHandleDTO;
 import com.ht.cloud.model.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.model.dto.TaskDataQueryDTO;
 import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.ServiceLogTypeEnum;
 import com.ht.cloud.model.enums.TaskDataTypeEnum;
 import com.ht.cloud.model.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
@@ -22,14 +23,12 @@ import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.ArrayUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -39,6 +38,7 @@ import java.util.stream.Collectors;
  * 任务数据管理（遥测帧，数传产出等）
  */
 @Slf4j
+@Tag(name = "taskDataController", description = "任务数据管理相关的接口，包括遥测帧、数传产出等数据的查询、处理等功能")
 @RestController
 @RequestMapping("/taskData")
 @SatPermission(satellite = true, apiDesc = "任务数据管理（遥测帧，数传产出等）")
@@ -268,83 +268,6 @@ public class TaskDataController {
     }
 
 
-    // @PostMapping("/getHistoryLog")
-    // @SatPermission(apiDesc = "获取文件处理日志")
-    // public CommonResponse<?> getHistoryLog(@RequestParam Long id) {
-    //     BTaskData taskData = taskDataService.getById(id);
-    //     if (ObjectUtil.isNotEmpty(taskData)) {
-    //         Set<Long> queryIds = new HashSet<>();
-    //         queryIds = taskDataService.lambdaQuery()
-    //                 .eq(ObjectUtil.isNotEmpty(taskData.getParentId()), BTaskData::getId, taskData.getId())
-    //                 .eq(ObjectUtil.isEmpty(taskData.getParentId()), BTaskData::getParentId, taskData.getId()).list()
-    //                 .stream().map(item -> item.getId()).collect(Collectors.toSet());
-    //         queryIds.add(id);
-    //         ServiceLogTypeEnum typeEnum = ServiceLogTypeEnum.DATA_TRANSMISSION_PARSE;
-    //         List<SServiceLog> serviceLogs = serviceLogService.lambdaQuery()
-    //                 .eq(SServiceLog::getService, typeEnum.getService()).eq(SServiceLog::getType, typeEnum.getType())
-    //                 .in(SServiceLog::getTypeInfo, queryIds).orderByDesc(SServiceLog::getInsertTime).list();
-    //         if (CollectionUtil.isNotEmpty(serviceLogs)) {
-    //             List<TaskDataLogVO> taskDataList = new ArrayList<>();
-    //             final Map<Long, SUser> userGroupList = new HashMap<>();
-    //             Set<Long> userIds = serviceLogs.stream().filter(item -> null != item.getOperateUserId()).map(SServiceLog::getOperateUserId).collect(Collectors.toSet());
-    //             if (CollectionUtil.isNotEmpty(userIds)) {
-    //                 userGroupList.putAll(userService.lambdaQuery().in(SUser::getId, userIds).list().stream().collect(Collectors.toMap(SUser::getId, item -> item)));
-    //             }
-    //             serviceLogs.forEach(item -> {
-    //                 TaskDataLogVO logVo = JacksonUtil.parseObject(item.getContent(), TaskDataLogVO.class);
-    //                 if (TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE.equals(logVo.getType())) {
-    //                     logVo.setFileName(TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE.getDesc());
-    //                 } else {
-    //                     logVo.setFileName(logVo.getName().substring(0, logVo.getName().length() - 4));
-    //                 }
-    //                 logVo.setKey(logVo.getGroupId() + logVo.getFileName() + logVo.getStatus().getDesc());
-    //                 taskDataList.add(logVo);
-    //                 SUser operUser = userGroupList.get(item.getOperateUserId());
-    //                 if (ObjectUtil.isNotEmpty(operUser)) {
-    //                     logVo.setOperateUser(operUser.getNickname());
-    //                 }
-    //             });
-    //             Map<String, TaskDataLogVO> taskKeyMap = taskDataList.stream().collect(Collectors.toMap(TaskDataLogVO::getKey, item -> item, (k1, k2) -> k1));
-    //             Map<Long, List<TaskDataLogVO>> taskDataGroupList = taskDataList.stream().sorted(Comparator.comparing(TaskDataLogVO::getUpdateTime))
-    //                     .collect(Collectors.groupingBy(TaskDataLogVO::getGroupId));
-    //             TaskDataStatusEnum[] logEnums = {TaskDataStatusEnum.WAITING, TaskDataStatusEnum.HANDLING, TaskDataStatusEnum.HANDLE_SUCCESS};
-    //             List<TaskDataMainVO> retDataList = new ArrayList<>();
-    //             taskDataGroupList.values().stream().forEach(item -> {
-    //                 if (CollectionUtil.isNotEmpty(item)) {
-    //                     TaskDataLogVO curData = item.get(0);
-    //                     TaskDataMainVO mainVo = new TaskDataMainVO(curData.getHandleConfig(), curData.getOperateUser());
-    //                     List<String> fileNames = taskDataGroupList.get(curData.getGroupId()).stream().map(TaskDataLogVO::getFileName).distinct().collect(Collectors.toList());
-    //                     List<TaskDataDtlVO> retDtls = new ArrayList<>();
-    //                     fileNames.stream().forEach(fileItem -> {
-    //                         for (TaskDataStatusEnum curEnum : logEnums) {
-    //                             TaskDataDtlVO dtlVo = new TaskDataDtlVO(fileItem + "" + curEnum.getDesc(), TaskDataStatusEnum.WAITING.getStepType());
-    //                             TaskDataLogVO taskLog = taskKeyMap.get(curData.getGroupId() + dtlVo.getTitle());
-    //                             if (ObjectUtil.isNotEmpty(taskLog)) {
-    //                                 if (!taskLog.getStatusDesc().equals(taskLog.getStatus().getDesc())) {
-    //                                     dtlVo.setDescription(taskLog.getStatusDesc());
-    //                                 }
-    //                                 dtlVo.setUpdateTime(taskLog.getUpdateTime());
-    //                                 mainVo.setUpdateTime(dtlVo.getUpdateTime());
-    //                                 if (TaskDataStatusEnum.WAITING.equals(taskLog.getStatus())) {
-    //                                     dtlVo.setStatus(TaskDataStatusEnum.HANDLING.getStepType());
-    //                                 } else {
-    //                                     dtlVo.setStatus(taskLog.getStatus().getStepType());
-    //                                 }
-    //                             }
-    //                             retDtls.add(dtlVo);
-    //                         }
-    //                     });
-    //                     mainVo.setChildrenData(retDtls);
-    //                     retDataList.add(mainVo);
-    //                 }
-    //             });
-    //             retDataList.sort((a, b) -> a.getUpdateTime().compareTo(b.getUpdateTime()));
-    //             return CommonResponse.success(retDataList);
-    //         }
-    //         return CommonResponse.success();
-    //     }
-    //     return CommonResponse.success();
-    // }
 
     /**
      * 获取任务文件类型接口

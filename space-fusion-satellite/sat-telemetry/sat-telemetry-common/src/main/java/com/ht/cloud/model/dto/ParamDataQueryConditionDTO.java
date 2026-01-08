@@ -22,7 +22,8 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ParamDataQueryConditionDTO extends QuerySatelliteListDTO {
+public class ParamDataQueryConditionDTO extends QuerySatelliteDTO {
+
 
     /**
      * 参数ID数组

@@ -117,6 +117,7 @@ public class HealthCheckConsumer {
                             // 星时校正失败无需进行后续步骤
                             return;
                         }
+
                         /* 参数判读 */
                         paramDataHealthCheck(errorParamQueue, parseConfig, packageData);
                         /* 待入库遥测包归类 */
@@ -132,7 +133,6 @@ public class HealthCheckConsumer {
                     }
                 }));
         ThreadUtil.safeAwait(countDownLatch);
-
 
         if(TelemetryTypeEnum.MIXED.equals( message.getFrameData().getTypeEnum()) && errorParamQueue.size() > 0){
             /*写入遥测帧质量总图*/
@@ -186,7 +186,8 @@ public class HealthCheckConsumer {
             /* 利用实遥星时偏移量去校正延遥星时 */
             Timestamp correctedSatelliteTime = DateUtil.plusSeconds(satelliteTime, timeRange);
             // 校准后延遥星时大于当前时间3分钟,忽略此条数据不入库
-            if (DateUtil.plusMinutes(new Timestamp(System.currentTimeMillis()), 3).toInstant().isBefore(correctedSatelliteTime.toInstant())) {
+            if (DateUtil.plusMinutes(new Timestamp(System.currentTimeMillis()), 3)
+                    .toInstant().isBefore(correctedSatelliteTime.toInstant())) {
                 log.error("校准后延遥星时大于当前时间3分钟，已舍弃！");
                 return false;
             }
@@ -202,8 +203,7 @@ public class HealthCheckConsumer {
 
     private static void paramDataHealthCheck(ConcurrentLinkedQueue<Boolean> errorParamQueue, TelemetryParseConfig parseConfig, BPackageData packageData) {
         /* 延遥数据不更新Redis缓存、不健康判读、不推送WebSocket */
-        boolean delayFlag = packageData.getDelayFlagEnum().equals(DelayFlagEnum.DELAYED);
-        if (delayFlag) {
+        if(parseConfig.isCanFlag() || packageData.getDelayFlagEnum().equals(DelayFlagEnum.DELAYED)){
             return;
         }
         /* 遥测参数数据为空则不更新 */
@@ -270,9 +270,9 @@ public class HealthCheckConsumer {
         });
 
         /* 记录推送到websocket的信息,推送到页面的实时遥测参数 */
-        if (parseConfig.getPushByWebsocket()) {
+        if (parseConfig.isPushByWebsocket()) {
             // 统一按包推送，然后自行区分
-            WebSocketMessage pkgMsg = new WebSocketMessage(WebSocketPushTypeEnum.PACKAGE, packageData.getBPackage().getId().toString(), JacksonUtil.toJsonString(PushPackageDataVo.transPushVo(packageData)));
+            WebSocketMessage pkgMsg = new WebSocketMessage(WebSocketPushTypeEnum.PACKAGE, packageData.getBPackage().getId().toString(),PushPackageDataVo.transPushVo(packageData));
             // 参数数据推送至MQ转发至前端
             SpringUtil.getBean(IRocketMQService.class).asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, pkgMsg);
 
@@ -284,7 +284,7 @@ public class HealthCheckConsumer {
                     pushPackageDataVo.getParamDataList().add(JacksonUtil.parseObject(valObj.toString(), PushParamDataVo.class));
                 });
                 Collections.sort(pushPackageDataVo.getParamDataList(), Comparator.comparing(PushParamDataVo::getInsertTime));
-                WebSocketMessage errorParamMsg = new WebSocketMessage(WebSocketPushTypeEnum.TELEMETRY_ERROR_PARAM, satellite.getId().toString(), JacksonUtil.toJsonString(pushPackageDataVo));
+                WebSocketMessage errorParamMsg = new WebSocketMessage(WebSocketPushTypeEnum.TELEMETRY_ERROR_PARAM, satellite.getId().toString(), pushPackageDataVo);
                 // 参数数据推送至MQ转发至前端
                 SpringUtil.getBean(IRocketMQService.class).asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, errorParamMsg);
             }

@@ -7,6 +7,7 @@ import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.service.IBPackageDataService;
+import com.sf.core.exception.InvalidParamException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -47,6 +48,6 @@ public class BPackageDataServiceImpl extends ServiceImpl<BPackageDataMapper, BPa
                         .list();
             }
         }
-        throw new RuntimeException(MessageFormat.format("不支持的timeType：[{0}]", timeType));
+       throw new InvalidParamException(MessageFormat.format("不支持的timeType：[{0}]", timeType));
     }
 }

@@ -5,9 +5,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.config.valid.ValidPlan;
 import com.ht.cloud.model.entity.BAssessmentPlans;
 import com.ht.cloud.model.entity.SAssessmentPlansLogs;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import org.apache.logging.log4j.core.config.plugins.validation.constraints.NotBlank;
 
 import java.time.LocalDate;
 

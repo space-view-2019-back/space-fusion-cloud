@@ -1,6 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.model.dto.station.QueryStationFunctionDTO;
 import com.ht.cloud.model.entity.BProvider;
 import com.ht.cloud.model.vo.screen.ScreenProviderVo;
 import org.apache.ibatis.annotations.Param;
@@ -17,5 +18,5 @@ import java.util.List;
  */
 public interface BProviderMapper extends BaseMapper<BProvider> {
 
-    List<ScreenProviderVo> getAuthProvider(@Param("satelliteIdSet") List<Long> satelliteIdSet);
+    List<ScreenProviderVo> getAuthProvider(QueryStationFunctionDTO queryStationFunctionDTO);
 }

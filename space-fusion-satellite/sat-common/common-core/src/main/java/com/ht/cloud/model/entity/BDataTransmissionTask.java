@@ -206,7 +206,7 @@ public class BDataTransmissionTask implements Serializable {
      * 卫星对象
      */
     @TableField(exist = false)
-    private BSatellite satellite;
+    private String satelliteName;
 
     /**
      * 地面站对象

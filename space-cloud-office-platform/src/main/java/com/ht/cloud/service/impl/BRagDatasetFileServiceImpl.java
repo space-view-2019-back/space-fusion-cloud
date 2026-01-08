@@ -1080,7 +1080,7 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             
             if (!response.isSuccess()) {
                 log.error("更新文档名称失败: {}", response.getMessage());
-                throw new RuntimeException("更新文档名称失败: " + response.getMessage());
+               throw new InvalidParamException("更新文档名称失败: " + response.getMessage());
             }
             
             return CommonResponse.success();

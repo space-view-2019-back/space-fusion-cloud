@@ -18,6 +18,7 @@ import com.fasterxml.jackson.datatype.jsr310.deser.LocalTimeDeserializer;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalTimeSerializer;
+import com.sf.core.exception.InvalidParamException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
@@ -108,7 +109,7 @@ public class BaseJacksonConfig {
                 try {
                     return formatter.parse(source);
                 } catch (Exception e) {
-                    throw new RuntimeException(String.format("Error parsing %s to Date", source));
+                   throw new InvalidParamException(String.format("Error parsing %s to Date", source));
                 }
             }
         };

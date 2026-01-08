@@ -7,6 +7,7 @@ import com.ht.cloud.model.entity.BTargetRegion;
 import com.ht.cloud.service.IBTargetRegionService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +18,7 @@ import java.time.LocalDateTime;
  * 目标区域规划
  */
 @Slf4j
+@Tag(name = "targetRegionController", description = "目标区域规划相关的接口，包括目标区域的查询、保存等功能")
 @RestController
 @RequestMapping("targetRegion")
 @SatPermission(satellite = true, apiDesc = "目标区域规划）")
@@ -28,7 +30,7 @@ public class TargetRegionController {
     /**
      * 列表查询
      */
-    @SatPermission(apiDesc = "列表查询")
+    @SatPermission(satellite = true, apiDesc = "列表查询")
     @GetMapping("/list")
     public CommonResponse<?> list() {
         return CommonResponse.success(targetRegionService.lambdaQuery().eq(BTargetRegion::getCreateUserId, StpUtil.getLoginIdAsLong())

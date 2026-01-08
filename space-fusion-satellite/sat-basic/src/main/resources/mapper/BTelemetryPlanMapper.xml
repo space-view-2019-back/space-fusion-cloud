@@ -1,4 +1,119 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
 <mapper namespace="com.ht.cloud.dao.mapper.BTelemetryPlanMapper">
+
+
+    <select id="queryDataTelemetryPlanPaging" resultType="com.ht.cloud.model.entity.BTelemetryPlan">
+        select * from (
+        <if test="query.queryTaskType == 1 or query.queryTaskType ==9">
+            SELECT id ,
+            code,
+            1 as taskType,
+            receive_station_id as stationId,
+            station,
+            scheduled_start_time as scheduledStartTime,
+            scheduled_end_time as scheduledEndTime,
+            min_elevation as minElevation,
+            max_elevation as maxElevation,
+            status
+            FROM
+            b_data_transmission_task
+            WHERE 1 = 1
+            <if test="null != query.satelliteId">
+                and satellite_id = #{query.satelliteId}
+            </if>
+            <if test="null != query.status">
+                and status = #{query.status}
+            </if>
+            <if test="null != query.stationId">
+                and receive_station_id = #{query.stationId}
+            </if>
+            <if test="null != query.startTime">
+                and scheduled_start_time BETWEEN #{query.startTime} and #{query.endTime}
+            </if>
+        </if>
+
+        <if test="query.queryTaskType ==9">
+            UNION ALL
+        </if>
+
+        <if test="query.queryTaskType == 0 or query.queryTaskType ==9">
+            SELECT id ,
+            code,
+            2 as taskType,
+            receive_station_id as stationId,
+            scheduled_start_time as scheduledStartTime,
+            scheduled_end_time as scheduledEndTime,
+            min_elevation as minElevation,
+            max_elevation as maxElevation,
+            status
+            FROM
+            b_telemetry_plan
+            WHERE 1 = 1
+            <if test="null != query.satelliteId">
+                and satellite_id = #{query.satelliteId}
+            </if>
+            <if test="null != query.status">
+                and status = #{query.status}
+            </if>
+            <if test="null != query.stationId">
+                and receive_station_id = #{query.stationId}
+            </if>
+            <if test="null != query.startTime">
+                and scheduled_start_time BETWEEN #{query.startTime} and #{query.endTime}
+            </if>
+        </if>
+        ) tmp order by tmp.scheduledEndTime desc
+    </select>
+
+    <select id="getScreenPlanList" resultType="com.ht.cloud.model.vo.screen.TelemetryInfoVo">
+        SELECT id ,
+        receive_station_id ,
+        scheduled_start_time,
+        scheduled_end_time,
+        actual_start_time,
+        actual_end_time,
+        satellite_id,
+        caretaker_user_id
+        FROM
+        b_telemetry_plan
+        where
+        scheduled_start_time between #{startTime} and #{endTime}
+        <if test="query.isCommonUser">
+            and satellite_id in
+            <foreach collection='query.satelliteIds' item='id' open='(' separator=',' close=')'>
+                #{id}
+            </foreach>
+        </if>
+    </select>
+
+    <select id="getLastTelemetryPlan" resultType="com.ht.cloud.model.vo.telemetry.LastTelemetryPlanVO">
+        SELECT id,
+        code,
+        scheduled_start_time,
+        scheduled_end_time,
+        actual_start_time,
+        actual_end_time,
+        receive_station_id as telemetryStation,
+        send_station_id as instructionStation
+        FROM b_telemetry_plan
+        where satellite_id = #{query.satelliteId}
+        and scheduled_start_time between #{startTime} and #{endTime}
+        and actual_start_time is not null
+        order by actual_start_time desc limit 1
+    </select>
+
+    <select id="telemetryList" resultType="com.ht.cloud.model.vo.telemetry.TelemetryVO">
+        SELECT id,
+        code,
+        scheduled_start_time,
+        scheduled_end_time,
+        (select name from b_station where id = receive_station_id) as stationName
+        FROM b_telemetry_plan
+        where satellite_id = #{query.satelliteId}
+        and scheduled_start_time between #{query.startTime} and #{query.endTime}
+    </select>
+
+
 </mapper>

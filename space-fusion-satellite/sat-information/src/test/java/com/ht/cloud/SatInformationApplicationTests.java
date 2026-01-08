@@ -8,7 +8,6 @@ import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.service.*;
-import com.obs.services.model.ObsObject;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.HWOBSUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -33,8 +32,6 @@ import java.util.stream.Collectors;
 @SpringBootTest(classes = SatInformationApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class SatInformationApplicationTests {
 
-    @Autowired
-    private IDEnumerateService enumerateService;
 
     @Autowired
     private IRedisService redisService;
@@ -95,30 +92,30 @@ public class SatInformationApplicationTests {
         satNameMap.put(15L, "微厘S6");
         Set<Long> satelliteIds = satNameMap.keySet();
         Set<String> satelliteNames = satNameMap.values().stream().collect(Collectors.toSet());
-        List<ObsObject> obsObjectList = HWOBSUtil.listAllObjects("qxsjcloud", "plan_frame_dat/planFrameData", StrUtil.EMPTY);
-        obsObjectList.forEach(item -> {
-            String fileName = item.getObjectKey().split("/")[1];
-            String[] fileNameInfo = fileName.split("_");
-            try {
-                Long planId = Long.parseLong(fileNameInfo[1]);
-                BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, planId).in(BTelemetryPlan::getSatelliteId, satelliteIds).last(SatSystemGlobalConstant.LAST_ONE).one();
-                if (ObjectUtil.isNotNull(telemetryPlan)) {
-                    BStation station = stationService.getById(telemetryPlan.getReceiveStationId());
-                    BProvider provider = providerService.getById(station.getProviderId());
-                    String frameDatFileName = String.format("planFrameData_%s_%s_%s_%s.dat",
-                            provider.getName(), (ObjectUtil.isNotNull(station) ? station.getName() : "未知"),
-                            satNameMap.get(telemetryPlan.getSatelliteId()),
-                            LocalDateTimeUtil.format(telemetryPlan.getActualStartTime(), DatePattern.CHINESE_DATE_TIME_PATTERN));
-                    String downPath = downloadPath + frameDatFileName;
-                    log.info("下载文件{} 至{}", fileName, downPath);
-//                 HWOBSUtil.multipartDownload(item.getBucketName() ,item.getObjectKey(),downloadPath+frameDatFileName);
-                }
-            } catch (Exception e) {
-                if (satelliteNames.contains(fileNameInfo[3])) {
-                    String downPath = downloadPath + fileName.replaceAll("\r", StrUtil.EMPTY).replaceAll("\n", StrUtil.EMPTY).replaceAll("\t", StrUtil.EMPTY);
-                    log.info("下载文件{} 至{}", fileName, downPath);
-                }
-            }
-        });
+//        List<ObsObject> obsObjectList = HWOBSUtil.listAllObjects("qxsjcloud", "plan_frame_dat/planFrameData", StrUtil.EMPTY);
+//        obsObjectList.forEach(item -> {
+//            String fileName = item.getObjectKey().split("/")[1];
+//            String[] fileNameInfo = fileName.split("_");
+//            try {
+//                Long planId = Long.parseLong(fileNameInfo[1]);
+//                BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, planId).in(BTelemetryPlan::getSatelliteId, satelliteIds).last(SatSystemGlobalConstant.LAST_ONE).one();
+//                if (ObjectUtil.isNotNull(telemetryPlan)) {
+//                    BStation station = stationService.getById(telemetryPlan.getReceiveStationId());
+//                    BProvider provider = providerService.getById(station.getProviderId());
+//                    String frameDatFileName = String.format("planFrameData_%s_%s_%s_%s.dat",
+//                            provider.getName(), (ObjectUtil.isNotNull(station) ? station.getName() : "未知"),
+//                            satNameMap.get(telemetryPlan.getSatelliteId()),
+//                            LocalDateTimeUtil.format(telemetryPlan.getActualStartTime(), DatePattern.CHINESE_DATE_TIME_PATTERN));
+//                    String downPath = downloadPath + frameDatFileName;
+//                    log.info("下载文件{} 至{}", fileName, downPath);
+////                 HWOBSUtil.multipartDownload(item.getBucketName() ,item.getObjectKey(),downloadPath+frameDatFileName);
+//                }
+//            } catch (Exception e) {
+//                if (satelliteNames.contains(fileNameInfo[3])) {
+//                    String downPath = downloadPath + fileName.replaceAll("\r", StrUtil.EMPTY).replaceAll("\n", StrUtil.EMPTY).replaceAll("\t", StrUtil.EMPTY);
+//                    log.info("下载文件{} 至{}", fileName, downPath);
+//                }
+//            }
+//        });
     }
 }

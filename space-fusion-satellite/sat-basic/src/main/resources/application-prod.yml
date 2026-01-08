@@ -2,21 +2,25 @@ server:
   port: 8011
 
 spring:
+  main:
+    allow-circular-references: true
+    allow-bean-definition-overriding: true
   application:
     name: sat-basic
+    group: space-cloud-satellite
   cloud:
     nacos:
       discovery:
-        server-addr: ${NACOS_HOST:sat-nacos}:${NACOS_PORT:8848}
+        server-addr: nacos-svc-nodeport.sat-manager:8848
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
     druid:
       filters: stat
       driver-class-name: org.postgresql.Driver
-      url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
-      username: ${PG_USER:sat-root}
-      password: ${PG_PASS:QxsjCloud@2019}
+      url: jdbc:postgresql://10.67.194.38:5432/space-fusion-satellite
+      username: spaceview
+      password: SpaceView2019@PG
       initial-size: 1
       min-idle: 1
       max-active: 20
@@ -32,9 +36,9 @@ spring:
       async-init: true
   data:
     redis:
-      host: ${REDIS_HOST:sat-redis}
-      port: ${REDIS_PORT:6379}
-      password: QxsjCloud@2019
+      host: redis-svc-nodeport.sat-manager
+      port: 6379
+      password: SpaceView2019@Redis
       database: 0
       timeout: 30000
       lettuce:
@@ -46,11 +50,7 @@ spring:
         shutdown-timeout: 100
 
 rocketmq:
-  name-server: 192.168.1.12:9876
+  name-server: 10.67.194.38:9876
   producer:
     group: sat-basic
 
-# 配置swagger文档的访问路径，访问地址：http://127.0.0.1:8080/doc.html
-springdoc:
-  swagger-ui:
-    path: /doc.html

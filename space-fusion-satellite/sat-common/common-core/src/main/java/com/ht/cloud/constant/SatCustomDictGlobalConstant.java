@@ -3,6 +3,17 @@ package com.ht.cloud.constant;
 public class SatCustomDictGlobalConstant {
 
     /**
+     * 卫星运管人员配置
+     */
+    public static final String SATELLITE_YG_USERS = "SATELLITE_YG_USERS";
+
+
+    /**
+     * 运管系统样例配置
+     */
+    public static final String SATELLITE_DEMO_CONFIG = "SATELLITE_DEMO_CONFIG";
+
+    /**
      * 8511卫星授权
      */
     public static final String SATELLITE_LIST_8511 = "SATELLITE_LIST_8511";
@@ -57,6 +68,22 @@ public class SatCustomDictGlobalConstant {
      * HY卫星自动任务
      */
     public static final String SATELLITE_AUTO_LIST_HY = "SATELLITE_AUTO_LIST_HY";
+
+    /**
+     * 微厘轨控计划
+     */
+    public static final String ALNES_ORBIT_CTL_CFG = "ALNES_ORBIT_CTL_CFG";
+
+    /**
+     * ZTE推送配置
+     */
+    public static final String ZTE_PUSH_CONFIG = "ZTE_PUSH_CONFIG";
+
+    /**
+     * 微厘推送渠道，可操作人员
+     */
+    public static final String ALNES_PUSH_CHANNEL_USER = "ALNES_PUSH_CHANNEL_USER";
+
 
     //d_enumerate 保留一条数据即可
     //    INSERT INTO "public"."d_enumerate" ("id", "name", "label", "value", "sort", "status") VALUES (20241218, '内置请求用户', 'DATA_HANDLE_CFG', '{"reqHost":"http://8.163.24.52:31433/","reqUser":"qxtm0412","reqPwd":"qxtm041250772"}', 0, 1);

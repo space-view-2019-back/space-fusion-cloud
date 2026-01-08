@@ -7,18 +7,18 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.basic.dao.mapper.SResourceMapper;
 import com.sf.basic.model.dto.menu.ResourceMenuDTO;
-import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.bo.permission.PermissionHandleDto;
 import com.sf.basic.model.entity.RTeamPermission;
 import com.sf.basic.model.entity.SResource;
 import com.sf.basic.model.enums.ResourceRelateTypeEnum;
 import com.sf.basic.model.enums.ResourceTypeEnum;
-import com.sf.core.model.bo.sys.QuerySystemDTO;
-import com.sf.basic.service.feign.SatBasicFeignService;
 import com.sf.basic.service.ISResourceService;
 import com.sf.basic.utils.MenuUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.permission.PermissionHandleDto;
+import com.sf.core.model.bo.sys.QuerySystemDTO;
 import com.sf.core.model.vo.VueBigSelectVO;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,15 +34,12 @@ import java.util.stream.Collectors;
  * @author JiaChengLai
  * @since 2024-09-13
  */
+@Slf4j
 @Service
 public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource> implements ISResourceService {
 
     @Autowired
     private SResourceMapper resourceMapper;
-
-    @Autowired
-    private SatBasicFeignService basicFeignService;
-
 
     @Override
     public void replacePermissionCode(Long parenId, String oldCode, String newCode) {
@@ -94,14 +91,14 @@ public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource
 
 
     @Override
-    public void transSystemPermission(PermissionHandleDto permissionHandleDto, List<Long> satelliteIds) {
-        transAssignPermission(satelliteIds, permissionHandleDto, new HashMap<>());
+    public void transSystemPermission(PermissionHandleDto permissionHandleDto, Map<Long, String> satelliteMap) {
+        transAssignPermission(satelliteMap, permissionHandleDto, new HashMap<>());
     }
 
     @Override
     public void transAssignPermission(PermissionHandleDto permissionHandleDto, Map<Long, List<RTeamPermission>> teamPermissionMap) {
         if (CollectionUtil.isNotEmpty(teamPermissionMap)) {
-            transAssignPermission(new ArrayList<>(), permissionHandleDto, teamPermissionMap);
+            transAssignPermission(new HashMap<>(), permissionHandleDto, teamPermissionMap);
         }
     }
 
@@ -162,17 +159,17 @@ public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource
         return vueSelectVO;
     }
 
-    public void transAssignPermission(List<Long> satelliteIds, PermissionHandleDto permissionHandleDto, Map<Long, List<RTeamPermission>> teamPermissionMap) {
-        // Map<Long, String> satelliteMap = basicFeignService.satelliteNameMapping(SatBasicSatellitesDTO.of(satelliteIds)).getInfo();
-        Map<Long, String> satelliteMap = new HashMap<>();
-        Map<Long, List<SResource>> resourceGroupMap = lambdaQuery().select(SResource::getId, SResource::getParentId, SResource::getSort, SResource::getName, SResource::getRelatedType, SResource::getType)
+    public void transAssignPermission(Map<Long, String> satelliteMap, PermissionHandleDto permissionHandleDto, Map<Long, List<RTeamPermission>> teamPermissionMap) {
+        Map<Long, List<SResource>> resourceGroupMap = lambdaQuery()
                 .eq(SResource::getSystemId, permissionHandleDto.getSystemId())
                 .list().stream().collect(Collectors.groupingBy(SResource::getParentId));
+
         putChildrenDetail(satelliteMap, permissionHandleDto, resourceGroupMap, MenuUtil.DEF_PARENT_ID, null, teamPermissionMap);
     }
 
     public void putChildrenDetail(Map<Long, String> satelliteMap, PermissionHandleDto permissionHandleDto
-            , Map<Long, List<SResource>> resourceGroupMap, Long parentId, VueBigSelectVO parentVo, Map<Long, List<RTeamPermission>> teamPermissionMap) {
+            , Map<Long, List<SResource>> resourceGroupMap, Long parentId, VueBigSelectVO parentVo
+            , Map<Long, List<RTeamPermission>> teamPermissionMap) {
         resourceGroupMap.getOrDefault(parentId, new ArrayList<>()).stream().sorted(Comparator.comparing(SResource::getSort)).forEach(resInfo -> {
             if (CollectionUtil.isEmpty(teamPermissionMap)
                     || teamPermissionMap.containsKey(resInfo.getId())) {
@@ -194,6 +191,9 @@ public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource
                         if (ResourceRelateTypeEnum.SATELLITE.equals(resInfo.getRelatedType())) {
                             List<RTeamPermission> teamPermissionList = teamPermissionMap.get(resInfo.getId());
                             if (CollectionUtil.isEmpty(teamPermissionMap)) {
+                                if(StrUtil.isBlank(resInfo.getPath())){
+                                    log.error("{} 异常配置 {} ",parentVo.getL(),resInfo.getName());
+                                }
                                 satelliteMap.forEach((satId, satName) -> {
                                     resVo.getC().add(VueBigSelectVO.makeVo(satName, resVo.getV() + "@" + satId));
                                 });
@@ -207,7 +207,7 @@ public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource
                                     }
                                 });
                             }
-                            Collections.sort(resVo.getC(), Comparator.comparing(VueBigSelectVO::getL));
+                            resVo.getC().sort(Comparator.comparing(VueBigSelectVO::getL));
                         }
                     }
                 }

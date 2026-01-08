@@ -61,4 +61,10 @@ public class InstructionQueueVo implements Serializable {
     public InstructionQueueVo(InstructionQueueStatusEnum queueStatus) {
         this.queueStatus = queueStatus;
     }
+
+    public void addParamVo(InstructionParamVo paramVo) {
+        paramMap.put(paramVo.getParamId(), paramVo);
+        paramData.add(paramVo);
+
+    }
 }

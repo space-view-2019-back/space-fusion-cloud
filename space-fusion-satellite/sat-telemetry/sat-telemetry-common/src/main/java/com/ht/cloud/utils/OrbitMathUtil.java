@@ -1,6 +1,7 @@
 package com.ht.cloud.utils;
 
 import com.ht.cloud.constant.OrbitConstant;
+import com.sf.core.exception.InvalidParamException;
 
 /**
  * @program: sat-manager-cloud
@@ -76,7 +77,7 @@ public class OrbitMathUtil {
      */
     public static void Cpy(Object[] source, Object[] destination) {
         if (source.length != destination.length) {
-            throw new RuntimeException("数组数据拷贝时source与destination长度不一致！");
+           throw new InvalidParamException("数组数据拷贝时source与destination长度不一致！");
         }
 
         System.arraycopy(source, 0, destination, 0, destination.length);
@@ -91,11 +92,11 @@ public class OrbitMathUtil {
     public static void Cpy(Object[][] source, Object[][] destination) {
         int sourceLen = source.length;
         if (sourceLen == 0 || destination.length == 0) {
-            throw new RuntimeException("source或destination数组大小为0");
+           throw new InvalidParamException("source或destination数组大小为0");
         }
 
         if (sourceLen != destination.length || source[0].length != destination[0].length) {
-            throw new RuntimeException("数组数据拷贝时source与destination长度不一致！");
+           throw new InvalidParamException("数组数据拷贝时source与destination长度不一致！");
         }
 
         for (int i = 0; i < sourceLen; i++) {
@@ -141,7 +142,7 @@ public class OrbitMathUtil {
      */
     public static Float[] VecCross(Float[] A, Float[] B) {
         if (A.length != 3 || B.length != 3) {
-            throw new RuntimeException("数组大小不为3！");
+           throw new InvalidParamException("数组大小不为3！");
         }
         Float[] C = new Float[3];
         C[0] = -A[2] * B[1] + A[1] * B[2];

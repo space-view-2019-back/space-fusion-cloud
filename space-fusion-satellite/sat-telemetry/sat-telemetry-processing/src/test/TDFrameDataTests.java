@@ -318,7 +318,7 @@ public class TDFrameDataTests {
             csv.write(satIdFileMap.get(satelliteId).toPath(), true);
             satIdCounterMap.get(satelliteId).addAndGet(dataList.size());
         } catch (IOException e) {
-            throw new RuntimeException(e);
+           throw new InvalidParamException(e);
         }
     }
 

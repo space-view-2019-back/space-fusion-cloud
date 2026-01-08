@@ -16,6 +16,7 @@ import com.ht.cloud.telemetry.pkg.BdsTelemetryPackage;
 import com.ht.cloud.utils.ByteUtil;
 
 import com.ht.cloud.utils.ByteXorUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.TimerUtil;
 import lombok.Getter;
@@ -78,7 +79,7 @@ public class BdsTelemetryFrame extends BaseTelemetryFrame {
      */
     public void extract() {
         if ( data.length != 78) {
-            throw new RuntimeException("错误的北斗短报文数据");
+           throw new InvalidParamException("错误的北斗短报文数据");
         }
         fixedPackageData = ByteUtil.subByLength(this.data, 4, 74);
         checksum = ByteUtil.subByLength(this.data, 77, 1);

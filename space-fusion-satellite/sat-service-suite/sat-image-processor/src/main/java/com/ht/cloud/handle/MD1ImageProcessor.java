@@ -456,7 +456,7 @@ public class MD1ImageProcessor extends ImageProcessor {
         } catch (Exception e) {
             log.info(hexVal, e);
         }
-        throw new RuntimeException("error");
+       throw new InvalidParamException("error");
     }
 
     private GnssData generateGnssData(String hexData, String imgHexData) {
@@ -512,7 +512,7 @@ public class MD1ImageProcessor extends ImageProcessor {
         } catch (Exception e) {
             log.info(hexVal, e);
         }
-        throw new RuntimeException("error");
+       throw new InvalidParamException("error");
     }
 
     private CameraData generateCameraFile(String cameraData) {

@@ -2,7 +2,6 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BInstructionMapper">
 
-
     <select id="getManageList" resultType="com.ht.cloud.model.entity.BInstruction">
         select
         id
@@ -24,10 +23,14 @@
         <where>
             and case when status = 1 then verify_info ~ #{query.loginIdStr}
             when status = 3 then apply_info ~ #{query.loginIdStr} end
-            and satellite_id in
-            <foreach collection='query.satelliteIdList' item='id' open='(' separator=',' close=')'>
-                #{id}
-            </foreach>
+
+            <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.satelliteIdList)">
+                and satellite_id in
+                <foreach collection='query.satelliteIdList' item='id' open='(' separator=',' close=')'>
+                    #{id}
+                </foreach>
+            </if>
+
         </where>
         order by version_id desc
     </select>
@@ -56,10 +59,13 @@
         count(id)
         from b_instruction
         <where>
-            satellite_id in
-            <foreach collection='query.satelliteIdList' item='id' open='(' separator=',' close=')'>
-                #{id}
-            </foreach>
+            <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.satelliteIdList)">
+                satellite_id in
+                <foreach collection='query.satelliteIdList' item='id' open='(' separator=',' close=')'>
+                    #{id}
+                </foreach>
+            </if>
+
             and case when status = 1 then verify_info ~ #{query.loginIdStr}
             when status = 3 then apply_info ~ #{query.loginIdStr} end
         </where>

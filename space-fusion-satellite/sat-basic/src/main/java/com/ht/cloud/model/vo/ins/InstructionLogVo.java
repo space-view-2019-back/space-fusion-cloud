@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
 import com.ht.cloud.model.enums.ApplyStatus;
 import com.ht.cloud.model.enums.OperateType;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -37,7 +38,7 @@ public class InstructionLogVo {
     private String description;
 
 
-    // private SUser userInfo;
+     private UserBasicInfoVo userInfo;
 
     /**
      * 审核人

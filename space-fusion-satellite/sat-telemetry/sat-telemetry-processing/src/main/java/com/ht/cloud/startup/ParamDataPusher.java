@@ -8,15 +8,13 @@ import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.thread.DataTransPackageThread;
 import com.ht.cloud.thread.EfParamPushThread;
 import com.ht.cloud.thread.HyParamPushThread;
-import com.ht.cloud.thread.TempFrameDataSyncThread;
-import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.logging.log4j.core.config.Order;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
@@ -89,7 +87,6 @@ public class ParamDataPusher implements CommandLineRunner {
      * 初始化 HyParam 和 EfParam 推送线程，并将其加入虚拟线程池以执行。
      */
     private void loadingPushThread() {
-        VirtualThreadExecutorSingleton.getInstance().execute(new TempFrameDataSyncThread());
 //        hyParamPushThread = new HyParamPushThread();
 //        VirtualThreadExecutorSingleton.getInstance().execute(hyParamPushThread);
 //        efParamPushThread = new EfParamPushThread();
