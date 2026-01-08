@@ -253,6 +253,24 @@ public class MeetingController {
 
         queryDto.makeParam();
 
+        List<Long> leaderMeetingJoinUserIdsList = queryDto.getLeaderMeetingJoinUserIdsList();
+        List<Long> meetingJoinUserIdsList = queryDto.getMeetingJoinUserIdsList();
+        // 两者都存在的时候取交集，交集是空则返回空page，只有领导参会人存在的情况参会人就是领导参会人
+        if(CollectionUtil.isNotEmpty(leaderMeetingJoinUserIdsList)){
+            if(CollectionUtil.isNotEmpty(meetingJoinUserIdsList)) {
+                // 取 leaderMeetingJoinUserIdsList和meetingJoinUserIdsList的交集 得到新的List
+                List<Long> collectSameJoinUserList = leaderMeetingJoinUserIdsList.stream().filter(meetingJoinUserIdsList::contains).collect(Collectors.toList());
+                if (CollectionUtil.isEmpty(collectSameJoinUserList)) {
+                    // 返回空page
+                    return CommonResponse.success(Page.of(queryDto.getCurrent(), queryDto.getSize(), 0, true));
+                }
+                queryDto.setMeetingJoinUserIdsList(collectSameJoinUserList);
+            } else {
+                // 领导存在，参会不存在，领导就直接是参会人
+                queryDto.setMeetingJoinUserIdsList(leaderMeetingJoinUserIdsList);
+            }
+        }
+
         Page<MeetingPageVo> meetingPageVoPage = meetingService.listPage(queryDto);
         List<MeetingPageVo> records = meetingPageVoPage.getRecords();
         if (CollectionUtil.isNotEmpty(records)) {
