@@ -1164,10 +1164,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
         
         // 添加用户ID字段
-        Long userId = SpaceFusionStpUtil.getLoginId();
-        if (userId != null) {
+        if (operatorId != null) {
             columns.add("user_id");
-            values.add(String.valueOf(userId));
+            values.add(String.valueOf(operatorId));
         }
         
         if (Objects.nonNull(operatorId)) {

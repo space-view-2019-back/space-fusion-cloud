@@ -23,6 +23,7 @@ public class ProcessPlanNodeJoinDefaultValueSaveDTO {
     /**
      * 默认值（根据控件类型可以是字符串、JSON等）
      */
+    @NotBlank(message = "默认值不能为空")
     private String defaultValue;
 }
 

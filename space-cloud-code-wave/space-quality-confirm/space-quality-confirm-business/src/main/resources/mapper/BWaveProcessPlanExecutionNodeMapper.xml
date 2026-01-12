@@ -23,7 +23,7 @@
                 INNER JOIN b_wave_process_plan_definition t4 on t4.id = t2.process_plan_definition_id
                 INNER JOIN r_wave_process_plan_node_join t5 on t5.id = t1.process_plan_node_join_id
         WHERE
-            t1.status in (1,2)
+            t1.status = 1
             and t5.check_record_user_ids ~ ('"'|| #{userId} || '"')
     </select>
 </mapper>
