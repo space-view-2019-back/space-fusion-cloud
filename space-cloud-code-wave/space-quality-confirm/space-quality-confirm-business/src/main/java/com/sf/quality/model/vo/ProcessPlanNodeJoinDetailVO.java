@@ -5,6 +5,8 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
 
+import java.util.List;
+
 /**
  * 流程策划节点关联流程详情视图对象
  *
@@ -16,4 +18,8 @@ import lombok.experimental.Accessors;
 @EqualsAndHashCode(callSuper = true)
 public class ProcessPlanNodeJoinDetailVO extends RWaveProcessPlanNodeJoin {
 
+    /**
+     * 默认值配置列表
+     */
+    private List<ProcessPlanNodeJoinDefaultValueDetailVO> defaultValueList;
 }

@@ -14,7 +14,8 @@
             t1.target_form_data_main_id,
             t1.target_form_id,
             t5.review_user_ids,
-            t5.approve_user_ids
+            t5.approve_user_ids,
+            t5.id as process_plan_node_join_id
         FROM
             b_wave_process_plan_execution_node t1
                 INNER JOIN b_wave_process_plan_execution t2 ON t2.id = t1.process_plan_execution_id
