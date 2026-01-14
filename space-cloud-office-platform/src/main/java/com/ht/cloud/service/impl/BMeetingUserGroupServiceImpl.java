@@ -1,15 +1,21 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.meeting.QueryMeetingUserGroupDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingUserGroupDTO;
 import com.ht.cloud.model.entity.BMeetingUserGroup;
 import com.ht.cloud.dao.mapper.BMeetingUserGroupMapper;
+import com.ht.cloud.model.vo.meeting.MeetingUserGroupDetailVo;
 import com.ht.cloud.model.vo.meeting.MeetingUserGroupVo;
 import com.ht.cloud.service.IBMeetingUserGroupService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.JacksonUtil;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -39,9 +45,17 @@ public class BMeetingUserGroupServiceImpl extends ServiceImpl<BMeetingUserGroupM
         entity.setCreateAt(LocalDateTime.now());
 
         // 保存
-        boolean success = this.save(entity);
-        if (success) {
-            return CommonResponse.success("新增成功");
+        try {
+            boolean success = this.save(entity);
+            if (success) {
+                return CommonResponse.success("新增成功");
+            }
+        }  catch (DuplicateKeyException e){
+            throw new InvalidParamException("保存失败，请确保用户当前组名和其他组名不冲突！", e);
+        } catch (DataIntegrityViolationException e) {
+            throw new InvalidParamException("保存失败，请确保用户当前组名和其他组名不冲突！", e);
+        } catch (Exception e) {
+            throw new InvalidParamException("保存会议异常，请联系管理员！", e);
         }
         return CommonResponse.error("新增失败");
     }
@@ -70,9 +84,17 @@ public class BMeetingUserGroupServiceImpl extends ServiceImpl<BMeetingUserGroupM
         entity.setUpdateAt(LocalDateTime.now());
 
         // 保存
-        boolean success = this.updateById(entity);
-        if (success) {
-            return CommonResponse.success("编辑成功");
+        try {
+            boolean success = this.updateById(entity);
+            if (success) {
+                return CommonResponse.success("编辑成功");
+            }
+        }  catch (DuplicateKeyException e){
+            throw new InvalidParamException("保存失败，请确保用户当前组名和其他组名不冲突！", e);
+        } catch (DataIntegrityViolationException e) {
+            throw new InvalidParamException("保存失败，请确保用户当前组名和其他组名不冲突！", e);
+        } catch (Exception e) {
+            throw new InvalidParamException("保存会议异常，请联系管理员！", e);
         }
         return CommonResponse.error("编辑失败");
     }
@@ -113,7 +135,7 @@ public class BMeetingUserGroupServiceImpl extends ServiceImpl<BMeetingUserGroupM
     }
 
     @Override
-    public CommonResponse<MeetingUserGroupVo> getGroupDetail(Long id) {
+    public CommonResponse<MeetingUserGroupDetailVo> getGroupDetail(Long id) {
         if (Objects.isNull(id)) {
             return CommonResponse.validateError("id不能为空");
         }
@@ -124,7 +146,7 @@ public class BMeetingUserGroupServiceImpl extends ServiceImpl<BMeetingUserGroupM
         }
 
         // 转换为VO
-        MeetingUserGroupVo vo = new MeetingUserGroupVo();
+        MeetingUserGroupDetailVo vo = new MeetingUserGroupDetailVo();
         BeanUtil.copyProperties(entity, vo);
 
         return CommonResponse.success(vo);
@@ -134,6 +156,12 @@ public class BMeetingUserGroupServiceImpl extends ServiceImpl<BMeetingUserGroupM
     public Page<MeetingUserGroupVo> listPageData(QueryMeetingUserGroupDTO queryDto) {
         
         // 调用Mapper的分页查询方法
-        return baseMapper.listPageData(queryDto);
+        Page<MeetingUserGroupVo> meetingUserGroupVoPage = baseMapper.listPageData(queryDto);
+        List<MeetingUserGroupVo> records = meetingUserGroupVoPage.getRecords();
+        if(CollectionUtil.isEmpty(records)){
+            return meetingUserGroupVoPage;
+        }
+        records.forEach(vo -> vo.setGroupUserIdList(JacksonUtil.jsonToList(vo.getGroupUserIds(), Long.class)));
+        return meetingUserGroupVoPage;
     }
 }

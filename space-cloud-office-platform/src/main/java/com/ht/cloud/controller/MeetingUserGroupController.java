@@ -3,6 +3,7 @@ package com.ht.cloud.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.meeting.QueryMeetingUserGroupDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingUserGroupDTO;
+import com.ht.cloud.model.vo.meeting.MeetingUserGroupDetailVo;
 import com.ht.cloud.model.vo.meeting.MeetingUserGroupVo;
 import com.ht.cloud.service.IBMeetingUserGroupService;
 import com.sf.core.annotation.SatPermission;
@@ -83,7 +84,7 @@ public class MeetingUserGroupController {
     public CommonResponse<?> delete(@RequestBody List<Long> ids) {
         // 获取当前登录用户ID
         Long loginUserId = SpaceFusionStpUtil.getLoginId();
-        
+
         // 调用Service处理业务逻辑
         return meetingUserGroupService.deleteGroup(ids, loginUserId);
     }
@@ -96,7 +97,7 @@ public class MeetingUserGroupController {
      */
     @SatPermission(apiDesc = "查询会议用户群组详情")
     @PostMapping("/detail")
-    public CommonResponse<MeetingUserGroupVo> detail(@RequestParam("id") Long id) {
+    public CommonResponse<MeetingUserGroupDetailVo> detail(@RequestParam("id") Long id) {
         // 调用Service处理业务逻辑
         return meetingUserGroupService.getGroupDetail(id);
     }

@@ -5,6 +5,7 @@ import com.ht.cloud.model.dto.meeting.QueryMeetingUserGroupDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingUserGroupDTO;
 import com.ht.cloud.model.entity.BMeetingUserGroup;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.vo.meeting.MeetingUserGroupDetailVo;
 import com.ht.cloud.model.vo.meeting.MeetingUserGroupVo;
 import com.sf.core.model.bo.CommonResponse;
 
@@ -53,7 +54,7 @@ public interface IBMeetingUserGroupService extends IService<BMeetingUserGroup> {
      * @param id 群组ID
      * @return 详情信息
      */
-    CommonResponse<MeetingUserGroupVo> getGroupDetail(Long id);
+    CommonResponse<MeetingUserGroupDetailVo> getGroupDetail(Long id);
 
     /**
      * 分页查询会议用户群组列表

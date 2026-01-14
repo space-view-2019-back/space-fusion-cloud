@@ -6,6 +6,7 @@ import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * 会议用户群组VO
@@ -21,4 +22,9 @@ public class MeetingUserGroupVo extends BMeetingUserGroup implements Serializabl
 
     // 此处为空Vo，继承实体类所有字段
     // 如需扩展字段，可在此添加
+
+    /**
+     * 群组用户idList
+     */
+    private List<Long> groupUserIdList;
 }
