@@ -132,10 +132,8 @@ public class BMeetingUserGroupServiceImpl extends ServiceImpl<BMeetingUserGroupM
 
     @Override
     public Page<MeetingUserGroupVo> listPageData(QueryMeetingUserGroupDTO queryDto) {
-        // 构建分页对象
-        Page<MeetingUserGroupVo> page = new Page<>(queryDto.getCurrent(), queryDto.getSize());
         
         // 调用Mapper的分页查询方法
-        return baseMapper.listPageData(page, queryDto);
+        return baseMapper.listPageData(queryDto);
     }
 }

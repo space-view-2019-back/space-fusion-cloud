@@ -19,10 +19,8 @@ public interface BMeetingUserGroupMapper extends BaseMapper<BMeetingUserGroup> {
 
     /**
      * 分页查询会议用户群组
-     *
-     * @param page 分页参数
      * @param queryDto 查询条件
      * @return 分页结果
      */
-    Page<MeetingUserGroupVo> listPageData(Page<MeetingUserGroupVo> page, @Param("queryDto") QueryMeetingUserGroupDTO queryDto);
+    Page<MeetingUserGroupVo> listPageData(QueryMeetingUserGroupDTO queryDto);
 }
