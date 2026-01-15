@@ -1,6 +1,7 @@
 package com.ht.cloud.model.vo;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.entity.BDataTransmissionTask;
 import com.ht.cloud.model.entity.BInstructionTemplate;
 import lombok.Data;
@@ -15,7 +16,7 @@ import java.util.Map;
  **/
 
 @Data
-public class DataTransmissionTaskEditVO {
+public class DataTransmissionTaskEditVO extends QuerySatelliteDTO {
 
     /**
      * 前端预设的雪花id

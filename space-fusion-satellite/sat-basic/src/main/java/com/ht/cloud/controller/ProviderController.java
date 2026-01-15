@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.model.bo.LoginUserAuthSatellite;
+import com.ht.cloud.model.dto.QueryMenuSatelliteDTO;
 import com.ht.cloud.model.dto.station.QueryStationFunctionDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.TaskStatusEnum;
@@ -20,6 +21,7 @@ import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,9 +68,9 @@ public class ProviderController {
      * 获取大屏供应商列表
      */
     @SatPermission( apiDesc = "获取大屏供应商列表")
-    @GetMapping(value = "/screenList")
-    public CommonResponse<List<ScreenProviderVo>> totalInfo(@RequestParam Long menuId) {
-        LoginUserAuthSatellite authSatellite = SatStpUtil.authedSatelliteIds(menuId, null);
+    @PostMapping(value = "/screenList")
+    public CommonResponse<List<ScreenProviderVo>> totalInfo(@RequestBody @Valid QueryMenuSatelliteDTO menuSatelliteDTO) {
+        LoginUserAuthSatellite authSatellite = SatStpUtil.authedSatelliteIds(menuSatelliteDTO);
         return CommonResponse.success(providerService.getAuthProvider(new QueryStationFunctionDTO(authSatellite.getSatelliteIds())));
     }
 

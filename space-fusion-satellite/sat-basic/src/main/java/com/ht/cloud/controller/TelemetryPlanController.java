@@ -602,9 +602,8 @@ public class TelemetryPlanController {
     @Operation(summary = "获取过境圈次统计信息", description = "根据传入的卫星信息筛选出相关的圈次数据，统计各个状态下的圈次数量")
     @PostMapping("/getTelemetryPlanTotal")
     @SatPermission(satellite = true, apiDesc = "获取过境圈次统计信息")
-    public CommonResponse<TelemetryTotalVo> getTelemetryPlanTotal(@RequestBody @Valid QueryAnySatelliteDTO satelliteListDTO) {
-        LoginUserAuthSatellite loginUserAuthSatellite = SatStpUtil.authedSatelliteIds(satelliteListDTO);
-        List<TelemetryInfoVo> planList = telemetryPlanService.getScreenPlanList(loginUserAuthSatellite);
+    public CommonResponse<TelemetryTotalVo> getTelemetryPlanTotal(@RequestBody @Valid QuerySatellitesDTO satelliteListDTO) {
+        List<TelemetryInfoVo> planList = telemetryPlanService.getScreenPlanList(satelliteListDTO);
         if (CollectionUtil.isEmpty(planList)) {
             return CommonResponse.success(TelemetryTotalVo.builder().build());
         }

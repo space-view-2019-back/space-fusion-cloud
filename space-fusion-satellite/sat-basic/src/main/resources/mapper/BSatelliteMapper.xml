@@ -34,6 +34,7 @@
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(cnName)">
                 and cn_name ~ #{cnName}
             </if>
+        and manage = true
         </where>
     </select>
 

@@ -62,6 +62,11 @@ public class SfCoreRedisGlobalConstant {
      */
     public static final String TOPIC_LIBRE_OFFICE_TRANS_HANDLE_RESULT = "TOPIC_LIBRE_OFFICE_TRANS_HANDLE_RESULT";
 
+    /**
+     * 用户卫星权限列表
+     */
+    public static String HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE = "SMC:SF_BASIC:USER_PERMISSION_SATELLITE:%s";
+
 
     public static String  getUserPermissionApiKey(Object userId){
         return String.format(HASH_SMC_SF_BASIC_USER_PERMISSION_API, userId);

@@ -13,15 +13,13 @@ import com.ht.cloud.model.vo.satellite.ShowSatelliteVo;
 import com.ht.cloud.service.IBConstellationService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IDCustomDictService;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -73,25 +71,32 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     @Override
     public Map<Long, String> getSatelliteMap() {
         return lambdaQuery().select(BSatellite::getId, BSatellite::getCnName)
-                .eq(BSatellite::getManage,Boolean.TRUE)
+                .eq(BSatellite::getManage, Boolean.TRUE)
                 .list().stream()
-                .collect(Collectors.toMap(BSatellite::getId,BSatellite::getCnName));
+                .collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
     }
 
     /**
-     * @param commonUser
      * @param satelliteIds
      * @return
      */
     @Override
-    public Map<String, List<BSatellite>> authMap(boolean commonUser, List<Long> satelliteIds) {
+    public Map<String, List<BSatellite>> queryAuthedSatellite(List<Long> satelliteIds,boolean manage) {
+        if (CollectionUtil.isEmpty(satelliteIds)) {
+            return new HashMap<>();
+        }
+       boolean isAll =  satelliteIds.contains(SfCoreSystemGlobalConstant.ALL_SAT);
         /* 获取用户拥有权限的卫星 */
         List<BSatellite> satellites = lambdaQuery()
-                .select(BSatellite::getId, BSatellite::getConstellationId, BSatellite::getCnName, BSatellite::getEnName,BSatellite::getCodeRateConfig,BSatellite::getInstructionSatelliteCode)
-                .in(CollectionUtil.isNotEmpty(satelliteIds), BSatellite::getId, satelliteIds)
+                .select(BSatellite::getId, BSatellite::getConstellationId, BSatellite::getCnName,
+                        BSatellite::getEnName, BSatellite::getCodeRateConfig, BSatellite::getInstructionSatelliteCode)
+                .in(!isAll,BSatellite::getId, satelliteIds)
+                .eq(!manage, BSatellite::getManage, Boolean.TRUE)
                 .orderByAsc(BSatellite::getConstellationId, BSatellite::getSort)
                 .list();
-
+        if (CollectionUtil.isEmpty(satellites)) {
+            return new HashMap<>();
+        }
         /* 获取用户拥有权限的卫星 */
         /* 获取一个 key-星座id，value-星座名称的Map */
         Map<Long, String> constellationIdConstellationNameMap = constellationService.lambdaQuery()

@@ -150,12 +150,12 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
             case PACKAGE -> {
                 Arrays.asList(subscribeDto.getParams().split(SatSystemGlobalConstant.COMMA)).forEach(packageId -> {
                     // 这里要获取用户授权的包ID下面的所有参数ID
-                    paramPackageMap.put(packageId, Collections.singletonList(ServiceUtil.instance.getPackageParamIdMap().get(packageId)));
+                    paramPackageMap.put(packageId, Arrays.asList(ServiceUtil.instance.getPackageParamIdMap().get(packageId).toArray()));
                 });
                 atmPackage.set(true);
             }
             case PARAM -> {
-                paramPackageMap.put(StrUtil.AT, Collections.singletonList(clientInfo.getParamsSet()));
+                paramPackageMap.put(StrUtil.AT,Arrays.asList(clientInfo.getParamsSet().toArray()) );
             }
         }
 

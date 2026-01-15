@@ -114,7 +114,6 @@ public class MemoryController {
 
         // 内置钉钉，缓存所有消息类型
         List<DingBootVo> sysDingRobotList = dingTalkRobotService.list(bootDTO).stream().filter(DingBootVo::isSys).toList();
-
         for (DingTalkLogEnum talkLogEnum : DingTalkLogEnum.values()) {
             Map<DingTalkLogEnum, List<DingBootVo>> logEnumListMap = new HashMap<>();
             logEnumListMap.put(talkLogEnum, sysDingRobotList);
@@ -133,6 +132,7 @@ public class MemoryController {
                 satelliteDingTalkMap.putIfAbsent(item.getSatelliteId(), logEnumListMap);
             });
         });
+        ServiceUtil.instance.setSatelliteDingTalkMap(satelliteDingTalkMap);
         log.info("【初始化】机器人 缓存【完毕】");
         return CommonResponse.success();
     }

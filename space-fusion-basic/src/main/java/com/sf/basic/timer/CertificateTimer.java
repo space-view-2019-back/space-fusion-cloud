@@ -2,35 +2,36 @@ package com.sf.basic.timer;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.sf.mq.service.IRocketMQService;
 import com.sf.basic.model.entity.SUserCertificate;
 import com.sf.basic.model.enums.NotifyStatusEnum;
 import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.IDSysDictService;
 import com.sf.basic.service.ISUserCertificateService;
 import com.sf.basic.service.ISUserService;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.mq.service.IRocketMQService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 @Component
 @Slf4j
+@Profile(SfCoreSystemGlobalConstant.UN_SAT_KEY)
 public class CertificateTimer {
 
     @Autowired
@@ -119,7 +120,6 @@ public class CertificateTimer {
                 log.error("证书[{}]复审通知发送异常", userCertificate.getId(), e);
             }
         }
-
     }
 
     private void updateTaskNotify(SUserCertificate notify, boolean success, String remark) {

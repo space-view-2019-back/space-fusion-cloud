@@ -12,6 +12,7 @@ import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.thread.TelemetryDataThread;
 import com.sf.api.feign.SpaceFusionBasicFeignService;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.service.IRedisService;
 import com.sf.mq.service.IRocketMQService;
 import jakarta.annotation.PostConstruct;
@@ -139,13 +140,14 @@ public class ServiceUtil {
     private String activeProfile;
 
     public Boolean isTest() {
-        return !"pro".equals(activeProfile);
+        return !SfCoreSystemGlobalConstant.SAT_KEY.equals(activeProfile);
     }
 
     public void initMemoryData() {
         memoryController.refreshParam(null);
         memoryController.refreshProvider();
         memoryController.refreshSatellite();
+        memoryController.refreshDingTalk();
     }
 
     public List<DingBootVo> getDingTalkRobot(Long satelliteId, DingTalkLogEnum type) {

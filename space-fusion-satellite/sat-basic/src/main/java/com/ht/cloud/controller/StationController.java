@@ -123,7 +123,7 @@ public class StationController {
         boolean validError = stationService.lambdaQuery()
                 .eq(BStation::getProviderId, saveStationDTO.getProviderId())
                 .eq(BStation::getBitMark, saveStationDTO.getBitMark())
-                .ne(isAdd, BStation::getId, saveStationDTO.getId()).count() > 0;
+                .ne(!isAdd, BStation::getId, saveStationDTO.getId()).count() > 0;
         if (validError) {
             return CommonResponse.error("站标识存在");
         }

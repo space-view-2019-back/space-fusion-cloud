@@ -7,6 +7,7 @@ import com.ht.cloud.dao.mapper.BTelemetryPlanMapper;
 import com.ht.cloud.model.bo.InsTotalBO;
 import com.ht.cloud.model.bo.LoginUserAuthSatellite;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
+import com.ht.cloud.model.dto.QuerySatellitesDTO;
 import com.ht.cloud.model.dto.telemetry.QueryTelemetryListDto;
 import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.model.entity.SDingTalkLog;
@@ -50,7 +51,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
     }
 
     @Override
-    public List<TelemetryInfoVo> getScreenPlanList(LoginUserAuthSatellite satelliteListDTO) {
+    public List<TelemetryInfoVo> getScreenPlanList(QuerySatellitesDTO satelliteListDTO) {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startTime = now.minusDays(1), endTime = LocalDateTimeUtil.endOfDay(now.plusDays(1));
         return telemetryPlanMapper.getScreenPlanList(satelliteListDTO, startTime, endTime);

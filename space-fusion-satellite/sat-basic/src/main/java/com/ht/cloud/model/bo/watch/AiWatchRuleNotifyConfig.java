@@ -22,15 +22,4 @@ public class AiWatchRuleNotifyConfig  {
      */
     private List<Long> personList;
 
-    /**
-     * 默认校验人
-     */
-    private Long verifyUserId;
-
-
-    /**
-     * 默认审批人
-     */
-    private Long applyUserId;
-
 }

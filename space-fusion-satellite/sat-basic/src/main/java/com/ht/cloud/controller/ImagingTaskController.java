@@ -12,6 +12,7 @@ import com.ht.cloud.model.enums.BlockCategoryTypeEnum;
 import com.ht.cloud.model.enums.InsSendTypeEnum;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
 import com.ht.cloud.model.enums.TaskTypeEnum;
+import com.ht.cloud.model.vo.BatchSaveImagingTaskEditVO;
 import com.ht.cloud.model.vo.ImagingTaskEditVO;
 import com.ht.cloud.model.vo.InstructionTemplateParamVO;
 import com.ht.cloud.service.*;
@@ -28,6 +29,7 @@ import com.sf.core.utils.StrUtil;
 import com.sf.core.annotation.SatPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -78,8 +80,8 @@ public class ImagingTaskController {
     @Operation(summary = "批量保存成像任务", description = "批量保存多个成像任务，支持一次性创建或更新多个成像任务")
     @PostMapping("/saveBatch")
     @SatPermission(satellite = true, apiDesc = "批量保存成像任务")
-    public CommonResponse<?> saveBatch(@RequestBody List<ImagingTaskEditVO> taskEditVOList) {
-        for (ImagingTaskEditVO taskEditVO : taskEditVOList) {
+    public CommonResponse<?> saveBatch(@RequestBody @Valid BatchSaveImagingTaskEditVO saveImagingTaskEditVO) {
+        for (ImagingTaskEditVO taskEditVO : saveImagingTaskEditVO.getImagingTaskList()) {
             CommonResponse<?> response = this.update(taskEditVO);
             if (!response.isStatus()) {
                 String errorMsg = response.getMsg();
@@ -98,7 +100,7 @@ public class ImagingTaskController {
     @Operation(summary = "更新成像任务", description = "更新单个成像任务的信息，包括任务时间、关联的测控计划、指令模板等")
     @PostMapping("/update")
     @SatPermission(satellite = true, apiDesc = "更新成像任务")
-    public CommonResponse<?> update(@RequestBody ImagingTaskEditVO taskEditVO) {
+    public CommonResponse<?> update(@RequestBody @Valid ImagingTaskEditVO taskEditVO) {
         BImagingTask task = taskEditVO.getImagingTask();
         LocalDateTime scheduledStartTime = task.getScheduledStartTime();
         LocalDateTime scheduledEndTime = task.getScheduledEndTime();
@@ -280,14 +282,11 @@ public class ImagingTaskController {
 
     @PostMapping("/listPaging")
     @SatPermission(satellite = true, apiDesc = "成像任务列表（分页）")
-    public CommonResponse<?> listPaging(@RequestBody ImagingTaskEditVO taskVo) {
+    public CommonResponse<?> listPaging(@RequestBody @Valid ImagingTaskEditVO taskVo) {
         /* 参数校验 */
         BImagingTask imagingTask = taskVo.getImagingTask();
-        Long satelliteId = imagingTask.getSatelliteId();
         Page<BImagingTask> page = taskVo.getPage();
-        if (ObjectUtil.isEmpty(satelliteId)) {
-            return CommonResponse.error("传入的卫星ID为空！");
-        }
+
         if (ObjectUtil.isEmpty(page)) {
             return CommonResponse.error("未传入分页条件！");
         }
@@ -297,7 +296,7 @@ public class ImagingTaskController {
         LocalDateTime scheduledEndTime = imagingTask.getScheduledEndTime();
 
         LambdaQueryWrapper<BImagingTask> wrapper = Wrappers.lambdaQuery(BImagingTask.class);
-        wrapper.eq(BImagingTask::getSatelliteId, satelliteId)
+        wrapper.eq(BImagingTask::getSatelliteId, taskVo.getSatelliteId())
                 .ge(ObjectUtil.isNotEmpty(scheduledStartTime), BImagingTask::getScheduledStartTime, scheduledStartTime)
                 .le(ObjectUtil.isNotEmpty(scheduledEndTime), BImagingTask::getScheduledEndTime, scheduledEndTime)
                 .orderByDesc(BImagingTask::getScheduledStartTime);

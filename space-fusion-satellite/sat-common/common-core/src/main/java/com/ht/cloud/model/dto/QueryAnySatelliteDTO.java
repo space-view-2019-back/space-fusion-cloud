@@ -9,13 +9,6 @@ public class QueryAnySatelliteDTO {
     /**
      * 卫星ID
      */
-    @NotNull
     private Long satelliteId;
-
-    /**
-     * 菜单ID
-     */
-
-    private Long menuId;
 
 }

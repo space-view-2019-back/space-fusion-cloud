@@ -341,7 +341,7 @@ public class UserController {
         Long loginId = SpaceFusionStpUtil.getLoginId();
         //普通资源+公共资源
         addCacheRes(resourceVoList,loginId,systemDTO.getSystemId().toString());
-         addCacheRes(resourceVoList,loginId,ServiceUtil.instance.getPubSystemId().toString());
+        addCacheRes(resourceVoList,loginId,ServiceUtil.instance.getPubSystemId().toString());
         return CommonResponse.success(resourceVoList);
     }
 
@@ -448,7 +448,7 @@ public class UserController {
      *
      * @return CommonResponse<?> 成功时返回操作成功的通用响应对象。
      */
-    @SatPermission(apiDesc = "退出登录")
+    @SatPermission(apiDesc = "退出登录",type = ApiTypeEnum.PUBLIC_API)
     @PostMapping(value = "/logout")
     public CommonResponse<?> logout() {
         StpUtil.logout();

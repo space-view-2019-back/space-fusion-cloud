@@ -65,6 +65,7 @@ public class LoginUserInfo {
     public LoginUserInfo transVo() {
         LoginUserInfo loginUserInfo = new LoginUserInfo(userId, username, department, position, null);
         loginUserInfo.setAvatar(avatar);
+        loginUserInfo.setSuperAdmin(superAdmin);
         return loginUserInfo;
     }
 

@@ -4,6 +4,8 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.constant.SatCustomDictGlobalConstant;
+import com.ht.cloud.model.bo.watch.AiWatchRuleConfig;
 import com.ht.cloud.model.bo.watch.GenerateAnomalyAnalyzeTask;
 import com.ht.cloud.model.bo.watch.ResetWatchRule;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
@@ -13,6 +15,7 @@ import com.ht.cloud.model.dto.rule.*;
 import com.ht.cloud.model.dto.watch.QueryApplyCenterWatchDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
+import com.ht.cloud.model.vo.param.HandleParamVo;
 import com.ht.cloud.model.vo.rule.RuleCalcExpVo;
 import com.ht.cloud.model.vo.rule.RuleParamVo;
 import com.ht.cloud.model.vo.rule.RuleTypeVo;
@@ -20,6 +23,8 @@ import com.ht.cloud.model.vo.watch.QueryWatchGroupVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatTelemetryProcessingFeignService;
 import com.ht.cloud.thread.AnomalyAnalyzeThread;
+import com.ht.cloud.utils.SatHttpUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
@@ -66,6 +71,12 @@ public class WatchRuleController {
 
     @Autowired
     private SatTelemetryProcessingFeignService satTelemetryProcessingFeignService;
+
+    @Autowired
+    private IBParamService paramService;
+
+    @Autowired
+    private IBPackageService packageService;
 
     /**
      * 获取所有参数判读规则类型，并按类型分组。
@@ -650,5 +661,31 @@ public class WatchRuleController {
                 });
         return CommonResponse.success(retMap);
     }
+
+    @Operation(summary = "参数分类", description = "根据参数名称进行参数分类")
+    @PostMapping(value = "/paramClassify")
+    @SatPermission(satellite = true, apiDesc = "根据参数名称进行参数分类")
+    public CommonResponse<String> paramClassify(@Valid @RequestBody QuerySatelliteDTO satelliteDTO) {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            packageService.lambdaQuery().eq(BPackage::getSatelliteId, satelliteDTO.getSatelliteId()).list().forEach(item -> {
+                List<HandleParamVo> paramVoList = paramService.getHandleParamList(item.getId());
+                log.info("同步【{}】下的参数分类,共{}个", item.showCode(), paramVoList.size());
+                AiWatchRuleConfig aiWatchRuleConfig = JacksonUtil.parseObject( ServiceUtil.instance.getCustomDictService().getValue(SatCustomDictGlobalConstant.AI_WATCH_RULE_NOTIFY_CONFIG),AiWatchRuleConfig.class);
+                String retInfo = SatHttpUtil.executePostJson(aiWatchRuleConfig.getParamClassifytUrl(), paramVoList);
+                if (StrUtil.isNotBlank(retInfo)) {
+                    Map<Long, String> retMap = JacksonUtil.jsonToMap(retInfo, Long.class, String.class);
+                    List<HandleParamVo> handleParamVoList = new ArrayList<>();
+                    retMap.forEach((key, val) -> {
+                        handleParamVoList.add(HandleParamVo.makeHandle(key, ParamTypeEnum.getEnumByType(val)));
+                    });
+                    log.info("更新【{}】下的参数分类,共{}个", item.showCode(), paramVoList.size());
+                    paramService.batchUpdateParams(handleParamVoList);
+                }
+            });
+        });
+        return CommonResponse.success();
+    }
+
+
 
 }

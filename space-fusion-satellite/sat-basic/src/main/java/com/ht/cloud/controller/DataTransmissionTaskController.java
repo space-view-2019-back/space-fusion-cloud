@@ -13,6 +13,7 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.BlockCategoryTypeEnum;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
 import com.ht.cloud.model.enums.TaskTypeEnum;
+import com.ht.cloud.model.vo.BatchDataTransmissionTaskEditVO;
 import com.ht.cloud.model.vo.DataTransmissionTaskEditVO;
 import com.ht.cloud.model.vo.InstructionTemplateParamVO;
 import com.ht.cloud.service.*;
@@ -96,8 +97,8 @@ public class DataTransmissionTaskController {
     @Operation(summary = "批量保存数传任务", description = "批量保存多个数传任务，支持一次性创建或更新多个数传任务")
     @PostMapping("/saveBatch")
     @SatPermission(satellite = true, apiDesc = "批量保存数传任务")
-    public CommonResponse<?> saveBatch(@RequestBody @Valid List<DataTransmissionTaskEditVO> taskEditVOList) {
-        taskEditVOList.forEach(taskEditVO -> {
+    public CommonResponse<?> saveBatch(@RequestBody @Valid BatchDataTransmissionTaskEditVO batchDataTransmissionTaskEditVO) {
+        batchDataTransmissionTaskEditVO.getDataTransmissionTasks().forEach(taskEditVO -> {
             CommonResponse<?> response = this.update(taskEditVO);
             if (!response.isStatus()) {
                 CommonResponse.error("数传任务保存出错！");
@@ -112,7 +113,7 @@ public class DataTransmissionTaskController {
     @Operation(summary = "更新数传任务", description = "更新单个数传任务的信息，包括任务时间、关联的测控计划、指令模板等")
     @PostMapping("/update")
     @SatPermission(satellite = true, apiDesc = "更新数传任务")
-    public CommonResponse<String> update(@RequestBody   @Valid DataTransmissionTaskEditVO taskEditVO) {
+    public CommonResponse<String> update(@RequestBody  @Valid DataTransmissionTaskEditVO taskEditVO) {
         BDataTransmissionTask task = taskEditVO.getDataTransmissionTask();
         LocalDateTime scheduledStartTime = task.getScheduledStartTime();
         LocalDateTime scheduledEndTime = task.getScheduledEndTime();
@@ -295,14 +296,10 @@ public class DataTransmissionTaskController {
      */
     @PostMapping("/listPaging")
     @SatPermission(satellite = true, apiDesc = "展示数传任务圈次（分页）")
-    public CommonResponse<?> listPaging(@RequestBody DataTransmissionTaskEditVO taskVo) {
+    public CommonResponse<?> listPaging(@RequestBody @Valid DataTransmissionTaskEditVO taskVo) {
         /* 参数校验 */
         BDataTransmissionTask task = taskVo.getDataTransmissionTask();
-        Long satelliteId = task.getSatelliteId();
         Page<BDataTransmissionTask> page = taskVo.getPage();
-        if (ObjectUtil.isEmpty(satelliteId)) {
-            return CommonResponse.error("传入的卫星ID为空！");
-        }
         if (ObjectUtil.isEmpty(page)) {
             return CommonResponse.error("未传入分页条件！");
         }
@@ -312,7 +309,7 @@ public class DataTransmissionTaskController {
         LocalDateTime scheduledEndTime = task.getScheduledEndTime();
 
         LambdaQueryWrapper<BDataTransmissionTask> wrapper = Wrappers.lambdaQuery(BDataTransmissionTask.class);
-        wrapper.eq(BDataTransmissionTask::getSatelliteId, satelliteId)
+        wrapper.eq(BDataTransmissionTask::getSatelliteId, taskVo.getSatelliteId())
                 .eq(ObjectUtil.isNotEmpty(task.getDatFileParseFlag()), BDataTransmissionTask::getDatFileParseFlag, task.getDatFileParseFlag())
                 .ge(ObjectUtil.isNotEmpty(scheduledStartTime), BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
                 .le(ObjectUtil.isNotEmpty(scheduledEndTime), BDataTransmissionTask::getScheduledEndTime, scheduledEndTime)

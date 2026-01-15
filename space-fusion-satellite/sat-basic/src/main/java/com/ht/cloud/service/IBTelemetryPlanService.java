@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.bo.InsTotalBO;
 import com.ht.cloud.model.bo.LoginUserAuthSatellite;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
+import com.ht.cloud.model.dto.QuerySatellitesDTO;
 import com.ht.cloud.model.dto.telemetry.QueryTelemetryListDto;
 import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.model.entity.SDingTalkLog;
@@ -29,7 +30,7 @@ public interface IBTelemetryPlanService extends IService<BTelemetryPlan> {
 
     List<InsTotalBO> getInsTotal(BTelemetryPlan telemetryPlan);
 
-    List<TelemetryInfoVo> getScreenPlanList(LoginUserAuthSatellite satelliteListDTO);
+    List<TelemetryInfoVo> getScreenPlanList(QuerySatellitesDTO satelliteListDTO);
 
     LastTelemetryPlanVO getLastTelemetryPlan(QuerySatelliteDTO satelliteDTO);
 

@@ -6,6 +6,8 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatTelemetryStatisticsFeignService;
+import com.sf.api.feign.SatBasicFeignService;
+import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.core.service.IRedisService;
@@ -85,6 +87,8 @@ public class ServiceUtil {
     @Autowired
     public SatTelemetryStatisticsFeignService satTelemetryStatisticsFeignService;
 
+    @Autowired
+    private IDCustomDictService customDictService;
     /*=======================遥测参数相关缓存==================================*/
     /**
      *

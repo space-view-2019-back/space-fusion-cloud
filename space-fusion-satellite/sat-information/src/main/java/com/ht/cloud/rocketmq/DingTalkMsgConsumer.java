@@ -4,6 +4,7 @@ import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.service.IBDingTalkRobotService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;

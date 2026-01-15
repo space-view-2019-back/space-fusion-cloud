@@ -498,7 +498,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         pkgIdBPkgCache = SpringUtil
                 .getBean(IBPackageService.class)
                 .lambdaQuery()
-                .eq(BPackage::isAitFlag,Boolean.FALSE)
                 .list()
                 .stream()
                 .collect(Collectors.toMap(BPackage::getId, e -> e));
@@ -809,7 +808,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         satIdPkgsMap = SpringUtil.getBean(IBPackageService.class)
                 .lambdaQuery()
                 .orderByAsc(BPackage::getUpdateTime)
-                .eq(BPackage::isAitFlag, Boolean.FALSE)
                 .list()
                 .stream()
                 .collect(Collectors.groupingBy(BPackage::getSatelliteId));

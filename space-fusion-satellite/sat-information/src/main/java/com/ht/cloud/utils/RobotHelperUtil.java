@@ -1,9 +1,11 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import com.dingtalk.api.DefaultDingTalkClient;
 import com.dingtalk.api.request.OapiRobotSendRequest;
 import com.dingtalk.api.response.OapiRobotSendResponse;
 import com.ht.cloud.model.bo.DingTalkMessage;
+import com.ht.cloud.model.entity.BDingTalkRobot;
 import com.ht.cloud.model.vo.ding.DingBootVo;
 import com.sf.core.utils.Base64Util;
 import com.sf.core.utils.DateUtil;
@@ -41,11 +43,10 @@ public class RobotHelperUtil {
      * @return 成功 true | 失败false
      */
     public static boolean sendMessageByMarkdown(DingTalkMessage msg, DingBootVo robot) {
-        DefaultDingTalkClient client = getInstanceSignUrl(robot);
-
+        DefaultDingTalkClient client = getInstanceSignUrl(robot.getWebhook(), robot.getSignKey());
         StringBuffer markdownText = new StringBuffer();
         /* 添加提示消息 */
-        if (msg.getIsAddTitleAndTime()) {
+        if (msg.getAddTitleAndTime()) {
             markdownText = new StringBuffer(RobotHelperUtil.addTitleAndTime(msg.getTitle(), markdownText.toString()));
         }
         markdownText.append(msg.getContent());
@@ -61,7 +62,7 @@ public class RobotHelperUtil {
             if (msg.getShowMobileList()) {
                 markdownText.append("\n\n");
                 for (String mobile : msg.getMobileList()) {
-                    markdownText.append("@").append(mobile).append(StringUtils.SPACE);
+                    markdownText.append("@").append(mobile);
                 }
             }
         }
@@ -85,6 +86,31 @@ public class RobotHelperUtil {
     }
 
     /**
+     * 调用钉钉SDK发送钉钉消息
+     *
+     * @param robot 机器人对象
+     * @return 成功 true | 失败false
+     */
+    public static boolean test(BDingTalkRobot robot) {
+        DefaultDingTalkClient client = getInstanceSignUrl(robot.getWebhook(), robot.getSignKey());
+        OapiRobotSendRequest request = new OapiRobotSendRequest();
+        OapiRobotSendRequest.Markdown markdown = new OapiRobotSendRequest.Markdown();
+        markdown.setTitle(LocalDateTimeUtil.formatNormal(LocalDateTimeUtil.now()));
+        markdown.setText("这是一条测试消息");
+        request.setMsgtype(RobotHelperUtil.MSG_TYPE_MARKDOWN);
+        request.setMarkdown(markdown);
+        OapiRobotSendResponse response = new OapiRobotSendResponse();
+        try {
+            response = client.execute(request);
+        } catch (Exception e) {
+            log.error("发送Markdown消息失败，" + e);
+            return false;
+        }
+        /* 记录钉钉消息 */
+        return (null != response && response.isSuccess());
+    }
+
+    /**
      * 在标题后拼接当前时间
      *
      * @param title        标题
@@ -100,20 +126,19 @@ public class RobotHelperUtil {
     /**
      * 根据机器人对象对象生成DefaultDingTalkClient自签实例
      *
-     * @param robot
      * @return DefaultDingTalkClient自签实例
      */
-    public static DefaultDingTalkClient getInstanceSignUrl(DingBootVo robot) {
-        StringBuffer urlBuffer = new StringBuffer(robot.getWebhook());
+    public static DefaultDingTalkClient getInstanceSignUrl(String webhook, String signKey) {
+        StringBuffer urlBuffer = new StringBuffer(webhook);
         // 获取时间戳
         Long timestamp = System.currentTimeMillis();
         // 把时间戳和密钥拼接成字符串，中间加入一个换行符
-        String stringToSign = timestamp + "\n" + robot.getSignKey();
+        String stringToSign = timestamp + "\n" + signKey;
         try {
             // 声明一个Mac对象，用来操作字符串
             Mac mac = Mac.getInstance("HmacSHA256");
             // 初始化Mac对象，设置Mac对象操作的字符串是UTF-8类型，加密方式是SHA256
-            mac.init(new SecretKeySpec(robot.getSignKey().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            mac.init(new SecretKeySpec(signKey.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             // 把字符串转化成字节形式
             byte[] signData = mac.doFinal(stringToSign.getBytes(StandardCharsets.UTF_8));
             // 把上面的字符串进行Base64加密后再进行URL编码

@@ -2,15 +2,15 @@ package com.ht.cloud.model.bo;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.dslplatform.json.CompiledJson;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
-import lombok.Data;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
 
 
-@Data
+@CompiledJson
 public class DingTalkMessage implements Serializable {
 
     /**
@@ -101,4 +101,75 @@ public class DingTalkMessage implements Serializable {
         return String.format("%s_%s", satelliteId, title);
     }
 
+    public Long getSatelliteId() {
+        return satelliteId;
+    }
+
+    public void setSatelliteId(Long satelliteId) {
+        this.satelliteId = satelliteId;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getContent() {
+        return content;
+    }
+
+    public void setContent(String content) {
+        this.content = content;
+    }
+
+    public DingTalkLogEnum getType() {
+        return type;
+    }
+
+    public void setType(DingTalkLogEnum type) {
+        this.type = type;
+    }
+
+    public Boolean getAddTitleAndTime() {
+        return isAddTitleAndTime;
+    }
+
+    public void setAddTitleAndTime(Boolean addTitleAndTime) {
+        isAddTitleAndTime = addTitleAndTime;
+    }
+
+    public List<String> getMobileList() {
+        return mobileList;
+    }
+
+    public void setMobileList(List<String> mobileList) {
+        this.mobileList = mobileList;
+    }
+
+    public Boolean getShowMobileList() {
+        return showMobileList;
+    }
+
+    public void setShowMobileList(Boolean showMobileList) {
+        this.showMobileList = showMobileList;
+    }
+
+    public LocalDateTime getSatelliteTime() {
+        return satelliteTime;
+    }
+
+    public void setSatelliteTime(LocalDateTime satelliteTime) {
+        this.satelliteTime = satelliteTime;
+    }
+
+    public Long getRefId() {
+        return refId;
+    }
+
+    public void setRefId(Long refId) {
+        this.refId = refId;
+    }
 }

@@ -46,8 +46,6 @@ public class ServiceUtil {
     @Autowired
     public IRedisService redisService;
 
-    @Autowired
-    public ISDingTalkLogService dingTalkLogService;
 
     @Autowired
     public IBDeptService deptService;

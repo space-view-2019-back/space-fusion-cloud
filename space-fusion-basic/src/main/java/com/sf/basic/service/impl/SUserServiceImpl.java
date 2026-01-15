@@ -11,6 +11,7 @@ import com.sf.basic.model.enums.LayoutTypeEnum;
 import com.sf.basic.model.enums.ResourceRelateTypeEnum;
 import com.sf.basic.model.enums.SystemIdentityTypeEnum;
 import com.sf.basic.service.feign.CodeWaveFormFeignService;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.enums.wave.SfDynamicFormInitiatorPermissionType;
 import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
 import com.sf.core.model.vo.wave.SfWaveResourceVo;
@@ -146,7 +147,6 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         Map<String, String> satelliteMenuMap = new HashMap<>();
 
         if (!userInfo.isSuperAdmin()) {
-
             Map<Long,RTeamMember> teamMemberMap  =  userMapper.adminTeamMember(userInfo.getUserId()).stream().collect(Collectors.toMap(RTeamMember::getSystemId, Function.identity()));
             teamMemberMap.forEach((systemId,teamMember)->{
                 adminSystemSet.add(systemId);
@@ -220,8 +220,8 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         redisService.sAdd(SfCoreRedisGlobalConstant.getUserPermissionApiKey(loginId),apiPermissionList.toArray());
 
         /*用户的菜单与卫星资源缓存*/
-        redisService.del(String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE, loginId));
-        redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE, loginId), satelliteMenuMap);
+        redisService.del(String.format(SfCoreRedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE, loginId));
+        redisService.hSetAll(String.format(SfCoreRedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE, loginId), satelliteMenuMap);
 
         return userInfo;
     }
@@ -401,17 +401,16 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                                     if(StrUtil.isNotBlank(resInfo.getPath())){
                                         apiPermissionList.addAll(Objects.requireNonNull(JacksonUtil.jsonToList(resInfo.getPath(), String.class)));
                                     }
+                                    satelliteMenuMap.put(dirVo.getId().toString(), JacksonUtil.toJsonString(List.of(SfCoreSystemGlobalConstant.ALL_SAT)));
                                 }
                                 case SATELLITE -> {
                                     if(ObjectUtil.isNull(resourcePermissionGroup)) {
-                                        satelliteMap.keySet().forEach(satelliteId -> {
-                                            //管理员，给全部的权限
-                                            addSatelliteButton(satelliteId,dirVo, resourcePermissionGroup, apiPermissionList, redisPermssionMap, satelliteMap, satelliteMenuMap, resInfo);
-                                        });
+                                        //管理员，给全部的权限
+                                        addSatelliteButton(satelliteMap.keySet().stream().toList(),dirVo,  apiPermissionList, redisPermssionMap,  satelliteMenuMap, resInfo);
                                     }else {
-                                        resourcePermissionGroup.get(resInfo.getId()).stream().filter(item -> ObjectUtil.isNotNull(item.getSatelliteId())).forEach(memPer -> {
-                                            addSatelliteButton(memPer.getSatelliteId(),dirVo, resourcePermissionGroup, apiPermissionList, redisPermssionMap, satelliteMap, satelliteMenuMap, resInfo);
-                                        });
+                                        addSatelliteButton(resourcePermissionGroup.get(resInfo.getId()).stream()
+                                                .filter(item -> ObjectUtil.isNotNull(item.getSatelliteId()))
+                                                .map(RTeamPermission::getSatelliteId).toList(),dirVo,  apiPermissionList, redisPermssionMap,  satelliteMenuMap, resInfo);
                                     }
                                 }
                             }
@@ -420,34 +419,31 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                 });
     }
 
-    private static void addSatelliteButton(Long satelliteId, ResourceVo dirVo, Map<Long, List<RTeamPermission>> resourcePermissionGroup, Set<String> apiPermissionList, Map<Object, Object> redisPermssionMap, Map<Long, String> satelliteMap, Map<String, String> satelliteMenuMap, SResource resInfo) {
-//        if(StrUtil.isBlank(resInfo.getPath())){
-//            log.error("{} 》》 未配置AP使用I地址：{}", dirVo.getName(), resInfo.getName());
-//            return;
-//        }
-//        //以数据库的配置为主
-//        Objects.requireNonNull(JacksonUtil.jsonToList(resInfo.getPath(), String.class)).forEach(apiPath -> {
-//            Boolean joinSat = (Boolean) redisPermssionMap.get(apiPath);
-//            if (ObjectUtil.isNull(joinSat)) {
-//                log.error("{} 》》 异常API地址：{}", resInfo.getName(), apiPath);
-//                return;
-//            }
-//            if (joinSat) {
-//                resourcePermissionGroup.get(resInfo.getId()).forEach(memPer -> {
-//                    apiPermissionList.add(String.format("%s/%s", apiPath, memPer.getSatelliteId()));
-//                });
-//                if (SystemGlobalConstant.WEB_PAGE_ACCESS.equals(resInfo.getName())) {
-//                    satelliteMenuMap.put(dirVo.getId().toString(),
-//                            JacksonUtil.toJsonString(resourcePermissionGroup.get(resInfo.getId()).stream()
-//                                    .map(RTeamPermission::getSatelliteId)
-//                                    .collect(Collectors.toList())));
-//                }
-//                dirVo.getButtons().put(resInfo.transPermissionCode(satelliteId), resInfo.getName());
-//            }else{
-//                dirVo.getButtons().put(resInfo.getPermissionCode(), resInfo.getName());
-//            }
-//            apiPermissionList.add(apiPath);
-//        });
+    private static void addSatelliteButton(List<Long> satelliteIds, ResourceVo dirVo,  Set<String> apiPermissionList, Map<Object, Object> redisPermssionMap, Map<String, String> satelliteMenuMap, SResource resInfo) {
+        if(StrUtil.isBlank(resInfo.getPath())){
+            log.error("{} 》》 未配置AP使用I地址：{}", dirVo.getName(), resInfo.getName());
+            return;
+        }
+        //以数据库的配置为主
+        Objects.requireNonNull(JacksonUtil.jsonToList(resInfo.getPath(), String.class)).forEach(apiPath -> {
+            Boolean joinSat = (Boolean) redisPermssionMap.get(apiPath);
+            if (ObjectUtil.isNull(joinSat)) {
+                log.error("{} 》》 异常API地址：{}", resInfo.getName(), apiPath);
+                return;
+            }
+            apiPermissionList.add(apiPath);
+            if (joinSat) {
+                satelliteIds.forEach(satelliteId -> {
+                    apiPermissionList.add(String.format("%s/%s", apiPath, satelliteId));
+                    dirVo.getButtons().put(resInfo.transPermissionCode(satelliteId), resInfo.getName());
+                });
+                if (SystemGlobalConstant.WEB_PAGE_ACCESS.equals(resInfo.getName())) {
+                    satelliteMenuMap.put(dirVo.getId().toString(), JacksonUtil.toJsonString(satelliteIds));
+                }
+            }else{
+                dirVo.getButtons().put(resInfo.getPermissionCode(), resInfo.getName());
+            }
+        });
 
     }
 

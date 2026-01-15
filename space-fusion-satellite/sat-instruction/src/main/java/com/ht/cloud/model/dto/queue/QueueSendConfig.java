@@ -15,10 +15,11 @@ import java.util.Map;
 @AllArgsConstructor
 public class QueueSendConfig {
 
+
     /**
-     * 整体错误次数
+     * 指令发往地面站次数配置（K:发送类型，V:发送次数，默认1）
      */
-    private Integer loopErrorSize;
+    private Map<InsSendTypeEnum, Integer> loopErrorSizeMap;
 
 
     /**
@@ -57,6 +58,11 @@ public class QueueSendConfig {
      */
     private Long sendInterval;
 
+    /**
+     * 盲发队列生命有效期（无操作时响应）
+     */
+    private Long blindQueueMinute;
+
 
     public static void main(String[] args) {
 
@@ -65,7 +71,11 @@ public class QueueSendConfig {
         sendConfig.setSendTcpSleepInterval(1000L);
         sendConfig.setJudgeInterval(300L);
         sendConfig.setAfterJudgeSleepInterval(1000L);
-        sendConfig.setLoopErrorSize(5);
+
+        Map<InsSendTypeEnum, Integer> loopErrorSizeMap = new HashMap<>();
+        loopErrorSizeMap.put(InsSendTypeEnum.AUTO, 5);
+        sendConfig.setLoopErrorSizeMap(loopErrorSizeMap);
+
         sendConfig.setAfterSendCount(30);
 
         Map<InsSendTypeEnum, Integer> instructionSendCountMap = new HashMap<>();

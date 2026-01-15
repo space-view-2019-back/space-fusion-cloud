@@ -8,6 +8,7 @@ import com.ht.cloud.model.entity.RSatelliteDingRobot;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.vo.ding.DingBootVo;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.RobotHelperUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
@@ -37,16 +38,10 @@ public class DingRobotController {
     private IBDingTalkRobotService dingTalkRobotService;
 
     @Autowired
-    private IRedisService redisService;
-
-    @Autowired
     private IRSatelliteDingRobotService satelliteDingRobotService;
 
     @Autowired
-    private IRocketMQService rocketMQService;
-
-    @Autowired
-    private IBSatelliteService satelliteService;
+    private MemoryController memoryController;
 
     /**
      * 查询钉钉机器人列表
@@ -88,6 +83,7 @@ public class DingRobotController {
         dingTalkRobotService.saveOrUpdate(dingTalkRobot);
         satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getDingRobotId, dingTalkRobot.getId()).remove();
         satelliteDingRobotService.saveBatch(bootDTO.transList(dingTalkRobot.getId()));
+        memoryController.refreshDingTalk();
         return CommonResponse.success();
     }
 
@@ -101,7 +97,25 @@ public class DingRobotController {
         // 移除关联表数据
         satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getDingRobotId, dataId).remove();
         dingTalkRobotService.removeById(dataId);
+        memoryController.refreshDingTalk();
         return CommonResponse.success();
+    }
+
+    /**
+     * 机器人测试
+     */
+    @Operation(summary = "机器人测试", description = "测试机器人配置是否正常")
+    @SatPermission(apiDesc = "机器人测试")
+    @PostMapping(value = "/test")
+    public CommonResponse<Object> test(@RequestParam Long dataId) {
+        BDingTalkRobot dingTalkRobot =  dingTalkRobotService.getById(dataId);
+        if(ObjectUtil.isNotNull(dingTalkRobot)) {
+            if(! RobotHelperUtil.test(dingTalkRobot)){
+                return CommonResponse.error("机器人消息发送异常");
+            }
+          return   CommonResponse.success();
+        }
+        return CommonResponse.error("异常的机器人ID");
     }
 
 }

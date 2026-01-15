@@ -23,4 +23,9 @@ public class TcpConfigDetail {
      * 地面站指定的卫星（小端）
      */
     private String catalogNumber;
+
+    /**
+     * 是否推送延迟
+     */
+    private boolean pushDelay;
 }

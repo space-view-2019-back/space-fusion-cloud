@@ -45,6 +45,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         List<BTelemetryPlan> telemetryPlanList = lambdaQuery().eq(BTelemetryPlan::getSatelliteId, satelliteId)
                 .eq(BTelemetryPlan::getStatus, TaskStatusEnum.NORMAL.getStatus())
+                .isNull(BTelemetryPlan::getActualEndTime)
                 .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(30), now.plusMinutes(30))
                 .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
         if (CollectionUtils.isEmpty(telemetryPlanList)) {

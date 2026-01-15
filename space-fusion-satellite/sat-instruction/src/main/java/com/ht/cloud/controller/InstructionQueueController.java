@@ -223,8 +223,15 @@ public class InstructionQueueController {
     @SatPermission(satellite = true,apiDesc = "移除指令队列中的指令")
     @PostMapping(value = "/removeIns")
     public CommonResponse<Object> removeIns(@RequestBody @Valid RemoveQueueInstructionDTO queueInstructionDTO) {
-        RTelemetryPlanInstruction dbPlanIns = telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_WAITING.getStatus())
-                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, queueInstructionDTO.getTelemetryPlanId()).eq(RTelemetryPlanInstruction::getId, queueInstructionDTO.getDataId()).one();
+        RTelemetryPlanInstruction dbPlanIns = telemetryPlanInstructionService.lambdaQuery()
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, queueInstructionDTO.getTelemetryPlanId())
+                .eq(RTelemetryPlanInstruction::getId, queueInstructionDTO.getDataId())
+                .notIn(RTelemetryPlanInstruction::getSendStatus, List.of(InstructionStatusEnum.HANDLE_SUCCESS
+                        , InstructionStatusEnum.REMOVE
+                        , InstructionStatusEnum.STOP_SEND
+                        , InstructionStatusEnum.SKIP_SEND
+                ))
+                .one();
         if (ObjectUtils.isEmpty(dbPlanIns)) {
             return CommonResponse.error("圈次指令ID错误");
         }
@@ -288,7 +295,7 @@ public class InstructionQueueController {
             redisService.set(statcionKey.concat("send"), station.getBitMark());
             telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getSendStationId, station.getId()).set(BTelemetryPlan::getUpdateTime, LocalDateTime.now()).eq(BTelemetryPlan::getId, queueInstructionDTO.getTelemetryPlanId()).update();
         }
-        int dbSort = uploadThread.getNodeInstructionSort(QueueInsertType.FIRST_NODE);
+        int dbSort = uploadThread.getNodeInstructionSort(queueInstructionDTO.getInsertType(),false);
         /* 生成指令队列 */
         List<RTelemetryPlanInstruction> addList = new ArrayList<>();
         AtomicInteger insAtomic = new AtomicInteger(dbSort);
@@ -317,12 +324,11 @@ public class InstructionQueueController {
         telemetryPlanInstructionService.saveBatch(addList);
         /*按所选方式进行节点插入*/
         if (QueueInsertType.FIRST_NODE.equals( queueInstructionDTO.getInsertType())) {
-            uploadThread.addInstructionToFirst(addList);
+            uploadThread.addInstructionToAutoFirst(addList);
         } else {
             uploadThread.addInstructionToLast(addList);
         }
-        uploadThread.normalQueue("【插入】指令-完成");
-
+        uploadThread.setQueueStatusDesc("【插入】指令完成");
         return CommonResponse.success();
     }
 
@@ -395,14 +401,18 @@ public class InstructionQueueController {
             // 如果没有正在过境的遥测计划，则创建新的遥测计划和上传线程
             telemetryPlan = telemetryPlanService.getBlindLastPlan(instructionDTO.getSatelliteId(), sendStation);
             sendStation = telemetryPlan.getSendStation();
-            uploadThread = new InstructionUploadThread(new InstructionQueueMessage(telemetryPlan.getSendStation().getProviderId(), telemetryPlan.getId(), instructionDTO.getSatelliteId()));
-            uploadThread.setBlindThread(true);
-            // 先运行一个空指令队列
-            VirtualThreadExecutorSingleton.getInstance().execute(uploadThread);
+            uploadThread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlan.getId());
+
+            if(ObjectUtil.isNull(uploadThread)) {
+                uploadThread = new InstructionUploadThread(new InstructionQueueMessage(telemetryPlan.getSendStation().getProviderId(), telemetryPlan.getId(), instructionDTO.getSatelliteId()));
+                uploadThread.setBlindThread(true);
+                // 先运行一个空指令队列
+                VirtualThreadExecutorSingleton.getInstance().execute(uploadThread);
+            }
         }
 
         // 获取队列中的最后一条指令并确定其排序
-        int dbSort = uploadThread.getNodeInstructionSort(QueueInsertType.FIRST_NODE);
+        int dbSort = uploadThread.getNodeInstructionSort(QueueInsertType.FIRST_NODE,true);
         // 生成新的遥测计划指令实体
         RTelemetryPlanInstruction telemetryPlanInstruction = instructionDTO.makeEty(desc, insType, content, dbSort + 1, telemetryPlan.getId(), SatStpUtil.getLoginId(), instructionDTO.getSatelliteId());
 
@@ -420,12 +430,9 @@ public class InstructionQueueController {
             redisService.set(stationKey.concat("send"), sendStation.getBitMark());
             log.info("插入盲发指令： {},指定地面站：{}", telemetryPlan.getCode(), sendStation.getBitMark());
         }
-
         // 暂停队列并插入新指令
         uploadThread.pausedQueue("插入盲发指令");
-        uploadThread.addInstructionToFirst(Collections.singletonList(telemetryPlanInstruction));
-
-        // 恢复队列并完成插入
+        uploadThread.addInstructionToManualFirst(Collections.singletonList(telemetryPlanInstruction));
         uploadThread.normalQueue("盲发指令插入完成");
         return CommonResponse.success(telemetryPlan);
     }

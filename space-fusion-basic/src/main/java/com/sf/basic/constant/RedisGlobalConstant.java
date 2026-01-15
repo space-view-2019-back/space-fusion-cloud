@@ -11,10 +11,6 @@ public class RedisGlobalConstant {
      */
     public static String HASH_SMC_SF_BASIC_USER_RESOURCE_CODE = "SMC:SF_BASIC:USER_RESOURCE_CODE:%s";
 
-    /**
-     * 用户卫星权限列表
-     */
-    public static String HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE = "SMC:SF_BASIC:USER_PERMISSION_SATELLITE:%s";
 
     /**
      * 用户参数

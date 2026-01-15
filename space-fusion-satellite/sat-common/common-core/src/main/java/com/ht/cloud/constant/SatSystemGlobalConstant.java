@@ -34,7 +34,6 @@ public class SatSystemGlobalConstant {
 
     public static final String SELECT_ID_START = "P";
 
-    public static final String SAT = "SAT";
 
     public static final String SQL_LIKE_ONE = "\"%s\"";
 

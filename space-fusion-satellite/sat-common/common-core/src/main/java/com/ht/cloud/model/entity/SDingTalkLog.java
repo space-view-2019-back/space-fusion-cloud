@@ -3,6 +3,7 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.model.enums.DingTalkLogEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -33,7 +34,7 @@ public class SDingTalkLog implements Serializable {
     /**
      * 错误类型（1-参数报错 2-出入境提醒 3-与服务器断开连接）
      */
-    private Integer type;
+    private DingTalkLogEnum type;
 
     /**
      * 消息标题
@@ -69,12 +70,6 @@ public class SDingTalkLog implements Serializable {
      * 日志插入时间
      */
     private LocalDateTime insertTime;
-
-
-    /**
-     * 异常报警时，需要星时
-     */
-    private LocalDateTime satelliteTime;
 
 
     /**

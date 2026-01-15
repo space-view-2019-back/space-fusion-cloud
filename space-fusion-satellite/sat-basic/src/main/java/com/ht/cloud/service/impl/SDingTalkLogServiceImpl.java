@@ -25,7 +25,7 @@ public class SDingTalkLogServiceImpl extends ServiceImpl<SDingTalkLogMapper, SDi
     public void save(DingTalkLogEnum dingTalkLogEnum, String title, String content
             , String webhook, Long satelliteId, Boolean isSendSuccess) {
         SDingTalkLog dingTalkLog = new SDingTalkLog();
-        dingTalkLog.setType(dingTalkLogEnum.getValue());
+        dingTalkLog.setType(dingTalkLogEnum);
         dingTalkLog.setTitle(title);
         dingTalkLog.setContent(content);
         dingTalkLog.setWebhook(webhook);

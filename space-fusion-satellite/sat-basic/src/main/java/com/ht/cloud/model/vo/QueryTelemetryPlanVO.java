@@ -2,16 +2,18 @@ package com.ht.cloud.model.vo;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.model.dto.QueryAnySatelliteDTO;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
+import com.ht.cloud.model.dto.QuerySatellitesDTO;
 import com.ht.cloud.model.enums.TaskTypeEnum;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 import java.time.LocalDateTime;
 
+@EqualsAndHashCode(callSuper = true)
 @Data
-public class QueryTelemetryPlanVO extends QueryAnySatelliteDTO {
+public class QueryTelemetryPlanVO extends QuerySatellitesDTO {
 
     /**
      * 地面站ID

@@ -34,7 +34,7 @@ public interface ISResourceService extends IService<SResource> {
 
     void updateMoveSort(Long parentId, Integer startSort, Integer endSort, Boolean moveDown);
 
-    void transSystemPermission(PermissionHandleDto permissionHandleDto, Map<Long, String> satelliteMap);
+    void transSystemPermission(PermissionHandleDto permissionHandleDto);
 
     void transAssignPermission(PermissionHandleDto permissionHandleDto, Map<Long, List<RTeamPermission>> teamPermissionMap);
 

@@ -10,7 +10,7 @@ import cn.hutool.core.util.StrUtil;
  **/
 
 public class MarkdownUtil {
-    public static final String LINE_BREAK = "\n\n";
+    public static final String LINE_BREAK = "\n";
 
     /**
      * 加粗字体

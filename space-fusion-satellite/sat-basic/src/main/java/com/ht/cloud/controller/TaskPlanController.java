@@ -73,13 +73,11 @@ public class TaskPlanController {
     @SatPermission(satellite = true, apiDesc = " 查询数传、测控、成像列表合集")
     public CommonResponse<?> list(@RequestBody @Valid QueryTelemetryPlanVO condition) {
 
-        LoginUserAuthSatellite authSatellite = SatStpUtil.authedSatelliteIds(condition.getMenuId(), condition.getSatelliteId());
         List<Object> result = new ArrayList<>();
 
         /* 获取查询条件 */
         TaskTypeEnum missionType = condition.getMissionType();
-        Long satelliteId = condition.getSatelliteId();
-        List<Long> satelliteIds = authSatellite.getSatelliteIds();
+        List<Long> satelliteIds = condition.getSatelliteIds();
         LocalDateTime startTime = condition.getStartTime();
         LocalDateTime endTime = condition.getEndTime();
         Long stationId = condition.getStationId();
@@ -99,8 +97,7 @@ public class TaskPlanController {
             queryWrapper.ge(ObjectUtil.isNotNull(startTime), BTelemetryPlan::getScheduledStartTime, startTime)
                     .le(ObjectUtil.isNotNull(endTime), BTelemetryPlan::getScheduledEndTime, endTime)
                     .eq(ObjectUtil.isNotNull(stationId), BTelemetryPlan::getSendStationId, stationId)
-                    .eq(ObjectUtil.isNotNull(satelliteId), BTelemetryPlan::getSatelliteId, satelliteId)
-                    .in(CollectionUtil.isNotEmpty(satelliteIds), BTelemetryPlan::getSatelliteId, satelliteIds)
+                    .in(BTelemetryPlan::getSatelliteId, satelliteIds)
                     .orderByDesc(BTelemetryPlan::getScheduledStartTime);
 
             /* 筛选是否已过境圈次 */
@@ -134,8 +131,7 @@ public class TaskPlanController {
             queryWrapper.ge(ObjectUtil.isNotNull(startTime), BDataTransmissionTask::getScheduledStartTime, startTime)
                     .le(ObjectUtil.isNotNull(endTime), BDataTransmissionTask::getScheduledEndTime, endTime)
                     .eq(ObjectUtil.isNotNull(stationId), BDataTransmissionTask::getStationId, stationId)
-                    .eq(ObjectUtil.isNotNull(satelliteId), BDataTransmissionTask::getSatelliteId, satelliteId)
-                    .in(CollectionUtil.isNotEmpty(satelliteIds), BDataTransmissionTask::getSatelliteId, satelliteIds)
+                    .in(BDataTransmissionTask::getSatelliteId, satelliteIds)
                     .orderByDesc(BDataTransmissionTask::getScheduledStartTime);
 
             /* 筛选是否已过境圈次 */
@@ -185,7 +181,7 @@ public class TaskPlanController {
         if (TaskTypeEnum.TELEMETRY_PLAN.equals(query.getMissionType()) || TaskTypeEnum.ANY.equals(query.getMissionType())) {
             // 查询遥测任务
             List<BTelemetryPlan> retList = telemetryPlanService.lambdaQuery()
-                    .eq(BTelemetryPlan::getSatelliteId, query.getSatelliteId()) // 根据卫星ID查询
+                    .in(BTelemetryPlan::getSatelliteId, query.getSatelliteIds()) // 根据卫星ID查询
                     .eq(null != query.getStationId(), BTelemetryPlan::getReceiveStationId, query.getStationId()) // 根据接收站点ID查询
                     .between(BTelemetryPlan::getScheduledStartTime, query.getStartTime(), query.getEndTime()) // 查询时间范围内的任务
                     .orderByDesc(BTelemetryPlan::getScheduledStartTime) // 按开始时间降序排序
@@ -206,7 +202,7 @@ public class TaskPlanController {
         if (TaskTypeEnum.DATA_TRANSMISSION_TASK.equals(query.getMissionType()) || TaskTypeEnum.ANY.equals(query.getMissionType())) {
             // 查询数传任务
             List<BDataTransmissionTask> retList = dataTransmissionTaskService.lambdaQuery()
-                    .in(BDataTransmissionTask::getSatelliteId, query.getSatelliteId()) // 根据卫星ID查询
+                    .in(BDataTransmissionTask::getSatelliteId, query.getSatelliteIds()) // 根据卫星ID查询
                     .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId()) // 根据测站ID查询
                     .between(BDataTransmissionTask::getScheduledStartTime, query.getStartTime(), query.getEndTime()) // 查询时间范围内的任务
                     .orderByDesc(BDataTransmissionTask::getScheduledStartTime) // 按开始时间降序排序

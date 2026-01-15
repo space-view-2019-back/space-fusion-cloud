@@ -33,5 +33,5 @@ public interface IBSatelliteService extends IService<BSatellite> {
 
     Map<Long, String> getSatelliteMap();
 
-    Map<String, List<BSatellite>> authMap(boolean commonUser, List<Long> satelliteIds);
+    Map<String, List<BSatellite>> queryAuthedSatellite(List<Long> satelliteIds,boolean manage);
 }

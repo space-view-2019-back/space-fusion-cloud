@@ -1,6 +1,5 @@
 package com.ht.cloud.model.dto.task;
 
-import com.ht.cloud.model.dto.QueryAnySatelliteDTO;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
 import jakarta.validation.constraints.NotEmpty;

@@ -151,7 +151,13 @@ public class BWatchRule implements Serializable {
      */
     private LocalDateTime anomalyResultTime;
 
+
     private Long unitId;
+
+    /**
+     * 分析任务来源ID
+     */
+    private Long taskId;
 
     /**
      * 处理标记（0 未处理, 1 已处理，）

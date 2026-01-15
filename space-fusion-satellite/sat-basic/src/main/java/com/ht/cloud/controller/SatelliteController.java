@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
@@ -8,6 +7,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.model.bo.LoginUserAuthSatellite;
+import com.ht.cloud.model.dto.QueryMenuSatelliteDTO;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.dto.QuerySatelliteListDTO;
 import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
@@ -60,17 +60,6 @@ public class SatelliteController {
     @Autowired
     private IBSatelliteService satelliteService;
 
-
-    //
-//    @Autowired
-//    private IBTelemetryPlanService telemetryPlanService;
-//
-//    @Autowired
-//    private IBParamService paramService;
-//
-//    @Autowired
-//    private IBPackageService packageService;
-//
     @Autowired
     private IRSatelliteStationService satelliteStationService;
 
@@ -148,7 +137,7 @@ public class SatelliteController {
             try {
                 file.transferTo(tempFile);
                 log.info("接收成功", file.getOriginalFilename(), tempFile.getPath());
-                String bucketFilePath = "space-cloud-satellite/sat-image/" + tempFile.getName();
+                String bucketFilePath = "space-fusion-satellite/sat-image/" + tempFile.getName();
                 String downloadUrl = HWOBSUtil.multipartUpload("qx-common-assets", bucketFilePath, tempFile);
                 tempFile.deleteOnExit();
                 satelliteService.lambdaUpdate().set(BSatellite::getAvatar, downloadUrl).eq(BSatellite::getId, satelliteId).update();
@@ -190,14 +179,14 @@ public class SatelliteController {
      */
     @Operation(summary = "卫星授权分组信息", description = "查询卫星授权分组信息")
     @SatPermission(apiDesc = "卫星授权分组信息")
-    @GetMapping(value = "/queryAuthedSatellite")
-    public CommonResponse<Map<String, List<BSatellite>>> queryAuthedSatellite(@RequestParam(required = false) Integer type) {
-        List<Long> satelliteIds = new ArrayList<>();
-        if(ObjectUtil.isNotNull(type) && type == 9) {
+    @PostMapping(value = "/queryAuthedSatellite")
+    public CommonResponse<Map<String, List<BSatellite>>> queryAuthedSatellite(@RequestBody @Valid QueryMenuSatelliteDTO menuSatelliteDTO) {
+        LoginUserAuthSatellite loginUserAuthSatellite =  SatStpUtil.authedSatelliteIds(menuSatelliteDTO);
+        if(Integer.valueOf(9).equals(menuSatelliteDTO.getType())) {
             Map<Long,Object>  ctlParamCfgMap =  JacksonUtil.jsonToMap(  customDictService.getValue(SatCustomDictGlobalConstant.ALNES_ORBIT_CTL_CFG),Long.class, Object.class);
-            satelliteIds.addAll(ctlParamCfgMap.keySet());
+            loginUserAuthSatellite.getSatelliteIds().removeIf(satelliteId-> !ctlParamCfgMap.containsKey(satelliteId));
         }
-        return CommonResponse.success(satelliteService.authMap(Boolean.FALSE, satelliteIds));
+        return CommonResponse.success(satelliteService.queryAuthedSatellite(loginUserAuthSatellite.getSatelliteIds(),menuSatelliteDTO.isManage()));
     }
 
     /**

@@ -11,11 +11,9 @@ import com.ht.cloud.czml.writers.packet.DocumentPacketWriter;
 import com.ht.cloud.czml.writers.packet.SatellitePacketWriter;
 import com.ht.cloud.czml.writers.path.TlePathInfoProvider;
 import com.ht.cloud.czml.writers.position.TlePositionProvider;
-import com.ht.cloud.model.bo.LoginUserAuthSatellite;
-import com.ht.cloud.model.dto.QueryAnySatelliteDTO;
+import com.ht.cloud.model.dto.QuerySatellitesDTO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
-import com.ht.cloud.utils.SatStpUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.StrUtil;
@@ -51,14 +49,13 @@ public class CesiumController {
     @Operation(summary = "生成CZML数据", description = "根据卫星ID生成CZML格式的数据，用于Cesium三维可视化展示")
     @SatPermission(apiDesc = "根据卫星id生成CZML", satellite = true)
     @PostMapping(value = "/getCzmlByCondition")
-    public CommonResponse<String> getCzmlByCondition(@RequestBody @Valid QueryAnySatelliteDTO satelliteDTO) {
-        LoginUserAuthSatellite authedSatelliteIds = SatStpUtil.authedSatelliteIds(satelliteDTO);
+    public CommonResponse<String> getCzmlByCondition(@RequestBody @Valid QuerySatellitesDTO satelliteDTO) {
 
         // 获取所有拥有两行编号的卫星
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
                 .values()
                 .stream()
-                .filter(e -> (!authedSatelliteIds.isCommonUser() || authedSatelliteIds.getSatelliteIds().contains(e.getId()))
+                .filter(e -> (!satelliteDTO.getSatelliteIds().contains(e.getId()))
                         && StrUtil.isNotEmpty(e.getCatalogNumber()) && e.getStatus())
                 .toList();
 

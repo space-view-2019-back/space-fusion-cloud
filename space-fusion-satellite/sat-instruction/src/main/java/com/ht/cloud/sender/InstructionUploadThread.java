@@ -1,6 +1,7 @@
 package com.ht.cloud.sender;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
@@ -33,6 +34,7 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -105,6 +107,7 @@ public class InstructionUploadThread extends Thread {
      */
     private volatile boolean stopped = false;
 
+
     @Setter
     private volatile boolean blindThread = false;
 
@@ -113,7 +116,10 @@ public class InstructionUploadThread extends Thread {
      */
     private volatile boolean satelliteTimeAvailable = false;
 
+    private volatile LocalDateTime queueTime;
+
     public InstructionUploadThread(InstructionQueueMessage instructionQueueMessage) {
+        this.queueTime = LocalDateTime.now();
         // 添加内存缓存
         InstructionSendCenter.satIdSendThreadMap.put(instructionQueueMessage.getTelemetryPlanId(), this);
         this.instructionQueueMessage = instructionQueueMessage;
@@ -140,10 +146,11 @@ public class InstructionUploadThread extends Thread {
 
     @Override
     public void run() {
-        if(!blindThread){
+        if (!blindThread) {
             // 等待星时就绪
             waitForSatelliteTime();
-
+        } else {
+            runMonitorThread();
         }
         // 如果已停止，直接返回
         if (stopped) {
@@ -156,6 +163,22 @@ public class InstructionUploadThread extends Thread {
 
         // 执行主循环
         executeMainLoop();
+    }
+
+    private void runMonitorThread() {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            log.info("{} 开启盲发队列监听 》》》》》", getName());
+            while (LocalDateTimeUtil.between(queueTime, LocalDateTime.now(), ChronoUnit.MINUTES) < queueSendConfig.getBlindQueueMinute()) {
+                log.info("{} <<<<<<<<<<<<<盲发队列监听 >>>>>>>", getName());
+                ThreadUtil.sleep(10 * 1000);
+            }
+            log.info("{} 盲发队列定时关闭《《《《《《", getName());
+            stopQueue("盲发队列自动关闭");
+            ServiceUtil.instance.getTelemetryPlanService().lambdaUpdate()
+                    .set(BTelemetryPlan::getActualEndTime, LocalDateTime.now())
+                    .eq(BTelemetryPlan::getId, instructionQueueMessage.getTelemetryPlanId())
+                    .update();
+        });
     }
 
     /**
@@ -217,7 +240,6 @@ public class InstructionUploadThread extends Thread {
                 log.info("{} 指令发送线程，已结束！", getName());
                 break;
             }
-
             // 执行线程内容
             try {
                 this.sendNextInstruction();
@@ -231,7 +253,6 @@ public class InstructionUploadThread extends Thread {
         log.info("{} 初始化上注指令列表", getName());
         /* 获取当前圈次指令 */
         List<RTelemetryPlanInstruction> telemetryPlanInstructionList = ServiceUtil.instance.getTelemetryPlanInstructionService().lambdaQuery()
-//                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, Long.valueOf("1864961078445125633"))
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, instructionQueueMessage.getTelemetryPlanId())
                 .notIn(RTelemetryPlanInstruction::getSendStatus, List.of(InstructionStatusEnum.REMOVE, InstructionStatusEnum.SKIP_SEND, InstructionStatusEnum.STOP_SEND))
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
@@ -343,7 +364,7 @@ public class InstructionUploadThread extends Thread {
         ServiceUtil.instance.getTelemetryPlanLogService().save(new STelemetryPlanLog(instructionQueueMessage.getTelemetryPlanId(), messageHeader.toJson(), TelemetryLogType.QUEUE));
         // 更新对应的任务的上注状态
         ServiceUtil.instance.getTelemetryPlanInstructionService().updateSendFlag(instructionQueueMessage.getTelemetryPlanId());
-        ServiceUtil.instance.getTelemetryPlanInstructionService().notifyEf(instructionQueueMessage.getTelemetryPlanId());
+//        ServiceUtil.instance.getTelemetryPlanInstructionService().notifyEf(instructionQueueMessage.getTelemetryPlanId());
     }
 
     private void skipInstruction(String desc) {
@@ -367,6 +388,10 @@ public class InstructionUploadThread extends Thread {
         log.info("队列状态【{}】，描述 {}", statusEnum.getDesc(), statusDesc);
         // 推送信息，告诉前台，当前队列的状态
         messageHeader.setQueueStatus(statusEnum);
+        setQueueStatusDesc(statusDesc);
+    }
+
+    public void setQueueStatusDesc(String statusDesc) {
         messageHeader.setQueueStatusDesc(statusDesc);
     }
 
@@ -382,16 +407,17 @@ public class InstructionUploadThread extends Thread {
         /* 获取当前指令 */
         currInstruction = sendInstructionList.element();
         getCurrInstructionVo().setProcessing(true);
-        if (errorSize >= queueSendConfig.getLoopErrorSize()) {
+        if (errorSize >= queueSendConfig.getLoopErrorSizeMap().getOrDefault(currInstruction.getInstructionSendType(), 1)) {
             /*超过重试次数，直接跳过当前指令*/
             skipInstruction(String.format("%s:%s", currInstruction.getDescription(), "超过重试次数"));
             errorSize = 0;
             return;
         }
-        boolean isSuccess;
+        boolean isSuccess, isManual = InsSendTypeEnum.MANUAL_SEND.equals(currInstruction.getInstructionSendType());
         try {
-            if (InsSendTypeEnum.MANUAL_SEND.equals(currInstruction.getInstructionSendType())) {
+            if (isManual) {
                 isSuccess = manualSendIns();
+                pausedQueue("指令盲发完成");
             } else {
                 isSuccess = autoSendIns();
             }
@@ -400,21 +426,23 @@ public class InstructionUploadThread extends Thread {
             getCurrInstructionVo().setProcessing(false);
             return;
         }
-
         /* 后判校验成功，移除元素并更新状态 */
         if (isSuccess) {
             getCurrInstructionVo().setProcessing(false);
-            setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
+            if (!isManual) {
+                setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
+            }
             errorSize = 0;
             sendInstructionList.poll();
             return;
         }
+
         errorSize++;
         // 通知信息交互，断线重连
         ServiceUtil.instance.getInformationFeignService().reconnectServer(instructionQueueMessage);
         ThreadUtil.safeSleep(queueSendConfig.getAfterJudgeSleepInterval());
         sendNextInstruction();
-        log.info("发送异常，重连TCP，错误次数{}", errorSize);
+        log.info("发送异常，错误次数{}", errorSize);
 
     }
 
@@ -576,9 +604,10 @@ public class InstructionUploadThread extends Thread {
         // 获取对地面站发送信息失败的重发次数
         for (int index = 0; index < reSendCount; index++) {
             validateQueueStatus(sendStationInfo + " 异常");
+            this.queueTime = LocalDateTime.now();
             try {
                 // 发送前记录累加值
-                log.info("开始调用信息交互微服务>>>{}", JacksonUtil.toJsonString(tcpSendMessage));
+                log.info("{} 开始调用信息交互微服务>>>{}", index + 1, JacksonUtil.toJsonString(tcpSendMessage));
                 CommonResponse<Object> ret = ServiceUtil.instance.getInformationFeignService().sendInstruction(tcpSendMessage);
                 log.info("返回结果为::: {}", JacksonUtil.toJsonString(ret));
                 /*成功，更改指令圈次状态，生成指令日志*/
@@ -602,7 +631,6 @@ public class InstructionUploadThread extends Thread {
         DingTalkMessage dingMsg = new DingTalkMessage(instructionQueueMessage.getSatelliteId(), "指令发往" + sendStationInfo + "异常",
                 "圈次【" + currInstruction.getId() + "】,指令发往" + sendStationInfo + "出现异常，详情请查看日志", DingTalkLogEnum.SEND_TO_STATION);
         ServiceUtil.instance.getRocketMQService().asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
-
         pausedQueue(dingMsg.getContent());
         return false;
     }
@@ -842,40 +870,37 @@ public class InstructionUploadThread extends Thread {
     private void setInstructionStatus(RTelemetryPlanInstruction currInstruction, InstructionStatusEnum statusEnum, String desc, Boolean updateTime) {
         Long instructionId = currInstruction.getId();
         LocalDateTime now = LocalDateTime.now();
-        if (!statusEnum.getQualityType().equals(QualityTypeEnum.TELEMETRY_FRAME_SUCCESS)) {
+
+        boolean pushQuality = !statusEnum.getQualityType().equals(QualityTypeEnum.TELEMETRY_FRAME_SUCCESS);
+        if (pushQuality) {
             // 添加到指令图推送
             CommonUtil.appendQualityInfo(instructionQueueMessage.getTelemetryPlanId(), now, statusEnum.getQualityType());
         }
         LocalDateTime currentSatelliteTime = ServiceUtil.getSatelliteTime(instructionQueueMessage.getSatelliteId(), currInstruction.getTelemetryPlanId(), false);
 
-        if (null != currentSatelliteTime) {
+        /* 获取指令原始状态 */
+        STelemetryPlanInstructionLog oldInstruction = instructionLogMap.get(instructionId);
+        InstructionStatusEnum oldStatus = InstructionStatusEnum.HANDLE_WAITING;
+        String oldStatusDesc = StringUtil.EMPTY;
+        if (ObjectUtil.isNotNull(oldInstruction)) {
+            oldStatus = oldInstruction.getNewValue();
+            oldStatusDesc = oldInstruction.getNewDesc();
+        }
 
-            /* 获取指令原始状态 */
-            STelemetryPlanInstructionLog oldInstruction = instructionLogMap.get(instructionId);
+        if (!statusEnum.equals(oldStatus)) {
+            /* 插入指令变更日志 */
+            STelemetryPlanInstructionLog instructionLog = new STelemetryPlanInstructionLog();
+            instructionLog.setOldValue(oldStatus);
+            instructionLog.setOldDesc(oldStatusDesc);
+            instructionLog.setNewValue(statusEnum);
+            instructionLog.setNewDesc(desc);
+            instructionLog.setSatelliteTime(currentSatelliteTime);
+            instructionLog.setInsertTime(now);
+            instructionLog.setInstructionId(instructionId);
+            instructionLog.setTelemetryPlanId(instructionQueueMessage.getTelemetryPlanId());
+            ServiceUtil.instance.getInstructionLogService().save(instructionLog);
 
-            InstructionStatusEnum oldStatus = InstructionStatusEnum.HANDLE_WAITING;
-            String oldStatusDesc = StringUtil.EMPTY;
-            if (ObjectUtil.isNotNull(oldInstruction)) {
-                oldStatus = oldInstruction.getNewValue();
-                oldStatusDesc = oldInstruction.getNewDesc();
-            }
-
-            if (!statusEnum.equals(oldStatus)) {
-
-                /* 插入指令变更日志 */
-                STelemetryPlanInstructionLog instructionLog = new STelemetryPlanInstructionLog();
-                instructionLog.setOldValue(oldStatus);
-                instructionLog.setOldDesc(oldStatusDesc);
-                instructionLog.setNewValue(statusEnum);
-                instructionLog.setNewDesc(desc);
-                instructionLog.setSatelliteTime(currentSatelliteTime);
-                instructionLog.setInsertTime(now);
-                instructionLog.setInstructionId(instructionId);
-                instructionLog.setTelemetryPlanId(instructionQueueMessage.getTelemetryPlanId());
-                ServiceUtil.instance.getInstructionLogService().save(instructionLog);
-
-                instructionLogMap.put(instructionId, instructionLog);
-            }
+            instructionLogMap.put(instructionId, instructionLog);
         }
 
         if (updateTime) {
@@ -906,29 +931,18 @@ public class InstructionUploadThread extends Thread {
      * @param instruction 要移除的指令对象
      */
     public void removeInstruction(RTelemetryPlanInstruction instruction) {
-        // 获取指令列表中的第一个指令对象，用于后续的判断
-        RTelemetryPlanInstruction telemetryPlanInstruction = sendInstructionList.getFirst();
-
         // 从消息头中获取对应指令ID的指令信息
         InstructionMessageHeaderVo removeVo = messageHeader.getInstructionMap().get(instruction.getId());
 
         // 记录日志，输出删除的指令描述和目标序号
         log.info("删除指令{}，目标序号{}", removeVo.getDescription(), removeVo.getSort());
+        sendInstructionList.removeIf(item->item.getId().equals(instruction.getId()));
 
-        // 如果指令序号大于等于目标序号减1，表示该指令符合移除条件
-        if (removeVo.getSort() >= telemetryPlanInstruction.getSort() - 1) {
-            /* 移除消息列表中的指令信息 */
-            messageHeader.getMessageList().remove(removeVo.getSort().intValue());
-
-            // 从指令映射中移除该指令
-            messageHeader.getInstructionMap().remove(removeVo.getId());
-
-            /* 从指令队列中移除该指令 */
-            sendInstructionList.remove(removeVo.getSort() - 1);
-        }
-
-        // 调用 normalQueue 方法，记录移除操作已完成
-        normalQueue("【移除】指令-完成");
+        sendInstructionList.stream().filter(item->item.getSort() > removeVo.getSort())
+                .forEach(item-> item.setSort(item.getSort()-1));
+        messageHeader.getMessageList().removeIf(item->item.getId().equals(instruction.getId()));
+        resetMessageListIng();
+        messageHeader.setQueueStatusDesc("【移除】指令完成");
     }
 
 
@@ -940,35 +954,34 @@ public class InstructionUploadThread extends Thread {
      * @param insertType 插入类型，决定返回第一个节点还是最后一个节点
      * @return 返回指令队列中的第一个节点或最后一个节点，如果队列为空或插入类型不匹配则返回 null
      */
-    public int getNodeInstructionSort(QueueInsertType insertType) {
+    public int getNodeInstructionSort(QueueInsertType insertType, boolean isManual) {
         // 如果指令列表为空，则返回 null
-        if (sendInstructionList.isEmpty()
-                || ObjectUtil.isNull(currInstruction)) {
-            return 0;
-        }
-        // 根据传入的插入类型（FIRST_NODE 或 LAST_NODE）返回队列中的节点
-        switch (insertType) {
-            case FIRST_NODE:
-                // 如果插入类型是 FIRST_NODE，则返回指令列表中的第一个节点
-                return currInstruction.getSort();
-            case LAST_NODE:
-                // 如果插入类型是 LAST_NODE，则返回指令列表中的最后一个节点
-                return sendInstructionList.peekLast().getSort();
-            default:
-                // 如果插入类型不匹配，返回 null
+        if (sendInstructionList.isEmpty()) {
+            if (ObjectUtil.isNull(currInstruction)) {
                 return 0;
+            } else {
+                return currInstruction.getSort();
+            }
+        } else {
+            // 根据传入的插入类型（FIRST_NODE 或 LAST_NODE）返回队列中的节点
+            switch (insertType) {
+                case FIRST_NODE:
+                    // 如果插入类型是 FIRST_NODE，则返回指令列表中的第一个节点
+                    return isManual ? sendInstructionList.getFirst().getSort() - 1 : sendInstructionList.getFirst().getSort();
+                case LAST_NODE:
+                    // 如果插入类型是 LAST_NODE，则返回指令列表中的最后一个节点
+                    return sendInstructionList.getLast().getSort();
+                default:
+                    // 如果插入类型不匹配，返回 null
+                    return 0;
+            }
         }
     }
-
 
     private void createInstructionMessageHeaderList(List<RTelemetryPlanInstruction> planInstructionList) {
-        createInstructionMessageHeaderList(planInstructionList, 0);
-    }
-
-    private void createInstructionMessageHeaderList(List<RTelemetryPlanInstruction> planInstructionList, int sort) {
         for (int idx = 0; idx < planInstructionList.size(); idx++) {
             RTelemetryPlanInstruction telemetryPlanInstruction = planInstructionList.get(idx);
-            InstructionMessageHeaderVo messageHeaderVo = createInstructionMessageHeader(telemetryPlanInstruction, idx + sort);
+            InstructionMessageHeaderVo messageHeaderVo = createInstructionMessageHeader(telemetryPlanInstruction, idx);
             messageHeader.getMessageList().add(messageHeaderVo);
             messageHeader.getInstructionMap().put(telemetryPlanInstruction.getId(), messageHeaderVo);
             Map<String, List<InstructionMessageDetailVo>> insJudeLogMap = messageHeaderVo.getJudgeLog();
@@ -995,6 +1008,7 @@ public class InstructionUploadThread extends Thread {
         }
     }
 
+
     public static InstructionMessageHeaderVo createInstructionMessageHeader(RTelemetryPlanInstruction telemetryPlanInstruction, int idx) {
         String desc = "Block";
         if (StrUtil.isNotEmpty(telemetryPlanInstruction.getInsCodeType())) {
@@ -1009,44 +1023,76 @@ public class InstructionUploadThread extends Thread {
         return insMsg;
     }
 
+    /**
+     * 自动发送
+     */
+    public void addInstructionToAutoFirst(List<RTelemetryPlanInstruction> data) {
+        addInstructionToFirst(data, 1);
+    }
+
+    /**
+     * 收到发送
+     */
+    public void addInstructionToManualFirst(List<RTelemetryPlanInstruction> data) {
+        if (ObjectUtil.isNotNull(getCurrInstructionVo())) {
+            getCurrInstructionVo().setProcessing(false);
+        }
+        addInstructionToFirst(data, 0);
+    }
 
     /**
      * 在待发送指令队列最前端添加新指令
      */
-    public void addInstructionToFirst(List<RTelemetryPlanInstruction> data) {
+    public void addInstructionToFirst(List<RTelemetryPlanInstruction> data, int addOffset) {
         //没有可以发送的指令,或者指令队列为空，直接追加在最后面
-        if(CollectionUtil.isEmpty(sendInstructionList)
-                || CollectionUtil.isNotEmpty(messageHeader.getMessageList())) {
+        if (CollectionUtil.isEmpty(sendInstructionList)
+                || CollectionUtil.isEmpty(messageHeader.getMessageList())) {
             addInstructionToLast(data);
             return;
         }
-        // 计算出当前的节点位置
-        InstructionMessageHeaderVo messageHeaderVo = getCurrInstructionVo();
-        sendInstructionList.forEach(item->item.setSort(item.getSort() + 1));
-        this.sendInstructionList.addAll(0, data);
-        // 如果当前有发送指令，插入到当前指令后面,后续序号累加，然后排序
-        int curInsIndex = messageHeaderVo.getSort() + 1;
-        int addSize = data.size();
-        messageHeader.getMessageList().stream().filter(item -> item.getSort() > messageHeaderVo.getSort()).forEach(item -> {
-            item.setSort(item.getSort() + addSize);
+        this.sendInstructionList.forEach(item -> {
+            log.info("当前 sort ==>> {}", item.getSort());
         });
-        createInstructionMessageHeaderList(data, curInsIndex);
+        data.forEach(item -> {
+            log.info("插入 sort ==>> {}", item.getSort());
+        });
+        // 计算出当前的节点位置
+        int addSize = data.size();
+        for (int idx = addOffset; idx < sendInstructionList.size(); idx++) {
+            RTelemetryPlanInstruction telemetryPlanInstruction = sendInstructionList.get(idx);
+            telemetryPlanInstruction.setSort(telemetryPlanInstruction.getSort() + addSize);
+        }
+        this.sendInstructionList.forEach(item -> {
+            log.info("当前 sort调整  ==>> {}", item.getSort());
+        });
+        this.sendInstructionList.addAll(addOffset, data);
+        sendInstructionList.sort(Comparator.comparing(RTelemetryPlanInstruction::getSort));
+        this.sendInstructionList.forEach(item -> {
+            log.info("发送 sort调整 ==>> {}", item.getSort());
+        });
+        resetMessageList(data);
+    }
+
+    public void resetMessageList(List<RTelemetryPlanInstruction> data) {
+        createInstructionMessageHeaderList(data);
+        resetMessageListIng();
+    }
+
+    public void resetMessageListIng() {
+        sendInstructionList.forEach(item -> {
+            log.info("sort调整 {} ==>> {}", messageHeader.getInstructionMap().get(item.getId()).getSort(), item.getSort());
+            messageHeader.getInstructionMap().get(item.getId()).setSort(item.getSort());
+        });
         messageHeader.getMessageList().sort(Comparator.comparing(InstructionMessageHeaderVo::getSort));
     }
+
 
     /**
      * 在待发送指令队列末尾添加新指令
      */
     public void addInstructionToLast(List<RTelemetryPlanInstruction> data) {
-        int startSort = 0;
-        // 如果是空的,说明没有指令，直接插到尾部
-        if (CollectionUtil.isNotEmpty(messageHeader.getMessageList())) {
-            // 计算出当前的节点位置
-            InstructionMessageHeaderVo messageHeaderVo = messageHeader.getMessageList().getLast();
-            startSort = messageHeaderVo.getSort() + 1;
-        }
-        createInstructionMessageHeaderList(data, startSort);
         this.sendInstructionList.addAll(data);
+        resetMessageList(data);
     }
 
     public void setProviderId(Long providerId) {
@@ -1064,6 +1110,7 @@ public class InstructionUploadThread extends Thread {
     public boolean isStop() {
         return stopped || ThreadStatusEnum.STOPPED.equals(instructionQueueMessage.getThreadStatus());
     }
+
     /**
      * 是否暂停
      *

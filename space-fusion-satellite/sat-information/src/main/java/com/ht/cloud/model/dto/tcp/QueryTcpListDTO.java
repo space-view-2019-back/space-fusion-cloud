@@ -3,9 +3,11 @@ package com.ht.cloud.model.dto.tcp;
 import com.ht.cloud.model.dto.QueryAnySatelliteDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
-@Schema(description = "TCP服务列表查询DTO")
 @Data
+@EqualsAndHashCode(callSuper = true)
+@Schema(description = "TCP服务列表查询DTO")
 public class QueryTcpListDTO extends QueryAnySatelliteDTO {
 
     /**

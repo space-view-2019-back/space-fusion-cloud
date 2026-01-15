@@ -53,13 +53,6 @@ public class RTeamPermissionServiceImpl extends ServiceImpl<RTeamPermissionMappe
     private IRTeamMemberService teamMemberService;
 
 
-    @Autowired(required = false)
-    private SatBasicFeignService satBasicFeignService;
-
-    @Autowired
-    private IBSystemService systemService;
-
-
     @Override
     public void queryParentTeamPermission(PermissionHandleDto permissionHandleDto, QueryAssignPermissionDTO assignPermissionDTO) {
         Long parentTeamId = assignPermissionDTO.getPermissionId();
@@ -219,13 +212,7 @@ public class RTeamPermissionServiceImpl extends ServiceImpl<RTeamPermissionMappe
 //                appendSatelliteInstructionPermission(permissionHandleDto, assignPermissionDTO.getSatelliteId());
             }
             case RESOURCE -> {
-
-                Map<Long, String> satelliteMap = new HashMap<>();
-                if(ResourceRelateTypeEnum.SATELLITE.equals( systemService.getById(permissionHandleDto.getSystemId()).getRelatedType())
-                        && ObjectUtil.isNotNull(satBasicFeignService)){
-                    satelliteMap = satBasicFeignService.satelliteNameMapping().getInfo();
-                }
-                resourceService.transSystemPermission(permissionHandleDto, satelliteMap);
+                resourceService.transSystemPermission(permissionHandleDto);
             }
         }
     }

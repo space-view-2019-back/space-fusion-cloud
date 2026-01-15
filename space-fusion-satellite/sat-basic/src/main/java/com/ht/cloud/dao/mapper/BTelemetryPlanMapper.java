@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.ht.cloud.model.bo.InsTotalBO;
 import com.ht.cloud.model.bo.LoginUserAuthSatellite;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
+import com.ht.cloud.model.dto.QuerySatellitesDTO;
 import com.ht.cloud.model.dto.telemetry.QueryTelemetryListDto;
 import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.model.entity.SDingTalkLog;
@@ -48,7 +49,7 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
             ") tmp group by tmp.type")
     List<InsTotalBO> getInsTotal(@Param("id") Long id);
 
-    List<TelemetryInfoVo> getScreenPlanList(@Param("query") LoginUserAuthSatellite satelliteListDTO, @Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
+    List<TelemetryInfoVo> getScreenPlanList(@Param("query") QuerySatellitesDTO satelliteListDTO, @Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
 
     LastTelemetryPlanVO getLastTelemetryPlan(@Param("query") QuerySatelliteDTO satelliteDTO, @Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
 

@@ -3,10 +3,7 @@ package com.ht.cloud.controller;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.model.bo.LoginUserAuthSatellite;
-import com.ht.cloud.model.dto.QueryAnySatelliteDTO;
-import com.ht.cloud.model.dto.QuerySatelliteDTO;
-import com.ht.cloud.model.dto.QuerySatellitesDTO;
-import com.ht.cloud.model.dto.SearchParamDTO;
+import com.ht.cloud.model.dto.*;
 import com.ht.cloud.model.dto.auth.QueryAuthParamDTO;
 import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BParam;
@@ -209,11 +206,10 @@ public class ParamController {
     @Operation(summary = "获取卫星参数统计", description = "获取卫星参数统计信息")
     @PostMapping("/getParamTotal")
     @SatPermission(satellite = true, apiDesc = "获取卫星参数统计")
-    public CommonResponse<ParamTotalVo> getParamTotal(@RequestBody @Valid QueryAnySatelliteDTO satelliteDTO) {
-        LoginUserAuthSatellite authSatellite = SatStpUtil.authedSatelliteIds(satelliteDTO);
+    public CommonResponse<ParamTotalVo> getParamTotal(@RequestBody @Valid QuerySatellitesDTO satelliteDTO) {
         List<BSatellite> satelliteList = satelliteService.lambdaQuery()
                 .select(BSatellite::getStatus, BSatellite::isError, BSatellite::getConstellationId, BSatellite::getCnName, BSatellite::getLabelName, BSatellite::getLaunchTime, BSatellite::getAvatar, BSatellite::getRetireTime)
-                .in(authSatellite.isCommonUser(), BSatellite::getId, authSatellite.getSatelliteIds())
+                .in(BSatellite::getId, satelliteDTO.getSatelliteIds())
                 .isNotNull(BSatellite::getLaunchTime).list();
         Long errorCount = satelliteList.stream().filter(BSatellite::isError).count();
         Long normalCount = satelliteList.size() - errorCount;

@@ -39,13 +39,11 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     private void initTcpConfig() {
-
         List<BProviderTcp> tcpList =   providerTcpService.runNettyList();
         clearTcpLinkStatus(tcpList);
 
         List<BProviderTcp> clientTcpList = tcpList.stream().filter(BProviderTcp::nettyClient).toList();
         List<BProviderTcp> serverTcpList = tcpList.stream().filter(BProviderTcp::nettyServer).toList();
-        List<BProviderTcp> asciiServerList = tcpList.stream().filter(BProviderTcp::asciiServer).toList();
 
         runNettyClientFactory(clientTcpList);
         runNettyServerFactory(serverTcpList);

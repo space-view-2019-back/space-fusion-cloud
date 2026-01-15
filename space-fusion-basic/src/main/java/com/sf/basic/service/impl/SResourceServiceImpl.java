@@ -11,7 +11,9 @@ import com.sf.basic.model.entity.RTeamPermission;
 import com.sf.basic.model.entity.SResource;
 import com.sf.basic.model.enums.ResourceRelateTypeEnum;
 import com.sf.basic.model.enums.ResourceTypeEnum;
+import com.sf.basic.service.IBSystemService;
 import com.sf.basic.service.ISResourceService;
+import com.sf.basic.service.feign.SatBasicFeignService;
 import com.sf.basic.utils.MenuUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
@@ -40,6 +42,12 @@ public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource
 
     @Autowired
     private SResourceMapper resourceMapper;
+
+    @Autowired(required = false)
+    private SatBasicFeignService satBasicFeignService;
+
+    @Autowired
+    private IBSystemService systemService;
 
     @Override
     public void replacePermissionCode(Long parenId, String oldCode, String newCode) {
@@ -91,16 +99,29 @@ public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource
 
 
     @Override
-    public void transSystemPermission(PermissionHandleDto permissionHandleDto, Map<Long, String> satelliteMap) {
-        transAssignPermission(satelliteMap, permissionHandleDto, new HashMap<>());
+    public void transSystemPermission(PermissionHandleDto permissionHandleDto) {
+        transAssignPermissionIng(permissionHandleDto, new HashMap<>());
     }
 
     @Override
     public void transAssignPermission(PermissionHandleDto permissionHandleDto, Map<Long, List<RTeamPermission>> teamPermissionMap) {
         if (CollectionUtil.isNotEmpty(teamPermissionMap)) {
-            transAssignPermission(new HashMap<>(), permissionHandleDto, teamPermissionMap);
+            transAssignPermissionIng(permissionHandleDto, teamPermissionMap);
         }
     }
+
+    public void transAssignPermissionIng(PermissionHandleDto permissionHandleDto, Map<Long, List<RTeamPermission>> teamPermissionMap) {
+        Map<Long, List<SResource>> resourceGroupMap = lambdaQuery()
+                .eq(SResource::getSystemId, permissionHandleDto.getSystemId())
+                .list().stream().collect(Collectors.groupingBy(SResource::getParentId));
+        Map<Long, String> satelliteMap = new HashMap<>();
+        if(ResourceRelateTypeEnum.SATELLITE.equals( systemService.getById(permissionHandleDto.getSystemId()).getRelatedType())
+                && ObjectUtil.isNotNull(satBasicFeignService)){
+            satelliteMap = satBasicFeignService.satelliteNameMapping().getInfo();
+        }
+        putChildrenDetail(satelliteMap, permissionHandleDto, resourceGroupMap, MenuUtil.DEF_PARENT_ID, null, teamPermissionMap);
+    }
+
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -159,13 +180,7 @@ public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource
         return vueSelectVO;
     }
 
-    public void transAssignPermission(Map<Long, String> satelliteMap, PermissionHandleDto permissionHandleDto, Map<Long, List<RTeamPermission>> teamPermissionMap) {
-        Map<Long, List<SResource>> resourceGroupMap = lambdaQuery()
-                .eq(SResource::getSystemId, permissionHandleDto.getSystemId())
-                .list().stream().collect(Collectors.groupingBy(SResource::getParentId));
 
-        putChildrenDetail(satelliteMap, permissionHandleDto, resourceGroupMap, MenuUtil.DEF_PARENT_ID, null, teamPermissionMap);
-    }
 
     public void putChildrenDetail(Map<Long, String> satelliteMap, PermissionHandleDto permissionHandleDto
             , Map<Long, List<SResource>> resourceGroupMap, Long parentId, VueBigSelectVO parentVo
@@ -202,12 +217,16 @@ public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource
                                     if (ObjectUtil.isNull(teamPermission.getSatelliteId())) {
                                         resVo.putKey(teamPermission.getId());
                                     } else {
-                                        resVo.getC().add(VueBigSelectVO.makeVo(satelliteMap.get(+teamPermission.getSatelliteId())
+                                        resVo.getC().add(VueBigSelectVO.makeVo(satelliteMap.get(teamPermission.getSatelliteId())
                                                 , resVo.getV() + "@" + teamPermission.getSatelliteId(), teamPermission.getId()));
                                     }
                                 });
                             }
-                            resVo.getC().sort(Comparator.comparing(VueBigSelectVO::getL));
+                            try{
+                                resVo.getC().sort(Comparator.comparing(VueBigSelectVO::getL));
+                            } catch (Exception e) {
+                                throw new RuntimeException(e);
+                            }
                         }
                     }
                 }

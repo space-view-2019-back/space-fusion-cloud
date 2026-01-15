@@ -80,12 +80,10 @@
         b_telemetry_plan
         where
         scheduled_start_time between #{startTime} and #{endTime}
-        <if test="query.isCommonUser">
-            and satellite_id in
-            <foreach collection='query.satelliteIds' item='id' open='(' separator=',' close=')'>
-                #{id}
-            </foreach>
-        </if>
+        and satellite_id in
+        <foreach collection='query.satelliteIds' item='id' open='(' separator=',' close=')'>
+            #{id}
+        </foreach>
     </select>
 
     <select id="getLastTelemetryPlan" resultType="com.ht.cloud.model.vo.telemetry.LastTelemetryPlanVO">

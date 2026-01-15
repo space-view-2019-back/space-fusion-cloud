@@ -2,6 +2,7 @@ package com.sf.basic.timer;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.basic.model.entity.SUserCertificate;
 import com.sf.basic.model.entity.SUserContract;
@@ -19,6 +20,7 @@ import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,7 @@ import java.util.Objects;
 
 @Component
 @Slf4j
+@Profile(SfCoreSystemGlobalConstant.UN_SAT_KEY)
 public class ContractTimer {
     @Autowired
     private ISUserContractService userContractService;

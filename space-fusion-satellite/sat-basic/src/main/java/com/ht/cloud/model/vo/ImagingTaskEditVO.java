@@ -1,10 +1,12 @@
 package com.ht.cloud.model.vo;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.entity.BImagingTask;
 import com.ht.cloud.model.entity.BInstructionTemplate;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import org.springframework.data.annotation.TypeAlias;
 
 import java.util.Map;
@@ -16,8 +18,9 @@ import java.util.Map;
  * @create: 2021-08-26
  **/
 
+@EqualsAndHashCode(callSuper = true)
 @Data
-public class ImagingTaskEditVO {
+public class ImagingTaskEditVO extends QuerySatelliteDTO {
 
     /**
      * 前端预设的雪花id

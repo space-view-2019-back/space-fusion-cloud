@@ -51,7 +51,7 @@ public class SatCustomDictGlobalConstant {
     /**
      * 遥测参数AI智能算法推荐请求地址
      */
-    public static final String ANALYSIS_HUB_URL = "ANALYSIS_HUB_URL";
+    public static final String AI_WATCH_RULE_NOTIFY_CONFIG = "AI_WATCH_RULE_NOTIFY_CONFIG";
 
 
     /**

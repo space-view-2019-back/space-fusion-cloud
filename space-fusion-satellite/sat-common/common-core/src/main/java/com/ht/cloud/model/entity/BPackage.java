@@ -79,11 +79,6 @@ public class BPackage implements Serializable {
     private String tempPackageName;
 
     /**
-     * AIT标识
-     */
-    private boolean aitFlag;
-
-    /**
      * 将RUserSubscribeGroup对象转换为BPackage对象
      */
     public static BPackage convertRUserSubscribeGroup(RUserSubscribeGroup ety) {

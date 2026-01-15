@@ -1,6 +1,7 @@
 package com.sf.basic.service.feign;
 
 
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.dto.satellie.SatBasicSatellitesDTO;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -12,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 
-@Profile("sat")
+@Profile(SfCoreSystemGlobalConstant.SAT_KEY)
 @FeignClient("sat-basic")
 public interface SatBasicFeignService {
 

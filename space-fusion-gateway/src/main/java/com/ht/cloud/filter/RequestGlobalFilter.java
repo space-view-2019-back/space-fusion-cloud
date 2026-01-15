@@ -8,6 +8,7 @@ import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.utils.CacheUtil;
 import com.sf.core.constant.SfCoreRedisGlobalConstant;
 import com.sf.core.model.bo.api.RequestApi;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -70,7 +71,7 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
         // 当前请求地址，包含微服务名
         String reqUrl = request.getPath().value();
         //w
-        if(reqUrl.contains("v3/api-docs")){
+        if (reqUrl.contains("v3/api-docs")) {
             // 如果请求没有请求体，直接继续执行过滤器链
             return chain.filter(exchange.mutate().response(getDecoratedResponse(exchange.getResponse(), StrUtil.EMPTY)).build());
         }
@@ -83,18 +84,18 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
             case SYSTEM_API -> {
                 return forbidden(exchange, "非法访问API", reqUrl);
             }
-            case OPEN_API,PUBLIC_API ->{
+            case OPEN_API, PUBLIC_API -> {
                 try {
                     // 先 set 上下文，再调用 Sa-Token 同步 API，并在 finally 里清除上下文
                     SaReactorSyncHolder.setContext(exchange);
                     StpUtil.checkLogin();
-//                    if(ApiTypeEnum.OPEN_API.equals(requestApi.getType())){
-//                        Mono<Void> validResult = validPermission(exchange, chain, reqUrl, requestApi, request);
-//                        if (ObjectUtil.isNotNull(validResult)) return validResult;
-//                    }
-                }catch (Exception e){
+                    if (ApiTypeEnum.OPEN_API.equals(requestApi.getType())) {
+                        Mono<Void> validResult = validPermission(exchange, chain, reqUrl, requestApi, request);
+                        if (ObjectUtil.isNotNull(validResult)) return validResult;
+                    }
+                } catch (Exception e) {
                     return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(CustomGatewayFilter.errorResponseAuth)));
-                }finally {
+                } finally {
                     SaReactorSyncHolder.clearContext();
                 }
             }
@@ -102,15 +103,12 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
 
 
         // 如果请求没有请求体，直接继续执行过滤器链
-        return chain.filter(exchange.mutate().response(getDecoratedResponse(exchange.getResponse(),limitKey)).build());
+        return chain.filter(exchange.mutate().response(getDecoratedResponse(exchange.getResponse(), limitKey)).build());
     }
 
     private Mono<Void> validPermission(ServerWebExchange exchange, GatewayFilterChain chain, String reqUrl, RequestApi requestApi, ServerHttpRequest request) {
         String apiUrl = reqUrl.substring(1);
-        String userKey =SfCoreRedisGlobalConstant.getUserPermissionApiKey(StpUtil.getLoginId());
-        if(!redisService.sIsMember( userKey,apiUrl)){
-            return forbidden(exchange, "未授权访问API", apiUrl);
-        }
+        String userKey = SfCoreRedisGlobalConstant.getUserPermissionApiKey(StpUtil.getLoginId());
         //         JSON内容错处理
         if (requestApi.needValid() && MediaType.APPLICATION_JSON.includes(request.getHeaders().getContentType())) {
             // 鉴权
@@ -131,7 +129,7 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
                             for (String satelliteId : satelliteIds) {
                                 String permissionUrl = apiUrl + StrUtil.C_SLASH + satelliteId;
                                 if (!redisService.sIsMember(userKey, permissionUrl)) {
-                                    return forbidden(exchange, "未授权访问SAT#API", permissionUrl);
+                                    return forbidden(exchange, userKey + "==>>>>>>>>> 未授权访问SAT#API", permissionUrl);
                                 }
                             }
                         }
@@ -140,7 +138,10 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
                         // 继续执行过滤器链
                         return chain.filter(exchange.mutate().request(getRequest(newDataBuffer, request)).response(exchange.getResponse()).build());
                     });
+        } else if (!redisService.sIsMember(userKey, apiUrl)) {
+            return forbidden(exchange, "未授权访问API", apiUrl);
         }
+
         return null;
     }
 
@@ -152,7 +153,7 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
         return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(CustomGatewayFilter.errorResponse403)));
     }
 
-    private Mono<Void> requestLimit(ServerWebExchange exchange,String url) {
+    private Mono<Void> requestLimit(ServerWebExchange exchange, String url) {
         // 设置响应状态为403 Forbidden，并终止过滤器链
         log.error("请求限流 ### {}", url);
         return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(CustomGatewayFilter.errorResponseLimit)));
@@ -168,8 +169,8 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
         };
     }
 
-    private   ServerHttpResponseDecorator getDecoratedResponse(ServerHttpResponse originalResponse,String redisKey){
-      return   new ServerHttpResponseDecorator(originalResponse) {
+    private ServerHttpResponseDecorator getDecoratedResponse(ServerHttpResponse originalResponse, String redisKey) {
+        return new ServerHttpResponseDecorator(originalResponse) {
             @Override
             @SuppressWarnings(value = "unchecked")
             public Mono<Void> writeWith(Publisher<? extends DataBuffer> body) {
