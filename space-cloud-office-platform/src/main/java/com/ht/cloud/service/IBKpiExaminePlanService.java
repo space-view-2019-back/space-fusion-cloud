@@ -1,6 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.model.dto.kpi.KpiExamPlanEditDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.baomidou.mybatisplus.extension.service.IService;
@@ -30,4 +31,6 @@ public interface IBKpiExaminePlanService extends IService<BKpiExaminePlan> {
     Map<String, Long> dataMap();
 
     CommonResponse<?> deleteData(Long id);
+
+    CommonResponse<?> planEdit(KpiExamPlanEditDTO dto);
 }

@@ -578,4 +578,15 @@ public class KpiIndicatorController {
         return CommonResponse.success();
     }
 
+    /**
+     * 编辑（目前仅支持编辑评估起止时间）
+     */
+    @SatPermission(apiDesc = "KPI考核计划编辑")
+    @PostMapping("/planEdit")
+    public CommonResponse<?> planEdit(@RequestBody @Valid KpiExamPlanEditDTO dto) {
+        dto.setUserId(SpaceFusionStpUtil.getLoginId());
+        return kpiExaminePlanService.planEdit(dto);
+    }
+
+
 }

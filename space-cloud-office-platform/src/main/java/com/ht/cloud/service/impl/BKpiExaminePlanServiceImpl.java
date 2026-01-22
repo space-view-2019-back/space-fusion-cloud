@@ -9,6 +9,7 @@ import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.enums.KpiVersionTypeEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
+import com.ht.cloud.model.dto.kpi.KpiExamPlanEditDTO;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.entity.BKpiExaminePlan;
@@ -332,6 +333,27 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
                 .set(BKpiExaminePlan::getDelFlag, DeleteFlagEnum.REMOVE).update();
         if(!updatePlan){
             throw new InvalidParamException("计划删除失败plan！");
+        }
+        return CommonResponse.success();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> planEdit(KpiExamPlanEditDTO dto) {
+        dto.valid();
+        BKpiExaminePlan kpiExaminePlan = this.lambdaQuery().eq(BKpiExaminePlan::getId, dto.getId()).eq(BKpiExaminePlan::getDelFlag, DeleteFlagEnum.NORMAL).one();
+        if(Objects.isNull(kpiExaminePlan)){
+            throw new InvalidParamException("计划不存在");
+        }
+        //更新
+        boolean update = this.lambdaUpdate().eq(BKpiExaminePlan::getId, dto.getId())
+                .set(BKpiExaminePlan::getCommentStartDate, dto.getCommentStartDate())
+                .set(BKpiExaminePlan::getCommentEndDate, dto.getCommentEndDate())
+                .set(BKpiExaminePlan::getUpdatedBy, dto.getUserId())
+                .set(BKpiExaminePlan::getUpdatedAt, LocalDateTime.now())
+                .update();
+        if(!update){
+            throw new InvalidParamException("计划更新失败！");
         }
         return CommonResponse.success();
     }
