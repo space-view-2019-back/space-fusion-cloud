@@ -163,8 +163,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                         RUserKpiDetail commentMaxUserKpiDetail = userKpiDetailListIn.stream()
                                 .filter(userKpiDetail -> userKpiDetail.getUserKpiId().equals(record.getUserKpiId()))
                                 .filter(userKpiDetail -> {
-                                    return userKpiDetail.getStatus().equals(KpiUserKpiDetailStatusEnum.EVALUATED)
-                                            || userKpiDetail.getStatus().equals(KpiUserKpiDetailStatusEnum.ARCHIVE);
+                                    return KpiUserKpiDetailStatusEnum.whetherEvaluated(userKpiDetail.getStatus());
                                 })
                                 .max(Comparator.comparingInt(RUserKpiDetail::getKpiProcessNodeSort))
                                 .orElse(null);

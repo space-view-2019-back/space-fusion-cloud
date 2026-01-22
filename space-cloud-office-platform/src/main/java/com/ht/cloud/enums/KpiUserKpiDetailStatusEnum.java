@@ -109,4 +109,15 @@ public enum KpiUserKpiDetailStatusEnum {
         }
     }
 
+    /**
+     * 是否已评估状态
+     */
+    public static boolean whetherEvaluated(KpiUserKpiDetailStatusEnum status) {
+        return status.equals(KpiUserKpiDetailStatusEnum.EVALUATED)
+                || status.equals(KpiUserKpiDetailStatusEnum.ARCHIVE)
+                || status.equals(KpiUserKpiDetailStatusEnum.REVIEW)
+                || status.equals(KpiUserKpiDetailStatusEnum.TO_BE_USER_CONFIRM)
+                || status.equals(KpiUserKpiDetailStatusEnum.USER_DISAGREE);
+    }
+
 }
