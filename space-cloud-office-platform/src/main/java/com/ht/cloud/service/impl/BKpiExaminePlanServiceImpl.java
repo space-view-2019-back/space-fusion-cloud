@@ -39,6 +39,7 @@ import com.ht.cloud.service.IRUserKpiDetailIndicatorCommentService;
 import com.ht.cloud.service.IRUserKpiDetailService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
@@ -345,6 +346,24 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         if(Objects.isNull(kpiExaminePlan)){
             throw new InvalidParamException("计划不存在");
         }
+
+        if(!KpiExaminePlanStatusEnum.PUBLISHED.equals(kpiExaminePlan.getPushStatus())){
+            throw new InvalidParamException("只能编辑已发布的计划！");
+        }
+
+        // 查询所有userKpi
+        List<BUserKpi> userKpiList = userKpiService.lambdaQuery().eq(BUserKpi::getKpiPlanId, dto.getId()).list();
+        if(CollectionUtil.isEmpty(userKpiList)) {
+            throw new InvalidParamException("计划不存在需要用户填写项！");
+        }
+        List<Long> userKpiIdList = userKpiList.stream().map(BUserKpi::getId).collect(Collectors.toList());
+        // 查询所有KpiUserDetail
+        List<RUserKpiDetail> userKpiDetailList = userKpiDetailService.lambdaQuery()
+                .in(RUserKpiDetail::getUserKpiId, userKpiIdList)
+                .isNotNull(RUserKpiDetail::getAssigneeUserId)
+                .isNull(RUserKpiDetail::getHandleBy)
+                .list();
+
         //更新
         boolean update = this.lambdaUpdate().eq(BKpiExaminePlan::getId, dto.getId())
                 .set(BKpiExaminePlan::getCommentStartDate, dto.getCommentStartDate())
@@ -355,6 +374,13 @@ public class BKpiExaminePlanServiceImpl extends ServiceImpl<BKpiExaminePlanMappe
         if(!update){
             throw new InvalidParamException("计划更新失败！");
         }
+
+        if(CollectionUtil.isNotEmpty(userKpiDetailList)){
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                userKpiService.sendKpiNotifyCardUpdateDate(userKpiDetailList, kpiExaminePlan.getName(), dto.getCommentStartDate(), dto.getCommentEndDate());
+            });
+        }
+
         return CommonResponse.success();
     }
 

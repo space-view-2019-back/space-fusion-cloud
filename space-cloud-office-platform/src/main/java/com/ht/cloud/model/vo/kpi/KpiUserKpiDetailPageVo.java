@@ -1,7 +1,10 @@
 package com.ht.cloud.model.vo.kpi;
 
+import com.ht.cloud.enums.KpiShowCommentDataTypeSourceEnum;
+import com.ht.cloud.enums.KpiShowCommentDetailTypeEnum;
 import com.ht.cloud.model.entity.RUserKpiDetail;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 import java.time.LocalDate;
 
@@ -9,6 +12,7 @@ import java.time.LocalDate;
  * 分页列表
  */
 @Data
+@EqualsAndHashCode(callSuper = true)
 public class KpiUserKpiDetailPageVo extends RUserKpiDetail {
     /**
      * 计划名称
@@ -39,6 +43,16 @@ public class KpiUserKpiDetailPageVo extends RUserKpiDetail {
      * 最终评级
      */
     private String userKpiLevel;
+
+    /**
+     * 数据来源：NORMAL-正常考核，IMPORT-人事导入
+     */
+    private KpiShowCommentDataTypeSourceEnum dataSourceType;
+
+    /**
+     * 是否有详情：1-有，0-无
+     */
+    private KpiShowCommentDetailTypeEnum hasDetail;
 
     /**
      * 父级是否已评价

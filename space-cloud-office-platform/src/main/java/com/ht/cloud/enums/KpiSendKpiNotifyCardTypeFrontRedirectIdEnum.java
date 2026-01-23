@@ -16,7 +16,10 @@ public enum KpiSendKpiNotifyCardTypeFrontRedirectIdEnum {
      */
     REVIEW_LIST(-1L, "复核列表"),
 
-
+    /**
+     * -2: 自评列表
+     */
+    SELF_EVALUATION_LIST(-2L, "自评列表"),
     ;
 
     @EnumValue

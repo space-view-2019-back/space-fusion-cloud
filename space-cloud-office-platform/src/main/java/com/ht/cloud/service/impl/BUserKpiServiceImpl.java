@@ -12,6 +12,7 @@ import com.ht.cloud.enums.KpiVersionTypeEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoDTO;
 import com.ht.cloud.model.dto.kpi.KpiExamPlanRangeInfoExtDTO;
+import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiAllReportDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserProcessProgressDTO;
@@ -56,6 +57,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -495,6 +497,49 @@ public class BUserKpiServiceImpl extends ServiceImpl<BUserKpiMapper, BUserKpi> i
         } catch (Exception e) {
             log.error("发送钉钉考试卡片通知失败", e);
             return false;
+        }
+    }
+
+    @Override
+    public List<KpiGradeScaleDTO> getKpiGradeScale() {
+        String kpiGradeJson = customDictService.getValue("KPI_GRADE");
+        if (StrUtil.isBlank(kpiGradeJson)) {
+            throw new InvalidParamException("评分标准不存在，请联系管理员！");
+        }
+        return JacksonUtil.jsonToList(kpiGradeJson, KpiGradeScaleDTO.class);
+    }
+
+    @Override
+    public boolean validateLevel(String level, List<KpiGradeScaleDTO> kpiGradeScaleList) {
+        return kpiGradeScaleList.stream().anyMatch(grade -> grade.getGradeName().equals(level));
+    }
+
+    /**
+     * 发送钉钉考试卡片通知（更新了日期，发给评审人）
+     * @return
+     */
+    public void sendKpiNotifyCardUpdateDate(List<RUserKpiDetail> userKpiDetailList, String planName, LocalDate commentStartDate, LocalDate commentEndDate) {
+        // 合并指定的同一个人的考核
+        List<Long> ownerIdList = userKpiDetailList.stream().map(RUserKpiDetail::getAssigneeUserId).distinct().collect(Collectors.toList());
+        // 合并同一个人有多少个detail
+        Map<Long, Integer> ownerIdCountMap = userKpiDetailList.stream().collect(Collectors.groupingBy(RUserKpiDetail::getAssigneeUserId, Collectors.summingInt(e -> 1)));
+        String titlePrefix = "您需要评价的绩效计划" + "[" + planName + "]" + "已更改评估时间为" + commentStartDate.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) + "到" + commentEndDate.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+        for(Long ownerUserId : ownerIdList) {
+            try {
+                // 发送通知
+                try {
+                    // 构造钉钉消息内容
+                    String title = titlePrefix + "有" + ownerIdCountMap.get(ownerUserId) + "个员工需要您的评价！";
+                    List<CustomCardDataDTO> cardDataDTOS = new ArrayList<>();
+                    DingCardNotifyBO dingCardNotifyBO = DingCardNotifyBO.makeStatusNotify("绩效考核更改评估时间通知", SystemCodeEnum.KPI, title, cardDataDTOS, Arrays.asList(ownerUserId)
+                            , DingCardRedirectEnum.KPI, KpiSendKpiNotifyCardTypeFrontRedirectIdEnum.SELF_EVALUATION_LIST.getType()); //
+                    rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG, dingCardNotifyBO);
+                } catch (Exception e) {
+                    log.error("发送钉钉考试卡片通知失败", e);
+                }
+            } catch (Exception e) {
+                log.error("发送钉钉考试卡片通知失败", e);
+            }
         }
     }
 }

@@ -579,7 +579,7 @@ public class KpiIndicatorController {
     }
 
     /**
-     * 编辑（目前仅支持编辑评估起止时间）
+     * KPI考核计划编辑（目前仅支持编辑评估起止时间）
      */
     @SatPermission(apiDesc = "KPI考核计划编辑")
     @PostMapping("/planEdit")

@@ -2,29 +2,85 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.RUserKpiDetailMapper">
     <select id="listPage" resultType="com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo">
-        SELECT
-        t1.*,
-        t3.name as planName,
-        t3.comment_start_date,
-        t3.comment_end_date,
-        t3.period,
-        t4.score as userKpiScore,
-        t4.level as userKpiLevel
-        FROM
-        r_user_kpi_detail t1 inner join b_kpi_examine_process t2 on t2.id = t1.kpi_process_id and t2.node_type = t1.kpi_process_node_type
-        and t2.sort = t1.kpi_process_node_sort inner join b_kpi_examine_plan t3 on t3.id = t2.exam_plan_id
-        inner join b_user_kpi t4 on t4.id = t1.user_kpi_id
-        <where>
+        SELECT * FROM (
+            -- 正常考核数据
+            SELECT
+                t1.id,
+                t1.user_kpi_id,
+                t1.kpi_process_id,
+                t1.kpi_process_node_type,
+                t1.kpi_process_node_sort,
+                t1.exam_user_id,
+                t1.comment,
+                t1.score,
+                t1.attachments,
+                t1.created_at,
+                t1.assignee_user_id,
+                t1.handle_by,
+                t1.handle_at,
+                t1.status,
+                t1.indicator_template_id,
+                t3.name as plan_name,
+                t3.comment_start_date,
+                t3.comment_end_date,
+                t3.period,
+                t4.score as user_kpi_score,
+                t4.level as user_kpi_level,
+                'NORMAL' as data_source_type,
+                1 as has_detail
+            FROM
+                r_user_kpi_detail t1 
+                INNER JOIN b_kpi_examine_process t2 ON t2.id = t1.kpi_process_id 
+                    AND t2.node_type = t1.kpi_process_node_type
+                    AND t2.sort = t1.kpi_process_node_sort 
+                INNER JOIN b_kpi_examine_plan t3 ON t3.id = t2.exam_plan_id
+                INNER JOIN b_user_kpi t4 ON t4.id = t1.user_kpi_id
+            <where>
+                <if test="whetherCommentSelf != null and whetherCommentSelf">
+                    AND t1.exam_user_id = #{userId}
+                    AND t1.assignee_user_id = #{userId}
+                </if>
+                <if test="whetherCommentOthers != null and whetherCommentOthers">
+                    AND t1.assignee_user_id = #{userId}
+                    AND t1.exam_user_id != #{userId}
+                </if>
+            </where>
+            
             <if test="whetherCommentSelf != null and whetherCommentSelf">
-                AND t1.exam_user_id = #{userId}
-                AND t1.assignee_user_id = #{userId}
+            UNION ALL
+            
+            -- 人事导入数据（仅在自评模式下显示）
+            SELECT
+                t.id,
+                NULL::BIGINT as user_kpi_id,
+                NULL::BIGINT as kpi_process_id,
+                NULL::INTEGER as kpi_process_node_type,
+                NULL::INTEGER as kpi_process_node_sort,
+                t.exam_user_id,
+                NULL::TEXT as comment,
+                NULL::INTEGER as score,
+                NULL::TEXT as attachments,
+                t.create_at as created_at,
+                NULL::BIGINT as assignee_user_id,
+                NULL::BIGINT as handle_by,
+                NULL::TIMESTAMP as handle_at,
+                NULL::INTEGER as status,
+                NULL::BIGINT as indicator_template_id,
+                t.plan_name,
+                t.comment_start_date,
+                t.comment_end_date,
+                t.period,
+                NULL::INTEGER as user_kpi_score,
+                t.level as user_kpi_level,
+                'IMPORT' as data_source_type,
+                0 as has_detail
+            FROM
+                b_kpi_import_record t
+            WHERE
+                t.exam_user_id = #{userId}
             </if>
-            <if test="whetherCommentOthers != null and whetherCommentOthers">
-                AND t1.assignee_user_id = #{userId}
-                AND t1.exam_user_id != #{userId}
-            </if>
-        </where>
-        ORDER BY t3.comment_start_date DESC
+        ) combined_data
+        ORDER BY comment_start_date DESC NULLS LAST
     </select>
 
     <select id="listPageReview" resultType="com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageReviewVo">

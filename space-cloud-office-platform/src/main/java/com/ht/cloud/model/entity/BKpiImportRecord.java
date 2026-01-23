@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
@@ -35,6 +36,31 @@ public class BKpiImportRecord implements Serializable {
      * 考核名称
      */
     private String planName;
+
+    /**
+     * 考核期
+     */
+    private String period;
+
+    /**
+     * 考核起始日期
+     */
+    private LocalDate examStartDate;
+
+    /**
+     * 考核结束日期
+     */
+    private LocalDate examEndDate;
+
+    /**
+     * 评估开始时间
+     */
+    private LocalDate commentStartDate;
+
+    /**
+     * 评估结束时间
+     */
+    private LocalDate commentEndDate;
 
     /**
      * 当前考核用户id

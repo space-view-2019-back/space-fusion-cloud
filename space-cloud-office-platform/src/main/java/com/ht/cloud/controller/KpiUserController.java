@@ -1,35 +1,28 @@
 package com.ht.cloud.controller;
 
 
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.model.dto.kpi.KpiGradeScaleDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentDTO;
-import com.ht.cloud.model.dto.kpi.KpiUserCommentParentDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentReviewBatchDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentReviewDTO;
 import com.ht.cloud.model.dto.kpi.KpiUserCommentUserConfirmDTO;
-import com.ht.cloud.model.dto.kpi.QueryKpiExaminePlanDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserDetailDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailReviewDTO;
 import com.ht.cloud.model.dto.kpi.QueryKpiUserKpiDetailUserConfirmDTO;
-import com.ht.cloud.model.entity.BKpiExaminePlan;
 import com.ht.cloud.model.entity.RUserKpiDetail;
 import com.ht.cloud.model.vo.kpi.KpiCommentVo;
-import com.ht.cloud.model.vo.kpi.KpiExaminePlanPageVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageReviewVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageUserConfirmVo;
 import com.ht.cloud.model.vo.kpi.KpiUserKpiDetailPageVo;
-import com.ht.cloud.service.IBKpiExaminePlanService;
-import com.ht.cloud.service.IDCustomDictService;
+import com.ht.cloud.service.IBKpiImportRecordService;
+import com.ht.cloud.service.IBUserKpiService;
 import com.ht.cloud.service.IRUserKpiDetailService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +33,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
@@ -55,10 +47,13 @@ import java.util.Objects;
 public class KpiUserController {
 
     @Autowired
-    private IDCustomDictService dictService;
+    private IRUserKpiDetailService userKpiDetailService;
 
     @Autowired
-    private IRUserKpiDetailService userKpiDetailService;
+    private IBKpiImportRecordService kpiImportRecordService;
+
+    @Autowired
+    private IBUserKpiService userKpiService;
 
 
     /**
@@ -67,12 +62,8 @@ public class KpiUserController {
     @SatPermission(apiDesc = "查看评分标准")
     @PostMapping("/getScoreStandard")
     public CommonResponse<List<KpiGradeScaleDTO>> getScoreStandard() {
-        String kpiGradeJson = dictService.getValue("KPI_GRADE");
-        if(StrUtil.isBlank(kpiGradeJson)){
-            return CommonResponse.error("评分标准不存在，请联系管理员！");
-        }
-        List<KpiGradeScaleDTO> kpiGradeScaleDTOList = JacksonUtil.jsonToList(kpiGradeJson, KpiGradeScaleDTO.class);
-        return CommonResponse.success(kpiGradeScaleDTOList);
+        List<KpiGradeScaleDTO> gradeScaleList = userKpiService.getKpiGradeScale();
+        return CommonResponse.success(gradeScaleList);
     }
 
     /**
