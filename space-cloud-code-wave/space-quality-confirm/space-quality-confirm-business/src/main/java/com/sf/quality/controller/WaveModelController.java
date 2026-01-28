@@ -8,12 +8,21 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.wave.SfWaveDictVO;
 import com.sf.quality.model.dto.WaveModelCreateDTO;
 import com.sf.quality.model.dto.WaveModelQueryDTO;
+import com.sf.quality.model.dto.WaveModelSubsystemListQueryDTO;
 import com.sf.quality.model.dto.WaveModelUpdateDTO;
 import com.sf.quality.model.entity.BWaveModel;
+import com.sf.quality.model.entity.BWaveSatelliteDevice;
+import com.sf.quality.model.entity.BWaveSatelliteSubsystem;
 import com.sf.quality.model.entity.RWaveModelSubsystem;
+import com.sf.quality.model.entity.RWaveModelSubsystemDevice;
 import com.sf.quality.model.entity.RWaveModelRole;
 import com.sf.quality.model.vo.BWaveModelVO;
+import com.sf.quality.model.vo.ModelListSubsystemDeviceVo;
+import com.sf.quality.model.vo.ModelListSubsystemVo;
 import com.sf.quality.service.IBWaveModelService;
+import com.sf.quality.service.IBWaveSatelliteDeviceService;
+import com.sf.quality.service.IBWaveSatelliteSubsystemService;
+import com.sf.quality.service.IRWaveModelSubsystemDeviceService;
 import com.sf.quality.service.IRWaveModelSubsystemService;
 import com.sf.quality.service.IRWaveModelRoleService;
 import jakarta.validation.Valid;
@@ -27,7 +36,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -45,7 +56,10 @@ public class WaveModelController {
 
     private final IBWaveModelService bWaveModelService;
     private final IRWaveModelSubsystemService rWaveModelSubsystemService;
+    private final IRWaveModelSubsystemDeviceService rWaveModelSubsystemDeviceService;
     private final IRWaveModelRoleService rWaveModelRoleService;
+    private final IBWaveSatelliteSubsystemService bWaveSatelliteSubsystemService;
+    private final IBWaveSatelliteDeviceService bWaveSatelliteDeviceService;
 
     /**
      * 分页查询型号列表
@@ -277,5 +291,97 @@ public class WaveModelController {
         }).collect(Collectors.toList());
 
         return CommonResponse.success(dictList);
+    }
+
+    /**
+     * 获取型号绑定的分系统及设备列表
+     */
+    @PostMapping("/subsystem/list")
+    @SatPermission(apiDesc = "获取型号绑定的分系统及设备列表")
+    public CommonResponse<List<ModelListSubsystemVo>> getModelSubsystemList(@RequestBody @Valid WaveModelSubsystemListQueryDTO queryDTO) {
+        // 1. 查询型号绑定的分系统列表
+        List<RWaveModelSubsystem> modelSubsystems = rWaveModelSubsystemService.lambdaQuery()
+                .eq(RWaveModelSubsystem::getModelId, queryDTO.getModelId())
+                .eq(RWaveModelSubsystem::getDelFlag, false)
+                .list();
+        
+        // 如果没有分系统数据，返回空数组
+        if (modelSubsystems.isEmpty()) {
+            return CommonResponse.success(new ArrayList<>());
+        }
+
+        // 2. 提取所有分系统ID，批量查询分系统信息
+        List<Long> subsystemIds = modelSubsystems.stream()
+                .map(RWaveModelSubsystem::getSubsystemId)
+                .distinct()
+                .collect(Collectors.toList());
+        
+        Map<Long, String> subsystemNameMap = bWaveSatelliteSubsystemService.lambdaQuery()
+                .in(BWaveSatelliteSubsystem::getId, subsystemIds)
+                .eq(BWaveSatelliteSubsystem::getDelFlag, false)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(BWaveSatelliteSubsystem::getId, BWaveSatelliteSubsystem::getSubsystemName));
+
+        // 3. 提取所有型号分系统关联ID
+        List<Long> modelSubsystemIds = modelSubsystems.stream()
+                .map(RWaveModelSubsystem::getId)
+                .collect(Collectors.toList());
+
+        // 4. 查询所有型号分系统绑定的设备
+        List<RWaveModelSubsystemDevice> modelSubsystemDevices = rWaveModelSubsystemDeviceService.lambdaQuery()
+                .in(RWaveModelSubsystemDevice::getModelSubsystemId, modelSubsystemIds)
+                .eq(RWaveModelSubsystemDevice::getDelFlag, false)
+                .list();
+
+        // 5. 如果有设备数据，批量查询设备信息
+        Map<Long, String> deviceNameMap;
+        if (!modelSubsystemDevices.isEmpty()) {
+            List<Long> deviceIds = modelSubsystemDevices.stream()
+                    .map(RWaveModelSubsystemDevice::getDeviceId)
+                    .distinct()
+                    .collect(Collectors.toList());
+            
+            deviceNameMap = bWaveSatelliteDeviceService.lambdaQuery()
+                    .in(BWaveSatelliteDevice::getId, deviceIds)
+                    .eq(BWaveSatelliteDevice::getDelFlag, false)
+                    .list()
+                    .stream()
+                    .collect(Collectors.toMap(BWaveSatelliteDevice::getId, BWaveSatelliteDevice::getDeviceName));
+        } else {
+            deviceNameMap = Map.of();
+        }
+
+        // 6. 按型号分系统关联ID分组设备列表
+        Map<Long, List<RWaveModelSubsystemDevice>> devicesByModelSubsystemId = modelSubsystemDevices.stream()
+                .collect(Collectors.groupingBy(RWaveModelSubsystemDevice::getModelSubsystemId));
+
+        // 7. 组装结果
+        List<ModelListSubsystemVo> result = modelSubsystems.stream().map(modelSubsystem -> {
+            ModelListSubsystemVo vo = new ModelListSubsystemVo();
+            BeanUtils.copyProperties(modelSubsystem, vo);
+            
+            // 设置分系统名称
+            vo.setSubsystemName(subsystemNameMap.get(modelSubsystem.getSubsystemId()));
+            
+            // 设置设备列表
+            List<RWaveModelSubsystemDevice> devices = devicesByModelSubsystemId.get(modelSubsystem.getId());
+            if (devices == null || devices.isEmpty()) {
+                vo.setDevices(new ArrayList<>());
+            } else {
+                List<ModelListSubsystemDeviceVo> deviceVos = devices.stream().map(device -> {
+                    ModelListSubsystemDeviceVo deviceVo = new ModelListSubsystemDeviceVo();
+                    BeanUtils.copyProperties(device, deviceVo);
+                    // 设置设备名称
+                    deviceVo.setDeviceName(deviceNameMap.get(device.getDeviceId()));
+                    return deviceVo;
+                }).collect(Collectors.toList());
+                vo.setDevices(deviceVos);
+            }
+            
+            return vo;
+        }).collect(Collectors.toList());
+
+        return CommonResponse.success(result);
     }
 }
