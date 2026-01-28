@@ -14,6 +14,12 @@ import lombok.Data;
 public class ModelSubsystemDeviceImportDTO {
     
     /**
+     * 型号名称
+     */
+    @TableField("型号")
+    private String modelName;
+    
+    /**
      * 序号（中文数字表示分系统，如：一、二、三；数字格式表示设备，如：1.1、1.2、2.1）
      */
     @TableField("序号")

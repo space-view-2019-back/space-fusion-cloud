@@ -568,7 +568,7 @@ public class WaveModelSubsystemDeviceController {
 
     /**
      * 批量导入型号分系统设备Excel并保存到数据库
-     * Excel文件名为型号名称,表格包含序号、分系统/设备、产品代号、数量、设备状态等列
+     * Excel第一列为型号名称,表格包含型号、序号、分系统/设备、产品代号、数量、设备状态等列
      */
     @PostMapping("/importExcel")
     @SatPermission(apiDesc = "批量导入型号分系统设备Excel")
@@ -576,24 +576,52 @@ public class WaveModelSubsystemDeviceController {
         try (InputStream inputStream = file.getInputStream();
              ExcelReader reader = ExcelUtil.getReader(inputStream)) {
 
-            // 从文件名中提取型号名称(去除扩展名)
-            String originalFilename = file.getOriginalFilename();
-            if (StrUtil.isBlank(originalFilename)) {
-                return CommonResponse.error("文件名不能为空");
+            // 读取Excel数据
+            reader.addHeaderAlias("型号", "modelName");
+            reader.addHeaderAlias("序号", "sequenceNumber");
+            reader.addHeaderAlias("分系统/设备", "name");
+            reader.addHeaderAlias("产品代号", "productCode");
+            reader.addHeaderAlias("数量（台/套）", "quantity");
+            reader.addHeaderAlias("设备状态", "status");
+            reader.setSheet(0);
+            List<ModelSubsystemDeviceImportDTO> dataList = reader.readAll(ModelSubsystemDeviceImportDTO.class);
+
+            if (CollectionUtil.isEmpty(dataList)) {
+                return CommonResponse.error("导入的Excel数据为空");
             }
-            String modelName = originalFilename.substring(0, originalFilename.lastIndexOf("."));
+
+            // 从第一行读取型号名称
+            String modelName = dataList.get(0).getModelName();
             if (StrUtil.isBlank(modelName)) {
-                return CommonResponse.error("型号名称不能为空");
+                return CommonResponse.error("第2行（首行数据）型号名称不能为空");
+            }
+            modelName = modelName.trim();
+
+            // 校验所有行的型号名称是否一致
+            List<String> inconsistentRows = new ArrayList<>();
+            for (int i = 0; i < dataList.size(); i++) {
+                ModelSubsystemDeviceImportDTO dto = dataList.get(i);
+                String rowModelName = dto.getModelName();
+                if (StrUtil.isBlank(rowModelName)) {
+                    inconsistentRows.add("第" + (i + 2) + "行型号名称为空");
+                } else if (!modelName.equals(rowModelName.trim())) {
+                    inconsistentRows.add("第" + (i + 2) + "行型号名称[" + rowModelName.trim() + "]与首行型号名称[" + modelName + "]不一致");
+                }
+            }
+            
+            if (CollectionUtil.isNotEmpty(inconsistentRows)) {
+                String errorMsg = String.join("\n", inconsistentRows);
+                return CommonResponse.error("型号名称校验失败:\n" + errorMsg);
             }
 
             // 查询或创建型号
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            LocalDateTime now = LocalDateTime.now();
+            
             BWaveModel model = bWaveModelService.lambdaQuery()
                     .eq(BWaveModel::getModelName, modelName)
                     .eq(BWaveModel::getDelFlag, false)
                     .one();
-            
-            Long loginId = SpaceFusionStpUtil.getLoginId();
-            LocalDateTime now = LocalDateTime.now();
             
             if (model == null) {
                 // 创建新型号
@@ -607,19 +635,6 @@ public class WaveModelSubsystemDeviceController {
                 model.setDelFlag(false);
                 bWaveModelService.save(model);
                 log.info("创建新型号: {}, ID: {}", modelName, model.getId());
-            }
-
-            // 读取Excel数据
-            reader.addHeaderAlias("序号", "sequenceNumber");
-            reader.addHeaderAlias("分系统/设备", "name");
-            reader.addHeaderAlias("产品代号", "productCode");
-            reader.addHeaderAlias("数量（台/套）", "quantity");
-            reader.addHeaderAlias("设备状态", "status");
-            reader.setSheet(0);
-            List<ModelSubsystemDeviceImportDTO> dataList = reader.readAll(ModelSubsystemDeviceImportDTO.class);
-
-            if (CollectionUtil.isEmpty(dataList)) {
-                return CommonResponse.error("导入的Excel数据为空");
             }
 
             // 存储分系统信息，用于后续设备关联
