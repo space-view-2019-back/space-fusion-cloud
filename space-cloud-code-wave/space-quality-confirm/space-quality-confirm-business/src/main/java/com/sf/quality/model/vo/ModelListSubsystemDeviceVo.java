@@ -15,6 +15,11 @@ import lombok.EqualsAndHashCode;
 public class ModelListSubsystemDeviceVo extends RWaveModelSubsystemDevice {
 
     /**
+     * 设备编码
+     */
+    private String deviceCode;
+
+    /**
      * 设备名称
      */
     private String deviceName;

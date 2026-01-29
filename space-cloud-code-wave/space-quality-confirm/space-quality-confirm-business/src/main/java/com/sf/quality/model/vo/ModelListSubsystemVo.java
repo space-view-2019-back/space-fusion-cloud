@@ -17,6 +17,11 @@ import java.util.List;
 public class ModelListSubsystemVo extends RWaveModelSubsystem {
 
     /**
+     * 分系统编码
+     */
+    private String subsystemCode;
+
+    /**
      * 分系统名称
      */
     private String subsystemName;

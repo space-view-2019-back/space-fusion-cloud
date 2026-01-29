@@ -316,11 +316,15 @@ public class WaveModelController {
                 .distinct()
                 .collect(Collectors.toList());
         
-        Map<Long, String> subsystemNameMap = bWaveSatelliteSubsystemService.lambdaQuery()
+        List<BWaveSatelliteSubsystem> subsystems = bWaveSatelliteSubsystemService.lambdaQuery()
                 .in(BWaveSatelliteSubsystem::getId, subsystemIds)
                 .eq(BWaveSatelliteSubsystem::getDelFlag, false)
-                .list()
-                .stream()
+                .list();
+        
+        Map<Long, String> subsystemCodeMap = subsystems.stream()
+                .collect(Collectors.toMap(BWaveSatelliteSubsystem::getId, BWaveSatelliteSubsystem::getSubsystemCode));
+        
+        Map<Long, String> subsystemNameMap = subsystems.stream()
                 .collect(Collectors.toMap(BWaveSatelliteSubsystem::getId, BWaveSatelliteSubsystem::getSubsystemName));
 
         // 3. 提取所有型号分系统关联ID
@@ -335,6 +339,7 @@ public class WaveModelController {
                 .list();
 
         // 5. 如果有设备数据，批量查询设备信息
+        Map<Long, String> deviceCodeMap;
         Map<Long, String> deviceNameMap;
         if (!modelSubsystemDevices.isEmpty()) {
             List<Long> deviceIds = modelSubsystemDevices.stream()
@@ -342,13 +347,18 @@ public class WaveModelController {
                     .distinct()
                     .collect(Collectors.toList());
             
-            deviceNameMap = bWaveSatelliteDeviceService.lambdaQuery()
+            List<BWaveSatelliteDevice> devices = bWaveSatelliteDeviceService.lambdaQuery()
                     .in(BWaveSatelliteDevice::getId, deviceIds)
                     .eq(BWaveSatelliteDevice::getDelFlag, false)
-                    .list()
-                    .stream()
+                    .list();
+            
+            deviceCodeMap = devices.stream()
+                    .collect(Collectors.toMap(BWaveSatelliteDevice::getId, BWaveSatelliteDevice::getDeviceCode));
+            
+            deviceNameMap = devices.stream()
                     .collect(Collectors.toMap(BWaveSatelliteDevice::getId, BWaveSatelliteDevice::getDeviceName));
         } else {
+            deviceCodeMap = Map.of();
             deviceNameMap = Map.of();
         }
 
@@ -361,7 +371,8 @@ public class WaveModelController {
             ModelListSubsystemVo vo = new ModelListSubsystemVo();
             BeanUtils.copyProperties(modelSubsystem, vo);
             
-            // 设置分系统名称
+            // 设置分系统编码和名称
+            vo.setSubsystemCode(subsystemCodeMap.get(modelSubsystem.getSubsystemId()));
             vo.setSubsystemName(subsystemNameMap.get(modelSubsystem.getSubsystemId()));
             
             // 设置设备列表
@@ -372,7 +383,8 @@ public class WaveModelController {
                 List<ModelListSubsystemDeviceVo> deviceVos = devices.stream().map(device -> {
                     ModelListSubsystemDeviceVo deviceVo = new ModelListSubsystemDeviceVo();
                     BeanUtils.copyProperties(device, deviceVo);
-                    // 设置设备名称
+                    // 设置设备编码和名称
+                    deviceVo.setDeviceCode(deviceCodeMap.get(device.getDeviceId()));
                     deviceVo.setDeviceName(deviceNameMap.get(device.getDeviceId()));
                     return deviceVo;
                 }).collect(Collectors.toList());
