@@ -28,7 +28,7 @@
                     t1.status = #{status}
                 </when>
                 <otherwise>
-                    t1.status = 1
+                    (t1.status = 1 or t1.status = 3)
                 </otherwise>
             </choose>
             and t5.check_record_user_ids ~ ('"'|| #{userId} || '"')

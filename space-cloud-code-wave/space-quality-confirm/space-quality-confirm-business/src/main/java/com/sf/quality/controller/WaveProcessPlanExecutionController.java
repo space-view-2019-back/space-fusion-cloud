@@ -11,6 +11,7 @@ import com.sf.quality.model.dto.planExecution.QueryBWaveProcessPlanExecutionPage
 import com.sf.quality.model.dto.planExecution.QueryProcessPlanExecutionNodeApprovalDTO;
 import com.sf.quality.model.dto.planExecution.QueryWaveProcessPlanExecutionNodeDataDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
+import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecutionBackToWaitingDTO;
 import com.sf.quality.model.dto.planExecution.WaveStartPlanNodeFormExecuteDTO;
 import com.sf.quality.model.dto.processPlan.ProcessPlanNodeJoinDefaultValueQueryDTO;
 import com.sf.quality.model.entity.BWaveProcessPlanNodeJoinDefaultValue;
@@ -66,10 +67,10 @@ public class WaveProcessPlanExecutionController {
 
 
     /**
-     * 获取填写发起审批列表
+     * 获取填写发起审批列表（待办）
      */
     @PostMapping("/listPlanExecute")
-    @SatPermission(apiDesc = "获取填写发起审批列表")
+    @SatPermission(apiDesc = "获取填写发起审批列表（待办）")
     public CommonResponse<Page<WaveProcessPlanExecutionNodeDataPageVO>> listPlanExecute(@RequestBody QueryWaveProcessPlanExecutionNodeDataDTO dto) {
         dto.setUserId(SpaceFusionStpUtil.getLoginId());
         return waveProcessPlanExecutionNodeService.selectPageData(dto);
@@ -144,6 +145,22 @@ public class WaveProcessPlanExecutionController {
         } catch (Exception e) {
             log.error("查询节点关联默认值配置列表失败", e);
             return CommonResponse.error("查询节点关联默认值配置列表失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 回退到待办
+     */
+    @PostMapping("/backToWaiting")
+    @SatPermission(apiDesc = "回退到待办")
+    public CommonResponse<?> backToWaiting(@Valid @RequestBody WaveProcessPlanExecutionBackToWaitingDTO dto) {
+        log.info("收到回退到待办请求，表单ID：{}，主表数据id：{}", dto.getFormId(), dto.getMainDataId());
+        try {
+            dto.setUserId(SpaceFusionStpUtil.getLoginId());
+            return waveProcessPlanExecutionService.backToWaiting(dto);
+        } catch (Exception e) {
+            log.error("回退到待办失败", e);
+            return CommonResponse.error("回退到待办失败：" + e.getMessage());
         }
     }
 

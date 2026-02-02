@@ -5,6 +5,7 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.quality.model.dto.planExecution.QueryBWaveProcessPlanExecutionPageDTO;
 import com.sf.quality.model.dto.planExecution.QueryProcessPlanExecutionNodeApprovalDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
+import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecutionBackToWaitingDTO;
 import com.sf.quality.model.dto.planExecution.WaveStartPlanNodeFormExecuteDTO;
 import com.sf.quality.model.dto.stat.QualityConfirmModelImplementationStatDTO;
 import com.sf.quality.model.dto.stat.QualityConfirmModelStatDTO;
@@ -58,4 +59,6 @@ public interface IBWaveProcessPlanExecutionService extends IService<BWaveProcess
     List<QualityConfirmToBeCheckStatOriginDataVO> toBeCheckStat(QualityConfirmToBeCheckStatDTO dto);
 
     List<QualityConfirmModelImplementationStatOriginDataVO> modelImplementationStat(QualityConfirmModelImplementationStatDTO dto);
+
+    CommonResponse<?> backToWaiting(WaveProcessPlanExecutionBackToWaitingDTO dto);
 }

@@ -46,12 +46,25 @@ public class DataValidationServiceImpl implements IDataValidationService {
 
     // 常用正则表达式
     private static final Pattern PHONE_PATTERN = Pattern.compile("^[1][3-9][0-9]{9}$");
+    
+    // 系统字段列表（不允许用户提交）
+    private static final Set<String> SYSTEM_FIELDS = new HashSet<>(Arrays.asList(
+        "main_id", "user_id", "create_by", "create_time",
+        "update_by", "update_time", "del_flag", "process_id", 
+        "old_process_record", "data_source"
+    ));
 
     @Override
     public ValidationResult validateFormData(DynamicFormConfigDTO formConfig, DynamicDataInsertDTO insertDTO, Map<String, ProcessFormPropertiesEditPermTypeEnum> allFormEditPermPropertiesMap, DynamicFormMetadata formMetadata) {
         log.debug("开始验证表单数据: {}", formConfig.getFormName());
 
         Map<String, String> fieldErrors = new HashMap<>();
+
+        // 校验系统字段
+        ValidationResult systemFieldResult = validateSystemFields(insertDTO);
+        if (!systemFieldResult.isValid()) {
+            return systemFieldResult;
+        }
 
         // 验证主表数据
         if (insertDTO.getMainData() != null) {
@@ -87,6 +100,50 @@ public class DataValidationServiceImpl implements IDataValidationService {
         }
 
         return new ValidationResult(true, "验证通过");
+    }
+
+    /**
+     * 校验系统字段
+     * 验证 mainData 和 subDataList 的字段名中不能包含系统字段
+     * 
+     * @param insertDTO 数据插入DTO
+     * @return 验证结果
+     */
+    private ValidationResult validateSystemFields(DynamicDataInsertDTO insertDTO) {
+        // 校验主表数据中的字段名
+        if (insertDTO.getMainData() != null && !insertDTO.getMainData().isEmpty()) {
+            for (String fieldName : insertDTO.getMainData().keySet()) {
+                if (SYSTEM_FIELDS.contains(fieldName)) {
+                    return new ValidationResult(false, 
+                        String.format("主表字段名【%s】为系统保留字段，不允许提交", fieldName));
+                }
+            }
+        }
+
+        // 校验子表数据中的字段名
+        if (!CollectionUtils.isEmpty(insertDTO.getSubDataList())) {
+            for (Map.Entry<String, List<Map<String, Object>>> entry : insertDTO.getSubDataList().entrySet()) {
+                String subTableName = entry.getKey();
+                List<Map<String, Object>> subDataList = entry.getValue();
+                
+                if (!CollectionUtils.isEmpty(subDataList)) {
+                    for (int i = 0; i < subDataList.size(); i++) {
+                        Map<String, Object> rowData = subDataList.get(i);
+                        if (rowData != null && !rowData.isEmpty()) {
+                            for (String fieldName : rowData.keySet()) {
+                                if (SYSTEM_FIELDS.contains(fieldName)) {
+                                    return new ValidationResult(false, 
+                                        String.format("子表【%s】第%d行的字段名【%s】为系统保留字段，不允许提交", 
+                                            subTableName, i + 1, fieldName));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return new ValidationResult(true, "系统字段校验通过");
     }
 
     @Override

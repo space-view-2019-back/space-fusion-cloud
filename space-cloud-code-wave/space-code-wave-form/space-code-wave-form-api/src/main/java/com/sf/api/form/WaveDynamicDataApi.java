@@ -1,6 +1,8 @@
 package com.sf.api.form;
 
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.vo.DynamicInsertDataVo;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -28,4 +30,13 @@ public interface WaveDynamicDataApi {
             @RequestParam Long formId,
             @RequestBody @Validated DynamicDataInsertDTO insertDTO);
 
+
+    /**
+     * 删除动态表单数据 systemApi
+     * 逻辑删除指定表单的主表和子表数据
+     */
+    @PostMapping("/deleteDataSysApi")
+    public CommonResponse<Boolean> deleteDataSysApi(
+            @RequestParam Long formId,
+            @RequestParam Long dataId);
 }

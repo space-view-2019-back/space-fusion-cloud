@@ -7,6 +7,7 @@ import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.DynamicDataQueryDTO;
+import com.sf.form.model.enums.WaveFormDataSourceEnum;
 import com.sf.form.model.vo.DynamicDataVO;
 import com.sf.form.model.vo.DynamicInsertDataVo;
 import com.sf.form.service.IDynamicDataService;
@@ -79,6 +80,7 @@ public class DynamicDataController {
             // 外部调用必须使用服务内生成的id
             insertDTO.setCustomMainId(null);
             insertDTO.setCustomProcessId(null);
+            insertDTO.setDataSource(WaveFormDataSourceEnum.WAVE_FORM);
 
             DynamicInsertDataVo dynamicInsertDataVo = dynamicDataService.insertData(formId, insertDTO);
             return CommonResponse.success(dynamicInsertDataVo);
@@ -157,9 +159,34 @@ public class DynamicDataController {
         try {
             Long loginId = SpaceFusionStpUtil.getLoginId();
             boolean commonUser = SpaceFusionStpUtil.isCommonUser();
+            boolean whetherSystemOpt = false;
             // 验证操作权限
             dynamicDataService.validOptData(formId, loginId);
-            boolean success = dynamicDataService.deleteData(formId, dataId, loginId, commonUser);
+            boolean delete = dynamicDataService.deleteData(formId, dataId, loginId, commonUser, whetherSystemOpt);
+            if(!delete){
+                return CommonResponse.errorMsg("删除失败");
+            }
+            return CommonResponse.success();
+        } catch (Exception e) {
+            log.error("删除动态表单数据失败: formId={}, dataId={}", formId, dataId, e);
+            return CommonResponse.error(e.getMessage());
+        }
+    }
+
+    /**
+     * 删除动态表单数据 systemApi
+     * 逻辑删除指定表单的主表和子表数据
+     */
+    @PostMapping("/deleteDataSysApi")
+    @SatPermission(apiDesc = "删除动态表单数据 systemApi", type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<Boolean> deleteDataSysApi(
+            @RequestParam Long formId,
+            @RequestParam Long dataId) {
+
+        log.info("接收删除动态表单数据请求: formId={}, dataId={}", formId, dataId);
+        try {
+            boolean whetherSystemOpt = true;
+            boolean success = dynamicDataService.deleteData(formId, dataId, null, false, whetherSystemOpt);
             return CommonResponse.success(success);
         } catch (Exception e) {
             log.error("删除动态表单数据失败: formId={}, dataId={}", formId, dataId, e);
@@ -272,9 +299,10 @@ public class DynamicDataController {
         try {
             Long loginId = SpaceFusionStpUtil.getLoginId();
             boolean commonUser = SpaceFusionStpUtil.isCommonUser();
+            boolean whetherSystemOpt = false;
             // 验证操作权限
             dynamicDataService.validOptData(formId, loginId);
-            int successCount = dynamicDataService.batchDeleteData(formId, dataIds, loginId, commonUser);
+            int successCount = dynamicDataService.batchDeleteData(formId, dataIds, loginId, commonUser, whetherSystemOpt);
             return CommonResponse.success(successCount);
         } catch (Exception e) {
             log.error("批量删除动态表单数据失败: formId={}", formId, e);

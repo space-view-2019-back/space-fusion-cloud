@@ -3,6 +3,7 @@ package com.sf.form.model.dto;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.form.model.dto.process.ApplyProcessNodeDTO;
+import com.sf.form.model.enums.WaveFormDataSourceEnum;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -63,9 +64,13 @@ public class DynamicDataInsertDTO {
      */
     private Long customMainId;
 
+    /**
+     * 数据来源
+     */
+    private WaveFormDataSourceEnum dataSource;
+
     // （审批参数）编辑的时候必填，新增的时候非必填
     private ApplyProcessNodeDTO applyProcessNodeDTO;
-
 
     /**
      * 校验审批参数

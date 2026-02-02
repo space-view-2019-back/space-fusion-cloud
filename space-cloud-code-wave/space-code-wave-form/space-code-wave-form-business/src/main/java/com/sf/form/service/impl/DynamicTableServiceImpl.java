@@ -560,7 +560,9 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         // 开启流程的流程id
         sql.append("process_id int8,");
         // 旧流程审批记录
-        sql.append("old_process_record TEXT");
+        sql.append("old_process_record TEXT,");
+        // 数据来源
+        sql.append("data_source VARCHAR(100)");
 
         // 添加主表控件字段（非表格控件）
         List<FormControlConfigDTO> mainTableControls = configDTO.getControlConfigs().stream()

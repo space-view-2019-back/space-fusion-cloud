@@ -28,6 +28,7 @@ import com.sf.form.model.entity.BWaveProcessNode;
 import com.sf.form.model.entity.DynamicFormMetadata;
 import com.sf.form.model.enums.DynamicFormInitiatorPermissionType;
 import com.sf.form.model.enums.FormControlType;
+import com.sf.form.model.enums.WaveFormDataSourceEnum;
 import com.sf.form.model.enums.WaveFormOptionSourceTypeEnum;
 import com.sf.form.model.vo.DynamicDataVO;
 import com.sf.form.model.vo.DynamicInsertDataVo;
@@ -150,7 +151,8 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             // 4. 插入主表数据（处理默认值并过滤已删除字段）
             Map<String, Object> processedMainData = processDataWithDefaults(insertDTO.getMainData(), formConfig, true);
             insertMainTableData(formMetadata.getMainTableName(), mainId, processedMainData, 
-                               insertDTO.getOperatorId(), formConfig, insertDTO.getCustomProcessId());
+                               insertDTO.getOperatorId(), formConfig, insertDTO.getCustomProcessId(),
+                                insertDTO.getDataSource());
 
             // 5. 插入子表数据（处理默认值并过滤已删除字段）
             Map<String, List<Map<String, Object>>> processedSubData = null;
@@ -284,7 +286,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean deleteData(Long formId, Long dataId, Long operatorId, boolean commonUser) {
+    public boolean deleteData(Long formId, Long dataId, Long operatorId, boolean commonUser, boolean whetherSystemOpt) {
         log.info("开始删除动态表单数据: formId={}, dataId={}", formId, dataId);
 
         // 1. 获取表单配置
@@ -300,7 +302,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             }
             Object processIdObj = mainDataMap.get("process_id");
             // 如果是普通用户需要校验userId是不是自己
-            if(commonUser){
+            if(commonUser || !whetherSystemOpt){
                 Object userIdObj = mainDataMap.get("userId");
                 Long userId = (Long)userIdObj;
                 if(!operatorId.equals(userId)){
@@ -491,15 +493,16 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int batchDeleteData(Long formId, Long[] dataIds, Long operatorId, boolean commonUser) {
+    public int batchDeleteData(Long formId, Long[] dataIds, Long operatorId, boolean commonUser, boolean whetherSystemOpt) {
         int successCount = 0;
         for (Long dataId : dataIds) {
             try {
-                if (deleteData(formId, dataId, operatorId, commonUser)) {
+                if (deleteData(formId, dataId, operatorId, commonUser, whetherSystemOpt)) {
                     successCount++;
                 }
             } catch (Exception e) {
                 log.warn("批量删除数据失败: dataId={}, error={}", dataId, e.getMessage());
+                throw new InvalidParamException("批量删除数据失败: " + e.getMessage());
             }
         }
         return successCount;
@@ -1039,8 +1042,9 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
     /**
      * 插入主表数据
      */
-    private void insertMainTableData(String tableName, Long mainId, Map<String, Object> mainData, 
-                                     Long operatorId, DynamicFormConfigDTO formConfig, Long customProcessId) {
+    private void insertMainTableData(String tableName, Long mainId, Map<String, Object> mainData,
+                                     Long operatorId, DynamicFormConfigDTO formConfig, Long customProcessId,
+                                     WaveFormDataSourceEnum dataSourceEnum) {
         StringBuilder sql = new StringBuilder();
         sql.append("INSERT INTO ").append(tableName).append(" (");
         
@@ -1066,6 +1070,11 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             columns.add("process_id");
             values.add(String.valueOf(customProcessId));
         }
+
+        if (dataSourceEnum != null) {
+            columns.add("data_source");
+            values.add(formatValue(dataSourceEnum.getSource()));
+        }
         
         // 添加业务字段
         for (Map.Entry<String, Object> entry : mainData.entrySet()) {
@@ -1084,6 +1093,12 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         // 插入数据之后
         // 添加ID字段
         mainData.put("id", mainId);
+
+        // 插入数据之后
+        // 添加dataSource字段
+        if (dataSourceEnum != null) {
+            mainData.put("data_source", dataSourceEnum.getSource());
+        }
     }
 
     /**
@@ -1936,6 +1951,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
         validFieldNames.add("del_flag");
         validFieldNames.add("main_id"); // 子表的主表关联字段
         validFieldNames.add("process_id"); // 发起流程id
+        validFieldNames.add("data_source"); // 数据来源
         validFieldNames.add("old_process_record"); // 旧流程审批记录
 
         // 移除已删除字段的数据

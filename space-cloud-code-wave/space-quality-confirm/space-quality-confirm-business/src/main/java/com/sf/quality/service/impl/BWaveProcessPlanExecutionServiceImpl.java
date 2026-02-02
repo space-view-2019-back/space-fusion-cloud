@@ -15,6 +15,7 @@ import com.sf.core.utils.JacksonUtil;
 import com.sf.api.form.WaveDynamicFormMetadataApi;
 import com.sf.form.model.dto.DynamicDataInsertDTO;
 import com.sf.form.model.dto.SimpleGetFormInfoListDTO;
+import com.sf.form.model.enums.WaveFormDataSourceEnum;
 import com.sf.form.model.vo.DynamicInsertDataVo;
 import com.sf.form.model.vo.SimpleDynamicFormMetadataVO;
 import com.sf.form.model.vo.WaveProcessDataVO;
@@ -25,6 +26,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.quality.model.dto.planExecution.QueryBWaveProcessPlanExecutionPageDTO;
 import com.sf.quality.model.dto.planExecution.QueryProcessPlanExecutionNodeApprovalDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
+import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecutionBackToWaitingDTO;
 import com.sf.quality.model.dto.planExecution.WaveStartPlanNodeFormExecuteDTO;
 import com.sf.quality.model.dto.stat.QualityConfirmModelImplementationStatDTO;
 import com.sf.quality.model.dto.stat.QualityConfirmModelStatDTO;
@@ -63,10 +65,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -205,9 +209,12 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
             RWaveProcessPlanNodeJoin waveProcessPlanNodeJoin = waveProcessPlanNodeJoinIdMap.get(waveProcessPlanExecutionNode.getProcessPlanNodeJoinId());
             String checkRecordUserIds = waveProcessPlanNodeJoin.getCheckRecordUserIds();
             SimpleDynamicFormMetadataVO sfDynamicFormMetadataVO = formInfoIdMap.get(waveProcessPlanNodeJoin.getTargetFormId());
+            // 构造钉钉消息内容
+            String content = null;
+            content = String.format("您有一分表单《%s》需要填写，请及时填写审批。", sfDynamicFormMetadataVO.getFormName());
             // jackson反序列化
             List<Long> checkRecordUserIdList = JacksonUtil.jsonToList(checkRecordUserIds, Long.class);
-            sendNotifyCard(waveProcessPlanExecutionNode, sfDynamicFormMetadataVO, checkRecordUserIdList);
+            sendNotifyCard(waveProcessPlanExecutionNode, content, checkRecordUserIdList);
         });
 
         return CommonResponse.success();
@@ -221,7 +228,8 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
         if (Objects.isNull(processPlanExecutionNode)) {
             throw new InvalidParamException("流程策划执行节点不存在");
         }
-        if (!Objects.equals(processPlanExecutionNode.getStatus(), ProcessPlanExecutionNodeStatusEnum.RELEASE_SUCCESS)) {
+        if (!Objects.equals(processPlanExecutionNode.getStatus(), ProcessPlanExecutionNodeStatusEnum.RELEASE_SUCCESS)
+            && !Objects.equals(processPlanExecutionNode.getStatus(), ProcessPlanExecutionNodeStatusEnum.RETURN_TO_WAIT_TODO)) {
             throw new InvalidParamException("流程执行节点状态异常");
         }
         // 雪花id
@@ -238,6 +246,8 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
         DynamicDataInsertDTO dynamicDataInsertDTO = dto.getDynamicDataInsertDTO();
         dynamicDataInsertDTO.setCustomProcessId(customProcessId);
         dynamicDataInsertDTO.setCustomMainId(customMainId);
+        // 当前是质量确认，设置来源是质量确认
+        dynamicDataInsertDTO.setDataSource(WaveFormDataSourceEnum.QUALITY_CONFIRM);
         CommonResponse<DynamicInsertDataVo> insertedDataResp= waveDynamicDataApi.insertDataSysApi(processPlanExecutionNode.getTargetFormId(), dynamicDataInsertDTO);
         if (!insertedDataResp.isStatus()) {
             throw new InvalidParamException("插入表单数据或启动流程失败，原因：" + insertedDataResp.getMsg());
@@ -265,11 +275,8 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
      * @param userIdList 用户id列表
      * @return 是否成功
      */
-    public boolean sendNotifyCard(BWaveProcessPlanExecutionNode waveProcessPlanExecutionNode, SimpleDynamicFormMetadataVO sfDynamicFormMetadataVO, List<Long> userIdList) {
+    public boolean sendNotifyCard(BWaveProcessPlanExecutionNode waveProcessPlanExecutionNode, String content, List<Long> userIdList) {
         try {
-            // 构造钉钉消息内容
-            String content = null;
-            content = String.format("您有一分表单《%s》需要填写，请及时填写审批。", sfDynamicFormMetadataVO.getFormName());
             // 这里假设DingTalkUtil有发送卡片消息的方法，实际可根据你们的实现调整
             // 例如：DingTalkUtil.sendCardMessage(title, content, dingIdList, dingDingExamNotifyId);
             log.info("发送钉钉考试卡片通知 content={}, userIdList={},", content, userIdList);
@@ -528,5 +535,64 @@ public class BWaveProcessPlanExecutionServiceImpl extends ServiceImpl<BWaveProce
 
     public List<QualityConfirmModelImplementationStatOriginDataVO> modelImplementationStat(QualityConfirmModelImplementationStatDTO dto){
         return baseMapper.modelImplementationStat(dto);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<?> backToWaiting(WaveProcessPlanExecutionBackToWaitingDTO dto) {
+        BWaveProcessPlanExecutionNode waveProcessPlanExecutionNode = waveProcessPlanExecutionNodeService.lambdaQuery()
+                .eq(BWaveProcessPlanExecutionNode::getTargetFormId, dto.getFormId())
+                .eq(BWaveProcessPlanExecutionNode::getTargetFormDataMainId, dto.getMainDataId())
+                .one();
+        if(Objects.isNull(waveProcessPlanExecutionNode)){
+            throw new InvalidParamException("未找到对应的流程策划执行节点");
+        }
+        // 查join
+        RWaveProcessPlanNodeJoin waveProcessPlanNodeJoin = waveProcessPlanNodeJoinService.lambdaQuery()
+                .eq(RWaveProcessPlanNodeJoin::getId, waveProcessPlanExecutionNode.getProcessPlanNodeJoinId())
+                .one();
+        if(Objects.isNull(waveProcessPlanNodeJoin)){
+            throw new InvalidParamException("未找到对应的流程策划执行节点关联");
+        }
+        SimpleGetFormInfoListDTO getFormInfoListDTO = new SimpleGetFormInfoListDTO();
+        getFormInfoListDTO.setIdList(Arrays.asList(waveProcessPlanNodeJoin.getTargetFormId()));
+        getFormInfoListDTO.setNeedAllData(true);
+        CommonResponse<List<SimpleDynamicFormMetadataVO>> formInfoListResp = waveDynamicFormMetadataApi.getFormInfoList(getFormInfoListDTO);
+        if(!formInfoListResp.isStatus()){
+            throw new InvalidParamException("获取表单信息失败");
+        }
+        List<SimpleDynamicFormMetadataVO> formInfoList = formInfoListResp.getInfo();
+        if(CollectionUtil.isEmpty(formInfoList)){
+            throw new InvalidParamException("获取表单信息数据失败");
+        }
+        Optional<SimpleDynamicFormMetadataVO> firstFormOpt = formInfoList.stream().findFirst();
+        SimpleDynamicFormMetadataVO firstForm = firstFormOpt.orElseThrow(() -> new InvalidParamException("获取表单信息数据失败"));
+        boolean update = waveProcessPlanExecutionNodeService.lambdaUpdate()
+                .eq(BWaveProcessPlanExecutionNode::getId, waveProcessPlanExecutionNode.getId())
+                .set(BWaveProcessPlanExecutionNode::getStatus, ProcessPlanExecutionNodeStatusEnum.RETURN_TO_WAIT_TODO)
+                .set(BWaveProcessPlanExecutionNode::getUpdateAt, LocalDateTime.now())
+                .set(BWaveProcessPlanExecutionNode::getUpdateBy, dto.getUserId())
+                .set(BWaveProcessPlanExecutionNode::getWhetherStartProcess, null)
+                .set(BWaveProcessPlanExecutionNode::getWaveProcessId, null)
+                .set(BWaveProcessPlanExecutionNode::getTargetFormDataMainId, null)
+                .update();
+        if(!update){
+            throw new InvalidParamException("退回更新数据失败");
+        }
+        CommonResponse<Boolean> booleanCommonResponse = waveDynamicDataApi.deleteDataSysApi(dto.getFormId(), dto.getMainDataId());
+        if(!booleanCommonResponse.isStatus()){
+            throw new InvalidParamException("删除低代码数据失败");
+        }
+
+        // 给每个人发送钉钉卡片
+        String checkRecordUserIds = waveProcessPlanNodeJoin.getCheckRecordUserIds();
+
+        // 构造钉钉消息内容
+        String content = null;
+        content = String.format("您有一分表单《%s》已回退到待办，需要您重新填写填写，请及时填写审批。", firstForm.getFormName());
+        // jackson反序列化
+        List<Long> checkRecordUserIdList = JacksonUtil.jsonToList(checkRecordUserIds, Long.class);
+        sendNotifyCard(waveProcessPlanExecutionNode, content, checkRecordUserIdList);
+        return CommonResponse.success();
     }
 }
