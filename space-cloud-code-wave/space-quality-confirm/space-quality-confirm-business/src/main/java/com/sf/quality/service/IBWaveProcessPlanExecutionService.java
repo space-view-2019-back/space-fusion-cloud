@@ -4,14 +4,18 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.quality.model.dto.planExecution.QueryBWaveProcessPlanExecutionPageDTO;
 import com.sf.quality.model.dto.planExecution.QueryProcessPlanExecutionNodeApprovalDTO;
+import com.sf.quality.model.dto.planExecution.QueryWaveProcessPlanExecutionNodeDraftDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecutionBackToWaitingDTO;
+import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecutionNodeDraftAddDTO;
+import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecutionNodeDraftEditDTO;
 import com.sf.quality.model.dto.planExecution.WaveStartPlanNodeFormExecuteDTO;
 import com.sf.quality.model.dto.stat.QualityConfirmModelImplementationStatDTO;
 import com.sf.quality.model.dto.stat.QualityConfirmModelStatDTO;
 import com.sf.quality.model.dto.stat.QualityConfirmOnlineModelStatDTO;
 import com.sf.quality.model.dto.stat.QualityConfirmToBeCheckStatDTO;
 import com.sf.quality.model.entity.BWaveProcessPlanExecution;
+import com.sf.quality.model.vo.BWaveProcessPlanExecutionNodeDraftVO;
 import com.sf.quality.model.vo.BWaveProcessPlanExecutionPageVO;
 import com.sf.quality.model.vo.ProcessPlanExecutionApprovalDetailVO;
 import com.baomidou.mybatisplus.extension.service.IService;
@@ -61,4 +65,10 @@ public interface IBWaveProcessPlanExecutionService extends IService<BWaveProcess
     List<QualityConfirmModelImplementationStatOriginDataVO> modelImplementationStat(QualityConfirmModelImplementationStatDTO dto);
 
     CommonResponse<?> backToWaiting(WaveProcessPlanExecutionBackToWaitingDTO dto);
+
+    CommonResponse<?> addDraft(WaveProcessPlanExecutionNodeDraftAddDTO dto);
+
+    CommonResponse<?> editDraft(WaveProcessPlanExecutionNodeDraftEditDTO dto);
+
+    CommonResponse<BWaveProcessPlanExecutionNodeDraftVO> queryDraft(QueryWaveProcessPlanExecutionNodeDraftDTO dto);
 }

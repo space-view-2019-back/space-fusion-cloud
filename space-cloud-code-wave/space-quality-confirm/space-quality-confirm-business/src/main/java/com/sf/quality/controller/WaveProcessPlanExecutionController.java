@@ -10,11 +10,15 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.sf.quality.model.dto.planExecution.QueryBWaveProcessPlanExecutionPageDTO;
 import com.sf.quality.model.dto.planExecution.QueryProcessPlanExecutionNodeApprovalDTO;
 import com.sf.quality.model.dto.planExecution.QueryWaveProcessPlanExecutionNodeDataDTO;
+import com.sf.quality.model.dto.planExecution.QueryWaveProcessPlanExecutionNodeDraftDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecuteDTO;
 import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecutionBackToWaitingDTO;
+import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecutionNodeDraftAddDTO;
+import com.sf.quality.model.dto.planExecution.WaveProcessPlanExecutionNodeDraftEditDTO;
 import com.sf.quality.model.dto.planExecution.WaveStartPlanNodeFormExecuteDTO;
 import com.sf.quality.model.dto.processPlan.ProcessPlanNodeJoinDefaultValueQueryDTO;
 import com.sf.quality.model.entity.BWaveProcessPlanNodeJoinDefaultValue;
+import com.sf.quality.model.vo.BWaveProcessPlanExecutionNodeDraftVO;
 import com.sf.quality.model.vo.BWaveProcessPlanExecutionPageVO;
 import com.sf.quality.model.vo.ProcessPlanExecutionApprovalDetailVO;
 import com.sf.quality.model.vo.WaveProcessPlanExecutionNodeDataPageVO;
@@ -162,6 +166,37 @@ public class WaveProcessPlanExecutionController {
             log.error("回退到待办失败", e);
             return CommonResponse.error("回退到待办失败：" + e.getMessage());
         }
+    }
+
+    /**
+     * 新增草稿
+     */
+    @PostMapping("/addDraft")
+    @SatPermission(apiDesc = "新增草稿")
+    public CommonResponse<?> addDraft(@Valid @RequestBody WaveProcessPlanExecutionNodeDraftAddDTO dto) {
+        dto.setUserId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessPlanExecutionService.addDraft(dto);
+    }
+
+    /**
+     * 编辑草稿
+     */
+    @PostMapping("/editDraft")
+    @SatPermission(apiDesc = "编辑草稿")
+    public CommonResponse<?> editDraft(@Valid @RequestBody WaveProcessPlanExecutionNodeDraftEditDTO dto) {
+        dto.setUserId(SpaceFusionStpUtil.getLoginId());
+        return waveProcessPlanExecutionService.editDraft(dto);
+    }
+
+    /**
+     * 查询指定草稿
+     */
+    @PostMapping("/queryDraft")
+    @SatPermission(apiDesc = "查询指定草稿")
+    public CommonResponse<BWaveProcessPlanExecutionNodeDraftVO> queryDraft(@Valid @RequestBody QueryWaveProcessPlanExecutionNodeDraftDTO dto) {
+        dto.setUserId(SpaceFusionStpUtil.getLoginId());
+        CommonResponse<BWaveProcessPlanExecutionNodeDraftVO> draft = waveProcessPlanExecutionService.queryDraft(dto);
+        return draft;
     }
 
 }
