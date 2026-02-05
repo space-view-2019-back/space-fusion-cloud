@@ -18,11 +18,6 @@ import lombok.NoArgsConstructor;
 @EqualsAndHashCode(callSuper = false)
 public class AuthPermissionDTO {
 
-    /**
-     * ID (删除的时候传)
-     */
-    @NotBlank
-    private Long id;
 
     /**
      * 数据ID
@@ -35,12 +30,6 @@ public class AuthPermissionDTO {
      */
     @NotNull
     private ResourcePermissionTypeEnum type;
-
-    /**
-     * 更改类型
-     */
-    @NotNull
-    private PermissionChangeTypeEnum changeType;
 
     /**
      * 卫星ID，资源授权时必传

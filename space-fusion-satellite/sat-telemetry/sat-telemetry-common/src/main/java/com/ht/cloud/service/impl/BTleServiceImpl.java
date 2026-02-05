@@ -3,7 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BTleMapper;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.service.IBTleService;
@@ -41,7 +41,7 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
         String formattedTime = DateUtil.format(time, "yyyy-MM-dd HH:00:00");
         /* 判断Redis是否存在最近时刻的TLE */
         BTle tle;
-        Object latestTle = redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_TLE_CACHE, formattedTime);
+        Object latestTle = redisService.hGet(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_TLE_CACHE, formattedTime);
         if (ObjectUtil.isNull(latestTle)) {
             // Redis中不存在最近时刻TLE，从数据库中获取
             List<BTle> tles = this.lambdaQuery()
@@ -54,7 +54,7 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
                 return null;
             }
             tle = tles.get(0);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_TELEMETRY_TLE_CACHE, formattedTime, JacksonUtil.toJsonString(tle));
+            redisService.hSet(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_TLE_CACHE, formattedTime, JacksonUtil.toJsonString(tle));
         } else {
             // Redis中存在最近时刻TLE，从Redis中获取
             tle = JacksonUtil.parseObject(latestTle.toString(), BTle.class);

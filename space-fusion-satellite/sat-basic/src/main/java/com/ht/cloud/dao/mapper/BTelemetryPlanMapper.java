@@ -27,12 +27,8 @@ import java.util.List;
  * @since 2020-09-28
  */
 public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
-    @Results({@Result(column = "caretaker_user_id", property = "caretakerUserId"),
-            @Result(column = "caretaker_user_id", property = "caretakerUser",
-                    one = @One(select = "com.ht.cloud.dao.mapper.SUserMapper.getUserInfoById")),
+    @Results({
             @Result(column = "satellite_id", property = "satelliteId"),
-            @Result(column = "satellite_id", property = "satellite",
-                    one = @One(select = "com.ht.cloud.dao.mapper.BSatelliteMapper.selectById")),
             @Result(column = "receive_station_id", property = "receiveStationId"),
             @Result(column = "receive_station_id", property = "receiveStation",
                     one = @One(select = "com.ht.cloud.dao.mapper.BStationMapper.selectById"))})

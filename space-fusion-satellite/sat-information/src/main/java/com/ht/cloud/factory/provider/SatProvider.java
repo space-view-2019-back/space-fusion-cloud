@@ -1,7 +1,7 @@
 package com.ht.cloud.factory.provider;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.model.bo.DataTransmissionMessageBO;
 import com.ht.cloud.model.bo.InstructionData;
@@ -99,7 +99,7 @@ public class SatProvider extends BaseProvider {
             return insData;
         }
         if (!provider.getIsUseTarMark()) {
-            String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, satellite.getId()).concat("send");
+            String statcionKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, satellite.getId()).concat("send");
             tarHex = ServiceUtil.instance.getRedisService().get(statcionKey).toString();
         }
         ProviderInfoType proInfo = hexInfoTypeMap.get(infoTypeMap.get(InformationTypeEnum.INSTRUCTION.getCode()));
@@ -285,9 +285,7 @@ public class SatProvider extends BaseProvider {
          */
         String useSecretKey = SECRECY_KEY;
         if (StrUtil.isEmpty(useSecretKey)) {
-            Object keyObj = ServiceUtil.instance.getRedisService().hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, provider.getId().toString());
-            SecretKey keyInfo = JacksonUtil.parseObject(keyObj.toString(), SecretKey.class);
-            useSecretKey = keyInfo.getKey();
+           log.error("配置异常{}",providerTcp.getId());
         }
         String xorInfo = CalculateUtil.xor(telemetryHexData, RadixEnum.HEX, useSecretKey, RadixEnum.HEX, RadixEnum.HEX);
         log.info("加密前信息{} \r\n 使用密钥{}加解密，\r\n 加解密之后的数据为{}", telemetryHexData, useSecretKey, xorInfo);
@@ -295,7 +293,7 @@ public class SatProvider extends BaseProvider {
     }
 
     private String transData(String val) {
-        if (SatInfoGlobalConstant.ENCRYPTION_XORFORHEX.equals(provider.getEncryptionType())) {
+        if (SatInfoGlobalConstant.ENCRYPTION_XORFORHEX.equals(getEncryptionType())) {
             return getXorForHex(val);
         }
         return val;

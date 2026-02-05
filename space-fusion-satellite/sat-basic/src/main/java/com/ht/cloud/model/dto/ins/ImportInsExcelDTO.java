@@ -1,7 +1,7 @@
 package com.ht.cloud.model.dto.ins;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
-import com.taobao.api.internal.mapping.ApiField;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
@@ -19,7 +19,7 @@ public class ImportInsExcelDTO {
      * 指令类型
      */
     @NotBlank(message = "指令类型不能为空")
-    @ApiField("指令类型")
+    @TableField("指令类型")
     private String insType;
 
 
@@ -27,21 +27,21 @@ public class ImportInsExcelDTO {
      * 代号
      */
     @NotBlank(message = "星上代号不能为空")
-    @ApiField("星上代号")
+    @TableField("星上代号")
     private String fileCode;
 
     /**
      * 代号
      */
     @NotBlank(message = "指令代号不能为空")
-    @ApiField("指令代号")
+    @TableField("指令代号")
     private String insCode;
 
     /**
      * 名称
      */
     @NotBlank(message = "指令名称不能为空")
-    @ApiField("指令名称")
+    @TableField("指令名称")
     private String insName;
 
 
@@ -50,18 +50,16 @@ public class ImportInsExcelDTO {
      */
     @NotBlank(message = "指令内容不能为空")
     @Pattern(regexp = "([0-9A-Z]{2})+", message = "指令内容错误")
-    @ApiField("指令内容")
+    @TableField("指令内容")
     private String insContent;
 
     @NotBlank(message = "启用状态不能为空")
-    @ApiField("启用状态")
+    @TableField("启用状态")
     private String enable;
 
-    @ApiField("校对人")
+    @TableField("校对人")
     @NotBlank(message = "校对人不能为空")
     private String verifyUser;
-
-    private String applyUser;
 
     private List<InstructionApplyInfoDTO> verifyInfoList;
 

@@ -140,7 +140,7 @@ public class ServiceUtil {
     private String activeProfile;
 
     public Boolean isTest() {
-        return !SfCoreSystemGlobalConstant.SAT_KEY.equals(activeProfile);
+        return false;
     }
 
     public void initMemoryData() {

@@ -156,59 +156,61 @@ public class ParamDataController {
         List<BParamData> paramDatas = paramDataService.queryFromPackage(
                 paramIds, timeType, paramTypes, showErrorSatelliteTimeData,
                 searchTimeRange[0], searchTimeRange[1]);
+
         /* 查询指令发送日志 */
-        if (showInstructionInfo) {
-            Long satelliteId = paramService.getById(paramIds[0]).getSatelliteId();
+        if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDatas)) {
+            Long satelliteId = queryCondition.getSatelliteId();
             // 查询对应时间段指令发送日志
-            LocalDateTime insLogStartTime = DateUtil.toLocalDateTime(paramDatas.get(0).getSatelliteTime()).minusMinutes(1);
-            LocalDateTime insLogEndTime = DateUtil.toLocalDateTime(paramDatas.get(paramDatas.size() - 1).getSatelliteTime()).plusMinutes(1);
+            LocalDateTime insLogStartTime = DateUtil.toLocalDateTime(paramDatas.getFirst().getSatelliteTime()).minusMinutes(10);
+            LocalDateTime insLogEndTime = DateUtil.toLocalDateTime(paramDatas.getLast().getSatelliteTime()).plusMinutes(10);
             List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
-
-            // 根据查询时间类型决定groupingBy时的function
-            Function<STelemetryPlanInstructionLog, String> insLogGroupingFun;
-            if (isSatelliteTime) {
-                insLogGroupingFun = accurateSatelliteTime ?
-                        e -> DateUtil.formatAccurately(e.getSatelliteTime())
-                        : e -> DateUtil.formatByDefault(e.getSatelliteTime());
-            } else {
-                insLogGroupingFun = e -> DateUtil.formatAccurately(e.getInsertTime());
-            }
-
-            // 指令发送日志根据时间分组
-            Map<String, List<STelemetryPlanInstructionLog>> timeInsLogsMap = instructionLogs
-                    .stream()
-                    .collect(Collectors.groupingBy(
-                            insLogGroupingFun,
-                            TreeMap::new, // 创建 TreeMap 以保证 key 的排序
-                            Collectors.collectingAndThen(
-                                    Collectors.toList(),
-                                    list -> {
-                                        list.sort(Comparator.comparing(STelemetryPlanInstructionLog::getInsertTime));
-                                        return list;
-                                    }
-                            )
-                    ));
-
-            // 将指令日志封装为BParamData对象
-            for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : timeInsLogsMap.entrySet()) {
-                List<STelemetryPlanInstructionLog> insLogList = entry.getValue();
-                BParamData bParamData = new BParamData();
-                // 将分组后日志组装成paramValueDetail字段中内容
-                StringBuilder paramValueDetail = new StringBuilder();
-                for (STelemetryPlanInstructionLog insLog : insLogList) {
-                    RTelemetryPlanInstruction planInstruction = insLog.getPlanInstruction();
-                    bParamData.setParamId(-1L);
-                    bParamData.setRawValue(insLog.getInstructionId().toString());
-                    bParamData.setDelayFlag(false);
-                    bParamData.setSatelliteTime(DateUtil.toTimestamp(insLog.getSatelliteTime()));
-                    bParamData.setInsertTime(DateUtil.toTimestamp(insLog.getInsertTime()));
-                    if (ObjectUtil.isNull(planInstruction)) {
-                        continue;
-                    }
-                    paramValueDetail.append(planInstruction.getDescription()).append(",").append(insLog.getNewDesc()).append("<br/>");
+            if(CollectionUtil.isNotEmpty(instructionLogs)) {
+                // 根据查询时间类型决定groupingBy时的function
+                Function<STelemetryPlanInstructionLog, String> insLogGroupingFun;
+                if (isSatelliteTime) {
+                    insLogGroupingFun = accurateSatelliteTime ?
+                            e -> DateUtil.formatAccurately(e.getSatelliteTime())
+                            : e -> DateUtil.formatByDefault(e.getSatelliteTime());
+                } else {
+                    insLogGroupingFun = e -> DateUtil.formatAccurately(e.getInsertTime());
                 }
-                bParamData.setParamValueDetail(paramValueDetail.toString());
-                paramDatas.add(bParamData);
+
+                // 指令发送日志根据时间分组
+                Map<String, List<STelemetryPlanInstructionLog>> timeInsLogsMap = instructionLogs
+                        .stream()
+                        .collect(Collectors.groupingBy(
+                                insLogGroupingFun,
+                                TreeMap::new, // 创建 TreeMap 以保证 key 的排序
+                                Collectors.collectingAndThen(
+                                        Collectors.toList(),
+                                        list -> {
+                                            list.sort(Comparator.comparing(STelemetryPlanInstructionLog::getInsertTime));
+                                            return list;
+                                        }
+                                )
+                        ));
+
+                // 将指令日志封装为BParamData对象
+                for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : timeInsLogsMap.entrySet()) {
+                    List<STelemetryPlanInstructionLog> insLogList = entry.getValue();
+                    BParamData bParamData = new BParamData();
+                    // 将分组后日志组装成paramValueDetail字段中内容
+                    StringBuilder paramValueDetail = new StringBuilder();
+                    for (STelemetryPlanInstructionLog insLog : insLogList) {
+                        RTelemetryPlanInstruction planInstruction = insLog.getPlanInstruction();
+                        bParamData.setParamId(-1L);
+                        bParamData.setRawValue(insLog.getInstructionId().toString());
+                        bParamData.setDelayFlag(false);
+                        bParamData.setSatelliteTime(DateUtil.toTimestamp(insLog.getSatelliteTime()));
+                        bParamData.setInsertTime(DateUtil.toTimestamp(insLog.getInsertTime()));
+                        if (ObjectUtil.isNull(planInstruction)) {
+                            continue;
+                        }
+                        paramValueDetail.append(planInstruction.getDescription()).append(",").append(insLog.getNewDesc()).append("<br/>");
+                    }
+                    bParamData.setParamValueDetail(paramValueDetail.toString());
+                    paramDatas.add(bParamData);
+                }
             }
         }
 

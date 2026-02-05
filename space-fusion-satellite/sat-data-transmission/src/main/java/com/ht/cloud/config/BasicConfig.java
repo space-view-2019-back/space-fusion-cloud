@@ -22,4 +22,10 @@ public class BasicConfig {
         return new GlobalExceptionHandler();
     }
 
+    @Bean
+    public IRocketMQServiceImpl rocketMQService() {
+        return new IRocketMQServiceImpl();
+    }
+
+
 }

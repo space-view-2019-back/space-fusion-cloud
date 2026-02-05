@@ -45,7 +45,7 @@ public class DingController {
                 .between(SDingTalkLog::getInsertTime, startTime, endTime)
                 .in(SDingTalkLog::getSatelliteId, satelliteDTO.getSatelliteIds())
                 .in(SDingTalkLog::getType, List.of(DingTalkLogEnum.EXIT_ENTRY, DingTalkLogEnum.PARAM_ERROR))
-                .orderByDesc(SDingTalkLog::getInsertTime)
+                .orderByAsc(SDingTalkLog::getInsertTime)
                 .last(SatSystemGlobalConstant.LAST_50)
                 .list();
         return CommonResponse.success(dingTalkLogs);

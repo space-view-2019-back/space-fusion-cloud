@@ -1,6 +1,6 @@
 package com.ht.cloud.lifecycle;
 
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
@@ -59,7 +59,7 @@ public class RunAtStart implements ApplicationRunner {
 
 
     private void clearTcpLinkStatus(List<BProviderTcp> tcpList) {
-        List<String> linkKeys = tcpList.stream().map(tcpInfo -> String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, tcpInfo.getId()))
+        List<String> linkKeys = tcpList.stream().map(tcpInfo -> String.format(SatRedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, tcpInfo.getId()))
                 .toList();
         redisService.del(linkKeys);
         log.info("清除所有连接状态信息！");

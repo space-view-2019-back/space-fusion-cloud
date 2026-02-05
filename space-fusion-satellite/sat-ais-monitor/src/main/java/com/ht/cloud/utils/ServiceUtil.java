@@ -1,9 +1,9 @@
 package com.ht.cloud.utils;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.sf.core.utils.JacksonUtil;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.config.ForwardConfig;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.AisDataController;
 import com.ht.cloud.model.bo.ais.AisHandleInfo;
 import com.ht.cloud.service.*;
@@ -145,7 +145,7 @@ public class ServiceUtil {
 
     private void initHandleQueue() {
         log.error("初始化【未处理】的ais数据");
-        Map<Object, Object> handleQueueMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMS_AIS_MONITOR_AIS_PUSH_QUEUE);
+        Map<Object, Object> handleQueueMap = redisService.hGetAll(SatRedisGlobalConstant.HASH_SMS_AIS_MONITOR_AIS_PUSH_QUEUE);
         if (CollectionUtil.isNotEmpty(handleQueueMap)) {
             handleQueueMap.values().forEach(queueVal -> {
                 AisHandleInfo handleInfo = JacksonUtil.parseObject(queueVal.toString(), AisHandleInfo.class);
@@ -174,7 +174,7 @@ public class ServiceUtil {
 
     private void initParseQueue() {
         log.error("初始化【待解析】的ais数据");
-        Map<Object, Object> handleQueueMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMS_AIS_HANDLE_AIS_PARSE_QUEUE);
+        Map<Object, Object> handleQueueMap = redisService.hGetAll(SatRedisGlobalConstant.HASH_SMS_AIS_HANDLE_AIS_PARSE_QUEUE);
         if (CollectionUtil.isNotEmpty(handleQueueMap)) {
             handleQueueMap.values().forEach(queueVal -> {
                 AisHandleInfo handleInfo = JacksonUtil.parseObject(queueVal.toString(), AisHandleInfo.class);

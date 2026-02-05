@@ -1,7 +1,7 @@
 package com.ht.cloud.netty.client;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.factory.netty.NettyClientFactory;
@@ -99,7 +99,7 @@ public class NettyClient {
             if (!providerTcp.isServer() && !channel.isActive()) {
                 NettyClientFactory.removeClient(providerTcp);
                 // 清理掉正确的连接状态
-                ServiceUtil.instance.getRedisService().del(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getId()));
+                ServiceUtil.instance.getRedisService().del(String.format(SatRedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getId()));
                 ServiceUtil.instance.getTcpProviderMap().remove(providerTcp.getTcpDesc());
             }
         } catch (Exception e) {
@@ -154,7 +154,7 @@ public class NettyClient {
 
     protected void onConnectSuccess() {
         /* 若为一定时间未收到消息程序自动与服务器断开重连则不提示消息 */
-        String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.clientDesc);
+        String checkKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.clientDesc);
         Object checkVal = ServiceUtil.instance.getRedisService().get(checkKey);
         if (null == checkVal || !Boolean.valueOf(checkVal.toString())) {
             String info = this.providerTcp.getId() + clientDesc + ",成功与服务器连接 " + this.providerTcp.getHost() + " : " + this.providerTcp.getPort();
@@ -172,7 +172,7 @@ public class NettyClient {
             tcpReceive.setStartTime(null);
         }
         if (!providerTcp.isServer()) {
-            ServiceUtil.instance.getRedisService().set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getId()), "1");
+            ServiceUtil.instance.getRedisService().set(String.format(SatRedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getId()), "1");
             NettyClientFactory.putClient(providerTcp, this);
         }
         //
@@ -190,7 +190,7 @@ public class NettyClient {
             connectFailTimes = 0;
             tcpReceive.setStartTime(LocalDateTime.now());
             log.info("##{} {} {}:{} 尝试连接次数{}", this.providerTcp.getId(), clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(), connectFailTimes);
-            ServiceUtil.instance.getRedisService().del(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getId()));
+            ServiceUtil.instance.getRedisService().del(String.format(SatRedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, providerTcp.getId()));
         }
         this.isConnectInterrupted = true;
     }
@@ -201,7 +201,7 @@ public class NettyClient {
 
 
     public String getAckKey(Long satelliteId) {
-        return String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_ACK, this.providerTcp.getProviderId(), satelliteId);
+        return String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_ACK, this.providerTcp.getProviderId(), satelliteId);
     }
 
     public void stationAck(Boolean success, Long satelliteId) {

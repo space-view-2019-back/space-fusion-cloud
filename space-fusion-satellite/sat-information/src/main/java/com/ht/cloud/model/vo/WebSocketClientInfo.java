@@ -29,6 +29,8 @@ public class WebSocketClientInfo {
 
     private Channel channel;
 
+    private String lastMsg;
+
 
     public WebSocketClientInfo(Channel channel) {
         super();

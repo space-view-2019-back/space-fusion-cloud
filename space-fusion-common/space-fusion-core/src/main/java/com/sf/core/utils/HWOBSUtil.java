@@ -25,17 +25,20 @@ import java.util.List;
 @Slf4j
 public class HWOBSUtil {
     private static final OSS ossClient;
+
+    public static String accessKeyId = AESUtil.decrypt("EA0EC7A0F6BB7B9B3BB90B74570FD704D49F05B6B739047AFD62152373BB1F6A");
+    public static String secretAccessKey = AESUtil.decrypt("D1B56C8106D68D6C9874E0B21174A945F3F307A31502B5E41CE1470AD74B5305");
+    public static String  REGION = "cn-guangzhou";
+
     //构造Client
     static {
-        DefaultCredentialProvider provider = new DefaultCredentialProvider(AESUtil.decrypt("EA0EC7A0F6BB7B9B3BB90B74570FD704D49F05B6B739047AFD62152373BB1F6A")
-                , AESUtil.decrypt("D1B56C8106D68D6C9874E0B21174A945F3F307A31502B5E41CE1470AD74B5305"));
+        DefaultCredentialProvider provider = new DefaultCredentialProvider(accessKeyId , secretAccessKey);
         ClientBuilderConfiguration clientBuilderConfiguration = new ClientBuilderConfiguration();
         // 显式声明使用V4签名算法
         clientBuilderConfiguration.setSignatureVersion(SignVersion.V4);
 
         // 初始化OSS客户端
         // 填写Bucket所在地域。以华东1（杭州）为例，Region填写为cn-hangzhou。
-        String REGION = "cn-guangzhou";
         // Endpoint以华东1（杭州）为例，其它Region请按实际情况填写。
         String ENDPOINT = "https://oss-cn-guangzhou.aliyuncs.com";
         ossClient = OSSClientBuilder.create()
@@ -51,15 +54,15 @@ public class HWOBSUtil {
 //            multipartUpload("qxsj-plat-ais","test/test.dat",new File("D:\\111\\222\\test2.dat"));
 //            multipartUpload("qxsj-plat-ais","test",new File("D:\\111\\222\\1111"));
 //            multipartDownload("qxsj-plat-ais","test/test.dat","D:\\111\\222\\test2.dat");
-//        multipartDownloadFolder("qxsj-plat-ais","test/1111","D:\\111\\222");
-        String bucketFilePath = "D:\\111\\222\\1111";
-        File file = new File("D:\\111\\222\\1111222.dat");
+        multipartDownloadFolder("qxsj-plat-ais","test/1111","D:\\111\\222");
+//        String bucketFilePath = "D:\\111\\222\\1111";
+//        File file = new File("D:\\111\\222\\1111222.dat");
+//
+//        if(!FileUtil.getSuffix(bucketFilePath).equals(FileUtil.getSuffix(file.getName()))){
+//            bucketFilePath =  bucketFilePath+File.separator+file.getName();
+//        }
 
-        if(!FileUtil.getSuffix(bucketFilePath).equals(FileUtil.getSuffix(file.getName()))){
-            bucketFilePath =  bucketFilePath+File.separator+file.getName();
-        }
-
-        System.out.println(bucketFilePath);
+//        System.out.println(bucketFilePath);
     }
 
 
@@ -177,42 +180,30 @@ public class HWOBSUtil {
 
             for (OSSObjectSummary s : sums) {
                 // 跳过文件夹（以/结尾的对象）
-                if (s.getKey().endsWith("/")) {
+                if (!s.getKey().startsWith(bucketPath)) {
                     continue;
                 }
                 try {
                     // 构造本地文件路径
-                    String localFilePath = constructLocalFilePath(localDownloadPath, s.getKey().replace(bucketPath,folder), folderPrefix);
+                    String localFilePath = constructLocalFilePath(localDownloadPath, s.getKey(), folderPrefix);
+
+
+
                     // 创建本地文件的父目录
                     File localFile = new File(localFilePath);
                     createDirectoryIfNotExists(localFile.getParent());
-
                     // 检查文件是否已存在，避免重复下载
-                    if (localFile.exists() && localFile.length() == s.getSize()) {
+                    if(StrUtil.isBlank(FileUtil.getSuffix(localFilePath))){
+                        createDirectoryIfNotExists(localFile.getPath());
+                        continue;
+                    }
+                    if (  localFile.exists() && localFile.length() == s.getSize()) {
                         log.info("文件已存在，跳过下载: {}", s.getKey());
                         continue;
                     }
-
                     // 下载文件
                     log.info("正在下载: {} -> {}", s.getKey(), localFilePath);
-
-                    // 使用临时文件避免下载过程中的文件损坏
-                    File tempFile = new File(localFilePath + ".tmp");
-                    try {
-                        ossClient.getObject(new GetObjectRequest(bucketName, s.getKey()), tempFile);
-
-                        // 下载完成后重命名为最终文件
-                        if (tempFile.renameTo(localFile)) {
-                            log.info("下载完成: {} (大小: {})", s.getKey(), s.getSize());
-                        } else {
-                            throw new IOException("无法重命名临时文件: " + tempFile.getPath() + " -> " + localFile.getPath());
-                        }
-                    } finally {
-                        // 清理临时文件
-                        if (tempFile.exists()) {
-                            tempFile.delete();
-                        }
-                    }
+                    ossClient.getObject(new GetObjectRequest(bucketName, s.getKey()), localFile);
 
                 } catch (Exception e) {
                     log.error("下载文件失败: {}, 错误: {}", s.getKey(), e.getMessage());
@@ -235,7 +226,6 @@ public class HWOBSUtil {
         if (dirPath == null || dirPath.isEmpty()) {
             return;
         }
-
         try {
             File dir = new File(dirPath);
             if (!dir.exists()) {

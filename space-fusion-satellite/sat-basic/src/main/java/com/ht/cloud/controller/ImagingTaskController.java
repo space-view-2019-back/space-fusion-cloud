@@ -163,24 +163,27 @@ public class ImagingTaskController {
         /* 如果是创建任务 */
         if (ObjectUtil.isNull(taskId)) {
             // 为任务赋予一个id
-            task.setId(IdUtil.getSnowflake(0, 0).nextId());
+            task.setId(IdUtil.getSnowflakeNextId());
             // 如果有预设的id使用预设id
             Long presetId = taskEditVO.getPresetId();
             if (ObjectUtil.isNotNull(presetId)) {
                 task.setId(presetId);
             }
-            // 判断是否需要生成指令
-            if (ObjectUtil.isNotNull(instructionTemplateId)) {
-                this.generateTaskInstructions(task, instructionTemplate, templateOptions);
+            //二次确定
+            BImagingTask oldImagingTask = this.imagingTaskService.getById(task.getId());
+            if(ObjectUtil.isNull(oldImagingTask)) {
+                // 判断是否需要生成指令
+                if (ObjectUtil.isNotNull(instructionTemplateId)) {
+                    this.generateTaskInstructions(task, instructionTemplate, templateOptions);
+                }
+                this.imagingTaskService.save(task);
+                return CommonResponse.success();
             }
-            this.imagingTaskService.save(task);
-            return CommonResponse.success();
         }
 
         /* 如果是更新任务 */
-        BImagingTask oldImagingTask = this.imagingTaskService.getById(taskId);
+        BImagingTask oldImagingTask = this.imagingTaskService.getById(task.getId());
         Long originTelemetryId = oldImagingTask.getTelemetryPlanId();
-
         // 若之前已有测控圈次，且现在无需生成指令
         if (ObjectUtil.isNotNull(originTelemetryId) && ObjectUtil.isNull(instructionTemplate)) {
             // 判断之前的测控圈次是否已经过境了
@@ -298,7 +301,7 @@ public class ImagingTaskController {
         LambdaQueryWrapper<BImagingTask> wrapper = Wrappers.lambdaQuery(BImagingTask.class);
         wrapper.eq(BImagingTask::getSatelliteId, taskVo.getSatelliteId())
                 .ge(ObjectUtil.isNotEmpty(scheduledStartTime), BImagingTask::getScheduledStartTime, scheduledStartTime)
-                .le(ObjectUtil.isNotEmpty(scheduledEndTime), BImagingTask::getScheduledEndTime, scheduledEndTime)
+                .le(ObjectUtil.isNotEmpty(scheduledEndTime), BImagingTask::getScheduledStartTime, scheduledEndTime)
                 .orderByDesc(BImagingTask::getScheduledStartTime);
 
         /* 分页查询 */

@@ -1,8 +1,8 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.model.bo.LoginUserAuthSatellite;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.dto.*;
 import com.ht.cloud.model.dto.auth.QueryAuthParamDTO;
 import com.ht.cloud.model.entity.BPackage;
@@ -22,6 +22,7 @@ import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.permission.PermissionHandleDto;
 import com.sf.core.model.bo.permission.UserPermissionBO;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.VueBigSelectVO;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
@@ -86,30 +87,31 @@ public class ParamController {
     @PostMapping(value = "/getParamAssignInfo")
     public CommonResponse<List<VueBigSelectVO>> getParamAssignInfo(@RequestBody @Valid QueryAuthParamDTO satelliteDTO) {
         PermissionHandleDto permissionHandleDto = new PermissionHandleDto();
-        if (SatStpUtil.isCommonUser()) {
-            String redisKey = RedisGlobalConstant.HASH_SMC_BASIC_USER_PARAM + SatStpUtil.getLoginId();
-            Object cacheObj = redisService.hGet(redisKey, satelliteDTO.getSatelliteId().toString());
-            if (ObjectUtil.isNotNull(cacheObj)) {
-                List<UserPermissionBO> userPermissionBOList = JacksonUtil.jsonToList((String) cacheObj, UserPermissionBO.class);
-                userPermissionBOList.forEach(teamPermission -> {
-                    switch (teamPermission.getType()) {
-                        // case PARAM -> {
-                        //     teamPermissionService.appendParamPermission(permissionHandleDto, teamPermission.getReferenceId());
-                        // }
-                        // case PACKAGE -> {
-                        //
-                        //
-                        //     teamPermissionService.appendPackagePermission(permissionHandleDto, teamPermission.getReferenceId());
-                        // }
-                        // case ALL_PARAM -> {
-                        //     teamPermissionService.appendSatelliteParamPermission(permissionHandleDto, teamPermission.getReferenceId());
-                        // }
-                    }
-                });
-            }
-        } else {
-            paramService.appendSatelliteParamPermission(permissionHandleDto,satelliteDTO, satelliteDTO.getSatelliteId());
-        }
+//        if (SatStpUtil.isCommonUser()) {
+//            String redisKey = SatRedisGlobalConstant.HASH_SMC_BASIC_USER_PARAM + SatStpUtil.getLoginId();
+//            Object cacheObj = redisService.hGet(redisKey, satelliteDTO.getSatelliteId().toString());
+//            if (ObjectUtil.isNotNull(cacheObj)) {
+//                List<UserPermissionBO> userPermissionBOList = JacksonUtil.jsonToList((String) cacheObj, UserPermissionBO.class);
+//                userPermissionBOList.forEach(teamPermission -> {
+//                    switch (teamPermission.getType()) {
+//                        // case PARAM -> {
+//                        //     teamPermissionService.appendParamPermission(permissionHandleDto, teamPermission.getReferenceId());
+//                        // }
+//                        // case PACKAGE -> {
+//                        //
+//                        //
+//                        //     teamPermissionService.appendPackagePermission(permissionHandleDto, teamPermission.getReferenceId());
+//                        // }
+//                        // case ALL_PARAM -> {
+//                        //     teamPermissionService.appendSatelliteParamPermission(permissionHandleDto, teamPermission.getReferenceId());
+//                        // }
+//                    }
+//                });
+//            }
+//        } else {
+//            paramService.appendSatelliteParamPermission(permissionHandleDto,satelliteDTO, satelliteDTO.getSatelliteId());
+//        }
+        paramService.appendSatelliteParamPermission(permissionHandleDto,satelliteDTO, satelliteDTO.getSatelliteId());
         List<VueBigSelectVO> retVo = permissionHandleDto.getVueBigSelectVOList();
         if (satelliteDTO.isOnlyPackage()) {
             retVo.forEach(item -> item.setC(null));
@@ -127,32 +129,28 @@ public class ParamController {
     public CommonResponse<List<PackageGroup>> paramGroup(@RequestBody @Valid QuerySatellitesDTO satelliteDTO) {
         // 使用 Map 便于根据包名去重和聚合
         Map<String, PackageGroup> packageGroupMap = new LinkedHashMap<>();
-        if (!SatStpUtil.isCommonUser()) {
-            satelliteDTO.getSatelliteIds().forEach(satelliteId -> {
-                // 获取该卫星下的包集合
-                List<BPackage> pkgList = ServiceUtil.instance.getSatellitePackageMap().get(satelliteId);
-                if (pkgList != null) {
-                    pkgList.forEach(pkg -> {
-                        BPackage cachePkg = ServiceUtil.instance.getPackageMap().get(pkg.getId());
-                        if (cachePkg == null) {
-                            return;
-                        }
-                        // 以包名为唯一键进行聚合
-                        PackageGroup packageGroup = packageGroupMap.computeIfAbsent(cachePkg.showCode(),
-                                k -> new PackageGroup(cachePkg.showCode())
-                        );
-                        packageGroup.getPkgId().put(cachePkg.getSatelliteId(), pkg.getId());
-                        // 获取该包下所有参数
-                        List<BParam> paramList = ServiceUtil.instance.getPackageParamMap().get(pkg.getId());
-                        if (paramList != null) {
-                            paramList.forEach(bParam -> {
-                                packageGroup.addPackageParam(bParam);
-                            });
-                        }
-                    });
-                }
-            });
-        }
+        satelliteDTO.getSatelliteIds().forEach(satelliteId -> {
+            // 获取该卫星下的包集合
+            List<BPackage> pkgList = ServiceUtil.instance.getSatellitePackageMap().get(satelliteId);
+            if (CollectionUtil.isNotEmpty(pkgList)) {
+                pkgList.forEach(pkg -> {
+                    BPackage cachePkg = ServiceUtil.instance.getPackageMap().get(pkg.getId());
+                    if (cachePkg == null) {
+                        return;
+                    }
+                    // 以包名为唯一键进行聚合
+                    PackageGroup packageGroup = packageGroupMap.computeIfAbsent(cachePkg.showCode(),
+                            k -> new PackageGroup(cachePkg.showCode())
+                    );
+                    packageGroup.getPkgId().put(cachePkg.getSatelliteId(), pkg.getId());
+                    // 获取该包下所有参数
+                    List<BParam> paramList = ServiceUtil.instance.getPackageParamMap().get(pkg.getId());
+                    if (CollectionUtil.isNotEmpty(paramList)) {
+                        paramList.forEach(packageGroup::addPackageParam);
+                    }
+                });
+            }
+        });
         List<PackageGroup> packageGroups = packageGroupMap.values().stream().sorted(Comparator.comparing(PackageGroup::getPkgCode)).toList();
         for (PackageGroup group : packageGroups) {
             // 先按参数code（pc）排序，再按参数名称（pn）排序
@@ -179,7 +177,7 @@ public class ParamController {
                     RAuthRange.transListId(authRange.getRefIds()).forEach(subParam -> {
                         vueBigSelectVO.getC().add(paramService.getParamVo(subParam));
                     });
-                    Collections.sort(vueBigSelectVO.getC(), Comparator.comparing(VueBigSelectVO::getL));
+//                    Collections.sort(vueBigSelectVO.getC(), Comparator.comparing(VueBigSelectVO::getL));
                     retList.add(vueBigSelectVO);
                 });
         Collections.sort(retList, Comparator.comparing(VueBigSelectVO::getL));
@@ -604,7 +602,7 @@ public class ParamController {
      * 刷新参数缓存
      */
     @PostMapping("/refreshParamCache")
-    @SatPermission(satellite = true, apiDesc = "刷新参数缓存")
+    @SatPermission(apiDesc = "刷新参数缓存",type = ApiTypeEnum.PUBLIC_API)
     public CommonResponse<?> refreshParamCache(@RequestParam("data") String aesData) {
         String data = Sm4Util.decrypt(aesData);
         if (StrUtil.isEmpty(data)) {

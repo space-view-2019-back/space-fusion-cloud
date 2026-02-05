@@ -90,11 +90,18 @@ public class UdpClientHandler extends SimpleChannelInboundHandler<DatagramPacket
                         // 格式封装
                         TcpConfigDetail configDetail = server.getSatCodeMap().get(catalogNumber);
                         String tcpData = TcpDataUtil.generateDfhTcpData(configDetail.getSatCode(), packageData);
-                        if("00".equals(liveMark) || configDetail.isPushDelay()){
+                        if("00".equals(liveMark) ){
                             server.writeMsg(configDetail, tcpData);
                             CacheUtil.writeFrame(catalogNumber, StrUtil.EMPTY);
                         }else {
-                            CacheUtil.writeFrame(catalogNumber, tcpData);
+                            if(configDetail.isPushDelay()) {
+                                //替换为实时标志，进行推送
+                                String transData =   tcpData.substring(0, tcpData.length() - 1) + "0";
+                                server.writeMsg(configDetail, transData);
+                                CacheUtil.writeFrame(catalogNumber, StrUtil.EMPTY);
+                            }else{
+                                CacheUtil.writeFrame(catalogNumber, tcpData);
+                            }
                         }
                         if (this.isWriteLog) {
                             CacheUtil.writeLog(this.udpConfig.getLogPath(), tcpData);

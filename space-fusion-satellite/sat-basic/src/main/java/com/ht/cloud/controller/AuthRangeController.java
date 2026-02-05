@@ -2,10 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.model.dto.auth.CancelAuthRangeDto;
-import com.ht.cloud.model.dto.auth.MoveAuthRangeDto;
-import com.ht.cloud.model.dto.auth.QueryAuthRangeDto;
-import com.ht.cloud.model.dto.auth.SaveAuthRangeDto;
+import com.ht.cloud.model.dto.auth.*;
 import com.ht.cloud.model.entity.RAuthRange;
 import com.ht.cloud.model.vo.auth.AuthRangeVo;
 import com.ht.cloud.service.IRAuthRangeService;
@@ -87,9 +84,11 @@ public class AuthRangeController {
             if (ObjectUtil.isNull(cacheData)) {
                 return CommonResponse.validateError("ID");  // 授权范围ID无效，返回验证失败
             }
-
             // 更新授权范围的引用ID列表
             authRange.setRefIds(cacheData.transRefId(saveAuthRangeDto.getRefIds()));
+            if(authRange.getRefIds().length() > 200){
+                return CommonResponse.error("最大支持200..当前： "+authRange.getRefIds().length());  // 授权范围ID无效，返回验证失败
+            }
             // 执行更新操作
             authRangeService.updateById(authRange);
         } else {
@@ -117,10 +116,8 @@ public class AuthRangeController {
         if (ObjectUtil.isNull(cacheData)) {
             return CommonResponse.errorID();
         }
-
         // 获取授权范围中的引用ID列表
         List<Long> idList = RAuthRange.transListId(cacheData.getRefIds());
-
         // 移除指定的参数ID
         idList.remove(authRangeDto.getRefId());
 
@@ -151,5 +148,22 @@ public class AuthRangeController {
         return CommonResponse.success();
     }
 
+    /**
+     * 授权参数顺序调整
+     */
+    @SatPermission(satellite = true, apiDesc = "授权参数顺序调整")
+    @PostMapping("/sortChange")
+    public CommonResponse<List<VueSelectVO>> sortChange(@RequestBody @Valid AuthSortChangeDto authRangeDto) {
+        // 根据传入的授权范围ID查询授权范围数据
+        RAuthRange cacheData = authRangeService.getById(authRangeDto.getId());
+        // 如果授权范围数据不存在，返回验证失败
+        if (ObjectUtil.isNull(cacheData)) {
+            return CommonResponse.errorID();
+        }
+        cacheData.setRefIds(JacksonUtil.toJsonString(authRangeDto.getRefIds()));
+        authRangeService.updateById(cacheData);
+        // 返回操作成功的响应
+        return CommonResponse.success();
+    }
 
 }

@@ -4,7 +4,7 @@ package com.ht.cloud.constant;
  * redis key规范 项目名简写:微服务名:表名:对应表中列名:对应表中列值 SMC:TELEMETRY:BPARAM:PARAMID:xxxx
  * 要求key全大写
  */
-public class RedisGlobalConstant {
+public class SatRedisGlobalConstant {
 
     /*
      * ===================== sat-telemetry模块Redis Keys========================================
@@ -130,9 +130,9 @@ public class RedisGlobalConstant {
 
 
     /**
-     * key-server name INFORMATION 卫星接受遥测帧开始时间
+     * key-server name INFORMATION 卫星接受遥测帧最后的时间
      */
-    public static String HASH_SMC_INFORMATION_SERVER_TIME_TELEMETRY = "SMC:INFORMATION:SERVERTIME:TELEMETRY:%s";
+    public static String HASH_SMC_INFORMATION_TELEMETRY_LAST_TIME ="SMC:INFORMATION:TELEMETRY_LAST_TIME:%s";
 
     /**
      * key-server name INFORMATION 卫星接受遥测帧开始时间
@@ -183,6 +183,12 @@ public class RedisGlobalConstant {
      * 实时数传数据缓存KEY
      */
     public static String LIST_SMC_INFORMATION_TRANS_DATA = "SMC:INFORMATION:TRANS_DATA:%s";
+
+    /**
+     *  钉钉消息缓存KEY
+     */
+    public static final String HASH_SMC_INFORMATION_DING_MSG_LOCK = "SMC:COMMON:SCAN_FTP:DING_MSG_LOCK";
+
 
 
     /* ===================== sat-health-monitor模块Redis Keys======================================== */
@@ -283,100 +289,21 @@ public class RedisGlobalConstant {
      */
     public static String HASH_SMC_TASK_STATION_PROVIDER = "SMC:TASK:STATION:PROVIDER";
 
-    /* ====================sat-customized-23======================= */
-    /**
-     * 文件名缓存
-     */
-    public static String STRING_SMC_FTP_FILE_TIME = "SMC:CUSTOMIZED23:FTP_FILE_TIME:%S";
-
-    /**
-     * 文件更新时间缓存
-     */
-    public static String HASH_SMC_FTP_FILE_TIME_CACHE = "SMC:CUSTOMIZED23:FTP_FILE_TIME_CACHE:%s";
-    /**
-     * 需上报给23所的异常日志
-     */
-    public static String LIST_SMC_ERROR_LOGS = "SMC:CUSTOMIZED23:ERROR_LOGS";
-
     /**
      * 指令AES秘钥
      */
     public static final String HASH_SMC_INSTRUCTION_AES_KEY = "SMC:INSTRUCTION:AES_KEY";
 
-    /* ======================= sat-image-processor ========================= */
-    /**
-     * 文件处理状态
-     */
-    public static String STRING_SMC_IMAGE_PROCESSOR_FILE = "SMC:IMAGE_PROCESSOR:FILE_%s:%s";
-
-    /*
-     * ===================== sat-AIT模块Redis Keys========================================
-     */
-    /**
-     * 数据存储
-     */
-    public static final String STRING_AIT_DATA_STORAGE = "SMC:AIT:DATA_STORAGE";
-
-    /**
-     * 消息接收
-     */
-    public static final String STRING_AIT_MESSAGE_RECEIVE = "SMC:AIT:MESSAGE_RECEIVE";
-
-    /**
-     * 消息发送
-     */
-    public static final String STRING_AIT_MESSAGE_SEND = "SMC:AIT:MESSAGE_SEND";
 
     /*
      * ===================== sat-basic模块Redis Keys========================================
-     */
-
-    public static String STRING_SMC_BASIC_PARAM_REPORT = "SMC:ASIC:PARAM_REPORT:%s";
-
-    /**
-     * 用户资源列表
-     */
-    public static String HASH_SMC_BASIC_USER_RESOURCE_CODE = "SMC:BASIC:USER_RESOURCE_CODE";
-
-    /**
-     * 用户权限列表
-     */
-    public static String HASH_SMC_BASIC_USER_PERMISSION_API = "SMC:BASIC:USER_PERMISSION_API";
-
-    /**
-     * 用户卫星权限列表
-     */
-    public static String HASH_SMC_BASIC_USER_PERMISSION_SATELLITE = "SMC:BASIC:USER_PERMISSION_SATELLITE:";
 
     /**
      * 用户参数
      */
     public static String HASH_SMC_BASIC_USER_PARAM = "SMC:BASIC:USER_PARAM:";
 
-    /**
-     * 用户指令
-     */
-    public static String HASH_SMC_BASIC_USER_INSTRUCTION = "SMC:BASIC:USER_INSTRUCTION:";
 
-    /**
-     * 系统资源路径(鉴权使用)
-     */
-    public static String HASH_SMC_BASIC_PERMISSION_RESOURCE_API = "SMC:BASIC:PERMISSION_RESOURCE_API";
-
-    /**
-     * 系统资源菜单(添加资源使用)
-     */
-    public static String HASH_SMC_BASIC_PERMISSION_RESOURCE_MENU = "SMC:BASIC:PERMISSION_RESOURCE_MENU";
-
-    /**
-     * 权限API订阅
-     */
-    public static final String TOPIC_SYS_PERMISSION_API_MESSAGE_SEND = "TOPIC:SYS:PERMISSION_API_MESSAGE_SEND";
-
-    /**
-     * 权限API订阅(网关会去处理)
-     */
-    public static final String TOPIC_SF_CORE_PERMISSION_API_SYNC = "TOPIC_SF_CORE_PERMISSION_API_SYNC";
 
     /*
      * ===================== ais-monitor模块Redis Keys========================================

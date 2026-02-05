@@ -3,7 +3,7 @@ package com.ht.cloud.utils;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.bo.quality.QualityInfoBo;
 import com.ht.cloud.model.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.model.enums.QualityTypeEnum;
@@ -130,7 +130,7 @@ public class CommonUtil {
     }
 
     public static void appendQualityInfo(Long taskId, String time, QualityTypeEnum qualityType) {
-        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_QUALITY_INFO, taskId);
+        String redisKey = String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_QUALITY_INFO, taskId);
         IRedisService redisService = SpringUtil.getBean(IRedisService.class);
         Object rdsObj = redisService.hGet(redisKey, time);
         QualityInfoBo qualityInfoBo = JacksonUtil.parseObject(rdsObj, QualityInfoBo.class);
@@ -139,7 +139,7 @@ public class CommonUtil {
         }
         qualityInfoBo.getTypeList().add(qualityType);
         redisService.hSet(redisKey, time, qualityInfoBo.toJson());
-        redisService.convertAndSend(RedisGlobalConstant.TOPIC_INFORMATION_QUALITY_MESSAGE_SEND, taskId);
+        redisService.convertAndSend(SatRedisGlobalConstant.TOPIC_INFORMATION_QUALITY_MESSAGE_SEND, taskId);
     }
 
     public static String getSatelliteReg(Long satelliteId) {

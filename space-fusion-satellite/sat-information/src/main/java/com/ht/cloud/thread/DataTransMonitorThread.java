@@ -1,7 +1,8 @@
 package com.ht.cloud.thread;
 
 import cn.hutool.core.thread.ThreadUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
+import com.ht.cloud.model.bo.DataTransmissionHandleBO;
 import com.ht.cloud.model.bo.DataTransmissionMessageBO;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.service.IRedisService;
@@ -43,8 +44,8 @@ public class DataTransMonitorThread extends Thread {
     public DataTransMonitorThread(Long satelliteId, Long taskId) {
         super();
         this.taskId = taskId;
-        this.dataCacheKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, taskId);
-        this.dataPushTopic = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, satelliteId);
+        this.dataCacheKey = String.format(SatRedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, taskId);
+        this.dataPushTopic = String.format(SatRedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, satelliteId);
         this.redisService = ServiceUtil.instance.getRedisService();
     }
 
@@ -55,7 +56,7 @@ public class DataTransMonitorThread extends Thread {
                 getRedisDataSendToMq(taskId, taskId);
                 ThreadUtil.safeSleep(200L);
             } catch (Exception e) {
-                log.error("实时数传数据发送失败==》》", e);
+                log.error("实时数传数据发送失败==》》"+taskId, e);
             }
         }
     }
@@ -69,11 +70,13 @@ public class DataTransMonitorThread extends Thread {
             dataList.forEach(transData -> {
                 transDataList.add(JacksonUtil.parseObject(transData.toString(), DataTransmissionMessageBO.class));
             });
-            if (transDataList.get(dataList.size() - 1).isEndNotification()) {
+            if (transDataList.getLast().isEndNotification()) {
                 running.set(Boolean.FALSE);
             }
             log.info("{} >>>>正在通知MQ处理实时数传..{}条", satId, operateSize);
-            ServiceUtil.instance.getRocketMQService().syncSendOrderly(dataPushTopic, transDataList);
+            DataTransmissionHandleBO dataTransmissionHandleBO = new DataTransmissionHandleBO();
+            dataTransmissionHandleBO.setDataTransmissionMessages(transDataList);
+            ServiceUtil.instance.getRocketMQService().syncSendOrderly(dataPushTopic, dataTransmissionHandleBO);
             redisService.ltrim(dataCacheKey, operateSize);
         }
     }

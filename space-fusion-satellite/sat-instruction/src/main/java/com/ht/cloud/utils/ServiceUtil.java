@@ -1,7 +1,6 @@
 package com.ht.cloud.utils;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.InstructionApplicationController;
 import com.ht.cloud.model.entity.BInstruction;
 import com.ht.cloud.model.entity.BParam;
@@ -88,6 +87,7 @@ public class ServiceUtil {
 
     @Autowired
     private ISTelemetryPlanLogService telemetryPlanLogService;
+
 
     @Autowired
     private IRTemplateBlockCategoryService templateBlockCategoryService;

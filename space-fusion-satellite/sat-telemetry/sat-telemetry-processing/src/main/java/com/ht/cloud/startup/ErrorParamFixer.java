@@ -54,7 +54,7 @@ public class ErrorParamFixer implements CommandLineRunner {
     public void run(String... args) throws Exception {
         log.info("开始进行遥测参数解析规则校正，注意将[曲线表]和[温度表]更新到最新...");
         // 当procDesc既不是曲线也不是描述，进行置空
-        clearErrorProcDesc();
+        /*clearErrorProcDesc();
 
         // 针对曲线类型做参数修复（针对procDesc为正确曲线但procId不为浮点/双精度，这种需要人工修复）
         fixCurveType();
@@ -75,7 +75,7 @@ public class ErrorParamFixer implements CommandLineRunner {
         fixDoubleType();
 
         // 校正参数掩码
-        collectParamMask();
+        collectParamMask();*/
         log.info("遥测参数解析规则校正完成！");
     }
 
@@ -489,4 +489,5 @@ public class ErrorParamFixer implements CommandLineRunner {
                 });
         log.info("========================[错误ParaMask]修复结束========================");
     }
+
 }

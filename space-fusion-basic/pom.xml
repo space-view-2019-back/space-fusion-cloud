@@ -12,7 +12,6 @@
     <artifactId>space-fusion-basic</artifactId>
     <description>菜单，资源配置等公用功能</description>
 
-
     <dependencies>
 
         <!-- space-fusion-core -->
@@ -33,7 +32,6 @@
             <artifactId>spring-boot-starter-websocket</artifactId>
             <version>${spring-boot.version}</version>
         </dependency>
-
 
         <!--钉钉工具包-->
         <dependency>
@@ -79,6 +77,11 @@
             <version>${poi-ooxml.version}</version>
         </dependency>
 
+        <dependency>
+            <groupId>com.aliyun</groupId>
+            <artifactId>captcha20230305</artifactId>
+            <version>1.2.0</version>
+        </dependency>
     </dependencies>
 
     <build>

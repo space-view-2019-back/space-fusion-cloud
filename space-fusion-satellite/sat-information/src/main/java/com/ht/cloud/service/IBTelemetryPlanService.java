@@ -34,13 +34,12 @@ public interface IBTelemetryPlanService extends IService<BTelemetryPlan> {
     /**
      * 遥测统计
      *
-     * @param count
      * @param satellite
      * @param telemetryPlanId
      * @param start
      * @param end
      */
-    void sendTelemetrySummary(int count, BSatellite satellite, Long telemetryPlanId, LocalDateTime start,
+    void sendTelemetrySummary(String qualityInfo, BSatellite satellite, Long telemetryPlanId, LocalDateTime start,
                               LocalDateTime end);
 
     /**

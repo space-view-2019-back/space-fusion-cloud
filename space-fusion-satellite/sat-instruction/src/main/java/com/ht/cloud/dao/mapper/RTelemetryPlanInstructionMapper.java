@@ -18,9 +18,9 @@ public interface RTelemetryPlanInstructionMapper extends BaseMapper<RTelemetryPl
     @Update("UPDATE r_telemetry_plan_instruction   set sort = sort+#{size}   WHERE (telemetry_plan_id = #{telemetryPlanId} AND sort > #{sort})")
     void updateTelemetryPlanInstruction(@Param("sort") Integer sort, @Param("size") Integer size, @Param("telemetryPlanId") Long telemetryPlanId);
 
-    @Update("UPDATE b_data_transmission_task  set instruction_send_flag = #{sendFlag}   WHERE id = #{taskId} and instruction_send_flag = 0")
+    @Update("UPDATE b_data_transmission_task  set instruction_send_flag = #{sendFlag}   WHERE id = #{taskId}")
     void updateDataSendFlag(@Param("taskId") Long taskId, @Param("sendFlag") int sendFlag);
 
-    @Update("UPDATE b_imaging_task  set instruction_flag = #{sendFlag}   WHERE id = #{taskId} and instruction_flag = 0 ")
+    @Update("UPDATE b_imaging_task  set instruction_flag = #{sendFlag}   WHERE id = #{taskId} ")
     void updateImageSendFlag(@Param("taskId") Long taskId, @Param("sendFlag") int sendFlag);
 }

@@ -1,14 +1,18 @@
 package com.ht.cloud.rocketmq;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dataHandler.DataTransmissionHandler;
 import com.ht.cloud.dataHandler.datatransmission.RetransmitCenter;
+import com.ht.cloud.model.bo.DataTransmissionHandleBO;
 import com.ht.cloud.model.bo.DataTransmissionMessageBO;
+import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.FilePathTypeEnum;
@@ -20,6 +24,7 @@ import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.*;
+import com.sf.mq.utils.DslJsonUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -96,6 +101,7 @@ public class DataTransmissionMsgConsumer {
                 .stream()
                 .map(BDataTransmissionFrameConfig::getSatelliteId)
                 .collect(Collectors.toList());
+
         /* 获取已启用的卫星id与已有数传配置的卫星取交集 */
         List<BSatellite> satellites = this.satelliteService
                 .lambdaQuery()
@@ -131,16 +137,16 @@ public class DataTransmissionMsgConsumer {
                 if (ObjectUtil.isNull(msg)) {
                     return ConsumeOrderlyStatus.SUCCESS;
                 }
-                String data = new String(msg.getBody());
-                /* 处理数传消息 */
-                List<DataTransmissionMessageBO> messageBOList = JacksonUtil.jsonToList(data, DataTransmissionMessageBO.class);
-                for (DataTransmissionMessageBO messageBO : messageBOList) {
-                    try {
-                        handleMessage(messageBO);
-                    } catch (Exception e) {
-                        log.error("处理异常", e);
-                    }
-
+                DataTransmissionHandleBO handleBO =  DslJsonUtil.deserialize(msg.getBody(), DataTransmissionHandleBO.class);
+                if(ObjectUtil.isNull(handleBO) && CollectionUtil.isNotEmpty(handleBO.getDataTransmissionMessages())){
+                    handleBO.getDataTransmissionMessages().forEach(messageBO->{
+                        try {
+                            /* 处理数传消息 */
+                            handleMessage(messageBO);
+                        } catch (Exception e) {
+                            log.error("处理异常", e);
+                        }
+                    });
                 }
             }
             return ConsumeOrderlyStatus.SUCCESS;
@@ -172,8 +178,7 @@ public class DataTransmissionMsgConsumer {
             idOutputStreamMap.get(taskId).write(bytes);
         } catch (Exception e) {
             BDataTransmissionTask task = idTaskMap.get(taskId);
-            BSatellite satellite = task.getSatellite();
-            log.error(satellite.getCnName() + "实时数传记录失败！", e);
+            log.error(task.getSatelliteName() + "实时数传记录失败！", e);
         }
         // 处理数传帧
         try {
@@ -181,8 +186,7 @@ public class DataTransmissionMsgConsumer {
         } catch (Exception e) {
             // 为了性能冗余此代码在catch中，正常数据处理不用此操作
             BDataTransmissionTask task = idTaskMap.get(taskId);
-            BSatellite satellite = task.getSatellite();
-            log.error(satellite.getCnName() + "实时数传解析失败！", e);
+            log.error(task.getSatelliteName() + "实时数传解析失败！", e);
         }
     }
 
@@ -195,7 +199,7 @@ public class DataTransmissionMsgConsumer {
         BDataTransmissionTask task = this.dataTransmissionTaskService.getById(taskId);
         Long satelliteId = task.getSatelliteId();
         BSatellite satellite = this.satelliteService.getById(satelliteId);
-        task.setSatellite(satellite);
+        task.setSatelliteName(satellite.getEnName());
         idTaskMap.put(taskId, task);
 
         /* 获取地面站bitMark */
@@ -204,14 +208,11 @@ public class DataTransmissionMsgConsumer {
         if (ObjectUtil.isNotNull(station)) {
             bitMark = station.getBitMark();
         }
-
         /* 生成数传文件名 */
         String satelliteEnName = satellite.getEnName();
         String time = DateUtil.format(task.getActualStartTime(), "yyyyMMdd_HHmmss");
         String fileName = String.format("%s_%s_SC_%s_00000", satelliteEnName, bitMark, time);
-        String pathPrefix = String.format("%s/%s", satelliteEnName, fileName);
-        int dataSize = HWOBSUtil.listByPrefix("data-transmission-raw-data", pathPrefix, 100).size();
-        String fileIndex = StrUtil.padPre(String.valueOf((dataSize + 1)), 4, '0');
+        String fileIndex = RandomUtil.randomNumbers(4);
         fileName = String.format("%s_%s.dat", fileName, fileIndex);
 
         log.info("实时数传文件{}正在开始进行处理！", fileName);
@@ -254,9 +255,7 @@ public class DataTransmissionMsgConsumer {
         taskData.setSatelliteId(satelliteId);
         taskData.setIsDeleted(false);
         taskData.setGroupId(IdUtil.getSnowflake(0, 0).nextId());
-        List<TaskDataHandleTypeDTO> dbHandleTypes = JacksonUtil.parseObject(satellite.getHandleDataConfig(),
-                new TypeReference<List<TaskDataHandleTypeDTO>>() {
-                });
+        List<TaskDataHandleTypeDTO> dbHandleTypes =   JacksonUtil.jsonToList(satellite.getHandleDataConfig(),TaskDataHandleTypeDTO.class);
         dbHandleTypes.sort(Comparator.comparing(TaskDataHandleTypeDTO::getHandleType));
         dbHandleTypes.remove(new TaskDataHandleTypeDTO(TaskDataTypeEnum.TELEMETRY_FRAME_FILE.getType()));
         taskData.setHandleConfig(JacksonUtil.toJsonString(dbHandleTypes.get(0)));
@@ -272,8 +271,7 @@ public class DataTransmissionMsgConsumer {
     public void onReceiveEnd(DataTransmissionMessageBO messageBO) {
         Long taskId = messageBO.getTaskId();
         BDataTransmissionTask task = idTaskMap.get(taskId);
-        BSatellite satellite = task.getSatellite();
-        BTaskData taskData = task.getTaskDataList().get(0);
+        BTaskData taskData = task.getTaskDataList().getFirst();
         Long taskDataId = taskData.getId();
         String taskDataName = taskData.getName();
         /* 数传解析完成 */
@@ -287,9 +285,6 @@ public class DataTransmissionMsgConsumer {
 
         // 各渠道数据进一步解析
         String rootPath = ServiceUtil.getRootPath();
-        String outputPath = StrUtil.concat(false, rootPath, satellite.getEnName(), File.separator, taskDataName.split("\\.")[0]);
-        log.info("各渠道数据进一步解析");
-        this.dataTransmissionController.autoHandleChannelDat(outputPath, taskDataId);
         log.info("结束信息{}, ID处理器{}", JacksonUtil.toJsonString(messageBO), idHandlerMap.keySet());
 
         RetransmitCenter retransmitCenter = idHandlerMap.get(taskId).getRetransmitCenter();
@@ -314,7 +309,7 @@ public class DataTransmissionMsgConsumer {
                 outputStream.flush();
                 outputStream.close();
             } catch (IOException e) {
-                log.error(satellite.getCnName() + "实时数传写入流关闭失败！", e);
+                log.error(task.getSatelliteName() + "实时数传写入流关闭失败！", e);
             }
         }
         idOutputStreamMap.remove(taskId);

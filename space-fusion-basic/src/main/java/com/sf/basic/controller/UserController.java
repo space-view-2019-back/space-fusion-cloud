@@ -1,6 +1,5 @@
 package com.sf.basic.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
@@ -10,27 +9,22 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import cn.hutool.http.HttpUtil;
 import com.alibaba.fastjson.JSONObject;
+import com.aliyun.captcha20230305.Client;
+import com.aliyun.captcha20230305.models.VerifyIntelligentCaptchaRequest;
+import com.aliyun.captcha20230305.models.VerifyIntelligentCaptchaResponse;
+import com.aliyun.tea.TeaException;
+import com.aliyun.teaopenapi.models.Config;
 import com.sf.basic.constant.RedisGlobalConstant;
+import com.sf.basic.constant.SystemGlobalConstant;
 import com.sf.basic.model.bo.user.UserLoginLimit;
 import com.sf.basic.model.bo.user.UserPwdLoginBO;
 import com.sf.basic.model.dto.user.*;
-import com.sf.basic.model.entity.BUserInfo;
-import com.sf.basic.model.entity.BUserInfoEdu;
-import com.sf.basic.model.entity.SUser;
-import com.sf.basic.model.entity.SUserContract;
-import com.sf.basic.model.entity.SUserExt;
+import com.sf.basic.model.entity.*;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
 import com.sf.basic.model.vo.user.RosterSUserVo;
 import com.sf.basic.model.vo.user.UserDingInfoVo;
-import com.sf.basic.service.IBDeptService;
-import com.sf.basic.service.IBUserInfoEduService;
-import com.sf.basic.service.IBUserInfoService;
-import com.sf.basic.service.IDSysDictService;
-import com.sf.basic.service.ISSmsCodeLogService;
-import com.sf.basic.service.ISUserContractService;
-import com.sf.basic.service.ISUserExtService;
-import com.sf.basic.service.ISUserService;
+import com.sf.basic.service.*;
 import com.sf.basic.socket.GlobalWebSocket;
 import com.sf.basic.thread.WorkUserSync;
 import com.sf.basic.utils.DingDingUtil;
@@ -38,6 +32,7 @@ import com.sf.basic.utils.ServiceUtil;
 import com.sf.basic.utils.SmsUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
@@ -52,6 +47,7 @@ import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.CommonUtil;
+import com.sf.core.utils.HWOBSUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.RegexUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -85,6 +81,9 @@ public class UserController {
 
     @Autowired
     private IBDeptService deptService;
+
+    @Autowired
+    private IRUserDeptService userDeptService;
 
     @Autowired
     private ISUserExtService userExtService;
@@ -128,7 +127,7 @@ public class UserController {
             return CommonResponse.error("账号或密码错误！");
         }
         /* 校验用户密码 */
-        boolean isValid = BCrypt.checkpw(user.getPassword(), loginBO.getPassword());
+        boolean isValid = BCrypt.checkpw(loginBO.getPassword(), user.getPassword());
         validLoginLimit(userLock, isValid, "账号或密码错误！");
         validLoginUser(user, loginBO.getUsername(), request);
         /* 获取当前登录用户Token，并返还给前端 */
@@ -190,7 +189,7 @@ public class UserController {
         if (ObjectUtil.isEmpty(user)) {
             throw new InvalidParamException("禁止登录:" + userKey);
         }
-        if (!UserStatusEnum.ENABLED.equals(user.getStatus()) ) {
+        if (!UserStatusEnum.ENABLED.equals(user.getStatus())) {
             throw new InvalidParamException("禁止登录:" + userKey);
         }
         /* 记录用户登录日志 */
@@ -270,16 +269,7 @@ public class UserController {
     @SatPermission(apiDesc = "人机校验", type = ApiTypeEnum.WHITE_API)
     @PostMapping("/reCaptcha")
     public CommonResponse<String> reCaptcha(@RequestBody @Valid UserReCaptchaDto reCaptchaDto) {
-        Map<String, Object> paramMap = new HashMap<>();
-        Boolean googleSuccess = true;
-        if (isProd()) {
-            paramMap.put("secret", "6LdNmkcqAAAAAPhNs3reXcJw7fvBDFV5mwiUmqZX");
-            paramMap.put("response", reCaptchaDto.getGoogleResponse());
-            String googleRet = HttpUtil.post("https://recaptcha.net/recaptcha/api/siteverify", paramMap);
-            log.info("googleRet ==>> {}", googleRet);
-            JSONObject googleJson = JSONObject.parseObject(googleRet);
-            googleSuccess = googleJson.getBoolean("success");
-        }
+        Boolean googleSuccess =   reCaptchaResult(reCaptchaDto.getGoogleResponse());
         if (googleSuccess) {
             sendSmsCode(reCaptchaDto.getMobile());
             String authCode = IdUtil.randomUUID();
@@ -290,15 +280,48 @@ public class UserController {
     }
 
     /**
+     * <b>description</b> :
+     * <p>使用凭据初始化账号Client</p>
+     * @return Client
+     *
+     * @throws Exception
+     */
+    public static com.aliyun.captcha20230305.Client createClient() throws Exception {
+        // 工程代码建议使用更安全的无AK方式，凭据配置方式请参见：https://help.aliyun.com/document_detail/378657.html。
+        com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
+        // Endpoint 请参考 https://api.aliyun.com/product/captcha
+        config.endpoint = "captcha.cn-shanghai.aliyuncs.com";
+        config.accessKeyId = HWOBSUtil.accessKeyId;
+        config.accessKeySecret = HWOBSUtil.secretAccessKey;
+        return new com.aliyun.captcha20230305.Client(config);
+    }
+
+    public Boolean reCaptchaResult(String code)  {
+        // ====================== 3. 发起请求） ======================
+            try {
+                com.aliyun.captcha20230305.Client client = createClient();
+                com.aliyun.captcha20230305.models.VerifyCaptchaRequest verifyCaptchaRequest = new com.aliyun.captcha20230305.models.VerifyCaptchaRequest()
+                        .setCaptchaVerifyParam(code);
+                com.aliyun.teautil.models.RuntimeOptions runtime = new com.aliyun.teautil.models.RuntimeOptions();
+                com.aliyun.captcha20230305.models.VerifyCaptchaResponse resp = client.verifyCaptchaWithOptions(verifyCaptchaRequest, runtime);
+                System.out.println(new com.google.gson.Gson().toJson(resp));
+                return   resp.body.success;
+            } catch (Exception error) {
+                log.error(error.getMessage());
+            }
+        return Boolean.FALSE;
+    }
+
+    /**
      * 人机校验SM
      * @param request
      * @param reCaptchaDto
      * @return
      */
-    @SatPermission(apiDesc = "人机校验SM", type = ApiTypeEnum.WHITE_API)
-    @PostMapping("/reCaptchaSm")
+//    @SatPermission(apiDesc = "人机校验SM", type = ApiTypeEnum.WHITE_API)
+//    @PostMapping("/reCaptchaSm")
     public CommonResponse<String> reCaptchaSm(HttpServletRequest request, @RequestBody @Valid UserReCaptchaDto reCaptchaDto) {
-//        SmUserLoginLimit loginLimit = JacksonUtil.parseObject(sysDictService.getValue(SfCoreDictGlobalConstant.SM_LOGIN_LIMIT_CFG), SmUserLoginLimit.class);
+        //        SmUserLoginLimit loginLimit = JacksonUtil.parseObject(sysDictService.getValue(SfCoreDictGlobalConstant.SM_LOGIN_LIMIT_CFG), SmUserLoginLimit.class);
 //        //判断IP请求来源，是否为商密网的网段
 //        String referer = request.getHeader("referer");
 //        if (StrUtil.isBlank(referer)
@@ -340,22 +363,22 @@ public class UserController {
         List<ResourceVo> resourceVoList = new ArrayList<>();
         Long loginId = SpaceFusionStpUtil.getLoginId();
         //普通资源+公共资源
-        addCacheRes(resourceVoList,loginId,systemDTO.getSystemId().toString());
-        addCacheRes(resourceVoList,loginId,ServiceUtil.instance.getPubSystemId().toString());
+        addCacheRes(resourceVoList, loginId, systemDTO.getSystemId().toString());
+        addCacheRes(resourceVoList, loginId, ServiceUtil.instance.getPubSystemId().toString());
         return CommonResponse.success(resourceVoList);
     }
 
-    public void addCacheRes(List<ResourceVo> resourceVoList,Long loginId,String systemId){
+    public void addCacheRes(List<ResourceVo> resourceVoList, Long loginId, String systemId) {
         /*路由缓存*/
         Object routersObj = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_RESOURCE_CODE, loginId), systemId);
-        if(ObjectUtil.isNotNull(routersObj)){
+        if (ObjectUtil.isNotNull(routersObj)) {
             resourceVoList.addAll(JacksonUtil.jsonToList(routersObj.toString(), ResourceVo.class));
         }
     }
 
 
-    private  boolean isProd(){
-        return !"dev".equals(activeProfile) &&  !"sat".equals(activeProfile) ;
+    private boolean isProd() {
+        return SfCoreSystemGlobalConstant.SAT_KEY.equals(activeProfile);
 
     }
 
@@ -383,7 +406,7 @@ public class UserController {
         if (userCount < 1) {
             throw new InvalidParamException(errorDesc);
         }
-        String  randomCode = "123456";
+        String randomCode = "123456";
         int exTime = 10;
         if (isProd()) {
             randomCode = String.valueOf((int) ((Math.random() * 9 + 1) * 100000));
@@ -420,7 +443,6 @@ public class UserController {
 //        });
 //    }
 
-
     /**
      * 删除用户。
      * <p>
@@ -448,7 +470,7 @@ public class UserController {
      *
      * @return CommonResponse<?> 成功时返回操作成功的通用响应对象。
      */
-    @SatPermission(apiDesc = "退出登录",type = ApiTypeEnum.PUBLIC_API)
+    @SatPermission(apiDesc = "退出登录", type = ApiTypeEnum.PUBLIC_API)
     @PostMapping(value = "/logout")
     public CommonResponse<?> logout() {
         StpUtil.logout();
@@ -515,9 +537,12 @@ public class UserController {
         List<SUser> userList = userService.queryList(query);
         // 设置在线状态
         userList.forEach(user -> {
-                if (ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
-                    user.setOnLine(true);
-                }
+            if (ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
+                user.setOnLine(true);
+            }
+            user.setDeptIdList(ServiceUtil.instance.getUserDeptPathMap().get(user.getId()));
+            user.setDeptList(ServiceUtil.instance.getUserDeptPathMap().getOrDefault(user.getId(), new ArrayList<>()).stream().map(deptId ->
+                    ServiceUtil.instance.getDeptNameMap().getOrDefault(deptId, "其他")).toList());
         });
         userList.sort(Comparator.comparing(SUser::isOnLine).reversed().thenComparing(SUser::getNickname));
         return CommonResponse.success(userList);
@@ -537,9 +562,9 @@ public class UserController {
     public CommonResponse<List<RosterSUserVo>> rosterList(@RequestBody QueryRosterUserDTO query) {
 
         Long deptId = query.getDeptId();
-        if(Objects.nonNull(deptId)){
+        if (Objects.nonNull(deptId)) {
             Map<Long, List<UserBasicInfoVo>> deptIdEmployeesInfo = deptService.getDeptIdEmployeesInfo(Arrays.asList(deptId));
-            if(CollectionUtil.isEmpty(deptIdEmployeesInfo)){
+            if (CollectionUtil.isEmpty(deptIdEmployeesInfo)) {
                 return CommonResponse.success(new ArrayList<>());
             }
             // 根据deptIdEmployeesInfo Map获取所有用户id
@@ -557,7 +582,7 @@ public class UserController {
         Map<Long, List<SUserContract>> userContractMap = new HashMap<>();
 
         // 查询扩展信息
-        if(CollectionUtil.isNotEmpty(userIdList)) {
+        if (CollectionUtil.isNotEmpty(userIdList)) {
             List<BUserInfo> userInfoList = userInfoService.lambdaQuery().in(BUserInfo::getUserId, userIdList).list();
             if (CollectionUtil.isNotEmpty(userInfoList)) {
                 userInfoMap.putAll(userInfoList.stream().collect(Collectors.toMap(BUserInfo::getUserId, v -> v)));
@@ -579,13 +604,13 @@ public class UserController {
             }
 //            user.setDeptPathList(ServiceUtil.instance.getDeptKeyMap().get(user.getDeptId()));
             BUserInfo userInfo = userInfoMap.get(user.getId());
-            if(Objects.nonNull(userInfo)) {
+            if (Objects.nonNull(userInfo)) {
                 userInfo.makeIdCardInfoVo();
                 user.setUserInfo(userInfo);
             }
             List<BUserInfoEdu> userInfoEduList = userInfoEduMap.get(user.getId());
             // 按毕业时间排倒序
-            if(CollectionUtil.isNotEmpty(userInfoEduList)){
+            if (CollectionUtil.isNotEmpty(userInfoEduList)) {
                 userInfoEduList.sort(Comparator.comparing(BUserInfoEdu::getGradDate, Comparator.nullsFirst(Comparator.naturalOrder())).reversed());
                 user.setHighestEducation(userInfoEduList.get(0).getEducation());
                 user.setUserInfoEduList(userInfoEduList);
@@ -593,15 +618,15 @@ public class UserController {
                 user.setUserInfoEduList(new ArrayList<>());
             }
             List<SUserContract> userContracts = userContractMap.get(user.getId());
-            if(CollectionUtil.isNotEmpty(userContracts)){
+            if (CollectionUtil.isNotEmpty(userContracts)) {
                 // 拿到时间不为空的开始时间最小的数据，计算出入职时间
                 SUserContract minContract = userContracts.stream().filter(contract -> ObjectUtil.isNotEmpty(contract.getStartDate())).min(Comparator.comparing(SUserContract::getStartDate)).orElse(null);
-                if(Objects.nonNull(minContract)){
+                if (Objects.nonNull(minContract)) {
                     user.setJoinCompanyDate(minContract.getStartDate());
                 }
                 // 拿到时间不为空的开始时间最大的数据
                 SUserContract maxContract = userContracts.stream().filter(contract -> ObjectUtil.isNotEmpty(contract.getEndDate())).max(Comparator.comparing(SUserContract::getEndDate)).orElse(null);
-                if(Objects.nonNull(maxContract)){
+                if (Objects.nonNull(maxContract)) {
                     user.setContractType(maxContract.getContractType());
                     user.setContractStartDate(maxContract.getStartDate());
                     user.setContractEndDate(maxContract.getEndDate());
@@ -626,7 +651,7 @@ public class UserController {
         List<VueSelectVO> ret = new ArrayList<>();
         List<String> srcList = userService.getSourceList();
         if (CollectionUtil.isNotEmpty(srcList)) {
-            srcList.stream().filter(StrUtil::isNotBlank).forEach(item -> {
+            srcList.stream().filter(item -> StrUtil.isNotBlank(item) && !SystemGlobalConstant.SYSTEM_COM_SOURCE.equals(item)).forEach(item -> {
                 ret.add(new VueSelectVO(item, item));
             });
         }
@@ -646,22 +671,53 @@ public class UserController {
     public CommonResponse<Object> saveOrUpdate(@Valid @RequestBody UserDTO userDto) {
         /* 判断是否为新建用户 */
         LoginUserInfo loginUserInfo = SpaceFusionStpUtil.getLoginInfo();
+
         if (loginUserInfo.isSuperAdmin() && !UserRoleEnum.COMMON.equals(userDto.getRole())) {
             return CommonResponse.forbidden();
         }
+
         if (userService.checkAccount(userDto.checkAccountDTO())) {
             return CommonResponse.error("用户重复");
         }
+        if (SystemGlobalConstant.SYSTEM_COM_SOURCE.equals(userDto.getSource())) {
+            return CommonResponse.error("来源异常");
+        }
+        userDto.getDeptIds().forEach(item -> {
+            if (!ServiceUtil.instance.getDeptNameMap().containsKey(item)) {
+                throw new InvalidParamException("deptId： " + item);
+            }
+        });
         SUser user = userDto.transEty(loginUserInfo.getUserId());
-        if (ObjectUtil.isNull(deptService.getById(user.getDeptId()))) {
-            return CommonResponse.validateErrorMsg("deptId");
+        if (StrUtil.isNotBlank(user.getPassword())) {
+            user.setPassword(BCrypt.hashpw(user.getPassword(), BCrypt.gensalt()));
         }
         if (ObjectUtil.isEmpty(userDto.getId())) {
+            user.setApplyAt(loginUserInfo.getUserId());
             userService.save(user);
+            String deptId = user.getDeptId().toString();
+            VueSelectVO userVo = VueSelectVO.makeVo(user.getNickname(), user.getId(), user.getAvatar(), String.valueOf(user.getDeptId()));
+            for (VueSelectVO item : ServiceUtil.instance.getUserGroupList()) {
+                if (item.getValue().equals(deptId)) {
+                    item.getChildren().add(userVo);
+                    break;
+                } else if (CollectionUtil.isNotEmpty(item.getChildren())) {
+                    for (VueSelectVO child : item.getChildren()) {
+                        if (child.getValue().equals(deptId)) {
+                            child.getChildren().add(userVo);
+                            break;
+                        }
+                    }
+                }
+            }
         } else {
             user.setId(userDto.getId());
             userService.updateById(user);
         }
+        if (userDto.getDeptIds().size() > 1) {
+            userDto.getDeptIds().removeFirst();
+        }
+        userDeptService.lambdaUpdate().eq(RUserDept::getUserId, user.getId()).remove();
+        userDeptService.save(new RUserDept(user.getId(), userDto.getDeptIds().getLast(),Boolean.TRUE));
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             ServiceUtil.instance.initUserSelect();
         });
@@ -711,6 +767,12 @@ public class UserController {
     @SatPermission(apiDesc = "获取用户基础信息", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> getBasicInfo() {
         return CommonResponse.success(userService.basicInfoMap(new ArrayList<>()));
+    }
+
+    @GetMapping(value = "/getBasicMobileInfo")
+    @SatPermission(apiDesc = "获取用户基础信息(含手机号)", type = ApiTypeEnum.SYSTEM_API)
+    public CommonResponse<?> getBasicMobileInfo() {
+        return CommonResponse.success(userService.basicInfoMap(new ArrayList<>(), true));
     }
 
     @GetMapping(value = "/getBasicInfoAll")
@@ -765,7 +827,7 @@ public class UserController {
     @SatPermission(apiDesc = "组织架构同步")
     @GetMapping(value = "/syncUser")
     public CommonResponse<List<VueSelectVO>> syncUser() {
-            VirtualThreadExecutorSingleton.getInstance().execute(new WorkUserSync());
+        VirtualThreadExecutorSingleton.getInstance().execute(new WorkUserSync());
         return CommonResponse.success();
     }
 
@@ -790,7 +852,7 @@ public class UserController {
      * @return
      */
     @GetMapping("/nameMapping")
-    public CommonResponse<Map<String, UserBasicInfoVo>> getNameMapping(@RequestParam(name = "officeStatus" ,required = false) OfficeStatusEnum officeStatus){
+    public CommonResponse<Map<String, UserBasicInfoVo>> getNameMapping(@RequestParam(name = "officeStatus", required = false) OfficeStatusEnum officeStatus) {
         return CommonResponse.success(userService.getNameMapping(officeStatus));
 
     }
@@ -801,7 +863,7 @@ public class UserController {
     @PostMapping(value = "/refreshUserMenuPermission")
     @SatPermission(apiDesc = "刷新用户菜单权限", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<?> refreshUserMenuPermission(@RequestBody List<Long> userIdList) {
-        if(CollectionUtil.isEmpty(userIdList)){
+        if (CollectionUtil.isEmpty(userIdList)) {
             return CommonResponse.error("传入用户List为空！");
         }
         userIdList.forEach(userId -> {
@@ -822,15 +884,14 @@ public class UserController {
     @SatPermission(apiDesc = "推送socket消息", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<String> pushSocketMsg(@RequestBody @Valid SendWebSocketMessage sendWebSocketMessage) {
         Set<String> userIds = new HashSet<>();
-
-        userService.basicInfoMap().forEach((userName,userId)->{
-           if(StpUtil.isLogin(userId)){
-               userIds.add(String.valueOf(userId));
-           }
+        userService.basicInfoMap().forEach((userName, userId) -> {
+            if (StpUtil.isLogin(userId)) {
+                userIds.add(String.valueOf(userId));
+            }
         });
         sendWebSocketMessage.setUserIds(userIds);
         GlobalWebSocket.sendMessage(sendWebSocketMessage);
-
         return CommonResponse.success();
     }
+
 }

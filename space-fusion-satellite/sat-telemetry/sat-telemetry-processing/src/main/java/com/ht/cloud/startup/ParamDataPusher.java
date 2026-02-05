@@ -1,15 +1,18 @@
 package com.ht.cloud.startup;
 
 import cn.hutool.core.collection.CollectionUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.bo.ParseDatConfig;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.thread.DataTransPackageThread;
 import com.ht.cloud.thread.EfParamPushThread;
 import com.ht.cloud.thread.HyParamPushThread;
+import com.sf.api.feign.SpaceFusionBasicFeignService;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
@@ -36,6 +39,9 @@ public class ParamDataPusher implements CommandLineRunner {
     @Autowired
     private IRedisService redisService;
 
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
     /**
      * 寰宇推送线程缓存
      */
@@ -45,6 +51,9 @@ public class ParamDataPusher implements CommandLineRunner {
      * 8511推送线程缓存
      */
     private static EfParamPushThread efParamPushThread;
+
+    @Getter
+    private static Map<Long, UserBasicInfoVo> userBasicInfoVoMap = new HashMap<>();
 
     /**
      * 支持推送的遥测类型集合
@@ -63,7 +72,12 @@ public class ParamDataPusher implements CommandLineRunner {
     public void run(String... args) {
         loadDatPackageQueue();
         loadingPushThread();
+        loadingUserBasic();
         log.info("[参数推送]遥测推送线程加载完毕...");
+    }
+
+    private void loadingUserBasic() {
+        userBasicInfoVoMap  =  spaceFusionBasicFeignService.getBasicMobileInfo().getInfo();
     }
 
     /**
@@ -73,7 +87,7 @@ public class ParamDataPusher implements CommandLineRunner {
      */
     private void loadDatPackageQueue() {
         log.info("========数传遥测包解析队列初始化==========");
-        Map<Object, Object> objectMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE);
+        Map<Object, Object> objectMap = redisService.hGetAll(SatRedisGlobalConstant.HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE);
         if (CollectionUtil.isNotEmpty(objectMap)) {
             objectMap.values().forEach(objVal -> {
                 singleThreadPool.execute(new DataTransPackageThread(JacksonUtil.parseObject(objVal.toString(), ParseDatConfig.class)));

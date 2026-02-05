@@ -29,4 +29,8 @@ public interface IBPackageDataService extends IService<BPackageData> {
     List<BPackageData> query(Long[] packageIds,
                              TimeTypeEnum timeType, TelemetryTypeEnum[] dataTypes,
                              LocalDateTime startTime, LocalDateTime endTime);
+
+    void createChildTable(Long satelliteId);
+
+    void clearChildTable(Long satelliteId);
 }

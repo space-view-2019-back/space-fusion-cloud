@@ -1,7 +1,7 @@
 package com.ht.cloud.netty.handler;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.bo.TelemetryReceiveBO;
 import com.ht.cloud.model.entity.BProviderTcp;
 import com.ht.cloud.model.entity.BSatellite;
@@ -22,10 +22,7 @@ import io.netty.handler.timeout.IdleState;
 import io.netty.handler.timeout.IdleStateEvent;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 /**
  * @program: SatManager
@@ -103,7 +100,7 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
         /* 一定时间内没收到消息 直接断线重连 */
         if (this.timeCount == 3 && !client.getProviderTcp().isServer()) {
             // 从redis 里获取对于的值
-            String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.handlerDesc);
+            String checkKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.handlerDesc);
             ServiceUtil.instance.getRedisService().set(checkKey, true);
             this.client.reconnect();
             this.timeCount = 0;

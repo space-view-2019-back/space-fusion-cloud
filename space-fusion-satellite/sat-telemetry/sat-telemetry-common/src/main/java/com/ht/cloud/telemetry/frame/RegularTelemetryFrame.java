@@ -10,7 +10,7 @@ package com.ht.cloud.telemetry.frame;
 import cn.hutool.core.io.FastByteBuffer;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.BSatellite;
@@ -227,14 +227,14 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
             if (isTelemetry) {
                 CacheManager.getSatelliteUseAesKeyMap().put(this.satelliteId, aesKey);
             } else {
-                SpringUtil.getBean(IRedisService.class).hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_AES_KEY, this.satelliteId.toString(), aesKey);
+                SpringUtil.getBean(IRedisService.class).hSet(SatRedisGlobalConstant.HASH_SMC_INSTRUCTION_AES_KEY, this.satelliteId.toString(), aesKey);
             }
         } else {
             // 清除密码模式
             if (isTelemetry) {
                 CacheManager.getSatelliteUseAesKeyMap().remove(this.satelliteId);
             } else {
-                SpringUtil.getBean(IRedisService.class).hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_AES_KEY, this.satelliteId.toString());
+                SpringUtil.getBean(IRedisService.class).hDel(SatRedisGlobalConstant.HASH_SMC_INSTRUCTION_AES_KEY, this.satelliteId.toString());
             }
         }
     }
@@ -371,7 +371,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         this.leftData = packageSearchResult.getLeftData();
 
         /* 输出拆出的遥测包 */
-        packageSearchResult.printPackages(packageSearchResult.getFixedPackage().getSatelliteTime());
+        packageSearchResult.printPackages(packageSearchResult.getFixedPackage().getSatelliteTime(),getInsertTime());
         return packageSearchResult;
     }
 

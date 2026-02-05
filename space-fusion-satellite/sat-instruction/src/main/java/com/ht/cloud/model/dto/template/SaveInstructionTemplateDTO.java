@@ -56,10 +56,15 @@ public class SaveInstructionTemplateDTO extends QuerySatelliteDTO {
     @NotEmpty
     private List<SaveTemplateBlockCategoryDTO> blockCategoryList;
 
+    /**
+     * 对外开放API
+     */
+    private boolean openApi;
+
     public BInstructionTemplate transEty(Long currentId) {
         Long gid = ObjectUtil.isNull(id) ? IdUtil.getSnowflakeNextId() : id;
         BInstructionTemplate instructionTemplate = new BInstructionTemplate(gid, name, description, satelliteId, type);
-
+        instructionTemplate.setOpenApi(openApi);
         if (ObjectUtil.isNull(id)) {
             instructionTemplate.setCreateTime(LocalDateTime.now());
             instructionTemplate.setCreateUserId(currentId);

@@ -1,5 +1,6 @@
 package com.sf.basic.model.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -44,6 +45,7 @@ public class SUser implements Serializable {
     /**
      * 用户账号
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String username;
 
     /**
@@ -54,6 +56,7 @@ public class SUser implements Serializable {
     /**
      * 用户密码
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String password;
 
     /**
@@ -177,6 +180,11 @@ public class SUser implements Serializable {
     @TableField(exist = false)
     private List<Long> deptIdList;
 
+    /**
+     * 任职列表
+     */
+    @TableField(exist = false)
+    private List<String> deptList;
 
     /**
      * 同步时间
@@ -226,10 +234,12 @@ public class SUser implements Serializable {
         userBasicInfoVo.setParentId(parentId);
         userBasicInfoVo.setPosition(position);
         userBasicInfoVo.setBuParentId(buParentId);
+        userBasicInfoVo.setMobile(mobile);
         return userBasicInfoVo;
     }
 
     public List<RUserDept> transDeptEty() {
         return deptIdList.stream().map(deptId-> new RUserDept(id,deptId)).toList();
     }
+
 }

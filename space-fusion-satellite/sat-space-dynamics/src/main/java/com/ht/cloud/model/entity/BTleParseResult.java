@@ -110,9 +110,12 @@ public class BTleParseResult implements Serializable {
     private double argOfPerigee;
 
     /**
-     * 平平近点角(deg)
+     * 平近点角(deg)
      */
     private double meanAnomaly;
+
+
+    /*  ====================计算所得=================== */
 
     /**
      * 平纬度辐角(deg)

@@ -3,7 +3,7 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.factory.CheckThreadFactory;
 import com.ht.cloud.model.bo.CheckSubscribe;
 import com.ht.cloud.model.entity.BParam;
@@ -85,7 +85,7 @@ public class CheckController {
     public CommonResponse<?> testTrigger(Long paramId) {
         BParam param = this.paramService.getById(paramId);
 
-        Set<Object> subscribeIdSet = redisService.sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId));
+        Set<Object> subscribeIdSet = redisService.sMembers(String.format(SatRedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId));
         if (CollectionUtil.isNotEmpty(subscribeIdSet)) {
             /* 触发判读订阅线程 */
             subscribeIdSet.forEach(subscribeId -> {
@@ -115,21 +115,21 @@ public class CheckController {
             /* YY005 */
             BParamData paramData = JacksonUtil.parseObject("{\"id\":null,\"rawValue\":\"01\",\"paramValue\":0.0,\"paramValueDetail\":\"1-锁定\",\"delayFlag\":false,\"errorFlag\":null,\"satelliteTime\":\"2022-05-24 09:53:31.617\",\"correctedSatelliteTime\":null,\"insertTime\":\"2022-05-24 09:53:35.468\",\"paramId\":\"1496379822367068161\",\"satelliteId\":\"13\",\"telemetryPlanId\":\"1526047872793669634\",\"needCorrectTime\":true,\"needHealthCheck\":true,\"needPushByWebSocket\":true,\"param\":null,\"frameDataInsertTime\":\"2022-05-24 09:53:35.468\",\"paraName\":null,\"paraCode\":null,\"deleteFlag\":false,\"satelliteTimestamp\":1653357211617,\"insertTimestamp\":1653357215468}", BParamData.class);
             if (count == 0) {
-                redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData));
+                redisService.hSet(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData));
             }
             testTrigger(paramData.getParamId());
             Thread.sleep(50);
             /* YY006 */
             paramData = JacksonUtil.parseObject("{\"id\":null,\"rawValue\":\"01\",\"paramValue\":1.0,\"paramValueDetail\":\"1-锁定\",\"delayFlag\":false,\"errorFlag\":null,\"satelliteTime\":\"2022-05-24 09:54:23.619\",\"correctedSatelliteTime\":null,\"insertTime\":\"2022-05-24 09:54:27.464\",\"paramId\":\"1496379822773915677\",\"satelliteId\":\"13\",\"telemetryPlanId\":\"1526047872793669634\",\"needCorrectTime\":true,\"needHealthCheck\":true,\"needPushByWebSocket\":true,\"param\":null,\"frameDataInsertTime\":\"2022-05-24 09:54:27.464\",\"paraName\":null,\"paraCode\":null,\"deleteFlag\":false,\"satelliteTimestamp\":1653357263619,\"insertTimestamp\":1653357267464}", BParamData.class);
             if (count == 0) {
-                redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData));
+                redisService.hSet(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData));
             }
             testTrigger(paramData.getParamId());
             Thread.sleep(50);
             /* NS029 */
             paramData = JacksonUtil.parseObject("{\"id\":null,\"rawValue\":\"57\",\"paramValue\":0.7230718033388257,\"paramValueDetail\":\"0.7231\",\"delayFlag\":false,\"errorFlag\":null,\"satelliteTime\":\"2022-05-24 09:54:41.619\",\"correctedSatelliteTime\":null,\"insertTime\":\"2022-05-24 09:54:45.466\",\"paramId\":\"1496379822752944145\",\"satelliteId\":\"13\",\"telemetryPlanId\":\"1526047872793669634\",\"needCorrectTime\":true,\"needHealthCheck\":true,\"needPushByWebSocket\":true,\"param\":null,\"frameDataInsertTime\":\"2022-05-24 09:54:45.466\",\"paraName\":null,\"paraCode\":null,\"deleteFlag\":false,\"satelliteTimestamp\":1653357281619,\"insertTimestamp\":1653357285466}", BParamData.class);
             if (count == 0) {
-                redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData));
+                redisService.hSet(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData));
             }
             count++;
             testTrigger(paramData.getParamId());

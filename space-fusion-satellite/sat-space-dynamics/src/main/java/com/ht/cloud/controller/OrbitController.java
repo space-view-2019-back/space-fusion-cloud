@@ -58,13 +58,11 @@ public class OrbitController {
     @Autowired
     private IBTleParseResultService tleParseResultService;
 
-
-
     /**
      * 卫星编队
      */
     @Operation(summary = "卫星编队", description = "查询指定时间的卫星编队信息")
-    @SatPermission(apiDesc = "卫星编队", satellite = true)
+    @SatPermission(apiDesc = "卫星编队")
     @PostMapping("/sateFormation")
     public CommonResponse<SateFormationVo> sateFormation(@RequestBody @Valid QuerySateFormationDto sateFormationDto) {
         return CommonResponse.success(tleService.sateFormation(sateFormationDto));
@@ -75,7 +73,7 @@ public class OrbitController {
      * 卫星编队测试
      */
     @Operation(summary = "卫星编队测试", description = "测试卫星编队功能并推送结果")
-    @SatPermission(apiDesc = "卫星编队测试", satellite = true)
+    @SatPermission(apiDesc = "卫星编队测试")
     @PostMapping("/sateFormationTest")
     public CommonResponse<SateFormationVo> sateFormationTest(@RequestBody @Valid QuerySateFormationDto sateFormationDto) {
         notifyService.pushSatelliteFormation(tleService.sateFormation(sateFormationDto));
@@ -86,7 +84,7 @@ public class OrbitController {
      * 获取某时刻的平根轨道列表
      */
     @Operation(summary = "获取平根轨道列表", description = "查询指定时间范围内多个卫星的平根轨道数据列表")
-    @SatPermission(apiDesc = "获取某时刻的平根轨道列表", satellite = true)
+    @SatPermission(apiDesc = "获取某时刻的平根轨道列表")
     @PostMapping("/meanOrbitList")
     public CommonResponse<?> meanOrbitList(@RequestBody @Valid QueryMeanOrbitDTO queryMeanOrbitDTO) {
 
@@ -105,7 +103,7 @@ public class OrbitController {
      * 获取某时刻的平根轨道图表
      */
     @Operation(summary = "获取平根轨道图表", description = "查询指定卫星在时间范围内的平根轨道图表数据，包括RAAN、倾角、近地点幅角、半长轴、偏心率等参数")
-    @SatPermission(apiDesc = "获取某时刻的平根轨道图表", satellite = true)
+    @SatPermission(apiDesc = "获取某时刻的平根轨道图表")
     @PostMapping("/meanOrbitChart")
     public CommonResponse<?> meanOrbitChart(@RequestBody @Valid QuerySignSatMeanOrbitDTO queryMeanOrbitDTO) {
 
@@ -148,7 +146,7 @@ public class OrbitController {
      * 获取某时刻的相对相位图
      */
     @Operation(summary = "获取相对相位图", description = "查询指定时刻多个卫星的相对相位图数据")
-    @SatPermission(apiDesc = "获取某时刻的相对相位图", satellite = true)
+    @SatPermission(apiDesc = "获取某时刻的相对相位图")
     @PostMapping("/meanOrbitElementChart")
     public CommonResponse<?> meanOrbitElementChart(@RequestBody @Valid QueryMeanOrbitElementDTO queryMeanOrbitElementDTO) {
         List<BTleParseResult> tleParseResultList = tleParseResultService.findLatestParseResult(queryMeanOrbitElementDTO);

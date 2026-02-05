@@ -1,20 +1,11 @@
 package com.ht.cloud.lifecycle;
 
-import cn.hutool.core.collection.CollectionUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.model.bo.InstructionQueueMessage;
-import com.ht.cloud.sender.InstructionUploadThread;
-import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.service.IRedisService;
-import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
-
-import java.util.Map;
-import java.util.Objects;
 
 /**
  * @program: sat_manager

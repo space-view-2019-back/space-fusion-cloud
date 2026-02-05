@@ -323,14 +323,13 @@ public class ChannelRetransmitHandler {
                 InsertInstructionVo insertInstructionVo = new InsertInstructionVo();
                 insertInstructionVo.setSendType(InsSendTypeEnum.AUTO);
                 insertInstructionVo.setDataBlock(insertInsCustomBlockVo);
-                String backendUrl = ServiceUtil.serviceUtil.enumerateService.getByCache("BACKEND_URL").getValue() + "/sat-instruction/instruction/insertInsByDataTrans";
-                Map<String, String> paramsMap = new HashMap<>();
-                paramsMap.put("satelliteId", this.satelliteId.toString());
-                paramsMap.put("insertType", "2");
-                paramsMap.put("insList", JacksonUtil.toJsonString(Collections.singleton(insertInstructionVo)));
-
+//                String backendUrl = ServiceUtil.serviceUtil.enumerateService.getByCache("BACKEND_URL").getValue() + "/sat-instruction/instruction/insertInsByDataTrans";
+//                Map<String, String> paramsMap = new HashMap<>();
+//                paramsMap.put("satelliteId", this.satelliteId.toString());
+//                paramsMap.put("insertType", "2");
+//                paramsMap.put("insList", JacksonUtil.toJsonString(Collections.singleton(insertInstructionVo)));
+//
                 //换open feign##########
-
 //                CommonResponse<Object> response = (CommonResponse<Object>) HttpUtil.requestByGateway(
 //                        HttpUtil.RequestType.POST_FORM,
 //                        backendUrl,
@@ -379,13 +378,12 @@ public class ChannelRetransmitHandler {
                 HexUtil.binToHex(retransmitNumBin), // 回放帧数
                 "AAAA"); // 固定值
 
-        /* 数据域包装为“遥控注入数据” */
-        String backendUrl = ServiceUtil.serviceUtil.enumerateService.getByCache("BACKEND_URL").getValue() + "/sat-instruction/instruction/generateInstructionBlock";
-        Map<String, String> paramsMap = new HashMap<>();
-        paramsMap.put("satelliteId", this.satelliteId.toString());
-        paramsMap.put("channel", this.strategy.getInsChannel());
-        paramsMap.put("data", ins);
-
+//        /* 数据域包装为“遥控注入数据” */
+//        String backendUrl = ServiceUtil.serviceUtil.enumerateService.getByCache("BACKEND_URL").getValue() + "/sat-instruction/instruction/generateInstructionBlock";
+//        Map<String, String> paramsMap = new HashMap<>();
+//        paramsMap.put("satelliteId", this.satelliteId.toString());
+//        paramsMap.put("channel", this.strategy.getInsChannel());
+//        paramsMap.put("data", ins);
         //换open feign##########
 //        CommonResponse<Object> response = (CommonResponse<Object>) HttpUtil.requestByGateway(
 //                HttpUtil.RequestType.POST_FORM,

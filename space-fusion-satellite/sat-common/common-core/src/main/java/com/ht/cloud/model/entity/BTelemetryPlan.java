@@ -13,6 +13,7 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -176,6 +177,10 @@ public class BTelemetryPlan implements Serializable {
     @TableField(exist = false)
     private boolean hasError = false;
 
+
+    @TableField(exist = false)
+    private Integer insCount;
+
     /**
      * s_user表中userId对应的实体
      */
@@ -267,7 +272,7 @@ public class BTelemetryPlan implements Serializable {
     private Long[] mergeIds;
 
     @TableField(exist = false)
-    private Long betweenMinutes;
+    private String betweenMinutes;
 
     public BTelemetryPlan(Long id, LocalDateTime actualStartTime, LocalDateTime actualEndTime) {
         this.id = id;

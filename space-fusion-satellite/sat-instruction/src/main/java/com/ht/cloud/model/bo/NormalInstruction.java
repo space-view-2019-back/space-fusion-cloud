@@ -5,7 +5,7 @@ import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.model.entity.BDataBlockType;
 import com.ht.cloud.model.entity.BDataBlockTypeDetail;
@@ -654,7 +654,7 @@ public class NormalInstruction extends BaseInstruction {
 
     private String aesEncrypted(String encryptedData) {
         if (ObjectUtil.isNotNull(aesId)) {
-            Object aesObj = SpringUtil.getBean(IRedisService.class).hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_AES_KEY, aesId);
+            Object aesObj = SpringUtil.getBean(IRedisService.class).hGet(SatRedisGlobalConstant.HASH_SMC_INSTRUCTION_AES_KEY, aesId);
             if (ObjectUtil.isNotNull(aesObj)) {
                 try {
                     /*加密*/

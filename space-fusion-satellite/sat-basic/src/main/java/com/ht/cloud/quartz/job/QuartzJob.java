@@ -2,6 +2,7 @@ package com.ht.cloud.quartz.job;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
@@ -17,6 +18,8 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.ISScheduleJobService;
+import com.sf.api.feign.SpaceFusionBasicFeignService;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.StrUtil;
 import com.sf.mq.service.IRocketMQService;
@@ -62,6 +65,8 @@ public class QuartzJob {
     @Autowired
     private IRocketMQService rocketMQService;
 
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @PostConstruct
     public void init() {
@@ -114,32 +119,21 @@ public class QuartzJob {
             markdownMsgDetail += "无";
         }
         markdownMsgDetail += ("\n\n");
-        if (null != telemetryPlan.getCaretakerUserId()) {
-
-            String mobile = ";";
-
-            if (StrUtil.isNotBlank(mobile)) {
-                mobileList.add(mobile);
-                markdownMsgDetail += ("值班人员：" + "@" + mobile + "\n\n");
+        if (ObjectUtil.isNotNull(telemetryPlan.getCaretakerUserId())) {
+            UserBasicInfoVo userBasicInfoVo = spaceFusionBasicFeignService.getBasicMobileInfo().getInfo().get(telemetryPlan.getCaretakerUserId())
+            if (ObjectUtil.isNotNull(userBasicInfoVo)) {
+                mobileList.add(userBasicInfoVo.getMobile());
+                markdownMsgDetail += ("值班人员：" + "@" + userBasicInfoVo.getMobile() + "\n\n");
             } else {
                 markdownMsgDetail += ("值班人员：未设定\n\n");
             }
         } else {
             markdownMsgDetail += ("值班人员：未设定\n\n");
         }
-        markdownMsgDetail += "[点击进入遥测参数监视页面](http://satmanager.qxsjcloud.com/#/realTimeTelemetry)";
         DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), warningTitle, markdownMsgDetail, DingTalkLogEnum.EXIT_ENTRY);
         dingTalkMsg.setMobileList(mobileList);
-        dingTalkMsg.setShowMobileList(false);
-
         /* 通知钉钉群里负责人 */
         quartzJob.rocketMQService.asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
-        try {
-            // socket通知用户，卫星即将过境
-            // userSubscribeController.pushUserSatelliteMsg(satellite.getId(), warningTitle, markdownMsg);
-        } catch (Exception e) {
-            log.error(e.getMessage(), e);
-        }
     }
 
 }

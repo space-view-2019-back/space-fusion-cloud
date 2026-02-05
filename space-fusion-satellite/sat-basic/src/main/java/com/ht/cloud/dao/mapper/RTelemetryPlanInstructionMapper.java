@@ -7,10 +7,12 @@ import com.ht.cloud.model.dto.ins.InstructionJoinParamDTO;
 import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.model.vo.ins.InstructionJoinParamVo;
 import com.ht.cloud.model.vo.ins.InstructionRecordVo;
+import com.sf.core.model.vo.count.CountGroupVO;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -31,4 +33,8 @@ public interface RTelemetryPlanInstructionMapper extends BaseMapper<RTelemetryPl
     void updateApplicationInfo(@Param("applicationId") Long applicationId, @Param("handleUser") String handleUser, @Param("updateMsg") String updateMsg);
 
     Page<InstructionRecordVo> sendList(@Param("query") QueryInstructionRecordDTO query);
+
+    List<CountGroupVO> planInsGroup(List<Long> list);
+
+    void resetSort(@Param("dataList") List<RTelemetryPlanInstruction> telemetryPlanInstructions);
 }

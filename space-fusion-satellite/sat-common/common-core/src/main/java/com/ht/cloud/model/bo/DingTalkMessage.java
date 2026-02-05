@@ -1,5 +1,6 @@
 package com.ht.cloud.model.bo;
 
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.dslplatform.json.CompiledJson;
@@ -47,41 +48,38 @@ public class DingTalkMessage implements Serializable {
      */
     private List<String> mobileList;
 
-    private Boolean showMobileList = true;
-
     /**
      * 异常报警时，需要星时
      */
     private LocalDateTime satelliteTime;
-
 
     /**
      * 关联ID(按类型不同，关联的表不同)
      */
     private Long refId;
 
+    private Long messageId;
+
+    private String refInfo;
+
     public DingTalkMessage() {
+
     }
 
     public DingTalkMessage(Long satelliteId, String title, String content, DingTalkLogEnum type) {
         super();
+        this.messageId = IdUtil.getSnowflakeNextId();
         this.satelliteId = satelliteId;
         this.title = title;
         this.content = content;
         this.type = type;
     }
 
-    public DingTalkMessage(Long satelliteId, String content, DingTalkLogEnum type) {
-        super();
-        this.satelliteId = satelliteId;
-        this.title = type.getDesc();
-        this.content = content;
-        this.type = type;
-    }
 
 
     public DingTalkMessage(Long satelliteId, String title, String content, DingTalkLogEnum type, LocalDateTime satelliteTime, Long refId) {
         super();
+        this.messageId = IdUtil.getSnowflakeNextId();
         this.satelliteId = satelliteId;
         this.title = title;
         this.content = content;
@@ -148,15 +146,6 @@ public class DingTalkMessage implements Serializable {
     public void setMobileList(List<String> mobileList) {
         this.mobileList = mobileList;
     }
-
-    public Boolean getShowMobileList() {
-        return showMobileList;
-    }
-
-    public void setShowMobileList(Boolean showMobileList) {
-        this.showMobileList = showMobileList;
-    }
-
     public LocalDateTime getSatelliteTime() {
         return satelliteTime;
     }
@@ -171,5 +160,21 @@ public class DingTalkMessage implements Serializable {
 
     public void setRefId(Long refId) {
         this.refId = refId;
+    }
+
+    public String getRefInfo() {
+        return refInfo;
+    }
+
+    public void setRefInfo(String refInfo) {
+        this.refInfo = refInfo;
+    }
+
+    public Long getMessageId() {
+        return messageId;
+    }
+
+    public void setMessageId(Long messageId) {
+        this.messageId = messageId;
     }
 }

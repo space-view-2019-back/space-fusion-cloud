@@ -2,7 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.factory.netty.NettyClientFactory;
 import com.ht.cloud.factory.netty.NettyHandlerFactory;
@@ -84,27 +84,31 @@ public class TcpServiceController {
         if (CollectionUtil.isNotEmpty(providerTcpVoList)) {
             providerTcpVoList.forEach(tcpInfo -> {
                 if (CollectionUtil.isNotEmpty(tcpInfo.getTcpConfigs())) {
-                    List<String> redisKeys = tcpInfo.getTcpConfigs().stream().map(item -> {
-                        item.setSatelliteName(ServiceUtil.instance.getSatelliteMap().get(item.getSatelliteId()).getCnName());
-                        return String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_RECEIVE_DATA, tcpInfo.getId(), item.getSatelliteId());
-                    }).toList();
+                    if(ObjectUtil.isNotNull(queryTcpListDTO.getSatelliteId())){
+                        tcpInfo.getTcpConfigs().removeIf(item -> !item.getSatelliteId().equals(queryTcpListDTO.getSatelliteId()));
+                    }
+                    if (CollectionUtil.isNotEmpty(tcpInfo.getTcpConfigs())) {
+                        List<String> redisKeys = tcpInfo.getTcpConfigs().stream().map(item -> {
+                            item.setSatelliteName(ServiceUtil.instance.getSatelliteMap().get(item.getSatelliteId()).getCnName());
+                            return String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_RECEIVE_DATA, tcpInfo.getId(), item.getSatelliteId());
+                        }).toList();
 
-                    if (tcpInfo.getType().isReceiveData()
-                            && CollectionUtil.isNotEmpty(redisKeys)) {
-                        List<Object> objectList = redisService.getBatch(redisKeys);
-                        for (int idx = 0; idx < tcpInfo.getTcpConfigs().size(); idx++) {
-                            Object object = objectList.get(idx);
-                            if (ObjectUtil.isNotNull(object)) {
-                                tcpInfo.getTcpConfigs().get(idx).setReceive(Boolean.TRUE);
+                        if (tcpInfo.getType().isReceiveData()
+                                && CollectionUtil.isNotEmpty(redisKeys)) {
+                            List<Object> objectList = redisService.getBatch(redisKeys);
+                            for (int idx = 0; idx < tcpInfo.getTcpConfigs().size(); idx++) {
+                                Object object = objectList.get(idx);
+                                if (ObjectUtil.isNotNull(object)) {
+                                    tcpInfo.getTcpConfigs().get(idx).setReceive(Boolean.TRUE);
+                                }
                             }
                         }
                     }
                 }
                 tcpInfo.setProviderName(ServiceUtil.instance.getProviderMap().get(tcpInfo.getProviderId()).getName());
                 // 数据接收标识
-                String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, tcpInfo.getId());
+                String linkKey = String.format(SatRedisGlobalConstant.HASH_SMC_INFORMATION_TCP_LINK_STATUS, tcpInfo.getId());
                 tcpInfo.setConnect(redisService.hasKey(linkKey));
-
                 tcpInfo.getTcpConfigs().sort(Comparator.comparing(TcpConfigVo::isReceive).thenComparing(TcpConfigVo::getSatelliteName));
             });
             providerTcpVoList.sort(Comparator.comparing(ProviderTcpVo::isConnect).thenComparing(ProviderTcpVo::isEnable));

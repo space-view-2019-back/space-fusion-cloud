@@ -22,6 +22,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatTelemetryStatisticsFeignService;
 import com.ht.cloud.utils.CommonUtil;
 import com.sf.core.model.vo.VueBigSelectVO;
+import com.sf.core.model.vo.count.CountGroupVO;
 import com.sf.core.utils.DateUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ import org.springframework.stereotype.Service;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -192,6 +194,31 @@ public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetry
         }
         telemetryPlanList.removeIf(item -> CollectionUtil.isEmpty(item.getInstructionList()));
         return telemetryPlanList;
+    }
+
+    @Override
+    public Map<Long, Integer> planInsGroup(List<Long> list) {
+        List<CountGroupVO> countGroupVOS =  telemetryPlanInstructionMapper.planInsGroup(list);
+        if(CollectionUtil.isEmpty(countGroupVOS)) {
+            return  new HashMap<>();
+        }
+        return countGroupVOS.stream().collect(Collectors.toMap(CountGroupVO::getGroupKey,CountGroupVO::getGroupCount));
+    }
+
+    @Override
+    public void resetSort(Long telemetryPlanId) {
+     List<RTelemetryPlanInstruction> telemetryPlanInstructions
+             = lambdaQuery().select(RTelemetryPlanInstruction::getSort,RTelemetryPlanInstruction::getId).eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+             .orderByAsc(RTelemetryPlanInstruction::getSort).list();
+
+     if(CollectionUtil.isNotEmpty(telemetryPlanInstructions)) {
+         AtomicInteger sort = new AtomicInteger(0);
+         telemetryPlanInstructions.forEach(item -> {
+             item.setSort(sort.incrementAndGet());
+         });
+         telemetryPlanInstructionMapper.resetSort(telemetryPlanInstructions);
+     }
+
     }
 
 }

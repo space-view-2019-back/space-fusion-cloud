@@ -16,11 +16,13 @@
             <groupId>com.ht.cloud</groupId>
             <artifactId>space-fusion-core</artifactId>
         </dependency>
+
         <dependency>
             <groupId>com.ht.cloud</groupId>
             <artifactId>sat-api</artifactId>
             <version>${space-fusion.version}</version>
         </dependency>
+
         <dependency>
             <groupId>com.ht.cloud</groupId>
             <artifactId>sat-telemetry-common</artifactId>

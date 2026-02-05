@@ -79,7 +79,7 @@ public class WebSocketSession {
             paramData.setSatelliteTime(packageData.getSatelliteTime());
             paramData.setPackageId(packageData.getPackageId());
             String pushKey = createPushKey(socketMessage, packageData, paramData);
-            sendToClients(Boolean.TRUE, WebSocketPushTypeEnum.PARAM, Set.of(pushKey), JacksonUtil.toJsonString(paramData));
+            sendToClients(Boolean.TRUE, WebSocketPushTypeEnum.PARAM, Set.of(pushKey), paramData);
         });
     }
 

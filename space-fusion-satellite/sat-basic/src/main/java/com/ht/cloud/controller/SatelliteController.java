@@ -4,7 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.model.bo.LoginUserAuthSatellite;
 import com.ht.cloud.model.dto.QueryMenuSatelliteDTO;
@@ -71,7 +71,7 @@ public class SatelliteController {
      */
     @Operation(summary = "更新卫星信息", description = "更新卫星信息")
     @PostMapping(value = "/updateSatellite")
-    @SatPermission(satellite = true, apiDesc = "更新卫星信息")
+    @SatPermission(apiDesc = "更新卫星信息")
     public CommonResponse<String> updateSatellite(@Valid @RequestBody SaveSatelliteVo vo) {
         BSatellite satellite = satelliteService.getById(vo.getId());
         if (ObjectUtil.isNull(satellite)) {
@@ -99,7 +99,7 @@ public class SatelliteController {
      */
     @Operation(summary = "卫星列表", description = "查询卫星列表")
     @PostMapping(value = "/list")
-    @SatPermission(satellite = true, apiDesc = "卫星列表")
+    @SatPermission(apiDesc = "卫星列表")
     public CommonResponse<List<ShowSatelliteVo>> list(@RequestBody QuerySatelliteListDTO condition) {
         List<ShowSatelliteVo> showSatelliteVos = satelliteService.getList(condition.getConstellationId(), condition.getCnName());
         if (CollectionUtil.isNotEmpty(showSatelliteVos)) {
@@ -124,7 +124,7 @@ public class SatelliteController {
      */
     @Operation(summary = "更新卫星头像", description = "更新卫星头像")
     @PostMapping("/updateAvatar")
-    @SatPermission(satellite = true, apiDesc = "更新卫星头像")
+    @SatPermission(apiDesc = "更新卫星头像")
     public CommonResponse<String> updateAvatar(@RequestParam Long satelliteId,@RequestParam  MultipartFile file) {
         BSatellite satellite = satelliteService.getById(satelliteId);
         if (ObjectUtil.isNull(satellite)) {
@@ -154,7 +154,7 @@ public class SatelliteController {
      */
     @Operation(summary = "启用/禁用卫星", description = "启用/禁用卫星")
     @PostMapping(value = "/toggleSatelliteStatus")
-    @SatPermission(satellite = true, apiDesc = "启用/禁用卫星")
+    @SatPermission(apiDesc = "启用/禁用卫星")
     public CommonResponse<?> toggleSatelliteStatus(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
         BSatellite satellite = satelliteService.getById(satelliteDTO.getSatelliteId());
         Boolean status = satellite.getStatus();
@@ -167,7 +167,7 @@ public class SatelliteController {
      */
     @Operation(summary = "获取卫星指令发送虚拟信道识别字", description = "获取卫星指令发送虚拟信道识别字")
     @PostMapping("/getInstructionVirtualChannel")
-    @SatPermission(satellite = true, apiDesc = "获取卫星指令发送虚拟信道识别字")
+    @SatPermission(apiDesc = "获取卫星指令发送虚拟信道识别字")
     public CommonResponse<Map<String, String>> getInstructionVirtualChannel(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
         BSatellite satellite = this.satelliteService.getById(satelliteDTO.getSatelliteId());
         String instructionVirtualChannel = satellite.getInstructionVirtualChannel();
@@ -193,10 +193,10 @@ public class SatelliteController {
      * 卫星上行锁定状态
      */
     @Operation(summary = "卫星上行锁定状态", description = "查询卫星上行锁定状态")
-    @SatPermission(satellite = true, apiDesc = "卫星上行锁定状态")
+    @SatPermission(apiDesc = "卫星上行锁定状态")
     @GetMapping(value = "/lockStatus")
     public CommonResponse<Boolean> lockStatus(@RequestBody QuerySatelliteDTO satelliteDTO) {
-        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_SATELLITE_UP_STATUS, satelliteDTO.getSatelliteId());
+        String redisKey = String.format(SatRedisGlobalConstant.STRING_SMC_SATELLITE_UP_STATUS, satelliteDTO.getSatelliteId());
         return CommonResponse.success(ObjectUtil.isEmpty(redisService.get(redisKey)));
     }
 
@@ -204,7 +204,7 @@ public class SatelliteController {
      * 卫星统计
      */
     @Operation(summary = "卫星统计", description = "查询卫星统计信息")
-    @SatPermission(satellite = true, apiDesc = "卫星统计")
+    @SatPermission(apiDesc = "卫星统计")
     @GetMapping(value = "/totalInfo")
     public CommonResponse<SatelliteTotalVo> totalInfo() {
         List<BSatellite> satelliteList = satelliteService.lambdaQuery()

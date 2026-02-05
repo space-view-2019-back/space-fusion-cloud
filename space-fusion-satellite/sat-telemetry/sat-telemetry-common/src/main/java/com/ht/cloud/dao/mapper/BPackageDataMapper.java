@@ -1,7 +1,9 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BPackageData;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * <p>
@@ -13,4 +15,8 @@ import com.ht.cloud.model.entity.BPackageData;
  */
 public interface BPackageDataMapper extends BaseMapper<BPackageData> {
 
+
+    void clearChildTable(Long id);
+
+    void createChildTable(Long id);
 }

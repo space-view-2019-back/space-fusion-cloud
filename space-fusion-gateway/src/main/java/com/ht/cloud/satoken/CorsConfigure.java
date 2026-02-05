@@ -1,19 +1,9 @@
 package com.ht.cloud.satoken;
 
 import cn.dev33.satoken.context.SaHolder;
-import cn.dev33.satoken.context.model.SaRequest;
-import cn.dev33.satoken.exception.NotPermissionException;
 import cn.dev33.satoken.fun.strategy.SaCorsHandleFunction;
-import cn.dev33.satoken.reactor.filter.SaReactorFilter;
-import cn.dev33.satoken.router.SaHttpMethod;
-import cn.dev33.satoken.router.SaRouter;
-import cn.dev33.satoken.router.SaRouterStaff;
-import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.enums.ResponseEnum;
-import com.sf.core.utils.JacksonUtil;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -37,21 +27,13 @@ public class CorsConfigure implements WebMvcConfigurer {
             String reqOrigin = SaHolder.getRequest().getHeader("Origin");
             String origin = "";
             // 设置允许跨域的域名
-            if ("sat".equals(activeProfile)) {
-                origin = reqOrigin;
-                // 来源为空，或不在名单内，需要拒绝掉请求
-//                if (StrUtil.isNotBlank(reqOrigin) && reqOrigin.contains(".qxsjcloud.com")) {
-//                    origin = reqOrigin;
-//                }
-                // 商密网过滤配置
-            } else
-
-                if ("sm".equals(activeProfile)) {
+            if (SfCoreSystemGlobalConstant.SAT_KEY.equals(activeProfile)) {
                 // 来源为空，或不在名单内，需要拒绝掉请求
                 if (StrUtil.isNotBlank(reqOrigin)
-                        && (reqOrigin.contains(".qxsjcloud.com") || reqOrigin.contains("10.67.194.2"))) {
+                        && (reqOrigin.contains(".qxsjcloud.com") || reqOrigin.contains("10.67.206") ||reqOrigin.contains("10.67.194"))) {
                     origin = reqOrigin;
                 }
+                // 商密网过滤配置
             } else {
                 // 测试环境和开发环境直接放开，这里不可以直接用*，Chrome不允许
                 origin = StrUtil.isNotEmpty(reqOrigin) ? reqOrigin : "*";

@@ -2,7 +2,7 @@ package com.ht.cloud.consumer.processing;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
@@ -13,7 +13,7 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.service.IRedisService;
-import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.ThreadUtil;
 import com.sf.mq.utils.DslJsonUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -122,7 +122,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
                 }
 
                 try {
-                    if (redisService.hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
+                    if (redisService.hasKey(SatRedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
                         if (!canFrameConsumeSuspended) {
                             log.info("实时遥测过境，CAN数据消费暂停...");
                             canFrameConsumer.suspend();
@@ -167,15 +167,18 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
         consumer.subscribe(topic, "*");
         consumer.setMessageListener((MessageListenerOrderly) (list, consumeConcurrentlyContext) -> {
             for (MessageExt messageExt : list) {
+                String mqMsgId = messageExt.getMsgId();
+                log.info("正在解析MQMessageId[{}]遥测帧..", mqMsgId);
                 TelemetryFrameDataMessage frameDataMessage = DslJsonUtil.deserialize(messageExt.getBody(), TelemetryFrameDataMessage.class);
                 if (frameDataMessage == null) {
+                    log.info("[{}]..序列化异常!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",mqMsgId);
                     return ConsumeOrderlyStatus.SUCCESS;
                 }
-
-                String mqMsgId = messageExt.getMsgId();
-                log.info("-------------------------------------");
-                log.info("正在解析MQMessageId[{}]遥测帧..", mqMsgId);
-
+//                if (StrUtil.isNotBlank(mqMsgId)) {
+//                    log.info("Count ==>>>>  [{}]  ", frameDataMessage.getParseConfig().getTelemetryPlanId());
+//
+//                    return ConsumeOrderlyStatus.SUCCESS;
+//                }
                 /* 校验遥测帧是否重复 */
                 Long satelliteId = frameDataMessage.getSatelliteId();
 //                if (BaseTelemetryFrame.isDuplicated(satelliteId, frameDataMessage.getData())) {
@@ -183,13 +186,11 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
 //                    log.info("[{}]遥测帧重复已抛弃，MQ MessageID[{}]！", satellite.getCnName(), mqMsgId);
 //                    return ConsumeOrderlyStatus.SUCCESS;
 //                }
-
                 /* 实时遥测过境时自动暂停CAN数据解析 */
                 TelemetryParseConfig parseConfig = frameDataMessage.getParseConfig();
                 if (SatRocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG.equals(messageExt.getTopic())) {
                     parseConfig.setCanFlag(true);
                 }
-
                 try {
                     BaseTelemetryFrame frameHandler = TelemetryFrameFactory.makeTelemetryFrame(frameDataMessage);
                     /* 遥测帧解析 */

@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.googlecode.aviator.AviatorEvaluator;
 import com.ht.cloud.cache.CacheManager;
@@ -75,9 +76,13 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 handleWatchRule.setJoinParamIdList(paramIdList);
                 // 与参数进行绑定
                 paramIdList.forEach(paramId -> {
+                    BParam param = CacheManager.getBParam(paramId);
+                    if (ObjectUtil.isNull(param)) {
+                        log.error(" 表达式异常 {}", watchRule.getId());
+                        return;
+                    }
                     CacheManager.putParamFormula(userId, paramId, handleWatchRule);
                     handleWatchRule.setCodeFormula(watchRule.getChineseFormula());
-                    BParam param = CacheManager.getBParam(paramId);
                     String tarParam = String.format("%s", param.getId());
                     handleWatchRule.setFormula(handleWatchRule.getFormula().replaceAll(tarParam, tarParam + "," + userId));
                 });

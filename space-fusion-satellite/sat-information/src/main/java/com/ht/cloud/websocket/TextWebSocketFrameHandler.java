@@ -3,7 +3,7 @@ package com.ht.cloud.websocket;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.dto.WebSocketSubscribeDto;
 import com.ht.cloud.model.entity.BParamData;
@@ -15,7 +15,6 @@ import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.QueryInstructionQueueDto;
-import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.EntityValidateUtil;
@@ -42,6 +41,10 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, TextWebSocketFrame msg) {
         String message = msg.text();
+        if(message.equals(clientInfo.getLastMsg())){
+            return;
+        }
+        clientInfo.setLastMsg(message);
         WebSocketSubscribeDto info = JacksonUtil.parseObject(message, WebSocketSubscribeDto.class);
         try {
             EntityValidateUtil.valid(info);
@@ -94,7 +97,7 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
     private void handleErrorParamPush(WebSocketSubscribeDto subscribeDto, Channel channel) {
         handleOtherPush(subscribeDto);
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            String satelliteErrorParamKey = String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_SATELLITE_ERROR_PARAM, subscribeDto.getParams());
+            String satelliteErrorParamKey = String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_SATELLITE_ERROR_PARAM, subscribeDto.getParams());
             Map<Object, Object> errorParamMap = SpringUtil.getBean(IRedisService.class).hGetAll(satelliteErrorParamKey);
             // 推送当前星的异常参数
             if (CollectionUtil.isNotEmpty(errorParamMap)) {
@@ -161,7 +164,7 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
 
         if (CollectionUtil.isNotEmpty(paramPackageMap)) {
             paramPackageMap.forEach((packageId, paramIdList) -> {
-                List<Object> paramDataList = ServiceUtil.instance.getRedisService().hGetBatch(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdList);
+                List<Object> paramDataList = ServiceUtil.instance.getRedisService().hGetBatch(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdList);
                 if (atmPackage.get()) {
                     PushPackageDataVo packageData = new PushPackageDataVo();
                     AtomicReference<BParamData> reference = new AtomicReference<>();

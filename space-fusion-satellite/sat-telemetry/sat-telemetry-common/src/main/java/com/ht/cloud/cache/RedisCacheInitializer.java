@@ -1,6 +1,6 @@
 package com.ht.cloud.cache;
 
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.service.IBParamService;
 import com.sf.core.service.IRedisService;
@@ -53,7 +53,7 @@ public class RedisCacheInitializer implements CommandLineRunner {
             bParams.stream()
                     .collect(Collectors.groupingBy(e -> e.getParaCode().substring(0, 2)))
                     .forEach((pkgCode, pkgParams) -> pkgCodeBParamJsonsMap.put(pkgCode, JacksonUtil.toJsonString(pkgParams)));
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), pkgCodeBParamJsonsMap);
+            redisService.hSetAll(String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), pkgCodeBParamJsonsMap);
         });
     }
 
@@ -68,7 +68,7 @@ public class RedisCacheInitializer implements CommandLineRunner {
         satelliteIdBParamsMap.forEach((satelliteId, bParams) -> {
             Map<String, String> paraCodeBParamMap = new HashMap<>();
             bParams.forEach(param -> paraCodeBParamMap.put(param.getParaCode(), JacksonUtil.toJsonString(param)));
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId), paraCodeBParamMap);
+            redisService.hSetAll(String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId), paraCodeBParamMap);
         });
     }
 
@@ -82,7 +82,7 @@ public class RedisCacheInitializer implements CommandLineRunner {
                 .list()
                 .stream()
                 .collect(Collectors.toMap(e -> e.getId().toString(), JacksonUtil::toJsonString));
-        SpringUtil.getBean(IRedisService.class).del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-        SpringUtil.getBean(IRedisService.class).hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramIdParamJsonMap);
+        SpringUtil.getBean(IRedisService.class).del(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+        SpringUtil.getBean(IRedisService.class).hSetAll(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramIdParamJsonMap);
     }
 }

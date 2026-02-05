@@ -1,6 +1,7 @@
 package com.ht.cloud.model.entity;
 
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -8,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.sf.core.utils.Base64Util;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -89,6 +91,14 @@ public class BPackageData implements Serializable {
     private Timestamp correctedSatelliteTime;
 
     /**
+     * data进行Base64Encode之后的数据
+     * TDengine中data字段其实存储的是这个
+     */
+    @JsonIgnore
+    @TableField(exist = false)
+    private byte[] base64Data;
+
+    /**
      * 数据对应的遥测包
      */
     @TableField(exist = false)
@@ -161,6 +171,12 @@ public class BPackageData implements Serializable {
         this.typeEnum = typeEnum;
         if (typeEnum != null) {
             this.type = typeEnum.getType();
+        }
+    }
+
+    public void setBase64Data(byte[] base64Data) {
+        if(ObjectUtil.isNotNull(base64Data)){
+            this.data = Base64Util.decodeFast(base64Data);
         }
     }
 

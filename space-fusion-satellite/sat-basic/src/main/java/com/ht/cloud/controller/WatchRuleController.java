@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.stp.StpUtil;
+import cn.dev33.satoken.util.SaResult;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -152,15 +153,15 @@ public class WatchRuleController {
     /**
      * 批量保存或更新判读规则配置。
      *
-     * @param configDTOList 包含多个规则配置的列表
+     * @param batchSaveWatchRuleConfigDTO 包含多个规则配置的列表
      * @return 返回操作结果
      */
     @Operation(summary = "保存或更新规则配置", description = "批量保存或更新判读规则配置")
     @PostMapping(value = "/saveOrUpdateList")
     @SatPermission(satellite = true, apiDesc = "保存或更新规则配置")
-    public CommonResponse<?> saveOrUpdateList(@Valid @RequestBody List<SaveWatchRuleConfigDTO> configDTOList) {
+    public CommonResponse<?> saveOrUpdateList(@Valid @RequestBody BatchSaveWatchRuleConfigDTO batchSaveWatchRuleConfigDTO) {
         try {
-            return watchRuleService.saveOrUpdateConfig(configDTOList, StpUtil.getLoginIdAsLong());
+            return watchRuleService.saveOrUpdateConfig(batchSaveWatchRuleConfigDTO.getWatchRuleConfigs(), StpUtil.getLoginIdAsLong());
         } catch (Exception e) {
             log.error("JSON解析错误", e);
             return CommonResponse.error(e.getMessage());
@@ -207,6 +208,7 @@ public class WatchRuleController {
         watchRuleLogService.saveBatch(addLogList);
         return CommonResponse.success();
     }
+
 
     /**
      * 规则操作的通用处理逻辑，用于更新实体和记录日志。
@@ -281,10 +283,7 @@ public class WatchRuleController {
         List<BWatchApplyCache> removeList = applyFinishList.stream().filter(item -> OperateType.DELETE.equals(item.getOperateType())).collect(Collectors.toList());
         List<BWatchApplyCache> disableList = applyFinishList.stream().filter(item -> OperateType.DISABLE.equals(item.getOperateType())).collect(Collectors.toList());
         List<BWatchApplyCache> enableList = applyFinishList.stream().filter(item -> OperateType.ENABLE.equals(item.getOperateType())).collect(Collectors.toList());
-
         List<Long> ruleIds = applyFinishList.stream().filter(item -> WatchDataType.PARAM.equals(item.getDataType())).map(item -> item.getRuleId()).collect(Collectors.toList());
-
-
 
         /* 删除 */
         if (CollectionUtil.isNotEmpty(removeList)) {
@@ -368,7 +367,6 @@ public class WatchRuleController {
                 }
             }
         }
-
         /* 批量删除指令申请 */
         Long curUserId = StpUtil.getLoginIdAsLong();
         LocalDateTime now = LocalDateTime.now();
@@ -407,7 +405,6 @@ public class WatchRuleController {
         if (ObjectUtil.isNull(data)) {
             return CommonResponse.error("不可修改状态，请检查");
         }
-
         /* 批量删除指令申请 */
         Long curUserId = StpUtil.getLoginIdAsLong();
         LocalDateTime now = LocalDateTime.now();
@@ -467,7 +464,7 @@ public class WatchRuleController {
 
         watchApplyCache.setOperateType(operateType);
         watchApplyCache.setApplyStatus(ApplyStatus.CANCEL);
-        watchRuleService.lambdaUpdate().eq(BWatchRule::getId, watchApplyCache.getRuleId()).eq(BWatchRule::getApplyStatus, ApplyStatus.CANCEL).update();
+        watchRuleService.lambdaUpdate().eq(BWatchRule::getId, watchApplyCache.getRuleId()).set(BWatchRule::getApplyStatus, ApplyStatus.CANCEL).update();
         watchApplyCacheService.updateById(watchApplyCache);
         watchRuleLogService.save(log);
         return CommonResponse.success();
@@ -685,6 +682,7 @@ public class WatchRuleController {
         });
         return CommonResponse.success();
     }
+
 
 
 

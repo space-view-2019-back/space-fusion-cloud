@@ -71,11 +71,15 @@ public class SDingTalkLog implements Serializable {
      */
     private LocalDateTime insertTime;
 
+//    /**
+//     * 关联ID(按类型不同，关联的表不同)
+//     */
+//    private Long refId;
 
     /**
-     * 关联ID(按类型不同，关联的表不同)
+     * 关联信息
      */
-    private Long refId;
+    private  String refInfo;
 
     /*========================以下为自定义参数========================*/
 

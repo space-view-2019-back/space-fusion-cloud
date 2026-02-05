@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BSecretkeyMapper;
 import com.ht.cloud.model.bo.SecretKey;
 import com.ht.cloud.model.entity.BSecretkey;
@@ -34,7 +34,7 @@ public class BSecretkeyServiceImpl extends ServiceImpl<BSecretkeyMapper, BSecret
         if (providerId.intValue() != 3) {
             return;
         }
-        Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, providerId.toString());
+        Object obj = redisService.hGet(SatRedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, providerId.toString());
         if (null == obj) {
             changeSecretKey(providerId);
             return;
@@ -51,7 +51,7 @@ public class BSecretkeyServiceImpl extends ServiceImpl<BSecretkeyMapper, BSecret
                 return;
             }
             /*仍然还有进行遥测的卫星，等待其他卫星结束遥测*/
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, providerId.toString(), JacksonUtil.toJsonString(cacheKey));
+            redisService.hSet(SatRedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, providerId.toString(), JacksonUtil.toJsonString(cacheKey));
         }
     }
 
@@ -65,6 +65,6 @@ public class BSecretkeyServiceImpl extends ServiceImpl<BSecretkeyMapper, BSecret
             key = dbKey.getSecretkey();
         }
         SecretKey secKey = new SecretKey(key);
-        redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, providerId.toString(), JacksonUtil.toJsonString(secKey));
+        redisService.hSet(SatRedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, providerId.toString(), JacksonUtil.toJsonString(secKey));
     }
 }

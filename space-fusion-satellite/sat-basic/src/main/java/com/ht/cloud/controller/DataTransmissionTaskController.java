@@ -370,7 +370,7 @@ public class DataTransmissionTaskController {
      */
     private void removeTaskInstructions(Long taskId) {
         this.telemetryPlanInstructionService.lambdaUpdate()
-                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
+                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK)
                 .eq(RTelemetryPlanInstruction::getTaskId, taskId)
                 .remove();
     }
@@ -456,7 +456,7 @@ public class DataTransmissionTaskController {
 //            planInstruction.setSendStatus(0);
             planInstruction.setInsertTime(now);
             planInstruction.setTelemetryPlanId(telemetryPlanId);
-//            planInstruction.setTaskType(TaskTypeEnum.DATA_TRANSMISSION_TASK.getType());
+            planInstruction.setTaskType(TaskTypeEnum.DATA_TRANSMISSION_TASK);
             planInstruction.setTaskId(task.getId());
 //            planInstruction.setSendType(1);
 //            planInstruction.setInstructionSendType(1);

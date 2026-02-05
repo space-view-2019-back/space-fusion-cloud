@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.basic.constant.SystemGlobalConstant;
 import com.sf.basic.model.entity.BDept;
@@ -121,7 +122,6 @@ public class ServiceUtil {
 
     public void initUserSelect() {
         log.info("初始化用户基础信息");
-
         ServiceUtil.instance.getDeptParenIdMap().clear();
         ServiceUtil.instance.getDeptRootIdMap().clear();
         ServiceUtil.instance.getDeptNameMap().clear();
@@ -143,8 +143,8 @@ public class ServiceUtil {
         Map<Long, List<RUserDept>> deptUserMap = userDeptList.stream().collect(Collectors.groupingBy(RUserDept::getDeptId));
 
         List<SUser> userList = ServiceUtil.instance.getUserService().lambdaQuery().select(SUser::getDeptId, SUser::getMobile, SUser::getId, SUser::getDingId, SUser::getNickname, SUser::getAvatar)
-                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
-                .eq(SUser::getOfficeStatus, OfficeStatusEnum.WORK)
+//                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+                .eq(SUser::getStatus, UserStatusEnum.ENABLED)
                 .list();
 
         Map<Long, SUser> userMap = userList.stream().collect(Collectors.toMap(SUser::getId, Function.identity()));

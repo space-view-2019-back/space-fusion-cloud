@@ -28,6 +28,11 @@ public class QueueSendConfig {
     private Integer afterSendCount;
 
     /**
+     * 判据间隔
+     */
+    private Long judgeInterval;
+
+    /**
      * 指令发往地面站次数配置（K:发送类型，V:发送次数，默认1）
      */
     private Map<InsSendTypeEnum, Integer> instructionSendCountMap;
@@ -36,11 +41,6 @@ public class QueueSendConfig {
      * 判据类型排序
      */
     private Map<InstructionStageTypeEnum, Integer> stageTypeSortMap;
-
-    /**
-     * 判据间隔
-     */
-    private Long judgeInterval;
 
 
     /**

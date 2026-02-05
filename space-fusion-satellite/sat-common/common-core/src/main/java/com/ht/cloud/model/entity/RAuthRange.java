@@ -91,7 +91,11 @@ public class RAuthRange implements Serializable {
 
     public String transRefId(List<Long> refIds) {
         List<Long> list = transListId(this.refIds);
-        list.addAll(refIds);
+        refIds.forEach(item->{
+            if (!list.contains(item)) {
+                list.add(item);
+            }
+        });
         return JacksonUtil.toJsonString(list);
     }
 

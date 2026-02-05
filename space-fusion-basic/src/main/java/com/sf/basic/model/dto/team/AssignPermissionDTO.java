@@ -13,8 +13,6 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 public class AssignPermissionDTO extends AssignPermissionInfoDTO {
-
-
     /**
      * 权限ID
      */
@@ -26,4 +24,13 @@ public class AssignPermissionDTO extends AssignPermissionInfoDTO {
      */
     @NotNull
     private TeamMemberPermissionTypeEnum permissionType;
+
+    /**
+     * 系统ID
+     */
+    @NotNull
+    private Long systemId;
+
+    private boolean update;
+
 }

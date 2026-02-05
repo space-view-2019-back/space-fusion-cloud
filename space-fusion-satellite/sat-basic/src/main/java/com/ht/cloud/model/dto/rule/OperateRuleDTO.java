@@ -1,5 +1,6 @@
 package com.ht.cloud.model.dto.rule;
 
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -7,7 +8,7 @@ import lombok.Data;
 import java.util.List;
 
 @Data
-public class OperateRuleDTO {
+public class OperateRuleDTO extends QuerySatelliteDTO {
 
     /**
      * 分组ID
@@ -19,6 +20,7 @@ public class OperateRuleDTO {
     private Boolean success;
 
     private Long loginId;
+
     private String loginIdStr;
 
     /**

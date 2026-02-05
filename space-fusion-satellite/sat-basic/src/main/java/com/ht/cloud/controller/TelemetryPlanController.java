@@ -5,9 +5,8 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
-import com.ht.cloud.model.bo.LoginUserAuthSatellite;
 import com.ht.cloud.model.dto.*;
 import com.ht.cloud.model.dto.task.BatchSaveTelemetryInsDTO;
 import com.ht.cloud.model.dto.task.UpdateTaskDescDTO;
@@ -24,11 +23,9 @@ import com.ht.cloud.model.vo.screen.TelemetryTotalVo;
 import com.ht.cloud.model.vo.telemetry.LastTelemetryPlanVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.utils.SatStpUtil;
 import com.sf.api.dto.space.PeriodNumberDTO;
 import com.sf.api.feign.SatSpaceDynamicsFeignService;
 import com.sf.api.feign.SpaceFusionBasicFeignService;
-import com.sf.mq.service.IRocketMQService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
@@ -137,7 +134,7 @@ public class TelemetryPlanController {
                 item.setMergeId(mergeIdMap.get(item.getMergeId()));
             }
         }
-        batchSaveTelemetryPlan(saveTelemetryPlanDto.getSatelliteId(), telemetryPlanDtoList);
+        batchSaveTelemetryPlan(Boolean.FALSE,saveTelemetryPlanDto.getSatelliteId(), telemetryPlanDtoList);
         return CommonResponse.success();
     }
 
@@ -153,11 +150,11 @@ public class TelemetryPlanController {
     @SatPermission(satellite = true, apiDesc = "添加或修改测控任务")
     @PostMapping("/update")
     public CommonResponse<Object> update(@RequestBody @Valid SaveTelemetryPlanDto taskPlan) {
-        batchSaveTelemetryPlan(taskPlan.getSatelliteId(), Arrays.asList(taskPlan));
+        batchSaveTelemetryPlan(Boolean.TRUE, taskPlan.getSatelliteId(), Arrays.asList(taskPlan));
         return CommonResponse.success();
     }
 
-    private void batchSaveTelemetryPlan(Long satelliteId, List<SaveTelemetryPlanDto> telemetryPlanDtoList) {
+    private void batchSaveTelemetryPlan(Boolean update, Long satelliteId, List<SaveTelemetryPlanDto> telemetryPlanDtoList) {
         Long loginId = SpaceFusionStpUtil.getLoginId();
         // 从缓存中拿取所有的卫星缓存
         StringBuilder info = new StringBuilder();
@@ -174,21 +171,20 @@ public class TelemetryPlanController {
                 info.append(String.format("序号：%s , 运管人员id错误【%s】\r\n", fIndex, taskPlan.getCaretakerUserId()));
                 continue;
             }
-            saveTelemetryPlan(taskPlan.transEty(), taskPlan.getDetailList(), satellite, loginId);
+            saveTelemetryPlan(update, taskPlan.transEty(), taskPlan.getDetailList(), satellite, loginId);
         }
         if (!info.isEmpty()) {
             throw new InvalidParamException(info.toString());
         }
     }
 
-    private BTelemetryPlan saveTelemetryPlan(BTelemetryPlan taskPlan, List<TaskPlanDetailVO> detailList, BSatellite satellite, Long curUserId) {
+    private BTelemetryPlan saveTelemetryPlan(Boolean update, BTelemetryPlan taskPlan, List<TaskPlanDetailVO> detailList, BSatellite satellite, Long curUserId) {
         BTelemetryPlan ety = new BTelemetryPlan();
         /* 设置任务圈号 */
         Integer periodNumOffset = satellite.getPeriodNumOffset();
-        if (ObjectUtil.isNotNull(periodNumOffset)) {
+        if (ObjectUtil.isNull(periodNumOffset)) {
             ety.setPeriodNum(satSpaceDynamicsFeignService.propagatePeriodNumber(new PeriodNumberDTO(satellite.getId(),taskPlan.getScheduledStartTime())).getInfo());
         }
-
         /* 设置圈次信息 */
         ety.setSendStationId(taskPlan.getReceiveStationId());
         ety.setUpdateTime(DateUtil.nowWithoutMillisecond());
@@ -200,6 +196,7 @@ public class TelemetryPlanController {
         } else {
             BeanUtils.copyProperties(taskPlan, ety);
         }
+        taskPlan.setSatelliteId(satellite.getId());
         telemetryPlanService.saveOrUpdate(ety);
         providerServiceNotifyService.pushPlanServiceNotify(ety);
         removeScheduleJobByPlanId(ety.getId());
@@ -231,7 +228,7 @@ public class TelemetryPlanController {
                     .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId())
                     .notIn(!unRemoveInsId.isEmpty(), RTelemetryPlanInstruction::getId, unRemoveInsId).remove();
             telemetryPlanInstructionService.saveBatch(telInsList);
-        } else {
+        } else if(!update) {
             telemetryPlanInstructionService.lambdaUpdate()
                     .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
                     .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId()).remove();
@@ -412,8 +409,9 @@ public class TelemetryPlanController {
     public CommonResponse<List<RTelemetryPlanInstruction>> getTelemetryPlanIns(@RequestBody @Valid QueryDataDTO queryDataDTO) {
         List<RTelemetryPlanInstruction> dataList = telemetryPlanInstructionService.lambdaQuery()
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, queryDataDTO.getDataId())
-                .eq(RTelemetryPlanInstruction::getSatelliteId, queryDataDTO.getSatelliteId())
+//                .eq(RTelemetryPlanInstruction::getSatelliteId, queryDataDTO.getSatelliteId())
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
+        dataList.forEach(item->item.setSatelliteId(queryDataDTO.getSatelliteId()));
         return CommonResponse.success(dataList);
     }
 
@@ -577,6 +575,7 @@ public class TelemetryPlanController {
     @PostMapping("/removePlanIns")
     @SatPermission(satellite = true, apiDesc = "圈次指令id")
     public CommonResponse<?> removePlanIns(@Valid @RequestBody RemoveTelemetryInsDto removeTelemetryInsDto) {
+        RTelemetryPlanInstruction telemetryPlanInstruction =   planInstructionService.getById(removeTelemetryInsDto.getInsId());
         boolean removeSuccess = planInstructionService.lambdaUpdate()
                 .eq(RTelemetryPlanInstruction::getId, removeTelemetryInsDto.getInsId())
                 .eq(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_WAITING)
@@ -585,6 +584,7 @@ public class TelemetryPlanController {
         if (!removeSuccess) {
             return CommonResponse.error("圈次指令异常");
         }
+        planInstructionService.resetSort(telemetryPlanInstruction.getTelemetryPlanId());
         return CommonResponse.success();
     }
 
@@ -631,7 +631,7 @@ public class TelemetryPlanController {
         LocalDateTime now = LocalDateTime.now();
         for (TelemetryInfoVo item : planList) {
             item.setStationInfo(stationMap.getOrDefault(item.getReceiveStationId(), "未知-未知"));
-            item.setHasError(redisService.hasKey(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR, item.getId())));
+            item.setHasError(redisService.hasKey(String.format(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR, item.getId())));
             item.setSatelliteName(satelliteMap.get(item.getSatelliteId()));
 
             if (ObjectUtil.isNotNull(item.getCaretakerUserId())) {

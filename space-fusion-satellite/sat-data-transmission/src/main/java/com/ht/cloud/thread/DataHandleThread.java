@@ -10,8 +10,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import cn.hutool.extra.ssh.Sftp;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.SatRocketMQGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.dataHandler.process.DFHY01Process;
 import com.ht.cloud.model.bo.DataTransFileInfo;
@@ -23,8 +22,9 @@ import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBPackageService;
 import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.ByteUtil;
 import com.ht.cloud.utils.CommonUtil;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.*;
@@ -58,7 +58,7 @@ public class DataHandleThread extends Thread {
         this.handleInfos = handleInfo.getHandleConfig().getHandleDetail();
         String handleJson = JacksonUtil.toJsonString(handleInfo);
         log.info("@@{}添加至队列，等待分包，待处理", JacksonUtil.toJsonString(handleInfo));
-        ServiceUtil.serviceUtil.redisService.hSet(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_QUEUE, threadId, handleJson);
+        ServiceUtil.serviceUtil.redisService.hSet(SatRedisGlobalConstant.HASH_SMC_DATATRANSMISSION_QUEUE, threadId, handleJson);
     }
 
     @Override
@@ -73,137 +73,137 @@ public class DataHandleThread extends Thread {
 
     private void startHandle() {
         log.info("Thread{}开始处理", threadId);
-        ServiceUtil.serviceUtil.taskDataService.lambdaUpdate().set(BTaskData::getHandleConfig, JacksonUtil.toJsonString(handleInfo.getHandleConfig().getHandleDetail().get(0))).eq(BTaskData::getId, handleInfo.getHandleConfig().getDataId()).update();
-        BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(handleInfo.getTaskData().getSatelliteId());
-        Long stationId;
-        String channelDatPath;
-        String datPath = ServiceUtil.getRootPath() + satellite.getEnName() + File.separator;
-        if (StrUtil.isEmpty(handleInfo.getChannelDatPath())) {
-            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLING);
-            String downloadPath;
-            if (FilePathTypeEnum.LOCAL_ABSOLUTE.equals(handleInfo.getTaskData().getPathType())) {
-                downloadPath = handleInfo.getTaskData().getPath();
-            } else if (FilePathTypeEnum.OBS.equals(handleInfo.getTaskData().getPathType())) {
-                downloadPath = datPath + handleInfo.getTaskData().getName();
-                log.info("开始从OBS下载文件 {}==》》{}", handleInfo.getTaskData().getPath(), downloadPath);
-                // 统一从OBS上下载
-                HWOBSUtil.multipartDownload("data-transmission-raw-data", handleInfo.getTaskData().getPath(), downloadPath);
-            } else {
-                ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL, "不支持 " + handleInfo.getTaskData().getPathType());
-                log.error("暂不支持{}", handleInfo.getTaskData().getPathType());
-                return;
-            }
-            channelDatPath = downloadPath.substring(0, downloadPath.length() - 4) + File.separator;
-            ServiceUtil.serviceUtil.redisService.set(handleInfo.getRedisKey(), handleInfo.getRedisKey());
-            log.info("{} 开始处理 {}", handleInfo.getTaskData().getSatelliteId(), handleInfo.getTaskData().getPath());
-            CommonResponse<Object> handleRet = CommonResponse.error("");
-            //@@@@
-            try {
-                handleRet = ServiceUtil.serviceUtil.dataTransmissionController.handleDataTransmissionFile(handleInfo.getTaskData().getSatelliteId(), handleInfo.getTaskData().getTaskId(), downloadPath, channelDatPath);
-            } catch (Exception e) {
-                ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL, e.getMessage());
-                log.error(e.getMessage(), e);
-            } finally {
-                ServiceUtil.serviceUtil.redisService.del(handleInfo.getRedisKey());
-            }
-            log.info("{} 完成处理 {}", handleInfo.getTaskData().getSatelliteId(), handleInfo.getTaskData().getPath());
-            boolean isSuccess = handleRet.isStatus();
-            if (!isSuccess) {
-                ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL);
-                return;
-            }
-            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS, "分包完成，源文件删除");
-            // 源文件删除
-            new File(downloadPath).delete();
-            ServiceUtil.serviceUtil.taskDataService.removeTaskData(handleInfo.getTaskData().getId());
-            Map<String, Object> retMap = (Map<String, Object>) handleRet.getInfo();
-            stationId = ObjectUtil.isEmpty(retMap.get("stationId")) ? null : Long.valueOf(retMap.get("stationId").toString());
-        } else {
-            stationId = handleInfo.getStationId();
-            channelDatPath = handleInfo.getChannelDatPath();
-        }
-
-        Long taskId = handleInfo.getTaskData().getTaskId();
-        if (Boolean.valueOf(CommonUtil.getOptionVal(handleInfos, TaskDataSubTypeEnum.DATA_TRANSMISSION_NOTIFY))) {
-            Long fTaskId = taskId;
-            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-                Long sendId = IdUtil.getSnowflakeNextId();
-                log.info("{}分包完成，{}调用信息交互生日统计信息 {} ", handleInfo.getTaskData().getPath(), sendId, fTaskId);
-                ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(sendId, fTaskId);
-            });
-        }
-
-        List<BDataTransmissionFrameConfig> configs =
-                ServiceUtil.serviceUtil.dataTransmissionFrameConfigService.lambdaQuery()
-                        .eq(BDataTransmissionFrameConfig::getSatelliteId, handleInfo.getTaskData().getSatelliteId())
-                        .eq(BDataTransmissionFrameConfig::getHandleType, 2).list();
-        if (CollectionUtil.isEmpty(configs)) {
-            log.error("未找到虚拟信道标识 #{}", handleInfo.getTaskData().getSatelliteId());
-        }
-        Map<String, String> configDetail =
-                JacksonUtil.parseObject(configs.get(0).getHandleDetail(), new TypeReference<Map<String, String>>() {
-                });
-        if (CollectionUtil.isEmpty(configDetail)) {
-            log.error("未找到虚拟信道标识 #{}", handleInfo.getTaskData().getSatelliteId());
-        }
-        Map<String, String> channelNameMap = MapUtil.reverse(configDetail);
-        List<TaskDataHandleTypeDTO> dbHandleTypes = JacksonUtil.parseObject(satellite.getHandleDataConfig(), new TypeReference<List<TaskDataHandleTypeDTO>>() {
-        });
-        boolean isPackHandle = CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE.getType()) != null;
-
-        BDataTransmissionTask dataTransmissionTask = ServiceUtil.serviceUtil.dataTransmissionTaskService.getById(taskId);
-        ServiceUtil.serviceUtil.taskDataService.pushChannelDat(dataTransmissionTask, satellite, FileUtil.ls(channelDatPath));
-
-        for (File channeDatFile : FileUtil.ls(channelDatPath)) {
-            if (channeDatFile.isFile()) {
-                String checkChannelName = channeDatFile.getName().substring(0, channeDatFile.getName().length() - 4);
-                String curChannel = channelNameMap.get(checkChannelName);
-                if (StrUtil.isNotBlank(curChannel)) {
-                    TaskDataTypeEnum typeEnum = TaskDataTypeEnum.getEnumByType(CommonUtil.getTaskDataHandleType(dbHandleTypes, curChannel));
-                    if (ObjectUtil.isEmpty(typeEnum)) {
-                        log.info("未使用文件{}，跳过", checkChannelName);
-                        continue;
-                    }
-                    // 是否未选中的类型
-                    boolean isSelelctHandly = ObjectUtil.isNotEmpty(CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), typeEnum.getType()));
-                    log.info("类型 {} 选中状态：{}", typeEnum.getDesc(), isSelelctHandly);
-                    if (isPackHandle || isSelelctHandly) {
-                        BTaskData data = ServiceUtil.serviceUtil.taskDataService.lambdaQuery().eq(BTaskData::getParentId, handleInfo.getHandleConfig().getDataId()).eq(BTaskData::getName, channeDatFile.getName()).one();
-                        if (ObjectUtil.isNull(data)) {
-                            data = new BTaskData(typeEnum,
-                                    channeDatFile.getName(), channeDatFile.length(),
-                                    FilePathTypeEnum.LOCAL_ABSOLUTE, "",
-                                    channeDatFile.getPath(), TaskDataStatusEnum.WAITING,
-                                    LocalDateTime.now(), LocalDateTime.now(),
-                                    TaskTypeEnum.DATA_TRANSMISSION_TASK, handleInfo.getTaskData().getTaskId(),
-                                    handleInfo.getHandleConfig().getGroupId());
-                            data.setSatelliteId(satellite.getId());
-                            data.setParentId(handleInfo.getHandleConfig().getDataId());
-                        } else {
-                            data.setGroupId(handleInfo.getHandleConfig().getGroupId());
-                            data.setSize(channeDatFile.length());
-                            data.setStatus(TaskDataStatusEnum.WAITING);
-                            data.setUpdateTime(LocalDateTime.now());
-                        }
-                        data.setHandleConfig(JacksonUtil.toJsonString(handleInfo.getHandleConfig().getHandleDetail().get(0)));
-                        ServiceUtil.serviceUtil.taskDataService.saveOrUpdate(data);
-                        ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(data.getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.WAITING);
-                        if (isSelelctHandly) {
-                            try {
-                                channelDatHandle(channeDatFile, datPath, channelDatPath, satellite, data, stationId, typeEnum);
-                            } catch (Exception e) {
-                                log.error(channelDatPath + "处理失败！", e);
-                            }
-                        }
-                    }
-                }
-            }
-        }
+//        ServiceUtil.serviceUtil.taskDataService.lambdaUpdate().set(BTaskData::getHandleConfig, JacksonUtil.toJsonString(handleInfo.getHandleConfig().getHandleDetail().get(0))).eq(BTaskData::getId, handleInfo.getHandleConfig().getDataId()).update();
+//        BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(handleInfo.getTaskData().getSatelliteId());
+//        Long stationId;
+//        String channelDatPath;
+//        String datPath = ServiceUtil.getRootPath() + satellite.getEnName() + File.separator;
+//        if (StrUtil.isEmpty(handleInfo.getChannelDatPath())) {
+//            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLING);
+//            String downloadPath;
+//            if (FilePathTypeEnum.LOCAL_ABSOLUTE.equals(handleInfo.getTaskData().getPathType())) {
+//                downloadPath = handleInfo.getTaskData().getPath();
+//            } else if (FilePathTypeEnum.OBS.equals(handleInfo.getTaskData().getPathType())) {
+//                downloadPath = datPath + handleInfo.getTaskData().getName();
+//                log.info("开始从OBS下载文件 {}==》》{}", handleInfo.getTaskData().getPath(), downloadPath);
+//                // 统一从OBS上下载
+//                HWOBSUtil.multipartDownload("data-transmission-raw-data", handleInfo.getTaskData().getPath(), downloadPath);
+//            } else {
+//                ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL, "不支持 " + handleInfo.getTaskData().getPathType());
+//                log.error("暂不支持{}", handleInfo.getTaskData().getPathType());
+//                return;
+//            }
+//            channelDatPath = downloadPath.substring(0, downloadPath.length() - 4) + File.separator;
+//            ServiceUtil.serviceUtil.redisService.set(handleInfo.getRedisKey(), handleInfo.getRedisKey());
+//            log.info("{} 开始处理 {}", handleInfo.getTaskData().getSatelliteId(), handleInfo.getTaskData().getPath());
+//            CommonResponse<Object> handleRet = CommonResponse.error("");
+//            //@@@@
+//            try {
+//                handleRet = ServiceUtil.serviceUtil.dataTransmissionController.handleDataTransmissionFile(handleInfo.getTaskData().getSatelliteId(), handleInfo.getTaskData().getTaskId(), downloadPath, channelDatPath);
+//            } catch (Exception e) {
+//                ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL, e.getMessage());
+//                log.error(e.getMessage(), e);
+//            } finally {
+//                ServiceUtil.serviceUtil.redisService.del(handleInfo.getRedisKey());
+//            }
+//            log.info("{} 完成处理 {}", handleInfo.getTaskData().getSatelliteId(), handleInfo.getTaskData().getPath());
+//            boolean isSuccess = handleRet.isStatus();
+//            if (!isSuccess) {
+//                ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL);
+//                return;
+//            }
+//            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS, "分包完成，源文件删除");
+//            // 源文件删除
+//            new File(downloadPath).delete();
+//            ServiceUtil.serviceUtil.taskDataService.removeTaskData(handleInfo.getTaskData().getId());
+//            Map<String, Object> retMap = (Map<String, Object>) handleRet.getInfo();
+//            stationId = ObjectUtil.isEmpty(retMap.get("stationId")) ? null : Long.valueOf(retMap.get("stationId").toString());
+//        } else {
+//            stationId = handleInfo.getStationId();
+//            channelDatPath = handleInfo.getChannelDatPath();
+//        }
+//
+//        Long taskId = handleInfo.getTaskData().getTaskId();
+//        if (Boolean.valueOf(CommonUtil.getOptionVal(handleInfos, TaskDataSubTypeEnum.DATA_TRANSMISSION_NOTIFY))) {
+//            Long fTaskId = taskId;
+//            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+//                Long sendId = IdUtil.getSnowflakeNextId();
+//                log.info("{}分包完成，{}调用信息交互统计信息 {} ", handleInfo.getTaskData().getPath(), sendId, fTaskId);
+////                ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(sendId, fTaskId);
+//            });
+//        }
+//
+//        List<BDataTransmissionFrameConfig> configs =
+//                ServiceUtil.serviceUtil.dataTransmissionFrameConfigService.lambdaQuery()
+//                        .eq(BDataTransmissionFrameConfig::getSatelliteId, handleInfo.getTaskData().getSatelliteId())
+//                        .eq(BDataTransmissionFrameConfig::getHandleType, 2).list();
+//        if (CollectionUtil.isEmpty(configs)) {
+//            log.error("未找到虚拟信道标识 #{}", handleInfo.getTaskData().getSatelliteId());
+//        }
+//        Map<String, String> configDetail =
+//                JacksonUtil.parseObject(configs.get(0).getHandleDetail(), new TypeReference<Map<String, String>>() {
+//                });
+//        if (CollectionUtil.isEmpty(configDetail)) {
+//            log.error("未找到虚拟信道标识 #{}", handleInfo.getTaskData().getSatelliteId());
+//        }
+//        Map<String, String> channelNameMap = MapUtil.reverse(configDetail);
+//        List<TaskDataHandleTypeDTO> dbHandleTypes = JacksonUtil.parseObject(satellite.getHandleDataConfig(), new TypeReference<List<TaskDataHandleTypeDTO>>() {
+//        });
+//        boolean isPackHandle = CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE.getType()) != null;
+//
+//        BDataTransmissionTask dataTransmissionTask = ServiceUtil.serviceUtil.dataTransmissionTaskService.getById(taskId);
+//        ServiceUtil.serviceUtil.taskDataService.pushChannelDat(dataTransmissionTask, satellite, FileUtil.ls(channelDatPath));
+//
+//        for (File channeDatFile : FileUtil.ls(channelDatPath)) {
+//            if (channeDatFile.isFile()) {
+//                String checkChannelName = channeDatFile.getName().substring(0, channeDatFile.getName().length() - 4);
+//                String curChannel = channelNameMap.get(checkChannelName);
+//                if (StrUtil.isNotBlank(curChannel)) {
+//                    TaskDataTypeEnum typeEnum = TaskDataTypeEnum.getEnumByType(CommonUtil.getTaskDataHandleType(dbHandleTypes, curChannel));
+//                    if (ObjectUtil.isEmpty(typeEnum)) {
+//                        log.info("未使用文件{}，跳过", checkChannelName);
+//                        continue;
+//                    }
+//                    // 是否未选中的类型
+//                    boolean isSelelctHandly = ObjectUtil.isNotEmpty(CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), typeEnum.getType()));
+//                    log.info("类型 {} 选中状态：{}", typeEnum.getDesc(), isSelelctHandly);
+//                    if (isPackHandle || isSelelctHandly) {
+//                        BTaskData data = ServiceUtil.serviceUtil.taskDataService.lambdaQuery().eq(BTaskData::getParentId, handleInfo.getHandleConfig().getDataId()).eq(BTaskData::getName, channeDatFile.getName()).one();
+//                        if (ObjectUtil.isNull(data)) {
+//                            data = new BTaskData(typeEnum,
+//                                    channeDatFile.getName(), channeDatFile.length(),
+//                                    FilePathTypeEnum.LOCAL_ABSOLUTE, "",
+//                                    channeDatFile.getPath(), TaskDataStatusEnum.WAITING,
+//                                    LocalDateTime.now(), LocalDateTime.now(),
+//                                    TaskTypeEnum.DATA_TRANSMISSION_TASK, handleInfo.getTaskData().getTaskId(),
+//                                    handleInfo.getHandleConfig().getGroupId());
+//                            data.setSatelliteId(satellite.getId());
+//                            data.setParentId(handleInfo.getHandleConfig().getDataId());
+//                        } else {
+//                            data.setGroupId(handleInfo.getHandleConfig().getGroupId());
+//                            data.setSize(channeDatFile.length());
+//                            data.setStatus(TaskDataStatusEnum.WAITING);
+//                            data.setUpdateTime(LocalDateTime.now());
+//                        }
+//                        data.setHandleConfig(JacksonUtil.toJsonString(handleInfo.getHandleConfig().getHandleDetail().get(0)));
+//                        ServiceUtil.serviceUtil.taskDataService.saveOrUpdate(data);
+//                        ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(data.getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.WAITING);
+//                        if (isSelelctHandly) {
+//                            try {
+//                                channelDatHandle(channeDatFile, datPath, channelDatPath, satellite, data, stationId, typeEnum);
+//                            } catch (Exception e) {
+//                                log.error(channelDatPath + "处理失败！", e);
+//                            }
+//                        }
+//                    }
+//                }
+//            }
+//        }
     }
 
     private void endHandle() {
         log.info("Thread{}处理完成", threadId);
-        ServiceUtil.serviceUtil.redisService.hDel(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_QUEUE, threadId);
+        ServiceUtil.serviceUtil.redisService.hDel(SatRedisGlobalConstant.HASH_SMC_DATATRANSMISSION_QUEUE, threadId);
     }
 
     private void channelDatHandle(File channelDatFile, String datPath, String outPath, BSatellite satellite, BTaskData taskData, Long stationId, TaskDataTypeEnum typeEnum) {
@@ -219,7 +219,7 @@ public class DataHandleThread extends Thread {
                 pushInfo.setDataId(taskData.getId());
                 try {
                     log.info("调用图形处理。。。");
-                    ServiceUtil.serviceUtil.satImageProcessorServices.handleImageData(pushInfo);
+//                    ServiceUtil.serviceUtil.satImageProcessorServices.handleImageData(pushInfo);
                 } catch (Exception e) {
                     log.error(e.getMessage());
                 }
@@ -345,13 +345,14 @@ public class DataHandleThread extends Thread {
                 });
                 log.info("数据推数至MQ {}", packageDataList.size());
                 TimeInterval timeInterval = DateUtil.timer();
-                RocketMQService rocketMQService = SpringUtil.getBean(RocketMQService.class);
-                for (BPackageData packageData : packageDataList) {
-                    /* 将BPackageData置入数据同步队列 */
-                    rocketMQService.asyncSendOrderly(
-                            SatRocketMQGlobalConstant.TOPIC_POSTGRESQL_PACKAGE_DATA_SAVE_MSG,
-                            JacksonUtil.toJsonString(packageData));
-                }
+
+//                RocketMQService rocketMQService = SpringUtil.getBean(RocketMQService.class);
+//                for (BPackageData packageData : packageDataList) {
+//                    /* 将BPackageData置入数据同步队列 */
+//                    rocketMQService.asyncSendOrderly(
+//                            SatRocketMQGlobalConstant.TOPIC_POSTGRESQL_PACKAGE_DATA_SAVE_MSG,
+//                            JacksonUtil.toJsonString(packageData));
+//                }
                 log.info("数据保存完成,耗时 {} s", timeInterval.intervalSecond());
             }
         }

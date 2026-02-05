@@ -1,7 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.dao.mapper.RUserSubscribeMapper;
 import com.ht.cloud.model.entity.RUserSubscribe;
 import com.ht.cloud.service.IRUserSubscribeService;
@@ -39,7 +39,7 @@ public class RUserSubscribeServiceImpl extends ServiceImpl<RUserSubscribeMapper,
                 .forEach((paramId, userParams) -> {
                     userParamMap.put(String.valueOf(paramId), JacksonUtil.toJsonString(userParams));
                 });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_USERPARAM_ID, userParamMap);
+        redisService.hSetAll(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_USERPARAM_ID, userParamMap);
     }
 
     @Override

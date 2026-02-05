@@ -4,7 +4,7 @@ package com.ht.cloud.thread;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.ais.AisExtractConfig;
 import com.ht.cloud.model.bo.ais.AisExtractResult;
@@ -45,7 +45,7 @@ public class AisDataParseThread extends Thread {
         this.aisExtractConfig = handleInfo.getAisExtractConfig();
         String handleJson = JacksonUtil.toJsonString(handleInfo);
         log.info("@@{} 添加至队列，等待处理AIS，待处理", handleJson);
-        ServiceUtil.instance.getRedisService().hSet(RedisGlobalConstant.HASH_SMS_AIS_HANDLE_AIS_PARSE_QUEUE, threadName, handleJson);
+        ServiceUtil.instance.getRedisService().hSet(SatRedisGlobalConstant.HASH_SMS_AIS_HANDLE_AIS_PARSE_QUEUE, threadName, handleJson);
     }
 
 
@@ -61,7 +61,7 @@ public class AisDataParseThread extends Thread {
 
     private void endHandle() {
         log.info("{} 处理完成,清除缓存信息", handleInfo.getDataPath());
-        ServiceUtil.instance.getRedisService().hDel(RedisGlobalConstant.HASH_SMS_AIS_HANDLE_AIS_PARSE_QUEUE, threadName);
+        ServiceUtil.instance.getRedisService().hDel(SatRedisGlobalConstant.HASH_SMS_AIS_HANDLE_AIS_PARSE_QUEUE, threadName);
     }
 
     private void startHandle() throws Exception {

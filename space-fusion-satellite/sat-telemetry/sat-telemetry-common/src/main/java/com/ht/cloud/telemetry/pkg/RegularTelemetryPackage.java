@@ -368,10 +368,12 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
             });
         }
 
-        public void printPackages(Timestamp satelliteTime) {
+        public void printPackages(Timestamp satelliteTime,Timestamp insertTime) {
             StringBuilder stringBuilder = new StringBuilder(300);
             stringBuilder.append("卫星[").append(this.satellite.getCnName()).append("]拆包成功，星时")
-                    .append(DateUtil.formatAccurately(satelliteTime)).append("，共拆出[").append(processPackages.size()).append("]个包:");
+                    .append(DateUtil.formatAccurately(satelliteTime)).append(",接收时间：")
+                    .append(DateUtil.formatAccurately(insertTime))
+                    .append("，共拆出[").append(processPackages.size()).append("]个包:");
             for (RegularTelemetryPackage handlePkg : processPackages) {
                 stringBuilder.append(" ■").append(handlePkg.getDelayFlag().getDesc()).append(handlePkg.getPkg().getPkgDesc());
             }

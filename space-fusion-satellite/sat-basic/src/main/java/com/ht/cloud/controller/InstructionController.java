@@ -10,10 +10,8 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.model.bo.excel.IndirectInstructionBo;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
@@ -34,13 +32,11 @@ import com.ht.cloud.model.vo.ins.InstructionJoinParamVo;
 import com.ht.cloud.model.vo.ins.InstructionLogVo;
 import com.ht.cloud.model.vo.ins.InstructionRecordVo;
 import com.ht.cloud.model.vo.telemetry.TelemetryVO;
-import com.ht.cloud.model.vo.unit.SatelliteUnitConfigVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.ExcelUtils;
 import com.ht.cloud.utils.JsonUtil;
 import com.ht.cloud.utils.SatStpUtil;
-import com.ht.cloud.utils.ServiceUtil;
 import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
@@ -57,7 +53,6 @@ import com.sf.core.utils.MD5Utils;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.annotations.Param;
@@ -129,23 +124,20 @@ public class InstructionController {
         LocalDateTime now = LocalDateTime.now();
         boolean isAdd = ObjectUtil.isEmpty(dataDto.getId());
         BInstruction instruction = new BInstruction();
-        List<InstructionApplyInfoDTO> applyList;
-        List<InstructionApplyInfoDTO> verifyList;
+        List<InstructionApplyInfoDTO> applyList = JacksonUtil.jsonToList(satellite.getChiefDesigner(),Long.class).stream().map(item -> new InstructionApplyInfoDTO(Long.valueOf(item), ApplyStatus.APPLY)).collect(Collectors.toList());;
+        List<InstructionApplyInfoDTO> verifyList = new ArrayList<>();
         String beforeJson = null, afterJson = null;
         CommonResponse<?> response = checkInsCode(dataDto.getId(), dataDto.getSatelliteId(), dataDto.getCode());
         if (!response.isStatus()) {
             return response;
         }
+        instruction.setVerifyId(dataDto.getVerifyId());
         if (isAdd) {
             instruction.setOperateType(OperateType.ADD);
-            instruction.setVerifyId(dataDto.getVerifyId());
             BeanUtil.copyProperties(dataDto, instruction);
             afterJson = JacksonUtil.toJsonString(instructionService.copyInsCoreData(instruction));
-            applyList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(item -> new InstructionApplyInfoDTO(Long.valueOf(item), ApplyStatus.APPLY)).collect(Collectors.toList());
-            verifyList = Arrays.asList(new InstructionApplyInfoDTO(instruction.getVerifyId(), ApplyStatus.VERIFY));
         } else {
-            //#############
-            List<Long> ygUserList = List.of();
+            List<Long> ygUserList = getYgUserList();
             /* 校验通过后，才能更新修改内容 */
             instruction = instructionService.getById(dataDto.getId());
             if (ObjectUtil.isNull(instruction)) {
@@ -162,28 +154,21 @@ public class InstructionController {
 
             String changeJson = JacksonUtil.toJsonString(instructionService.copyInsCoreData(newIns));
             afterJson = JsonUtil.getChangeJson(beforeJson, changeJson);
-
-            verifyList = ygUserList.stream().map(item -> new InstructionApplyInfoDTO(item, ApplyStatus.VERIFY)).collect(Collectors.toList());
-            verifyList.add(new InstructionApplyInfoDTO(instruction.getVerifyId(), ApplyStatus.VERIFY));
-
-            applyList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(item -> new InstructionApplyInfoDTO(Long.valueOf(item), ApplyStatus.APPLY)).collect(Collectors.toList());
         }
         instruction.resetVersion();
         instruction.setApplyInfo(JacksonUtil.toJsonString(applyList));
-        instruction.setVerifyInfo(JacksonUtil.toJsonString(verifyList));
+        instruction.setVerifyInfo(JacksonUtil.toJsonString(List.of(new InstructionApplyInfoDTO(instruction.getVerifyId(), ApplyStatus.VERIFY))));
         instruction.setCommitUserId(curUserId);
         instruction.setUpdateTime(now);
         instruction.setStatus(ApplyStatus.VERIFY);
 
         SInstructionUpdateLog log = instruction.newLog(now, curUserId, Boolean.FALSE);
-
         log.setBeforeInsInfo(beforeJson);
         log.setAfterInsInfo(afterJson);
 
         instructionService.saveOrUpdate(instruction);
         log.setInsId(instruction.getId());
         instructionUpdateLogService.save(log);
-
         return CommonResponse.success();
     }
 
@@ -208,15 +193,17 @@ public class InstructionController {
         if (StrUtil.isBlank(satellite.getChiefDesigner())) {
             return CommonResponse.error("当前卫星未配置【主任设计师】");
         }
-        List<Long> chiefDesignerList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(item -> Long.valueOf(item)).collect(Collectors.toList());
-
+        List<Long> chiefDesignerList = JacksonUtil.jsonToList(satellite.getChiefDesigner(),Long.class);
         String redisKey = String.format("%s_%s", "importExcel", satellite.getCnName());
         Object useObj = redisService.get(redisKey);
         if (ObjectUtil.isNotNull(useObj)) {
             return CommonResponse.error(useObj + "正在导入,请勿稍后操作");
         }
-        //#############
-        Map<String, Long> userNameMap = Map.of();
+        Map<String, Long> userNameMap = new HashMap<>();
+       spaceFusionBasicFeignService.userBasicMap().getInfo().forEach((key,vals)->{
+           userNameMap.put(vals.getNickname(), key);
+        });
+
         redisService.set(redisKey, SatStpUtil.getLoginInfo().getUsername());
         try {
             InputStream in = file.getInputStream();
@@ -226,7 +213,7 @@ public class InstructionController {
             if (CollectionUtil.isEmpty(sheetNames)) {
                 return CommonResponse.error("空标签页");
             }
-            setHeaderAlias(excelReader, ImportInsExcelDTO.class);
+            ExcelUtils.setHeaderAlias(excelReader, ImportInsExcelDTO.class);
             BatchSaveInsDTO saveInsDTO = new BatchSaveInsDTO(satellite.getId());
             Map<String, String> insGodeMap = new HashMap<>();
 
@@ -274,10 +261,11 @@ public class InstructionController {
             }
 
             // 加密（卫星ID+内容+用户ID+用户设备）
-            String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + StpUtil.getLoginIdAsString() + StpUtil.getLoginDevice());
+            String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + StpUtil.getLoginIdAsString());
             saveInsDTO.setSignKey(signKey);
             return CommonResponse.success(saveInsDTO);
         } catch (Exception e) {
+            e.printStackTrace();
             return CommonResponse.error("导入失败");
         } finally {
             redisService.del(redisKey);
@@ -414,8 +402,8 @@ public class InstructionController {
                     return CommonResponse.error(String.format("【%s】 存在错误的指令类型", sheetName));
                 }
             }
-            // 加密（卫星ID+内容+用户ID+用户设备）
-            String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + StpUtil.getLoginIdAsString() + StpUtil.getLoginDevice());
+            // 加密（卫星ID+内容+用户ID）
+            String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + StpUtil.getLoginIdAsString());
             saveInsDTO.setSignKey(signKey);
             return CommonResponse.success(saveInsDTO);
         } catch (Exception e) {
@@ -454,7 +442,7 @@ public class InstructionController {
             }
 
             Map<String, BInstructionGroup> insGroupMap =
-                    instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode, BInstructionGroup::getId).eq(BInstructionGroup::getSatelliteId, saveInsDTO.getSatelliteId())
+                    instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode,BInstructionGroup::getName, BInstructionGroup::getId).eq(BInstructionGroup::getSatelliteId, saveInsDTO.getSatelliteId())
                             .list().stream().collect(Collectors.toMap(BInstructionGroup::showCode, e -> e));
 
             Map<String, Long> insCodeMap =
@@ -747,9 +735,7 @@ public class InstructionController {
         if (ObjectUtil.isNull(instruction)) {
             return CommonResponse.error("不可修改状态的指令，请检查");
         }
-        //##############
         List<Long> ygUserList = getYgUsers();
-
         BSatellite satellite = satelliteService.getById(instruction.getSatelliteId());
         List<InstructionApplyInfoDTO> applyList = ygUserList.stream().map(item -> new InstructionApplyInfoDTO(item, ApplyStatus.APPLY)).collect(Collectors.toList());
         List<InstructionApplyInfoDTO> chiefDesignerList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(item -> new InstructionApplyInfoDTO(Long.valueOf(item), ApplyStatus.VERIFY)).collect(Collectors.toList());
@@ -853,7 +839,7 @@ public class InstructionController {
      * @return
      */
     @PostMapping("/getManageList")
-    @SatPermission(satellite = true, apiDesc = "获取审批列表")
+    @SatPermission(apiDesc = "获取审批列表")
     public CommonResponse<?> getManageList(@Valid @RequestBody QueryApplyInsDTO query) {
         Long loginId = StpUtil.getLoginIdAsLong();
         query.setLoginIdStr(loginId);
@@ -885,7 +871,7 @@ public class InstructionController {
      * @param query
      * @return
      */
-    @SatPermission(apiDesc = "我发起的流程", satellite = true)
+    @SatPermission(apiDesc = "我发起的流程")
     @PostMapping("/myApplyList")
     public CommonResponse<?> myApplyList(@Valid @RequestBody QueryApplyCenterInsDTO query) {
         Long loginId = StpUtil.getLoginIdAsLong();
@@ -904,7 +890,6 @@ public class InstructionController {
             instructionGroupList.stream().sorted(Comparator.comparing(InstructionApplyLog::getEndTime));
             List<Long> versionIdList = instructionGroupList.stream().map(item -> item.getVersionId()).collect(Collectors.toList());
             Map<Long, InstructionApplyLog> updateLogMap = instructionUpdateLogService.lastApplyList(versionIdList).stream().collect(Collectors.toMap(InstructionApplyLog::getVersionId, item -> item));
-
             instructionGroupList.forEach(instructionApplyLog -> {
                 instructionApplyLog.initCoreData();
             });
@@ -934,7 +919,7 @@ public class InstructionController {
      * @param query
      * @return
      */
-    @SatPermission(apiDesc = "待审批统计", satellite = true)
+    @SatPermission(apiDesc = "待审批统计")
     @PostMapping("/getManageCount")
     public CommonResponse<?> getManageCount(@Valid @RequestBody QueryApplyInsDTO query) {
         Long loginId = StpUtil.getLoginIdAsLong();
@@ -1050,7 +1035,7 @@ public class InstructionController {
         // 判断当前用户是否为普通用户
         if (SatStpUtil.isCommonUser()) {
             // 如果是普通用户，从缓存中获取其对应的卫星授权指令信息
-            String redisKey = RedisGlobalConstant.HASH_SMC_BASIC_USER_PARAM + SatStpUtil.getLoginId();
+            String redisKey = SatRedisGlobalConstant.HASH_SMC_BASIC_USER_PARAM + SatStpUtil.getLoginId();
 
             // 从Redis缓存中获取用户卫星ID对应的权限数据
             Object cacheObj = redisService.hGet(redisKey, satelliteDTO.getSatelliteId().toString());

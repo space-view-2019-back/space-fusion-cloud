@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BInstructionRuleMapper;
 import com.ht.cloud.model.entity.BInstructionRule;
 import com.ht.cloud.model.entity.BParam;
@@ -55,7 +55,7 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
 
     @Override
     public List<BInstructionRule> getCommonEntityByCache(Long satelliteId) {
-        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SEND_RULE_TYPE, satelliteId,
+        String redisKey = String.format(SatRedisGlobalConstant.HASH_SMC_INSTRUCTION_SEND_RULE_TYPE, satelliteId,
                 String.format(StringUtil.RULE_KEY_FMT, InstructionStageTypeEnum.COMMON_BEFORE_JUDGE.getStageType(), InstructionStageTypeEnum.COMMON_AFTER_JUDGE.getStageType()));
         Object redisObj = redisService.get(redisKey);
         if (ObjectUtils.isEmpty(redisObj)) {

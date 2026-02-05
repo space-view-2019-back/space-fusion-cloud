@@ -47,20 +47,16 @@ public class PublicStorageUtil {
      * @param bucketPath 存储桶中路径
      */
     public static File getFolderByOBS(String path, String bucketName, String bucketPath) throws Exception {
-        /* 获取文件夹名称 */
-        String[] split = bucketPath.split("/");
-        String folderName = split[split.length - 1];
-
         /* 优先查看本地是否存在文件 */
         try {
-            return getFile(folderName);
+            return getFile(bucketPath);
         } catch (Exception e) {
             log.info(String.format("路径中指定文件夹[%s%s]不存在！", ROOT_PATH, path));
         }
         log.info(String.format("正在从OBS中BucketName：[%s] BucketPath：[%s]下载指定文件！", bucketName, bucketPath));
         HWOBSUtil.multipartDownloadFolder(bucketName, bucketPath, path);
         log.info("OBS文件下载完成！");
-        return getFile(folderName);
+        return getFile(bucketPath);
     }
 
 

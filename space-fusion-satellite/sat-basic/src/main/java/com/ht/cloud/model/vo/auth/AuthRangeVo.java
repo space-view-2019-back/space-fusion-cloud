@@ -62,4 +62,9 @@ public class AuthRangeVo {
      */
     private Long createAt;
 
+    /**
+     * 创建人
+     */
+    private String createUser;
+
 }

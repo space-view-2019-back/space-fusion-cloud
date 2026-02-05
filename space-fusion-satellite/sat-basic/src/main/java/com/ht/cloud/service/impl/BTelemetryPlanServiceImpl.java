@@ -53,7 +53,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
     @Override
     public List<TelemetryInfoVo> getScreenPlanList(QuerySatellitesDTO satelliteListDTO) {
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime startTime = now.minusDays(1), endTime = LocalDateTimeUtil.endOfDay(now.plusDays(1));
+        LocalDateTime startTime = now.minusHours(12), endTime = LocalDateTimeUtil.endOfDay(now.plusHours(12));
         return telemetryPlanMapper.getScreenPlanList(satelliteListDTO, startTime, endTime);
     }
 

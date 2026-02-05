@@ -3,6 +3,7 @@ package com.ht.cloud.dataHandler.datatransmission;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.bo.datatransmission.DataTransmissionParseConfig;
 import com.sf.core.utils.HexUtil;
+import com.sf.core.utils.ThreadUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 

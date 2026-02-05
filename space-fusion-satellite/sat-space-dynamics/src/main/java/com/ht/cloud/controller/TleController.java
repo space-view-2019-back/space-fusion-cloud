@@ -52,7 +52,7 @@ public class TleController {
      * 查询卫星固定时间段的TLE
      */
     @Operation(summary = "查询TLE数据", description = "查询指定卫星在固定时间段内的TLE数据")
-    @SatPermission(apiDesc = "查询卫星固定时间段的TLE", satellite = true)
+    @SatPermission(apiDesc = "查询卫星固定时间段的TLE")
     @PostMapping("/query")
     public CommonResponse<List<BTle>> query(@RequestBody @Valid QueryTleDTO queryTleDTO) {
         return CommonResponse.success(tleService.lambdaQuery().eq(BTle::getSatelliteId, queryTleDTO.getSatelliteId())
@@ -63,7 +63,7 @@ public class TleController {
      * 根据ZTE条件查询TLE
      */
     @Operation(summary = "根据ZTE条件查询TLE", description = "根据ZTE系统的条件查询TLE数据")
-    @SatPermission(apiDesc = "根据ZTE条件查询TLE", satellite = true)
+    @SatPermission(apiDesc = "根据ZTE条件查询TLE")
     @PostMapping("/queryByZte")
     public ZteBatchTleDataVo queryByZte(@RequestBody ZteTleQueryVo queryTleDTO) {
         try {
@@ -90,7 +90,7 @@ public class TleController {
      * TLE测试
      */
     @Operation(summary = "TLE测试", description = "TLE数据测试接口")
-    @SatPermission(apiDesc = "TLE测试", satellite = true)
+    @SatPermission(apiDesc = "TLE测试")
     @PostMapping("/test")
     public CommonResponse<?> test(Long satelliteId) {
         BSatellite satellite = CacheManager.getSatellite(satelliteId);

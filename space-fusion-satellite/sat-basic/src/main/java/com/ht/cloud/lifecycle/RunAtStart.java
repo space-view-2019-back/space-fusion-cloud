@@ -1,25 +1,24 @@
 package com.ht.cloud.lifecycle;
 
 import cn.hutool.core.collection.CollectionUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import cn.hutool.core.thread.ThreadUtil;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
+import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
+import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.entity.BAnomalyAnalyzeTask;
-import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BProvider;
 import com.ht.cloud.model.entity.BSatellite;
-import com.ht.cloud.model.enums.ParamTypeEnum;
 import com.ht.cloud.model.enums.TaskProcessStatusEnum;
-import com.ht.cloud.model.vo.param.HandleParamVo;
+import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.*;
 import com.ht.cloud.thread.AnomalyAnalyzeThread;
-import com.ht.cloud.utils.SatHttpUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.service.IRedisService;
+import com.sf.core.utils.DateUtil;
+import com.sf.core.utils.HexUtil;
 import com.sf.core.utils.JacksonUtil;
-import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
-import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -29,6 +28,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 
@@ -60,7 +60,24 @@ public class RunAtStart implements ApplicationRunner {
         initStationProvider();
 //        initParamType();
 //        initAnomalyAnalyzeTask();
+//        testPush();
     }
+
+//    private void testPush() {
+//        byte[] datas  = new byte[2];
+//        datas[0] = 1;
+//        datas[1] = 2;
+//        Long satId = Long.valueOf("1719910148746375168");
+//        AtomicLong test =  new AtomicLong(0);
+//        while (true){
+//            TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(
+//                    satId, HexUtil.hexToBytes("1719910148746375168"),
+//                    new TelemetryParseConfig(test.incrementAndGet(), DateUtil.toTimestamp(LocalDateTime.now()), TelemetryParseConfig.DataTypeEnum.REALTIME, false));
+//            ServiceUtil.instance.getRocketMQService().syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satId.toString()), tcpData);
+//            ThreadUtil.sleep(1000);
+//        }
+//
+//    }
 
     private void initAnomalyAnalyzeTask() {
         LocalDateTime now = LocalDateTime.now();
@@ -85,19 +102,19 @@ public class RunAtStart implements ApplicationRunner {
                 staBitMap.put(station.getBitMark(), JacksonUtil.toJsonString(station));
             }
         });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER, staProMap);
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_COMMON_STATION, staBitMap);
+        redisService.hSetAll(SatRedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER, staProMap);
+        redisService.hSetAll(SatRedisGlobalConstant.HASH_SMC_COMMON_STATION, staBitMap);
     }
 
     /**
      * 启动定时任务
      */
     private void runQuartzTask() {
-//        taskService.timingTask();
+        taskService.timingTask();
         log.info("=============Quartz Task Start Success!===============");
     }
 
-    @Scheduled(cron = "0 0 0/6 * * ?")
+//    @Scheduled(cron = "0 0 0/6 * * ?")
     public void runAnomalyAnalyzeTask() {
         LocalDateTime now = LocalDateTime.now();
         satelliteService.lambdaQuery().eq(BSatellite::getStatus, Boolean.TRUE).list().forEach(item -> {

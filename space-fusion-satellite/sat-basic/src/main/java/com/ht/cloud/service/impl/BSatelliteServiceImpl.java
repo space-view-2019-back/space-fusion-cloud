@@ -1,9 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
 import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
@@ -14,7 +12,6 @@ import com.ht.cloud.service.IBConstellationService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IDCustomDictService;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
-import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

@@ -248,6 +248,9 @@ public class TeamController {
     @SatPermission(apiDesc = "分配权限")
     @PostMapping("/assignPermission")
     public CommonResponse<?> assignPermission(@Valid @RequestBody AssignPermissionDTO assignTeamPermissionDTO) {
+        if(!assignTeamPermissionDTO.isUpdate()){
+            return CommonResponse.success();
+        }
         validResourceList(assignTeamPermissionDTO.getResourceList());
         if(TeamMemberPermissionTypeEnum.TEAM.equals(assignTeamPermissionDTO.getPermissionType()) ){
             return assignTeamPermission(assignTeamPermissionDTO);
@@ -256,7 +259,10 @@ public class TeamController {
     }
 
     private CommonResponse<?> assignTamMemberPermission(@Valid @RequestBody AssignPermissionDTO teamMemberDTO) {
-        List<RTeamMember> teamMemberList = teamMemberService.lambdaQuery().in(RTeamMember::getId, teamMemberDTO.getPermissionIds()).list();
+        List<RTeamMember> teamMemberList = teamMemberService.lambdaQuery()
+                .eq(RTeamMember::getSystemId, teamMemberDTO.getSystemId())
+                .in(RTeamMember::getId, teamMemberDTO.getPermissionIds())
+                .list();
         if (teamMemberList.size() != teamMemberDTO.getPermissionIds().size()) {
             return CommonResponse.error("permissionIds");
         }
@@ -267,18 +273,12 @@ public class TeamController {
         // 验证资源列表的合法性
         validResourceList(teamMemberDTO.getResourceList());
         Long loginId = SpaceFusionStpUtil.getLoginId();
-
+        teamPermissionService.lambdaUpdate()
+                .in(RTeamPermission::getSubjectId, teamMemberDTO.getPermissionIds())
+                .eq(RTeamPermission::getSystemId, teamMemberDTO.getSystemId())
+                .remove();
         // 获取权限变更信息
         PermissionChangeDTO permissionChangeDTO = teamMemberDTO.permissionChange();
-        if (CollectionUtil.isNotEmpty(permissionChangeDTO.getRemoveList())) {
-            List<RTeamPermission> teamPermissionList = teamPermissionService.lambdaQuery().in(RTeamPermission::getId, permissionChangeDTO.getRemoveList()).list();
-            if (teamPermissionList.size() != permissionChangeDTO.getRemoveList().size()) {
-                return CommonResponse.error("删除节点异常");
-            }
-            // 指定权限
-            teamPermissionService.removeBatchByIds(permissionChangeDTO.getRemoveList());
-        }
-
         if (CollectionUtil.isNotEmpty(permissionChangeDTO.getAddList())) {
             List<RTeamPermission> saveList = new ArrayList<>();
             Long systemId = teamMemberList.getFirst().getSystemId();
@@ -295,37 +295,22 @@ public class TeamController {
 
     private CommonResponse<?> assignTeamPermission(AssignPermissionDTO assignTeamPermissionDTO) {
         Long loginId = SpaceFusionStpUtil.getLoginId();
-        BTeam team = teamService.getById(assignTeamPermissionDTO.getPermissionIds().getFirst());
+        BTeam team = teamService.lambdaQuery().eq(BTeam::getId,assignTeamPermissionDTO.getPermissionIds().getFirst()).eq(BTeam::getSystemId,assignTeamPermissionDTO.getSystemId()).one() ;
         if (ObjectUtil.isNull(team)) {
             return CommonResponse.errorID();
         }
+        teamPermissionService.lambdaUpdate().eq(RTeamPermission::getSubjectId, team.getId()).eq(RTeamPermission::getSystemId,assignTeamPermissionDTO.getSystemId()).remove();
         PermissionChangeDTO permissionChangeDTO = assignTeamPermissionDTO.permissionChange();
-        if (CollectionUtil.isNotEmpty(permissionChangeDTO.getRemoveList())) {
-            List<RTeamPermission> teamPermissionList = teamPermissionService.lambdaQuery().in(RTeamPermission::getId, permissionChangeDTO.getRemoveList()).list();
-            if (teamPermissionList.size() != permissionChangeDTO.getRemoveList().size()) {
-                return CommonResponse.error("删除节点异常");
-            }
-            //找到下级所有的相关资源ID，都需要移除掉
-            List<Long> removeRefIds = teamPermissionList.stream().map(RTeamPermission::getReferenceId).toList();
-            teamPermissionService.refreshTeamPermission(team.getId(),removeRefIds);
-            // 移除
-            teamPermissionService.removeBatchByIds(permissionChangeDTO.getRemoveList());
-        }
-
-        if (CollectionUtil.isNotEmpty(permissionChangeDTO.getAddList())) {
-            // 新增
+        // 新增
+        if(CollectionUtil.isNotEmpty(permissionChangeDTO.getAddList())){
             teamPermissionService.saveBatch(permissionChangeDTO.getAddList().stream().map(item -> item.makeTeam(team.getId(), loginId,team.getSystemId())).collect(Collectors.toList()));
         }
-
-       teamPermissionService.refreshTeamPermission(team.getId());
+        teamPermissionService.refreshTeamPermission(team.getId());
         return CommonResponse.success();
     }
 
     private void validResourceList(List<AuthPermissionDTO> resourceList) {
-        // if (CollectionUtil.isNotEmpty(resourceList)
-        //         && ObjectUtil.isNull(resourceList.getFirst().getSatelliteId())) {
-        //     throw new InvalidParamException("资源授权时必传:卫星ID");
-        // }
+         EntityValidateUtil.valid(resourceList);
     }
 
 

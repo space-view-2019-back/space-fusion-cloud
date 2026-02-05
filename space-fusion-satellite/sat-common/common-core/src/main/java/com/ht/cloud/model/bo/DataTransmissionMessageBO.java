@@ -1,18 +1,12 @@
 package com.ht.cloud.model.bo;
 
+import com.dslplatform.json.CompiledJson;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * @program: sat-manager-cloud
- * @description: 数传任务消息体
- * @author: JiachengLai
- * @create: 2022-05-30
- **/
 
-@Data
+@CompiledJson
 public class DataTransmissionMessageBO {
 
     /**
@@ -63,5 +57,40 @@ public class DataTransmissionMessageBO {
      */
     public Boolean isEndNotification() {
         return this.type == 2;
+    }
+
+    public DataTransmissionMessageBO() {
+    }
+
+    public Integer getType() {
+        return type;
+    }
+
+    public Long getTaskId() {
+        return taskId;
+    }
+
+    public String getFrame() {
+        return frame;
+    }
+
+    public LocalDateTime getTime() {
+        return time;
+    }
+
+    public void setType(Integer type) {
+        this.type = type;
+    }
+
+    public void setTaskId(Long taskId) {
+        this.taskId = taskId;
+    }
+
+    public void setFrame(String frame) {
+        this.frame = frame;
+    }
+
+    public void setTime(LocalDateTime time) {
+        this.time = time;
     }
 }

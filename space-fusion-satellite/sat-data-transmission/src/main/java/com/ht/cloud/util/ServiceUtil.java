@@ -3,8 +3,6 @@ package com.ht.cloud.util;
 
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatImageProcessorService;
-import com.ht.cloud.service.feign.SatInformationService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.sf.core.service.IRedisService;
 import com.sf.mq.service.IRocketMQService;
@@ -40,13 +38,7 @@ public class ServiceUtil {
     public IBDataTransmissionTaskService dataTransmissionTaskService;
 
     @Autowired
-    public IDCustomizedEnumerate23Service customizedEnumerate23Service;
-
-    @Autowired
     public IBProviderTcpService providerTcpService;
-
-    @Autowired
-    public IDEnumerateService enumerateService;
 
     @Autowired
     public IBSatelliteService satelliteService;
@@ -59,12 +51,6 @@ public class ServiceUtil {
 
     @Autowired
     public DataTransmissionController dataTransmissionController;
-
-    @Autowired
-    public SatInformationService satInformationService;
-
-    @Autowired
-    public SatImageProcessorService satImageProcessorServices;
 
     @Autowired
     public IBTaskDataService taskDataService;

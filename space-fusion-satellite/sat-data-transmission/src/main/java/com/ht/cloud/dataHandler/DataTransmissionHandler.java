@@ -13,6 +13,9 @@ import com.ht.cloud.model.entity.BDataTransmissionTask;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
 import com.sf.core.utils.DateUtil;
+import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.RegexUtil;
+import com.sf.core.utils.StrUtil;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -284,27 +287,27 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
      * 各星额外处理动作
      */
     public void additionalProcess() {
-        switch (this.satelliteId.toString()) {
-            case "13": {
-                /* HN-02自动去抽取CAN中辅助数据并进行解析 */
-                String backendUrl = ServiceUtil.serviceUtil.enumerateService.getByCache("BACKEND_URL").getValue();
-                /* 提取辅助数据 */
-                List<String> ancillaryDataList = extractHN2AncillaryData(new File(this.outputPath + "CAN数据.dat"));
-                /* 解析辅助数据 */
-                ancillaryDataList.forEach(ancillaryData -> {
-                    Map<String, Object> paramMap = new HashMap<>();
-                    paramMap.put("satelliteId", 13L);
-                    paramMap.put("packageName", "星敏广播包");
-                    paramMap.put("packageData", ancillaryData);
-                    paramMap.put("planId", this.dataTransmissionTaskId);
-                    HttpUtil.requestByGateway(HttpUtil.RequestType.POST_FORM,
-                            String.format("%s/sat-telemetry/paramData/handleCustomizedPackage", backendUrl),
-                            JacksonUtil.toJsonString(paramMap),
-                            null);
-                });
-            }
-            break;
-        }
+//        switch (this.satelliteId.toString()) {
+//            case "13": {
+//                /* HN-02自动去抽取CAN中辅助数据并进行解析 */
+//                String backendUrl = ServiceUtil.serviceUtil.enumerateService.getByCache("BACKEND_URL").getValue();
+//                /* 提取辅助数据 */
+//                List<String> ancillaryDataList = extractHN2AncillaryData(new File(this.outputPath + "CAN数据.dat"));
+//                /* 解析辅助数据 */
+//                ancillaryDataList.forEach(ancillaryData -> {
+//                    Map<String, Object> paramMap = new HashMap<>();
+//                    paramMap.put("satelliteId", 13L);
+//                    paramMap.put("packageName", "星敏广播包");
+//                    paramMap.put("packageData", ancillaryData);
+//                    paramMap.put("planId", this.dataTransmissionTaskId);
+//                    HttpUtil.requestByGateway(HttpUtil.RequestType.POST_FORM,
+//                            String.format("%s/sat-telemetry/paramData/handleCustomizedPackage", backendUrl),
+//                            JacksonUtil.toJsonString(paramMap),
+//                            null);
+//                });
+//            }
+//            break;
+//        }
     }
 
 
@@ -312,34 +315,34 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
      * 提取HN02星辅助数据
      */
     public static List<String> extractHN2AncillaryData(File canFile) {
-        String canHexData = ByteUtil.toHex(FileUtil.readBytes(canFile));
-        String regex = "(0146000F002C46)(.*?)(0146000F2B).{4}";
-        List<String> dataList = RegexUtil.getAll(regex, canHexData);
+//        String canHexData = ByteUtil.toHex(FileUtil.readBytes(canFile));
+//        String regex = "(0146000F002C46)(.*?)(0146000F2B).{4}";
+//        List<String> dataList = RegexUtil.getAll(regex, canHexData);
         List<String> ancillaryDataList = new ArrayList<>();
-
-        /* 拆分辅助数据 */
-        dataList.forEach(data -> {
-            StringBuilder frameSB = new StringBuilder();
-            /* 按16字节拆分，每帧去掉前四字节仲裁场与有效数据场第一字节帧序号，及去掉后4字节 */
-            StrUtil.splitByFixLength(data, 32).forEach(frame -> {
-                if (frame.length() != 32) {
-                    frameSB.append(frame.substring(10));
-                } else {
-                    frameSB.append(frame, 10, 24);
-                }
-            });
-            /* 截取掉首帧有效数据场中的帧头2C */
-            String ancillaryData = frameSB.substring(2);
-
-            /* 验证校验和 */
-            int sumIndex = ancillaryData.length() - 2;
-            String sum = ancillaryData.substring(sumIndex);
-            String calcSum = CalculateUtil.getSumForHex(ancillaryData.substring(0, sumIndex));
-            if (sum.equals(calcSum)) {
-                /* 去除Title(46) */
-                ancillaryDataList.add(ancillaryData.substring(2));
-            }
-        });
+//
+//        /* 拆分辅助数据 */
+//        dataList.forEach(data -> {
+//            StringBuilder frameSB = new StringBuilder();
+//            /* 按16字节拆分，每帧去掉前四字节仲裁场与有效数据场第一字节帧序号，及去掉后4字节 */
+//            StrUtil.splitByFixLength(data, 32).forEach(frame -> {
+//                if (frame.length() != 32) {
+//                    frameSB.append(frame.substring(10));
+//                } else {
+//                    frameSB.append(frame, 10, 24);
+//                }
+//            });
+//            /* 截取掉首帧有效数据场中的帧头2C */
+//            String ancillaryData = frameSB.substring(2);
+//
+//            /* 验证校验和 */
+//            int sumIndex = ancillaryData.length() - 2;
+//            String sum = ancillaryData.substring(sumIndex);
+//            String calcSum = CalculateUtil.getSumForHex(ancillaryData.substring(0, sumIndex));
+//            if (sum.equals(calcSum)) {
+//                /* 去除Title(46) */
+//                ancillaryDataList.add(ancillaryData.substring(2));
+//            }
+//        });
 
         return ancillaryDataList;
     }

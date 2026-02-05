@@ -49,6 +49,16 @@
         order by update_time desc
 
     </select>
+    <select id="planInsGroup" resultType="com.sf.core.model.vo.count.CountGroupVO">
+        SELECT COUNT(1) AS groupCount, telemetry_plan_id as groupKey
+        FROM r_telemetry_plan_instruction
+        WHERE telemetry_plan_id IN
+        <foreach collection="list" item="planId" open="(" separator="," close=")">
+            #{planId}
+        </foreach>
+        GROUP BY telemetry_plan_id
+    </select>
+
 
     <update id="updateApplicationInfo">
         update b_instruction_application
@@ -58,4 +68,15 @@
         handle_user = #{handleUser}
         where id = #{applicationId}
     </update>
+
+    <update id="resetSort" flushCache="true">
+        <foreach collection="dataList" item="item" separator=";">
+            update r_telemetry_plan_instruction
+            set
+            sort = #{item.sort}
+            where id = #{item.id}
+        </foreach>
+
+    </update>
+
 </mapper>

@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 
 import com.sf.basic.model.dto.permission.AuthPermissionDTO;
 import com.sf.basic.model.enums.PermissionChangeTypeEnum;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -31,6 +32,7 @@ public class AssignPermissionInfoDTO {
     /**
      * 所有星的资源列表
      */
+    @NotEmpty
     private List<AuthPermissionDTO> resourceList;
 
 
@@ -38,7 +40,7 @@ public class AssignPermissionInfoDTO {
         PermissionChangeDTO permissionChangeDTO = new PermissionChangeDTO();
         permissionHandle(permissionChangeDTO, getInsMap());
         permissionHandle(permissionChangeDTO, getParamMap());
-        permissionHandle(permissionChangeDTO, getResourceList(), null);
+        permissionHandle(permissionChangeDTO, getResourceList());
         return permissionChangeDTO;
     }
 
@@ -46,20 +48,18 @@ public class AssignPermissionInfoDTO {
         // 判断权限是否有改动
         if (CollectionUtil.isNotEmpty(permissionMap)) {
             permissionMap.forEach((satelliteId, dataList) -> {
-                permissionHandle(permissionChangeDTO, dataList, satelliteId);
+                permissionHandle(permissionChangeDTO, dataList);
             });
         }
     }
 
-    private void permissionHandle(PermissionChangeDTO permissionChangeDTO, List<AuthPermissionDTO> dataList, Long satelliteId) {
-        permissionChangeDTO.getRemoveList().addAll(dataList.stream().filter(item -> PermissionChangeTypeEnum.REMOVE.equals(item.getChangeType())).map(AuthPermissionDTO::getId).collect(Collectors.toList()));
-        permissionChangeDTO.getAddList().addAll(dataList.stream().filter(item -> {
+    private void permissionHandle(PermissionChangeDTO permissionChangeDTO, List<AuthPermissionDTO> dataList) {
+        permissionChangeDTO.getAddList().addAll(dataList.stream().peek(item -> {
             if (item.getDataId().contains("@")) {
                 String[] dataInfo = item.getDataId().split("@");
                 item.setDataId(dataInfo[0]);
                 item.setSatelliteId(Long.valueOf(dataInfo[1]));
             }
-            return PermissionChangeTypeEnum.ADD.equals(item.getChangeType());
         }).toList());
     }
 

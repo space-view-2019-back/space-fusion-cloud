@@ -1,7 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
 import com.ht.cloud.model.entity.BInstructionRule;
 import com.ht.cloud.model.entity.BParam;
@@ -123,7 +123,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
      */
     @Override
     public BParamData getParamData(Long telemetryPlanId, Long paramId) {
-        Object preParamData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramId.toString());
+        Object preParamData = redisService.hGet(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramId.toString());
         if (preParamData == null) {
             return null;
         }
@@ -156,7 +156,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 
     @Override
     public BParamData getParamData(Long telemetryPlanId, BParam param) {
-        Object preParamData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, param.getId().toString());
+        Object preParamData = redisService.hGet(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, param.getId().toString());
         if (preParamData == null) {
             return null;
         }

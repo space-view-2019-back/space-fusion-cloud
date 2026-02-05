@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -12,6 +13,7 @@ import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.model.bo.permission.PermissionHandleDto;
 import com.sf.core.model.vo.VueBigSelectVO;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -27,6 +29,7 @@ import java.util.Map;
  * @author JiachengLai
  * @since 2021-04-09
  */
+@Slf4j
 @Service
 public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> implements IBParamService {
 
@@ -58,7 +61,12 @@ public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> impleme
         BPackage bPackage = ServiceUtil.instance.getPackageMap().get(dataId);
         VueBigSelectVO pkgVo = makeVo(bPackage);
         if (!satelliteDTO.isOnlyPackage()) {
-            ServiceUtil.instance.getPackageParamMap().get(bPackage.getId()).forEach(bParam -> {
+            List<BParam> paramList = ServiceUtil.instance.getPackageParamMap().get(bPackage.getId());
+            if(CollectionUtil.isEmpty(paramList)){
+                log.error("未匹配到遥测参数 {}",bPackage.getId());
+                return pkgVo;
+            }
+            paramList.forEach(bParam -> {
                 VueBigSelectVO paramVo = makeVo(bParam);
                 if(satelliteDTO.isShowDesc()){
                     paramVo.setK(bParam.getProcDesc());

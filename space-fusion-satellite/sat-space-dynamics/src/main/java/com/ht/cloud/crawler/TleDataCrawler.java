@@ -56,7 +56,7 @@ public class TleDataCrawler implements CommandLineRunner {
      * 每小时第23分钟执行，爬取所有来源的TLE数据
      * 包括从Space-Track.org和Celestrak抓取数据
      */
-    @Scheduled(cron = "0 23 * * * ?")
+//    @Scheduled(cron = "0 23 * * * ?")
     public void crawlAllSources() {
         // 从缓存中获取需要爬取TLE数据的卫星列表
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache

@@ -1,18 +1,15 @@
 package com.ht.cloud.model.dto.rule;
 
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import jakarta.validation.constraints.NotBlank;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
+@EqualsAndHashCode(callSuper = true)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
-public class TransExpDto {
+public class TransExpDto extends QuerySatelliteDTO {
 
-    private Long satelliteId;
 
     @NotBlank(message = "表达式必填")
     private String exp;

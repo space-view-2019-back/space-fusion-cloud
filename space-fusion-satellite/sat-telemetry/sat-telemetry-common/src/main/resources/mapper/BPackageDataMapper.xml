@@ -2,4 +2,13 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BPackageDataMapper">
 
+    <update id="createChildTable">
+        CREATE TABLE IF NOT EXISTS b_package_data_${packageId}
+            PARTITION OF b_package_data  FOR VALUES IN (${packageId})
+    </update>
+
+    <update id="clearChildTable">
+        drop TABLE IF EXISTS b_package_data_${packageId}
+    </update>
+    
 </mapper>

@@ -104,8 +104,10 @@ public class WorkUserSync extends Thread {
                 deptService.batchUpdateDept(updateDepts);
                 log.info("架构同步完毕，共计更新{}个", updateDepts.size());
             }
-            userDeptService.lambdaUpdate().remove();
+
+            userDeptService.lambdaUpdate().eq(RUserDept::getCustom,Boolean.FALSE).remove();
             userDeptService.saveBatch(addUserDeptList);
+
             //延时十秒，进行用户的状态检查
             ThreadUtil.sleep(10*1000);
             VirtualThreadExecutorSingleton.getInstance().execute(new WorkUserMonitor());

@@ -3,7 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.dao.mapper.BDataTransmissionTaskMapper;
 import com.ht.cloud.model.bo.DataTransmissionMessageBO;
@@ -100,7 +100,7 @@ public class BDataTransmissionTaskServiceImpl extends ServiceImpl<BDataTransmiss
         try {
             // 通知数传任务，实时数传结束
             log.info("卫星ID {},数传圈次指令Id  {},通知数传任务，实时数传结束", satellite.getCnName(), taskDataId);
-            String redisKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, taskDataId);
+            String redisKey = String.format(SatRedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, taskDataId);
             ServiceUtil.instance.getRedisService().lPush(redisKey, JacksonUtil.toJsonString(DataTransmissionMessageBO.makeEndNotification(taskDataId)));
         } catch (Exception e) {
             log.error("validateChangeSecretKey", e);

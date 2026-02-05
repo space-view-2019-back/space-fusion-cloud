@@ -24,14 +24,6 @@ import java.util.regex.Matcher;
 @Slf4j
 public class DFHY01Process {
 
-    public static void main(String[] args) {
-        byte[] bytes = FileUtil.readBytes(new File("E:\\test_data\\frame\\地面站\\sam-458-excel\\485_6Fo.dat"));
-        String hex = ByteUtil.toHex(bytes);
-        DFHY01Process.extractGyroMeasurementFrames(hex);
-        DFHY01Process.extractGnssMeasurementPackages(hex);
-        DFHY01Process.extractStarSensorRawMeasurementFrames(hex);
-        DFHY01Process.extractStarAttitudeDataFrames(hex);
-    }
 
     /**
      * 从原始数传数据中提取测量数据包
@@ -199,33 +191,33 @@ public class DFHY01Process {
     }
 
     public static void extractStarSensorPackage(List<BPackageData> packageDataList, String calcData, int length, String packageCode) {
-        Arrays.stream(StrUtil.split(calcData, length)).forEach(pkgData -> {
-            switch (packageCode) {
-                case "EA", "EB" -> {
-                    if ("EB50".equals(pkgData.substring(0, 4))) {
-                        try {
-                            packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
-                                    , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(19 * 2, 23 * 2), 16), Integer.parseInt(pkgData.substring(23 * 2, 26 * 2), 16)),
-                                    packageCode));
-                        } catch (Exception e) {
-                            log.error("【陀螺 {} 原始测量数据包】 数据提取错误 {}", packageCode, pkgData);
-                        }
-                    }
-                }
-                default -> {
-                    if ("F190".equals(pkgData.substring(0, 4))) {
-                        try {
-                            packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
-                                    , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(9 * 2, 13 * 2), 16), Integer.parseInt(pkgData.substring(13 * 2, 16 * 2), 16)),
-                                    packageCode));
-                        } catch (Exception e) {
-                            log.error("【星敏C原始测量数据包】 数据提取错误 {}", pkgData);
-                        }
-
-                    }
-                }
-            }
-        });
+//        Arrays.stream(StrUtil.split(calcData, length)).forEach(pkgData -> {
+//            switch (packageCode) {
+//                case "EA", "EB" -> {
+//                    if ("EB50".equals(pkgData.substring(0, 4))) {
+//                        try {
+//                            packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
+//                                    , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(19 * 2, 23 * 2), 16), Integer.parseInt(pkgData.substring(23 * 2, 26 * 2), 16)),
+//                                    packageCode));
+//                        } catch (Exception e) {
+//                            log.error("【陀螺 {} 原始测量数据包】 数据提取错误 {}", packageCode, pkgData);
+//                        }
+//                    }
+//                }
+//                default -> {
+//                    if ("F190".equals(pkgData.substring(0, 4))) {
+//                        try {
+//                            packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
+//                                    , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(9 * 2, 13 * 2), 16), Integer.parseInt(pkgData.substring(13 * 2, 16 * 2), 16)),
+//                                    packageCode));
+//                        } catch (Exception e) {
+//                            log.error("【星敏C原始测量数据包】 数据提取错误 {}", pkgData);
+//                        }
+//
+//                    }
+//                }
+//            }
+//        });
     }
 
 

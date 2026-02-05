@@ -9,13 +9,10 @@ import com.ht.cloud.cache.key.ParamDataCacheKey;
 import com.ht.cloud.cache.key.SatelliteTimeCacheKey;
 import com.ht.cloud.cache.key.TrebleCompositeCacheKey;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.model.bo.HandleWatchRule;
-import com.ht.cloud.model.bo.quality.QualityInfoBo;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
-import com.ht.cloud.model.enums.QualityTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
@@ -23,7 +20,6 @@ import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.telemetry.param.factory.CustomFunctionFactory;
 import com.ht.cloud.thread.TelemetryPlaybackThread;
 import com.ht.cloud.utils.*;
-import com.sf.core.service.IRedisService;
 import com.sf.core.utils.*;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -137,7 +133,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     /**
      * 建立遥测包与遥测参数的缓存（仅用于遥测解析，因为会过滤掉解析规则错误的参数）
      */
-    public static final String CURVE_REGEX = "^Q\\d{3}|CV_[0-9A-F]{3,10}$";
+    public static final String CURVE_REGEX = "^Q\\d{3}|CV_[0-9A-Z]{3,10}$";
     public static final String DESCRIPTION_REGEX = "^(\\d+-[^|]+)(\\|(\\d+-[^|]+))*$";
     /**
      * 卫星对象缓存
@@ -263,6 +259,8 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     @Getter
     private static Map<Long, String> mobileMap = new HashMap<>();
 
+
+
     private static String getAesKeyFmt(Long satelliteId, boolean isTelemetry, int keySeq) {
         return String.format("%s_%s_%s", satelliteId, isTelemetry, keySeq);
     }
@@ -282,6 +280,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         log.info("[缓存]Key：[{}]，Value：[{}]映射创建完毕...", "SatelliteID+ParamCode", "BParam");
 
     }
+
 
     /**
      * 获取遥测参数配置
@@ -551,7 +550,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         Map<Long, List<BParam>> pkgIdParamsMap = SpringUtil.getBean(IBParamService.class)
                 .lambdaQuery()
                 .ne(BParam::getProcId, ProcIdTypeEnum.UNKNOWN.getType())
-                .isNotNull(BParam::getPkgId)
                 .isNotNull(BParam::getParaOffset)
                 .isNotNull(BParam::getParaLen)
                 .isNotNull(BParam::getParaMask)
@@ -1100,8 +1098,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         }
         String cacheData = userCacheMap.getOrDefault(message, StrUtil.EMPTY);
         userCacheMap.putIfAbsent(message, data);
-//        return StrUtil.equals(cacheData, data);
-        return false;
+        return StrUtil.equals(cacheData, data);
     }
 
     public static void clearParamErrorMessage(Long userId) {

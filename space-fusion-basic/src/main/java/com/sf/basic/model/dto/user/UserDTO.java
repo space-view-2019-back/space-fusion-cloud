@@ -4,16 +4,18 @@ import com.sf.basic.model.entity.SUser;
 import com.sf.basic.model.enums.GenderEnum;
 import com.sf.core.model.enums.UserRoleEnum;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 public class UserDTO {
-
 
     /**
      * 主键-int8雪花算法
@@ -30,7 +32,6 @@ public class UserDTO {
      * 用户密码
      */
     private String password;
-
 
     /**
      * 用户姓名
@@ -58,15 +59,13 @@ public class UserDTO {
     /**
      * 部门Id
      */
-    @NotNull
-    private Long deptId;
-
+    @NotEmpty
+    private List<Long> deptIds;
 
     /**
      * 申请人ID
      */
     private Long applyAt;
-
 
     /**
      * 钉钉ID
@@ -85,14 +84,14 @@ public class UserDTO {
     private String source;
 
     /**
-     * 橘色
+     * 角色
      */
     @NotNull
     private UserRoleEnum role;
 
 
     public SUser transEty(Long createAt) {
-        SUser sUser = new SUser(username, nickname, password, avatar, gender, source, mobile, deptId, position, role, dingId);
+        SUser sUser = new SUser(username, nickname, password, avatar, gender, source, mobile, deptIds.getFirst(), position, role, dingId);
         sUser.setApplyAt(applyAt);
         sUser.setCreatedBy(createAt);
         return sUser;

@@ -53,11 +53,6 @@ public class BProvider implements Serializable {
      */
     private Boolean isDisable;
 
-    /**
-     * 加密方式
-     */
-    @TableField(exist = false)
-    private String encryptionType;
 
     /**
      * 是否为高字节

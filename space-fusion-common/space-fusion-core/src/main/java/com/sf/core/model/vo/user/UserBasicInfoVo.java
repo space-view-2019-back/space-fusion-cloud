@@ -55,6 +55,11 @@ public class UserBasicInfoVo {
     private String position;
 
     /**
+     * 手机号
+     */
+    private String mobile;
+
+    /**
      * 上级
      */
     private Long parentId;
@@ -63,7 +68,6 @@ public class UserBasicInfoVo {
      * 业务上级
      */
     private Long buParentId;
-
 
     public UserBasicInfoVo(Long id, String nickname, String avatar, String dingId) {
         this.id = id;

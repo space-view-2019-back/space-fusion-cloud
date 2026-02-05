@@ -17,7 +17,7 @@
     <select id="query" resultType="com.ht.cloud.model.entity.BPackageData">
         SELECT
         satellite_time,
-        data,
+        data as base64Data,
         insert_time ,
         package_id,
         type

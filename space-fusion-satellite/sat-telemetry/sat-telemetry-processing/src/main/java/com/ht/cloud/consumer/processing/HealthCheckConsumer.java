@@ -3,7 +3,7 @@ package com.ht.cloud.consumer.processing;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.factory.CheckThreadFactory;
@@ -23,11 +23,11 @@ import com.ht.cloud.startup.ParamDataPusher;
 import com.ht.cloud.utils.CommonUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.*;
 import com.sf.mq.service.IRocketMQService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.messaging.support.MessageBuilder;
 
 import java.sql.Timestamp;
 import java.util.*;
@@ -43,9 +43,6 @@ import java.util.stream.Collectors;
  **/
 @Slf4j
 public class HealthCheckConsumer {
-
-    // 异常星时秒值 180天，超过这个时间会校时
-    private static final long EXCEPTION_SATELLITE_TIME_SEC = 60 * 60 * 24 * 180;
 
     public static void consume(HealthCheckMessageBO message) {
         try {
@@ -67,11 +64,13 @@ public class HealthCheckConsumer {
     }
 
     private static Long calculateTimeOffset(HealthCheckMessageBO message) {
-        long durationSec = DateUtil.durationSeconds(message.getSatelliteTime(), message.getFrameInsertTime());
-        // 使用一周的时间判定
-        if (durationSec >= EXCEPTION_SATELLITE_TIME_SEC) {
-            // 星时与插入时间间隔大于半年则视为星时错误，进行校时操作
-            return durationSec;
+        BSatellite satellite = CacheManager.getBSatellite(message.getSatelliteId());
+        if(satellite.getRealTimeOffsetRange() > 0 ){
+            long durationSec = DateUtil.durationSeconds(message.getSatelliteTime(), message.getFrameInsertTime());
+            if (durationSec >= satellite.getRealTimeOffsetRange()) {
+                // 星时与插入时间间隔大于半年则视为星时错误，进行校时操作
+                return durationSec;
+            }
         }
         return null;
     }
@@ -148,7 +147,7 @@ public class HealthCheckConsumer {
         Map<String, String> paramIdParamDataJsonMap = paramDataList.stream()
                 .collect(Collectors.toMap(e -> e.getParamId().toString(), JacksonUtil::toJsonString, (e1, e2) -> e2));
         SpringUtil.getBean(IRedisService.class)
-                .hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
+                .hSetAll(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
     }
 
     /**
@@ -201,6 +200,8 @@ public class HealthCheckConsumer {
         return true;
     }
 
+    public static final UserBasicInfoVo DEF =  new UserBasicInfoVo() ;
+
     private static void paramDataHealthCheck(ConcurrentLinkedQueue<Boolean> errorParamQueue, TelemetryParseConfig parseConfig, BPackageData packageData) {
         /* 延遥数据不更新Redis缓存、不健康判读、不推送WebSocket */
         if(parseConfig.isCanFlag() || packageData.getDelayFlagEnum().equals(DelayFlagEnum.DELAYED)){
@@ -219,7 +220,7 @@ public class HealthCheckConsumer {
 
         /* 开始进行健康判读 */
         BSatellite satellite = CacheManager.getBSatellite(packageData.getBPackage().getSatelliteId());
-        String satelliteErrorParamKey = String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_SATELLITE_ERROR_PARAM, satellite.getId());
+        String satelliteErrorParamKey = String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_SATELLITE_ERROR_PARAM, satellite.getId());
         paramDataList.forEach(paramData -> {
             try {
                 /* 不需要判读直接推WebSocket */
@@ -252,11 +253,12 @@ public class HealthCheckConsumer {
                                 if (dingHandleConfigDTO.isOpen()) {
                                     /* 生成钉钉消息对象 */
                                     List<Long> personList = dingHandleConfigDTO.getPersonList();
-
                                     DingTalkMessage dingMsg = transToDingTalkMessage(satellite, errorMsg,
                                             CollectionUtil.isEmpty(personList) ? new ArrayList<>() :
-                                                    personList.stream().map(item -> CacheManager.getMobileMap().get(item)).collect(Collectors.toList())
-                                            , paramData.getSatelliteTime(), handleWatchRule.getId());
+                                                    personList.stream().map(item -> ParamDataPusher.getUserBasicInfoVoMap().getOrDefault(item, DEF).getMobile())
+                                                            .filter(Objects::nonNull)
+                                                            .collect(Collectors.toList())
+                                            , paramData.getSatelliteTime(), handleWatchRule.getId(),handleWatchRule.getJoinParamIdList());
                                     dingMessageList.add(dingMsg);
                                 }
                                 CacheManager.putParamErrorMessage(SatSystemGlobalConstant.SYS_USER_ID, messageKey, messageValue);
@@ -374,7 +376,7 @@ public class HealthCheckConsumer {
      */
     private static void handleDingMessageList(List<DingTalkMessage> dingMessageList, Long telemetryPlanIdId) {
         // 圈次标识错误，有效期三天
-        SpringUtil.getBean(IRedisService.class).set(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR, telemetryPlanIdId), Boolean.FALSE.toString(), 60 * 60 * 24 * 3);
+        SpringUtil.getBean(IRedisService.class).set(String.format(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR, telemetryPlanIdId), Boolean.FALSE.toString(), 60 * 60 * 24 * 3);
         try {
             dingMessageList.forEach(message ->{
                 /* 钉钉消息推送 */
@@ -394,10 +396,11 @@ public class HealthCheckConsumer {
      * @param mobileList 手机号列表
      * @return 钉钉对象
      */
-    private static DingTalkMessage transToDingTalkMessage(BSatellite satellite, String message, List<String> mobileList, Timestamp satelliteTime, Long ruleId) {
+    private static DingTalkMessage transToDingTalkMessage(BSatellite satellite, String message, List<String> mobileList, Timestamp satelliteTime, Long ruleId,List<Long> joinParamIdList) {
         DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), message,
                 DingTalkLogEnum.PARAM_ERROR, DateUtil.toLocalDateTime(satelliteTime), ruleId);
         msg.setMobileList(mobileList);
+        msg.setRefInfo(JacksonUtil.toJsonString(joinParamIdList));
         return msg;
     }
 }

@@ -38,6 +38,8 @@ public interface ISUserService extends IService<SUser> {
 
     Map<String, Long> basicHrInfoMap();
 
+    Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl, boolean showMobile);
+
     Map<Long, UserBasicInfoVo> basicInfoMapAll(Collection<?> userColl);
 
     boolean checkAccount(CheckAccountDTO checkAccountDTO);

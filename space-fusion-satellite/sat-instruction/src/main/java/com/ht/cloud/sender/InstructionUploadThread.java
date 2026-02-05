@@ -117,15 +117,17 @@ public class InstructionUploadThread extends Thread {
     private volatile boolean satelliteTimeAvailable = false;
 
     private volatile LocalDateTime queueTime;
+    private volatile BSatellite satellite;
 
     public InstructionUploadThread(InstructionQueueMessage instructionQueueMessage) {
         this.queueTime = LocalDateTime.now();
         // 添加内存缓存
         InstructionSendCenter.satIdSendThreadMap.put(instructionQueueMessage.getTelemetryPlanId(), this);
         this.instructionQueueMessage = instructionQueueMessage;
-        ServiceUtil.instance.getRedisService().hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SEND_QUEUE, instructionQueueMessage.getTelemetryPlanId().toString(), instructionQueueMessage.toJson());
-        BSatellite satellite = ServiceUtil.instance.getSatelliteService().lambdaQuery().select(BSatellite::getCnName).eq(BSatellite::getId, instructionQueueMessage.getSatelliteId()).one();
-        setName(String.format("【%s】#%s", satellite.getCnName(), instructionQueueMessage.getTelemetryPlanId()));
+        ServiceUtil.instance.getRedisService().hSet(SatRedisGlobalConstant.HASH_SMC_INSTRUCTION_SEND_QUEUE, instructionQueueMessage.getTelemetryPlanId().toString(), instructionQueueMessage.toJson());
+        this.satellite = ServiceUtil.instance.getSatelliteService().lambdaQuery().select(BSatellite::getCnName).eq(BSatellite::getId, instructionQueueMessage.getSatelliteId()).one();
+        BTelemetryPlan telemetryPlan = ServiceUtil.instance.getTelemetryPlanService().lambdaQuery().select(BTelemetryPlan::getCode,BTelemetryPlan::getId).eq(BTelemetryPlan::getId, instructionQueueMessage.getTelemetryPlanId()).one();
+        setName(String.format("【%s】%s#", satellite.getCnName(), telemetryPlan.getCode(),telemetryPlan.getId()));
         initQueue();
     }
 
@@ -342,7 +344,7 @@ public class InstructionUploadThread extends Thread {
      */
     public void stopQueue(String desc) {
         // 移除掉队列
-        ServiceUtil.instance.getRedisService().hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SEND_QUEUE, instructionQueueMessage.getTelemetryPlanId().toString());
+        ServiceUtil.instance.getRedisService().hDel(SatRedisGlobalConstant.HASH_SMC_INSTRUCTION_SEND_QUEUE, instructionQueueMessage.getTelemetryPlanId().toString());
         // 推送信息，告诉前台，当前队列已经中止
         notifyInstructionTopic(InstructionQueueStatusEnum.STOPPED, desc);
         InstructionSendCenter.satIdSendThreadMap.remove(instructionQueueMessage.getTelemetryPlanId());
@@ -577,7 +579,7 @@ public class InstructionUploadThread extends Thread {
         log.info("【{}}】发送指令:{} ", getName(), currInstruction.getDescription());
         InstructionTcpSendMessage tcpSendMessage = InstructionTcpSendMessage.transTcpVo(instructionQueueMessage);
         // 先找到要发往的地面站
-        String stationKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, instructionQueueMessage.getSatelliteId());
+        String stationKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, instructionQueueMessage.getSatelliteId());
         Object stationMark = ServiceUtil.instance.getRedisService().get(stationKey.concat("send"));
         if (ObjectUtil.isNull(stationMark)) {
             log.error("====无地面站发送标识====");
@@ -890,6 +892,7 @@ public class InstructionUploadThread extends Thread {
         if (!statusEnum.equals(oldStatus)) {
             /* 插入指令变更日志 */
             STelemetryPlanInstructionLog instructionLog = new STelemetryPlanInstructionLog();
+            instructionLog.setSatelliteId(satellite.getId());
             instructionLog.setOldValue(oldStatus);
             instructionLog.setOldDesc(oldStatusDesc);
             instructionLog.setNewValue(statusEnum);

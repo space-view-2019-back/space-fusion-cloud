@@ -6,7 +6,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.*;
@@ -114,7 +114,7 @@ public class ProviderController {
                 return CommonResponse.error("当前日期无匹配密钥，请检查。。");
             }
             SecretKey keyInfo = new SecretKey(dbKey.getSecretkey());
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, provider.getId().toString(), JacksonUtil.toJsonString(keyInfo));
+            redisService.hSet(SatRedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, provider.getId().toString(), JacksonUtil.toJsonString(keyInfo));
         } catch (Exception e) {
             return CommonResponse.error("日期格式错误！！");
         }
@@ -157,8 +157,8 @@ public class ProviderController {
             return CommonResponse.error("站点信息配置错误");
         }
         InstructionQueueMessage queueMessage = new InstructionQueueMessage(staInfo.getProviderId(), sendPlan.getId(), satelliteId);
-        String stationKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, queueMessage.getSatelliteId());
-        String notifyKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_23DATA_TRANS_NOTIFY, satelliteId);
+        String stationKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, queueMessage.getSatelliteId());
+        String notifyKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_23DATA_TRANS_NOTIFY, satelliteId);
 
         redisService.set(notifyKey, JacksonUtil.toJsonString(queueMessage));
         redisService.set(stationKey.concat("lock"), staInfo.getProviderId());

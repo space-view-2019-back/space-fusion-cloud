@@ -60,12 +60,12 @@ public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetry
             List<RTelemetryPlanInstruction> groupInsList = insGroupMap.get(taskId);
             /*成功上注*/
             int sendFlag = 1;
-            TaskTypeEnum taskEnum = groupInsList.get(0).getTaskType();
+            TaskTypeEnum taskEnum = groupInsList.getFirst().getTaskType();
             if (ObjectUtil.isEmpty(taskEnum)) {
                 continue;
             }
             for (RTelemetryPlanInstruction rIns : groupInsList) {
-                if (!InstructionStatusEnum.HANDLE_SUCCESS.getStatus().equals(rIns.getSendStatus())) {
+                if (!InstructionStatusEnum.HANDLE_SUCCESS.equals(rIns.getSendStatus())) {
                     /* 只要含有不成功的，都认为失败 */
                     sendFlag = 2;
                     break;

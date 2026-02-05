@@ -63,6 +63,7 @@ public class SaveInsDTO extends QuerySatelliteDTO {
     /**
      * 校对人
      */
+    @NotNull
     private Long verifyId;
 
 }

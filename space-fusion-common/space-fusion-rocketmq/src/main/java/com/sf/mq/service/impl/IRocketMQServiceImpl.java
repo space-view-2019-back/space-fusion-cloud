@@ -30,10 +30,13 @@ public class IRocketMQServiceImpl implements IRocketMQService {
 
     @Override
     public void syncSendOrderly(String destination, Object data) {
-        rocketMQTemplate.syncSendOrderly(
+        SendResult sendResult =   rocketMQTemplate.syncSendOrderly(
                 destination,
                 DslJsonUtil.serialize(data),
                 IdUtil.getSnowflakeNextIdStr());
+        if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
+            log.info("syncSendOrderly Fail {}",destination);
+        }
     }
 
     @Override

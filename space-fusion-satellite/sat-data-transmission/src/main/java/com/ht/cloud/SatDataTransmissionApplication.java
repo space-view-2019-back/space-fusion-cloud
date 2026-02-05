@@ -16,7 +16,6 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 @EnableDiscoveryClient
 @EnableFeignClients
 @SpringBootApplication
-//@EnableScheduling
 public class SatDataTransmissionApplication {
     public static void main(String[] args) {
         SpringApplication.run(SatDataTransmissionApplication.class, args);

@@ -9,6 +9,7 @@ import com.ht.cloud.model.bo.geo.ImagingVisibilityResult;
 import com.ht.cloud.model.bo.geo.StationVisibilityResult;
 import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.dto.ImagingAnalysisConditionDTO;
+import com.ht.cloud.model.dto.ImagingBatchAnalysisConditionDTO;
 import com.ht.cloud.model.dto.StationVisibilityAnalysisDTO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BStation;
@@ -197,12 +198,11 @@ public class OrekitController {
     @Operation(summary = "批量成像区域可见性分析", description = "批量分析多个目标的成像区域可见性")
     @SatPermission(apiDesc = "成像区域可见性分析批量", satellite = true)
     @PostMapping("/analyseAllYawAngleVisibilityBatch")
-    public CommonResponse<?> analyseAllYawAngleVisibilityBatch(@Valid @RequestBody List<ImagingAnalysisConditionDTO> conditions) {
-        int size = conditions.size();
+    public CommonResponse<?> analyseAllYawAngleVisibilityBatch(@Valid @RequestBody ImagingBatchAnalysisConditionDTO imagingBatchAnalysisConditionDTO) {
         Map<String, List<ImagingVisibilityResult>> targetVisibleDetailMap = new HashMap<>();
-        CountDownLatch countDownLatch = new CountDownLatch(size);
+        CountDownLatch countDownLatch = new CountDownLatch(imagingBatchAnalysisConditionDTO.getAnalysiList().size());
         final String[] errorMsg = {null};
-        for (ImagingAnalysisConditionDTO condition : conditions) {
+        for (ImagingAnalysisConditionDTO condition : imagingBatchAnalysisConditionDTO.getAnalysiList()) {
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 try {
                     List<ImagingVisibilityResult> imagingVisibilityResults = analyseAllYawAngleVisibility(condition);

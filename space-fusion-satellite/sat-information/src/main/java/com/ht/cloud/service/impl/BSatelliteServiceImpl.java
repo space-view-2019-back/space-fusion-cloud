@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.service.IBSatelliteService;
@@ -16,8 +16,6 @@ import org.springframework.util.ObjectUtils;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -48,12 +46,12 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     }
 
     private BSatellite cacheSatellite(Long satelliteId, String enName) {
-        Object redisObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, ObjectUtil.isNotNull(satelliteId) ? satelliteId.toString() : enName);
+        Object redisObj = redisService.hGet(SatRedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, ObjectUtil.isNotNull(satelliteId) ? satelliteId.toString() : enName);
         if (ObjectUtils.isEmpty(redisObj)) {
             BSatellite ety = lambdaQuery().eq(StrUtil.isNotEmpty(enName), BSatellite::getEnName, enName).eq(ObjectUtil.isNotNull(satelliteId), BSatellite::getId, satelliteId).one();
             String objJson = JacksonUtil.toJsonString(ety);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getId()), objJson);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getEnName()), objJson);
+            redisService.hSet(SatRedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getId()), objJson);
+            redisService.hSet(SatRedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getEnName()), objJson);
             return ety;
         }
         return JacksonUtil.parseObject(redisObj.toString(), BSatellite.class);

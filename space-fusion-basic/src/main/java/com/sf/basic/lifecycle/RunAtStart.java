@@ -40,7 +40,7 @@ public class RunAtStart implements ApplicationRunner {
      */
     @Scheduled(cron = "0 0 09 * * ?")
     public void dingRoleSync() {
-        VirtualThreadExecutorSingleton.getInstance().execute(new DingRoleSync());
+//        VirtualThreadExecutorSingleton.getInstance().execute(new DingRoleSync());
     }
 
 }

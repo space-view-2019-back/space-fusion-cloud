@@ -115,7 +115,7 @@ public class SResourceServiceImpl extends ServiceImpl<SResourceMapper, SResource
                 .eq(SResource::getSystemId, permissionHandleDto.getSystemId())
                 .list().stream().collect(Collectors.groupingBy(SResource::getParentId));
         Map<Long, String> satelliteMap = new HashMap<>();
-        if(ResourceRelateTypeEnum.SATELLITE.equals( systemService.getById(permissionHandleDto.getSystemId()).getRelatedType())
+        if(ResourceRelateTypeEnum.SATELLITE.equals(systemService.getById(permissionHandleDto.getSystemId()).getRelatedType())
                 && ObjectUtil.isNotNull(satBasicFeignService)){
             satelliteMap = satBasicFeignService.satelliteNameMapping().getInfo();
         }

@@ -5,10 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 
-import lombok.Data;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 import lombok.experimental.Accessors;
 
 /**
@@ -43,8 +40,18 @@ public class RUserDept implements Serializable {
      */
     private Long deptId;
 
+    private Boolean custom;
+
     public RUserDept(Long userId, Long deptId) {
         this.userId = userId;
         this.deptId = deptId;
+        this.custom = false;
     }
+
+    public RUserDept(Long userId, Long deptId, Boolean custom) {
+        this.userId = userId;
+        this.deptId = deptId;
+        this.custom = custom;
+    }
+
 }

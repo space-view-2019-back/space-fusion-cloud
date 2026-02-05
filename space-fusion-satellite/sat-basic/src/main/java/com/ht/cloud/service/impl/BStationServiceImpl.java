@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BStationMapper;
 import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.model.vo.StationDetailInfoVO;
@@ -41,14 +41,14 @@ public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> i
 
     @Override
     public BStation getStationByCache(String bitMark) {
-        Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, bitMark);
+        Object obj = redisService.hGet(SatRedisGlobalConstant.HASH_SMC_COMMON_STATION, bitMark);
         if (ObjectUtil.isEmpty(obj)) {
             BStation statcion = lambdaQuery().eq(BStation::getBitMark, bitMark).one();
             if (ObjectUtil.isEmpty(statcion)) {
                 log.info("地面站标识未配置，请留意。。{}", bitMark);
                 return new BStation();
             }
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, bitMark, JacksonUtil.toJsonString(statcion));
+            redisService.hSet(SatRedisGlobalConstant.HASH_SMC_COMMON_STATION, bitMark, JacksonUtil.toJsonString(statcion));
             return statcion;
         }
         return JacksonUtil.parseObject(obj.toString(), BStation.class);
@@ -64,13 +64,13 @@ public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> i
 
     @Override
     public BStation getStation(Long id) {
-        Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, id.toString());
+        Object obj = redisService.hGet(SatRedisGlobalConstant.HASH_SMC_COMMON_STATION, id.toString());
         if (ObjectUtil.isEmpty(obj)) {
             BStation statcion = getById(id);
             if (ObjectUtil.isEmpty(statcion)) {
                 return new BStation();
             }
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, id.toString(), JacksonUtil.toJsonString(statcion));
+            redisService.hSet(SatRedisGlobalConstant.HASH_SMC_COMMON_STATION, id.toString(), JacksonUtil.toJsonString(statcion));
             return statcion;
         }
         return JacksonUtil.parseObject(obj.toString(), BStation.class);

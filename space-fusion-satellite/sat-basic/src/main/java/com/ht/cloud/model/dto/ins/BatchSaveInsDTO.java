@@ -17,11 +17,6 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class BatchSaveInsDTO extends QuerySatelliteDTO {
-
-
-    @NotNull(message = "卫星ID不能为空")
-    private Long satelliteId;
-
     /**
      * 指令内容
      */

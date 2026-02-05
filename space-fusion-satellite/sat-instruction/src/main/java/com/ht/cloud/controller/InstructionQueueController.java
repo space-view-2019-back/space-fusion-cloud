@@ -1,9 +1,10 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.model.bo.InstructionQueueMessage;
 import com.ht.cloud.model.bo.WebSocketMessage;
@@ -22,6 +23,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.utils.SatStpUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
@@ -29,6 +31,7 @@ import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.EntityValidateUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -94,6 +97,8 @@ public class InstructionQueueController {
             STelemetryPlanLog queueLog = telemetryPlanLogService.lambdaQuery()
                     .eq(STelemetryPlanLog::getTelemetryPlanId, queueDto.getTelemetryPlanId()) // 根据遥测计划ID查询
                     .eq(STelemetryPlanLog::getType, TelemetryLogType.QUEUE) // 根据遥测计划ID类型查询
+                    .orderByDesc(STelemetryPlanLog::getInsertTime) // 根据遥测计划ID类型查询
+                    .last(SfCoreSystemGlobalConstant.LAST_ONE)// 根据遥测计划ID类型查询
                     .one(); // 查询唯一一条记录
             // 定义一个变量用于存储推送的JSON数据
             String pushJson = null;
@@ -129,6 +134,12 @@ public class InstructionQueueController {
     @PostMapping(value = "/suspendInsSending")
     public CommonResponse<Object> suspendInsSending(@RequestBody @Valid OperationQueueDTO operationQueueDTO) {
         suspendInsSending(operationQueueDTO.getTelemetryPlanId(), SatStpUtil.getLoginInfo());
+        return CommonResponse.success();
+    }
+
+    @PostMapping(value = "/test")
+    public CommonResponse<Object> test(@RequestParam Long telemetryPlanId ) {
+        ServiceUtil.instance.getTelemetryPlanInstructionService().updateSendFlag(telemetryPlanId);
         return CommonResponse.success();
     }
 
@@ -288,7 +299,7 @@ public class InstructionQueueController {
             uploadThread.setProviderId(station.getProviderId());
             // 避免接收遥测,影响站点赋值
             // 目标地址
-            String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, queueInstructionDTO.getSatelliteId());
+            String statcionKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, queueInstructionDTO.getSatelliteId());
             log.info("指定地面站：{}", station.getBitMark());
 
             redisService.set(statcionKey.concat("lock"), station.getProviderId());
@@ -388,7 +399,7 @@ public class InstructionQueueController {
         }
 
         // 检查是否有正在过境的遥测计划
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, instructionDTO.getSatelliteId());
+        String telemetryKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, instructionDTO.getSatelliteId());
         Object receiveTelemetry = redisService.get(telemetryKey);
         InstructionUploadThread uploadThread;
         BTelemetryPlan telemetryPlan = null;
@@ -422,7 +433,7 @@ public class InstructionQueueController {
 
         // 如果地面站信息存在，更新相关的缓存和地面站信息
         if (ObjectUtil.isNotNull(sendStation)) {
-            String stationKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, instructionDTO.getSatelliteId());
+            String stationKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, instructionDTO.getSatelliteId());
             telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getSendStationId, sendStation.getId()).set(BTelemetryPlan::getUpdateTime, LocalDateTime.now()).eq(BTelemetryPlan::getId, telemetryPlan.getId()).update();
 
             // 更新缓存中的地面站信息

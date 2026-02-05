@@ -1,12 +1,14 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.model.bo.LoginUserAuthSatellite;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.dto.telemetry.BatchCheckConflictPlanBO;
 import com.ht.cloud.model.dto.telemetry.CheckConflictPlanBO;
 import com.ht.cloud.model.bo.PlanConflictResultBO;
@@ -14,7 +16,6 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.TaskTypeEnum;
 import com.ht.cloud.model.vo.QueryTelemetryPlanVO;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.SatStpUtil;
 import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
@@ -30,9 +31,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 
 /**
@@ -54,6 +59,9 @@ public class TaskPlanController {
     private IBTelemetryPlanService telemetryPlanService;
 
     @Autowired
+    private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
+
+    @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
 
     @Autowired
@@ -72,7 +80,6 @@ public class TaskPlanController {
     @PostMapping("/list")
     @SatPermission(satellite = true, apiDesc = " 查询数传、测控、成像列表合集")
     public CommonResponse<?> list(@RequestBody @Valid QueryTelemetryPlanVO condition) {
-
         List<Object> result = new ArrayList<>();
 
         /* 获取查询条件 */
@@ -90,7 +97,7 @@ public class TaskPlanController {
         } else {
             resultMissionType = Collections.singletonList(missionType.getType());
         }
-
+        Map<Long, String> satelliteMap =    satelliteService.getSatelliteMap();
         /* 获取测控圈次 */
         if (resultMissionType.contains(TaskTypeEnum.TELEMETRY_PLAN.getType())) {
             LambdaQueryWrapper<BTelemetryPlan> queryWrapper = Wrappers.lambdaQuery();
@@ -108,14 +115,18 @@ public class TaskPlanController {
                     queryWrapper.isNull(BTelemetryPlan::getActualStartTime);
                 }
             }
-
+            // 获取所有用户的基本信息映射
+            Map<Long, UserBasicInfoVo> userMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
             /* 将计划加入返回结果中 */
             telemetryPlanService.queryTelemetryPlan(queryWrapper).forEach(item -> {
                 item.setReceiveStation(stationService.getStation(item.getReceiveStationId()));
+                item.setBetweenMinutes(String.format("%.02f",LocalDateTimeUtil.between(item.getScheduledStartTime(), item.getScheduledEndTime(), ChronoUnit.SECONDS) / 60.0));
                 item.setSendStation(stationService.getStation(item.getSendStationId()));
+                item.setCaretakerUser(userMap.get(item.getCaretakerUserId()));
+                item.setSatelliteName(satelliteMap.get(item.getSatelliteId()));
                 /* 有地面站的同时设置地面站运营商信息 */
                 if (null != item.getReceiveStationId()) {
-                    Object providerJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER, item.getReceiveStationId().toString());
+                    Object providerJson = redisService.hGet(SatRedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER, item.getReceiveStationId().toString());
                     try {
                         item.setProvider(JacksonUtil.parseObject(providerJson.toString(), BProvider.class));
                     } catch (Exception e) {
@@ -147,7 +158,7 @@ public class TaskPlanController {
                 /* 有地面站的同时设置地面站运营商信息 */
                 if (null != item.getStationId()) {
                     item.setStation(stationService.getStation(item.getStationId()));
-                    Object providerJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER, item.getStationId().toString());
+                    Object providerJson = redisService.hGet(SatRedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER, item.getStationId().toString());
                     try {
                         item.setProvider(JacksonUtil.parseObject(providerJson.toString(), BProvider.class));
                     } catch (Exception e) {
@@ -176,6 +187,8 @@ public class TaskPlanController {
 
         // 获取所有用户的基本信息映射
         Map<Long, UserBasicInfoVo> userMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        Map<Long, BStation> stationMap =  stationService.list().stream().collect(Collectors.toMap(BStation::getId, Function.identity()));
+        Map<Long, String> satelliteMap =  satelliteService.getSatelliteMap();
 
         // 如果任务类型是遥测任务或任意任务类型
         if (TaskTypeEnum.TELEMETRY_PLAN.equals(query.getMissionType()) || TaskTypeEnum.ANY.equals(query.getMissionType())) {
@@ -186,13 +199,19 @@ public class TaskPlanController {
                     .between(BTelemetryPlan::getScheduledStartTime, query.getStartTime(), query.getEndTime()) // 查询时间范围内的任务
                     .orderByDesc(BTelemetryPlan::getScheduledStartTime) // 按开始时间降序排序
                     .list();
+
+
             if (CollectionUtil.isNotEmpty(retList)) {
+//                TimeInterval timer = DateUtil.timer();
+                Map<Long,Integer>  insCountGroup = telemetryPlanInstructionService.planInsGroup(retList.stream().map(BTelemetryPlan::getId).toList());
+//                log.info("planInsGroup==>> {} ",timer.intervalMs());
                 // 补充任务的详细信息
                 retList.forEach(item -> {
-                    item.setReceiveStation(stationService.getStation(item.getReceiveStationId())); // 设置接收站信息
-                    item.setSendStation(stationService.getStation(item.getSendStationId())); // 设置发送站信息
-                    item.setSatelliteName(satelliteService.getSatellite(item.getSatelliteId()).getCnName()); // 设置卫星信息
+                    item.setReceiveStation(stationMap.get(item.getReceiveStationId())); // 设置接收站信息
+                    item.setSendStation(stationMap.get(item.getSendStationId())); // 设置发送站信息
+                    item.setSatelliteName(satelliteMap.get(item.getSatelliteId())); // 设置卫星信息
                     item.setCaretakerUser(userMap.get(item.getCaretakerUserId())); // 设置任务负责人信息
+                    item.setInsCount(insCountGroup.getOrDefault(item.getId(),0)); // 设置任务负责人信息
                 });
                 dataList.addAll(retList);
             }
@@ -210,8 +229,8 @@ public class TaskPlanController {
             if (CollectionUtil.isNotEmpty(retList)) {
                 // 补充任务的详细信息
                 retList.forEach(item -> {
-                    item.setStation(stationService.getStation(item.getStationId())); // 设置测站信息
-                    item.setSatelliteName(satelliteService.getSatellite(item.getSatelliteId()).getCnName()); // 设置卫星信息
+                    item.setStation(stationMap.get(item.getStationId())); // 设置测站信息
+                    item.setSatelliteName(satelliteMap.get(item.getSatelliteId())); // 设置卫星信息
                 });
                 dataList.addAll(retList);
             }

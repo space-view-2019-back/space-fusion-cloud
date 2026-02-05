@@ -4,7 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.model.bo.ParseDatConfig;
 import com.ht.cloud.model.entity.BPackage;
@@ -38,7 +38,7 @@ public class DataTransPackageThread extends Thread {
     private void initThread() {
         /* 初始化如队列 */
         String json = JacksonUtil.toJsonString(parseDatConfig);
-        SpringUtil.getBean(IRedisService.class).hSet(RedisGlobalConstant.HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE, parseDatConfig.getObsFilePath(), json);
+        SpringUtil.getBean(IRedisService.class).hSet(SatRedisGlobalConstant.HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE, parseDatConfig.getObsFilePath(), json);
         log.info("加入【数传遥测包析队列】==>> {}", json);
     }
 
@@ -119,7 +119,7 @@ public class DataTransPackageThread extends Thread {
     }
 
     private void endThread() {
-        SpringUtil.getBean(IRedisService.class).hDel(RedisGlobalConstant.HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE, parseDatConfig.getObsFilePath());
+        SpringUtil.getBean(IRedisService.class).hDel(SatRedisGlobalConstant.HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE, parseDatConfig.getObsFilePath());
         log.info("解析完成，移除【数传遥测包析队列】==>> {}", parseDatConfig.getObsFilePath());
     }
 

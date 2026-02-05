@@ -217,11 +217,14 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
         /*API请求权限缓存*/
         redisService.del(SfCoreRedisGlobalConstant.getUserPermissionApiKey(loginId));
-        redisService.sAdd(SfCoreRedisGlobalConstant.getUserPermissionApiKey(loginId),apiPermissionList.toArray());
-
+        if (CollectionUtil.isNotEmpty(apiPermissionList)){
+            redisService.sAdd(SfCoreRedisGlobalConstant.getUserPermissionApiKey(loginId),apiPermissionList.toArray());
+        }
         /*用户的菜单与卫星资源缓存*/
         redisService.del(String.format(SfCoreRedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE, loginId));
-        redisService.hSetAll(String.format(SfCoreRedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE, loginId), satelliteMenuMap);
+        if (CollectionUtil.isNotEmpty(satelliteMenuMap)){
+            redisService.hSetAll(String.format(SfCoreRedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE, loginId), satelliteMenuMap);
+        }
 
         return userInfo;
     }
@@ -449,13 +452,30 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl) {
-        return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
+        return basicInfoMap(userColl,Boolean.FALSE);
+    }
+
+    @Override
+    public Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl, boolean showMobile) {
+        return lambdaQuery().select(SUser::getId,
+                        SUser::getNickname,
+                        SUser::getAvatar,
+                        SUser::getDingId,
+                        SUser::getDeptId,
+                        SUser::getDingUnionId,
+                        SUser::getParentId,
+                        SUser::getMobile,
+                        SUser::getPosition,
+                        SUser::getBuParentId)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
-                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+//                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
                 .eq(SUser::getOfficeStatus, OfficeStatusEnum.WORK)
-                .isNotNull(SUser::getDingId)
+//                .isNotNull(SUser::getDingId)
                 .list()
                 .stream().peek(item -> {
+                    if(!showMobile){
+                        item.setMobile(null);
+                    }
                     item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId()));
                 })
                 .collect(Collectors.toMap(SUser::getId, SUser::transBasic));
@@ -466,7 +486,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     public Map<Long, UserBasicInfoVo> basicInfoMapAll(Collection<?> userColl) {
         return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
                 .in(CollectionUtil.isNotEmpty(userColl), SUser::getId, userColl)
-                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+//                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
                 .list()
                 .stream().peek(item -> {
                     item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId()));
@@ -477,7 +497,6 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Override
     public Map<String, Long> basicInfoMap() {
         return lambdaQuery()
-                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
                 .eq(SUser::getOfficeStatus, OfficeStatusEnum.WORK)
                 .list()
                 .stream()
@@ -512,7 +531,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     public List<UserBasicInfoVo> userListAll() {
         return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar)
-                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+//                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
                 .list()
                 .stream()
                 .map(SUser::transBasic).toList();
@@ -542,7 +561,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Override
     public Map<String, UserBasicInfoVo> getNameMapping(OfficeStatusEnum officeStatus) {
         return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getAvatar, SUser::getDingId, SUser::getDeptId, SUser::getDingUnionId, SUser::getParentId, SUser::getPosition, SUser::getBuParentId)
-                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
+//                .eq(SUser::getSource, SystemGlobalConstant.SYSTEM_COM_SOURCE)
                 .eq(ObjectUtil.isNotNull(officeStatus), SUser::getOfficeStatus, officeStatus)
                 .list()
                 .stream().peek(item -> {

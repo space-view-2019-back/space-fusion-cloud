@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.dto.ding.QueryDingBootDTO;
@@ -60,7 +61,8 @@ public class MemoryController {
         log.info("【初始化】遥测参和遥测包的关联【开始】");
         ServiceUtil.instance.getPackageParamIdMap().clear();
         paramService.lambdaQuery().select(BParam::getPkgId, BParam::getId)
-                .eq(ObjectUtil.isNotNull(satelliteId), BParam::getSatelliteId, satelliteId).list().stream().collect(Collectors.groupingBy(BParam::getPkgId)).forEach((pkgId, paramList) -> {
+                .eq(ObjectUtil.isNotNull(satelliteId), BParam::getSatelliteId, satelliteId)
+                .list().stream().collect(Collectors.groupingBy(BParam::getPkgId)).forEach((pkgId, paramList) -> {
                     ServiceUtil.instance.getPackageParamIdMap().put(pkgId.toString(), paramList.stream().map(item -> item.getId().toString()).collect(Collectors.toList()));
                 });
         log.info("【初始化】遥测参和遥测包的关联【完毕】");
@@ -123,13 +125,15 @@ public class MemoryController {
         dingTalkRobotService.list(bootDTO).stream().filter(item -> !item.isSys()).forEach(dingTalkRobot -> {
             dingTalkRobot.getConfigList().forEach(item -> {
                 item.initMsg();
-                Map<DingTalkLogEnum, List<DingBootVo>> logEnumListMap = satelliteDingTalkMap.getOrDefault(item.getSatelliteId(), new HashMap<>());
-                item.getMsgTypes().forEach(msgType -> {
-                    List<DingBootVo> dingBootVoList = logEnumListMap.getOrDefault(msgType, new ArrayList<>());
-                    dingBootVoList.add(dingTalkRobot);
-                    logEnumListMap.putIfAbsent(msgType, dingBootVoList);
-                });
-                satelliteDingTalkMap.putIfAbsent(item.getSatelliteId(), logEnumListMap);
+                if(CollectionUtil.isNotEmpty(item.getMsgTypes())){
+                    Map<DingTalkLogEnum, List<DingBootVo>> logEnumListMap = satelliteDingTalkMap.getOrDefault(item.getSatelliteId(), new HashMap<>());
+                    item.getMsgTypes().forEach(msgType -> {
+                        List<DingBootVo> dingBootVoList = logEnumListMap.getOrDefault(msgType, new ArrayList<>());
+                        dingBootVoList.add(dingTalkRobot);
+                        logEnumListMap.putIfAbsent(msgType, dingBootVoList);
+                    });
+                    satelliteDingTalkMap.putIfAbsent(item.getSatelliteId(), logEnumListMap);
+                }
             });
         });
         ServiceUtil.instance.setSatelliteDingTalkMap(satelliteDingTalkMap);

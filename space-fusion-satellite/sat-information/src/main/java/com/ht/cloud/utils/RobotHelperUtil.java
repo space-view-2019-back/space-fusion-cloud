@@ -4,8 +4,10 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import com.dingtalk.api.DefaultDingTalkClient;
 import com.dingtalk.api.request.OapiRobotSendRequest;
 import com.dingtalk.api.response.OapiRobotSendResponse;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.entity.BDingTalkRobot;
+import com.ht.cloud.model.entity.SDingTalkLog;
 import com.ht.cloud.model.vo.ding.DingBootVo;
 import com.sf.core.utils.Base64Util;
 import com.sf.core.utils.DateUtil;
@@ -36,6 +38,30 @@ public class RobotHelperUtil {
     private static final String MSG_TYPE_MARKDOWN = "markdown";
 
     /**
+     * 生成钉钉消息内容
+     *
+     */
+    public static String getDingMsg(DingTalkMessage msg) {
+        StringBuilder markdownText = new StringBuilder();
+        /* 添加提示消息 */
+        if (msg.getAddTitleAndTime()) {
+            markdownText = new StringBuilder(RobotHelperUtil.addTitleAndTime(msg.getTitle(), markdownText.toString()));
+        }
+        markdownText.append(msg.getContent());
+        if (!CollectionUtils.isEmpty(msg.getMobileList())) {
+            // 发送消息并@ 以下手机号联系人
+            OapiRobotSendRequest.At at = new OapiRobotSendRequest.At();
+            at.setAtMobiles(msg.getMobileList());
+            markdownText.append("\n\n");
+            for (String mobile : msg.getMobileList()) {
+                markdownText.append("@").append(mobile);
+            }
+        }
+        return markdownText.toString();
+    }
+
+
+    /**
      * 调用钉钉SDK发送钉钉消息
      *
      * @param msg   消息对象
@@ -44,31 +70,16 @@ public class RobotHelperUtil {
      */
     public static boolean sendMessageByMarkdown(DingTalkMessage msg, DingBootVo robot) {
         DefaultDingTalkClient client = getInstanceSignUrl(robot.getWebhook(), robot.getSignKey());
-        StringBuffer markdownText = new StringBuffer();
-        /* 添加提示消息 */
-        if (msg.getAddTitleAndTime()) {
-            markdownText = new StringBuffer(RobotHelperUtil.addTitleAndTime(msg.getTitle(), markdownText.toString()));
-        }
-        markdownText.append(msg.getContent());
-        /* 输出发送到钉钉的消息到日志中 */
-//        log.info(markdownText.toString());
-
         OapiRobotSendRequest request = new OapiRobotSendRequest();
         if (!CollectionUtils.isEmpty(msg.getMobileList())) {
             // 发送消息并@ 以下手机号联系人
             OapiRobotSendRequest.At at = new OapiRobotSendRequest.At();
             at.setAtMobiles(msg.getMobileList());
             request.setAt(at);
-            if (msg.getShowMobileList()) {
-                markdownText.append("\n\n");
-                for (String mobile : msg.getMobileList()) {
-                    markdownText.append("@").append(mobile);
-                }
-            }
         }
         OapiRobotSendRequest.Markdown markdown = new OapiRobotSendRequest.Markdown();
         markdown.setTitle(msg.getTitle());
-        markdown.setText(markdownText.toString());
+        markdown.setText(getDingMsg(msg));
         request.setMsgtype(RobotHelperUtil.MSG_TYPE_MARKDOWN);
         request.setMarkdown(markdown);
         OapiRobotSendResponse response = new OapiRobotSendResponse();
@@ -79,9 +90,11 @@ public class RobotHelperUtil {
         }
         /* 记录钉钉消息 */
         boolean isSendSuccess = (null != response && response.isSuccess());
-
-        ServiceUtil.instance.getDingTalkLogService().save(msg.getType(),
-                msg.getTitle(), markdownText.toString(), client.getRequestUrl(), msg.getSatelliteId(), robot.getId(), isSendSuccess);
+        ServiceUtil.instance.getDingTalkLogService()
+                .lambdaUpdate().eq(SDingTalkLog::getId,msg.getMessageId())
+                .set(SDingTalkLog::getRobotId,robot.getId())
+                .set(SDingTalkLog::getIsSendSuccess,isSendSuccess).update();
+        ServiceUtil.instance.getRedisService().hDel(SatRedisGlobalConstant.HASH_SMC_INFORMATION_DING_MSG_LOCK,msg.getMessageId().toString());
         return isSendSuccess;
     }
 

@@ -68,7 +68,7 @@
 
     <select id="commonUserResourcePermission" resultType="com.sf.basic.model.entity.RTeamPermission">
 
-    select  reference_id,system_id from r_team_permission where
+    select  reference_id,system_id,satellite_id from r_team_permission where
 
         subject_id in(
         <!--个人所在的项目组 -->

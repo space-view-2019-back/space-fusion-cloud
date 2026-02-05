@@ -55,12 +55,12 @@ public class CesiumController {
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
                 .values()
                 .stream()
-                .filter(e -> (!satelliteDTO.getSatelliteIds().contains(e.getId()))
+                .filter(e -> (satelliteDTO.getSatelliteIds().contains(e.getId()))
                         && StrUtil.isNotEmpty(e.getCatalogNumber()) && e.getStatus())
                 .toList();
 
         // generate values for the next 24 hours
-        final int predictionPeriodHours = 24;
+        final int predictionPeriodHours = 12;
         LocalDateTime startTime = LocalDateTime.now();
 
         // 获取当前时间传入卫星最近的两行数

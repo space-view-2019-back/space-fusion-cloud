@@ -26,7 +26,9 @@ public class ExcelUtils {
         }
         for (Field filed : fields) {
             TableField apiModelProperty = filed.getAnnotation(TableField.class);
-            reader.addHeaderAlias(apiModelProperty.value(), filed.getName());
+            if(ObjectUtil.isNotNull(apiModelProperty)){
+                reader.addHeaderAlias(apiModelProperty.value(), filed.getName());
+            }
         }
     }
 

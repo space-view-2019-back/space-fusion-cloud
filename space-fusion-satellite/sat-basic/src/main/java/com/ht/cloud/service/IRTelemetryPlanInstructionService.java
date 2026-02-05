@@ -11,6 +11,7 @@ import com.ht.cloud.model.vo.ins.InstructionRecordVo;
 import com.ht.cloud.model.vo.telemetry.TelemetryVO;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -31,4 +32,8 @@ public interface IRTelemetryPlanInstructionService extends IService<RTelemetryPl
     Page<InstructionRecordVo> sendList(QueryInstructionRecordDTO query);
 
     List<TelemetryVO> telemetryList(QueryTelemetryListDto query);
+
+    Map<Long, Integer> planInsGroup(List<Long> list);
+
+    void resetSort(Long telemetryPlanId);
 }

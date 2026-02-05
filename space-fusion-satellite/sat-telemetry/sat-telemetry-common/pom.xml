@@ -31,6 +31,12 @@
             <artifactId>common-core</artifactId>
         </dependency>
 
+        <!-- common-core -->
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>common-core</artifactId>
+        </dependency>
+
         <!-- common-documents -->
         <dependency>
             <groupId>com.ht.cloud</groupId>

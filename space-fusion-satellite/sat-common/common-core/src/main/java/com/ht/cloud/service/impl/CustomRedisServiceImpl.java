@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BParamData;
@@ -28,7 +28,7 @@ public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomR
     @Override
     public Map<Long, BParam> getIdBParamMap() {
         Map<Long, BParam> idBParamMap = new HashMap<>();
-        hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID).forEach((paramId, paramJson) -> {
+        hGetAll(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID).forEach((paramId, paramJson) -> {
             idBParamMap.put(Long.valueOf(paramId.toString()), JacksonUtil.parseObject(paramJson, BParam.class));
         });
         return idBParamMap;
@@ -36,14 +36,14 @@ public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomR
 
     @Override
     public BParam getBParam(Long paramId) {
-        Object paramJson = hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramId.toString());
+        Object paramJson = hGet(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramId.toString());
         return JacksonUtil.parseObject(paramJson, BParam.class);
     }
 
     @Override
     public BParam getBParam(Long satelliteId, String paramCode) {
         Object paramJson = hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId)
+                String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId)
                 , paramCode);
         return JacksonUtil.parseObject(paramJson, BParam.class);
     }
@@ -61,7 +61,7 @@ public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomR
 
     @Override
     public BParamData getBParamData(Long paramId) {
-        Object paramDataObj = hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(paramId));
+        Object paramDataObj = hGet(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(paramId));
         return JacksonUtil.parseObject(paramDataObj, BParamData.class);
     }
 
@@ -72,7 +72,7 @@ public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomR
 
     @Override
     public BParamData getDelayedBParamData(Long paramId) {
-        Object paramDataObj = hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_DELAYED, String.valueOf(paramId));
+        Object paramDataObj = hGet(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_DELAYED, String.valueOf(paramId));
         return JacksonUtil.parseObject(paramDataObj, BParamData.class);
     }
 
@@ -96,7 +96,7 @@ public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomR
 
     @Override
     public List<BParam> getPkgParams(Long satelliteId, String pkgCode) {
-        Object pkgParams = hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), pkgCode);
+        Object pkgParams = hGet(String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), pkgCode);
         if (ObjectUtil.isNull(pkgParams)) {
             return null;
         }

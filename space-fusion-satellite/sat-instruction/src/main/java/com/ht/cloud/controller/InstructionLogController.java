@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.model.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
 import com.sf.core.model.bo.CommonResponse;
@@ -43,12 +45,11 @@ public class InstructionLogController {
             @RequestParam("satelliteId") Long satelliteId,
             @RequestParam("startTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam("endTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
-//        LambdaQueryWrapper<STelemetryPlanInstructionLog> instructionLogWrapper = Wrappers.lambdaQuery();
-//        instructionLogWrapper
-//                .eq(STelemetryPlanInstructionLog::getSatelliteId, satelliteId)
-//                .between(STelemetryPlanInstructionLog::getSatelliteTime, startTime, endTime)
-//                .orderByAsc(STelemetryPlanInstructionLog::getSatelliteTime);
-//        return CommonResponse.success(instructionLogService.listWithInstruction(instructionLogWrapper));
-        return CommonResponse.success();
+        LambdaQueryWrapper<STelemetryPlanInstructionLog> instructionLogWrapper = Wrappers.lambdaQuery();
+        instructionLogWrapper
+                .eq(STelemetryPlanInstructionLog::getSatelliteId, satelliteId)
+                .between(STelemetryPlanInstructionLog::getSatelliteTime, startTime, endTime)
+                .orderByAsc(STelemetryPlanInstructionLog::getSatelliteTime);
+        return CommonResponse.success(instructionLogService.listWithInstruction(instructionLogWrapper));
     }
 }

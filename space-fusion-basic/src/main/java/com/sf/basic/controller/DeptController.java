@@ -139,7 +139,6 @@ public class DeptController {
                 level1Vo.setChildren(appendChildren(deptGroup, item.getId()));
             });
 //            retList.removeIf(item -> CollectionUtil.isEmpty(item.getChildren()));
-
         }
         return retList;
     }

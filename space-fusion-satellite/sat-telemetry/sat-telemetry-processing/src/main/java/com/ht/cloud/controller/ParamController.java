@@ -11,6 +11,7 @@ import com.ht.cloud.service.*;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.Sm4Util;
 import com.sf.core.utils.StrUtil;
@@ -59,7 +60,7 @@ public class ParamController {
      * @param aesData 加密数据
      * @return
      */
-    @SatPermission(apiDesc = "同步遥测参数解析", satellite = true)
+    @SatPermission(apiDesc = "同步遥测参数解析",type = ApiTypeEnum.PUBLIC_API)
     @PostMapping("/syncParam")
     public CommonResponse<?> syncParam(@RequestParam("data") String aesData) {
         String data = Sm4Util.decrypt(aesData);

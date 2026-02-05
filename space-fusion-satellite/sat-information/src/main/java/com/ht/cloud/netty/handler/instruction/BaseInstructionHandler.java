@@ -1,6 +1,6 @@
 package com.ht.cloud.netty.handler.instruction;
 
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.factory.netty.NettyClientFactory;
 import com.ht.cloud.model.entity.BProviderTcp;
 import com.ht.cloud.model.enums.InformationTypeEnum;
@@ -48,7 +48,7 @@ public class BaseInstructionHandler extends BaseHandler {
             if (this.timeCount == 3 && !client.getProviderTcp().isServer()) {
                 log.info("{}  断线重连", this.handlerDesc);
                 // 从redis 里获取对于的值
-                String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.handlerDesc);
+                String checkKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.handlerDesc);
                 ServiceUtil.instance.getRedisService().set(checkKey, true);
                 this.client.reconnect();
                 this.timeCount = 0;

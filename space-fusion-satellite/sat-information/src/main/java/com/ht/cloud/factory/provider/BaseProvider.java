@@ -1,8 +1,8 @@
 package com.ht.cloud.factory.provider;
 
-import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.bo.InstructionData;
 import com.ht.cloud.model.entity.BProvider;
 import com.ht.cloud.model.entity.BProviderFrameConfig;
@@ -26,7 +26,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 @Getter
@@ -40,6 +39,11 @@ public abstract class BaseProvider {
     protected Boolean isSourceData = false;
 
     protected String LOG_FMT = " %s = %s[%s] || ", SECRECY_KEY = null;
+    /**
+     * 加密方式
+     */
+    @TableField(exist = false)
+    private String encryptionType;
 
     /* 供应商数据解析基本配置 */
     protected BProviderFrameConfig versionConfig;       // 版本号配置
@@ -59,6 +63,7 @@ public abstract class BaseProvider {
 
     public void loadProviderConfig(BProvider provider) {
         this.provider = provider;
+        log.info("{} 使用协议 {} ", providerTcp.getId(), providerTcp.getDataType().getDesc());
         // 无需地面站封装，源数据格式
         if (TcpDataTypeEnum.SOURCE.equals(providerTcp.getDataType())
                 || (TcpDataTypeEnum.QXSJ.equals(providerTcp.getDataType()))) {
@@ -73,7 +78,7 @@ public abstract class BaseProvider {
         } else if (TcpDataTypeEnum.STATION_SECRECY.equals(providerTcp.getDataType())) {
             log.info("{} 使用加密协议 {} ", providerTcp.getId(), providerTcp.getDataHandle());
             String[] handleInfo = providerTcp.getDataHandle().split("_");
-            provider.setEncryptionType(handleInfo[0]);
+            this.encryptionType = handleInfo[0];
             if (handleInfo.length > 1) {
                 SECRECY_KEY = handleInfo[1];
             }
@@ -144,7 +149,7 @@ public abstract class BaseProvider {
 
 
     protected Long getPackageSequence() {
-        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_PACKAGE_SEQUENCE,
+        String redisKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_PACKAGE_SEQUENCE,
                 getProvider().getEnName());
         Long pckSeq = ServiceUtil.instance.getRedisService().incr(redisKey, 1);
         return CalculateUtil.circleAdd(pckSeq, 0, Long.valueOf(packageSeqConfig.getHandleDetail()));

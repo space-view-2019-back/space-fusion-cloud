@@ -6,7 +6,7 @@ import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.constant.TDengineConstant;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.service.ITDBPackageDataService;
-import com.ht.cloud.utils.ByteUtil;
+import com.ht.cloud.utils.Base64Util;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.mq.utils.DslJsonUtil;
@@ -145,10 +145,10 @@ public class TDPackageDataConsumer implements CommandLineRunner {
             this.packageDataService.saveBatch(sqlBuilder.toString());
         } finally {
             // 打印入库速度
-            double saveCostMS = DateUtil.nano2ms(saveTimer.interval());
-            int saveNum = saveNumCounter.get();
-            log.info("数据库类型[TDengine]，数据类型[b_package_data]，入库条数[{}]，耗时[{}ms]，速度[{}条/秒]...",
-                    saveNum, saveCostMS, saveNum * 1000.0 / saveCostMS);
+//            double saveCostMS = DateUtil.nano2ms(saveTimer.interval());
+//            int saveNum = saveNumCounter.get();
+//            log.info("数据库类型[TDengine]，数据类型[b_package_data]，入库条数[{}]，耗时[{}ms]，速度[{}条/秒]...",
+//                    saveNum, saveCostMS, saveNum * 1000.0 / saveCostMS);
         }
     }
 
@@ -165,12 +165,13 @@ public class TDPackageDataConsumer implements CommandLineRunner {
                 .append(" VALUES ")
                 .append("(")
                 .append(pkgData.getSatelliteTime().getTime())
+                .append(",'")
+                .append(Base64Util.encodeToString(pkgData.getData(), false))
+                .append("',")
+                .append(pkgData.getValid())
                 .append(",")
                 .append(pkgData.getInsertTime().getTime())
-                .append(",")
-                .append("'\\x")
-                .append(ByteUtil.toHex(pkgData.getData()))
-                .append("')");
+                .append(")");
     }
 
     /**

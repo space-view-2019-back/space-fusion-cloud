@@ -3,7 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.dto.ding.QueryDingBootDTO;
 import com.ht.cloud.model.entity.BDingTalkRobot;
@@ -49,6 +49,7 @@ public class BDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
     @Override
     public void sendDingTalkMessage(DingTalkMessage msg) {
         try {
+            ServiceUtil.instance.getDingTalkLogService().saveData( msg);
             DingBootVo robot = getSDingTalkRobot(msg);
             if (ObjectUtil.isNull(robot)) {
                 /*没有匹配到机器人，休眠等待重发*/
@@ -57,7 +58,6 @@ public class BDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
                 sendDingTalkMessage(msg);
                 return;
             }
-
             boolean isSendSuccess = RobotHelperUtil.sendMessageByMarkdown(msg, robot);
             if (!isSendSuccess) {
                 // 发送失败，寻找新的机器人匹配发送
@@ -93,7 +93,7 @@ public class BDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
             throw new InvalidParamException("未匹配上机器人： " + msg.msgKey());
         }
         for (DingBootVo robot : robotList) {
-            String robotCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT, robot.getId());
+            String robotCountKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT, robot.getId());
             Long robotCount = redisTemplate.opsForValue().increment(robotCountKey);
             if (robotCount.equals(1L)) {
                 redisTemplate.expire(robotCountKey, 1, TimeUnit.MINUTES);

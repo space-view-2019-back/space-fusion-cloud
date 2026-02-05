@@ -4,7 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.model.bo.*;
@@ -19,10 +19,8 @@ import com.sf.core.model.bo.websocket.WebSocketMsgTypeEnum;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.HexUtil;
 import com.sf.core.utils.JacksonUtil;
-import com.sf.mq.utils.DslJsonUtil;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -65,17 +63,17 @@ public class TelemetryDataThread extends Thread {
 
     private void receiveStart(NettyMessage msg) {
         // 全局数据接收标识：
-        ServiceUtil.instance.getRedisService().set(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY, Boolean.TRUE.toString(), TELEMETRY_TIME);
+        ServiceUtil.instance.getRedisService().set(SatRedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY, Boolean.TRUE.toString(), TELEMETRY_TIME);
         // 标识接收信息
-        ServiceUtil.instance.getRedisService().set(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()), "1");
+        ServiceUtil.instance.getRedisService().set(String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()), "1");
         // 数据接收标识
-        String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_RECEIVE_DATA, providerTcp.getId(), satellite.getId(),
+        String receiveKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_RECEIVE_DATA, providerTcp.getId(), satellite.getId(),
                 providerTcp.getType());
         ServiceUtil.instance.getRedisService().set(receiveKey, "1", ServiceUtil.instance.getDataReceiveDelay());
 
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         // 存放最新地面站标识
-        String stationKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, satellite.getId());
+        String stationKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, satellite.getId());
         ServiceUtil.instance.getRedisService().set(stationKey, msg.getSendSrc());
         /* 状态不是开始，需要发送通知 */
         if (!ReceiveStatusEnum.START.equals(receiveInfo.getStatus())) {
@@ -107,9 +105,10 @@ public class TelemetryDataThread extends Thread {
         if (isReceiveTelemetry) {
             /* 遥测数据缓存至Redis*/
             pushTelemetryData(msg);
+
             /*查询当前圈次*/
             String telemetryId = String.valueOf(receiveInfo.getCurrentPlan().getId());
-            String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, telemetryId);
+            String tStaKey = String.format(SatRedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, telemetryId);
             Object satInfo = ServiceUtil.instance.getRedisService().hGet(tStaKey, msg.getSendSrc());
             StationInfo info = new StationInfo(msg.getSendSrc(), LocalDateTime.now());
             if (ObjectUtil.isNotEmpty(satInfo)) {
@@ -142,7 +141,7 @@ public class TelemetryDataThread extends Thread {
         }
         BStation receiveStation = null;
         // 存放最新地面站标识
-        String stationKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, satellite.getId());
+        String stationKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, satellite.getId());
         Object stationBitObj = ServiceUtil.instance.getRedisService().get(stationKey);
         /* 直连不需要进行站点判断 */
         if (ObjectUtil.isNotEmpty(stationBitObj)) {
@@ -160,9 +159,9 @@ public class TelemetryDataThread extends Thread {
 
     private void receiveEnd() {
         // 移除标识接收信息
-        ServiceUtil.instance.getRedisService().del(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()));
-        LocalDateTime endTime = LocalDateTimeUtil.of(receiveInfo.getUpdateTime()).plusMinutes(10);
-        log.info("{}#{} !!！开始时间：{},结束时间:{}", satellite.getCnName(), providerTcp.getType().getDesc(), DateUtil.formatByDefault(receiveInfo.getStartTime()), DateUtil.formatByDefault(endTime));
+        ServiceUtil.instance.getRedisService().del(String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()));
+
+        log.info("{}#{} 接收结束！！！！", satellite.getCnName(), providerTcp.getType().getDesc());
         BStation receiveStation = getReceiveStation();
         if (isReceiveTelemetry) {
             ServiceUtil.instance.getTelemetryPlanService().receiveEnd(receiveInfo, receiveStation);
@@ -192,12 +191,6 @@ public class TelemetryDataThread extends Thread {
                 /* 暂停指令发送程序 */
                 if (ObjectUtil.isNotEmpty(insTcp)) {
                     ServiceUtil.instance.getTelemetryPlanService().suspendSendInstructions(receiveInfo.getCurrentPlan().getId(), provider.getId(), satellite);
-//                    TelemetryInfo logInfo = new TelemetryInfo(receiveInfo.getStartTime(), now, provider.getName(), satellite.getCnName());
-                    // 推送至日志MQ,清除信息
-//                    SServiceLog serviceLog = ServiceLogUtil.getLogInfo(
-//                            ServiceLogTypeEnum.INFORMATION_TCP_TELEMETRY_RECEIVE, logInfo, null, satellite.getId());
-//                    ServiceUtil.instance.getRocketMQService().asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG,
-//                            serviceLog);
                 }
             }
             try {
@@ -237,13 +230,13 @@ public class TelemetryDataThread extends Thread {
 
 
     private void pushTelemetryData(NettyMessage msg) {
-        String redisKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TELEMETRY_DATA, msg.getSatellite().getCnName(), msg.getSendSrc());
+        String redisKey = String.format(SatRedisGlobalConstant.LIST_SMC_INFORMATION_TELEMETRY_DATA, msg.getSatellite().getCnName(), msg.getSendSrc());
         ServiceUtil.instance.getRedisService().lPush(redisKey, msg.getTelemetryData());
     }
 
     private void pushTransData(List<DataTransmissionMessageBO> transDataList) {
         transDataList.forEach(transData -> {
-            String redisKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, transData.getTaskId());
+            String redisKey = String.format(SatRedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, transData.getTaskId());
             ServiceUtil.instance.getRedisService().lPush(redisKey, JacksonUtil.toJsonString(transData));
         });
     }

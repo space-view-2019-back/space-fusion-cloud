@@ -117,7 +117,7 @@ public class BSatellite implements Serializable {
     /**
      * 延时星时偏移最大范围（秒）,负数关闭，对S7，8有效
      */
-    private Long delayOffsetRange;
+    private Long realTimeOffsetRange;
 
     /**
      * 卫星所属星座ID,对应b_constellation表
