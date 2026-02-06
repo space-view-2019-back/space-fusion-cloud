@@ -33,9 +33,9 @@ public class NettyClientInitialize extends ChannelInitializer<SocketChannel> {
         pipeline.addLast("decoder", new MessageDecoder(client.getProviderTcp()));
         switch (client.getProviderTcp().getType()) {
             case RECEIVE_DATA_TRANS:
-                BProviderTcp dataTransTcp = client.getProviderTcp();
-                BProviderTcp receiveFrameTcp = ServiceUtil.instance.getProviderTcpService().getProviderTcp(dataTransTcp.getProviderId(), dataTransTcp.getTcpConfigs().getFirst().getSatelliteId(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
-                pipeline.addLast("handler", new DataTransmissionReceiveHandler(client, receiveFrameTcp));
+//                BProviderTcp dataTransTcp = client.getProviderTcp();
+//                BProviderTcp receiveFrameTcp = ServiceUtil.instance.getProviderTcpService().getProviderTcp(dataTransTcp.getProviderId(), dataTransTcp.getTcpConfigs().getFirst().getSatelliteId(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
+                pipeline.addLast("handler", new DataTransmissionReceiveHandler(client));
                 break;
             case SEND_INSTRUCTION:
                 pipeline.addLast("handler", new BaseInstructionHandler(client));

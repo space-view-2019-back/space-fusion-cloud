@@ -35,7 +35,6 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.instance.initMemoryData();
         initTelemetryExitTime();
         initTcpConfig();
-
     }
 
     private void initTcpConfig() {

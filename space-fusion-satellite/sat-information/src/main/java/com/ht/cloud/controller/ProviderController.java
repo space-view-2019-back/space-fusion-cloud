@@ -18,7 +18,6 @@ import com.ht.cloud.model.enums.TaskAddTypeEnum;
 import com.ht.cloud.model.enums.TaskNotifyTypeEnum;
 import com.ht.cloud.model.enums.TaskStatusEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatCustomized23FeignService;
 import com.ht.cloud.utils.*;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
@@ -62,9 +61,6 @@ public class ProviderController {
     private IBStationService stationService;
 
     @Autowired
-    private SatCustomized23FeignService satCustomized23FeignService;
-
-    @Autowired
     private IBProviderServiceNotifyService providerServiceNotifyService;
 
     @Autowired
@@ -75,25 +71,6 @@ public class ProviderController {
 
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
-
-    /**
-     * 文件推送到达通知接口
-     */
-    @Operation(summary = "文件推送到达通知", description = "供应商调用此接口通知文件推送到达，触发FTP文件扫描")
-    @SatPermission(apiDesc = "文件推送到达通知")
-    @PostMapping(value = "/filePush/notify")
-    public CommonResponse<Boolean> filePushNotify(@RequestParam String satelliteCatlogNum,
-                                                  @RequestParam String fileName, @RequestParam Long fileSize, @RequestParam String filePath,
-                                                  @RequestParam String md5) {
-        log.info("customized 通知扫描FTP satelliteCatlogNum#{},fileName#{},fileSize#{},filePath#{},md5#{}", satelliteCatlogNum, fileName, fileSize, filePath, md5);
-        try {
-            satCustomized23FeignService.ftpFileScan();
-        } catch (Exception e) {
-            log.info(e.getMessage(), e);
-        }
-        return CommonResponse.success();
-    }
-
 
     /**
      * 密钥更换

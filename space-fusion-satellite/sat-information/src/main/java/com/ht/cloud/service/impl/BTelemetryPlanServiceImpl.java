@@ -284,6 +284,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             ServiceUtil.instance.getTelemetryPlanService().sendTelemetrySummary(qualityLog, satellite, currentPlan.getId(), currentPlan.getActualStartTime(), endTime);
         });
+
         // 判断是否需要进行图像生成
 //        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
 //            BSatellite.ALNESFrameParseConfig alnesFrameParseConfig = satelliteService.getById(satellite.getId()).getAlnesFrameParseConfig();
@@ -292,7 +293,6 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
 //                ServiceUtil.instance.getSatTelemetryFeignService().imageGenerate(currentPlan);
 //            }
 //        });
-
         // 移除订阅
         String subscribeKey = String.format(SatRedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, currentPlan.getId());
         Map<Object, Object> subscribeMap = ServiceUtil.instance.getRedisService().hGetAll(subscribeKey);
@@ -302,6 +302,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
             });
             ServiceUtil.instance.getRedisService().del(subscribeKey);
         }
+
         ServiceUtil.instance.getRedisService().del(Arrays.asList(telemetryKey
                 , stationKey.concat("lock")
                 , stationKey.concat("send")
@@ -309,6 +310,11 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                 , tStaKey
                 , satelliteReceiveKey
         ));
+
+        //判断是否需要进行轨道更新
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            ServiceUtil.instance.getSatTelemetryFeignService().autoCalc(currentPlan.getId());
+        });
 
         receiveInfo.getStationMap().forEach((stationMark, insertTime) -> {
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {

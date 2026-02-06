@@ -51,7 +51,7 @@ public class RTeamMemberServiceImpl extends ServiceImpl<RTeamMemberMapper, RTeam
 
     @Override
     public List<TeamMemberInfoVo> teamMemberList(QueryTeamMemberDTO teamMemberDTO) {
-        Map<Long, UserBasicInfoVo> basicInfoVoMap = userService.basicInfoMap(null);
+        Map<Long, UserBasicInfoVo> basicInfoVoMap = userService.basicInfoMapAll(null);
         Map<Long,String> deptMap = deptService.deptMap();
         Long queryTeamId = teamMemberDTO.getTeamId();
 
@@ -114,14 +114,12 @@ public class RTeamMemberServiceImpl extends ServiceImpl<RTeamMemberMapper, RTeam
         }
     }
 
-
     private List<VueSelectVO> teamList(List<BTeam> teamList) {
         List<VueSelectVO> selectVOList = new ArrayList<>();
         Map<Long, List<BTeam>> resGroupMap = teamList.stream().collect(Collectors.groupingBy(BTeam::getParentId));
         putChildrenList(selectVOList, resGroupMap, null, MenuUtil.DEF_PARENT_ID);
         return selectVOList;
     }
-
 
     private void putChildrenList(List<VueSelectVO> selectVOList, Map<Long, List<BTeam>> resGroupMap, VueSelectVO selectVO, Long parentId) {
         resGroupMap.getOrDefault(parentId, new ArrayList<>()).stream().sorted(Comparator.comparing(BTeam::getName)).forEach(resInfo -> {

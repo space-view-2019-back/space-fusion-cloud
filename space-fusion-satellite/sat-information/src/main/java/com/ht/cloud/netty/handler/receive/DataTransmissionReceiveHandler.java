@@ -27,9 +27,13 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
 
     private TelemetryReceiveHandler telemetryReceiveHandler;
 
-    public DataTransmissionReceiveHandler(NettyClient client, BProviderTcp telemetryTcp) {
+    public DataTransmissionReceiveHandler(NettyClient client) {
         super(client);
-        this.telemetryReceiveHandler = NettyHandlerFactory.getClient(telemetryTcp.getProviderId(), telemetryTcp.getLastSatellite().getId(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
+        try{
+            this.telemetryReceiveHandler = NettyHandlerFactory.getClient(client.getProviderTcp().getProviderId(), client.getProviderTcp().getLastSatellite().getId(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
+        } catch (Exception e) {
+           log.error("{}#卫星未配置【遥测接收】",client.getProviderTcp().getId());
+        }
     }
 
     @Override
@@ -49,12 +53,12 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
         if (CollectionUtil.isNotEmpty(transDataList)) {
             String frameRegex = msg.getSatellite().getRegularFrameParseConfig().getFrameRegex();
             transDataList.stream()
-                    .forEach(item -> {
-                        RegexUtil.getAll(frameRegex,item.getFrame()).forEach(telemetryItem->{
-                            log.info("【{}】@ 随路遥测 {} ", msg.getSatellite().getCnName(), telemetryItem);
-                            telemetryReceiveHandler.channelRead0(ctx, new NettyMessage(InformationTypeEnum.TELEMETRY, msg.getSendSrc(), telemetryItem, msg.getSatellite()));
-                        });
+                .forEach(item -> {
+                    RegexUtil.getAll(frameRegex,item.getFrame()).forEach(telemetryItem->{
+                        log.info("【{}】@ 随路遥测 {} ", msg.getSatellite().getCnName(), telemetryItem);
+                        telemetryReceiveHandler.channelRead0(ctx, new NettyMessage(InformationTypeEnum.TELEMETRY, msg.getSendSrc(), telemetryItem, msg.getSatellite()));
                     });
+                });
         }
     }
 

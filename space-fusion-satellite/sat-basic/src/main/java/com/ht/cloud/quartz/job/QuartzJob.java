@@ -120,7 +120,7 @@ public class QuartzJob {
         }
         markdownMsgDetail += ("\n\n");
         if (ObjectUtil.isNotNull(telemetryPlan.getCaretakerUserId())) {
-            UserBasicInfoVo userBasicInfoVo = spaceFusionBasicFeignService.getBasicMobileInfo().getInfo().get(telemetryPlan.getCaretakerUserId())
+            UserBasicInfoVo userBasicInfoVo = spaceFusionBasicFeignService.getBasicMobileInfo().getInfo().get(telemetryPlan.getCaretakerUserId());
             if (ObjectUtil.isNotNull(userBasicInfoVo)) {
                 mobileList.add(userBasicInfoVo.getMobile());
                 markdownMsgDetail += ("值班人员：" + "@" + userBasicInfoVo.getMobile() + "\n\n");
