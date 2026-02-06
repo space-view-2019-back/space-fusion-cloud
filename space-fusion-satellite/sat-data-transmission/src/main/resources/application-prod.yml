@@ -1,48 +1,46 @@
-# 生产环境配置
 server:
-  port: 8051
+  port: 8011
 
 spring:
+  main:
+    allow-circular-references: true
+    allow-bean-definition-overriding: true
   application:
     name: sat-data-transmission
+    group: space-fusion-satellite
   cloud:
     nacos:
       discovery:
-        server-addr: ${NACOS_HOST:sat-nacos}:${NACOS_PORT:8848}
+        server-addr: nacos-service:8848
+        username: nacos
+        password: SpaceView2019@Nacos
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
-    #druid相关配置
     druid:
-      #监控统计拦截的filters
       filters: stat
       driver-class-name: org.postgresql.Driver
-      #基本属性
-      url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
-      username: ${PG_USER:sat-root}
-      password: ${PG_PASS:QxsjCloud@2019}
-      #配置初始化大小/最小/最大
+      url: jdbc:postgresql://10.0.0.215:35432/space_fusion_satellite
+      username: spaceview
+      password: SpaceView2019@PG
       initial-size: 1
       min-idle: 1
-      max-active: 35
-      #获取连接等待超时时间
-      max-wait: 60000
-      #间隔多久进行一次检测，检测需要关闭的空闲连接
+      max-active: 20
+      max-wait: 6000
       time-between-eviction-runs-millis: 60000
-      #一个连接在池中最小生存的时间
       min-evictable-idle-time-millis: 300000
       validation-query: SELECT 'x'
       test-while-idle: true
       test-on-borrow: false
       test-on-return: false
-      #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
       pool-prepared-statements: false
-      max-pool-prepared-statement-per-connection-size: 35
+      max-pool-prepared-statement-per-connection-size: 20
+      async-init: true
   data:
     redis:
-      host: ${REDIS_HOST:sat-redis}
-      port: ${REDIS_PORT:6379}
-      password: QxsjCloud@2019
+      host: 10.0.0.211
+      port: 36379
+      password: SpaceView2019@Redis
       database: 0
       timeout: 30000
       lettuce:
@@ -53,14 +51,8 @@ spring:
           min-idle: 0
         shutdown-timeout: 100
 
-# RocketMQ配置
 rocketmq:
-  name-server: 192.168.1.12:9876
+  name-server: 10.0.0.215:9876
   producer:
-    retry-next-server: true
-    group: sat-data-transmission
-logging:
-  level:
-    com:
-      obs:
-        services: ERROR
+    group: sat-basic
+

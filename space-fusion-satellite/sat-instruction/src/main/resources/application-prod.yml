@@ -10,7 +10,9 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: nacos-svc-nodeport.sat-manager:8848
+        server-addr: nacos-service:8848
+        username: nacos
+        password: SpaceView2019@Nacos
 
   datasource:
     name: postgre_datasource
@@ -21,7 +23,7 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      url: jdbc:postgresql://10.67.194.38:5432/space-fusion-satellite
+      url: jdbc:postgresql://10.0.0.215:35432/space_fusion_satellite
       username: spaceview
       password: SpaceView2019@PG
       #配置初始化大小/最小/最大
@@ -43,8 +45,8 @@ spring:
       max-pool-prepared-statement-per-connection-size: 35
   data:
     redis:
-      host: redis-svc-nodeport.sat-manager
-      port: 6379
+      host: 10.0.0.211
+      port: 36379
       password: SpaceView2019@Redis
       database: 0
       timeout: 30000
@@ -58,6 +60,6 @@ spring:
 
 # RocketMQ配置
 rocketmq:
-  name-server: 10.67.194.38:9876
+  name-server: 10.0.0.215:9876
   producer:
     group: sat-instruction

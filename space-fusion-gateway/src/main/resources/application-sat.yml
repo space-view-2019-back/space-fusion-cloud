@@ -59,7 +59,7 @@ spring:
             - RewritePath=/sat-space-dynamics/(?<segment>.*), /${segment}
         # sat-instruction 路由
         - id: sat-instruction
-          uri: http://localhost:8082
+          uri: http://localhost:8094
           predicates:
             - Path=/sat-instruction/**
           filters:

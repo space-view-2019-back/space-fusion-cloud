@@ -5,7 +5,7 @@ server:
 spring:
   application:
     name: sat-space-dynamics
-    group: space-cloud-satellite
+    group: space-fusion-satellite
   cloud:
     nacos:
       discovery:

@@ -10,7 +10,9 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: nacos-svc-nodeport.sat-manager:8848
+        server-addr: nacos-service:8848
+        username: nacos
+        password: SpaceView2019@Nacos
     gateway: # gateway简写，通过 网关地址/微服务名/接口地址 去调用服务
       httpclient:
         websocket:
@@ -25,13 +27,13 @@ spring:
           predicates:
             - Path=/socket/sat-info/**
         - id: websocket4
-          uri: "ws://space-fusion-basic:8093/socket/global"
+          uri: "ws://space-fusion-basic:30893/socket/global"
           predicates:
             - Path=/socket/global/**
   data:
     redis:
-      host: redis-svc-nodeport.sat-manager
-      port: 6379
+      host: 10.0.0.211
+      port: 36379
       password: SpaceView2019@Redis
       database: 0
       timeout: 30000
@@ -42,7 +44,6 @@ spring:
           max-idle: 8
           min-idle: 0
         shutdown-timeout: 100
-
 
 springdoc:
   api-docs:

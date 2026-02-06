@@ -1,8 +1,8 @@
 # 所有引用common-core的微服务统一使用以下配置环境
 spring:
   profiles:
-    # 仅能激活 dev/test/prod/local/sm 环境，其他环境不生效
-    active: sat
+    # 仅能激活 dev/test/prod/local/sm/sat 环境，其他环境不生效
+    active: prod
   cloud:
     nacos:
       config:

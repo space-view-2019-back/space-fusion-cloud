@@ -7,7 +7,7 @@ spring:
     allow-bean-definition-overriding: true
   application:
     name: sat-basic
-    group: space-cloud-satellite
+    group: space-fusion-satellite
   cloud:
     nacos:
       discovery:

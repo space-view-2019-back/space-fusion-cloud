@@ -1,17 +1,17 @@
 # 开发环境配置
 server:
-  port: 8081
+  port: 8094
 
 spring:
   application:
     name: sat-instruction
     group: space-fusion-satellite
-
+  main:
+    allow-bean-definition-overriding: true
   cloud:
     nacos:
       discovery:
-        server-addr: nacos-svc-nodeport.sat-manager:8848
-
+        server-addr: 127.0.0.1:8848
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
@@ -21,7 +21,13 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      url: jdbc:postgresql://10.67.194.38:5432/space-fusion-satellite
+      #      url: jdbc:postgresql://10.67.194.2:5432/space_fusion_satellite
+      #      username: sf_admin
+      #      password: SfAdmin@2025#$
+#      url: jdbc:postgresql://localhost:5432/space_fusion_satellite
+#      username: postgres
+#      password: 123456
+      url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite
       username: spaceview
       password: SpaceView2019@PG
       #配置初始化大小/最小/最大
@@ -43,9 +49,9 @@ spring:
       max-pool-prepared-statement-per-connection-size: 35
   data:
     redis:
-      host: redis-svc-nodeport.sat-manager
+      host: 127.0.0.1
       port: 6379
-      password: SpaceView2019@Redis
+      password: qxsjcloud
       database: 0
       timeout: 30000
       lettuce:
@@ -58,6 +64,6 @@ spring:
 
 # RocketMQ配置
 rocketmq:
-  name-server: 10.67.194.38:9876
+  name-server: 127.0.0.1:9876
   producer:
     group: sat-instruction

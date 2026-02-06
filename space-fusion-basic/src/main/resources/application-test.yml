@@ -1,9 +1,11 @@
 server:
-  port: 8011
-
+  port: 8093
 spring:
+  main:
+    allow-circular-references: true
   application:
-    name: sat-basic
+    name: space-fusion-basic
+    group: space-fusion-basic
   cloud:
     nacos:
       discovery:
@@ -14,7 +16,7 @@ spring:
     druid:
       filters: stat
       driver-class-name: org.postgresql.Driver
-      url: jdbc:postgresql://10.67.194.38:5432/satmanager_cloud
+      url: jdbc:postgresql://10.67.194.38:5432/space-fusion-basic
       username: spaceview
       password: SpaceView2019@PG
       initial-size: 1
@@ -48,9 +50,4 @@ spring:
 rocketmq:
   name-server: 10.67.194.38:9876
   producer:
-    group: sat-basic
-
-# 配置swagger文档的访问路径，访问地址：http://127.0.0.1:8080/doc.html
-springdoc:
-  swagger-ui:
-    path: /doc.html
+    group: space-fusion-basic-producer

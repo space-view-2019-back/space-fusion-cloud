@@ -1,10 +1,11 @@
-# 测试环境配置'
+# 开发环境配置
 server:
   port: 8091
 
 spring:
   application:
     name: sat-space-dynamics
+    group: space-fusion-satellite
   cloud:
     nacos:
       discovery:
@@ -17,7 +18,7 @@ spring:
       #监控统计拦截的filters
       filters: stat
       driver-class-name: org.postgresql.Driver
-      url: jdbc:postgresql://10.67.194.38:5432/satmanager_cloud
+      url: jdbc:postgresql://10.67.194.38:5432/space-fusion-satellite
       username: spaceview
       password: SpaceView2019@PG
       #配置初始化大小/最小/最大

@@ -1,10 +1,13 @@
-# 测试环境配置
+# 开发环境配置
 server:
   port: 8022
 
 spring:
   application:
     name: sat-telemetry-statistics
+    group: space-fusion-satellite
+  main:
+    allow-bean-definition-overriding: true
   cloud:
     nacos:
       discovery:
@@ -16,7 +19,7 @@ spring:
         pgMaster:
           driver-class-name: org.postgresql.Driver
           type: com.alibaba.druid.pool.DruidDataSource
-          url: jdbc:postgresql://10.67.194.38:5432/satmanager_cloud
+          url: jdbc:postgresql://10.67.194.38:5432/space-fusion-satellite
           username: spaceview
           password: SpaceView2019@PG
           #druid相关配置
@@ -43,7 +46,7 @@ spring:
         tdMaster:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: com.taosdata.jdbc.TSDBDriver
-          url: jdbc:TAOS://10.67.194.38:6030/satmanager_cloud
+          url: jdbc:TAOS://10.67.194.38:6030/space_fusion_satellite
           username: root
           password: SpaceView2019@TD
           #druid相关配置
@@ -88,6 +91,6 @@ spring:
 
 # RocketMQ配置
 rocketmq:
-  name-server: 127.0.0.1:9876
+  name-server: 10.67.194.38:9876
   producer:
     group: sat-telemetry-statistics

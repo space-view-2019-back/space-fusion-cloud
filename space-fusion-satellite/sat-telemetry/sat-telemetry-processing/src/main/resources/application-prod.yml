@@ -1,14 +1,19 @@
-# 生产环境配置
+# 开发环境配置
 server:
   port: 8021
 
 spring:
   application:
     name: sat-telemetry-processing
+    group: space-fusion-satellite
+  main:
+    allow-bean-definition-overriding: true
   cloud:
     nacos:
       discovery:
-        server-addr: ${NACOS_HOST:sat-nacos}:${NACOS_PORT:8848}
+        server-addr: nacos-service:8848
+        username: nacos
+        password: SpaceView2019@Nacos
   datasource:
     dynamic:
       primary: pgMaster
@@ -16,9 +21,9 @@ spring:
         pgMaster:
           driver-class-name: org.postgresql.Driver
           type: com.alibaba.druid.pool.DruidDataSource
-          url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
-          username: ${PG_USER:sat-root}
-          password: ${PG_PASS:QxsjCloud@2019}
+          url: jdbc:postgresql://10.0.0.215:35432/space_fusion_satellite
+          username: spaceview
+          password: SpaceView2019@PG
           #druid相关配置
           druid:
             #监控统计拦截的filters
@@ -43,9 +48,9 @@ spring:
         tdMaster:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: com.taosdata.jdbc.TSDBDriver
-          url: jdbc:TAOS://master1.tdengine.qxsjcloud.com:6030/satplatform_cloud
+          url: jdbc:TAOS://10.0.0.211:6030/satplatform_cloud
           username: root
-          password: QxsjCloud@2019
+          password: SpaceView2019@TD
           #druid相关配置
           druid:
             #监控统计拦截的filters
@@ -73,9 +78,9 @@ spring:
               timezone: Asia/Shanghai
   data:
     redis:
-      host: ${REDIS_HOST:sat-redis}
-      port: ${REDIS_PORT:6379}
-      password: ${PG_PASS:QxsjCloud@2019}
+      host: 10.0.0.211
+      port: 36379
+      password: SpaceView2019@Redis
       database: 0
       timeout: 30000
       lettuce:
@@ -88,6 +93,6 @@ spring:
 
 # RocketMQ配置
 rocketmq:
-  name-server: 192.168.1.12:9876
+  name-server: 10.0.0.215:9876
   producer:
     group: sat-telemetry-processing

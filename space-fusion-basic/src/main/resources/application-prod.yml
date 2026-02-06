@@ -9,14 +9,16 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: nacos-svc-nodeport.sat-manager:8848
+        server-addr: nacos-service:8848
+        username: nacos
+        password: SpaceView2019@Nacos
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
     druid:
       filters: stat
       driver-class-name: org.postgresql.Driver
-      url: jdbc:postgresql://10.67.194.38:5432/space-fusion-basic
+      url: jdbc:postgresql://10.0.0.215:35432/space_fusion_basic
       username: spaceview
       password: SpaceView2019@PG
       initial-size: 1
@@ -34,8 +36,8 @@ spring:
       async-init: true
   data:
     redis:
-      host: redis-svc-nodeport.sat-manager
-      port: 6379
+      host: 10.0.0.211
+      port: 36379
       password: SpaceView2019@Redis
       database: 0
       timeout: 30000
@@ -48,15 +50,6 @@ spring:
         shutdown-timeout: 100
 
 rocketmq:
-  name-server: 10.67.194.38:9876
+  name-server: 10.0.0.215:9876
   producer:
     group: space-fusion-basic-producer
-
-# MyBatis-Plus 配置
-#mybatis-plus:
-#  # SQL 日志输出
-#  configuration:
-#    # 开启 SQL 日志
-##    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
-#    # 显示执行的 SQL 语句
-#    map-underscore-to-camel-case: true

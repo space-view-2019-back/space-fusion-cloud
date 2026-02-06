@@ -1,10 +1,10 @@
-# 测试环境配置
+# 开发环境配置
 server:
-  port: 7000
+  port: 32101
 
 spring:
   application:
-    name: sat-gateway
+    name: space-fusion-gateway
   main:
     allow-bean-definition-overriding: true
   cloud:
@@ -12,14 +12,22 @@ spring:
       discovery:
         server-addr: nacos-svc-nodeport.sat-manager:8848
     gateway: # gateway简写，通过 网关地址/微服务名/接口地址 去调用服务
+      httpclient:
+        websocket:
+          # 单帧最大 payload 大小，单位字节，例如这里设为 10MB
+          max-frame-payload-length: 10485760
       discovery:
         locator:
           enabled: true
       routes:
         - id: websocket1
-          uri: "ws://sat-information:30008/infoWebSocket"
+          uri: "ws://sat-information:30008/socket/sat-info"
           predicates:
-            - Path=/infoWebSocket/**
+            - Path=/socket/sat-info/**
+        - id: websocket4
+          uri: "ws://space-fusion-basic:8093/socket/global"
+          predicates:
+            - Path=/socket/global/**
   data:
     redis:
       host: redis-svc-nodeport.sat-manager
@@ -34,3 +42,11 @@ spring:
           max-idle: 8
           min-idle: 0
         shutdown-timeout: 100
+
+springdoc:
+  api-docs:
+    enabled: false
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: false
+    path: /swagger-ui.html
