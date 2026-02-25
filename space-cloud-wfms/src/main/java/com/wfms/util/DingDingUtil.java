@@ -396,4 +396,15 @@ public class DingDingUtil {
         }
     }
 
+    public String getUserUnionId(String userId) throws ApiException {
+        String accessToken = getAccessToken();
+        DingTalkClient client = new DefaultDingTalkClient("https://oapi.dingtalk.com/topapi/v2/user/get");
+        OapiV2UserGetRequest req = new OapiV2UserGetRequest();
+        req.setUserid(userId);  // 传入userId
+        OapiV2UserGetResponse rsp = client.execute(req, accessToken);
+
+        // 返回结果中包含unionId字段
+        return rsp.getResult().getUnionid();  // 获取unionId
+    }
+
 }

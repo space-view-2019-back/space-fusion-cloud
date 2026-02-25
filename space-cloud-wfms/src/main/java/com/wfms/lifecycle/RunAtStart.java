@@ -13,6 +13,7 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.dingtalk.api.response.OapiAttendanceListResponse;
+import com.dingtalk.api.response.OapiProcessinstanceGetResponse;
 import com.dingtalk.api.response.OapiV2DepartmentListsubResponse;
 import com.dingtalk.api.response.OapiV2UserListResponse;
 import com.sf.mq.service.IRocketMQService;
@@ -93,6 +94,8 @@ public class RunAtStart implements ApplicationRunner {
 
     @Autowired
     public IRocketMQService rocketMQService;
+    @Autowired
+    private DingDingUtil dingDingUtil;
 
     @Override
     public void run(ApplicationArguments args) throws ApiException {
@@ -466,7 +469,7 @@ public class RunAtStart implements ApplicationRunner {
      */
     private static final String PROCESS_CODE_LEAVE = "PROC-1F57D535-0406-4743-8718-41E5759089A7";        // 请假审批
     private static final String PROCESS_CODE_BUSINESS_TRIP = "PROC-0B22080F-6C03-4835-8B48-2A5EEB93B67E"; // 出差审批
-    private static final String PROCESS_CODE_FIELD_WORK = "PROC-XXX-FIELD";   // 外勤审批
+    private static final String PROCESS_CODE_FIELD_WORK = "PROC-B44D3E42-B19B-4A38-905C-7F0368ADEDD7";   // 外勤审批（公出）
     private static final String PROCESS_CODE_OVERTIME = "PROC-F297D4B4-1983-44A3-BF36-CC684F15ECC7";  // 加班审批
     
     /**
@@ -476,22 +479,23 @@ public class RunAtStart implements ApplicationRunner {
     @Scheduled(cron = "0 30 0 * * ?")
     public void syncDingApprovalDataJob() {
         LocalDate yesterday = LocalDate.now().minusDays(1);
-//        LocalDate start = LocalDate.of(2025,1,1);
-//        LocalDate end = LocalDate.of(2025,12,31);
+/*        LocalDate start = LocalDate.of(2025,1,1);
+        LocalDate end = LocalDate.of(2025,12,31);*/
         log.info("【新考勤】开始同步审批数据 - {}", yesterday);
 
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
         // 转换成dingId UserBasicInfoVo map,过滤掉dingId是null的
-        Map<String, UserBasicInfoVo> dingIdUserBasicInfoVoMap = userBasicInfoVoMap.values().stream().filter(item -> ObjectUtil.isNotNull(item.getDingId())).collect(Collectors.toMap(UserBasicInfoVo::getDingId, item -> item));
+        Map<String, UserBasicInfoVo> dingIdUserBasicInfoVoMap = userBasicInfoVoMap.values().stream().filter(item -> ObjectUtil.isNotNull(item.getDingUnionId())).collect(Collectors.toMap(UserBasicInfoVo::getDingUnionId, item -> item));
 
         
         // 同步各类审批数据
         //循环每一天
 /*        for (LocalDate date = start; date.isBefore(end); date = date.plusDays(1)) {
-            syncLeaveApproval(date);
+            syncLeaveApproval(date, dingIdUserBasicInfoVoMap);
         }*/
         syncLeaveApproval(yesterday, dingIdUserBasicInfoVoMap);
         syncBusinessTripApproval(yesterday, dingIdUserBasicInfoVoMap);
+        syncFieldWorkApproval(yesterday, dingIdUserBasicInfoVoMap);
         syncOvertimeApproval(yesterday, dingIdUserBasicInfoVoMap);
         
         log.info("【新考勤】审批数据同步完成 - {}", yesterday);
@@ -1005,6 +1009,9 @@ public class RunAtStart implements ApplicationRunner {
             
             LocalDateTime startTime = targetDate.atStartOfDay();
             LocalDateTime endTime = targetDate.atTime(23, 59, 59);
+
+/*            LocalDateTime startTime = LocalDateTime.of(2025,5,1,0,0);
+            LocalDateTime endTime = LocalDateTime.of(2025,12,31,23,59);*/
             
             // 使用新的 getWorkflowList 方式获取流程实例列表
             List<String> instanceIds = DingDingUtil.dingUtil.getWorkflowList(
@@ -1104,22 +1111,99 @@ public class RunAtStart implements ApplicationRunner {
                     // 解析审批表单数据
                     // 根据实际的审批表单字段来解析
                     // 这里需要根据你的钉钉审批表单的实际字段来调整
-                    BDingAttendanceException exception = parseTripApprovalApproval(instance, dingIdUserBasicInfoVoMap);
+                    List<BDingAttendanceException> tripExceptionList = parseTripApprovalApproval(instance, dingIdUserBasicInfoVoMap);
 
-                    if (exception != null) {
-                        // 检查是否已存在
-                        BDingAttendanceException existing = dingAttendanceExceptionService.lambdaQuery()
-                                .eq(BDingAttendanceException::getApproveId, instanceId)
-                                .one();
+                    if (CollectionUtil.isNotEmpty(tripExceptionList)) {
+                        for (BDingAttendanceException exception : tripExceptionList) {
+                            // 检查是否已存在
+                            BDingAttendanceException existing = dingAttendanceExceptionService.lambdaQuery()
+                                    .eq(BDingAttendanceException::getApproveId, exception.getApproveId())
+                                    .eq(BDingAttendanceException::getUserId, exception.getUserId())
+                                    .one();
 
-                        if (existing == null) {
-                            dingAttendanceExceptionService.save(exception);
-                            log.info("【新考勤】{} - 新增审批记录: {}", logKey, instanceId);
-                        } else {
-                            exception.setId(existing.getId());
-                            exception.setCreateTime(existing.getCreateTime());
-                            dingAttendanceExceptionService.updateById(exception);
-                            log.info("【新考勤】{} - 更新审批记录: {}", logKey, instanceId);
+                            if (existing == null) {
+                                dingAttendanceExceptionService.save(exception);
+                                log.info("【新考勤】{} - 新增审批记录: {} - 用户: {}", logKey, exception.getApproveId(), exception.getUserId());
+                            } else {
+                                exception.setId(existing.getId());
+                                exception.setCreateTime(existing.getCreateTime());
+                                dingAttendanceExceptionService.updateById(exception);
+                                log.info("【新考勤】{} - 更新审批记录: {} - 用户: {}", logKey, exception.getApproveId(), exception.getUserId());
+                            }
+                        }
+                    }
+
+                } catch (Exception e) {
+                    log.error("【新考勤】{} - 处理审批实例 {} 失败", logKey, instanceId, e);
+                }
+            }
+            log.info("【新考勤】{} - 同步完成", logKey);
+            
+        } catch (Exception e) {
+            log.error("【新考勤】{} - 同步失败", logKey, e);
+        }
+    }
+
+    /**
+     * 同步公出审批数据（外勤）
+     */
+    private void syncFieldWorkApproval(LocalDate targetDate, Map<String, UserBasicInfoVo> dingIdUserBasicInfoVoMap) {
+        String logKey = "公出审批-" + targetDate;
+        
+        try {
+            if ("PROC-XXX-FIELD".equals(PROCESS_CODE_FIELD_WORK)) {
+                log.warn("【新考勤】{} - 未配置审批流程代码，跳过同步", logKey);
+                return;
+            }
+            
+/*            LocalDateTime startTime = targetDate.atStartOfDay();
+            LocalDateTime endTime = targetDate.atTime(23, 59, 59);*/
+
+            LocalDateTime startTime = LocalDateTime.of(2025,7,31,0,0);
+            LocalDateTime endTime = LocalDateTime.of(2025,7,31,23,59);
+            
+            // 使用新的 getWorkflowList 方式获取流程实例列表
+            List<String> instanceIds = DingDingUtil.dingUtil.getWorkflowList(
+                PROCESS_CODE_FIELD_WORK, 
+                startTime,
+                endTime
+            );
+            
+            log.info("【新考勤】{} - 获取到 {} 条审批记录", logKey, instanceIds.size());
+            for (String instanceId : instanceIds) {
+                try {
+                    // 获取审批详情
+                    com.dingtalk.api.response.OapiProcessinstanceGetResponse.ProcessInstanceTopVo instance =
+                            DingDingUtil.dingUtil.getApprovalInstanceDetail(instanceId);
+
+                    if (instance == null || !"COMPLETED".equals(instance.getStatus())) {
+                        continue; // 只处理已完成的审批
+                    }
+
+                    if(!"agree".equals(instance.getResult())){
+                        continue;
+                    }
+
+                    // 解析审批表单数据
+                    List<BDingAttendanceException> fieldWorkExceptionList = parseFieldWorkApproval(instance, dingIdUserBasicInfoVoMap);
+
+                    if (CollectionUtil.isNotEmpty(fieldWorkExceptionList)) {
+                        for (BDingAttendanceException exception : fieldWorkExceptionList) {
+                            // 检查是否已存在
+                            BDingAttendanceException existing = dingAttendanceExceptionService.lambdaQuery()
+                                    .eq(BDingAttendanceException::getApproveId, exception.getApproveId())
+                                    .eq(BDingAttendanceException::getUserId, exception.getUserId())
+                                    .one();
+
+                            if (existing == null) {
+                                dingAttendanceExceptionService.save(exception);
+                                log.info("【新考勤】{} - 新增审批记录: {} - 用户: {}", logKey, exception.getApproveId(), exception.getUserId());
+                            } else {
+                                exception.setId(existing.getId());
+                                exception.setCreateTime(existing.getCreateTime());
+                                dingAttendanceExceptionService.updateById(exception);
+                                log.info("【新考勤】{} - 更新审批记录: {} - 用户: {}", logKey, exception.getApproveId(), exception.getUserId());
+                            }
                         }
                     }
 
@@ -1178,25 +1262,26 @@ public class RunAtStart implements ApplicationRunner {
                     // 解析审批表单数据
                     // 根据实际的审批表单字段来解析
                     // 这里需要根据你的钉钉审批表单的实际字段来调整
-                    BDingAttendanceException exception = parseOvertimeApproval(instance, dingIdUserBasicInfoVoMap);
+                    List<BDingAttendanceException> exceptionList = parseOvertimeApproval(instance, dingIdUserBasicInfoVoMap);
+                    for(BDingAttendanceException exception : exceptionList) {
+                        if (exception != null) {
+                            // 检查是否已存在
+                            BDingAttendanceException existing = dingAttendanceExceptionService.lambdaQuery()
+                                    .eq(BDingAttendanceException::getApproveId, exception.getApproveId())
+                                    .eq(BDingAttendanceException::getUserId, exception.getUserId())
+                                    .one();
 
-                    if (exception != null) {
-                        // 检查是否已存在
-                        BDingAttendanceException existing = dingAttendanceExceptionService.lambdaQuery()
-                                .eq(BDingAttendanceException::getApproveId, instanceId)
-                                .one();
-
-                        if (existing == null) {
-                            dingAttendanceExceptionService.save(exception);
-                            log.info("【新考勤】{} - 新增审批记录: {}", logKey, instanceId);
-                        } else {
-                            exception.setId(existing.getId());
-                            exception.setCreateTime(existing.getCreateTime());
-                            dingAttendanceExceptionService.updateById(exception);
-                            log.info("【新考勤】{} - 更新审批记录: {}", logKey, instanceId);
+                            if (existing == null) {
+                                dingAttendanceExceptionService.save(exception);
+                                log.info("【新考勤】{} - 新增审批记录: {}", logKey, instanceId);
+                            } else {
+                                exception.setId(existing.getId());
+                                exception.setCreateTime(existing.getCreateTime());
+                                dingAttendanceExceptionService.updateById(exception);
+                                log.info("【新考勤】{} - 更新审批记录: {}", logKey, instanceId);
+                            }
                         }
                     }
-
                 } catch (Exception e) {
                     log.error("【新考勤】{} - 处理审批实例 {} 失败", logKey, instanceId, e);
                 }
@@ -1231,7 +1316,10 @@ public class RunAtStart implements ApplicationRunner {
             exception.setApproveStatus("APPROVED");
             
             // 获取发起人ID（钉钉ID转系统用户ID）
-            String dingId = instance.getOriginatorUserid();
+            String originatorUserid = instance.getOriginatorUserid();
+
+            String dingId = DingDingUtil.dingUtil.getUserUnionId(originatorUserid);
+
             UserBasicInfoVo userBasicInfoVo = dingIdUserBasicInfoVoMap.get(dingId);
             if(Objects.isNull(userBasicInfoVo)){
                 return null;
@@ -1261,11 +1349,13 @@ public class RunAtStart implements ApplicationRunner {
                          if (leaveInfoList.get(0).contains("上午")) {
                              String dateStr = leaveInfoList.get(0).replace(" 上午", "");
                              LocalDateTime startTime = LocalDateTimeUtil.parse(dateStr + " 08:30", "yyyy-MM-dd HH:mm");
+                             leaveRecord.setStartTimeStr(leaveInfoList.get(0));
                              leaveRecord.setStartTime(startTime);
                              exception.setStartTime(startTime);
                          } else if (leaveInfoList.get(0).contains("下午")) {
                              String dateStr = leaveInfoList.get(0).replace(" 下午", "");
-                             LocalDateTime startTime = LocalDateTimeUtil.parse(dateStr + " 17:30", "yyyy-MM-dd HH:mm");
+                             LocalDateTime startTime = LocalDateTimeUtil.parse(dateStr + " 13:30", "yyyy-MM-dd HH:mm");
+                             leaveRecord.setStartTimeStr(leaveInfoList.get(0));
                              leaveRecord.setStartTime(startTime);
                              exception.setStartTime(startTime);
                          } else {
@@ -1276,18 +1366,21 @@ public class RunAtStart implements ApplicationRunner {
                                  timePart = "08:30"; // 如果没有时间，默认设为 08:30
                              }
                              LocalDateTime startTime = LocalDateTimeUtil.parse(dateStr + " " + timePart, "yyyy-MM-dd HH:mm");
+                             leaveRecord.setStartTimeStr(leaveInfoList.get(0));
                              leaveRecord.setStartTime(startTime);
                              exception.setStartTime(startTime);
                          }
 
                          if (leaveInfoList.get(1).contains("上午")) {
                              String dateStr = leaveInfoList.get(1).replace(" 上午", "");
-                             LocalDateTime endTime = LocalDateTimeUtil.parse(dateStr + " 08:30", "yyyy-MM-dd HH:mm");
+                             LocalDateTime endTime = LocalDateTimeUtil.parse(dateStr + " 12:00", "yyyy-MM-dd HH:mm");
+                             leaveRecord.setEndTimeStr(leaveInfoList.get(1));
                              leaveRecord.setEndTime(endTime);
                              exception.setEndTime(endTime);
                          } else if (leaveInfoList.get(1).contains("下午")) {
                              String dateStr = leaveInfoList.get(1).replace(" 下午", "");
                              LocalDateTime endTime = LocalDateTimeUtil.parse(dateStr + " 17:30", "yyyy-MM-dd HH:mm");
+                             leaveRecord.setEndTimeStr(leaveInfoList.get(1));
                              leaveRecord.setEndTime(endTime);
                              exception.setEndTime(endTime);
                          } else {
@@ -1298,6 +1391,7 @@ public class RunAtStart implements ApplicationRunner {
                                  timePart = "17:30"; // 如果没有时间，默认设为 17:30
                              }
                              LocalDateTime endTime = LocalDateTimeUtil.parse(dateStr + " " + timePart, "yyyy-MM-dd HH:mm");
+                             leaveRecord.setEndTimeStr(leaveInfoList.get(1));
                              leaveRecord.setEndTime(endTime);
                              exception.setEndTime(endTime);
                          }
@@ -1314,6 +1408,43 @@ public class RunAtStart implements ApplicationRunner {
                              exception.setDurationHours(new BigDecimal(leaveInfoList.get(2)));
                          } else {
                              return null;
+                         }
+
+                         // 从 extValue 解析 durationInDay、durationInHour、开始/结束时间 到 leaveRecord
+                         String extValue = field.getExtValue();
+                         if (StrUtil.isNotBlank(extValue)) {
+                             try {
+                                 JSONObject extJson = JSON.parseObject(extValue);
+                                 if (extJson != null) {
+                                     BigDecimal durationInDay = extJson.getBigDecimal("durationInDay");
+                                     if (durationInDay != null) {
+                                         leaveRecord.setDurationDays(durationInDay);
+                                         exception.setDurationDays(durationInDay);
+                                     }
+                                     BigDecimal durationInHour = extJson.getBigDecimal("durationInHour");
+                                     if (durationInHour != null) {
+                                         leaveRecord.setDurationHours(durationInHour);
+                                         exception.setDurationHours(durationInHour);
+                                     }
+                                     // 从 detailList[0].approveInfo.fromTime/toTime 解析开始/结束时间
+                                     JSONArray detailList = extJson.getJSONArray("detailList");
+                                     if (detailList != null && !detailList.isEmpty()) {
+                                         JSONObject approveInfo = detailList.getJSONObject(0).getJSONObject("approveInfo");
+                                         if (approveInfo != null) {
+                                             Long fromTime = approveInfo.getLong("fromTime");
+                                             Long toTime = approveInfo.getLong("toTime");
+                                             if (fromTime != null) {
+                                                 leaveRecord.setExtStartTime(LocalDateTimeUtil.of(new java.util.Date(fromTime)));
+                                             }
+                                             if (toTime != null) {
+                                                 leaveRecord.setExtEndTime(LocalDateTimeUtil.of(new java.util.Date(toTime)));
+                                             }
+                                         }
+                                     }
+                                 }
+                             } catch (Exception e) {
+                                 log.error("parseLeaveApproval DDHolidayField-J2BWEN12 extValue parse fail, extValue={}", extValue, e);
+                             }
                          }
 
                      } else if ("请假事由".equals(id)) {
@@ -1364,31 +1495,20 @@ public class RunAtStart implements ApplicationRunner {
     }
 
 
-    private BDingAttendanceException parseOvertimeApproval(
+    private List<BDingAttendanceException> parseOvertimeApproval(
             com.dingtalk.api.response.OapiProcessinstanceGetResponse.ProcessInstanceTopVo instance
             , Map<String, UserBasicInfoVo> dingIdUserBasicInfoVoMap) {
 
-        try {
-            BDingAttendanceException exception = new BDingAttendanceException();
-            exception.setExceptionType("OVERTIME");
-            // 使用业务ID作为审批ID
-            exception.setApproveId(instance.getBusinessId());
-            exception.setApproveStatus("APPROVED");
+        List<BDingAttendanceException> overtimeExceptionList = new ArrayList<>();
 
-            // 获取发起人ID（钉钉ID转系统用户ID）
-            String dingId = instance.getOriginatorUserid();
-            UserBasicInfoVo userBasicInfoVo = dingIdUserBasicInfoVoMap.get(dingId);
-            if(Objects.isNull(userBasicInfoVo)){
-                return null;
-            }
-            Long userId = userBasicInfoVo.getId();
-            exception.setUserId(userId);
+        try {
 
             // 解析表单字段
             List<com.dingtalk.api.response.OapiProcessinstanceGetResponse.FormComponentValueVo> formValues =
                     instance.getFormComponentValues();
 
             if (CollectionUtil.isNotEmpty(formValues)) {
+
                 BDingLeaveOriginRecord leaveRecord = new BDingLeaveOriginRecord();
                 leaveRecord.setResponseJson(JacksonUtil.toJsonString(instance));
                 leaveRecord.setValueJson(JacksonUtil.toJsonString(formValues));
@@ -1404,10 +1524,14 @@ public class RunAtStart implements ApplicationRunner {
                         // 初始化变量
                         String startTime = null;
                         String finishTime = null;
-                        Double duration = null;
+                        BigDecimal duration = null;
                         String unit = null;
+                        BigDecimal extDurationDays = null;
+                        BigDecimal extDurationHours = null;
                         List<String> overtimers = new ArrayList<>();
+                        List<String> overtimeEmpIds = new ArrayList<>(); // 存储加班人的dingId
                         List<String> overtimeDingIds = new ArrayList<>(); // 存储加班人的dingId
+                        List<Long> overtimeUserIds = new ArrayList<>(); // 存储加班人的dingId
 
                         // 遍历 JSON 数组
                         for (int i = 0; i < jsonArray.size(); i++) {
@@ -1420,13 +1544,20 @@ public class RunAtStart implements ApplicationRunner {
                             } else if ("DDDateField".equals(componentName) && "DDDateField-K0Z00H29".equals(idInner)) {
                                 finishTime = component.getString("value"); // 结束时间
                             } else if ("NumberField".equals(componentName) && "NumberField-K0Z00H28".equals(idInner)) {
-                                duration = component.getDouble("value"); // 时长
-                                // 从 extValue 中提取单位
+                                duration = component.getBigDecimal("value"); // 时长
                                 String extValue = component.getString("extValue");
-                                if (extValue != null && extValue.contains("\"unit\":\"HOUR\"")) {
-                                    unit = "hour";
+                                if (StrUtil.isNotBlank(extValue)) {
+                                    JSONObject extJson = JSON.parseObject(extValue);
+                                    if (extJson != null) {
+                                        if ("HOUR".equalsIgnoreCase(extJson.getString("unit"))) {
+                                            unit = "hour";
+                                        }
+                                        extDurationDays = extJson.getBigDecimal("durationInDay");
+                                        extDurationHours = extJson.getBigDecimal("durationInHour");
+                                    }
                                 }
                             } else if ("InnerContactField".equals(componentName) && "InnerContactField-K0Z00H26".equals(idInner)) {
+                                // 单子提交人是不算入加班的，必须在加班人信息里面有才算加班
                                 // 解析加班人信息
                                 String extValue = component.getString("extValue");
                                 if (extValue != null) {
@@ -1435,12 +1566,19 @@ public class RunAtStart implements ApplicationRunner {
                                         JSONObject emplObj = emplArray.getJSONObject(j);
                                         String name = emplObj.getString("name");
                                         String emplId = emplObj.getString("emplId"); // 获取dingId
+                                        String dingId = DingDingUtil.dingUtil.getUserUnionId(emplId);
+                                        overtimeDingIds.add(dingId);
+                                        UserBasicInfoVo userBasicInfoVo = dingIdUserBasicInfoVoMap.get(dingId);
                                         overtimers.add(name);
-                                        overtimeDingIds.add(emplId); // 添加dingId到列表
+                                        overtimeEmpIds.add(emplId); // 添加dingId到列表
+                                        overtimeUserIds.add(userBasicInfoVo.getId());
                                     }
                                 }
                             }
                         }
+
+                        leaveRecord.setDurationDays(extDurationDays);
+                        leaveRecord.setDurationHours(extDurationHours != null ? extDurationHours : duration);
 
                         // 输出结果
                         log.info("加班开始时间: " + startTime);
@@ -1448,57 +1586,67 @@ public class RunAtStart implements ApplicationRunner {
                         log.info("加班时长: " + duration);
                         log.info("加班单位: " + unit);
                         log.info("加班人: " + String.join(",", overtimers));
-                        log.info("加班人dingId: " + String.join(",", overtimeDingIds)); // 输出dingId
+                        log.info("加班人empId: " + String.join(",", overtimeEmpIds)); // 输出empId
+                        log.info("加班人dingId: " + String.join(",", overtimeDingIds));
+                        log.info("加班人userId: " + String.join(",", String.valueOf(overtimeUserIds))); // 输出empId
+
+                        for(Long userId : overtimeUserIds){
+                            BDingAttendanceException exception = new BDingAttendanceException();
+                            exception.setExceptionType("OVERTIME");
+                            // 使用业务ID作为审批ID
+                            exception.setApproveId(instance.getBusinessId());
+                            exception.setApproveStatus("APPROVED");
+
+                            exception.setStartTime(LocalDateTimeUtil.parse(startTime, "yyyy-MM-dd HH:mm"));
+                            exception.setEndTime(LocalDateTimeUtil.parse(finishTime, "yyyy-MM-dd HH:mm"));
+                            exception.setDurationHours(extDurationHours != null ? extDurationHours : duration);
+                            exception.setDurationDays(extDurationDays);
+                            exception.setUserId(userId);
+                            // 获取审批人和时间
+                            if (CollectionUtil.isNotEmpty(instance.getOperationRecords())) {
+                                // 找到最后一个审批通过的记录
+                                instance.getOperationRecords().stream()
+                                        .filter(r -> "AGREE".equals(r.getOperationType()))
+                                        .reduce((first, second) -> second)
+                                        .ifPresent(lastApprove -> {
+                                            exception.setApproveTime(DateUtil.toLocalDateTime(lastApprove.getDate()));
+                                        });
+                            }
+
+                            exception.setCreateTime(LocalDateTime.now());
+                            exception.setUpdateTime(LocalDateTime.now());
+                            overtimeExceptionList.add(exception);
+                        }
                     }
 
                 }
-            } else {
-                return null;
             }
-
-            // 获取审批人和时间
-            if (CollectionUtil.isNotEmpty(instance.getOperationRecords())) {
-                // 找到最后一个审批通过的记录
-                instance.getOperationRecords().stream()
-                        .filter(r -> "AGREE".equals(r.getOperationType()))
-                        .reduce((first, second) -> second)
-                        .ifPresent(lastApprove -> {
-                            exception.setApproveTime(DateUtil.toLocalDateTime(lastApprove.getDate()));
-                        });
-            }
-
-            exception.setCreateTime(LocalDateTime.now());
-            exception.setUpdateTime(LocalDateTime.now());
-
-            return null;
-
+            return overtimeExceptionList;
         } catch (Exception e) {
-            log.error("【新考勤】解析请假审批失败", e);
+            log.error("【新考勤】解析加班审批失败", e);
             return null;
         }
     }
 
 
 
-    private BDingAttendanceException parseTripApprovalApproval(
+    private List<BDingAttendanceException> parseTripApprovalApproval(
             com.dingtalk.api.response.OapiProcessinstanceGetResponse.ProcessInstanceTopVo instance
             , Map<String, UserBasicInfoVo> dingIdUserBasicInfoVoMap) {
 
         try {
-            BDingAttendanceException exception = new BDingAttendanceException();
-            exception.setExceptionType("BUSINESS_TRIP");
-            // 使用业务ID作为审批ID
-            exception.setApproveId(instance.getBusinessId());
-            exception.setApproveStatus("APPROVED");
+            List<BDingAttendanceException> tripExceptionList = new ArrayList<>();
+
+            String originatorUserid = instance.getOriginatorUserid();
 
             // 获取发起人ID（钉钉ID转系统用户ID）
-            String dingId = instance.getOriginatorUserid();
+            String dingId = DingDingUtil.dingUtil.getUserUnionId(originatorUserid);
+
             UserBasicInfoVo userBasicInfoVo = dingIdUserBasicInfoVoMap.get(dingId);
             if(Objects.isNull(userBasicInfoVo)){
                 return null;
             }
-            Long userId = userBasicInfoVo.getId();
-            exception.setUserId(userId);
+            Long submitUserId = userBasicInfoVo.getId();
 
             // 解析表单字段
             List<com.dingtalk.api.response.OapiProcessinstanceGetResponse.FormComponentValueVo> formValues =
@@ -1509,10 +1657,22 @@ public class RunAtStart implements ApplicationRunner {
                 leaveRecord.setResponseJson(JacksonUtil.toJsonString(instance));
                 leaveRecord.setValueJson(JacksonUtil.toJsonString(formValues));
 
-                    // 解析出差审批单字段
-                    log.info("=== 检测到出差审批单(DDBizSuite-J4NUHWH9)，开始解析 ===");
-                    
-                    for (com.dingtalk.api.response.OapiProcessinstanceGetResponse.FormComponentValueVo field : formValues) {
+                // 解析出差审批单字段
+                log.info("=== 检测到出差审批单(DDBizSuite-J4NUHWH9)，开始解析 ===");
+
+                List<String> tripDingIds = new ArrayList<>();
+                List<String> tripEmpIds = new ArrayList<>();
+                List<Long> tripUserIds = new ArrayList<>();
+                LocalDateTime startTime = null;
+                LocalDateTime endTime = null;
+                BigDecimal duration = null;
+                String unit = null;
+                String dateStartStr = null;
+                String dateEndStr = null;
+                BigDecimal durationInDay = null;
+                BigDecimal durationInHour = null;
+
+                for (com.dingtalk.api.response.OapiProcessinstanceGetResponse.FormComponentValueVo field : formValues) {
                         String id = field.getId();
                         String fieldValue = field.getValue();
                         
@@ -1547,11 +1707,9 @@ public class RunAtStart implements ApplicationRunner {
                                                 JSONArray rowValue = itinerary.getJSONArray("rowValue");
                                                 
                                                 log.info("=== 解析第 {} 条行程 ===", k + 1);
-                                                
-                                                String startTime = null;
-                                                String endTime = null;
-                                                Object duration = null;
-                                                String unit = null;
+
+
+
                                                 
                                                 for (int j = 0; j < rowValue.size(); j++) {
                                                     JSONObject item = rowValue.getJSONObject(j);
@@ -1559,19 +1717,25 @@ public class RunAtStart implements ApplicationRunner {
                                                     
                                                     // 开始时间
                                                     if ("startTime".equals(bizAlias)) {
-                                                        startTime = item.getString("value");
+                                                        dateStartStr = item.getString("value");
+                                                        // 使用DateTimeFormatter解析日期并设置时间为00:00:00
+                                                        LocalDate localDate = LocalDate.parse(dateStartStr);
+                                                        startTime = localDate.atStartOfDay();
                                                         log.info("开始时间: {}", startTime);
                                                     }
                                                     
                                                     // 结束时间
                                                     if ("endTime".equals(bizAlias)) {
-                                                        endTime = item.getString("value");
+                                                        dateEndStr = item.getString("value");
+                                                        // 使用DateTimeFormatter解析日期并设置时间为23:59:59
+                                                        LocalDate localDate = LocalDate.parse(dateEndStr);
+                                                        endTime = localDate.atTime(23, 59, 59);
                                                         log.info("结束时间: {}", endTime);
                                                     }
                                                     
                                                     // 时长和单位
                                                     if ("duration".equals(bizAlias)) {
-                                                        duration = item.get("value");
+                                                        duration = item.getBigDecimal("value");
                                                         log.info("时长: {}", duration);
                                                         
                                                         // 解析extendValue获取单位
@@ -1581,15 +1745,15 @@ public class RunAtStart implements ApplicationRunner {
                                                             log.info("单位: {}", unit);
                                                             
                                                             // 还可以获取详细的时长信息
-                                                            Integer durationInDay = extendValue.getInteger("durationInDay");
-                                                            Integer durationInHour = extendValue.getInteger("durationInHour");
+                                                            durationInDay = extendValue.getBigDecimal("durationInDay");
+                                                            durationInHour = extendValue.getBigDecimal("durationInHour");
                                                             log.info("时长(天): {}, 时长(小时): {}", durationInDay, durationInHour);
                                                         }
                                                     }
                                                 }
                                                 
                                                 log.info("第 {} 条行程解析完成: 开始={}, 结束={}, 时长={}, 单位={}", 
-                                                        k + 1, startTime, endTime, duration, unit);
+                                                        k + 1, dateStartStr, dateEndStr, duration, unit);
                                             }
                                         }
                                     }
@@ -1615,6 +1779,12 @@ public class RunAtStart implements ApplicationRunner {
                                                 
                                                 log.info("同行人[{}] - ID: {}, 姓名: {}, 部门: {}, 头像: {}", 
                                                         m + 1, emplId, name, selectDeptName, avatar);
+
+                                                String inDingId = DingDingUtil.dingUtil.getUserUnionId(emplId);
+                                                tripDingIds.add(inDingId);
+                                                UserBasicInfoVo userBasicInfoInVo = dingIdUserBasicInfoVoMap.get(inDingId);
+                                                tripEmpIds.add(emplId); // 添加dingId到列表
+                                                tripUserIds.add(userBasicInfoInVo.getId());
                                             }
                                         }
                                     }
@@ -1622,31 +1792,268 @@ public class RunAtStart implements ApplicationRunner {
                             }
                         }
                     }
-                    log.info("=== 出差审批单解析完成 ===");
-
-                
+                for(Long userId : tripUserIds){
+                    makeTripExceptionData(instance, userId, startTime, endTime, durationInHour, durationInDay, tripExceptionList);
+                }
+                // 空或者没有符合的
+                if(CollectionUtil.isEmpty(tripExceptionList) || tripExceptionList.stream().noneMatch(e -> e.getUserId().equals(submitUserId))){
+                    makeTripExceptionData(instance, submitUserId, startTime, endTime, durationInHour, durationInDay, tripExceptionList);
+                }
+                log.info("=== 出差审批单解析完成 ===");
             } else {
                 return null;
             }
 
-            // 获取审批人和时间
-            if (CollectionUtil.isNotEmpty(instance.getOperationRecords())) {
-                // 找到最后一个审批通过的记录
-                instance.getOperationRecords().stream()
-                        .filter(r -> "AGREE".equals(r.getOperationType()))
-                        .reduce((first, second) -> second)
-                        .ifPresent(lastApprove -> {
-                            exception.setApproveTime(DateUtil.toLocalDateTime(lastApprove.getDate()));
-                        });
-            }
-
-            exception.setCreateTime(LocalDateTime.now());
-            exception.setUpdateTime(LocalDateTime.now());
-
-            return null;
+            return tripExceptionList;
 
         } catch (Exception e) {
-            log.error("【新考勤】解析请假审批失败", e);
+            log.error("【新考勤】解析出差审批失败", e);
+            return null;
+        }
+    }
+
+    private void makeTripExceptionData(OapiProcessinstanceGetResponse.ProcessInstanceTopVo instance, Long userId, LocalDateTime startTime, LocalDateTime endTime, BigDecimal durationInHour, BigDecimal durationInDay, List<BDingAttendanceException> tripExceptionList) {
+        BDingAttendanceException exception = new BDingAttendanceException();
+        exception.setExceptionType("BUSINESS_TRIP");
+        // 使用业务ID+用户ID作为审批ID，区分同一出差单的不同用户
+        exception.setApproveId(instance.getBusinessId());
+        exception.setApproveStatus("APPROVED");
+
+        exception.setStartTime(startTime);
+        exception.setEndTime(endTime);
+        exception.setDurationHours(durationInHour);
+        exception.setDurationDays(durationInDay);
+        exception.setUserId(userId);
+        // 获取审批人和时间
+        if (CollectionUtil.isNotEmpty(instance.getOperationRecords())) {
+            // 找到最后一个审批通过的记录
+            instance.getOperationRecords().stream()
+                    .filter(r -> "AGREE".equals(r.getOperationType()))
+                    .reduce((first, second) -> second)
+                    .ifPresent(lastApprove -> {
+                        exception.setApproveTime(DateUtil.toLocalDateTime(lastApprove.getDate()));
+                    });
+        }
+
+        exception.setCreateTime(LocalDateTime.now());
+        exception.setUpdateTime(LocalDateTime.now());
+        tripExceptionList.add(exception);
+    }
+
+    /**
+     * 解析公出审批数据（外勤）
+     * 
+     * 公出审批表单字段：
+     * - DDGooutField-K2BK8XY5: 公出时间字段
+     *   value格式: ["2025-08-01 08:30","2025-08-01 17:30",7.5,"hour","","外出类型"]
+     *   包含：开始时间、结束时间、时长、单位（hour/day）、空字段、公出类型
+     *   
+     * - InnerContactField_KKJ7BH91: 同行人字段
+     *   extValue格式: [{"nick":"姓名","emplId":"员工ID","name":"姓名",...}]
+     *   可能包含多个同行人员
+     * 
+     * 解析逻辑：
+     * 1. 获取审批单的发起人作为默认公出人员
+     * 2. 解析公出时间字段，获取开始/结束时间、时长、公出类型
+     * 3. 解析同行人员列表，获取所有参与公出的人员
+     * 4. 如果没有同行人，使用审批发起人
+     * 5. 为每个公出人员生成一条 BDingAttendanceException 记录
+     * 6. 设置异常类型为 "FIELD_WORK"（公出）
+     * 7. 审批ID格式: businessId + "_" + userId
+     * 
+     * @param instance 审批实例详情
+     * @param dingIdUserBasicInfoVoMap 钉钉ID到用户信息的映射
+     * @return 公出异常记录列表
+     */
+    private List<BDingAttendanceException> parseFieldWorkApproval(
+            com.dingtalk.api.response.OapiProcessinstanceGetResponse.ProcessInstanceTopVo instance,
+            Map<String, UserBasicInfoVo> dingIdUserBasicInfoVoMap) {
+        
+        try {
+            List<BDingAttendanceException> fieldWorkExceptionList = new ArrayList<>();
+            
+            // 获取审批发起人信息
+            String originatorUserid = instance.getOriginatorUserid();
+            String dingId = DingDingUtil.dingUtil.getUserUnionId(originatorUserid);
+            UserBasicInfoVo userBasicInfoVo = dingIdUserBasicInfoVoMap.get(dingId);
+            if(Objects.isNull(userBasicInfoVo)){
+                log.warn("公出审批发起人未找到对应系统用户 - emplId: {}", originatorUserid);
+                return null;
+            }
+            Long submitUserId = userBasicInfoVo.getId();
+            
+            // 解析表单字段
+            List<com.dingtalk.api.response.OapiProcessinstanceGetResponse.FormComponentValueVo> formValues =
+                    instance.getFormComponentValues();
+            
+            if (CollectionUtil.isEmpty(formValues)) {
+                log.warn("公出审批表单字段为空");
+                return null;
+            }
+            
+            // 定义需要解析的字段变量
+            List<Long> fieldWorkUserIds = new ArrayList<>();  // 公出人员ID列表
+            LocalDateTime startTime = null;                   // 开始时间
+            LocalDateTime endTime = null;                     // 结束时间
+            BigDecimal durationInHour = null;                 // 时长（小时）
+            BigDecimal durationInDay = null;                  // 时长（天）
+            String fieldWorkType = null;                      // 公出类型
+            
+            // 遍历表单字段进行解析
+            for (com.dingtalk.api.response.OapiProcessinstanceGetResponse.FormComponentValueVo field : formValues) {
+                String fieldId = field.getId();
+                String fieldName = field.getName();
+                String fieldValue = field.getValue();
+                String extValue = field.getExtValue();
+                
+                // 解析公出时间字段 (DDGooutField-K2BK8XY5)
+                // value=["2025-08-01 08:30","2025-08-01 17:30",7.5,"hour","","外出类型"]
+                if ("DDGooutField-K2BK8XY5".equals(fieldId)) {
+                    log.info("找到公出时间字段，开始解析");
+                    
+                    if (StrUtil.isNotBlank(fieldValue)) {
+                        List<String> gooutInfoList = JacksonUtil.jsonToList(fieldValue, String.class);
+                        
+                        if (CollectionUtil.isNotEmpty(gooutInfoList) && gooutInfoList.size() >= 4) {
+                            // 解析开始时间
+                            String startTimeStr = gooutInfoList.get(0);
+                            if (startTimeStr.contains("上午")) {
+                                String dateStr = startTimeStr.replace(" 上午", "");
+                                startTime = LocalDateTimeUtil.parse(dateStr + " 08:30", "yyyy-MM-dd HH:mm");
+                            } else if (startTimeStr.contains("下午")) {
+                                String dateStr = startTimeStr.replace(" 下午", "");
+                                startTime = LocalDateTimeUtil.parse(dateStr + " 13:30", "yyyy-MM-dd HH:mm");
+                            } else {
+                                startTime = LocalDateTimeUtil.parse(startTimeStr, "yyyy-MM-dd HH:mm");
+                            }
+                            
+                            // 解析结束时间
+                            String endTimeStr = gooutInfoList.get(1);
+                            if (endTimeStr.contains("上午")) {
+                                String dateStr = endTimeStr.replace(" 上午", "");
+                                endTime = LocalDateTimeUtil.parse(dateStr + " 12:00", "yyyy-MM-dd HH:mm");
+                            } else if (endTimeStr.contains("下午")) {
+                                String dateStr = endTimeStr.replace(" 下午", "");
+                                endTime = LocalDateTimeUtil.parse(dateStr + " 17:30", "yyyy-MM-dd HH:mm");
+                            } else {
+                                endTime = LocalDateTimeUtil.parse(endTimeStr, "yyyy-MM-dd HH:mm");
+                            }
+                            
+                            // 解析时长
+                            durationInHour = new BigDecimal(gooutInfoList.get(2));
+                            
+                            // 解析单位
+                            String unit = gooutInfoList.get(3);
+                            if ("day".equals(unit)) {
+                                durationInDay = new BigDecimal(gooutInfoList.get(2));
+                            } else if ("hour".equals(unit)) {
+                                // 小时不需要额外处理，已经设置了 durationInHour
+                            }
+                            
+                            // 解析公出类型（第6个元素）
+                            if (gooutInfoList.size() >= 6) {
+                                fieldWorkType = gooutInfoList.get(5);
+                            }
+                            
+                            log.info("公出时间解析完成 - 开始: {}, 结束: {}, 时长: {}小时, 类型: {}", 
+                                    startTime, endTime, durationInHour, fieldWorkType);
+                        }
+                    }
+                    
+                    // 从extValue中获取更详细的信息
+                    if (StrUtil.isNotBlank(extValue)) {
+                        JSONObject extJson = JSON.parseObject(extValue);
+                        if (extJson.containsKey("durationInDay")) {
+                            durationInDay = extJson.getBigDecimal("durationInDay");
+                        }
+                        if (extJson.containsKey("durationInHour")) {
+                            durationInHour = extJson.getBigDecimal("durationInHour");
+                        }
+                    }
+                }
+                
+                // 解析同行人字段 (InnerContactField_KKJ7BH91)
+                // extValue=[{"nick":"黄旭","emplId":"01244829041286057","name":"黄旭",...}]
+                else if ("InnerContactField_KKJ7BH91".equals(fieldId)) {
+                    log.info("找到同行人字段，开始解析");
+                    
+                    if (StrUtil.isNotBlank(extValue)) {
+                        JSONArray partnersArray = JSON.parseArray(extValue);
+                        log.info("同行人总数: {}", partnersArray.size());
+                        
+                        for (int i = 0; i < partnersArray.size(); i++) {
+                            JSONObject partner = partnersArray.getJSONObject(i);
+                            String emplId = partner.getString("emplId");
+                            String name = partner.getString("name");
+                            
+                            try {
+                                String partnerDingId = DingDingUtil.dingUtil.getUserUnionId(emplId);
+                                UserBasicInfoVo partnerUserInfo = dingIdUserBasicInfoVoMap.get(partnerDingId);
+                                
+                                if (partnerUserInfo != null) {
+                                    fieldWorkUserIds.add(partnerUserInfo.getId());
+                                    log.info("同行人[{}] - ID: {}, 姓名: {}, 系统用户ID: {}", 
+                                            i + 1, emplId, name, partnerUserInfo.getId());
+                                } else {
+                                    log.warn("同行人[{}] - ID: {}, 姓名: {}, 未找到对应系统用户", i + 1, emplId, name);
+                                }
+                            } catch (Exception e) {
+                                log.error("解析同行人[{}]失败 - ID: {}, 姓名: {}", i + 1, emplId, name, e);
+                            }
+                        }
+                    }
+                }
+                
+                log.debug("公出表单字段 - ID: {}, Name: {}, Value: {}", fieldId, fieldName, fieldValue);
+            }
+            
+            // 如果没有指定公出人员或者同行人中没有发起人，使用发起人
+            if (CollectionUtil.isEmpty(fieldWorkUserIds) || fieldWorkUserIds.stream().noneMatch(userId -> submitUserId.equals(userId))) {
+                fieldWorkUserIds.add(submitUserId);
+            }
+            
+            // 为每个公出人员生成异常记录
+            for (Long userId : fieldWorkUserIds) {
+                BDingAttendanceException exception = new BDingAttendanceException();
+                exception.setExceptionType("FIELD_WORK");
+                exception.setApproveId(instance.getBusinessId() + "_" + userId);
+                exception.setApproveStatus("APPROVED");
+                exception.setUserId(userId);
+                
+                // 设置时间和时长
+                exception.setStartTime(startTime);
+                exception.setEndTime(endTime);
+                exception.setDurationHours(durationInHour);
+                exception.setDurationDays(durationInDay);
+                
+                // 设置公出类型作为子类型
+                if (StrUtil.isNotBlank(fieldWorkType)) {
+                    exception.setSubType(fieldWorkType);
+                }
+                
+                // 获取审批通过时间
+                if (CollectionUtil.isNotEmpty(instance.getOperationRecords())) {
+                    instance.getOperationRecords().stream()
+                            .filter(r -> "AGREE".equals(r.getOperationType()))
+                            .reduce((first, second) -> second)
+                            .ifPresent(lastApprove -> {
+                                exception.setApproveTime(DateUtil.toLocalDateTime(lastApprove.getDate()));
+                            });
+                }
+                
+                exception.setCreateTime(LocalDateTime.now());
+                exception.setUpdateTime(LocalDateTime.now());
+                fieldWorkExceptionList.add(exception);
+                
+                log.info("生成公出异常记录 - 用户ID: {}, 时间: {} ~ {}, 时长: {}小时, 类型: {}", 
+                        userId, startTime, endTime, durationInHour, fieldWorkType);
+            }
+            
+            log.info("公出审批解析完成，共生成 {} 条记录", fieldWorkExceptionList.size());
+            return fieldWorkExceptionList;
+            
+        } catch (Exception e) {
+            log.error("【新考勤】解析公出审批失败", e);
             return null;
         }
     }
