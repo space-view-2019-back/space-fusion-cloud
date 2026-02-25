@@ -79,6 +79,9 @@ public class WorkTimeController {
     @Autowired
     private IRNodeJoinService nodeJoinService;
 
+    @Autowired
+    private IBDingAttendanceExceptionService dingAttendanceExceptionService;
+
     @ApiOperation(value = "修改填报记录")
     @PostMapping(value = "/updateRecord")
     @SatPermission(apiDesc = "修改填报记录")
@@ -193,11 +196,12 @@ public class WorkTimeController {
         return CommonResponse.success(new WorkRecordMonthTotalVo(totalVoList));
     }
 
+
     @ApiOperation(value = "钉钉工作时长（日）")
     @PostMapping(value = "/dingWorkTime")
     @SatPermission(apiDesc = "钉钉工作时长（日）")
     public CommonResponse<BigDecimal> dingWorkTime(@RequestBody @Valid QueryWorkRecordDTO recordDTO) {
-        BDingClockRecord dingClockRecord = dingClockRecordService.lambdaQuery().eq(BDingClockRecord::getUserId, recordDTO.getUserId())
+        /*BDingClockRecord dingClockRecord = dingClockRecordService.lambdaQuery().eq(BDingClockRecord::getUserId, recordDTO.getUserId())
                 .eq(BDingClockRecord::getWorkDate, recordDTO.getDate()).one();
         if (ObjectUtil.isNull(dingClockRecord)) {
             return CommonResponse.success(BigDecimal.ZERO);
@@ -228,7 +232,9 @@ public class WorkTimeController {
             }
             return CommonResponse.success(TimeNumberConverUtil.minutesConvertToHours(Math.toIntExact(betMinutes)));
         }
-        return CommonResponse.success(new BigDecimal(9));
+        return CommonResponse.success(new BigDecimal(9));*/
+        BigDecimal hours = dingAttendanceExceptionService.calculateWorkHoursForDate(recordDTO.getDate(), recordDTO.getUserId());
+        return CommonResponse.success(hours);
     }
 
 

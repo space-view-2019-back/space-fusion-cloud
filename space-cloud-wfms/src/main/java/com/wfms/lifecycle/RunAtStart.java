@@ -102,11 +102,12 @@ public class RunAtStart implements ApplicationRunner {
 //        DingDingUtil.dingUtil.getUserId("18998919813");
         cacheWorkDate();
 //        initDingClockRecord("2024-07-21");
-        syncDingApprovalDataJob();
+//        syncDingApprovalDataJob();
 //        syncDingClockRecord(LocalDate.now(),null);
 //        initUserSelect();
 //        workInputNotify();
 //        autoSyncDingUser();
+        syncNewDingAttendanceRecordJob();
     }
 
     private void cacheWorkDate() {
@@ -511,6 +512,8 @@ public class RunAtStart implements ApplicationRunner {
         LocalDate nowDate = now.toLocalDate();
         Integer hourInfo = Integer.parseInt(LocalDateTimeUtil.format(now, "HHmm"));
 
+        syncNewDingAttendanceRecord(nowDate, null);
+
         // 上班高峰期：8:00-9:40，下班高峰期：17:30-20:30
         if ((hourInfo >= 800 && hourInfo <= 940) || (hourInfo >= 1730 && hourInfo <= 2030)) {
             log.info("【新考勤】同步打卡记录 - {}", nowDate);
@@ -567,18 +570,8 @@ public class RunAtStart implements ApplicationRunner {
             for (LocalDate workDate : existingDates) {
                 log.info("【新考勤】同步补卡记录 - {}", workDate);
                 syncNewDingAttendanceRecord(workDate, null);
-                
-                // 同步完补卡后，重新计算该日期的考勤汇总
-                try {
-                    calculateDailySummaryForDate(workDate);
-                    log.info("【新考勤】重新计算考勤汇总 - {}", workDate);
-                } catch (Exception e) {
-                    log.error("【新考勤】计算考勤汇总失败 - {}", workDate, e);
-                }
             }
-            
             log.info("【新考勤】补卡数据同步完成");
-            
         } catch (Exception e) {
             log.error("【新考勤】同步补卡数据失败", e);
         }
@@ -713,281 +706,7 @@ public class RunAtStart implements ApplicationRunner {
         }
     }
 
-    /**
-     * 计算每日考勤汇总
-     * 每天凌晨1点计算前一天的考勤汇总
-     */
-    @Scheduled(cron = "0 0 1 * * ?")
-    public void calculateDailySummaryJob() {
-        LocalDate yesterday = LocalDate.now().minusDays(1);
-        log.info("【新考勤】开始计算考勤汇总 - {}", yesterday);
-        calculateDailySummaryForDate(yesterday);
-    }
 
-    /**
-     * 计算指定日期的考勤汇总
-     * @param workDate 工作日期
-     */
-    public void calculateDailySummaryForDate(LocalDate workDate) {
-        String logKey = LocalDateTimeUtil.formatNormal(workDate);
-        
-        try {
-            // 1. 获取所有用户
-            Map<Long, UserBasicInfoVo> userMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
-            
-            // 2. 获取日期信息
-            BDate bDate = CacheUtil.instance.getDateCacheMap().get(workDate);
-            if (bDate == null) {
-                log.warn("{} 未找到日期配置信息", logKey);
-                return;
-            }
-            
-            boolean isWorkday = (bDate.getIsNotWork() == 0 || bDate.getDayCode() == HolidayType.COM_DAY_OFF);
-            boolean isHoliday = (bDate.getDayCode() == HolidayType.HOLIDAY);
-            boolean isWeekend = (bDate.getDayCode() == HolidayType.WEEK_END);
-            
-            // 3. 获取当天所有打卡记录
-            Map<Long, List<BDingAttendanceRecord>> recordsMap = dingAttendanceRecordService.lambdaQuery()
-                .eq(BDingAttendanceRecord::getWorkDate, workDate)
-                .list()
-                .stream()
-                .collect(Collectors.groupingBy(BDingAttendanceRecord::getUserId));
-            
-            // 4. 获取当天所有异常记录（请假、出差等）
-            Map<Long, List<BDingAttendanceException>> exceptionsMap = dingAttendanceExceptionService.lambdaQuery()
-                .le(BDingAttendanceException::getStartTime, workDate.atTime(23, 59, 59))
-                .ge(BDingAttendanceException::getEndTime, workDate.atStartOfDay())
-                .eq(BDingAttendanceException::getApproveStatus, "APPROVED")
-                .list()
-                .stream()
-                .collect(Collectors.groupingBy(BDingAttendanceException::getUserId));
-            
-            List<SDingAttendanceDailySummary> summaryList = new ArrayList<>();
-            LocalDateTime now = LocalDateTime.now();
-            
-            // 5. 遍历所有用户计算考勤
-            for (Long userId : userMap.keySet()) {
-                SDingAttendanceDailySummary summary = calculateUserDailySummary(
-                    userId, workDate, bDate, isWorkday, isHoliday, isWeekend,
-                    recordsMap.getOrDefault(userId, new ArrayList<>()),
-                    exceptionsMap.getOrDefault(userId, new ArrayList<>()),
-                    now
-                );
-                
-                if (summary != null) {
-                    summaryList.add(summary);
-                }
-            }
-            
-            // 6. 保存或更新汇总记录
-            if (CollectionUtil.isNotEmpty(summaryList)) {
-                // 先查询已存在的记录
-                List<SDingAttendanceDailySummary> existingSummaries = dingAttendanceDailySummaryService.lambdaQuery()
-                    .eq(SDingAttendanceDailySummary::getWorkDate, workDate)
-                    .list();
-                
-                Map<Long, SDingAttendanceDailySummary> existingMap = existingSummaries.stream()
-                    .collect(Collectors.toMap(SDingAttendanceDailySummary::getUserId, Function.identity()));
-                
-                List<SDingAttendanceDailySummary> addList = new ArrayList<>();
-                List<SDingAttendanceDailySummary> updateList = new ArrayList<>();
-                
-                for (SDingAttendanceDailySummary summary : summaryList) {
-                    SDingAttendanceDailySummary existing = existingMap.get(summary.getUserId());
-                    if (existing == null) {
-                        addList.add(summary);
-                    } else {
-                        summary.setId(existing.getId());
-                        summary.setCreateTime(existing.getCreateTime());
-                        updateList.add(summary);
-                    }
-                }
-                
-                if (CollectionUtil.isNotEmpty(addList)) {
-                    dingAttendanceDailySummaryService.saveBatch(addList);
-                    log.info("{} 新增考勤汇总 {} 条", logKey, addList.size());
-                }
-                if (CollectionUtil.isNotEmpty(updateList)) {
-                    dingAttendanceDailySummaryService.updateBatchById(updateList);
-                    log.info("{} 更新考勤汇总 {} 条", logKey, updateList.size());
-                }
-            }
-            
-            log.info("{} 考勤汇总计算完成", logKey);
-            
-        } catch (Exception e) {
-            log.error("{} 计算考勤汇总失败", logKey, e);
-        }
-    }
-
-    /**
-     * 计算单个用户的每日考勤汇总
-     */
-    private SDingAttendanceDailySummary calculateUserDailySummary(
-            Long userId, LocalDate workDate, BDate bDate,
-            boolean isWorkday, boolean isHoliday, boolean isWeekend,
-            List<BDingAttendanceRecord> records,
-            List<BDingAttendanceException> exceptions,
-            LocalDateTime now) {
-        
-        SDingAttendanceDailySummary summary = new SDingAttendanceDailySummary();
-        summary.setUserId(userId);
-        summary.setWorkDate(workDate);
-        summary.setIsWorkday(isWorkday);
-        summary.setIsWeekend(isWeekend);
-        summary.setIsHoliday(isHoliday);
-        summary.setDateType(bDate.getInfo());
-        summary.setHolidayName(bDate.getName());
-        summary.setCreateTime(now);
-        summary.setUpdateTime(now);
-        
-        // 获取上下班打卡记录
-        BDingAttendanceRecord onDuty = records.stream()
-            .filter(r -> "OnDuty".equals(r.getCheckType()))
-            .findFirst().orElse(null);
-        BDingAttendanceRecord offDuty = records.stream()
-            .filter(r -> "OffDuty".equals(r.getCheckType()))
-            .findFirst().orElse(null);
-        
-        // 优先判断全天异常情况
-        BDingAttendanceException fullDayLeave = findFullDayException(exceptions, workDate, "LEAVE");
-        if (fullDayLeave != null) {
-            summary.setAttendanceStatus("LEAVE");
-            summary.setLeaveHours(fullDayLeave.getDurationHours());
-            summary.setLeaveType(fullDayLeave.getSubType());
-            summary.setEffectiveWorkMinutes(0);
-            summary.setCalculationNote("全天请假");
-            summary.setExceptionIds(fullDayLeave.getId().toString());
-            return summary;
-        }
-        
-        BDingAttendanceException businessTrip = findFullDayException(exceptions, workDate, "BUSINESS_TRIP");
-        if (businessTrip != null) {
-            summary.setAttendanceStatus("BUSINESS_TRIP");
-            summary.setBusinessTripHours(businessTrip.getDurationHours());
-            summary.setEffectiveWorkMinutes(480); // 出差按8小时
-            summary.setCalculationNote("全天出差，按8小时计算");
-            summary.setExceptionIds(businessTrip.getId().toString());
-            return summary;
-        }
-        
-        // 非工作日（周末、节假日）
-        if (!isWorkday) {
-            // 检查是否有加班
-            if (onDuty != null && offDuty != null) {
-                // 有打卡，计算加班工时
-                LocalDateTime onTime = onDuty.getUserCheckTime();
-                LocalDateTime offTime = offDuty.getUserCheckTime();
-                if (offTime.isBefore(onTime)) {
-                    offTime = offTime.plusDays(1);
-                }
-                
-                int actualMinutes = (int) ChronoUnit.MINUTES.between(onTime, offTime);
-                int deductLunch = (actualMinutes > 360 && onTime.getHour() < 12 && offTime.getHour() >= 13) ? 60 : 0;
-                int effectiveMinutes = actualMinutes - deductLunch;
-                
-                summary.setAttendanceStatus("OVERTIME");
-                summary.setIsOvertimeWork(true);
-                summary.setOnWorkTime(onTime);
-                summary.setOffWorkTime(offTime);
-                summary.setOnWorkSourceType(onDuty.getSourceType());
-                summary.setOffWorkSourceType(offDuty.getSourceType());
-                summary.setIsComplete(true);
-                summary.setActualWorkMinutes(actualMinutes);
-                summary.setDeductLunchMinutes(deductLunch);
-                summary.setOvertimeWorkMinutes(effectiveMinutes);
-                summary.setEffectiveWorkMinutes(effectiveMinutes);
-                summary.setCalculationNote(String.format("非工作日加班：实际%d分钟（%.1f小时）", 
-                    effectiveMinutes, effectiveMinutes / 60.0));
-                summary.setNeedManualReview(true);
-            } else {
-                // 无打卡，正常休息
-                summary.setAttendanceStatus(isHoliday ? "HOLIDAY" : "WEEKEND");
-                summary.setEffectiveWorkMinutes(0);
-                summary.setCalculationNote(isHoliday ? "节假日休息" : "周末休息");
-            }
-            return summary;
-        }
-        
-        // 工作日处理
-        if (onDuty == null || offDuty == null) {
-            // 缺卡
-            summary.setIsComplete(false);
-            summary.setAttendanceStatus("ABSENT");
-            summary.setEffectiveWorkMinutes(0);
-            
-            if (onDuty == null && offDuty == null) {
-                summary.setCalculationNote("全天缺勤（上下班均未打卡）");
-            } else if (onDuty == null) {
-                summary.setCalculationNote("上午缺勤（缺上班卡）");
-            } else {
-                summary.setCalculationNote("下午缺勤（缺下班卡）");
-            }
-            summary.setNeedManualReview(true);
-        } else {
-            // 完整打卡
-            LocalDateTime onTime = onDuty.getUserCheckTime();
-            LocalDateTime offTime = offDuty.getUserCheckTime();
-            if (offTime.isBefore(onTime)) {
-                offTime = offTime.plusDays(1);
-            }
-            
-            int actualMinutes = (int) ChronoUnit.MINUTES.between(onTime, offTime);
-            int deductLunch = (onTime.getHour() < 12 && offTime.getHour() >= 13) ? 60 : 0;
-            int effectiveMinutes = actualMinutes - deductLunch;
-            
-            summary.setIsComplete(true);
-            summary.setOnWorkTime(onTime);
-            summary.setOffWorkTime(offTime);
-            summary.setOnWorkSourceType(onDuty.getSourceType());
-            summary.setOffWorkSourceType(offDuty.getSourceType());
-            summary.setActualWorkMinutes(actualMinutes);
-            summary.setDeductLunchMinutes(deductLunch);
-            summary.setEffectiveWorkMinutes(Math.max(0, effectiveMinutes));
-            summary.setAttendanceStatus("NORMAL");
-            
-            // 检查补卡
-            boolean hasMakeup = "APPROVE".equals(onDuty.getSourceType()) || 
-                               "APPROVE".equals(offDuty.getSourceType());
-            summary.setHasMakeup(hasMakeup);
-            
-            if (hasMakeup) {
-                // 检查是否跨月补卡
-                boolean isCrossMonth = (onDuty.getIsCrossMonthMakeup() != null && onDuty.getIsCrossMonthMakeup()) ||
-                                     (offDuty.getIsCrossMonthMakeup() != null && offDuty.getIsCrossMonthMakeup());
-                
-                if (isCrossMonth) {
-                    summary.setCalculationNote("正常工作（包含跨月补卡，需重点审核）");
-                } else {
-                    summary.setCalculationNote("正常工作（包含补卡，建议审核）");
-                }
-                summary.setNeedManualReview(true);
-            } else {
-                summary.setCalculationNote("正常工作");
-            }
-        }
-        
-        return summary;
-    }
-
-    /**
-     * 查找全天异常记录
-     */
-    private BDingAttendanceException findFullDayException(
-            List<BDingAttendanceException> exceptions, 
-            LocalDate workDate, 
-            String exceptionType) {
-        
-        LocalDateTime dayStart = workDate.atStartOfDay();
-        LocalDateTime dayEnd = workDate.atTime(23, 59, 59);
-        
-        return exceptions.stream()
-            .filter(e -> exceptionType.equals(e.getExceptionType()))
-            .filter(e -> !e.getStartTime().isAfter(dayStart) && !e.getEndTime().isBefore(dayEnd))
-            .filter(e -> "APPROVED".equals(e.getApproveStatus()))
-            .findFirst()
-            .orElse(null);
-    }
 
     // ========================================
     // 审批数据同步方法
@@ -1008,7 +727,7 @@ public class RunAtStart implements ApplicationRunner {
             }
             
             LocalDateTime startTime = targetDate.atStartOfDay();
-            LocalDateTime endTime = targetDate.atTime(23, 59, 59);
+            LocalDateTime endTime = targetDate.atTime(23, 59, 59,999999999);
 
 /*            LocalDateTime startTime = LocalDateTime.of(2025,5,1,0,0);
             LocalDateTime endTime = LocalDateTime.of(2025,12,31,23,59);*/
@@ -1080,11 +799,11 @@ public class RunAtStart implements ApplicationRunner {
                 return;
             }
             
-            /*LocalDateTime startTime = targetDate.atStartOfDay();
-            LocalDateTime endTime = targetDate.atTime(23, 59, 59);*/
+            LocalDateTime startTime = targetDate.atStartOfDay();
+            LocalDateTime endTime = targetDate.atTime(23, 59, 59, 999999999);
 
-            LocalDateTime startTime = LocalDateTime.of(2025,5,29,0,0);
-            LocalDateTime endTime = LocalDateTime.of(2025,5,30,0,0);
+/*            LocalDateTime startTime = LocalDateTime.of(2025,5,29,0,0);
+            LocalDateTime endTime = LocalDateTime.of(2025,5,30,0,0);*/
             
             // 使用新的 getWorkflowList 方式获取流程实例列表
             List<String> instanceIds = DingDingUtil.dingUtil.getWorkflowList(
@@ -1156,11 +875,11 @@ public class RunAtStart implements ApplicationRunner {
                 return;
             }
             
-/*            LocalDateTime startTime = targetDate.atStartOfDay();
-            LocalDateTime endTime = targetDate.atTime(23, 59, 59);*/
+            LocalDateTime startTime = targetDate.atStartOfDay();
+            LocalDateTime endTime = targetDate.atTime(23, 59, 59, 999999999);
 
-            LocalDateTime startTime = LocalDateTime.of(2025,7,31,0,0);
-            LocalDateTime endTime = LocalDateTime.of(2025,7,31,23,59);
+/*            LocalDateTime startTime = LocalDateTime.of(2025,7,31,0,0);
+            LocalDateTime endTime = LocalDateTime.of(2025,7,31,23,59);*/
             
             // 使用新的 getWorkflowList 方式获取流程实例列表
             List<String> instanceIds = DingDingUtil.dingUtil.getWorkflowList(
@@ -1231,11 +950,11 @@ public class RunAtStart implements ApplicationRunner {
                 return;
             }
             
-/*            LocalDateTime startTime = targetDate.atStartOfDay();
-            LocalDateTime endTime = targetDate.atTime(23, 59, 59);*/
+            LocalDateTime startTime = targetDate.atStartOfDay();
+            LocalDateTime endTime = targetDate.atTime(23, 59, 59, 999999999);
 
-            LocalDateTime startTime = LocalDateTime.of(2025,8,1,0,0);
-            LocalDateTime endTime = LocalDateTime.of(2025,8,3,0,0);
+/*            LocalDateTime startTime = LocalDateTime.of(2025,8,1,0,0);
+            LocalDateTime endTime = LocalDateTime.of(2025,8,3,0,0);*/
             
             // 使用新的 getWorkflowList 方式获取流程实例列表
             List<String> instanceIds = DingDingUtil.dingUtil.getWorkflowList(
