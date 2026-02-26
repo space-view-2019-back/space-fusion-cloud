@@ -511,7 +511,6 @@ public class RunAtStart implements ApplicationRunner {
         LocalDateTime now = LocalDateTime.now();
         LocalDate nowDate = now.toLocalDate();
         Integer hourInfo = Integer.parseInt(LocalDateTimeUtil.format(now, "HHmm"));
-
         // 上班高峰期：8:00-9:40，下班高峰期：17:30-20:30
         if ((hourInfo >= 800 && hourInfo <= 940) || (hourInfo >= 1730 && hourInfo <= 2030)) {
             log.info("【新考勤】同步打卡记录 - {}", nowDate);
