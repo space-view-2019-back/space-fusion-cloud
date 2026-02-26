@@ -8,6 +8,7 @@ import com.wfms.dto.userTechGroup.QueryUserTechGroupDTO;
 import com.wfms.dto.userTechGroup.SaveUserTechGroupDTO;
 import com.wfms.entity.BUserTechGroup;
 import com.wfms.vo.userTechGroup.UserTechGroupVo;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * <p>
@@ -43,4 +44,11 @@ public interface IBUserTechGroupService extends IService<BUserTechGroup> {
      * 批量逻辑删除
      */
     void batchRemoveUserTechGroup(BatchDeleteDTO dto);
+
+    /**
+     * Excel 导入用户专业组
+     * 规则：姓名必须存在；一个用户只保留一条未删除专业组；
+     * 专业组相同则忽略，不同则更新
+     */
+    String importUserTechGroup(MultipartFile file);
 }

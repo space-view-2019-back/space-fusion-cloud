@@ -17,7 +17,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.validation.Valid;
 
@@ -82,5 +84,21 @@ public class UserTechGroupController {
     public CommonResponse<?> batchRemove(@Valid @RequestBody BatchDeleteDTO dto) {
         userTechGroupService.batchRemoveUserTechGroup(dto);
         return CommonResponse.success();
+    }
+
+    /**
+     * Excel 导入用户专业组
+     * Excel 格式：第一列「姓名」，第二列「专业组」
+     * 规则：姓名不存在整体报错；同用户专业组相同则忽略，不同则更新
+     */
+    @PostMapping("/importExcel")
+    @ApiOperation(value = "Excel 导入用户专业组")
+    @SatPermission(apiDesc = "Excel 导入用户专业组")
+    public CommonResponse<?> importExcel(@RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            return CommonResponse.error("上传文件不能为空");
+        }
+        String result = userTechGroupService.importUserTechGroup(file);
+        return CommonResponse.success(result);
     }
 }
