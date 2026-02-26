@@ -8,6 +8,7 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.enums.ResponseEnum;
+import com.sf.core.model.vo.user.SysUserDeptVO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.model.vo.user.UserInfoVO;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
@@ -673,6 +674,15 @@ public class WorkTimeController {
             Map<Long, UserInfoVO> userInfoVOMap = extUserInfoMapResponse.getInfo();
 //            List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getDeptId, SUser::getTechGroup).in(SUser::getId, userIdSet).orderByAsc(SUser::getNickname).list();
 
+            // 单独获取所在的所有科室
+            List<Long> userIdList = userIdSet.stream().toList();
+            CommonResponse<List<SysUserDeptVO>> userListDeptResp = spaceFusionBasicFeignService.getUserListDept(userIdList);
+            List<SysUserDeptVO> userListDept = userListDeptResp.getInfo();
+            Map<Long, String> userDeptNamesMap = new HashMap<>();   // 不为null，逗号隔开
+            if(CollectionUtil.isNotEmpty(userListDept)){
+                userDeptNamesMap.putAll(userListDept.stream().collect(Collectors.groupingBy(SysUserDeptVO::getUserId, Collectors.mapping(SysUserDeptVO::getDeptName, Collectors.joining(",")))));
+            }
+
             // 根据userIdSet从userBasicInfoVoMap获取数据
             List<UserBasicInfoBusinessVo> userList = userIdSet.stream()
                     .map(userId -> {
@@ -702,7 +712,7 @@ public class WorkTimeController {
             //型号记录映射
             AtomicInteger userAtomic = new AtomicInteger(1);
             userList.forEach(user -> {
-                WorkTypeReportVo userReportVo = WorkTypeReportVo.userReport(nameMapped.getOrDefault(user.getDeptId(), "未知-未知"), user, userAtomic.getAndIncrement());
+                WorkTypeReportVo userReportVo = WorkTypeReportVo.userReport(nameMapped.getOrDefault(user.getDeptId(), "未知-未知"), user, userAtomic.getAndIncrement(), userDeptNamesMap);
                 List<SWorkTimeRecord> userRecordList = userTimeRecordMap.get(user.getId());
                 if (CollectionUtil.isNotEmpty(userRecordList)) {
                     userRecordList.forEach(timeRecord -> {
