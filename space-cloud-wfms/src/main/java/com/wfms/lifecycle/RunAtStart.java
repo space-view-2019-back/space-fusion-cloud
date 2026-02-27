@@ -81,9 +81,6 @@ public class RunAtStart implements ApplicationRunner {
     private IBDingAttendanceExceptionService dingAttendanceExceptionService;
 
     @Autowired
-    private ISDingAttendanceDailySummaryService dingAttendanceDailySummaryService;
-
-    @Autowired
     private IBDingLeaveOriginRecordService dingLeaveOriginRecordService;
 
     @Autowired
