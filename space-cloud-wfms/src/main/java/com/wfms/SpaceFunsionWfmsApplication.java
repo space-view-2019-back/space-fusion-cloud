@@ -14,7 +14,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 @ConfigurationPropertiesScan("com.wfms.properties")
 @EnableConfigurationProperties
-@SpringBootApplication(scanBasePackages = {"com.wfms", "com.sf.core.service"})
+@SpringBootApplication(scanBasePackages = {"com.wfms", "com.sf.core.service", "com.sf.core.utils"})
 public class SpaceFunsionWfmsApplication {
 
     public static void main(String[] args) {
