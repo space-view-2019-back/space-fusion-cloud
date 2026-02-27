@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.wfms.dto.PageDTO;
 import com.wfms.entity.BProcessNode;
+import com.wfms.enums.ProcessNodeStatusEnum;
 import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -32,6 +33,12 @@ public class QueryNodePageDTO extends Page<BProcessNode> {
 
     @ApiModelProperty(value = "节点名称")
     private String name;
+
+    /**
+     * 节点状态
+     */
+    @ApiModelProperty(value = "节点状态")
+    private ProcessNodeStatusEnum nodeStatus;
 
     /**
      * 是否待审批

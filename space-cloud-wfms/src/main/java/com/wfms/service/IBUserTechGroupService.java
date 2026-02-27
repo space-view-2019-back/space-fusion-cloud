@@ -2,6 +2,7 @@ package com.wfms.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.bo.CommonResponse;
 import com.wfms.dto.userTechGroup.BatchDeleteDTO;
 import com.wfms.dto.userTechGroup.BatchUpdateTechGroupDTO;
 import com.wfms.dto.userTechGroup.QueryUserTechGroupDTO;
@@ -51,4 +52,6 @@ public interface IBUserTechGroupService extends IService<BUserTechGroup> {
      * 专业组相同则忽略，不同则更新
      */
     String importUserTechGroup(MultipartFile file);
+
+    CommonResponse<String> getUserTechGroup(Long userId);
 }

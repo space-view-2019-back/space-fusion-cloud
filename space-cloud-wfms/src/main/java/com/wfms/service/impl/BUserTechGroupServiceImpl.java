@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -269,5 +270,16 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
         }
 
         return "导入成功，共新增 " + createCount + " 条，更新 " + updateCount + " 条，忽略 " + skipCount + " 条";
+    }
+
+    @Override
+    public CommonResponse<String> getUserTechGroup(Long userId) {
+        BUserTechGroup userTechGroup = this.lambdaQuery().eq(BUserTechGroup::getUserId, userId)
+                .eq(BUserTechGroup::getDeleteFlag, false)
+                .one();
+        if(Objects.isNull(userTechGroup)){
+            return CommonResponse.error("未查询到专业组，请联系管理员去配置！");
+        }
+        return CommonResponse.success(userTechGroup.getTechGroup());
     }
 }

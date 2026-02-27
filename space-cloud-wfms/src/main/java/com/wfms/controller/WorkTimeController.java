@@ -83,6 +83,9 @@ public class WorkTimeController {
     @Autowired
     private IBDingAttendanceExceptionService dingAttendanceExceptionService;
 
+    @Autowired
+    private IBUserTechGroupService userTechGroupService;
+
     @ApiOperation(value = "修改填报记录")
     @PostMapping(value = "/updateRecord")
     @SatPermission(apiDesc = "修改填报记录")
@@ -670,8 +673,12 @@ public class WorkTimeController {
         if (CollectionUtil.isNotEmpty(timeRecordList)) {
             Set<Long> userIdSet = timeRecordList.stream().map(SWorkTimeRecord::getCreateUserId).collect(Collectors.toSet());
 
-            CommonResponse<Map<Long, UserInfoVO>> extUserInfoMapResponse = spaceFusionBasicFeignService.getUserInfoMap(userIdSet.stream().toList());
-            Map<Long, UserInfoVO> userInfoVOMap = extUserInfoMapResponse.getInfo();
+            List<BUserTechGroup> userTechGroupList = userTechGroupService.lambdaQuery().in(BUserTechGroup::getUserId, userIdSet).eq(BUserTechGroup::getDeleteFlag, Boolean.FALSE).list();
+            Map<Long, BUserTechGroup> userTechGroupMap = new HashMap<>();
+            if(CollectionUtil.isNotEmpty(userTechGroupList)){
+                userTechGroupMap.putAll(userTechGroupList.stream().collect(Collectors.toMap(BUserTechGroup::getUserId, item -> item)));
+            }
+
 //            List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getDeptId, SUser::getTechGroup).in(SUser::getId, userIdSet).orderByAsc(SUser::getNickname).list();
 
             // 单独获取所在的所有科室
@@ -689,9 +696,9 @@ public class WorkTimeController {
                         UserBasicInfoVo vo = userBasicInfoVoMap.get(userId);
                         UserBasicInfoBusinessVo userBasicInfoBusinessVo = new UserBasicInfoBusinessVo();
                         BeanUtils.copyProperties(vo, userBasicInfoBusinessVo);
-                        UserInfoVO userInfoVO = userInfoVOMap.get(userId);
-                        if(Objects.nonNull(userInfoVO)){
-                            userBasicInfoBusinessVo.setTechGroup(userInfoVO.getJobPosition());
+                        BUserTechGroup bUserTechGroup = userTechGroupMap.get(userId);
+                        if(Objects.nonNull(bUserTechGroup)){
+                            userBasicInfoBusinessVo.setTechGroup(bUserTechGroup.getTechGroup());
                         }
                         return userBasicInfoBusinessVo;
                     })

@@ -60,7 +60,7 @@ public class BDingAttendanceExceptionServiceImpl extends ServiceImpl<BDingAttend
         Map<String, BigDecimal> rangeResult = calculateWorkHoursForRange(date, date, null);
         Map<Long, BigDecimal> result = new HashMap<>(rangeResult.size());
         for (Map.Entry<String, BigDecimal> entry : rangeResult.entrySet()) {
-            // key 格式：userId_yyyy-MM-dd
+            // key 格式：userId_yyyyMMdd
             String userId = entry.getKey().split("_")[0];
             result.put(Long.valueOf(userId), entry.getValue());
         }

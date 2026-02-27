@@ -160,6 +160,9 @@
                     and handle_user_id = #{userId}
                 </otherwise>
             </choose>
+            <if test="nodeStatus != null">
+                and node_status = #{nodeStatus}
+            </if>
         </where>
     </select>
 

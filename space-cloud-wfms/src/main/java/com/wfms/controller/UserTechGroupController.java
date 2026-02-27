@@ -101,4 +101,14 @@ public class UserTechGroupController {
         String result = userTechGroupService.importUserTechGroup(file);
         return CommonResponse.success(result);
     }
+
+    /**
+     * 根据用户id查询专业组
+     */
+    @PostMapping("/getUserTechGroup")
+    @ApiOperation(value = "根据用户id查询专业组")
+    @SatPermission(apiDesc = "根据用户id查询专业组")
+    public CommonResponse<String> getUserTechGroup(@RequestParam("userId") Long userId) {
+        return userTechGroupService.getUserTechGroup(userId);
+    }
 }
