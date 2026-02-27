@@ -102,6 +102,7 @@ public class RunAtStart implements ApplicationRunner {
 //        workInputNotify();
 //        autoSyncDingUser();
 //        syncNewDingAttendanceRecordJob();
+//        workInputNotifyToday();
     }
 
     private void cacheWorkDate() {
@@ -283,6 +284,7 @@ public class RunAtStart implements ApplicationRunner {
                 DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.DIGITAL_BOARD,title, Arrays.asList(user.getId()),0L, DingCardRedirectEnum.DIGITAL_BOARD);
                 rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
             } catch (Exception e) {
+                log.error("【{}】 的工作时报填写调用推送MQ异常", user.getId(), e);
                 log.error("【{}】 的工作时报填写调用推送MQ失败", user.getId());
             }
         });
@@ -310,6 +312,7 @@ public class RunAtStart implements ApplicationRunner {
                 DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.DIGITAL_BOARD,title, Arrays.asList(user.getId()),0L, DingCardRedirectEnum.DIGITAL_BOARD);
                 rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
             } catch (Exception e) {
+                log.error("【{}】 的工作时报填写调用推送MQ异常", user.getId(), e);
                 log.error("【{}】 的工作时报填写调用推送MQ失败", user.getId());
             }
         });
