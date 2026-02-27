@@ -500,6 +500,7 @@ public class RunAtStart implements ApplicationRunner {
      * 同步钉钉打卡记录到新表
      * 每5分钟执行一次（上班时间和下班时间频繁同步）
      */
+    private AtomicInteger newDingJobAtomic = new AtomicInteger();
     @Scheduled(cron = "0 0/5 * * * ?")
     public void syncNewDingAttendanceRecordJob() {
         LocalDateTime now = LocalDateTime.now();
@@ -512,7 +513,8 @@ public class RunAtStart implements ApplicationRunner {
         }
         // 加班时段：20:30-次日07:50，每20分钟同步一次
         else if (hourInfo > 2030 || hourInfo < 750) {
-            if (dingJobAtomic.get() % 4 == 0) {
+            if (newDingJobAtomic.incrementAndGet() % 4 == 0) {
+                newDingJobAtomic.set(0);
                 if (hourInfo < 750) {
                     nowDate = nowDate.minusDays(1);
                 }
@@ -622,6 +624,7 @@ public class RunAtStart implements ApplicationRunner {
                     recordresultList.stream()
                         .filter(item -> !"NotSigned".equals(item.getLocationResult()))
                         .forEach(record -> {
+                            // record.getUserId()是钉钉返回的dingId不是系统的用户id
                             String recordKey = record.getUserId() + "_" + record.getCheckType();
                             List<BDingAttendanceRecord> existingRecords = existingRecordsMap.get(recordKey);
                             

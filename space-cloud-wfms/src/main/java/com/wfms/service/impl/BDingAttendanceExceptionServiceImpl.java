@@ -138,7 +138,7 @@ public class BDingAttendanceExceptionServiceImpl extends ServiceImpl<BDingAttend
         // ---- 2. 查询范围内所有已通过的异常审批（按需过滤用户）----
         // 4 种类型：LEAVE / BUSINESS_TRIP / FIELD_WORK / OVERTIME
         var exceptionQuery = this.lambdaQuery()
-                .le(BDingAttendanceException::getStartTime, endDate.atTime(23, 59, 59))
+                .le(BDingAttendanceException::getStartTime, endDate.atTime(23, 59, 59, 999999999))
                 .ge(BDingAttendanceException::getEndTime, startDate.atStartOfDay())
                 .eq(BDingAttendanceException::getApproveStatus, "APPROVED");
         if (filterByUser) {
@@ -205,18 +205,20 @@ public class BDingAttendanceExceptionServiceImpl extends ServiceImpl<BDingAttend
 
         // 过滤出与当天有时间重叠的异常记录
         LocalDateTime dayStart = date.atStartOfDay();
-        LocalDateTime dayEnd = date.atTime(23, 59, 59);
+        LocalDateTime dayEnd = date.atTime(23, 59, 59, 999999999);
         List<BDingAttendanceException> todayExceptions = userExceptions.stream()
                 .filter(e -> !e.getStartTime().isAfter(dayEnd) && !e.getEndTime().isBefore(dayStart))
                 .collect(Collectors.toList());
 
-        // 获取上下班打卡
+        // 获取上下班打卡：多次打卡时，上班取最早一条，下班取最晚一条
         BDingAttendanceRecord onDuty = dayRecords.stream()
                 .filter(r -> "OnDuty".equals(r.getCheckType()))
-                .findFirst().orElse(null);
+                .min(Comparator.comparing(BDingAttendanceRecord::getUserCheckTime))
+                .orElse(null);
         BDingAttendanceRecord offDuty = dayRecords.stream()
                 .filter(r -> "OffDuty".equals(r.getCheckType()))
-                .findFirst().orElse(null);
+                .max(Comparator.comparing(BDingAttendanceRecord::getUserCheckTime))
+                .orElse(null);
 
         if (!isWorkday) {
             return computeOvertimeHours(date, onDuty, offDuty, todayExceptions);
