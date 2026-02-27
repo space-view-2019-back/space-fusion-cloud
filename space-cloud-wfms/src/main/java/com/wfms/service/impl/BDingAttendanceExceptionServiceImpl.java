@@ -279,9 +279,10 @@ public class BDingAttendanceExceptionServiceImpl extends ServiceImpl<BDingAttend
             }
 
             long minutes = ChronoUnit.MINUTES.between(effectiveStart, effectiveEnd);
-            if (containsFullLunchBreak(effectiveStart, effectiveEnd)) {
+            // 非工作日加班的午休的也是加班，所以不需要减去1.5小时
+/*            if (containsFullLunchBreak(effectiveStart, effectiveEnd)) {
                 minutes = Math.max(0L, minutes - LUNCH_MINUTES);
-            }
+            }*/
             totalOvertimeMinutes += minutes;
         }
 
