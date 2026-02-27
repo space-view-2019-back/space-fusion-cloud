@@ -81,9 +81,6 @@ public class RunAtStart implements ApplicationRunner {
     private IBDingAttendanceExceptionService dingAttendanceExceptionService;
 
     @Autowired
-    private IBDingLeaveOriginRecordService dingLeaveOriginRecordService;
-
-    @Autowired
     private QxProperties qxProperties;
 
     @Autowired
@@ -1045,9 +1042,6 @@ public class RunAtStart implements ApplicationRunner {
                 instance.getFormComponentValues();
             
             if (CollectionUtil.isNotEmpty(formValues)) {
-                BDingLeaveOriginRecord leaveRecord = new BDingLeaveOriginRecord();
-                leaveRecord.setResponseJson(JacksonUtil.toJsonString(instance));
-                leaveRecord.setValueJson(JacksonUtil.toJsonString(formValues));
                 for (com.dingtalk.api.response.OapiProcessinstanceGetResponse.FormComponentValueVo field : formValues) {
                     String id = field.getId();
                     String fieldName = field.getName();
@@ -1062,14 +1056,10 @@ public class RunAtStart implements ApplicationRunner {
                          if (leaveInfoList.get(0).contains("上午")) {
                              String dateStr = leaveInfoList.get(0).replace(" 上午", "");
                              LocalDateTime startTime = LocalDateTimeUtil.parse(dateStr + " 08:30", "yyyy-MM-dd HH:mm");
-                             leaveRecord.setStartTimeStr(leaveInfoList.get(0));
-                             leaveRecord.setStartTime(startTime);
                              exception.setStartTime(startTime);
                          } else if (leaveInfoList.get(0).contains("下午")) {
                              String dateStr = leaveInfoList.get(0).replace(" 下午", "");
                              LocalDateTime startTime = LocalDateTimeUtil.parse(dateStr + " 13:30", "yyyy-MM-dd HH:mm");
-                             leaveRecord.setStartTimeStr(leaveInfoList.get(0));
-                             leaveRecord.setStartTime(startTime);
                              exception.setStartTime(startTime);
                          } else {
                              // 默认处理标准时间格式
@@ -1079,22 +1069,16 @@ public class RunAtStart implements ApplicationRunner {
                                  timePart = "08:30"; // 如果没有时间，默认设为 08:30
                              }
                              LocalDateTime startTime = LocalDateTimeUtil.parse(dateStr + " " + timePart, "yyyy-MM-dd HH:mm");
-                             leaveRecord.setStartTimeStr(leaveInfoList.get(0));
-                             leaveRecord.setStartTime(startTime);
                              exception.setStartTime(startTime);
                          }
 
                          if (leaveInfoList.get(1).contains("上午")) {
                              String dateStr = leaveInfoList.get(1).replace(" 上午", "");
                              LocalDateTime endTime = LocalDateTimeUtil.parse(dateStr + " 12:00", "yyyy-MM-dd HH:mm");
-                             leaveRecord.setEndTimeStr(leaveInfoList.get(1));
-                             leaveRecord.setEndTime(endTime);
                              exception.setEndTime(endTime);
                          } else if (leaveInfoList.get(1).contains("下午")) {
                              String dateStr = leaveInfoList.get(1).replace(" 下午", "");
                              LocalDateTime endTime = LocalDateTimeUtil.parse(dateStr + " 17:30", "yyyy-MM-dd HH:mm");
-                             leaveRecord.setEndTimeStr(leaveInfoList.get(1));
-                             leaveRecord.setEndTime(endTime);
                              exception.setEndTime(endTime);
                          } else {
                              // 默认处理标准时间格式
@@ -1104,13 +1088,8 @@ public class RunAtStart implements ApplicationRunner {
                                  timePart = "17:30"; // 如果没有时间，默认设为 17:30
                              }
                              LocalDateTime endTime = LocalDateTimeUtil.parse(dateStr + " " + timePart, "yyyy-MM-dd HH:mm");
-                             leaveRecord.setEndTimeStr(leaveInfoList.get(1));
-                             leaveRecord.setEndTime(endTime);
                              exception.setEndTime(endTime);
                          }
-                         leaveRecord.setDuration(new BigDecimal(leaveInfoList.get(2)));
-                         leaveRecord.setDurationType(leaveInfoList.get(3));
-                         leaveRecord.setLeaveTypeCh(leaveInfoList.get(4));
 
                          String durationType = leaveInfoList.get(3);
                          if("day".equals(durationType)){
@@ -1131,29 +1110,27 @@ public class RunAtStart implements ApplicationRunner {
                                  if (extJson != null) {
                                      BigDecimal durationInDay = extJson.getBigDecimal("durationInDay");
                                      if (durationInDay != null) {
-                                         leaveRecord.setDurationDays(durationInDay);
                                          exception.setDurationDays(durationInDay);
                                      }
                                      BigDecimal durationInHour = extJson.getBigDecimal("durationInHour");
                                      if (durationInHour != null) {
-                                         leaveRecord.setDurationHours(durationInHour);
                                          exception.setDurationHours(durationInHour);
                                      }
                                      // 从 detailList[0].approveInfo.fromTime/toTime 解析开始/结束时间
-                                     JSONArray detailList = extJson.getJSONArray("detailList");
+/*                                     JSONArray detailList = extJson.getJSONArray("detailList");
                                      if (detailList != null && !detailList.isEmpty()) {
                                          JSONObject approveInfo = detailList.getJSONObject(0).getJSONObject("approveInfo");
                                          if (approveInfo != null) {
                                              Long fromTime = approveInfo.getLong("fromTime");
                                              Long toTime = approveInfo.getLong("toTime");
                                              if (fromTime != null) {
-                                                 leaveRecord.setExtStartTime(LocalDateTimeUtil.of(new java.util.Date(fromTime)));
+
                                              }
                                              if (toTime != null) {
-                                                 leaveRecord.setExtEndTime(LocalDateTimeUtil.of(new java.util.Date(toTime)));
+
                                              }
                                          }
-                                     }
+                                     }*/
                                  }
                              } catch (Exception e) {
                                  log.error("parseLeaveApproval DDHolidayField-J2BWEN12 extValue parse fail, extValue={}", extValue, e);
@@ -1161,13 +1138,10 @@ public class RunAtStart implements ApplicationRunner {
                          }
 
                      } else if ("请假事由".equals(id)) {
-                         leaveRecord.setLeaveReason(fieldValue);
-
                          exception.setReason(fieldValue);
                      }
 
                 }
-                dingLeaveOriginRecordService.save(leaveRecord);
             } else {
                 return null;
             }
@@ -1222,9 +1196,6 @@ public class RunAtStart implements ApplicationRunner {
 
             if (CollectionUtil.isNotEmpty(formValues)) {
 
-                BDingLeaveOriginRecord leaveRecord = new BDingLeaveOriginRecord();
-                leaveRecord.setResponseJson(JacksonUtil.toJsonString(instance));
-                leaveRecord.setValueJson(JacksonUtil.toJsonString(formValues));
                 for (com.dingtalk.api.response.OapiProcessinstanceGetResponse.FormComponentValueVo field : formValues) {
                     String id = field.getId();
                     String fieldName = field.getName();
@@ -1290,8 +1261,6 @@ public class RunAtStart implements ApplicationRunner {
                             }
                         }
 
-                        leaveRecord.setDurationDays(extDurationDays);
-                        leaveRecord.setDurationHours(extDurationHours != null ? extDurationHours : duration);
 
                         // 输出结果
                         log.info("加班开始时间: " + startTime);
@@ -1366,9 +1335,6 @@ public class RunAtStart implements ApplicationRunner {
                     instance.getFormComponentValues();
 
             if (CollectionUtil.isNotEmpty(formValues)) {
-                BDingLeaveOriginRecord leaveRecord = new BDingLeaveOriginRecord();
-                leaveRecord.setResponseJson(JacksonUtil.toJsonString(instance));
-                leaveRecord.setValueJson(JacksonUtil.toJsonString(formValues));
 
                 // 解析出差审批单字段
                 log.info("=== 检测到出差审批单(DDBizSuite-J4NUHWH9)，开始解析 ===");
