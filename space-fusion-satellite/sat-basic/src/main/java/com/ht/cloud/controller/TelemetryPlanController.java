@@ -40,6 +40,7 @@ import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -58,6 +59,7 @@ import java.util.stream.Collectors;
 @RestController
 @SatPermission(satellite = true, apiDesc = "测控计划")
 @RequestMapping("/telemetryPlan")
+@Slf4j
 public class TelemetryPlanController {
 
     @Autowired
@@ -180,11 +182,6 @@ public class TelemetryPlanController {
 
     private BTelemetryPlan saveTelemetryPlan(Boolean update, BTelemetryPlan taskPlan, List<TaskPlanDetailVO> detailList, BSatellite satellite, Long curUserId) {
         BTelemetryPlan ety = new BTelemetryPlan();
-        /* 设置任务圈号 */
-        Integer periodNumOffset = satellite.getPeriodNumOffset();
-        if (ObjectUtil.isNull(periodNumOffset)) {
-            ety.setPeriodNum(satSpaceDynamicsFeignService.propagatePeriodNumber(new PeriodNumberDTO(satellite.getId(),taskPlan.getScheduledStartTime())).getInfo());
-        }
         /* 设置圈次信息 */
         ety.setSendStationId(taskPlan.getReceiveStationId());
         ety.setUpdateTime(DateUtil.nowWithoutMillisecond());
@@ -196,6 +193,14 @@ public class TelemetryPlanController {
         } else {
             BeanUtils.copyProperties(taskPlan, ety);
         }
+        /* 设置任务圈号 */
+        Integer periodNumOffset = satellite.getPeriodNumOffset();
+        if (ObjectUtil.isNotNull(periodNumOffset)) {
+            Integer  periodNum = satSpaceDynamicsFeignService.propagatePeriodNumber(new PeriodNumberDTO(satellite.getId(),taskPlan.getScheduledStartTime())).getInfo();
+            log.info("【{}】圈号 {}",ety.getCode(),periodNum);
+            ety.setPeriodNum(periodNum);
+        }
+
         taskPlan.setSatelliteId(satellite.getId());
         telemetryPlanService.saveOrUpdate(ety);
         providerServiceNotifyService.pushPlanServiceNotify(ety);

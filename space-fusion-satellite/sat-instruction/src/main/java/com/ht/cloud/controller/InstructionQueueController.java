@@ -306,6 +306,7 @@ public class InstructionQueueController {
             redisService.set(statcionKey.concat("send"), station.getBitMark());
             telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getSendStationId, station.getId()).set(BTelemetryPlan::getUpdateTime, LocalDateTime.now()).eq(BTelemetryPlan::getId, queueInstructionDTO.getTelemetryPlanId()).update();
         }
+
         int dbSort = uploadThread.getNodeInstructionSort(queueInstructionDTO.getInsertType(),false);
         /* 生成指令队列 */
         List<RTelemetryPlanInstruction> addList = new ArrayList<>();
@@ -362,7 +363,6 @@ public class InstructionQueueController {
     @PostMapping(value = "/insertBlindIns")
     public CommonResponse<BTelemetryPlan> insertBlindIns(@RequestBody @Valid InsertQueueBlindInstructionDTO instructionDTO) {
         BStation sendStation = null;
-
         // 如果传入了 stationId，查询对应的地面站信息
         if (ObjectUtil.isNotNull(instructionDTO.getStationId())) {
             sendStation = stationService.lambdaQuery().eq(BStation::getId, instructionDTO.getStationId()).isNotNull(BStation::getBitMark).one();
@@ -411,9 +411,7 @@ public class InstructionQueueController {
         } else {
             // 如果没有正在过境的遥测计划，则创建新的遥测计划和上传线程
             telemetryPlan = telemetryPlanService.getBlindLastPlan(instructionDTO.getSatelliteId(), sendStation);
-            sendStation = telemetryPlan.getSendStation();
             uploadThread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlan.getId());
-
             if(ObjectUtil.isNull(uploadThread)) {
                 uploadThread = new InstructionUploadThread(new InstructionQueueMessage(telemetryPlan.getSendStation().getProviderId(), telemetryPlan.getId(), instructionDTO.getSatelliteId()));
                 uploadThread.setBlindThread(true);
@@ -433,9 +431,9 @@ public class InstructionQueueController {
 
         // 如果地面站信息存在，更新相关的缓存和地面站信息
         if (ObjectUtil.isNotNull(sendStation)) {
+            telemetryPlan.setSendStation(sendStation);
             String stationKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, instructionDTO.getSatelliteId());
             telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getSendStationId, sendStation.getId()).set(BTelemetryPlan::getUpdateTime, LocalDateTime.now()).eq(BTelemetryPlan::getId, telemetryPlan.getId()).update();
-
             // 更新缓存中的地面站信息
             redisService.set(stationKey.concat("lock"), sendStation.getProviderId());
             redisService.set(stationKey.concat("send"), sendStation.getBitMark());

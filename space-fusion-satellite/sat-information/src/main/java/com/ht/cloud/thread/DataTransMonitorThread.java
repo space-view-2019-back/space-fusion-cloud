@@ -2,6 +2,7 @@ package com.ht.cloud.thread;
 
 import cn.hutool.core.thread.ThreadUtil;
 import com.ht.cloud.constant.SatRedisGlobalConstant;
+import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.model.bo.DataTransmissionHandleBO;
 import com.ht.cloud.model.bo.DataTransmissionMessageBO;
 import com.ht.cloud.utils.ServiceUtil;
@@ -45,7 +46,7 @@ public class DataTransMonitorThread extends Thread {
         super();
         this.taskId = taskId;
         this.dataCacheKey = String.format(SatRedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, taskId);
-        this.dataPushTopic = String.format(SatRedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, satelliteId);
+        this.dataPushTopic = SatRocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG.concat(String.valueOf(satelliteId));
         this.redisService = ServiceUtil.instance.getRedisService();
     }
 
