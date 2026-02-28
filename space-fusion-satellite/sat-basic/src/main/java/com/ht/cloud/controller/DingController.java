@@ -7,6 +7,8 @@ import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.service.ISDingTalkLogService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.MarkdownUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -48,6 +50,11 @@ public class DingController {
                 .orderByAsc(SDingTalkLog::getInsertTime)
                 .last(SatSystemGlobalConstant.LAST_50)
                 .list();
+        if(CollectionUtil.isNotEmpty(dingTalkLogs)){
+            dingTalkLogs.forEach(item->{
+                item.setContent(item.getContent().replaceAll( MarkdownUtil.LINE_BREAK,"\n"));
+            });
+        }
         return CommonResponse.success(dingTalkLogs);
     }
 
