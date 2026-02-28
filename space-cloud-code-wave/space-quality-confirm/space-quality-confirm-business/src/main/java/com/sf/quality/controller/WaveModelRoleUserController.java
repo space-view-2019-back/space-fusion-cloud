@@ -452,7 +452,7 @@ public class WaveModelRoleUserController {
 
     /**
      * 批量导入型号角色用户Excel并保存到数据库
-     * Excel文件名为型号名称,Excel中包含职位(角色)和处名(姓名)列
+     * Excel第一列为型号名称,表格包含型号、职位(角色)和姓名列
      */
     @PostMapping("/importExcel")
     @SatPermission(apiDesc = "批量导入型号角色用户Excel")
@@ -460,24 +460,50 @@ public class WaveModelRoleUserController {
         try (InputStream inputStream = file.getInputStream();
              ExcelReader reader = ExcelUtil.getReader(inputStream)) {
 
-            // 从文件名中提取型号名称(去除扩展名)
-            String originalFilename = file.getOriginalFilename();
-            if (StrUtil.isBlank(originalFilename)) {
-                return CommonResponse.error("文件名不能为空");
+            // 读取Excel数据,ExcelUtils会自动处理@TableField注解的映射
+            // 使用第一个sheet(sheet索引为0)
+            List<ModelRoleUserImportDTO> dataList = com.sf.quality.utils.ExcelUtils.readerSheetData(
+                    reader,
+                    "Sheet1",
+                    ModelRoleUserImportDTO.class
+            );
+
+            if (CollectionUtil.isEmpty(dataList)) {
+                return CommonResponse.error("导入的Excel数据为空");
             }
-            String modelName = originalFilename.substring(0, originalFilename.lastIndexOf("."));
+
+            // 从第一行读取型号名称
+            String modelName = dataList.get(0).getModelName();
             if (StrUtil.isBlank(modelName)) {
-                return CommonResponse.error("型号名称不能为空");
+                return CommonResponse.error("第2行（首行数据）型号名称不能为空");
+            }
+            modelName = modelName.trim();
+
+            // 校验所有行的型号名称是否一致
+            List<String> inconsistentRows = new ArrayList<>();
+            for (int i = 0; i < dataList.size(); i++) {
+                ModelRoleUserImportDTO dto = dataList.get(i);
+                String rowModelName = dto.getModelName();
+                if (StrUtil.isBlank(rowModelName)) {
+                    inconsistentRows.add("第" + (i + 2) + "行型号名称为空");
+                } else if (!modelName.equals(rowModelName.trim())) {
+                    inconsistentRows.add("第" + (i + 2) + "行型号名称[" + rowModelName.trim() + "]与首行型号名称[" + modelName + "]不一致");
+                }
+            }
+            
+            if (CollectionUtil.isNotEmpty(inconsistentRows)) {
+                String errorMsg = String.join("\n", inconsistentRows);
+                return CommonResponse.error("型号名称校验失败:\n" + errorMsg);
             }
 
             // 查询或创建型号
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            LocalDateTime now = LocalDateTime.now();
+            
             BWaveModel model = bWaveModelService.lambdaQuery()
                     .eq(BWaveModel::getModelName, modelName)
                     .eq(BWaveModel::getDelFlag, false)
                     .one();
-            
-            Long loginId = SpaceFusionStpUtil.getLoginId();
-            LocalDateTime now = LocalDateTime.now();
             
             if (model == null) {
                 // 创建新型号
@@ -491,18 +517,6 @@ public class WaveModelRoleUserController {
                 model.setDelFlag(false);
                 bWaveModelService.save(model);
                 log.info("创建新型号: {}, ID: {}", modelName, model.getId());
-            }
-
-            // 读取Excel数据,ExcelUtils会自动处理@TableField注解的映射
-            // 使用第一个sheet(sheet索引为0)
-            List<ModelRoleUserImportDTO> dataList = com.sf.quality.utils.ExcelUtils.readerSheetData(
-                    reader,
-                    "Sheet1",  // 传入字符串"0"表示第一个sheet
-                    ModelRoleUserImportDTO.class
-            );
-
-            if (CollectionUtil.isEmpty(dataList)) {
-                return CommonResponse.error("导入的Excel数据为空");
             }
 
             // 收集所有姓名,用于批量查询用户

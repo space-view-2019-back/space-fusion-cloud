@@ -11,8 +11,8 @@ import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.IRUserDeptService;
 import com.sf.basic.service.ISUserService;
 import com.sf.basic.utils.ServiceUtil;
-import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.OfficeStatusEnum;
+import com.sf.core.model.vo.user.SysUserDeptVO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -140,6 +140,7 @@ public class BDeptServiceImpl extends ServiceImpl<BDeptMapper, BDept> implements
 
         return result;
     }
+
 
     /**
      * 递归获取指定部门的所有子部门ID（包括自身）

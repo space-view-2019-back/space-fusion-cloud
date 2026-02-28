@@ -3,6 +3,7 @@ package com.sf.basic.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.sf.basic.service.IRUserDeptService;
 import com.sf.basic.utils.MenuUtil;
 import com.sf.basic.utils.ServiceUtil;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
@@ -15,6 +16,7 @@ import com.sf.basic.service.IBDeptService;
 import com.sf.basic.service.ISUserService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.model.vo.user.SysUserDeptVO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +40,9 @@ public class DeptController {
 
     @Autowired
     private ISUserService userService;
+
+    @Autowired
+    private IRUserDeptService userDeptService;
 
     /**
      * 保存或更新部门信息。
@@ -207,5 +212,13 @@ public class DeptController {
         return CommonResponse.success(retMap);
     }
 
+    /**
+     * 获取用户对应的科室
+     */
+    @SatPermission(apiDesc = "获取用户对应的科室", type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/getUserListDept")
+    public CommonResponse<List<SysUserDeptVO>> getUserListDept(@RequestBody List<Long> userIdList) {
+        return CommonResponse.success(userDeptService.getUserListDept(userIdList));
+    }
 
 }

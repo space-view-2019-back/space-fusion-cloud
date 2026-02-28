@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BKpiImportRecordMapper">
+
+    <!-- 分页查询KPI导入记录 -->
+    <select id="listPage" resultType="com.ht.cloud.model.vo.kpi.KpiImportRecordPageVo">
+        SELECT
+            t.id,
+            t.plan_name,
+            t.period,
+            t.exam_start_date,
+            t.exam_end_date,
+            t.comment_start_date,
+            t.comment_end_date,
+            t.exam_user_id,
+            t.level,
+            t.create_at,
+            t.update_at,
+            t.create_by,
+            t.update_by,
+            t.import_user_id
+        FROM
+            b_kpi_import_record t
+        <where>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(planName)">
+                AND t.plan_name ILIKE '%' || #{planName} || '%'
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(period)">
+                AND t.period = #{period}
+            </if>
+            <if test="examUserId != null">
+                AND t.exam_user_id = #{examUserId}
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(level)">
+                AND t.level = #{level}
+            </if>
+        </where>
+        ORDER BY t.create_at DESC
+    </select>
+
+</mapper>

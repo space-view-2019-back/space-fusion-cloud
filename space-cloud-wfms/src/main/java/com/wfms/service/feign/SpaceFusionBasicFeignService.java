@@ -1,8 +1,11 @@
 package com.wfms.service.feign;
 
 
+import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.system.SystemApiVo;
+import com.sf.core.model.vo.user.SysUserDeptVO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.model.vo.user.UserInfoVO;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -77,5 +80,12 @@ public interface SpaceFusionBasicFeignService {
      */
     @PostMapping("/userExt/getUserInfoMap")
     CommonResponse<Map<Long, UserInfoVO>> getUserInfoMap(@RequestBody List<Long> userIds);
+
+
+    /**
+     * 获取用户对应的科室
+     */
+    @PostMapping("/dept/getUserListDept")
+    CommonResponse<List<SysUserDeptVO>> getUserListDept(@RequestBody List<Long> userIdList);
 
 }

@@ -1,6 +1,7 @@
 package com.wfms.util;
 
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -11,6 +12,10 @@ import com.aliyun.dingtalkim_1_0.models.SendInteractiveCardHeaders;
 import com.aliyun.dingtalkim_1_0.models.SendInteractiveCardRequest;
 import com.aliyun.dingtalkoauth2_1_0.models.GetUserTokenRequest;
 import com.aliyun.dingtalkoauth2_1_0.models.GetUserTokenResponse;
+import com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsRequest;
+import com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsResponse;
+import com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsResponseBody;
+import com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsHeaders;
 import com.aliyun.tea.TeaException;
 import com.aliyun.teaopenapi.models.Config;
 import com.aliyun.teautil.models.RuntimeOptions;
@@ -32,6 +37,9 @@ import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -40,8 +48,8 @@ import java.util.Map;
 @Component
 public class DingDingUtil {
 
-    private static final String APP_KEY = "dingi3hgqaho3fvfpxbf";
-    private static final String APP_SECRET = "cWTlpcbVk0wJxRdR6SWqbKhS8Fcb5YqWQCU9N4jpuBlWA3KWHM1aXi6WtCdLFMTa";
+    private static final String APP_KEY = "dingdvybe7yf9crstz7c";
+    private static final String APP_SECRET = "p1EMToxBpDQ8u5DgDQKa1uvOPDQ9vnQZZsA9D9PS6ztxvdLXEl0vSrmF11vFVvHx";
 
 
     @Autowired
@@ -268,6 +276,135 @@ public class DingDingUtil {
 
     public String getDingLoginUrl() {
         return "https://login.dingtalk.com/oauth2/challenge.htm?redirect_uri=" + qxProperties.getDingRedirectUrl() + "&response_type=code&client_id=" + APP_KEY + "&scope=openid&prompt=consent&state=";
+    }
+
+    /**
+     * 获取审批实例ID列表
+     * @param processCode 审批模板代码
+     * @param startTime 开始时间（毫秒时间戳）
+     * @param endTime 结束时间（毫秒时间戳）
+     * @return 审批实例ID列表
+     */
+    public List<String> getApprovalInstanceIds(String processCode, Long startTime, Long endTime) throws Exception {
+        DingTalkClient client = new DefaultDingTalkClient("https://oapi.dingtalk.com/topapi/processinstance/listids");
+        com.dingtalk.api.request.OapiProcessinstanceListidsRequest req = new com.dingtalk.api.request.OapiProcessinstanceListidsRequest();
+        req.setProcessCode(processCode);
+        req.setStartTime(startTime);
+        req.setEndTime(endTime);
+        req.setSize(10L);
+        req.setCursor(0L);
+        
+        com.dingtalk.api.response.OapiProcessinstanceListidsResponse rsp = client.execute(req, getAccessToken());
+        if (rsp.getErrcode() == 0) {
+            return rsp.getResult().getList();
+        }
+        return new ArrayList<>();
+    }
+
+    /**
+     * 获取审批实例详情
+     * @param processInstanceId 审批实例ID
+     * @return 审批实例详情
+     */
+    public com.dingtalk.api.response.OapiProcessinstanceGetResponse.ProcessInstanceTopVo getApprovalInstanceDetail(String processInstanceId) throws Exception {
+        DingTalkClient client = new DefaultDingTalkClient("https://oapi.dingtalk.com/topapi/processinstance/get");
+        com.dingtalk.api.request.OapiProcessinstanceGetRequest req = new com.dingtalk.api.request.OapiProcessinstanceGetRequest();
+        req.setProcessInstanceId(processInstanceId);
+        
+        com.dingtalk.api.response.OapiProcessinstanceGetResponse rsp = client.execute(req, getAccessToken());
+        if (rsp.getErrcode() == 0) {
+            return rsp.getProcessInstance();
+        }
+        return null;
+    }
+
+    /**
+     * 使用 Token 初始化 Workflow Client
+     *
+     * @return Client
+     * @throws Exception
+     */
+    public static com.aliyun.dingtalkworkflow_1_0.Client createWorkflow_1Client() throws Exception {
+        Config config = new Config();
+        config.protocol = "https";
+        config.regionId = "central";
+        return new com.aliyun.dingtalkworkflow_1_0.Client(config);
+    }
+
+    /**
+     * 根据钉钉流程代号，获取流程实例列表
+     * @param processCode 流程代码
+     * @param startTime 开始时间
+     * @param endTime 结束时间
+     * @return 流程实例ID列表
+     */
+    public List<String> getWorkflowList(String processCode, LocalDateTime startTime, LocalDateTime endTime) {
+        List<String> processIdList = new ArrayList<>();
+        try {
+            getOaWorkflowList(processCode, startTime, endTime, 0L, processIdList);
+        } catch (Exception e) {
+            log.error("getOaWorkflowList ERROR", e);
+        }
+        return processIdList;
+    }
+
+    /**
+     * 根据钉钉流程代号，获取流程实例列表（递归分页查询）
+     * @param processCode 流程代码
+     * @param startTime 开始时间
+     * @param endTime 结束时间
+     * @param nextToken 分页token
+     * @param processIdList 流程ID列表（用于累积结果）
+     * @throws Exception
+     */
+    private void getOaWorkflowList(String processCode, LocalDateTime startTime, LocalDateTime endTime, Long nextToken, List<String> processIdList) throws Exception {
+        com.aliyun.dingtalkworkflow_1_0.Client client = createWorkflow_1Client();
+        ListProcessInstanceIdsHeaders listProcessInstanceIdsHeaders = new ListProcessInstanceIdsHeaders();
+        listProcessInstanceIdsHeaders.xAcsDingtalkAccessToken = getAccessToken();
+
+        // 将 LocalDateTime 转换为毫秒时间戳
+        long startTimestamp = startTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        long endTimestamp = endTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+
+        ListProcessInstanceIdsRequest listProcessInstanceIdsRequest = new ListProcessInstanceIdsRequest()
+                .setProcessCode(processCode)
+                .setStartTime(startTimestamp)
+                .setEndTime(endTimestamp)
+                .setNextToken(nextToken)
+                .setMaxResults(20L);
+        try {
+            ListProcessInstanceIdsResponse response = client.listProcessInstanceIdsWithOptions(listProcessInstanceIdsRequest, listProcessInstanceIdsHeaders, new RuntimeOptions());
+            ListProcessInstanceIdsResponseBody.ListProcessInstanceIdsResponseBodyResult responseBodyResult = response.getBody().getResult();
+            String retNextToken = responseBodyResult.getNextToken();
+            List<String> retList = responseBodyResult.getList();
+            if (CollectionUtil.isNotEmpty(retList)) {
+                processIdList.addAll(retList);
+            }
+            if (StrUtil.isNotBlank(retNextToken)) {
+                getOaWorkflowList(processCode, startTime, endTime, Long.parseLong(retNextToken), processIdList);
+            }
+        } catch (TeaException err) {
+            log.error("getOaWorkflowList {}", err.getMessage());
+            if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+                // err 中含有 code 和 message 属性，可帮助开发定位问题
+            }
+        } catch (Exception _err) {
+            TeaException err = new TeaException(_err.getMessage(), _err);
+            if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
+                // err 中含有 code 和 message 属性，可帮助开发定位问题
+            }
+        }
+    }
+
+    public String getUserUnionId(String userId) throws ApiException {
+        String accessToken = getAccessToken();
+        DingTalkClient client = new DefaultDingTalkClient("https://oapi.dingtalk.com/topapi/v2/user/get");
+        OapiV2UserGetRequest req = new OapiV2UserGetRequest();
+        req.setUserid(userId);  // 传入userId
+        OapiV2UserGetResponse rsp = client.execute(req, accessToken);
+
+        // 返回结果中包含unionId字段
+        return rsp.getResult().getUnionid();  // 获取unionId
     }
 
 }

@@ -14,6 +14,12 @@ import lombok.Data;
 public class ModelRoleUserImportDTO {
     
     /**
+     * 型号名称
+     */
+    @TableField("型号")
+    private String modelName;
+    
+    /**
      * 职位(角色名称)
      */
     @TableField("职位")

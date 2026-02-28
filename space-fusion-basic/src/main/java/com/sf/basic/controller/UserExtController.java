@@ -222,7 +222,9 @@ public class UserExtController {
         BUserInfo userInfo = userInfoService.lambdaQuery().eq(BUserInfo::getUserId, userId).one();
         UserBuExtVO userBuExtVO = new UserBuExtVO();
         userBuExtVO.setUserId(userId);
-        userBuExtVO.setTechGroup(userInfo.getJobPosition());
+        if(Objects.nonNull(userInfo)) {
+            userBuExtVO.setTechGroup(userInfo.getJobPosition());
+        }
         return CommonResponse.success(userBuExtVO);
     }
 

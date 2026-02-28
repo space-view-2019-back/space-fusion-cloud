@@ -82,4 +82,9 @@ public class WaveProcessPlanExecutionNodeDataPageVO {
     @TableField(exist = false)
     private List<Long> approveUserIdList;
 
+    /**
+     * 节点关联表单的表id
+     */
+    private Long processPlanNodeJoinId;
+
 }

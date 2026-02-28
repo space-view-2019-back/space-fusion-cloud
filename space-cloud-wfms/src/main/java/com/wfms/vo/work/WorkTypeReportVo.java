@@ -73,9 +73,9 @@ public class WorkTypeReportVo {
         return reportVo;
     }
 
-    public static WorkTypeReportVo userReport(String deptInfo, UserBasicInfoBusinessVo user, Integer sort) {
+    public static WorkTypeReportVo userReport(String deptInfo, UserBasicInfoBusinessVo user, Integer sort, Map<Long, String> userDeptNamesMap) {
 //        String[] deptInfos = deptInfo.split("-");
-        WorkTypeReportVo reportVo = new WorkTypeReportVo(sort.toString(), deptInfo, null, user.getTechGroup());
+        WorkTypeReportVo reportVo = new WorkTypeReportVo(sort.toString(), deptInfo, userDeptNamesMap.get(user.getId()), user.getTechGroup());
         reportVo.setUserName(user.getNickname());
         reportVo.setWorkTimeTotal("合计");
         reportVo.setDetailDataList(new ArrayList<>());

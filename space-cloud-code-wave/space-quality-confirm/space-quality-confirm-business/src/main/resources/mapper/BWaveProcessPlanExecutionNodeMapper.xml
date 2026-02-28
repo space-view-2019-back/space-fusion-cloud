@@ -14,7 +14,8 @@
             t1.target_form_data_main_id,
             t1.target_form_id,
             t5.review_user_ids,
-            t5.approve_user_ids
+            t5.approve_user_ids,
+            t5.id as process_plan_node_join_id
         FROM
             b_wave_process_plan_execution_node t1
                 INNER JOIN b_wave_process_plan_execution t2 ON t2.id = t1.process_plan_execution_id
@@ -22,7 +23,14 @@
                 INNER JOIN b_wave_process_plan_definition t4 on t4.id = t2.process_plan_definition_id
                 INNER JOIN r_wave_process_plan_node_join t5 on t5.id = t1.process_plan_node_join_id
         WHERE
-            t1.status in (1,2)
+            <choose>
+                <when test="status != null">
+                    t1.status = #{status}
+                </when>
+                <otherwise>
+                    (t1.status = 1 or t1.status = 3)
+                </otherwise>
+            </choose>
             and t5.check_record_user_ids ~ ('"'|| #{userId} || '"')
     </select>
 </mapper>

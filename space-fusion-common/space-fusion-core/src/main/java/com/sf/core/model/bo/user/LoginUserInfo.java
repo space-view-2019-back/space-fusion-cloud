@@ -66,6 +66,7 @@ public class LoginUserInfo {
         LoginUserInfo loginUserInfo = new LoginUserInfo(userId, username, department, position, null);
         loginUserInfo.setAvatar(avatar);
         loginUserInfo.setSuperAdmin(superAdmin);
+        loginUserInfo.setAdminSystemSet(adminSystemSet);
         return loginUserInfo;
     }
 

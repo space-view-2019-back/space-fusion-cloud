@@ -28,7 +28,14 @@ public enum ProcessPlanExecutionNodeStatusEnum {
     /**
      * 提交数据成功
      */
-    SUBMIT_SUCCESS(2, "提交数据成功");
+    SUBMIT_SUCCESS(2, "提交数据成功"),
+
+    /**
+     * 退回到待办
+     */
+    RETURN_TO_WAIT_TODO(3, "退回到待办")
+
+    ;
 
 
 

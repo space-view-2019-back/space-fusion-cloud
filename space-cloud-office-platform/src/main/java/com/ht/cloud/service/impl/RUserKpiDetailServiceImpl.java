@@ -12,6 +12,7 @@ import com.ht.cloud.enums.KpiExaminePlanStatusEnum;
 import com.ht.cloud.enums.KpiQueryUserDetailTypeEnum;
 import com.ht.cloud.enums.KpiScoreCalcTypeEnum;
 import com.ht.cloud.enums.KpiSendKpiNotifyCardTypeEnum;
+import com.ht.cloud.enums.KpiShowCommentDataTypeSourceEnum;
 import com.ht.cloud.enums.KpiUserCommentReviewTypeEnum;
 import com.ht.cloud.enums.KpiUserKpiDetailStatusEnum;
 import com.ht.cloud.enums.KpiWeightTypeEnum;
@@ -149,12 +150,19 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
         List<KpiUserKpiDetailPageVo> records = kpiUserKpiDetailPageVoPage.getRecords();
         if(CollectionUtil.isNotEmpty(records)){
             if(queryDto.getWhetherCommentSelf()) {
-                List<Long> examUserIdList = records.stream().map(KpiUserKpiDetailPageVo::getExamUserId).toList();
-                List<Long> userkpiIdList = records.stream().map(KpiUserKpiDetailPageVo::getUserKpiId).toList();
+                List<Long> examUserIdList = records.stream()
+                        .filter(kpiUserKpiDetailPageVo -> KpiShowCommentDataTypeSourceEnum.NORMAL.equals(kpiUserKpiDetailPageVo.getDataSourceType()))
+                        .map(KpiUserKpiDetailPageVo::getExamUserId).toList();
+                List<Long> userkpiIdList = records.stream()
+                        .filter(kpiUserKpiDetailPageVo -> KpiShowCommentDataTypeSourceEnum.NORMAL.equals(kpiUserKpiDetailPageVo.getDataSourceType()))
+                        .map(KpiUserKpiDetailPageVo::getUserKpiId).toList();
                 List<RUserKpiDetail> userKpiDetailList = this.lambdaQuery().in(RUserKpiDetail::getUserKpiId, userkpiIdList).in(RUserKpiDetail::getExamUserId, examUserIdList).list();
                 // userKpiDetailList 转换成group map examUserId - userKpiDetailList
                 Map<Long, List<RUserKpiDetail>> userKpiDetailMap = userKpiDetailList.stream().collect(Collectors.groupingBy(RUserKpiDetail::getExamUserId));
                 records.forEach(record -> {
+                    if(!KpiShowCommentDataTypeSourceEnum.NORMAL.equals(record.getDataSourceType())){
+                        return;
+                    }
                     List<RUserKpiDetail> userKpiDetailListIn = userKpiDetailMap.get(record.getExamUserId());
                     if (CollectionUtil.isNotEmpty(userKpiDetailListIn)) {
                         // 去掉assignee_user_id是自己的数据
@@ -163,8 +171,7 @@ public class RUserKpiDetailServiceImpl extends ServiceImpl<RUserKpiDetailMapper,
                         RUserKpiDetail commentMaxUserKpiDetail = userKpiDetailListIn.stream()
                                 .filter(userKpiDetail -> userKpiDetail.getUserKpiId().equals(record.getUserKpiId()))
                                 .filter(userKpiDetail -> {
-                                    return userKpiDetail.getStatus().equals(KpiUserKpiDetailStatusEnum.EVALUATED)
-                                            || userKpiDetail.getStatus().equals(KpiUserKpiDetailStatusEnum.ARCHIVE);
+                                    return KpiUserKpiDetailStatusEnum.whetherEvaluated(userKpiDetail.getStatus());
                                 })
                                 .max(Comparator.comparingInt(RUserKpiDetail::getKpiProcessNodeSort))
                                 .orElse(null);

@@ -30,14 +30,17 @@ import com.sf.quality.model.dto.processPlan.ProcessPlanVersionUpdateDTO;
 import com.sf.quality.model.dto.remoteProcess.ProcessCallbackDTO;
 import com.sf.quality.model.entity.BWaveProcessPlanDefinition;
 import com.sf.quality.model.entity.BWaveProcessPlanNode;
+import com.sf.quality.model.entity.BWaveProcessPlanNodeJoinDefaultValue;
 import com.sf.quality.model.entity.BWaveProcessPlanVersion;
 import com.sf.quality.model.entity.RWaveProcessPlanNodeJoin;
 import com.sf.quality.model.enums.ProcessPlanVersionStatus;
 import com.sf.quality.model.vo.ProcessPlanNodeDetailVO;
+import com.sf.quality.model.vo.ProcessPlanNodeJoinDefaultValueDetailVO;
 import com.sf.quality.model.vo.ProcessPlanNodeJoinDetailVO;
 import com.sf.quality.model.vo.ProcessPlanVersionDetailVO;
 import com.sf.quality.model.vo.ProcessPlanVersionVO;
 import com.sf.quality.service.IBWaveProcessPlanDefinitionService;
+import com.sf.quality.service.IBWaveProcessPlanNodeJoinDefaultValueService;
 import com.sf.quality.service.IBWaveProcessPlanNodeService;
 import com.sf.quality.service.IBWaveProcessPlanVersionService;
 import com.sf.quality.service.IRWaveProcessPlanNodeJoinService;
@@ -75,6 +78,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
     private final IBWaveProcessPlanDefinitionService processPlanDefinitionService;
     private final IBWaveProcessPlanNodeService waveProcessPlanNodeService;
     private final IRWaveProcessPlanNodeJoinService waveProcessPlanNodeJoinService;
+    private final IBWaveProcessPlanNodeJoinDefaultValueService waveProcessPlanNodeJoinDefaultValueService;
     private final SpaceFusionOfficePlatformFeignService spaceFusionOfficePlatformFeignService;
     private final SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
@@ -243,10 +247,17 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
         joinWrapper.eq(RWaveProcessPlanNodeJoin::getProcessPlanVersionId, versionId);
         List<RWaveProcessPlanNodeJoin> joins = waveProcessPlanNodeJoinService.list(joinWrapper);
 
+        // 第四次查询：查询所有默认值配置
+        List<BWaveProcessPlanNodeJoinDefaultValue> defaultValues = waveProcessPlanNodeJoinDefaultValueService.getByVersionId(versionId);
+
         // 组装嵌套结构
         // 将节点关联列表按节点ID分组
         Map<Long, List<RWaveProcessPlanNodeJoin>> joinMap = joins.stream()
                 .collect(Collectors.groupingBy(RWaveProcessPlanNodeJoin::getProcessPlanNodeId));
+
+        // 将默认值列表按nodeJoinId分组
+        Map<Long, List<BWaveProcessPlanNodeJoinDefaultValue>> defaultValueMap = defaultValues.stream()
+                .collect(Collectors.groupingBy(BWaveProcessPlanNodeJoinDefaultValue::getProcessPlanNodeJoinId));
 
         // 组装节点详情列表
         List<ProcessPlanNodeDetailVO> nodeDetailVOList = nodes.stream()
@@ -261,6 +272,19 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
                             .map(join -> {
                                 ProcessPlanNodeJoinDetailVO joinDetailVO = new ProcessPlanNodeJoinDetailVO();
                                 BeanUtil.copyProperties(join, joinDetailVO);
+
+                                // 组装默认值列表
+                                List<BWaveProcessPlanNodeJoinDefaultValue> joinDefaultValues = 
+                                        defaultValueMap.getOrDefault(join.getId(), new ArrayList<>());
+                                List<ProcessPlanNodeJoinDefaultValueDetailVO> defaultValueVOList = joinDefaultValues.stream()
+                                        .map(defaultValue -> {
+                                            ProcessPlanNodeJoinDefaultValueDetailVO defaultValueVO = new ProcessPlanNodeJoinDefaultValueDetailVO();
+                                            BeanUtil.copyProperties(defaultValue, defaultValueVO);
+                                            return defaultValueVO;
+                                        })
+                                        .collect(Collectors.toList());
+                                joinDetailVO.setDefaultValueList(defaultValueVOList);
+
                                 return joinDetailVO;
                             })
                             .collect(Collectors.toList());
@@ -367,6 +391,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
 
         List<BWaveProcessPlanNode> waveProcessPlanNodeSaveList = new ArrayList<>();
         List<RWaveProcessPlanNodeJoin> waveProcessPlanNodeJoinSaveList = new ArrayList<>();
+        List<BWaveProcessPlanNodeJoinDefaultValue> waveProcessPlanNodeJoinDefaultValueSaveList = new ArrayList<>();
 
         // 校验sequence是否连续和组装数据
         for (int i = 0; i < sortedNodes.size(); i++) {
@@ -399,6 +424,25 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
                         waveProcessPlanNodeJoin.setCheckRecordUserIds(processPlanNodeJoinSaveDTO.getCheckRecordUserIds());
                         waveProcessPlanNodeJoin.setReviewUserIds(processPlanNodeJoinSaveDTO.getReviewUserIds());
                         waveProcessPlanNodeJoin.setApproveUserIds(processPlanNodeJoinSaveDTO.getApproveUserIds());
+
+                        // 组装默认值列表
+                        if (CollectionUtil.isNotEmpty(processPlanNodeJoinSaveDTO.getDefaultValueList())) {
+                            List<BWaveProcessPlanNodeJoinDefaultValue> defaultValues = processPlanNodeJoinSaveDTO.getDefaultValueList().stream()
+                                    .map(defaultValueDTO -> {
+                                        BWaveProcessPlanNodeJoinDefaultValue defaultValue = new BWaveProcessPlanNodeJoinDefaultValue();
+                                        defaultValue.setId(IdUtil.getSnowflakeNextId());
+                                        defaultValue.setProcessPlanVersionId(processPlanVersionId);
+                                        defaultValue.setProcessPlanNodeId(waveProcessPlanNode.getId());
+                                        defaultValue.setProcessPlanNodeJoinId(waveProcessPlanNodeJoin.getId());
+                                        defaultValue.setFieldName(defaultValueDTO.getFieldName());
+                                        defaultValue.setDefaultValue(defaultValueDTO.getDefaultValue());
+                                        defaultValue.setCreateBy(SpaceFusionStpUtil.getLoginId());
+                                        defaultValue.setCreateAt(LocalDateTime.now());
+                                        return defaultValue;
+                                    }).collect(Collectors.toList());
+                            waveProcessPlanNodeJoinDefaultValueSaveList.addAll(defaultValues);
+                        }
+
                         return waveProcessPlanNodeJoin;
                     }).collect(Collectors.toList());
             waveProcessPlanNodeJoinSaveList.addAll(waveProcessPlanNodeJoinList);
@@ -423,13 +467,24 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
         if (!saveWaveProcessPlanNodeJoinResult) {
             throw new InvalidParamException("保存流程策划节点关联流程失败");
         }
+
+        // 保存默认值配置
+        if (CollectionUtil.isNotEmpty(waveProcessPlanNodeJoinDefaultValueSaveList)) {
+            boolean saveDefaultValueResult = waveProcessPlanNodeJoinDefaultValueService.saveBatch(waveProcessPlanNodeJoinDefaultValueSaveList);
+            if (!saveDefaultValueResult) {
+                throw new InvalidParamException("保存流程策划节点关联默认值配置失败");
+            }
+        }
     }
 
     /**
      * 删除版本关联的节点和关联关系
      */
     private void deleteVersionNodesAndJoins(Long processPlanVersionId) {
-        // 先删除关联
+        // 先删除默认值配置
+        waveProcessPlanNodeJoinDefaultValueService.deleteByVersionId(processPlanVersionId);
+
+        // 再删除关联
         LambdaQueryWrapper<RWaveProcessPlanNodeJoin> joinWrapper = new LambdaQueryWrapper<>();
         joinWrapper.eq(RWaveProcessPlanNodeJoin::getProcessPlanVersionId, processPlanVersionId);
         boolean removeNodeJoin = waveProcessPlanNodeJoinService.remove(joinWrapper);
@@ -438,7 +493,7 @@ public class BWaveProcessPlanVersionServiceImpl extends ServiceImpl<BWaveProcess
             throw new InvalidParamException("处理流程策划节点关联数据失败");
         }
 
-        // 再删除节点
+        // 最后删除节点
         LambdaQueryWrapper<BWaveProcessPlanNode> nodeWrapper = new LambdaQueryWrapper<>();
         nodeWrapper.eq(BWaveProcessPlanNode::getProcessPlanVersionId, processPlanVersionId);
         boolean removePlanNode = waveProcessPlanNodeService.remove(nodeWrapper);

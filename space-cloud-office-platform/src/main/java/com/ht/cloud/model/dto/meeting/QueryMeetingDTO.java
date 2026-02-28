@@ -83,6 +83,11 @@ public class QueryMeetingDTO extends Page<MeetingRoomVo> {
      */
     private List<Long> meetingRoomIdList;
 
+    /**
+     * 领导参会人id List
+     */
+    private List<Long> leaderMeetingJoinUserIdsList;
+
 
 
     public CommonResponse<?> checkParams() {

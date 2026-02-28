@@ -2,6 +2,7 @@ package com.sf.quality.model.dto.processPlan;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.sf.core.utils.JacksonUtil;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -48,6 +49,12 @@ public class ProcessPlanNodeJoinSaveDTO {
     @NotEmpty(message = "批准人员列表不能为空")
     @Size(min = 1, message = "批准人员至少有1个")
     private List<Long> approveUserIdList;
+
+    /**
+     * 默认值配置列表
+     */
+    @Valid
+    private List<ProcessPlanNodeJoinDefaultValueSaveDTO> defaultValueList;
 
 
     /**
