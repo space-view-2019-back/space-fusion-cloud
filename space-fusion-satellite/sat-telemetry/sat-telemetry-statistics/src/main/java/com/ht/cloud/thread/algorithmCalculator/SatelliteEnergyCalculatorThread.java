@@ -1,4 +1,4 @@
-package com.ht.cloud.thread;
+package com.ht.cloud.thread.algorithmCalculator;
 
 import cn.hutool.core.annotation.Alias;
 import cn.hutool.core.util.ObjectUtil;
@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * 卫星5圈能量平衡计算工具类
  * 核心功能：计算太阳电池输出、负载消耗、电池充电能量，以及/5圈能量裕量
  */
-public class SatelliteEnergyCalculator {
+public class SatelliteEnergyCalculatorThread {
 
     // 能量计算精度（保留4位小数）
     private static final int SCALE = 4;
@@ -37,7 +37,7 @@ public class SatelliteEnergyCalculator {
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class EnergySample {
+    public static class SatelliteEnergyParam {
 
         @Alias("NS0003_太阳电池阵输出电流")
         private BigDecimal pvCurrent;      // 太阳电池方阵输出电流 A (Ipv)
@@ -71,7 +71,7 @@ public class SatelliteEnergyCalculator {
      * 计算太阳电池方阵输出总能量 (Qpv)
      * 公式：Qpv = Σ(Vpv * Ipv * t)
      */
-    public BigDecimal calculateQpv(List<EnergySample> circleSamples) {
+    public BigDecimal calculateQpv(List<SatelliteEnergyParam> circleSamples) {
         AtomicReference<BigDecimal> reference = new AtomicReference<>(BigDecimal.ZERO);
         circleSamples.stream().filter(item-> ObjectUtil.isNotNull(item.getPvVoltage())).forEach(sample->{
             // 功率 = 电压 * 电流 * 时间
@@ -85,7 +85,7 @@ public class SatelliteEnergyCalculator {
      * 计算光照区负载消耗能量 (Qload)
      * 公式：Qload = Σ(VBus * Iload * t)
      */
-    public BigDecimal calculateQload(List<EnergySample> circleSamples) {
+    public BigDecimal calculateQload(List<SatelliteEnergyParam> circleSamples) {
         AtomicReference<BigDecimal> reference = new AtomicReference<>(BigDecimal.ZERO);
         circleSamples.stream().filter(item-> ObjectUtil.isNotNull(item.getPvVoltage())).forEach(sample->{
             // 功率 = 电压 * 电流 * 时间
@@ -99,7 +99,7 @@ public class SatelliteEnergyCalculator {
      * 计算蓄电池充电总能量 (QBat)
      * 公式：QBat = Σ(VBat * IBat * t) （IBat = 母线总电流 - 负载电流）
      */
-    public BigDecimal calculateQBat(List<EnergySample> circleSamples) {
+    public BigDecimal calculateQBat(List<SatelliteEnergyParam> circleSamples) {
         AtomicReference<BigDecimal> reference = new AtomicReference<>(BigDecimal.ZERO);
         circleSamples.stream().filter(item-> ObjectUtil.isNotNull(item.getPvVoltage())).forEach(sample->{
             // 蓄电池充电总能量 = 电压 * 充电电流 * 时间
@@ -135,12 +135,12 @@ public class SatelliteEnergyCalculator {
     public static void main(String[] args) throws FileNotFoundException {
 
         // 模拟采样数据（实际场景从卫星遥测数据中读取）
-        List<EnergySample> circle1Samples = ExcelUtils.readerSheetData(new FileInputStream("C:\\Users\\wh\\Documents\\能量平衡判定算法输入单\\能量平衡判定.xlsx"), "历史遥测数据", EnergySample.class);
+        List<SatelliteEnergyParam> circle1Samples = ExcelUtils.readerSheetData(new FileInputStream("C:\\Users\\wh\\Documents\\能量平衡判定算法输入单\\能量平衡判定.xlsx"), "历史遥测数据", SatelliteEnergyParam.class);
         String startKey = "0-阳照区", endKey ="1-地影区";
 
-        SatelliteEnergyCalculator calculator = new SatelliteEnergyCalculator();
-        List<List<EnergySample>> groupList = new ArrayList<>();
-        List<EnergySample> circle1Sample  = new ArrayList<>();
+        SatelliteEnergyCalculatorThread calculator = new SatelliteEnergyCalculatorThread();
+        List<List<SatelliteEnergyParam>> groupList = new ArrayList<>();
+        List<SatelliteEnergyParam> circle1Sample  = new ArrayList<>();
 
         AtomicBoolean start = new AtomicBoolean();
         circle1Samples.forEach(sample->{
@@ -150,7 +150,7 @@ public class SatelliteEnergyCalculator {
                     start.set(true);
                 }else if(startKey.equals(sample.getTags()) && start.get()){
                     start.set(false);
-                    List<EnergySample> addData  = new ArrayList<>();
+                    List<SatelliteEnergyParam> addData  = new ArrayList<>();
                     circle1Sample.removeLast();
                     addData.addAll(circle1Sample);
                     groupList.add(addData);

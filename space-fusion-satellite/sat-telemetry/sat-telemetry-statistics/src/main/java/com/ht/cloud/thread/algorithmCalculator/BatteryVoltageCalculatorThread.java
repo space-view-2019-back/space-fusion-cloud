@@ -1,4 +1,4 @@
-package com.ht.cloud.thread;
+package com.ht.cloud.thread.algorithmCalculator;
 
 import cn.hutool.core.annotation.Alias;
 import cn.hutool.core.util.ObjectUtil;
@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * 卫星5圈能量平衡计算工具类
  * 核心功能：计算太阳电池输出、负载消耗、电池充电能量，以及/5圈能量裕量
  */
-public class BatteryVoltageCalculator {
+public class BatteryVoltageCalculatorThread {
 
     // 能量计算精度（保留4位小数）
     private static int SCALE = 4;
@@ -38,18 +38,18 @@ public class BatteryVoltageCalculator {
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class EnergySample {
+    public static class BatteryVoltageCalcParam {
 
-        @Alias("NS0002_母线电压")
+        @Alias("NS0002_母线电压")   // NA0002
         private BigDecimal pvVoltage;      // 太阳电池方阵输出母线电压 V (Vpv)
 
-        @Alias("NS0004_母线电流")
+        @Alias("NS0004_母线电流")   // NA0004
         private BigDecimal busVoltage;     // 母线电流 I (IBus)
 
-        @Alias("NS0005_负载电流")
+        @Alias("NS0005_负载电流") // NA0005
         private BigDecimal loadCurrent;    // 负载工作电流 A (Iload)
 
-        @Alias("NS0001_蓄电池组电压")
+        @Alias("NS0001_蓄电池组电压") // NA0001
         private BigDecimal batVoltage;     // 蓄电池电压 V (VBat)
 
         @Alias("ZA0003_进入地影区标志")
@@ -67,8 +67,8 @@ public class BatteryVoltageCalculator {
 
         private BigDecimal qSum;   // 蓄电池容量
 
-        private List<EnergySample> sampleList;     // 当圈数据
-        private EnergySample last;     // 光照区数据
+        private List<BatteryVoltageCalcParam> sampleList;     // 当圈数据
+        private BatteryVoltageCalcParam last;     // 光照区数据
 
         public BatteryVoltage(BigDecimal qSum) {
             this.qSum = qSum;
@@ -96,6 +96,7 @@ public class BatteryVoltageCalculator {
             BigDecimal vpVt = last.getBatVoltage().subtract(vt).setScale(SCALE, RoundingMode.HALF_UP);
             BigDecimal cVP = last.getBatVoltage().multiply(BSC).setScale(SCALE, RoundingMode.HALF_UP);
             System.out.printf("======%s[%s]======%n", vpVt, cVP);
+            // 时间范围是sampleList的第一个星上时间和最后一个的星上时间
 //            if (vpVt.compareTo(cVP) >= 0){
 //                System.out.println("============异常========");
 //            }
@@ -108,7 +109,7 @@ public class BatteryVoltageCalculator {
 
         //蓄电池组电压异常报警算法
         // 模拟采样数据（实际场景从卫星遥测数据中读取）
-        List<EnergySample> circle1Samples = ExcelUtils.readerSheetData(new FileInputStream("C:\\Users\\wh\\Documents\\能量平衡判定算法输入单\\蓄电池趋势预测.xlsx"), "历史遥测数据", EnergySample.class);
+        List<BatteryVoltageCalcParam> circle1Samples = ExcelUtils.readerSheetData(new FileInputStream("C:\\Users\\wh\\Documents\\能量平衡判定算法输入单\\蓄电池趋势预测.xlsx"), "历史遥测数据", BatteryVoltageCalcParam.class);
         String startKey = "0-阳照区", endKey = "1-地影区";
 
         AtomicInteger atomicInteger = new AtomicInteger();
@@ -122,7 +123,7 @@ public class BatteryVoltageCalculator {
             if (StrUtil.isNotBlank(sample.getTags())) {
                 if (!start.get() && endKey.equals(sample.getTags())) {
                     start.set(true);
-                    EnergySample calcSample = beforeSample(startKey,atomicInteger.get(),circle1Samples);
+                    BatteryVoltageCalcParam calcSample = beforeSample(startKey,atomicInteger.get(),circle1Samples);
                     BigDecimal calcQSum = calcQSum(calcSample.getBatVoltage());
                     BatteryVoltage batVoltage = new BatteryVoltage(calcQSum);
                     calcBatteryVoltage.set(batVoltage);
@@ -143,10 +144,10 @@ public class BatteryVoltageCalculator {
         }
     }
 
-    private static EnergySample beforeSample(String key, int idx, List<EnergySample> circle1Samples){
+    private static BatteryVoltageCalcParam beforeSample(String key, int idx, List<BatteryVoltageCalcParam> circle1Samples){
         boolean isHandle = false;
         for (int i = idx; i > 0 ; i--) {
-            EnergySample sample =  circle1Samples.get(i);
+            BatteryVoltageCalcParam sample =  circle1Samples.get(i);
             if(key.equals(sample.getTags())){
                 isHandle = true;
             }
@@ -157,9 +158,9 @@ public class BatteryVoltageCalculator {
         return null;
     }
 
-    private static EnergySample nextSample( int idx, List<EnergySample> circle1Samples){
+    private static BatteryVoltageCalcParam nextSample(int idx, List<BatteryVoltageCalcParam> circle1Samples){
         for (int i = idx; i <= circle1Samples.size() ; i++) {
-            EnergySample sample =  circle1Samples.get(i);
+            BatteryVoltageCalcParam sample =  circle1Samples.get(i);
             if( ObjectUtil.isNotNull(sample.getPvVoltage())){
                 return sample;
             }
