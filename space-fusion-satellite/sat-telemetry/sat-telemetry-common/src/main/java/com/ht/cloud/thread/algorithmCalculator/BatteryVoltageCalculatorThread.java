@@ -2,33 +2,67 @@ package com.ht.cloud.thread.algorithmCalculator;
 
 import cn.hutool.core.annotation.Alias;
 import cn.hutool.core.util.ObjectUtil;
-import com.sf.core.utils.ExcelUtils;
+import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.model.entity.BAlgorithmCalcRecord;
+import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.entity.BParamData;
+import com.ht.cloud.model.entity.SAlgorithm;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.service.IBAlgorithmCalcRecordService;
+import com.ht.cloud.service.IBParamDataService;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.DateUtil;
+import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 /**
  * 卫星5圈能量平衡计算工具类
  * 核心功能：计算太阳电池输出、负载消耗、电池充电能量，以及/5圈能量裕量
  */
-public class BatteryVoltageCalculatorThread {
+public class BatteryVoltageCalculatorThread extends Thread{
 
     // 能量计算精度（保留4位小数）
     private static int SCALE = 4;
 
     private static BigDecimal NS_NET = new BigDecimal(2), NS_NET_HOUR = new BigDecimal(3600), BSC = new BigDecimal(0.02);
+
+    List<BatteryVoltageCalcParam> circle1Samples = new ArrayList<>();
+
+    private IBParamDataService paramDataService;
+
+    private IBAlgorithmCalcRecordService algorithmCalcRecordService;
+
+    private Long satelliteId;
+
+    private SAlgorithm algorithm;
+
+    public BatteryVoltageCalculatorThread(SAlgorithm algorithm, Long satelliteId){
+        this.algorithm = algorithm;
+        this.satelliteId = satelliteId;
+        this.paramDataService = SpringUtil.getBean(IBParamDataService.class);
+        this.algorithmCalcRecordService = SpringUtil.getBean(IBAlgorithmCalcRecordService.class);
+    }
+
 //    BigDecimal Test = new BigDecimal(1.7);
 
     /**
@@ -40,16 +74,16 @@ public class BatteryVoltageCalculatorThread {
     @AllArgsConstructor
     public static class BatteryVoltageCalcParam {
 
-        @Alias("NS0002_母线电压")   // NA0002
+        @Alias("NS0002_母线电压")
         private BigDecimal pvVoltage;      // 太阳电池方阵输出母线电压 V (Vpv)
 
-        @Alias("NS0004_母线电流")   // NA0004
+        @Alias("NS0004_母线电流")
         private BigDecimal busVoltage;     // 母线电流 I (IBus)
 
-        @Alias("NS0005_负载电流") // NA0005
+        @Alias("NS0005_负载电流")
         private BigDecimal loadCurrent;    // 负载工作电流 A (Iload)
 
-        @Alias("NS0001_蓄电池组电压") // NA0001
+        @Alias("NS0001_蓄电池组电压")
         private BigDecimal batVoltage;     // 蓄电池电压 V (VBat)
 
         @Alias("ZA0003_进入地影区标志")
@@ -97,19 +131,92 @@ public class BatteryVoltageCalculatorThread {
             BigDecimal cVP = last.getBatVoltage().multiply(BSC).setScale(SCALE, RoundingMode.HALF_UP);
             System.out.printf("======%s[%s]======%n", vpVt, cVP);
             // 时间范围是sampleList的第一个星上时间和最后一个的星上时间
-//            if (vpVt.compareTo(cVP) >= 0){
-//                System.out.println("============异常========");
-//            }
+            if (vpVt.compareTo(cVP) >= 0){
+                System.out.println("============异常========");
+                throw new InvalidParamException("异常");
+            }
         }
+    }
+
+    private void initData(){
+
+        BParam paramNS0002 = CacheManager.getBParam(satelliteId, "NS0002");
+        BParam paramNS0004 = CacheManager.getBParam(satelliteId, "NS0004");
+        BParam paramNS0005 = CacheManager.getBParam(satelliteId, "NS0005");
+        BParam paramNS0001 = CacheManager.getBParam(satelliteId, "NS0001");
+        BParam paramZA0003 = CacheManager.getBParam(satelliteId, "ZA0003");
+
+        /* 参数校验 */
+        Long[] paramIds = Arrays.asList(paramNS0002.getId(), paramNS0004.getId(), paramNS0005.getId(), paramNS0001.getId(), paramZA0003.getId()).toArray(Long[]::new);
+        // 当前时间
+        LocalDateTime now = LocalDateTime.now();
+        // 一天前的这个时间
+        LocalDateTime yesterday = now.minusDays(1);
+        LocalDateTime[] searchTimeRange = new LocalDateTime[]{yesterday, now};
+
+        TelemetryTypeEnum[] paramTypes = new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME};
+
+        TimeTypeEnum queryTimeType = TimeTypeEnum.SATELLITE_TIME;
+
+        /* 历史数据查询 */
+        List<BParamData> paramDatas = this.paramDataService.queryFromPackage(paramIds,
+                queryTimeType, paramTypes,
+                false, searchTimeRange[0], searchTimeRange[1]);
+        Map<String, List<BParamData>> paramDatasMap = paramDatas.stream()
+                .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())));
+        // 遍历listMap的key value
+        paramDatasMap.forEach((satelliteTime, paramDataList) -> {
+            Optional<BParamData> paramDataNS0002Opt = paramDataList.stream().filter(item -> "NS0002".equals(item.getParaCode())).findFirst();
+            if (!paramDataNS0002Opt.isPresent()) {
+                return;
+            }
+            BParamData paramDataNS0002 = paramDataNS0002Opt.get();
+            BatteryVoltageCalcParam param = new BatteryVoltageCalcParam();
+            param.setPvVoltage(new BigDecimal(paramDataNS0002.getParamValueDetail()));
+
+            Optional<BParamData> paramDataNS0004Opt = paramDataList.stream().filter(item -> "NS0004".equals(item.getParaCode())).findFirst();
+            if (!paramDataNS0004Opt.isPresent()) {
+                return;
+            }
+            BParamData paramDataNS0004 = paramDataNS0004Opt.get();
+            param.setBusVoltage(new BigDecimal(paramDataNS0004.getParamValueDetail()));
+
+            Optional<BParamData> paramDataNS0005Opt = paramDataList.stream().filter(item -> "NS0005".equals(item.getParaCode())).findFirst();
+            if (!paramDataNS0005Opt.isPresent()) {
+                return;
+            }
+            BParamData paramDataNS0005 = paramDataNS0005Opt.get();
+            param.setLoadCurrent(new BigDecimal(paramDataNS0005.getParamValueDetail()));
+
+            Optional<BParamData> paramDataNS0001Opt = paramDataList.stream().filter(item -> "NS0001".equals(item.getParaCode())).findFirst();
+            if (!paramDataNS0001Opt.isPresent()) {
+                return;
+            }
+            BParamData paramDataNS0001 = paramDataNS0001Opt.get();
+            param.setBatVoltage(new BigDecimal(paramDataNS0001.getParamValueDetail()));
+
+            Optional<BParamData> paramDataZA0003Opt = paramDataList.stream().filter(item -> "ZA0003".equals(item.getParaCode())).findFirst();
+            if (!paramDataZA0003Opt.isPresent()) {
+                return;
+            }
+            BParamData paramDataZA0003 = paramDataZA0003Opt.get();
+            param.setTags(paramDataZA0003.getParamValueDetail());
+
+            param.setSampleTime(satelliteTime);
+
+            this.circle1Samples.add(param);
+        });
     }
 
 
     // 测试示例
-    public static void main(String[] args) throws FileNotFoundException {
+    public void run(){
+
+        initData();
 
         //蓄电池组电压异常报警算法
         // 模拟采样数据（实际场景从卫星遥测数据中读取）
-        List<BatteryVoltageCalcParam> circle1Samples = ExcelUtils.readerSheetData(new FileInputStream("C:\\Users\\wh\\Documents\\能量平衡判定算法输入单\\蓄电池趋势预测.xlsx"), "历史遥测数据", BatteryVoltageCalcParam.class);
+//        List<BatteryVoltageCalcParam> circle1Samples = ExcelUtils.readerSheetData(new FileInputStream("C:\\Users\\wh\\Documents\\能量平衡判定算法输入单\\蓄电池趋势预测.xlsx"), "历史遥测数据", BatteryVoltageCalcParam.class);
         String startKey = "0-阳照区", endKey = "1-地影区";
 
         AtomicInteger atomicInteger = new AtomicInteger();
@@ -138,10 +245,24 @@ public class BatteryVoltageCalculatorThread {
                 calcBatteryVoltage.get().getSampleList().add(sample);
             }
         });
-
-        for (BatteryVoltage batteryVoltage : voltageList) {
-            batteryVoltage.calculateQpv();
+        BAlgorithmCalcRecord algorithmCalcRecord = new BAlgorithmCalcRecord();
+        try {
+            for (BatteryVoltage batteryVoltage : voltageList) {
+                batteryVoltage.calculateQpv();
+            }
+            // 都正常
+            algorithmCalcRecord.setCalcResult(new BigDecimal(0));
+        } catch (InvalidParamException e) {
+            // 异常才需要组装数据并保存
+            algorithmCalcRecord.setCalcResult(new BigDecimal(1));
         }
+        algorithmCalcRecord.setCalcProcessData(JacksonUtil.toJsonString(voltageList));
+        algorithmCalcRecord.setAlgorithmId(this.algorithm.getId());
+        algorithmCalcRecord.setSatelliteId(this.satelliteId);
+        algorithmCalcRecord.setAlgorithmType(this.algorithm.getAlgorithmType());
+        algorithmCalcRecord.setCreateTime(LocalDateTime.now());
+        algorithmCalcRecord.setCalcDate(LocalDate.now());
+        this.algorithmCalcRecordService.save(algorithmCalcRecord);
     }
 
     private static BatteryVoltageCalcParam beforeSample(String key, int idx, List<BatteryVoltageCalcParam> circle1Samples){

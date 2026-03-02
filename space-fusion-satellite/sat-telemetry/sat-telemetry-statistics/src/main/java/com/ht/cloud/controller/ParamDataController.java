@@ -16,6 +16,7 @@ import com.ht.cloud.model.dto.InstructionJoinParamDTO;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.QueryParamDataDTO;
 import com.ht.cloud.model.dto.QuerySbtParamDataDTO;
+import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
 import com.ht.cloud.model.dto.telemetry.ParamJoinParamDTO;
 import com.ht.cloud.model.dto.telemetry.QueryPackageParamDTO;
@@ -35,6 +36,7 @@ import com.ht.cloud.utils.AttachmentExportUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.HexUtil;
 import com.sf.core.utils.JacksonUtil;
@@ -89,6 +91,7 @@ public class ParamDataController {
 
     @Autowired
     private ISTelemetryPlanInstructionLogService telemetryPlanInstructionLogService;
+
 
     /**
      * 历史遥测参数数据(按照星时分组)
@@ -701,5 +704,6 @@ public class ParamDataController {
         }
         return CommonResponse.success(query(ParamDataQueryConditionDTO.makeSbtQuery(paramIdList,querySbtParamDataDTO.getStartTime(),querySbtParamDataDTO.getEndTime())));
     }
+
 
 }

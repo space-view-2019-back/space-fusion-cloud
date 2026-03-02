@@ -8,6 +8,7 @@ import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.model.bo.*;
+import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.NettyMessage;
@@ -171,6 +172,13 @@ public class TelemetryDataThread extends Thread {
         /* 移除上线状态线程 */
         receiveInfo.setStatus(ReceiveStatusEnum.END);
         ServiceUtil.instance.getTelemetryThreadCache().remove(satellite.getId() + "_" + providerTcp.getType());
+
+        // 回调调用算法
+        VirtualThreadExecutorSingleton.getInstance().execute(()-> {
+            OutsideCallBackParamDataDTO outsideCallBackDto = new OutsideCallBackParamDataDTO();
+            outsideCallBackDto.setSatelliteId(satellite.getId());
+            ServiceUtil.instance.getSatTelemetryFeignService().outsideCallBack(outsideCallBackDto);
+        });
     }
 
     private void receiveSuspend() {

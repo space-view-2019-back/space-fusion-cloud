@@ -1,0 +1,19 @@
+package com.ht.cloud.service;
+
+import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
+import com.ht.cloud.model.entity.RAlgorithmSatellite;
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.core.model.bo.CommonResponse;
+
+/**
+ * <p>
+ * 算法关联卫星 服务类
+ * </p>
+ *
+ * @author Wh
+ * @since 2026-03-01
+ */
+public interface IRAlgorithmSatelliteService extends IService<RAlgorithmSatellite> {
+
+    CommonResponse<?> outsideCallBack(OutsideCallBackParamDataDTO dto);
+}
