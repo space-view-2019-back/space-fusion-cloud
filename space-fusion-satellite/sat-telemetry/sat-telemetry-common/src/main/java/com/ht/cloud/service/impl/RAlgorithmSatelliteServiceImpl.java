@@ -81,9 +81,6 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
             return;
         }
         for (FindAlgorithmVo vo : algorithmList) {
-            if(!AlgorithmTypeEnum.SATELLITE_ENERGY_AVERAGE.equals(vo.getAlgorithmType())){
-                return;
-            }
             if (AlgorithmCalculatorFactory.supports(vo.getAlgorithmType())) {
                 /*VirtualThreadExecutorSingleton.getInstance().execute(
                         AlgorithmCalculatorFactory.create(vo.getAlgorithmType(), vo, satelliteId)
