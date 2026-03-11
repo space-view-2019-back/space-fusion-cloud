@@ -102,8 +102,7 @@ public class HealthCheckConsumer {
         /* 处理包数据 */
         List<BPackageData> pgPackageDataList = Collections.synchronizedList(new ArrayList<>());
         List<BPackageData> tdPackageDataList = Collections.synchronizedList(new ArrayList<>());
-        /* 缓存新进值 */
-        packageDataList.forEach(packageData -> CacheManager.cacheCurrentParamData(SatSystemGlobalConstant.SYS_USER_ID, packageData.getParamDataList()));
+
         CountDownLatch countDownLatch = new CountDownLatch(packageDataList.size());
         /*异常参数缓存*/
         ConcurrentLinkedQueue<Boolean> errorParamQueue = new ConcurrentLinkedQueue<>();
@@ -212,6 +211,8 @@ public class HealthCheckConsumer {
         if (CollectionUtil.isEmpty(paramDataList)) {
             return;
         }
+        /* 缓存新进值 */
+        CacheManager.cacheCurrentParamData(SatSystemGlobalConstant.SYS_USER_ID, packageData.getParamDataList());
 
         List<DingTalkMessage> dingMessageList = new ArrayList<>(); // 推送钉钉消息
 
