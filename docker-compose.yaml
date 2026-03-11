@@ -1,9 +1,81 @@
 services:
-  sat-gateway:
-    image: "${REGISTRY_URL}/space-fusion-gateway:${VERSION}-${ENV}"
+  space-fusion-gateway:
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/space-fusion-gateway:pro-020602
     build:
-      context: ./sat-gateway
+      context: ./space-fusion-gateway
     logging:
       driver: "json-file"
       options:
-        max-size: "${LOG_MAX_SIZE}"
+        max-size: "300m"
+
+  space-fusion-basic:
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/space-fusion-basic:pro-020602
+    build:
+      context: ./space-fusion-basic
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
+
+  sat-information:
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-information:pro-020602
+    build:
+      context: ./space-fusion-satellite/sat-information
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
+
+  sat-basic:
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-basic:pro-020603
+    build:
+      context: ./space-fusion-satellite/sat-basic
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
+
+  sat-instruction:
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-instruction:pro-020602
+    build:
+      context: ./space-fusion-satellite/sat-instruction
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
+
+  sat-space-dynamics:
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-space-dynamics:pro-020602
+    build:
+      context: ./space-fusion-satellite/sat-space-dynamics
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
+
+  sat-telemetry-statistics:
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-telemetry-statistics:pro-020602
+    build:
+      context: ./space-fusion-satellite/sat-telemetry/sat-telemetry-statistics
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
+
+  sat-telemetry-processing:
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-telemetry-processing:pro-020602
+    build:
+      context: ./space-fusion-satellite/sat-telemetry/sat-telemetry-processing
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
+
+  sat-data-transmission:
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-data-transmission:pro-020602
+    build:
+      context: ./space-fusion-satellite/sat-data-transmission
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
