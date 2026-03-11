@@ -93,6 +93,8 @@ public class ParamDataController {
     private ISTelemetryPlanInstructionLogService telemetryPlanInstructionLogService;
 
 
+
+
     /**
      * 历史遥测参数数据(按照星时分组)
      *
@@ -159,6 +161,15 @@ public class ParamDataController {
         List<BParamData> paramDatas = paramDataService.queryFromPackage(
                 paramIds, timeType, paramTypes, showErrorSatelliteTimeData,
                 searchTimeRange[0], searchTimeRange[1]);
+
+        // TODO 粗写一下
+        List<Long> algorithmParamIds = queryCondition.getAlgorithmParamIds();
+        if(CollectionUtil.isNotEmpty(algorithmParamIds)){
+            if(paramDatas == null){
+                paramDatas = new ArrayList<>();
+            }
+
+        }
 
         /* 查询指令发送日志 */
         if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDatas)) {

@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-import com.ht.cloud.model.enums.AlgorithmTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -69,4 +69,9 @@ public class BAlgorithmCalcRecord implements Serializable {
      * 计算日期
      */
     private LocalDate calcDate;
+
+    /**
+     * 算法关联卫星id
+     */
+    private Long algorithmSatelliteId;
 }

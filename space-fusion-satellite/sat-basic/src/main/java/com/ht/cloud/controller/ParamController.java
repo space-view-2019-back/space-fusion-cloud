@@ -10,11 +10,14 @@ import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.RAuthRange;
 import com.ht.cloud.model.enums.AuthTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.vo.ParamTotalVo;
+import com.ht.cloud.model.vo.algorithmCalc.AlgorithmPackageVo;
 import com.ht.cloud.model.vo.param.PackageGroup;
 import com.ht.cloud.model.vo.param.PackageParamGroup;
 import com.ht.cloud.model.vo.param.SearchParamVo;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatTelemetryStatisticsFeignService;
 import com.ht.cloud.utils.*;
 import com.sf.api.feign.SatSpaceDynamicsFeignService;
 import com.sf.core.annotation.SatPermission;
@@ -79,6 +82,9 @@ public class ParamController {
     @Autowired
     private IRAuthRangeService authRangeService;
 
+    @Autowired
+    private SatTelemetryStatisticsFeignService satTelemetryStatisticsFeignService;
+
     /**
      * 获取用户参数分配信息
      */
@@ -116,7 +122,27 @@ public class ParamController {
         if (satelliteDTO.isOnlyPackage()) {
             retVo.forEach(item -> item.setC(null));
         }
+        algorithmPackageMake(retVo, satelliteDTO);
         return CommonResponse.success(retVo);
+    }
+
+    private void algorithmPackageMake(List<VueBigSelectVO> retVo, QueryAuthParamDTO satelliteDTO) {
+        VueBigSelectVO algorithmCalcPackage = VueBigSelectVO.makeVo("算法计算", String.valueOf(AlgorithmTypeEnum.getPackageId()));
+        retVo.add(algorithmCalcPackage);
+        if (!satelliteDTO.isOnlyPackage()) {
+            CommonResponse<List<AlgorithmPackageVo>> algorithmPackageListResp = satTelemetryStatisticsFeignService.algorithmPackageList(satelliteDTO.getSatelliteId());
+            if (algorithmPackageListResp.isStatus()) {
+                List<AlgorithmPackageVo> algorithmPackageVoList = algorithmPackageListResp.getInfo();
+                if(CollectionUtil.isNotEmpty(algorithmPackageVoList)){
+                    algorithmPackageVoList.stream().forEach(algorithmPackageVo -> {
+                        VueBigSelectVO algorithmPackage = VueBigSelectVO.makeVo(algorithmPackageVo.getParamName(), algorithmPackageVo.getParamCode());
+                        algorithmPackage.putKey(algorithmPackageVo.getParamCode());
+                        algorithmPackage.setC(null);
+                        algorithmCalcPackage.getC().add(algorithmPackage);
+                    });
+                }
+            }
+        }
     }
 
 

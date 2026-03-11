@@ -341,5 +341,8 @@ public class SatRedisGlobalConstant {
      */
     public static String HASH_SMC_SYS_PERMISSION_API = "SMC:SYS:PERMISSION_API";
 
-
+    /**
+     * 算法计算实时结果缓存(经常更新)
+     */
+    public static final String HASH_SMC_ALGORITHM_CALC_PARAM= "SMC:ALGORITHM_CALC:PARAM";
 }

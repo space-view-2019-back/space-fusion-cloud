@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BAlgorithmCalcRecordMapper">
-
+    <select id="algorithmPackageList" resultType="com.ht.cloud.model.vo.algorithmCalc.AlgorithmPackageVo">
+        SELECT
+            *
+        FROM
+            b_algorithm_calc_record t1
+                INNER JOIN s_algorithm t2 ON t2.id = t1.algorithm_id
+        WHERE
+            t1.satellite_id = 1869660260524318720
+    </select>
 </mapper>

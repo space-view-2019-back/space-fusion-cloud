@@ -61,6 +61,12 @@ public enum WebSocketPushTypeEnum {
      */
     TELEMETRY_QUALITY(8, "遥测指令图"),
 
+    /**
+     * 自定义遥测包
+     * 算法计算得来
+     */
+    CUSTOM_PACKAGE(9, "自定义遥测包"),
+
 
 //
 //    /**

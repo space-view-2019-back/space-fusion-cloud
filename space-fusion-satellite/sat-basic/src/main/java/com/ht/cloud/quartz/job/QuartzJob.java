@@ -8,6 +8,7 @@ import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.bo.InsTotalBO;
+import com.ht.cloud.model.dto.algorithmCalc.AlgorithmTimerJobParamDataDTO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.model.entity.BTelemetryPlan;
@@ -18,6 +19,7 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.ISScheduleJobService;
+import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.DateUtil;
@@ -67,6 +69,9 @@ public class QuartzJob {
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private SatTelemetryFeignService telemetryFeignService;
 
     @PostConstruct
     public void init() {
@@ -134,6 +139,15 @@ public class QuartzJob {
         dingTalkMsg.setMobileList(mobileList);
         /* 通知钉钉群里负责人 */
         quartzJob.rocketMQService.asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
+    }
+
+    /**
+     * 定时跑算法计算数据方法
+     */
+    public void runAlgorithmCalculate(JobExecutionContext context) {
+        JobDataMap data = context.getMergedJobDataMap();
+        AlgorithmTimerJobParamDataDTO dto = JSON.parseObject(data.get("invokeParam").toString(), AlgorithmTimerJobParamDataDTO.class);
+        telemetryFeignService.timerJobCalculate(dto);
     }
 
 }

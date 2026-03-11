@@ -8,9 +8,11 @@ import com.ht.cloud.exceptions.InvalidEventException;
 import com.ht.cloud.model.bo.geo.ImagingVisibilityResult;
 import com.ht.cloud.model.bo.geo.StationVisibilityResult;
 import com.ht.cloud.model.bo.geo.TLE;
+import com.ht.cloud.model.dto.orekitCalc.EclipseCycleQueryDTO;
 import com.ht.cloud.model.dto.ImagingAnalysisConditionDTO;
 import com.ht.cloud.model.dto.ImagingBatchAnalysisConditionDTO;
 import com.ht.cloud.model.dto.StationVisibilityAnalysisDTO;
+import com.ht.cloud.model.vo.orekitCalc.EclipseCycleResultVO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.model.entity.BTle;
@@ -24,7 +26,6 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,6 +39,7 @@ import org.locationtech.jts.geom.Polygon;
 
 import org.orekit.attitudes.LofOffset;
 import org.orekit.frames.LOFType;
+import org.orekit.time.AbsoluteDate;
 import org.orekit.geometry.fov.DoubleDihedraFieldOfView;
 import org.orekit.geometry.fov.FieldOfView;
 import org.orekit.orbits.Orbit;
@@ -392,5 +394,77 @@ public class OrekitController {
                 .sorted(Comparator.comparing(e -> e))
                 .toList();
         return CommonResponse.success(ArrayUtil.getContinuousRange(sortedVisibleYawAngles.toArray(new Integer[0])));
+    }
+
+    /**
+     * 查询卫星地影周期
+     * 返回每圈的起止时间及理论阳照时长，供能量平衡算法使用。
+     * periodCount 为 null 时返回查询时间段内所有完整圈次；不为 null 时取最新的 N 圈。
+     */
+    @Operation(summary = "查询卫星地影周期", description = "计算指定时间段内卫星各圈的地影进出时间及阳照时长，返回轨道切片列表")
+    @SatPermission(apiDesc = "查询卫星地影周期", satellite = true)
+    @PostMapping("/calculateEclipseCycles")
+    public CommonResponse<EclipseCycleResultVO> calculateEclipseCycles(@Valid @RequestBody EclipseCycleQueryDTO dto) {
+        Long satelliteId = dto.getSatelliteId();
+        LocalDateTime startTime = dto.getStartTime();
+        LocalDateTime endTime = dto.getEndTime();
+        Integer periodCount = dto.getPeriodCount();
+
+        LocalDateTime middleTime = DateUtil.getMiddleTime(startTime, endTime);
+        BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
+        if (closestTle == null) {
+            return CommonResponse.error(MessageFormat.format("卫星{0}找不到合适的两行", satelliteId));
+        }
+
+        TLE tle = new TLE(closestTle.getTleLine1(), closestTle.getTleLine2());
+        AbsoluteDate startDate = AbsoluteDateUtil.utc8ToAbsoluteDate(startTime);
+        AbsoluteDate endDate = AbsoluteDateUtil.utc8ToAbsoluteDate(endTime);
+
+        List<OrekitUtil.EclipseCycle> cycles = OrekitUtil.calculateSatelliteEclipseCycles(tle, startDate, endDate);
+
+        // 过滤出进影和出影均有记录的完整圈次（Orekit 已按时间正序返回）
+        List<OrekitUtil.EclipseCycle> completeCycles = cycles.stream()
+                .filter(c -> c.enterShadowLocal != null && c.exitShadowLocal != null)
+                .collect(java.util.stream.Collectors.toList());
+
+        // periodCount 不为 null 时，从最新数据往前取指定圈次
+        if (periodCount != null && periodCount > 0 && completeCycles.size() > periodCount) {
+            completeCycles = completeCycles.subList(completeCycles.size() - periodCount, completeCycles.size());
+        }
+
+        if (completeCycles.isEmpty()) {
+            return CommonResponse.error("在指定时间段内未找到完整的卫星地影数据");
+        }
+
+        // 构建轨道切片：
+        //   第 i 圈起点 = 第 i-1 圈出影时间（第 0 圈起点为查询起始时间）
+        //   第 i 圈终点 = 第 i 圈出影时间
+        //   理论阳照秒数 = 起点 → 本圈进影 的时长（取非负值）
+        List<EclipseCycleResultVO.OrbitSliceVO> orbitSlices = new ArrayList<>();
+        for (int i = 0; i < completeCycles.size(); i++) {
+            OrekitUtil.EclipseCycle cycle = completeCycles.get(i);
+            LocalDateTime orbitStart = (i == 0) ? startTime : completeCycles.get(i - 1).exitShadowLocal;
+            LocalDateTime orbitEnd = cycle.exitShadowLocal;
+            long sunlitSeconds = Math.max(0,
+                    java.time.Duration.between(orbitStart, cycle.enterShadowLocal).getSeconds());
+
+            EclipseCycleResultVO.OrbitSliceVO slice = new EclipseCycleResultVO.OrbitSliceVO();
+            slice.setOrbitNo(i + 1);
+            slice.setStart(orbitStart);
+            slice.setEnd(orbitEnd);
+            slice.setTheoreticalSunlitSeconds(sunlitSeconds);
+            orbitSlices.add(slice);
+        }
+
+        LocalDateTime earliestEnterShadow = completeCycles.stream()
+                .map(c -> c.enterShadowLocal).min(LocalDateTime::compareTo).orElse(null);
+        LocalDateTime latestExitShadow = completeCycles.stream()
+                .map(c -> c.exitShadowLocal).max(LocalDateTime::compareTo).orElse(null);
+
+        EclipseCycleResultVO vo = new EclipseCycleResultVO();
+        vo.setEarliestEnterShadow(earliestEnterShadow);
+        vo.setLatestExitShadow(latestExitShadow);
+        vo.setOrbitSlices(orbitSlices);
+        return CommonResponse.success(vo);
     }
 }

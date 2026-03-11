@@ -15,6 +15,11 @@ public enum TriggerTimingTypeEnum {
      * 出境后触发
      */
     AFTER_OUTGOING(1, "出境后触发"),
+
+    /**
+     * 定时触发
+     */
+    TIMING(2, "定时触发"),
     ;
 
     @EnumValue

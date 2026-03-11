@@ -2,16 +2,18 @@ package com.ht.cloud.thread.algorithmCalculator;
 
 import cn.hutool.core.annotation.Alias;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.entity.BAlgorithmCalcRecord;
-import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.SAlgorithm;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
+import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
 import com.ht.cloud.service.IBAlgorithmCalcRecordService;
 import com.ht.cloud.service.IBParamDataService;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.service.IRedisService;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.SpringUtil;
@@ -26,10 +28,10 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -52,15 +54,19 @@ public class BatteryVoltageCalculatorThread extends Thread{
 
     private IBAlgorithmCalcRecordService algorithmCalcRecordService;
 
+    private IRedisService redisService;
+
     private Long satelliteId;
 
-    private SAlgorithm algorithm;
+    private FindAlgorithmVo findAlgorithmVo;
 
-    public BatteryVoltageCalculatorThread(SAlgorithm algorithm, Long satelliteId){
-        this.algorithm = algorithm;
+
+    public BatteryVoltageCalculatorThread(FindAlgorithmVo algorithm, Long satelliteId){
+        this.findAlgorithmVo = algorithm;
         this.satelliteId = satelliteId;
         this.paramDataService = SpringUtil.getBean(IBParamDataService.class);
         this.algorithmCalcRecordService = SpringUtil.getBean(IBAlgorithmCalcRecordService.class);
+        this.redisService = SpringUtil.getBean(IRedisService.class);
     }
 
 //    BigDecimal Test = new BigDecimal(1.7);
@@ -139,72 +145,26 @@ public class BatteryVoltageCalculatorThread extends Thread{
     }
 
     private void initData(){
+        List<ParamMappingItem> mappings = ParamMappingReflectUtil.parseMapping(findAlgorithmVo.getParamMapping());
+        Long[] paramIds = ParamMappingReflectUtil.resolveParamIds(mappings, satelliteId);
 
-        BParam paramNS0002 = CacheManager.getBParam(satelliteId, "NS0002");
-        BParam paramNS0004 = CacheManager.getBParam(satelliteId, "NS0004");
-        BParam paramNS0005 = CacheManager.getBParam(satelliteId, "NS0005");
-        BParam paramNS0001 = CacheManager.getBParam(satelliteId, "NS0001");
-        BParam paramZA0003 = CacheManager.getBParam(satelliteId, "ZA0003");
-
-        /* 参数校验 */
-        Long[] paramIds = Arrays.asList(paramNS0002.getId(), paramNS0004.getId(), paramNS0005.getId(), paramNS0001.getId(), paramZA0003.getId()).toArray(Long[]::new);
-        // 当前时间
         LocalDateTime now = LocalDateTime.now();
-        // 一天前的这个时间
         LocalDateTime yesterday = now.minusDays(1);
-        LocalDateTime[] searchTimeRange = new LocalDateTime[]{yesterday, now};
 
         TelemetryTypeEnum[] paramTypes = new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME};
-
         TimeTypeEnum queryTimeType = TimeTypeEnum.SATELLITE_TIME;
 
-        /* 历史数据查询 */
         List<BParamData> paramDatas = this.paramDataService.queryFromPackage(paramIds,
-                queryTimeType, paramTypes,
-                false, searchTimeRange[0], searchTimeRange[1]);
+                queryTimeType, paramTypes, false, yesterday, now);
         Map<String, List<BParamData>> paramDatasMap = paramDatas.stream()
                 .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())));
-        // 遍历listMap的key value
+
         paramDatasMap.forEach((satelliteTime, paramDataList) -> {
-            Optional<BParamData> paramDataNS0002Opt = paramDataList.stream().filter(item -> "NS0002".equals(item.getParaCode())).findFirst();
-            if (!paramDataNS0002Opt.isPresent()) {
-                return;
-            }
-            BParamData paramDataNS0002 = paramDataNS0002Opt.get();
             BatteryVoltageCalcParam param = new BatteryVoltageCalcParam();
-            param.setPvVoltage(new BigDecimal(paramDataNS0002.getParamValueDetail()));
-
-            Optional<BParamData> paramDataNS0004Opt = paramDataList.stream().filter(item -> "NS0004".equals(item.getParaCode())).findFirst();
-            if (!paramDataNS0004Opt.isPresent()) {
-                return;
+            if (ParamMappingReflectUtil.fillParamObject(param, paramDataList, mappings)) {
+                param.setSampleTime(satelliteTime);
+                this.circle1Samples.add(param);
             }
-            BParamData paramDataNS0004 = paramDataNS0004Opt.get();
-            param.setBusVoltage(new BigDecimal(paramDataNS0004.getParamValueDetail()));
-
-            Optional<BParamData> paramDataNS0005Opt = paramDataList.stream().filter(item -> "NS0005".equals(item.getParaCode())).findFirst();
-            if (!paramDataNS0005Opt.isPresent()) {
-                return;
-            }
-            BParamData paramDataNS0005 = paramDataNS0005Opt.get();
-            param.setLoadCurrent(new BigDecimal(paramDataNS0005.getParamValueDetail()));
-
-            Optional<BParamData> paramDataNS0001Opt = paramDataList.stream().filter(item -> "NS0001".equals(item.getParaCode())).findFirst();
-            if (!paramDataNS0001Opt.isPresent()) {
-                return;
-            }
-            BParamData paramDataNS0001 = paramDataNS0001Opt.get();
-            param.setBatVoltage(new BigDecimal(paramDataNS0001.getParamValueDetail()));
-
-            Optional<BParamData> paramDataZA0003Opt = paramDataList.stream().filter(item -> "ZA0003".equals(item.getParaCode())).findFirst();
-            if (!paramDataZA0003Opt.isPresent()) {
-                return;
-            }
-            BParamData paramDataZA0003 = paramDataZA0003Opt.get();
-            param.setTags(paramDataZA0003.getParamValueDetail());
-
-            param.setSampleTime(satelliteTime);
-
-            this.circle1Samples.add(param);
         });
     }
 
@@ -257,12 +217,31 @@ public class BatteryVoltageCalculatorThread extends Thread{
             algorithmCalcRecord.setCalcResult(new BigDecimal(1));
         }
         algorithmCalcRecord.setCalcProcessData(JacksonUtil.toJsonString(voltageList));
-        algorithmCalcRecord.setAlgorithmId(this.algorithm.getId());
+        algorithmCalcRecord.setAlgorithmId(this.findAlgorithmVo.getAlgorithmId());
         algorithmCalcRecord.setSatelliteId(this.satelliteId);
-        algorithmCalcRecord.setAlgorithmType(this.algorithm.getAlgorithmType());
+        algorithmCalcRecord.setAlgorithmType(this.findAlgorithmVo.getAlgorithmType());
         algorithmCalcRecord.setCreateTime(LocalDateTime.now());
         algorithmCalcRecord.setCalcDate(LocalDate.now());
+        algorithmCalcRecord.setAlgorithmSatelliteId(this.findAlgorithmVo.getAlgorithmSatelliteId());
         this.algorithmCalcRecordService.save(algorithmCalcRecord);
+        // 缓存给实时
+//        redisService.set(String.format(SatRedisGlobalConstant.STRING_SMC_ALGORITHM_CALC, findAlgorithmVo.getAlgorithmType().name()), algorithmCalcRecord.getCalcResult());
+//        Map<String,String> map = new HashMap<>();
+        BParamData paramData = new BParamData();
+        paramData.setParamId(findAlgorithmVo.getAlgorithmSatelliteId());
+        paramData.setRawValue(String.valueOf(algorithmCalcRecord.getCalcResult()));
+        String algorithmResultDesc = findAlgorithmVo.getAlgorithmResultDesc();
+        // paramMapping 判断不为空并且包含|，按照竖线分割，按照0-平衡（不亏电）|3-不平衡（亏电）|5-xxx获取参数值
+        Map<String, String> mappingMap = SAlgorithm.parseParamMappingOptions(algorithmResultDesc);
+        String paramValueDetail = Objects.nonNull(mappingMap) ? mappingMap.get(String.valueOf(algorithmCalcRecord.getCalcResult())) : String.valueOf(algorithmCalcRecord.getCalcResult());
+        paramData.setParamValueDetail(paramValueDetail);
+        paramData.setPackageId(AlgorithmTypeEnum.getPackageId());
+//        map.put(String.valueOf(findAlgorithmVo.getAlgorithmSatelliteId()),JacksonUtil.toJsonString(paramData));
+//        redisService.hSetAll(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, map);
+        redisService.hSet(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, String.valueOf(findAlgorithmVo.getAlgorithmSatelliteId()), JacksonUtil.toJsonString(paramData));
+
+        // 给订阅者推送消息
+        AlgorithmPushMessageUtil.pushTopic(paramData, this.findAlgorithmVo);
     }
 
     private static BatteryVoltageCalcParam beforeSample(String key, int idx, List<BatteryVoltageCalcParam> circle1Samples){

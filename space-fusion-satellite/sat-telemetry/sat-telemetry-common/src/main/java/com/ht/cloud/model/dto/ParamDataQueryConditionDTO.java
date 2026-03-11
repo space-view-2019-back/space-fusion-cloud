@@ -91,6 +91,11 @@ public class ParamDataQueryConditionDTO extends QuerySatelliteDTO {
      */
     private boolean calcScore;
 
+    /**
+     * 算法计算参数ID数组
+     */
+    private List<Long> algorithmParamIds;
+
     public static ParamDataQueryConditionDTO makeSbtQuery(List<Long> paramIds, LocalDateTime startTime, LocalDateTime endTime){
         TelemetryTypeEnum[] paramTypes = new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME,TelemetryTypeEnum.CAN_REALTIME};
         LocalDateTime[] searchTimeRange= new LocalDateTime[]{startTime,endTime};

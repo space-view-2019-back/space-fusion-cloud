@@ -60,4 +60,9 @@ public class RAlgorithmSatellite implements Serializable {
      * 更新时间
      */
     private LocalDateTime updateAt;
+
+    /**
+     * 参数映射
+     */
+    private String paramMapping;
 }

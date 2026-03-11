@@ -195,6 +195,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
                     BaseTelemetryFrame frameHandler = TelemetryFrameFactory.makeTelemetryFrame(frameDataMessage);
                     /* 遥测帧解析 */
                     FrameUnpackResult frameUnpackResult = frameHandler.unpack();
+
                     /* 遥测数据健康判读 */
                     if (parseConfig.isSendToHealthCheckQueue() && frameUnpackResult != null) {
                         HealthCheckConsumer.consume(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));

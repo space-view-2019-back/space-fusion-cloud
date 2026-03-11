@@ -5,6 +5,7 @@ import com.ht.cloud.model.bo.geo.PointSolarInfo;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.sf.core.utils.DateUtil;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.hipparchus.ode.events.Action;
 import org.hipparchus.util.FastMath;
 import org.orekit.bodies.CelestialBody;
 import org.orekit.bodies.CelestialBodyFactory;
@@ -16,11 +17,20 @@ import org.orekit.data.DirectoryCrawler;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.TopocentricFrame;
+import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.tle.TLE;
 import org.orekit.propagation.analytical.tle.TLEPropagator;
+import org.orekit.propagation.events.EclipseDetector;
+import org.orekit.propagation.events.EventDetector;
+import org.orekit.propagation.events.handlers.EventHandler;
 import org.orekit.rugged.utils.ExtendedEllipsoid;
 import org.orekit.time.AbsoluteDate;
+import org.orekit.time.DateComponents;
+import org.orekit.time.DateTimeComponents;
+import org.orekit.time.TimeComponents;
+import org.orekit.time.TimeScale;
+import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.TimeStampedPVCoordinates;
@@ -30,6 +40,8 @@ import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -204,16 +216,171 @@ public class OrekitUtil implements CommandLineRunner {
         return new GeodeticPoint(Math.toRadians(latDeg), Math.toRadians(lonDeg), altitude);
     }
 
+
+    public static class EclipseCycle {
+        public AbsoluteDate enterShadow; // 进入地影的时间 (Sunset)
+        public AbsoluteDate exitShadow;  // 离开地影的时间 (Sunrise)
+        public LocalDateTime enterShadowLocal; // 进入地影的时间 (Sunset)
+        public LocalDateTime exitShadowLocal;  // 离开地影的时间 (Sunrise)
+    }
+
+    /**
+     * 计算卫星地影周期的工具方法
+     * 假设 Orekit Data 已经加载
+     */
+    public static List<EclipseCycle> calculateSatelliteEclipseCycles(TLE tle, AbsoluteDate startDate, AbsoluteDate endDate) {
+        List<EclipseCycle> cycles = new ArrayList<>();
+
+        // 1. 创建 TLE 传播器
+        Propagator propagator = TLEPropagator.selectExtrapolator(tle);
+
+        // 2. 定义环境 (太阳和地球)
+        CelestialBody sun = CelestialBodyFactory.getSun();
+        double sunRadius = 696000000.0;
+        OneAxisEllipsoid earth = new OneAxisEllipsoid(
+                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                Constants.WGS84_EARTH_FLATTENING,
+                FramesFactory.getITRF(IERSConventions.IERS_2010, true)
+        );
+
+        // 3. 设置一个临时的变量来匹配“进入”和“离开”
+        // 使用数组是因为 Lambda 表达式内需要 final 或有效 final 变量
+        final EclipseCycle[] currentCycle = { new EclipseCycle() };
+
+        // 4. 创建检测器
+        EclipseDetector detector = new EclipseDetector(sun, sunRadius, earth)
+                .withPenumbra() // 半影
+                .withMaxCheck(60.0)
+                .withThreshold(1e-3)
+                .withHandler(new EventHandler() {
+                    @Override
+                    public Action eventOccurred(SpacecraftState s, EventDetector detector, boolean increasing) {
+                        if (!increasing) {
+                            // g 函数减小：进入地影 (Sunset)
+                            currentCycle[0] = new EclipseCycle();
+                            currentCycle[0].enterShadow = s.getDate();
+                            currentCycle[0].enterShadowLocal = AbsoluteDateUtil.toUTC8LocaldateTime(s.getDate());
+                        } else {
+                            // g 函数增加：离开地影 (Sunrise)
+                            if (currentCycle[0] != null && currentCycle[0].enterShadow != null) {
+                                currentCycle[0].exitShadow = s.getDate();
+                                currentCycle[0].exitShadowLocal = AbsoluteDateUtil.toUTC8LocaldateTime(s.getDate());
+                                cycles.add(currentCycle[0]); // 这一对算完了，存入列表
+                            }
+                        }
+                        return Action.CONTINUE;
+                    }
+                });
+
+        propagator.addEventDetector(detector);
+
+        // 5. 执行计算
+        propagator.propagate(startDate, endDate);
+
+        return cycles;
+    }
+
     /**
      * 获取指定时间星下点太阳高度角
      */
+//    public static void main(String[] args) {
+//        LocalDateTime time = DateUtil.toLocalDateTime("2024-02-07 10:02:00");
+//        GeodeticPoint subSatellitePoint = getSubSatellitePoint("1 58918U 24024B   24037.87203888  .00011741  00000-0  59406-3 0  9994",
+//                "2 58918  97.4060 115.2891 0009774 268.2669 143.5088 15.17136893   566",
+//                AbsoluteDateUtil.utcToAbsoluteDate(time));
+//        Location location = new Location(subSatellitePoint);
+//        PointSolarInfo solarInfo = getSolarInfo(time, location);
+//        System.out.println();
+//    }
+
     public static void main(String[] args) {
-        LocalDateTime time = DateUtil.toLocalDateTime("2024-02-07 10:02:00");
-        GeodeticPoint subSatellitePoint = getSubSatellitePoint("1 58918U 24024B   24037.87203888  .00011741  00000-0  59406-3 0  9994",
-                "2 58918  97.4060 115.2891 0009774 268.2669 143.5088 15.17136893   566",
-                AbsoluteDateUtil.utcToAbsoluteDate(time));
-        Location location = new Location(subSatellitePoint);
-        PointSolarInfo solarInfo = getSolarInfo(time, location);
-        System.out.println();
+        // 2. 准备 TLE 数据
+        String line1 = "1 62584U 25007K   26062.50796169  .00000038  00000-0  15411-3 0  9994";
+        String line2 = "2 62584  54.9814 302.2722 0010724 270.9774  88.9957 13.86860450 60133";
+        TLE tle = new TLE(line1, line2);
+
+        // 1. 获取 UTC 时间标准
+        TimeScale utc = TimeScalesFactory.getUTC();
+
+        // 2. 获取当前的 UTC 日期（注意：卫星工程通常使用 UTC 时间，而不是本地时间）
+        AbsoluteDate now = new AbsoluteDate(new java.util.Date(), utc);
+
+        // 3. 提取今天的“日期部分”
+        DateComponents todayDate = now.getComponents(utc).getDate();
+
+        // 4. 计算前一天的日期
+        // DateComponents(todayDate, -1) 会自动处理跨月/跨年逻辑
+        DateComponents yesterdayDate = new DateComponents(todayDate, -1);
+
+        // 5. 构造前一天的开始 (00:00:00) 和结束 (24:00:00)
+        // 注意：前一天的 24:00:00 实际上就是今天的 00:00:00
+        AbsoluteDate startOfYesterday = new AbsoluteDate(yesterdayDate, TimeComponents.H00, utc);
+        AbsoluteDate endOfYesterday   = new AbsoluteDate(todayDate,     TimeComponents.H00, utc);
+
+        // 6. 调用之前写好的方法
+        List<EclipseCycle> yesterdayCycles = calculateSatelliteEclipseCycles(tle, startOfYesterday, endOfYesterday);
+
+        // 7. 打印结果
+        System.out.println("查询日期: " + yesterdayDate);
+        System.out.println("开始时间: " + startOfYesterday);
+        System.out.println("结束时间: " + endOfYesterday);
+        System.out.println("共检测到 " + yesterdayCycles.size() + " 次地影事件。");
+
+       /* // 3. 创建 TLE 传播器
+        Propagator propagator = TLEPropagator.selectExtrapolator(tle);
+
+        // 4. 定义天体参数
+        CelestialBody sun = CelestialBodyFactory.getSun();
+        double sunRadius = 696000000.0; // 太阳半径 (米)
+
+        // 定义地球形状 (遮挡体)
+        Frame itrf = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
+        OneAxisEllipsoid earth = new OneAxisEllipsoid(
+                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                Constants.WGS84_EARTH_FLATTENING,
+                itrf
+        );
+
+        // 5. 设置进出影检测器
+        // EclipseDetector 参数: 被遮挡体(太阳), 被遮挡体半径, 遮挡体(地球)
+        EclipseDetector detector = new EclipseDetector(sun, sunRadius, earth)
+                .withPenumbra() // 使用半影检测（即接触到阳光的第一秒或完全失去阳光的一秒）
+                .withMaxCheck(60.0) // 每60秒粗查
+                .withThreshold(1e-3) // 精度达到 0.001 秒
+                .withHandler(new EventHandler() {
+                    @Override
+                    public Action eventOccurred(SpacecraftState s, org.orekit.propagation.events.EventDetector detector, boolean increasing) {
+                        // increasing = true 表示 g 函数在增加 (从阴影进入阳光)
+                        // increasing = false 表示 g 函数在减小 (从阳光进入阴影)
+                        String time = s.getDate().toStringWithoutUtcOffset(TimeScalesFactory.getUTC(), 3);
+                        if (increasing) {
+                            System.out.println(">>> [" + time + "] 离开地影区，进入阳照区 (Sunrise)");
+                        } else {
+                            System.out.println("<<< [" + time + "] 进入地影区，离开阳照区 (Sunset)");
+                        }
+                        return Action.CONTINUE; // 继续传播
+                    }
+                });
+
+        propagator.addEventDetector(detector);
+
+        // 6. 计算运行周期并执行传播
+        // 根据 TLE 的平均运动 (meanMotion 是每天圈数) 计算大约一圈的时间
+        double periodSeconds = 86400.0 / tle.getMeanMotion();
+        AbsoluteDate startDate = tle.getDate();
+        AbsoluteDate endDate = startDate.shiftedBy(periodSeconds + 600.0); // 跑一圈多一点(加10分钟)
+
+        System.out.println("卫星 ID: " + tle.getSatelliteNumber());
+        System.out.println("计算开始时间 (TLE历元): " + startDate);
+        System.out.println("计算结束时间: " + endDate);
+        System.out.println("-----------------------------------------------");
+
+        // 执行传播 (事件会在 handler 中自动触发打印)
+        propagator.propagate(startDate, endDate);
+
+        System.out.println("-----------------------------------------------");
+        System.out.println("计算完成。");*/
+
     }
+
 }

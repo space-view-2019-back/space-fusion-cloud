@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
-import com.ht.cloud.model.enums.AlgorithmTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
@@ -47,4 +49,23 @@ public class SAlgorithm implements Serializable {
      * 触发时机类型
      */
     private TriggerTimingTypeEnum triggerTimingType;
+
+    public static Map<String, String> parseParamMappingOptions(String algorithmResultDesc) {
+        if (algorithmResultDesc == null || !algorithmResultDesc.contains("|")) {
+            return null;
+        }
+        Map<String, String> result = new LinkedHashMap<>();
+        String[] items = algorithmResultDesc.split("\\|");
+        for (String item : items) {
+            if (item == null || item.isEmpty()) {
+                continue;
+            }
+            int dashIndex = item.indexOf('-');
+            if (dashIndex > 0) {
+                String key = item.substring(0, dashIndex);
+                result.put(key, item);
+            }
+        }
+        return result;
+    }
 }

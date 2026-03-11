@@ -1,14 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.RAlgorithmSatelliteMapper">
-    <select id="findAlgorithmList" resultType="com.ht.cloud.model.entity.SAlgorithm">
+    <select id="findAlgorithmList" resultType="com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo">
         SELECT
-            t1.*
+            t1.id as algorithm_id,
+            t1.algorithm_type as algorithm_type,
+            t2.id as algorithm_satellite_id,
+            t2.param_mapping as param_mapping,
+            t1.algorithm_result_desc
         FROM
             s_algorithm t1
                 INNER JOIN r_algorithm_satellite t2 ON t2.algorithm_id = t1.id
         WHERE
             t2.satellite_id = #{satelliteId}
             and t1.trigger_timing_type = #{triggerTimingType}
+    </select>
+
+    <select id="algorithmPackageList" resultType="com.ht.cloud.model.vo.algorithmCalc.AlgorithmPackageVo">
+        SELECT
+            t2.id AS paramCode,
+            t1.algorithm_name AS paramName,
+            t1.result_desc AS resultDesc
+        FROM
+            s_algorithm t1
+                INNER JOIN r_algorithm_satellite t2 ON t2.algorithm_id = t1.id
+        WHERE
+            t2.satellite_id = #{satelliteId}
     </select>
 </mapper>
