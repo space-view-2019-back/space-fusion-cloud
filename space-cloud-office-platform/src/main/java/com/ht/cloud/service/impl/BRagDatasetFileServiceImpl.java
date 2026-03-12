@@ -24,6 +24,7 @@ import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.ht.cloud.utils.RagFileNameUtil;
 import com.ht.cloud.utils.RagFileUtil;
+import com.ht.cloud.utils.ZipDecompressUtil;
 import com.ht.cloud.utils.ExcelUtils;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
@@ -109,24 +110,37 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     );
 
     /**
-     * 使用传统方式上传多个文件（使用临时文件）
+     * 使用传统方式上传多个文件（使用临时文件）。
+     * <p>支持 ZIP 压缩包与普通文件混合上传：
+     * <ul>
+     *   <li>ZIP 文件会被自动解压，解压后的子文件进入正常上传流程。</li>
+     *   <li>带密码的 ZIP 压缩包会直接返回不支持的提示，不会上传任何文件。</li>
+     *   <li>ZIP 中的文件名支持 GBK（Windows 默认）和 UTF-8 编码，不会出现乱码。</li>
+     * </ul>
+     *
      * @param datasetOutId 数据集外部ID
-     * @param files 多个文件
+     * @param files        多个文件（可含 .zip）
+     * @param folderId     目标文件夹ID
      * @param createUserId 创建用户ID
      * @return 上传响应
      */
     @Override
     public CommonResponse<List<DocumentManagementResponse.UploadDocumentResponseData>> uploadMultipleFilesLegacy(String datasetOutId, MultipartFile[] files, Long folderId, Long createUserId) {
+        if (Objects.isNull(folderId)) {
+            folderId = 0L;
+        }
+
+        // 用于统一清理所有临时资源（普通文件临时结果 + zip 解压结果）
+        List<TempFileResult> tempResults = new ArrayList<>();
+        List<ZipDecompressUtil.ExtractedFile> allExtractedFiles = new ArrayList<>();
+
         try {
-            if(Objects.isNull(folderId)){
-                folderId = 0L;
-            }
             // 校验知识库是否已初始化完毕
             BRagDataset ragDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getDatasetOutId, datasetOutId).one();
-            if(Objects.isNull(ragDataset)){
+            if (Objects.isNull(ragDataset)) {
                 return CommonResponse.error("知识库数据集不存在");
             }
-            if(Objects.isNull(ragDataset.getInitStatus()) || ragDataset.getInitStatus() != RagDatasetInitStatusEnum.INIT_COMPLETE){
+            if (Objects.isNull(ragDataset.getInitStatus()) || ragDataset.getInitStatus() != RagDatasetInitStatusEnum.INIT_COMPLETE) {
                 return CommonResponse.error("知识库数据集未初始化完毕，请稍后再试");
             }
 
@@ -134,79 +148,120 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
             boolean commonUser = SpaceFusionStpUtil.isCommonUser();
             ragDatasetService.validEdit(ragDataset, loginId, commonUser);
 
-            if(Objects.isNull(files) || files.length == 0){
+            if (Objects.isNull(files) || files.length == 0) {
                 return CommonResponse.error("上传文件列表不能为空");
             }
-            // 校验文件后缀
+
+            // ---------------------------------------------------------------
+            // Step 1: 收集待校验文件名
+            //   - 普通文件：直接取原始文件名
+            //   - ZIP 文件：解压并取压缩包内的文件名（同时完成密码检测）
+            // ---------------------------------------------------------------
             List<String> fileNameListToCheck = new ArrayList<>();
             for (MultipartFile file : files) {
-                String fileName = file.getOriginalFilename();
-                fileNameListToCheck.add(fileName);
+                String originalName = file.getOriginalFilename();
+                if (isZipFile(originalName)) {
+                    // extractZip 内部若检测到加密条目会抛出 IllegalArgumentException
+                    List<ZipDecompressUtil.ExtractedFile> extracted =
+                            ZipDecompressUtil.extractZip(file.getInputStream(), ragDataset.getName());
+                    allExtractedFiles.addAll(extracted);
+                    extracted.forEach(ef -> fileNameListToCheck.add(ef.getOriginalFileName()));
+                    log.info("ZIP 解压完成: {}，共 {} 个子文件", originalName, extracted.size());
+                } else {
+                    fileNameListToCheck.add(originalName);
+                }
             }
+
+            if (fileNameListToCheck.isEmpty()) {
+                return CommonResponse.error("压缩包中没有可上传的文件");
+            }
+
+            // ---------------------------------------------------------------
+            // Step 2: 校验文件类型
+            // ---------------------------------------------------------------
             CommonResponse<?> checkFilesTypeResponse = RagFileUtil.checkFilesType(fileNameListToCheck);
-            if(!checkFilesTypeResponse.isStatus()){
+            if (!checkFilesTypeResponse.isStatus()) {
                 return CommonResponse.error(checkFilesTypeResponse.getMsg());
             }
-            // 加上前缀去校验文件名
-            List<String> fileNameListToCheckAddPrefix = fileNameListToCheck.stream().map(s -> "[" + ragDataset.getName() + "]" + s).toList();
-            List<BRagDatasetFile> ragDatasetFileListExist = this.lambdaQuery().in(BRagDatasetFile::getFileName, fileNameListToCheckAddPrefix).list();
-            if(CollectionUtil.isNotEmpty(ragDatasetFileListExist)){
-                // 需要去掉前缀，只去掉第一个[xxx]
-                List<String> fileNameList = ragDatasetFileListExist.stream().map(BRagDatasetFile::getFileName)
+
+            // ---------------------------------------------------------------
+            // Step 3: 校验知识库中是否已有同名文件
+            // ---------------------------------------------------------------
+            List<String> fileNameListToCheckAddPrefix = fileNameListToCheck.stream()
+                    .map(s -> "[" + ragDataset.getName() + "]" + s).toList();
+            List<BRagDatasetFile> ragDatasetFileListExist = this.lambdaQuery()
+                    .in(BRagDatasetFile::getFileName, fileNameListToCheckAddPrefix).list();
+            if (CollectionUtil.isNotEmpty(ragDatasetFileListExist)) {
+                List<String> fileNameList = ragDatasetFileListExist.stream()
+                        .map(BRagDatasetFile::getFileName)
                         .map(s -> s.replaceFirst("\\[.*?\\]", ""))
                         .collect(Collectors.toList());
                 return CommonResponse.error("当前知识库中同名文件已存在：" + String.join(",", fileNameList));
             }
 
-            List<TempFileResult> tempResults = new ArrayList<>();
+            // ---------------------------------------------------------------
+            // Step 4: 为普通文件创建临时文件；ZIP 解压结果已在 Step 1 中准备好
+            // ---------------------------------------------------------------
             List<File> tempFiles = new ArrayList<>();
             List<String> fileNames = new ArrayList<>();
-            
-            // 创建多个临时文件
+
             for (MultipartFile file : files) {
-                TempFileResult tempResult = createTempFile(file, ragDataset.getName());
-                tempResults.add(tempResult);
-                tempFiles.add(tempResult.getTempFile());
-                
-                String fileName = tempResult.getFileName();
-                if (fileName == null || fileName.isEmpty()) {
-                    fileName = "unknown_file";
-                }
-                fileNames.add(fileName);
-            }
-            
-            try {
-                // 调用RagFlow客户端上传多个文件
-                DocumentManagementResponse response = documentManagementClient.uploadDocuments(datasetOutId, tempFiles);
-                // 如果上传失败，返回错误信息
-                if (!response.isSuccess()) {
-                    return CommonResponse.error(response.getMessage());
-                }
-                
-                // 保存上传记录（如果有多个文件ID，需要遍历保存）
-                List<DocumentManagementResponse.UploadDocumentResponseData> dataList =
-                        response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
-                if(CollectionUtil.isNotEmpty(dataList)) {
-                    for (int i = 0; i < dataList.size() && i < fileNames.size(); i++) {
-                        DocumentManagementResponse.UploadDocumentResponseData data = dataList.get(i);
-                        String fileOutId = data.getId();
-                        String fileNameOut = data.getName();
-                        Long size = data.getSize();
-                        saveUploadRecord(datasetOutId, fileNameOut, fileOutId, folderId, size, createUserId, RagDatasetFileTypeEnum.USER);
-                    }
-                }
-                
-                return CommonResponse.success(dataList);
-            } finally {
-                // 删除所有临时文件和目录
-                for (TempFileResult tempResult : tempResults) {
-                    deleteTempFileAndDir(tempResult);
+                if (!isZipFile(file.getOriginalFilename())) {
+                    TempFileResult tempResult = createTempFile(file, ragDataset.getName());
+                    tempResults.add(tempResult);
+                    tempFiles.add(tempResult.getTempFile());
+                    String fileName = tempResult.getFileName();
+                    fileNames.add(fileName == null || fileName.isEmpty() ? "unknown_file" : fileName);
                 }
             }
+
+            // 将 ZIP 解压出的子文件加入上传列表
+            for (ZipDecompressUtil.ExtractedFile ef : allExtractedFiles) {
+                tempFiles.add(ef.getTempFile());
+                fileNames.add(ef.getFileName());
+            }
+
+            // ---------------------------------------------------------------
+            // Step 5: 调用 RagFlow 上传并保存记录
+            // ---------------------------------------------------------------
+            DocumentManagementResponse response = documentManagementClient.uploadDocuments(datasetOutId, tempFiles);
+            if (!response.isSuccess()) {
+                return CommonResponse.error(response.getMessage());
+            }
+
+            List<DocumentManagementResponse.UploadDocumentResponseData> dataList =
+                    response.getDataList(DocumentManagementResponse.UploadDocumentResponseData.class);
+            if (CollectionUtil.isNotEmpty(dataList)) {
+                for (int i = 0; i < dataList.size() && i < fileNames.size(); i++) {
+                    DocumentManagementResponse.UploadDocumentResponseData data = dataList.get(i);
+                    saveUploadRecord(datasetOutId, data.getName(), data.getId(),
+                            folderId, data.getSize(), createUserId, RagDatasetFileTypeEnum.USER);
+                }
+            }
+
+            return CommonResponse.success(dataList);
+
+        } catch (IllegalArgumentException e) {
+            // 带密码的 ZIP 等业务校验异常，直接透传消息，不记录堆栈
+            log.warn("上传文件校验失败: {}", e.getMessage());
+            return CommonResponse.error(e.getMessage());
         } catch (Exception e) {
             log.error("上传多个文件到知识库数据集失败", e);
             return CommonResponse.error("上传多个文件失败: " + e.getMessage());
+        } finally {
+            // 统一清理所有临时文件（普通文件 + ZIP 解压文件），无论正常还是异常均执行
+            for (TempFileResult tempResult : tempResults) {
+                deleteTempFileAndDir(tempResult);
+            }
+            for (ZipDecompressUtil.ExtractedFile ef : allExtractedFiles) {
+                ZipDecompressUtil.cleanupExtractedFile(ef);
+            }
         }
+    }
+
+    /** 判断文件名是否为 ZIP 压缩包（不区分大小写）。 */
+    private static boolean isZipFile(String fileName) {
+        return fileName != null && fileName.toLowerCase().endsWith(".zip");
     }
     
     /**

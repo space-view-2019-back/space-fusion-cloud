@@ -104,6 +104,20 @@
             <version>3.23.0</version>
         </dependency>
 
+        <!-- Apache Commons Compress: zip 解压（支持 GBK/UTF-8 文件名编码） -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-compress</artifactId>
+            <version>1.27.1</version>
+        </dependency>
+        <!-- commons-compress 1.26+ 运行时依赖 commons-io 2.16.x（IOIterator 等），
+             显式声明强制覆盖项目内其他依赖可能拉入的旧版本 -->
+        <dependency>
+            <groupId>commons-io</groupId>
+            <artifactId>commons-io</artifactId>
+            <version>2.16.1</version>
+        </dependency>
+
     </dependencies>
 
     <build>
