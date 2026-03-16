@@ -16,6 +16,7 @@ import com.wfms.enums.ProcessNodeGroupTypeEnum;
 import com.wfms.enums.ProcessNodeStatusEnum;
 import com.wfms.enums.ProcessNodeTypeEnum;
 import com.wfms.enums.ProcessTechGroupTypeEnum;
+import com.wfms.enums.WorkTypeEnum;
 import com.wfms.util.CommonUtil;
 import com.wfms.vo.node.ShowNodePageVo;
 import com.wfms.vo.process.NodeJoinVo;
@@ -181,6 +182,10 @@ public class BProcessNode implements Serializable {
      */
     private String techGroup;
 
+    /**
+     * 专业组ID
+     */
+    private Long techGroupId;
 
     /**
      * 接入状态（1 接入 0 不接入）
@@ -218,6 +223,16 @@ public class BProcessNode implements Serializable {
      * 远程审批流程ID
      */
     private Long applyProcessId;
+
+    /**
+     * 预计工时（分钟）
+     */
+    private Long estimateWorkDuration;
+
+    /**
+     * 工作类型
+     */
+    private WorkTypeEnum workType;
 
 
     /*============虚拟字段============*/

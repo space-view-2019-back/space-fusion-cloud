@@ -18,7 +18,9 @@ import com.wfms.dto.userTechGroup.BatchUpdateTechGroupDTO;
 import com.wfms.dto.userTechGroup.QueryUserTechGroupDTO;
 import com.wfms.dto.userTechGroup.SaveUserTechGroupDTO;
 import com.wfms.dto.userTechGroup.UserTechGroupImportDTO;
+import com.wfms.entity.BTechGroup;
 import com.wfms.entity.BUserTechGroup;
+import com.wfms.service.IBTechGroupService;
 import com.wfms.service.IBUserTechGroupService;
 import com.wfms.service.feign.SpaceFusionBasicFeignService;
 import com.wfms.vo.userTechGroup.UserTechGroupVo;
@@ -34,6 +36,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -50,19 +53,37 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
+    @Autowired
+    private IBTechGroupService techGroupService;
+
     @Override
     public Page<UserTechGroupVo> getListPage(QueryUserTechGroupDTO query) {
         Page<BUserTechGroup> page = lambdaQuery()
                 .eq(ObjectUtil.isNotNull(query.getUserId()), BUserTechGroup::getUserId, query.getUserId())
-                .like(ObjectUtil.isNotEmpty(query.getTechGroup()), BUserTechGroup::getTechGroup, query.getTechGroup())
+                .eq(ObjectUtil.isNotNull(query.getTechGroupId()), BUserTechGroup::getTechGroupId, query.getTechGroupId())
                 .eq(BUserTechGroup::getDeleteFlag, false)
                 .orderByDesc(BUserTechGroup::getCreateTime)
                 .page(new Page<>(query.getCurrent(), query.getSize()));
+
+        // 一次性获取本页涉及的专业组名称
+        Set<Long> techGroupIds = page.getRecords().stream()
+                .map(BUserTechGroup::getTechGroupId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> techGroupIdNameMap = new HashMap<>();
+        if (CollectionUtil.isNotEmpty(techGroupIds)) {
+            techGroupIdNameMap.putAll(techGroupService.lambdaQuery()
+                    .select(BTechGroup::getId, BTechGroup::getTechGroup)
+                    .in(BTechGroup::getId, techGroupIds)
+                    .eq(BTechGroup::getDeleteFlag, Boolean.FALSE)
+                    .list().stream().collect(Collectors.toMap(BTechGroup::getId, BTechGroup::getTechGroup)));
+        }
 
         Page<UserTechGroupVo> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
         List<UserTechGroupVo> voList = page.getRecords().stream().map(item -> {
             UserTechGroupVo vo = new UserTechGroupVo();
             BeanUtil.copyProperties(item, vo);
+            if (Objects.nonNull(item.getTechGroupId())) {
+                vo.setTechGroup(techGroupIdNameMap.get(item.getTechGroupId()));
+            }
             return vo;
         }).collect(Collectors.toList());
         voPage.setRecords(voList);
@@ -71,6 +92,10 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
 
     @Override
     public UserTechGroupVo saveOrUpdateUserTechGroup(SaveUserTechGroupDTO dto) {
+        BTechGroup techGroup = techGroupService.getValidById(dto.getTechGroupId());
+        if (ObjectUtil.isNull(techGroup)) {
+            throw new InvalidParamException("专业组ID不存在");
+        }
         Long curUserId = SpaceFusionStpUtil.getLoginId();
         LocalDateTime now = LocalDateTime.now();
         BUserTechGroup entity;
@@ -81,13 +106,13 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
                 throw new InvalidParamException(dto.getId() + "ID错误");
             }
             entity.setUserId(dto.getUserId())
-                    .setTechGroup(dto.getTechGroup())
+                    .setTechGroupId(dto.getTechGroupId())
                     .setUpdateUserId(curUserId)
                     .setUpdateTime(now);
         } else {
             entity = new BUserTechGroup();
             entity.setUserId(dto.getUserId())
-                    .setTechGroup(dto.getTechGroup())
+                    .setTechGroupId(dto.getTechGroupId())
                     .setCreateUserId(curUserId)
                     .setCreateTime(now)
                     .setUpdateUserId(curUserId)
@@ -102,17 +127,22 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
 
         UserTechGroupVo vo = new UserTechGroupVo();
         BeanUtil.copyProperties(entity, vo);
+        vo.setTechGroup(techGroup.getTechGroup());
         return vo;
     }
 
     @Override
     public void batchUpdateTechGroup(BatchUpdateTechGroupDTO dto) {
+        BTechGroup techGroup = techGroupService.getValidById(dto.getTechGroupId());
+        if (ObjectUtil.isNull(techGroup)) {
+            throw new InvalidParamException("专业组ID不存在");
+        }
         Long curUserId = SpaceFusionStpUtil.getLoginId();
         LocalDateTime now = LocalDateTime.now();
         boolean update = lambdaUpdate()
                 .in(BUserTechGroup::getId, dto.getIds())
                 .eq(BUserTechGroup::getDeleteFlag, false)
-                .set(BUserTechGroup::getTechGroup, dto.getTechGroup())
+                .set(BUserTechGroup::getTechGroupId, dto.getTechGroupId())
                 .set(BUserTechGroup::getUpdateUserId, curUserId)
                 .set(BUserTechGroup::getUpdateTime, now)
                 .update();
@@ -205,6 +235,12 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
             throw new InvalidParamException("以下用户不存在或已离职: " + String.join(", ", notExistUsers) + "，请检查数据后重新导入！");
         }
 
+        // 一次性获取所有已有专业组，构建名称 -> ID 映射（不存在时在循环中按需新建）
+        Map<String, Long> techGroupNameToIdMap = techGroupService.lambdaQuery()
+                .select(BTechGroup::getId, BTechGroup::getTechGroup)
+                .eq(BTechGroup::getDeleteFlag, Boolean.FALSE)
+                .list().stream().collect(Collectors.toMap(BTechGroup::getTechGroup, BTechGroup::getId, (a, b) -> a));
+
         // 逐行处理
         Long curUserId = SpaceFusionStpUtil.getLoginId();
         LocalDateTime now = LocalDateTime.now();
@@ -218,12 +254,18 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
             UserTechGroupImportDTO dto = validDataList.get(i);
             try {
                 String nickname = dto.getNickname().trim();
-                String techGroup = StrUtil.isBlank(dto.getTechGroup()) ? "" : dto.getTechGroup().trim();
+                String techGroupName = StrUtil.isBlank(dto.getTechGroup()) ? "" : dto.getTechGroup().trim();
 
-                if (StrUtil.isBlank(techGroup)) {
+                if (StrUtil.isBlank(techGroupName)) {
                     errorMessages.add("第" + rowNum + "行：专业组不能为空");
                     continue;
                 }
+
+                // 专业组不存在则自动新建，并更新本地缓存 Map 供后续行复用
+                Long techGroupId = techGroupNameToIdMap.computeIfAbsent(techGroupName, name -> {
+                    BTechGroup created = techGroupService.getOrCreateByName(name);
+                    return created.getId();
+                });
 
                 Long userId = nicknameToUserIdMap.get(nickname);
 
@@ -234,12 +276,12 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
                         .one();
 
                 if (existing != null) {
-                    if (techGroup.equals(existing.getTechGroup())) {
+                    if (techGroupId.equals(existing.getTechGroupId())) {
                         // 专业组相同，忽略
                         skipCount++;
                     } else {
                         // 专业组不同，更新
-                        existing.setTechGroup(techGroup)
+                        existing.setTechGroupId(techGroupId)
                                 .setUpdateUserId(curUserId)
                                 .setUpdateTime(now);
                         updateById(existing);
@@ -249,7 +291,7 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
                     // 不存在则新建
                     BUserTechGroup newRecord = new BUserTechGroup();
                     newRecord.setUserId(userId)
-                            .setTechGroup(techGroup)
+                            .setTechGroupId(techGroupId)
                             .setCreateUserId(curUserId)
                             .setCreateTime(now)
                             .setUpdateUserId(curUserId)
@@ -277,9 +319,13 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
         BUserTechGroup userTechGroup = this.lambdaQuery().eq(BUserTechGroup::getUserId, userId)
                 .eq(BUserTechGroup::getDeleteFlag, false)
                 .one();
-        if(Objects.isNull(userTechGroup)){
+        if (Objects.isNull(userTechGroup) || Objects.isNull(userTechGroup.getTechGroupId())) {
             return CommonResponse.error("未查询到专业组，请联系管理员去配置！");
         }
-        return CommonResponse.success(userTechGroup.getTechGroup());
+        BTechGroup techGroup = techGroupService.getValidById(userTechGroup.getTechGroupId());
+        if (Objects.isNull(techGroup)) {
+            return CommonResponse.error("专业组数据异常，请联系管理员处理！");
+        }
+        return CommonResponse.success(techGroup.getTechGroup());
     }
 }

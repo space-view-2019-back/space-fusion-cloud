@@ -14,6 +14,7 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -54,6 +55,25 @@ public class WorkWbsReportVo {
     @JsonIgnore
     private Integer workTimeTempTotal = 0;
 
+    @ApiModelProperty(value = "类型（workType 对应中文）")
+    private String workTypeName;
+
+    @ApiModelProperty(value = "通用工时（小时）")
+    private String generalEstimateWorkDuration;
+
+    @ApiModelProperty(value = "估计工时（小时）")
+    private String estimatedWorkDuration;
+
+    @ApiModelProperty(value = "工时偏差百分比")
+    private String workTimeDeviationPercent;
+
+    @ApiModelProperty(value = "是否标紫色（工时偏差超过±20%）")
+    private Boolean workTimeDeviationWarning = Boolean.FALSE;
+
+    @ApiModelProperty(value = "估计工时（分钟，内部计算用）", hidden = true)
+    @JsonIgnore
+    private Long estimatedWorkDurationMinutes;
+
     public WorkWbsReportVo(String taskName, String seqNo) {
         this.seqNo = seqNo;
         this.taskName = taskName;
@@ -62,7 +82,11 @@ public class WorkWbsReportVo {
     public static WorkWbsReportVo headerReport() {
         WorkWbsReportVo reportVo = new WorkWbsReportVo("任务名称", "序号");
         reportVo.setTechGroupList(Arrays.asList("专业组"));
-        reportVo.setWorkTimeTotal("合计");
+        reportVo.setWorkTimeTotal("合计工时");
+        reportVo.setWorkTypeName("类型");
+        reportVo.setGeneralEstimateWorkDuration("通用工时");
+        reportVo.setEstimatedWorkDuration("估计工时");
+        reportVo.setWorkTimeDeviationPercent("工时偏差百分比");
         reportVo.setDetailDataList(new ArrayList<>());
         return reportVo;
     }
@@ -108,6 +132,23 @@ public class WorkWbsReportVo {
             userTimeMap.forEach((userId, time) -> {
                 detailDataList.set(userSortMap.get(userId), TimeNumberConverUtil.minutesConvertToHours(time).toString());
             });
+        }
+    }
+
+    /**
+     * 计算工时偏差百分比及标红标记（仅流程节点行调用）。
+     * 依赖 estimatedWorkDurationMinutes（估计工时分钟数）和 workTimeTempTotal（合计工时分钟数）。
+     */
+    public void calcDeviation() {
+        if (estimatedWorkDurationMinutes != null && estimatedWorkDurationMinutes > 0) {
+            BigDecimal estimated = new BigDecimal(estimatedWorkDurationMinutes);
+            BigDecimal actual = new BigDecimal(workTimeTempTotal);
+            BigDecimal deviation = actual.subtract(estimated).divide(estimated, 4, RoundingMode.HALF_UP);
+            this.workTimeDeviationPercent = deviation.multiply(BigDecimal.valueOf(100))
+                    .setScale(2, RoundingMode.HALF_UP).toPlainString() + "%";
+            if (deviation.abs().compareTo(new BigDecimal("0.2")) > 0) {
+                this.workTimeDeviationWarning = Boolean.TRUE;
+            }
         }
     }
 }

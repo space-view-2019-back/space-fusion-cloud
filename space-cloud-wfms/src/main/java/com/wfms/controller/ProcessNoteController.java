@@ -29,6 +29,7 @@ import com.wfms.entity.*;
 import com.wfms.enums.*;
 import com.sf.core.exception.InvalidParamException;
 import com.wfms.factory.CachedThreadPoolSingleton;
+import com.wfms.entity.BTechGroup;
 import com.wfms.service.*;
 import com.wfms.service.feign.SpaceFusionBasicFeignService;
 import com.wfms.service.feign.SpaceFusionOfficePlatformFeignService;
@@ -87,6 +88,9 @@ public class ProcessNoteController {
 
     @Autowired
     private SpaceFusionOfficePlatformFeignService spaceFusionOfficePlatformFeignService;
+
+    @Autowired
+    private IBTechGroupService techGroupService;
 
     @PostMapping("/getNodeTime")
     @ApiOperation(value = "获取节点更新时间")
@@ -480,6 +484,15 @@ public class ProcessNoteController {
         com.sf.core.model.bo.CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap = spaceFusionBasicFeignService.userBasicMap();
         Map<Long, UserBasicInfoVo> userBasicInfoVoMap = userBasicMap.getInfo();
 
+        // 校验专业组ID并同步缓存字段
+        if (ObjectUtil.isNotNull(dataDTO.getTechGroupId())) {
+            BTechGroup techGroup = techGroupService.getValidById(dataDTO.getTechGroupId());
+            if (ObjectUtil.isNull(techGroup)) {
+                return CommonResponse.error("专业组ID不存在");
+            }
+            processNode.setTechGroupId(dataDTO.getTechGroupId());
+            processNode.setTechGroup(techGroup.getTechGroup());
+        }
         List<SProcessNodeLog> processNodeLogList = new ArrayList<>();
         if (ObjectUtil.isNotNull(dataDTO.getDutyUserId())) {
             UserBasicInfoVo dutyUser = userBasicInfoVoMap.get(dataDTO.getDutyUserId());
@@ -491,7 +504,6 @@ public class ProcessNoteController {
             }
             processNode.setHandleUserId(dataDTO.getDutyUserId());
             processNode.setHandleUser(dutyUser.getNickname());
-            processNode.setTechGroup(dataDTO.getTechGroup());
         }
         if (ObjectUtil.isNotNull(dataDTO.getApproveUserId())) {
             if (ObjectUtil.isNull(userBasicInfoVoMap.get(dataDTO.getApproveUserId()))) {
