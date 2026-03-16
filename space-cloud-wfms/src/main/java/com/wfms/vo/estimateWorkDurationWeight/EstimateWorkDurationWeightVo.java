@@ -16,4 +16,10 @@ public class EstimateWorkDurationWeightVo extends BEstimateWorkDurationWeight {
      */
     @TableField(exist = false)
     private String techGroupName;
+
+    /**
+     * 型号名称（展示用，由 styleId 解析得到）
+     */
+    @TableField(exist = false)
+    private String workTypeName;
 }

@@ -19,7 +19,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -58,10 +61,32 @@ public class BEstimateWorkDurationWeightServiceImpl extends ServiceImpl<BEstimat
 
         Page<BEstimateWorkDurationWeight> entityPage = this.page(new Page<>(query.getCurrent(), query.getSize()), wrapper);
 
+        // 批量查询专业组名称，避免 N+1
+        Set<Long> techGroupIds = entityPage.getRecords().stream()
+                .map(BEstimateWorkDurationWeight::getTechGroupId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        Map<Long, String> techGroupNameMap = techGroupIds.isEmpty()
+                ? java.util.Collections.emptyMap()
+                : techGroupService.listByIds(techGroupIds).stream()
+                        .collect(Collectors.toMap(BTechGroup::getId, BTechGroup::getTechGroup));
+
+        // 批量查询型号名称，避免 N+1
+        Set<Long> styleIds = entityPage.getRecords().stream()
+                .map(BEstimateWorkDurationWeight::getStyleId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        Map<Long, String> workTypeNameMap = styleIds.isEmpty()
+                ? java.util.Collections.emptyMap()
+                : workTypeService.listByIds(styleIds).stream()
+                        .collect(Collectors.toMap(BWorkType::getId, BWorkType::getName));
+
         Page<EstimateWorkDurationWeightVo> voPage = new Page<>(entityPage.getCurrent(), entityPage.getSize(), entityPage.getTotal());
         List<EstimateWorkDurationWeightVo> voList = entityPage.getRecords().stream().map(entity -> {
             EstimateWorkDurationWeightVo vo = new EstimateWorkDurationWeightVo();
             BeanUtils.copyProperties(entity, vo);
+            vo.setTechGroupName(techGroupNameMap.get(entity.getTechGroupId()));
+            vo.setWorkTypeName(workTypeNameMap.get(entity.getStyleId()));
             return vo;
         }).collect(Collectors.toList());
         voPage.setRecords(voList);
@@ -82,9 +107,13 @@ public class BEstimateWorkDurationWeightServiceImpl extends ServiceImpl<BEstimat
             if (entity == null) {
                 throw new RuntimeException("记录不存在，ID：" + dto.getId());
             }
+            entity.setUpdateTime(LocalDateTime.now());
+            entity.setUpdateUserId(dto.getLoginId());
         } else {
             entity = new BEstimateWorkDurationWeight();
             entity.setDeleteFlag(false);
+            entity.setCreateTime(LocalDateTime.now());
+            entity.setCreateUserId(dto.getLoginId());
         }
         entity.setStyleId(dto.getStyleId());
         entity.setWorkType(dto.getWorkType());

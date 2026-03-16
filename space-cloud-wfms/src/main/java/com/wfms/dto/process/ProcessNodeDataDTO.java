@@ -133,6 +133,21 @@ public class ProcessNodeDataDTO {
      */
     private Long actualWorkDuration;
 
+    /**
+     * 专业组ID
+     */
+    private Long techGroupId;
+
+    /**
+     * 预计工时（分钟）
+     */
+    private Long estimateWorkDuration;
+
+    /**
+     * 工作类型
+     */
+    private WorkTypeEnum workType;
+
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String delayDescription;
 

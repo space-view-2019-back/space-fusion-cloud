@@ -298,6 +298,9 @@ public class BProcessNode implements Serializable {
             dto.setNodeJoinDetail(processNameMap.get(getId()).stream().collect(Collectors.groupingBy(NodeJoinVo::getJoinType)));
         }
         dto.setTechGroup(techGroup);
+        dto.setTechGroupId(techGroupId);
+        dto.setEstimateWorkDuration(estimateWorkDuration);
+        dto.setWorkType(workType);
         return dto;
     }
 

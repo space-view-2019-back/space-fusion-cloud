@@ -3,6 +3,7 @@ package com.wfms.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.wfms.dto.estimateWorkDurationWeight.BatchDeleteEstimateWorkDurationWeightDTO;
 import com.wfms.dto.estimateWorkDurationWeight.QueryEstimateWorkDurationWeightDTO;
 import com.wfms.dto.estimateWorkDurationWeight.RemoveEstimateWorkDurationWeightDTO;
@@ -46,6 +47,7 @@ public class EstimateWorkDurationWeightController {
     @ApiOperation(value = "新增/修改预计工时加权配置")
     @SatPermission(apiDesc = "新增/修改预计工时加权配置")
     public CommonResponse<EstimateWorkDurationWeightVo> saveOrUpdate(@Valid @RequestBody SaveEstimateWorkDurationWeightDTO dto) {
+        dto.setLoginId(SpaceFusionStpUtil.getLoginId());
         return CommonResponse.success(estimateWorkDurationWeightService.saveOrUpdateWeight(dto));
     }
 

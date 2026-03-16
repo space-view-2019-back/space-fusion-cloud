@@ -49,4 +49,6 @@ public class SaveEstimateWorkDurationWeightDTO {
     @ApiModelProperty(value = "权重", required = true)
     @NotNull(message = "权重不能为空")
     private BigDecimal weight;
+
+    private Long loginId;
 }
