@@ -337,6 +337,6 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
         if (Objects.isNull(techGroup)) {
             return CommonResponse.error("专业组数据异常，请联系管理员处理！");
         }
-        return CommonResponse.success(techGroup.getTechGroup());
+        return CommonResponse.success(String.valueOf(techGroup.getId()));
     }
 }

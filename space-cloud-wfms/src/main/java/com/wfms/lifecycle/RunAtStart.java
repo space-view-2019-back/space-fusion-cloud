@@ -282,7 +282,7 @@ public class RunAtStart implements ApplicationRunner {
             String title = String.format("您于%s还未填报工时，请按时填写！节点是%s 。", yesterdayLocalFinal.format(DateTimeFormatter.ofPattern("yyyy年MM月dd日")), user.getNodeNames());
             try {
                 DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.DIGITAL_BOARD,title, Arrays.asList(user.getId()),0L, DingCardRedirectEnum.DIGITAL_BOARD);
-                rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
+                rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
             } catch (Exception e) {
                 log.error("【{}】 的工作时报填写调用推送MQ异常", user.getId(), e);
                 log.error("【{}】 的工作时报填写调用推送MQ失败", user.getId());
@@ -310,7 +310,7 @@ public class RunAtStart implements ApplicationRunner {
             String title = String.format("您今日还未填报工时，请按时填写！节点是%s 。", user.getNodeNames());
             try {
                 DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.DIGITAL_BOARD,title, Arrays.asList(user.getId()),0L, DingCardRedirectEnum.DIGITAL_BOARD);
-                rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
+                rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
             } catch (Exception e) {
                 log.error("【{}】 的工作时报填写调用推送MQ异常", user.getId(), e);
                 log.error("【{}】 的工作时报填写调用推送MQ失败", user.getId());

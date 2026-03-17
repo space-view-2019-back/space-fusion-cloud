@@ -9,13 +9,20 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.bo.process.ProcessCallbackBO;
 import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.model.enums.DingCardRedirectEnum;
 import com.sf.core.model.enums.ResponseEnum;
+import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.mq.service.IRocketMQService;
 import com.wfms.bo.ProcessNodeQueueTimeCalc;
 import com.wfms.bo.node.ProcessNodeInfo;
 import com.wfms.bo.node.ProcessNodeLink;
@@ -35,6 +42,7 @@ import com.wfms.service.feign.SpaceFusionBasicFeignService;
 import com.wfms.service.feign.SpaceFusionOfficePlatformFeignService;
 import com.wfms.util.CommonUtil;
 import com.wfms.util.JacksonUtil;
+import com.wfms.util.TimeNumberConverUtil;
 import com.wfms.vo.ProcessNodeRefVo;
 import com.wfms.vo.node.ShowNodePageVo;
 import com.wfms.vo.process.NodeJoinVo;
@@ -91,6 +99,9 @@ public class ProcessNoteController {
 
     @Autowired
     private IBTechGroupService techGroupService;
+
+    @Autowired
+    public IRocketMQService rocketMQService;
 
     @PostMapping("/getNodeTime")
     @ApiOperation(value = "获取节点更新时间")
@@ -748,7 +759,33 @@ public class ProcessNoteController {
         processNode.setUpdateTime(LocalDateTime.now());
         processNode.setNodeStatus(ProcessNodeStatusEnum.COMPLETE);
         processNodeService.updateById(processNode);
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            sendCardMessage(processNode, process);
+        });
         return CommonResponse.success();
+    }
+
+    private void sendCardMessage(BProcessNode processNode, BProcess process) {
+        String copySendUserIds = process.getCopySendUserIds();
+        List<Long> copySendUserIdList = JacksonUtil.jsonToList(copySendUserIds, Long.class);
+        if(CollectionUtil.isEmpty(copySendUserIdList)){
+            return;
+        }
+        try {
+
+            // {节点名称} 已于 {时间}完成，责任人：{姓名}，预计工期：{X天}，实际工期：{X天}。
+            String title = "【" + processNode.getName() + "】 已于 "
+                    + DateUtil.format(processNode.getUpdateTime(), DatePattern.NORM_DATETIME_PATTERN)
+                    + "完成，责任人：" + processNode.getHandleUser()
+                    + "，预计工期：" + TimeNumberConverUtil.minutesConvertToDays(processNode.getWorkDuration())
+                    + "天，实际工期：" + TimeNumberConverUtil.minutesConvertToDays(processNode.getActualWorkDuration()) + "天。";
+
+            DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.DIGITAL_BOARD,title, copySendUserIdList,0L, DingCardRedirectEnum.DIGITAL_BOARD);
+            rocketMQService.asyncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
+        } catch (Exception e) {
+            log.error("【{}】 的完成节点审批完成回调调用推送MQ异常", JacksonUtil.toJsonString(copySendUserIdList), e);
+            log.error("【{}】 的完成节点审批完成回调调用推送MQ失败", JacksonUtil.toJsonString(copySendUserIdList));
+        }
     }
 
     // 审批拒绝回调

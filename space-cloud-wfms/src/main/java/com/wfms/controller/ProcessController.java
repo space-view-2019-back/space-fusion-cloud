@@ -67,7 +67,7 @@ public class ProcessController {
     public CommonResponse<Page<ProcessVo>> getListPage(@RequestBody QueryProcessDTO query) {
         Page<ProcessVo> retPage = processService.getListPage(query);
         retPage.getRecords().forEach(item -> {
-            item.initHoliday();
+            item.initJsonDataToList();
         });
         return CommonResponse.success(retPage);
     }
@@ -180,6 +180,11 @@ public class ProcessController {
             process.setHolidayCfg(JacksonUtil.toJsonString(dataDTO.getHolidayCfg()));
         } else{
             process.setHolidayCfg(JacksonUtil.toJsonString(new ArrayList<>()));
+        }
+        if (CollectionUtil.isNotEmpty(dataDTO.getCopySendUserIdList())) {
+            process.setCopySendUserIds(JacksonUtil.toJsonString(dataDTO.getCopySendUserIdList()));
+        } else{
+            process.setCopySendUserIds(JacksonUtil.toJsonString(new ArrayList<>()));
         }
         process.setUpdateUserId(curUserId);
         process.setUpdateTime(now);
