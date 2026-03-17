@@ -15,21 +15,10 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <skipTests>true</skipTests>
-        <druid.version>1.2.23</druid.version>
-        <hutool.version>5.8.29</hutool.version>
-        <postgresql-connector.version>42.2.14</postgresql-connector.version>
-<!--        <mybatis-plus-boot-starter.version>3.4.2</mybatis-plus-boot-starter.version>-->
-        <lombok.version>1.18.30</lombok.version>
-        <jackson-datatype.version>2.12.3</jackson-datatype.version>
-        <jjwt.version>0.9.0</jjwt.version>
-        <nimbus-jose-jwt.version>8.16</nimbus-jose-jwt.version>
-        <huaweicloud-obs.version>3.21.4.1</huaweicloud-obs.version>
         <springfox-swagger.version>2.9.2</springfox-swagger.version>
         <swagger-bootstrap-ui.version>1.9.1</swagger-bootstrap-ui.version>
         <swagger-annotations.version>1.5.21</swagger-annotations.version>
         <swagger-models.version>1.5.21</swagger-models.version>
-        <fastjson.version>2.0.15</fastjson.version>
-        <sa-token.version>1.38.0</sa-token.version>
     </properties>
 
     <dependencies>
@@ -40,10 +29,6 @@
         <dependency>
             <groupId>com.ht.cloud</groupId>
             <artifactId>space-fusion-rocketmq</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
         <!--commons-lang3 -->
         <dependency>
@@ -66,16 +51,6 @@
             <artifactId>spring-boot-starter-websocket</artifactId>
         </dependency>
 
-        <!--集成druid连接池-->
-        <dependency>
-            <groupId>com.alibaba</groupId>
-            <artifactId>druid-spring-boot-3-starter</artifactId>
-            <version>${druid.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-jersey</artifactId>
-        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-cache</artifactId>
@@ -89,24 +64,6 @@
             <artifactId>lombok</artifactId>
         </dependency>
 
-        <!-- Maven 示例 -->
-        <dependency>
-            <groupId>com.squareup.okhttp3</groupId>
-            <artifactId>okhttp</artifactId>
-            <version>4.9.3</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>com.squareup.okio</groupId>
-                    <artifactId>okio</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-
-        <dependency>
-            <groupId>com.squareup.okio</groupId>
-            <artifactId>okio</artifactId>
-            <version>2.10.0</version>
-        </dependency>
 
         <!--  解决 Illegal DefaultValue null for parameter type integer    异常  -->
         <dependency>
@@ -121,49 +78,19 @@
         </dependency>
 
 
-        <!-- https://mvnrepository.com/artifact/com.alibaba/fastjson -->
+
+        <!-- 必须引用给rocketmq使用，否则会异常 -->
         <dependency>
             <groupId>com.alibaba</groupId>
             <artifactId>fastjson</artifactId>
-            <version>${fastjson.version}</version>
+            <version>1.2.83</version>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.fastjson2</groupId>
+            <artifactId>fastjson2-extension</artifactId>
+            <version>2.0.43</version>
         </dependency>
 
-        <dependency>
-            <groupId>com.belerweb</groupId>
-            <artifactId>pinyin4j</artifactId>
-            <version>2.5.0</version>
-        </dependency>
-
-        <dependency>
-            <groupId>net.postgis</groupId>
-            <artifactId>postgis-jdbc</artifactId>
-            <version>2.5.0</version>
-        </dependency>
-
-        <!-- Sa-Token 整合 Redis （使用jackson序列化方式） -->
-<!--        <dependency>
-            <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-redis-jackson</artifactId>
-            <version>${sa-token.version}</version>
-        </dependency>
-        &lt;!&ndash; Sa-Token 权限认证 &ndash;&gt;
-        <dependency>
-            <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-spring-boot3-starter</artifactId>
-            <version>${sa-token.version}</version>
-        </dependency>
-        &lt;!&ndash; Sa-Token 权限认证 &ndash;&gt;
-        <dependency>
-            <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-reactor-spring-boot3-starter</artifactId>
-            <version>${sa-token.version}</version>
-        </dependency>
-        &lt;!&ndash; Sa-Token 整合 jwt &ndash;&gt;
-        <dependency>
-            <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-jwt</artifactId>
-            <version>${sa-token.version}</version>
-        </dependency>-->
         <!-- ===============Redis相关============= -->
         <!-- redis依赖commons-pool 这个依赖一定要添加 -->
         <dependency>
@@ -176,11 +103,6 @@
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>commons-httpclient</groupId>
-            <artifactId>commons-httpclient</artifactId>
-            <version>3.1</version>
-        </dependency>
 
         <!--钉钉工具包-->
         <dependency>
