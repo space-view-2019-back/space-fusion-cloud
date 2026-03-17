@@ -12,9 +12,12 @@ import com.wfms.dto.techGroup.QueryTechGroupDTO;
 import com.wfms.dto.techGroup.SaveTechGroupDTO;
 import com.wfms.entity.BTechGroup;
 import com.wfms.entity.BUserTechGroup;
+import com.wfms.entity.BEstimateWorkDurationWeight;
+import com.wfms.service.IBEstimateWorkDurationWeightService;
 import com.wfms.service.IBTechGroupService;
 import com.wfms.service.IBUserTechGroupService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -32,7 +35,12 @@ import java.util.List;
 public class BTechGroupServiceImpl extends ServiceImpl<BTechGroupMapper, BTechGroup> implements IBTechGroupService {
 
     @Autowired
+    @Lazy
     private IBUserTechGroupService userTechGroupService;
+
+    @Autowired
+    @Lazy
+    private IBEstimateWorkDurationWeightService estimateWorkDurationWeightService;
 
     @Override
     public Page<BTechGroup> getListPage(QueryTechGroupDTO query) {
@@ -56,6 +64,17 @@ public class BTechGroupServiceImpl extends ServiceImpl<BTechGroupMapper, BTechGr
         if (StrUtil.isBlank(dto.getTechGroup())) {
             throw new InvalidParamException("专业组名称不能为空");
         }
+
+        // 校验唯一性：tech_group 名称在未删除数据中唯一
+        long nameCount = lambdaQuery()
+                .eq(BTechGroup::getTechGroup, dto.getTechGroup())
+                .eq(BTechGroup::getDeleteFlag, Boolean.FALSE)
+                .ne(ObjectUtil.isNotNull(dto.getId()), BTechGroup::getId, dto.getId())
+                .count();
+        if (nameCount > 0) {
+            throw new InvalidParamException("专业组名称「" + dto.getTechGroup() + "」已存在，不允许重复");
+        }
+
         Long curUserId = SpaceFusionStpUtil.getLoginId();
         LocalDateTime now = LocalDateTime.now();
         BTechGroup entity;
@@ -87,11 +106,22 @@ public class BTechGroupServiceImpl extends ServiceImpl<BTechGroupMapper, BTechGr
             throw new InvalidParamException(id + " ID错误");
         }
 
-        // 查询是否存在被关联
-        List<BUserTechGroup> userTechGroupList = userTechGroupService.lambdaQuery()
-                .eq(BUserTechGroup::getTechGroupId, id).eq(BUserTechGroup::getDeleteFlag, Boolean.FALSE).list();
-        if(CollectionUtil.isNotEmpty(userTechGroupList)){
+        // 校验是否被 b_user_tech_group 引用
+        long userTechGroupCount = userTechGroupService.lambdaQuery()
+                .eq(BUserTechGroup::getTechGroupId, id)
+                .eq(BUserTechGroup::getDeleteFlag, Boolean.FALSE)
+                .count();
+        if (userTechGroupCount > 0) {
             throw new InvalidParamException("该专业组下有用户关联，请先解除关联关系");
+        }
+
+        // 校验是否被 b_estimate_work_duration_weight 引用
+        long weightCount = estimateWorkDurationWeightService.lambdaQuery()
+                .eq(BEstimateWorkDurationWeight::getTechGroupId, id)
+                .eq(BEstimateWorkDurationWeight::getDeleteFlag, Boolean.FALSE)
+                .count();
+        if (weightCount > 0) {
+            throw new InvalidParamException("该专业组已被预计工时加权配置引用，请先删除相关配置");
         }
 
         Long curUserId = SpaceFusionStpUtil.getLoginId();
@@ -106,6 +136,30 @@ public class BTechGroupServiceImpl extends ServiceImpl<BTechGroupMapper, BTechGr
 
     @Override
     public void batchRemoveTechGroup(List<Long> ids) {
+        // 校验是否被 b_user_tech_group 引用
+        List<BUserTechGroup> usedInUserTechGroup = userTechGroupService.lambdaQuery()
+                .in(BUserTechGroup::getTechGroupId, ids)
+                .eq(BUserTechGroup::getDeleteFlag, Boolean.FALSE)
+                .list();
+        if (CollectionUtil.isNotEmpty(usedInUserTechGroup)) {
+            List<Long> occupiedIds = usedInUserTechGroup.stream()
+                    .map(BUserTechGroup::getTechGroupId).distinct()
+                    .collect(java.util.stream.Collectors.toList());
+            throw new InvalidParamException("以下专业组下有用户关联，请先解除关联关系，专业组ID：" + occupiedIds);
+        }
+
+        // 校验是否被 b_estimate_work_duration_weight 引用
+        List<BEstimateWorkDurationWeight> usedInWeight = estimateWorkDurationWeightService.lambdaQuery()
+                .in(BEstimateWorkDurationWeight::getTechGroupId, ids)
+                .eq(BEstimateWorkDurationWeight::getDeleteFlag, Boolean.FALSE)
+                .list();
+        if (CollectionUtil.isNotEmpty(usedInWeight)) {
+            List<Long> occupiedIds = usedInWeight.stream()
+                    .map(BEstimateWorkDurationWeight::getTechGroupId).distinct()
+                    .collect(java.util.stream.Collectors.toList());
+            throw new InvalidParamException("以下专业组已被预计工时加权配置引用，请先删除相关配置，专业组ID：" + occupiedIds);
+        }
+
         Long curUserId = SpaceFusionStpUtil.getLoginId();
         LocalDateTime now = LocalDateTime.now();
         lambdaUpdate()

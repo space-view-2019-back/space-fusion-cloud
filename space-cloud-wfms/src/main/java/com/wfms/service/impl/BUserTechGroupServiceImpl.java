@@ -96,6 +96,17 @@ public class BUserTechGroupServiceImpl extends ServiceImpl<BUserTechGroupMapper,
         if (ObjectUtil.isNull(techGroup)) {
             throw new InvalidParamException("专业组ID不存在");
         }
+
+        // 校验唯一性：一个 user_id 在未删除数据中只能有一条记录
+        long userCount = lambdaQuery()
+                .eq(BUserTechGroup::getUserId, dto.getUserId())
+                .eq(BUserTechGroup::getDeleteFlag, false)
+                .ne(ObjectUtil.isNotNull(dto.getId()), BUserTechGroup::getId, dto.getId())
+                .count();
+        if (userCount > 0) {
+            throw new InvalidParamException("该用户已存在专业组配置，不允许重复");
+        }
+
         Long curUserId = SpaceFusionStpUtil.getLoginId();
         LocalDateTime now = LocalDateTime.now();
         BUserTechGroup entity;

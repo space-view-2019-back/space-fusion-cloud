@@ -101,6 +101,19 @@ public class BEstimateWorkDurationWeightServiceImpl extends ServiceImpl<BEstimat
         // 校验专业组（techGroupId）：必须存在且未删除
         validateTechGroupId(dto.getTechGroupId());
 
+        // 校验唯一性：style_id + work_type + tech_group_id 在未删除数据中唯一
+        LambdaQueryWrapper<BEstimateWorkDurationWeight> uniqueWrapper = new LambdaQueryWrapper<BEstimateWorkDurationWeight>()
+                .eq(BEstimateWorkDurationWeight::getStyleId, dto.getStyleId())
+                .eq(BEstimateWorkDurationWeight::getWorkType, dto.getWorkType())
+                .eq(BEstimateWorkDurationWeight::getTechGroupId, dto.getTechGroupId())
+                .eq(BEstimateWorkDurationWeight::getDeleteFlag, false);
+        if (dto.getId() != null) {
+            uniqueWrapper.ne(BEstimateWorkDurationWeight::getId, dto.getId());
+        }
+        if (this.count(uniqueWrapper) > 0) {
+            throw new RuntimeException("该型号 + 工种 + 专业组组合已存在配置，不允许重复");
+        }
+
         BEstimateWorkDurationWeight entity;
         if (dto.getId() != null) {
             entity = this.getById(dto.getId());
