@@ -20,7 +20,7 @@
         SELECT
             t2.id AS paramCode,
             t1.algorithm_name AS paramName,
-            t1.result_desc AS resultDesc
+            t1.algorithm_result_desc AS resultDesc
         FROM
             s_algorithm t1
                 INNER JOIN r_algorithm_satellite t2 ON t2.algorithm_id = t1.id

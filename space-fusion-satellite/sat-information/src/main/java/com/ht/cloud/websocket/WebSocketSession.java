@@ -54,6 +54,9 @@ public class WebSocketSession {
         if (isPackageMessage(socketMessage.getType())) {
             handlePackageMessage(socketMessage);
         }
+        if(isAlgorithmMessage(socketMessage.getType())){
+            handleAlgorithmMessage(socketMessage);
+        }
         // 向客户端发送普通消息
         sendToClients(Boolean.FALSE, socketMessage.getType(), socketMessage.getTargetSet(), socketMessage.getContent());
     }
@@ -65,6 +68,11 @@ public class WebSocketSession {
      */
     public static boolean isPackageMessage(WebSocketPushTypeEnum pushType) {
         return pushType.equals(WebSocketPushTypeEnum.PACKAGE);
+    }
+
+
+    private static boolean isAlgorithmMessage(WebSocketPushTypeEnum pushType) {
+        return pushType.equals(WebSocketPushTypeEnum.ALGORITHM);
     }
 
     /**
@@ -80,6 +88,18 @@ public class WebSocketSession {
             paramData.setPackageId(packageData.getPackageId());
             String pushKey = createPushKey(socketMessage, packageData, paramData);
             sendToClients(Boolean.TRUE, WebSocketPushTypeEnum.PARAM, Set.of(pushKey), paramData);
+        });
+    }
+
+
+    private static void handleAlgorithmMessage(WebSocketMessage socketMessage) {
+        PushPackageDataVo packageData = JacksonUtil.parseObject(socketMessage.getContent(), PushPackageDataVo.class);
+        packageData.getParamDataList().forEach(paramData -> {
+            paramData.setInsertTime(packageData.getInsertTime());
+            paramData.setSatelliteTime(packageData.getSatelliteTime());
+            paramData.setPackageId(packageData.getPackageId());
+            String pushKey = paramData.getParamId().toString();
+            sendToClients(Boolean.TRUE, WebSocketPushTypeEnum.ALGORITHM, Set.of(pushKey), paramData);
         });
     }
 

@@ -236,6 +236,7 @@ public class BatteryVoltageCalculatorThread extends Thread{
         String paramValueDetail = Objects.nonNull(mappingMap) ? mappingMap.get(String.valueOf(algorithmCalcRecord.getCalcResult())) : String.valueOf(algorithmCalcRecord.getCalcResult());
         paramData.setParamValueDetail(paramValueDetail);
         paramData.setPackageId(AlgorithmTypeEnum.getPackageId());
+        paramData.setInsertTime(DateUtil.toTimestamp(algorithmCalcRecord.getCreateTime()));
 //        map.put(String.valueOf(findAlgorithmVo.getAlgorithmSatelliteId()),JacksonUtil.toJsonString(paramData));
 //        redisService.hSetAll(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, map);
         redisService.hSet(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, String.valueOf(findAlgorithmVo.getAlgorithmSatelliteId()), JacksonUtil.toJsonString(paramData));

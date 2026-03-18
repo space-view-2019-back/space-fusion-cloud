@@ -8,7 +8,6 @@ import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.dto.WebSocketSubscribeDto;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
-import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.vo.WebSocketClientInfo;
 import com.ht.cloud.model.vo.param.PushPackageDataVo;
 import com.ht.cloud.model.vo.param.PushParamDataVo;
@@ -68,7 +67,7 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
                     // 用户类型，需解析订阅
                     handleUserPush(info, ctx.channel());
                 }
-                case PARAM, PACKAGE, CUSTOM_PACKAGE-> {
+                case PARAM, PACKAGE-> {
                     // 参数类型，需追加订阅
                     handleParamPush(info, ctx.channel());
                 }
@@ -82,6 +81,9 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
                     // 参数类型，需追加订阅
                     handleErrorParamPush(info, ctx.channel());
                 }
+                case ALGORITHM -> {
+                    handleAlgorithmPush(info, ctx.channel());
+                }
                 default -> {
                     // 其他类型，直接替换订阅
                     handleOtherPush(info);
@@ -93,6 +95,29 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
         }
         clientInfo.resetChannel(ctx.channel());
         WebSocketSession.sendMessage(ctx.channel(), null);
+    }
+
+    private void handleAlgorithmPush(WebSocketSubscribeDto info, Channel channel) {
+        handleOtherPushAlgorithm(info);
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                List<Object> rAlgorithmSatelliteIdList = Arrays.asList(info.getParams().split(SatSystemGlobalConstant.COMMA));
+                List<Object> customPackageParamDataList = ServiceUtil.instance.getRedisService().hGetBatch(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, rAlgorithmSatelliteIdList);
+                PushPackageDataVo packageData = new PushPackageDataVo();
+                AtomicReference<BParamData> reference = new AtomicReference<>();
+                packageData.setParamDataList(customPackageParamDataList.stream().filter(ObjectUtil::isNotNull).map(data -> {
+                    BParamData paramData = JacksonUtil.parseObject(data.toString(), BParamData.class);
+                    reference.set(paramData);
+                    PushParamDataVo pushParamDataVo = new PushParamDataVo(paramData);
+                    pushParamDataVo.setInsertTime(paramData.getInsertTime());
+                    return pushParamDataVo;
+                }).collect(Collectors.toList()));
+                BParamData paramData = reference.get();
+                if (ObjectUtil.isNotNull(paramData)) {
+                    packageData.setPackageId(paramData.getPackageId());
+                    // 存在包数据，推送
+                    WebSocketSession.sendMessage(channel, JacksonUtil.toJsonString(packageData));
+                }
+        });
     }
 
     private void handleErrorParamPush(WebSocketSubscribeDto subscribeDto, Channel channel) {
@@ -132,6 +157,12 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
         return true;
     }
 
+    private boolean handleOtherPushAlgorithm(WebSocketSubscribeDto subscribeDto) {
+        clientInfo.getParamsSet().clear();
+        clientInfo.getParamsSet().addAll(Arrays.asList(subscribeDto.getParams().split(SatSystemGlobalConstant.COMMA)));
+        return true;
+    }
+
     private boolean handleParamPush(WebSocketSubscribeDto subscribeDto, Channel channel) {
         clientInfo.getParamsSet().clear();
         String[] params = subscribeDto.getParams().split(SatSystemGlobalConstant.COMMA);
@@ -160,25 +191,6 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
             }
             case PARAM -> {
                 paramPackageMap.put(StrUtil.AT,Arrays.asList(clientInfo.getParamsSet().toArray()) );
-            }
-            case CUSTOM_PACKAGE -> {
-                List<Object> rAlgorithmSatelliteIdList = Arrays.asList(subscribeDto.getParams().split(SatSystemGlobalConstant.COMMA));
-                List<Object> customPackageParamDataList = ServiceUtil.instance.getRedisService().hGetBatch(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, rAlgorithmSatelliteIdList);
-                PushPackageDataVo packageData = new PushPackageDataVo();
-                AtomicReference<BParamData> reference = new AtomicReference<>();
-                packageData.setParamDataList(customPackageParamDataList.stream().filter(ObjectUtil::isNotNull).map(data -> {
-                    BParamData paramData = JacksonUtil.parseObject(data.toString(), BParamData.class);
-                    reference.set(paramData);
-                    return new PushParamDataVo(paramData);
-                }).collect(Collectors.toList()));
-                BParamData paramData = reference.get();
-                if (ObjectUtil.isNotNull(paramData)) {
-                    packageData.setPackageId(paramData.getPackageId());
-                    packageData.setInsertTime(paramData.getInsertTime());
-                    packageData.setSatelliteTime(paramData.getSatelliteTime());
-                    // 存在包数据，推送
-                    WebSocketSession.sendMessage(channel, JacksonUtil.toJsonString(packageData));
-                }
             }
         }
 

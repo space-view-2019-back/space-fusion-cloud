@@ -9,7 +9,6 @@ import com.ht.cloud.model.vo.param.PushPackageDataVo;
 import com.ht.cloud.model.vo.param.PushParamDataVo;
 import com.sf.core.utils.SpringUtil;
 import com.sf.mq.service.IRocketMQService;
-import org.springframework.stereotype.Component;
 
 import java.util.List;
 
@@ -18,12 +17,14 @@ public class AlgorithmPushMessageUtil {
     public static void pushTopic(BParamData paramData, FindAlgorithmVo findAlgorithmVo) {
         // 1. 构建推送的包数据（和 pushLastParam 中 CUSTOM_PACKAGE 分支保持一致的结构）
         PushPackageDataVo pushPackageDataVo = new PushPackageDataVo();
-        pushPackageDataVo.setParamDataList(List.of(new PushParamDataVo(paramData)));
+        PushParamDataVo pushParamDataVo = new PushParamDataVo(paramData);
+        pushParamDataVo.setInsertTime(paramData.getInsertTime());
+        pushPackageDataVo.setParamDataList(List.of(pushParamDataVo));
         pushPackageDataVo.setPackageId(paramData.getPackageId());  // AlgorithmTypeEnum.getPackageId()
         // 2. 构建 WebSocketMessage，类型为 CUSTOM_PACKAGE
         //    target = algorithmSatelliteId（字符串），客户端订阅时 paramsSet 里存的就是这个 ID
         WebSocketMessage webSocketMsg = new WebSocketMessage(
-                WebSocketPushTypeEnum.CUSTOM_PACKAGE,
+                WebSocketPushTypeEnum.ALGORITHM,
                 String.valueOf(findAlgorithmVo.getAlgorithmSatelliteId()),
                 pushPackageDataVo
         );

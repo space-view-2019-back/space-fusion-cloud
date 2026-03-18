@@ -280,6 +280,7 @@ public class SatelliteEnergyCalculatorThread extends Thread {
         String paramValueDetail = Objects.nonNull(mappingMap) ? mappingMap.get(String.valueOf(record.getCalcResult())) : String.valueOf(record.getCalcResult());
         paramData.setParamValueDetail(paramValueDetail);
         paramData.setPackageId(AlgorithmTypeEnum.getPackageId());
+        paramData.setInsertTime(DateUtil.toTimestamp(record.getCreateTime()));
 /*        map.put(String.valueOf(findAlgorithmVo.getAlgorithmSatelliteId()),JacksonUtil.toJsonString(paramData));
         redisService.hSetAll(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, map);*/
         redisService.hSet(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, String.valueOf(findAlgorithmVo.getAlgorithmSatelliteId()), JacksonUtil.toJsonString(paramData));
