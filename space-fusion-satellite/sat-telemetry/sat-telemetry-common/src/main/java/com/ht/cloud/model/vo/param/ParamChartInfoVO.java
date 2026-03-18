@@ -3,7 +3,10 @@ package com.ht.cloud.model.vo.param;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.entity.BParamData;
+import com.ht.cloud.model.entity.SAlgorithm;
+import com.ht.cloud.model.vo.algorithmCalc.BAlgorithmCalcRecordVO;
 import com.ht.cloud.utils.NumberFormatUtil;
+import com.sf.core.utils.DateUtil;
 import lombok.Data;
 
 import java.sql.Timestamp;
@@ -11,6 +14,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ConcurrentSkipListSet;
 
@@ -62,6 +67,16 @@ public class ParamChartInfoVO {
         }
         valueList.add(transDouble);
         paramDataList.add( new Object[]{paramData.getSatelliteTime(), curValue, paramData.getParamValueDetail()});
+    }
+
+    public void add(BAlgorithmCalcRecordVO record) {
+        double val = record.getCalcResult() != null ? record.getCalcResult().doubleValue() : 0.0;
+        String curValue = NumberFormatUtil.formatToFourDecimalWithUnit(val);
+        Double transDouble = Double.valueOf(curValue);
+        valueList.add(transDouble);
+        Map<String, String> mappingMap = SAlgorithm.parseParamMappingOptions(record.getAlgorithmResultDesc());
+        String paramValueDetail = Objects.nonNull(mappingMap) ? mappingMap.get(String.valueOf(record.getCalcResult())) : String.valueOf(record.getCalcResult());
+        paramDataList.add(new Object[]{DateUtil.toTimestamp(record.getCreateTime()), curValue, paramValueDetail});
     }
 
     public void end() {

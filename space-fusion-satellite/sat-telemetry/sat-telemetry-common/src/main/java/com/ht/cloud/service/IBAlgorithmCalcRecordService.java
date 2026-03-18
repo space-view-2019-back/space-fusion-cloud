@@ -1,7 +1,11 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.model.entity.BAlgorithmCalcRecord;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.entity.BAlgorithmCalcRecord;
+import com.ht.cloud.model.vo.algorithmCalc.BAlgorithmCalcRecordVO;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +17,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBAlgorithmCalcRecordService extends IService<BAlgorithmCalcRecord> {
 
+    List<BAlgorithmCalcRecordVO> queryForEcharts(List<Long> paramIds, LocalDateTime startTime, LocalDateTime endTime);
 }

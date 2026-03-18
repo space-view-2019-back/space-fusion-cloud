@@ -50,6 +50,11 @@ public class SAlgorithm implements Serializable {
      */
     private TriggerTimingTypeEnum triggerTimingType;
 
+    /**
+     * 处理描述
+     */
+    private String algorithmResultDesc;
+
     public static Map<String, String> parseParamMappingOptions(String algorithmResultDesc) {
         if (algorithmResultDesc == null || !algorithmResultDesc.contains("|")) {
             return null;
