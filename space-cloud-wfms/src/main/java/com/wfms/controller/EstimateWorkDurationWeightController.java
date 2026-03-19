@@ -18,7 +18,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @Slf4j
 @RestController
@@ -71,5 +73,20 @@ public class EstimateWorkDurationWeightController {
     public CommonResponse<?> batchRemove(@Valid @RequestBody BatchDeleteEstimateWorkDurationWeightDTO dto) {
         estimateWorkDurationWeightService.batchRemoveWeight(dto);
         return CommonResponse.success();
+    }
+
+    /**
+     * Excel 导入预计工时加权配置
+     * Excel 格式：第一列「专业工作」，第二列「类型」，后续每列为「型号第一层名称***型号第二层名称」，单元格值为权重
+     */
+    @PostMapping("/importExcel")
+    @ApiOperation(value = "Excel 导入预计工时加权配置")
+    @SatPermission(apiDesc = "Excel 导入预计工时加权配置")
+    public CommonResponse<?> importExcel(@RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            return CommonResponse.error("上传文件不能为空");
+        }
+        String result = estimateWorkDurationWeightService.importEstimateWorkDurationWeight(file);
+        return CommonResponse.success(result);
     }
 }
