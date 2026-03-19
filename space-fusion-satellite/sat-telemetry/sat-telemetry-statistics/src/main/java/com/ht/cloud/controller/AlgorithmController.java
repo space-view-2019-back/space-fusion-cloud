@@ -1,8 +1,13 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.util.ArrayUtil;
+import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmTimerJobParamDataDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
 import com.ht.cloud.model.vo.algorithmCalc.AlgorithmPackageVo;
+import com.ht.cloud.model.vo.algorithmCalc.BAlgorithmCalcRecordVO;
+import com.ht.cloud.model.vo.param.ParamChartInfoVO;
+import com.ht.cloud.service.IBAlgorithmCalcRecordService;
 import com.ht.cloud.service.IRAlgorithmSatelliteService;
 import com.ht.cloud.service.ISAlgorithmService;
 import com.sf.core.annotation.SatPermission;
@@ -19,8 +24,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 算法计算接口
@@ -37,6 +45,9 @@ public class AlgorithmController {
 
     @Autowired
     private ISAlgorithmService algorithmService;
+
+    @Autowired
+    private IBAlgorithmCalcRecordService algorithmCalcRecordService;
 
     /**
      * 出境回调计算
@@ -65,6 +76,37 @@ public class AlgorithmController {
     @PostMapping("/algorithmPackageList")
     public CommonResponse<List<AlgorithmPackageVo>> algorithmPackageList(@RequestParam("satelliteId") Long satelliteId) {
         return algorithmSatelliteService.algorithmPackageList(satelliteId);
+    }
+
+    /**
+     * 查询算法计算结果记录(为Echarts显示特殊优化)
+     *
+     * @param queryCondition 查询条件，paramIds对应algorithmSatelliteId，searchTimeRange对应createTime范围
+     */
+    @Operation(summary = "查询算法计算结果(为Echarts显示特殊优化)", description = "查询b_algorithm_calc_record，按algorithmSatelliteId分组，为Echarts曲线展示特殊优化")
+    @SatPermission(apiDesc = "查询算法计算结果(为Echarts显示特殊优化)", satellite = true)
+    @PostMapping("/queryAlgorithmForEcharts")
+    public CommonResponse<Map<String, ParamChartInfoVO>> queryAlgorithmForEcharts(@RequestBody ParamDataQueryConditionDTO queryCondition) {
+        Long[] paramIds = queryCondition.getParamIds();
+        LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
+        if (ArrayUtil.isEmpty(paramIds)) {
+            return CommonResponse.validateError("传入参数id数组paramIds为空！");
+        }
+        if (ArrayUtil.isEmpty(searchTimeRange)) {
+            return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
+        }
+
+        List<BAlgorithmCalcRecordVO> records = algorithmCalcRecordService.queryForEcharts(
+                Arrays.asList(paramIds), searchTimeRange[0], searchTimeRange[1]);
+
+        Map<String, ParamChartInfoVO> resultMap = new ConcurrentHashMap<>();
+        records.parallelStream().forEach(record -> {
+            String key = record.getAlgorithmSatelliteId().toString();
+            ParamChartInfoVO chartInfoVO = resultMap.computeIfAbsent(key, k -> new ParamChartInfoVO());
+            chartInfoVO.add(record);
+        });
+        resultMap.forEach((key, value) -> value.end());
+        return CommonResponse.success(resultMap);
     }
 
 }
