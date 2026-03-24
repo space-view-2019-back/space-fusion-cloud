@@ -2,6 +2,7 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.model.entity.BAlgorithmCalcRecord;
+import com.ht.cloud.model.vo.algorithmCalc.AlgorithmCalcRecordTableVO;
 import com.ht.cloud.model.vo.algorithmCalc.BAlgorithmCalcRecordVO;
 import org.apache.ibatis.annotations.Param;
 
@@ -21,4 +22,8 @@ public interface BAlgorithmCalcRecordMapper extends BaseMapper<BAlgorithmCalcRec
     List<BAlgorithmCalcRecordVO> queryForEcharts(@Param("paramIds") List<Long> paramIds,
                                                  @Param("startTime") LocalDateTime startTime,
                                                  @Param("endTime") LocalDateTime endTime);
+
+    List<AlgorithmCalcRecordTableVO> queryForTable(@Param("paramIds") List<Long> paramIds,
+                                                   @Param("startTime") LocalDateTime startTime,
+                                                   @Param("endTime") LocalDateTime endTime);
 }

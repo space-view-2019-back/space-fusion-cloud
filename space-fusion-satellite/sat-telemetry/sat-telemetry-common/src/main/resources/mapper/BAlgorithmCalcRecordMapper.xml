@@ -26,4 +26,20 @@
           AND t1.create_time BETWEEN #{startTime} AND #{endTime}
         ORDER BY t1.create_time ASC
     </select>
+
+    <select id="queryForTable" resultType="com.ht.cloud.model.vo.algorithmCalc.AlgorithmCalcRecordTableVO">
+        SELECT
+            t1.*,
+            t2.algorithm_result_desc
+        FROM
+            b_algorithm_calc_record t1
+                LEFT JOIN s_algorithm t2 ON t2.id = t1.algorithm_id
+        WHERE
+            t1.algorithm_satellite_id IN
+            <foreach collection="paramIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+          AND t1.create_time BETWEEN #{startTime} AND #{endTime}
+        ORDER BY t1.create_time ASC
+    </select>
 </mapper>
