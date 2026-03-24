@@ -32,4 +32,11 @@ public class AlgorithmTest {
         dto.setSatelliteIdList(Arrays.asList(1869660260524318720L));
         algorithmSatelliteService.timerJobCalculate(dto);
     }
+
+    @Test
+    public void test3(){
+        AlgorithmTimerJobParamDataDTO dto = new AlgorithmTimerJobParamDataDTO();
+        dto.setSatelliteIdList(Arrays.asList(1869660260524318720L));
+        algorithmSatelliteService.timerJobCalculate(dto);
+    }
 }

@@ -1,4 +1,4 @@
-package com.ht.cloud.thread.algorithmCalculator;
+package com.ht.cloud.model.bo.algCalc;
 
 import lombok.Data;
 

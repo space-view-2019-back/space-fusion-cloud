@@ -264,7 +264,6 @@ public class ParamDataController {
                             TreeMap::new, Collectors.toList()));
         }
 
-
         /* 处理为前端Table显示专用格式
          *   [{
          *      satelliteTime/insertTime:'2021-06-03 00:00:00',

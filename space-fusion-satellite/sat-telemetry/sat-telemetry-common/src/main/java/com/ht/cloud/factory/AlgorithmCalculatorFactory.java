@@ -1,11 +1,12 @@
-package com.ht.cloud.thread.algorithmCalculator;
+package com.ht.cloud.factory;
 
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
+import com.ht.cloud.thread.algCalc.*;
 
 import java.util.EnumMap;
 import java.util.Map;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 
 /**
  * 算法计算线程工厂
@@ -13,28 +14,30 @@ import java.util.function.BiFunction;
  */
 public final class AlgorithmCalculatorFactory {
 
-    private static final Map<AlgorithmTypeEnum, BiFunction<FindAlgorithmVo, Long, Runnable>> REGISTRY
+    private static final Map<AlgorithmTypeEnum, Function<FindAlgorithmVo, ArgCalcBase>> REGISTRY
             = new EnumMap<>(AlgorithmTypeEnum.class);
 
     static {
-        REGISTRY.put(AlgorithmTypeEnum.BATTERY_VOLTAGE,          BatteryVoltageCalculatorThread::new);
-        REGISTRY.put(AlgorithmTypeEnum.SATELLITE_ENERGY,         SatelliteEnergyCalculatorThread::new);
-        REGISTRY.put(AlgorithmTypeEnum.SATELLITE_ENERGY_AVERAGE, PastDayEnergyBalanceCalculatorThread::new);
+        REGISTRY.put(AlgorithmTypeEnum.BATTERY_VOLTAGE,             BatteryVoltageCalculator::new);
+        REGISTRY.put(AlgorithmTypeEnum.SATELLITE_ENERGY,            SatelliteEnergyCalculator::new);
+        REGISTRY.put(AlgorithmTypeEnum.SATELLITE_ENERGY_AVERAGE,    SatelliteEnergyCalculator::new);
+        REGISTRY.put(AlgorithmTypeEnum.SOLAR_ARRAY_CURRENT_FAULT,    SolarArrayCurrentFaultAnalyzer::new);
     }
 
     private AlgorithmCalculatorFactory() {}
 
     /**
-     * 根据算法类型创建对应的计算线程（每次调用均返回新实例）
+     * 根据算法对象创建对应的计算线程（每次调用均返回新实例）
      *
      * @throws IllegalArgumentException 算法类型未在注册表中注册
      */
-    public static Runnable create(AlgorithmTypeEnum type, FindAlgorithmVo vo, Long satelliteId) {
-        BiFunction<FindAlgorithmVo, Long, Runnable> factory = REGISTRY.get(type);
+    public static ArgCalcBase create(FindAlgorithmVo vo) {
+        AlgorithmTypeEnum type = vo == null ? null : vo.getAlgorithmType();
+        Function<FindAlgorithmVo, ArgCalcBase> factory = REGISTRY.get(type);
         if (factory == null) {
             throw new IllegalArgumentException("AlgorithmCalculatorFactory: 未找到算法类型对应的线程实现: " + type);
         }
-        return factory.apply(vo, satelliteId);
+        return factory.apply(vo);
     }
 
     /**
@@ -43,4 +46,5 @@ public final class AlgorithmCalculatorFactory {
     public static boolean supports(AlgorithmTypeEnum type) {
         return type != null && REGISTRY.containsKey(type);
     }
+
 }

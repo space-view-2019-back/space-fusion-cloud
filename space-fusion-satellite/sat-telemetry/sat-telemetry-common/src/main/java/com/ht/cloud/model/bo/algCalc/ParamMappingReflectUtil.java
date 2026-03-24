@@ -1,4 +1,4 @@
-package com.ht.cloud.thread.algorithmCalculator;
+package com.ht.cloud.model.bo.algCalc;
 
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.entity.BParam;

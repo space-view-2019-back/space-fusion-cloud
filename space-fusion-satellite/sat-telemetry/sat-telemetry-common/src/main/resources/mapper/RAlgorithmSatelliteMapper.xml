@@ -6,6 +6,7 @@
             t1.id as algorithm_id,
             t1.algorithm_type as algorithm_type,
             t2.id as algorithm_satellite_id,
+            t2.satellite_id,
             t2.param_mapping as param_mapping,
             t1.algorithm_result_desc
         FROM

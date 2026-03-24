@@ -1,0 +1,163 @@
+package com.ht.cloud.thread.algCalc;
+
+import cn.hutool.core.collection.CollectionUtil;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
+import com.ht.cloud.constant.SatRocketMQGlobalConstant;
+import com.ht.cloud.model.bo.WebSocketMessage;
+import com.ht.cloud.model.bo.algCalc.ParamMappingItem;
+import com.ht.cloud.model.bo.algCalc.ParamMappingReflectUtil;
+import com.ht.cloud.model.entity.BAlgorithmCalcRecord;
+import com.ht.cloud.model.entity.BParamData;
+import com.ht.cloud.model.entity.SAlgorithm;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
+import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
+import com.ht.cloud.model.vo.param.PushPackageDataVo;
+import com.ht.cloud.model.vo.param.PushParamDataVo;
+import com.ht.cloud.service.IBAlgorithmCalcRecordService;
+import com.ht.cloud.service.IBParamDataService;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.service.IRedisService;
+import com.sf.core.utils.DateUtil;
+import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.SpringUtil;
+import com.sf.mq.service.IRocketMQService;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+@Data
+@NoArgsConstructor
+@Slf4j
+public class ArgCalcBase {
+
+    protected static int SCALE = 4;
+
+    protected  IBParamDataService paramDataService;
+    protected  IBAlgorithmCalcRecordService algorithmCalcRecordService;
+    protected  IRedisService redisService;
+
+    private   BParamData calcParamData;
+    private  FindAlgorithmVo algorithmVo;
+    private  List<ParamMappingItem> paramMappingItemList;
+
+    private  StringBuilder calcProcessBuilder;
+
+    private LocalDateTime paramEndTime ;
+    private LocalDateTime paramStartTime ;
+
+    public ArgCalcBase(FindAlgorithmVo algorithmVo) {
+        this.algorithmVo = algorithmVo;
+        this.paramDataService = SpringUtil.getBean(IBParamDataService.class);
+        this.algorithmCalcRecordService = SpringUtil.getBean(IBAlgorithmCalcRecordService.class);
+        this.redisService = SpringUtil.getBean(IRedisService.class);
+        paramMappingItemList = ParamMappingReflectUtil.parseMapping(algorithmVo.getParamMapping());
+        calcProcessBuilder = new StringBuilder();
+    }
+
+
+    protected void addProcessBuilder(String calcInfo) {
+        calcProcessBuilder.append(calcInfo).append("\n");
+    }
+
+    protected  void saveRecordAndPush(Integer calcResult) {
+        log.info("计算结果为{}：过程  ： {}",calcResult,calcProcessBuilder);
+        BAlgorithmCalcRecord algorithmCalcRecord = new BAlgorithmCalcRecord();
+        algorithmCalcRecord.setCalcResult(new BigDecimal(calcResult));
+//        algorithmCalcRecord.setCalcProcessData(calcProcessData);
+        algorithmCalcRecord.setAlgorithmId(getAlgorithmVo().getAlgorithmId());
+        algorithmCalcRecord.setSatelliteId(algorithmVo.getSatelliteId());
+        algorithmCalcRecord.setAlgorithmType(getAlgorithmVo().getAlgorithmType());
+        algorithmCalcRecord.setCreateTime(LocalDateTime.now());
+        algorithmCalcRecord.setCalcDate(LocalDate.now());
+        algorithmCalcRecord.setAlgorithmSatelliteId(getAlgorithmVo().getAlgorithmSatelliteId());
+        this.algorithmCalcRecordService.save(algorithmCalcRecord);
+        // 缓存给实时
+
+        this.calcParamData = generateParamData(calcResult);
+        redisService.hSet(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, String.valueOf(getAlgorithmVo().getAlgorithmSatelliteId()), JacksonUtil.toJsonString(calcParamData));
+        // 给订阅者推送消息
+
+        // 1. 构建推送的包数据（和 pushLastParam 中 CUSTOM_PACKAGE 分支保持一致的结构）
+        PushPackageDataVo pushPackageDataVo = new PushPackageDataVo();
+        pushPackageDataVo.setParamDataList(List.of(new PushParamDataVo(calcParamData)));
+        pushPackageDataVo.setPackageId(calcParamData.getPackageId());  // AlgorithmTypeEnum.getPackageId()
+        // 2. 构建 WebSocketMessage，类型为 CUSTOM_PACKAGE
+        //    target = algorithmSatelliteId（字符串），客户端订阅时 paramsSet 里存的就是这个 ID
+        WebSocketMessage webSocketMsg = new WebSocketMessage(
+                WebSocketPushTypeEnum.CUSTOM_PACKAGE,
+                String.valueOf(getAlgorithmVo().getAlgorithmSatelliteId()),
+                pushPackageDataVo
+        );
+        // 3. 通过 RocketMQ 发送到 WebSocket 推送 topic
+        IRocketMQService rocketMQService = SpringUtil.getBean(IRocketMQService.class);
+        rocketMQService.asyncSendOrderly(
+                SatRocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,
+                webSocketMsg
+        );
+    }
+
+    private BParamData generateParamData(Integer calcResult) {
+        BParamData paramData = new BParamData();
+        paramData.setParamId(getAlgorithmVo().getAlgorithmSatelliteId());
+        paramData.setRawValue(String.valueOf(calcResult));
+
+        String algorithmResultDesc = getAlgorithmVo().getAlgorithmResultDesc();
+        // paramMapping 判断不为空并且包含|，按照竖线分割，按照0-平衡（不亏电）|3-不平衡（亏电）|5-xxx获取参数值
+        Map<String, String> mappingMap = SAlgorithm.parseParamMappingOptions(algorithmResultDesc);
+        String paramValueDetail = Objects.nonNull(mappingMap) ? mappingMap.get(String.valueOf(calcResult)) : String.valueOf(calcResult);
+        paramData.setParamValueDetail(paramValueDetail);
+        paramData.setPackageId(AlgorithmTypeEnum.getPackageId());
+        return paramData;
+    }
+
+    protected Map<String, List<BParamData>> getParamData(List<TelemetryTypeEnum> telemetryTypeList){
+        Long[] paramIds = ParamMappingReflectUtil.resolveParamIds(paramMappingItemList, algorithmVo.getSatelliteId());
+        List<BParamData> paramDatas = paramDataService.queryFromPackage(
+                paramIds,
+                TimeTypeEnum.SATELLITE_TIME,
+                telemetryTypeList.toArray(new TelemetryTypeEnum[0]),
+                false,
+                getParamStartTime(), getParamEndTime());
+        addProcessBuilder(String.format("查找卫星参数：%s,时间范围%s~%s(%s)",algorithmVo.getSatelliteId(),getParamEndTime(),telemetryTypeList.stream().map(TelemetryTypeEnum::getDesc).toList()));
+        if(CollectionUtil.isNotEmpty(paramDatas)){
+            throw  new InvalidParamException("未匹配到遥测参数");
+        }
+        // 按卫星时间分组，同一时刻的多个参数构成一条采样记录
+        return paramDatas.stream()
+                .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())));
+    }
+
+    protected void initData(){
+
+    }
+    protected void runArgCalc(){
+
+    }
+
+    public void setParamTime(LocalDateTime paramEndTime ,LocalDateTime paramStartTime) {
+        this.paramEndTime = paramEndTime;
+        this.paramStartTime = paramStartTime;
+    }
+
+    public BParamData runCalc() {
+        try{
+            initData();
+            runArgCalc();
+            return calcParamData;
+        }catch (Exception e){
+            log.error("算法计算异常{}",getAlgorithmVo().getAlgorithmType().getDesc(),e);
+        }
+        return generateParamData(99);
+    }
+}
