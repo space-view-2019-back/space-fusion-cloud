@@ -55,7 +55,7 @@ public class SolarArrayCurrentFaultAnalyzer extends ArgCalcBase {
         BSatellite satellite = CacheManager.getBSatellite(getAlgorithmVo().getSatelliteId());
         LocalDateTime now = LocalDateTime.now();
         int daysInOrbit = (int)LocalDateTimeUtil.between(satellite.getLaunchTime(),now, ChronoUnit.DAYS)  , dayOfYear = now.getDayOfYear();
-        analyzeCurrent(daysInOrbit,dayOfYear,telemetryData);
+        setCalcResult(analyzeCurrent(daysInOrbit,dayOfYear,telemetryData));
     }
 
     /**

@@ -169,7 +169,7 @@ public class BatteryVoltageCalculator extends ArgCalcBase {
             // 异常才需要组装数据并保存
             calcResult = 1;
         }
-       saveRecordAndPush(calcResult);
+        setCalcResult(calcResult);
     }
 
     private static BatteryVoltageCalcParam beforeSample(String key, int idx, List<BatteryVoltageCalcParam> circle1Samples){

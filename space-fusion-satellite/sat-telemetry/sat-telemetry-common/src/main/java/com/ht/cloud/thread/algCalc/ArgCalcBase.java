@@ -1,6 +1,7 @@
 package com.ht.cloud.thread.algCalc;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.model.bo.WebSocketMessage;
@@ -47,7 +48,6 @@ public class ArgCalcBase {
     protected  IBAlgorithmCalcRecordService algorithmCalcRecordService;
     protected  IRedisService redisService;
 
-    private   BParamData calcParamData;
     private  FindAlgorithmVo algorithmVo;
     private  List<ParamMappingItem> paramMappingItemList;
 
@@ -55,6 +55,8 @@ public class ArgCalcBase {
 
     private LocalDateTime paramEndTime ;
     private LocalDateTime paramStartTime ;
+
+    private Integer calcResult;
 
     public ArgCalcBase(FindAlgorithmVo algorithmVo) {
         this.algorithmVo = algorithmVo;
@@ -70,7 +72,7 @@ public class ArgCalcBase {
         calcProcessBuilder.append(calcInfo).append("\n");
     }
 
-    protected  void saveRecordAndPush(Integer calcResult) {
+    protected BParamData  saveRecordAndPush() {
         log.info("计算结果为{}：过程  ： {}",calcResult,calcProcessBuilder);
         BAlgorithmCalcRecord algorithmCalcRecord = new BAlgorithmCalcRecord();
         algorithmCalcRecord.setCalcResult(new BigDecimal(calcResult));
@@ -84,7 +86,7 @@ public class ArgCalcBase {
         this.algorithmCalcRecordService.save(algorithmCalcRecord);
         // 缓存给实时
 
-        this.calcParamData = generateParamData(calcResult);
+        BParamData calcParamData = generateParamData(calcResult);
         redisService.hSet(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, String.valueOf(getAlgorithmVo().getAlgorithmSatelliteId()), JacksonUtil.toJsonString(calcParamData));
         // 给订阅者推送消息
 
@@ -92,10 +94,12 @@ public class ArgCalcBase {
         PushPackageDataVo pushPackageDataVo = new PushPackageDataVo();
         pushPackageDataVo.setParamDataList(List.of(new PushParamDataVo(calcParamData)));
         pushPackageDataVo.setPackageId(calcParamData.getPackageId());  // AlgorithmTypeEnum.getPackageId()
+        pushPackageDataVo.setInsertTime(DateUtil.toTimestamp(algorithmCalcRecord.getCreateTime()));
+
         // 2. 构建 WebSocketMessage，类型为 CUSTOM_PACKAGE
         //    target = algorithmSatelliteId（字符串），客户端订阅时 paramsSet 里存的就是这个 ID
         WebSocketMessage webSocketMsg = new WebSocketMessage(
-                WebSocketPushTypeEnum.CUSTOM_PACKAGE,
+                WebSocketPushTypeEnum.ALGORITHM,
                 String.valueOf(getAlgorithmVo().getAlgorithmSatelliteId()),
                 pushPackageDataVo
         );
@@ -105,6 +109,7 @@ public class ArgCalcBase {
                 SatRocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,
                 webSocketMsg
         );
+        return calcParamData;
     }
 
     private BParamData generateParamData(Integer calcResult) {
@@ -112,7 +117,7 @@ public class ArgCalcBase {
         paramData.setParamId(getAlgorithmVo().getAlgorithmSatelliteId());
         paramData.setRawValue(String.valueOf(calcResult));
 
-        String algorithmResultDesc = getAlgorithmVo().getAlgorithmResultDesc();
+        String algorithmResultDesc = getAlgorithmVo().getAlgorithmResultDesc()+"|99-遥测不匹配";
         // paramMapping 判断不为空并且包含|，按照竖线分割，按照0-平衡（不亏电）|3-不平衡（亏电）|5-xxx获取参数值
         Map<String, String> mappingMap = SAlgorithm.parseParamMappingOptions(algorithmResultDesc);
         String paramValueDetail = Objects.nonNull(mappingMap) ? mappingMap.get(String.valueOf(calcResult)) : String.valueOf(calcResult);
@@ -129,8 +134,8 @@ public class ArgCalcBase {
                 telemetryTypeList.toArray(new TelemetryTypeEnum[0]),
                 false,
                 getParamStartTime(), getParamEndTime());
-        addProcessBuilder(String.format("查找卫星参数：%s,时间范围%s~%s(%s)",algorithmVo.getSatelliteId(),getParamEndTime(),telemetryTypeList.stream().map(TelemetryTypeEnum::getDesc).toList()));
-        if(CollectionUtil.isNotEmpty(paramDatas)){
+        addProcessBuilder(String.format("查找卫星参数：%s,时间范围%s~%s(%s)",algorithmVo.getSatelliteId(), LocalDateTimeUtil.formatNormal(getParamStartTime()),LocalDateTimeUtil.formatNormal(getParamEndTime()),telemetryTypeList.stream().map(TelemetryTypeEnum::getDesc).toList()));
+        if(CollectionUtil.isEmpty(paramDatas)){
             throw  new InvalidParamException("未匹配到遥测参数");
         }
         // 按卫星时间分组，同一时刻的多个参数构成一条采样记录
@@ -154,10 +159,11 @@ public class ArgCalcBase {
         try{
             initData();
             runArgCalc();
-            return calcParamData;
+            return  saveRecordAndPush();
         }catch (Exception e){
             log.error("算法计算异常{}",getAlgorithmVo().getAlgorithmType().getDesc(),e);
         }
-        return generateParamData(99);
+        setCalcResult(99);
+        return saveRecordAndPush();
     }
 }

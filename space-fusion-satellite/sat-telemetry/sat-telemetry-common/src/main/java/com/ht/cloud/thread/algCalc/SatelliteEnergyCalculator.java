@@ -201,6 +201,6 @@ public class SatelliteEnergyCalculator extends ArgCalcBase {
         addProcessBuilder("能量平衡判断: " + (q5sum.compareTo(BigDecimal.ZERO) >= 0 ? "平衡（不亏电）" : "不平衡（亏电）"));
 
         int calcResult = q5sum.compareTo(BigDecimal.ZERO) >= 0 ? 0 : 1;
-        saveRecordAndPush(calcResult);
+        setCalcResult(calcResult);
     }
 }

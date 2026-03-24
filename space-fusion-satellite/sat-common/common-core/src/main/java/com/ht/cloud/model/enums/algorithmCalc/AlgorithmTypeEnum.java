@@ -27,6 +27,12 @@ public enum AlgorithmTypeEnum {
      * 3 - 能量平衡判定(平均法)
      */
     SATELLITE_ENERGY_AVERAGE(3, "能量平衡判定(平均法)"),
+
+    /**
+     * 4 - 太阳电池阵电流异常判定
+     */
+    SOLAR_ARRAY_CURRENT_FAULT(4, "太阳电池阵电流异常判定"),
+
     ;
 
     @EnumValue

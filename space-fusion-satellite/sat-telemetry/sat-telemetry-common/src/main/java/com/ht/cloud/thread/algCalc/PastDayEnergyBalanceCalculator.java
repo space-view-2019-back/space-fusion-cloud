@@ -84,7 +84,7 @@ public class PastDayEnergyBalanceCalculator extends ArgCalcBase {
         }
         // 5. 判定总能量平衡情况
         BigDecimal totalBalance = qSumResults.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        saveRecordAndPush(totalBalance.compareTo(BigDecimal.ZERO) >= 0 ?0 : 1);
+        setCalcResult(totalBalance.compareTo(BigDecimal.ZERO) >= 0 ?0 : 1);
     }
 
     /**
