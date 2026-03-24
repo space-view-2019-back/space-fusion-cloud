@@ -25,6 +25,7 @@ import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
+import com.ht.cloud.model.vo.algorithmCalc.AlgorithmCalcRecordTableVO;
 import com.ht.cloud.model.vo.param.*;
 import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.service.*;
@@ -52,6 +53,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
@@ -91,6 +93,9 @@ public class ParamDataController {
 
     @Autowired
     private ISTelemetryPlanInstructionLogService telemetryPlanInstructionLogService;
+
+    @Autowired
+    private IBAlgorithmCalcRecordService algorithmCalcRecordService;
 
 
 
@@ -142,165 +147,194 @@ public class ParamDataController {
     public CommonResponse<List<Map<String, Object>>> queryForTable(@RequestBody ParamDataQueryConditionDTO queryCondition) {
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
+        List<Long> algorithmParamIds = queryCondition.getAlgorithmParamIds();
         LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
-        if (ArrayUtil.isEmpty(paramIds)) {
-            return CommonResponse.validateError("传入参数id数组paramIds为空！");
+        if (ArrayUtil.isEmpty(paramIds) && CollectionUtil.isEmpty(algorithmParamIds)) {
+            return CommonResponse.validateError("paramIds 与 algorithmParamIds 不能同时为空！");
         }
         if (ArrayUtil.isEmpty(searchTimeRange)) {
             return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
         }
 
-        /* 历史数据查询 */
         TelemetryTypeEnum[] paramTypes = queryCondition.getParamTypes();
         TimeTypeEnum timeType = queryCondition.getTimeType();
         boolean showInstructionInfo = queryCondition.isShowInstructionInfo();
         boolean accurateSatelliteTime = queryCondition.isAccurateSatelliteTime();
         boolean isSatelliteTime = timeType.equals(TimeTypeEnum.SATELLITE_TIME);
         boolean showErrorSatelliteTimeData = queryCondition.isShowErrorSatelliteTimeData();
-        /* 遥测参数查询 */
-        List<BParamData> paramDatas = paramDataService.queryFromPackage(
-                paramIds, timeType, paramTypes, showErrorSatelliteTimeData,
-                searchTimeRange[0], searchTimeRange[1]);
+        final String timeLabel = isSatelliteTime ? "satelliteTime" : "insertTime";
+        boolean showParamValue = queryCondition.isShowParamValue();
 
-        // TODO 粗写一下
-        List<Long> algorithmParamIds = queryCondition.getAlgorithmParamIds();
-        if(CollectionUtil.isNotEmpty(algorithmParamIds)){
-            if(paramDatas == null){
-                paramDatas = new ArrayList<>();
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        /* 遥测参数查询（paramIds 不为空时才查） */
+        if (ArrayUtil.isNotEmpty(paramIds)) {
+            List<BParamData> paramDatas = paramDataService.queryFromPackage(
+                    paramIds, timeType, paramTypes, showErrorSatelliteTimeData,
+                    searchTimeRange[0], searchTimeRange[1]);
+
+            /* 查询指令发送日志 */
+            if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDatas)) {
+                Long satelliteId = queryCondition.getSatelliteId();
+                LocalDateTime insLogStartTime = DateUtil.toLocalDateTime(paramDatas.getFirst().getSatelliteTime()).minusMinutes(10);
+                LocalDateTime insLogEndTime = DateUtil.toLocalDateTime(paramDatas.getLast().getSatelliteTime()).plusMinutes(10);
+                List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
+                if (CollectionUtil.isNotEmpty(instructionLogs)) {
+                    Function<STelemetryPlanInstructionLog, String> insLogGroupingFun;
+                    if (isSatelliteTime) {
+                        insLogGroupingFun = accurateSatelliteTime ?
+                                e -> DateUtil.formatAccurately(e.getSatelliteTime())
+                                : e -> DateUtil.formatByDefault(e.getSatelliteTime());
+                    } else {
+                        insLogGroupingFun = e -> DateUtil.formatAccurately(e.getInsertTime());
+                    }
+                    Map<String, List<STelemetryPlanInstructionLog>> timeInsLogsMap = instructionLogs
+                            .stream()
+                            .collect(Collectors.groupingBy(
+                                    insLogGroupingFun,
+                                    TreeMap::new,
+                                    Collectors.collectingAndThen(
+                                            Collectors.toList(),
+                                            list -> {
+                                                list.sort(Comparator.comparing(STelemetryPlanInstructionLog::getInsertTime));
+                                                return list;
+                                            }
+                                    )
+                            ));
+                    for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : timeInsLogsMap.entrySet()) {
+                        List<STelemetryPlanInstructionLog> insLogList = entry.getValue();
+                        BParamData bParamData = new BParamData();
+                        StringBuilder paramValueDetail = new StringBuilder();
+                        for (STelemetryPlanInstructionLog insLog : insLogList) {
+                            RTelemetryPlanInstruction planInstruction = insLog.getPlanInstruction();
+                            bParamData.setParamId(-1L);
+                            bParamData.setRawValue(insLog.getInstructionId().toString());
+                            bParamData.setDelayFlag(false);
+                            bParamData.setSatelliteTime(DateUtil.toTimestamp(insLog.getSatelliteTime()));
+                            bParamData.setInsertTime(DateUtil.toTimestamp(insLog.getInsertTime()));
+                            if (ObjectUtil.isNull(planInstruction)) {
+                                continue;
+                            }
+                            paramValueDetail.append(planInstruction.getDescription()).append(",").append(insLog.getNewDesc()).append("<br/>");
+                        }
+                        bParamData.setParamValueDetail(paramValueDetail.toString());
+                        paramDatas.add(bParamData);
+                    }
+                }
             }
 
+            /* 根据不同类型时间分组、排序 */
+            Map<String, List<BParamData>> timeBParamDataListMap;
+            if (isSatelliteTime) {
+                timeBParamDataListMap = paramDatas
+                        .parallelStream()
+                        .collect(Collectors.groupingBy(
+                                accurateSatelliteTime ? e -> DateUtil.formatAccurately(e.getSatelliteTime()) : e -> DateUtil.formatByDefault(e.getSatelliteTime()),
+                                TreeMap::new, Collectors.toList()));
+            } else {
+                Map<Long, Map<Timestamp, AtomicInteger>> paramIdInsertTimeCounterMap = new HashMap<>();
+                paramDatas.stream()
+                        .sorted(Comparator.comparing(BParamData::getSatelliteTime))
+                        .forEach(e -> {
+                            Timestamp insertTime = e.getInsertTime();
+                            Map<Timestamp, AtomicInteger> insertTimeCounter = paramIdInsertTimeCounterMap.computeIfAbsent(e.getParamId(), k -> new HashMap<>());
+                            AtomicInteger counter = insertTimeCounter.computeIfAbsent(insertTime, k -> new AtomicInteger(0));
+                            int increment = counter.getAndIncrement();
+                            if (increment > 0) {
+                                e.setInsertTime(DateUtil.plusMilliseconds(insertTime, increment));
+                            }
+                        });
+                timeBParamDataListMap = paramDatas
+                        .parallelStream()
+                        .collect(Collectors.groupingBy(e -> DateUtil.formatAccurately(e.getInsertTime()),
+                                TreeMap::new, Collectors.toList()));
+            }
+
+            /* 处理为前端Table显示专用格式
+             *   [{
+             *      satelliteTime/insertTime:'2021-06-03 00:00:00',
+             *      paramId1:BParamData1,
+             *      paramId2:BParamData2,
+             *      ...
+             *  }]
+             *  */
+            final int INITIAL_CAPACITY = (paramIds.length + 2);
+            result.addAll(timeBParamDataListMap
+                    .entrySet()
+                    .parallelStream()
+                    .map(e -> {
+                        Map<String, Object> tempMap = new HashMap<>(INITIAL_CAPACITY, 1);
+                        tempMap.put(timeLabel, e.getKey());
+                        e.getValue().forEach(paraData -> {
+                            Long paramId = paraData.getParamId();
+                            if (!showParamValue) {
+                                /* 兼容exportToExcel接口调用情况 */
+                                paraData.setParamValue(null);
+                            }
+                            paraData.setSatelliteId(null);
+                            paraData.setDelayFlag(null);
+                            paraData.setParamId(null);
+                            paraData.setPackageId(null);
+                            paraData.setParaCode(null);
+                            if (isSatelliteTime) {
+                                paraData.setSatelliteTime(null);
+                            } else {
+                                paraData.setInsertTime(null);
+                            }
+                            tempMap.put(paramId.toString(), paraData);
+                        });
+                        return tempMap;
+                    })
+                    .collect(Collectors.toList()));
         }
 
-        /* 查询指令发送日志 */
-        if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDatas)) {
-            Long satelliteId = queryCondition.getSatelliteId();
-            // 查询对应时间段指令发送日志
-            LocalDateTime insLogStartTime = DateUtil.toLocalDateTime(paramDatas.getFirst().getSatelliteTime()).minusMinutes(10);
-            LocalDateTime insLogEndTime = DateUtil.toLocalDateTime(paramDatas.getLast().getSatelliteTime()).plusMinutes(10);
-            List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
-            if(CollectionUtil.isNotEmpty(instructionLogs)) {
-                // 根据查询时间类型决定groupingBy时的function
-                Function<STelemetryPlanInstructionLog, String> insLogGroupingFun;
-                if (isSatelliteTime) {
-                    insLogGroupingFun = accurateSatelliteTime ?
-                            e -> DateUtil.formatAccurately(e.getSatelliteTime())
-                            : e -> DateUtil.formatByDefault(e.getSatelliteTime());
-                } else {
-                    insLogGroupingFun = e -> DateUtil.formatAccurately(e.getInsertTime());
-                }
-
-                // 指令发送日志根据时间分组
-                Map<String, List<STelemetryPlanInstructionLog>> timeInsLogsMap = instructionLogs
+        /* 查询算法计算数据并追加到结果末尾，createTime 同时作为星上时间和入库时间（algorithmParamIds 不为空时才查） */
+        if (CollectionUtil.isNotEmpty(algorithmParamIds)) {
+            List<AlgorithmCalcRecordTableVO> algorithmRecords = algorithmCalcRecordService.queryForTable(
+                    algorithmParamIds, searchTimeRange[0], searchTimeRange[1]);
+            if (CollectionUtil.isNotEmpty(algorithmRecords)) {
+                Map<String, List<AlgorithmCalcRecordTableVO>> timeAlgorithmMap = algorithmRecords
                         .stream()
                         .collect(Collectors.groupingBy(
-                                insLogGroupingFun,
-                                TreeMap::new, // 创建 TreeMap 以保证 key 的排序
-                                Collectors.collectingAndThen(
-                                        Collectors.toList(),
-                                        list -> {
-                                            list.sort(Comparator.comparing(STelemetryPlanInstructionLog::getInsertTime));
-                                            return list;
-                                        }
-                                )
+                                accurateSatelliteTime
+                                        ? e -> DateUtil.formatAccurately(e.getCreateTime())
+                                        : e -> DateUtil.formatByDefault(e.getCreateTime()),
+                                TreeMap::new, Collectors.toList()
                         ));
-
-                // 将指令日志封装为BParamData对象
-                for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : timeInsLogsMap.entrySet()) {
-                    List<STelemetryPlanInstructionLog> insLogList = entry.getValue();
-                    BParamData bParamData = new BParamData();
-                    // 将分组后日志组装成paramValueDetail字段中内容
-                    StringBuilder paramValueDetail = new StringBuilder();
-                    for (STelemetryPlanInstructionLog insLog : insLogList) {
-                        RTelemetryPlanInstruction planInstruction = insLog.getPlanInstruction();
-                        bParamData.setParamId(-1L);
-                        bParamData.setRawValue(insLog.getInstructionId().toString());
-                        bParamData.setDelayFlag(false);
-                        bParamData.setSatelliteTime(DateUtil.toTimestamp(insLog.getSatelliteTime()));
-                        bParamData.setInsertTime(DateUtil.toTimestamp(insLog.getInsertTime()));
-                        if (ObjectUtil.isNull(planInstruction)) {
-                            continue;
+                timeAlgorithmMap.forEach((timeKey, records) -> {
+                    Map<String, Object> tempMap = new HashMap<>(algorithmParamIds.size() + 2, 1);
+                    tempMap.put(timeLabel, timeKey);
+                    records.forEach(record -> {
+                        /* 将算法记录映射为与遥测参数数据一致的 BParamData 格式：
+                         *   calcResult        → paramValue
+                         *   algorithmResultDesc → paramValueDetail
+                         *   createTime        → satelliteTime / insertTime（与时间模式一致）
+                         */
+                        BParamData paramData = new BParamData();
+/*                        paramData.setParamValue(record.getCalcResult() != null
+                                ? record.getCalcResult().stripTrailingZeros().doubleValue(): null);*/
+                        paramData.setRawValue(String.valueOf(record.getCalcResult() == null ? null : record.getCalcResult().stripTrailingZeros()));
+                        Map<String, String> mappingMap = SAlgorithm.parseParamMappingOptions(record.getAlgorithmResultDesc());
+                        String calcResultStr = record.getCalcResult() instanceof BigDecimal
+                                ? ((BigDecimal) record.getCalcResult()).stripTrailingZeros().toPlainString()
+                                : String.valueOf(record.getCalcResult());
+                        String paramValueDetail = Objects.nonNull(mappingMap) ? mappingMap.get(calcResultStr) : calcResultStr;
+                        paramData.setParamValueDetail(paramValueDetail);
+                        Timestamp createTimestamp = DateUtil.toTimestamp(record.getCreateTime());
+                        if (isSatelliteTime) {
+                            // 星上时间已作为 map key，副时间字段保留入库时间
+                            paramData.setInsertTime(createTimestamp);
+                        } else {
+                            // 入库时间已作为 map key，副时间字段保留星上时间
+                            paramData.setSatelliteTime(createTimestamp);
                         }
-                        paramValueDetail.append(planInstruction.getDescription()).append(",").append(insLog.getNewDesc()).append("<br/>");
-                    }
-                    bParamData.setParamValueDetail(paramValueDetail.toString());
-                    paramDatas.add(bParamData);
-                }
+                        tempMap.put(record.getAlgorithmSatelliteId().toString(), paramData);
+                    });
+                    result.add(tempMap);
+                });
             }
         }
 
-        /* 数据处理成指定格式发送给前端 */
-        // 根据查询时间类型决定timeLabel
-        final String timeLabel = isSatelliteTime ? "satelliteTime" : "insertTime";
-
-        // 根据不同类型时间分组、排序
-        Map<String, List<BParamData>> timeBParamDataListMap;
-        if (isSatelliteTime) {
-            timeBParamDataListMap = paramDatas
-                    .parallelStream()
-                    .collect(Collectors.groupingBy(
-                            accurateSatelliteTime ? e -> DateUtil.formatAccurately(e.getSatelliteTime()) : e -> DateUtil.formatByDefault(e.getSatelliteTime()),
-                            TreeMap::new, Collectors.toList()));
-        } else {
-            Map<Long, Map<Timestamp, AtomicInteger>> paramIdInsertTimeCounterMap = new HashMap<>();
-            paramDatas.stream()
-                    .sorted(Comparator.comparing(BParamData::getSatelliteTime))
-                    .forEach(e -> {
-                        // 获取当前元素的insertTime
-                        Timestamp insertTime = e.getInsertTime();
-                        // 计算或获取当前paramId对应的insertTime计数器映射
-                        Map<Timestamp, AtomicInteger> insertTimeCounter = paramIdInsertTimeCounterMap.computeIfAbsent(e.getParamId(), k -> new HashMap<>());
-                        // 获取或创建当前insertTime的计数器，并递增
-                        AtomicInteger counter = insertTimeCounter.computeIfAbsent(insertTime, k -> new AtomicInteger(0));
-                        int increment = counter.getAndIncrement();
-                        // 如果计数器大于0，说明有重复的insertTime，需要增加毫秒数
-                        if (increment > 0) {
-                            // 为insertTime增加计数器值对应的毫秒数
-                            e.setInsertTime(DateUtil.plusMilliseconds(insertTime, increment));
-                        }
-                    });
-            timeBParamDataListMap = paramDatas
-                    .parallelStream()
-                    .collect(Collectors.groupingBy(e -> DateUtil.formatAccurately(e.getInsertTime()),
-                            TreeMap::new, Collectors.toList()));
-        }
-
-        /* 处理为前端Table显示专用格式
-         *   [{
-         *      satelliteTime/insertTime:'2021-06-03 00:00:00',
-         *      paramId1:BParamData1,
-         *      paramId2:BParamData2,
-         *      ...
-         *  }]
-         *  */
-        final int INITIAL_CAPACITY = (paramIds.length + 2);
-        boolean showParamValue = queryCondition.isShowParamValue();
-        List<Map<String, Object>> result = timeBParamDataListMap
-                .entrySet()
-                .parallelStream()
-                .map(e -> {
-                    Map<String, Object> tempMap = new HashMap<>(INITIAL_CAPACITY, 1);
-                    tempMap.put(timeLabel, e.getKey());
-                    e.getValue().forEach(paraData -> {
-                        Long paramId = paraData.getParamId();
-                        if (!showParamValue) {
-                            /* 兼容exportToExcel接口调用情况 */
-                            paraData.setParamValue(null);
-                        }
-                        paraData.setSatelliteId(null);
-                        paraData.setDelayFlag(null);
-                        paraData.setParamId(null);
-                        paraData.setPackageId(null);
-                        paraData.setParaCode(null);
-                        if (isSatelliteTime) {
-                            paraData.setSatelliteTime(null);
-                        } else {
-                            paraData.setInsertTime(null);
-                        }
-                        tempMap.put(paramId.toString(), paraData);
-                    });
-                    return tempMap;
-                })
-                .collect(Collectors.toList());
         return CommonResponse.success(result);
     }
 
