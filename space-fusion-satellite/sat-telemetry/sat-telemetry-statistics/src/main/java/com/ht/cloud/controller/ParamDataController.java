@@ -10,12 +10,14 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.factory.AlgorithmCalculatorFactory;
 import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermission;
 import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermissionDetail;
 import com.ht.cloud.model.dto.InstructionJoinParamDTO;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.QueryParamDataDTO;
 import com.ht.cloud.model.dto.QuerySbtParamDataDTO;
+import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
 import com.ht.cloud.model.dto.telemetry.ParamJoinParamDTO;
@@ -24,8 +26,10 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.model.vo.algorithmCalc.AlgorithmCalcRecordTableVO;
+import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
 import com.ht.cloud.model.vo.param.*;
 import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.service.*;
@@ -98,6 +102,8 @@ public class ParamDataController {
     private IBAlgorithmCalcRecordService algorithmCalcRecordService;
 
 
+    @Autowired
+    private IRAlgorithmSatelliteService algorithmSatelliteService;
 
 
     /**
@@ -132,7 +138,6 @@ public class ParamDataController {
                 .stream()
                 .sorted(Map.Entry.comparingByKey())
                 .forEachOrdered(e -> result.put(e.getKey(), e.getValue()));
-
         return CommonResponse.success(result);
     }
 
@@ -155,7 +160,6 @@ public class ParamDataController {
         if (ArrayUtil.isEmpty(searchTimeRange)) {
             return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
         }
-
         TelemetryTypeEnum[] paramTypes = queryCondition.getParamTypes();
         TimeTypeEnum timeType = queryCondition.getTimeType();
         boolean showInstructionInfo = queryCondition.isShowInstructionInfo();
@@ -290,6 +294,12 @@ public class ParamDataController {
 
         /* 查询算法计算数据并追加到结果末尾，createTime 同时作为星上时间和入库时间（algorithmParamIds 不为空时才查） */
         if (CollectionUtil.isNotEmpty(algorithmParamIds)) {
+//            FindAlgorithmListDTO findAlgorithmListDTO = new FindAlgorithmListDTO();
+//            findAlgorithmListDTO.setSatelliteId(queryCondition.getSatelliteId());
+//            findAlgorithmListDTO.setTriggerTimingType(TriggerTimingTypeEnum.AFTER_OUTGOING);
+//            List<FindAlgorithmVo> findAlgorithmVos = algorithmSatelliteService.findAlgorithmList(findAlgorithmListDTO);
+            //这里按每圈90分钟的频次，进行分割
+            //用时间+算法ID做唯 得到总的虚拟线程数
             List<AlgorithmCalcRecordTableVO> algorithmRecords = algorithmCalcRecordService.queryForTable(
                     algorithmParamIds, searchTimeRange[0], searchTimeRange[1]);
             if (CollectionUtil.isNotEmpty(algorithmRecords)) {

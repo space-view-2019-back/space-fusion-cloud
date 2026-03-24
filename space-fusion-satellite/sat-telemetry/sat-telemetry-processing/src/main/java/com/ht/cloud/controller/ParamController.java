@@ -73,71 +73,75 @@ public class ParamController {
         if (ObjectUtil.isNull(satellite)) {
             return CommonResponse.error("卫星标识不存在");
         }
-        Long satelliteId = satellite.getId();
+        List<Long> satelliteIdList = List.of(
+                2001841183828410375L,
+                2001841183828410374L,
+                2001841183828410373L,
+                2001841183828410372L,
+                2001841183828410371L,
+                2001841183828410370L,
+                2001841183828410369L,
+                2001841183828410368L
+        );
 
-        List<BPackage> updatePackageList = new ArrayList<>();
-        List<BParam> updateParamList = new ArrayList<>();
-
-        // 包删除的节点集合
-        List<BPackage> removePkgList = new ArrayList<>();
-        List<BParam> removeParamList = new ArrayList<>();
-
-        Map<String, BPackage> srcPackageMap = packageService.lambdaQuery().select().eq(BPackage::getSatelliteId, satelliteId).list().stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
-
-        try {
-            switch (syncSatelliteBo.getSyncType()) {
-                case SyncTypeEnum.SATELLITE -> {
-                    syncPackageInfo(satelliteId, srcPackageMap, syncSatelliteBo, updatePackageList, removePkgList, Boolean.TRUE);
-                    syncParamInfo(satelliteId, srcPackageMap, syncSatelliteBo, updateParamList, removeParamList, Boolean.TRUE);
+        if(!satelliteIdList.contains(satellite.getId()) && !syncSatelliteBo.getSyncType().equals(SyncTypeEnum.PARAM)) {
+            log.info("暂不支持：{}", syncSatelliteBo.getSatelliteName());
+            throw new InvalidParamException("暂不支持 :"+satellite.getCnName());
+        }
+        satelliteIdList.forEach(satelliteId -> {
+            List<BPackage> updatePackageList = new ArrayList<>();
+            List<BParam> updateParamList = new ArrayList<>();
+            // 包删除的节点集合
+            List<BPackage> removePkgList = new ArrayList<>();
+            List<BParam> removeParamList = new ArrayList<>();
+            Map<String, BPackage> srcPackageMap = packageService.lambdaQuery().select().eq(BPackage::getSatelliteId, satelliteId).list().stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
+            try {
+                switch (syncSatelliteBo.getSyncType()) {
+                    case SyncTypeEnum.SATELLITE -> {
+                        syncPackageInfo(satelliteId, srcPackageMap, syncSatelliteBo, updatePackageList, removePkgList, Boolean.TRUE);
+                        syncParamInfo(satelliteId, srcPackageMap, syncSatelliteBo, updateParamList, removeParamList, Boolean.TRUE);
+                    }
+                    case SyncTypeEnum.PACKAGE_PARAM -> {
+                        syncPackageInfo(satelliteId, srcPackageMap, syncSatelliteBo, updatePackageList, removePkgList, Boolean.FALSE);
+                        syncParamInfo(satelliteId, srcPackageMap, syncSatelliteBo, updateParamList, removeParamList, Boolean.TRUE);
+                    }
+                    case SyncTypeEnum.PACKAGE -> {
+                        syncPackageInfo(satelliteId, srcPackageMap, syncSatelliteBo, updatePackageList, removePkgList, Boolean.FALSE);
+                    }
+                    case SyncTypeEnum.PARAM -> {
+                        syncParamInfo(satelliteId, srcPackageMap, syncSatelliteBo, updateParamList, removeParamList, Boolean.FALSE);
+                    }
                 }
-                case SyncTypeEnum.PACKAGE_PARAM -> {
-                    syncPackageInfo(satelliteId, srcPackageMap, syncSatelliteBo, updatePackageList, removePkgList, Boolean.FALSE);
-                    syncParamInfo(satelliteId, srcPackageMap, syncSatelliteBo, updateParamList, removeParamList, Boolean.TRUE);
-                }
-                case SyncTypeEnum.PACKAGE -> {
-                    syncPackageInfo(satelliteId, srcPackageMap, syncSatelliteBo, updatePackageList, removePkgList, Boolean.FALSE);
-                }
-                case SyncTypeEnum.PARAM -> {
-                    syncParamInfo(satelliteId, srcPackageMap, syncSatelliteBo, updateParamList, removeParamList, Boolean.FALSE);
-                }
+            } catch (Exception e) {
+                e.printStackTrace();
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-            return CommonResponse.error(e.getMessage());
-        }
-
-        // 包更新
-        if (CollectionUtil.isNotEmpty(updatePackageList)) {
-            log.info("{} 刷新【遥测包】缓存 {}", syncSatelliteBo.getSatelliteName(), updatePackageList.size());
-            packageService.saveOrUpdateBatch(updatePackageList);
-            CacheManager.refreshPackageCache(satelliteId, updatePackageList);
-
-        }
-        if (CollectionUtil.isNotEmpty(removePkgList)) {
-            // 删除包下面的数据及缓存
-            CacheManager.clearPackageCache(satelliteId, removePkgList);
-            // 增加需要清除关联参数的缓存
-            List<BParam> joinParamList = paramService.lambdaQuery().select(BParam::getId, BParam::getPkgId, BParam::getSatelliteId, BParam::getParaCode).in(BParam::getPkgId, removePkgList.stream().map(BPackage::getId).collect(Collectors.toList())).list();
-            CacheManager.clearParamCache(joinParamList);
-            log.info("{} 清除【遥测包】缓存", syncSatelliteBo.getSatelliteName());
-        }
-
-        // 参数更新
-        if (CollectionUtil.isNotEmpty(updateParamList)) {
-            log.info("{} 刷新【遥测参】缓存 {}", syncSatelliteBo.getSatelliteName(), updateParamList.size());
-            paramService.removeBatchByIds(updateParamList.stream().map(BParam::getId).collect(Collectors.toList()));
-            paramService.saveBatch(updateParamList);
-            CacheManager.refreshParamCache(satelliteId, updateParamList);
-        }
-        if (CollectionUtil.isNotEmpty(removeParamList)) {
-            log.info("{} 清除【遥测参】缓存", syncSatelliteBo.getSatelliteName());
-            // 清除关联卫星缓存
-            List<Long> paramIdList = CacheManager.clearParamCache(removeParamList);
-            log.info("{} 角色授权重置", syncSatelliteBo.getSatelliteName());
-            paramService.dropRoleParam(paramIdList);
-            log.info("{} 用户授权重置", syncSatelliteBo.getSatelliteName());
-            paramService.dropUserParam(paramIdList);
-        }
+            // 包更新
+            if (CollectionUtil.isNotEmpty(updatePackageList)) {
+                log.info("{} 刷新【遥测包】缓存 {}", syncSatelliteBo.getSatelliteName(), updatePackageList.size());
+                packageService.saveOrUpdateBatch(updatePackageList);
+                CacheManager.refreshPackageCache(satelliteId, updatePackageList);
+            }
+            if (CollectionUtil.isNotEmpty(removePkgList)) {
+                // 删除包下面的数据及缓存
+                CacheManager.clearPackageCache(satelliteId, removePkgList);
+                // 增加需要清除关联参数的缓存
+                List<BParam> joinParamList = paramService.lambdaQuery().select(BParam::getId, BParam::getPkgId, BParam::getSatelliteId, BParam::getParaCode).in(BParam::getPkgId, removePkgList.stream().map(BPackage::getId).collect(Collectors.toList())).list();
+                CacheManager.clearParamCache(joinParamList);
+                log.info("{} 清除【遥测包】缓存", syncSatelliteBo.getSatelliteName());
+            }
+            // 参数更新
+            if (CollectionUtil.isNotEmpty(updateParamList)) {
+                log.info("{} 刷新【遥测参】缓存 {}", syncSatelliteBo.getSatelliteName(), updateParamList.size());
+                paramService.removeBatchByIds(updateParamList.stream().map(BParam::getId).collect(Collectors.toList()));
+                paramService.saveBatch(updateParamList);
+                CacheManager.refreshParamCache(satelliteId, updateParamList);
+            }
+            if (CollectionUtil.isNotEmpty(removeParamList)) {
+                log.info("{} 清除【遥测参】缓存", syncSatelliteBo.getSatelliteName());
+                // 清除关联卫星缓存
+                CacheManager.clearParamCache(removeParamList);
+            }
+        });
         log.info("======同步完成===");
         return CommonResponse.success();
     }

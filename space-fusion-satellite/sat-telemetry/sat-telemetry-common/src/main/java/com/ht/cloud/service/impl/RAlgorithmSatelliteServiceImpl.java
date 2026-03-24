@@ -40,6 +40,11 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
     }
 
     @Override
+    public List<FindAlgorithmVo> findAlgorithmList(FindAlgorithmListDTO findAlgorithmListDTO) {
+        return baseMapper.findAlgorithmList(findAlgorithmListDTO);
+    }
+
+    @Override
     public CommonResponse<List<AlgorithmPackageVo>> algorithmPackageList(Long satelliteId) {
         List<AlgorithmPackageVo> algorithmPackageList = baseMapper.algorithmPackageList(satelliteId);
         return CommonResponse.success(algorithmPackageList);
