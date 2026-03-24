@@ -1,7 +1,7 @@
 package com.ht.cloud.utils.orbit;
 
 import com.ht.cloud.constant.SpaceConstant;
-import com.ht.cloud.model.bo.KeplerianElements;
+import com.ht.cloud.model.bo.OrbitalElements;
 import com.ht.cloud.model.bo.OrbitElements14;
 import com.ht.cloud.model.bo.SatelliteState;
 import com.ht.cloud.model.bo.geo.TLE;
@@ -10,7 +10,6 @@ import com.ht.cloud.utils.AtmosphericDensityCalculator;
 import com.ht.cloud.utils.MathUtil;
 import com.ht.cloud.utils.OrekitUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
-import com.sf.core.utils.DateUtil;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
@@ -37,10 +36,16 @@ import org.orekit.utils.PVCoordinates;
  **/
 public class OrbitUtil {
 
+    // 推荐写法 1：使用 Mu (业界最通用)
+    public static final double EARTH_MU = 3.986004418e14; // 单位: m^3/s^2
 
+    // 2派
+    public static final double PI2 = 2 * Math.PI;
 
-    public static final double RE = 6378.137;
     // 地球平均半径，单位：km
+    public static final double RE = 6378.137;
+
+    //地球非球形项
     public static final double J2 = 0.00108263;
     public static final double MIUE = 3.986005E5; // km³/s
 
@@ -129,7 +134,7 @@ public class OrbitUtil {
      * @return KeplerianElements对象，包含六根数
      * @throws Exception 如果发生错误
      */
-    public static KeplerianElements getKeplerianElements(BTle bTle, AbsoluteDate targetDate) {
+    public static OrbitalElements getKeplerianElements(BTle bTle, AbsoluteDate targetDate) {
         // 创建TLE推导器
         TLEPropagator propagator = TLEPropagator.selectExtrapolator(new TLE(bTle));
 
@@ -156,7 +161,7 @@ public class OrbitUtil {
 
         // 构建KeplerianElements对象
         final double doublePI = 2 * Math.PI;
-        KeplerianElements keplerianElements = KeplerianElements.builder()
+        OrbitalElements orbitalElements = OrbitalElements.builder()
                 .semiMajorAxis(a)
                 .eccentricity(e)
                 .inclination(MathUtil.positiveMod(i, doublePI)) // 确保倾角在合理范围，通常 [0, PI]
@@ -168,7 +173,7 @@ public class OrbitUtil {
         // 打印六根数
         // keplerianElements.printElements();
 
-        return keplerianElements;
+        return orbitalElements;
     }
 
     /**
@@ -181,12 +186,12 @@ public class OrbitUtil {
      */
     public static OrbitElements14 calculateOrbitElements14(BTle bTle, AbsoluteDate targetDate) throws Exception {
         // 获取Keplerian元素
-        KeplerianElements keplerianElements = getKeplerianElements(bTle, targetDate);
+        OrbitalElements orbitalElements = getKeplerianElements(bTle, targetDate);
 
-        double e = keplerianElements.getEccentricity();
-        double a0 = keplerianElements.getSemiMajorAxis();
-        double perigeeArgument = keplerianElements.getArgumentOfPerigee();
-        double meanAnomaly = keplerianElements.getMeanAnomaly();
+        double e = orbitalElements.getEccentricity();
+        double a0 = orbitalElements.getSemiMajorAxis();
+        double perigeeArgument = orbitalElements.getArgumentOfPerigee();
+        double meanAnomaly = orbitalElements.getMeanAnomaly();
 
         // 计算参数
         double m = 74.8; // 卫星质量，MD星，74.8kg TODO：从数据库中获取卫星质量
@@ -211,10 +216,10 @@ public class OrbitUtil {
         double aDelta = -(CDS / m * n0 * Math.pow(a0, 2) * rho);
 
         // 计算I0，TODO：已核对
-        double i0 = keplerianElements.getInclination();
+        double i0 = orbitalElements.getInclination();
 
         // 计算BigOmega0，TODO：已核对
-        double bigOmega0 = keplerianElements.getRightAscensionOfAscendingNode();
+        double bigOmega0 = orbitalElements.getRightAscensionOfAscendingNode();
 
         // 计算BigOmega1，TODO：已核对
         double bigOmega1 = -(A2 * Math.pow(Constants.WGS84_EARTH_EQUATORIAL_RADIUS, 2) / Math.pow(p, 2)) * n0 * Math.cos(i0)

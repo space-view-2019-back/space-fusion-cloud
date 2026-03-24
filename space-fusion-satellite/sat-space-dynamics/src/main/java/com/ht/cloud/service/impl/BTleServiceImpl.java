@@ -3,7 +3,7 @@ package com.ht.cloud.service.impl;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.dao.mapper.BTleMapper;
-import com.ht.cloud.model.bo.KeplerianElements;
+import com.ht.cloud.model.bo.OrbitalElements;
 import com.ht.cloud.model.bo.SatelliteState;
 import com.ht.cloud.model.dto.QuerySateFormationDto;
 import com.ht.cloud.model.entity.BTle;
@@ -72,7 +72,7 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
                         + Math.pow((satelliteStateB.getY() - satelliteStateC.getY()) / 1000, 2)
                         + Math.pow((satelliteStateB.getZ() - satelliteStateC.getZ()) / 1000, 2));
 
-        KeplerianElements elementA = OrbitUtil.getKeplerianElements(tleA, absoluteDate), elementB = OrbitUtil.getKeplerianElements(tleB, absoluteDate), elementC = OrbitUtil.getKeplerianElements(tleC, absoluteDate);
+        OrbitalElements elementA = OrbitUtil.getKeplerianElements(tleA, absoluteDate), elementB = OrbitUtil.getKeplerianElements(tleB, absoluteDate), elementC = OrbitUtil.getKeplerianElements(tleC, absoluteDate);
         double phaseBC = (FastMath.toDegrees(elementB.getArgumentOfPerigee()) - FastMath.toDegrees(elementC.getArgumentOfPerigee())) * elementB.getSemiMajorAxis() / 1000;
 
         boolean formation = isSuccessSemiMajorAxis(elementA)
@@ -98,7 +98,7 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
         return JacksonUtil.jsonToMap(satBasicFeignService.customDictGet(SatCustomDictGlobalConstant.SATELLITE_LIST_8511).getInfo(), String.class, Long.class);
     }
 
-    private boolean isSuccessSemiMajorAxis(KeplerianElements elements) {
+    private boolean isSuccessSemiMajorAxis(OrbitalElements elements) {
         double calc = elements.getSemiMajorAxis() - 6378140;
         return calc > 550000 && calc < 560000;
     }

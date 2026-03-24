@@ -1,7 +1,10 @@
 package com.ht.cloud.model.bo;
 
+import com.ht.cloud.utils.orbit.OrbitUtil;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.util.FastMath;
 
@@ -14,7 +17,9 @@ import org.hipparchus.util.FastMath;
 @Data
 @Slf4j
 @Builder
-public class KeplerianElements {
+@NoArgsConstructor
+@AllArgsConstructor
+public class OrbitalElements {
     /**
      * 半长轴 (a)
      */
@@ -45,6 +50,14 @@ public class KeplerianElements {
      */
     private Double meanAnomaly;
 
+
+    private Double argOfLat;
+
+    public void  calcArgOfLat(double trueAnomaly ,double perigeeArgument){
+        double argOfLatitude = FastMath.toDegrees(trueAnomaly + perigeeArgument);
+        this.argOfLat = OrbitUtil.normalDeg(argOfLatitude);
+    }
+
     /**
      * 打印KeplerianElements对象中各字段的值
      */
@@ -60,4 +73,6 @@ public class KeplerianElements {
         log.info("平近点角 (M): {} rad", meanAnomaly);
         log.info("平近点角 (M): {} deg", FastMath.toDegrees(meanAnomaly));
     }
+
+
 }

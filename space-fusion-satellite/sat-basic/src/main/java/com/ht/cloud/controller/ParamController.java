@@ -2,7 +2,6 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.dto.*;
 import com.ht.cloud.model.dto.auth.QueryAuthParamDTO;
 import com.ht.cloud.model.entity.BPackage;
@@ -24,13 +23,12 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.permission.PermissionHandleDto;
-import com.sf.core.model.bo.permission.UserPermissionBO;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.VueBigSelectVO;
 import com.sf.core.service.IRedisService;
-import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.Sm4Util;
 import com.sf.core.utils.StrUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -149,6 +147,7 @@ public class ParamController {
     }
 
 
+
     /**
      * 获取参数包分组
      */
@@ -158,6 +157,20 @@ public class ParamController {
     public CommonResponse<List<PackageGroup>> paramGroup(@RequestBody @Valid QuerySatellitesDTO satelliteDTO) {
         // 使用 Map 便于根据包名去重和聚合
         Map<String, PackageGroup> packageGroupMap = new LinkedHashMap<>();
+        authRangeService.lambdaQuery().eq(RAuthRange::getCreateAt, SpaceFusionStpUtil.getLoginId())
+                .in(RAuthRange::getSatelliteId,satelliteDTO.getSatelliteIds()).list().stream().collect(Collectors.groupingBy(RAuthRange::getSatelliteId))
+                .forEach((satelliteId,authRangeList) -> {
+                     // 获取该卫星下的包集合
+                    authRangeList.forEach(authRange -> {
+                    PackageGroup packageGroup = packageGroupMap.computeIfAbsent(authRange.getAuthName(),
+                            k -> new PackageGroup(String.format("AA_%s(订阅)",authRange.getAuthName()),Boolean.FALSE)
+                    );
+                    packageGroup.getPkgId().put(authRange.getSatelliteId(), authRange.getId());
+                    List<Long> idList = RAuthRange.transListId(authRange.getRefIds());
+                    packageGroup.getCustomParamMap().put(authRange.getSatelliteId().toString(), idList);
+                    idList.stream().map(item-> ServiceUtil.instance.getParamMap().get(item)).toList().forEach(packageGroup::addPackageParam);
+                });
+        });
         satelliteDTO.getSatelliteIds().forEach(satelliteId -> {
             // 获取该卫星下的包集合
             List<BPackage> pkgList = ServiceUtil.instance.getSatellitePackageMap().get(satelliteId);

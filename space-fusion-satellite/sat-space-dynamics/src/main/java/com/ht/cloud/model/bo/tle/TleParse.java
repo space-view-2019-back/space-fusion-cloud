@@ -75,7 +75,6 @@ public class TleParse {
     }
 
     public void startParse() {
-
         TLE tle = new TLE (bTle.getTleLine1(), bTle.getTleLine2());
         if(ObjectUtil.isNull(startTime)){
             //如果没有设置时间，统一往后推一个小时
@@ -202,20 +201,7 @@ public class TleParse {
      * 使用外推时长更新卫星轨道参数
      */
     private void calcOrbitParams(BTleParseResult  tleParseResult,TLE tle,AbsoluteDate targetDate) {
-
-        TLEPropagator sgp4 = TLEPropagator.selectExtrapolator(tle);
-        Frame temeFrame = FramesFactory.getTEME();
-
-        // 转换到TrueOfDate坐标系（STK使用TrueOfDate-Mean）
-        Frame todFrame = FramesFactory.getTOD(IERSConventions.IERS_2010, true);
-
-        TimeStampedPVCoordinates pvTEME = sgp4.getPVCoordinates(targetDate, temeFrame);
-        Transform temeToTod = temeFrame.getTransformTo(todFrame, targetDate);
-        TimeStampedPVCoordinates pvTOD = temeToTod.transformPVCoordinates(pvTEME);
-        // 创建吻切轨道
-        KeplerianOrbit osculatingOrbit = new KeplerianOrbit(pvTOD, todFrame, Constants.WGS84_EARTH_MU);
-        KeplerianOrbit orbit = computeEcksteinHechlerMeanElements(osculatingOrbit,targetDate);
-
+        KeplerianOrbit orbit = computeEcksteinHechlerMeanElements(tle,targetDate);
 //        TLEPropagator propagator = TLEPropagator.selectExtrapolator(tle);
 //        // 计算外推后的时间点转换为开普勒轨道要素
 //        KeplerianOrbit orbit = OrbitUtil.getKeplerianOrbit(propagator,targetDate);
@@ -345,14 +331,26 @@ public class TleParse {
      * 使用EcksteinHechler传播器计算短期平根数
      * 这种方法专门设计用于LEO轨道的平根数转换
      */
-    private static KeplerianOrbit computeEcksteinHechlerMeanElements(KeplerianOrbit osculatingOrbit, AbsoluteDate date)
+    public static KeplerianOrbit computeEcksteinHechlerMeanElements(final TLE tle, AbsoluteDate targetDate)
             throws OrekitException {
         try {
+            TLEPropagator sgp4 = TLEPropagator.selectExtrapolator(tle);
+            Frame temeFrame = FramesFactory.getTEME();
+
+            // 转换到TrueOfDate坐标系（STK使用TrueOfDate-Mean）
+            Frame todFrame = FramesFactory.getTOD(IERSConventions.IERS_2010, true);
+
+            TimeStampedPVCoordinates pvTEME = sgp4.getPVCoordinates(targetDate, temeFrame);
+            Transform temeToTod = temeFrame.getTransformTo(todFrame, targetDate);
+            TimeStampedPVCoordinates pvTOD = temeToTod.transformPVCoordinates(pvTEME);
+            // 创建吻切轨道
+            KeplerianOrbit osculatingOrbit = new KeplerianOrbit(pvTOD, todFrame, Constants.WGS84_EARTH_MU);
+
             // 获取重力场系数（使用到J6，EcksteinHechler需要更高阶项）
             UnnormalizedSphericalHarmonicsProvider provider =
                     GravityFieldFactory.getUnnormalizedProvider(6, 0);
             UnnormalizedSphericalHarmonicsProvider.UnnormalizedSphericalHarmonics harmonics =
-                    provider.onDate(date);
+                    provider.onDate(targetDate);
             // 使用EcksteinHechler计算平根数，仅使用J2匹配STK Short版本
             CircularOrbit meanCircular = EcksteinHechlerPropagator.computeMeanOrbit(
                     osculatingOrbit,
@@ -371,7 +369,7 @@ public class TleParse {
         } catch (Exception e) {
             // 如果计算失败，返回原始轨道
             System.err.println("EcksteinHechler计算平根数失败，使用吻切轨道: " + e.getMessage());
-            return osculatingOrbit;
+            return null;
         }
     }
 

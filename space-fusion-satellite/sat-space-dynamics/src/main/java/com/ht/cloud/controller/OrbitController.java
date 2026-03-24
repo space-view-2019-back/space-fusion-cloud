@@ -6,6 +6,7 @@ import cn.hutool.poi.excel.ExcelUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.tle.TleParse;
 import com.ht.cloud.model.dto.QuerySateFormationDto;
+import com.ht.cloud.model.dto.QuerySatellitesDTO;
 import com.ht.cloud.model.dto.orbit.QueryMeanOrbitDTO;
 import com.ht.cloud.model.dto.orbit.QueryMeanOrbitElementDTO;
 import com.ht.cloud.model.dto.orbit.QuerySignSatMeanOrbitDTO;
@@ -205,4 +206,26 @@ public class OrbitController {
         return CommonResponse.success();
     }
 
+
+    /**
+     * 轨道状态参数计算
+     */
+    @Operation(summary = "获取某时刻的相对相位图", description = "利用当前卫星进行轨道状态参数计算")
+    @SatPermission(apiDesc = "获取某时刻的相对相位图")
+    @PostMapping("/evolutionAnalysis")
+    public CommonResponse<?> evolutionAnalysis(@RequestBody @Valid QuerySatellitesDTO querySatellitesDTO) {
+        log.info("evolutionAnalysissatellite IDs: {}", querySatellitesDTO.getSatelliteIds());
+        // 2. 为每个卫星ID查询其最新的TLE记录
+        for (Long satId : querySatellitesDTO.getSatelliteIds()) {
+            BTle tle = tleService.lambdaQuery()
+                    .eq(BTle::getSatelliteId, satId)
+                    .orderByDesc(BTle::getInsertTime) // 假设 epochTime 是TLE的时间戳字段, 如果不是请修改为正确的字段名
+                    .last(SfCoreSystemGlobalConstant.LAST_ONE) // 获取排序后的第一条，即最新的
+                    .one();
+
+
+            new TleParse(tle,CacheManager.getSatellite(tle.getSatelliteId())).parse();
+        }
+        return CommonResponse.success();
+    }
 }

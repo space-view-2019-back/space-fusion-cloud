@@ -21,7 +21,7 @@ public enum ParamJudgeTypeEnum {
     LE("阈值类", "小于等于", "le", Arrays.asList(RuleComponentVo.builder().component("input").label("小于等于").placeholder("请输入小于等于该数值").build()), "<= %s"),
     EQ("阈值类", "等于", "eq", Arrays.asList(RuleComponentVo.builder().component("input").label("等于").placeholder("请输入等于该数值").build()), "= %s"),
     NE("阈值类", "不等于", "ne", Arrays.asList(RuleComponentVo.builder().component("input").label("不等于").placeholder("请输入不等于该数值").build()), "!= %s"),
-    BETWEEN("阈值类", "在范围内", "between", Arrays.asList(RuleComponentVo.builder().component("input").label("起始值").placeholder("请输入起始值").build(), RuleComponentVo.builder().component("input").label("结束值").placeholder("请输入结束值").build()), "在(%s)内"),
+    BETWEEN("阈值类", "在范围内", "between", Arrays.asList(RuleComponentVo.builder().component("input").label("起始值").placeholder("请输入起始值").build(), RuleComponentVo.builder().component("input").label("结束值").placeholder("请输入结束值").build()), "在(%s ~ %s)内"),
     NOT_BETWEEN("阈值类", "不在范围内", "notBetween", Arrays.asList(RuleComponentVo.builder().component("input").label("起始值").placeholder("请输入起始值").build(), RuleComponentVo.builder().component("input").label("结束值").placeholder("请输入结束值").build()), "不在(%s)内"),
 
     IN("状态类", "在给定值中", "at", Arrays.asList(RuleComponentVo.builder().component("select").label("给定值").placeholder("请输入在该给定值中的数值").build()), "在列表 (%s)中"),

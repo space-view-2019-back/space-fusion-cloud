@@ -1,12 +1,16 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.dto.auth.*;
+import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.RAuthRange;
 import com.ht.cloud.model.vo.auth.AuthRangeVo;
+import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRAuthRangeService;
 import com.ht.cloud.utils.SatStpUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
@@ -20,7 +24,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 授权范围接口
@@ -35,6 +42,8 @@ public class AuthRangeController {
     @Autowired
     private IRAuthRangeService authRangeService;
 
+    @Autowired
+    private IBParamService paramService;
 
     /**
      * 查询可编辑授权列表
@@ -86,9 +95,9 @@ public class AuthRangeController {
             }
             // 更新授权范围的引用ID列表
             authRange.setRefIds(cacheData.transRefId(saveAuthRangeDto.getRefIds()));
-            if(authRange.getRefIds().length() > 200){
-                return CommonResponse.error("最大支持200..当前： "+authRange.getRefIds().length());  // 授权范围ID无效，返回验证失败
-            }
+//            if(saveAuthRangeDto.getRefIds().size() > 200){
+//                return CommonResponse.error("最大支持200..当前： "+authRange.getRefIds().length());  // 授权范围ID无效，返回验证失败
+//            }
             // 执行更新操作
             authRangeService.updateById(authRange);
         } else {
@@ -97,7 +106,6 @@ public class AuthRangeController {
             // 保存新的授权范围数据
             authRangeService.save(authRange);
         }
-
         // 返回操作成功的响应
         return CommonResponse.success();
     }
@@ -162,6 +170,43 @@ public class AuthRangeController {
         }
         cacheData.setRefIds(JacksonUtil.toJsonString(authRangeDto.getRefIds()));
         authRangeService.updateById(cacheData);
+        // 返回操作成功的响应
+        return CommonResponse.success();
+    }
+
+    /**
+     * 复制授权信息
+     */
+    @SatPermission(satellite = true, apiDesc = "复制授权信息")
+    @PostMapping("/copy")
+    public CommonResponse<?> copy(@RequestBody @Valid AuthRangeCopyDto authRangeCopyDto) {
+        RAuthRange authRange = authRangeService.getById(authRangeCopyDto.getId());
+        if (ObjectUtil.isNull(authRange)) {
+            return CommonResponse.errorID();
+        }
+        authRangeCopyDto.getTarSatelliteIds().remove(authRange.getSatelliteId());
+        // 获取授权范围中的引用ID列表
+        List<Long> idList = RAuthRange.transListId(authRange.getRefIds());
+        if(CollectionUtil.isEmpty(idList)) {
+            return CommonResponse.error("无可复制参数");
+        }
+        List<BParam> paramList =  idList.stream().map(item-> ServiceUtil.instance.getParamMap().get(item)).toList();
+        Map<String,Long> paramCodeMap =   paramList.stream().collect(Collectors.toMap(BParam::getParaCode,BParam::getId,(e1,e2)->e1));
+        authRangeCopyDto.getTarSatelliteIds().forEach(satelliteId->{
+            log.info("复制至{}",satelliteId);
+            Map<String,Long> cacheParamCodeMap =   paramService.lambdaQuery()
+                    .eq(BParam::getSatelliteId,satelliteId)
+                    .in(BParam::getParaCode,paramCodeMap.keySet()).list().stream().collect(Collectors.toMap(BParam::getParaCode,BParam::getId));
+            List<Long> newIdList = new ArrayList<>();
+            paramList.forEach((paramItem)->{
+                newIdList.add(cacheParamCodeMap.get(paramItem.getParaCode()));
+            });
+            authRange.setAuthName(authRangeCopyDto.getAuthName());
+            authRange.setId(IdUtil.getSnowflakeNextId());
+            authRange.setSatelliteId(satelliteId);
+            authRange.setRefIds(JacksonUtil.toJsonString(newIdList));
+            authRangeService.save(authRange);
+        });
         // 返回操作成功的响应
         return CommonResponse.success();
     }
