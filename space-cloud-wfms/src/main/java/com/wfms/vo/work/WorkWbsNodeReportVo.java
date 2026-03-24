@@ -15,6 +15,7 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -72,6 +73,15 @@ public class WorkWbsNodeReportVo {
     @ApiModelProperty(value = "完成时间偏差")
     private BigDecimal workTimeOffset = BigDecimal.ZERO;
 
+    @ApiModelProperty(value = "计划工期（小时）")
+    private BigDecimal plannedWorkDuration;
+
+    @ApiModelProperty(value = "实际工期与计划工期偏差百分比（%）")
+    private BigDecimal workDurationDeviationPercent;
+
+    @ApiModelProperty(value = "实际工期与计划工期偏差是否超出±20%（超出时前端将单元格标为紫色）")
+    private Boolean workDurationDeviationWarning = Boolean.FALSE;
+
     @JsonIgnore
     private Integer workTimeMinutes = 0;    // 中间计算用分钟
 
@@ -115,6 +125,11 @@ public class WorkWbsNodeReportVo {
         this.lastStartTime = processNode.getScheduledLastStartTime();
         this.endTime = processNode.getActualEndTime();
         this.startTime = processNode.getActualStartTime();
+        // 计划工期（分钟转小时）
+        if (ObjectUtil.isNotNull(processNode.getWorkDuration())) {
+            this.plannedWorkDuration = TimeNumberConverUtil.minutesConvertToHours(processNode.getWorkDuration());
+        }
+
         if (ObjectUtil.isNotNull(processNode.getActualWorkDuration())) {
             // 中间计算用分钟
             this.workTimeMinutes = processNode.getActualWorkDuration();
@@ -123,6 +138,19 @@ public class WorkWbsNodeReportVo {
             // 最终展示用小时（保持原字段名）
             this.workTime = TimeNumberConverUtil.minutesConvertToHours(workTimeMinutes);
             this.workTimeOffset = TimeNumberConverUtil.minutesConvertToHours(workTimeOffsetMinutes);
+
+            // 实际工期与计划工期偏差百分比，分母为0时赋null
+            if (ObjectUtil.isNotNull(processNode.getWorkDuration()) && processNode.getWorkDuration() != 0) {
+                BigDecimal actual = new BigDecimal(processNode.getActualWorkDuration());
+                BigDecimal planned = new BigDecimal(processNode.getWorkDuration());
+                this.workDurationDeviationPercent = actual.subtract(planned)
+                        .divide(planned, 4, RoundingMode.HALF_UP)
+                        .multiply(BigDecimal.valueOf(100))
+                        .setScale(2, RoundingMode.HALF_UP);
+                if (this.workDurationDeviationPercent.abs().compareTo(new BigDecimal("20")) > 0) {
+                    this.workDurationDeviationWarning = Boolean.TRUE;
+                }
+            }
         }
 
         if (ObjectUtil.isNotNull(processNode.getHandleUserId())) {

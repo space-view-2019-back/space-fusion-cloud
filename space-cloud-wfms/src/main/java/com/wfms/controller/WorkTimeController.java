@@ -86,6 +86,12 @@ public class WorkTimeController {
     @Autowired
     private IBUserTechGroupService userTechGroupService;
 
+    @Autowired
+    private IBTechGroupService techGroupService;
+
+    @Autowired
+    private IBEstimateWorkDurationWeightService estimateWorkDurationWeightService;
+
     @ApiOperation(value = "修改填报记录")
     @PostMapping(value = "/updateRecord")
     @SatPermission(apiDesc = "修改填报记录")
@@ -427,6 +433,17 @@ public class WorkTimeController {
         return detailVoList;
     }
 
+    /**
+     * 从 BProcessNode 中解析最终的专业组名称：
+     * techGroupId 为空时直接取 techGroup 字段（历史数据兼容），不为空时从预加载的 Map 中获取。
+     */
+    private String resolveTechGroup(BProcessNode processNode, Map<Long, String> techGroupIdNameMap) {
+        if (Objects.isNull(processNode.getTechGroupId())) {
+            return processNode.getTechGroup();
+        }
+        return techGroupIdNameMap.getOrDefault(processNode.getTechGroupId(), processNode.getTechGroup());
+    }
+
     @ApiOperation(value = "wbs工时报表")
     @PostMapping(value = "/wbsReportTotal")
     @SatPermission(apiDesc = "wbs工时报表")
@@ -444,18 +461,38 @@ public class WorkTimeController {
         Map<Long, List<BProcessNode>> processNodeGroupMap = new HashMap<>();
         Set<Long> nodeIds = timeRecordList.stream().filter(item -> WorkRecordType.NODE.equals(item.getRecordType())).map(SWorkTimeRecord::getTypeId).collect(Collectors.toSet());
         if (CollectionUtil.isNotEmpty(nodeIds)) {
-            List<BProcessNode> processNodes = processNodeService.lambdaQuery().select(BProcessNode::getProcessId, BProcessNode::getId, BProcessNode::getName, BProcessNode::getTechGroupType).in(BProcessNode::getId, nodeIds).list();
+            List<BProcessNode> processNodes = processNodeService.lambdaQuery()
+                    .select(BProcessNode::getProcessId, BProcessNode::getId, BProcessNode::getName,
+                            BProcessNode::getTechGroupType, BProcessNode::getTechGroup, BProcessNode::getTechGroupId,
+                            BProcessNode::getWorkType, BProcessNode::getEstimateWorkDuration)
+                    .in(BProcessNode::getId, nodeIds).list();
             processIds.addAll(processNodes.stream().map(BProcessNode::getProcessId).collect(Collectors.toSet()));
             processNodeGroupMap.putAll(processNodes.stream().collect(Collectors.groupingBy(BProcessNode::getProcessId)));
         }
         if (CollectionUtil.isEmpty(processIds)) {
             return CommonResponse.success(wbsReportVoList);
         }
+        // 一次性获取所有专业组信息，构建 id->techGroup 名称的 Map
+        Map<Long, String> techGroupIdNameMap = techGroupService.lambdaQuery()
+                .select(BTechGroup::getId, BTechGroup::getTechGroup)
+                .eq(BTechGroup::getDeleteFlag, Boolean.FALSE)
+                .list().stream().collect(Collectors.toMap(BTechGroup::getId, BTechGroup::getTechGroup));
         //获取流程的相关信息
         List<BProcess> processList = processService.lambdaQuery().select(BProcess::getId, BProcess::getName, BProcess::getTechGroup, BProcess::getSystemGroup, BProcess::getStyleId).in(BProcess::getId, processIds).list();
         if (CollectionUtil.isEmpty(processList)) {
             return CommonResponse.success(wbsReportVoList);
         }
+
+        // 加载预计工时加权配置，key = techGroupId_workType.type
+        Map<String, BigDecimal> weightMap = new HashMap<>();
+        List<BEstimateWorkDurationWeight> weightList = estimateWorkDurationWeightService.lambdaQuery()
+                .eq(BEstimateWorkDurationWeight::getStyleId, reportDTO.getStyleId())
+                .eq(BEstimateWorkDurationWeight::getDeleteFlag, Boolean.FALSE)
+                .list();
+        weightList.forEach(w -> {
+            String key = w.getTechGroupId() + "_" + (w.getWorkType() != null ? w.getWorkType().getType() : "");
+            weightMap.put(key, w.getWeight());
+        });
 
         //流程节点映射
         Map<Long, List<SWorkTimeRecord>> nodeTimeRecordMap =
@@ -486,10 +523,33 @@ public class WorkTimeController {
                     List<SWorkTimeRecord> processNodeRecordList = nodeTimeRecordMap.get(processNode.getId());
                     SWorkTimeRecord processNodeRecord = processNodeRecordList.get(0);
                     processNodeRecord.setWorkTime(processNodeRecordList.stream().mapToInt(SWorkTimeRecord::getWorkTime).sum());
+                    String resolvedTechGroup = resolveTechGroup(processNode, techGroupIdNameMap);
                     //时间逐级统计
-                    wbsReportVoL3.putTotalInfo(processNodeRecord, processNode.getTechGroup());
-                    wbsReportVoL2.putTotalInfo(processNodeRecord, processNode.getTechGroup());
-                    wbsReportVoL1.putTotalInfo(processNodeRecord, processNode.getTechGroup());
+                    wbsReportVoL3.putTotalInfo(processNodeRecord, resolvedTechGroup);
+                    wbsReportVoL2.putTotalInfo(processNodeRecord, resolvedTechGroup);
+                    wbsReportVoL1.putTotalInfo(processNodeRecord, resolvedTechGroup);
+                    // 设置类型
+                    if (processNode.getWorkType() != null) {
+                        wbsReportVoL3.setWorkTypeName(processNode.getWorkType().getDesc());
+                    }
+                    // 设置通用工时和估计工时
+                    if (processNode.getEstimateWorkDuration() != null) {
+                        wbsReportVoL3.setGeneralEstimateWorkDuration(
+                                TimeNumberConverUtil.minutesConvertToHours(new BigDecimal(processNode.getEstimateWorkDuration())).toString()
+                        );
+                        // 估计工时 = 权重 × 通用工时
+                        String weightKey = processNode.getTechGroupId() + "_" +
+                                (processNode.getWorkType() != null ? processNode.getWorkType().getType() : "");
+                        BigDecimal weight = weightMap.get(weightKey);
+                        if (weight != null) {
+                            BigDecimal estimatedMinutesBd = weight.multiply(new BigDecimal(processNode.getEstimateWorkDuration()))
+                                    .setScale(0, java.math.RoundingMode.HALF_UP);
+                            wbsReportVoL3.setEstimatedWorkDurationMinutes(estimatedMinutesBd.longValue());
+                            wbsReportVoL3.setEstimatedWorkDuration(
+                                    TimeNumberConverUtil.minutesConvertToHours(estimatedMinutesBd).toString()
+                            );
+                        }
+                    }
                     wbsReportVoL2.appendChildren(wbsReportVoL3);
                 });
                 customTimeRecordMap.getOrDefault(process.getId(), new ArrayList<>()).forEach(customRecord -> {
@@ -547,6 +607,7 @@ public class WorkTimeController {
                 wbsReportVoL2.calcWorkTime(userSortMap);
                 wbsReportVoL2.getChildren().forEach(wbsReportVoL3 -> {
                     wbsReportVoL3.calcWorkTime(userSortMap);
+                    wbsReportVoL3.calcDeviation();
                 });
             });
             total.addAndGet(wbsReportVoL1.getWorkTimeTempTotal());
@@ -678,6 +739,17 @@ public class WorkTimeController {
             if(CollectionUtil.isNotEmpty(userTechGroupList)){
                 userTechGroupMap.putAll(userTechGroupList.stream().collect(Collectors.toMap(BUserTechGroup::getUserId, item -> item)));
             }
+            // 一次性获取所有专业组信息，构建 id->techGroup 名称的 Map
+            Set<Long> userTechGroupIds = userTechGroupList.stream()
+                    .map(BUserTechGroup::getTechGroupId).filter(Objects::nonNull).collect(Collectors.toSet());
+            Map<Long, String> userTechGroupIdNameMap = new HashMap<>();
+            if (CollectionUtil.isNotEmpty(userTechGroupIds)) {
+                userTechGroupIdNameMap.putAll(techGroupService.lambdaQuery()
+                        .select(BTechGroup::getId, BTechGroup::getTechGroup)
+                        .in(BTechGroup::getId, userTechGroupIds)
+                        .eq(BTechGroup::getDeleteFlag, Boolean.FALSE)
+                        .list().stream().collect(Collectors.toMap(BTechGroup::getId, BTechGroup::getTechGroup)));
+            }
 
 //            List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getDeptId, SUser::getTechGroup).in(SUser::getId, userIdSet).orderByAsc(SUser::getNickname).list();
 
@@ -697,8 +769,8 @@ public class WorkTimeController {
                         UserBasicInfoBusinessVo userBasicInfoBusinessVo = new UserBasicInfoBusinessVo();
                         BeanUtils.copyProperties(vo, userBasicInfoBusinessVo);
                         BUserTechGroup bUserTechGroup = userTechGroupMap.get(userId);
-                        if(Objects.nonNull(bUserTechGroup)){
-                            userBasicInfoBusinessVo.setTechGroup(bUserTechGroup.getTechGroup());
+                        if (Objects.nonNull(bUserTechGroup) && Objects.nonNull(bUserTechGroup.getTechGroupId())) {
+                            userBasicInfoBusinessVo.setTechGroup(userTechGroupIdNameMap.get(bUserTechGroup.getTechGroupId()));
                         }
                         return userBasicInfoBusinessVo;
                     })
@@ -915,6 +987,7 @@ public class WorkTimeController {
         // 查询所有wbs的节点数据
         List<BProcessNode> processNodeMainList = processNodeService.getShowWbsNode(processIdList);
         Map<Long, List<BProcessNode>> processNodeGroupMap = processNodeMainList.stream().collect(Collectors.groupingBy(BProcessNode::getProcessId));
+        // 子流程节点先暂存，等后续一起解析 techGroup
         //查找关联子流程
         List<Long> subProcessList = null;
         // 转换成主流程节点id对应子流程id的Map
@@ -934,12 +1007,31 @@ public class WorkTimeController {
         }
         // 子流程Map
         Map<Long, List<BProcessNode>> childProcessNodeGroupMap = new HashMap<>();
+        List<BProcessNode> subProcessNodeList = new ArrayList<>();
         if (CollectionUtil.isNotEmpty(subProcessList)) {
             // 查询所有子流程节点
-            processNodeService.getShowWbsNode(subProcessList).stream().collect(Collectors.groupingBy(BProcessNode::getProcessId)).forEach((processId, processNodeList) -> {
+            subProcessNodeList = processNodeService.getShowWbsNode(subProcessList);
+            subProcessNodeList.stream().collect(Collectors.groupingBy(BProcessNode::getProcessId)).forEach((processId, processNodeList) -> {
                 childProcessNodeGroupMap.put(processId, processNodeList);
             });
         }
+        // 一次性获取所有节点（主+子）涉及的专业组，构建 id->name Map，避免重复查库
+        Set<Long> wbsTechGroupIds = Stream.concat(processNodeMainList.stream(), subProcessNodeList.stream())
+                .map(BProcessNode::getTechGroupId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> wbsTechGroupIdNameMap = new HashMap<>();
+        if (CollectionUtil.isNotEmpty(wbsTechGroupIds)) {
+            wbsTechGroupIdNameMap.putAll(techGroupService.lambdaQuery()
+                    .select(BTechGroup::getId, BTechGroup::getTechGroup)
+                    .in(BTechGroup::getId, wbsTechGroupIds)
+                    .eq(BTechGroup::getDeleteFlag, Boolean.FALSE)
+                    .list().stream().collect(Collectors.toMap(BTechGroup::getId, BTechGroup::getTechGroup)));
+        }
+        // 预先将 techGroupId 对应的 techGroup 名称回填到节点上，供后续 VO 构建直接使用
+        Stream.concat(processNodeMainList.stream(), subProcessNodeList.stream()).forEach(node -> {
+            if (Objects.nonNull(node.getTechGroupId())) {
+                node.setTechGroup(wbsTechGroupIdNameMap.getOrDefault(node.getTechGroupId(), node.getTechGroup()));
+            }
+        });
         //第1层：先按分系统聚合
         AtomicInteger atomicL1 = new AtomicInteger();
         processList.stream().collect(Collectors.groupingBy(BProcess::getSystemGroup)).forEach((systemGroup, processGruopList) -> {

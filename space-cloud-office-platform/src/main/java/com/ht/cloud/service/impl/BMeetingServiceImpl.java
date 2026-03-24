@@ -560,7 +560,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 如果原来是审批通过的才发送卡片
         if (MeetingStatusEnum.PROCESS_COMPLETED.equals(meetingStatusOrigin)) {
             // 撤销异步发送卡片
-            sendCancelMeetingCard(process, bMeeting);
+            sendCancelMeetingCard(process, bMeeting, true);
         }
 
     }
@@ -616,7 +616,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
 
     //取消会议发送钉钉取消卡片
-    public void sendCancelMeetingCard(BProcess process, BMeeting bMeeting){
+    public void sendCancelMeetingCard(BProcess process, BMeeting bMeeting, boolean needSendCard){
 
         MeetingRefInfoDTO meetingProcessRefInfoDTO = JacksonUtil.parseObject(process.getRefInfo(), MeetingRefInfoDTO.class);
         // 额外加上取消人
@@ -627,8 +627,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         // 取消日历提醒
         cancelCalendar(bMeeting, meetingProcessRefInfoDTO);
 
-        //发送卡片
-        sendCardMsg(process, meetingProcessRefInfoDTO, MeetingSendCardTypeEnum.CANCEL);
+        if(needSendCard) {
+            //发送卡片
+            sendCardMsg(process, meetingProcessRefInfoDTO, MeetingSendCardTypeEnum.CANCEL);
+        }
     }
 
     private void cancelCalendar(BMeeting bMeeting, MeetingRefInfoDTO meetingProcessRefInfoDTO) {
@@ -741,10 +743,11 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
                         throw new InvalidParamException("撤销会议流程异常，请联系管理员！");
                     }
                     // 系统撤销，状态会重置，原状态是PROCESS_COMPLETED，则在这里发送卡片以及撤销日历
+                    // 因为撤销是编辑，状态重置在boolean success = this.lambdaUpdate().eq(BMeeting::getId, bMeeting.getId()).update(bMeeting);，而bMeeting的状态在没有进保存数据方法的时候已经更改
                     if (MeetingStatusEnum.PROCESS_COMPLETED.equals(updateMeetingStatusEnumOrigin)) {
                         BProcess process = processService.lambdaQuery().eq(BProcess::getId, bMeeting.getProcessId()).one();
                         // 撤销异步发送卡片，并且删除日历
-                        sendCancelMeetingCard(process, bMeeting);
+                        sendCancelMeetingCard(process, bMeeting, false);
                     }
                 }
 

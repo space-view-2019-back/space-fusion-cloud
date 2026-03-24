@@ -85,8 +85,21 @@ public class ProcessVo {
     @JsonProperty(value = "holidayCfg")
     private List<HolidayType> holidayCfgList;
 
-    public void initHoliday() {
+    /**
+     * 抄送人ids
+     */
+    private String copySendUserIds;
+
+    /**
+     * 抄送人id List
+     */
+    private List<Long> copySendUserIdList;
+
+
+
+    public void initJsonDataToList() {
         holidayCfgList = JacksonUtil.jsonToList(holidayCfg, HolidayType.class);
+        copySendUserIdList = JacksonUtil.jsonToList(copySendUserIds, Long.class);
     }
 
 }

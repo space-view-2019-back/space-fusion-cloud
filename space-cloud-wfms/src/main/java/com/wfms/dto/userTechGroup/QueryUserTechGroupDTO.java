@@ -23,8 +23,8 @@ public class QueryUserTechGroupDTO extends Page<BUserTechGroup> {
     private Long userId;
 
     /**
-     * 专业组
+     * 专业组ID
      */
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private String techGroup;
+    private Long techGroupId;
 }

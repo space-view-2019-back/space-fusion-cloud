@@ -90,4 +90,9 @@ public class ProcessInfoDataDTO {
     @NotNull(message = "节假日包含类型")
     private List<HolidayType> holidayCfg;
 
+    /**
+     * 抄送人id List
+     */
+    private List<Long> copySendUserIdList;
+
 }

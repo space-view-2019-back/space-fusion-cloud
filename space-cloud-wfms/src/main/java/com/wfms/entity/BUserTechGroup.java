@@ -37,9 +37,9 @@ public class BUserTechGroup implements Serializable {
     private Long userId;
 
     /**
-     * 专业组
+     * 专业组ID
      */
-    private String techGroup;
+    private Long techGroupId;
 
     /**
      * 创建人

@@ -13,6 +13,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -122,6 +123,11 @@ public class BProcess implements Serializable {
      * 图例描述3
      */
     private String triangleDesc;
+
+    /**
+     * 抄送人ids
+     */
+    private String copySendUserIds;
 
     @TableField(exist = false)
     private SUser createUser;

@@ -42,4 +42,14 @@ public class TimeNumberConverUtil {
         BigDecimal hours = decimalMinutes.divide(sixty, 1, RoundingMode.HALF_UP);
         return hours;
     }
+
+    public static BigDecimal minutesConvertToDays(Integer minutes) {
+        if (Objects.isNull(minutes)) {
+            return BigDecimal.ZERO;
+        }
+        // 1天 = 24小时 * 60分钟 = 1440分钟
+        BigDecimal minutesPerDay = new BigDecimal(1440);
+        BigDecimal decimalMinutes = new BigDecimal(minutes);
+        return decimalMinutes.divide(minutesPerDay, 1, RoundingMode.HALF_UP);
+    }
 }

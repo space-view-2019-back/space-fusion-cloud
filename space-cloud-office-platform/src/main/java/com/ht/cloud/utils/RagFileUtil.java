@@ -14,7 +14,7 @@ public class RagFileUtil {
 
         filename = filename.toLowerCase();
 
-        if (filename.matches(".*\\.(md|mdx|docx|doc|xlsx|xls|ppt|pdf|txt|jpeg|jpg|png|tif|gif|csv|json|eml|htm)$")) {
+        if (filename.matches(".*\\.(md|mdx|docx|doc|xlsx|xls|ppt|pdf|txt|jpeg|jpg|png|tif|gif|csv|json|eml|htm|pptx)$")) {
             return RagFileType.SUPPORT;
         }
 

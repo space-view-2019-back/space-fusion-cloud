@@ -6,8 +6,8 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
 @Data
@@ -24,9 +24,9 @@ public class BatchUpdateTechGroupDTO {
     private List<Long> ids;
 
     /**
-     * 新的专业组
+     * 新的专业组ID
      */
-    @ApiModelProperty(value = "专业组", required = true)
-    @NotBlank(message = "专业组不能为空")
-    private String techGroup;
+    @ApiModelProperty(value = "专业组ID", required = true)
+    @NotNull(message = "专业组ID不能为空")
+    private Long techGroupId;
 }

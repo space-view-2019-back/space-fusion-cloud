@@ -6,7 +6,6 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 @Data
@@ -29,9 +28,9 @@ public class SaveUserTechGroupDTO {
     private Long userId;
 
     /**
-     * 专业组
+     * 专业组ID
      */
-    @ApiModelProperty(value = "专业组", required = true)
-    @NotBlank(message = "专业组不能为空")
-    private String techGroup;
+    @ApiModelProperty(value = "专业组ID", required = true)
+    @NotNull(message = "专业组ID不能为空")
+    private Long techGroupId;
 }

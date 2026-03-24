@@ -218,6 +218,10 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
                 List<String> updateAddNewMeetingJoinUserDingIdList = meetingProcessRefInfoDTONewJoinUser.getMeetingJoinUserDingIds().stream().filter(id -> !meetingProcessRefInfoDTOOld.getMeetingJoinUserDingIds().contains(id)).collect(Collectors.toList());
                 // 更新新的参会人DingId
                 meetingProcessRefInfoDTONewJoinUser.setMeetingJoinUserDingIds(updateAddNewMeetingJoinUserDingIdList);
+                // 获取新增的参会人UserId
+                List<Long> updateAddNewMeetingJoinUserUserIdList = JacksonUtil.jsonToList(meetingProcessRefInfoDTONewJoinUser.getMeetingJoinUserIds(), Long.class).stream().filter(id -> !JacksonUtil.jsonToList(meetingProcessRefInfoDTOOld.getMeetingJoinUserIds(), Long.class).contains(id)).collect(Collectors.toList());
+                // 更新新的参会人UserId
+                meetingProcessRefInfoDTONewJoinUser.setMeetingJoinUserIds(JacksonUtil.toJsonString(updateAddNewMeetingJoinUserUserIdList));
                 // 发送消息给新的参会人
                 if(CollectionUtil.isNotEmpty(updateAddNewMeetingJoinUserDingIdList)){
                     meetingService.sendCardMsg(process, meetingProcessRefInfoDTONewJoinUser, MeetingSendCardTypeEnum.INVITE);

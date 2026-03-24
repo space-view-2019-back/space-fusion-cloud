@@ -54,10 +54,10 @@ public enum AlgorithmTypeEnum {
     }
 
     /**
-     * 本算法的包id返回方法，返回101L
+     * 本算法的包id返回方法，返回-101L
      */
     public static long getPackageId() {
-        return 101L;
+        return -101L;
     }
 
 }
