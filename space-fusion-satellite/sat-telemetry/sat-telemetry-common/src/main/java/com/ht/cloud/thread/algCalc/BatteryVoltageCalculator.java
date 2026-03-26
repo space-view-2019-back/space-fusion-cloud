@@ -3,6 +3,7 @@ package com.ht.cloud.thread.algCalc;
 import cn.hutool.core.annotation.Alias;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.bo.algCalc.ParamMappingReflectUtil;
+import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
@@ -24,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
+ * 蓄电池趋势预测
  * 卫星5圈能量平衡计算工具类
  * 核心功能：计算太阳电池输出、负载消耗、电池充电能量，以及/5圈能量裕量
  */
@@ -33,8 +35,8 @@ public class BatteryVoltageCalculator extends ArgCalcBase {
     private static BigDecimal NS_NET = new BigDecimal(2), NS_NET_HOUR = new BigDecimal(3600), BSC = new BigDecimal(0.02);
     private List<BatteryVoltageCalcParam> circle1Samples = new ArrayList<>();
 
-    public BatteryVoltageCalculator(FindAlgorithmVo algorithm){
-        super(algorithm);
+    public BatteryVoltageCalculator(AlgorithmCalcDTO calcDTO){
+        super(calcDTO);
     }
 
     /**
@@ -112,7 +114,7 @@ public class BatteryVoltageCalculator extends ArgCalcBase {
 
     @Override
     protected void initData(){
-        if(ObjectUtil.isEmpty(getAlgorithmVo().getParamStartTime())){
+        if(ObjectUtil.isEmpty(getParamStartTime())){
             LocalDateTime endTime = LocalDateTime.now();
             LocalDateTime startTime = endTime.minusDays(1);
             setParamTime(startTime,endTime);
@@ -120,7 +122,7 @@ public class BatteryVoltageCalculator extends ArgCalcBase {
         Map<String, List<BParamData>> paramDatasMap = getParamData(List.of(TelemetryTypeEnum.REALTIME));
         paramDatasMap.forEach((satelliteTime, paramDataList) -> {
             BatteryVoltageCalcParam param = new BatteryVoltageCalcParam();
-            if (ParamMappingReflectUtil.fillParamObject(param, paramDataList, getParamMappingItemList())) {
+            if (ParamMappingReflectUtil.fillParamObject(param, paramDataList, getParamMappingItemList()).isComplete()) {
                 param.setSampleTime(satelliteTime);
                 this.circle1Samples.add(param);
             }

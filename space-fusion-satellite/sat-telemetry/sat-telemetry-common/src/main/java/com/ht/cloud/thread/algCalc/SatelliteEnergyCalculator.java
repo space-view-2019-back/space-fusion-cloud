@@ -3,6 +3,7 @@ package com.ht.cloud.thread.algCalc;
 import cn.hutool.core.annotation.Alias;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.bo.algCalc.ParamMappingReflectUtil;
+import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
 import com.sf.core.utils.StrUtil;
@@ -20,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
+ * 能量平衡判定
  * 卫星5圈能量平衡计算工具类
  * 核心功能：计算太阳电池输出、负载消耗、电池充电能量，以及/5圈能量裕量
  */
@@ -29,20 +31,20 @@ public class SatelliteEnergyCalculator extends ArgCalcBase {
 
     private List<SatelliteEnergyParam> circle1Samples = new ArrayList<>();
 
-    public SatelliteEnergyCalculator(FindAlgorithmVo findAlgorithmVo){
-        super(findAlgorithmVo);
+    public SatelliteEnergyCalculator(AlgorithmCalcDTO calcDTO){
+        super(calcDTO);
     }
   
     @Override
     protected  void initData(){
-        if(ObjectUtil.isEmpty(getAlgorithmVo().getParamStartTime())){
+        if(ObjectUtil.isEmpty(getParamStartTime())){
             LocalDateTime endTime = LocalDateTime.now();
             LocalDateTime startTime = endTime.minusDays(1);
             setParamTime(startTime,endTime);
         }
         getParamData(List.of(TelemetryTypeEnum.REALTIME)).forEach((satelliteTime, paramDataList) -> {
             SatelliteEnergyParam param = new SatelliteEnergyParam();
-            if (ParamMappingReflectUtil.fillParamObject(param, paramDataList, getParamMappingItemList())) {
+            if (ParamMappingReflectUtil.fillParamObject(param, paramDataList, getParamMappingItemList()).isComplete()) {
                 param.setSampleTime(satelliteTime);
                 this.circle1Samples.add(param);
             }

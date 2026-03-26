@@ -1,5 +1,6 @@
 package com.ht.cloud.factory;
 
+import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
 import com.ht.cloud.thread.algCalc.*;
@@ -14,13 +15,13 @@ import java.util.function.Function;
  */
 public final class AlgorithmCalculatorFactory {
 
-    private static final Map<AlgorithmTypeEnum, Function<FindAlgorithmVo, ArgCalcBase>> REGISTRY
+    private static final Map<AlgorithmTypeEnum, Function<AlgorithmCalcDTO, ArgCalcBase>> REGISTRY
             = new EnumMap<>(AlgorithmTypeEnum.class);
 
     static {
         REGISTRY.put(AlgorithmTypeEnum.BATTERY_VOLTAGE,             BatteryVoltageCalculator::new);
         REGISTRY.put(AlgorithmTypeEnum.SATELLITE_ENERGY,            SatelliteEnergyCalculator::new);
-        REGISTRY.put(AlgorithmTypeEnum.SATELLITE_ENERGY_AVERAGE,    SatelliteEnergyCalculator::new);
+        REGISTRY.put(AlgorithmTypeEnum.SATELLITE_ENERGY_AVERAGE,    PastDayEnergyBalanceCalculator::new);
         REGISTRY.put(AlgorithmTypeEnum.SOLAR_ARRAY_CURRENT_FAULT,    SolarArrayCurrentFaultAnalyzer::new);
     }
 
@@ -31,13 +32,14 @@ public final class AlgorithmCalculatorFactory {
      *
      * @throws IllegalArgumentException 算法类型未在注册表中注册
      */
-    public static ArgCalcBase create(FindAlgorithmVo vo) {
+    public static ArgCalcBase create(AlgorithmCalcDTO dto) {
+        FindAlgorithmVo vo = dto.getAlgorithmVo();
         AlgorithmTypeEnum type = vo == null ? null : vo.getAlgorithmType();
-        Function<FindAlgorithmVo, ArgCalcBase> factory = REGISTRY.get(type);
+        Function<AlgorithmCalcDTO, ArgCalcBase> factory = REGISTRY.get(type);
         if (factory == null) {
             throw new IllegalArgumentException("AlgorithmCalculatorFactory: 未找到算法类型对应的线程实现: " + type);
         }
-        return factory.apply(vo);
+        return factory.apply(dto);
     }
 
     /**

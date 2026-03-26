@@ -36,9 +36,4 @@ public class FindAlgorithmVo {
      * 结果描述映射
      */
     private String algorithmResultDesc;
-
-
-    //参数查询范围：
-    private LocalDateTime paramStartTime ;
-    private LocalDateTime paramEndTime ;
 }

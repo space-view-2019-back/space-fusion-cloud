@@ -1,7 +1,9 @@
 package com.ht.cloud.thread.algCalc;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.bo.algCalc.ParamMappingReflectUtil;
+import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.dto.orekitCalc.EclipseCycleQueryDTO;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
@@ -21,27 +23,31 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
+ * 能量平衡判定(平均法)
  * 过去24小时能量平衡分析器（自适应圈数+碎片数据处理）
  */
 @Slf4j
 public class PastDayEnergyBalanceCalculator extends ArgCalcBase {
 
-    public PastDayEnergyBalanceCalculator(FindAlgorithmVo algorithm, Long satelliteId){
-        super(algorithm);
+    public PastDayEnergyBalanceCalculator(AlgorithmCalcDTO calcDTO){
+        super(calcDTO);
     }
 
     @Override
     protected void runArgCalc() {
         // 1. 定义时间范围：过去24小时
-        LocalDateTime endTime = LocalDateTime.now();
-        LocalDateTime startTime = endTime.minusDays(1);
+        if(ObjectUtil.isEmpty(getParamStartTime())){
+            LocalDateTime endTime = LocalDateTime.now();
+            LocalDateTime startTime = endTime.minusDays(1);
+            setParamTime(startTime,endTime);
+        }
 
         SatSpaceDynamicsFeignService spaceDynamicsFeignService = SpringUtil.getBean(SatSpaceDynamicsFeignService.class);
 
         EclipseCycleQueryDTO queryDTO = new EclipseCycleQueryDTO();
         queryDTO.setSatelliteId(getAlgorithmVo().getSatelliteId());
-        queryDTO.setStartTime(startTime);
-        queryDTO.setEndTime(endTime);
+        queryDTO.setStartTime(getParamStartTime());
+        queryDTO.setEndTime(getParamEndTime());
         // periodCount 不设置（null），返回时间段内所有完整圈次
         CommonResponse<EclipseCycleResultVO> response = spaceDynamicsFeignService.calculateEclipseCycles(queryDTO);
         if (response == null || response.getInfo() == null) {
@@ -55,7 +61,7 @@ public class PastDayEnergyBalanceCalculator extends ArgCalcBase {
         }
         List<EclipseCycleResultVO.OrbitSliceVO> orbitSlices = eclipseCycleResultVO.getOrbitSlices();
         if (CollUtil.isEmpty(orbitSlices)) {
-            log.error("卫星ID={} 在 [{} ~ {}] 内未获取到轨道切片数据", getAlgorithmVo().getSatelliteId(), startTime, endTime);
+            log.error("卫星ID={} 在 [{} ~ {}] 内未获取到轨道切片数据", getAlgorithmVo().getSatelliteId(), getParamStartTime(), getParamEndTime());
             return;
         }
 
@@ -63,8 +69,11 @@ public class PastDayEnergyBalanceCalculator extends ArgCalcBase {
         // 假设 orekitService.splitOrbits(startTime, endTime) 返回每一圈的开始、结束、以及理论阳照时长
         List<OrbitInfo> orbitList = getOrbitSlicesFromOrekit(orbitSlices);
         // 3. 一次性抓取过去24小时所有相关遥测数据（减少数据库访问次数）
-        setParamTime(eclipseCycleResultVO.getEarliestEnterShadow(), eclipseCycleResultVO.getLatestExitShadow());
+//        LocalDateTime startTimeTemp = getParamStartTime();
+//        LocalDateTime endTimeTemp = getParamEndTime();
+//        setParamTime(eclipseCycleResultVO.getEarliestEnterShadow(), eclipseCycleResultVO.getLatestExitShadow());
         List<RawSample> allSamples = fetchAllTelemetry();
+//        setParamTime(startTimeTemp, endTimeTemp);
 
         List<BigDecimal> qSumResults = new ArrayList<>();
         BigDecimal globalAvgPvPower = calculateGlobalAvgPvPower(allSamples); // 全局平均发电功率，备份用
@@ -137,7 +146,7 @@ public class PastDayEnergyBalanceCalculator extends ArgCalcBase {
         List<RawSample> sunlit = allSamples.stream()
                 .filter(s -> "0".equals(s.getTag()) || "0-阳照区".equals(s.getTag()))
                 .collect(Collectors.toList());
-        if (sunlit.isEmpty()) return new BigDecimal("500"); // 极端情况缺省值
+        if (sunlit.isEmpty()) return BigDecimal.ZERO; // 极端情况缺省值
         return sunlit.stream()
                 .map(s -> s.getVBus().multiply(s.getIPV()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
@@ -160,7 +169,7 @@ public class PastDayEnergyBalanceCalculator extends ArgCalcBase {
         List<RawSample> samples = new ArrayList<>();
         getParamData(List.of(TelemetryTypeEnum.REALTIME)).forEach((satelliteTimeStr, paramDataList) -> {
             RawSample sample = new RawSample();
-            if (ParamMappingReflectUtil.fillParamObject(sample, paramDataList, getParamMappingItemList())) {
+            if (ParamMappingReflectUtil.fillParamObject(sample, paramDataList, getParamMappingItemList()).isComplete()) {
                 sample.setTime(paramDataList.getFirst().getSatelliteTime().toLocalDateTime());
                 samples.add(sample);
             }

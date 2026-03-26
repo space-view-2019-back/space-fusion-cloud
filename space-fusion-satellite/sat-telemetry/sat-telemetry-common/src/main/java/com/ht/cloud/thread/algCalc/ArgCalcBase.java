@@ -7,12 +7,14 @@ import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.model.bo.WebSocketMessage;
 import com.ht.cloud.model.bo.algCalc.ParamMappingItem;
 import com.ht.cloud.model.bo.algCalc.ParamMappingReflectUtil;
+import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.entity.BAlgorithmCalcRecord;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.SAlgorithm;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmCalcTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
 import com.ht.cloud.model.vo.param.PushPackageDataVo;
@@ -30,6 +32,7 @@ import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -58,8 +61,16 @@ public class ArgCalcBase {
 
     private Integer calcResult;
 
-    public ArgCalcBase(FindAlgorithmVo algorithmVo) {
-        this.algorithmVo = algorithmVo;
+    /**
+     * 计算类型
+     */
+    private AlgorithmCalcTypeEnum algorithmCalcType;
+
+    public ArgCalcBase(AlgorithmCalcDTO calcDTO) {
+        this.algorithmVo = calcDTO.getAlgorithmVo();
+        this.paramStartTime = calcDTO.getParamStartTime();
+        this.paramEndTime = calcDTO.getParamEndTime();
+        this.algorithmCalcType = calcDTO.getAlgorithmCalcType();
         this.paramDataService = SpringUtil.getBean(IBParamDataService.class);
         this.algorithmCalcRecordService = SpringUtil.getBean(IBAlgorithmCalcRecordService.class);
         this.redisService = SpringUtil.getBean(IRedisService.class);
@@ -72,47 +83,57 @@ public class ArgCalcBase {
         calcProcessBuilder.append(calcInfo).append("\n");
     }
 
-    protected BParamData  saveRecordAndPush() {
-        log.info("计算结果为{}：过程  ： {}",calcResult,calcProcessBuilder);
-        BAlgorithmCalcRecord algorithmCalcRecord = new BAlgorithmCalcRecord();
-        algorithmCalcRecord.setCalcResult(new BigDecimal(calcResult));
-//        algorithmCalcRecord.setCalcProcessData(calcProcessData);
-        algorithmCalcRecord.setAlgorithmId(getAlgorithmVo().getAlgorithmId());
-        algorithmCalcRecord.setSatelliteId(algorithmVo.getSatelliteId());
-        algorithmCalcRecord.setAlgorithmType(getAlgorithmVo().getAlgorithmType());
-        algorithmCalcRecord.setCreateTime(LocalDateTime.now());
-        algorithmCalcRecord.setCalcDate(LocalDate.now());
-        algorithmCalcRecord.setAlgorithmSatelliteId(getAlgorithmVo().getAlgorithmSatelliteId());
-        this.algorithmCalcRecordService.save(algorithmCalcRecord);
-        // 缓存给实时
+    protected BParamData saveRecordAndPush() {
+        // 正常计算才保存
+        LocalDateTime createTime = LocalDateTime.now();
+        if(AlgorithmCalcTypeEnum.NORMAL.equals(this.algorithmCalcType)) {
+            log.info("计算结果为{}：过程  ： {}", calcResult, calcProcessBuilder);
+            BAlgorithmCalcRecord algorithmCalcRecord = new BAlgorithmCalcRecord();
+            algorithmCalcRecord.setCalcResult(new BigDecimal(calcResult));
+            algorithmCalcRecord.setCalcProcessData(calcProcessBuilder.toString());
+            algorithmCalcRecord.setAlgorithmId(getAlgorithmVo().getAlgorithmId());
+            algorithmCalcRecord.setSatelliteId(algorithmVo.getSatelliteId());
+            algorithmCalcRecord.setAlgorithmType(getAlgorithmVo().getAlgorithmType());
+            algorithmCalcRecord.setCreateTime(createTime);
+            algorithmCalcRecord.setCalcDate(LocalDate.now());
+            algorithmCalcRecord.setAlgorithmSatelliteId(getAlgorithmVo().getAlgorithmSatelliteId());
+            this.algorithmCalcRecordService.save(algorithmCalcRecord);
+        }
+        // 页面查询计算和缓存给实时，都组装
+        if(AlgorithmCalcTypeEnum.QUERY_BATCH.equals(this.algorithmCalcType)){
+            createTime = getParamEndTime();
+        }
+        BParamData calcParamData = generateParamData(calcResult, createTime);
 
-        BParamData calcParamData = generateParamData(calcResult);
-        redisService.hSet(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, String.valueOf(getAlgorithmVo().getAlgorithmSatelliteId()), JacksonUtil.toJsonString(calcParamData));
-        // 给订阅者推送消息
+        // 正常计算才缓存给实时和推送
+        if(AlgorithmCalcTypeEnum.NORMAL.equals(this.algorithmCalcType)) {
+            redisService.hSet(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, String.valueOf(getAlgorithmVo().getAlgorithmSatelliteId()), JacksonUtil.toJsonString(calcParamData));
+            // 给订阅者推送消息
 
-        // 1. 构建推送的包数据（和 pushLastParam 中 CUSTOM_PACKAGE 分支保持一致的结构）
-        PushPackageDataVo pushPackageDataVo = new PushPackageDataVo();
-        pushPackageDataVo.setParamDataList(List.of(new PushParamDataVo(calcParamData)));
-        pushPackageDataVo.setPackageId(calcParamData.getPackageId());  // AlgorithmTypeEnum.getPackageId()
-        pushPackageDataVo.setInsertTime(DateUtil.toTimestamp(algorithmCalcRecord.getCreateTime()));
+            // 1. 构建推送的包数据（和 pushLastParam 中 CUSTOM_PACKAGE 分支保持一致的结构）
+            PushPackageDataVo pushPackageDataVo = new PushPackageDataVo();
+            pushPackageDataVo.setParamDataList(List.of(new PushParamDataVo(calcParamData)));
+            pushPackageDataVo.setPackageId(calcParamData.getPackageId());  // AlgorithmTypeEnum.getPackageId()
+            pushPackageDataVo.setInsertTime(DateUtil.toTimestamp(createTime));
 
-        // 2. 构建 WebSocketMessage，类型为 CUSTOM_PACKAGE
-        //    target = algorithmSatelliteId（字符串），客户端订阅时 paramsSet 里存的就是这个 ID
-        WebSocketMessage webSocketMsg = new WebSocketMessage(
-                WebSocketPushTypeEnum.ALGORITHM,
-                String.valueOf(getAlgorithmVo().getAlgorithmSatelliteId()),
-                pushPackageDataVo
-        );
-        // 3. 通过 RocketMQ 发送到 WebSocket 推送 topic
-        IRocketMQService rocketMQService = SpringUtil.getBean(IRocketMQService.class);
-        rocketMQService.asyncSendOrderly(
-                SatRocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,
-                webSocketMsg
-        );
+            // 2. 构建 WebSocketMessage，类型为 CUSTOM_PACKAGE
+            //    target = algorithmSatelliteId（字符串），客户端订阅时 paramsSet 里存的就是这个 ID
+            WebSocketMessage webSocketMsg = new WebSocketMessage(
+                    WebSocketPushTypeEnum.ALGORITHM,
+                    String.valueOf(getAlgorithmVo().getAlgorithmSatelliteId()),
+                    pushPackageDataVo
+            );
+            // 3. 通过 RocketMQ 发送到 WebSocket 推送 topic
+            IRocketMQService rocketMQService = SpringUtil.getBean(IRocketMQService.class);
+            rocketMQService.asyncSendOrderly(
+                    SatRocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,
+                    webSocketMsg
+            );
+        }
         return calcParamData;
     }
 
-    private BParamData generateParamData(Integer calcResult) {
+    private BParamData generateParamData(Integer calcResult, LocalDateTime createTime) {
         BParamData paramData = new BParamData();
         paramData.setParamId(getAlgorithmVo().getAlgorithmSatelliteId());
         paramData.setRawValue(String.valueOf(calcResult));
@@ -123,6 +144,10 @@ public class ArgCalcBase {
         String paramValueDetail = Objects.nonNull(mappingMap) ? mappingMap.get(String.valueOf(calcResult)) : String.valueOf(calcResult);
         paramData.setParamValueDetail(paramValueDetail);
         paramData.setPackageId(AlgorithmTypeEnum.getPackageId());
+        paramData.setParamValue((double) calcResult);
+        Timestamp ts = DateUtil.toTimestamp(createTime);
+        paramData.setSatelliteTime(ts);
+        paramData.setInsertTime(ts);
         return paramData;
     }
 

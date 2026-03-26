@@ -37,30 +37,37 @@ public class ParamMappingReflectUtil {
     }
 
     /**
-     * 通过反射将 paramDataList 按 mappings 填充到目标对象的字段上。
+     * 通过反射将 paramDataList 按 mappings 尽可能填充到目标对象的字段上（partial fill）。
      * <p>
      * 规则：
      * <ul>
-     *   <li>mapping 中每个 code 对应的 {@link BParamData} 必须全部存在，否则返回 {@code false}，对象不加入结果集</li>
+     *   <li>当前时刻数据中缺失的字段会跳过，对应目标字段保持默认值（null/0），不中断整体填充</li>
      *   <li>type=BigDecimal 时转换为 {@link BigDecimal}，其余类型直接以 String 写入</li>
-     *   <li>目标类中不存在的字段会跳过（不影响其他字段）</li>
+     *   <li>目标类中不存在的字段（findField 返回 null）会跳过，不计入 filledCount</li>
+     * </ul>
+     * 调用方通过 {@link FillResult} 判断填充程度：
+     * <ul>
+     *   <li>{@link FillResult#isComplete()} — 所有字段均填充，等价于原来返回 {@code true}</li>
+     *   <li>{@link FillResult#hasAny()} — 至少有一个字段被填充，可用于稀疏数据场景</li>
+     *   <li>{@link FillResult#isEmpty()} — 完全无有效数据，整行可丢弃</li>
      * </ul>
      *
      * @param target        要填充的目标对象
      * @param paramDataList 同一时刻的遥测数据列表
      * @param mappings      参数映射配置
      * @param <T>           目标对象类型，兼容不同参数类
-     * @return true=全部必填字段填充成功；false=存在缺失字段
+     * @return 填充结果，包含已填充数量与映射总数
      */
-    public static <T> boolean fillParamObject(T target, List<BParamData> paramDataList,
-                                              List<ParamMappingItem> mappings) {
+    public static <T> FillResult fillParamObject(T target, List<BParamData> paramDataList,
+                                                 List<ParamMappingItem> mappings) {
         Map<String, BParamData> codeDataMap = paramDataList.stream()
                 .collect(Collectors.toMap(BParamData::getParaCode, Function.identity(), (a, b) -> a));
 
+        int filled = 0;
         for (ParamMappingItem mapping : mappings) {
             BParamData paramData = codeDataMap.get(mapping.getCode());
             if (paramData == null) {
-                return false;
+                continue;
             }
             Field field = findField(target.getClass(), mapping.getFieldName());
             if (field == null) {
@@ -69,11 +76,12 @@ public class ParamMappingReflectUtil {
             try {
                 field.setAccessible(true);
                 field.set(target, convertValue(paramData.getParamValueDetail(), mapping.getType()));
+                filled++;
             } catch (IllegalAccessException e) {
                 throw new RuntimeException("反射设置字段失败: " + mapping.getFieldName(), e);
             }
         }
-        return true;
+        return new FillResult(filled, mappings.size());
     }
 
     /**

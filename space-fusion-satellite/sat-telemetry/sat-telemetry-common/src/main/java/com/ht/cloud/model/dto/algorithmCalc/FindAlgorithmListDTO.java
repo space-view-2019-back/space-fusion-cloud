@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @NoArgsConstructor
 public class FindAlgorithmListDTO {
@@ -18,5 +20,20 @@ public class FindAlgorithmListDTO {
      * 触发时机类型
      */
     private TriggerTimingTypeEnum triggerTimingType;
+
+    /**
+     * 触发时机类型 List
+     */
+    private List<TriggerTimingTypeEnum> triggerTimingTypeList;
+
+    /**
+     * 算法卫星id
+     */
+    private Long algorithmSatelliteId;
+
+    /**
+     * 算法卫星id List
+     */
+    private List<Long> algorithmSatelliteIdList;
 
 }

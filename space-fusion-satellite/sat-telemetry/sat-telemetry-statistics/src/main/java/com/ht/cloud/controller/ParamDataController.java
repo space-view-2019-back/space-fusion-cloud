@@ -17,6 +17,7 @@ import com.ht.cloud.model.dto.InstructionJoinParamDTO;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.QueryParamDataDTO;
 import com.ht.cloud.model.dto.QuerySbtParamDataDTO;
+import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
@@ -26,6 +27,7 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmCalcTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.model.vo.algorithmCalc.AlgorithmCalcRecordTableVO;
@@ -104,6 +106,9 @@ public class ParamDataController {
 
     @Autowired
     private IRAlgorithmSatelliteService algorithmSatelliteService;
+
+    @Autowired
+    private IBTelemetryPlanService telemetryPlanService;
 
 
     /**
@@ -294,54 +299,79 @@ public class ParamDataController {
 
         /* 查询算法计算数据并追加到结果末尾，createTime 同时作为星上时间和入库时间（algorithmParamIds 不为空时才查） */
         if (CollectionUtil.isNotEmpty(algorithmParamIds)) {
-//            FindAlgorithmListDTO findAlgorithmListDTO = new FindAlgorithmListDTO();
-//            findAlgorithmListDTO.setSatelliteId(queryCondition.getSatelliteId());
-//            findAlgorithmListDTO.setTriggerTimingType(TriggerTimingTypeEnum.AFTER_OUTGOING);
-//            List<FindAlgorithmVo> findAlgorithmVos = algorithmSatelliteService.findAlgorithmList(findAlgorithmListDTO);
+
+            FindAlgorithmListDTO findAlgorithmListDTO = new FindAlgorithmListDTO();
+            findAlgorithmListDTO.setSatelliteId(queryCondition.getSatelliteId());
+            findAlgorithmListDTO.setTriggerTimingTypeList(Arrays.asList(TriggerTimingTypeEnum.AFTER_OUTGOING, TriggerTimingTypeEnum.TIMING));
+            findAlgorithmListDTO.setAlgorithmSatelliteIdList(algorithmParamIds);
+            List<FindAlgorithmVo> findAlgorithmVos = algorithmSatelliteService.findAlgorithmList(findAlgorithmListDTO);
+
+            // 查询遥测任务
+            List<BTelemetryPlan> retList = telemetryPlanService.lambdaQuery()
+                    .eq(BTelemetryPlan::getSatelliteId, queryCondition.getSatelliteId()) // 根据卫星ID查询
+                    .between(BTelemetryPlan::getScheduledStartTime,  searchTimeRange[0], searchTimeRange[1]) // 查询时间范围内的任务
+                    .list();
+
             //这里按每圈90分钟的频次，进行分割
             //用时间+算法ID做唯 得到总的虚拟线程数
-            List<AlgorithmCalcRecordTableVO> algorithmRecords = algorithmCalcRecordService.queryForTable(
-                    algorithmParamIds, searchTimeRange[0], searchTimeRange[1]);
-            if (CollectionUtil.isNotEmpty(algorithmRecords)) {
-                Map<String, List<AlgorithmCalcRecordTableVO>> timeAlgorithmMap = algorithmRecords
-                        .stream()
-                        .collect(Collectors.groupingBy(
-                                accurateSatelliteTime
-                                        ? e -> DateUtil.formatAccurately(e.getCreateTime())
-                                        : e -> DateUtil.formatByDefault(e.getCreateTime()),
-                                TreeMap::new, Collectors.toList()
-                        ));
-                timeAlgorithmMap.forEach((timeKey, records) -> {
-                    Map<String, Object> tempMap = new HashMap<>(algorithmParamIds.size() + 2, 1);
-                    tempMap.put(timeLabel, timeKey);
-                    records.forEach(record -> {
-                        /* 将算法记录映射为与遥测参数数据一致的 BParamData 格式：
-                         *   calcResult        → paramValue
-                         *   algorithmResultDesc → paramValueDetail
-                         *   createTime        → satelliteTime / insertTime（与时间模式一致）
-                         */
-                        BParamData paramData = new BParamData();
-/*                        paramData.setParamValue(record.getCalcResult() != null
-                                ? record.getCalcResult().stripTrailingZeros().doubleValue(): null);*/
-                        paramData.setRawValue(String.valueOf(record.getCalcResult() == null ? null : record.getCalcResult().stripTrailingZeros()));
-                        Map<String, String> mappingMap = SAlgorithm.parseParamMappingOptions(record.getAlgorithmResultDesc());
-                        String calcResultStr = record.getCalcResult() instanceof BigDecimal
-                                ? ((BigDecimal) record.getCalcResult()).stripTrailingZeros().toPlainString()
-                                : String.valueOf(record.getCalcResult());
-                        String paramValueDetail = Objects.nonNull(mappingMap) ? mappingMap.get(calcResultStr) : calcResultStr;
-                        paramData.setParamValueDetail(paramValueDetail);
-                        Timestamp createTimestamp = DateUtil.toTimestamp(record.getCreateTime());
-                        if (isSatelliteTime) {
-                            // 星上时间已作为 map key，副时间字段保留入库时间
-                            paramData.setInsertTime(createTimestamp);
-                        } else {
-                            // 入库时间已作为 map key，副时间字段保留星上时间
-                            paramData.setSatelliteTime(createTimestamp);
-                        }
-                        tempMap.put(record.getAlgorithmSatelliteId().toString(), paramData);
-                    });
-                    result.add(tempMap);
-                });
+            List<AlgorithmCalcDTO> algorithmCalcDTOS = null;
+            // 按照每一个findAlgorithmVos，都要对应一次retList的所有元素的actualEndTime往前推一天
+            if(CollectionUtil.isNotEmpty(findAlgorithmVos) && CollectionUtil.isNotEmpty(retList)){
+                algorithmCalcDTOS = findAlgorithmVos.parallelStream()
+                        .flatMap(findAlgorithmVo -> retList.parallelStream()
+                                .map(ret -> {
+                                    AlgorithmCalcDTO algorithmCalcDTO = new AlgorithmCalcDTO();
+                                    algorithmCalcDTO.setAlgorithmCalcType(AlgorithmCalcTypeEnum.QUERY_BATCH);
+                                    algorithmCalcDTO.setAlgorithmVo(findAlgorithmVo);
+                                    algorithmCalcDTO.setParamStartTime(ret.getScheduledEndTime().minusDays(1));
+                                    algorithmCalcDTO.setParamEndTime(ret.getScheduledEndTime());
+                                    return algorithmCalcDTO;
+                                }))
+                        .collect(Collectors.toList());
+            }
+
+            // 并发执行算法计算，收集结果并追加到 result 末尾
+            if (CollectionUtil.isNotEmpty(algorithmCalcDTOS)) {
+                List<BParamData> algorithmResults = algorithmSatelliteService.executeAlgorithmTasksWithResult(algorithmCalcDTOS);
+                if (CollectionUtil.isNotEmpty(algorithmResults)) {
+                    // 与普通参数保持一致，按相同时间维度分组
+                    Map<String, List<BParamData>> timeAlgDataMap;
+                    if (isSatelliteTime) {
+                        timeAlgDataMap = algorithmResults.stream()
+                                .collect(Collectors.groupingBy(
+                                        accurateSatelliteTime ?
+                                                e -> DateUtil.formatAccurately(e.getSatelliteTime()) :
+                                                e -> DateUtil.formatByDefault(e.getSatelliteTime()),
+                                        TreeMap::new, Collectors.toList()));
+                    } else {
+                        timeAlgDataMap = algorithmResults.stream()
+                                .collect(Collectors.groupingBy(
+                                        e -> DateUtil.formatAccurately(e.getInsertTime()),
+                                        TreeMap::new, Collectors.toList()));
+                    }
+                    final int algCapacity = algorithmParamIds.size() + 1;
+                    timeAlgDataMap.entrySet().stream()
+                            .map(e -> {
+                                Map<String, Object> tempMap = new HashMap<>(algCapacity, 1);
+                                tempMap.put(timeLabel, e.getKey());
+                                e.getValue().forEach(paramData -> {
+                                    Long paramId = paramData.getParamId();
+                                    paramData.setSatelliteId(null);
+                                    paramData.setDelayFlag(null);
+                                    paramData.setParamId(null);
+                                    paramData.setPackageId(null);
+                                    paramData.setParaCode(null);
+                                    if (isSatelliteTime) {
+                                        paramData.setSatelliteTime(null);
+                                    } else {
+                                        paramData.setInsertTime(null);
+                                    }
+                                    tempMap.put(paramId.toString(), paramData);
+                                });
+                                return tempMap;
+                            })
+                            .forEach(result::add);
+                }
             }
         }
 
@@ -359,39 +389,81 @@ public class ParamDataController {
     public CommonResponse<Map<String, ParamChartInfoVO>> queryForEcharts(@RequestBody ParamDataQueryConditionDTO queryCondition) {
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
+        List<Long> algorithmParamIds = queryCondition.getAlgorithmParamIds();
         LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
-        if (ArrayUtil.isEmpty(paramIds)) {
-            return CommonResponse.validateError("传入参数id数组paramIds为空！");
+
+        if (ArrayUtil.isEmpty(paramIds) && CollectionUtil.isEmpty(algorithmParamIds)) {
+            return CommonResponse.validateError("paramIds 与 algorithmParamIds 不能同时为空！");
         }
         if (ArrayUtil.isEmpty(searchTimeRange)) {
             return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
         }
-        /* 历史数据查询 */
-        List<BParamData>  paramDatas = this.paramDataService.queryFromPackage(paramIds,
-                queryCondition.getTimeType(), queryCondition.getParamTypes(), queryCondition.isShowErrorSatelliteTimeData(),
-                searchTimeRange[0], searchTimeRange[1]);;
-
-        /* 处理为前端Table显示专用格式
-         *  {
-         *      paramId1: [[satelliteTime1,paramValue1,paramValueDetail1,0.0],[satelliteTime2,paramValue2,paramValueDetail2,0.0],....]
-         *      paramId2: [[satelliteTime1,paramValue1,paramValueDetail1,0.0],[satelliteTime2,paramValue2,paramValueDetail2,0.0],....]
-         *  }
-         *  */
         Map<String, ParamChartInfoVO> paramInfoDataMap = new ConcurrentHashMap<>();
-        paramDatas.parallelStream()
-                .forEach(paramData -> {
-                    String paramId = paramData.getParamId().toString();
 
+        /* 遥测参数查询（paramIds 不为空时才查） */
+        if (ArrayUtil.isNotEmpty(paramIds)) {
+            /* 历史数据查询 */
+            List<BParamData> paramDatas = this.paramDataService.queryFromPackage(paramIds,
+                    queryCondition.getTimeType(), queryCondition.getParamTypes(), queryCondition.isShowErrorSatelliteTimeData(),
+                    searchTimeRange[0], searchTimeRange[1]);
+
+            /* 处理为前端Echarts显示专用格式
+             *  {
+             *      paramId1: [[satelliteTime1,paramValue1,paramValueDetail1,0.0],[satelliteTime2,paramValue2,paramValueDetail2,0.0],....]
+             *      paramId2: [[satelliteTime1,paramValue1,paramValueDetail1,0.0],[satelliteTime2,paramValue2,paramValueDetail2,0.0],....]
+             *  }
+             *  */
+            paramDatas.parallelStream()
+                    .forEach(paramData -> {
+                        String paramId = paramData.getParamId().toString();
+                        ParamChartInfoVO chartInfoVO = paramInfoDataMap.computeIfAbsent(
+                                paramId,
+                                k -> new ParamChartInfoVO()
+                        );
+                        chartInfoVO.add(paramData);
+                    });
+        }
+
+        /* 查询算法计算数据并融合到结果中（algorithmParamIds 不为空时才查） */
+        if (CollectionUtil.isNotEmpty(algorithmParamIds)) {
+            FindAlgorithmListDTO findAlgorithmListDTO = new FindAlgorithmListDTO();
+            findAlgorithmListDTO.setSatelliteId(queryCondition.getSatelliteId());
+            findAlgorithmListDTO.setTriggerTimingTypeList(Arrays.asList(TriggerTimingTypeEnum.AFTER_OUTGOING, TriggerTimingTypeEnum.TIMING));
+            findAlgorithmListDTO.setAlgorithmSatelliteIdList(algorithmParamIds);
+            List<FindAlgorithmVo> findAlgorithmVos = algorithmSatelliteService.findAlgorithmList(findAlgorithmListDTO);
+
+            List<BTelemetryPlan> retList = telemetryPlanService.lambdaQuery()
+                    .eq(BTelemetryPlan::getSatelliteId, queryCondition.getSatelliteId())
+                    .between(BTelemetryPlan::getScheduledStartTime, searchTimeRange[0], searchTimeRange[1])
+                    .list();
+
+            if (CollectionUtil.isNotEmpty(findAlgorithmVos) && CollectionUtil.isNotEmpty(retList)) {
+                List<AlgorithmCalcDTO> algorithmCalcDTOS = findAlgorithmVos.parallelStream()
+                        .flatMap(findAlgorithmVo -> retList.parallelStream()
+                                .map(ret -> {
+                                    AlgorithmCalcDTO algorithmCalcDTO = new AlgorithmCalcDTO();
+                                    algorithmCalcDTO.setAlgorithmCalcType(AlgorithmCalcTypeEnum.QUERY_BATCH);
+                                    algorithmCalcDTO.setAlgorithmVo(findAlgorithmVo);
+                                    algorithmCalcDTO.setParamStartTime(ret.getActualEndTime().minusDays(1));
+                                    algorithmCalcDTO.setParamEndTime(ret.getActualEndTime());
+                                    return algorithmCalcDTO;
+                                }))
+                        .collect(Collectors.toList());
+
+                List<BParamData> algorithmResults = algorithmSatelliteService.executeAlgorithmTasksWithResult(algorithmCalcDTOS);
+                algorithmResults.forEach(paramData -> {
+                    String paramId = paramData.getParamId().toString();
                     ParamChartInfoVO chartInfoVO = paramInfoDataMap.computeIfAbsent(
                             paramId,
                             k -> new ParamChartInfoVO()
                     );
                     chartInfoVO.add(paramData);
-
                 });
-        paramInfoDataMap.forEach((key, value) -> {
-            value.end();
-        });
+            }
+        }
+
+        /* 统一对所有 key 计算 max/min/viewRange（两个数据源全部填充完毕后调用） */
+        paramInfoDataMap.forEach((key, value) -> value.end());
         return CommonResponse.success(paramInfoDataMap);
     }
 
@@ -417,13 +489,27 @@ public class ParamDataController {
         boolean showParamValueDetail = queryCondition.isShowParamValueDetail();
 
         /* 参数校验 */
-        List<Long> paramIds = new ArrayList<>(Arrays.asList(queryCondition.getParamIds()));
-        if (showInstructionInfo) {
+        Long[] rawParamIds = queryCondition.getParamIds();
+        List<Long> algorithmParamIds = queryCondition.getAlgorithmParamIds();
+        List<Long> paramIds = rawParamIds != null ? new ArrayList<>(Arrays.asList(rawParamIds)) : new ArrayList<>();
+        if (showInstructionInfo && CollectionUtil.isNotEmpty(paramIds)) {
             paramIds.add(-1L);
         }
         LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
-        if (CollectionUtil.isEmpty(paramIds) || ArrayUtil.isEmpty(searchTimeRange)) {
+        if ((CollectionUtil.isEmpty(paramIds) && CollectionUtil.isEmpty(algorithmParamIds)) || ArrayUtil.isEmpty(searchTimeRange)) {
             return;
+        }
+
+        /* 查询算法参数 VO，用于生成表头及逐行读取结果（需在构建 Excel 之前完成，保证列顺序确定） */
+        final List<FindAlgorithmVo> algorithmVoList;
+        if (CollectionUtil.isNotEmpty(algorithmParamIds)) {
+            FindAlgorithmListDTO algListDTO = new FindAlgorithmListDTO();
+            algListDTO.setSatelliteId(queryCondition.getSatelliteId());
+            algListDTO.setTriggerTimingTypeList(Arrays.asList(TriggerTimingTypeEnum.AFTER_OUTGOING, TriggerTimingTypeEnum.TIMING));
+            algListDTO.setAlgorithmSatelliteIdList(algorithmParamIds);
+            algorithmVoList = algorithmSatelliteService.findAlgorithmList(algListDTO);
+        } else {
+            algorithmVoList = Collections.emptyList();
         }
 
         /* =========================Excel生成========================= */
@@ -451,6 +537,19 @@ public class ParamDataController {
         });
         if (showInstructionInfo) {
             titles.add("指令发送日志");
+        }
+        /* 算法参数表头 */
+        for (FindAlgorithmVo vo : algorithmVoList) {
+            String algLabel = vo.getAlgorithmType().getDesc();
+            if (showRawValue) {
+                titles.add(algLabel + "(源码值)");
+            }
+            if (showParamValue) {
+                titles.add(algLabel + "(工程值)");
+            }
+            if (showParamValueDetail) {
+                titles.add(algLabel + "(工程值详情)");
+            }
         }
         /* 初始化列宽 */
         List<Integer> widths = new ArrayList<>();
@@ -530,6 +629,19 @@ public class ParamDataController {
                             }
                             if (timeType == TimeTypeEnum.SATELLITE_TIME ? showInsertTime : showSatelliteTime) {
                                 dataMap.put(titleArr[count++], timeType == TimeTypeEnum.SATELLITE_TIME ? paramData.getInsertTime() : paramData.getSatelliteTime());
+                            }
+                        }
+                        /* 算法参数列 */
+                        for (FindAlgorithmVo vo : algorithmVoList) {
+                            BParamData algParamData = (BParamData) item.get(vo.getAlgorithmSatelliteId().toString());
+                            if (algParamData == null) {
+                                if (showRawValue) dataMap.put(titleArr[count++], "");
+                                if (showParamValue) dataMap.put(titleArr[count++], "");
+                                if (showParamValueDetail) dataMap.put(titleArr[count++], "");
+                            } else {
+                                if (showRawValue) dataMap.put(titleArr[count++], algParamData.getRawValue());
+                                if (showParamValue) dataMap.put(titleArr[count++], algParamData.getParamValue());
+                                if (showParamValueDetail) dataMap.put(titleArr[count++], algParamData.getParamValueDetail());
                             }
                         }
                         return dataMap;

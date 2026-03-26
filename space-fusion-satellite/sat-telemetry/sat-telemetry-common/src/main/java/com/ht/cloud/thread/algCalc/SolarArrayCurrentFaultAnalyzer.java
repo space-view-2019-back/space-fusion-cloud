@@ -1,9 +1,12 @@
 package com.ht.cloud.thread.algCalc;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.model.bo.algCalc.FillResult;
 import com.ht.cloud.model.bo.algCalc.ParamMappingReflectUtil;
+import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
@@ -14,14 +17,19 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
+/**
+ * 太阳电池阵电流异常判定
+ */
 public class SolarArrayCurrentFaultAnalyzer extends ArgCalcBase {
 
-    private List<TelemetryPoint> telemetryData;
+    private List<TelemetryPoint> telemetryData = new ArrayList<>();
 
-    public SolarArrayCurrentFaultAnalyzer(FindAlgorithmVo findAlgorithmVo){
-        super(findAlgorithmVo);
+    public SolarArrayCurrentFaultAnalyzer(AlgorithmCalcDTO calcDTO){
+        super(calcDTO);
     }
 
     @Data
@@ -36,18 +44,47 @@ public class SolarArrayCurrentFaultAnalyzer extends ArgCalcBase {
 
     @Override
     protected void initData(){
-        if(ObjectUtil.isEmpty(getAlgorithmVo().getParamStartTime())){
+        if(ObjectUtil.isEmpty(getParamStartTime())){
             LocalDateTime endTime = LocalDateTime.now();
             LocalDateTime startTime = endTime.minusDays(1);
             setParamTime(startTime,endTime);
         }
         getParamData(List.of(TelemetryTypeEnum.REALTIME)).forEach((satelliteTime, paramDataList) -> {
             TelemetryPoint param = new TelemetryPoint();
-            if (ParamMappingReflectUtil.fillParamObject(param, paramDataList, getParamMappingItemList())) {
+            FillResult result = ParamMappingReflectUtil.fillParamObject(param, paramDataList, getParamMappingItemList());
+            if (result.isEmpty()) {
+                return;
+            }
+            // 当前时刻存在 pointingAngle → 回溯填充之前缺失该字段的记录
+            if (Objects.nonNull(param.getPointingAngle())) {
+                backFillPointingAngle(param.getPointingAngle());
+            }
+            // 当前时刻存在 ipv → 入队（pointingAngle 缺失时为 null，后续回溯会补）
+            if (Objects.nonNull(param.getIpv())) {
                 this.telemetryData.add(param);
             }
         });
+        if(CollectionUtil.isNotEmpty(this.telemetryData)){
+            // 删除掉getPointingAngle()是null的数据
+            this.telemetryData.removeIf(point -> Objects.isNull(point.getPointingAngle()));
+        }
+    }
 
+    /**
+     * 向前回溯填充 pointingAngle
+     * @param currentPointingAngle 当前的 pointingAngle 值
+     */
+    private void backFillPointingAngle(BigDecimal currentPointingAngle) {
+        // 从后向前遍历最近添加的数据
+        for (int i = this.telemetryData.size() - 1; i >= 0; i--) {
+            TelemetryPoint point = this.telemetryData.get(i);
+            // 如果遇到已经有 pointingAngle 的数据，停止填充
+            if (Objects.nonNull(point.getPointingAngle())) {
+                break;
+            }
+            // 为没有 pointingAngle 的数据填充当前值
+            point.setPointingAngle(currentPointingAngle);
+        }
     }
 
     @Override
