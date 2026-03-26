@@ -104,6 +104,7 @@
         <!-- 有实际结束时间时，查询日期在 [actual_start_time, actual_end_time] 区间内 -->
         (bpn.actual_end_time IS NOT NULL AND #{workDate} BETWEEN bpn.actual_start_time AND bpn.actual_end_time)
         )
+        AND bpn.node_status in (2, 3, 5, 6)
         AND NOT EXISTS (
         SELECT 1
         FROM s_work_time_record sw
