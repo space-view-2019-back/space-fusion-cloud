@@ -17,6 +17,7 @@ import com.ht.cloud.dao.mapper.BTelemetryPlanMapper;
 import com.ht.cloud.model.bo.*;
 import com.ht.cloud.model.bo.quality.QualityInfoBo;
 import com.ht.cloud.model.bo.quality.QualityTimeBo;
+import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
 import com.ht.cloud.model.dto.frame.QueryFrameDto;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
@@ -262,7 +263,6 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         String tStaKey = String.format(SatRedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, currentPlan.getId());
         String telemetryKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satellite.getId());
 
-
         // 保存指令图日志
         String qualityLog = getTelemetryQualityVo(currentPlan.getId().toString(), endTime);
         telemetryPlanLogService.save(new STelemetryPlanLog(currentPlan.getId(), qualityLog, TelemetryLogType.QUALITY));
@@ -283,6 +283,19 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         // 当圈次的遥测统计、上注指令统计等信息
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             ServiceUtil.instance.getTelemetryPlanService().sendTelemetrySummary(qualityLog, satellite, currentPlan.getId(), currentPlan.getActualStartTime(), endTime);
+        });
+        // 回调调用算法
+        VirtualThreadExecutorSingleton.getInstance().execute(()-> {
+            try {
+                OutsideCallBackParamDataDTO outsideCallBackDto = new OutsideCallBackParamDataDTO();
+                outsideCallBackDto.setSatelliteId(satellite.getId());
+                CommonResponse<?> commonResponse = ServiceUtil.instance.getSatTelemetryFeignService().outsideCallBack(outsideCallBackDto);
+                if (!commonResponse.isStatus()) {
+                    log.error("#{} 接收结束回调调用算法失败", satellite.getCnName());
+                }
+            } catch (Exception e){
+                log.error("{}# 接收结束回调调用算法异常", satellite.getCnName(), e);
+            }
         });
 
         // 判断是否需要进行图像生成

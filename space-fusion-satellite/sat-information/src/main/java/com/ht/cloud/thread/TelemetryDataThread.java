@@ -162,7 +162,6 @@ public class TelemetryDataThread extends Thread {
     private void receiveEnd() {
         // 移除标识接收信息
         ServiceUtil.instance.getRedisService().del(String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()));
-
         log.info("{}#{} 接收结束！！！！", satellite.getCnName(), providerTcp.getType().getDesc());
         BStation receiveStation = getReceiveStation();
         if (isReceiveTelemetry) {
@@ -173,20 +172,6 @@ public class TelemetryDataThread extends Thread {
         /* 移除上线状态线程 */
         receiveInfo.setStatus(ReceiveStatusEnum.END);
         ServiceUtil.instance.getTelemetryThreadCache().remove(satellite.getId() + "_" + providerTcp.getType());
-
-        // 回调调用算法
-        VirtualThreadExecutorSingleton.getInstance().execute(()-> {
-            try {
-                OutsideCallBackParamDataDTO outsideCallBackDto = new OutsideCallBackParamDataDTO();
-                outsideCallBackDto.setSatelliteId(satellite.getId());
-                CommonResponse<?> commonResponse = ServiceUtil.instance.getSatTelemetryFeignService().outsideCallBack(outsideCallBackDto);
-                if (!commonResponse.isStatus()) {
-                    log.error("{}#{} 接收结束回调调用算法失败", satellite.getCnName(), providerTcp.getType());
-                }
-            } catch (Exception e){
-                log.error("{}#{} 接收结束回调调用算法异常", satellite.getCnName(), providerTcp.getType(), e);
-            }
-        });
     }
 
     private void receiveSuspend() {
