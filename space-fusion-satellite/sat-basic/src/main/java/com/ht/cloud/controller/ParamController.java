@@ -135,7 +135,7 @@ public class ParamController {
                 if(CollectionUtil.isNotEmpty(algorithmPackageVoList)){
                     algorithmPackageVoList.stream().forEach(algorithmPackageVo -> {
                         VueBigSelectVO algorithmPackage = VueBigSelectVO.makeVo(algorithmPackageVo.getParamCode()+"_"+algorithmPackageVo.getParamName(), algorithmPackageVo.getParamCode());
-                        algorithmPackage.putKey(algorithmPackageVo.getParamCode());
+                        algorithmPackage.putKey(AlgorithmTypeEnum.getPackageId());
                         algorithmPackage.setC(null);
                         algorithmCalcPackage.getC().add(algorithmPackage);
                     });

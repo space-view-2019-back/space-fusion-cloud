@@ -15,6 +15,7 @@ import com.ht.cloud.model.vo.NettyMessage;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.utils.*;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.websocket.SendWebSocketMessage;
 import com.sf.core.model.bo.websocket.WebSocketMsgTypeEnum;
 import com.sf.core.utils.DateUtil;
@@ -177,7 +178,10 @@ public class TelemetryDataThread extends Thread {
         VirtualThreadExecutorSingleton.getInstance().execute(()-> {
             OutsideCallBackParamDataDTO outsideCallBackDto = new OutsideCallBackParamDataDTO();
             outsideCallBackDto.setSatelliteId(satellite.getId());
-            ServiceUtil.instance.getSatTelemetryFeignService().outsideCallBack(outsideCallBackDto);
+            CommonResponse<?> commonResponse = ServiceUtil.instance.getSatTelemetryFeignService().outsideCallBack(outsideCallBackDto);
+            if (!commonResponse.isStatus()) {
+                log.error("{}#{} 接收结束回调调用算法失败", satellite.getCnName(), providerTcp.getType());
+            }
         });
     }
 
