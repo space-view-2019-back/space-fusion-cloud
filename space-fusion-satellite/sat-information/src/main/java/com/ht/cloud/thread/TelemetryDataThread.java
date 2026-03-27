@@ -176,11 +176,15 @@ public class TelemetryDataThread extends Thread {
 
         // 回调调用算法
         VirtualThreadExecutorSingleton.getInstance().execute(()-> {
-            OutsideCallBackParamDataDTO outsideCallBackDto = new OutsideCallBackParamDataDTO();
-            outsideCallBackDto.setSatelliteId(satellite.getId());
-            CommonResponse<?> commonResponse = ServiceUtil.instance.getSatTelemetryFeignService().outsideCallBack(outsideCallBackDto);
-            if (!commonResponse.isStatus()) {
-                log.error("{}#{} 接收结束回调调用算法失败", satellite.getCnName(), providerTcp.getType());
+            try {
+                OutsideCallBackParamDataDTO outsideCallBackDto = new OutsideCallBackParamDataDTO();
+                outsideCallBackDto.setSatelliteId(satellite.getId());
+                CommonResponse<?> commonResponse = ServiceUtil.instance.getSatTelemetryFeignService().outsideCallBack(outsideCallBackDto);
+                if (!commonResponse.isStatus()) {
+                    log.error("{}#{} 接收结束回调调用算法失败", satellite.getCnName(), providerTcp.getType());
+                }
+            } catch (Exception e){
+                log.error("{}#{} 接收结束回调调用算法异常", satellite.getCnName(), providerTcp.getType(), e);
             }
         });
     }
