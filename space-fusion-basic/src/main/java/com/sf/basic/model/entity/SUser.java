@@ -149,6 +149,18 @@ public class SUser implements Serializable {
     private String department;
 
     /**
+     * 是否为内部登录
+     */
+    @TableField(exist = false)
+    private boolean intranetAccess;
+
+    /**
+     * 是否为正式环境
+     */
+    @TableField(exist = false)
+    private boolean prod;
+
+    /**
      * 钉钉ID
      */
     private String dingUnionId;

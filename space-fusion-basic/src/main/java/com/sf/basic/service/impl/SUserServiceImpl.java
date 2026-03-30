@@ -12,6 +12,7 @@ import com.sf.basic.model.enums.ResourceRelateTypeEnum;
 import com.sf.basic.model.enums.SystemIdentityTypeEnum;
 import com.sf.basic.service.feign.CodeWaveFormFeignService;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
+import com.sf.core.model.enums.BooleanFlagEnum;
 import com.sf.core.model.enums.wave.SfDynamicFormInitiatorPermissionType;
 import com.sf.core.model.vo.wave.SfWaveResourceInitiatorPermissionVo;
 import com.sf.core.model.vo.wave.SfWaveResourceVo;
@@ -141,11 +142,12 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
         // 读取所有API地址
         Map<Object, Object> redisPermissionMap = redisService.hGetAll(SfCoreRedisGlobalConstant.HASH_SMC_SF_CORE_PERMISSION_RESOURCE_API);
-        Map<Long, String> systemIdMap = systemService.list().stream().collect(Collectors.toMap(BSystem::getId,BSystem::getSysCode));
+        List<BSystem> systemList = systemService.lambdaQuery().list();
+        //互联网访问，进制查看内部系统
+        Map<Long, String> systemIdMap =systemList.stream().collect(Collectors.toMap(BSystem::getId,BSystem::getSysCode));
         Map<Long, String> satelliteMap = getSatelliteMap();
 
         Map<String, String> satelliteMenuMap = new HashMap<>();
-
         if (!userInfo.isSuperAdmin()) {
             Map<Long,RTeamMember> teamMemberMap  =  userMapper.adminTeamMember(userInfo.getUserId()).stream().collect(Collectors.toMap(RTeamMember::getSystemId, Function.identity()));
             teamMemberMap.forEach((systemId,teamMember)->{
@@ -202,11 +204,17 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         }
 
         String loginId = userInfo.getUserId().toString();
-        userInfo.setCommonSystemSet(commonSystemSet);
+        if(!loginUser.isIntranetAccess()&& loginUser.isProd()
+        ){
+            systemList.stream().filter(item->item.getIntranetAccess().equals(BooleanFlagEnum.TRUE)).forEach(system->{
+                commonSystemSet.remove(system.getId());
+            });
+        }
         //存储系统代号及KEY的ID
         adminSystemSet.forEach(systemId->{
             userInfo.getAdminSystemSet().add(systemIdMap.get(systemId));
         });
+        userInfo.setCommonSystemSet(commonSystemSet);
         Map<String, String> transSystemRouterMap = new HashMap<>();
         systemRouterMap.forEach((sys, resGroup) -> {
             transSystemRouterMap.put(sys.toString(), JacksonUtil.toJsonString(resGroup));

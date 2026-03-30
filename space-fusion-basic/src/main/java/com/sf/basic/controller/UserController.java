@@ -16,6 +16,7 @@ import com.aliyun.tea.TeaException;
 import com.aliyun.teaopenapi.models.Config;
 import com.sf.basic.constant.RedisGlobalConstant;
 import com.sf.basic.constant.SystemGlobalConstant;
+import com.sf.basic.model.bo.user.SmUserLoginLimit;
 import com.sf.basic.model.bo.user.UserLoginLimit;
 import com.sf.basic.model.bo.user.UserPwdLoginBO;
 import com.sf.basic.model.dto.user.*;
@@ -160,7 +161,6 @@ public class UserController {
             throw new InvalidParamException(String.format("账号被锁定，请于【%s】之后登录，当前时间 %s", LocalDateTimeUtil.formatNormal(curLoginLimit.getWaitTime())
                     , LocalDateTimeUtil.formatNormal(now)));
         }
-
         if (!isValid) {
             curLoginLimit.setErrorSize(curLoginLimit.getErrorSize() + 1);
             if (curLoginLimit.getErrorSize() >= loginLimit.getErrorSize()) {
@@ -203,6 +203,7 @@ public class UserController {
         /* 用户登录 */
         StpUtil.login(userId);
         /* 获取用户权限 */
+        user.setProd(isProd());
         userService.refreshPermission(user);
         /* 更新登录信息 */
         String loginInfo = String.format("时间【%s】，IP【%s】", LocalDateTimeUtil.formatNormal(LocalDateTime.now()), loginIp);
@@ -238,6 +239,7 @@ public class UserController {
                 .lambdaQuery()
                 .eq(SUser::getMobile, mobile)
                 .one();
+        user.setIntranetAccess( userLogin.getAuthCode().toCharArray()[0] == '1');
         validLoginUser(user, mobile, request);
         return CommonResponse.success(StpUtil.getTokenInfo().getTokenValue());
     }
@@ -272,7 +274,7 @@ public class UserController {
         Boolean googleSuccess =   reCaptchaResult(reCaptchaDto.getGoogleResponse());
         if (googleSuccess) {
             sendSmsCode(reCaptchaDto.getMobile());
-            String authCode = IdUtil.randomUUID();
+            String authCode = "0"+IdUtil.randomUUID();
             ServiceUtil.authTokenCache.put(reCaptchaDto.getMobile(), authCode);
             return CommonResponse.success(authCode);
         }
@@ -318,34 +320,34 @@ public class UserController {
      * @param reCaptchaDto
      * @return
      */
-//    @SatPermission(apiDesc = "人机校验SM", type = ApiTypeEnum.WHITE_API)
-//    @PostMapping("/reCaptchaSm")
+    @SatPermission(apiDesc = "人机校验SM", type = ApiTypeEnum.WHITE_API)
+    @PostMapping("/reCaptchaSm")
     public CommonResponse<String> reCaptchaSm(HttpServletRequest request, @RequestBody @Valid UserReCaptchaDto reCaptchaDto) {
-        //        SmUserLoginLimit loginLimit = JacksonUtil.parseObject(sysDictService.getValue(SfCoreDictGlobalConstant.SM_LOGIN_LIMIT_CFG), SmUserLoginLimit.class);
-//        //判断IP请求来源，是否为商密网的网段
-//        String referer = request.getHeader("referer");
-//        if (StrUtil.isBlank(referer)
-//                || !referer.contains(loginLimit.getHostIp())) {
-//            log.error("referer 异常 {}",referer);
-//            return CommonResponse.error("Header 异常。") ;
-//        }
-//
-//        String origin = request.getHeader("Origin");
-//        if (StrUtil.isBlank(origin)
-//                || !origin.contains(loginLimit.getHostIp())) {
-//            log.error("origin 异常 {}",origin);
-//            return CommonResponse.error("Header 异常。") ;
-//        }
-//        //再校验请求IP
-//        String loginIp = CommonUtil.getClientIP(request);
-//
-//        loginLimit.getSmIpList().removeIf(item->!loginIp.contains(item));
-//        if(CollectionUtil.isEmpty(loginLimit.getSmIpList())){
-//            log.error("IP来源 异常 {}",loginIp);
-//            return CommonResponse.error("请求来源 异常。") ;
-//        }
+        SmUserLoginLimit loginLimit = JacksonUtil.parseObject(sysDictService.getValue(SfCoreDictGlobalConstant.SM_LOGIN_LIMIT_CFG), SmUserLoginLimit.class);
+        //判断IP请求来源，是否为商密网的网段
+        String referer = request.getHeader("referer");
+        if (StrUtil.isBlank(referer)
+                || !referer.contains(loginLimit.getHostIp())) {
+            log.error("referer 异常 {}",referer);
+            return CommonResponse.error("Header 异常。") ;
+        }
+
+        String origin = request.getHeader("Origin");
+        if (StrUtil.isBlank(origin)
+                || !origin.contains(loginLimit.getHostIp())) {
+            log.error("origin 异常 {}",origin);
+            return CommonResponse.error("Header 异常。") ;
+        }
+        //再校验请求IP
+        String loginIp = CommonUtil.getClientIP(request);
+
+        loginLimit.getSmIpList().removeIf(item->!loginIp.contains(item));
+        if(CollectionUtil.isEmpty(loginLimit.getSmIpList())){
+            log.error("IP来源 异常 {}",loginIp);
+            return CommonResponse.error("请求来源 异常。") ;
+        }
         sendSmsCode(reCaptchaDto.getMobile());
-        String authCode = IdUtil.randomUUID();
+        String authCode = "1"+IdUtil.randomUUID();
         ServiceUtil.authTokenCache.put(reCaptchaDto.getMobile(), authCode);
         return CommonResponse.success(authCode);
     }
@@ -376,9 +378,8 @@ public class UserController {
         }
     }
 
-
     private boolean isProd() {
-        return SfCoreSystemGlobalConstant.SAT_KEY.equals(activeProfile);
+        return  activeProfile.equals("sm") || activeProfile.equals("prod");
 
     }
 

@@ -83,6 +83,11 @@ public class BSystem implements Serializable {
      */
     private BooleanFlagEnum pubFlag;
 
+    /**
+     * 是否为内部访问
+     */
+    private BooleanFlagEnum intranetAccess;
+
   /**
      * 系统代号
      */
