@@ -7,6 +7,7 @@ import java.io.Serializable;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmResultTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
 import lombok.Getter;
@@ -54,6 +55,11 @@ public class SAlgorithm implements Serializable {
      * 处理描述
      */
     private String algorithmResultDesc;
+
+    /**
+     * 输出结果类型
+     */
+    private AlgorithmResultTypeEnum algorithmResultType;
 
     public static Map<String, String> parseParamMappingOptions(String algorithmResultDesc) {
         if (algorithmResultDesc == null || !algorithmResultDesc.contains("|")) {

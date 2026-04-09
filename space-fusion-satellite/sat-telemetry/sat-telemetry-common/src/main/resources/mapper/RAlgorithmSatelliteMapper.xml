@@ -8,7 +8,8 @@
             t2.id as algorithm_satellite_id,
             t2.satellite_id,
             t2.param_mapping as param_mapping,
-            t1.algorithm_result_desc
+            t1.algorithm_result_desc,
+            t1.algorithm_result_type
         FROM
             s_algorithm t1
                 INNER JOIN r_algorithm_satellite t2 ON t2.algorithm_id = t1.id

@@ -115,21 +115,37 @@ public class ParamController {
 //        } else {
 //            paramService.appendSatelliteParamPermission(permissionHandleDto,satelliteDTO, satelliteDTO.getSatelliteId());
 //        }
-        paramService.appendSatelliteParamPermission(permissionHandleDto,satelliteDTO, satelliteDTO.getSatelliteId());
         List<VueBigSelectVO> retVo = permissionHandleDto.getVueBigSelectVOList();
+        algorithmPackageMake(retVo, satelliteDTO);
+        paramService.appendSatelliteParamPermission(permissionHandleDto,satelliteDTO, satelliteDTO.getSatelliteId());
         if (satelliteDTO.isOnlyPackage()) {
             retVo.forEach(item -> item.setC(null));
         }
-        algorithmPackageMake(retVo, satelliteDTO);
         return CommonResponse.success(retVo);
     }
 
     private void algorithmPackageMake(List<VueBigSelectVO> retVo, QueryAuthParamDTO satelliteDTO) {
+        CommonResponse<List<AlgorithmPackageVo>> algorithmPackageListResp = satTelemetryStatisticsFeignService.algorithmPackageList(satelliteDTO.getSatelliteId());
+        if (!algorithmPackageListResp.isStatus()) {
+            log.error("获取算法计算参数包列表失败：{}", algorithmPackageListResp.getMsg());
+            return;
+        }
+        List<AlgorithmPackageVo> algorithmPackageVoList = algorithmPackageListResp.getInfo();
+        if (CollectionUtil.isEmpty(algorithmPackageVoList)) {
+            return;
+        }
         VueBigSelectVO algorithmCalcPackage = VueBigSelectVO.makeVo("算法计算", String.valueOf(AlgorithmTypeEnum.getPackageId()));
         retVo.add(algorithmCalcPackage);
         algorithmCalcPackage.setC(new ArrayList<>());
         if (!satelliteDTO.isOnlyPackage()) {
-            CommonResponse<List<AlgorithmPackageVo>> algorithmPackageListResp = satTelemetryStatisticsFeignService.algorithmPackageList(satelliteDTO.getSatelliteId());
+            algorithmPackageVoList.stream().forEach(algorithmPackageVo -> {
+                VueBigSelectVO algorithmPackage = VueBigSelectVO.makeVo(algorithmPackageVo.getParamCode()+"_"+algorithmPackageVo.getParamName(), algorithmPackageVo.getParamCode());
+                algorithmPackage.putKey(AlgorithmTypeEnum.getPackageId());
+                algorithmPackage.setC(null);
+                algorithmCalcPackage.getC().add(algorithmPackage);
+            });
+
+           /* CommonResponse<List<AlgorithmPackageVo>> algorithmPackageListResp = satTelemetryStatisticsFeignService.algorithmPackageList(satelliteDTO.getSatelliteId());
             if (algorithmPackageListResp.isStatus()) {
                 List<AlgorithmPackageVo> algorithmPackageVoList = algorithmPackageListResp.getInfo();
                 if(CollectionUtil.isNotEmpty(algorithmPackageVoList)){
@@ -142,7 +158,7 @@ public class ParamController {
                 }
             } else {
                 log.error("获取算法计算参数包列表失败：{}", algorithmPackageListResp.getMsg());
-            }
+            }*/
         }
     }
 
