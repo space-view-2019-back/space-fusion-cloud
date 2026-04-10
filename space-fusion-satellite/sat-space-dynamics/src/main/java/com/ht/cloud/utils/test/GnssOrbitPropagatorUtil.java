@@ -8,15 +8,16 @@ import org.hipparchus.ode.nonstiff.ClassicalRungeKuttaIntegrator;
 import org.orekit.bodies.CelestialBodyFactory;
 import org.orekit.bodies.OneAxisEllipsoid;
 import org.orekit.forces.drag.DragForce;
-import org.orekit.forces.drag.HarrisPriester;
 import org.orekit.forces.drag.IsotropicDrag;
-import org.orekit.forces.drag.dragmodels.ConstantDragCoefficient;
 import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.Transform;
+import org.orekit.models.earth.atmosphere.Atmosphere;
+import org.orekit.models.earth.atmosphere.NRLMSISE00;
+import org.orekit.models.earth.atmosphere.data.MarshallSolarActivityFutureEstimation;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.numerical.NumericalPropagator;
@@ -42,7 +43,7 @@ public class GnssOrbitPropagatorUtil {
      * @param gnssData        输入的 GNSS 数据（ITRF坐标系，北京时间）
      * @param durationHours   递推时长（小时）
      * @param stepMinutes     数据输出间隔（分钟）
-     * @param satelliteMass   卫星质量（kg）
+     * @param satelliteMass   卫星质量（kg）- 当前版本暂未使用，预留给未来扩展
      * @param dragCoefficient 阻力系数 Cd（无量纲）
      * @param crossSectionArea 迎风面积（m²）
      * @return List<SatelliteGnssData> 递推生成的轨位数据列表（ITRF坐标系，北京时间）
@@ -114,12 +115,21 @@ public class GnssOrbitPropagatorUtil {
                 new HolmesFeatherstoneAttractionModel(itrf, gravityProvider);
         propagator.addForceModel(j2Force);
 
-        // 添加大气阻力（使用 HarrisPriester 大气模型）
+        // 添加大气阻力（使用 NRLMSISE00 大气模型）
         OneAxisEllipsoid earth = OrekitUtil.getSimpleEopEarthModel();
-        HarrisPriester atmosphere = new HarrisPriester(earth, CelestialBodyFactory.getSun());
-        IsotropicDrag dragSensitive = new IsotropicDrag(crossSectionArea, new ConstantDragCoefficient(dragCoefficient));
-        DragForce dragForce = new DragForce(atmosphere, dragSensitive);
-        propagator.addForceModel(dragForce);
+        try {
+            // 加载太阳活动数据
+            MarshallSolarActivityFutureEstimation msafe = new MarshallSolarActivityFutureEstimation(
+                    MarshallSolarActivityFutureEstimation.DEFAULT_SUPPORTED_NAMES,
+                    MarshallSolarActivityFutureEstimation.StrengthLevel.AVERAGE);
+            Atmosphere atmosphere = new NRLMSISE00(msafe, CelestialBodyFactory.getSun(), earth);
+            // 创建大气阻力模型
+            DragForce dragForce = new DragForce(atmosphere, new IsotropicDrag(crossSectionArea, dragCoefficient));
+            propagator.addForceModel(dragForce);
+        } catch (Exception e) {
+            // 如果太阳活动数据加载失败，使用简化的大气模型（无大气阻力）
+            System.err.println("Warning: Failed to load solar activity data, drag force not applied: " + e.getMessage());
+        }
 
         List<SatelliteGnssData> result = new ArrayList<>();
 
