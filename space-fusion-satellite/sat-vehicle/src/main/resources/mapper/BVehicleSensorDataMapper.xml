@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BVehicleSensorDataMapper">
+
+    <select id="getVehicleSensorData" resultType="com.ht.cloud.model.vo.vehicle.VehicleSensorGpsDataVO">
+        select
+            longitude as  lon,
+            latitude as  lat,
+            report_time as  time
+        from b_vehicle_gps_data
+        where
+            vehicle_train_id = #{vehicleTrainId}
+          and
+        report_time BETWEEN #{startTime} and #{endTime}
+        order by report_time asc
+    </select>
+
+    <select id="getVehicleSensorChartData" resultType="java.util.Map">
+        select
+        <foreach collection="paramKeys" item="id"
+                 open="" separator="," close=",">
+            ${id}
+        </foreach>
+        report_time
+        from b_vehicle_sensor_data
+        where
+        vehicle_train_id = #{vehicleTrainId}
+        and
+        report_time BETWEEN #{startTime} and #{endTime}
+        order by report_time desc
+    </select>
+
+
+</mapper>

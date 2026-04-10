@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BVehicleMapper">
+
+    <update id="updateVehicleTrain">
+        update b_vehicle_train set paused = #{paused}
+        where id = #{vehicleTrainId}
+    </update>
+
+    <select id="trainList" resultType="com.ht.cloud.model.entity.BVehicle">
+        select
+            bv.id,
+            bv.car_name,
+            bv.last_sensor_data_id,
+            bv.last_gps_data_id,
+            bv.last_updated_at,
+            bv.vehicle_train_id,
+            bv.ext_info,
+            bvt.destination,
+            bvt.estimated_arrival,
+            bvt.origin,
+            bvt.estimated_departure,
+            bvt.paused
+        from b_vehicle bv
+                 inner join b_vehicle_train bvt
+                 on bv.vehicle_train_id= bvt.id
+     </select>
+
+</mapper>

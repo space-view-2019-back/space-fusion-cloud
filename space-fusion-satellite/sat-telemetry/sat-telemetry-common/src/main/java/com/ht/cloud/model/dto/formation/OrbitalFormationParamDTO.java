@@ -1,0 +1,106 @@
+package com.ht.cloud.model.dto.formation;
+
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
+import com.ht.cloud.model.entity.BPackageData;
+import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.enums.DelayFlagEnum;
+import com.ht.cloud.telemetry.param.ProtocolParam;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.DateUtil;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+import java.sql.Timestamp;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+
+@EqualsAndHashCode(callSuper = true)
+@Slf4j
+@Data
+@NoArgsConstructor
+public class OrbitalFormationParamDTO extends SatelliteGnssData {
+    /**
+     * GNSS数据状态 0-正常
+     */
+    private boolean normal;
+
+    public static OrbitalFormationParamDTO makeData(Set<BPackageData> packageDataList, OrbitalFormationParamCfg paramCfgBO, Long satelliteId) {
+        List<BPackageData> packageDataArray = new ArrayList<>(packageDataList);
+        for (int i = packageDataArray.size() - 1; i >= 0; i--) {
+            OrbitalFormationParamDTO orbitalCtlParamDTO =makeData(packageDataArray.get(i), paramCfgBO, satelliteId);
+            if (ObjectUtil.isNull(orbitalCtlParamDTO)) {
+                continue;
+            }
+            return orbitalCtlParamDTO;
+        }
+        return null;
+    }
+
+    private static OrbitalFormationParamDTO makeData(BPackageData packageData, OrbitalFormationParamCfg paramCfgBO, Long satelliteId) {
+        OrbitalFormationParamDTO orbitalCtlParamDTO = new OrbitalFormationParamDTO(packageData.getSatelliteTime());
+        orbitalCtlParamDTO.setNormal(Objects.requireNonNull(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("pos"))).intValue() == 0);
+        if (!orbitalCtlParamDTO.isNormal()) {
+            return null;
+        }
+        orbitalCtlParamDTO.setRx(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("rx")));
+        orbitalCtlParamDTO.setRy(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("ry")));
+        orbitalCtlParamDTO.setRz(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("rz")));
+
+        orbitalCtlParamDTO.setVx(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vx")));
+        orbitalCtlParamDTO.setVy(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vy")));
+        orbitalCtlParamDTO.setVz(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vz")));
+
+        return orbitalCtlParamDTO;
+    }
+
+    public static List<OrbitalFormationParamDTO> makeDataList(Set<BPackageData> packageDataList, OrbitalFormationParamCfg paramCfgBO, Long satelliteId) {
+        List<OrbitalFormationParamDTO> dataList = new ArrayList<>(packageDataList.size());
+        AtomicReference<OrbitalFormationParamDTO> atomicReference = new AtomicReference<>();
+        packageDataList.forEach(packageData -> {
+            OrbitalFormationParamDTO orbitalCtlParamDTO =makeData(packageData,paramCfgBO,satelliteId);
+            if (ObjectUtil.isNotNull(orbitalCtlParamDTO)) {
+                dataList.add(orbitalCtlParamDTO);
+                if(Objects.isNull(atomicReference.get())) {
+                    atomicReference.set(orbitalCtlParamDTO);
+                }else {
+                    long betSec = LocalDateTimeUtil.between(atomicReference.get().getTime(), orbitalCtlParamDTO.getTime(), ChronoUnit.SECONDS);
+                    if (betSec> paramCfgBO.getGnssInvSec()){
+                        String msg = String.format("GNSS数据量超【阈值间隔】%s秒(%s)，关联数据#(1): %s (2): %s",paramCfgBO.getGnssInvSec(),betSec,atomicReference.get().getTime(),orbitalCtlParamDTO.getTime());
+                        throw new InvalidParamException(msg);
+                    }
+                }
+            }
+        });
+       return dataList;
+    }
+
+
+
+    private static Double getFixedData(Long satelliteId, byte[] data, String paramCode) {
+        BParam param = CacheManager.getBParam(satelliteId, paramCode);
+        ProtocolParam protocolParam = CacheManager.getParamIdProtocolParamCache(param.getId());
+        try {
+            return protocolParam.unpack(null, DelayFlagEnum.REALTIME, data, null, null, Boolean.FALSE).getParamValue();
+        } catch (Exception e) {
+            log.error("卫星[{}] 参数值 [{}]提取异常！", param.getSatelliteId(), param.getParaCode(), e);
+            return 0.00;
+        }
+    }
+
+    public OrbitalFormationParamDTO(Timestamp satelliteTime) {
+        this.time = DateUtil.toLocalDateTime(satelliteTime);
+    }
+
+    public SatelliteGnssData trans() {
+        return new SatelliteGnssData(this.time, this.rx, this.ry, this.rz, this.vx, this.vy, this.vz);
+    }
+}
