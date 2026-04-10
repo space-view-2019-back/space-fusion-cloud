@@ -10,6 +10,7 @@ import org.orekit.bodies.OneAxisEllipsoid;
 import org.orekit.forces.drag.DragForce;
 import org.orekit.forces.drag.HarrisPriester;
 import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.dragmodels.ConstantDragCoefficient;
 import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
@@ -116,7 +117,7 @@ public class GnssOrbitPropagatorUtil {
         // 添加大气阻力（使用 HarrisPriester 大气模型）
         OneAxisEllipsoid earth = OrekitUtil.getSimpleEopEarthModel();
         HarrisPriester atmosphere = new HarrisPriester(earth, CelestialBodyFactory.getSun());
-        IsotropicDrag dragSensitive = new IsotropicDrag(crossSectionArea, dragCoefficient);
+        IsotropicDrag dragSensitive = new IsotropicDrag(crossSectionArea, new ConstantDragCoefficient(dragCoefficient));
         DragForce dragForce = new DragForce(atmosphere, dragSensitive);
         propagator.addForceModel(dragForce);
 
