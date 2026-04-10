@@ -74,11 +74,20 @@ public class GnssOrbitPropagatorUtil {
 
     /**
      * 将 J2000 坐标系下的位置速度转换为 ITRF 坐标系
+     *
+     * @param pvJ2000  J2000坐标系下的 PVCoordinates
+     * @param date     转换时刻的 AbsoluteDate
+     * @return ITRF坐标系下的 PVCoordinates
      */
     public static PVCoordinates convertJ2000ToITRF(
             PVCoordinates pvJ2000,
             AbsoluteDate date) {
-        // TODO: 实现
-        return null;
+        // 获取坐标系
+        Frame itrf = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
+        Frame j2000 = FramesFactory.getEME2000();
+
+        // 获取转换并执行
+        Transform transform = j2000.getTransformTo(itrf, date);
+        return transform.transformPVCoordinates(pvJ2000);
     }
 }
