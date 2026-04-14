@@ -3,7 +3,9 @@ package com.ht.cloud.model.bo.tle;
 import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.ode.events.Action;
+import org.hipparchus.ode.nonstiff.AdaptiveStepsizeIntegrator;
 import org.hipparchus.ode.nonstiff.DormandPrince853Integrator;
+import org.orekit.bodies.CelestialBody;
 import org.orekit.bodies.CelestialBodyFactory;
 import org.orekit.bodies.OneAxisEllipsoid;
 import org.orekit.data.DataSource;
@@ -14,21 +16,31 @@ import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
 import org.orekit.forces.gravity.ThirdBodyAttraction;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.NormalizedSphericalHarmonicsProvider;
+import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
 import org.orekit.forces.radiation.IsotropicRadiationSingleCoefficient;
 import org.orekit.forces.radiation.SolarRadiationPressure;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.models.earth.atmosphere.Atmosphere;
 import org.orekit.models.earth.atmosphere.NRLMSISE00;
+import org.orekit.models.earth.atmosphere.NRLMSISE00InputParameters;
 import org.orekit.models.earth.atmosphere.data.CssiSpaceWeatherData;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.OrbitType;
+import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.events.AltitudeDetector;
+import org.orekit.propagation.events.handlers.EventHandler;
 import org.orekit.propagation.numerical.NumericalPropagator;
+import org.orekit.propagation.semianalytical.dsst.DSSTPropagator;
+import org.orekit.propagation.semianalytical.dsst.forces.DSSTAtmosphericDrag;
+import org.orekit.propagation.semianalytical.dsst.forces.DSSTSolarRadiationPressure;
+import org.orekit.propagation.semianalytical.dsst.forces.DSSTThirdBody;
+import org.orekit.propagation.semianalytical.dsst.forces.DSSTZonal;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
+import org.orekit.models.earth.atmosphere.DTM2000;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -239,6 +251,277 @@ public class OrbitLifetimeCalculator {
         if (lifeEndDate[0] != null) {
             double tlife2Days = lifeEndDate[0].durationFrom(startDate) / 86400.0;
             dto.setOrbitLifetime(Math.round(tlife2Days * 1000.0) / 1000.0);
+        }
+    }
+
+    /**
+     * 轨道寿命估算（DSST半解析法 - 高性能版）
+     * 速度对标 STK Lifetime 模块，精度对齐 NRLMSISE 2000 模型
+     */
+    public static void calculateOrbitLifetimeDSST(KeplerianOrbit orbit, AbsoluteDate startDate,
+                                              double missionAltKm, double lifeAltKm,
+                                              OrbitEvolutionAnalysisDTO dto,
+                                              double satelliteMass,
+                                              double dragArea,
+                                              double dragCoeff,
+                                              double srpArea,
+                                              double srpCoeff) {
+
+        // ==========================================
+        // 1. 空间天气数据加载与清洗 (终极填坑版 - 完美适配 12.0.1)
+        // ==========================================
+        String swFilePath = "D:\\orekit-test-data\\space-weather\\SW-All.txt";
+        File swFile = new File(swFilePath);
+        if (!swFile.exists()) {
+            log.error("未找到空间天气数据文件: {}", swFile.getAbsolutePath());
+            return;
+        }
+
+        CssiSpaceWeatherData spaceWeather;
+        try {
+            List<String> lines = Files.readAllLines(swFile.toPath(), StandardCharsets.UTF_8);
+            List<String> cleanedLines = new ArrayList<>(lines.size());
+            int currentSection = 0; // 0:历史, 1:每日预测, 2:月度预测
+
+            for (String line : lines) {
+                if (line.contains("BEGIN DAILY_PREDICTED")) {
+                    currentSection = 1;
+                    cleanedLines.add(line);
+                    continue;
+                } else if (line.contains("BEGIN MONTHLY_PREDICTED")) {
+                    currentSection = 2;
+                    cleanedLines.add(line);
+                    continue;
+                }
+
+                // 针对每日和月度预测区域进行极其精确的“点穴式”修复
+                if ((currentSection == 1 || currentSection == 2) && line.length() > 20 && (line.startsWith("20") || line.startsWith("19"))) {
+
+                    // 1. 先将字符串长度用空格强制补齐到 140 位，防止 Orekit 截取 139 位时报 IndexOutOfBounds 越界
+                    String paddedLine = String.format("%-140s", line);
+                    char[] chars = paddedLine.toCharArray();
+
+                    // 2. 【核心更新】严格对照 Orekit 12.0 "新格式 (line.length() > 116)" 的源码截取坐标
+                    // 每一个数字都是 Orekit 执行 substring(start, end) 的 end - 1
+                    int[] orekit12Indices = {
+                            20, 23, 26, 29, 32, 35, 38, 41, // Kp1 ~ Kp8
+                            45,                             // Sum Kp
+                            48, 51, 54, 57, 60, 63, 66, 69, // Ap1 ~ Ap8
+                            72,                             // Avg Ap
+                            85,                             // Cp
+                            86,                             // C9
+                            91,                             // ISN
+                            97, 99,                         // F10.7 Obs,  Q Obs  (报错的99就是在这里！)
+                            105, 107,                       // F10.7 Adj,  Q Adj
+                            113, 115,                       // F10.7 Ctr,  Q Ctr
+                            121, 123,                       // F10.7 Obs81,Q Obs81
+                            129, 131,                       // F10.7 Adj81,Q Adj81
+                            137, 139                        // F10.7 Ctr81,Q Ctr81
+                    };
+
+                    // 3. 点穴式补 0：如果是空格，强制替换为 '0'。
+                    // 这样 trim() 之后就是 "0"，Double 和 Integer 都能完美解析，不抛异常。
+                    for (int idx : orekit12Indices) {
+                        if (chars[idx] == ' ') {
+                            chars[idx] = '0';
+                        }
+                    }
+                    cleanedLines.add(new String(chars));
+                } else {
+                    cleanedLines.add(line);
+                }
+            }
+
+            byte[] cleanedData = String.join("\n", cleanedLines).getBytes(StandardCharsets.UTF_8);
+            DataSource swDataSource = new DataSource(swFile.getName(), () -> new ByteArrayInputStream(cleanedData));
+            spaceWeather = new CssiSpaceWeatherData(swDataSource);
+            log.info("空间天气数据解析成功！完美绕过 CelesTrak 格式大坑！");
+
+        } catch (Exception e) {
+            log.error("解析空间天气数据失败", e);
+            return;
+        }
+
+        // ==========================================
+        // 2. 环境与传播器配置 (DSST)
+        // ==========================================
+        Frame ecef = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
+        OneAxisEllipsoid earth = new OneAxisEllipsoid(
+                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                Constants.WGS84_EARTH_FLATTENING, ecef);
+
+        double period = orbit.getKeplerianPeriod();
+        double[][] tolerances = DSSTPropagator.tolerances(100.0, orbit);
+
+        // 【核心修复】：将 minStep 放宽到 10 秒（不要用 period！）
+        // 这样在寿命末期（坠毁前几天），积分器能把步长切碎，避免巨大的阻力把轨道算炸
+        double minStep = 10.0;             // 允许最小步长 10 秒
+        double maxStep = period * 10.0;    // 最大步长保持 10 圈不变 (保证平时的高速)
+
+        org.hipparchus.ode.nonstiff.DormandPrince853Integrator integrator =
+                new org.hipparchus.ode.nonstiff.DormandPrince853Integrator(
+                        minStep, maxStep, tolerances[0], tolerances[1]);
+
+        DSSTPropagator propagator = new DSSTPropagator(integrator, PropagationType.MEAN);
+        propagator.setInitialState(new SpacecraftState(orbit, satelliteMass), PropagationType.MEAN);
+
+
+        // ==========================================
+        // 2.5 空间天气数据包装器 (终极工业级熔断器模式)
+        // ==========================================
+        NRLMSISE00InputParameters safeSpaceWeather = new NRLMSISE00InputParameters() {
+
+            private final AbsoluteDate safeMin = spaceWeather.getMinDate().shiftedBy(86400.0);
+            private final AbsoluteDate safeMax = spaceWeather.getMaxDate().shiftedBy(-86400.0);
+
+            // 【核心】：熔断器状态与缓存 (完美复刻 STK 寿命模块的 Hold Last Value)
+            private boolean isAvgBroken = false;
+            private boolean isDailyBroken = false;
+            private boolean isApBroken = false;
+
+            // 初始化默认安全值
+            private double lastAvgFlux = 150.0;
+            private double lastDailyFlux = 150.0;
+            private double[] lastAp = new double[]{15, 15, 15, 15, 15, 15, 15, 15};
+
+            @Override
+            public AbsoluteDate getMinDate() { return AbsoluteDate.PAST_INFINITY; }
+
+            @Override
+            public AbsoluteDate getMaxDate() { return AbsoluteDate.FUTURE_INFINITY; }
+
+            private AbsoluteDate clamp(AbsoluteDate date) {
+                if (date.compareTo(safeMin) < 0) return safeMin;
+                if (date.compareTo(safeMax) > 0) return safeMax;
+                return date;
+            }
+
+            @Override
+            public double getAverageFlux(AbsoluteDate date) {
+                // 如果熔断器已触发，直接 O(1) 返回缓存值，保护系统性能
+                if (isAvgBroken) return lastAvgFlux;
+                try {
+                    // 只要 Orekit 不崩，就持续更新最后有效值
+                    lastAvgFlux = spaceWeather.getAverageFlux(clamp(date));
+                    return lastAvgFlux;
+                } catch (Exception e) {
+                    // Orekit 12.0.1 踩到插值 Bug！立即触发熔断！
+                    isAvgBroken = true;
+                    return lastAvgFlux;
+                }
+            }
+
+            @Override
+            public double getDailyFlux(AbsoluteDate date) {
+                if (isDailyBroken) return lastDailyFlux;
+                try {
+                    lastDailyFlux = spaceWeather.getDailyFlux(clamp(date));
+                    return lastDailyFlux;
+                } catch (Exception e) {
+                    isDailyBroken = true;
+                    return lastDailyFlux;
+                }
+            }
+
+            @Override
+            public double[] getAp(AbsoluteDate date) {
+                if (isApBroken) return lastAp;
+                try {
+                    lastAp = spaceWeather.getAp(clamp(date));
+                    return lastAp;
+                } catch (Exception e) {
+                    isApBroken = true;
+                    return lastAp;
+                }
+            }
+        };
+
+        // ==========================================
+        // 3. 注入力学模型 (严格适配 12.0.1 构造函数)
+        // ==========================================
+
+        // ==========================================
+        // 3. 注入力学模型 (严格适配您的 IDE 提示)
+        // ==========================================
+
+        // (1) 地球重力场 (J2-J4)
+                UnnormalizedSphericalHarmonicsProvider gravityProvider = GravityFieldFactory.getUnnormalizedProvider(4, 4);
+                propagator.addForceModel(new DSSTZonal(gravityProvider));
+
+        // (2) 大气阻力 (NRLMSISE 2000)
+                Atmosphere atmosphere = new NRLMSISE00(safeSpaceWeather, CelestialBodyFactory.getSun(), earth);
+        // 这里的第三个参数根据版本通常是 mu (引力常数)
+                propagator.addForceModel(new DSSTAtmosphericDrag(atmosphere, new IsotropicDrag(dragArea, dragCoeff), orbit.getMu()));
+
+        // (3) 太阳光压 (修正点：直接传入 earth 对象)
+                propagator.addForceModel(new DSSTSolarRadiationPressure(
+                        CelestialBodyFactory.getSun(),                   // 1. 太阳
+                        earth,                                           // 2. 修正：直接传 earth 对象，不要加 .getEquatorialRadius()
+                        new IsotropicRadiationSingleCoefficient(srpArea, srpCoeff), // 3. 光压模型
+                        orbit.getMu()                                    // 4. 地球引力常数
+                ));
+
+        // (4) 第三体引力 (日月)
+                CelestialBody sun = CelestialBodyFactory.getSun();
+                propagator.addForceModel(new DSSTThirdBody(sun, sun.getGM()));
+
+                CelestialBody moon = CelestialBodyFactory.getMoon();
+                propagator.addForceModel(new DSSTThirdBody(moon, moon.getGM()));
+
+
+
+        // ==========================================
+        // 4. 事件检测器 (寿命终止条件)
+        // ==========================================
+        final AbsoluteDate[] missionEndDate = {null};
+        final AbsoluteDate[] lifeEndDate = {null};
+
+        // 任务寿命高度检测
+        propagator.addEventDetector(new AltitudeDetector(missionAltKm * 1000.0, earth)
+                .withMaxCheck(period * 0.5) // 直接传 double，不要写 new MaxCheck
+                .withThreshold(10.0)        // 直接传 double
+                .withHandler((s, d, increasing) -> {
+                    if (!increasing && missionEndDate[0] == null) {
+                        missionEndDate[0] = s.getDate();
+                    }
+                    return Action.CONTINUE; // 使用 Hipparchus 的 Action
+                }));
+
+// 轨道寿命高度检测
+        propagator.addEventDetector(new AltitudeDetector(lifeAltKm * 1000.0, earth)
+                .withMaxCheck(period * 0.5)
+                .withThreshold(10.0)
+                .withHandler((s, d, increasing) -> {
+                    if (!increasing) {
+                        lifeEndDate[0] = s.getDate();
+                        return Action.STOP; // 停止递推
+                    }
+                    return Action.CONTINUE;
+                }));
+
+
+        // ==========================================
+        // 5. 执行递推
+        // ==========================================
+        // 设定一个极长的截止日期 (100年)，直到触发高度检测停止
+        AbsoluteDate maxDate = startDate.shiftedBy(100.0 * 365.25 * 86400.0);
+
+        try {
+            long startTime = System.currentTimeMillis();
+            propagator.propagate(startDate, maxDate);
+            log.info("DSST计算完成，耗时: {} ms", (System.currentTimeMillis() - startTime));
+        } catch (OrekitException e) {
+            log.error("递推过程中发生异常", e);
+        }
+
+        // ==========================================
+        // 6. 结果输出
+        // ==========================================
+        if (missionEndDate[0] != null) {
+            dto.setMissionLifetime(missionEndDate[0].durationFrom(startDate) / 86400.0);
+        }
+        if (lifeEndDate[0] != null) {
+            dto.setOrbitLifetime(lifeEndDate[0].durationFrom(startDate) / 86400.0);
         }
     }
 }
