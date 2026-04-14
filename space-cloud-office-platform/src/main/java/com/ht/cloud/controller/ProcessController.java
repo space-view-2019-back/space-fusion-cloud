@@ -34,6 +34,7 @@ import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -341,27 +342,9 @@ public class ProcessController {
     @SatPermission(apiDesc = "发起审批", type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/submit")
     public CommonResponse<Long> submit(@RequestBody @Valid SubmitProcessBO submitProcessBO) {
-        TemplateTypeEnum templateTypeEnum = TemplateTypeEnum.getEnum(submitProcessBO.getTemplateType());
-        if (ObjectUtil.isNull(templateTypeEnum)) {
-            return CommonResponse.error("模板类型错误！！！");
-        }
-        // 验证节点信息
-        EntityValidateUtil.valid(submitProcessBO.getNodeVos());
-        // 获取并验证流程模板
-        BProcessTemplate processTemplate = processTemplateService.getById(submitProcessBO.getNodeVos().getFirst().getTemplateId());
-        if (ObjectUtil.isNull(processTemplate)) {
-            return CommonResponse.errorID();
-        }
-        // 获取当前登录用户ID
-        Long loginId = submitProcessBO.getLoginId();
-        // 创建流程实体
-        BProcess process = BProcess.makeCallProcess(submitProcessBO, loginId);
-        process.putProcessTemplate(processTemplate);
-        Map<String, List<Long>> userMaps = submitProcessBO.getUserMaps();
-        if(userMaps == null) {userMaps = new HashMap<>();}
-        processService.saveProcessInfo(process, processTemplate.getId(), submitProcessBO.getNodeVos(), loginId, userMaps);
-        return CommonResponse.success(process.getId());
+        return processService.submitProcess(submitProcessBO);
     }
+
 
     /**
      * 审批中心

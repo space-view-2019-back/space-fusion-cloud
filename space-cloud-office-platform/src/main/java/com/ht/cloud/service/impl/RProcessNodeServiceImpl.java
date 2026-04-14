@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
@@ -42,7 +43,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -196,11 +200,38 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
 
 
     @Override
-    public void handleCallBack(BProcess process,ProcessStatusEnum processStatus){
+    public void handleCallBack(BProcess process,ProcessStatusEnum processStatus) {
+        String authorization = StpUtil.getTokenValue();
+        switch (process.getType()) { // 异步和同步调用，二选一
+            case RAG_FILE_ACCESS_APPROVE -> { // 最保险的做法，三秒后执行回调，需要前端配合3秒内防重复提交和3秒后刷新
+                VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                    try {
+                        // 延迟 3 秒。虚拟线程 sleep 不会阻塞底层 OS 线程，代价极低
+                        Thread.sleep(Duration.ofSeconds(3));
+
+                        // 3秒后执行实际业务逻辑
+                        handleCallBackOpt(process, processStatus, authorization);
+
+                    } catch (InterruptedException e) {
+                        // 恢复中断状态
+                        Thread.currentThread().interrupt();
+                    }
+                });
+                break;
+            }
+            default -> {    // 不影响原来的业务逻辑
+                // 默认处理
+                handleCallBackOpt(process, processStatus, authorization);
+                break;
+            }
+        }
+    }
+
+    private void handleCallBackOpt(BProcess process, ProcessStatusEnum processStatus, String authorization) {
         switch (process.getType()){
-            case PRODUCTION_PLANNING,DIGITAL_BOARD,BIZ_OPS,QUALITY_CONFIRM -> {
+            case PRODUCTION_PLANNING,DIGITAL_BOARD,BIZ_OPS,QUALITY_CONFIRM,RAG_FILE_ACCESS_APPROVE -> {
                 SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
-                dynamicServiceCaller.callService(submitProcessBO,process.getRefId(),processStatus);
+                dynamicServiceCaller.callService(submitProcessBO, process.getRefId(), processStatus, authorization);
             }
         }
     }
@@ -426,7 +457,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         Map<String, CustomCardDataDTO> customCardDataMaps = customCardDataDTOS.stream().collect(Collectors.toMap(CustomCardDataDTO::getValue, Function.identity()));
         customCardDataDTOS.forEach(item->item.setValue(StrUtil.EMPTY));
         switch (process.getType()){
-            case PRODUCTION_PLANNING,DIGITAL_BOARD ,BIZ_OPS-> {
+            case PRODUCTION_PLANNING,DIGITAL_BOARD ,BIZ_OPS, RAG_FILE_ACCESS_APPROVE-> {
                 //数值转换
                 SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
                 submitProcessBO.getCardInfoMap().forEach((cardKey,cardValue)->{

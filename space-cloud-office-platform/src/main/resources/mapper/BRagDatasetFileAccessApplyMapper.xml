@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BRagDatasetFileAccessApplyMapper">
+
+    <!-- 根据审批申请ID查询文件详情列表 -->
+    <select id="selectFileDetailListByApplyId" resultType="com.ht.cloud.model.vo.rag.BRagDatasetFileAccessApplyFileVo">
+        SELECT
+            d.access_apply_id AS accessApplyId,
+            d.file_id AS fileId,
+            f.file_name AS fileName,
+            d.remaining_attempts AS remainingAttempts
+        FROM b_rag_dataset_file_access_apply_detail d
+        LEFT JOIN b_rag_dataset_file f ON d.file_id = f.id
+        WHERE d.access_apply_id = #{accessApplyId}
+    </select>
+
+    <!-- 根据审批申请ID列表批量查询文件详情列表 -->
+    <select id="selectFileDetailListByApplyIds" resultType="com.ht.cloud.model.vo.rag.BRagDatasetFileAccessApplyFileVo">
+        SELECT
+            d.access_apply_id AS accessApplyId,
+            d.file_id AS fileId,
+            f.file_name AS fileName,
+            d.remaining_attempts AS remainingAttempts
+        FROM b_rag_dataset_file_access_apply_detail d
+        LEFT JOIN b_rag_dataset_file f ON d.file_id = f.id
+        WHERE d.access_apply_id IN
+        <foreach collection="list" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+</mapper>

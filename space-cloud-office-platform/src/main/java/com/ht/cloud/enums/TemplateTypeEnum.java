@@ -50,6 +50,11 @@ public enum TemplateTypeEnum {
      * 6 - 质量确认系统
      */
     QUALITY_CONFIRM(6, BMeeting.class),
+
+    /**
+     * 7 - 知识库文件可访问审批
+     */
+    RAG_FILE_ACCESS_APPROVE(7, BMeeting.class),
     ;
 
     @EnumValue
