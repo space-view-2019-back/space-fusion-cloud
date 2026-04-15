@@ -408,14 +408,14 @@ public class BRagDatasetFileAccessApplyServiceImpl extends ServiceImpl<BRagDatas
         userDeptIds.add(userId);
         CommonResponse<Map<Long, List<Long>>> deptListMapResponse = spaceFusionBasicFeignService.getUserDeptListMap(userDeptIds);
         if (deptListMapResponse == null || !deptListMapResponse.isStatus() || deptListMapResponse.getInfo() == null) {
-            log.error("获取用户部门列表失败，userId: {}", userId);
-            throw new InvalidParamException("获取用户部门列表失败");
+            log.error("知识库审批-获取用户部门列表失败，userId: {}", userId);
+            throw new InvalidParamException("获取知识库审批人时获取用户部门列表失败，请联系管理员");
         }
 
         List<Long> deptIds = deptListMapResponse.getInfo().get(userId);
         if (CollectionUtil.isEmpty(deptIds)) {
-            log.error("用户没有所属部门，userId: {}", userId);
-            throw new InvalidParamException("用户没有所属部门");
+            log.error("知识库审批-用户没有所属部门，userId: {}", userId);
+            return new ArrayList<>();
         }
 
         // 2. 根据部门ID查询 b_rag_dataset_file_access_apply_user 表
@@ -424,8 +424,8 @@ public class BRagDatasetFileAccessApplyServiceImpl extends ServiceImpl<BRagDatas
                 .list();
 
         if (CollectionUtil.isEmpty(applyUsers)) {
-            log.error("部门没有配置审批人，deptIds: {}", deptIds);
-            throw new InvalidParamException("当前用户所在部门没有配置审批人，请联系知识库管理员设置");
+            log.error("知识库审批-部门没有配置审批人，deptIds: {}", deptIds);
+            return new ArrayList<>();
         }
 
         // 3. 合并所有 userIds 并去重

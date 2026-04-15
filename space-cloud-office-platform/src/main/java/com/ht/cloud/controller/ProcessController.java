@@ -260,6 +260,7 @@ public class ProcessController {
                 processTemplateService.getById(process.getTemplateId()).getSubType(),
                 nodeVoList, applyNode.get(), process.getProcessStatus()
                 , userBasicInfoVoMap.get(process.getCreateBy())
+                , process.getId()
         ));
     }
 
