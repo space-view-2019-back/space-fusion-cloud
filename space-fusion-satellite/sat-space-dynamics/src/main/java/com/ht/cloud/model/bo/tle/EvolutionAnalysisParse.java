@@ -64,9 +64,12 @@ import org.orekit.forces.radiation.IsotropicRadiationSingleCoefficient;
 import org.orekit.forces.radiation.SolarRadiationPressure;
 import org.orekit.models.earth.atmosphere.Atmosphere;
 import org.orekit.models.earth.atmosphere.NRLMSISE00;
+import org.orekit.models.earth.atmosphere.data.CssiSpaceWeatherData;
 import org.orekit.models.earth.atmosphere.data.MarshallSolarActivityFutureEstimation;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.events.AltitudeDetector;
+import org.orekit.propagation.events.handlers.ContinueOnEvent;
+import org.orekit.propagation.events.handlers.StopOnEvent;
 import org.orekit.propagation.numerical.NumericalPropagator;
 
 import java.time.Duration;
@@ -286,8 +289,7 @@ public class EvolutionAnalysisParse {
                 catch (NumberFormatException ignored) {}
             }*/
 
-/*
-            com.ht.cloud.model.bo.geo.TLE tleGEO = new com.ht.cloud.model.bo.geo.TLE(tle.getLine1(), tle.getLine2());
+           /* com.ht.cloud.model.bo.geo.TLE tleGEO = new com.ht.cloud.model.bo.geo.TLE(tle.getLine1(), tle.getLine2());
             double missionAltKm = tleGEO.getOrbitalAltitudeAtTleTime();
 //            SatelliteExpInfo satelliteExpInfo = BSatellite.transExp(satellite.getExpInfo());
             SatelliteExpInfo satelliteExpInfo = new SatelliteExpInfo();
@@ -308,7 +310,7 @@ public class EvolutionAnalysisParse {
                     try {
 //                        calculateOrbitLifetimeDSST2(orbit, calcAbsDate, missionAltKm, 100.0, orbitEvolutionAnalysisDTO, satelliteMass, dragArea, dragCoeff, srpArea, srpCoeff);
 //                        calculateOrbitLifetimeKingHele(orbit, calcAbsDate, missionAltKm, 100.0, orbitEvolutionAnalysisDTO, satelliteMass, dragArea, dragCoeff);
-                        OrbitLifetimeCalculator.calculateOrbitLifetime(orbit, calcAbsDate, missionAltKm, 100.0, orbitEvolutionAnalysisDTO, satelliteMass, dragArea, dragCoeff, srpArea, srpCoeff);
+                        calculateOrbitLifetime(orbit, calcAbsDate, missionAltKm, 100.0, orbitEvolutionAnalysisDTO, satelliteMass, dragArea, dragCoeff, srpArea, srpCoeff);
                     } catch (Exception e) {
                        log.error("calculateOrbitLifetimeDSST2 exception", e);
                     }
@@ -329,8 +331,7 @@ public class EvolutionAnalysisParse {
                     orbitEvolutionAnalysisDTO.setExtMissionLifetime(orbitEvolutionAnalysisDTOZero.getExtMissionLifetime());
                     orbitEvolutionAnalysisDTO.setExtOrbitLifetime(orbitEvolutionAnalysisDTOZero.getExtOrbitLifetime());
                 }
-            }
-*/
+            }*/
 
             if(AlgorithmCalcTypeEnum.NORMAL.equals(algorithmCalcType)) {
                 ISatTelemetryStatisticsConsumerFeignService satTelemetryStatisticsConsumerFeignService = SpringUtil.getBean(ISatTelemetryStatisticsConsumerFeignService.class);
@@ -348,7 +349,7 @@ public class EvolutionAnalysisParse {
 
     /**
      * 轨道寿命估算（数值递推法）
-     * <p>步骤一：以 TOD 平根为初始状态，构建含 J4 重力场、NRLMSISE-00 大气阻力、
+     * <p>步骤一：以 TLE 初始状态为起点，构建含 J4 重力场、NRLMSISE-00 大气阻力、
      * 太阳光压、日月第三体的数值传播器，并分别添加任务高度 h1 和寿命高度 h2 的
      * AltitudeDetector 事件检测器。</p>
      * <p>步骤二：递推至事件触发或最大 50 年，记录首次降至 h1 的时刻为任务寿命 Tlife1，
@@ -373,489 +374,123 @@ public class EvolutionAnalysisParse {
                                        double dragCoeff,
                                        double srpArea,
                                        double srpCoeff) {
-
-
-        Frame ecef = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
-        OneAxisEllipsoid earth = new OneAxisEllipsoid(
-                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                Constants.WGS84_EARTH_FLATTENING, ecef);
-
-        // 构建数值传播器（Dormand-Prince 853，最大步长 600s，防止低轨末期一步穿过地球）
-//        DormandPrince853Integrator integrator = new DormandPrince853Integrator(
-//                1.0, 600.0, 1.0e-3, 1.0e-6);
-//        NumericalPropagator propagator = new NumericalPropagator(integrator);
-//        propagator.setInitialState(new SpacecraftState(orbit, satelliteMass));
-        // 设定可接受的位置误差为 10 米
-        double positionTolerance = 10.0;
-        double[][] tolerances = NumericalPropagator.tolerances(positionTolerance, orbit, OrbitType.KEPLERIAN);
-
-        // 构建数值传播器（使用动态计算的容差数组）
-        DormandPrince853Integrator integrator = new DormandPrince853Integrator(
-                1.0, 600.0, tolerances[0], tolerances[1]);
-
-        NumericalPropagator propagator = new NumericalPropagator(integrator);
-        propagator.setInitialState(new SpacecraftState(orbit, satelliteMass));
-
-        // J4x4 重力场（满足寿命精度要求同时保证性能）
-        NormalizedSphericalHarmonicsProvider gravityProvider =
-                GravityFieldFactory.getNormalizedProvider(4, 4);
-        propagator.addForceModel(new HolmesFeatherstoneAttractionModel(ecef, gravityProvider));
-
-        // NRLMSISE-00 大气阻力（平均太阳活动水平）
-        MarshallSolarActivityFutureEstimation msafe = new MarshallSolarActivityFutureEstimation(
-                MarshallSolarActivityFutureEstimation.DEFAULT_SUPPORTED_NAMES,
-                MarshallSolarActivityFutureEstimation.StrengthLevel.AVERAGE);
-        Atmosphere atmosphere = new NRLMSISE00(msafe, CelestialBodyFactory.getSun(), earth);
-        propagator.addForceModel(new DragForce(atmosphere, new IsotropicDrag(dragArea, dragCoeff)));
-
-        // 太阳光压
-        propagator.addForceModel(new SolarRadiationPressure(
-                CelestialBodyFactory.getSun(), earth,
-                new IsotropicRadiationSingleCoefficient(srpArea, srpCoeff)));
-
-        // 日月第三体引力
-        propagator.addForceModel(new ThirdBodyAttraction(CelestialBodyFactory.getSun()));
-        propagator.addForceModel(new ThirdBodyAttraction(CelestialBodyFactory.getMoon()));
-
-        // 高度检测器：降至任务高度 h1 → 记录 Tlife1，继续递推
-        double missionAltM = missionAltKm * 1000.0;
-        double lifeAltM    = lifeAltKm    * 1000.0;
-        final AbsoluteDate[] missionEndDate = {null};
-        final AbsoluteDate[] lifeEndDate    = {null};
-
-        propagator.addEventDetector(
-                new AltitudeDetector(missionAltM, earth)
-                        .withMaxCheck(60.0)
-                        .withThreshold(0.001)
-                        .withHandler((s, d, increasing) -> {
-                            if (!increasing && missionEndDate[0] == null) {
-                                missionEndDate[0] = s.getDate();
-                            }
-                            return Action.CONTINUE;
-                        })
-        );
-
-        // 高度检测器：降至寿命高度 h2 → 记录 Tlife2，停止递推
-        propagator.addEventDetector(
-                new AltitudeDetector(lifeAltM, earth)
-                        .withMaxCheck(60.0)
-                        .withThreshold(0.001)
-                        .withHandler((s, d, increasing) -> {
-                            if (!increasing) {
-                                lifeEndDate[0] = s.getDate();
-                                return Action.STOP;
-                            }
-                            return Action.CONTINUE;
-                        })
-        );
-
-        // 最大递推 50 年
-//        AbsoluteDate endDate = startDate.shiftedBy(50.0 * 365.25 * 86400.0);
-        // 获取卫星初始高度 (km)
-        double initialAltKm = (orbit.getA() - Constants.WGS84_EARTH_EQUATORIAL_RADIUS) / 1000.0;
-        double maxYears;
-        if (initialAltKm <= 400.0) {
-            maxYears = 2.0;  // 400km 以下，最多算 2 年
-        } else if (initialAltKm <= 550.0) {
-            maxYears = 10.0; // 400-550km，最多算 10 年
-        } else {
-            maxYears = 25.0; // 低轨兜底：25 年法则
-        }
-
-        AbsoluteDate endDate = startDate.shiftedBy(maxYears * 365.25 * 86400.0);
-
         try {
-            propagator.propagate(startDate, endDate);
-        } catch (Exception e) {
-            log.error("轨道寿命递推异常: {}", e.getMessage());
-        }
-
-      /*  if (missionEndDate[0] != null) {
-            double tlife1Days = missionEndDate[0].durationFrom(startDate) / 86400.0;
-            dto.setMissionLifetime(Double.parseDouble(String.format("%.3f", tlife1Days)));
-        }
-        if (lifeEndDate[0] != null) {
-            double tlife2Days = lifeEndDate[0].durationFrom(startDate) / 86400.0;
-            dto.setOrbitLifetime(Double.parseDouble(String.format("%.3f", tlife2Days)));
-        }*/
-        if (missionEndDate[0] != null) {
-            double tlife1Days = missionEndDate[0].durationFrom(startDate) / 86400.0;
-            dto.setMissionLifetime(formatLifetime(tlife1Days));
-        }
-        if (lifeEndDate[0] != null) {
-            double tlife2Days = lifeEndDate[0].durationFrom(startDate) / 86400.0;
-            dto.setOrbitLifetime(formatLifetime(tlife2Days));
-        }
-    }
-
-    /**
-     * 根据需求格式化寿命：3个月（90天）内精确至天，其余精确至月（保留1位小数）
-     */
-    private static double formatLifetime(double days) {
-        if (days <= 90.0) {
-            return Math.round(days); // 返回整数天数
-        } else {
-            double months = days / (365.25 / 12.0); // 转换为标准月
-            return Double.parseDouble(String.format("%.1f", months)); // 保留1位小数
-        }
-    }
-
-
-
-    /**
-     * 轨道寿命估算（数值递推法）DSST方法
-     *
-     * @param orbit          初始平根轨道（TOD 惯性系）
-     * @param startDate      递推起始时刻（UTC）
-     * @param missionAltKm   任务高度 h1（km）
-     * @param lifeAltKm      寿命高度 h2（km），默认 100 km
-     * @param dto            结果写入目标 DTO
-     * @param satelliteMass  // 卫星重量 kg
-     * @param dragArea    // m²（迎风面积）
-     * @param dragCoeff    // 气阻系数 Cd
-     * @param srpArea   // m²（光压面积）
-     * @param srpCoeff   // 光压系数 Cr
-     */
-    public static void calculateOrbitLifetimeDSST(KeplerianOrbit orbit, AbsoluteDate startDate,
-                                                  double missionAltKm, double lifeAltKm,
-                                                  OrbitEvolutionAnalysisDTO dto,
-                                                  double satelliteMass,
-                                                  double dragArea, double dragCoeff,
-                                                  double srpArea, double srpCoeff) {
-
-        Frame ecef = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
-        OneAxisEllipsoid earth = new OneAxisEllipsoid(
-                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                Constants.WGS84_EARTH_FLATTENING, ecef);
-
-        // 【关键改动 1】：配置适用于半解析法的超大步长积分器
-        // 最小步长 12 小时 (43200s)，最大步长 10 天 (864000s)。极大提升计算速度！
-        double minStep = 43200.0;
-        double maxStep = 864000.0;
-        double[][] tolerances = DSSTPropagator.tolerances(10.0, orbit); // 容差设为10米
-        DormandPrince853Integrator integrator = new DormandPrince853Integrator(
-                minStep, maxStep, tolerances[0], tolerances[1]);
-
-        // 初始化 DSST 传播器
-        DSSTPropagator propagator = new DSSTPropagator(integrator);
-        // 注意：严格工程应用中，传入的 osculating orbit 最好转换为 mean orbit。
-        // 但对于 10-20 年粗略寿命估算，直接传入作为初始平均根数通常可以接受。
-        propagator.setInitialState(new SpacecraftState(orbit, satelliteMass));
-
-        // 【关键改动 2】：DSST 需要专用的半解析力学模型
-        // DSST 重力场需要 Unnormalized 格式
-        UnnormalizedSphericalHarmonicsProvider gravityProvider =
-                GravityFieldFactory.getUnnormalizedProvider(4, 4);
-
-        // 1. 带谐项 (Zonal) 和 田谐项 (Tesseral)
-        propagator.addForceModel(new DSSTZonal(gravityProvider));
-        propagator.addForceModel(new DSSTTesseral(ecef, Constants.WGS84_EARTH_ANGULAR_VELOCITY, gravityProvider));
-
-        // 2. 日月第三体引力
-        propagator.addForceModel(new DSSTThirdBody(CelestialBodyFactory.getSun(), gravityProvider.getMu()));
-        propagator.addForceModel(new DSSTThirdBody(CelestialBodyFactory.getMoon(), gravityProvider.getMu()));
-
-        // 3. 大气阻力 (核心因素)
-        // 强烈建议：在生产环境中，不要用 AVERAGE，应加载真实 SpaceWeather 数据文件！
-        MarshallSolarActivityFutureEstimation msafe = new MarshallSolarActivityFutureEstimation(
-                MarshallSolarActivityFutureEstimation.DEFAULT_SUPPORTED_NAMES,
-                MarshallSolarActivityFutureEstimation.StrengthLevel.AVERAGE);
-        Atmosphere atmosphere = new NRLMSISE00(msafe, CelestialBodyFactory.getSun(), earth);
-        DragForce dragForce = new DragForce(atmosphere, new IsotropicDrag(dragArea, dragCoeff));
-        propagator.addForceModel(new DSSTAtmosphericDrag(dragForce, gravityProvider.getMu()));
-
-        // 4. 太阳光压
-        SolarRadiationPressure srp = new SolarRadiationPressure(
-                CelestialBodyFactory.getSun(), earth,
-                new IsotropicRadiationSingleCoefficient(srpArea, srpCoeff));
-        // 4. 太阳光压 (修正后的 DSST 专用写法)
-        // 直接传入：太阳天体、地球模型对象(OneAxisEllipsoid)、卫星光压受力模型、地球引力常数
-        propagator.addForceModel(new DSSTSolarRadiationPressure(
-                CelestialBodyFactory.getSun(),
-                earth,  // 关键修正：这里直接传 earth 对象
-                new IsotropicRadiationSingleCoefficient(srpArea, srpCoeff),
-                gravityProvider.getMu()
-        ));
-
-        // 【关键改动 3】：事件检测器的步长放大
-        double missionAltM = missionAltKm * 1000.0;
-        double lifeAltM    = lifeAltKm    * 1000.0;
-        final AbsoluteDate[] missionEndDate = {null};
-        final AbsoluteDate[] lifeEndDate    = {null};
-
-        // 事件检测器的 maxCheck 放大到 1 天 (86400秒)，因为我们的积分步长很大
-        propagator.addEventDetector(
-                new AltitudeDetector(86400.0, 10.0, missionAltM, earth)
-                        .withHandler((s, d, increasing) -> {
-                            if (!increasing && missionEndDate[0] == null) {
-                                missionEndDate[0] = s.getDate();
-                            }
-                            return Action.CONTINUE;
-                        })
-        );
-
-        propagator.addEventDetector(
-                new AltitudeDetector(86400.0, 10.0, lifeAltM, earth)
-                        .withHandler((s, d, increasing) -> {
-                            if (!increasing) {
-                                lifeEndDate[0] = s.getDate();
-                                return Action.STOP;
-                            }
-                            return Action.CONTINUE;
-                        })
-        );
-
-        // 最大递推 30 年 (覆盖 10-20 年需求并留有余量)
-        AbsoluteDate endDate = startDate.shiftedBy(30.0 * 365.25 * 86400.0);
-        try {
-            propagator.propagate(startDate, endDate);
-        } catch (Exception e) {
-            System.err.println("DSST 轨道寿命递推异常: " + e.getMessage());
-        }
-
-        // 格式化输出 (复用之前讨论的规则：3个月内用天，否则用月)
-        if (missionEndDate[0] != null) {
-            dto.setMissionLifetime(calculateLifetimeInDays(startDate, missionEndDate[0]));
-        }
-        if (lifeEndDate[0] != null) {
-            dto.setOrbitLifetime(calculateLifetimeInDays(startDate, lifeEndDate[0]));
-        }
-
-    }
-
-    /**
-     * 计算轨道演化耗时（统一返回标准单位：天）
-     * 备注：前端拿到此 Double 数据后，自行处理“3个月内显示天，超过3个月换算显示月”的 UI 逻辑。
-     *
-     * @param start 递推起始时刻
-     * @param end   事件触发时刻（降至指定高度的时刻）
-     * @return 寿命天数（保留3位小数）
-     */
-    private static Double calculateLifetimeInDays(AbsoluteDate start, AbsoluteDate end) {
-        double days = end.durationFrom(start) / 86400.0;
-
-        // 使用 Math.round 进行高效率的 3 位小数截断，避免 String.format 带来的额外性能开销
-        return Math.round(days * 1000.0) / 1000.0;
-    }
-
-    /**
-     * 轨道寿命估算（半解析法 DSST - 专为长周期极速计算设计）
-     */
-    /**
-     * 使用简化指数大气模型快速估算轨道寿命（年）。
-     * 公式：T = β × H × (1 - exp(-Δh/H)) / (ρ(h0) × v0 × a0)
-     * 精度约 ±50%，仅用于判断是否需要完整 DSST 递推，不作为最终输出。
-     *
-     * @param h0Km       初始轨道高度（km）
-     * @param hfKm       目标衰减高度（km）
-     * @param mass       卫星质量（kg）
-     * @param Cd         气阻系数
-     * @param area       迎风面积（m²）
-     * @param earth      地球椭球模型（用于构建 HarrisPriester）
-     * @param date       估算时刻（用于 HarrisPriester 太阳方向）
-     * @return 估算寿命（年），估算失败返回 Double.MAX_VALUE
-     */
-    private static double quickEstimateLifetimeYears(double h0Km, double hfKm,
-                                                      double mass, double Cd, double area,
-                                                      OneAxisEllipsoid earth, AbsoluteDate date) {
-        try {
-            final double R  = Constants.WGS84_EARTH_EQUATORIAL_RADIUS;
-            final double mu = 3.986004418e14; // m³/s²
-            double a0  = R + h0Km * 1000.0;
-            double v0  = Math.sqrt(mu / a0);
-            double beta = mass / (Cd * area); // 弹道系数 (kg/m²)
-
-            // 单次 HarrisPriester 调用获取初始高度大气密度（近似用赤道位置）
-            org.orekit.models.earth.atmosphere.HarrisPriester hp =
-                    new org.orekit.models.earth.atmosphere.HarrisPriester(CelestialBodyFactory.getSun(), earth);
-            double rho = hp.getDensity(date,
-                    new org.hipparchus.geometry.euclidean.threed.Vector3D(a0, 0.0, 0.0),
-                    FramesFactory.getEME2000());
-            if (rho <= 0.0) return Double.MAX_VALUE;
-
-            // 大气标高近似（m）—— 高轨大气更稀薄，标高更大
-            double H_m;
-            if      (h0Km > 800.0) H_m = 180_000.0;
-            else if (h0Km > 600.0) H_m = 120_000.0;
-            else if (h0Km > 400.0) H_m =  70_000.0;
-            else                   H_m =  40_000.0;
-
-            double dh_m = (h0Km - hfKm) * 1000.0;
-            double T_seconds = beta * H_m * (1.0 - Math.exp(-dh_m / H_m)) / (rho * v0 * a0);
-            return T_seconds / (365.25 * 86400.0);
-        } catch (Exception e) {
-            return Double.MAX_VALUE; // 估算失败，保守地不跳过
-        }
-    }
-
-    public static void calculateOrbitLifetimeDSST2(KeplerianOrbit orbit, AbsoluteDate startDate,
-                                              double missionAltKm, double lifeAltKm,
-                                              OrbitEvolutionAnalysisDTO dto,
-                                              double satelliteMass,
-                                              double dragArea,
-                                              double dragCoeff,
-                                              double srpArea,
-                                              double srpCoeff) {
-
-        Frame ecef = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
-        OneAxisEllipsoid earth = new OneAxisEllipsoid(
-                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                Constants.WGS84_EARTH_FLATTENING, ecef);
-
-        // ==========================================
-        // 0. 获取初始高度
-        // ==========================================
-        double initialAltKm = (orbit.getA() - Constants.WGS84_EARTH_EQUATORIAL_RADIUS) / 1000.0;
-        double maxYears = (initialAltKm <= 400.0) ? 2.0 : (initialAltKm <= 550.0 ? 10.0 : 25.0);
-
-        // ==========================================
-        // 0.5. 解析预判：若轨道在仿真窗口内根本无法衰减到目标高度，直接返回（节省 80+ 秒）
-        // ==========================================
-        // 背景：950km 虽然仍属 LEO，但该高度大气密度约 3e-14 kg/m³，极度稀薄，
-        //       轨道寿命通常在百年以上，25 年仿真窗口内高度仅降 ~1km，DSST 在做无意义的计算。
-        // 方案：用指数大气寿命公式在毫秒内估算，若估算寿命 >> maxYears 则跳过完整 DSST 递推。
-        double altTargetKm = Math.min(missionAltKm, lifeAltKm);
-        if (initialAltKm > altTargetKm + 1.0) {
-            double estimatedYears = quickEstimateLifetimeYears(
-                    initialAltKm, altTargetKm, satelliteMass, dragCoeff, dragArea, earth, startDate);
-            if (estimatedYears > maxYears * 2.0) {
-                log.info("轨道高度 {} km，快速估算寿命 {} 年，超过仿真窗口 {} 年，跳过 DSST 递推",
-                        String.format("%.0f", initialAltKm),
-                        String.format("%.0f", estimatedYears),
-                        (long) maxYears);
-                return; // missionLifetime / orbitLifetime 保持 null
-            }
-        }
-
-        // ==========================================
-        // 1. 构建 DSST 半解析传播器（性能核心）
-        // ==========================================
-        // 根据高度动态调整积分步长（大气越稀薄，动态越平缓，允许越大的步长）
-        final double minStep, maxStep, eventMaxCheck;
-        if (initialAltKm > 600.0) {
-            // 600km 以上 LEO：大气密度 < 1e-13 kg/m³，轨道演化极慢，允许超大步长
-            minStep       = 86400.0;       // 最小 1 天
-            maxStep       = 15552000.0;    // 最大 180 天
-            eventMaxCheck = 15552000.0;
-        } else if (initialAltKm > 400.0) {
-            // 400-600km LEO：大气阻力较弱，允许 30 天步长
-            minStep       = 43200.0;       // 最小 0.5 天
-            maxStep       = 2592000.0;     // 最大 30 天
-            eventMaxCheck = 2592000.0;
-        } else {
-            // 400km 以下 LEO：大气阻力显著，轨道演化较快，步长不能太大
-            minStep       = 8640.0;        // 最小 0.1 天
-            maxStep       = 864000.0;      // 最大 10 天
-            eventMaxCheck = 864000.0;
-        }
-        double[][] tolerances = DSSTPropagator.tolerances(10000.0, orbit);
-        DormandPrince853Integrator integrator = new DormandPrince853Integrator(
-                minStep, maxStep, tolerances[0], tolerances[1]);
-
-        // 显式关闭短周期项计算，追求极致速度
-        DSSTPropagator propagator = new DSSTPropagator(integrator, PropagationType.MEAN);
-        // 使用平根传播 (PropagationType.MEAN) 过滤掉无意义的短周期震荡
-        propagator.setInitialState(new SpacecraftState(orbit, satelliteMass), PropagationType.MEAN);
-
-        // ==========================================
-        // 2. 添加 DSST 专属力学模型 (修正版)
-        // ==========================================
-        // 引力场：对于寿命估算，保留 J2 的带谐项 (Zonal) 即可极大提升速度
-        UnnormalizedSphericalHarmonicsProvider gravityProvider = GravityFieldFactory.getUnnormalizedProvider(2, 0);
-        propagator.addForceModel(new DSSTZonal(gravityProvider));
-
-        // 获取中心天体引力常数 (mu) 和 赤道半径 (ae)，DSST 模型必须使用这两个参数
-        double mu = gravityProvider.getMu();
-        double ae = gravityProvider.getAe();
-
-        // 大气阻力（包装为 DSST 模型，注意第二个参数必须是 mu）
-        // 使用 HarrisPriester 静态大气模型替代 NRLMSISE00
-        // 1. 解决 2041 年后太阳活动数据缺失导致的 TimeStampedCacheException 报错
-        // 2. 计算速度比 NRLMSISE00 快几个数量级，解决调用方超时问题
-        org.orekit.models.earth.atmosphere.Atmosphere atmosphere =
-                new org.orekit.models.earth.atmosphere.HarrisPriester(CelestialBodyFactory.getSun(), earth);
-        DragForce dragForce = new DragForce(atmosphere, new IsotropicDrag(dragArea, dragCoeff));
-        propagator.addForceModel(new DSSTAtmosphericDrag(dragForce, mu));
-
-        // 太阳光压对低轨卫星寿命影响极小，为了极致速度，在寿命估算中可以忽略
-        // 如果必须保留，取消下面注释即可
-        // propagator.addForceModel(new DSSTSolarRadiationPressure(
-        //         CelestialBodyFactory.getSun(),
-        //         earth,
-        //         new IsotropicRadiationSingleCoefficient(srpArea, srpCoeff),
-        //         mu));
-
-        // 日月第三体引力对低轨卫星寿命影响极小，为了极致速度，在寿命估算中可以忽略
-        // 如果必须保留，取消下面注释即可
-        // propagator.addForceModel(new DSSTThirdBody(CelestialBodyFactory.getSun(), mu));
-        // propagator.addForceModel(new DSSTThirdBody(CelestialBodyFactory.getMoon(), mu));
-
-
-        // ==========================================
-        // 3. 设置事件检测器
-        // ==========================================
-        double missionAltM = missionAltKm * 1000.0;
-        double lifeAltM    = lifeAltKm    * 1000.0;
-        final AbsoluteDate[] missionEndDate = {null};
-        final AbsoluteDate[] lifeEndDate    = {null};
-
-        // 事件检查间隔与积分器最大步长保持一致，避免不必要的细粒度检查拖慢速度
-        propagator.addEventDetector(
-                new AltitudeDetector(missionAltM, earth)
-                        .withMaxCheck(eventMaxCheck)
-                        .withThreshold(5000.0)
-                        .withHandler((s, d, increasing) -> {
-                            if (!increasing && missionEndDate[0] == null) {
-                                missionEndDate[0] = s.getDate();
-                            }
-                            return Action.CONTINUE;
-                        })
-        );
-
-        propagator.addEventDetector(
-                new AltitudeDetector(lifeAltM, earth)
-                        .withMaxCheck(eventMaxCheck)
-                        .withThreshold(5000.0)
-                        .withHandler((s, d, increasing) -> {
-                            if (!increasing) {
-                                lifeEndDate[0] = s.getDate();
-                                return Action.STOP;
-                            }
-                            return Action.CONTINUE;
-                        })
-        );
-
-        // ==========================================
-        // 4. 动态设置安全上限并执行递推
-        // ==========================================
-        AbsoluteDate endDate = startDate.shiftedBy(maxYears * 365.25 * 86400.0);
-
-        try {
-            long startTimeMillis = System.currentTimeMillis();
-            // 打印每 30 天的进度，确认递推在正常推进（非死循环）
-            propagator.setStepHandler(86400.0 * 30, state ->
-                    log.info("DSST 递推进度: {} 高度: {} km", state.getDate(),
-                            String.format("%.1f", (state.getA() - Constants.WGS84_EARTH_EQUATORIAL_RADIUS) / 1000.0))
+            // ==========================
+            // 1. 地球参考模型
+            // ==========================
+            Frame itrfFrame = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
+            OneAxisEllipsoid earth = new OneAxisEllipsoid(
+                    Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                    Constants.WGS84_EARTH_FLATTENING,
+                    itrfFrame
             );
-            propagator.propagate(startDate, endDate);
-            long costTime = System.currentTimeMillis() - startTimeMillis;
-            log.info(">>> DSST 递推完成，耗时: {} ms", costTime);
-        } catch (Exception e) {
-            log.error("DSST 递推失败", e);
-        }
 
-        // ==========================================
-        // 5. 结果格式化输出
-        // ==========================================
-        if (missionEndDate[0] != null) {
-            double tlife1Days = missionEndDate[0].durationFrom(startDate) / 86400.0;
-            dto.setMissionLifetime(formatLifetime(tlife1Days));
-        }
-        if (lifeEndDate[0] != null) {
-            double tlife2Days = lifeEndDate[0].durationFrom(startDate) / 86400.0;
-            dto.setOrbitLifetime(formatLifetime(tlife2Days));
+            // ==========================
+            // 2. 初始状态（含卫星质量）
+            // ==========================
+            SpacecraftState initialState = new SpacecraftState(orbit, satelliteMass);
+
+            // ==========================
+            // 3. 数值积分器与传播器
+            // ==========================
+            double minStep = 1.0;
+            double maxStep = 1000.0;
+            double scalAbsoluteTolerance = 1.0;
+            double scalRelativeTolerance = 1.0e-8;
+            DormandPrince853Integrator integrator =
+                    new DormandPrince853Integrator(minStep, maxStep, scalAbsoluteTolerance, scalRelativeTolerance);
+            NumericalPropagator propagator = new NumericalPropagator(integrator);
+            propagator.setOrbitType(OrbitType.CARTESIAN);
+            propagator.setInitialState(initialState);
+
+            // ==========================
+            // 4. 地球引力场（Holmes-Featherstone 8x8）
+            // ==========================
+            NormalizedSphericalHarmonicsProvider gravityProvider =
+                    GravityFieldFactory.getNormalizedProvider(8, 8);
+            propagator.addForceModel(
+                    new HolmesFeatherstoneAttractionModel(earth.getBodyFrame(), gravityProvider)
+            );
+
+            // ==========================
+            // 5. 大气阻力（NRLMSISE-00）
+            // ==========================
+            CssiSpaceWeatherData cssiData = new CssiSpaceWeatherData(
+                    CssiSpaceWeatherData.DEFAULT_SUPPORTED_NAMES
+            );
+            Atmosphere atmosphere = new NRLMSISE00(
+                    cssiData,
+                    CelestialBodyFactory.getSun(),
+                    earth
+            );
+            propagator.addForceModel(
+                    new DragForce(atmosphere, new IsotropicDrag(dragArea, dragCoeff))
+            );
+
+            // ==========================
+            // 6. 太阳光压（SRP）
+            // ==========================
+            CelestialBody sun = CelestialBodyFactory.getSun();
+            IsotropicRadiationSingleCoefficient srpModel =
+                    new IsotropicRadiationSingleCoefficient(srpArea, srpCoeff);
+            propagator.addForceModel(
+                    new SolarRadiationPressure(sun, earth, srpModel)
+            );
+
+            // ==========================
+            // 7. 日月第三体引力
+            // ==========================
+            CelestialBody moon = CelestialBodyFactory.getMoon();
+            propagator.addForceModel(new ThirdBodyAttraction(moon));
+            propagator.addForceModel(new ThirdBodyAttraction(sun));
+
+            // ==========================
+            // 9. 高度事件检测器
+            // ==========================
+            double missionAltMeters = missionAltKm * 1000.0;
+            double lifeAltMeters = lifeAltKm * 1000.0;
+
+            // 任务高度事件：继续传播以追踪更低的寿命高度
+            AltitudeDetector missionAltDetector = new AltitudeDetector(missionAltMeters, earth)
+                    .withHandler(new ContinueOnEvent());
+            propagator.addEventDetector(missionAltDetector);
+
+            // 寿命高度事件：触发即停止传播
+            AltitudeDetector lifeAltDetector = new AltitudeDetector(lifeAltMeters, earth)
+                    .withHandler(new StopOnEvent());
+            propagator.addEventDetector(lifeAltDetector);
+
+            // ==========================
+            // 10. 传播至事件触发或最大 10 年
+            // ==========================
+            double maxPropagationSeconds = 10.0 * 365.0 * 86400.0;
+            AbsoluteDate maxEndDate = startDate.shiftedBy(maxPropagationSeconds);
+
+            SpacecraftState finalState = propagator.propagate(startDate, maxEndDate);
+
+            // ==========================
+            // 11. 输出结果
+            // ==========================
+            double lifetimeSeconds = finalState.getDate().durationFrom(startDate);
+            double lifetimeDays = lifetimeSeconds / 86400.0;
+
+            dto.setOrbitLifetime(Double.parseDouble(String.format("%.3f", lifetimeDays)));
+            // 数值递推法中，轨道寿命与任务寿命使用同一再入判定
+            dto.setMissionLifetime(Double.parseDouble(String.format("%.3f", lifetimeDays)));
+
+            log.info("数值递推轨道寿命估算完成，初始高度: {} km, 轨道寿命: {} 天",
+                    String.format("%.1f", (orbit.getA() - Constants.WGS84_EARTH_EQUATORIAL_RADIUS) / 1000.0),
+                    String.format("%.3f", lifetimeDays));
+
+        } catch (Exception e) {
+            log.error("calculateOrbitLifetime 数值递推异常", e);
+            dto.setOrbitLifetime(null);
+            dto.setMissionLifetime(null);
         }
     }
+
+
+
 
 
 
