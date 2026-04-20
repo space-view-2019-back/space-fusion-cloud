@@ -3,9 +3,13 @@ package com.ht.cloud.controller;
 import cn.hutool.core.util.ArrayUtil;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmTimerJobParamDataDTO;
+import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
+import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
+import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
 import com.ht.cloud.model.vo.algorithmCalc.AlgorithmPackageVo;
 import com.ht.cloud.model.vo.algorithmCalc.BAlgorithmCalcRecordVO;
+import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
 import com.ht.cloud.model.vo.param.ParamChartInfoVO;
 import com.ht.cloud.service.IBAlgorithmCalcRecordService;
 import com.ht.cloud.service.IRAlgorithmSatelliteService;
@@ -50,6 +54,18 @@ public class AlgorithmController {
     private IBAlgorithmCalcRecordService algorithmCalcRecordService;
 
     /**
+     * 查询算法
+     */
+    @Operation(summary = "查询算法", description = "查询算法")
+    @SatPermission(apiDesc = "查询算法", satellite = true, type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/findAlgorithmList")
+    public CommonResponse<List<FindAlgorithmVo>> findAlgorithmList(@Valid @RequestBody FindAlgorithmListDTO dto) {
+        List<FindAlgorithmVo> algorithmList = algorithmSatelliteService.findAlgorithmList(dto);
+        return CommonResponse.success(algorithmList);
+    }
+
+
+    /**
      * 出境回调计算
      */
     @Operation(summary = "出境回调计算", description = "计算出境回调参数数据")
@@ -69,6 +85,17 @@ public class AlgorithmController {
     @PostMapping("/timerJobCalculate")
     public CommonResponse<?> timerJobCalculate(@RequestBody @Valid AlgorithmTimerJobParamDataDTO dto) {
         return algorithmSatelliteService.timerJobCalculate(dto);
+    }
+
+
+    /**
+     * tleParse回调计算
+     */
+    @Operation(summary = "tleUpdate回调", description = "tleParse回调")
+    @SatPermission(apiDesc = "tleUpdate回调", satellite = true, type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/tleUpdateCallBack")
+    public CommonResponse<?> tleUpdateCallBack(@RequestBody @Valid List<OrbitEvolutionAnalysisDTO> dtoList) {
+        return algorithmSatelliteService.tleUpdateCallBack(dtoList);
     }
 
     @Operation(summary = "获取算法包列表", description = "获取算法包列表")

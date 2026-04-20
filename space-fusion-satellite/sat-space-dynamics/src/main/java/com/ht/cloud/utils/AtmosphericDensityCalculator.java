@@ -6,6 +6,7 @@ import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.sf.core.utils.DateUtil;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.orekit.bodies.BodyShape;
+import org.orekit.bodies.CelestialBody;
 import org.orekit.bodies.CelestialBodyFactory;
 import org.orekit.data.DataContext;
 import org.orekit.frames.FramesFactory;
@@ -17,7 +18,6 @@ import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.tle.TLEPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScale;
-import org.orekit.utils.ExtendedPositionProvider;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinatesProvider;
 
@@ -47,7 +47,7 @@ public class AtmosphericDensityCalculator {
         Vector3D position = state.getPVCoordinates().getPosition();
 
         // 创建太阳位置提供者
-        ExtendedPositionProvider sun = CelestialBodyFactory.getSun();
+        CelestialBody sun = CelestialBodyFactory.getSun();
 
         // 创建地球形状
         BodyShape earth = OrekitUtil.getSimpleEopEarthModel();

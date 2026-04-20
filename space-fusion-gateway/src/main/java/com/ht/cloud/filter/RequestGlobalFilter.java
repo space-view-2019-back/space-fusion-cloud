@@ -5,6 +5,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.fastjson.JSONObject;
+import com.ht.cloud.constant.SystemConfigInfo;
 import com.ht.cloud.utils.CacheUtil;
 import com.sf.core.constant.SfCoreRedisGlobalConstant;
 import com.sf.core.model.bo.api.RequestApi;
@@ -138,7 +139,9 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
                         // 继续执行过滤器链
                         return chain.filter(exchange.mutate().request(getRequest(newDataBuffer, request)).response(exchange.getResponse()).build());
                     });
-        } else if (!redisService.sIsMember(userKey, apiUrl)) {
+        } else if (!redisService.sIsMember(userKey, apiUrl) &&
+                (SystemConfigInfo.instance.getApplicationEnvironment() == null ||
+                        !"oa".equals(SystemConfigInfo.instance.getApplicationEnvironment()))) {
             return forbidden(exchange, "未授权访问API", apiUrl);
         }
 

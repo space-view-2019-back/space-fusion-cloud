@@ -249,7 +249,7 @@ public class OrekitUtil implements CommandLineRunner {
 
         // 4. 创建检测器
         EclipseDetector detector = new EclipseDetector(sun, sunRadius, earth)
-                .withPenumbra() // 半影
+                .withUmbra() // 全影
                 .withMaxCheck(60.0)
                 .withThreshold(1e-3)
                 .withHandler(new EventHandler() {

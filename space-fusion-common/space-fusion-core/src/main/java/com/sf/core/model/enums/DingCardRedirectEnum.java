@@ -80,6 +80,11 @@ public enum DingCardRedirectEnum {
      * 质量确认
      */
     QUALITY_CONFIRM("QUALITY_CONFIRM"),
+
+    /**
+     * RAG文件访问审批
+     */
+    RAG_FILE_ACCESS_APPROVE("RAG_FILE_ACCESS_APPROVE")
     ;
 
     @JsonValue

@@ -4,13 +4,11 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ArrayUtil;
-import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.factory.AlgorithmCalculatorFactory;
 import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
 import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermission;
 import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermissionDetail;
@@ -20,7 +18,8 @@ import com.ht.cloud.model.dto.QueryParamDataDTO;
 import com.ht.cloud.model.dto.QuerySbtParamDataDTO;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
-import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
+import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
+import com.ht.cloud.model.dto.algorithmCalc.TleBatchQueryAlgorithmCalcDTO;
 import com.ht.cloud.model.dto.formation.OrbitalFormationParamDTO;
 import com.ht.cloud.model.dto.formation.QuerySatelliteGnssData;
 import com.ht.cloud.model.dto.formation.SatelliteGnssData;
@@ -32,9 +31,9 @@ import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmCalcTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
-import com.ht.cloud.model.vo.algorithmCalc.AlgorithmCalcRecordTableVO;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
 import com.ht.cloud.model.vo.param.*;
 import com.ht.cloud.model.vo.report.ParamReportVO;
@@ -42,10 +41,11 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.InstructionFeignService;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.thread.AlnesImageGenerateThread;
+import com.ht.cloud.thread.algCalc.ArgCalcBase;
 import com.ht.cloud.util.BatchParamStatistics;
 import com.ht.cloud.utils.AttachmentExportUtil;
+import com.sf.api.feign.SatSpaceDynamicsFeignService;
 import com.sf.core.annotation.SatPermission;
-import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
@@ -73,7 +73,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -116,6 +115,8 @@ public class ParamDataController {
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
 
+    @Autowired
+    private SatSpaceDynamicsFeignService satSpaceDynamicsFeignService;
 
     /**
      * 历史遥测参数数据(按照星时分组)
@@ -308,10 +309,17 @@ public class ParamDataController {
 
             FindAlgorithmListDTO findAlgorithmListDTO = new FindAlgorithmListDTO();
             findAlgorithmListDTO.setSatelliteId(queryCondition.getSatelliteId());
-            findAlgorithmListDTO.setTriggerTimingTypeList(Arrays.asList(TriggerTimingTypeEnum.AFTER_OUTGOING, TriggerTimingTypeEnum.TIMING));
+            findAlgorithmListDTO.setTriggerTimingTypeList(Arrays.asList(TriggerTimingTypeEnum.AFTER_OUTGOING, TriggerTimingTypeEnum.TIMING, TriggerTimingTypeEnum.TLE_UPDATE));
             findAlgorithmListDTO.setAlgorithmSatelliteIdList(algorithmParamIds);
-            List<FindAlgorithmVo> findAlgorithmVos = algorithmSatelliteService.findAlgorithmList(findAlgorithmListDTO);
+            List<FindAlgorithmVo> algorithmList = algorithmSatelliteService.findAlgorithmList(findAlgorithmListDTO);
+            List<FindAlgorithmVo> findAlgorithmVos = null;
+            if(CollectionUtil.isNotEmpty(algorithmList)){
+                findAlgorithmVos = algorithmList.parallelStream()
+                        .filter(e -> !AlgorithmTypeEnum.getOrbitAlgorithmTypeList().contains(e.getAlgorithmType()))
+                        .collect(Collectors.toList());
+            }
 
+            // 普通算法
             // 查询遥测任务
             List<BTelemetryPlan> retList = telemetryPlanService.lambdaQuery()
                     .eq(BTelemetryPlan::getSatelliteId, queryCondition.getSatelliteId()) // 根据卫星ID查询
@@ -336,48 +344,82 @@ public class ParamDataController {
                         .collect(Collectors.toList());
             }
 
-            // 并发执行算法计算，收集结果并追加到 result 末尾
+            // 收集全部算法 BParamData（普通算法 + TLE轨道算法），统一分组后追加到 result
+            List<BParamData> allAlgorithmResults = new ArrayList<>();
+
+            // 普通算法：并发执行后收集
             if (CollectionUtil.isNotEmpty(algorithmCalcDTOS)) {
                 List<BParamData> algorithmResults = algorithmSatelliteService.executeAlgorithmTasksWithResult(algorithmCalcDTOS);
                 if (CollectionUtil.isNotEmpty(algorithmResults)) {
-                    // 与普通参数保持一致，按相同时间维度分组
-                    Map<String, List<BParamData>> timeAlgDataMap;
-                    if (isSatelliteTime) {
-                        timeAlgDataMap = algorithmResults.stream()
-                                .collect(Collectors.groupingBy(
-                                        accurateSatelliteTime ?
-                                                e -> DateUtil.formatAccurately(e.getSatelliteTime()) :
-                                                e -> DateUtil.formatByDefault(e.getSatelliteTime()),
-                                        TreeMap::new, Collectors.toList()));
-                    } else {
-                        timeAlgDataMap = algorithmResults.stream()
-                                .collect(Collectors.groupingBy(
-                                        e -> DateUtil.formatAccurately(e.getInsertTime()),
-                                        TreeMap::new, Collectors.toList()));
-                    }
-                    final int algCapacity = algorithmParamIds.size() + 1;
-                    timeAlgDataMap.entrySet().stream()
-                            .map(e -> {
-                                Map<String, Object> tempMap = new HashMap<>(algCapacity, 1);
-                                tempMap.put(timeLabel, e.getKey());
-                                e.getValue().forEach(paramData -> {
-                                    Long paramId = paramData.getParamId();
-                                    paramData.setSatelliteId(null);
-                                    paramData.setDelayFlag(null);
-                                    paramData.setParamId(null);
-                                    paramData.setPackageId(null);
-                                    paramData.setParaCode(null);
-                                    if (isSatelliteTime) {
-                                        paramData.setSatelliteTime(null);
-                                    } else {
-                                        paramData.setInsertTime(null);
-                                    }
-                                    tempMap.put(paramId.toString(), paramData);
-                                });
-                                return tempMap;
-                            })
-                            .forEach(result::add);
+                    allAlgorithmResults.addAll(algorithmResults);
                 }
+            }
+
+            // TLE轨道算法：查询原始数据后按算法类型提取值转为 BParamData
+            if (CollectionUtil.isNotEmpty(algorithmList)) {
+                List<FindAlgorithmVo> findAlgorithmTleVos = algorithmList.parallelStream()
+                        .filter(e -> AlgorithmTypeEnum.getOrbitAlgorithmTypeList().contains(e.getAlgorithmType()))
+                        .collect(Collectors.toList());
+                if (CollectionUtil.isNotEmpty(findAlgorithmTleVos)) {
+                    TleBatchQueryAlgorithmCalcDTO tleBatchQueryAlgorithmCalcDTO = new TleBatchQueryAlgorithmCalcDTO();
+                    tleBatchQueryAlgorithmCalcDTO.setSatelliteId(queryCondition.getSatelliteId());
+                    tleBatchQueryAlgorithmCalcDTO.setStartTime(searchTimeRange[0]);
+                    tleBatchQueryAlgorithmCalcDTO.setEndTime(searchTimeRange[1]);
+                    CommonResponse<List<OrbitEvolutionAnalysisDTO>> tleAlgorithmCalcResp = satSpaceDynamicsFeignService.tleAlgorithmCalc(tleBatchQueryAlgorithmCalcDTO);
+                    if (tleAlgorithmCalcResp.isStatus()) {
+                        List<OrbitEvolutionAnalysisDTO> tleAlgorithmCalcRespData = tleAlgorithmCalcResp.getInfo();
+                        if (CollectionUtil.isNotEmpty(tleAlgorithmCalcRespData)) {
+                            tleAlgorithmCalcRespData.forEach(dto ->
+                                    findAlgorithmTleVos.forEach(algorithmVo -> {
+                                        Double calcResult = AlgorithmTypeEnum.orbitParamExtractValue(algorithmVo.getAlgorithmType(), dto);
+                                        if (calcResult != null) {
+                                            allAlgorithmResults.add(ArgCalcBase.generateParamData(algorithmVo, new BigDecimal(String.valueOf(calcResult)), dto.getTime()));
+                                        }
+                                    })
+                            );
+                        }
+                    }
+                }
+            }
+
+            // 统一按时间维度分组、清冗余字段后追加到 result
+            if (CollectionUtil.isNotEmpty(allAlgorithmResults)) {
+                Map<String, List<BParamData>> timeAlgDataMap;
+                if (isSatelliteTime) {
+                    timeAlgDataMap = allAlgorithmResults.stream()
+                            .collect(Collectors.groupingBy(
+                                    accurateSatelliteTime ?
+                                            e -> DateUtil.formatAccurately(e.getSatelliteTime()) :
+                                            e -> DateUtil.formatByDefault(e.getSatelliteTime()),
+                                    TreeMap::new, Collectors.toList()));
+                } else {
+                    timeAlgDataMap = allAlgorithmResults.stream()
+                            .collect(Collectors.groupingBy(
+                                    e -> DateUtil.formatAccurately(e.getInsertTime()),
+                                    TreeMap::new, Collectors.toList()));
+                }
+                final int algCapacity = algorithmParamIds.size() + 1;
+                timeAlgDataMap.entrySet().stream()
+                        .map(e -> {
+                            Map<String, Object> tempMap = new HashMap<>(algCapacity, 1);
+                            tempMap.put(timeLabel, e.getKey());
+                            e.getValue().forEach(paramData -> {
+                                Long paramId = paramData.getParamId();
+                                paramData.setSatelliteId(null);
+                                paramData.setDelayFlag(null);
+                                paramData.setParamId(null);
+                                paramData.setPackageId(null);
+                                paramData.setParaCode(null);
+                                if (isSatelliteTime) {
+                                    paramData.setSatelliteTime(null);
+                                } else {
+                                    paramData.setInsertTime(null);
+                                }
+                                tempMap.put(paramId.toString(), paramData);
+                            });
+                            return tempMap;
+                        })
+                        .forEach(result::add);
             }
         }
 
@@ -737,8 +779,8 @@ public class ParamDataController {
         //这里都是用的同一个包里面的参数，所以
         /* 历史数据查询 */
         List<AnomalyAnalyzeParamVo> paramDatas = this.paramDataService.queryFromPackage(queryCondition.getParamIdList().toArray(new Long[0]),
-                queryCondition.getTimeType(), new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME,TelemetryTypeEnum.CAN_REALTIME},
-                Boolean.FALSE, queryCondition.getStartTime(), queryCondition.getEndTime()).stream()
+                        queryCondition.getTimeType(), new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME,TelemetryTypeEnum.CAN_REALTIME},
+                        Boolean.FALSE, queryCondition.getStartTime(), queryCondition.getEndTime()).stream()
                 .map(BParamData::makeAnalyzeVo)
                 .toList();
         return CommonResponse.success(paramDatas);
@@ -877,7 +919,6 @@ public class ParamDataController {
         return CommonResponse.success(query(ParamDataQueryConditionDTO.makeSbtQuery(paramIdList,querySbtParamDataDTO.getStartTime(),querySbtParamDataDTO.getEndTime())));
     }
 
-
     /**
      * 查询GNSS数据
      * @param querySatelliteGnssData
@@ -907,8 +948,7 @@ public class ParamDataController {
                 result.addAll(gnssParamDtoList.stream().map(OrbitalFormationParamDTO::trans).toList());
             }
         }
-       return CommonResponse.success(result);
+        return CommonResponse.success(result);
     }
-
 
 }

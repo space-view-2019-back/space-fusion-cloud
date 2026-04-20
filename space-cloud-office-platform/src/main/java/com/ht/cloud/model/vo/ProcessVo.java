@@ -49,6 +49,11 @@ public class ProcessVo {
      */
     private UserBasicInfoVo submitUser;
 
+    /**
+     * 流程id
+     */
+    private Long processId;
+
     public ProcessVo(Object obj, TemplateTypeEnum templateType) {
         this.obj = obj;
         this.templateType = templateType;

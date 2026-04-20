@@ -28,6 +28,8 @@ public interface IBProcessService extends IService<BProcess> {
 
     Page<BProcess> listPage(@Valid QueryProcessDTO queryDto);
 
+    CommonResponse<Long> submitProcess(SubmitProcessBO submitProcessBO);
+
     void saveProcessInfo(BProcess process, Long templateId, List<SfProcessNodeVo> validProcessNodeVos, Long loginId);
 
     void saveProcessInfo(BProcess process, Long templateId, List<SfProcessNodeVo> validProcessNodeVos, Long loginId, Map<String, List<Long>> userMaps);

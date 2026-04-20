@@ -165,4 +165,6 @@ public interface IBRagDatasetFileService extends IService<BRagDatasetFile> {
     void pollFileStatus(String datasetOutId, String fileOutId, long pullVersion);
 
     List<BRagDatasetFile> getNeedUpdateProgressFileList();
+
+    CommonResponse<Long> getFileIdByFileOutId(String fileOutId);
 }

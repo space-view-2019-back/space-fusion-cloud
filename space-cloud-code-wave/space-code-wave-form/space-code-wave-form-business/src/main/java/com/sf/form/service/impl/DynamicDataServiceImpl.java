@@ -303,7 +303,7 @@ public class DynamicDataServiceImpl implements IDynamicDataService {
             Object processIdObj = mainDataMap.get("process_id");
             // 如果是普通用户需要校验userId是不是自己
             if(commonUser || !whetherSystemOpt){
-                Object userIdObj = mainDataMap.get("userId");
+                Object userIdObj = mainDataMap.get("user_id");
                 Long userId = (Long)userIdObj;
                 if(!operatorId.equals(userId)){
                     throw new InvalidParamException("无权限删除该数据: " + dataId);

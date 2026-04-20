@@ -1,55 +1,45 @@
 package com.ht.cloud.controller;
 
 
-import cn.dev33.satoken.stp.StpInterface;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.dtflys.forest.callback.OnProgress;
 import com.ht.cloud.forest.ragflow.client.DocumentManagementClient;
-import com.ht.cloud.forest.ragflow.model.DocumentManagementRequest;
 import com.ht.cloud.forest.ragflow.model.DocumentManagementResponse;
-import com.ht.cloud.model.dto.rag.QueryRagDatasetDTO;
-import com.ht.cloud.model.dto.rag.SaveRagDatasetDTO;
+import com.ht.cloud.enums.RagFileAccessModeEnum;
 import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.model.vo.rag.BRagDatasetFilePageVo;
-import com.ht.cloud.model.vo.rag.BRagDatasetPageVo;
+import com.ht.cloud.service.IBRagDatasetFileAccessApplyService;
 import com.ht.cloud.service.IBRagDatasetFileService;
 import com.ht.cloud.service.IBRagDatasetService;
 import com.ht.cloud.service.IDCustomDictService;
+import com.ht.cloud.utils.RagFileNameUtil;
 import com.sf.core.annotation.SatPermission;
-import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.CommonUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.InputStream;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -75,6 +65,9 @@ public class RagDatasetFileController {
 
     @Autowired
     private IDCustomDictService customDictService;
+
+    @Autowired
+    private IBRagDatasetFileAccessApplyService ragDatasetFileAccessApplyService;
 
     /**
      * 上传多个文件到知识库数据集（传统方式，使用临时文件）
@@ -146,6 +139,39 @@ public class RagDatasetFileController {
      */
     private Long getCurrentUserId() {
         return Long.valueOf(SpaceFusionStpUtil.getLoginId().toString());
+    }
+
+    /**
+     * 获取文件扩展名（不含点号）
+     *
+     * @param fileName 文件名
+     * @return 扩展名（小写），无扩展名返回空字符串
+     */
+    private String getFileExtension(String fileName) {
+        if (StrUtil.isBlank(fileName)) {
+            return "";
+        }
+        int lastDotIndex = fileName.lastIndexOf('.');
+        if (lastDotIndex == -1 || lastDotIndex == fileName.length() - 1) {
+            return "";
+        }
+        return fileName.substring(lastDotIndex + 1).toLowerCase();
+    }
+
+    /**
+     * 判断文件类型是否支持查看
+     * 仅支持 docx、xlsx、pptx
+     *
+     * @param fileExtension 文件扩展名（小写）
+     * @return 是否支持查看
+     */
+    private boolean isViewableFileType(String fileExtension) {
+        if (StrUtil.isBlank(fileExtension)) {
+            return false;
+        }
+        return "docx".equals(fileExtension)
+                || "xlsx".equals(fileExtension)
+                || "pptx".equals(fileExtension);
     }
 
     /**
@@ -263,7 +289,7 @@ public class RagDatasetFileController {
      * @param fileOutId    文件外部ID
      * @return 文件字节数组
      */
-    @SatPermission(apiDesc = "下载文档", type = ApiTypeEnum.SYSTEM_API)
+    /*@SatPermission(apiDesc = "下载文档", type = ApiTypeEnum.SYSTEM_API)
     @PostMapping(value = "/download", produces = "application/octet-stream")
     public ResponseEntity<byte[]> downloadDocument(
             @RequestParam(value = "datasetOutId", required = false) String datasetOutId,
@@ -299,20 +325,28 @@ public class RagDatasetFileController {
             log.error("文件下载失败: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
-    }
+    }*/
+
 
     /**
-     * 下载文档（增强版，自动获取原始文件名）
+     * 访问文件（支持查看和下载两种模式）
+     * <p>
+     * 通过 Header X-Access-Mode 区分：
+     * - view: 查看模式（inline），无需审批权限校验
+     * - download: 下载模式（attachment），需要审批权限校验和次数扣减
+     * </p>
      *
      * @param datasetOutId 数据集外部ID
-     * @param fileOutId    文件外部ID
+     * @param fileId    文件ID
      * @return 文件字节数组
      */
-    @SatPermission(apiDesc = "下载文档（增强版）")
-    @PostMapping(value = "/downloadWithOriginalName", produces = "application/octet-stream")
-    public ResponseEntity<byte[]> downloadDocumentWithOriginalName(
+    @SatPermission(apiDesc = "访问文件（支持查看和下载两种模式）")
+    @PostMapping(value = "/accessFile", produces = "application/octet-stream")
+    public ResponseEntity<byte[]> accessFile(
             @RequestParam(value = "datasetOutId", required = false) String datasetOutId,
-            @RequestParam("fileOutId") String fileOutId, HttpServletRequest request
+            @RequestParam("fileId") Long fileId,
+            @RequestParam(value = "accessApplyId", required = false) Long accessApplyId,
+            HttpServletRequest request
     ) {
         String reqInfo = CommonUtil.getClientIP(request);
         log.info("{} 当前请求IP {}", SpaceFusionStpUtil.getLoginInfo().getUsername(), reqInfo);
@@ -328,13 +362,65 @@ public class RagDatasetFileController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
+        // 从 Header 获取访问模式：view（查看）或 download（下载）
+        String accessMode = request.getHeader("down-access-mode");
+        if (StrUtil.isBlank(accessMode)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("缺少模式参数".getBytes());
+        }
+
+        RagFileAccessModeEnum accessModeEnum = RagFileAccessModeEnum.getByMode(accessMode);
+        if (accessModeEnum == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("模式参数无效".getBytes());
+        }
+
+        boolean isDownloadMode = RagFileAccessModeEnum.DOWN.equals(accessModeEnum);
+
+        // 查询本地数据库获取文件的原始名称和内部ID
+        BRagDatasetFile fileRecord = ragDatasetFileService.lambdaQuery()
+                .eq(BRagDatasetFile::getId, fileId)
+                .one();
+
+        if (fileRecord == null) {
+            log.warn("未找到文件记录，fileId: {}", fileId);
+            return ResponseEntity.notFound().build();
+        }
+
+//        Long fileId = fileRecord.getId(); // 内部文件ID
+        String fileOutId = fileRecord.getFileOutId();
+        Long currentUserId = getCurrentUserId();
+
+        if(RagFileAccessModeEnum.DOWN.equals(accessModeEnum) && Objects.isNull(accessApplyId)){
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("未传入审批参数".getBytes());
+        }
+
+        // 查看模式下只能查看 docx, xlsx, pptx 文件
+        if (RagFileAccessModeEnum.VIEW.equals(accessModeEnum)) {
+            String fileName = fileRecord.getFileName();
+            if (StrUtil.isBlank(fileName)) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body("无法获取文件名，不支持查看".getBytes());
+            }
+            String fileExtension = getFileExtension(fileName);
+            if (!isViewableFileType(fileExtension)) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body("查看模式仅支持 docx、xlsx、pptx 格式的文件".getBytes());
+            }
+        }
+
+        // 下载模式需要校验审批权限
+        if (isDownloadMode) {
+            boolean hasAccess = ragDatasetFileAccessApplyService.checkAndDecrementDownloadCount(currentUserId, fileId, accessApplyId);
+            if (!hasAccess) {
+                log.warn("用户{}无权限下载文件{}，或下载次数不足", currentUserId, fileId);
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("无下载权限或下载次数不足，请申请审批".getBytes());
+            }
+        }
 
         try {
-            // 查询本地数据库获取文件的原始名称
-            BRagDatasetFile fileRecord = ragDatasetFileService.lambdaQuery()
-                    .eq(BRagDatasetFile::getFileOutId, fileOutId)
-                    .one();
-
             if (StrUtil.isBlank(datasetOutId)) {
                 datasetOutId = fileRecord.getDatasetOutId();
             }
@@ -383,18 +469,20 @@ public class RagDatasetFileController {
                 fileName = fileOutId;
                 log.info("使用fileOutId作为默认文件名: {}", fileName);
             }
-
+            fileName = RagFileNameUtil.removeFirstBracketPair(fileName);
             // 对文件名进行URL编码
             String encodedFileName = URLEncoder.encode(fileName, "UTF-8").replaceAll("\\+", "%20");
 
             HttpHeaders headers = new HttpHeaders();
-            headers.add("Content-Disposition", "attachment; filename*=UTF-8''" + encodedFileName);
+            // 根据访问模式设置 Content-Disposition
+            String disposition = isDownloadMode ? "attachment" : "inline";
+            headers.add("Content-Disposition", disposition + "; filename*=UTF-8''" + encodedFileName);
             headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
             headers.setContentLength(fileData.length);
 
             return new ResponseEntity<>(fileData, headers, HttpStatus.OK);
         } catch (Exception e) {
-            log.error("增强版文件下载失败: {}", e.getMessage(), e);
+            log.error("文件访问失败: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
@@ -406,6 +494,15 @@ public class RagDatasetFileController {
     @PostMapping("/getDatasetOutIdByFileOutId")
     public CommonResponse<String> getDatasetOutIdByFileOutId(@RequestParam("fileOutId") String fileOutId) {
         return ragDatasetFileService.getDatasetOutIdByFileOutId(fileOutId);
+    }
+
+    /**
+     * 根据外部文件id获取内部文件id
+     */
+    @SatPermission(apiDesc = "根据外部文件id获取内部文件id")
+    @PostMapping("/getFileIdByFileOutId")
+    public CommonResponse<Long> getFileIdByFileOutId(@RequestParam("fileOutId") String fileOutId) {
+        return ragDatasetFileService.getFileIdByFileOutId(fileOutId);
     }
 
     /**

@@ -1394,4 +1394,14 @@ public class BRagDatasetFileServiceImpl extends ServiceImpl<BRagDatasetFileMappe
     public List<BRagDatasetFile> getNeedUpdateProgressFileList() {
         return ragDatasetFileMapper.getNeedUpdateProgressFileList();
     }
+
+    @Override
+    public CommonResponse<Long> getFileIdByFileOutId(String fileOutId) {
+        BRagDatasetFile ragDatasetFile = this.lambdaQuery().eq(BRagDatasetFile::getFileOutId, fileOutId)
+                .select(BRagDatasetFile::getId).one();
+        if(ragDatasetFile != null){
+            return CommonResponse.success(ragDatasetFile.getId());
+        }
+        return CommonResponse.error("infile未找到该文件！");
+    }
 }

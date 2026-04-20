@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.annotation.*;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
-import com.ht.cloud.model.bo.satellite.FactoryParameters;
 import com.ht.cloud.model.bo.satellite.OrbitControlConfig;
 import com.ht.cloud.model.bo.satellite.SatelliteExpInfo;
 import com.ht.cloud.utils.ByteUtil;

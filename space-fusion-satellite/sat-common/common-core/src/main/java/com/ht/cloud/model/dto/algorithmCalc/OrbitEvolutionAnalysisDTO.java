@@ -100,7 +100,12 @@ public class OrbitEvolutionAnalysisDTO {
     private Double missionLifetime;
 
     /**
-     * 轨道可延长寿命 (单位: 天)
+     * 延长任务寿命 Tf1 (单位: 天)
+     */
+    private Double extMissionLifetime;
+
+    /**
+     * 延长轨道寿命 Tf2 (单位: 天)
      */
     private Double extOrbitLifetime;
 

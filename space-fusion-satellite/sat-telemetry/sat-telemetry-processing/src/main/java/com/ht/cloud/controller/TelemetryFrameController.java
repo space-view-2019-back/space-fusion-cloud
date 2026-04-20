@@ -583,13 +583,8 @@ public class TelemetryFrameController {
         return CommonResponse.success();
     }
 
-    public static void main(String[] args) {
 
-        if(!Objects.requireNonNull(JacksonUtil.jsonToList("[\"1896395930899443718\",\"1896395930899443721\"]", Long.class))
-                .contains(Long.valueOf("1896395930899443718"))){
-            System.out.println(11111111);
-        }
-    }
+
     @SatPermission(apiDesc = "更新微厘推送渠道", satellite = true)
     @PostMapping("/updateAlnesPushChannel")
     public CommonResponse<?> updateAlnesPushChannel(@RequestBody @Valid UpdateAlnesPushChannel updateAlnesPushChannel) {

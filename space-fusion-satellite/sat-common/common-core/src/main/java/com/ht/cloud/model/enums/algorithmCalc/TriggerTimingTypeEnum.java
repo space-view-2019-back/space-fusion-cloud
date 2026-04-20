@@ -20,6 +20,11 @@ public enum TriggerTimingTypeEnum {
      * 定时触发
      */
     TIMING(2, "定时触发"),
+
+    /**
+     * TLE更新触发
+     */
+    TLE_UPDATE(3, "TLE更新触发"),
     ;
 
     @EnumValue

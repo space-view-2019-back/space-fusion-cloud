@@ -46,7 +46,7 @@ public class CorsConfigure implements WebMvcConfigurer {
                     // 有效时间
                     .setHeader("Access-Control-Max-Age", "3600")
                     // 允许的header参数
-                    .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type,cache-control,x-requested-with")
+                    .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type,cache-control,x-requested-with,down-access-mode")
                     // 允许将详情请求暴露给页面
                     .setHeader("Access-Control-Allow-Credentials", "true");
             // 如果是预检请求，则立即返回到前端

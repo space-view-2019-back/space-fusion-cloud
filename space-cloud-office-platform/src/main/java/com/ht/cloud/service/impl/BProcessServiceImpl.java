@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -12,6 +13,7 @@ import com.ht.cloud.model.dto.process.ApplyProcessNodeDTO;
 import com.ht.cloud.model.dto.process.QueryProcessCenterDTO;
 import com.ht.cloud.model.dto.process.QueryProcessDTO;
 import com.ht.cloud.model.entity.BProcess;
+import com.ht.cloud.model.entity.BProcessTemplate;
 import com.ht.cloud.model.entity.RProcessNode;
 import com.ht.cloud.model.vo.ProcessNodeVo;
 import com.ht.cloud.service.IBMeetingService;
@@ -19,6 +21,9 @@ import com.ht.cloud.service.IBProcessService;
 import com.ht.cloud.service.IBProcessTemplateService;
 import com.ht.cloud.service.IRProcessNodeService;
 import com.ht.cloud.utils.DingDingUtil;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.process.SubmitProcessBO;
+import com.sf.core.utils.EntityValidateUtil;
 import com.sf.mq.service.IRocketMQService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
@@ -75,6 +80,29 @@ public class BProcessServiceImpl extends ServiceImpl<BProcessMapper, BProcess> i
     @Override
     public Page<BProcess> listPage(QueryProcessDTO queryDto) {
         return bProcessMapper.listPage(queryDto);
+    }
+
+    public CommonResponse<Long> submitProcess(SubmitProcessBO submitProcessBO) {
+        TemplateTypeEnum templateTypeEnum = TemplateTypeEnum.getEnum(submitProcessBO.getTemplateType());
+        if (ObjectUtil.isNull(templateTypeEnum)) {
+            return CommonResponse.error("模板类型错误！！！");
+        }
+        // 验证节点信息
+        EntityValidateUtil.valid(submitProcessBO.getNodeVos());
+        // 获取并验证流程模板
+        BProcessTemplate processTemplate = processTemplateService.getById(submitProcessBO.getNodeVos().getFirst().getTemplateId());
+        if (ObjectUtil.isNull(processTemplate)) {
+            return CommonResponse.errorID();
+        }
+        // 获取当前登录用户ID
+        Long loginId = submitProcessBO.getLoginId();
+        // 创建流程实体
+        BProcess process = BProcess.makeCallProcess(submitProcessBO, loginId);
+        process.putProcessTemplate(processTemplate);
+        Map<String, List<Long>> userMaps = submitProcessBO.getUserMaps();
+        if(userMaps == null) {userMaps = new HashMap<>();}
+        saveProcessInfo(process, processTemplate.getId(), submitProcessBO.getNodeVos(), loginId, userMaps);
+        return CommonResponse.success(process.getId());
     }
 
     @Override

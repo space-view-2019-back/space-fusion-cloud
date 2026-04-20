@@ -28,5 +28,9 @@ public class ExcelUtils {
         return readerSheetData(ExcelUtil.getReader(bookStream), sheetName,cls);
     }
 
+    public static <T> List<T> readerSheetData(InputStream bookStream,  Class<T> cls) {
+       return ExcelUtil.getReader(bookStream).readAll(cls);
+    }
+
 
 }

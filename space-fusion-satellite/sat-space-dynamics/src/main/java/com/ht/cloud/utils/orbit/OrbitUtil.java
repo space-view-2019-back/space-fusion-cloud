@@ -39,9 +39,11 @@ public class OrbitUtil {
     // 推荐写法 1：使用 Mu (业界最通用)
     public static final double EARTH_MU = 3.986004418e14; // 单位: m^3/s^2
 
+    // 地球引力常数（km体系）
+    public static final double EARTH_MU_KM = 398600.4415; // 单位: km^3/s^2
+
     // 2派
     public static final double PI2 = 2 * Math.PI;
-
 
     // 地球平均半径，单位：km
     public static final double RE = 6378.137;
@@ -49,9 +51,34 @@ public class OrbitUtil {
     //地球非球形项
     public static final double J2 = 0.00108263;
 
+    public static final double J2_EVO_USE = 1.08264e-3;
+
     //地球重力加速度 m/s2
     public static final double G = 9.8;
     public static final double MIUE = 3.986005E5; // km³/s
+
+
+    /**
+     * 分段指数大气密度模型（基于 CIRA-72 / US Standard Atmosphere）
+     * { h_base(km), ρ_base(kg/m³), H(km) }
+     */
+    public static final double[][] ATMO_TABLE = {
+            { 100.0, 5.297e-07, 5.877 }, { 110.0, 9.661e-08, 7.263 },
+            { 120.0, 2.438e-08, 9.473 }, { 130.0, 8.484e-09, 12.636 },
+            { 140.0, 3.845e-09, 16.149 }, { 150.0, 2.070e-09, 22.523 },
+            { 160.0, 1.224e-09, 29.740 }, { 170.0, 7.815e-10, 34.467 },
+            { 180.0, 5.194e-10, 39.400 }, { 190.0, 3.581e-10, 44.800 },
+            { 200.0, 2.541e-10, 48.220 }, { 250.0, 6.073e-11, 54.790 },
+            { 300.0, 1.916e-11, 63.822 }, { 350.0, 7.014e-12, 71.835 },
+            { 400.0, 2.803e-12, 88.667 }, { 450.0, 1.184e-12, 124.64 },
+            { 500.0, 5.215e-13, 181.05 }, { 550.0, 2.607e-13, 268.00 },
+            { 600.0, 1.454e-13, 349.49 }, { 650.0, 8.770e-14, 408.10 },
+            { 700.0, 5.710e-14, 450.00 }, { 750.0, 3.920e-14, 500.00 },
+            { 800.0, 2.800e-14, 550.00 }, { 900.0, 1.550e-14, 650.00 },
+            { 1000.0, 9.500e-15, 750.00 }, { 1100.0, 6.300e-15, 850.00 },
+            { 1200.0, 4.400e-15, 950.00 }
+    };
+
 
     /**
      * 根据两行轨道要素（TLE）预测指定日期的状态向量。
@@ -175,6 +202,7 @@ public class OrbitUtil {
 
         // 打印六根数
         // keplerianElements.printElements();
+
         return orbitalElements;
     }
 

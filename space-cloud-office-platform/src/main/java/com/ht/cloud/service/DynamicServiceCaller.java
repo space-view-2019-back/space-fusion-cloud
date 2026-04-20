@@ -66,12 +66,12 @@ public class DynamicServiceCaller {
      * @param submitProcessBO
      * @return
      */
-    public String callService(SubmitProcessBO submitProcessBO, Long processId, ProcessStatusEnum processStatus) {
+    public String callService(SubmitProcessBO submitProcessBO, Long processId, ProcessStatusEnum processStatus, String authorization) {
         ProcessCallbackBO processCallbackBO = new ProcessCallbackBO(processId,submitProcessBO.getCallbackData());
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         // 这里为了兼容部分接口，把token值传过去
-        headers.add("Authorization", StpUtil.getTokenValue());
+        headers.add("Authorization", authorization);
         HttpEntity<ProcessCallbackBO> request = new HttpEntity<>(processCallbackBO, headers);
         String serviceUrl  =  null;
 

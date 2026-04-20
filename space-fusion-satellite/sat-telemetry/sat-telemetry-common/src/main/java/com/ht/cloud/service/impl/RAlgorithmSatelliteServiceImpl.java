@@ -2,27 +2,40 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.dao.mapper.RAlgorithmSatelliteMapper;
 import com.ht.cloud.factory.AlgorithmCalculatorFactory;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmTimerJobParamDataDTO;
 import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
+import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
+import com.ht.cloud.model.entity.BAlgorithmCalcRecord;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.RAlgorithmSatellite;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmCalcTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
 import com.ht.cloud.model.vo.algorithmCalc.AlgorithmPackageVo;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
+import com.ht.cloud.service.IBAlgorithmCalcRecordService;
 import com.ht.cloud.service.IRAlgorithmSatelliteService;
+import com.ht.cloud.thread.algCalc.ArgCalcBase;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.service.IRedisService;
+import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 
@@ -37,6 +50,13 @@ import java.util.concurrent.Future;
 @Slf4j
 @Service
 public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatelliteMapper, RAlgorithmSatellite> implements IRAlgorithmSatelliteService {
+
+
+    @Autowired
+    private IBAlgorithmCalcRecordService algorithmCalcRecordService;
+
+    @Autowired
+    private IRedisService redisService;
 
     @Override
     public CommonResponse<?> outsideCallBack(OutsideCallBackParamDataDTO dto) {
@@ -118,5 +138,45 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
             }
         }
         return resultList;
+    }
+
+    @Override
+    public CommonResponse<?> tleUpdateCallBack(List<OrbitEvolutionAnalysisDTO> dtoList) {
+        if(CollectionUtil.isNotEmpty(dtoList)){
+            dtoList.forEach(dto -> {
+                FindAlgorithmListDTO findAlgorithmListDTO = new FindAlgorithmListDTO();
+                findAlgorithmListDTO.setSatelliteId(dto.getSatelliteId());
+                findAlgorithmListDTO.setTriggerTimingType(TriggerTimingTypeEnum.TLE_UPDATE);
+                List<FindAlgorithmVo> algorithmList = baseMapper.findAlgorithmList(findAlgorithmListDTO);
+                if(CollectionUtil.isNotEmpty(algorithmList)){
+                    Map<String, String> hashParamDataMap = new HashMap<>();
+                    algorithmList.forEach(algorithmVo -> {
+                        Double calcResult = AlgorithmTypeEnum.orbitParamExtractValue(algorithmVo.getAlgorithmType(), dto);
+                        if (calcResult == null) {
+                            return;
+                        }
+                        BAlgorithmCalcRecord algorithmCalcRecord = new BAlgorithmCalcRecord();
+                        algorithmCalcRecord.setCalcResult(new BigDecimal(calcResult));
+//                        algorithmCalcRecord.setCalcProcessData(calcProcessBuilder.toString());
+                        algorithmCalcRecord.setAlgorithmId(algorithmVo.getAlgorithmId());
+                        algorithmCalcRecord.setSatelliteId(algorithmVo.getSatelliteId());
+                        algorithmCalcRecord.setAlgorithmType(algorithmVo.getAlgorithmType());
+                        algorithmCalcRecord.setCreateTime(dto.getTime());
+                        algorithmCalcRecord.setCalcDate(dto.getTime().toLocalDate());
+                        algorithmCalcRecord.setAlgorithmSatelliteId(algorithmVo.getAlgorithmSatelliteId());
+                        this.algorithmCalcRecordService.save(algorithmCalcRecord);
+                        BParamData calcParamData = ArgCalcBase.generateParamData(algorithmVo, new BigDecimal(String.valueOf(calcResult)), dto.getTime());
+                        hashParamDataMap.put(String.valueOf(algorithmVo.getAlgorithmSatelliteId()), JacksonUtil.toJsonString(calcParamData));
+                        // 推送给实时
+                        ArgCalcBase.pushMessage(calcParamData, String.valueOf(algorithmVo.getAlgorithmSatelliteId()), dto.getTime());
+                    });
+                    if(CollectionUtil.isNotEmpty(hashParamDataMap)){
+                        redisService.hSetAll(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, hashParamDataMap);
+                    }
+                }
+
+            });
+        }
+        return CommonResponse.success();
     }
 }

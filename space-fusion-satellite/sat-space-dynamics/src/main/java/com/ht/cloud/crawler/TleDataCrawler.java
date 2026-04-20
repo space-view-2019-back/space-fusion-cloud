@@ -11,16 +11,21 @@ import com.ht.cloud.forest.entity.dto.SpaceTrackLoginDTO;
 import com.ht.cloud.forest.impl.TleClient;
 import com.ht.cloud.model.bo.OrbitalElements;
 import com.ht.cloud.model.bo.geo.TLE;
+import com.ht.cloud.model.bo.tle.EvolutionAnalysisParse;
 import com.ht.cloud.model.bo.tle.TleParse;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.SatelliteFormationParamTypeEnum;
 import com.ht.cloud.service.IBAlnesBasicSatelliteRecordService;
 import com.ht.cloud.service.IBAlnesMeanOrbitService;
 import com.ht.cloud.service.IBSatelliteFormationParamService;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmCalcTypeEnum;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.utils.SatelliteFormationUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.RegexUtil;
 import com.sf.core.utils.SpringUtil;
@@ -61,7 +66,6 @@ public class TleDataCrawler implements CommandLineRunner {
     @Override
     public void run(String... args) {
 //        crawlAllSources();
-//        findBasicSatellite();
     }
 
     /**
@@ -141,13 +145,30 @@ public class TleDataCrawler implements CommandLineRunner {
                 tle.setId(IdUtil.getSnowflakeNextId());
                 BSatellite satellite = CacheManager.getSatellite(tle.getSatelliteId());
                 try {
-                    new TleParse(tle, satellite).parse();
+                    new TleParse(tle,satellite).parse();
                 } catch (Exception e) {
-                    log.info("{} TLE解析异常", satellite.getCnName(), e);
+                    log.info("{} TLE解析异常",satellite.getCnName(),e);
                 }
 
             });
             SpringUtil.getBean(IBTleService.class).saveBatch(crawledTleList);
+
+            // 算法计算TLE数据
+            final List<BTle> finalCrawledTleList = crawledTleList;
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                try {
+                    finalCrawledTleList.forEach(tle -> {
+                        BSatellite satellite = CacheManager.getSatellite(tle.getSatelliteId());
+                        try {
+                            new EvolutionAnalysisParse(tle, satellite, AlgorithmCalcTypeEnum.NORMAL).parse();
+                        } catch (Exception e) {
+                            log.error("{} TLE算法计算数据异常",satellite.getCnName(),e);
+                        }
+                    });
+                } catch (Exception e) {
+                    log.error("算法计算TLE数据异常！", e);
+                }
+            });
         }
     }
 
@@ -256,7 +277,7 @@ public class TleDataCrawler implements CommandLineRunner {
         if (matcher.find()) {
             return matcher.group(1);
         }
-        throw new InvalidParamException(String.format("[%s]获取两行数catId失败！", line1));
+       throw new InvalidParamException(String.format("[%s]获取两行数catId失败！", line1));
     }
 
 
@@ -277,7 +298,7 @@ public class TleDataCrawler implements CommandLineRunner {
         List<BAlnesMeanOrbit> alnesMeanOrbitList = SpringUtil.getBean(IBAlnesMeanOrbitService.class).getLastData(basicSatelliteIds);
         int day = 0;
 //        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime now = LocalDateTimeUtil.parse("2026-04-09 23:55:00",DatePattern.NORM_DATETIME_PATTERN);
+        LocalDateTime now = LocalDateTimeUtil.parse("2026-04-09 23:55:00", DatePattern.NORM_DATETIME_PATTERN);
         String nextTime = "24:00:00", targetTime = String.format("%s %s", LocalDateTimeUtil.formatNormal(now.toLocalDate().plusDays(day)), nextTime);
         //yyyy-MM-dd ==》》  yyyy-MM-dd HH:mm:ss
         LocalDateTime dateTime = LocalDateTimeUtil.parse(targetTime, DatePattern.NORM_DATETIME_FORMATTER);

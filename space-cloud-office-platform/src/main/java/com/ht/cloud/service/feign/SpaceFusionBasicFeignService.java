@@ -69,4 +69,10 @@ public interface SpaceFusionBasicFeignService {
     @GetMapping("/user/getBasicInfoAll")
     CommonResponse<Map<Long, UserBasicInfoVo>> getBasicInfoAll();
 
+
+    /**
+     * 获取用户ids对应的自己所有部门Map
+     */
+    @PostMapping("/dept/getUserDeptListMap")
+    CommonResponse<Map<Long, List<Long>>> getUserDeptListMap(@RequestBody List<Long> userIds);
 }

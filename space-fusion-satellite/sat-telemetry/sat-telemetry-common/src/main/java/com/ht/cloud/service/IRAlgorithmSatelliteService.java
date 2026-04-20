@@ -3,6 +3,7 @@ package com.ht.cloud.service;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmTimerJobParamDataDTO;
 import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
+import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.RAlgorithmSatellite;
@@ -38,4 +39,6 @@ public interface IRAlgorithmSatelliteService extends IService<RAlgorithmSatellit
      * @return 所有任务成功执行后返回的 BParamData 列表
      */
     List<BParamData> executeAlgorithmTasksWithResult(List<AlgorithmCalcDTO> calcDTOList);
+
+    CommonResponse<?> tleUpdateCallBack(List<OrbitEvolutionAnalysisDTO> dtoList);
 }

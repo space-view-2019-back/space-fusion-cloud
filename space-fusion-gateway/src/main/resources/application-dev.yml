@@ -99,3 +99,7 @@ springdoc:
         url: /sat-instruction/v3/api-docs
       - name: sat-information
         url: /sat-information/v3/api-docs
+
+use:
+  application:
+    environment: oa
