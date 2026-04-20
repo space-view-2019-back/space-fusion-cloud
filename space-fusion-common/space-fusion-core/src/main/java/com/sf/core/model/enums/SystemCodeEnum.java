@@ -60,6 +60,11 @@ public enum SystemCodeEnum {
      * 质量确认
      */
     QUALITY_CONFIRM(8,"quality-confirm"),
+
+    /**
+     * 知识库文件审批
+     */
+    RAG_FILE_ACCESS_APPROVE(9,"space-cloud-office-platform"),
     ;
 
     @JsonValue

@@ -51,15 +51,19 @@ public class RagDatasetFileAccessApplyController {
     @PostMapping("/getListPage")
     @SatPermission(apiDesc = "分页查询列表")
     public CommonResponse<Page<BRagDatasetFileAccessApplyVo>> getListPage(@Valid @RequestBody QueryBRagDatasetFileAccessApplyDTO query) {
-        BRagDataset ragDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getId, query.getDatasetId()).one();
-        if (Objects.isNull(ragDataset)) {
-            return CommonResponse.error("数据集不存在");
-        }
-        Long loginId = SpaceFusionStpUtil.getLoginId();
-        String collaboratorIds = ragDataset.getCollaboratorIds();
-        List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
-        if(!collaboratorIdList.contains(loginId)){
-            query.setUserId(loginId);
+        if(Objects.nonNull(query.getDatasetId())) { // 知识库数据集列表
+            BRagDataset ragDataset = ragDatasetService.lambdaQuery().eq(BRagDataset::getId, query.getDatasetId()).one();
+            if (Objects.isNull(ragDataset)) {
+                return CommonResponse.error("数据集不存在");
+            }
+            Long loginId = SpaceFusionStpUtil.getLoginId();
+            String collaboratorIds = ragDataset.getCollaboratorIds();
+            List<Long> collaboratorIdList = JacksonUtil.jsonToList(collaboratorIds, Long.class);
+            if (!collaboratorIdList.contains(loginId)) {
+                query.setUserId(loginId);
+            }
+        } else {    // 知识库首页
+            query.setUserId(SpaceFusionStpUtil.getLoginId());
         }
         return CommonResponse.success(ragDatasetFileAccessApplyService.getListPage(query));
     }

@@ -497,6 +497,15 @@ public class RagDatasetFileController {
     }
 
     /**
+     * 根据外部文件id获取内部文件id
+     */
+    @SatPermission(apiDesc = "根据外部文件id获取内部文件id")
+    @PostMapping("/getFileIdByFileOutId")
+    public CommonResponse<Long> getFileIdByFileOutId(@RequestParam("fileOutId") String fileOutId) {
+        return ragDatasetFileService.getFileIdByFileOutId(fileOutId);
+    }
+
+    /**
      * 更新文档名称
      *
      * @param datasetOutId 知识库外部ID

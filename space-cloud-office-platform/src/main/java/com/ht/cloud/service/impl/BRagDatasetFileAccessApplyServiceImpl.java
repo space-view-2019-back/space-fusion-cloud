@@ -16,6 +16,7 @@ import com.ht.cloud.model.dto.rag.remoteProcess.RagFileProcessCallbackDTO;
 import com.ht.cloud.model.entity.BRagDatasetFile;
 import com.ht.cloud.model.entity.BRagDatasetFileAccessApply;
 import com.ht.cloud.dao.mapper.BRagDatasetFileAccessApplyMapper;
+import com.ht.cloud.model.entity.BRagDataset;
 import com.ht.cloud.model.entity.BRagDatasetFileAccessApplyDetail;
 import com.ht.cloud.model.entity.BRagDatasetFileAccessApplyUser;
 import com.ht.cloud.model.vo.rag.BRagDatasetFileAccessApplyFileVo;
@@ -26,15 +27,22 @@ import com.ht.cloud.service.IBRagDatasetFileAccessApplyService;
 import com.ht.cloud.service.IBRagDatasetFileAccessApplyUserService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IBRagDatasetFileService;
+import com.ht.cloud.service.IBRagDatasetService;
 import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.feign.SpaceFusionBasicFeignService;
 import com.ht.cloud.utils.RagFileNameUtil;
+import com.sf.core.constant.SfRocketMQGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.bo.ding.DingCardNotifyBO;
 import com.sf.core.model.bo.process.SubmitProcessBO;
+import com.sf.core.model.enums.DingCardRedirectEnum;
+import com.sf.core.model.enums.SystemCodeEnum;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.mq.service.IRocketMQService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -43,6 +51,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -70,6 +79,9 @@ public class BRagDatasetFileAccessApplyServiceImpl extends ServiceImpl<BRagDatas
     private IBRagDatasetFileService ragDatasetFileService;
 
     @Autowired
+    private IBRagDatasetService ragDatasetService;
+
+    @Autowired
     private IBRagDatasetFileAccessApplyDetailService ragDatasetFileAccessApplyDetailService;
 
     @Autowired
@@ -83,6 +95,9 @@ public class BRagDatasetFileAccessApplyServiceImpl extends ServiceImpl<BRagDatas
 
     @Autowired
     private IDCustomDictService customDictService;
+
+    @Autowired
+    private IRocketMQService rocketMQService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -199,6 +214,11 @@ public class BRagDatasetFileAccessApplyServiceImpl extends ServiceImpl<BRagDatas
             ragDatasetFileAccessApply.setAccessEndTime(LocalDateTimeUtil.now().plusDays(7));
         }
         updateById(ragDatasetFileAccessApply);
+        if(RagFileAccessApplyStatusEnum.APPROVE_PASS.equals(ragFileAccessApplyStatusEnum)){
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                sendNotifyCard(ragDatasetFileAccessApply);
+            });
+        }
         return CommonResponse.success();
     }
 
@@ -295,6 +315,7 @@ public class BRagDatasetFileAccessApplyServiceImpl extends ServiceImpl<BRagDatas
     @Override
     public Page<BRagDatasetFileAccessApplyVo> getListPage(QueryBRagDatasetFileAccessApplyDTO query) {
         Page<BRagDatasetFileAccessApply> page = lambdaQuery()
+                .eq(ObjectUtil.isNotNull(query.getId()), BRagDatasetFileAccessApply::getId, query.getId())
                 .eq(ObjectUtil.isNotNull(query.getUserId()), BRagDatasetFileAccessApply::getUserId, query.getUserId())
                 .eq(ObjectUtil.isNotNull(query.getApplyStatus()), BRagDatasetFileAccessApply::getApplyStatus, RagFileAccessApplyStatusEnum.getByCode(query.getApplyStatus()))
                 .eq(ObjectUtil.isNotNull(query.getDatasetId()), BRagDatasetFileAccessApply::getDatasetId, query.getDatasetId())
@@ -309,6 +330,19 @@ public class BRagDatasetFileAccessApplyServiceImpl extends ServiceImpl<BRagDatas
 
         // 批量查询文件详情列表并填充到VO
         if (CollectionUtil.isNotEmpty(voList)) {
+            // 获取所有datasetId并查询知识库名称
+            List<Long> datasetIds = voList.stream()
+                    .map(BRagDatasetFileAccessApplyVo::getDatasetId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+            Map<Long, String> datasetNameMap = new HashMap<>();
+            if (CollectionUtil.isNotEmpty(datasetIds)) {
+                List<BRagDataset> datasets = ragDatasetService.listByIds(datasetIds);
+                datasetNameMap.putAll(datasets.stream()
+                        .collect(Collectors.toMap(BRagDataset::getId, BRagDataset::getName)));
+            }
+
             List<Long> applyIds = voList.stream().map(BRagDatasetFileAccessApplyVo::getId).collect(Collectors.toList());
             List<BRagDatasetFileAccessApplyFileVo> allFileDetails = baseMapper.selectFileDetailListByApplyIds(applyIds);
             // 处理掉前缀
@@ -317,7 +351,10 @@ public class BRagDatasetFileAccessApplyServiceImpl extends ServiceImpl<BRagDatas
             Map<Long, List<BRagDatasetFileAccessApplyFileVo>> fileDetailMap = allFileDetails.stream()
                     .collect(Collectors.groupingBy(BRagDatasetFileAccessApplyFileVo::getAccessApplyId));
             // 填充到每个VO
-            voList.forEach(vo -> vo.setFileList(fileDetailMap.getOrDefault(vo.getId(), new ArrayList<>())));
+            voList.forEach(vo -> {
+                vo.setFileList(fileDetailMap.getOrDefault(vo.getId(), new ArrayList<>()));
+                vo.setDatasetName(datasetNameMap.get(vo.getDatasetId()));
+            });
         }
 
         voPage.setRecords(voList);
@@ -441,5 +478,28 @@ public class BRagDatasetFileAccessApplyServiceImpl extends ServiceImpl<BRagDatas
         }
 
         return new ArrayList<>(userIdSet);
+    }
+
+    /**
+     * 文件访问审批-发送钉钉卡片通知
+     */
+    public boolean sendNotifyCard(BRagDatasetFileAccessApply ragDatasetFileAccessApply) {
+        try {
+            Long userId = ragDatasetFileAccessApply.getUserId();
+            // 构造钉钉消息内容
+            String content = null;
+            content = String.format("星云智库文件下载审批通过，申请理由：《%s》，点击当前卡片去下载吧！具体路径：星联融合平台->星云办公平台->星云智库->审批列表", ragDatasetFileAccessApply.getApplyReason());
+
+            // 这里假设DingTalkUtil有发送卡片消息的方法，实际可根据你们的实现调整
+            // 例如：DingTalkUtil.sendCardMessage(title, content, dingIdList, dingDingExamNotifyId);
+            log.info("文件访问审批-发送钉钉考试卡片通知 content={}, userId={}", content, userId);
+
+            DingCardNotifyBO dingCardNotifyBO =  DingCardNotifyBO.makeNotify(SystemCodeEnum.RAG_FILE_ACCESS_APPROVE, content, Arrays.asList(userId),ragDatasetFileAccessApply.getId(), DingCardRedirectEnum.RAG_FILE_ACCESS_APPROVE);
+            rocketMQService.syncSendOrderly(SfRocketMQGlobalConstant.TOPIC_DING_CARD_MSG,dingCardNotifyBO);
+            return true;
+        } catch (Exception e) {
+            log.error("文件访问审批-发送钉钉卡片通知失败", e);
+            return false;
+        }
     }
 }

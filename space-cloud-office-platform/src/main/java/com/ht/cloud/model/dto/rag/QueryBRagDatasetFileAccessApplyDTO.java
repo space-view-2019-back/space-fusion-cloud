@@ -24,6 +24,11 @@ public class QueryBRagDatasetFileAccessApplyDTO extends Page<BRagDatasetFileAcce
     private static final long serialVersionUID = 1L;
 
     /**
+     * id
+     */
+    private Long id;
+
+    /**
      * 用户id
      */
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
@@ -38,7 +43,6 @@ public class QueryBRagDatasetFileAccessApplyDTO extends Page<BRagDatasetFileAcce
     /**
      * 知识库内部id
      */
-    @NotNull(message = "知识库内部id不能为空")
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private Long datasetId;
 }

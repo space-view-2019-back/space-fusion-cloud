@@ -6,6 +6,7 @@ import com.sf.core.utils.JacksonUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
+import org.springframework.beans.BeanUtils;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -36,6 +37,11 @@ public class BRagDatasetFileAccessApplyVo extends BRagDatasetFileAccessApply imp
     private List<BRagDatasetFileAccessApplyFileVo> fileList;
 
     /**
+     * 知识库名称
+     */
+    private String datasetName;
+
+    /**
      * 从实体类转换VO，并解析fileIds为fileIdList
      *
      * @param entity 实体类
@@ -47,20 +53,7 @@ public class BRagDatasetFileAccessApplyVo extends BRagDatasetFileAccessApply imp
         }
         BRagDatasetFileAccessApplyVo vo = new BRagDatasetFileAccessApplyVo();
         // 复制所有父类属性
-        vo.setId(entity.getId());
-        vo.setUserId(entity.getUserId());
-        vo.setFileIds(entity.getFileIds());
-        vo.setApplyStatus(entity.getApplyStatus());
-        vo.setCreateUserId(entity.getCreateUserId());
-        vo.setCreateTime(entity.getCreateTime());
-        vo.setUpdateUserId(entity.getUpdateUserId());
-        vo.setUpdateTime(entity.getUpdateTime());
-        vo.setAccessStartTime(entity.getAccessStartTime());
-        vo.setAccessEndTime(entity.getAccessEndTime());
-        vo.setAccessType(entity.getAccessType());
-        vo.setDatasetId(entity.getDatasetId());
-        vo.setProcessId(entity.getProcessId());
-        vo.setApplyReason(entity.getApplyReason());
+        BeanUtils.copyProperties(entity, vo);
 
         // 解析fileIds JSON为List<Long>
         if (entity.getFileIds() != null) {
