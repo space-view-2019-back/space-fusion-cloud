@@ -5,6 +5,7 @@ import com.ht.cloud.model.dto.formation.SatelliteGnssData;
 import com.ht.cloud.model.dto.formation.SatelliteMeaOrbitCalc;
 import com.ht.cloud.model.dto.orekitCalc.EclipseCycleQueryDTO;
 import com.ht.cloud.model.vo.orekitCalc.EclipseCycleResultVO;
+import com.sf.api.dto.space.ManualSatelliteDTO;
 import com.sf.api.dto.space.OrbitalPeriodDTO;
 import com.sf.api.dto.space.PeriodNumberDTO;
 import com.sf.core.model.bo.CommonResponse;
@@ -32,4 +33,7 @@ public interface SatSpaceDynamicsFeignService {
 
     @PostMapping("/orekit/calculateEclipseCycles")
     CommonResponse<EclipseCycleResultVO> calculateEclipseCycles(@RequestBody EclipseCycleQueryDTO dto);
+
+    @PostMapping("/alnesOrbitCalc/manualEndPlan")
+    CommonResponse<EclipseCycleResultVO> manualEndPlan(@RequestBody ManualSatelliteDTO dto);
 }
