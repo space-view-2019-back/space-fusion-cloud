@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.*;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.ht.cloud.model.dto.satellite.SatelliteExpInfo;
 import com.ht.cloud.utils.ByteUtil;
 import com.sf.core.handlers.JacksonTypeHandler;
 import com.sf.core.utils.HexUtil;
@@ -805,5 +806,12 @@ public class BSatellite implements Serializable {
             aesParamParseConfig.setValue(cfgInfos[1]);
             return aesParamParseConfig;
         }
+    }
+
+    public static SatelliteExpInfo transExp(String expInfo) {
+        if (StrUtil.isNotEmpty(expInfo)) {
+            return JacksonUtil.parseObject(expInfo, SatelliteExpInfo.class);
+        }
+        return null;
     }
 }

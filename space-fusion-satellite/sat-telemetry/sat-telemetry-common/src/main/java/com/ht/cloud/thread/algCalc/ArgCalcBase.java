@@ -15,6 +15,7 @@ import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmCalcTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmResultTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
 import com.ht.cloud.model.vo.param.PushPackageDataVo;
@@ -103,48 +104,60 @@ public class ArgCalcBase {
         if(AlgorithmCalcTypeEnum.QUERY_BATCH.equals(this.algorithmCalcType)){
             createTime = getParamEndTime();
         }
-        BParamData calcParamData = generateParamData(calcResult, createTime);
+        BParamData calcParamData = generateParamData(algorithmVo, new BigDecimal(calcResult), createTime);
 
         // 正常计算才缓存给实时和推送
         if(AlgorithmCalcTypeEnum.NORMAL.equals(this.algorithmCalcType)) {
             redisService.hSet(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, String.valueOf(getAlgorithmVo().getAlgorithmSatelliteId()), JacksonUtil.toJsonString(calcParamData));
-            // 给订阅者推送消息
-
-            // 1. 构建推送的包数据（和 pushLastParam 中 CUSTOM_PACKAGE 分支保持一致的结构）
-            PushPackageDataVo pushPackageDataVo = new PushPackageDataVo();
-            pushPackageDataVo.setParamDataList(List.of(new PushParamDataVo(calcParamData)));
-            pushPackageDataVo.setPackageId(calcParamData.getPackageId());  // AlgorithmTypeEnum.getPackageId()
-            pushPackageDataVo.setInsertTime(DateUtil.toTimestamp(createTime));
-
-            // 2. 构建 WebSocketMessage，类型为 CUSTOM_PACKAGE
-            //    target = algorithmSatelliteId（字符串），客户端订阅时 paramsSet 里存的就是这个 ID
-            WebSocketMessage webSocketMsg = new WebSocketMessage(
-                    WebSocketPushTypeEnum.ALGORITHM,
-                    String.valueOf(getAlgorithmVo().getAlgorithmSatelliteId()),
-                    pushPackageDataVo
-            );
-            // 3. 通过 RocketMQ 发送到 WebSocket 推送 topic
-            IRocketMQService rocketMQService = SpringUtil.getBean(IRocketMQService.class);
-            rocketMQService.asyncSendOrderly(
-                    SatRocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,
-                    webSocketMsg
-            );
+            pushMessage(calcParamData, String.valueOf(algorithmVo.getAlgorithmSatelliteId()), createTime);
         }
         return calcParamData;
     }
 
-    private BParamData generateParamData(Integer calcResult, LocalDateTime createTime) {
-        BParamData paramData = new BParamData();
-        paramData.setParamId(getAlgorithmVo().getAlgorithmSatelliteId());
-        paramData.setRawValue(String.valueOf(calcResult));
+    public static void pushMessage(BParamData calcParamData, String target, LocalDateTime createTime) {
+        // 给订阅者推送消息
 
-        String algorithmResultDesc = getAlgorithmVo().getAlgorithmResultDesc()+"|99-遥测不匹配";
-        // paramMapping 判断不为空并且包含|，按照竖线分割，按照0-平衡（不亏电）|3-不平衡（亏电）|5-xxx获取参数值
-        Map<String, String> mappingMap = SAlgorithm.parseParamMappingOptions(algorithmResultDesc);
-        String paramValueDetail = Objects.nonNull(mappingMap) ? mappingMap.get(String.valueOf(calcResult)) : String.valueOf(calcResult);
-        paramData.setParamValueDetail(paramValueDetail);
+        // 1. 构建推送的包数据（和 pushLastParam 中 CUSTOM_PACKAGE 分支保持一致的结构）
+        PushPackageDataVo pushPackageDataVo = new PushPackageDataVo();
+        pushPackageDataVo.setParamDataList(List.of(PushParamDataVo.makeVoForPushMsg(calcParamData)));
+        pushPackageDataVo.setPackageId(calcParamData.getPackageId());  // AlgorithmTypeEnum.getPackageId()
+        pushPackageDataVo.setInsertTime(DateUtil.toTimestamp(createTime));
+
+        // 2. 构建 WebSocketMessage，类型为 CUSTOM_PACKAGE
+        //    target = algorithmSatelliteId（字符串），客户端订阅时 paramsSet 里存的就是这个 ID
+        WebSocketMessage webSocketMsg = new WebSocketMessage(
+                WebSocketPushTypeEnum.ALGORITHM,
+                target,
+                pushPackageDataVo
+        );
+        // 3. 通过 RocketMQ 发送到 WebSocket 推送 topic
+        IRocketMQService rocketMQService = SpringUtil.getBean(IRocketMQService.class);
+        rocketMQService.asyncSendOrderly(
+                SatRocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,
+                webSocketMsg
+        );
+    }
+
+    public static BParamData generateParamData(FindAlgorithmVo algorithmVo, BigDecimal calcResult, LocalDateTime createTime) {
+        BParamData paramData = new BParamData();
+        paramData.setParamId(algorithmVo.getAlgorithmSatelliteId());
+        paramData.setRawValue(calcResult.stripTrailingZeros().toPlainString());
+        if(AlgorithmResultTypeEnum.TRANSLATION.equals(algorithmVo.getAlgorithmResultType())) {
+            String algorithmResultDesc = algorithmVo.getAlgorithmResultDesc() + "|99-遥测不匹配";
+            // paramMapping 判断不为空并且包含|，按照竖线分割，按照0-平衡（不亏电）|3-不平衡（亏电）|5-xxx获取参数值
+            Map<String, String> mappingMap = SAlgorithm.parseParamMappingOptions(algorithmResultDesc);
+            String paramValueDetail = Objects.nonNull(mappingMap) ? mappingMap.get(String.valueOf(calcResult.stripTrailingZeros())) : String.valueOf(calcResult);
+            paramData.setParamValueDetail(paramValueDetail);
+        } else if (AlgorithmResultTypeEnum.ORIGINAL_VALUE.equals(algorithmVo.getAlgorithmResultType())){
+            if(AlgorithmTypeEnum.getOrbitAlgorithmTypeList().contains(algorithmVo.getAlgorithmType())){
+                String algorithmResultDesc = algorithmVo.getAlgorithmResultDesc(); // 单位
+                paramData.setParamValueDetail(AlgorithmTypeEnum.orbitParamExtractValueWithUnit(algorithmResultDesc, calcResult));
+            } else {
+                paramData.setParamValueDetail(calcResult.stripTrailingZeros().toPlainString());
+            }
+        }
         paramData.setPackageId(AlgorithmTypeEnum.getPackageId());
-        paramData.setParamValue((double) calcResult);
+        paramData.setParamValue(calcResult.stripTrailingZeros().doubleValue());
         Timestamp ts = DateUtil.toTimestamp(createTime);
         paramData.setSatelliteTime(ts);
         paramData.setInsertTime(ts);

@@ -1,9 +1,8 @@
 package com.ht.cloud.model.vo.algorithmCalc;
 
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmResultTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import lombok.Data;
-
-import java.time.LocalDateTime;
 
 @Data
 public class FindAlgorithmVo {
@@ -36,4 +35,9 @@ public class FindAlgorithmVo {
      * 结果描述映射
      */
     private String algorithmResultDesc;
+
+    /**
+     * 输出结果类型
+     */
+    private AlgorithmResultTypeEnum algorithmResultType;
 }

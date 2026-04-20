@@ -8,11 +8,14 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.forest.entity.dto.SpaceTrackLoginDTO;
 import com.ht.cloud.forest.impl.TleClient;
 import com.ht.cloud.model.bo.geo.TLE;
+import com.ht.cloud.model.bo.tle.EvolutionAnalysisParse;
 import com.ht.cloud.model.bo.tle.TleParse;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmCalcTypeEnum;
 import com.ht.cloud.service.IBTleService;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.RegexUtil;
 import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
@@ -136,6 +139,23 @@ public class TleDataCrawler implements CommandLineRunner {
 
             });
             SpringUtil.getBean(IBTleService.class).saveBatch(crawledTleList);
+
+            // 算法计算TLE数据
+            final List<BTle> finalCrawledTleList = crawledTleList;
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                try {
+                    finalCrawledTleList.forEach(tle -> {
+                        BSatellite satellite = CacheManager.getSatellite(tle.getSatelliteId());
+                        try {
+                            new EvolutionAnalysisParse(tle, satellite, AlgorithmCalcTypeEnum.NORMAL).parse();
+                        } catch (Exception e) {
+                            log.error("{} TLE算法计算数据异常",satellite.getCnName(),e);
+                        }
+                    });
+                } catch (Exception e) {
+                    log.error("算法计算TLE数据异常！", e);
+                }
+            });
         }
     }
 

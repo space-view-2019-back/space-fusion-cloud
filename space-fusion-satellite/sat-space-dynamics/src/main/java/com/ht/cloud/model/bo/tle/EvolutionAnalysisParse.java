@@ -1,13 +1,25 @@
 package com.ht.cloud.model.bo.tle;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
+import com.ht.cloud.model.dto.satellite.FactoryParameters;
+import com.ht.cloud.model.dto.satellite.SatelliteExpInfo;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.model.entity.BTleParseResult;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmCalcTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
+import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
+import com.ht.cloud.service.IBTleService;
+import com.ht.cloud.service.feign.ISatTelemetryConsumerFeignService;
+import com.ht.cloud.service.feign.ISatTelemetryStatisticsConsumerFeignService;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.ht.cloud.utils.orbit.OrbitUtil;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.SpringUtil;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
@@ -23,18 +35,56 @@ import org.orekit.frames.Transform;
 import org.orekit.orbits.CircularOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.OrbitType;
+import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.analytical.EcksteinHechlerPropagator;
 import org.orekit.propagation.analytical.tle.TLE;
 import org.orekit.propagation.analytical.tle.TLEPropagator;
+import org.orekit.propagation.semianalytical.dsst.DSSTPropagator;
+import org.orekit.propagation.semianalytical.dsst.forces.DSSTAtmosphericDrag;
+import org.orekit.propagation.semianalytical.dsst.forces.DSSTSolarRadiationPressure;
+import org.orekit.propagation.semianalytical.dsst.forces.DSSTTesseral;
+import org.orekit.propagation.semianalytical.dsst.forces.DSSTThirdBody;
+import org.orekit.propagation.semianalytical.dsst.forces.DSSTZonal;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScale;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
+import com.ht.cloud.utils.OrekitUtil;
+import org.hipparchus.ode.events.Action;
+import org.hipparchus.ode.nonstiff.DormandPrince853Integrator;
+import org.orekit.bodies.OneAxisEllipsoid;
+import org.orekit.forces.drag.DragForce;
+import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
+import org.orekit.forces.gravity.ThirdBodyAttraction;
+import org.orekit.forces.gravity.potential.NormalizedSphericalHarmonicsProvider;
+import org.orekit.forces.radiation.IsotropicRadiationSingleCoefficient;
+import org.orekit.forces.radiation.SolarRadiationPressure;
+import org.orekit.models.earth.atmosphere.Atmosphere;
+import org.orekit.models.earth.atmosphere.NRLMSISE00;
+import org.orekit.models.earth.atmosphere.data.CssiSpaceWeatherData;
+import org.orekit.models.earth.atmosphere.data.MarshallSolarActivityFutureEstimation;
+import org.orekit.propagation.SpacecraftState;
+import org.orekit.propagation.events.AltitudeDetector;
+import org.orekit.propagation.events.handlers.ContinueOnEvent;
+import org.orekit.propagation.events.handlers.StopOnEvent;
+import org.orekit.propagation.numerical.NumericalPropagator;
+
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @NoArgsConstructor
@@ -42,88 +92,528 @@ public class EvolutionAnalysisParse {
 
     private BTle bTle;
     private BSatellite satellite;
-    private LocalDateTime startTime;
+    private LocalDateTime endTime;
 
-    public EvolutionAnalysisParse(BTle bTle, BSatellite satellite) {
+    private AlgorithmCalcTypeEnum algorithmCalcType;
+
+    public EvolutionAnalysisParse(BTle bTle, BSatellite satellite, AlgorithmCalcTypeEnum algorithmCalcType) {
         this.bTle = bTle;
         this.satellite = satellite;
-
+        this.algorithmCalcType = algorithmCalcType;
     }
-    public EvolutionAnalysisParse(BTle bTle, BSatellite satellite, LocalDateTime startTime) {
-        this(bTle,satellite);
-        this.startTime = startTime;
+    public EvolutionAnalysisParse(BTle bTle, BSatellite satellite, AlgorithmCalcTypeEnum algorithmCalcType, LocalDateTime endTime) {
+        this(bTle,satellite, algorithmCalcType);
+        this.endTime = endTime;
     }
-    public void parse() {
+    public List<OrbitEvolutionAnalysisDTO> parse() {
         try{
-            startParse();
+            return startParse();
         }catch (Exception e){
-            log.error("TLE解析失败  ",e);
+            log.error("startParse算法计算TLE数据  ",e);
+            return null;
         }
     }
 
-    public void startParse() {
-        TLE tle = new TLE (bTle.getTleLine1(), bTle.getTleLine2());
-        int tleExtHours = 1;
-        if(ObjectUtil.isNull(startTime)){
-            //如果没有设置时间，使用TLE时间
-            startTime =bTle.getTleTime();
-        }else {
-            tleExtHours = (int)LocalDateTimeUtil.between(bTle.getTleTime(),startTime, ChronoUnit.HOURS);
+    public List<OrbitEvolutionAnalysisDTO> startParse() {
+        if(AlgorithmCalcTypeEnum.NORMAL.equals(this.algorithmCalcType)){
+            ISatTelemetryStatisticsConsumerFeignService satTelemetryStatisticsConsumerFeignService = SpringUtil.getBean(ISatTelemetryStatisticsConsumerFeignService.class);
+            FindAlgorithmListDTO dto = new FindAlgorithmListDTO();
+            dto.setSatelliteId(satellite.getId());
+            dto.setTriggerTimingType(TriggerTimingTypeEnum.TLE_UPDATE);
+            CommonResponse<List<FindAlgorithmVo>> findAlgorithmListResp = satTelemetryStatisticsConsumerFeignService.findAlgorithmList(dto);
+            if(!findAlgorithmListResp.isStatus()){
+                log.error("查询算法列表失败: satelliteId"+ satellite.getId());
+                return null;
+            }
+            List<FindAlgorithmVo> findAlgorithmList = findAlgorithmListResp.getInfo();
+            if(CollectionUtil.isEmpty(findAlgorithmList)){
+                log.info("未查询到tle轨道算法关联: satelliteId"+ satellite.getId());
+                return null;
+            }
         }
-        log.info("{} 数据清除 {}",satellite.getCnName(),startTime);
+
+        TLE tle = new TLE (bTle.getTleLine1(), bTle.getTleLine2());
+        log.info("星历时间："+ tle.getDate());
+        log.info("星历时间东八区："+ AbsoluteDateUtil.toUTC8LocaldateTime(tle.getDate()));
+        int tleExtHours = 1;
+        LocalDateTime queryDataStartTime = null;
+        LocalDateTime queryDataEndTime = null;
+        if(ObjectUtil.isNull(endTime)){
+            //如果没有设置时间，使用TLE时间
+            endTime =bTle.getTleTime();
+            queryDataEndTime = bTle.getTleTime();
+            queryDataStartTime = queryDataEndTime.minusDays(30);
+        }else {
+            tleExtHours = (int)LocalDateTimeUtil.between(bTle.getTleTime(), endTime, ChronoUnit.HOURS);
+            queryDataEndTime = endTime;
+            queryDataStartTime = bTle.getTleTime().minusDays(30);
+        }
+        IBTleService tleService = SpringUtil.getBean(IBTleService.class);
+        List<BTle> tleList = tleService.lambdaQuery().eq(BTle::getSatelliteId, satellite.getId())
+                .le(BTle::getTleTime, queryDataEndTime)
+                .ge(BTle::getTleTime, queryDataStartTime)
+                .orderByAsc(BTle::getTleTime).list();
+
+        // 两两计算轨道数据,看看所有数据中后一个轨道是否大于前一个
+        List<LocalDateTime> orbitChangeTimeList = new ArrayList<>();
+        Map<LocalDateTime, BTle> tleMap = new HashMap<>();
+        if(CollectionUtil.isNotEmpty(tleList)) {
+            for (int i = 0; i < tleList.size() - 1; i++) {
+                BTle tle1 = tleList.get(i);
+                com.ht.cloud.model.bo.geo.TLE geoTle1 = new com.ht.cloud.model.bo.geo.TLE(tle1.getTleLine1(), tle1.getTleLine2());
+                double orbitalAltitudeAtTleTime1 = geoTle1.getOrbitalAltitudeAtTleTime();
+                BTle tle2 = tleList.get(i + 1);
+                com.ht.cloud.model.bo.geo.TLE geoTle2 = new com.ht.cloud.model.bo.geo.TLE(tle2.getTleLine1(), tle2.getTleLine2());
+                double orbitalAltitudeAtTleTime2 = geoTle2.getOrbitalAltitudeAtTleTime();
+                if (orbitalAltitudeAtTleTime2 > orbitalAltitudeAtTleTime1) {
+                    orbitChangeTimeList.add(tle2.getTleTime());
+                }
+            }
+            tleMap.putAll(tleList.stream().collect(Collectors.toMap(BTle::getTleTime, v -> v)));
+        }
+        log.info("{} 数据清除 {}",satellite.getCnName(), endTime);
+        List<OrbitEvolutionAnalysisDTO> dtoList = new ArrayList<>();
         //获取外推时长限制，每小时生成一次报告
         for (int hourIdx = 0; hourIdx < tleExtHours; hourIdx++) {
 
-            LocalDateTime calcTime = startTime.plusHours(hourIdx);
+            LocalDateTime calcTime = bTle.getTleTime().plusHours(hourIdx);
 
             // 将目标时间转换为UTC时间（北京时间减8小时）
-            KeplerianOrbit orbit = computeEcksteinHechlerMeanElements(tle, AbsoluteDateUtil.utc8ToAbsoluteDate(calcTime));
+            AbsoluteDate calcAbsDate = AbsoluteDateUtil.utc8ToAbsoluteDate(calcTime);
+            KeplerianOrbit orbit = computeEcksteinHechlerMeanElements(tle, calcAbsDate);
 
             //1)计算轨道角速度
-            double a = orbit.getA() / 1000;
-            double n0 = Math.sqrt(OrbitUtil.EARTH_MU / Math.pow(a, 3));
+            double a = orbit.getA() / 1000.0; // m → km
+            double n0 = Math.sqrt(OrbitUtil.EARTH_MU_KM / Math.pow(a, 3)); // 单位：rad/s
+
+            // 第一个
             //2)计算轨道周期
-            double T0 = OrbitUtil.PI2 / n0;
+            double T0 = OrbitUtil.PI2 / n0; // 单位：秒
 
             OrbitEvolutionAnalysisDTO orbitEvolutionAnalysisDTO = new OrbitEvolutionAnalysisDTO(satellite.getId(), calcTime);
-            orbitEvolutionAnalysisDTO.setOrbitPeriod(T0);
+            orbitEvolutionAnalysisDTO.setOrbitPeriod(
+                    Double.parseDouble(String.format("%.3f", T0))
+            );
 
-            //轨道半长轴衰减率
-            KeplerianOrbit beforeDayOrbit = computeEcksteinHechlerMeanElements(tle, AbsoluteDateUtil.utc8ToAbsoluteDate(calcTime.plusDays(1)));
-            orbitEvolutionAnalysisDTO.setSmaDecayRate(orbit.getA() - beforeDayOrbit.getA());
+            // 第二个 轨道半长轴衰减率 (计算【当前衰减率】)
+            boolean isChangeOrbitSmaDecayRateCalc = false;
+            LocalDateTime calcTimePrev30Days = calcTime.minusDays(30);
+
+            if (CollectionUtil.isNotEmpty(orbitChangeTimeList)) {
+                // 性能优化：直接过滤并取最大值，避免两次 Stream 遍历
+                Optional<LocalDateTime> latestChangeTimeOpt = orbitChangeTimeList.stream()
+                        .filter(v -> !v.isBefore(calcTimePrev30Days) && !v.isAfter(calcTime))
+                        .max(Comparator.naturalOrder());
+
+                if (latestChangeTimeOpt.isPresent()) {
+                    LocalDateTime orbitChangeTime = latestChangeTimeOpt.get();
+                    if (!orbitChangeTime.equals(calcTime)) {
+                        // 计算间隔时间 dt (天)
+                        Duration duration = Duration.between(orbitChangeTime, calcTime); // 过去到现在的Duration
+                        double days = duration.toMillis() / (24.0 * 60 * 60 * 1000);
+
+                        // 注意：这里 dt 不需要取绝对值，保证是正的时间跨度
+                        if (days > 0) {
+                            BTle bTleChangeOrbit = tleMap.get(orbitChangeTime);
+                            TLE tleChangeOrbit = new TLE(bTleChangeOrbit.getTleLine1(), bTleChangeOrbit.getTleLine2());
+                            KeplerianOrbit orbitChangeTimeKeplerianOrbit = computeEcksteinHechlerMeanElements(tleChangeOrbit, AbsoluteDateUtil.utc8ToAbsoluteDate(bTleChangeOrbit.getTleTime()));
+
+                            double aIChaneTime = orbitChangeTimeKeplerianOrbit.getA() / 1000.0; // 过去的半长轴 a_{i-t}
+
+                            // 【修正符号】：(当前a - 过去a) / dt * 1000
+                            double dotA = (a - aIChaneTime) / days * 1000.0;
+                            orbitEvolutionAnalysisDTO.setSmaDecayRate(
+                                    Double.parseDouble(String.format("%.3f", dotA))
+                            );
+                            isChangeOrbitSmaDecayRateCalc = true;
+                        }
+                    }
+                }
+            }
+            // IF 30天之内无轨控
+            if(!isChangeOrbitSmaDecayRateCalc) {
+                //轨道半长轴衰减率 dot_a = (a_i - a_{i-1}) / dt * 1000  单位：m/天
+                KeplerianOrbit next30DayOrbit = computeEcksteinHechlerMeanElements(tle, AbsoluteDateUtil.utc8ToAbsoluteDate(calcTime.plusDays(30)));
+                double aINext30Day = next30DayOrbit.getA() / 1000.0; // m → km
+                double dt = 30.0; // 间隔时长：天
+                double dotA = (aINext30Day - a) / dt * 1000.0; // km/天 → m/天
+                orbitEvolutionAnalysisDTO.setSmaDecayRate(
+                        Double.parseDouble(String.format("%.3f", dotA))
+                );
+            }
+
+            // 第三个
             //轨道纬度幅角角速率
             // 1. 计算交点周期 T_Omega (单位：秒)
             // 公式：T_Omega = T * (1 + 1.5 * J2 * (Re/a)^2 * (1 - 4 * (cos(inc))^2))
-            double term1 = 1.5 * OrbitUtil.J2 * Math.pow(OrbitUtil.RE / a, 2);
-            double term2 = 1.0 - 4.0 * Math.pow(Math.cos(OrbitUtil.normalDeg(FastMath.toDegrees(orbit.getI()))), 2);
+            double cosInc = Math.cos(orbit.getI()); // orbit.getI() 已经是弧度
+            double term1 = 1.5 * OrbitUtil.J2_EVO_USE * Math.pow(OrbitUtil.RE / a, 2);
+            double term2 = 1.0 - 4.0 * cosInc * cosInc;
             double tOmega = T0 * (1.0 + term1 * term2);
 
             // 2. 计算纬度幅角角速率 omega (单位：度/天)
             // 公式：omega = 86400 / T_Omega * 360
-            // 解释：86400 是一天的秒数，除以交点周期得到每天绕行多少圈，乘以 360 得到每天走过的度数
             double omega = (86400.0 / tOmega) * 360.0;
-            orbitEvolutionAnalysisDTO.setArgLatRate(omega);
+            orbitEvolutionAnalysisDTO.setArgLatRate(
+                    Double.parseDouble(String.format("%.3f", omega))
+            );
 
+            // 第四个
             //轨道面进动速率
-            // 1. 计算进动速率 dot_Omega (单位：弧度/秒)
-            // 您提供的公式: dot_Omega = -1.5 * J2 * sqrt(mu) * Re^2 / a^(3.5) * cos(inc) / (1 - e^2)
-            // 工程标准公式: dot_Omega = -1.5 * J2 * sqrt(mu) * Re^2 / a^(3.5) * cos(inc) / Math.pow(1 - e^2, 2)
+            // dot_Omega = -1.5 * J2 * sqrt(mu) * Re^2 / a^(3.5) * cos(inc) / (1 - e^2)  单位：弧度/秒
+            double dotOmega = -1.5 * OrbitUtil.J2_EVO_USE * Math.sqrt(OrbitUtil.EARTH_MU_KM) * Math.pow(OrbitUtil.RE, 2) / Math.pow(a, 3.5)
+                    * cosInc / (1.0 - Math.pow(orbit.getE(), 2));
+            // 弧度/秒 → 度/天
+            orbitEvolutionAnalysisDTO.setPrecessionRate(
+                    Double.parseDouble(String.format("%.6f", Math.toDegrees(dotOmega) * 86400.0))
+            );
 
-            double dotOmega = -1.5 * OrbitUtil.J2 * Math.sqrt(OrbitUtil.EARTH_MU) * Math.pow(OrbitUtil.RE, 2) / Math.pow(a, 3.5)
-                    * Math.cos(OrbitUtil.normalDeg(FastMath.toDegrees(orbit.getI()))) / (1.0 - Math.pow(orbit.getE(), 2));
-            // 2. 将 弧度/秒 转换为 度/天
-            // Math.toDegrees(dotOmega) 转换为 度/秒
-            // 乘以 86400 (一天的秒数) 转换为 度/天
-            orbitEvolutionAnalysisDTO.setPrecessionRate(Math.toDegrees(dotOmega) * 86400.0);
-
+            // 第五个
             //轨道降交点地方时漂移率
+            // 步骤一：获取降交点地方时 LT、平根数中的半长轴 a 和轨道倾角 inc
+            // 步骤二：按公式计算 dinc → Inc → dH → dot_LT（秒/天），保留3位小数
+            double dotLt = calculateLtdnDriftRate(orbit, calcAbsDate);
+            orbitEvolutionAnalysisDTO.setDnLtDriftRate(
+                    Double.parseDouble(String.format("%.3f", dotLt))
+            );
+
+            // 第六个
+            //轨道光照分析（30天地影仿真）
+            calculateOrbitIllumination(tle, calcAbsDate, T0, orbitEvolutionAnalysisDTO);
+
+            // 第七个
+            //轨道寿命估算：数值递推至高度低于任务高度(h1)和寿命高度(h2=100km)
+/*            double missionAltKm = 200.0;
+            if (satellite.getOrbitHeight() != null) {
+                try { missionAltKm = Double.parseDouble(satellite.getOrbitHeight().trim()); }
+                catch (NumberFormatException ignored) {}
+            }*/
+
+           /* com.ht.cloud.model.bo.geo.TLE tleGEO = new com.ht.cloud.model.bo.geo.TLE(tle.getLine1(), tle.getLine2());
+            double missionAltKm = tleGEO.getOrbitalAltitudeAtTleTime();
+//            SatelliteExpInfo satelliteExpInfo = BSatellite.transExp(satellite.getExpInfo());
+            SatelliteExpInfo satelliteExpInfo = new SatelliteExpInfo();
+            if(Objects.nonNull(satelliteExpInfo)){
+                if(hourIdx == 0) {  // 同一个tle只计算一次
+                    FactoryParameters factoryParameters = satelliteExpInfo.getFactoryParameters();
+                    // 典型小卫星默认物理参数
+//                    final double satelliteMass = factoryParameters.getSatelliteWeight();   // 卫星重量 kg
+//                    final double dragArea = factoryParameters.getWindwardArea();    // m²（迎风面积）
+//                    final double dragCoeff = factoryParameters.getDragCoefficient();    // 气阻系数 Cd
+//                    final double srpArea = factoryParameters.getSolarPressureArea();    // m²（光压面积）
+//                    final double srpCoeff = factoryParameters.getSolarPressureCoefficient();    // 光压系数 Cr
+                    final double satelliteMass = 235;   // 卫星重量 kg
+                    final double dragArea = 2.71;    // m²（迎风面积）
+                    final double dragCoeff = 2.1;    // 气阻系数 Cd
+                    final double srpArea = 3.55;    // m²（光压面积）
+                    final double srpCoeff = 1;    // 光压系数 Cr
+                    try {
+//                        calculateOrbitLifetimeDSST2(orbit, calcAbsDate, missionAltKm, 100.0, orbitEvolutionAnalysisDTO, satelliteMass, dragArea, dragCoeff, srpArea, srpCoeff);
+//                        calculateOrbitLifetimeKingHele(orbit, calcAbsDate, missionAltKm, 100.0, orbitEvolutionAnalysisDTO, satelliteMass, dragArea, dragCoeff);
+                        calculateOrbitLifetime(orbit, calcAbsDate, missionAltKm, 100.0, orbitEvolutionAnalysisDTO, satelliteMass, dragArea, dragCoeff, srpArea, srpCoeff);
+                    } catch (Exception e) {
+                       log.error("calculateOrbitLifetimeDSST2 exception", e);
+                    }
+//                calculateOrbitLifetimeDSST(orbit, calcAbsDate, missionAltKm, 100.0, orbitEvolutionAnalysisDTO, satelliteMass, dragArea, dragCoeff,srpArea, srpCoeff);
+
+                    // 第八个  需要等待weili算法和配置，此算法暂时不可用
+                    //轨道可延长寿命：剩余工质全部用于升轨后的寿命估算
+                    // 默认物理参数（卫星干重 kg、剩余工质 g、比冲 s）
+//                double dryMassKg = satelliteMass;
+//                double fuelMassG = 366.0;
+//                double ispSec    = 220.0;
+//                calculateExtendedOrbitLifetime(orbit, calcAbsDate, dryMassKg, fuelMassG, ispSec,
+//                        missionAltKm, 100.0, orbitEvolutionAnalysisDTO, satelliteMass, dragArea, dragCoeff,srpArea, srpCoeff);
+                } else {
+                    OrbitEvolutionAnalysisDTO orbitEvolutionAnalysisDTOZero = dtoList.get(0);
+                    orbitEvolutionAnalysisDTO.setOrbitLifetime(orbitEvolutionAnalysisDTOZero.getOrbitLifetime());
+                    orbitEvolutionAnalysisDTO.setMissionLifetime(orbitEvolutionAnalysisDTOZero.getMissionLifetime());
+                    orbitEvolutionAnalysisDTO.setExtMissionLifetime(orbitEvolutionAnalysisDTOZero.getExtMissionLifetime());
+                    orbitEvolutionAnalysisDTO.setExtOrbitLifetime(orbitEvolutionAnalysisDTOZero.getExtOrbitLifetime());
+                }
+            }*/
+
+            if(AlgorithmCalcTypeEnum.NORMAL.equals(algorithmCalcType)) {
+                ISatTelemetryStatisticsConsumerFeignService satTelemetryStatisticsConsumerFeignService = SpringUtil.getBean(ISatTelemetryStatisticsConsumerFeignService.class);
+                satTelemetryStatisticsConsumerFeignService.tleUpdateCallBack(Arrays.asList(orbitEvolutionAnalysisDTO));
+            }
 
             // 计算外推时长并更新轨道参数
 //            double extrapolationHours  =  targetDate.durationFrom(tle.getDate()) / 3600.0;;
 //            log.info("{}开始计算外推时长{},差值{}",satellite.getCnName(),calcTime,extrapolationHours);
+            dtoList.add(orbitEvolutionAnalysisDTO);
+        }
+        return dtoList;
+    }
+
+
+    /**
+     * 轨道寿命估算（数值递推法）
+     * <p>步骤一：以 TLE 初始状态为起点，构建含 J4 重力场、NRLMSISE-00 大气阻力、
+     * 太阳光压、日月第三体的数值传播器，并分别添加任务高度 h1 和寿命高度 h2 的
+     * AltitudeDetector 事件检测器。</p>
+     * <p>步骤二：递推至事件触发或最大 50 年，记录首次降至 h1 的时刻为任务寿命 Tlife1，
+     * 降至 h2 的时刻为轨道寿命 Tlife2，单位均为天（精度 3 位小数）。</p>
+     *
+     * @param orbit          初始平根轨道（TOD 惯性系）
+     * @param startDate      递推起始时刻（UTC）
+     * @param missionAltKm   任务高度 h1（km）
+     * @param lifeAltKm      寿命高度 h2（km），默认 100 km
+     * @param dto            结果写入目标 DTO
+     * @param satelliteMass  // 卫星重量 kg
+     * @param dragArea    // m²（迎风面积）
+     * @param dragCoeff    // 气阻系数 Cd
+     * @param srpArea   // m²（光压面积）
+     * @param srpCoeff   // 光压系数 Cr
+     */
+    public static void calculateOrbitLifetime(KeplerianOrbit orbit, AbsoluteDate startDate,
+                                               double missionAltKm, double lifeAltKm,
+                                               OrbitEvolutionAnalysisDTO dto,
+                                       double satelliteMass,
+                                       double dragArea,
+                                       double dragCoeff,
+                                       double srpArea,
+                                       double srpCoeff) {
+        try {
+            // ==========================
+            // 1. 地球参考模型
+            // ==========================
+            Frame itrfFrame = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
+            OneAxisEllipsoid earth = new OneAxisEllipsoid(
+                    Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                    Constants.WGS84_EARTH_FLATTENING,
+                    itrfFrame
+            );
+
+            // ==========================
+            // 2. 初始状态（含卫星质量）
+            // ==========================
+            SpacecraftState initialState = new SpacecraftState(orbit, satelliteMass);
+
+            // ==========================
+            // 3. 数值积分器与传播器
+            // ==========================
+            double minStep = 1.0;
+            double maxStep = 1000.0;
+            double scalAbsoluteTolerance = 1.0;
+            double scalRelativeTolerance = 1.0e-8;
+            DormandPrince853Integrator integrator =
+                    new DormandPrince853Integrator(minStep, maxStep, scalAbsoluteTolerance, scalRelativeTolerance);
+            NumericalPropagator propagator = new NumericalPropagator(integrator);
+            propagator.setOrbitType(OrbitType.CARTESIAN);
+            propagator.setInitialState(initialState);
+
+            // ==========================
+            // 4. 地球引力场（Holmes-Featherstone 8x8）
+            // ==========================
+            NormalizedSphericalHarmonicsProvider gravityProvider =
+                    GravityFieldFactory.getNormalizedProvider(8, 8);
+            propagator.addForceModel(
+                    new HolmesFeatherstoneAttractionModel(earth.getBodyFrame(), gravityProvider)
+            );
+
+            // ==========================
+            // 5. 大气阻力（NRLMSISE-00）
+            // ==========================
+            CssiSpaceWeatherData cssiData = new CssiSpaceWeatherData(
+                    CssiSpaceWeatherData.DEFAULT_SUPPORTED_NAMES
+            );
+            Atmosphere atmosphere = new NRLMSISE00(
+                    cssiData,
+                    CelestialBodyFactory.getSun(),
+                    earth
+            );
+            propagator.addForceModel(
+                    new DragForce(atmosphere, new IsotropicDrag(dragArea, dragCoeff))
+            );
+
+            // ==========================
+            // 6. 太阳光压（SRP）
+            // ==========================
+            CelestialBody sun = CelestialBodyFactory.getSun();
+            IsotropicRadiationSingleCoefficient srpModel =
+                    new IsotropicRadiationSingleCoefficient(srpArea, srpCoeff);
+            propagator.addForceModel(
+                    new SolarRadiationPressure(sun, earth, srpModel)
+            );
+
+            // ==========================
+            // 7. 日月第三体引力
+            // ==========================
+            CelestialBody moon = CelestialBodyFactory.getMoon();
+            propagator.addForceModel(new ThirdBodyAttraction(moon));
+            propagator.addForceModel(new ThirdBodyAttraction(sun));
+
+            // ==========================
+            // 9. 高度事件检测器
+            // ==========================
+            double missionAltMeters = missionAltKm * 1000.0;
+            double lifeAltMeters = lifeAltKm * 1000.0;
+
+            // 任务高度事件：继续传播以追踪更低的寿命高度
+            AltitudeDetector missionAltDetector = new AltitudeDetector(missionAltMeters, earth)
+                    .withHandler(new ContinueOnEvent());
+            propagator.addEventDetector(missionAltDetector);
+
+            // 寿命高度事件：触发即停止传播
+            AltitudeDetector lifeAltDetector = new AltitudeDetector(lifeAltMeters, earth)
+                    .withHandler(new StopOnEvent());
+            propagator.addEventDetector(lifeAltDetector);
+
+            // ==========================
+            // 10. 传播至事件触发或最大 10 年
+            // ==========================
+            double maxPropagationSeconds = 10.0 * 365.0 * 86400.0;
+            AbsoluteDate maxEndDate = startDate.shiftedBy(maxPropagationSeconds);
+
+            SpacecraftState finalState = propagator.propagate(startDate, maxEndDate);
+
+            // ==========================
+            // 11. 输出结果
+            // ==========================
+            double lifetimeSeconds = finalState.getDate().durationFrom(startDate);
+            double lifetimeDays = lifetimeSeconds / 86400.0;
+
+            dto.setOrbitLifetime(Double.parseDouble(String.format("%.3f", lifetimeDays)));
+            // 数值递推法中，轨道寿命与任务寿命使用同一再入判定
+            dto.setMissionLifetime(Double.parseDouble(String.format("%.3f", lifetimeDays)));
+
+            log.info("数值递推轨道寿命估算完成，初始高度: {} km, 轨道寿命: {} 天",
+                    String.format("%.1f", (orbit.getA() - Constants.WGS84_EARTH_EQUATORIAL_RADIUS) / 1000.0),
+                    String.format("%.3f", lifetimeDays));
+
+        } catch (Exception e) {
+            log.error("calculateOrbitLifetime 数值递推异常", e);
+            dto.setOrbitLifetime(null);
+            dto.setMissionLifetime(null);
         }
     }
 
+
+
+
+
+
+
+
+    /**
+     * 轨道可延长寿命估算
+     * <p>步骤一：读取当前平根半长轴 a0，根据卫星干重 m、剩余工质 mf(g)、比冲 Isp(s)
+     * 计算剩余工质可产生的总冲量 It、速度增量 dv、变轨量 Da，得到升轨后半长轴 af。</p>
+     * <p>步骤二：以 af 替换原半长轴（其余轨道根数保持不变）构建新轨道，
+     * 调用 calculateOrbitLifetime 进行寿命递推，得到 Tf1（延长任务寿命）和 Tf2（延长轨道寿命）。</p>
+     *
+     * @param orbit        当前平根轨道
+     * @param startDate    递推起始时刻（UTC）
+     * @param dryMassKg    卫星干重 m（kg）
+     * @param fuelMassG    标定剩余可用工质质量 mf（g）
+     * @param ispSec       比冲 Isp（s）
+     * @param missionAltKm 任务高度 h1（km）
+     * @param lifeAltKm    寿命高度 h2（km），默认 100 km
+     * @param dto          结果写入目标 DTO（extMissionLifetime / extOrbitLifetime）
+     */
+    public static void calculateExtendedOrbitLifetime(KeplerianOrbit orbit, AbsoluteDate startDate,
+                                                       double dryMassKg, double fuelMassG, double ispSec,
+                                                       double missionAltKm, double lifeAltKm,
+                                                       OrbitEvolutionAnalysisDTO dto,
+                                                      double satelliteMass,
+                                                      double dragArea,
+                                                      double dragCoeff,
+                                                      double srpArea,
+                                                      double srpCoeff) {
+        final double g0 = 9.80665; // 标准重力加速度 m/s²
+        double a0m = orbit.getA();  // 当前半长轴（m）
+        double mu  = orbit.getMu(); // 地球引力常数 m³/s²
+
+        // 步骤二：核心计算
+        // 剩余工质可产生的总冲量 It (N·s) = Isp * (mf/1000) * g0
+        double totalImpulse = ispSec * (fuelMassG / 1000.0) * g0;
+        // 剩余工质可提供的速度增量 dv (m/s) = It / m
+        double dv = totalImpulse / dryMassKg;
+        // 剩余工质可变轨量 Da (m) = 2 * dv * a0 / sqrt(mu/a0)
+        double orbVel = Math.sqrt(mu / a0m);
+        double deltaA = 2.0 * dv * a0m / orbVel;
+        // 升轨后半长轴 af (m) = a0 + Da
+        double af = a0m + deltaA;
+
+        // 以 af 替换半长轴，其余根数保持不变，构建新的 KeplerianOrbit
+        KeplerianOrbit raisedOrbit = new KeplerianOrbit(
+                af,
+                orbit.getE(),
+                orbit.getI(),
+                orbit.getPerigeeArgument(),
+                orbit.getRightAscensionOfAscendingNode(),
+                orbit.getMeanAnomaly(),
+                org.orekit.orbits.PositionAngleType.MEAN,
+                orbit.getFrame(),
+                startDate,
+                mu
+        );
+
+        // 使用临时 DTO 接收递推结果，避免覆盖第七个的 missionLifetime/orbitLifetime
+        OrbitEvolutionAnalysisDTO tempDto = new OrbitEvolutionAnalysisDTO();
+        calculateOrbitLifetime(raisedOrbit, startDate, missionAltKm, lifeAltKm, tempDto, satelliteMass, dragArea, dragCoeff, srpArea, srpCoeff);
+
+        dto.setExtMissionLifetime(tempDto.getMissionLifetime());
+        dto.setExtOrbitLifetime(tempDto.getOrbitLifetime());
+    }
+
+    /**
+     * 轨道光照分析（30天地影仿真）
+     * <p>步骤一：调用 OrekitUtil 递推 30 天内所有地影进出事件（st_i / et_i）</p>
+     * <p>步骤二：统计地影时长 di = et_i - st_i（分钟），计算 max/min/avg；
+     * 筛选光照时长 light_i = st_{i+1} - et_i 中大于轨道周期 T 的连续光照段 clight_i，
+     * 取最大值 max_light（天）</p>
+     *
+     * @param tle      TLE 卫星根数
+     * @param startDate 仿真起始时刻（UTC）
+     * @param orbitPeriodSec 轨道周期 T（单位：秒）
+     * @param dto      结果写入目标 DTO
+     */
+    public static void calculateOrbitIllumination(TLE tle, AbsoluteDate startDate,
+                                                   double orbitPeriodSec,
+                                                   OrbitEvolutionAnalysisDTO dto) {
+        AbsoluteDate endDate = startDate.shiftedBy(30.0 * 86400.0);
+        List<OrekitUtil.EclipseCycle> eclipseCycles =
+                OrekitUtil.calculateSatelliteEclipseCycles(tle, startDate, endDate);
+
+        if (eclipseCycles.isEmpty()) {
+            // 30天内无地影事件，卫星处于连续光照
+            dto.setContSunlight(30.00);
+            dto.setMaxSunlight(30.00);
+            return;
+        }
+
+        // 地影时长列表 di（分钟）
+        List<Double> diList = new ArrayList<>(eclipseCycles.size());
+        for (OrekitUtil.EclipseCycle cycle : eclipseCycles) {
+            double di = cycle.exitShadow.durationFrom(cycle.enterShadow) / 60.0;
+            diList.add(di);
+        }
+        double maxDi = diList.stream().mapToDouble(Double::doubleValue).max().orElse(0.0);
+        double minDi = diList.stream().mapToDouble(Double::doubleValue).min().orElse(0.0);
+        double avgDi = diList.stream().mapToDouble(Double::doubleValue).sum() / diList.size();
+        dto.setEclipseDuration(Double.parseDouble(String.format("%.2f", avgDi)));
+        dto.setMaxEclipse(Double.parseDouble(String.format("%.2f", maxDi)));
+        dto.setMinEclipse(Double.parseDouble(String.format("%.2f", minDi)));
+        dto.setAvgEclipse(Double.parseDouble(String.format("%.2f", avgDi)));
+
+        // 光照时长 light_i = st_{i+1} - et_i（天）；筛选 light_i > T 的连续光照段
+        double orbitPeriodDays = orbitPeriodSec / 86400.0;
+        List<Double> clightList = new ArrayList<>();
+        for (int i = 0; i < eclipseCycles.size() - 1; i++) {
+            double lightI = eclipseCycles.get(i + 1).enterShadow
+                    .durationFrom(eclipseCycles.get(i).exitShadow) / 86400.0;
+            if (lightI > orbitPeriodDays) {
+                clightList.add(lightI);
+            }
+        }
+        if (!clightList.isEmpty()) {
+            double maxLight = clightList.stream().mapToDouble(Double::doubleValue).max().orElse(0.0);
+            dto.setContSunlight(Double.parseDouble(String.format("%.2f", maxLight)));
+            dto.setMaxSunlight(Double.parseDouble(String.format("%.2f", maxLight)));
+        }
+    }
 
     /**
      * 计算降交点地方时漂移率
@@ -241,7 +731,7 @@ public class EvolutionAnalysisParse {
 
         double n0 = Math.sqrt(mu / Math.pow(a, 3)); // 平运动 rad/s, J0 term
 
-        double j2 = OrbitUtil.J2;
+        double j2 = OrbitUtil.J2_EVO_USE;
         double cosI = Math.cos(i);
         double sinI = Math.sin(i);
         double beta = Math.sqrt(1 - e * e);
@@ -371,6 +861,198 @@ public class EvolutionAnalysisParse {
         Date d = date.toDate(ts);
         double unixMillis = d.getTime();           // ms since 1970-01-01T00:00:00Z
         return unixMillis / 86400000.0 + 2440587.5; // -> JD
+    }
+
+
+
+
+    /**
+     * 轨道寿命估算（King-Hele 解析衰减）
+     *
+     * @param orbit          初始平根轨道（Orekit KeplerianOrbit）
+     * @param startDate      递推起始时刻
+     * @param missionAltKm   任务高度 h1 (km)
+     * @param lifeAltKm      寿命高度 h2 (km)
+     * @param dto            结果写入对象
+     * @param satelliteMass  卫星质量 (kg)
+     * @param dragArea       迎风面积 (m²)
+     * @param dragCoeff      气阻系数 Cd
+     */
+    public static void calculateOrbitLifetimeKingHele(KeplerianOrbit orbit, AbsoluteDate startDate,
+                                                      double missionAltKm, double lifeAltKm,
+                                                      OrbitEvolutionAnalysisDTO dto,
+                                                      double satelliteMass,
+                                                      double dragArea,
+                                                      double dragCoeff) {
+
+        // ==========================================
+        // 0. 常量与初始参数转换
+        // ==========================================
+        final double RE_METERS = OrbitUtil.RE * 1000.0; // 地球半径转换为米
+        final double MU = OrbitUtil.EARTH_MU;           // 地球引力常数 (m³/s²)
+        final double PI2 = OrbitUtil.PI2;               // 2 * PI
+
+        double a = orbit.getA(); // 半长轴 (m)
+        double e = orbit.getE(); // 离心率
+
+        double initialAltKm = (a - RE_METERS) / 1000.0;
+
+        // 根据初始高度设定最大仿真年限，避免死循环
+        double maxYears = (initialAltKm <= 400.0) ? 2.0 : (initialAltKm <= 600.0 ? 15.0 : 25.0);
+        double maxSeconds = maxYears * 365.25 * 86400.0;
+
+        // 弹道系数 B = Cd * A / m (m²/kg)
+        double ballisticCoeff = dragCoeff * dragArea / satelliteMass;
+
+        double elapsedSeconds = 0.0;
+        Double missionLifetimeDays = null;
+        Double orbitLifetimeDays = null;
+
+        // 初始状态检查：如果当前已经低于任务高度
+        if (initialAltKm <= missionAltKm) {
+            missionLifetimeDays = 0.0;
+        }
+
+        long startTimeMillis = System.currentTimeMillis();
+
+        // ==========================================
+        // 1. King-Hele 解析递推循环
+        // ==========================================
+        while (elapsedSeconds < maxSeconds) {
+            // 当前轨道特征高度
+            double hPerigeeKm = (a * (1.0 - e) - RE_METERS) / 1000.0;
+            double hMeanKm = (a - RE_METERS) / 1000.0;
+
+            // 检查是否达到任务高度
+            if (missionLifetimeDays == null && hMeanKm <= missionAltKm) {
+                missionLifetimeDays = elapsedSeconds / 86400.0;
+            }
+
+            // 检查是否达到寿命高度（或坠入稠密大气层 100km）
+            if (hMeanKm <= lifeAltKm || hPerigeeKm <= 100.0) {
+                orbitLifetimeDays = elapsedSeconds / 86400.0;
+                break;
+            }
+
+            // 获取当前高度的大气参数（引用 OrbitUtil 中的 ATMO_TABLE）
+            double rho = getAtmosphericDensity(hPerigeeKm, OrbitUtil.ATMO_TABLE);
+            double hScaleM = getScaleHeight(hPerigeeKm, OrbitUtil.ATMO_TABLE) * 1000.0;
+
+            // 计算轨道周期 T = 2π * sqrt(a³/μ)
+            double T = PI2 * Math.sqrt(Math.pow(a, 3) / MU);
+
+            // 计算 z = ae / H
+            double z = Math.max(a * e / hScaleM, 1e-9);
+            double i0 = besselI0(z);
+            double i1 = besselI1(z);
+            double expZ = Math.exp(-z);
+
+            // King-Hele 公式更新量（每圈的变化）
+            // Δa = -2π * B * a² * ρ * exp(-z) * I₀(z)
+            double deltaA = -PI2 * ballisticCoeff * a * a * rho * expZ * i0;
+            // Δe = -2π * B * a * ρ * exp(-z) * I₁(z)
+            double deltaE = -PI2 * ballisticCoeff * a * rho * expZ * i1;
+
+            // 自适应步长策略：限制单步半长轴变化不超过 0.1%，且单步不超过 500 圈
+            if (Math.abs(deltaA) < 1e-20) {
+                // 衰减极其微弱（通常在高轨道），跳出循环
+                break;
+            }
+            int revsByA = (int) (a * 0.001 / Math.abs(deltaA));
+            int revsPerStep = Math.max(1, Math.min(500, revsByA));
+
+            // 更新状态
+            a += deltaA * revsPerStep;
+            e += deltaE * revsPerStep;
+            if (e < 0) e = 1e-6; // 保证离心率非负
+
+            elapsedSeconds += T * revsPerStep;
+
+            // 安全边界检查
+            if (a < RE_METERS + 80000.0) {
+                orbitLifetimeDays = elapsedSeconds / 86400.0;
+                break;
+            }
+        }
+
+        long costTime = System.currentTimeMillis() - startTimeMillis;
+        log.info("King-Hele 寿命估算完成，耗时: {} ms, 初始高度: {} km, 轨道寿命: {} 天",
+                costTime, String.format("%.1f", initialAltKm), orbitLifetimeDays);
+
+        // ==========================================
+        // 2. 结果写入 DTO
+        // ==========================================
+        dto.setMissionLifetime(missionLifetimeDays);
+        dto.setOrbitLifetime(orbitLifetimeDays);
+    }
+
+    /**
+     * 辅助方法：基于 OrbitUtil.ATMO_TABLE 计算大气密度
+     */
+    private static double getAtmosphericDensity(double altKm, double[][] atmoTable) {
+        int idx = 0;
+        if (altKm <= atmoTable[0][0]) return atmoTable[0][1];
+        for (int i = atmoTable.length - 1; i >= 0; i--) {
+            if (altKm >= atmoTable[i][0]) {
+                idx = i;
+                break;
+            }
+        }
+        double hBase = atmoTable[idx][0];
+        double rhoBase = atmoTable[idx][1];
+        double H = atmoTable[idx][2];
+        return rhoBase * Math.exp(-(altKm - hBase) / H);
+    }
+
+    /**
+     * 辅助方法：基于 OrbitUtil.ATMO_TABLE 获取标高 H
+     */
+    private static double getScaleHeight(double altKm, double[][] atmoTable) {
+        if (altKm <= atmoTable[0][0]) return atmoTable[0][2];
+        for (int i = atmoTable.length - 1; i >= 0; i--) {
+            if (altKm >= atmoTable[i][0]) {
+                return atmoTable[i][2];
+            }
+        }
+        return atmoTable[atmoTable.length - 1][2];
+    }
+
+    /**
+     * 零阶修正贝塞尔函数 I₀(x) 的多项式近似
+     */
+    private static double besselI0(double x) {
+        double ax = Math.abs(x);
+        if (ax < 3.75) {
+            double t = x / 3.75;
+            double t2 = t * t;
+            return 1.0 + t2 * (3.5156229 + t2 * (3.0899424 + t2 * (1.2067492
+                    + t2 * (0.2659732 + t2 * (0.0360768 + t2 * 0.0045813)))));
+        } else {
+            double t = 3.75 / ax;
+            return (Math.exp(ax) / Math.sqrt(ax)) * (0.39894228 + t * (0.01328592
+                    + t * (0.00225319 + t * (-0.00157565 + t * (0.00916281
+                    + t * (-0.02057706 + t * (0.02635537 + t * (-0.01647633
+                    + t * 0.00392377))))))));
+        }
+    }
+
+    /**
+     * 一阶修正贝塞尔函数 I₁(x) 的多项式近似
+     */
+    private static double besselI1(double x) {
+        double ax = Math.abs(x);
+        if (ax < 3.75) {
+            double t = x / 3.75;
+            double t2 = t * t;
+            return ax * (0.5 + t2 * (0.87890594 + t2 * (0.51498869 + t2 * (0.15084934
+                    + t2 * (0.02658733 + t2 * (0.00301532 + t2 * 0.00032411))))));
+        } else {
+            double t = 3.75 / ax;
+            return (Math.exp(ax) / Math.sqrt(ax)) * (0.39894228 + t * (-0.03988024
+                    + t * (-0.00362018 + t * (0.00163801 + t * (-0.01031555
+                    + t * (0.02282967 + t * (-0.02895312 + t * (0.01787654
+                    + t * -0.00420059))))))));
+        }
     }
 
 

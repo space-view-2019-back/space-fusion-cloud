@@ -87,4 +87,14 @@ public class PushParamDataVo {
         return pushParamDataVo;
     }
 
+    public static PushParamDataVo makeVoForPushMsg(BParamData paramData) {
+        PushParamDataVo pushParamDataVo = new PushParamDataVo(paramData);
+        pushParamDataVo.setSatelliteTime(paramData.getSatelliteTime());
+        pushParamDataVo.setInsertTime(paramData.getInsertTime());
+        pushParamDataVo.setParaCode(paramData.getParaCode());
+        pushParamDataVo.setParaName(paramData.getParaName());
+        pushParamDataVo.setPackageId(paramData.getPackageId());
+        return pushParamDataVo;
+    }
+
 }
