@@ -18,10 +18,6 @@ public class BasicConfig {
         return new ResourceServiceServiceImpl();
     }
 
-    @Bean
-    public IRocketMQService rocketMQService() {
-        return new IRocketMQServiceImpl();
-    }
 
 
     @Bean

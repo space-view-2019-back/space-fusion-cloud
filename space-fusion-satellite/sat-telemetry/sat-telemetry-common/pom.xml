@@ -20,6 +20,7 @@
     </properties>
 
     <dependencies>
+
         <dependency>
             <groupId>com.ht.cloud</groupId>
             <artifactId>space-fusion-rocketmq</artifactId>
@@ -28,7 +29,8 @@
         <!-- common-core -->
         <dependency>
             <groupId>com.ht.cloud</groupId>
-            <artifactId>common-core</artifactId>
+            <artifactId>sat-api</artifactId>
+            <version>${space-fusion.version}</version>
         </dependency>
 
         <!-- common-core -->

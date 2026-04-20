@@ -4,43 +4,39 @@ import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.bo.formation.OrbitControlPlanConfig;
 import com.ht.cloud.model.bo.satellite.OrbitControlConfig;
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.entity.BAlnesMeanOrbit;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
 
+@EqualsAndHashCode(callSuper = true)
 @Data
 @NoArgsConstructor
-public class SatelliteVirtualManualDeployDTO {
+public class CalcMeanOrbitDTO extends QuerySatelliteDTO {
+
     /**
-     * 相对升交点赤经
+     * 遥测开始时间
      */
     @NotNull
-    private double deltaRAANRef;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
+    private LocalDateTime startTime;
+
     /**
-     *  相对相位
+     * 遥测结束时间
      */
     @NotNull
-    private double deltaArgOfLatRef;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
+    private LocalDateTime endTime;
 
-    //轨控策略
-    @NotNull
-    private OrbitControlPlanConfig localControlConfig;
 
-    //轨控配置
-    @NotNull
-    private OrbitControlConfig orbitControlConfig;
-;
-
-    //基准星轨道
-    @NotNull
-    private BAlnesMeanOrbit virtualBasicOrbit;
-
-    //本星轨道
-    @NotNull
-    private BAlnesMeanOrbit virtualLocalOrbit;
-
+    public CalcMeanOrbitDTO(LocalDateTime startTime, LocalDateTime endTime,Long satelliteId) {
+        this.startTime = startTime;
+        this.endTime = endTime;
+        this.satelliteId = satelliteId;
+    }
 }

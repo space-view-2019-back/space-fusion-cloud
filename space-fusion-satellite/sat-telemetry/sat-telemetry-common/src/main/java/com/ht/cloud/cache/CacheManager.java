@@ -21,6 +21,7 @@ import com.ht.cloud.telemetry.param.factory.CustomFunctionFactory;
 import com.ht.cloud.thread.TelemetryPlaybackThread;
 import com.ht.cloud.utils.*;
 import com.sf.core.utils.*;
+import com.sf.mq.service.IRocketMQService;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;

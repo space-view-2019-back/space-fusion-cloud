@@ -1,12 +1,12 @@
 package com.ht.cloud.model.bo;
 
+import com.ht.cloud.model.entity.BAlnesMeanOrbit;
 import com.ht.cloud.utils.orbit.OrbitUtil;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.hipparchus.util.FastMath;
 
 /**
  * @program: sat-manager-cloud
@@ -21,7 +21,7 @@ import org.hipparchus.util.FastMath;
 @AllArgsConstructor
 public class OrbitalElements {
     /**
-     * 半长轴 (a)
+     * 半长轴 (a) 单位KM
      */
     private Double semiMajorAxis;
 
@@ -31,48 +31,52 @@ public class OrbitalElements {
     private Double eccentricity;
 
     /**
-     * 倾角 (i)
+     * 倾角 (i),单位 deg
      */
     private Double inclination;
 
     /**
-     * 升交点经度 (Ω)
+     * 升交点经度 (Ω),单位 deg
      */
     private Double rightAscensionOfAscendingNode;
 
     /**
-     * 近地点幅角 (ω)
+     * 近地点幅角 (ω),单位 deg
      */
     private Double argumentOfPerigee;
 
     /**
-     * 平近点角 (M)
+     * 平近点角 (M),单位 deg
      */
     private Double meanAnomaly;
 
-
-    private Double argOfLat;
-
-    public void  calcArgOfLat(double trueAnomaly ,double perigeeArgument){
-        double argOfLatitude = FastMath.toDegrees(trueAnomaly + perigeeArgument);
-        this.argOfLat = OrbitUtil.normalDeg(argOfLatitude);
-    }
 
     /**
      * 打印KeplerianElements对象中各字段的值
      */
     public void printElements() {
-        log.info("半长轴 (a): {} m", semiMajorAxis);
-        log.info("偏心率 (e): {}", eccentricity);
-        log.info("倾角 (i): {} rad", inclination);
-        log.info("倾角 (i): {} deg", FastMath.toDegrees(inclination));
-        log.info("升交点经度 (Ω): {} rad", rightAscensionOfAscendingNode);
-        log.info("升交点经度 (Ω): {} deg", FastMath.toDegrees(rightAscensionOfAscendingNode));
-        log.info("近地点幅角 (ω): {} rad", argumentOfPerigee);
-        log.info("近地点幅角 (ω): {} deg", FastMath.toDegrees(argumentOfPerigee));
-        log.info("平近点角 (M): {} rad", meanAnomaly);
-        log.info("平近点角 (M): {} deg", FastMath.toDegrees(meanAnomaly));
+        log.info("半长轴: {} km, 偏心率: {}, 倾角: {} deg, 升交点经度: {} deg, 近地点幅角: {} deg, 平近点角: {} deg",
+                semiMajorAxis, eccentricity, inclination, rightAscensionOfAscendingNode,
+                argumentOfPerigee, meanAnomaly);
     }
 
+    /**
+     * 转为平根轨道实体（仅六根数；satelliteId、createAt、satelliteAt 需调用方补全）
+     */
+    public BAlnesMeanOrbit transEty() {
+        BAlnesMeanOrbit entity = new BAlnesMeanOrbit();
+        entity.setSemiMajorAxis(toPrimDouble(semiMajorAxis));
+        entity.setEccentricity(toPrimDouble(eccentricity));
+        entity.setInclination(toPrimDouble(inclination));
+        entity.setRightAscensionOfAscendingNode(toPrimDouble(rightAscensionOfAscendingNode));
+        entity.setArgumentOfPerigee(toPrimDouble(argumentOfPerigee));
+        entity.setMeanAnomaly(toPrimDouble(meanAnomaly));
+        entity.calcArgOfLat();
+        return entity;
+    }
+
+    private static double toPrimDouble(Double v) {
+        return v != null ? v : 0.0;
+    }
 
 }

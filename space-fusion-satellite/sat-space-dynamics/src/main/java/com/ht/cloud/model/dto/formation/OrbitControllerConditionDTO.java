@@ -8,10 +8,12 @@ import lombok.NoArgsConstructor;
 
 @Data
 @NoArgsConstructor
-public class OrbitControllerLogDTO {
+public class OrbitControllerConditionDTO {
 
+    //基准星轨道
     private  BAlnesMeanOrbit basicOrbit;
 
+    //本星轨道
     private  BAlnesMeanOrbit localOrbit;
 
     /*=============以下都为本星参数============*/
@@ -22,13 +24,23 @@ public class OrbitControllerLogDTO {
     private SatelliteFormationUtil.CalculationResult calculationResult;
 
     //1.如果部署阶段是升轨
-    private FUREQ9_OrbitRaiseTimeResult FUREQ9OrbitRaisingResult;
+//    private FUREQ9_OrbitRaiseTimeResult fureq9OrbitRaiseTimeResult;
 
+    //轨控预报
+    private  FUREQ13_OrbitControlResultDTO fureq13OrbitControlResult;
 
-    public OrbitControllerLogDTO(SatelliteCtlDeployDTO ctlDeployDTO, BAlnesMeanOrbit localOrbit, BAlnesMeanOrbit basicOrbit) {
+    public OrbitControllerConditionDTO(SatelliteCtlDeployDTO ctlDeployDTO, BAlnesMeanOrbit localOrbit, BAlnesMeanOrbit basicOrbit) {
         this.ctlDeployDTO = ctlDeployDTO;
         this.localOrbit = localOrbit;
         this.basicOrbit = basicOrbit;
+    }
+
+    public OrbitControllerConditionDTO copyData(BAlnesMeanOrbit nextLocalOrbit){
+        return  new OrbitControllerConditionDTO(ctlDeployDTO,nextLocalOrbit,basicOrbit);
+    }
+
+    public void clearDeployDTO(){
+        this.ctlDeployDTO = null;
     }
 
 }

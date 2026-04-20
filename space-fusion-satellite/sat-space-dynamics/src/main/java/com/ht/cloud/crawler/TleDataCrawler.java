@@ -1,22 +1,32 @@
 package com.ht.cloud.crawler;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.dtflys.forest.exceptions.ForestRuntimeException;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.forest.entity.dto.SpaceTrackLoginDTO;
 import com.ht.cloud.forest.impl.TleClient;
+import com.ht.cloud.model.bo.OrbitalElements;
 import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.bo.tle.TleParse;
-import com.ht.cloud.model.entity.BSatellite;
-import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.SatelliteFormationParamTypeEnum;
+import com.ht.cloud.service.IBAlnesBasicSatelliteRecordService;
+import com.ht.cloud.service.IBAlnesMeanOrbitService;
+import com.ht.cloud.service.IBSatelliteFormationParamService;
 import com.ht.cloud.service.IBTleService;
+import com.ht.cloud.utils.SatelliteFormationUtil;
+import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.RegexUtil;
 import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.orekit.time.AbsoluteDate;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -24,6 +34,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,6 +61,7 @@ public class TleDataCrawler implements CommandLineRunner {
     @Override
     public void run(String... args) {
 //        crawlAllSources();
+//        findBasicSatellite();
     }
 
     /**
@@ -129,9 +141,9 @@ public class TleDataCrawler implements CommandLineRunner {
                 tle.setId(IdUtil.getSnowflakeNextId());
                 BSatellite satellite = CacheManager.getSatellite(tle.getSatelliteId());
                 try {
-                    new TleParse(tle,satellite).parse();
+                    new TleParse(tle, satellite).parse();
                 } catch (Exception e) {
-                    log.info("{} TLE解析异常",satellite.getCnName(),e);
+                    log.info("{} TLE解析异常", satellite.getCnName(), e);
                 }
 
             });
@@ -244,6 +256,63 @@ public class TleDataCrawler implements CommandLineRunner {
         if (matcher.find()) {
             return matcher.group(1);
         }
-       throw new InvalidParamException(String.format("[%s]获取两行数catId失败！", line1));
+        throw new InvalidParamException(String.format("[%s]获取两行数catId失败！", line1));
+    }
+
+
+    /**
+     * 每日固定时间（默认23:55 BJT），基于各备选基准星最新TOD轨道平根数，外推计算固定时刻（默认24:00AM BJT，即北京时次日零点）各备选基准星TOD轨道平根数
+     */
+    @Scheduled(cron = "00 55 23 * * ?")
+    public void findBasicSatellite() {
+        //########################
+        List<Long> basicSatelliteIds = SpringUtil.getBean(IBSatelliteFormationParamService.class).lambdaQuery()
+                .eq(BSatelliteFormationParam::getType, SatelliteFormationParamTypeEnum.FORMATION_SATELLITE_CFG)
+                .isNotNull(BSatelliteFormationParam::getRefSatelliteId).list().stream().map(BSatelliteFormationParam::getRefSatelliteId)
+                .toList();
+        if(CollectionUtil.isEmpty(basicSatelliteIds)){
+            log.error("未配置备选基准星");
+            return;
+        }
+        List<BAlnesMeanOrbit> alnesMeanOrbitList = SpringUtil.getBean(IBAlnesMeanOrbitService.class).getLastData(basicSatelliteIds);
+        int day = 0;
+//        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTimeUtil.parse("2026-04-09 23:55:00",DatePattern.NORM_DATETIME_PATTERN);
+        String nextTime = "24:00:00", targetTime = String.format("%s %s", LocalDateTimeUtil.formatNormal(now.toLocalDate().plusDays(day)), nextTime);
+        //yyyy-MM-dd ==》》  yyyy-MM-dd HH:mm:ss
+        LocalDateTime dateTime = LocalDateTimeUtil.parse(targetTime, DatePattern.NORM_DATETIME_FORMATTER);
+        AbsoluteDate targetDate = AbsoluteDateUtil.utc8ToAbsoluteDate(dateTime);
+        if (CollectionUtil.isNotEmpty(alnesMeanOrbitList)) {
+            alnesMeanOrbitList.forEach(alnesOrbitParam -> {
+                BSatellite satellite = CacheManager.getSatellite(alnesOrbitParam.getSatelliteId());
+                OrbitalElements orbitalElements = SatelliteFormationUtil.todPropagator(alnesOrbitParam,targetDate);
+                log.info("{} 外推 至 【{}】", satellite.getCnName(), targetTime);
+                orbitalElements.printElements();
+                alnesOrbitParam.setOrbitalElements(orbitalElements);
+            });
+
+            BAlnesMeanOrbit maxSemiMajorAxisParam = alnesMeanOrbitList.stream()
+                    .filter(ObjectUtil::isNotNull)
+                    .filter(param -> ObjectUtil.isNotNull(param.getOrbitalElements()))
+                    .filter(param -> ObjectUtil.isNotNull(param.getOrbitalElements().getSemiMajorAxis()))
+                    .max(Comparator.comparing(param -> param.getOrbitalElements().getSemiMajorAxis()))
+                    .orElse(null);
+
+            if (ObjectUtil.isNotNull(maxSemiMajorAxisParam)) {
+                BSatellite maxSatellite = CacheManager.getSatellite(maxSemiMajorAxisParam.getSatelliteId());
+                String satelliteName = ObjectUtil.isNotNull(maxSatellite) ? maxSatellite.getCnName() : String.valueOf(maxSemiMajorAxisParam.getSatelliteId());
+                log.info("半长轴最大的基准星: {}, semiMajorAxis: {}",  satelliteName, maxSemiMajorAxisParam.getOrbitalElements().getSemiMajorAxis());
+                BAlnesBasicSatelliteRecord alnesBasicSatelliteRecord = new BAlnesBasicSatelliteRecord();
+                alnesBasicSatelliteRecord.setCreateAt(now);
+                alnesBasicSatelliteRecord.setBasicSatelliteId(maxSemiMajorAxisParam.getSatelliteId());
+                alnesBasicSatelliteRecord.setTargetAt(dateTime);
+                alnesBasicSatelliteRecord.setMeanOrbitId(maxSemiMajorAxisParam.getId());
+                alnesBasicSatelliteRecord.setAutoCalc(true);
+                alnesBasicSatelliteRecord.setRefOrbitParam(JacksonUtil.toJsonString(alnesMeanOrbitList));
+                alnesBasicSatelliteRecord.setId(IdUtil.getSnowflakeNextId());
+                SpringUtil.getBean(IBAlnesBasicSatelliteRecordService.class).save(alnesBasicSatelliteRecord);
+                SpringUtil.getBean(IBSatelliteFormationParamService.class).updateBasicSatelliteId(alnesBasicSatelliteRecord.getId().toString());
+            }
+        }
     }
 }

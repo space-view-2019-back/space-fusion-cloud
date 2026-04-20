@@ -1,6 +1,5 @@
-package com.ht.cloud.model.dto.satellite;
+package com.ht.cloud.model.bo.satellite;
 
-import com.ht.cloud.model.bo.satellite.OrbitControlConfig;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -13,7 +12,7 @@ public class SatelliteExpInfo {
     /**
      * 轨控参数
      */
-    private OrbitControlConfig orbitControlConfig;
+    private OrbitControlConfig orbitControl;
 
     /**
      * 在轨参数

@@ -1,4 +1,4 @@
-package com.ht.cloud.model.dto.satellite;
+package com.ht.cloud.model.bo.satellite;
 
 
 import com.sf.core.utils.StrUtil;

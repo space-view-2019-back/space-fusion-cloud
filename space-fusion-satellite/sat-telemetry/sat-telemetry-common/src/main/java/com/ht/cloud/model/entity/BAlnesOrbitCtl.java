@@ -88,6 +88,11 @@ public class BAlnesOrbitCtl implements Serializable {
     private LocalDateTime startTime;
 
     /**
+     * 轨控类型: 是否为聚合规划
+     */
+    private boolean groupPlan;
+
+    /**
      *  结束时间(""yyyy-MM-dd HH:mm:ss")
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")

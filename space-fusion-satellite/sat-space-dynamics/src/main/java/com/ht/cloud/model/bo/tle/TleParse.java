@@ -348,7 +348,7 @@ public class TleParse {
 
             // 获取重力场系数（使用到J6，EcksteinHechler需要更高阶项）
             UnnormalizedSphericalHarmonicsProvider provider =
-                    GravityFieldFactory.getUnnormalizedProvider(6, 0);
+                    GravityFieldFactory.getUnnormalizedProvider(2, 0);
             UnnormalizedSphericalHarmonicsProvider.UnnormalizedSphericalHarmonics harmonics =
                     provider.onDate(targetDate);
             // 使用EcksteinHechler计算平根数，仅使用J2匹配STK Short版本

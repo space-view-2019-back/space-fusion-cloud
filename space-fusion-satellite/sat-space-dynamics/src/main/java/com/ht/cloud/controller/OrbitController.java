@@ -1,37 +1,42 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.poi.excel.ExcelReader;
-import cn.hutool.poi.excel.ExcelUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.constant.SatCustomDictGlobalConstant;
+import com.ht.cloud.model.bo.formation.ManualSatelliteDTO;
+import com.ht.cloud.model.bo.formation.OrbitControlPlanConfig;
+import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
 import com.ht.cloud.model.bo.tle.TleParse;
 import com.ht.cloud.model.dto.QuerySateFormationDto;
 import com.ht.cloud.model.dto.QuerySatellitesDTO;
+import com.ht.cloud.model.dto.formation.SatelliteCtlDeployDTO;
 import com.ht.cloud.model.dto.orbit.QueryMeanOrbitDTO;
 import com.ht.cloud.model.dto.orbit.QueryMeanOrbitElementDTO;
 import com.ht.cloud.model.dto.orbit.QuerySignSatMeanOrbitDTO;
-import com.ht.cloud.model.entity.BSatellite;
-import com.ht.cloud.model.entity.BSatelliteDegConfig;
-import com.ht.cloud.model.entity.BTle;
-import com.ht.cloud.model.entity.BTleParseResult;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.SatelliteFormationParamTypeEnum;
 import com.ht.cloud.model.vo.SateFormationVo;
 import com.ht.cloud.model.vo.orbit.MeanOrbitElementVO;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.ISatTelemetryStatisticsFeignService;
+import com.ht.cloud.thread.AlneMeanOrbitThread;
+import com.ht.cloud.utils.SatelliteFormationUtil;
 import com.ht.cloud.utils.orbit.OrbitUtil;
+import com.sf.api.feign.SatBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
+import com.sf.core.utils.JacksonUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
@@ -55,9 +60,9 @@ public class OrbitController {
     @Autowired
     private IBProviderServiceNotifyService notifyService;
 
-
     @Autowired
     private IBTleParseResultService tleParseResultService;
+
 
     /**
      * 卫星编队
@@ -228,4 +233,6 @@ public class OrbitController {
         }
         return CommonResponse.success();
     }
+
+
 }

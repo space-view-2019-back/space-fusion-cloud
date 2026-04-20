@@ -1,4 +1,4 @@
-package com.ht.cloud.model.dto.satellite;
+package com.ht.cloud.model.bo.satellite;
 
 import com.sf.core.utils.StrUtil;
 import lombok.Data;
@@ -7,7 +7,7 @@ import lombok.Data;
  * 轨道控制参数类，用于描述轨道控制参数。
  */
 @Data
-public class OrbitControl {
+public class OrbitControlConfig {
 
     /**
      * 推力
@@ -43,6 +43,16 @@ public class OrbitControl {
      * 地影区许用时长
      */
     private Long eclipseAllowTime;
+
+    /**
+     * 剩余总冲
+     */
+    private double remainingImpulse = 0.00;
+
+    /**
+     * 剩余质量
+     */
+    private double remainingQuality = 0.00;
 
     /**
      * 备注

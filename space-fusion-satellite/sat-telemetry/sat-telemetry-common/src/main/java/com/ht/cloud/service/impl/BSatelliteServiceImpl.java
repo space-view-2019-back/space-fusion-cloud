@@ -56,4 +56,5 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     public Map<Long, BSatellite> getSatelliteMap() {
         return lambdaQuery().select(BSatellite::getId, BSatellite::getCnName).eq(BSatellite::getStatus, Boolean.TRUE).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
     }
+
 }

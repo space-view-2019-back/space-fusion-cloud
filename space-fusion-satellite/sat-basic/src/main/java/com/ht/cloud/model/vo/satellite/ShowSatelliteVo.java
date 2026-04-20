@@ -2,12 +2,14 @@ package com.ht.cloud.model.vo.satellite;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.ht.cloud.model.dto.satellite.FactoryParameters;
-import com.ht.cloud.model.dto.satellite.InOrbit;
-import com.ht.cloud.model.dto.satellite.OrbitControl;
-import com.ht.cloud.model.dto.satellite.SatelliteExpInfo;
+import com.ht.cloud.model.bo.satellite.FactoryParameters;
+import com.ht.cloud.model.bo.satellite.InOrbit;
+import com.ht.cloud.model.bo.satellite.OrbitControlConfig;
+import com.ht.cloud.model.bo.satellite.SatelliteExpInfo;
+import com.ht.cloud.model.enums.SatelliteTaskStageEnum;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -44,8 +46,6 @@ public class ShowSatelliteVo {
      * 美国航天部队分配给卫星的目录号
      */
     private String catalogNumber;
-
-
 
     /**
      * 地面站分配给卫星的目录号
@@ -129,11 +129,24 @@ public class ShowSatelliteVo {
 
     private SatelliteExpInfo satelliteExpInfo;
 
+    /**
+     * 任务阶段
+     */
+    @NotNull
+    private SatelliteTaskStageEnum taskStage;
+
+    /**
+     * 离轨时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime  deorbitedTime;
+
+
     public void transExp() {
         if (StrUtil.isNotEmpty(expInfo)) {
             satelliteExpInfo = JacksonUtil.parseObject(expInfo, SatelliteExpInfo.class);
         } else {
-            satelliteExpInfo = new SatelliteExpInfo(new OrbitControl(), new InOrbit(), new FactoryParameters());
+            satelliteExpInfo = new SatelliteExpInfo(new OrbitControlConfig(), new InOrbit(), new FactoryParameters());
         }
     }
 }

@@ -1,8 +1,10 @@
 package com.ht.cloud.model.bo.geo;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import com.ht.cloud.model.entity.BProvider;
 import com.ht.cloud.model.entity.BTle;
 import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
 
@@ -76,4 +78,8 @@ public class StationVisibilityResult {
      * 使用两行
      */
     private BTle tle;
+
+    public void printMsg() {
+        System.out.printf("[%s] 任务时段: %s ~ %s,过境时长 %s%n",targetName, LocalDateTimeUtil.formatNormal(startTime), LocalDateTimeUtil.formatNormal(endTime),duration);
+    }
 }

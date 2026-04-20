@@ -42,13 +42,16 @@ public class OrbitUtil {
     // 2派
     public static final double PI2 = 2 * Math.PI;
 
+
     // 地球平均半径，单位：km
     public static final double RE = 6378.137;
 
     //地球非球形项
     public static final double J2 = 0.00108263;
-    public static final double MIUE = 3.986005E5; // km³/s
 
+    //地球重力加速度 m/s2
+    public static final double G = 9.8;
+    public static final double MIUE = 3.986005E5; // km³/s
 
     /**
      * 根据两行轨道要素（TLE）预测指定日期的状态向量。
@@ -172,8 +175,27 @@ public class OrbitUtil {
 
         // 打印六根数
         // keplerianElements.printElements();
-
         return orbitalElements;
+    }
+
+
+    public static  OrbitalElements transOrbitElements(KeplerianOrbit keplerianOrbit){
+        // 提取六根数
+        double a = keplerianOrbit.getA();
+        double e = keplerianOrbit.getE();
+        double i = keplerianOrbit.getI();
+        double raan = keplerianOrbit.getRightAscensionOfAscendingNode();
+        double pa = keplerianOrbit.getPerigeeArgument();
+        double anomaly = keplerianOrbit.getMeanAnomaly(); // 或者 getTrueAnomaly() / getEccentricAnomaly() 根据需求
+        // 构建KeplerianElements对象
+        return  OrbitalElements.builder()
+                .semiMajorAxis(a/1000)
+                .eccentricity(e)
+                .inclination(MathUtil.degMod(i)) // 确保倾角在合理范围，通常 [0, PI]
+                .rightAscensionOfAscendingNode(MathUtil.degMod(raan))
+                .argumentOfPerigee(MathUtil.degMod(pa))
+                .meanAnomaly(MathUtil.degMod(anomaly))
+                .build();
     }
 
     /**

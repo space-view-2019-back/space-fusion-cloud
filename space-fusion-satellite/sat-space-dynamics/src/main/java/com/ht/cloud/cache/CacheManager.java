@@ -1,20 +1,20 @@
 package com.ht.cloud.cache;
 
-import com.ht.cloud.model.dto.QuerySateFormationDto;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
-import com.ht.cloud.model.vo.SateFormationVo;
-import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTleService;
 import com.sf.core.utils.DateUtil;
+import com.sf.core.utils.FileUtil;
 import com.sf.core.utils.SpringUtil;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -54,6 +54,7 @@ public class CacheManager implements CommandLineRunner {
         log.info("========空间动力学微服务热点数据开始创建...==========");
         buildSatelliteIdToBSatelliteCache();
         buildSatelliteIdToTleTimelineMap();
+        initTempPath();
         log.info("========空间动力学微服务热点数据创建完毕==========");
     }
 
@@ -185,9 +186,26 @@ public class CacheManager implements CommandLineRunner {
         return null;
     }
 
+    @Getter
+    private static String tempFilePath;
+
+    /**
+     * 初始化系统临时文件路径
+     */
+    private void initTempPath() {
+        try {
+            File tempFile = File.createTempFile("test", ".dat");
+            tempFilePath = tempFile.getParent() + File.separator+ "tmp_file"+ File.separator;
+            FileUtil.mkdir(tempFilePath);
+            tempFile.deleteOnExit();
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+        }
+    }
+
     @Scheduled(cron = "0 0/5 * * * ?")
     private void pushSateFormation() {
-        log.info("========pushSateFormation 定时推送...==========");
+//        log.info("========pushSateFormation 定时推送...==========");
 //        SateFormationVo sateFormationVo = SpringUtil.getBean(IBTleService.class).sateFormation(new QuerySateFormationDto(LocalDateTime.now()));
 //        SpringUtil.getBean(IBProviderServiceNotifyService.class).pushSatelliteFormation(sateFormationVo);
 

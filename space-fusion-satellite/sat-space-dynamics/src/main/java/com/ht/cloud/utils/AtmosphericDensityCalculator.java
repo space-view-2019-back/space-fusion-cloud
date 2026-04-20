@@ -17,6 +17,7 @@ import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.tle.TLEPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScale;
+import org.orekit.utils.ExtendedPositionProvider;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinatesProvider;
 
@@ -46,7 +47,7 @@ public class AtmosphericDensityCalculator {
         Vector3D position = state.getPVCoordinates().getPosition();
 
         // 创建太阳位置提供者
-        PVCoordinatesProvider sun = CelestialBodyFactory.getSun();
+        ExtendedPositionProvider sun = CelestialBodyFactory.getSun();
 
         // 创建地球形状
         BodyShape earth = OrekitUtil.getSimpleEopEarthModel();

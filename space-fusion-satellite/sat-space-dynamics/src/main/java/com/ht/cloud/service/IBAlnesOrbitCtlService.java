@@ -2,9 +2,8 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.model.dto.QueryOrbitalCtlCalcDTO;
+import com.ht.cloud.model.dto.QueryOrbitalCtlDTO;
 import com.ht.cloud.model.entity.BAlnesOrbitCtl;
-import jakarta.validation.Valid;
 
 /**
  * <p>
@@ -16,7 +15,9 @@ import jakarta.validation.Valid;
  */
 public interface IBAlnesOrbitCtlService extends IService<BAlnesOrbitCtl> {
 
-    Page<BAlnesOrbitCtl> listPage(@Valid QueryOrbitalCtlCalcDTO orbitalCtlCalcDTO);
-
     void saveMeaOrbitLogs(Long satelliteId, String message);
+
+    void printCalcError(String msg, Long dataId);
+
+    Page<BAlnesOrbitCtl> listPage(QueryOrbitalCtlDTO orbitalCtlCalcDTO);
 }

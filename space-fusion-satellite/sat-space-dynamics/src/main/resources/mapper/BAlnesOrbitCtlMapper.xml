@@ -8,22 +8,25 @@
 
     <select id="listPage" resultType="com.ht.cloud.model.entity.BAlnesOrbitCtl">
         select
-            *
+        *
         from b_alnes_orbit_ctl
         <where>
-            <if test="satelliteId != null">
-                and satellite_id = #{satelliteId}
+            group_plan = true
+            <if test="satelliteIdList != null">
+                and satellite_id in
+                <foreach collection='satelliteIdList' item='id' open='(' separator=',' close=')'>
+                    #{id}
+                </foreach>
             </if>
-
             <if test="startTime != null">
-                and start_time  <![CDATA[ >= ]]> #{startTime}
+                and create_at  <![CDATA[ >= ]]> #{startTime}
             </if>
 
             <if test="status != null">
                 and status  =  #{status}
             </if>
             <if test="endTime != null">
-                and start_time  <![CDATA[ <= ]]> #{endTime}
+                and create_at  <![CDATA[ <= ]]> #{endTime}
             </if>
         </where>
         order by create_at desc

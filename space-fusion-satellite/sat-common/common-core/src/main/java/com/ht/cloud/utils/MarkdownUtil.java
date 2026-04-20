@@ -17,6 +17,15 @@ public class MarkdownUtil {
         return "**" + content + "**";
     }
 
+
+    /**
+     * 加粗字体
+     */
+    public static String boldContent(String content) {
+        return String.format("**%s**", content);
+    }
+
+
     /**
      * 生成链接
      */

@@ -2,6 +2,7 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.entity.BSatellite;
+import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
 import java.util.Map;

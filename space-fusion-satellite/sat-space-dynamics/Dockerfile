@@ -40,7 +40,7 @@ EXPOSE 8081
 # 设置 JVM 参数
 # 注意：Spring Boot 3 + Java 17/21 默认已开启容器感知，
 # 但手动指定 -XX:MaxRAMPercentage=75.0 往往比硬编码内存大小更灵活
-ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ExitOnOutOfMemoryError"
+ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ExitOnOutOfMemoryError -Dspring.profiles.active=prod"
 
 # 启动命令优化
 # 1. 使用 shell 格式允许使用 sleep 和环境变量

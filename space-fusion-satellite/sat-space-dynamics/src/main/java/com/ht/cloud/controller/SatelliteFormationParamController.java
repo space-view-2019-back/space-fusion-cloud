@@ -1,0 +1,278 @@
+package com.ht.cloud.controller;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.constant.SatSystemGlobalConstant;
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
+import com.ht.cloud.model.dto.formation.OrbitPlanRequestDTO;
+import com.ht.cloud.model.dto.formation.QuerySatelliteFormationParamDTO;
+import com.ht.cloud.model.dto.formation.SaveSatelliteFormationParamDTO;
+import com.ht.cloud.model.entity.BAlnesBasicSatelliteRecord;
+import com.ht.cloud.model.entity.BAlnesMeanOrbit;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.BSatelliteFormationParam;
+import com.ht.cloud.model.enums.SatelliteFormationParamTypeEnum;
+import com.ht.cloud.model.vo.formation.OrbitControlPlanPreviewVO;
+import com.ht.cloud.model.vo.formation.SatelliteFormationParamViewVO;
+import com.ht.cloud.service.IBAlnesMeanOrbitService;
+import com.ht.cloud.service.IBSatelliteFormationParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * 卫星相对参数
+ */
+@Tag(name = "satelliteFormationParamController", description = "卫星相对参数相关接口，包括增删改查与列表查询")
+@Slf4j
+@RestController
+@RequestMapping("/satelliteFormationParam")
+@SatPermission(apiDesc = "卫星构型")
+public class SatelliteFormationParamController {
+
+    @Autowired
+    private IBSatelliteFormationParamService formationParamService;
+
+
+    @Autowired
+    private IBAlnesMeanOrbitService alnesMeanOrbitService;
+
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    /**
+     * 卫星构型参数（id 为空为新增，id 不为空为更新）
+     */
+    @Operation(summary = "卫星构型参数", description = "id 为空为新增，id 不为空为更新")
+    @PostMapping("/saveOrUpdate")
+    @SatPermission(apiDesc = "新增或修改卫星相对参数")
+    public CommonResponse<?> saveOrUpdate(@Valid @RequestBody SaveSatelliteFormationParamDTO dto) {
+        BSatelliteFormationParam entity;
+        try {
+            if((SatelliteFormationParamTypeEnum.RELATIVE_ARG_OF_LAT.equals(dto.getType())
+                    || SatelliteFormationParamTypeEnum.RELATIVE_RAAN.equals(dto.getType())) ) {
+                if(ObjectUtil.isNull(dto.getRefSatelliteId())){
+                   return CommonResponse.success ("refSatelliteId 必须填写");
+                }else if (ObjectUtil.isNull(dto.getValue())){
+                    return CommonResponse.success ("value 必须填写");
+                }
+                if(ObjectUtil.isNull(dto.getId())){
+                    //确保唯一性
+                    long count = formationParamService.lambdaQuery().eq(BSatelliteFormationParam::getType,dto.getType())
+                            .eq(BSatelliteFormationParam::getSatelliteId,dto.getSatelliteId())
+                            .eq(BSatelliteFormationParam::getRefSatelliteId,dto.getRefSatelliteId())
+                            .count();
+                    if(count > 0){
+                        return CommonResponse.success ("当前卫星配置已存在");
+                    }
+                }
+            }else{
+                if(ObjectUtil.isNull(dto.getId())){
+                    //确保唯一性
+                    long count = formationParamService.lambdaQuery().eq(BSatelliteFormationParam::getType,dto.getType())
+                            .eq(BSatelliteFormationParam::getSatelliteId,dto.getSatelliteId())
+                            .count();
+                    if(count > 0){
+                        return CommonResponse.success ("当前卫星配置已存在");
+                    }
+                }
+
+            }
+            entity = dto.toEntity();
+        } catch (InvalidParamException e) {
+            return CommonResponse.error(e.getMessage());
+        }
+        if (ObjectUtil.isNotNull(dto.getId())) {
+            BSatelliteFormationParam existing = formationParamService.getById(dto.getId());
+            if (ObjectUtil.isNull(existing)) {
+                return CommonResponse.error("记录不存在");
+            }
+            formationParamService.updateById(entity);
+        } else {
+            formationParamService.save(entity);
+        }
+        return CommonResponse.success();
+    }
+
+    /**
+     * 删除
+     */
+    @Operation(summary = "删除卫星相对参数", description = "根据 id 删除卫星相对参数")
+    @PostMapping("/remove")
+    @SatPermission(apiDesc = "删除卫星相对参数")
+    public CommonResponse<?> remove(@RequestParam Long id) {
+        formationParamService.removeById(id);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 备选基准星卫星选择列表
+     */
+    @Operation(summary = "备选基准星卫星选择列表")
+    @GetMapping("/satelliteList")
+    @SatPermission(apiDesc = "备选基准星卫星选择列表")
+    public CommonResponse<List<BSatellite>> satelliteList() {
+        List<BSatellite> satelliteList  =  formationParamService.satelliteList();
+        if(CollectionUtil.isNotEmpty(satelliteList)){
+            for (BSatellite satellite : satelliteList) {
+                satellite.transExpInf();
+            }
+        }
+        satelliteList.sort(Comparator.comparing(BSatellite::getCnName));
+        return CommonResponse.success(satelliteList);
+    }
+
+
+    /**
+     * 根据 ID 查询
+     */
+    @Operation(summary = "根据ID查询", description = "根据 id 查询卫星相对参数详情")
+    @GetMapping("/getById")
+    @SatPermission(apiDesc = "根据ID查询")
+    public CommonResponse<BSatelliteFormationParam> getById(@RequestParam Long id) {
+        BSatelliteFormationParam entity = formationParamService.getById(id);
+        if (ObjectUtil.isNull(entity)) {
+            return CommonResponse.error("记录不存在");
+        }
+        return CommonResponse.success(entity);
+    }
+
+    /**
+     * 列表查询（不分页）
+     */
+    @Operation(summary = "列表查询", description = "查询卫星相对参数列表，不分页；Body 可选 satelliteId、refSatelliteId、type 作为条件过滤，不传则查全表")
+    @PostMapping("/list")
+    @SatPermission(apiDesc = "列表查询")
+    public CommonResponse<List<BSatelliteFormationParam>> list(@RequestBody(required = false) @Valid QuerySatelliteFormationParamDTO query) {
+        List<BSatelliteFormationParam> list = formationParamService.lambdaQuery()
+                .eq(ObjectUtil.isNotNull(query.getSatelliteId()), BSatelliteFormationParam::getSatelliteId, query.getSatelliteId())
+                .eq(ObjectUtil.isNotNull(query.getRefSatelliteId()), BSatelliteFormationParam::getRefSatelliteId, query.getRefSatelliteId())
+                .eq(ObjectUtil.isNotNull(query.getType()), BSatelliteFormationParam::getType, query.getType())
+                .list();
+        list.forEach(item -> {
+            if (ObjectUtil.isNotNull(item.getType().getJsonCls())) {
+                item.setJsonData(JacksonUtil.parseObject(item.getValueJson(), item.getType().getJsonCls()));
+            }
+            item.setSatelliteName(CacheManager.getSatellite(item.getSatelliteId()).getCnName());
+            if(ObjectUtil.isNotNull(item.getRefSatelliteId())){
+                item.setRefSatelliteName(CacheManager.getSatellite(item.getRefSatelliteId()).getCnName());
+            }
+        });
+        if((SatelliteFormationParamTypeEnum.RELATIVE_ARG_OF_LAT.equals(query.getType())
+                || SatelliteFormationParamTypeEnum.RELATIVE_RAAN.equals(query.getType())) ) {
+            list.sort(Comparator.comparing(BSatelliteFormationParam::getSatelliteName).thenComparing(BSatelliteFormationParam::getRefSatelliteName));
+        }else{
+            list.sort(Comparator.comparing(BSatelliteFormationParam::getSatelliteName));
+        }
+        return CommonResponse.success(list);
+    }
+
+    @Operation(summary = "构型基础参数", description = "查询构型基础参数列表，不分页；Body 可选 satelliteId 不传则查全表")
+    @PostMapping("/formationParamList")
+    @SatPermission(apiDesc = "构型基础参数")
+    public CommonResponse<SatelliteFormationParamViewVO> formationParamList() {
+        return CommonResponse.success(buildMockFormationParam());
+    }
+
+    @Operation(summary = "最新的卫星轨道平根")
+    @PostMapping("/lastMeanOrbit")
+    @SatPermission(apiDesc = "lastMeanOrbit")
+    public CommonResponse<BAlnesMeanOrbit> lastMeanOrbit(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
+        BSatellite satellite =  satelliteService.lambdaQuery().select(BSatellite::getLastMeanOrbitId).eq(BSatellite::getId,satelliteDTO.getSatelliteId())
+                        .isNotNull(BSatellite::getLastMeanOrbitId).last(SatSystemGlobalConstant.LAST_ONE).one();
+        if(ObjectUtil.isNotNull(satellite)){
+            BAlnesMeanOrbit meanOrbit = alnesMeanOrbitService.getById(satellite.getLastMeanOrbitId());
+            meanOrbit.transOrbitJson();
+            return CommonResponse.success(meanOrbit);
+
+        }
+        return CommonResponse.success();
+    }
+
+
+    /**
+     * 构建构型基础参数模拟数据
+     */
+    private SatelliteFormationParamViewVO buildMockFormationParam() {
+        List<Long> satelliteIdList = formationParamService.satelliteList().stream().map(BSatellite::getId).toList();
+        SatelliteFormationParamViewVO satelliteFormationParamViewVO = new SatelliteFormationParamViewVO();
+        satelliteFormationParamViewVO.setSatelliteDetailList(new ArrayList<>());
+        if (CollectionUtil.isEmpty(satelliteIdList)) {
+            throw new InvalidParamException("未配置[备选基准星]");
+        }
+        BAlnesBasicSatelliteRecord basicSatelliteRecord = formationParamService.getBasicSatelliteRecord();
+        Long basicSatelliteId =  -1L;
+        boolean hasBasicSatellite = ObjectUtil.isNotNull(basicSatelliteRecord);
+        if(hasBasicSatellite) {
+            basicSatelliteId = basicSatelliteRecord.getBasicSatelliteId();
+        }
+        List<BSatellite> satelliteList = satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIdList)
+                .select(BSatellite::getLastMeanOrbitId, BSatellite::getId,BSatellite::getCatalogNumber,BSatellite::getCnName, BSatellite::getExpInfo)
+                .list();
+
+        Map<Long, BigDecimal> argOfLatMap = formationParamService.lambdaQuery()
+                .eq(BSatelliteFormationParam::getRefSatelliteId, basicSatelliteId)
+                .in(BSatelliteFormationParam::getSatelliteId, satelliteIdList)
+                .eq(BSatelliteFormationParam::getType, SatelliteFormationParamTypeEnum.RELATIVE_ARG_OF_LAT)
+                .list().stream().collect(Collectors.toMap(BSatelliteFormationParam::getSatelliteId, BSatelliteFormationParam::getValue));
+
+        Map<Long, BigDecimal> raanMap = formationParamService.lambdaQuery()
+                .eq(BSatelliteFormationParam::getRefSatelliteId, basicSatelliteId)
+                .in(BSatelliteFormationParam::getSatelliteId, satelliteIdList)
+                .eq(BSatelliteFormationParam::getType, SatelliteFormationParamTypeEnum.RELATIVE_RAAN)
+                .list().stream().collect(Collectors.toMap(BSatelliteFormationParam::getSatelliteId, BSatelliteFormationParam::getValue));
+
+
+        Map<Long, String> basicParamMap = formationParamService.lambdaQuery()
+                .in(BSatelliteFormationParam::getSatelliteId, satelliteIdList)
+                .eq(BSatelliteFormationParam::getType, SatelliteFormationParamTypeEnum.FORMATION_BASIC_PARAM)
+                .list().stream().collect(Collectors.toMap(BSatelliteFormationParam::getSatelliteId, BSatelliteFormationParam::getValueJson));
+
+
+        Map<Long, BSatellite> satelliteMap = satelliteList.stream().collect(Collectors.toMap(BSatellite::getId, Function.identity()));
+        List<Long> meanOrbitIdList = satelliteList.stream().map(BSatellite::getLastMeanOrbitId).toList();
+        Map<Long, BAlnesMeanOrbit> meanOrbitMap = new HashMap<>(0);
+
+        if (CollectionUtil.isNotEmpty(meanOrbitIdList)) {
+            meanOrbitMap.putAll(alnesMeanOrbitService.lambdaQuery().in(BAlnesMeanOrbit::getId, meanOrbitIdList).list()
+                    .stream().collect(Collectors.toMap(BAlnesMeanOrbit::getSatelliteId, Function.identity())));
+        }
+
+        BAlnesMeanOrbit emptyOrbit = new BAlnesMeanOrbit();
+
+        if (hasBasicSatellite) {
+            SatelliteFormationParamViewVO.BasicSatelliteVO basicSatellite = new SatelliteFormationParamViewVO.BasicSatelliteVO(satelliteMap.get(basicSatelliteId));
+            basicSatellite.addMeanOrbit(meanOrbitMap.getOrDefault(basicSatelliteId, emptyOrbit));
+            basicSatellite.addBasicRecord(basicSatelliteRecord);
+            satelliteFormationParamViewVO.setBasicSatellite(basicSatellite);
+        }
+
+        satelliteIdList.forEach(satelliteId -> {
+            SatelliteFormationParamViewVO.BasicSatelliteDetail detailSatellite = new SatelliteFormationParamViewVO.BasicSatelliteDetail(satelliteMap.get(satelliteId));
+            detailSatellite.addMeanOrbit(meanOrbitMap.getOrDefault(satelliteId, emptyOrbit));
+            satelliteFormationParamViewVO.getSatelliteDetailList().add(detailSatellite);
+            if (hasBasicSatellite) {
+                detailSatellite.setRefArgOfLat(argOfLatMap.get(satelliteId));
+                detailSatellite.setRefRaan(raanMap.get(satelliteId));
+            }
+            detailSatellite.addPlanConfig(basicParamMap.get(satelliteId));
+        });
+        satelliteFormationParamViewVO.getSatelliteDetailList().sort(Comparator.comparing(SatelliteFormationParamViewVO.BasicSatelliteDetail::getSatelliteName));
+        return satelliteFormationParamViewVO;
+    }
+}

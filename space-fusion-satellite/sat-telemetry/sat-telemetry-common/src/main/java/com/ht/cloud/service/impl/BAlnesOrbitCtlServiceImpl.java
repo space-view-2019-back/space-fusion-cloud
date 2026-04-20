@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BAlnesOrbitCtlMapper;
@@ -21,10 +22,10 @@ import org.springframework.stereotype.Service;
 public class BAlnesOrbitCtlServiceImpl extends ServiceImpl<BAlnesOrbitCtlMapper, BAlnesOrbitCtl> implements IBAlnesOrbitCtlService {
 
     @Autowired
-    private BAlnesOrbitCtlMapper bAlnesOrbitCtlMapper;
+    private BAlnesOrbitCtlMapper alnesOrbitCtlMapper;
 
     @Override
     public Page<BAlnesOrbitCtl> listPage(QueryOrbitalCtlCalcDTO orbitalCtlCalcDTO) {
-        return bAlnesOrbitCtlMapper.listPage(orbitalCtlCalcDTO);
+        return alnesOrbitCtlMapper.listPage(orbitalCtlCalcDTO);
     }
 }

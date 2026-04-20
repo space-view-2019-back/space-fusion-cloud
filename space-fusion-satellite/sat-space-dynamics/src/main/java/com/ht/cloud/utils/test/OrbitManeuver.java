@@ -1,14 +1,14 @@
-package com.ht.cloud.utils;
+package com.ht.cloud.utils.test;
 
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import com.ht.cloud.model.bo.formation.OrbitControlPlanConfig;
 import com.ht.cloud.model.dto.formation.FUREQ9_OrbitRaiseTimeResult;
 import com.ht.cloud.model.entity.BAlnesMeanOrbit;
-import com.ht.cloud.model.enums.DeployStageEnum;
+import com.ht.cloud.utils.SatelliteFormationUtil;
 import com.ht.cloud.utils.orbit.OrbitUtil;
-import com.sf.core.exception.InvalidParamException;
-import com.sf.core.utils.DateUtil;
+
+import java.time.LocalDateTime;
 
 public class OrbitManeuver {
 
@@ -20,15 +20,14 @@ public class OrbitManeuver {
         System.out.println("====== 4-2数据 TOD平根 ======");
 
         // 202基准星，203连续过境首次过境结束前的时刻轨道根数
-        double ts = 291871441.0; // GNSS-UTC累计秒
 //        double[] coeTO = {7339615, 0.000427, 54.987, 198.471, 334.063, 251.964};
 //        double[] coe0  = {7021669.056, 0.001284, 54.980, 345.910, 3.438, 19.516};
 
-        double[] coeTO = {7339788.528, 0.000410, 54.987258, 198.516292, 331.497695, 190.152977};
-        double[] coe0  = {7021668.961, 0.001284, 54.980061, 345.910048, 3.448235, 19.506401};
+        double[] coeTO = {7339586.1, 0.001126, 54.9858, 129.6095, 15.4499, 205.4609}; //202
+        double[] coe0  = {7021312.2, 0.002092, 54.9793, 265.4823, 37.5950, 233.5613}; //203
 
         BAlnesMeanOrbit basicOrbit = new BAlnesMeanOrbit();
-        basicOrbit.setSemiMajorAxis(coeTO[0]); // km
+        basicOrbit.setSemiMajorAxis(coeTO[0]/1000); // km
         basicOrbit.setEccentricity(coeTO[1]);
         basicOrbit.setInclination(coeTO[2]); // deg
         basicOrbit.setRightAscensionOfAscendingNode(coeTO[3]); // deg
@@ -36,19 +35,17 @@ public class OrbitManeuver {
         basicOrbit.setMeanAnomaly(coeTO[5]); // deg
         basicOrbit.setArgOfLat(OrbitUtil.normalDeg(coeTO[4]+coeTO[5])); // 纬度幅角 = ω + M
 
-
         BAlnesMeanOrbit localOrbit = new BAlnesMeanOrbit();
-        localOrbit.setSemiMajorAxis(coe0[0]); // km
+        localOrbit.setSemiMajorAxis(coe0[0]/1000); // km
         localOrbit.setEccentricity(coe0[1]);
         localOrbit.setInclination(coe0[2]); // deg
         localOrbit.setRightAscensionOfAscendingNode(coe0[3]); // deg
         localOrbit.setArgumentOfPerigee(coe0[4]); // deg
         localOrbit.setMeanAnomaly(coe0[5]); // deg
         localOrbit.setArgOfLat(OrbitUtil.normalDeg(coe0[4]+coe0[5])); // 纬度幅角 = ω + M
-        localOrbit.setSatelliteAt(LocalDateTimeUtil.parse("2026-04-02 11:24:01", DatePattern.NORM_DATETIME_PATTERN));
+        localOrbit.setSatelliteAt(LocalDateTimeUtil.parse("2026-04-22 04:00:00", DatePattern.NORM_DATETIME_PATTERN));
+
         double deltaRAANRef = 90.0,deltaArgOfLatRef = 0;
-
-
 
 //        System.out.printf("ts = %.0f%n", ts);
 //        System.out.printf("coe_to = [%.3f, %.6f, %.3f, %.3f, %.3f, %.3f]%n",
@@ -72,22 +69,22 @@ public class OrbitManeuver {
         planConfig.setTgtSmaBiasM(200.0);
         planConfig.setBatRaiseCycD(86400);
         planConfig.setBatPlanRaiseM(2000.0);
-        planConfig.setRelRaanTolDeg(0.5);
+        planConfig.setRelRaanTolDeg(0.6);
         planConfig.setRaiseTgtPhBiasDeg(0.5);
 
         // 【单位转换】轨道根数半长轴从 km 转换为 m
-        double aM = localOrbit.getSemiMajorAxis() * 1000.0;                         // km -> m：当前轨道半长轴
-        double aRefM = calcOrbital.getSemiMajorAxis() * 1000.0;                     // km -> m：标称轨道半长轴
+        double aM = localOrbit.getSemiMajorAxisM();                         // km -> m：当前轨道半长轴
+        double aRefM = calcOrbital.getSemiMajorAxisM();                     // km -> m：标称轨道半长轴
         double tgtSmaBiasM = planConfig.getTgtSmaBiasM();                          // m：升轨目标对标称半长轴的附加偏置 Δā_b
         // 式(16) 待升轨量：Δā_m = ā_TODref + Δā_b - ā_TOD
         double deltaBarAmM = aRefM + tgtSmaBiasM - aM;                              // m：待升轨量
 
 
         // 计算升轨时机
-        int flag = sec_4_1_11(coeRef, ts, coe0, dRAAN_out[0]);
-        System.out.println("\nflag = " + flag);
+        int flag = sec_4_1_11(coeRef, localOrbit.getSatelliteAt(), coe0, dRAAN_out[0]);
 
         System.out.println("\n=== FUREQ9_OrbitRaiseTimeResult ===");
+        System.out.printf("  da = %.3f%n", deltaBarAmM);
         // 升轨时机计算（内部使用 m 单位统一计算）
         FUREQ9_OrbitRaiseTimeResult fureq9_orbitRaiseTimeResult = SatelliteFormationUtil.calcAscWindow(localOrbit, calculationResult, planConfig,deltaBarAmM);
         if(fureq9_orbitRaiseTimeResult.isAscensionStartFlag()){
@@ -96,6 +93,8 @@ public class OrbitManeuver {
 //            throw  new InvalidParamException(String.format("升轨不启动，预估启止时间为：%s", LocalDateTimeUtil.formatNormal(fureq9_orbitRaiseTimeResult.getManeuverStartTime())));
         }
         System.out.println("\n=== FUREQ9_OrbitRaiseTimeResult ===");
+
+
     }
 
     /**
@@ -145,7 +144,7 @@ public class OrbitManeuver {
     /**
      * 升轨时机判断
      */
-    static int sec_4_1_11(double[] coeRef, double ts, double[] coe0, double dRAAN0) {
+    static int sec_4_1_11(double[] coeRef, LocalDateTime satelliteAt, double[] coe0, double dRAAN0) {
         System.out.println("\n=== sec_4_1_11 ===");
 
         double aRef = coeRef[0];
@@ -167,9 +166,9 @@ public class OrbitManeuver {
         double tm = da / daOc * TOc;
 
 //        System.out.printf("  da_b = %.0f%n", daB);
-//        System.out.printf("  da = %.3f%n", da);
+        System.out.printf("  da = %.3f%n", da);
 //        System.out.printf("  da_oc = %.0f, T_oc = %.0f%n", daOc, TOc);
-//        System.out.printf("  tm = %.6f s = %.6f days%n", tm, tm / 86400.0);
+        System.out.printf("  tm = %.6f s = %.6f days%n", tm, tm / 86400.0);
 
         double dotRAAN0 = -1.5 * 360.0 * J2 / T0 * Math.pow(RE / a0, 2) * Math.cos(Math.toRadians(inc0));
         double dotRAANRef = -1.5 * 360.0 * J2 / TRef * Math.pow(RE / aRef, 2) * Math.cos(Math.toRadians(incRef));
@@ -199,7 +198,7 @@ public class OrbitManeuver {
         System.out.printf("  dRAAN0 = %.6f%n", dRAAN0);
         System.out.printf("  dRAAN_err = %.6f%n", dRAANErr);
 
-        double RAANerrMax = 0.5;
+        double RAANerrMax = 0.6;
         int flag;
         if (dRAANErr < RAANerrMax) {
             flag = 1;
@@ -211,17 +210,17 @@ public class OrbitManeuver {
 
         // 14) 升轨启动时间估算
         if (flag == 1) {
-            double tm0 = ts;
+            double tm0 = 0;
             double tmf = tm0 + tm;
             System.out.printf("  [flag=1] tm0 = %.3f, tmf = %.3f%n", tm0, tmf);
         } else {
             double dt = (RAANerrMax - dRAAN0 - dRAAN) / ddotRAAN;
             double dtDay = dt / 86400.0;
-            double tm0 = ts + dt;
+            double tm0 = 0 + dt;
             double tmf = tm0 + tm;
             System.out.printf("  [flag=0] dt = %.6f s%n", dt);
             System.out.printf("  [flag=0] dt_day = %.6f days%n", dtDay);
-            System.out.printf("  [flag=0] tm0 = %.3f%n", tm0);
+            System.out.printf("  [flag=0] tm0 = %s %n", satelliteAt.plusSeconds((long)dt));
             System.out.printf("  [flag=0] tmf = %.3f%n", tmf);
         }
 

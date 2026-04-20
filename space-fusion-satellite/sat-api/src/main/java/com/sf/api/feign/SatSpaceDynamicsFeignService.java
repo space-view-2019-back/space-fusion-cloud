@@ -1,12 +1,16 @@
 package com.sf.api.feign;
 
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
+import com.ht.cloud.model.dto.formation.SatelliteGnssData;
+import com.ht.cloud.model.dto.formation.SatelliteMeaOrbitCalc;
+import com.ht.cloud.model.dto.orekitCalc.EclipseCycleQueryDTO;
+import com.ht.cloud.model.vo.orekitCalc.EclipseCycleResultVO;
 import com.sf.api.dto.space.OrbitalPeriodDTO;
 import com.sf.api.dto.space.PeriodNumberDTO;
 import com.sf.core.model.bo.CommonResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * Description:
@@ -22,4 +26,10 @@ public interface SatSpaceDynamicsFeignService {
 
     @PostMapping("/propagate/propagatePeriodNumber")
     CommonResponse<Integer> propagatePeriodNumber(@RequestBody PeriodNumberDTO periodNumberDTO);
+
+    @PostMapping("/orbit/startCtlDeploy")
+    CommonResponse<Integer> startCtlDeploy(@RequestBody QuerySatelliteDTO satelliteDTO);
+
+    @PostMapping("/orekit/calculateEclipseCycles")
+    CommonResponse<EclipseCycleResultVO> calculateEclipseCycles(@RequestBody EclipseCycleQueryDTO dto);
 }

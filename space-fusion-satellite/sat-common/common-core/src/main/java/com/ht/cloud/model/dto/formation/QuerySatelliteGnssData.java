@@ -1,6 +1,9 @@
 package com.ht.cloud.model.dto.formation;
 
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -9,63 +12,37 @@ import java.time.LocalDateTime;
 
 @Data
 @NoArgsConstructor
-public class SatelliteGnssData {
+public class QuerySatelliteGnssData {
+    /**
+     * 卫星ID
+     */
+    private Long satelliteId;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
+    private LocalDateTime startTime;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
+    private LocalDateTime endTime;
 
     /**
-     * 微厘时初始历元 | 输入 | SatT0 | UTC
-     * 记录 GNSS 测量的时间戳
+     * 查询配置
      */
-    protected LocalDateTime time;
+    private OrbitalFormationParamCfg formationParamCfg ;
 
     /**
-     * GNSS测量位置x | 输入 | rx | 单位: m
+     * 是否要最后一条
      */
-    protected double rx;
+    private boolean last;
 
-    /**
-     * GNSS测量位置y | 输入 | ry | 单位: m
-     */
-    protected double ry;
+    public QuerySatelliteGnssData(Long satelliteId,OrbitalFormationParamCfg formationParamCfg) {
+        this.satelliteId = satelliteId;
 
-    /**
-     * GNSS测量位置z | 输入 | rz | 单位: m
-     */
-    protected double rz;
-
-    /**
-     * GNSS测量速度x | 输入 | vx | 单位: m/s
-     */
-    protected double vx;
-
-    /**
-     * GNSS测量速度y | 输入 | vy | 单位: m/s
-     */
-    protected double vy;
-
-    /**
-     * GNSS测量速度z | 输入 | vz | 单位: m/s
-     */
-    protected double vz;
-
-    // 构造函数
-    public SatelliteGnssData(LocalDateTime time, double rx, double ry, double rz, double vx, double vy, double vz) {
-        this.time = time;
-        this.rx = rx;
-        this.ry = ry;
-        this.rz = rz;
-        this.vx = vx;
-        this.vy = vy;
-        this.vz = vz;
+        this.formationParamCfg = formationParamCfg;
     }
 
-    // 按照您要求的特定格式输出文本行
-    public String toCustomFormat() {
-        return String.format("%-24s %-14.3f %-14.3f %-14.3f %-12.6f %-12.6f %-12.6f",
-                getTimeFmt(), rx, ry, rz, vx, vy, vz);
-    }
-
-
-    public String getTimeFmt() {
-        return LocalDateTimeUtil.format(time, "yyyy-MM-dd HH:mm:ss.SSSS");
+    public void putQueryTime(LocalDateTime startTime, LocalDateTime endTime, boolean last){
+        this.startTime = startTime;
+        this.endTime = endTime;
+        this.last = last;
     }
 }

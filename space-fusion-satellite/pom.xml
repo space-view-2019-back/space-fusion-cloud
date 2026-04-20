@@ -18,6 +18,9 @@
         <module>sat-basic</module>
         <module>sat-information</module>
         <module>sat-telemetry</module>
+
+<!--        <module>sat-telemetry-cyy</module>-->
+
         <module>sat-data-transmission</module>
         <module>sat-instruction</module>
         <module>sat-space-dynamics</module>
@@ -25,6 +28,7 @@
         <module>sat-service-suite</module>
         <module>sat-api</module>
         <module>sat-ait-handle</module>
+        <module>sat-vehicle</module>
     </modules>
 
 </project>

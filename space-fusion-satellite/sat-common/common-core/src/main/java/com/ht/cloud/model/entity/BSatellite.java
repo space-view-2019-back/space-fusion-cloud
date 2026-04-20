@@ -6,6 +6,9 @@ import com.baomidou.mybatisplus.annotation.*;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.ht.cloud.model.bo.satellite.FactoryParameters;
+import com.ht.cloud.model.bo.satellite.OrbitControlConfig;
+import com.ht.cloud.model.bo.satellite.SatelliteExpInfo;
 import com.ht.cloud.utils.ByteUtil;
 import com.sf.core.handlers.JacksonTypeHandler;
 import com.sf.core.utils.HexUtil;
@@ -254,6 +257,11 @@ public class BSatellite implements Serializable {
      */
     private Boolean manage;
 
+    /**
+     * 最近一条轨道参数的ID
+     */
+    private Long lastMeanOrbitId;
+
     /*====================自定义参数=========================*/
 
     /**
@@ -339,6 +347,19 @@ public class BSatellite implements Serializable {
 
     @TableField(exist = false)
     private ALNESFrameParseConfig alnesFrameParseConfig;
+
+    /**
+     * 轨控信息
+     */
+    @TableField(exist = false)
+    private OrbitControlConfig orbitControlConfig;
+
+    public SatelliteExpInfo transExpInf() {
+        SatelliteExpInfo satelliteExpInfo = JacksonUtil.parseObject(getExpInfo(), SatelliteExpInfo.class);
+        orbitControlConfig = satelliteExpInfo.getOrbitControl();
+        setExpInfo("");
+        return satelliteExpInfo;
+    }
 
     public BSatellite(String cnName, Long id, String frameParseConfig) {
         this.cnName = cnName;

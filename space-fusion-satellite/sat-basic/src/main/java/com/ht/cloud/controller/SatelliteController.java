@@ -13,6 +13,7 @@ import com.ht.cloud.model.dto.QuerySatelliteListDTO;
 import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
 import com.ht.cloud.model.entity.BConstellation;
 import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.enums.SatelliteTaskStageEnum;
 import com.ht.cloud.model.vo.SatelliteScreenVo;
 import com.ht.cloud.model.vo.SatelliteTotalVo;
 import com.ht.cloud.model.vo.satellite.ShowSatelliteVo;
@@ -77,11 +78,16 @@ public class SatelliteController {
         if (ObjectUtil.isNull(satellite)) {
             return CommonResponse.error("Id 错误");
         }
+        if (SatelliteTaskStageEnum.DEORBITED.equals(vo.getTaskStage())) {
+            if (ObjectUtil.isNull(vo.getDeorbitedTime())) {
+                return CommonResponse.error("离轨时间不能为空");
+            }
+
+        }
         vo.transExp();
         vo.setChiefDesigner(JacksonUtil.toJsonString(vo.getChiefDesignerList()));
         satelliteService.updateSatellite(vo);
         satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, vo.getId()).remove();
-
         if (CollectionUtil.isNotEmpty(vo.getStationIdList())) {
             satelliteStationService.saveBatch(vo.getStationIdList().stream().map(item -> {
                 RSatelliteStation satelliteStation = new RSatelliteStation();

@@ -1,0 +1,30 @@
+package com.ht.cloud.service;
+
+import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
+import com.ht.cloud.model.dto.formation.CalcMeanOrbitDTO;
+import com.ht.cloud.model.dto.formation.CalcVirtualMeanOrbitDTO;
+import com.ht.cloud.model.dto.formation.SatelliteGnssData;
+import com.ht.cloud.model.entity.BAlnesMeanOrbit;
+import com.baomidou.mybatisplus.extension.service.IService;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * <p>
+ * 卫星轨道参数表 服务类
+ * </p>
+ *
+ * @author Wh
+ * @since 2026-03-31
+ */
+public interface IBAlnesMeanOrbitService extends IService<BAlnesMeanOrbit> {
+
+    List<BAlnesMeanOrbit> getLastData(List<Long> basicSatelliteIds);
+
+    BAlnesMeanOrbit calcMeanOrbit(CalcMeanOrbitDTO calcMeanOrbitDTO, OrbitalFormationParamCfg formationParamCfg);
+
+    BAlnesMeanOrbit calcVirtualMeanOrbit(CalcVirtualMeanOrbitDTO calcMeanOrbitDTO, OrbitalFormationParamCfg formationParamCfg);
+
+    BAlnesMeanOrbit calcMeanOrbit(List<SatelliteGnssData> gnssDataList, Long satelliteId, LocalDateTime satelliteAt, boolean saveMeanOrbit);
+}

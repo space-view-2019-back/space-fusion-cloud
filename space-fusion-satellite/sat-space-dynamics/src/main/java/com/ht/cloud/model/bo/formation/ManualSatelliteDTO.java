@@ -1,10 +1,10 @@
-package com.ht.cloud.model.dto;
+package com.ht.cloud.model.bo.formation;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 @Data
-public class QuerySatelliteDTO {
+public class ManualSatelliteDTO {
 
     /**
      * 卫星ID
@@ -12,5 +12,12 @@ public class QuerySatelliteDTO {
 
     @NotNull
     protected Long satelliteId;
+
+    /**
+     * 卫星ID
+     */
+
+    @NotNull
+    protected Long  telemetryPlanId;
 
 }

@@ -9,8 +9,10 @@ import java.util.Map;
 @NoArgsConstructor
 public class OrbitalFormationParamCfg {
 
-    // 遥测包
+    // 遥测包代号
     private String packageCode;
+    // 遥测标识
+    private String packageFlag;
 
     //圈次间隔时长（分钟）
     private Integer planInvMinute;
@@ -21,14 +23,16 @@ public class OrbitalFormationParamCfg {
     //GNSS 数据数间隔（秒）
     private Integer gnssInvSec;
 
+    //规划最大的时间间隔秒值
+    private Long planInvSec;
+
     // 遥测参数取值映射
     private Map<String,String> pramsMap;
 
+    // 地面站ID
+    private Long  stationId;
 
     /*==============虚拟配置===================*/
-
-    //是否手动计算
-    private boolean manualCalc;
 
     //创建人
     private String createBy = "系统";

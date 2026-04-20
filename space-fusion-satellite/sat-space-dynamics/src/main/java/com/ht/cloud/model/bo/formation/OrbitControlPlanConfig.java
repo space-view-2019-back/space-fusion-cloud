@@ -12,10 +12,17 @@ import lombok.NoArgsConstructor;
 public class OrbitControlPlanConfig {
 
     /**
-     * 容差阈值：用于轨控计算或位姿判断的允许误差范围。
+     * 用户卫星标识
      */
-    @NotNull(message = "容差阈值不能为空")
-    private Double tolTh;
+    @NotNull(message = "用户侧卫星标识")
+    private String sateCode;
+
+    /**
+     * 用户指令地址
+     */
+    @NotNull(message = "用户指令地址")
+    private String insAddr;
+
 
     /**
      * 轨控自主规划首控最小圈号：触发第一次自主轨控规划所需的最小轨道圈数。
@@ -27,7 +34,7 @@ public class OrbitControlPlanConfig {
      * 自主轨控规划时长：单次自主轨控规划的时间长度。
      */
     @NotNull(message = "自主轨控规划时长不能为空")
-    private Long autoPlanDur;
+    private Integer autoPlanDur;
 
     /**
      * 应急报送周期：应急状态下遥测或状态报告的时间间隔。
@@ -42,7 +49,7 @@ public class OrbitControlPlanConfig {
     private Double tgtSmaBiasM;
 
     /**
-     * 单批次升轨控制周期（天）。
+     * 单批次升轨控制周期（秒）。
      */
     @NotNull(message = "单批次升轨控制周期不能为空")
     private Integer batRaiseCycD;
@@ -76,6 +83,12 @@ public class OrbitControlPlanConfig {
      */
     @NotNull(message = "相对升交点经度允许偏差不能为空")
     private Double relRaanTolDeg;
+
+    /**
+     * 应急材料报送周期（天）： 用于生成报送文件。
+     */
+    @NotNull(message = "应急材料报送周期不能为空")
+    private Integer forecastDataDay;
 
     /**
      * 部署阶段：0-升轨 1-相位精控。

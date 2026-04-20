@@ -47,20 +47,22 @@ public class OrbitalFormationParamDTO extends SatelliteGnssData {
 
     private static OrbitalFormationParamDTO makeData(BPackageData packageData, OrbitalFormationParamCfg paramCfgBO, Long satelliteId) {
         OrbitalFormationParamDTO orbitalCtlParamDTO = new OrbitalFormationParamDTO(packageData.getSatelliteTime());
-        orbitalCtlParamDTO.setNormal(Objects.requireNonNull(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("pos"))).intValue() == 0);
+        orbitalCtlParamDTO.setNormal(Objects.requireNonNull(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("pos"),paramCfgBO.getPackageCode())).intValue() == 0);
         if (!orbitalCtlParamDTO.isNormal()) {
             return null;
         }
-        orbitalCtlParamDTO.setRx(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("rx")));
-        orbitalCtlParamDTO.setRy(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("ry")));
-        orbitalCtlParamDTO.setRz(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("rz")));
+        orbitalCtlParamDTO.setRx(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("rx"),paramCfgBO.getPackageCode()));
+        orbitalCtlParamDTO.setRy(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("ry"),paramCfgBO.getPackageCode()));
+        orbitalCtlParamDTO.setRz(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("rz"),paramCfgBO.getPackageCode()));
 
-        orbitalCtlParamDTO.setVx(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vx")));
-        orbitalCtlParamDTO.setVy(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vy")));
-        orbitalCtlParamDTO.setVz(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vz")));
+        orbitalCtlParamDTO.setVx(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vx"),paramCfgBO.getPackageCode()));
+        orbitalCtlParamDTO.setVy(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vy"),paramCfgBO.getPackageCode()));
+        orbitalCtlParamDTO.setVz(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vz"),paramCfgBO.getPackageCode()));
 
         return orbitalCtlParamDTO;
     }
+
+
 
     public static List<OrbitalFormationParamDTO> makeDataList(Set<BPackageData> packageDataList, OrbitalFormationParamCfg paramCfgBO, Long satelliteId) {
         List<OrbitalFormationParamDTO> dataList = new ArrayList<>(packageDataList.size());
@@ -85,8 +87,11 @@ public class OrbitalFormationParamDTO extends SatelliteGnssData {
 
 
 
-    private static Double getFixedData(Long satelliteId, byte[] data, String paramCode) {
+    private static Double getFixedData(Long satelliteId, byte[] data, String paramCode,String packageCode) {
         BParam param = CacheManager.getBParam(satelliteId, paramCode);
+        if(param == null) {
+            param = CacheManager.getBParam(satelliteId, paramCode.replaceAll(packageCode,packageCode+"0"));
+        }
         ProtocolParam protocolParam = CacheManager.getParamIdProtocolParamCache(param.getId());
         try {
             return protocolParam.unpack(null, DelayFlagEnum.REALTIME, data, null, null, Boolean.FALSE).getParamValue();

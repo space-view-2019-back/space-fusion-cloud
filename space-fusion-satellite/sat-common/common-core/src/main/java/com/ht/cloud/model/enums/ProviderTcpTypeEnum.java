@@ -22,6 +22,7 @@ public enum ProviderTcpTypeEnum {
     WEBSOCKET(4, "WebSocket"),
     TEST_DATA(9, "测试服务端"),
     VEHICLE_SENSOR(10, "车辆传感器"),
+    VEHICLE_GPS(11, "车辆GPS"),
     ;
 
     @JsonValue

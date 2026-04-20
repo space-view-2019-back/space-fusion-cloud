@@ -1,6 +1,8 @@
 package com.ht.cloud.model.dto.satellite;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.model.bo.satellite.SatelliteExpInfo;
+import com.ht.cloud.model.enums.SatelliteTaskStageEnum;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -82,6 +84,18 @@ public class SaveSatelliteVo {
 
     @NotNull
     private SatelliteExpInfo satelliteExpInfo;
+
+    /**
+     * 任务阶段
+     */
+    @NotNull
+    private SatelliteTaskStageEnum taskStage;
+
+    /**
+     * 离轨时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime  deorbitedTime;
 
 
     private List<Long> stationIdList;

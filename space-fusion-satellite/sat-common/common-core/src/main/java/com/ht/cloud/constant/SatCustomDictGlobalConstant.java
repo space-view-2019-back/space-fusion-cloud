@@ -74,6 +74,13 @@ public class SatCustomDictGlobalConstant {
      */
     public static final String ALNES_ORBIT_CTL_CFG = "ALNES_ORBIT_CTL_CFG";
 
+
+    /**
+     * 微厘(组网)轨控计划
+     */
+    public static final String ALNES_ORBIT_GROUP_CTL_CFG = "ALNES_ORBIT_GROUP_CTL_CFG";
+
+
     /**
      * ZTE推送配置
      */

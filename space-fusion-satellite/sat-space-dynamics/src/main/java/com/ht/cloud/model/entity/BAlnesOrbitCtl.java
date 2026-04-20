@@ -7,6 +7,8 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.model.dto.formation.OrbitControllerConditionDTO;
+import com.ht.cloud.model.dto.formation.OrbitControllerResultDTO;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
@@ -82,6 +84,11 @@ public class BAlnesOrbitCtl implements Serializable {
     private String createBy;
 
     /**
+     * 是否使用该策略
+     */
+    private  boolean useData;
+
+    /**
      *  开始时间("yyyy-MM-dd HH:mm:ss")
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
@@ -98,11 +105,23 @@ public class BAlnesOrbitCtl implements Serializable {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
     private LocalDateTime endTime;
 
+    /**
+     *  结束时间(""yyyy-MM-dd HH:mm:ss")
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
+    private LocalDateTime calcEndTime;
+
+    @TableField(exist = false)
+    private Long calcSec;
+
     @TableField(exist = false)
     private Object planList;
 
     @TableField(exist = false)
     private String satelliteName;
+
+    @TableField(exist = false)
+    private OrbitControllerResultDTO conditionDetail;
 
     public BAlnesOrbitCtl(Long satelliteId, Integer type, String condition, String createBy, LocalDateTime startTime, LocalDateTime endTime) {
         this.id = IdUtil.getSnowflakeNextId();
@@ -122,11 +141,11 @@ public class BAlnesOrbitCtl implements Serializable {
     }
 
 
-    public  Integer failStatus(){
+    public static Integer failStatus(){
         return 2;
     }
 
-    public  Integer successStatus(){
+    public  static Integer successStatus(){
         return 1;
     }
 }

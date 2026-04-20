@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BSatelliteFormationParamMapper">
+
+    <update id="updateBasicSatelliteId">
+        update d_custom_dict
+        set value=#{recordId}
+        where label = 'ALNES_ORBIT_BASIC_RECORD_ID'
+    </update>
+
+
+
+
+    <select id="satelliteList" resultType="com.ht.cloud.model.entity.BSatellite">
+        select id, cn_name, catalog_number,exp_info
+        from b_satellite
+        where id in (select distinct (satellite_id) from b_satellite_formation_param where type = 3)
+    </select>
+    <select id="getBasicSatelliteRecord" resultType="com.ht.cloud.model.entity.BAlnesBasicSatelliteRecord">
+        select * from b_alnes_basic_satellite_record where id = (
+            select  value::bigint
+            from d_custom_dict
+            where label = 'ALNES_ORBIT_BASIC_RECORD_ID')
+    </select>
+
+</mapper>

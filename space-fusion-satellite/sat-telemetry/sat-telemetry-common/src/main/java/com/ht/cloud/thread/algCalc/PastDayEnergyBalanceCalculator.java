@@ -6,9 +6,8 @@ import com.ht.cloud.model.bo.algCalc.ParamMappingReflectUtil;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.dto.orekitCalc.EclipseCycleQueryDTO;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
-import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
 import com.ht.cloud.model.vo.orekitCalc.EclipseCycleResultVO;
-import com.ht.cloud.service.feign.SatSpaceDynamicsFeignService;
+import com.sf.api.feign.SatSpaceDynamicsFeignService;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.SpringUtil;
 import lombok.AllArgsConstructor;
@@ -41,9 +40,7 @@ public class PastDayEnergyBalanceCalculator extends ArgCalcBase {
             LocalDateTime startTime = endTime.minusDays(1);
             setParamTime(startTime,endTime);
         }
-
         SatSpaceDynamicsFeignService spaceDynamicsFeignService = SpringUtil.getBean(SatSpaceDynamicsFeignService.class);
-
         EclipseCycleQueryDTO queryDTO = new EclipseCycleQueryDTO();
         queryDTO.setSatelliteId(getAlgorithmVo().getSatelliteId());
         queryDTO.setStartTime(getParamStartTime());

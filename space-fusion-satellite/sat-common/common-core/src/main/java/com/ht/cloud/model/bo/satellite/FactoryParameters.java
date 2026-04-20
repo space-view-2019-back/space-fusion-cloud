@@ -1,4 +1,4 @@
-package com.ht.cloud.model.dto.satellite;
+package com.ht.cloud.model.bo.satellite;
 
 import com.sf.core.utils.StrUtil;
 import lombok.Data;
@@ -50,4 +50,7 @@ public class FactoryParameters {
      */
     private String taskDescription = StrUtil.EMPTY;
 
+    public double getSatelliteTotalWeight() {
+        return satelliteWeight+fuelMass;
+    }
 }

@@ -8,15 +8,16 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
-public class QueryOrbitalCtlCalcDTO extends Page<BAlnesOrbitCtl> {
+public class QueryOrbitalCtlDTO extends Page<BAlnesOrbitCtl> {
 
     /**
      * 卫星IDs
      */
-    private Long satelliteId;
+    private List<Long> satelliteIdList;
 
     /**
      * 规划状态  0 规划中 1规划成功  2 规划失败

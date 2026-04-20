@@ -11,6 +11,7 @@ import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.factory.AlgorithmCalculatorFactory;
+import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
 import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermission;
 import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermissionDetail;
 import com.ht.cloud.model.dto.InstructionJoinParamDTO;
@@ -20,6 +21,9 @@ import com.ht.cloud.model.dto.QuerySbtParamDataDTO;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
+import com.ht.cloud.model.dto.formation.OrbitalFormationParamDTO;
+import com.ht.cloud.model.dto.formation.QuerySatelliteGnssData;
+import com.ht.cloud.model.dto.formation.SatelliteGnssData;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
 import com.ht.cloud.model.dto.telemetry.ParamJoinParamDTO;
 import com.ht.cloud.model.dto.telemetry.QueryPackageParamDTO;
@@ -41,12 +45,14 @@ import com.ht.cloud.thread.AlnesImageGenerateThread;
 import com.ht.cloud.util.BatchParamStatistics;
 import com.ht.cloud.utils.AttachmentExportUtil;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.HexUtil;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.SpringUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
@@ -869,6 +875,39 @@ public class ParamDataController {
             paramIdList.addAll(sbtDcsAssignPermissionDetail.getPermissionDetail().values().stream().collect(Collectors.toList()));
         }
         return CommonResponse.success(query(ParamDataQueryConditionDTO.makeSbtQuery(paramIdList,querySbtParamDataDTO.getStartTime(),querySbtParamDataDTO.getEndTime())));
+    }
+
+
+    /**
+     * 查询GNSS数据
+     * @param querySatelliteGnssData
+     * @return
+     */
+    @Operation(summary = "查询GNSS数据")
+    @SatPermission(apiDesc = "查询GNSS数据", type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/queryGnssData")
+    public CommonResponse<List<SatelliteGnssData>>  queryGnssData(@RequestBody @Valid QuerySatelliteGnssData querySatelliteGnssData) {
+        log.info("{}，查询时间段【{}】~【{}】", querySatelliteGnssData.getSatelliteId(), LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getStartTime()), LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getEndTime()));
+        OrbitalFormationParamCfg formationParamCfg = querySatelliteGnssData.getFormationParamCfg();
+        // 4.1.7 TOD坐标系轨道根数计算（FUREQ5）
+        BPackage bPackage = CacheManager.getBPackage(querySatelliteGnssData.getSatelliteId(), formationParamCfg.getPackageFlag());
+        //关联的包ID
+        Long[] pkgIds = new Long[]{bPackage.getId()};
+        /* 先找出对应的包数据 */
+        Set<BPackageData> packageDataSet = SpringUtil.getBean(ITDBPackageDataService.class)
+                .query(pkgIds, TimeTypeEnum.SATELLITE_TIME, new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME},
+                        Boolean.FALSE, querySatelliteGnssData.getStartTime(), querySatelliteGnssData.getEndTime());
+        List<SatelliteGnssData> result = new ArrayList<>();
+        if (CollectionUtil.isNotEmpty(packageDataSet)) {
+            if(querySatelliteGnssData.isLast()){
+                OrbitalFormationParamDTO gnssParamDto  = OrbitalFormationParamDTO.makeData(packageDataSet, formationParamCfg, querySatelliteGnssData.getSatelliteId());
+                result.add(gnssParamDto.trans());
+            }else {
+                List<OrbitalFormationParamDTO> gnssParamDtoList  = OrbitalFormationParamDTO.makeDataList(packageDataSet, formationParamCfg, querySatelliteGnssData.getSatelliteId());
+                result.addAll(gnssParamDtoList.stream().map(OrbitalFormationParamDTO::trans).toList());
+            }
+        }
+       return CommonResponse.success(result);
     }
 
 

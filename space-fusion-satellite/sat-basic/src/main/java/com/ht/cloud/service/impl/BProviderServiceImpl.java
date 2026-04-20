@@ -42,6 +42,7 @@ public class BProviderServiceImpl extends ServiceImpl<BProviderMapper, BProvider
     public List<ScreenProviderVo> getAuthProvider(QueryStationFunctionDTO querySatelliteDTO) {
         List<ScreenProviderVo> providerList = providerMapper.getAuthProvider(querySatelliteDTO);
         if (CollectionUtil.isNotEmpty(providerList)) {
+
             Map<Long, List<BStation>> stationMap = stationService.lambdaQuery()
                     .eq(BStation::getStatus, Boolean.TRUE)
                     .select(BStation::getProviderId, BStation::getName, BStation::getId, BStation::getLongitude,BStation::getLatitude,BStation::getAltitude)

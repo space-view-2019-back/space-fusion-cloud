@@ -13,6 +13,13 @@ import java.util.List;
  * @create: 2024-03-14
  **/
 public class MathUtil {
+
+
+    /**
+     * 圆角 360
+     */
+    public static final double FILLETED_CORNER=  360.0;
+
     /**
      * 使用三次样条插值对给定的数据进行插值
      *
@@ -51,6 +58,14 @@ public class MathUtil {
         double result = val % mod;
         if (result < 0) {
             result += mod;
+        }
+        return result;
+    }
+
+    public static  double degMod(double val) {
+        double result = Math.toDegrees(val) % FILLETED_CORNER;
+        if (result < 0) {
+            result += FILLETED_CORNER;
         }
         return result;
     }
