@@ -60,12 +60,6 @@ public class PastDayEnergyBalanceCalculator extends ArgCalcBase {
             return;
         }
         EclipseCycleResultVO eclipseCycleResultVO = response.getInfo();
-        if (eclipseCycleResultVO == null) {
-            String errorMsg = String.format("获取轨道地影切片失败：空响应，卫星ID=%s", getAlgorithmVo().getSatelliteId());
-            getCalcProcessBuilder().append(errorMsg);
-            log.error(errorMsg);
-            return;
-        }
         List<EclipseCycleResultVO.OrbitSliceVO> orbitSlices = eclipseCycleResultVO.getOrbitSlices();
         if (CollUtil.isEmpty(orbitSlices)) {
             String errorMsg = String.format("卫星ID=%s 在 [%s ~ %s] 内未获取到轨道地影切片数据，默认正常", getAlgorithmVo().getSatelliteId(), getParamStartTime(), getParamEndTime());
