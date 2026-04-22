@@ -21,6 +21,7 @@ import com.ht.cloud.utils.SatelliteFormationUtil;
 import com.sf.api.feign.SatBasicFeignService;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.exception.MarkDataException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.SpringUtil;
@@ -32,6 +33,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -75,7 +77,6 @@ public class BSatelliteFormationParamServiceImpl extends ServiceImpl<BSatelliteF
         if (localSatelliteId.equals(basicSatelliteId)) {
             throw new InvalidParamException("基准星和当前星位置一致");
         }
-
         BSatelliteFormationParam phaseParam = lambdaQuery()
                 .eq(BSatelliteFormationParam::getSatelliteId, localSatelliteId)
                 .eq(BSatelliteFormationParam::getRefSatelliteId, basicSatelliteId)
@@ -110,7 +111,6 @@ public class BSatelliteFormationParamServiceImpl extends ServiceImpl<BSatelliteF
         ctlDeployDTO.setBasicSatelliteId(basicSatelliteId);
         ctlDeployDTO.setDeltaArgOfLatRef(deltaArgOfLatRef);
         ctlDeployDTO.setPlanControlConfig(JacksonUtil.parseObject(loacalParam.getValueJson(), OrbitControlPlanConfig.class));
-
         Map<Long, Long> meanOrbitIdMap = satelliteService.lambdaQuery().in(BSatellite::getId, List.of(localSatelliteId, basicSatelliteId))
                 .list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getLastMeanOrbitId));
 
@@ -157,32 +157,45 @@ public class BSatelliteFormationParamServiceImpl extends ServiceImpl<BSatelliteF
         int status = 1;
         try {
             orbitControllerResultDTO.setFirstPlan(orbitControllerConditionDTO);
-            SatelliteFormationUtil.calcOrbitControlPlan(orbitControllerConditionDTO,true,orbitControllerConditionDTO.getCtlDeployDTO().getPlanControlConfig().getAutoPlanDur());
+            SatelliteFormationUtil.calcOrbitControlPlan(orbitControllerConditionDTO,true,orbitControllerConditionDTO.getCtlDeployDTO().getPlanControlConfig().getAutoPlanDur(),0.00);
 
             BStation station = SpringUtil.getBean(IBTelemetryPlanService.class).getStation(orbitControllerConditionDTO.getCtlDeployDTO().getStationId());
             BAlnesMeanOrbit preLocalOrbit = orbitControllerConditionDTO.getLocalOrbit();
-
-            LocalDateTime now = preLocalOrbit.getSatelliteAt(),endTime = now.plusHours(45);
-            List<StationVisibilityResult> stationVisibilityResults =
-                    new MeanOrbitStationVisibilityAnalysisUtil().analysisStationByMeanOrbit(preLocalOrbit,station,now,endTime);
-            //找出下一个首圈
-            StationVisibilityResult stationVisibilityResult = findNextStationVisibilityResult(stationVisibilityResults,getGroupConfig());
             //获取外推的数据
             SatelliteGnssData satelliteGnssData  = JacksonUtil.parseObject(preLocalOrbit.getLastGnssData(),SatelliteGnssData.class);
-            SatelliteGnssData tarGnssData =  GnssOrbitPropagatorUtil.j200ToWgp4Gnss(
-                    GnssOrbitPropagatorUtil.propagateOrbit(satelliteGnssData,stationVisibilityResult.getStartTime().truncatedTo(ChronoUnit.SECONDS)
-                            ,satelliteService.getSatelliteExpInfo(preLocalOrbit.getSatelliteId()).getFactoryParameters())
-                            .getFirst());
-            BAlnesMeanOrbit nextLocalOrbit =  alnesMeanOrbitService.calcMeanOrbit(List.of(tarGnssData),
-                    preLocalOrbit.getSatelliteId(), tarGnssData.getTime(),false);
+            int totalDay = orbitControllerConditionDTO.getCtlDeployDTO().getPlanControlConfig().getForecastDataDay();
+            orbitControllerConditionDTO.getFureq13OrbitControlResult().setBatchNo(1);
+            OrbitControllerConditionDTO firstControllerConditionDTO = null;
+            FUREQ13_OrbitControlResultDTO resultDTO = orbitControllerConditionDTO.getFureq13OrbitControlResult().copyData();
+            for (int idx = 1; idx < totalDay; idx++) {
+                LocalDateTime now = preLocalOrbit.getSatelliteAt().plusDays(idx-1),endTime = now.plusHours(36);
+                List<StationVisibilityResult> stationVisibilityResults =
+                        new MeanOrbitStationVisibilityAnalysisUtil().analysisStationByMeanOrbit(preLocalOrbit,station,now,endTime);
+                //找出下一个首圈
+                StationVisibilityResult nextStationVisibilityResult = findNextStationVisibilityResult(stationVisibilityResults,getGroupConfig());
+                SatelliteGnssData nextTarGnssData =  GnssOrbitPropagatorUtil.j200ToWgp4Gnss(
+                        GnssOrbitPropagatorUtil.propagateOrbit(satelliteGnssData,nextStationVisibilityResult.getStartTime().truncatedTo(ChronoUnit.SECONDS)
+                                        ,satelliteService.getSatelliteExpInfo(preLocalOrbit.getSatelliteId()).getFactoryParameters())
+                                .getFirst());
+                BAlnesMeanOrbit nextLocalOrbit =  alnesMeanOrbitService.calcMeanOrbit(List.of(nextTarGnssData),
+                        preLocalOrbit.getSatelliteId(), nextTarGnssData.getTime(),false);
 
-            orbitControllerResultDTO.setForecastPlan(orbitControllerConditionDTO.copyData(nextLocalOrbit));
-            SatelliteFormationUtil.calcOrbitControlPlan(orbitControllerResultDTO.getForecastPlan(),false,orbitControllerConditionDTO.getCtlDeployDTO().getPlanControlConfig().getForecastDataDay());
-
-        } catch (Exception e) {
+                OrbitControllerConditionDTO nextControllerConditionDTO = orbitControllerConditionDTO.copyData(nextLocalOrbit);
+                if(ObjectUtil.isNull(firstControllerConditionDTO)){
+                    firstControllerConditionDTO = nextControllerConditionDTO;
+                }
+                SatelliteFormationUtil.calcOrbitControlPlan(nextControllerConditionDTO,false,1,resultDTO.getPlannedDeltaA());
+                nextControllerConditionDTO.getFureq13OrbitControlResult().setBatchNo(idx+1);
+                resultDTO.addResult(nextControllerConditionDTO.getFureq13OrbitControlResult());
+            }
+            firstControllerConditionDTO.setFureq13OrbitControlResult(resultDTO);
+            orbitControllerResultDTO.setForecastPlan(firstControllerConditionDTO);
+        }catch (MarkDataException e) {
             retMsg = e.getMessage();
+        } catch (Exception e) {
+            retMsg = "轨道部署程序异常";
             status = 2;
-            log.error("轨道部署计算异常", e);
+            log.error(retMsg, e);
         }
         orbitControllerResultDTO.getFirstPlan().clearDeployDTO();
         if(ObjectUtil.isNotNull(orbitControllerResultDTO.getForecastPlan())){

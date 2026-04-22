@@ -49,6 +49,7 @@ public class SatelliteFormationParamViewVO {
         /** 历元时间 */
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
         private LocalDateTime epoch;
+
         /** 数据更新时间 */
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
         private LocalDateTime updateTime;
@@ -80,6 +81,7 @@ public class SatelliteFormationParamViewVO {
 
         public void addBasicRecord(BAlnesBasicSatelliteRecord meanOrbit) {
             this.confirmTime = meanOrbit.getCreateAt();
+            this.updateTime = meanOrbit.getCreateAt();
             this.autoCalc = meanOrbit.isAutoCalc();
         }
 

@@ -16,11 +16,9 @@ import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 @EqualsAndHashCode(callSuper = true)
@@ -67,9 +65,11 @@ public class OrbitalFormationParamDTO extends SatelliteGnssData {
     public static List<OrbitalFormationParamDTO> makeDataList(Set<BPackageData> packageDataList, OrbitalFormationParamCfg paramCfgBO, Long satelliteId) {
         List<OrbitalFormationParamDTO> dataList = new ArrayList<>(packageDataList.size());
         AtomicReference<OrbitalFormationParamDTO> atomicReference = new AtomicReference<>();
+        Set<String> timeSet = new HashSet<>();
         packageDataList.forEach(packageData -> {
             OrbitalFormationParamDTO orbitalCtlParamDTO =makeData(packageData,paramCfgBO,satelliteId);
-            if (ObjectUtil.isNotNull(orbitalCtlParamDTO)) {
+            if (ObjectUtil.isNotNull(orbitalCtlParamDTO) && !timeSet.contains(orbitalCtlParamDTO.getTimeFmt())) {
+                timeSet.add(orbitalCtlParamDTO.getTimeFmt());
                 dataList.add(orbitalCtlParamDTO);
                 if(Objects.isNull(atomicReference.get())) {
                     atomicReference.set(orbitalCtlParamDTO);
@@ -79,6 +79,7 @@ public class OrbitalFormationParamDTO extends SatelliteGnssData {
                         String msg = String.format("GNSS数据量超【阈值间隔】%s秒(%s)，关联数据#(1): %s (2): %s",paramCfgBO.getGnssInvSec(),betSec,atomicReference.get().getTime(),orbitalCtlParamDTO.getTime());
                         throw new InvalidParamException(msg);
                     }
+                    atomicReference.set(orbitalCtlParamDTO);
                 }
             }
         });
