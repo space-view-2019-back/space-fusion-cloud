@@ -164,11 +164,19 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
                         algorithmCalcRecord.setCreateTime(dto.getTime());
                         algorithmCalcRecord.setCalcDate(dto.getTime().toLocalDate());
                         algorithmCalcRecord.setAlgorithmSatelliteId(algorithmVo.getAlgorithmSatelliteId());
-                        this.algorithmCalcRecordService.save(algorithmCalcRecord);
+                        boolean save = this.algorithmCalcRecordService.save(algorithmCalcRecord);
+                        if(!save){
+                            log.error("保存算法计算结果失败algorithmSatelliteId：{}", algorithmVo.getAlgorithmSatelliteId());
+                        }
                         BParamData calcParamData = ArgCalcBase.generateParamData(algorithmVo, new BigDecimal(String.valueOf(calcResult)), dto.getTime());
                         hashParamDataMap.put(String.valueOf(algorithmVo.getAlgorithmSatelliteId()), JacksonUtil.toJsonString(calcParamData));
                         // 推送给实时
-                        ArgCalcBase.pushMessage(calcParamData, String.valueOf(algorithmVo.getAlgorithmSatelliteId()), dto.getTime());
+                        try {
+                            ArgCalcBase.pushMessage(calcParamData, String.valueOf(algorithmVo.getAlgorithmSatelliteId()), dto.getTime());
+                        } catch (Exception e) {
+                            log.error("推送实时数据失败algorithmSatelliteId：{}", algorithmVo.getAlgorithmSatelliteId());
+                            log.error("推送实时数据失败", e);
+                        }
                     });
                     if(CollectionUtil.isNotEmpty(hashParamDataMap)){
                         redisService.hSetAll(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, hashParamDataMap);
