@@ -47,18 +47,25 @@ public class PastDayEnergyBalanceCalculator extends ArgCalcBase {
         queryDTO.setEndTime(getParamEndTime());
         // periodCount 不设置（null），返回时间段内所有完整圈次
         CommonResponse<EclipseCycleResultVO> response = spaceDynamicsFeignService.calculateEclipseCycles(queryDTO);
-        if (response == null || response.getInfo() == null) {
-            log.error("获取轨道切片失败：空响应，卫星ID={}", getAlgorithmVo().getSatelliteId());
+        if(!response.isStatus()){
+            String errorMsg = String.format("获取轨道地影切片失败：请求失败，卫星ID=%s，失败原因=%s", getAlgorithmVo().getSatelliteId(), response.getMsg());
+            getCalcProcessBuilder().append(errorMsg);
+            log.error(errorMsg);
+            return;
+        }
+        if (response.getInfo() == null) {
+            String errorMsg = String.format("获取轨道地影切片失败2：空响应，卫星ID=%s", getAlgorithmVo().getSatelliteId());
+            getCalcProcessBuilder().append(errorMsg);
+            log.error(errorMsg);
             return;
         }
         EclipseCycleResultVO eclipseCycleResultVO = response.getInfo();
-        if (eclipseCycleResultVO == null || eclipseCycleResultVO.getOrbitSlices() == null) {
-            log.error("获取轨道切片失败1：空响应，卫星ID={}", getAlgorithmVo().getSatelliteId());
-            return;
-        }
         List<EclipseCycleResultVO.OrbitSliceVO> orbitSlices = eclipseCycleResultVO.getOrbitSlices();
         if (CollUtil.isEmpty(orbitSlices)) {
-            log.error("卫星ID={} 在 [{} ~ {}] 内未获取到轨道切片数据", getAlgorithmVo().getSatelliteId(), getParamStartTime(), getParamEndTime());
+            String errorMsg = String.format("卫星ID=%s 在 [%s ~ %s] 内未获取到轨道地影切片数据，默认正常", getAlgorithmVo().getSatelliteId(), getParamStartTime(), getParamEndTime());
+            getCalcProcessBuilder().append(errorMsg);
+            log.info(errorMsg);
+            setCalcResult(0);
             return;
         }
 

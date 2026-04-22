@@ -433,7 +433,9 @@ public class OrekitController {
         }
 
         if (completeCycles.isEmpty()) {
-            return CommonResponse.error("在指定时间段内未找到完整的卫星地影数据");
+//            return CommonResponse.error("在指定时间段内未找到完整的卫星地影数据");
+            log.info("在指定时间段内未找到完整的卫星地影数据：卫星ID={}，起始时间={}，结束时间={}", satelliteId, startTime, endTime);
+            return CommonResponse.success(new EclipseCycleResultVO());
         }
 
         // 构建轨道切片：
