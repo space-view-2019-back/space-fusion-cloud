@@ -82,6 +82,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -151,7 +152,18 @@ public class EvolutionAnalysisParse {
                 .le(BTle::getTleTime, queryDataEndTime)
                 .ge(BTle::getTleTime, queryDataStartTime)
                 .orderByAsc(BTle::getTleTime).list();
-
+        if(CollectionUtil.isNotEmpty(tleList)) {
+            tleList = tleList.stream()
+                    .collect(Collectors.toMap(
+                            BTle::getTleTime,
+                            Function.identity(),
+                            (oldVal, newVal) -> newVal // 同一tleTime保留后者（可按需求改）
+                    ))
+                    .values()
+                    .stream()
+                    .sorted(Comparator.comparing(BTle::getTleTime))
+                    .collect(Collectors.toList());
+        }
         // 两两计算轨道数据,看看所有数据中后一个轨道是否大于前一个
         List<LocalDateTime> orbitChangeTimeList = new ArrayList<>();
         Map<LocalDateTime, BTle> tleMap = new HashMap<>();
