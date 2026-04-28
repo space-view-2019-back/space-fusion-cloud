@@ -25,6 +25,11 @@ public class QueryOrbitalCtlDTO extends Page<BAlnesOrbitCtl> {
     private Integer status;
 
     /**
+     * 是否使用该策略
+     */
+    private  Boolean useData;
+
+    /**
      *  开始时间("yyyy-MM-dd HH:mm:ss")
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")

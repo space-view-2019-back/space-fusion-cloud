@@ -86,7 +86,11 @@ public class SatelliteGnssData {
 
 
     public String getTimeFmt() {
-        return LocalDateTimeUtil.format(time, "yyyy-MM-dd'T'HH:mm:ss.SSSS");
+        return getTimeFmt(time);
+    }
+
+    public String getTimeFmt(LocalDateTime dateTime) {
+        return LocalDateTimeUtil.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss.SSSS");
     }
 
 

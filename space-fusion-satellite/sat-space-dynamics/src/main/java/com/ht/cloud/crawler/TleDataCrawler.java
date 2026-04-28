@@ -72,7 +72,7 @@ public class TleDataCrawler implements CommandLineRunner {
      * 每小时第23分钟执行，爬取所有来源的TLE数据
      * 包括从Space-Track.org和Celestrak抓取数据
      */
-//    @Scheduled(cron = "0 23 * * * ?")
+    @Scheduled(cron = "0 23 * * * ?")
     public void crawlAllSources() {
         // 从缓存中获取需要爬取TLE数据的卫星列表
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
@@ -289,7 +289,8 @@ public class TleDataCrawler implements CommandLineRunner {
         //########################
         List<Long> basicSatelliteIds = SpringUtil.getBean(IBSatelliteFormationParamService.class).lambdaQuery()
                 .eq(BSatelliteFormationParam::getType, SatelliteFormationParamTypeEnum.FORMATION_SATELLITE_CFG)
-                .isNotNull(BSatelliteFormationParam::getRefSatelliteId).list().stream().map(BSatelliteFormationParam::getRefSatelliteId)
+                .isNotNull(BSatelliteFormationParam::getRefSatelliteId)
+                .list().stream().map(BSatelliteFormationParam::getRefSatelliteId)
                 .toList();
         if(CollectionUtil.isEmpty(basicSatelliteIds)){
             log.error("未配置备选基准星");
@@ -297,8 +298,7 @@ public class TleDataCrawler implements CommandLineRunner {
         }
         List<BAlnesMeanOrbit> alnesMeanOrbitList = SpringUtil.getBean(IBAlnesMeanOrbitService.class).getLastData(basicSatelliteIds);
         int day = 0;
-//        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime now = LocalDateTimeUtil.parse("2026-04-09 23:55:00", DatePattern.NORM_DATETIME_PATTERN);
+        LocalDateTime now = LocalDateTime.now();
         String nextTime = "24:00:00", targetTime = String.format("%s %s", LocalDateTimeUtil.formatNormal(now.toLocalDate().plusDays(day)), nextTime);
         //yyyy-MM-dd ==》》  yyyy-MM-dd HH:mm:ss
         LocalDateTime dateTime = LocalDateTimeUtil.parse(targetTime, DatePattern.NORM_DATETIME_FORMATTER);

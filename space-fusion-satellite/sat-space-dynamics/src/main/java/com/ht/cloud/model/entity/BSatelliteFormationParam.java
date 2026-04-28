@@ -74,4 +74,8 @@ public class BSatelliteFormationParam implements Serializable {
      */
     @TableField(exist = false)
     private String refSatelliteName="微厘200";
+
+    public Long batchId(boolean basic) {
+        return basic ?satelliteId : refSatelliteId;
+    }
 }

@@ -112,7 +112,6 @@ public class AlnesOrbitCalcController {
 //    private String getConfig(){
 //        return satBasicFeignService.customDictGet(SatCustomDictGlobalConstant.ALNES_ORBIT_CTL_CFG).getInfo();
 //    }
-//
 
     /**
      * 手动计算轨控计划
@@ -227,11 +226,16 @@ public class AlnesOrbitCalcController {
         alnesOrbitCtlPage.getRecords().forEach(item -> {
             item.setConditionDetail(JacksonUtil.parseObject(item.getCondition(), OrbitControllerResultDTO.class));
             item.setCondition("");
-//            if(StrUtil.isNotBlank(item.getPlanDetail())){
-//                item.setPlanList(JacksonUtil.jsonToList(item.getPlanDetail(), OrbitCtlPlanVO.class));
-//            }
             if (ObjectUtil.isNotNull(item.getCalcEndTime())) {
                 item.setCalcSec(LocalDateTimeUtil.between(item.getCreateAt(), item.getCalcEndTime(), ChronoUnit.SECONDS));
+            }
+            if(ObjectUtil.isNotNull( item.getConditionDetail().getForecastPlan())){
+                item.getConditionDetail().getForecastPlan().getBasicOrbit().transOrbitJson();
+                item.getConditionDetail().getForecastPlan().getLocalOrbit().transOrbitJson();
+            }
+            if(ObjectUtil.isNotNull( item.getConditionDetail().getFirstPlan())){
+                item.getConditionDetail().getFirstPlan().getBasicOrbit().transOrbitJson();
+                item.getConditionDetail().getFirstPlan().getLocalOrbit().transOrbitJson();
             }
             item.setSatelliteName(CacheManager.getSatellite(item.getSatelliteId()).getCnName());
         });
@@ -250,18 +254,23 @@ public class AlnesOrbitCalcController {
     public CommonResponse<?> downloadOrbitTxt(@RequestBody @Valid GenerateOrbitalFileDTO generateOrbitalFileDTO, HttpServletResponse response) {
         BAlnesOrbitCtl alnesOrbitCtl = validateDataId(generateOrbitalFileDTO);
         OrbitControlPlanConfig planConfig = validateBasicParam(alnesOrbitCtl.getSatelliteId());
-        String catalogNumber = CacheManager.getSatellite(alnesOrbitCtl.getSatelliteId()).getCatalogNumber();
+        String catalogNumber = CacheManager.getSatellite(alnesOrbitCtl.getSatelliteId()).getCatalogNumber()+"U";
         //1.版本号_NORAD编号_信息类型_日期_时间_星历类型.txt
         String fileName = String.format("%s_%s_%s_%s_%s.txt"
                 , "01", catalogNumber, "HTQXLSJ", "B" + LocalDateTimeUtil.format(alnesOrbitCtl.getStartTime(), "yyyyMMdd_HHmmss"), "KQ");
         log.info("==>>> {}", fileName);
         SatelliteGnssData satelliteGnssData = JacksonUtil.parseObject(alnesOrbitCtl.getConditionDetail().getFirstPlan().getLocalOrbit().getLastGnssData(), SatelliteGnssData.class);
         LocalDateTime tarTime = alnesOrbitCtl.getConditionDetail().getFirstPlan().getFureq13OrbitControlResult().getIgnitionTimings().getLast().getIgnitionEndTime().plusDays(planConfig.getEmgRptCyc());
+
+        if (generateOrbitalFileDTO.isForecastData() && ObjectUtil.isNotNull(alnesOrbitCtl.getConditionDetail().getForecastPlan())
+                && ObjectUtil.isNotNull(alnesOrbitCtl.getConditionDetail().getForecastPlan().getFureq13OrbitControlResult())) {
+            tarTime = alnesOrbitCtl.getConditionDetail().getForecastPlan().getFureq13OrbitControlResult().getIgnitionTimings().getLast().getIgnitionEndTime().plusDays(planConfig.getEmgRptCyc());
+        }
         List<SatelliteGnssData> dataList = GnssOrbitPropagatorUtil.propagateOrbit(
-                satelliteGnssData, tarTime,
-                1, SpringUtil.getBean(IBSatelliteService.class).getSatelliteExpInfo(alnesOrbitCtl.getSatelliteId()).getFactoryParameters());
+                satelliteGnssData,
+                1, tarTime, SpringUtil.getBean(IBSatelliteService.class).getSatelliteExpInfo(alnesOrbitCtl.getSatelliteId()).getFactoryParameters());
         String outPath = CacheManager.getTempFilePath() + File.separator + fileName;
-        SatelliteFormationUtil.generateOrbitTxt(satelliteGnssData.getTimeFmt(), planConfig.getSateCode(), catalogNumber, dataList, outPath);
+        SatelliteFormationUtil.generateOrbitTxt(satelliteGnssData.getTimeFmt(LocalDateTime.now()),  catalogNumber, dataList, outPath);
         try {
             outFile(response, new File(outPath));
         } catch (IOException e) {
@@ -287,10 +296,11 @@ public class AlnesOrbitCalcController {
         OrbitListenExcelData listenExcelData = new OrbitListenExcelData();
         listenExcelData.setSeq(1);
         listenExcelData.setNoradId(catalogNumber);
-        listenExcelData.addResult(alnesOrbitCtl.getConditionDetail().getFirstPlan().getLocalOrbit(), alnesOrbitCtl.getConditionDetail().getFirstPlan().getFureq13OrbitControlResult());
         if (generateOrbitalFileDTO.isForecastData() && ObjectUtil.isNotNull(alnesOrbitCtl.getConditionDetail().getForecastPlan())
                 && ObjectUtil.isNotNull(alnesOrbitCtl.getConditionDetail().getForecastPlan().getFureq13OrbitControlResult())) {
-            listenExcelData.addResult(null, alnesOrbitCtl.getConditionDetail().getForecastPlan().getFureq13OrbitControlResult());
+            listenExcelData.addResult(alnesOrbitCtl.getConditionDetail().getFirstPlan().getLocalOrbit(), alnesOrbitCtl.getConditionDetail().getForecastPlan().getFureq13OrbitControlResult());
+        }else{
+            listenExcelData.addResult(alnesOrbitCtl.getConditionDetail().getFirstPlan().getLocalOrbit(), alnesOrbitCtl.getConditionDetail().getFirstPlan().getFureq13OrbitControlResult());
         }
         listenExcelData.setFlameoutTime(listenExcelData.getFlameoutTime().substring(0, listenExcelData.getFlameoutTime().length() - 2));
         listenExcelData.setIgnitionTime(listenExcelData.getIgnitionTime().substring(0, listenExcelData.getIgnitionTime().length() - 2));
@@ -355,6 +365,7 @@ public class AlnesOrbitCalcController {
         String baseDir = CacheManager.getTempFilePath() + sateCode + "T"
                 + LocalDateTimeUtil.format(alnesOrbitCtl.getCreateAt(), DatePattern.PURE_DATETIME_PATTERN);
         File baseDirFile = new File(baseDir);
+        FileUtil.del(baseDirFile);
         baseDirFile.mkdirs();
         fureq13OrbitControlResult.getIgnitionTimings().forEach(item -> {
             //f)件名称格式为“CXMPYYYYMMDDTHHMMSS.txt”，其中，“X”为卫星编号，“Y、M、D、H、M、S”为电推启动时刻北京时的“年、月、日、时、分、秒”；

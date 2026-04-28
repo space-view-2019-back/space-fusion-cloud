@@ -1,11 +1,12 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
-import com.ht.cloud.model.dto.formation.OrbitPlanRequestDTO;
+import com.ht.cloud.model.dto.formation.BatchSatelliteFormationParamDTO;
 import com.ht.cloud.model.dto.formation.QuerySatelliteFormationParamDTO;
 import com.ht.cloud.model.dto.formation.SaveSatelliteFormationParamDTO;
 import com.ht.cloud.model.entity.BAlnesBasicSatelliteRecord;
@@ -13,7 +14,6 @@ import com.ht.cloud.model.entity.BAlnesMeanOrbit;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BSatelliteFormationParam;
 import com.ht.cloud.model.enums.SatelliteFormationParamTypeEnum;
-import com.ht.cloud.model.vo.formation.OrbitControlPlanPreviewVO;
 import com.ht.cloud.model.vo.formation.SatelliteFormationParamViewVO;
 import com.ht.cloud.service.IBAlnesMeanOrbitService;
 import com.ht.cloud.service.IBSatelliteFormationParamService;
@@ -30,7 +30,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -64,31 +63,31 @@ public class SatelliteFormationParamController {
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody SaveSatelliteFormationParamDTO dto) {
         BSatelliteFormationParam entity;
         try {
-            if((SatelliteFormationParamTypeEnum.RELATIVE_ARG_OF_LAT.equals(dto.getType())
-                    || SatelliteFormationParamTypeEnum.RELATIVE_RAAN.equals(dto.getType())) ) {
-                if(ObjectUtil.isNull(dto.getRefSatelliteId())){
-                   return CommonResponse.success ("refSatelliteId 必须填写");
-                }else if (ObjectUtil.isNull(dto.getValue())){
-                    return CommonResponse.success ("value 必须填写");
+            if ((SatelliteFormationParamTypeEnum.RELATIVE_ARG_OF_LAT.equals(dto.getType())
+                    || SatelliteFormationParamTypeEnum.RELATIVE_RAAN.equals(dto.getType()))) {
+                if (ObjectUtil.isNull(dto.getRefSatelliteId())) {
+                    return CommonResponse.error("refSatelliteId 必须填写");
+                } else if (ObjectUtil.isNull(dto.getValue())) {
+                    return CommonResponse.error("value 必须填写");
                 }
-                if(ObjectUtil.isNull(dto.getId())){
+                if (ObjectUtil.isNull(dto.getId())) {
                     //确保唯一性
-                    long count = formationParamService.lambdaQuery().eq(BSatelliteFormationParam::getType,dto.getType())
-                            .eq(BSatelliteFormationParam::getSatelliteId,dto.getSatelliteId())
-                            .eq(BSatelliteFormationParam::getRefSatelliteId,dto.getRefSatelliteId())
+                    long count = formationParamService.lambdaQuery().eq(BSatelliteFormationParam::getType, dto.getType())
+                            .eq(BSatelliteFormationParam::getSatelliteId, dto.getSatelliteId())
+                            .eq(BSatelliteFormationParam::getRefSatelliteId, dto.getRefSatelliteId())
                             .count();
-                    if(count > 0){
-                        return CommonResponse.success ("当前卫星配置已存在");
+                    if (count > 0) {
+                        return CommonResponse.error("当前卫星配置已存在");
                     }
                 }
-            }else{
-                if(ObjectUtil.isNull(dto.getId())){
+            } else {
+                if (ObjectUtil.isNull(dto.getId())) {
                     //确保唯一性
-                    long count = formationParamService.lambdaQuery().eq(BSatelliteFormationParam::getType,dto.getType())
-                            .eq(BSatelliteFormationParam::getSatelliteId,dto.getSatelliteId())
+                    long count = formationParamService.lambdaQuery().eq(BSatelliteFormationParam::getType, dto.getType())
+                            .eq(BSatelliteFormationParam::getSatelliteId, dto.getSatelliteId())
                             .count();
-                    if(count > 0){
-                        return CommonResponse.success ("当前卫星配置已存在");
+                    if (count > 0) {
+                        return CommonResponse.error("当前卫星配置已存在");
                     }
                 }
 
@@ -109,6 +108,66 @@ public class SatelliteFormationParamController {
         return CommonResponse.success();
     }
 
+
+    @Operation(summary = "批量添加卫星相对参数")
+    @PostMapping("/batchSave")
+    @SatPermission(apiDesc = "批量添加卫星相对参数")
+    public CommonResponse<?> batchSave(@Valid @RequestBody BatchSatelliteFormationParamDTO dto) {
+        List<SatelliteFormationParamTypeEnum> paramTypeEnums = List.of(SatelliteFormationParamTypeEnum.RELATIVE_ARG_OF_LAT, SatelliteFormationParamTypeEnum.RELATIVE_RAAN);
+        if (!paramTypeEnums.contains(dto.getType())) {
+            return CommonResponse.error(dto.getType().getDesc() + " ： 不支持批量添加");
+        }
+        //确保唯一性
+        long count = formationParamService.lambdaQuery().eq(BSatelliteFormationParam::getType, dto.getType())
+                .eq(!dto.isBasic(), BSatelliteFormationParam::getSatelliteId, dto.getSatelliteId())
+                .eq(dto.isBasic(), BSatelliteFormationParam::getRefSatelliteId, dto.getSatelliteId())
+                .count();
+        if (count > 0) {
+            return CommonResponse.error("当前卫星配置已存在");
+        }
+
+        List<BSatelliteFormationParam> paramList = formationParamService.lambdaQuery().eq(BSatelliteFormationParam::getType, dto.getType())
+                .eq(BSatelliteFormationParam::getType, dto.getType())
+                .list();
+
+        Set<Long> satIds = paramList.stream().map(item -> item.batchId(dto.isBasic())).collect(Collectors.toSet());
+
+        List<BSatelliteFormationParam> saveParamList = satIds.stream().map(satId -> {
+            BSatelliteFormationParam entity = new BSatelliteFormationParam();
+            entity.setId(IdUtil.getSnowflakeNextId());
+            if (dto.isBasic()) {
+                entity.setSatelliteId(satId);
+                entity.setRefSatelliteId(dto.getSatelliteId());
+            } else {
+                entity.setSatelliteId(dto.getSatelliteId());
+                entity.setRefSatelliteId(satId);
+            }
+            entity.setValue(BigDecimal.ZERO);
+            entity.setType(dto.getType());
+            return entity;
+        }).collect(Collectors.toList());
+        formationParamService.saveBatch(saveParamList);
+        return CommonResponse.success();
+    }
+
+
+    @Operation(summary = "批量删除卫星相对参数")
+    @PostMapping("/batchRemove")
+    @SatPermission(apiDesc = "批量删除卫星相对参数")
+    public CommonResponse<?> batchRemove(@Valid @RequestBody BatchSatelliteFormationParamDTO dto) {
+        List<SatelliteFormationParamTypeEnum> paramTypeEnums = List.of(SatelliteFormationParamTypeEnum.RELATIVE_ARG_OF_LAT, SatelliteFormationParamTypeEnum.RELATIVE_RAAN);
+        if (!paramTypeEnums.contains(dto.getType())) {
+            return CommonResponse.error(dto.getType().getDesc() + " ： 不支持批量删除");
+        }
+        formationParamService.lambdaUpdate().eq(BSatelliteFormationParam::getType, dto.getType())
+                .eq(BSatelliteFormationParam::getType, dto.getType())
+                .eq(!dto.isBasic(), BSatelliteFormationParam::getSatelliteId, dto.getSatelliteId())
+                .eq(dto.isBasic(), BSatelliteFormationParam::getRefSatelliteId, dto.getSatelliteId())
+                .remove();
+        return CommonResponse.success();
+    }
+
+
     /**
      * 删除
      */
@@ -127,8 +186,8 @@ public class SatelliteFormationParamController {
     @GetMapping("/satelliteList")
     @SatPermission(apiDesc = "备选基准星卫星选择列表")
     public CommonResponse<List<BSatellite>> satelliteList() {
-        List<BSatellite> satelliteList  =  formationParamService.satelliteList();
-        if(CollectionUtil.isNotEmpty(satelliteList)){
+        List<BSatellite> satelliteList = formationParamService.satelliteList();
+        if (CollectionUtil.isNotEmpty(satelliteList)) {
             for (BSatellite satellite : satelliteList) {
                 satellite.transExpInf();
             }
@@ -169,14 +228,14 @@ public class SatelliteFormationParamController {
                 item.setJsonData(JacksonUtil.parseObject(item.getValueJson(), item.getType().getJsonCls()));
             }
             item.setSatelliteName(CacheManager.getSatellite(item.getSatelliteId()).getCnName());
-            if(ObjectUtil.isNotNull(item.getRefSatelliteId())){
+            if (ObjectUtil.isNotNull(item.getRefSatelliteId())) {
                 item.setRefSatelliteName(CacheManager.getSatellite(item.getRefSatelliteId()).getCnName());
             }
         });
-        if((SatelliteFormationParamTypeEnum.RELATIVE_ARG_OF_LAT.equals(query.getType())
-                || SatelliteFormationParamTypeEnum.RELATIVE_RAAN.equals(query.getType())) ) {
+        if ((SatelliteFormationParamTypeEnum.RELATIVE_ARG_OF_LAT.equals(query.getType())
+                || SatelliteFormationParamTypeEnum.RELATIVE_RAAN.equals(query.getType()))) {
             list.sort(Comparator.comparing(BSatelliteFormationParam::getSatelliteName).thenComparing(BSatelliteFormationParam::getRefSatelliteName));
-        }else{
+        } else {
             list.sort(Comparator.comparing(BSatelliteFormationParam::getSatelliteName));
         }
         return CommonResponse.success(list);
@@ -193,9 +252,9 @@ public class SatelliteFormationParamController {
     @PostMapping("/lastMeanOrbit")
     @SatPermission(apiDesc = "lastMeanOrbit")
     public CommonResponse<BAlnesMeanOrbit> lastMeanOrbit(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
-        BSatellite satellite =  satelliteService.lambdaQuery().select(BSatellite::getLastMeanOrbitId).eq(BSatellite::getId,satelliteDTO.getSatelliteId())
-                        .isNotNull(BSatellite::getLastMeanOrbitId).last(SatSystemGlobalConstant.LAST_ONE).one();
-        if(ObjectUtil.isNotNull(satellite)){
+        BSatellite satellite = satelliteService.lambdaQuery().select(BSatellite::getLastMeanOrbitId).eq(BSatellite::getId, satelliteDTO.getSatelliteId())
+                .isNotNull(BSatellite::getLastMeanOrbitId).last(SatSystemGlobalConstant.LAST_ONE).one();
+        if (ObjectUtil.isNotNull(satellite)) {
             BAlnesMeanOrbit meanOrbit = alnesMeanOrbitService.getById(satellite.getLastMeanOrbitId());
             meanOrbit.transOrbitJson();
             return CommonResponse.success(meanOrbit);
@@ -216,13 +275,13 @@ public class SatelliteFormationParamController {
             throw new InvalidParamException("未配置[备选基准星]");
         }
         BAlnesBasicSatelliteRecord basicSatelliteRecord = formationParamService.getBasicSatelliteRecord();
-        Long basicSatelliteId =  -1L;
+        Long basicSatelliteId = -1L;
         boolean hasBasicSatellite = ObjectUtil.isNotNull(basicSatelliteRecord);
-        if(hasBasicSatellite) {
+        if (hasBasicSatellite) {
             basicSatelliteId = basicSatelliteRecord.getBasicSatelliteId();
         }
         List<BSatellite> satelliteList = satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIdList)
-                .select(BSatellite::getLastMeanOrbitId, BSatellite::getId,BSatellite::getCatalogNumber,BSatellite::getCnName, BSatellite::getExpInfo)
+                .select(BSatellite::getLastMeanOrbitId, BSatellite::getId, BSatellite::getCatalogNumber, BSatellite::getCnName, BSatellite::getExpInfo)
                 .list();
 
         Map<Long, BigDecimal> argOfLatMap = formationParamService.lambdaQuery()
@@ -245,16 +304,16 @@ public class SatelliteFormationParamController {
 
 
         Map<Long, BSatellite> satelliteMap = satelliteList.stream().collect(Collectors.toMap(BSatellite::getId, Function.identity()));
+        if (hasBasicSatellite) {
+            satelliteMap.get(basicSatelliteId).setLastMeanOrbitId(basicSatelliteRecord.getMeanOrbitId());
+        }
         List<Long> meanOrbitIdList = satelliteList.stream().map(BSatellite::getLastMeanOrbitId).toList();
-        Map<Long, BAlnesMeanOrbit> meanOrbitMap = new HashMap<>(0);
-
+        Map<Long, BAlnesMeanOrbit> meanOrbitMap = new HashMap<>();
         if (CollectionUtil.isNotEmpty(meanOrbitIdList)) {
             meanOrbitMap.putAll(alnesMeanOrbitService.lambdaQuery().in(BAlnesMeanOrbit::getId, meanOrbitIdList).list()
                     .stream().collect(Collectors.toMap(BAlnesMeanOrbit::getSatelliteId, Function.identity())));
         }
-
         BAlnesMeanOrbit emptyOrbit = new BAlnesMeanOrbit();
-
         if (hasBasicSatellite) {
             SatelliteFormationParamViewVO.BasicSatelliteVO basicSatellite = new SatelliteFormationParamViewVO.BasicSatelliteVO(satelliteMap.get(basicSatelliteId));
             basicSatellite.addMeanOrbit(meanOrbitMap.getOrDefault(basicSatelliteId, emptyOrbit));

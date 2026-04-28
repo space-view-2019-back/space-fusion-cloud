@@ -928,7 +928,7 @@ public class ParamDataController {
     @SatPermission(apiDesc = "查询GNSS数据", type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/queryGnssData")
     public CommonResponse<List<SatelliteGnssData>>  queryGnssData(@RequestBody @Valid QuerySatelliteGnssData querySatelliteGnssData) {
-        log.info("{}，查询时间段【{}】~【{}】", querySatelliteGnssData.getSatelliteId(), LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getStartTime()), LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getEndTime()));
+        log.info("{}，查询GNSS数据【{}】~【{}】", querySatelliteGnssData.getSatelliteId(), LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getStartTime()), LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getEndTime()));
         OrbitalFormationParamCfg formationParamCfg = querySatelliteGnssData.getFormationParamCfg();
         // 4.1.7 TOD坐标系轨道根数计算（FUREQ5）
         BPackage bPackage = CacheManager.getBPackage(querySatelliteGnssData.getSatelliteId(), formationParamCfg.getPackageFlag());
@@ -936,7 +936,7 @@ public class ParamDataController {
         Long[] pkgIds = new Long[]{bPackage.getId()};
         /* 先找出对应的包数据 */
         Set<BPackageData> packageDataSet = SpringUtil.getBean(ITDBPackageDataService.class)
-                .query(pkgIds, TimeTypeEnum.SATELLITE_TIME, new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME},
+                .query(pkgIds, TimeTypeEnum.SATELLITE_TIME, new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME,TelemetryTypeEnum.DELAYED},
                         Boolean.FALSE, querySatelliteGnssData.getStartTime(), querySatelliteGnssData.getEndTime());
         List<SatelliteGnssData> result = new ArrayList<>();
         if (CollectionUtil.isNotEmpty(packageDataSet)) {
@@ -946,6 +946,7 @@ public class ParamDataController {
             }else {
                 List<OrbitalFormationParamDTO> gnssParamDtoList  = OrbitalFormationParamDTO.makeDataList(packageDataSet, formationParamCfg, querySatelliteGnssData.getSatelliteId());
                 result.addAll(gnssParamDtoList.stream().map(OrbitalFormationParamDTO::trans).toList());
+                log.info("GNSS有效数据量共 {} 个",gnssParamDtoList.size());
             }
         }
         return CommonResponse.success(result);

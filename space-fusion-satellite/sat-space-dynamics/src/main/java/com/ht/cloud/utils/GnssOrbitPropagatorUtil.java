@@ -46,21 +46,6 @@ import java.util.List;
  * 基于 Orekit 库实现 ITRF 坐标系下的 GNSS 数据轨道递推
  */
 public class GnssOrbitPropagatorUtil {
-    /**
-     * 基于 GNSS 数据进行轨道递推，生成指定时间范围内的轨位数据
-     *
-     * @param gnssData        输入的 GNSS 数据（ITRF坐标系，北京时间）
-     * @param tarTime   目标时间（秒）
-     * @param stepMinutes     数据输出间隔（分钟）
-     * @param factoryParameters     卫星出厂参数
-     * @return List<SatelliteGnssData> 递推生成的轨位数据列表（ITRF坐标系，北京时间）
-     */
-    public static List<SatelliteGnssData> propagateOrbit(
-            SatelliteGnssData gnssData,
-            LocalDateTime tarTime,
-            int stepMinutes, FactoryParameters factoryParameters) {
-        return propagateOrbit(gnssData,tarTime,stepMinutes,factoryParameters);
-    }
 
     /**
      * 基于 GNSS 数据进行轨道递推，生成指定时间范围内的轨位数据
@@ -77,6 +62,15 @@ public class GnssOrbitPropagatorUtil {
         return propagateOrbit(gnssData,-1,tarTime,factoryParameters);
     }
 
+    /**
+     * 基于 GNSS 数据进行轨道递推，生成指定时间范围内的轨位数据
+     *
+     * @param gnssData        输入的 GNSS 数据（ITRF坐标系，北京时间）
+     * @param tarTime   目标时间（秒）
+     * @param stepMinutes     数据输出间隔（分钟）
+     * @param factoryParameters     卫星出厂参数
+     * @return List<SatelliteGnssData> 递推生成的轨位数据列表（ITRF坐标系，北京时间）
+     */
     public static List<SatelliteGnssData> propagateOrbit(
             SatelliteGnssData gnssData,
             int stepMinutes, LocalDateTime tarTime, FactoryParameters factoryParameters) {

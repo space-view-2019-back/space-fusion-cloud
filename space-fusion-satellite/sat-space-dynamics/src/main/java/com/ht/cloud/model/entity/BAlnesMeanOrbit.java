@@ -105,7 +105,7 @@ public class BAlnesMeanOrbit implements Serializable {
         argOfLat = OrbitUtil.normalDeg(argumentOfPerigee+meanAnomaly);
     }
 
-    public void  transOrbitJson(){
+    public void transOrbitJson(){
         if(StrUtil.isNotBlank(J2000Orbit)){
             orbitalElements = JacksonUtil.parseObject(getJ2000Orbit(), OrbitalElements.class);
             this.J2000Orbit = StrUtil.EMPTY;

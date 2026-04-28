@@ -27,6 +27,11 @@ public class FUREQ13_IgnitionTimingDTO {
     private int ignitionIndex;
 
     /**
+     * 批次编号
+     */
+    private String batchNo;
+
+    /**
      * 电推启动时刻 t_Msi (BJT)
      * 对应：表19-序号15
      */

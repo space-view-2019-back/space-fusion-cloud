@@ -1,11 +1,13 @@
 package com.ht.cloud.model.dto.formation;
 
+import com.ht.cloud.model.entity.BAlnesMeanOrbit;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -49,5 +51,29 @@ public class FUREQ13_OrbitControlResultDTO {
 
     // ==================== 中间计算结果（用于调试和交叉验证） ====================
 
+    public void setBatchNo(int no) {
+          String batchNo =  String.format("批次No%d",no);
+            ignitionTimings.forEach(timing -> timing.setBatchNo(batchNo));
+    }
+
+    public FUREQ13_OrbitControlResultDTO(long ignitionSecTotal, double plannedDeltaA, double estimatedFuelConsumption, List<FUREQ13_IgnitionTimingDTO> ignitionTimings) {
+        this.ignitionSecTotal = ignitionSecTotal;
+        this.plannedDeltaA = plannedDeltaA;
+        this.estimatedFuelConsumption = estimatedFuelConsumption;
+        this.ignitionTimings = ignitionTimings;
+        this.ignitionCount = ignitionTimings.size();
+    }
+
+    public void addResult(FUREQ13_OrbitControlResultDTO resultDTO) {
+        this.ignitionSecTotal += resultDTO.getIgnitionSecTotal();
+        this.plannedDeltaA += resultDTO.getPlannedDeltaA();
+        this.estimatedFuelConsumption += resultDTO.getEstimatedFuelConsumption();
+        this.ignitionTimings.addAll(resultDTO.getIgnitionTimings());
+        this.ignitionCount += resultDTO.getIgnitionTimings().size();
+    }
+
+    public FUREQ13_OrbitControlResultDTO copyData(){
+        return  new FUREQ13_OrbitControlResultDTO(ignitionSecTotal,plannedDeltaA,estimatedFuelConsumption,new ArrayList<>(ignitionTimings));
+    }
 
 }

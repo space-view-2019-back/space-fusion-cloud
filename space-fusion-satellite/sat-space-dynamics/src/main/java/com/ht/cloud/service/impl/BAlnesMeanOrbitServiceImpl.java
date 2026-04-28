@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.OrbitalElements;
 import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -77,8 +79,11 @@ public class BAlnesMeanOrbitServiceImpl extends ServiceImpl<BAlnesMeanOrbitMappe
         }
         //计算得到轨道周期
         int periodSec = calcPeriodSec(lastGnssData);
-        querySatelliteGnssData.putQueryTime(startTime.minusSeconds(periodSec), endTime,Boolean.TRUE);
+        querySatelliteGnssData.putQueryTime(lastGnssData.getTime().minusSeconds(periodSec), lastGnssData.getTime().plusMinutes(1),Boolean.FALSE);
         List<SatelliteGnssData>  allGnssDatas = satTelemetryStatisticsFeignService.queryGnssData(querySatelliteGnssData).getInfo();
+        if(ObjectUtil.isNull(allGnssDatas)){
+            allGnssDatas = new ArrayList<>();
+        }
         if (allGnssDatas.size() < formationParamCfg.getMinGnssSize()) {
             String msg = String.format("GNSS 有效定位数据量为【%s】个，不满足【%s】个",allGnssDatas.size(),formationParamCfg.getMinGnssSize());
             throw new InvalidParamException(msg);
@@ -98,7 +103,6 @@ public class BAlnesMeanOrbitServiceImpl extends ServiceImpl<BAlnesMeanOrbitMappe
         lastGnssDatas.sort(Comparator.comparing(SatelliteGnssData::getTime));
         SatelliteGnssData lastGnssData = lastGnssDatas.getLast(),firstGnssData = lastGnssDatas.getFirst();
         log.info("{}，GNSS时间段【{}】~【{}】", satellite.getCnName(), LocalDateTimeUtil.formatNormal(firstGnssData.getTime()), LocalDateTimeUtil.formatNormal(lastGnssData.getTime()));
-
         //计算得到轨道周期
         int periodSec = calcPeriodSec(lastGnssData);
 

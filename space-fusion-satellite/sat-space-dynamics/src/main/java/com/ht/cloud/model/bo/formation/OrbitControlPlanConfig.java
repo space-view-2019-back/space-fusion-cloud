@@ -96,4 +96,10 @@ public class OrbitControlPlanConfig {
     @NotNull(message = "部署阶段不能为空")
     private DeployStageEnum depStage;
 
+    /**
+     * 使用相对升交点赤经约束
+     */
+    private boolean useRaanRule;
+
+
 }

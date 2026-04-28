@@ -19,6 +19,7 @@ import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.ht.cloud.utils.orbit.OrbitUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.exception.MarkDataException;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.SpringUtil;
 import lombok.Data;
@@ -72,14 +73,12 @@ public class SatelliteFormationUtil {
     /**
      * 核心生成方法
      * * @param creationDate 生成时间
-     * @param objectName   目标名称
      * @param objectId     目标ID
      * @param dataList     状态向量数据集合
      * @param outputPath   输出的文件路径
      */
     public static void generateOrbitTxt(
             String creationDate,
-            String objectName,
             String objectId,
             List<SatelliteGnssData> dataList,
             String outputPath) {
@@ -96,8 +95,8 @@ public class SatelliteFormationUtil {
             bw.write("META_DATA = 1\n\n");
 
             bw.write("META_START\n");
-            bw.write("OBJECT_NAME = " + objectName + "\n");
-            bw.write("OBJECT_ID = " + objectId + "\n");
+            bw.write("OBJECT_NAME = " + "微厘空间组网卫星" + "\n");
+            bw.write("OBJECT_ID = " + objectId+ "\n");
             bw.write("CENTER_NAME = EARTH\n");
             bw.write("REF_FRAME = J2000\n");
             bw.write("TIME_SYSTEM = BJT\n");
@@ -295,7 +294,7 @@ public class SatelliteFormationUtil {
     }
 
 
-    public static void calcOrbitControlPlan( OrbitControllerConditionDTO orbitControllerConditionDTO ,boolean calcStartFlag,Integer autoPlanDur) {
+    public static void calcOrbitControlPlan( OrbitControllerConditionDTO orbitControllerConditionDTO ,boolean calcStartFlag,Integer autoPlanDur,double calcTarAm) {
         BAlnesMeanOrbit localOrbit = orbitControllerConditionDTO.getLocalOrbit(), basicOrbit = orbitControllerConditionDTO.getBasicOrbit();
         double deltaRAANRef = orbitControllerConditionDTO.getCtlDeployDTO().getDeltaRAANRef(), deltaArgOfLatRef = orbitControllerConditionDTO.getCtlDeployDTO().getDeltaArgOfLatRef();
         OrbitControlPlanConfig planConfig = orbitControllerConditionDTO.getCtlDeployDTO().getPlanControlConfig();
@@ -312,16 +311,20 @@ public class SatelliteFormationUtil {
         double aRefM = refOrbital.getSemiMajorAxisM();                     // km -> m：标称轨道半长轴
         double tgtSmaBiasM = planConfig.getTgtSmaBiasM();                           // m：升轨目标对标称半长轴的附加偏置 Δā_b
         // 式(16) 待升轨量：Δā_m = ā_TODref + Δā_b - ā_TOD
-        double deltaBarAmM = aRefM + tgtSmaBiasM - aM;                              // m：待升轨量
+        double deltaBarAmM = aRefM + tgtSmaBiasM - aM - calcTarAm;                              // m：待升轨量
+        if(deltaBarAmM < 0){
+            deltaBarAmM = calcTarAm;
+        }
 
         if (DeployStageEnum.ASCENT.equals(planConfig.getDepStage())) {
             if (calcStartFlag) {
+                boolean  useRaanRule =  orbitControllerConditionDTO.getCtlDeployDTO().getPlanControlConfig().isUseRaanRule();
                 // 升轨时机计算（内部使用 m 单位统一计算）
-                FUREQ9_OrbitRaiseTimeResult fureq9_orbitRaiseTimeResult = calcAscWindow(localOrbit, calcResult, planConfig, deltaBarAmM);
+                FUREQ9_OrbitRaiseTimeResult fureq9_orbitRaiseTimeResult = calcAscWindow(localOrbit, calcResult, planConfig, deltaBarAmM,useRaanRule);
 //                orbitControllerConditionDTO.setFureq9OrbitRaiseTimeResult(fureq9_orbitRaiseTimeResult);
                 if (!fureq9_orbitRaiseTimeResult.isAscensionStartFlag()) {
                     //不启动
-                    throw new InvalidParamException(String.format("升轨不启动，预估启动时间为：%s", LocalDateTimeUtil.formatNormal(fureq9_orbitRaiseTimeResult.getManeuverStartTime())));
+                    throw new MarkDataException(String.format("升轨不启动，预估启动时间为：%s", LocalDateTimeUtil.formatNormal(fureq9_orbitRaiseTimeResult.getManeuverStartTime())));
                 }
             }
             BStation station = SpringUtil.getBean(IBTelemetryPlanService.class).getStation(orbitControllerConditionDTO.getCtlDeployDTO().getStationId());
@@ -380,7 +383,7 @@ public class SatelliteFormationUtil {
     public static FUREQ9_OrbitRaiseTimeResult calcAscWindow(
             BAlnesMeanOrbit localOrbit,
             CalculationResult calcResult, OrbitControlPlanConfig planConfig,
-            double deltaBarAmM
+            double deltaBarAmM,boolean  useRaanRule
     ) {
 
         // 【统一单位为米 m】与文档表14单位一致
@@ -423,14 +426,15 @@ public class SatelliteFormationUtil {
         double dRAAN = dRAANRad / Math.PI * 180.0;
         double dRAANErr = ((dRAAN0 + dRAAN) % 360.0 + 360.0) % 360.0;
         out.setDeltaOmegaErrDeg(dRAANErr);
-        double RAANerrMax = planConfig.getRelRaanTolDeg();
+
 
         LocalDateTime ts = localOrbit.getSatelliteAt();
 
         LocalDateTime tm0;
         LocalDateTime tmf;
-
-        if (dRAANErr < RAANerrMax) {
+        double RAANerrMax = planConfig.getRelRaanTolDeg();
+        boolean flag = useRaanRule ? dRAANErr < RAANerrMax :true;
+        if (flag) {
             out.setAscensionStartFlag(true);
             tm0 = ts;
             tmf = plusSecondsLocalDateTime(ts, tm);
@@ -507,11 +511,11 @@ public class SatelliteFormationUtil {
         // 公式 (6): i_TODref = i_TOD
         calcOrbital.setInclination(localOrbit.getInclination());
 
-
         // 4) 升交点赤经
         // 公式 (7): Ω_TODref = mod(Ω_TODst + ΔΩ_ref, 2π)
 
         calcOrbital.setRightAscensionOfAscendingNode(OrbitUtil.modDeg(basicOrbit.getRightAscensionOfAscendingNode() + deltaRAANRef));
+
         // 公式 (8): ΔΩ = Ω_TOD - Ω_TODref
         result.setDeltaRAAN(localOrbit.getRightAscensionOfAscendingNode() - calcOrbital.getRightAscensionOfAscendingNode());
 
@@ -662,18 +666,19 @@ public class SatelliteFormationUtil {
         double sumSemiMajorAxis = 0.0;
         double sumEccentricity = 0.0;
         double sumInclination = 0.0;
-        double sumArgumentOfPerigee = 0.0;
+//        double sumArgumentOfPerigee = 0.0;
         for (OrbitalElements orbitalElements : orbitalElementsList) {
             sumSemiMajorAxis += orbitalElements.getSemiMajorAxis();
             sumEccentricity += orbitalElements.getEccentricity();
             sumInclination += orbitalElements.getInclination();
-            sumArgumentOfPerigee += orbitalElements.getArgumentOfPerigee();
+//            sumArgumentOfPerigee += orbitalElements.getArgumentOfPerigee();
         }
         int size = orbitalElementsList.size();
         avgOrbitalElements.setSemiMajorAxis(sumSemiMajorAxis / size);
         avgOrbitalElements.setEccentricity(sumEccentricity / size);
         avgOrbitalElements.setInclination(sumInclination / size);
-        avgOrbitalElements.setArgumentOfPerigee(sumArgumentOfPerigee / size);
+//        avgOrbitalElements.setArgumentOfPerigee(sumArgumentOfPerigee / size);
+        avgOrbitalElements.setArgumentOfPerigee(orbitalElementsList.getLast().getArgumentOfPerigee());
         avgOrbitalElements.setMeanAnomaly(orbitalElementsList.getLast().getMeanAnomaly());
         avgOrbitalElements.setRightAscensionOfAscendingNode(orbitalElementsList.getLast().getRightAscensionOfAscendingNode())
         ;

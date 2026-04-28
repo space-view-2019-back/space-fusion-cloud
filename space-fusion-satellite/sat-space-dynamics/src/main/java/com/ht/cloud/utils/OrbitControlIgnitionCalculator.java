@@ -2,6 +2,7 @@ package com.ht.cloud.utils;
 
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.dto.formation.FUREQ13_IgnitionTimingDTO;
 import com.ht.cloud.model.dto.formation.FUREQ13_InputDTO;
 import com.ht.cloud.model.dto.formation.FUREQ13_OrbitControlResultDTO;
@@ -13,6 +14,7 @@ import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.JacksonUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.math3.util.FastMath;
 import org.hipparchus.ode.events.Action;
 import org.hipparchus.ode.nonstiff.DormandPrince853Integrator;
 import org.orekit.attitudes.AttitudeProvider;
@@ -24,10 +26,12 @@ import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
+import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.SpacecraftState;
+import org.orekit.propagation.analytical.KeplerianPropagator;
 import org.orekit.propagation.events.EclipseDetector;
 import org.orekit.propagation.events.EventDetector;
 import org.orekit.propagation.events.handlers.EventHandler;
@@ -153,7 +157,7 @@ public class OrbitControlIgnitionCalculator {
         // 计算两个候选时间，取较大值
         double candidate1 = deltaTa0 - 0.5 * maxTp;
         double candidate2 = deltaTa0 + (minP - 2) * tTOD - 0.5 * maxTp;
-        double tp01Offset = Math.max(candidate1, candidate2);
+        double tp01Offset = Math.max(Math.floor(candidate1) , Math.floor(candidate2));
 
         List<FUREQ13_IgnitionTimingDTO> timings = new ArrayList<>();
 
@@ -376,7 +380,7 @@ public class OrbitControlIgnitionCalculator {
 
         try {
             // 轨道参数转换 (km -> m, deg -> rad)
-            double a = orbit.getSemiMajorAxis() * 1000;
+            double a = orbit.getSemiMajorAxisM();
             double e = orbit.getEccentricity();
             double i = Math.toRadians(orbit.getInclination());
             double raan = Math.toRadians(orbit.getRightAscensionOfAscendingNode());
@@ -470,27 +474,24 @@ public class OrbitControlIgnitionCalculator {
         return cycles;
     }
 
-    public static void main(String[] args) {
+    public static void main2(String[] args) {
         OrekitUtil.init();
 
         BAlnesMeanOrbit basicOrbit = new BAlnesMeanOrbit();
-        basicOrbit.setSemiMajorAxis(7339.61284); // km，略高于本星
-        basicOrbit.setEccentricity(0.000369	);
-        basicOrbit.setInclination(55.0);
-        basicOrbit.setRightAscensionOfAscendingNode( 54.987093);
-        basicOrbit.setArgumentOfPerigee(202.06536);
-        basicOrbit.setMeanAnomaly(330.009948);
-        basicOrbit.setArgOfLat(185.224015);
-        basicOrbit.setSatelliteAt( LocalDateTimeUtil.parse("2026-04-01 10:43:57", DatePattern.NORM_DATETIME_PATTERN));
-
-
+        basicOrbit.setSemiMajorAxis(7339.8868); // km，略高于本星
+        basicOrbit.setEccentricity(0.001200);
+        basicOrbit.setInclination(54.9857 );
+        basicOrbit.setRightAscensionOfAscendingNode( 131.9526);
+        basicOrbit.setArgumentOfPerigee(25.1339);
+        basicOrbit.setMeanAnomaly(111.1630);
+        basicOrbit.calcArgOfLat();
+        basicOrbit.setSatelliteAt( LocalDateTimeUtil.parse("2026-04-21 03:07:05", DatePattern.NORM_DATETIME_PATTERN));
 
         OrekitUtil.init();
 
         // 2. 时间设置 (将 BJT 减去 8 小时转为 UTC)
-        TimeScale utc = TimeScalesFactory.getUTC();
-        AbsoluteDate initialDate = AbsoluteDateUtil.utc8ToAbsoluteDate( LocalDateTimeUtil.parse("2026-04-01 11:43:57", DatePattern.NORM_DATETIME_PATTERN));
-        AbsoluteDate targetDate =  AbsoluteDateUtil.utc8ToAbsoluteDate(LocalDateTimeUtil.parse("2026-04-02 11:24:01", DatePattern.NORM_DATETIME_PATTERN));
+        AbsoluteDate initialDate = AbsoluteDateUtil.utc8ToAbsoluteDate( LocalDateTimeUtil.parse("2026-04-21 03:07:05", DatePattern.NORM_DATETIME_PATTERN));
+        AbsoluteDate targetDate =  AbsoluteDateUtil.utc8ToAbsoluteDate(LocalDateTimeUtil.parse("2026-04-28 03:07:05", DatePattern.NORM_DATETIME_PATTERN));
 
         System.out.println(JacksonUtil.toJsonString(calculateEclipseCyclesFromOrbit(basicOrbit,initialDate,targetDate)));
     }
@@ -543,6 +544,9 @@ public class OrbitControlIgnitionCalculator {
             }
         }
         EclipseCycle eclipse = atomicReference.get();
+        if(ObjectUtil.isNull(eclipse)){
+           return  0;
+        }
         // 式(50): 判别因子
         boolean fact1 = eclipse.durationSec > eclipseAllowed;
         boolean fact2 = ignitionStart.isBefore(plusSeconds(eclipse.exitTime, -eclipseAllowed));
