@@ -233,11 +233,11 @@ public class TrainingController {
         List<RUserTraining> trainingServices =  userTrainingService.lambdaQuery().eq(RUserTraining::getTrainingId, id)
                 .orderByDesc(RUserTraining::getStatus)
                 .orderByDesc(RUserTraining::getUpdatedAt).list();
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.getBasicInfoAll().getInfo();
         trainingServices.forEach(data -> {
-            data.setUserInfo(userBasicInfoVoMap.get(data.getCreatedBy()));
+            data.setUserInfo(userBasicInfoVoMap.get(data.getUserId()));
         });
-        return CommonResponse.success();
+        return CommonResponse.success(trainingServices);
     }
 
 }
