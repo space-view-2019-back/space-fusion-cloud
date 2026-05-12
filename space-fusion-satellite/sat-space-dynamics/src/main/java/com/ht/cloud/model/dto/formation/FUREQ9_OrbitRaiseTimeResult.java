@@ -14,6 +14,9 @@ public class FUREQ9_OrbitRaiseTimeResult {
 
     /** 式(13) 预测升交点部署精度 ΔΩ̄_err（°） */
     private double deltaOmegaErrDeg;
+    /** 式(13) 预测升交点部署精度 λ
+     * ̄_err（°） */
+    private double deltaLambdaErrDeg;
     /** 式(14) 升轨开始标志：true 可立即开始，false 延后开始 */
     private boolean ascensionStartFlag;
     /** 式(14) 升轨机动开始历元 t_m0 */

@@ -76,6 +76,8 @@ public class MeanOrbitStationVisibilityAnalysisUtil {
             LocalDateTime startTime,
             LocalDateTime endTime) {
 
+        log.info("寻找 {}至{} 时段可见数据 ",startTime,endTime);
+
         /* 初始化公共变量 */
         this.stationVisibilityResults = new ArrayList<>();
         this.count = 0;

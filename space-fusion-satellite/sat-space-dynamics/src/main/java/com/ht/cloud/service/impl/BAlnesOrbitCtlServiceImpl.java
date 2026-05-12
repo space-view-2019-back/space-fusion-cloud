@@ -35,7 +35,7 @@ public class BAlnesOrbitCtlServiceImpl extends ServiceImpl<BAlnesOrbitCtlMapper,
     @Override
     public void printCalcError(String msg, Long dataId) {
         log.error(msg);
-        SpringUtil.getBean(IBAlnesOrbitCtlService.class).lambdaUpdate()
+       lambdaUpdate()
                 .eq(BAlnesOrbitCtl::getId, dataId)
                 .set(BAlnesOrbitCtl::getStatus, BAlnesOrbitCtl.failStatus())
                 .set(BAlnesOrbitCtl::getDescription, msg)

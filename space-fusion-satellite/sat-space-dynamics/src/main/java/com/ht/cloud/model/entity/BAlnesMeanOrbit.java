@@ -100,6 +100,8 @@ public class BAlnesMeanOrbit implements Serializable {
      */
     private String lastGnssData;
 
+    @TableField(exist = false)
+    private String msg;
 
     public void  calcArgOfLat(){
         argOfLat = OrbitUtil.normalDeg(argumentOfPerigee+meanAnomaly);

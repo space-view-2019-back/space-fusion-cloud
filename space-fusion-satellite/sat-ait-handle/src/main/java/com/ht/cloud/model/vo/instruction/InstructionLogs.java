@@ -1,6 +1,8 @@
 package com.ht.cloud.model.vo.instruction;
 
 import com.ht.cloud.model.bo.WebSocketMessage;
+import com.ht.cloud.model.dto.socket.AitWebSocketMessage;
+import com.ht.cloud.model.enums.AitWebSocketTypeEnum;
 import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.websocket.WebSocketSession;
@@ -43,7 +45,7 @@ public class InstructionLogs {
 
     public void pushMsg() {
 //        log.info("push =>> {}", JacksonUtil.toJsonString(this));
-        WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushTypeEnum.INSTRUCTION
+        AitWebSocketMessage webSocketMessage = new AitWebSocketMessage(AitWebSocketTypeEnum.INSTRUCTION
                 , ServiceUtil.instance.getSatCodeMap().get(Long.valueOf(getStarCode())).toString(), List.of(this));
         WebSocketSession.sendMessage(webSocketMessage);
     }

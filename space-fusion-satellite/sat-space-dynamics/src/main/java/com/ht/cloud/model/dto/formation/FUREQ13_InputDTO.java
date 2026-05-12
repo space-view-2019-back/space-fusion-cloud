@@ -70,6 +70,11 @@ public class FUREQ13_InputDTO {
     private LocalDateTime commandUploadTime;
 
 
+    /**
+     *  升轨信息 ，相位精控用
+     */
+    private FUREQ9_OrbitRaiseTimeResult fureq9_orbitRaiseTimeResult;
+
 
 
     // ==================== 新增参数 ====================
@@ -112,11 +117,11 @@ public class FUREQ13_InputDTO {
     }
 
     public void calcFUREQ8(){
-        double dm = controlConfig.getThrust() / controlConfig.getSpecificImpulse()/ OrbitUtil.G;
+
         double m =  factoryParameters.getSatelliteTotalWeight() ,dt = SatelliteFormationUtil.calculateOrbitPeriodM(localOrbit.getSemiMajorAxisM());
         double dv = controlConfig.getThrust() /1000* dt/m; // m/s
-        double da = 2 * localOrbit.getSemiMajorAxisM()*Math.sqrt(localOrbit.getSemiMajorAxisM()/SatelliteFormationUtil.MU) * dv;
-        fuelConsumptionPerSec = dm;
+        double da = 2 * localOrbit.getSemiMajorAxisM() * Math.sqrt(localOrbit.getSemiMajorAxisM()/SatelliteFormationUtil.MU) * dv;
+        fuelConsumptionPerSec =  controlConfig.getThrust() / controlConfig.getSpecificImpulse()/ OrbitUtil.G;
         smaChangePerSec = da/dt;
     }
 }

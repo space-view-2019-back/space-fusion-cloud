@@ -1,26 +1,25 @@
 package com.ht.cloud.thread;
 
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
 import com.ht.cloud.model.dto.formation.CalcMeanOrbitDTO;
-import com.ht.cloud.model.dto.formation.QuerySatelliteGnssData;
 import com.ht.cloud.model.dto.formation.SatelliteCtlDeployDTO;
-import com.ht.cloud.model.dto.formation.SatelliteGnssData;
+import com.ht.cloud.model.entity.BAlnesMeanOrbit;
 import com.ht.cloud.model.entity.BAlnesOrbitCtl;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTelemetryPlan;
-import com.ht.cloud.service.*;
+import com.ht.cloud.service.IBAlnesMeanOrbitService;
+import com.ht.cloud.service.IBAlnesOrbitCtlService;
+import com.ht.cloud.service.IBSatelliteFormationParamService;
+import com.ht.cloud.service.IBTelemetryPlanService;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
-import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 
 @Slf4j
 public class AlneMeanOrbitThread extends Thread {
@@ -82,7 +81,6 @@ public class AlneMeanOrbitThread extends Thread {
     }
 
     public void starHandle(){
-        alnesMeanOrbitService.calcMeanOrbit(new CalcMeanOrbitDTO(startTime,endTime,satellite.getId()),formationParamCfg);
         //开始判断圈次
         BAlnesOrbitCtl alnesOrbitCtl = new BAlnesOrbitCtl(satellite.getId(), 0, StrUtil.EMPTY_JSON, IdUtil.getSnowflakeNextId(), formationParamCfg.getCreateBy(), startTime, endTime);
         alnesOrbitCtl.setGroupPlan(Boolean.TRUE);
@@ -90,28 +88,48 @@ public class AlneMeanOrbitThread extends Thread {
         orbitCtlId = alnesOrbitCtl.getId();
         alnesOrbitCtlService.save(alnesOrbitCtl);
         try {
+            BAlnesMeanOrbit alnesMeanOrbit = alnesMeanOrbitService.calcMeanOrbit(new CalcMeanOrbitDTO(startTime,endTime,satellite.getId()),formationParamCfg,true);
+            log.info("平根轨道计算成功 {} ",alnesMeanOrbit.getSatelliteAt());
+            if(StrUtil.isNotBlank(alnesMeanOrbit.getMsg())){
+                alnesOrbitCtl.setDescription(alnesMeanOrbit.getMsg());
+                alnesOrbitCtlService .lambdaUpdate() .eq(BAlnesOrbitCtl::getId, orbitCtlId)
+                        .set(BAlnesOrbitCtl::getDescription, alnesOrbitCtl.getDescription())
+                        .update();
+            }
             startValidTelemetryPlan();
         }catch (Exception e){
-            alnesOrbitCtlService.printCalcError(e.getMessage(), orbitCtlId);
+            String errorMsg = e.getMessage();
+            if(StrUtil.isNotBlank(alnesOrbitCtl.getDescription())){
+                errorMsg = alnesOrbitCtl.getDescription()+" ; "+errorMsg;
+            }
+            alnesOrbitCtlService.printCalcError(errorMsg, orbitCtlId);
         }
     }
 
     private void startValidTelemetryPlan() {
-        BTelemetryPlan lastPlan = SpringUtil.getBean(IBTelemetryPlanService.class).lambdaQuery()
-                .eq(BTelemetryPlan::getSatelliteId, satellite.getId())
-                .lt(BTelemetryPlan::getActualStartTime, startTime)
-                .orderByDesc(BTelemetryPlan::getActualStartTime)
-                .last(SfCoreSystemGlobalConstant.LAST_ONE)
-                .one();
+        BTelemetryPlan lastPlan = getNextTelemetryPlan(startTime);
         long betweenMin = LocalDateTimeUtil.between(lastPlan.getActualStartTime(), startTime, ChronoUnit.MINUTES);
+        if(betweenMin <= formationParamCfg.getSyncPlanMinute()){
+            lastPlan = getNextTelemetryPlan(lastPlan.getActualStartTime());
+            betweenMin = LocalDateTimeUtil.between(lastPlan.getActualStartTime(), startTime, ChronoUnit.MINUTES);
+        }
         if (betweenMin < formationParamCfg.getPlanInvMinute()) {
             String msg = String.format("判定【首圈】无效,与上一圈时间间隔【%s】分钟，不满足【%s】分钟", betweenMin, formationParamCfg.getPlanInvMinute());
             alnesOrbitCtlService.printCalcError(msg, orbitCtlId);
             return;
         }
+        satellite.transExpInf();
         //开始启动轨控
-        satelliteFormationParamService.startAutoCalcCtlDeploy(new SatelliteCtlDeployDTO(satellite.getId(),orbitCtlId, formationParamCfg.getStationId()));
+        satelliteFormationParamService.startAutoCalcCtlDeploy(new SatelliteCtlDeployDTO(satellite.getId(),orbitCtlId,satellite.getOrbitControlConfig(), formationParamCfg.getStationId()));
     }
 
+    private BTelemetryPlan getNextTelemetryPlan(LocalDateTime dateTime) {
+        return SpringUtil.getBean(IBTelemetryPlanService.class).lambdaQuery()
+                .eq(BTelemetryPlan::getSatelliteId, satellite.getId())
+                .lt(BTelemetryPlan::getActualStartTime, dateTime)
+                .orderByDesc(BTelemetryPlan::getActualStartTime)
+                .last(SfCoreSystemGlobalConstant.LAST_ONE)
+                .one();
+     }
 
 }

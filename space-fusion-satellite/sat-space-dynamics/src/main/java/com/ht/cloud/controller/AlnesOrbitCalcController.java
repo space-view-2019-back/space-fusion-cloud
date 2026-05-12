@@ -12,6 +12,7 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.formation.ManualSatelliteDTO;
 import com.ht.cloud.model.bo.formation.OrbitControlPlanConfig;
 import com.ht.cloud.model.bo.formation.OrbitListenExcelData;
+import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
 import com.ht.cloud.model.dto.QueryOrbitalCtlDTO;
 import com.ht.cloud.model.dto.formation.*;
 import com.ht.cloud.model.entity.*;
@@ -46,6 +47,7 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -75,43 +77,6 @@ public class AlnesOrbitCalcController {
     @Autowired
     private IBSatelliteFormationParamService satelliteFormationParamService;
 
-
-//    /**
-//     * 自动计算轨控计划
-//     *
-//     * @param telemetryPlanId 遥测计划ID
-//     * @return 返回计算结果
-//     */
-//    @SatPermission(apiDesc = "自动计算轨控计划", satellite = true)
-//    @PostMapping("/autoCalc")
-//    public CommonResponse<?> autoCalc(@RequestParam("telemetryPlanId")  Long  telemetryPlanId) {
-//        log.info("【自动】轨控计划判定请求 {}",telemetryPlanId);
-//        BTelemetryPlan telemetryPlan = telemetryPlanService.getById(telemetryPlanId);
-//        if (ObjectUtil.isNull(telemetryPlan)) {
-//            return CommonResponse.error("图像生成未匹配到圈次");
-//        }
-//        Long satelliteId = telemetryPlan.getSatelliteId();
-//        Map<Long, OrbitalCtlParamCfg>  ctlParamCfgMap =  JacksonUtil.jsonToMap( getConfig(),Long.class, OrbitalCtlParamCfg.class);
-//        OrbitalCtlParamCfg orbitalCtlParamCfg = ctlParamCfgMap.get(satelliteId);
-//        if(ObjectUtil.isNull(orbitalCtlParamCfg)){
-//            log.info("【自动】未匹配到轨控配置 {}",satelliteId);
-//            return CommonResponse.error("未匹配到轨控配置");
-//        }
-//        BSatellite satellite = satelliteService.getById(telemetryPlan.getSatelliteId());
-//        orbitalCtlParamCfg.setManualCalc(false);
-//        orbitalCtlParamCfg.setCreateBy("系统");
-//        VirtualThreadExecutorSingleton.getInstance().execute(new AlnesOrbitControlThread(telemetryPlan, satellite,orbitalCtlParamCfg));
-//        return CommonResponse.success();
-//    }
-//
-//    /**
-//     * 获取轨控配置
-//     *
-//     * @return 返回配置信息
-//     */
-//    private String getConfig(){
-//        return satBasicFeignService.customDictGet(SatCustomDictGlobalConstant.ALNES_ORBIT_CTL_CFG).getInfo();
-//    }
 
     /**
      * 手动计算轨控计划
@@ -146,9 +111,8 @@ public class AlnesOrbitCalcController {
     @PostMapping("/calcMeanOrbit")
     @SatPermission(apiDesc = "calcMeanOrbit")
     public CommonResponse<BAlnesMeanOrbit> calcMeanOrbit(@RequestBody @Valid CalcMeanOrbitDTO satelliteDTO) {
-        return CommonResponse.success(alnesMeanOrbitService.calcMeanOrbit(satelliteDTO, satelliteFormationParamService.getGroupConfig()));
+        return CommonResponse.success(alnesMeanOrbitService.calcMeanOrbit(satelliteDTO, satelliteFormationParamService.getGroupConfig(),false));
     }
-
     private final List<String> ACCESS_IMPORT_SUFFIX = StrUtil.split("xls|xlsx", "|");
 
     @Operation(summary = "根据GNSS文件计算的卫星轨道平根")
@@ -362,18 +326,22 @@ public class AlnesOrbitCalcController {
             fureq13OrbitControlResult = alnesOrbitCtl.getConditionDetail().getForecastPlan().getFureq13OrbitControlResult();
         }
         String sateCode = planConfig.getSateCode();
-        String baseDir = CacheManager.getTempFilePath() + sateCode + "T"
-                + LocalDateTimeUtil.format(alnesOrbitCtl.getCreateAt(), DatePattern.PURE_DATETIME_PATTERN);
-        File baseDirFile = new File(baseDir);
-        FileUtil.del(baseDirFile);
-        baseDirFile.mkdirs();
-        fureq13OrbitControlResult.getIgnitionTimings().forEach(item -> {
-            //f)件名称格式为“CXMPYYYYMMDDTHHMMSS.txt”，其中，“X”为卫星编号，“Y、M、D、H、M、S”为电推启动时刻北京时的“年、月、日、时、分、秒”；
-            String fileName = String.format("%sMP%s.txt", sateCode
-                    , LocalDateTimeUtil.format(item.getThrusterStartTime(), "yyyyMMddHHmmss"));
-            // 定义完整的文件路径
-            File file = new File(baseDir, fileName);
+        FUREQ13_IgnitionTimingDTO fureq13IgnitionTimingDTO = fureq13OrbitControlResult.getIgnitionTimings().getFirst();
+        String INS_FMT_1_1,INS_FMT_1_2;
 
+        OrbitalFormationParamCfg formationParamCfg = satelliteFormationParamService.getGroupConfig();
+        if(formationParamCfg.getInsTmpSatelliteIds().contains(alnesOrbitCtl.getSatelliteId())) {
+            INS_FMT_1_1 = "{\"SatName\":\"字段1\",\"XTLB\":\"D-星务间接指令\",\"JDH\":\"字段2\",\"ZXSBBH\":\"16\",\"ZLDH\":\"D1404\",\"ZLMC\":\"字段1-设定推进时长\",\"ZLBH\":\"1404\",\"SFZJZL\":\"0\",\"SFDC\":\"1\",\"CSCD\":\"9\",\"CSLX\":\"B0(1,32,4,参数1);B4(1,8,4,参数2);B6(3,16,4,推进时长<10-6000s>);B7(1,8,4,参数3);B8(1,8,4,参数5);\",\"ZLNR\":\"B0(20060001);B4(39);B7(99);B8(AA);\",\"SFXYZH\":null,\"ZHGS\":null,\"ISWhiteList\":null,\"SPRCJ\":\"1\",\"ZXRGS\":\"1\",\"SatId\":0,\"ZHH\":\"15\",\"ZLJG\":\"3\",\"fileName\":null,\"IsShenPSelect\":false,\"IsSendSelect\":true,\"centre_sendtime\":\"2017-01-01T00:00:00\",\"station_sendtime\":\"2017-01-01T00:00:00\",\"satellite_executetime\":\"字段3\",\"send_station\":\"自动选站\",\"freq\":\"S频段\",\"reSendCount\":\"0\",\"AllParamsNameValue\":{\"参数1\":\"0x20060001\",\"参数2\":\"0x39\",\"推进时长<10-6000s>\":\"字段4\",\"参数3\":\"0x99\",\"参数5\":\"0xAA\"},\"SendZZValue\":[[252,1,0,0,2,1,33,0,193,128,0,0,229,1,0,0,121,200,6,0,128,2,0,0,171,0,0,0,193,128,1,0,0,0,0,0,0,0,0,0,0,0,0,143,4,22,124,5,85,229,1,64,200,6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9,0,1,32,6,0,1,57,7,8,153,170]],\"CommonSaveValue\":\"False#True#0#0#2#0#1#0#False#2017/1/1 0:00:00#False#2017/1/1 0:00:00#True#字段5#True#0\",\"ParamsSaveValue\":\"B0(0x20060001);P0();B4(0x39);P4();B6(1800);P6();B7(0x99);P7();B8(0xAA);P8()\",\"Uuid\":\"字段6\",\"D329Info\":{\"typeIndex\":\"0\",\"taskID\":\"0\",\"startNo\":\"0\",\"endNo\":\"0\",\"ZlLists\":[]},\"TCS439Info\":{\"ZlLists\":[]}}";
+            INS_FMT_1_2 = "{\"SatName\":\"字段1\",\"XTLB\":\"D-星务间接指令\",\"JDH\":\"字段2\",\"ZXSBBH\":\"16\",\"ZLDH\":\"D1400\",\"ZLMC\":\"字段1-电推点火功能启动设置\",\"ZLBH\":\"1400\",\"SFZJZL\":\"0\",\"SFDC\":\"1\",\"CSCD\":\"9\",\"CSLX\":\"B0(1,32,4,参数1);B4(1,16,4,参数2);B6(2,8,4,使能设置);B7(1,8,4,参数3);B8(1,8,4,参数5);\",\"ZLNR\":\"B0(20060001);B4(3900);B6(<0x66:电推点火功能启动>,<0x99:电推点火功能关闭>);B7(AA);B8(AA);\",\"SFXYZH\":null,\"ZHGS\":null,\"ISWhiteList\":null,\"SPRCJ\":\"1\",\"ZXRGS\":\"1\",\"SatId\":0,\"ZHH\":\"15\",\"ZLJG\":\"3\",\"fileName\":null,\"IsShenPSelect\":false,\"IsSendSelect\":true,\"centre_sendtime\":\"2017-01-01T00:00:00\",\"station_sendtime\":\"2017-01-01T00:00:00\",\"satellite_executetime\":\"字段7\",\"send_station\":\"自动选站\",\"freq\":\"S频段\",\"reSendCount\":\"0\",\"AllParamsNameValue\":{\"参数1\":\"0x20060001\",\"参数2\":\"0x3900\",\"使能设置\":\"0x66\",\"参数3\":\"0xAA\",\"参数5\":\"0xAA\"},\"SendZZValue\":[[252,1,0,0,2,1,33,0,193,128,0,0,229,1,0,0,117,200,6,0,128,2,0,0,171,0,0,0,193,128,1,0,0,0,0,0,0,0,0,0,0,0,0,143,4,22,120,5,85,229,1,184,200,6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9,0,1,32,6,0,1,57,0,102,170,170]],\"CommonSaveValue\":\"False#True#0#0#2#0#1#0#False#2017/1/1 0:00:00#False#2017/1/1 0:00:00#True#字段8#True#0\",\"ParamsSaveValue\":\"B0(0x20060001);P0();B4(0x3900);P4();B6(0);B7(0xAA);P7();B8(0xAA);P8()\",\"Uuid\":\"字段9\",\"D329Info\":{\"typeIndex\":\"0\",\"taskID\":\"0\",\"startNo\":\"0\",\"endNo\":\"0\",\"ZlLists\":[]},\"TCS439Info\":{\"ZlLists\":[]}}";
+        } else {
+            INS_FMT_1_1 = "{\"SatName\":\"字段1\",\"XTLB\":\"D-控制数据块\",\"JDH\":\"字段2\",\"ZXSBBH\":\"27\",\"ZLDH\":\"D827\",\"ZLMC\":\"字段1-电推推进时长设定\",\"ZLBH\":\"827\",\"SFZJZL\":\"0\",\"SFDC\":\"1\",\"CSCD\":null,\"CSLX\":\"B0(1,8,0,指令长度);B2(1,8,0,指令识别字);B4(3,32,0,推进开机预约时长<0-864000s>);B8(1,24,0,固定填充);\",\"ZLNR\":\"B0(05);B2(50);B8(AAAAAA);\",\"SFXYZH\":\"1\",\"ZHGS\":\"B4(<G*100>);\",\"ISWhiteList\":null,\"SPRCJ\":\"1\",\"ZXRGS\":\"1\",\"SatId\":0,\"ZHH\":\"15\",\"ZLJG\":\"3\",\"fileName\":null,\"IsShenPSelect\":false,\"IsSendSelect\":true,\"centre_sendtime\":\"2017-01-01T00:00:00\",\"station_sendtime\":\"2017-01-01T00:00:00\",\"satellite_executetime\":\"字段3\",\"send_station\":\"自动选站\",\"freq\":\"S频段\",\"reSendCount\":\"0\",\"AllParamsNameValue\":{\"指令长度\":\"0x05\",\"指令识别字\":\"0x50\",\"推进开机预约时长<0-864000s>\":\"字段4\",\"固定填充\":\"0xAAAAAA\"},\"SendZZValue\":[[252,1,0,0,2,1,33,0,193,128,0,0,229,1,0,0,43,28,7,0,128,2,0,0,171,0,0,0,193,128,1,0,0,0,0,0,0,0,0,0,0,0,0,207,2,39,59,3,85,229,1,16,22,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9,0,1,5,80,0,1,212,192,170,170,170]],\"CommonSaveValue\":\"False#True#0#0#2#0#1#0#False#2017/1/1 0:00:00#False#2017/1/1 0:00:00#True#字段5#True#0\",\"ParamsSaveValue\":\"B0(0x05);P0();B2(0x50);P2();B4(1200);P4();B8(0xAAAAAA);P8()\",\"Uuid\":\"字段6\",\"D329Info\":{\"typeIndex\":\"0\",\"taskID\":\"0\",\"startNo\":\"0\",\"endNo\":\"0\",\"ZlLists\":[]},\"TCS439Info\":{\"ZlLists\":[]}}";
+            INS_FMT_1_2 = "{\"SatName\":\"字段1\",\"XTLB\":\"D-控制数据块\",\"JDH\":\"字段2\",\"ZXSBBH\":\"27\",\"ZLDH\":\"D826\",\"ZLMC\":\"字段1-电推自主运行模式切换\",\"ZLBH\":\"826\",\"SFZJZL\":\"0\",\"SFDC\":\"1\",\"CSCD\":null,\"CSLX\":\"B0(1,8,0,指令长度);B2(2,8,0,模式字);B4(3,24,0,推进开机预约时长<0-167772s>);B6(1,8,0,指令识别字);B7(1,24,0,固定填充);\",\"ZLNR\":\"B0(05);B2(<0x40:切电推进模式>,<0x41:切阳极电流-闭环调压自主运行模式>);B6(FF);B7(AAAAAA);\",\"SFXYZH\":\"1\",\"ZHGS\":\"B4(<G*100>);\",\"ISWhiteList\":null,\"SPRCJ\":\"1\",\"ZXRGS\":\"1\",\"SatId\":0,\"ZHH\":\"15\",\"ZLJG\":\"3\",\"fileName\":null,\"IsShenPSelect\":false,\"IsSendSelect\":true,\"centre_sendtime\":\"2017-01-01T00:00:00\",\"station_sendtime\":\"2017-01-01T00:00:00\",\"satellite_executetime\":\"字段7\",\"send_station\":\"自动选站\",\"freq\":\"S频段\",\"reSendCount\":\"0\",\"AllParamsNameValue\":{\"指令长度\":\"0x05\",\"模式字\":\"0x41\",\"推进开机预约时长<0-167772s>\":\"0\",\"指令识别字\":\"0xFF\",\"固定填充\":\"0xAAAAAA\"},\"SendZZValue\":[[252,1,0,0,2,1,33,0,193,128,0,0,229,1,0,0,60,28,7,0,128,2,0,0,171,0,0,0,193,128,1,0,0,0,0,0,0,0,0,0,0,0,0,207,2,39,58,3,85,229,1,60,23,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9,0,1,5,65,0,0,0,255,170,170,170]],\"CommonSaveValue\":\"False#True#0#0#2#0#1#0#False#2017/1/1 0:00:00#False#2017/1/1 0:00:00#True#字段8#True#0\",\"ParamsSaveValue\":\"B0(0x05);P0();B2(1);B4(0);P4();B6(0xFF);P6();B7(0xAAAAAA);P7()\",\"Uuid\":\"字段9\",\"D329Info\":{\"typeIndex\":\"0\",\"taskID\":\"0\",\"startNo\":\"0\",\"endNo\":\"0\",\"ZlLists\":[]},\"TCS439Info\":{\"ZlLists\":[]}}";
+        }
+        //f)件名称格式为“CXMPYYYYMMDDTHHMMSS.txt”，其中，“X”为卫星编号，“Y、M、D、H、M、S”为电推启动时刻北京时的“年、月、日、时、分、秒”；
+        String fileName = String.format("%sMP%s.txt", sateCode  , LocalDateTimeUtil.format(fureq13IgnitionTimingDTO.getThrusterStartTime(), "yyyyMMddHHmmss"));
+        List<String> insList = new ArrayList<>();
+        String timeFmt1 = "yyyy-MM-dd'T'HH:mm:ss" ,timeFmt2 = "yyyy/MM/dd HH:mm:ss";
+        fureq13OrbitControlResult.getIgnitionTimings().forEach(item -> {
             /**
              * 字段1	卫星代号		CS201卫星填充：C1 CS202卫星填充：C2
              * 字段2	目的地址		CS201卫星填充：0045 CS202卫星填充：0085
@@ -381,29 +349,43 @@ public class AlnesOrbitCalcController {
              * 字段4	指令执行时刻	YYYY/MM/DD HH:MM:SS	2025/05/30 01:02:03
              * 字段5	UUID
              */
-            String fileData = ALNES_INS_FMT.replaceAll("字段1", sateCode)
+            String fileData1 = INS_FMT_1_1
+                    .replaceAll("字段1", sateCode)
                     .replaceAll("字段2", planConfig.getInsAddr())
-                    .replaceAll("字段3", LocalDateTimeUtil.format(item.getThrusterStartTime(), "yyyy-MM-dd'T'HH:mm:ss"))
-                    .replaceAll("字段4", LocalDateTimeUtil.format(item.getThrusterStartTime(), "yyyy/MM/dd HH:mm:ss"))
-                    .replaceAll("字段5", IdUtil.fastSimpleUUID());
-            // 使用Hutool写入文件，指定UTF-8编码以支持中文
-            FileUtil.writeString(fileData, file, CharsetUtil.CHARSET_UTF_8);
-            log.info("已生成文件: {}", file.getPath());
-        });
-        // ZipUtil.zip可以将一个文件或目录压缩，这里我们直接压缩整个目录
-        File zipFile = ZipUtil.zip(baseDir, CharsetUtil.CHARSET_UTF_8);
-        log.info("==>>> {}", zipFile.getName());
+                    .replaceAll("字段3", LocalDateTimeUtil.format(item.getThrusterStartTime().minusSeconds(3), timeFmt1))
+                    .replaceAll("字段4", String.valueOf(item.getIgnitionSec()))
+                    .replaceAll("字段5", LocalDateTimeUtil.format(item.getThrusterStartTime().minusSeconds(3), timeFmt2))
+                    .replaceAll("字段6", IdUtil.fastSimpleUUID())
+                    .replaceAll("字段7", LocalDateTimeUtil.format(item.getThrusterStartTime(), timeFmt1))
+                    .replaceAll("字段8", LocalDateTimeUtil.format(item.getThrusterStartTime(), timeFmt2))
+                    .replaceAll("字段9", IdUtil.fastSimpleUUID())
+                    ;
+            insList.add(fileData1);
+            String fileData2 = INS_FMT_1_2
+                    .replaceAll("字段1", sateCode)
+                    .replaceAll("字段2", planConfig.getInsAddr())
+                    .replaceAll("字段3", LocalDateTimeUtil.format(item.getThrusterStartTime().minusSeconds(3), timeFmt1))
+                    .replaceAll("字段4", String.valueOf(item.getIgnitionSec()))
+                    .replaceAll("字段5", LocalDateTimeUtil.format(item.getThrusterStartTime().minusSeconds(3), timeFmt2))
+                    .replaceAll("字段6", IdUtil.fastSimpleUUID())
+                    .replaceAll("字段7", LocalDateTimeUtil.format(item.getThrusterStartTime(), timeFmt1))
+                    .replaceAll("字段8", LocalDateTimeUtil.format(item.getThrusterStartTime(), timeFmt2))
+                    .replaceAll("字段9", IdUtil.fastSimpleUUID())
+                    ;
 
+            insList.add(fileData2);
+
+        });
+        File dataFile = new File( CacheManager.getTempFilePath(), fileName);
+        FileUtil.writeUtf8Lines(insList,dataFile);
+        log.info("==>>> {}", fileName);
         try {
-            outFile(response, zipFile);
-            FileUtil.del(baseDirFile);
+            outFile(response, dataFile);
         } catch (IOException e) {
             log.error("传输压缩包失败", e.getMessage());
         }
         return CommonResponse.success();
     }
-
-    private static String ALNES_INS_FMT = "{\"SatName\":\"字段1\",\"XTLB\":\"D-星务间接指令\",\"JDH\":\"字段2\",\"ZXSBBH\":\"16\",\"ZLDH\":\"D1400\",\"ZLMC\":\"字段1-电推点火功能启动设置\",\"ZLBH\":\"1400\",\"SFZJZL\":\"0\",\"SFDC\":\"1\",\"CSCD\":\"9\",\"CSLX\":\"B0(1,32,4,参数1);B4(1,16,4,参数2);B6(2,8,4,电推点火功能启动设置);B7(1,8,4,参数3);B8(1,8,4,参数5);\",\"ZLNR\":\"B0(20060001);B4(3900);B6(<0x66:启动>,<0x99:关闭>);B7(AA);B8(AA);\",\"SFXYZH\":null,\"ZHGS\":null,\"ISWhiteList\":null,\"SPRCJ\":\"1\",\"ZXRGS\":\"1\",\"SatId\":1,\"ZHH\":\"15\",\"ZLJG\":\"3\",\"fileName\":null,\"IsShenPSelect\":false,\"IsSendSelect\":true,\"centre_sendtime\":\"2017-01-01T00:00:00\",\"station_sendtime\":\"2017-01-01T00:00:00\",\"satellite_executetime\":\"字段3\",\"send_station\":\"自动选站\",\"freq\":\"S频段\",\"reSendCount\":\"0\",\"AllParamsNameValue\":{\"参数1\":\"0x20060001\",\"参数2\":\"0x3900\",\"电推点火功能启动设置\":\"0x66\",\"参数3\":\"0xAA\",\"参数5\":\"0xAA\"},\"SendZZValue\":[[252,1,0,0,2,1,33,0,193,128,0,0,186,1,0,0,71,14,4,0,128,2,0,0,171,0,0,0,193,128,1,0,0,0,0,0,0,0,0,0,0,0,0,79,0,22,120,5,85,181,1,19,38,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9,0,1,32,6,0,1,57,0,102,170,170]],\"CommonSaveValue\":\"False#True#0#0#2#0#1#0#False#2017/1/1 0:00:00#False#2017/1/1 0:00:00#True#字段4 #True#0\",\"ParamsSaveValue\":\"B0(0x20060001);B4(0x3900);B6(0);B7(0xAA);B8(0xAA)\",\"Uuid\":\"字段5\",\"D329Info\":{\"typeIndex\":\"0\",\"taskID\":\"0\",\"startNo\":\"0\",\"endNo\":\"0\",\"ZlLists\":[]},\"TCS439Info\":{\"ZlLists\":[]}}";
 
     /**
      * 输出文件到响应流

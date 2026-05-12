@@ -21,6 +21,7 @@
             <if test="endTime != null">
                 and start_time  <![CDATA[ <= ]]> #{endTime}
             </if>
+            and group_plan = false
         </where>
         order by create_at desc
     </select>

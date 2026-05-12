@@ -47,7 +47,6 @@ public class OrbitUtil {
 
     // 地球平均半径，单位：km
     public static final double RE = 6378.137;
-
     //地球非球形项
     public static final double J2 = 0.00108263;
 

@@ -168,9 +168,10 @@ public class BSatelliteFormationParamServiceImpl extends ServiceImpl<BSatelliteF
             OrbitControllerConditionDTO firstControllerConditionDTO = null;
             FUREQ13_OrbitControlResultDTO resultDTO = orbitControllerConditionDTO.getFureq13OrbitControlResult().copyData();
             for (int idx = 1; idx < totalDay; idx++) {
-                LocalDateTime now = preLocalOrbit.getSatelliteAt().plusDays(idx-1),endTime = now.plusHours(36);
+                LocalDateTime now = preLocalOrbit.getSatelliteAt().plusDays(idx-1),endTime = now.plusHours(48);
                 List<StationVisibilityResult> stationVisibilityResults =
                         new MeanOrbitStationVisibilityAnalysisUtil().analysisStationByMeanOrbit(preLocalOrbit,station,now,endTime);
+                stationVisibilityResults.forEach(StationVisibilityResult::printMsg);
                 //找出下一个首圈
                 StationVisibilityResult nextStationVisibilityResult = findNextStationVisibilityResult(stationVisibilityResults,getGroupConfig());
                 SatelliteGnssData nextTarGnssData =  GnssOrbitPropagatorUtil.j200ToWgp4Gnss(
@@ -193,7 +194,7 @@ public class BSatelliteFormationParamServiceImpl extends ServiceImpl<BSatelliteF
         }catch (MarkDataException e) {
             retMsg = e.getMessage();
         } catch (Exception e) {
-            retMsg = "轨道部署程序异常";
+            retMsg = "轨道部署程序异常:  "+e.getMessage();
             status = 2;
             log.error(retMsg, e);
         }
@@ -201,12 +202,21 @@ public class BSatelliteFormationParamServiceImpl extends ServiceImpl<BSatelliteF
         if(ObjectUtil.isNotNull(orbitControllerResultDTO.getForecastPlan())){
             orbitControllerResultDTO.getForecastPlan().clearDeployDTO();
         }
-        alnesOrbitCtlService.lambdaUpdate().eq(BAlnesOrbitCtl::getId, orbitControllerResultDTO.getCtlDeployDTO().getOrbitCtlId())
-                .set(BAlnesOrbitCtl::getCondition, JacksonUtil.toJsonString(orbitControllerResultDTO))
-                .set(BAlnesOrbitCtl::getStatus, status)
-                .set(BAlnesOrbitCtl::getCalcEndTime, LocalDateTime.now())
-                .set(BAlnesOrbitCtl::getDescription, retMsg)
-                .update();
+        BAlnesOrbitCtl alnesOrbitCtl =  alnesOrbitCtlService.getById( orbitControllerResultDTO.getCtlDeployDTO().getOrbitCtlId());
+        if(ObjectUtil.isNotNull(alnesOrbitCtl)){
+            String errorMsg = retMsg;
+            if(StrUtil.isNotBlank(alnesOrbitCtl.getDescription())){
+                errorMsg = alnesOrbitCtl.getDescription()+" ; "+errorMsg;
+            }
+            alnesOrbitCtlService.lambdaUpdate().eq(BAlnesOrbitCtl::getId, orbitControllerResultDTO.getCtlDeployDTO().getOrbitCtlId())
+                    .set(BAlnesOrbitCtl::getCondition, JacksonUtil.toJsonString(orbitControllerResultDTO))
+                    .set(BAlnesOrbitCtl::getStatus, status)
+                    .set(BAlnesOrbitCtl::getCalcEndTime, LocalDateTime.now())
+                    .set(BAlnesOrbitCtl::getDescription, errorMsg)
+                    .update();
+        }
+
+
     }
 
     private StationVisibilityResult findNextStationVisibilityResult(List<StationVisibilityResult> stationVisibilityResults,OrbitalFormationParamCfg formationParamCfg) {

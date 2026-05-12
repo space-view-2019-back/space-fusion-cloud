@@ -7,6 +7,8 @@ import com.ht.cloud.model.bo.watch.QueryWatchParamTotal;
 import com.ht.cloud.model.bo.watch.ResetWatchRule;
 import com.ht.cloud.model.bo.watch.ShowWatchRuleTotal;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
+import com.ht.cloud.service.IBPackageService;
+import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IBWatchRuleService;
 import com.ht.cloud.utils.BatchWatchParamAnalyze;
 import com.sf.core.annotation.SatPermission;
@@ -36,8 +38,15 @@ public class WatchRuleController {
 
     @Autowired
     private IBWatchRuleService watchRuleService;
+
     @Autowired
     private TelemetryFrameController telemetryFrameController;
+
+    @Autowired
+    private IBPackageService packageService;
+
+    @Autowired
+    private IBParamService paramService;
 
     /**
      * 重置缓存
@@ -68,6 +77,7 @@ public class WatchRuleController {
             return CommonResponse.error("请求参数错误");
         }
     }
+
 
     /**
      * 测试接口

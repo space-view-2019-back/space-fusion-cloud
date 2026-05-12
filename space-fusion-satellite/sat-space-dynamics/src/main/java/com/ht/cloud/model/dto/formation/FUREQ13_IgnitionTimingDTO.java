@@ -58,4 +58,9 @@ public class FUREQ13_IgnitionTimingDTO {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private Long ignitionSec;
 
+    /**
+     * 燃料消耗
+     */
+    private double estimatedFuel;
+
 }

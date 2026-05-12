@@ -22,7 +22,7 @@ public interface IBAlnesMeanOrbitService extends IService<BAlnesMeanOrbit> {
 
     List<BAlnesMeanOrbit> getLastData(List<Long> basicSatelliteIds);
 
-    BAlnesMeanOrbit calcMeanOrbit(CalcMeanOrbitDTO calcMeanOrbitDTO, OrbitalFormationParamCfg formationParamCfg);
+    BAlnesMeanOrbit calcMeanOrbit(CalcMeanOrbitDTO calcMeanOrbitDTO, OrbitalFormationParamCfg formationParamCfg,boolean saveMeanOrbit);
 
     BAlnesMeanOrbit calcVirtualMeanOrbit(CalcVirtualMeanOrbitDTO calcMeanOrbitDTO, OrbitalFormationParamCfg formationParamCfg);
 

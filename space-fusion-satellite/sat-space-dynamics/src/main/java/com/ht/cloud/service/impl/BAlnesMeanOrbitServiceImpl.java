@@ -20,6 +20,7 @@ import com.ht.cloud.service.feign.ISatTelemetryStatisticsFeignService;
 import com.ht.cloud.utils.SatelliteFormationUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,16 +61,15 @@ public class BAlnesMeanOrbitServiceImpl extends ServiceImpl<BAlnesMeanOrbitMappe
     }
 
     @Override
-    public BAlnesMeanOrbit calcMeanOrbit(CalcMeanOrbitDTO calcMeanOrbitDTO, OrbitalFormationParamCfg formationParamCfg) {
+    public BAlnesMeanOrbit calcMeanOrbit(CalcMeanOrbitDTO calcMeanOrbitDTO, OrbitalFormationParamCfg formationParamCfg,boolean saveMeanOrbit) {
         LocalDateTime startTime = calcMeanOrbitDTO.getStartTime(), endTime = calcMeanOrbitDTO.getEndTime();
         BSatellite satellite = CacheManager.getSatellite(calcMeanOrbitDTO.getSatelliteId());
         log.info("{}，查询时间段【{}】~【{}】", satellite.getCnName(), LocalDateTimeUtil.formatNormal(startTime), LocalDateTimeUtil.formatNormal(endTime));
         QuerySatelliteGnssData querySatelliteGnssData = new QuerySatelliteGnssData(satellite.getId(), formationParamCfg);
         querySatelliteGnssData.putQueryTime(startTime, endTime,Boolean.TRUE);
-
         List<SatelliteGnssData>  lastGnssDatas = satTelemetryStatisticsFeignService.queryGnssData(querySatelliteGnssData).getInfo();
         if(CollectionUtil.isEmpty(lastGnssDatas)){
-            String msg = String.format("【%s】~【%s】时间段无有效[定位GPS数据]！！！", querySatelliteGnssData.getStartTime(), querySatelliteGnssData.getEndTime());
+            String msg = String.format("%s 至 %s 时间段，无有效[定位GPS数据]！！！",LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getStartTime()),LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getEndTime()));
             throw new InvalidParamException(msg);
         }
         SatelliteGnssData lastGnssData = lastGnssDatas.getLast();
@@ -80,18 +80,27 @@ public class BAlnesMeanOrbitServiceImpl extends ServiceImpl<BAlnesMeanOrbitMappe
         //计算得到轨道周期
         int periodSec = calcPeriodSec(lastGnssData);
         querySatelliteGnssData.putQueryTime(lastGnssData.getTime().minusSeconds(periodSec), lastGnssData.getTime().plusMinutes(1),Boolean.FALSE);
-        List<SatelliteGnssData>  allGnssDatas = satTelemetryStatisticsFeignService.queryGnssData(querySatelliteGnssData).getInfo();
+        CommonResponse<List<SatelliteGnssData>>  commonResponse = satTelemetryStatisticsFeignService.queryGnssData(querySatelliteGnssData);
+        if(!commonResponse.isStatus()){
+            throw new InvalidParamException(commonResponse.getMsg());
+        }
+        List<SatelliteGnssData>  allGnssDatas = commonResponse.getInfo();
         if(ObjectUtil.isNull(allGnssDatas)){
             allGnssDatas = new ArrayList<>();
         }
+        StringBuilder builder = new StringBuilder();
         if (allGnssDatas.size() < formationParamCfg.getMinGnssSize()) {
-            String msg = String.format("GNSS 有效定位数据量为【%s】个，不满足【%s】个",allGnssDatas.size(),formationParamCfg.getMinGnssSize());
-            throw new InvalidParamException(msg);
+            String msg = String.format("%s 至 %s 时间段，有效定位数据量为【%s】个，不满足【%s】个, 采用【单点定轨】",LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getStartTime()),LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getEndTime()) ,allGnssDatas.size(),formationParamCfg.getMinGnssSize());
+            builder.append(msg);
+            log.error(msg);
+            allGnssDatas.clear();
+            allGnssDatas.add(lastGnssData);
         }
         //进行平根转换
-        return calcMeanOrbit(allGnssDatas, satellite.getId(), lastGnssData.getTime(),true);
+        BAlnesMeanOrbit alnesMeanOrbit = calcMeanOrbit(allGnssDatas, satellite.getId(), lastGnssData.getTime(),saveMeanOrbit);
+        alnesMeanOrbit.setMsg(builder.toString());
+        return alnesMeanOrbit;
     }
-
 
     @Override
     public BAlnesMeanOrbit calcVirtualMeanOrbit(CalcVirtualMeanOrbitDTO calcMeanOrbitDTO, OrbitalFormationParamCfg formationParamCfg) {

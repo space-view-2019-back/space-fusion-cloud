@@ -1,14 +1,16 @@
 package com.ht.cloud.util;
 
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.bean.copier.CopyOptions;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.cache.AitDynamicDataSourceCache;
+import com.ht.cloud.model.entity.BCodec;
 import com.ht.cloud.model.entity.BParaClass;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.vo.instruction.InstructionJudgeLogs;
 import com.ht.cloud.model.vo.instruction.InstructionLogs;
+import com.ht.cloud.model.vo.redis.AitFrameDataVO;
+import com.ht.cloud.model.vo.redis.AitPackageDataVO;
+import com.ht.cloud.service.IBCodecService;
 import com.ht.cloud.thread.CommandQueueThread;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import jakarta.annotation.PostConstruct;
@@ -32,6 +34,9 @@ public class ServiceUtil {
 
     @Setter
     private AitDynamicDataSourceCache aitDynamicDataSourceCache;
+
+    @Autowired
+    private IBCodecService codecService;
 
     private CommandQueueThread commandQueueThread;
 
@@ -59,6 +64,20 @@ public class ServiceUtil {
      */
     @Setter
     private ConcurrentHashMap<String, InstructionLogs> satelliteCommandMap = new ConcurrentHashMap<>();
+
+
+    /**
+     * KEY:卫星ID
+     */
+    @Getter
+    private ConcurrentHashMap<Long, AitFrameDataVO> satelliteFrameMap = new ConcurrentHashMap<>();
+
+    @Getter
+    private ConcurrentHashMap<Long, BCodec> satelliteFrameCodeMap = new ConcurrentHashMap<>();
+
+
+    @Getter
+    private ConcurrentHashMap<String, AitPackageDataVO> satellitePackageDataMap = new ConcurrentHashMap<>();
 
     /**
      * 指令日志缓存
@@ -132,6 +151,7 @@ public class ServiceUtil {
         satelliteCommandMap.putIfAbsent(instructionLogs.getStarCode(), new InstructionLogs(instructionLogs));
         satelliteCommandMap.get(instructionLogs.getStarCode()) .addLogs(instructionLogs);
     }
+
 
     /**
      * 添加指令日志到缓存

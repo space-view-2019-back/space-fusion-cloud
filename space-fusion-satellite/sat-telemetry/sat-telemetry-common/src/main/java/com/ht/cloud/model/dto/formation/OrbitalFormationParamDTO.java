@@ -31,6 +31,9 @@ public class OrbitalFormationParamDTO extends SatelliteGnssData {
      */
     private boolean normal;
 
+    public static final LocalDateTime REFERENCE_TIME_BEIJING = LocalDateTime.of(2017, 1, 1, 8, 0);
+
+
     public static OrbitalFormationParamDTO makeData(Set<BPackageData> packageDataList, OrbitalFormationParamCfg paramCfgBO, Long satelliteId) {
         List<BPackageData> packageDataArray = new ArrayList<>(packageDataList);
         for (int i = packageDataArray.size() - 1; i >= 0; i--) {
@@ -56,11 +59,10 @@ public class OrbitalFormationParamDTO extends SatelliteGnssData {
         orbitalCtlParamDTO.setVx(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vx"),paramCfgBO.getPackageCode()));
         orbitalCtlParamDTO.setVy(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vy"),paramCfgBO.getPackageCode()));
         orbitalCtlParamDTO.setVz(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("vz"),paramCfgBO.getPackageCode()));
-
+        orbitalCtlParamDTO.setTime(REFERENCE_TIME_BEIJING.plusSeconds(getFixedData(satelliteId, packageData.getData(), paramCfgBO.getPramsMap().get("time")
+                ,paramCfgBO.getPackageCode()).intValue()));
         return orbitalCtlParamDTO;
     }
-
-
 
     public static List<OrbitalFormationParamDTO> makeDataList(Set<BPackageData> packageDataList, OrbitalFormationParamCfg paramCfgBO, Long satelliteId) {
         List<OrbitalFormationParamDTO> dataList = new ArrayList<>(packageDataList.size());

@@ -68,7 +68,6 @@ public class PkgController {
 
         //        // 使用 Map 便于根据包名去重和聚合
         Map<String, SystemClassGroup> systemClassGroupMap = new LinkedHashMap<>();
-
         sateliteGroupMap.forEach((dbName, satelites) -> {
             List<BSysClass> sysClassList = ServiceUtil.instance.getAitDynamicDataSourceCache().execute(dbName, () -> sysClassService.lambdaQuery().list());
 
@@ -86,14 +85,15 @@ public class PkgController {
                                     ServiceUtil.instance.getSatCodeMap().get(satelite.getSateliteGuid())
                                     ,pkg.getClassName());
                             packageGroup.getPkgId().put(satelite.getSateliteGuid(),pkgCode);
-                            // 获取该包下所有参数
-                            List<BParam> paramList = ServiceUtil.instance.getPackageParamMap().get(pkgCode);
-                            if (CollectionUtil.isNotEmpty(paramList)) {
-                                paramList.forEach(item->{
-                                    packageGroup.addPackageParam(item,pkgCode);
-                                });
+                            if(!satelliteDTO.isPkg()){
+                                // 获取该包下所有参数
+                                List<BParam> paramList = ServiceUtil.instance.getPackageParamMap().get(pkgCode);
+                                if (CollectionUtil.isNotEmpty(paramList)) {
+                                    paramList.forEach(item->{
+                                        packageGroup.addPackageParam(item,pkgCode);
+                                    });
+                                }
                             }
-
                         });
                     }
                 });
@@ -103,8 +103,6 @@ public class PkgController {
         for (SystemClassGroup systemClassGroup : systemClassGroupList) {
             // 先按参数code（pc）排序，再按参数名称（pn）排序
             systemClassGroup.getPackageGroups().sort(Comparator.comparing(PackageGroup::getPkgCode));
-
-
             systemClassGroup.getPackageGroups().forEach(packageGroup -> {
                 // 先按参数code（pc）排序，再按参数名称（pn）排序
                 packageGroup.getParamList().sort(Comparator.comparing(PackageParamGroup::getPc)

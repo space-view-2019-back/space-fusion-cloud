@@ -1,7 +1,9 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.AitDynamicDataSourceCache;
+import com.ht.cloud.config.RedisTelemetryTopicRegistrar;
 import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BParaClass;
 import com.ht.cloud.dao.mapper.BParaClassMapper;
@@ -32,28 +34,39 @@ public class BParaClassServiceImpl extends ServiceImpl<BParaClassMapper, BParaCl
     @Autowired
     private IBParamService paramService;
 
-    @Override
-    public void initParamClass(AitDynamicDataSourceCache aitDynamicDataSourceCache, String dsKey) {
-        Map<String,List<BParaClass>> saPackageGroups  =   aitDynamicDataSourceCache.executeDB(dsKey,()-> lambdaQuery()
-                .list()).stream().collect(Collectors.groupingBy(item->item.groupKey(dsKey)));
+    @Autowired
+    private RedisTelemetryTopicRegistrar redisTelemetryTopicRegistrar;
 
-        saPackageGroups.forEach((key,vals)->{
-            log.info("{} 遥测包#{} 数量 为：{}",dsKey,key,vals.size());
+    @Override
+    public void initParamClass(AitDynamicDataSourceCache aitDynamicDataSourceCache, String dsKey, List<Long> satelliteNumList) {
+        Map<String, List<BParaClass>> saPackageGroups = aitDynamicDataSourceCache.executeDB(dsKey, () -> lambdaQuery()
+                .list()).stream().collect(Collectors.groupingBy(item -> item.groupKey(dsKey)));
+
+        saPackageGroups.forEach((key, vals) -> {
+            log.info("{} 遥测包#{} 数量 为：{}", dsKey, key, vals.size());
+            if (CollectionUtil.isNotEmpty(satelliteNumList)) {
+                vals.forEach(item -> {
+                    satelliteNumList.forEach(satelliteNum -> {
+                        redisTelemetryTopicRegistrar.subscribeTelemetryPackageChannel(satelliteNum, item.getClassName());
+                    });
+                });
+            }
+
         });
 
-       Map<String,List<BParam>> satParamGroups  = aitDynamicDataSourceCache.executeDB(dsKey,()-> paramService.lambdaQuery()
-                .list()).stream()
-               .filter(item->ServiceUtil.instance.getSatCodeMap().containsKey(item.getParentGuid()))
-               .collect(Collectors.groupingBy(BParam::groupCode));
-        satParamGroups.forEach((key,vals)->{
+        Map<String, List<BParam>> satParamGroups = aitDynamicDataSourceCache.executeDB(dsKey, () -> paramService.lambdaQuery()
+                        .list()).stream()
+                .filter(item -> ServiceUtil.instance.getSatCodeMap().containsKey(item.getParentGuid()))
+                .collect(Collectors.groupingBy(BParam::groupCode));
+        satParamGroups.forEach((key, vals) -> {
 //            log.info("{} 遥测参数#{} 数量 为：{}",dsKey,key,vals.size());
-            if(ServiceUtil.instance.getPackageParamMap().containsKey(key)){
+            if (ServiceUtil.instance.getPackageParamMap().containsKey(key)) {
                 System.out.println("1");
             }
         });
 
-        ServiceUtil.instance.getPackageParamMap().putAll(satParamGroups );
-        ServiceUtil.instance.getSatellitePackageMap().putAll(saPackageGroups );
+        ServiceUtil.instance.getPackageParamMap().putAll(satParamGroups);
+        ServiceUtil.instance.getSatellitePackageMap().putAll(saPackageGroups);
     }
 
 

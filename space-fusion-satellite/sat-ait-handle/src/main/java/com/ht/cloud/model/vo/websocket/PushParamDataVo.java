@@ -16,6 +16,11 @@ import lombok.NoArgsConstructor;
 public class PushParamDataVo {
 
     /**
+     * 星上时间，TS
+     */
+    private String satelliteTime;
+
+    /**
      * b_param表id
      */
     private String paramId;

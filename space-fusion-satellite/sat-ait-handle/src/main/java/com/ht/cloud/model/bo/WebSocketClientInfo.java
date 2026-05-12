@@ -1,5 +1,6 @@
 package com.ht.cloud.model.bo;
 
+import com.ht.cloud.model.enums.AitWebSocketTypeEnum;
 import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
 import io.netty.channel.Channel;
 import lombok.Data;
@@ -25,7 +26,7 @@ public class WebSocketClientInfo {
     /**
      * 推送类型
      */
-    private WebSocketPushTypeEnum type;
+    private AitWebSocketTypeEnum type;
 
     private Channel channel;
 

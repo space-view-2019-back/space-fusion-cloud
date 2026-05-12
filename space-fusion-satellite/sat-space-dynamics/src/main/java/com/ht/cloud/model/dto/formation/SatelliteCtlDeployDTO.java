@@ -59,8 +59,9 @@ public class SatelliteCtlDeployDTO {
      */
     private Long  stationId;
 
-    public SatelliteCtlDeployDTO(Long localSatelliteId,Long  orbitCtlId,Long  stationId) {
+    public SatelliteCtlDeployDTO(Long localSatelliteId,Long  orbitCtlId, OrbitControlConfig orbitControlConfig,Long  stationId) {
         this.localSatelliteId = localSatelliteId;
+        this.orbitControlConfig = orbitControlConfig;
         this.orbitCtlId = orbitCtlId;
         this.stationId = stationId;
     }

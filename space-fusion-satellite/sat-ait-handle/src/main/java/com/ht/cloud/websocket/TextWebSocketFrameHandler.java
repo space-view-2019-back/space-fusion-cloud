@@ -4,10 +4,12 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.WebSocketClientInfo;
-import com.ht.cloud.model.dto.WebSocketSubscribeDto;
-import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
+import com.ht.cloud.model.dto.socket.AitWebSocketSubscribeDto;
+import com.ht.cloud.model.enums.AitWebSocketTypeEnum;
 import com.ht.cloud.model.vo.instruction.InstructionLogs;
+import com.ht.cloud.model.vo.redis.AitPackageDataVO;
 import com.ht.cloud.util.ServiceUtil;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import io.netty.channel.Channel;
@@ -31,7 +33,7 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, TextWebSocketFrame msg) {
         String message = msg.text();
-        WebSocketSubscribeDto info = JacksonUtil.parseObject(message, WebSocketSubscribeDto.class);
+        AitWebSocketSubscribeDto info = JacksonUtil.parseObject(message, AitWebSocketSubscribeDto.class);
         try {
             EntityValidateUtil.valid(info);
         } catch (Exception exception) {
@@ -39,29 +41,32 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
             WebSocketSession.sendMessage(ctx.channel(), errorMst);
             return;
         }
-        WebSocketPushTypeEnum pushEnum = info.getType();
+        AitWebSocketTypeEnum pushEnum = info.getType();
         /* 来自WebSocket的心跳包，暂不进行打印或者处理 */
-        if (!WebSocketPushTypeEnum.HEART.equals(pushEnum)) {
+        if (!AitWebSocketTypeEnum.HEART.equals(pushEnum)) {
             // 先移除掉之前的对象，避免重复添加到不同类型
             if (ObjectUtil.isNotEmpty(clientInfo.getType())
                     && !clientInfo.getType().equals(info.getType())) {
                 WebSocketSession.getWebSocketMap().get(clientInfo.getType()).remove(clientInfo);
             }
             clientInfo.setType(pushEnum);
+            handleParamPush(info, ctx.channel());
             switch (pushEnum) {
-
-                case PACKAGE,DELAY_PACKAGE-> {
-                    // 参数类型，需追加订阅
-                    handleParamPush(info, ctx.channel());
-                }
                 case INSTRUCTION-> {
                     // 参数类型，需追加订阅
-                    handleParamPush(info, ctx.channel());
                     handleInstruction(info, ctx.channel());
+                }
+                case FRAME-> {
+                    // 参数类型，需追加订阅
+                    handleFrame(info, ctx.channel());
+                }
+                case PACKAGE_DATA,DELAY_PACKAGE_DATA-> {
+                    // 参数类型，需追加订阅
+                    handlePackage(info, ctx.channel());
                 }
                 default -> {
                     // 其他类型，直接替换订阅
-                    handleOtherPush(info);
+//                    handleOtherPush(info);
                 }
             }
             // 添加至map
@@ -72,24 +77,41 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
         WebSocketSession.sendMessage(ctx.channel(), null);
     }
 
-    private void handleInstruction(WebSocketSubscribeDto info, Channel channel) {
+    private void handlePackage(AitWebSocketSubscribeDto info, Channel channel) {
+        //避免卡顿
+        String pkgKey  = clientInfo.getParamsSet().stream().toList().getFirst();
+        AitPackageDataVO aitPackageDataVO = ServiceUtil.instance.getSatellitePackageDataMap().get(pkgKey+"_"+info.getType().getType());
+        if(ObjectUtil.isNotNull(aitPackageDataVO)){
+            WebSocketSession.sendMessage(channel, JacksonUtil.toJsonString(aitPackageDataVO));
+        }
+    }
+
+    private void handleInstruction(AitWebSocketSubscribeDto info, Channel channel) {
        List<InstructionLogs> instructionLogsList = clientInfo.getParamsSet()
                 .stream()
-                .map(item-> ServiceUtil.instance.getCommand(ServiceUtil.instance.getSatCodeMap().get(Long.valueOf(item)).toString()))
+                .map(item-> ServiceUtil.instance.getCommand(
+                        ServiceUtil.instance.getSatCodeMap().getOrDefault(Long.valueOf(item), SfCoreSystemGlobalConstant.ALL_SAT).toString())
+                )
                         .filter(Objects::nonNull).sorted(Comparator.comparing(InstructionLogs::getSendCommandTime)).toList();
+
        if(CollectionUtil.isNotEmpty(instructionLogsList)){
            WebSocketSession.sendMessage(channel, JacksonUtil.toJsonString(instructionLogsList));
        }
     }
 
+    private void handleFrame(AitWebSocketSubscribeDto info, Channel channel) {
+        String satelliteId = clientInfo.getParamsSet().stream().toList().getFirst();
+        ServiceUtil.instance.getCodecService().initFrameByteOffset(satelliteId);
+    }
 
-    private boolean handleOtherPush(WebSocketSubscribeDto subscribeDto) {
+
+    private boolean handleOtherPush(AitWebSocketSubscribeDto subscribeDto) {
         clientInfo.getParamsSet().clear();
         clientInfo.getParamsSet().add(subscribeDto.getParams());
         return true;
     }
 
-    private boolean handleParamPush(WebSocketSubscribeDto subscribeDto, Channel channel) {
+    private boolean handleParamPush(AitWebSocketSubscribeDto subscribeDto, Channel channel) {
         clientInfo.getParamsSet().clear();
         String[] params = subscribeDto.getParams().split(SatSystemGlobalConstant.COMMA);
         clientInfo.getParamsSet().addAll(Arrays.asList(params));

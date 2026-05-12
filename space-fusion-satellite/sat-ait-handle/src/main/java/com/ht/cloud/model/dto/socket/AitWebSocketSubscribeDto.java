@@ -1,6 +1,6 @@
-package com.ht.cloud.model.dto;
+package com.ht.cloud.model.dto.socket;
 
-import com.ht.cloud.model.enums.WebSocketPushTypeEnum;
+import com.ht.cloud.model.enums.AitWebSocketTypeEnum;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -11,7 +11,7 @@ import lombok.NonNull;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class WebSocketSubscribeDto {
+public class AitWebSocketSubscribeDto {
 
     /**
      * 订阅参数
@@ -23,6 +23,6 @@ public class WebSocketSubscribeDto {
      * 推送类型
      */
     @NonNull
-    private WebSocketPushTypeEnum type;
+    private AitWebSocketTypeEnum type;
 
 }

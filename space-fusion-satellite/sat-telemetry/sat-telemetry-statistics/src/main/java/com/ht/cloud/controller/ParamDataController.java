@@ -937,7 +937,7 @@ public class ParamDataController {
         /* 先找出对应的包数据 */
         Set<BPackageData> packageDataSet = SpringUtil.getBean(ITDBPackageDataService.class)
                 .query(pkgIds, TimeTypeEnum.SATELLITE_TIME, new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME,TelemetryTypeEnum.DELAYED},
-                        Boolean.FALSE, querySatelliteGnssData.getStartTime(), querySatelliteGnssData.getEndTime());
+                        Boolean.FALSE, querySatelliteGnssData.getStartTime().minusHours(2), querySatelliteGnssData.getEndTime());
         List<SatelliteGnssData> result = new ArrayList<>();
         if (CollectionUtil.isNotEmpty(packageDataSet)) {
             if(querySatelliteGnssData.isLast()){
@@ -945,11 +945,20 @@ public class ParamDataController {
                 result.add(gnssParamDto.trans());
             }else {
                 List<OrbitalFormationParamDTO> gnssParamDtoList  = OrbitalFormationParamDTO.makeDataList(packageDataSet, formationParamCfg, querySatelliteGnssData.getSatelliteId());
+                gnssParamDtoList.removeIf(item-> !isBetweenInclusive(item.getTime(),querySatelliteGnssData.getStartTime(),querySatelliteGnssData.getEndTime()));
                 result.addAll(gnssParamDtoList.stream().map(OrbitalFormationParamDTO::trans).toList());
                 log.info("GNSS有效数据量共 {} 个",gnssParamDtoList.size());
             }
         }
         return CommonResponse.success(result);
+    }
+
+    public static boolean isBetweenInclusive(
+            LocalDateTime target,
+            LocalDateTime start,
+            LocalDateTime end) {
+        // start <= target <= end
+        return !target.isBefore(start) && !target.isAfter(end);
     }
 
 }

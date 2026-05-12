@@ -304,9 +304,13 @@ public class SatelliteFormationParamController {
 
 
         Map<Long, BSatellite> satelliteMap = satelliteList.stream().collect(Collectors.toMap(BSatellite::getId, Function.identity()));
-        if (hasBasicSatellite) {
-            satelliteMap.get(basicSatelliteId).setLastMeanOrbitId(basicSatelliteRecord.getMeanOrbitId());
-        }
+
+//        if (hasBasicSatellite) {
+//            satelliteMap.get(basicSatelliteId).setLastMeanOrbitId(basicSatelliteRecord.getMeanOrbitId());
+//        }
+
+
+
         List<Long> meanOrbitIdList = satelliteList.stream().map(BSatellite::getLastMeanOrbitId).toList();
         Map<Long, BAlnesMeanOrbit> meanOrbitMap = new HashMap<>();
         if (CollectionUtil.isNotEmpty(meanOrbitIdList)) {
@@ -316,7 +320,8 @@ public class SatelliteFormationParamController {
         BAlnesMeanOrbit emptyOrbit = new BAlnesMeanOrbit();
         if (hasBasicSatellite) {
             SatelliteFormationParamViewVO.BasicSatelliteVO basicSatellite = new SatelliteFormationParamViewVO.BasicSatelliteVO(satelliteMap.get(basicSatelliteId));
-            basicSatellite.addMeanOrbit(meanOrbitMap.getOrDefault(basicSatelliteId, emptyOrbit));
+            BAlnesMeanOrbit alnesMeanOrbit =  alnesMeanOrbitService.getById(basicSatelliteRecord.getMeanOrbitId());
+            basicSatellite.addMeanOrbit(alnesMeanOrbit);
             basicSatellite.addBasicRecord(basicSatelliteRecord);
             satelliteFormationParamViewVO.setBasicSatellite(basicSatellite);
         }

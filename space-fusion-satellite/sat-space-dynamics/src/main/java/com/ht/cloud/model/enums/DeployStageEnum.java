@@ -35,4 +35,8 @@ public enum DeployStageEnum {
         }
         throw new IllegalArgumentException("未知的部署阶段 code: " + code + "，取值：0-升轨 1-相位精控");
     }
+
+    public boolean isAscent() {
+        return   ASCENT.equals(this);
+    }
 }

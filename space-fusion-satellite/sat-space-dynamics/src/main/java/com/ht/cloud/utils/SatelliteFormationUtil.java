@@ -20,7 +20,6 @@ import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.ht.cloud.utils.orbit.OrbitUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.exception.MarkDataException;
-import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.SpringUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -59,6 +58,7 @@ import java.io.BufferedWriter;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -296,7 +296,8 @@ public class SatelliteFormationUtil {
 
     public static void calcOrbitControlPlan( OrbitControllerConditionDTO orbitControllerConditionDTO ,boolean calcStartFlag,Integer autoPlanDur,double calcTarAm) {
         BAlnesMeanOrbit localOrbit = orbitControllerConditionDTO.getLocalOrbit(), basicOrbit = orbitControllerConditionDTO.getBasicOrbit();
-        double deltaRAANRef = orbitControllerConditionDTO.getCtlDeployDTO().getDeltaRAANRef(), deltaArgOfLatRef = orbitControllerConditionDTO.getCtlDeployDTO().getDeltaArgOfLatRef();
+        double deltaRAANRef = orbitControllerConditionDTO.getCtlDeployDTO().getDeltaRAANRef()
+                , deltaArgOfLatRef = orbitControllerConditionDTO.getCtlDeployDTO().getDeltaArgOfLatRef();
         OrbitControlPlanConfig planConfig = orbitControllerConditionDTO.getCtlDeployDTO().getPlanControlConfig();
         // —— 前文步骤 1~2：标称轨道计算 ——
         // 将当前时刻轨道平根与标称平根统一到 TOD 意义下的输出（见 calculateNominalOrbit）
@@ -315,58 +316,67 @@ public class SatelliteFormationUtil {
         if(deltaBarAmM < 0){
             deltaBarAmM = calcTarAm;
         }
-
-        if (DeployStageEnum.ASCENT.equals(planConfig.getDepStage())) {
-            if (calcStartFlag) {
-                boolean  useRaanRule =  orbitControllerConditionDTO.getCtlDeployDTO().getPlanControlConfig().isUseRaanRule();
-                // 升轨时机计算（内部使用 m 单位统一计算）
-                FUREQ9_OrbitRaiseTimeResult fureq9_orbitRaiseTimeResult = calcAscWindow(localOrbit, calcResult, planConfig, deltaBarAmM,useRaanRule);
-//                orbitControllerConditionDTO.setFureq9OrbitRaiseTimeResult(fureq9_orbitRaiseTimeResult);
+        if (calcStartFlag) {
+            boolean  useRaanRule =  orbitControllerConditionDTO.getCtlDeployDTO().getPlanControlConfig().isUseRaanRule();
+            // 升轨时机计算（内部使用 m 单位统一计算）
+            FUREQ9_OrbitRaiseTimeResult fureq9_orbitRaiseTimeResult = calcAscWindow(localOrbit, calcResult, planConfig, deltaBarAmM,useRaanRule);
+            if (planConfig.getDepStage().isAscent()){
                 if (!fureq9_orbitRaiseTimeResult.isAscensionStartFlag()) {
                     //不启动
-                    throw new MarkDataException(String.format("升轨不启动，预估启动时间为：%s", LocalDateTimeUtil.formatNormal(fureq9_orbitRaiseTimeResult.getManeuverStartTime())));
+                    throw new MarkDataException(String.format("【%s】不启动，预估启动时间为：%s",planConfig.getDepStage().getDesc(),
+                            LocalDateTimeUtil.formatNormal(fureq9_orbitRaiseTimeResult.getManeuverStartTime())));
                 }
+            }else{
+                //不启动
+                if (!fureq9_orbitRaiseTimeResult.isAscensionStartFlag()) {
+                    //不启动
+                    throw new MarkDataException(String.format("【%s】不启动",planConfig.getDepStage().getDesc()));
+                }
+                calcFUREQ13(orbitControllerConditionDTO, autoPlanDur, localOrbit, planConfig, deltaBarAmM, refOrbital,fureq9_orbitRaiseTimeResult);
             }
-            BStation station = SpringUtil.getBean(IBTelemetryPlanService.class).getStation(orbitControllerConditionDTO.getCtlDeployDTO().getStationId());
-            orbitControllerConditionDTO.getCtlDeployDTO().setFactoryParameters(SpringUtil.getBean(IBSatelliteService.class).getSatelliteExpInfo(localOrbit.getSatelliteId()).getFactoryParameters());
-            LocalDateTime now = localOrbit.getSatelliteAt(), endTime = now.plusDays(autoPlanDur);
-            List<StationVisibilityResult> stationVisibilityResults =
-                    new MeanOrbitStationVisibilityAnalysisUtil().analysisStationByMeanOrbit(localOrbit, station
-                            , now, endTime);
-            stationVisibilityResults.forEach(StationVisibilityResult::printMsg);
-            StationVisibilityResult firstResult = stationVisibilityResults.getFirst();
-            LocalDateTime insUploadEndTime = firstResult.getEndTime();
-
-            FUREQ13_InputDTO fureq13InputDTO =
-                    new FUREQ13_InputDTO(localOrbit, planConfig, orbitControllerConditionDTO.getCtlDeployDTO().getOrbitControlConfig(), orbitControllerConditionDTO.getCtlDeployDTO().getFactoryParameters(), now, insUploadEndTime);
-
-            fureq13InputDTO.setDeltaAm(deltaBarAmM);
-            fureq13InputDTO.setRefOrbit(refOrbital);
-            FUREQ13_OrbitControlResultDTO resultDTO = OrbitControlIgnitionCalculator.calculate(fureq13InputDTO);
-            orbitControllerConditionDTO.setFureq13OrbitControlResult(resultDTO);
+        }
+        if (planConfig.getDepStage().isAscent()) {
+            calcFUREQ13(orbitControllerConditionDTO, autoPlanDur, localOrbit, planConfig, deltaBarAmM, refOrbital,new FUREQ9_OrbitRaiseTimeResult());
         }
     }
 
-    /**
-     * 相位精控点火时序计算
-     * @param localOrbit
-     * @param basicOrbit
-     * @param deltaRAANRef
-     * @param deltaArgOfLatRef
-     * @param planConfig
-     * @return
-     */
-    public static FUREQ9_OrbitRaiseTimeResult calcPhaseFineTiming(
-            BAlnesMeanOrbit localOrbit,
-            BAlnesMeanOrbit basicOrbit,
-            double deltaRAANRef,
-            double deltaArgOfLatRef, OrbitControlPlanConfig planConfig
-    ) {
-        // 标称轨道计算
-        CalculationResult calcResult = calculateNominalOrbit(localOrbit, basicOrbit, deltaRAANRef, deltaArgOfLatRef);
-        // TODO: 相位精控点火时序计算逻辑待实现
-        return null;
+    private static void calcFUREQ13(OrbitControllerConditionDTO orbitControllerConditionDTO
+            , Integer autoPlanDur, BAlnesMeanOrbit localOrbit, OrbitControlPlanConfig planConfig
+            , double deltaBarAmM, BAlnesMeanOrbit refOrbital,FUREQ9_OrbitRaiseTimeResult fureq9_orbitRaiseTimeResult) {
+        BStation station = SpringUtil.getBean(IBTelemetryPlanService.class).getStation(orbitControllerConditionDTO.getCtlDeployDTO().getStationId());
+        orbitControllerConditionDTO.getCtlDeployDTO().setFactoryParameters(SpringUtil.getBean(IBSatelliteService.class).getSatelliteExpInfo(localOrbit.getSatelliteId()).getFactoryParameters());
+        LocalDateTime now = localOrbit.getSatelliteAt(), endTime = now.plusDays(autoPlanDur);
+        List<StationVisibilityResult> stationVisibilityResults =
+                new MeanOrbitStationVisibilityAnalysisUtil().analysisStationByMeanOrbit(localOrbit, station
+                        , now, endTime);
+        stationVisibilityResults.forEach(StationVisibilityResult::printMsg);
+        StationVisibilityResult firstResult = stationVisibilityResults.getFirst();
+        LocalDateTime cmdUploadTime = firstResult.getEndTime();
+
+        FUREQ13_InputDTO fureq13InputDTO =
+                new FUREQ13_InputDTO(localOrbit, planConfig, orbitControllerConditionDTO.getCtlDeployDTO().getOrbitControlConfig(),
+                        orbitControllerConditionDTO.getCtlDeployDTO().getFactoryParameters(), now, cmdUploadTime);
+        fureq13InputDTO.setFureq9_orbitRaiseTimeResult(fureq9_orbitRaiseTimeResult);
+        fureq13InputDTO.setDeltaAm(deltaBarAmM);
+        fureq13InputDTO.setRefOrbit(refOrbital);
+        FUREQ13_OrbitControlResultDTO resultDTO = OrbitControlIgnitionCalculator.calculate(fureq13InputDTO);
+        orbitControllerConditionDTO.setFureq13OrbitControlResult(resultDTO);
     }
+
+
+
+    private static double cosDeg(double val) {
+        return Math.cos(Math.toRadians(val));
+    }
+
+    public static LocalDateTime maxTime(LocalDateTime t1, LocalDateTime t2) {
+        return t1.isAfter(t2) ? t1 : t2     ;
+    }
+
+    public static double dot_lambda(double a, double inc, double T) {
+        return 360 / T * (1 + 1.5 * OrbitUtil.J2 * Math.pow(RE_M / a, 2) * (4 * Math.pow(cosDeg(inc), 2) - 1));
+    }
+
 
     /**
      * 计算升轨时机窗口（FUREQ9：式(17)~(25) 及步骤 12~14 升轨开始时刻估计）。
@@ -385,63 +395,91 @@ public class SatelliteFormationUtil {
             CalculationResult calcResult, OrbitControlPlanConfig planConfig,
             double deltaBarAmM,boolean  useRaanRule
     ) {
-
         // 【统一单位为米 m】与文档表14单位一致
         double dRAAN0 = calcResult.getDeltaRAAN();                 // deg：允许的最大升交点经度到达偏差 ΔΩ̄_err_max
 
         // —— 步骤 1~2：标称轨道与总待升轨半长轴量 Δā_m（m）——
-        BAlnesMeanOrbit calcOrbital = calcResult.getElements();
+        BAlnesMeanOrbit refOrbital = calcResult.getElements();
         FUREQ9_OrbitRaiseTimeResult out = new FUREQ9_OrbitRaiseTimeResult();
         out.setDeltaBarAmM(deltaBarAmM);
 
-        double aRef = calcOrbital.getSemiMajorAxisM();
-        double eRef = calcOrbital.getEccentricity();
-        double incRef = calcOrbital.getInclination();
+        double aRef = refOrbital.getSemiMajorAxisM();
+        double eRef = refOrbital.getEccentricity();
+        double incRef = refOrbital.getInclination();
         log.info("  a_ref = {}, e_ref = {}, inc_ref = {}", aRef, eRef, incRef);
         double TRef = calculateOrbitPeriodM(aRef);
 
         double a0 = localOrbit.getSemiMajorAxisM();
         double e0 = localOrbit.getEccentricity();
         double inc0 = localOrbit.getInclination();
-        log.info("  a_ref = {}, e_ref = {}, inc_ref = {}", a0, e0, e0);
+        log.info("  a = {}, e = {}, inc = {}", a0, e0, e0);
         double T0 = calculateOrbitPeriodM(a0);
         double da = deltaBarAmM;
         double daOc = planConfig.getBatPlanRaiseM();    // m：单批控制周期内计划升轨半长轴增量 Δā_oc
         double TOc = planConfig.getBatRaiseCycD();
         double tm = da / daOc * TOc; // s：单批升轨控制周期 T_oc
 
-        double dotRAAN0 = -1.5 * 360.0 * J2 / T0 * Math.pow(RE_M / a0, 2) * Math.cos(Math.toRadians(inc0));
-        double dotRAANRef = -1.5 * 360.0 * J2 / TRef * Math.pow(RE_M / aRef, 2) * Math.cos(Math.toRadians(incRef));
-        double ddotRAAN = dotRAAN0 - dotRAANRef;
-
-        double B = -1.5 * J2 * RE_M * RE_M;
-        log.info("  B = {}", B);
-
-        double term1 = -0.4 * B * Math.cos(Math.toRadians(inc0)) / Math.pow(1 - e0 * e0, 2)
-                * tm / (aRef - a0)
-                * (Math.sqrt(MU / Math.pow(aRef, 5)) - Math.sqrt(MU / Math.pow(a0, 5)));
-        double term2 = -B * Math.cos(Math.toRadians(incRef)) / Math.pow(1 - eRef * eRef, 2)
-                * Math.sqrt(MU / Math.pow(aRef, 7)) * tm;
-        double dRAANRad = term1 + term2;
-        double dRAAN = dRAANRad / Math.PI * 180.0;
-        double dRAANErr = ((dRAAN0 + dRAAN) % 360.0 + 360.0) % 360.0;
-        out.setDeltaOmegaErrDeg(dRAANErr);
-
 
         LocalDateTime ts = localOrbit.getSatelliteAt();
-
-        LocalDateTime tm0;
-        LocalDateTime tmf;
-        double RAANerrMax = planConfig.getRelRaanTolDeg();
-        boolean flag = useRaanRule ? dRAANErr < RAANerrMax :true;
-        if (flag) {
-            out.setAscensionStartFlag(true);
-            tm0 = ts;
-            tmf = plusSecondsLocalDateTime(ts, tm);
-        } else {
-            double dt = (RAANerrMax - dRAAN0 - dRAAN) / ddotRAAN;
-            tm0 = plusSecondsLocalDateTime(ts, dt);
-            tmf = plusSecondsLocalDateTime(tm0, tm);
+        LocalDateTime tm0 =null;
+        LocalDateTime tmf = null;
+        if( DeployStageEnum.ASCENT.equals(planConfig.getDepStage())){
+            double dotRAAN0 = -1.5 * 360.0 * J2 / T0 * Math.pow(RE_M / a0, 2) * Math.cos(Math.toRadians(inc0));
+            double dotRAANRef = -1.5 * 360.0 * J2 / TRef * Math.pow(RE_M / aRef, 2) * Math.cos(Math.toRadians(incRef));
+            double ddotRAAN = dotRAAN0 - dotRAANRef;
+            double B = -1.5 * J2 * RE_M * RE_M;
+            log.info("  B = {}", B);
+            double term1 = -0.4 * B * Math.cos(Math.toRadians(inc0)) / Math.pow(1 - e0 * e0, 2)
+                    * tm / (aRef - a0)
+                    * (Math.sqrt(MU / Math.pow(aRef, 5)) - Math.sqrt(MU / Math.pow(a0, 5)));
+            double term2 = -B * Math.cos(Math.toRadians(incRef)) / Math.pow(1 - eRef * eRef, 2)
+                    * Math.sqrt(MU / Math.pow(aRef, 7)) * tm;
+            double dRAANRad = term1 + term2;
+            double dRAAN = dRAANRad / Math.PI * 180.0;
+            double dRAANErr = ((dRAAN0 + dRAAN) % 360.0 + 360.0) % 360.0;
+            out.setDeltaOmegaErrDeg(dRAANErr);
+            double RAANerrMax = planConfig.getRelRaanTolDeg();
+            boolean flag = useRaanRule ? dRAANErr < RAANerrMax :true;
+            if (flag) {
+                out.setAscensionStartFlag(true);
+                tm0 = ts;
+                tmf = plusSecondsLocalDateTime(ts, tm);
+            } else {
+                double dt = (RAANerrMax - dRAAN0 - dRAAN) / ddotRAAN;
+                tm0 = plusSecondsLocalDateTime(ts, dt);
+                tmf = plusSecondsLocalDateTime(tm0, tm);
+            }
+        }else{
+            double A = 1.5 * J2 * RE_M * RE_M;
+            double dum_rad =
+                    -2 * tm / (aRef - a0) * (Math.sqrt(MU / aRef) - Math.sqrt(MU / a0))
+                            -0.4 * A * tm / (aRef - a0) * (Math.sqrt(MU / Math.pow(aRef, 5)) - Math.sqrt(MU / Math.pow(a0, 5)))
+                            * (4 * Math.pow(cosDeg(inc0), 2) - 1)
+                            -Math.sqrt(MU / Math.pow(aRef, 3))
+                            * (1 + A / Math.pow(aRef, 2) * (4 * Math.pow(cosDeg(incRef), 2) - 1))
+                            * tm;
+            double dum = dum_rad / Math.PI * 180;
+            //相位精控
+            // 计算当前相对相位
+            double du = localOrbit.getArgOfLat() - refOrbital.getArgOfLat();
+            double du_err = du + dum;
+            out.setDeltaLambdaErrDeg(du_err);
+            double dub = planConfig.getRaiseTgtPhBiasDeg();
+            du = OrbitUtil.modDeg(du - dub) - 360;
+            if(du == -360){
+                du =0;
+            }
+            // 计算相对相位变化率
+            double dot_u0 = dot_lambda(a0, inc0, T0);     // deg/s
+            double dot_uref = dot_lambda(aRef, incRef, TRef);
+            double ddot_u = dot_u0 - dot_uref;
+            double tpc = du / (-ddot_u) - deltaBarAmM / 2;
+            double tpcDay = tpc / 24/60/60;
+            if (tpcDay <=  2) {
+                out.setAscensionStartFlag(true);
+                tm0 = plusSecondsLocalDateTime(ts, tpc);
+                tmf = plusSecondsLocalDateTime(tm0, tm);
+            }
         }
         out.setManeuverStartTime(tm0);
         out.setManeuverEndTime(tmf);
@@ -522,6 +560,7 @@ public class SatelliteFormationUtil {
         // 5) 纬度幅角
         // 公式 (9): λ_TODref = mod(λ_TODst + Δλ_ref, 2π)
         calcOrbital.setArgOfLat(OrbitUtil.modDeg(basicOrbit.getArgOfLat() + deltaArgOfLatRef));
+
         // 公式 (10): Δλ = λ_TOD - λ_TODref
         result.setDeltaArgOfLat(localOrbit.getArgOfLat() - calcOrbital.getArgOfLat());
 
