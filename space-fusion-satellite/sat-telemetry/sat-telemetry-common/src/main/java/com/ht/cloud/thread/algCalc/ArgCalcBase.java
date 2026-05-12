@@ -67,6 +67,13 @@ public class ArgCalcBase {
      */
     private AlgorithmCalcTypeEnum algorithmCalcType;
 
+    /**
+     * QUERY_BATCH 模式下由外部预加载并切分好的遥测数据。
+     * key 为格式化后的卫星时间字符串，与 getParamData() 的分组 key 保持一致。
+     * 非 null 且非空时，getParamData() 将直接返回此 Map 而不再查库。
+     */
+    private Map<String, List<BParamData>> preloadedParamData;
+
     public ArgCalcBase(AlgorithmCalcDTO calcDTO) {
         this.algorithmVo = calcDTO.getAlgorithmVo();
         this.paramStartTime = calcDTO.getParamStartTime();
@@ -77,6 +84,7 @@ public class ArgCalcBase {
         this.redisService = SpringUtil.getBean(IRedisService.class);
         paramMappingItemList = ParamMappingReflectUtil.parseMapping(algorithmVo.getParamMapping());
         calcProcessBuilder = new StringBuilder();
+        this.preloadedParamData = calcDTO.getPreloadedParamData();
     }
 
 
@@ -165,6 +173,17 @@ public class ArgCalcBase {
     }
 
     protected Map<String, List<BParamData>> getParamData(List<TelemetryTypeEnum> telemetryTypeList){
+        // QUERY_BATCH 模式下优先使用外部预加载好的数据，避免重复查库
+        if (AlgorithmCalcTypeEnum.QUERY_BATCH.equals(this.algorithmCalcType)
+                && CollectionUtil.isNotEmpty(preloadedParamData)) {
+            addProcessBuilder(String.format("使用预加载遥测数据：卫星%s,时间范围%s~%s(%s)",
+                    algorithmVo.getSatelliteId(),
+                    LocalDateTimeUtil.formatNormal(getParamStartTime()),
+                    LocalDateTimeUtil.formatNormal(getParamEndTime()),
+                    telemetryTypeList.stream().map(TelemetryTypeEnum::getDesc).toList()));
+            return preloadedParamData;
+        }
+        // 实时查询（NORMAL / 无预加载数据时兜底）
         Long[] paramIds = ParamMappingReflectUtil.resolveParamIds(paramMappingItemList, algorithmVo.getSatelliteId());
         List<BParamData> paramDatas = paramDataService.queryFromPackage(
                 paramIds,
