@@ -203,7 +203,7 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
     public void handleCallBack(BProcess process,ProcessStatusEnum processStatus) {
         String authorization = StpUtil.getTokenValue();
         switch (process.getType()) { // 异步和同步调用，二选一
-            case RAG_FILE_ACCESS_APPROVE -> { // 最保险的做法，三秒后执行回调，需要前端配合3秒内防重复提交和3秒后刷新
+            case RAG_FILE_ACCESS_APPROVE,PRODUCTION_PLANNING -> { // 最保险的做法，三秒后执行回调，需要前端配合3秒内防重复提交和3秒后刷新
                 VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                     try {
                         // 延迟 3 秒。虚拟线程 sleep 不会阻塞底层 OS 线程，代价极低
