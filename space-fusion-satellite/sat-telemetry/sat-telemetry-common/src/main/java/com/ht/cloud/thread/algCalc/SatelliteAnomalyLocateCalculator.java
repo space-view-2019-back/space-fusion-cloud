@@ -278,7 +278,7 @@ public class SatelliteAnomalyLocateCalculator extends ArgCalcBase {
                     }
                 });
 
-        addProcessBuilder(String.format("数据加载完成，共 %d 帧", sampleList.size()));
+//        addProcessBuilder(String.format("数据加载完成，共 %d 帧", sampleList.size()));
     }
 
     @Override
@@ -312,7 +312,7 @@ public class SatelliteAnomalyLocateCalculator extends ArgCalcBase {
             }
         }
         sampleList = mergedList;
-        addProcessBuilder(String.format("ZC行合并完成，剩余 %d 帧", sampleList.size()));
+//        addProcessBuilder(String.format("ZC行合并完成，剩余 %d 帧", sampleList.size()));
 
         // ---- 阶段一：预收集所有触发帧的 GNSS 递推 DTO ----
         // key = 帧在 sampleList 中的 idx，value = 对应的远程请求参数
@@ -354,7 +354,7 @@ public class SatelliteAnomalyLocateCalculator extends ArgCalcBase {
                     .map(gnssIndexDtoMap::get).collect(Collectors.toList());
             SatSpaceDynamicsFeignService feignService = SpringUtil.getBean(SatSpaceDynamicsFeignService.class);
             int total = dtoList.size();
-            addProcessBuilder(String.format("[模块四-预处理] 共 %d 帧需要 GNSS 递推，分批（每批 %d 条）调用远程服务", total, GNSS_BATCH_SIZE));
+//            addProcessBuilder(String.format("[模块四-预处理] 共 %d 帧需要 GNSS 递推，分批（每批 %d 条）调用远程服务", total, GNSS_BATCH_SIZE));
             for (int start = 0; start < total; start += GNSS_BATCH_SIZE) {
                 int end = Math.min(start + GNSS_BATCH_SIZE, total);
                 List<GnssOrbitPropagateDTO> chunk = dtoList.subList(start, end);
@@ -375,7 +375,7 @@ public class SatelliteAnomalyLocateCalculator extends ArgCalcBase {
                             start, end - 1, e.getMessage()));
                 }
             }
-            addProcessBuilder(String.format("[模块四-预处理] 成功获取 %d / %d 条 GNSS 递推结果", orbitCache.size(), total));
+//            addProcessBuilder(String.format("[模块四-预处理] 成功获取 %d / %d 条 GNSS 递推结果", orbitCache.size(), total));
         }
 
         // ---- 阶段三：主循环诊断，模块四直接查缓存，不再发远程请求 ----
@@ -396,7 +396,7 @@ public class SatelliteAnomalyLocateCalculator extends ArgCalcBase {
                 prevSample = sampleList.get(idx-1);
             }*/
 
-            addProcessBuilder(String.format("=== 触发诊断（停控原因=%s，帧索引=%d）===", scr, idx));
+//            addProcessBuilder(String.format("=== 触发诊断（停控原因=%s，帧索引=%d）===", scr, idx));
 
             // 模块一：星敏异常（内部子类型写入过程日志，模块级结果置 bit 0）
             if (checkStarSensorAnomaly(prevSample, curr) > 0) {
