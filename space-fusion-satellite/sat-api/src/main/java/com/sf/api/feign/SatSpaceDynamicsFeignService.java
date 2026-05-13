@@ -6,7 +6,9 @@ import com.ht.cloud.model.dto.algorithmCalc.TleBatchQueryAlgorithmCalcDTO;
 import com.ht.cloud.model.dto.formation.SatelliteGnssData;
 import com.ht.cloud.model.dto.formation.SatelliteMeaOrbitCalc;
 import com.ht.cloud.model.dto.orekitCalc.EclipseCycleQueryDTO;
+import com.ht.cloud.model.dto.orekitCalc.GnssOrbitPropagateDTO;
 import com.ht.cloud.model.vo.orekitCalc.EclipseCycleResultVO;
+import com.ht.cloud.model.vo.orekitCalc.GnssOrbitPropagateVO;
 import com.sf.api.dto.space.ManualSatelliteDTO;
 import com.sf.api.dto.space.OrbitalPeriodDTO;
 import com.sf.api.dto.space.PeriodNumberDTO;
@@ -43,5 +45,18 @@ public interface SatSpaceDynamicsFeignService {
 
     @PostMapping("/tleAlgorithm/tleAlgorithmCalc")
     CommonResponse<List<OrbitEvolutionAnalysisDTO>> tleAlgorithmCalc(@RequestBody TleBatchQueryAlgorithmCalcDTO dto);
+
+    /**
+     * GNSS 轨道递推误差计算（供星上异常定位算法模块四使用）
+     */
+    @PostMapping("/orekit/propagateGnssOrbitError")
+    CommonResponse<GnssOrbitPropagateVO> propagateGnssOrbitError(@RequestBody GnssOrbitPropagateDTO dto);
+
+    /**
+     * GNSS 轨道递推误差批量计算（供星上异常定位算法模块四批量预处理使用）
+     * <p>按入参顺序返回等长结果列表，单条计算失败时对应元素为 null。</p>
+     */
+    @PostMapping("/orekit/propagateGnssOrbitErrorBatch")
+    CommonResponse<List<GnssOrbitPropagateVO>> propagateGnssOrbitErrorBatch(@RequestBody List<GnssOrbitPropagateDTO> dtoList);
 
 }

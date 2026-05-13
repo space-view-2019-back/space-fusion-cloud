@@ -37,4 +37,16 @@ public class AlgorithmCalcDTO {
      * 非 null 时，getParamData() 将直接返回此 Map 而不再查库。
      */
     private Map<String, List<BParamData>> preloadedParamData;
+
+    /**
+     * 当前遥测实际开始时间
+     * 目前只有星上异常定位用到
+     */
+    private LocalDateTime telemetryActualStartTime;
+
+    /**
+     * 当前遥测实际结束时间
+     * 目前只有星上异常定位用到
+     */
+    private LocalDateTime telemetryActualEndTime;
 }

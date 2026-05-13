@@ -14,6 +14,7 @@ import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.*;
 import com.ht.cloud.thread.AnomalyAnalyzeThread;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.emposat.EmposatClient;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.HexUtil;
@@ -50,6 +51,8 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBSatelliteService satelliteService;
 
+    @Autowired
+    private IDCustomDictService customDictService;
 
     @Autowired
     private IBAnomalyAnalyzeTaskService anomalyAnalyzeTaskService;
@@ -57,6 +60,7 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         this.runQuartzTask();
+        initEmposatClient();
         initStationProvider();
 //        initParamType();
 //        initAnomalyAnalyzeTask();
@@ -88,6 +92,13 @@ public class RunAtStart implements ApplicationRunner {
             });
 
         }
+    }
+
+    /**
+     * 初始化Emposat客户端，从数据库d_custom_dict读取EMPOSAT_REQUEST配置
+     */
+    private void initEmposatClient() {
+        EmposatClient.init(customDictService);
     }
 
     private void initStationProvider() {

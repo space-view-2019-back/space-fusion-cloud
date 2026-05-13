@@ -3,7 +3,9 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.model.bo.tle.EvolutionAnalysisParse;
+import com.ht.cloud.model.bo.tle.EvolutionLifeAnalysisParse;
 import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
+import com.ht.cloud.model.dto.algorithmCalc.TleAlgorithmTimingTaskDTO;
 import com.ht.cloud.model.dto.algorithmCalc.TleBatchQueryAlgorithmCalcDTO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
@@ -90,6 +92,21 @@ public class TleAlgorithmController {
             }
             return CommonResponse.success(allResults);
         }
+        return CommonResponse.success();
+    }
+
+    /**
+     * tle定时算法任务
+     */
+    @Operation(summary = "tle定时算法任务", description = "tle定时算法任务")
+    @SatPermission(apiDesc = "tle定时算法任务", type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/tleAlgorithmTimingTask")
+    public CommonResponse<?> tleAlgorithmTimingTask(@RequestBody TleAlgorithmTimingTaskDTO dto) {
+        EvolutionLifeAnalysisParse parser = new EvolutionLifeAnalysisParse(
+                dto.getSatelliteId(),
+                AlgorithmCalcTypeEnum.NORMAL
+        );
+        parser.startParse();
         return CommonResponse.success();
     }
 

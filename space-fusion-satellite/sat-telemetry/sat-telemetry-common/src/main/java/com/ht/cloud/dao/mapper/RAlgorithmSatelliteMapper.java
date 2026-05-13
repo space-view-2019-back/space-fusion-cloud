@@ -1,6 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
 import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
+import com.ht.cloud.model.dto.algorithmCalc.QueryAlgorithmPackageDTO;
 import com.ht.cloud.model.entity.RAlgorithmSatellite;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.model.entity.SAlgorithm;
@@ -21,5 +22,5 @@ import java.util.List;
 public interface RAlgorithmSatelliteMapper extends BaseMapper<RAlgorithmSatellite> {
     List<FindAlgorithmVo> findAlgorithmList(FindAlgorithmListDTO dto);
 
-    List<AlgorithmPackageVo> algorithmPackageList(@Param("satelliteId") Long satelliteId);
+    List<AlgorithmPackageVo> algorithmPackageList(QueryAlgorithmPackageDTO dto);
 }

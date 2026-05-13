@@ -5,6 +5,7 @@ import com.ht.cloud.model.dto.algorithmCalc.AlgorithmTimerJobParamDataDTO;
 import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
+import com.ht.cloud.model.dto.algorithmCalc.QueryAlgorithmPackageDTO;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.RAlgorithmSatellite;
 import com.baomidou.mybatisplus.extension.service.IService;
@@ -28,7 +29,7 @@ public interface IRAlgorithmSatelliteService extends IService<RAlgorithmSatellit
 
     List<FindAlgorithmVo> findAlgorithmList(FindAlgorithmListDTO findAlgorithmListDTO);
 
-    CommonResponse<List<AlgorithmPackageVo>> algorithmPackageList(Long satelliteId);
+    CommonResponse<List<AlgorithmPackageVo>> algorithmPackageList(QueryAlgorithmPackageDTO dto);
 
     CommonResponse<?> timerJobCalculate(AlgorithmTimerJobParamDataDTO dto);
 

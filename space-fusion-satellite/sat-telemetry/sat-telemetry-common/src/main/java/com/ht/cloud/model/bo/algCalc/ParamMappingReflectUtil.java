@@ -4,12 +4,16 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BParamData;
 import com.sf.core.utils.JacksonUtil;
+import lombok.extern.slf4j.Slf4j;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -17,7 +21,12 @@ import java.util.stream.Collectors;
  * 根据 paramMapping 约定格式，动态解析遥测参数编码并通过反射填充任意参数对象字段，
  * 兼容不同的参数类（只需字段名与 mapping 中 fieldName 一致即可）。
  */
+@Slf4j
 public class ParamMappingReflectUtil {
+
+    /** 提取字符串开头的数字部分（含负号、小数点、科学计数法），用于去除单位后缀 */
+    private static final Pattern NUMERIC_PREFIX =
+            Pattern.compile("^[+-]?\\d+(\\.\\d+)?([eE][+-]?\\d+)?");
 
     /**
      * 解析 paramMapping JSON 字符串为映射列表
@@ -31,7 +40,13 @@ public class ParamMappingReflectUtil {
      */
     public static Long[] resolveParamIds(List<ParamMappingItem> mappings, Long satelliteId) {
         return mappings.stream()
-                .map(item -> CacheManager.getBParam(satelliteId, item.getCode()))
+                .map(item -> {
+                    BParam bParam = CacheManager.getBParam(satelliteId, item.getCode());
+                    if(Objects.isNull(bParam)){
+                        log.error("参数不存在 {}", item.getCode());
+                    }
+                    return bParam;
+                })
                 .map(BParam::getId)
                 .toArray(Long[]::new);
     }
@@ -75,10 +90,13 @@ public class ParamMappingReflectUtil {
             }
             try {
                 field.setAccessible(true);
-                field.set(target, convertValue(paramData.getParamValueDetail(), mapping.getType()));
+                field.set(target, convertValue(paramData.getParamValueDetail(), mapping.getType(), mapping.getStripUnit()));
                 filled++;
             } catch (IllegalAccessException e) {
                 throw new RuntimeException("反射设置字段失败: " + mapping.getFieldName(), e);
+            } catch (NumberFormatException e){
+                log.error("转换数字参数值失败: {}", mapping.getFieldName(), e);
+                throw new RuntimeException("转换数字参数值失败: " + mapping.getFieldName(), e);
             }
         }
         return new FillResult(filled, mappings.size());
@@ -100,12 +118,25 @@ public class ParamMappingReflectUtil {
     }
 
     /**
-     * 按 type 声明将字符串值转换为对应的 Java 类型
+     * 按 type 声明将字符串值转换为对应的 Java 类型。
+     * 当 stripUnit 不为 null 且为 true 时，先从原始值中提取前置数字部分再做类型转换。
      */
-    private static Object convertValue(String value, String type) {
-        if ("BigDecimal".equals(type)) {
-            return new BigDecimal(value);
+    private static Object convertValue(String value, String type, Boolean stripUnit) {
+        if (value == null) {
+            return null;
         }
-        return value;
+        String numStr = value;
+        if (stripUnit != null && stripUnit) {
+            Matcher matcher = NUMERIC_PREFIX.matcher(value.trim());
+            if (matcher.find()) {
+                numStr = matcher.group();
+            } else {
+                throw new NumberFormatException("无法从带单位的值中提取数字: " + value);
+            }
+        }
+        if ("BigDecimal".equals(type)) {
+            return new BigDecimal(numStr);
+        }
+        return numStr;
     }
 }

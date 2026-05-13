@@ -74,6 +74,18 @@ public class ArgCalcBase {
      */
     private Map<String, List<BParamData>> preloadedParamData;
 
+    /**
+     * 当前遥测实际开始时间
+     * 目前只有星上异常定位用到
+     */
+    private LocalDateTime telemetryActualStartTime;
+
+    /**
+     * 当前遥测实际结束时间
+     * 目前只有星上异常定位用到
+     */
+    private LocalDateTime telemetryActualEndTime;
+
     public ArgCalcBase(AlgorithmCalcDTO calcDTO) {
         this.algorithmVo = calcDTO.getAlgorithmVo();
         this.paramStartTime = calcDTO.getParamStartTime();
@@ -85,6 +97,8 @@ public class ArgCalcBase {
         paramMappingItemList = ParamMappingReflectUtil.parseMapping(algorithmVo.getParamMapping());
         calcProcessBuilder = new StringBuilder();
         this.preloadedParamData = calcDTO.getPreloadedParamData();
+        this.telemetryActualStartTime = calcDTO.getTelemetryActualStartTime();
+        this.telemetryActualEndTime = calcDTO.getTelemetryActualEndTime();
     }
 
 

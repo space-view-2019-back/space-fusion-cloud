@@ -9,7 +9,8 @@
             t2.satellite_id,
             t2.param_mapping as param_mapping,
             t1.algorithm_result_desc,
-            t1.algorithm_result_type
+            t1.algorithm_result_type,
+            t1.trigger_timing_type
         FROM
             s_algorithm t1
                 INNER JOIN r_algorithm_satellite t2 ON t2.algorithm_id = t1.id
@@ -45,5 +46,11 @@
                 INNER JOIN r_algorithm_satellite t2 ON t2.algorithm_id = t1.id
         WHERE
             t2.satellite_id = #{satelliteId}
+            <if test="triggerTimingTypeNotInList != null and !triggerTimingTypeNotInList.isEmpty()">
+                AND t1.trigger_timing_type not in
+                <foreach collection="triggerTimingTypeNotInList" index="index" item="type" open="(" separator="," close=")">
+                    #{type}
+                </foreach>
+            </if>
     </select>
 </mapper>

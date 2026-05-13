@@ -3,6 +3,7 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.dto.*;
+import com.ht.cloud.model.dto.algorithmCalc.QueryAlgorithmPackageDTO;
 import com.ht.cloud.model.dto.auth.QueryAuthParamDTO;
 import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BParam;
@@ -10,6 +11,8 @@ import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.RAuthRange;
 import com.ht.cloud.model.enums.AuthTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.QueryAuthParamSourceEnum;
+import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
 import com.ht.cloud.model.vo.ParamTotalVo;
 import com.ht.cloud.model.vo.algorithmCalc.AlgorithmPackageVo;
 import com.ht.cloud.model.vo.param.PackageGroup;
@@ -125,7 +128,12 @@ public class ParamController {
     }
 
     private void algorithmPackageMake(List<VueBigSelectVO> retVo, QueryAuthParamDTO satelliteDTO) {
-        CommonResponse<List<AlgorithmPackageVo>> algorithmPackageListResp = satTelemetryStatisticsFeignService.algorithmPackageList(satelliteDTO.getSatelliteId());
+        QueryAlgorithmPackageDTO dto = new QueryAlgorithmPackageDTO();
+        dto.setSatelliteId(satelliteDTO.getSatelliteId());
+        if(QueryAuthParamSourceEnum.HISTORY_TELEMETRY.equals(satelliteDTO.getQuerySource())){
+            dto.setTriggerTimingTypeNotInList(Arrays.asList(TriggerTimingTypeEnum.TIMING_TLE));
+        }
+        CommonResponse<List<AlgorithmPackageVo>> algorithmPackageListResp = satTelemetryStatisticsFeignService.algorithmPackageList(dto);
         if (!algorithmPackageListResp.isStatus()) {
             log.error("获取算法计算参数包列表失败：{}", algorithmPackageListResp.getMsg());
             return;

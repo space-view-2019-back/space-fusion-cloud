@@ -1,6 +1,7 @@
 package com.ht.cloud;
 
 import com.ht.cloud.model.bo.tle.EvolutionAnalysisParse;
+import com.ht.cloud.model.bo.tle.EvolutionLifeAnalysisParse;
 import com.ht.cloud.model.bo.tle.TleParse;
 import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
 import com.ht.cloud.model.entity.BSatellite;
@@ -82,6 +83,12 @@ public class TleAnalysisParseTest {
         satellite.setCnName("CS201");
         satellite.setId(1869660260524318720L);
         List<OrbitEvolutionAnalysisDTO> orbitEvolutionAnalysisDTOS = new EvolutionAnalysisParse(bTle, satellite, AlgorithmCalcTypeEnum.NORMAL).parse();
+        log.info("{}", orbitEvolutionAnalysisDTOS);
+    }
+
+    @Test
+    public void testStartParseMakeDataLife() {
+        OrbitEvolutionAnalysisDTO orbitEvolutionAnalysisDTOS = new EvolutionLifeAnalysisParse(1719181840624689152L, AlgorithmCalcTypeEnum.NORMAL).parse();
         log.info("{}", orbitEvolutionAnalysisDTOS);
     }
 }
