@@ -40,6 +40,7 @@ public class BMeetingUserGroupServiceImpl extends ServiceImpl<BMeetingUserGroupM
         BMeetingUserGroup entity = new BMeetingUserGroup();
         entity.setGroupName(dto.getGroupName());
         entity.setGroupUserIds(dto.getGroupUserIds());
+        entity.setViewType(dto.getViewType());
         entity.setUserId(loginUserId);
         entity.setCreateBy(loginUserId);
         entity.setCreateAt(LocalDateTime.now());
@@ -80,6 +81,7 @@ public class BMeetingUserGroupServiceImpl extends ServiceImpl<BMeetingUserGroupM
         // 更新字段
         entity.setGroupName(dto.getGroupName());
         entity.setGroupUserIds(dto.getGroupUserIds());
+        entity.setViewType(dto.getViewType());
         entity.setUpdateBy(loginUserId);
         entity.setUpdateAt(LocalDateTime.now());
 

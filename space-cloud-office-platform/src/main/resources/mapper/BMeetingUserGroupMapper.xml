@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BMeetingUserGroupMapper">
 
-    <!-- 分页查询会议用户群组 -->
+    <!-- 分页查询会议用户群组（所有可见群组：公开的 + 自己的私有群组） -->
     <select id="listPageData" resultType="com.ht.cloud.model.vo.meeting.MeetingUserGroupVo">
         SELECT
             t1.id,
@@ -12,12 +12,13 @@
             t1.update_by,
             t1.group_name,
             t1.group_user_ids,
-            t1.user_id
+            t1.user_id,
+            t1.view_type
         FROM
             b_meeting_user_group t1
         <where>
             <if test="userId != null">
-                AND t1.user_id = #{userId}
+                AND (t1.view_type = 2 OR (t1.view_type = 1 AND t1.user_id = #{userId}))
             </if>
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(groupName)">
                 AND t1.group_name ILIKE '%' || #{groupName} || '%'

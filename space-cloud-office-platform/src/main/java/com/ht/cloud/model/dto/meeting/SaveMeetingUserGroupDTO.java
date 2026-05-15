@@ -1,9 +1,11 @@
 package com.ht.cloud.model.dto.meeting;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.ht.cloud.enums.MeetingUserGroupViewTypeEnum;
 import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -29,6 +31,12 @@ public class SaveMeetingUserGroupDTO {
      * 主键id（编辑时传入）
      */
     private Long id;
+
+    /**
+     * 查看类型（1-个人，2-所有人）
+     */
+    @NotNull(message = "查看类型不能为空")
+    private MeetingUserGroupViewTypeEnum viewType;
 
     /**
      * 群组名称
