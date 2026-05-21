@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
+import java.time.LocalTime;
 
 /**
  * <p>
@@ -86,6 +87,71 @@ public class BSatelliteDegConfig implements Serializable {
      * 对于最后一次解析结果的ID
      */
     private Long lastParseId;
+
+    /**
+     * 轨道高度阈值km
+     */
+    private Double orbitHeightThreshold;
+
+    /**
+     * 降交点地方时上边界
+     */
+    private LocalTime localTimeDnUpper;
+
+    /**
+     * 降交点地方时下边界
+     */
+    private LocalTime localTimeDnDown;
+
+    /**
+     * 轨道平均高度上边界
+     */
+    private Double orbitAvgHeightUpper;
+
+    /**
+     * 轨道平均高度下边界
+     */
+    private Double orbitAvgHeightLower;
+
+    /**
+     * 轨道近地点高度上边界
+     */
+    private Double orbitApogeeHeightUpper;
+
+    /**
+     * 轨道近地点高度下边界
+     */
+    private Double orbitApogeeHeightLower;
+
+    /**
+     * 轨道偏心率上边界
+     */
+    private Double orbitEccentricityUpper;
+
+    /**
+     * 轨道偏心率下边界
+     */
+    private Double orbitEccentricityLower;
+
+    /**
+     * 轨道近地点幅角上边界
+     */
+    private Double orbitArgLatitudeAngleUpper;
+
+    /**
+     * 轨道近地点幅角下边界
+     */
+    private Double orbitArgLatitudeAngleLower;
+
+    /**
+     * 轨道倾角上边界
+     */
+    private Double orbitInclinationAngleUpper;
+
+    /**
+     * 轨道倾角下边界
+     */
+    private Double orbitInclinationAngleLower;
 
     /**
      * 基准卫星名称

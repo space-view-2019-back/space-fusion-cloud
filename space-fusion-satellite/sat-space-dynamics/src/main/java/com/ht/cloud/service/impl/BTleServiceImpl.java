@@ -18,6 +18,7 @@ import org.orekit.time.AbsoluteDate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -106,5 +107,10 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
 
     public Map<Long, BTle> getLastNewTle(List<Long> satIdList) {
         return this.tleMapper.getLastNewTle(satIdList).stream().collect(Collectors.toMap(BTle::getSatelliteId, Function.identity()));
+    }
+
+    @Override
+    public BTle getLastTleInTimeRange(Long satelliteId, LocalDateTime startTime, LocalDateTime endTime) {
+        return this.tleMapper.getLastTleInTimeRange(satelliteId, startTime, endTime);
     }
 }

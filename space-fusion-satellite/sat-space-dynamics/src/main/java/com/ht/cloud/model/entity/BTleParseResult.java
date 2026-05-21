@@ -198,6 +198,7 @@ public class BTleParseResult implements Serializable {
     private LocalDateTime updateAt;
 
 
+
     /*==========虚拟字段=======*/
     /**
      * 卫星名称

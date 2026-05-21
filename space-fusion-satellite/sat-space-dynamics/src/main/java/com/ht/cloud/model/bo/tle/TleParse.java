@@ -5,15 +5,21 @@ import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.google.common.util.concurrent.AtomicDouble;
+import com.ht.cloud.constant.SatRocketMQGlobalConstant;
+import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BSatelliteDegConfig;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.model.entity.BTleParseResult;
+import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.service.IBSatelliteDegConfigService;
 import com.ht.cloud.service.IBTleParseResultService;
 
+import com.ht.cloud.utils.OrekitUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.ht.cloud.utils.orbit.OrbitUtil;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.SpringUtil;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,12 +45,14 @@ import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -88,7 +96,7 @@ public class TleParse {
         //获取外推时长限制，每小时生成一次报告
         //##########
 //        int tleExtHours = Integer.parseInt(SpringUtil.getBean(IDEnumerateService.class).getValue("TLE_EXT_HOURS"));
-        int tleExtHours =64;
+        int tleExtHours =24*7;
         //找到基础配置
         List<BSatelliteDegConfig> satelliteDegConfigs = satelliteDegConfigService.getEnableCfgList();
         Map<Long,BSatelliteDegConfig> satelliteDegConfigServiceMap = satelliteDegConfigs.stream().collect(Collectors.toMap(BSatelliteDegConfig::getSatelliteId, Function.identity()));
@@ -97,6 +105,11 @@ public class TleParse {
 
         List<BTleParseResult> virtualTleParseResultList = new ArrayList<>();
         List<BTleParseResult> tleParseResultList = new ArrayList<>();
+
+        // 当前高度
+        Double currentOrbitHeight = null;
+        // 当前降交地方时
+        String currentDnTime = null;
 
         for (int hourIdx = 0; hourIdx < tleExtHours; hourIdx++) {
             BTleParseResult  tleParseResult = new BTleParseResult(satellite.getId(), bTle);
@@ -111,6 +124,17 @@ public class TleParse {
             tleParseResult.setExtHours(extrapolationHours);
             try{
                 calcOrbitParams(tleParseResult,tle,targetDate);
+
+                // 第一条数据为当前数据，用于报警
+                if(hourIdx == 0){
+                    currentOrbitHeight = tleParseResult.getSemiMajorAxis() - OrbitUtil.RE;
+                    currentDnTime = tleParseResult.getLocalTimeDn();
+                }
+                // 最后一条数据，用于最后报警
+                if(hourIdx + 1 == tleExtHours) {
+                    // 报警校验
+                    alertValidMakeAsync(tleParseResult, satelliteDegConfig, tle, startTime, calcTime, currentOrbitHeight, currentDnTime);
+                }
             }catch (Exception e){
                 log.error("更新卫星 {} 的轨道参数时发生错误:", satellite.getCnName(), e);
                 continue;
@@ -194,9 +218,146 @@ public class TleParse {
             });
             tleParseResultService.updateRelativeInfo(virtualTleParseResultList);
         }
+
         tleParseResultService.saveBatch(tleParseResultList);
         satelliteDegConfigService.lambdaUpdate().eq(BSatelliteDegConfig::getId,satelliteDegConfig.getId()).set(BSatelliteDegConfig::getLastParseId,tleParseResultList.get(tleParseResultList.size()-1).getId()).update();
     }
+
+    private void alertValidMakeAsync(BTleParseResult tleParseResult, BSatelliteDegConfig satelliteDegConfig, TLE tle,LocalDateTime totalStartTime, LocalDateTime calcTime, Double currentOrbitHeight, String currentDnTime) {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            alertValidMake(tleParseResult, satelliteDegConfig, tle, totalStartTime, calcTime, currentOrbitHeight, currentDnTime);
+        });
+    }
+
+    private void alertValidMake(BTleParseResult tleParseResult, BSatelliteDegConfig satelliteDegConfig, TLE tle, LocalDateTime totalStartTime, LocalDateTime calcTime, Double currentOrbitHeight, String currentDnTime) {
+        LocalDate calcDate = calcTime.toLocalDate();
+        if(ObjectUtil.isNotNull(satelliteDegConfig)){
+            List<String> alertMessages = new ArrayList<>();
+            Double orbitHeightThreshold = satelliteDegConfig.getOrbitHeightThreshold();
+           /* com.ht.cloud.model.bo.geo.TLE tleGEO = new com.ht.cloud.model.bo.geo.TLE(tle.getLine1(), tle.getLine2());
+            double orbitHeightm = tleGEO.getOrbitalAltitudeAtTleTime();
+            double orbitHeight = orbitHeightm / 1000;*/
+            double orbitHeight = tleParseResult.getSemiMajorAxis() - OrbitUtil.RE;
+            if(ObjectUtil.isNotNull(orbitHeightThreshold)){
+                if(orbitHeight < orbitHeightThreshold){
+                    // 实际轨道高度小于阈值，报警，“7天后轨道高度低于阈值”
+                    // 显示当前值，阈值边界，预计哪天超界，三个值
+                    String alertMsg = String.format("7天后%s轨道高度低于阈值, 当前值:%s km，预计值：%s km，阈值:%s km", calcDate, currentOrbitHeight, orbitHeight, orbitHeightThreshold);
+                    alertMessages.add(alertMsg);
+                }
+            }
+            LocalTime localTimeDnUpper = satelliteDegConfig.getLocalTimeDnUpper();
+            LocalTime localTimeDnDown = satelliteDegConfig.getLocalTimeDnDown();
+            if(ObjectUtil.isNotNull(localTimeDnDown) && ObjectUtil.isNotNull(localTimeDnUpper)){
+                String localTimeDn = tleParseResult.getLocalTimeDn();
+                // 按时:分:秒转成LocalTime,没有毫秒
+                LocalTime localTimeDnTime = LocalTime.parse(localTimeDn, DateTimeFormatter.ofPattern("HH:mm:ss"));
+                if(localTimeDnTime.isBefore(localTimeDnDown) || localTimeDnTime.isAfter(localTimeDnUpper)){
+                    // 报警，“7天后降交点地方时漂移出可行范围”
+//                    alertSend("7天后降交点地方时漂移出可行范围");
+                    String alertMsg = String.format("7天后%s降交点地方时漂移出可行范围, 当前值:%s, 预计值:%s, 边界值:%s-%s", calcDate,currentDnTime, localTimeDn, localTimeDnDown, localTimeDnUpper);
+                    alertMessages.add(alertMsg);
+                }
+            }
+            alertContinuousIllumination(tleParseResult, tle, totalStartTime, alertMessages);
+            if (CollectionUtil.isNotEmpty(alertMessages)) {
+                alertSend(String.join("<br>----------------<br>", alertMessages));
+            }
+        }
+    }
+
+    /**
+     * 进出连续光照区报警检测
+     *
+     * <p><b>步骤一：</b>设置卫星对象，构建轨道递推所需力学模型，配置地影检测相关事件检测器；
+     * 读取轨道根数（平根），通过半长轴 a 计算轨道周期 T。
+     *
+     * <p><b>步骤二：核心计算</b>
+     * 调用 Orekit 递推，仿真 30 天内（t0 ~ tf）地影开始与结束的时刻。
+     * 设共 N 次地影事件，第 i 次地影开始、结束时间分别为 st_i、et_i，
+     * 计算连续光照时长：dLight = st_{i+1} - et_i
+     *
+     * <p><b>步骤三：报警判别</b>
+     * <pre>
+     * IF dLight > T
+     *   IF et_i &gt; t0 AND st_{i+1} &lt; tf
+     *     报警："连续光照将从 et_i 持续至 st_{i+1}"
+     * ELSE IF tf - et_N > T   // 最后一次地影结束到 tf 一直光照
+     *   报警："将从 et_N 开始连续光照"
+     * ELSE IF st_1 - t0 > T   // t0 后光照很久才开始第一次地影
+     *   报警："将连续光照至 st_1"
+     * ELSE
+     *   正常
+     * </pre>
+     *
+     * @param tleParseResult  当前 TLE 解析结果（含交点周期 T）
+     * @param tle             TLE 轨道根数
+     * @param totalStartTime  仿真起始时间 t0（北京时间）
+     */
+    private void alertContinuousIllumination(BTleParseResult tleParseResult, TLE tle, LocalDateTime totalStartTime, List<String> alertMessages) {
+        // 步骤一：读取轨道交点周期 T（由半长轴推算，单位：秒）
+        double T = tleParseResult.getNodalPeriod();
+
+        // 仿真窗口 t0 ~ tf（30天）
+        AbsoluteDate t0 = AbsoluteDateUtil.utc8ToAbsoluteDate(totalStartTime);
+        AbsoluteDate tf = t0.shiftedBy(30.0 * 24 * 3600);
+
+        // 步骤二：调用 Orekit 递推，获取仿真窗口内全部地影周期
+        List<OrekitUtil.EclipseCycle> cycles = OrekitUtil.calculateSatelliteEclipseCycles(tle, t0, tf);
+
+        if (CollectionUtil.isEmpty(cycles)) {
+            // 整个仿真窗口内无地影，全程光照
+            LocalDateTime utc8Tf = AbsoluteDateUtil.toUTC8LocaldateTime(tf);
+            alertMessages.add(String.format("将连续光照至 %s", utc8Tf));
+            return;
+        }
+
+        int N = cycles.size();
+
+        // 步骤三：报警判别
+        // 3.1 检查相邻两次地影之间的连续光照时长
+        for (int i = 0; i < N - 1; i++) {
+            AbsoluteDate etI    = cycles.get(i).exitShadow;       // 第 i 次地影结束时刻
+            AbsoluteDate stNext = cycles.get(i + 1).enterShadow;  // 第 i+1 次地影开始时刻
+            double dLight = stNext.durationFrom(etI);              // 连续光照时长（秒）
+            if (dLight > T) {
+                // 确保两端时刻均在仿真窗口内
+                if (etI.durationFrom(t0) > 0 && tf.durationFrom(stNext) > 0) {
+                    LocalDateTime etILocal    = cycles.get(i).exitShadowLocal;
+                    LocalDateTime stNextLocal = cycles.get(i + 1).enterShadowLocal;
+                    log.info("连续光照报警：将从 {} 持续光照至 {}", etILocal, stNextLocal);
+                    LocalDateTime utc8EtI = AbsoluteDateUtil.toUTC8LocaldateTime(etI);
+                    LocalDateTime utc8StNext = AbsoluteDateUtil.toUTC8LocaldateTime(stNext);
+                    alertMessages.add(String.format("连续光照将从 %s 持续至 %s", utc8EtI, utc8StNext));
+                    return;
+                }
+            }
+        }
+
+        // 3.2 最后一次地影结束到 tf 一直处于光照
+        AbsoluteDate etN = cycles.get(N - 1).exitShadow;
+        if (tf.durationFrom(etN) > T) {
+            LocalDateTime etNLocal = cycles.get(N - 1).exitShadowLocal;
+            log.info("连续光照报警：将从 {} 开始持续光照至仿真结束", etNLocal);
+            LocalDateTime utc8EtN = AbsoluteDateUtil.toUTC8LocaldateTime(etN);
+            alertMessages.add(String.format("将从 %s 持续光照至仿真结束", utc8EtN));
+            return;
+        }
+
+        // 3.3 t0 之后光照持续很久才发生第一次地影
+        AbsoluteDate st1 = cycles.get(0).enterShadow;
+        if (st1.durationFrom(t0) > T) {
+            LocalDateTime st1Local = cycles.get(0).enterShadowLocal;
+            log.info("连续光照报警：将持续光照至第一次地影开始 {}", st1Local);
+            LocalDateTime utc8St1 = AbsoluteDateUtil.toUTC8LocaldateTime(st1);
+            alertMessages.add(String.format("将连续光照至 %s", utc8St1));
+            return;
+        }
+
+        // 正常，无连续光照风险
+        log.debug("连续光照检测正常，无超周期连续光照段");
+    }
+
     /**
      * 使用外推时长更新卫星轨道参数
      */
@@ -468,6 +629,13 @@ public class TleParse {
             // 捕获由 Orekit 数据路径错误等问题抛出的异常
             System.err.println("计算失败: " + e.getMessage());
         }
+    }
+
+    private void alertSend(String warningMsg){
+        DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), warningMsg,
+                DingTalkLogEnum.TLE_ALARM);
+        ServiceUtil.instance.getRocketMQService().syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
+        log.info("{}#{} 发送消息到钉钉", satellite.getCnName(), warningMsg);
     }
 
 }
