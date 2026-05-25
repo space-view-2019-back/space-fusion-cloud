@@ -4,6 +4,7 @@ import com.ht.cloud.model.bo.watch.QueryWatchParamTotal;
 import com.ht.cloud.model.bo.watch.ResetWatchRule;
 import com.ht.cloud.model.bo.watch.ShowWatchRuleTotal;
 import com.ht.cloud.model.dto.QueryParamDataDTO;
+import com.ht.cloud.model.dto.algorithmCalc.QueryAlgorithmPackageDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
 import com.ht.cloud.model.dto.report.GenerateParamReportDTO;
 import com.ht.cloud.model.entity.BParamData;
@@ -45,6 +46,6 @@ public interface SatTelemetryStatisticsFeignService {
     CommonResponse<String> generateParamData(@RequestBody GenerateParamReportDTO generateParamReportDTO);
 
     @PostMapping("/algorithm/algorithmPackageList")
-    CommonResponse<List<AlgorithmPackageVo>> algorithmPackageList(@RequestParam("satelliteId") Long satelliteId);
+    CommonResponse<List<AlgorithmPackageVo>> algorithmPackageList(@RequestBody QueryAlgorithmPackageDTO dto);
 
 }

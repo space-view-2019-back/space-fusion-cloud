@@ -3,6 +3,7 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.ht.cloud.enums.MeetingUserGroupViewTypeEnum;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import lombok.Getter;
@@ -65,4 +66,9 @@ public class BMeetingUserGroup implements Serializable {
      * 用户id
      */
     private Long userId;
+
+    /**
+     * 查看类型（1-个人，2-所有人）
+     */
+    private MeetingUserGroupViewTypeEnum viewType;
 }

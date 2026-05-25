@@ -2,6 +2,7 @@ package com.ht.cloud.model.vo.algorithmCalc;
 
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmResultTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
 import lombok.Data;
 
 @Data
@@ -40,4 +41,9 @@ public class FindAlgorithmVo {
      * 输出结果类型
      */
     private AlgorithmResultTypeEnum algorithmResultType;
+
+    /**
+     * 触发时机类型
+     */
+    private TriggerTimingTypeEnum triggerTimingType;
 }

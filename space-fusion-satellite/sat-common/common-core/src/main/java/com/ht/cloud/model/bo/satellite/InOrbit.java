@@ -25,4 +25,23 @@ public class InOrbit {
      */
     private String orbitDescription = StrUtil.EMPTY;
 
+    /**
+     * 任务高度
+     */
+    private double missionAltitude = 0.0;
+
+    /**
+     * 预估任务高度临界启动阈值
+     */
+    private double missionAltitudeThreshold = 0.0;
+
+    /**
+     * 寿命高度
+     */
+    private double lifeAltitude = 0.0;
+
+    /**
+     * 预估寿命临界启动阈值
+     */
+    private double lifeAltitudeThreshold = 0.0;
 }

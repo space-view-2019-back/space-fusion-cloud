@@ -22,7 +22,8 @@ public final class AlgorithmCalculatorFactory {
         REGISTRY.put(AlgorithmTypeEnum.BATTERY_VOLTAGE,             BatteryVoltageCalculator::new);
         REGISTRY.put(AlgorithmTypeEnum.SATELLITE_ENERGY,            SatelliteEnergyCalculator::new);
         REGISTRY.put(AlgorithmTypeEnum.SATELLITE_ENERGY_AVERAGE,    PastDayEnergyBalanceCalculator::new);
-        REGISTRY.put(AlgorithmTypeEnum.SOLAR_ARRAY_CURRENT_FAULT,    SolarArrayCurrentFaultAnalyzer::new);
+        REGISTRY.put(AlgorithmTypeEnum.SOLAR_ARRAY_CURRENT_FAULT,   SolarArrayCurrentFaultAnalyzer::new);
+        REGISTRY.put(AlgorithmTypeEnum.SAT_LOCATE_ALGORITHM,        SatelliteAnomalyLocateCalculator::new);
     }
 
     private AlgorithmCalculatorFactory() {}

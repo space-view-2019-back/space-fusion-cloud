@@ -111,7 +111,7 @@ public class MeetingUserGroupController {
     @SatPermission(apiDesc = "分页查询会议用户群组列表")
     @PostMapping("/listPageData")
     public CommonResponse<Page<MeetingUserGroupVo>> listPageData(@RequestBody QueryMeetingUserGroupDTO queryDto) {
-        // 获取当前登录用户ID，只能查询自己的群组
+        // 获取当前登录用户ID，查询所有可见群组（公开的 + 自己的私有群组）
         Long loginUserId = SpaceFusionStpUtil.getLoginId();
         queryDto.setUserId(loginUserId);
 

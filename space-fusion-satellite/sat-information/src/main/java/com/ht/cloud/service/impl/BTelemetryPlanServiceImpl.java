@@ -3,14 +3,11 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.SatRedisGlobalConstant;
-import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.dao.mapper.BTelemetryPlanMapper;
@@ -18,7 +15,6 @@ import com.ht.cloud.model.bo.*;
 import com.ht.cloud.model.bo.quality.QualityInfoBo;
 import com.ht.cloud.model.bo.quality.QualityTimeBo;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
-import com.ht.cloud.model.dto.frame.QueryFrameDto;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.NettyMessage;
@@ -289,6 +285,8 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
             try {
                 OutsideCallBackParamDataDTO outsideCallBackDto = new OutsideCallBackParamDataDTO();
                 outsideCallBackDto.setSatelliteId(satellite.getId());
+                outsideCallBackDto.setTelemetryActualStartTime(currentPlan.getActualStartTime());
+                outsideCallBackDto.setTelemetryActualEndTime(endTime);
                 CommonResponse<?> commonResponse = ServiceUtil.instance.getSatTelemetryFeignService().outsideCallBack(outsideCallBackDto);
                 if (!commonResponse.isStatus()) {
                     log.error("#{} 接收结束回调调用算法失败", satellite.getCnName());

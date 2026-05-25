@@ -341,8 +341,13 @@ public class ParamDataController {
                                     AlgorithmCalcDTO algorithmCalcDTO = new AlgorithmCalcDTO();
                                     algorithmCalcDTO.setAlgorithmCalcType(AlgorithmCalcTypeEnum.QUERY_BATCH);
                                     algorithmCalcDTO.setAlgorithmVo(findAlgorithmVo);
-                                    algorithmCalcDTO.setParamStartTime(ret.getScheduledEndTime().minusDays(1));
-                                    algorithmCalcDTO.setParamEndTime(ret.getScheduledEndTime());
+                                    if(AlgorithmTypeEnum.SAT_LOCATE_ALGORITHM.equals(findAlgorithmVo.getAlgorithmType())){
+                                        algorithmCalcDTO.setParamStartTime(ret.getScheduledStartTime());
+                                        algorithmCalcDTO.setParamEndTime(ret.getScheduledEndTime());
+                                    } else {
+                                        algorithmCalcDTO.setParamStartTime(ret.getScheduledEndTime().minusDays(1));
+                                        algorithmCalcDTO.setParamEndTime(ret.getScheduledEndTime());
+                                    }
                                     return algorithmCalcDTO;
                                 }))
                         .collect(Collectors.toList());

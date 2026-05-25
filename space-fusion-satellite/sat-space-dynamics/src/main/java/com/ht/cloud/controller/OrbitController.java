@@ -37,6 +37,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
@@ -129,6 +130,16 @@ public class OrbitController {
             List<List<Object>> argOfPerigeeDataPoints = new ArrayList<>();
             List<List<Object>> smaDataPoints = new ArrayList<>();
             List<List<Object>> eccentricityDataPoints = new ArrayList<>();
+            List<List<Object>> localTimeDnDataPoints = new ArrayList<>();
+            /**
+             * 平均轨道高度
+             */
+            List<List<Object>> orbitAvgHeightDataPoints = new ArrayList<>();
+
+            /**
+             * 近地点高度
+             */
+            List<List<Object>> perigeeHeightDataPoints = new ArrayList<>();
 
             for (BTleParseResult result : tleParseResultList) {
                 String formattedTime = result.getEpochTime().format(formatter);
@@ -137,6 +148,9 @@ public class OrbitController {
                 argOfPerigeeDataPoints.add(List.of(formattedTime, result.getArgOfPerigee()));
                 smaDataPoints.add(List.of(formattedTime, result.getSemiMajorAxis()));
                 eccentricityDataPoints.add(List.of(formattedTime, result.getEccentricity()));
+                localTimeDnDataPoints.add(List.of(formattedTime,result.getLocalTimeDn()));
+                orbitAvgHeightDataPoints.add(List.of(formattedTime,result.getSemiMajorAxis()- OrbitUtil.RE));
+                perigeeHeightDataPoints.add(List.of(formattedTime,result.getPerigeeHeight()));
             }
 
             chartData.put("raan", raanDataPoints);
@@ -144,6 +158,9 @@ public class OrbitController {
             chartData.put("argOfPerigee", argOfPerigeeDataPoints);
             chartData.put("sma", smaDataPoints);
             chartData.put("eccentricity", eccentricityDataPoints);
+            chartData.put("localTimeDn", localTimeDnDataPoints);
+            chartData.put("orbitAvgHeight", orbitAvgHeightDataPoints);
+            chartData.put("perigeeHeight", perigeeHeightDataPoints);
         }
         return CommonResponse.success(chartData);
     }

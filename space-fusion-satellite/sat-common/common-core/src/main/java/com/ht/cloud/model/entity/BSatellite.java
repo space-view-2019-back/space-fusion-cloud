@@ -826,4 +826,11 @@ public class BSatellite implements Serializable {
             return aesParamParseConfig;
         }
     }
+
+    public static SatelliteExpInfo transExp(String expInfo) {
+        if (StrUtil.isNotEmpty(expInfo)) {
+            return JacksonUtil.parseObject(expInfo, SatelliteExpInfo.class);
+        }
+        return null;
+    }
 }

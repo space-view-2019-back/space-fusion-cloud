@@ -17,4 +17,21 @@
         group by satellite_id )
     </select>
 
+    <select id="getLastTleInTimeRange" resultType="com.ht.cloud.model.entity.BTle">
+        SELECT
+            id,
+            name,
+            tle_line1,
+            tle_line2,
+            insert_time,
+            tle_time,
+            satellite_id
+        FROM b_tle
+        WHERE satellite_id = #{satelliteId}
+          AND tle_time &gt;= #{startTime}
+          AND tle_time &lt;= #{endTime}
+        ORDER BY tle_time DESC
+        LIMIT 1
+    </select>
+
 </mapper>

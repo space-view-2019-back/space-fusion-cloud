@@ -9,6 +9,7 @@ import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.bo.InsTotalBO;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmTimerJobParamDataDTO;
+import com.ht.cloud.model.dto.algorithmCalc.TleAlgorithmTimingTaskDTO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.model.entity.BTelemetryPlan;
@@ -19,6 +20,7 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.ISScheduleJobService;
+import com.ht.cloud.service.feign.SatDynamicsFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
@@ -72,6 +74,9 @@ public class QuartzJob {
 
     @Autowired
     private SatTelemetryFeignService telemetryFeignService;
+
+    @Autowired
+    private SatDynamicsFeignService dynamicsFeignService;
 
     @PostConstruct
     public void init() {
@@ -148,6 +153,15 @@ public class QuartzJob {
         JobDataMap data = context.getMergedJobDataMap();
         AlgorithmTimerJobParamDataDTO dto = JSON.parseObject(data.get("invokeParam").toString(), AlgorithmTimerJobParamDataDTO.class);
         telemetryFeignService.timerJobCalculate(dto);
+    }
+
+    /**
+     * 定时跑Tle算法计算数据方法
+     */
+    public void runTleAlgorithmCalculate(JobExecutionContext context) {
+        JobDataMap data = context.getMergedJobDataMap();
+        TleAlgorithmTimingTaskDTO dto = JSON.parseObject(data.get("invokeParam").toString(), TleAlgorithmTimingTaskDTO.class);
+        dynamicsFeignService.tleAlgorithmTimingTask(dto);
     }
 
 }

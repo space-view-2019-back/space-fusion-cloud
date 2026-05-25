@@ -6,6 +6,7 @@ import com.ht.cloud.model.dto.algorithmCalc.AlgorithmTimerJobParamDataDTO;
 import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
+import com.ht.cloud.model.dto.algorithmCalc.QueryAlgorithmPackageDTO;
 import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
 import com.ht.cloud.model.vo.algorithmCalc.AlgorithmPackageVo;
 import com.ht.cloud.model.vo.algorithmCalc.BAlgorithmCalcRecordVO;
@@ -101,8 +102,8 @@ public class AlgorithmController {
     @Operation(summary = "获取算法包列表", description = "获取算法包列表")
     @SatPermission(apiDesc = "获取算法包列表", satellite = true, type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/algorithmPackageList")
-    public CommonResponse<List<AlgorithmPackageVo>> algorithmPackageList(@RequestParam("satelliteId") Long satelliteId) {
-        return algorithmSatelliteService.algorithmPackageList(satelliteId);
+    public CommonResponse<List<AlgorithmPackageVo>> algorithmPackageList(@RequestBody QueryAlgorithmPackageDTO dto) {
+        return algorithmSatelliteService.algorithmPackageList(dto);
     }
 
     /**

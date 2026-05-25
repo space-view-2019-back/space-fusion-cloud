@@ -12,6 +12,7 @@ import com.ht.cloud.model.dto.algorithmCalc.AlgorithmTimerJobParamDataDTO;
 import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
+import com.ht.cloud.model.dto.algorithmCalc.QueryAlgorithmPackageDTO;
 import com.ht.cloud.model.entity.BAlgorithmCalcRecord;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.RAlgorithmSatellite;
@@ -38,6 +39,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -74,7 +76,7 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
         findAlgorithmListDTO.setSatelliteId(dto.getSatelliteId());
         findAlgorithmListDTO.setTriggerTimingType(TriggerTimingTypeEnum.AFTER_OUTGOING);
         List<FindAlgorithmVo> algorithmList = baseMapper.findAlgorithmList(findAlgorithmListDTO);
-        executeAlgorithmTasks(algorithmList);
+        executeAlgorithmTasks(algorithmList, dto.getTelemetryActualStartTime(), dto.getTelemetryActualEndTime());
         return CommonResponse.success();
     }
 
@@ -84,8 +86,8 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
     }
 
     @Override
-    public CommonResponse<List<AlgorithmPackageVo>> algorithmPackageList(Long satelliteId) {
-        List<AlgorithmPackageVo> algorithmPackageList = baseMapper.algorithmPackageList(satelliteId);
+    public CommonResponse<List<AlgorithmPackageVo>> algorithmPackageList(QueryAlgorithmPackageDTO dto) {
+        List<AlgorithmPackageVo> algorithmPackageList = baseMapper.algorithmPackageList(dto);
         return CommonResponse.success(algorithmPackageList);
     }
 
@@ -100,12 +102,12 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
             findAlgorithmListDTO.setSatelliteId(satelliteId);
             findAlgorithmListDTO.setTriggerTimingType(TriggerTimingTypeEnum.TIMING);
             List<FindAlgorithmVo> algorithmList = baseMapper.findAlgorithmList(findAlgorithmListDTO);
-            executeAlgorithmTasks(algorithmList);
+            executeAlgorithmTasks(algorithmList,null,null);
         });
         return CommonResponse.success();
     }
 
-    private void executeAlgorithmTasks(List<FindAlgorithmVo> algorithmList) {
+    private void executeAlgorithmTasks(List<FindAlgorithmVo> algorithmList, LocalDateTime telemetryActualStartTime, LocalDateTime telemetryActualEndTime) {
         if (CollectionUtil.isEmpty(algorithmList)) {
             return;
         }
@@ -115,6 +117,8 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
                         AlgorithmCalcDTO calcDTO = new AlgorithmCalcDTO();
                         calcDTO.setAlgorithmVo(vo);
                         calcDTO.setAlgorithmCalcType(AlgorithmCalcTypeEnum.NORMAL);
+                        calcDTO.setTelemetryActualStartTime(telemetryActualStartTime);
+                        calcDTO.setTelemetryActualEndTime(telemetryActualEndTime);
                         AlgorithmCalculatorFactory.create(calcDTO).runCalc();
                 });
             }
@@ -237,7 +241,7 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
             dtoList.forEach(dto -> {
                 FindAlgorithmListDTO findAlgorithmListDTO = new FindAlgorithmListDTO();
                 findAlgorithmListDTO.setSatelliteId(dto.getSatelliteId());
-                findAlgorithmListDTO.setTriggerTimingType(TriggerTimingTypeEnum.TLE_UPDATE);
+                findAlgorithmListDTO.setTriggerTimingTypeList(Arrays.asList(TriggerTimingTypeEnum.TLE_UPDATE, TriggerTimingTypeEnum.TIMING_TLE));
                 List<FindAlgorithmVo> algorithmList = baseMapper.findAlgorithmList(findAlgorithmListDTO);
                 if(CollectionUtil.isNotEmpty(algorithmList)){
                     Map<String, String> hashParamDataMap = new HashMap<>();

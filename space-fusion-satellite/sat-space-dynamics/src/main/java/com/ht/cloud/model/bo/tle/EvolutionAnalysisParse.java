@@ -16,6 +16,7 @@ import com.ht.cloud.service.feign.ISatTelemetryConsumerFeignService;
 import com.ht.cloud.service.feign.ISatTelemetryStatisticsFeignService;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.ht.cloud.utils.orbit.OrbitUtil;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.SpringUtil;
 import lombok.NoArgsConstructor;
@@ -344,8 +345,10 @@ public class EvolutionAnalysisParse {
             }*/
 
             if(AlgorithmCalcTypeEnum.NORMAL.equals(algorithmCalcType)) {
-                ISatTelemetryStatisticsFeignService satTelemetryStatisticsConsumerFeignService = SpringUtil.getBean(ISatTelemetryStatisticsFeignService.class);
-                satTelemetryStatisticsConsumerFeignService.tleUpdateCallBack(Arrays.asList(orbitEvolutionAnalysisDTO));
+                VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                    ISatTelemetryStatisticsFeignService satTelemetryStatisticsConsumerFeignService = SpringUtil.getBean(ISatTelemetryStatisticsFeignService.class);
+                    satTelemetryStatisticsConsumerFeignService.tleUpdateCallBack(Arrays.asList(orbitEvolutionAnalysisDTO));
+                });
             }
 
             // 计算外推时长并更新轨道参数

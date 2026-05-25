@@ -9,10 +9,15 @@ import com.ht.cloud.model.bo.geo.ImagingVisibilityResult;
 import com.ht.cloud.model.bo.geo.StationVisibilityResult;
 import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.dto.orekitCalc.EclipseCycleQueryDTO;
+import com.ht.cloud.model.dto.orekitCalc.GnssOrbitPropagateDTO;
+import com.ht.cloud.model.dto.orekitCalc.TleWindowQueryDTO;
 import com.ht.cloud.model.dto.ImagingAnalysisConditionDTO;
 import com.ht.cloud.model.dto.ImagingBatchAnalysisConditionDTO;
 import com.ht.cloud.model.dto.StationVisibilityAnalysisDTO;
 import com.ht.cloud.model.vo.orekitCalc.EclipseCycleResultVO;
+import com.ht.cloud.model.vo.orekitCalc.GnssOrbitPropagateVO;
+import com.ht.cloud.model.vo.orekitCalc.TleWindowItemVO;
+import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.model.entity.BTle;
@@ -31,6 +36,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.hipparchus.geometry.euclidean.threed.Rotation;
+import org.hipparchus.geometry.euclidean.threed.RotationConvention;
 import org.hipparchus.geometry.euclidean.threed.RotationOrder;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
@@ -38,12 +45,18 @@ import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.Polygon;
 
 import org.orekit.attitudes.LofOffset;
+import org.orekit.frames.Frame;
+import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOFType;
+import org.orekit.orbits.CartesianOrbit;
+import org.orekit.propagation.analytical.KeplerianPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.geometry.fov.DoubleDihedraFieldOfView;
 import org.orekit.geometry.fov.FieldOfView;
 import org.orekit.orbits.Orbit;
 import org.orekit.propagation.analytical.tle.TLEPropagator;
+import org.orekit.utils.Constants;
+import org.orekit.utils.PVCoordinates;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -52,7 +65,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.text.MessageFormat;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -70,6 +85,9 @@ public class OrekitController {
 
     @Autowired
     private PropagateController propagateController;
+
+    @Autowired
+    private IBTleService bTleService;
 
     /**
      * 测控分析可见性
@@ -468,5 +486,182 @@ public class OrekitController {
         vo.setLatestExitShadow(latestExitShadow);
         vo.setOrbitSlices(orbitSlices);
         return CommonResponse.success(vo);
+    }
+
+    /**
+     * GNSS 轨道递推误差批量计算
+     * <p>
+     * 接收多组 GNSS 递推请求，内部使用虚拟线程并行计算，按入参顺序返回等长结果列表。
+     * 单组计算失败时对应位置返回 null（不影响其余结果）。
+     * </p>
+     */
+    @Operation(summary = "GNSS轨道递推误差批量计算", description = "批量将前一时刻GNSS递推至当前时刻，返回轨道姿态误差欧拉角列表，供星上异常定位算法使用")
+    @SatPermission(apiDesc = "GNSS轨道递推误差批量计算", satellite = false)
+    @PostMapping("/propagateGnssOrbitErrorBatch")
+    public CommonResponse<List<GnssOrbitPropagateVO>> propagateGnssOrbitErrorBatch(@RequestBody List<GnssOrbitPropagateDTO> dtoList) {
+        if (dtoList == null || dtoList.isEmpty()) {
+            return CommonResponse.success(Collections.emptyList());
+        }
+        int size = dtoList.size();
+        List<GnssOrbitPropagateVO> results = Collections.synchronizedList(
+                new ArrayList<>(Arrays.asList(new GnssOrbitPropagateVO[size])));
+        CountDownLatch latch = new CountDownLatch(size);
+        for (int i = 0; i < size; i++) {
+            final int idx = i;
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                try {
+                    CommonResponse<GnssOrbitPropagateVO> resp = propagateGnssOrbitError(dtoList.get(idx));
+                    if (resp != null && resp.getInfo() != null) {
+                        results.set(idx, resp.getInfo());
+                    }
+                } catch (Exception e) {
+                    log.error("批量GNSS递推第{}条计算异常：{}", idx, e.getMessage(), e);
+                } finally {
+                    latch.countDown();
+                }
+            });
+        }
+        ThreadUtil.safeAwait(latch, 120, TimeUnit.SECONDS);
+        return CommonResponse.success(results);
+    }
+
+    /**
+     * GNSS 轨道递推误差计算
+     * <p>
+     * 将上一有效时刻的 GNSS 位置/速度（ECI坐标系）使用开普勒传播器递推到当前时刻，
+     * 将递推结果与当前实测 GNSS 位置/速度各自转换为轨道参考系（LVLH）四元数（Qoi_pk / Qoi_k），
+     * 计算误差四元数并以欧拉角（123转序，单位：°）返回，供星上异常定位算法（模块四）判断轨道数据是否异常。
+     * </p>
+     */
+    @Operation(summary = "GNSS轨道递推误差计算", description = "将前一时刻GNSS递推至当前时刻，返回轨道姿态误差欧拉角，供星上异常定位算法使用")
+    @SatPermission(apiDesc = "GNSS轨道递推误差计算", satellite = false)
+    @PostMapping("/propagateGnssOrbitError")
+    public CommonResponse<GnssOrbitPropagateVO> propagateGnssOrbitError(@RequestBody GnssOrbitPropagateDTO dto) {
+        try {
+            Frame eci = FramesFactory.getEME2000();
+
+            // 以 J2000 纪元为参考，上一时刻设为 t=0，当前时刻 t=propagateSeconds
+            AbsoluteDate t0 = AbsoluteDate.J2000_EPOCH;
+            AbsoluteDate t1 = t0.shiftedBy(dto.getPropagateSeconds());
+
+            // 构造上一时刻轨道并递推到当前时刻
+            PVCoordinates prevPV = new PVCoordinates(
+                    new Vector3D(dto.getPrevPosX(), dto.getPrevPosY(), dto.getPrevPosZ()),
+                    new Vector3D(dto.getPrevVelX(), dto.getPrevVelY(), dto.getPrevVelZ()));
+            CartesianOrbit prevOrbit = new CartesianOrbit(prevPV, eci, t0, Constants.WGS84_EARTH_MU);
+            KeplerianPropagator propagator = new KeplerianPropagator(prevOrbit);
+            PVCoordinates propagatedPV = propagator.propagate(t1).getPVCoordinates(eci);
+
+            // 当前时刻实测 PV
+            PVCoordinates currPV = new PVCoordinates(
+                    new Vector3D(dto.getCurrPosX(), dto.getCurrPosY(), dto.getCurrPosZ()),
+                    new Vector3D(dto.getCurrVelX(), dto.getCurrVelY(), dto.getCurrVelZ()));
+
+            // 计算误差四元数并转欧拉角（123转序）
+            Rotation qOiPk = pvToLvlhRotation(propagatedPV);
+            Rotation qOiK  = pvToLvlhRotation(currPV);
+            Rotation qError = qOiPk.revert().compose(qOiK, RotationConvention.VECTOR_OPERATOR);
+            double[] anglesRad = qError.getAngles(RotationOrder.XYZ, RotationConvention.VECTOR_OPERATOR);
+
+            GnssOrbitPropagateVO result = new GnssOrbitPropagateVO(
+                    FastMath.toDegrees(anglesRad[0]),
+                    FastMath.toDegrees(anglesRad[1]),
+                    FastMath.toDegrees(anglesRad[2]));
+            return CommonResponse.success(result);
+        } catch (Exception e) {
+            log.error("GNSS轨道递推误差计算异常：{}", e.getMessage(), e);
+            return CommonResponse.error("GNSS轨道递推误差计算异常：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 查询卫星指定月份的地影时间窗口列表。
+     * <p>
+     * 逻辑说明：
+     * 1. 根据入参年月日确定上个月的最后一周时间范围（上月最后一天往前推6天至最后一天）。
+     * 2. 在该时间范围内查询 tle_time 最晚的一条 TLE。
+     * 3. 以当月1日00:00:00为开始时间，开始时间+35天为结束时间执行地影周期计算。
+     * 4. 返回每段地影的序号、进影时间（Start Time LCLG）、出影时间（Stop Time LCLG）及持续分钟数。
+     * </p>
+     */
+    @Operation(summary = "查询卫星月度地影时间窗口",
+               description = "取上月最后一周最新TLE，计算当月1日起35天内的地影进出时间窗口列表")
+    @SatPermission(apiDesc = "查询卫星月度地影时间窗口", satellite = false)
+    @PostMapping("/queryTleEclipseWindows")
+    public CommonResponse<List<TleWindowItemVO>> queryTleEclipseWindows(@Valid @RequestBody TleWindowQueryDTO dto) {
+        Long satelliteId = dto.getSatelliteId();
+        YearMonth yearMonth = YearMonth.from(dto.getDate());
+
+        /* 计算上个月最后一周的时间范围 */
+        YearMonth prevYearMonth = yearMonth.minusMonths(1);
+        LocalDate lastDayOfPrevMonth = prevYearMonth.atEndOfMonth();
+        LocalDate lastWeekStart = lastDayOfPrevMonth.minusDays(6);
+        LocalDateTime rangeStart = lastWeekStart.atStartOfDay();
+        LocalDateTime rangeEnd = lastDayOfPrevMonth.atTime(23, 59, 59, 999999);
+
+        /* 查询上月最后一周中 tle_time 最晚的一条 TLE */
+        BTle bTle = bTleService.getLastTleInTimeRange(satelliteId, rangeStart, rangeEnd);
+        if (bTle == null) {
+            return CommonResponse.error(MessageFormat.format(
+                    "当前卫星在{0}年{1}月最后一周内未找到可用TLE，请检查数据是否完整",
+                    prevYearMonth.getYear(), prevYearMonth.getMonthValue()));
+        }
+
+        /* 计算分析时间段：当月1日 ~ 1日+35天 */
+        LocalDateTime startTime = yearMonth.atDay(1).atStartOfDay();
+        LocalDateTime endTime = startTime.plusDays(35);
+
+/*        log.info("查询卫星{}月度地影窗口，使用TLE时间={}，分析范围=[{}, {}]",
+                satelliteId, bTle.getTleTime(), startTime, endTime);*/
+
+        /* 执行地影周期计算 */
+        TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
+        AbsoluteDate startDate = AbsoluteDateUtil.utc8ToAbsoluteDate(startTime);
+        AbsoluteDate endDate = AbsoluteDateUtil.utc8ToAbsoluteDate(endTime);
+        List<OrekitUtil.EclipseCycle> cycles = OrekitUtil.calculateSatelliteEclipseCycles(tle, startDate, endDate);
+
+        /* 过滤完整周期并组装VO */
+        List<TleWindowItemVO> result = new ArrayList<>();
+        int index = 1;
+        for (OrekitUtil.EclipseCycle cycle : cycles) {
+            if (cycle.enterShadowLocal == null || cycle.exitShadowLocal == null) {
+                continue;
+            }
+            long durationSeconds = java.time.Duration.between(cycle.enterShadowLocal, cycle.exitShadowLocal).getSeconds();
+            double durationMin = Math.round(durationSeconds / 60.0 * 100.0) / 100.0;
+            result.add(new TleWindowItemVO(index++, cycle.enterShadowLocal, cycle.exitShadowLocal, durationMin));
+        }
+
+        return CommonResponse.success(result);
+    }
+
+    /**
+     * 将 ECI 下的 PVCoordinates 转换为 LVLH 轨道参考系相对于 ECI 的旋转（Qoi）。
+     * <p>
+     * LVLH 定义：
+     *   Z 轴：指向地心方向（-r_hat）
+     *   Y 轴：轨道负法向（-(r×v)/|r×v|）
+     *   X 轴：沿速度方向（Y × Z）
+     * </p>
+     */
+    private static Rotation pvToLvlhRotation(PVCoordinates pv) {
+        Vector3D r = pv.getPosition();
+        Vector3D v = pv.getVelocity();
+        // 轨道法向（角动量方向）
+        Vector3D hVec = r.crossProduct(v).normalize();
+        // 径向单位矢量（星到地心方向取反得到地心指向星）
+        Vector3D rHat = r.normalize();
+        // LVLH 三轴
+        Vector3D zLvlh = rHat.negate();           // 指向地心
+        Vector3D yLvlh = hVec.negate();            // 轨道负法向
+        Vector3D xLvlh = yLvlh.crossProduct(zLvlh).normalize(); // 沿速度方向
+        // 构造从 ECI 到 LVLH 的旋转（行向量为 LVLH 轴在 ECI 中的坐标）
+        double[][] matrix = {
+            {xLvlh.getX(), xLvlh.getY(), xLvlh.getZ()},
+            {yLvlh.getX(), yLvlh.getY(), yLvlh.getZ()},
+            {zLvlh.getX(), zLvlh.getY(), zLvlh.getZ()}
+        };
+        // revert() 取逆 → 得到从 LVLH 到 ECI 的旋转，即 Qoi
+        return new Rotation(matrix, 1e-6).revert();
     }
 }

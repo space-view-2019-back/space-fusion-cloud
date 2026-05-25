@@ -114,6 +114,11 @@ public enum AlgorithmTypeEnum {
      */
     EXTENDED_ORBIT_LIFETIME(19, "延长轨道寿命"),
 
+    /**
+     * 20 - 星上异常定位算法
+     */
+    SAT_LOCATE_ALGORITHM(20, "星上异常定位算法"),
+
     ;
 
     @EnumValue
