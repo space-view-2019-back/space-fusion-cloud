@@ -58,6 +58,12 @@
             <artifactId>spring-boot-starter-quartz</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>com.openai</groupId>
+            <artifactId>openai-java</artifactId>
+            <version>0.32.0</version>
+        </dependency>
+
         <!--钉钉工具包-->
         <dependency>
             <groupId>com.aliyun</groupId>

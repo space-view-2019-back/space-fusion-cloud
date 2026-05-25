@@ -3,15 +3,11 @@ package com.ht.cloud.utils;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
-import com.ht.cloud.model.bo.param.ReportParamQueryBO;
 import com.ht.cloud.model.bo.param.ReportQueryBO;
 import com.ht.cloud.model.bo.param.ReportTotalDetailBO;
-import com.ht.cloud.model.enums.ReportCycleTypeEnum;
 import com.ht.cloud.model.enums.ReportTotalTypeEnum;
-import com.sf.core.utils.JacksonUtil;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.IntStream;
 
@@ -30,11 +26,11 @@ public class ExcelTest {
         }
         appendDefaultTitle(allDataList, titleList);
 
-        queryBO.getParamList().forEach(paramBo -> {
-            ReportTotalDetailBO totalDetail = new ReportTotalDetailBO();
-            totalDetail.calcRowInfo(paramBo);
-            appendTesetData(allDataList, totalDetail, titleList);
-        });
+//        queryBO.getParamList().forEach(paramBo -> {
+//            ReportTotalDetailBO totalDetail = new ReportTotalDetailBO();
+//            totalDetail.calcRowInfo(paramBo);
+//            appendTesetData(allDataList, totalDetail, titleList);
+//        });
 
         // 添加尾部
         ReportTotalDetailBO exceptionParam = new ReportTotalDetailBO();
@@ -95,64 +91,6 @@ public class ExcelTest {
         appendTesetData(allDataList, paramBo, titleList, false);
     }
 
-    public static void main(String[] args) {
-
-        ReportParamQueryBO param1 = new ReportParamQueryBO();
-        param1.setParamId(1608342686424739911L);
-        param1.setValidInfo("1,20");
-        param1.setParamDesc("TMS001-信物测试");
-        param1.setTotalType(ReportTotalTypeEnum.RANG);
-
-        ReportParamQueryBO joinParam11 = new ReportParamQueryBO();
-        joinParam11.setParamId(1608342686407962660L);
-        joinParam11.setValidInfo("1");
-        joinParam11.setParamDesc("TESTS001-关联状态测试");
-        joinParam11.setTotalType(ReportTotalTypeEnum.STATUS);
-
-
-        param1.getJoinParamList().add(joinParam11);
-
-        ReportParamQueryBO param2 = new ReportParamQueryBO();
-        param2.setParamId(1608342686424739911L);
-        param2.setValidInfo("1");
-        param2.setParamDesc("TMS001-状态测试");
-        param2.setTotalType(ReportTotalTypeEnum.STATUS);
-
-        ReportParamQueryBO joinParam21 = new ReportParamQueryBO();
-        joinParam21.setParamId(1608342686407962660L);
-        joinParam21.setValidInfo("1");
-        joinParam21.setParamDesc("JSONS001-关联状态测试");
-        joinParam21.setTotalType(ReportTotalTypeEnum.STATUS);
-        param2.getJoinParamList().add(joinParam21);
-
-
-        ReportParamQueryBO param3 = new ReportParamQueryBO();
-        param3.setValidInfo("1");
-        param3.setParamId(1608342686424739911L);
-        param3.setParamDesc("TMS001-统计测试");
-        param3.setTotalType(ReportTotalTypeEnum.COUNT);
-
-        ReportParamQueryBO joinParam31 = new ReportParamQueryBO();
-        joinParam31.setValidInfo("1,2,3,4");
-        joinParam31.setParamId(1608342686407962660L);
-        joinParam31.setParamDesc("COUNT001-关联状态测试");
-        joinParam31.setTotalType(ReportTotalTypeEnum.STATUS);
-        param3.getJoinParamList().add(joinParam31);
-
-        ReportQueryBO queryBO = new ReportQueryBO();
-        queryBO.setEndTime(LocalDateTime.now());
-        queryBO.setStartTime(queryBO.getEndTime().minusDays(5));
-        queryBO.setCycleType(ReportCycleTypeEnum.DAY);
-        queryBO.setSatelliteId(19L);
-        queryBO.getParamList().add(param1);
-        queryBO.getParamList().add(param2);
-        queryBO.getParamList().add(param3);
-        queryBO.setOrbitCycle(1);
-        queryBO.setCycleType(ReportCycleTypeEnum.DAY);
-
-//        System.out.println(JacksonUtil.toJsonString(Test.testData(queryBO,RandomUtil.randomInt(3,10))));
-        System.out.println(JacksonUtil.toJsonString(getTestData(ReportTotalTypeEnum.RANG, Arrays.asList("1-2", "2-2"))));
-    }
 
     private static void appendTesetData(List<List<ReportTotalDetailBO>> allDataList, ReportTotalDetailBO paramBo, List<String> titleList, boolean isFoot) {
         ReportTotalTypeEnum totalType = paramBo.getTotalType();

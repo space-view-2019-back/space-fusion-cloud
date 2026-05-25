@@ -11,10 +11,6 @@ import java.util.List;
 @Data
 public class ReportTotalDetailBO implements Serializable {
 
-    /**
-     * 参数信息
-     */
-    private ReportParamQueryBO paramInfo;
 
     /**
      * (修改值)兼容结论填写
@@ -40,11 +36,7 @@ public class ReportTotalDetailBO implements Serializable {
     @JsonIgnore
     private ReportTotalTypeEnum totalType;
 
-    public void calcRowInfo(ReportParamQueryBO paramInfo) {
-        this.paramInfo = paramInfo;
-        ReportTotalTypeEnum totalType = this.paramInfo.getTotalType();
-        calcRowInfo(totalType);
-    }
+
 
     public void calcRowInfo(ReportTotalTypeEnum totalType) {
         this.totalType = totalType;

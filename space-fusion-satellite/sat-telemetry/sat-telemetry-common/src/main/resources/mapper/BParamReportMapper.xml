@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BParamReportMapper">
+    <update id="updateQueueStatus">
+        update b_param_report_queue
+        set status = #{status}
+        where id = #{reportQueueId}
+    </update>
+    <update id="updateQueueProgress">
+        update b_param_report_queue
+        set progress_percent = #{reportProgress}
+        where id = #{reportQueueId}
+    </update>
+
+    <select id="getQueueCondition"
+            parameterType="java.lang.Long"
+            resultType="java.lang.String">
+        select query_condition
+        from b_param_report_queue
+        where id = #{reportQueueId}
+    </select>
+</mapper>

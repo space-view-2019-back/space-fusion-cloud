@@ -303,6 +303,11 @@ public class SatRedisGlobalConstant {
      */
     public static String HASH_SMC_BASIC_USER_PARAM = "SMC:BASIC:USER_PARAM:";
 
+    /**
+     * 报表队列编号序列，key-yyyyMMdd value-当日序列号
+     */
+    public static final String STRING_SMC_BASIC_REPORT_QUEUE_SEQ = "SMC:BASIC:REPORT_QUEUE:SEQ:%s";
+
 
 
     /*

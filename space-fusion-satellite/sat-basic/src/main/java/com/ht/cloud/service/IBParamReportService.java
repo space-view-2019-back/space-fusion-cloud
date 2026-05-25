@@ -2,9 +2,10 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.exception.ParamDataNullException;
-import com.ht.cloud.model.bo.param.ReportQueryBO;
 import com.ht.cloud.model.bo.param.ReportTotalDetailBO;
+import com.ht.cloud.model.dto.report.ParamReportQueueDTO;
 import com.ht.cloud.model.entity.BParamReport;
+import com.ht.cloud.model.entity.BParamReportQueue;
 
 import java.util.List;
 
@@ -22,5 +23,5 @@ public interface IBParamReportService extends IService<BParamReport> {
 
     List<BParamReport> getParamReportList(Long reportId, Long satelliteId, Long userId);
 
-    List<List<ReportTotalDetailBO>> calcReport(ReportQueryBO queryBO) throws ParamDataNullException;
+    List<List<ReportTotalDetailBO>> calcReport(BParamReportQueue queue, ParamReportQueueDTO dto) throws ParamDataNullException;
 }

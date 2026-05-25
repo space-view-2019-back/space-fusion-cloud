@@ -2,13 +2,12 @@ package com.ht.cloud.thread;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
 import com.ht.cloud.model.dto.formation.CalcMeanOrbitDTO;
 import com.ht.cloud.model.dto.formation.SatelliteCtlDeployDTO;
-import com.ht.cloud.model.entity.BAlnesMeanOrbit;
-import com.ht.cloud.model.entity.BAlnesOrbitCtl;
-import com.ht.cloud.model.entity.BSatellite;
-import com.ht.cloud.model.entity.BTelemetryPlan;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.SatelliteFormationParamTypeEnum;
 import com.ht.cloud.service.IBAlnesMeanOrbitService;
 import com.ht.cloud.service.IBAlnesOrbitCtlService;
 import com.ht.cloud.service.IBSatelliteFormationParamService;
@@ -107,6 +106,18 @@ public class AlneMeanOrbitThread extends Thread {
     }
 
     private void startValidTelemetryPlan() {
+        BSatelliteFormationParam phaseParam = satelliteFormationParamService.lambdaQuery()
+                .eq(BSatelliteFormationParam::getSatelliteId, satellite.getId())
+                .eq(BSatelliteFormationParam::getRefSatelliteId, satellite.getId())
+                .eq(BSatelliteFormationParam::getType, SatelliteFormationParamTypeEnum.FORMATION_SATELLITE_CFG)
+                .last(SfCoreSystemGlobalConstant.LAST_ONE)
+                .one();
+        if(ObjectUtil.isNotNull(phaseParam)){
+            String msg = "当前星禁止自动规划";
+            alnesOrbitCtlService.printCalcError(msg, orbitCtlId);
+            return;
+        }
+
         BTelemetryPlan lastPlan = getNextTelemetryPlan(startTime);
         long betweenMin = LocalDateTimeUtil.between(lastPlan.getActualStartTime(), startTime, ChronoUnit.MINUTES);
         if(betweenMin <= formationParamCfg.getSyncPlanMinute()){

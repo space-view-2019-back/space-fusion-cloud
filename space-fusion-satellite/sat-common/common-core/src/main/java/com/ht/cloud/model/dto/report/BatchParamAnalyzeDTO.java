@@ -21,6 +21,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class BatchParamAnalyzeDTO {
+
+
     /**
      * 卫星id
      */

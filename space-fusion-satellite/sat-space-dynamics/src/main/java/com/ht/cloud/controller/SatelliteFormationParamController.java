@@ -5,6 +5,7 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.SatSystemGlobalConstant;
+import com.ht.cloud.model.bo.formation.OrbitControlPlanConfig;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.dto.formation.BatchSatelliteFormationParamDTO;
 import com.ht.cloud.model.dto.formation.QuerySatelliteFormationParamDTO;
@@ -189,10 +190,14 @@ public class SatelliteFormationParamController {
         List<BSatellite> satelliteList = formationParamService.satelliteList();
         if (CollectionUtil.isNotEmpty(satelliteList)) {
             for (BSatellite satellite : satelliteList) {
+                OrbitControlPlanConfig orbitControlPlanConfig = JacksonUtil.parseObject(satellite.getEnName(), OrbitControlPlanConfig.class);
+                satellite.setLabelName(satellite.getCnName());
+                satellite.setCnName(String.format("%s【%s】",satellite.getCnName(),orbitControlPlanConfig.getSateCode()));
+                satellite.setEnName(null);
                 satellite.transExpInf();
             }
         }
-        satelliteList.sort(Comparator.comparing(BSatellite::getCnName));
+        satelliteList.sort(Comparator.comparing(BSatellite::getLabelName));
         return CommonResponse.success(satelliteList);
     }
 

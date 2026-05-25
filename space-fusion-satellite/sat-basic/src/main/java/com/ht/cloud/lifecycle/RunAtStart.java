@@ -56,8 +56,8 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        this.runQuartzTask();
-        initStationProvider();
+//        this.runQuartzTask();
+//        initStationProvider();
 //        initParamType();
 //        initAnomalyAnalyzeTask();
 //        testPush();

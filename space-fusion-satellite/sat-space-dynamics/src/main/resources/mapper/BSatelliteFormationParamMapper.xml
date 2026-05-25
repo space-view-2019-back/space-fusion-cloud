@@ -9,13 +9,19 @@
     </update>
 
 
-
-
     <select id="satelliteList" resultType="com.ht.cloud.model.entity.BSatellite">
-        select id, cn_name, catalog_number,exp_info
-        from b_satellite
-        where id in (select distinct (satellite_id) from b_satellite_formation_param where type = 3)
+        SELECT
+            bs.id,
+            cn_name,
+            (SELECT bsfp.value_json FROM b_satellite_formation_param bsfp WHERE bsfp.satellite_id = bs.id AND bsfp.TYPE = 2) AS en_name,
+            bs.catalog_number,
+            bs.exp_info
+        FROM
+            b_satellite bs
+        WHERE
+            bs.id IN (SELECT DISTINCT (satellite_id) FROM b_satellite_formation_param WHERE TYPE = 3)
     </select>
+
     <select id="getBasicSatelliteRecord" resultType="com.ht.cloud.model.entity.BAlnesBasicSatelliteRecord">
         select * from b_alnes_basic_satellite_record where id = (
             select  value::bigint

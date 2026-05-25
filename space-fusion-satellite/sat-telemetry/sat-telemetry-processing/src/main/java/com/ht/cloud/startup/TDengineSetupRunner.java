@@ -42,8 +42,9 @@ public class TDengineSetupRunner implements CommandLineRunner {
         // TDDO：创建索引（TDengine只会在超级表的第一个TAG列自动建立索引，其余都需要自己去建立）
         // this.tdBFrameDataService.createTypeIndex();
         // this.tdBPackageDataService.createTypeIndex();
+//        2054843967530471424
 //        packageDataService.createChildTable(null);
-//        List.of("").forEach(satelliteId -> {
+//        List.of("2054843967530471424").forEach(satelliteId -> {
 //            packageDataService.createChildTable(Long.valueOf(satelliteId));
 //        });
 

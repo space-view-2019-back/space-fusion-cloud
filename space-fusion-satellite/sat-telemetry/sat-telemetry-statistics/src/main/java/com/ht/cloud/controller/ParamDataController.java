@@ -23,7 +23,7 @@ import com.ht.cloud.model.dto.algorithmCalc.TleBatchQueryAlgorithmCalcDTO;
 import com.ht.cloud.model.dto.formation.OrbitalFormationParamDTO;
 import com.ht.cloud.model.dto.formation.QuerySatelliteGnssData;
 import com.ht.cloud.model.dto.formation.SatelliteGnssData;
-import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
+import com.ht.cloud.model.dto.report.GenerateParamReportDTO;
 import com.ht.cloud.model.dto.telemetry.ParamJoinParamDTO;
 import com.ht.cloud.model.dto.telemetry.QueryPackageParamDTO;
 import com.ht.cloud.model.entity.*;
@@ -36,13 +36,12 @@ import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
 import com.ht.cloud.model.vo.param.*;
-import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.InstructionFeignService;
+import com.ht.cloud.startup.ParamReportPusher;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.thread.AlnesImageGenerateThread;
 import com.ht.cloud.thread.algCalc.ArgCalcBase;
-import com.ht.cloud.util.BatchParamStatistics;
 import com.ht.cloud.utils.AttachmentExportUtil;
 import com.sf.api.feign.SatSpaceDynamicsFeignService;
 import com.sf.core.annotation.SatPermission;
@@ -116,6 +115,9 @@ public class ParamDataController {
     private IBTelemetryPlanService telemetryPlanService;
 
     @Autowired
+    private IBParamReportService paramReportService;
+
+    @Autowired
     private SatSpaceDynamicsFeignService satSpaceDynamicsFeignService;
 
     /**
@@ -127,6 +129,7 @@ public class ParamDataController {
     @SatPermission(apiDesc = "历史遥测参数数据(按照星时分组)", satellite = true)
     @PostMapping("/query")
     public CommonResponse<?> query(@RequestBody ParamDataQueryConditionDTO queryCondition) {
+        log.info("历史遥测参数数据: {}", JacksonUtil.toJsonString(queryCondition));
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
         LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
@@ -162,6 +165,7 @@ public class ParamDataController {
     @SatPermission(apiDesc = "获得历史遥测遥测参数数据(为Table显示特殊优化，遥测参数查询页面专用)", satellite = true)
     @PostMapping("/queryForTable")
     public CommonResponse<List<Map<String, Object>>> queryForTable(@RequestBody ParamDataQueryConditionDTO queryCondition) {
+        log.info("获得历史遥测遥测参数[表单]: {}", JacksonUtil.toJsonString(queryCondition));
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
         List<Long> algorithmParamIds = queryCondition.getAlgorithmParamIds();
@@ -313,7 +317,7 @@ public class ParamDataController {
             findAlgorithmListDTO.setAlgorithmSatelliteIdList(algorithmParamIds);
             List<FindAlgorithmVo> algorithmList = algorithmSatelliteService.findAlgorithmList(findAlgorithmListDTO);
             List<FindAlgorithmVo> findAlgorithmVos = null;
-            if(CollectionUtil.isNotEmpty(algorithmList)){
+            if (CollectionUtil.isNotEmpty(algorithmList)) {
                 findAlgorithmVos = algorithmList.parallelStream()
                         .filter(e -> !AlgorithmTypeEnum.getOrbitAlgorithmTypeList().contains(e.getAlgorithmType()))
                         .collect(Collectors.toList());
@@ -323,14 +327,14 @@ public class ParamDataController {
             // 查询遥测任务
             List<BTelemetryPlan> retList = telemetryPlanService.lambdaQuery()
                     .eq(BTelemetryPlan::getSatelliteId, queryCondition.getSatelliteId()) // 根据卫星ID查询
-                    .between(BTelemetryPlan::getScheduledStartTime,  searchTimeRange[0], searchTimeRange[1]) // 查询时间范围内的任务
+                    .between(BTelemetryPlan::getScheduledStartTime, searchTimeRange[0], searchTimeRange[1]) // 查询时间范围内的任务
                     .list();
 
             //这里按每圈90分钟的频次，进行分割
             //用时间+算法ID做唯 得到总的虚拟线程数
             List<AlgorithmCalcDTO> algorithmCalcDTOS = null;
             // 按照每一个findAlgorithmVos，都要对应一次retList的所有元素的actualEndTime往前推一天
-            if(CollectionUtil.isNotEmpty(findAlgorithmVos) && CollectionUtil.isNotEmpty(retList)){
+            if (CollectionUtil.isNotEmpty(findAlgorithmVos) && CollectionUtil.isNotEmpty(retList)) {
                 algorithmCalcDTOS = findAlgorithmVos.parallelStream()
                         .flatMap(findAlgorithmVo -> retList.parallelStream()
                                 .map(ret -> {
@@ -435,6 +439,7 @@ public class ParamDataController {
     @SatPermission(apiDesc = "获得历史遥测遥测参数数据(为Echarts显示特殊优化，遥测参数曲线页面专用)", satellite = true)
     @PostMapping("/queryForEcharts")
     public CommonResponse<Map<String, ParamChartInfoVO>> queryForEcharts(@RequestBody ParamDataQueryConditionDTO queryCondition) {
+        log.info("获得历史遥测遥测参数[曲线]: {}", JacksonUtil.toJsonString(queryCondition));
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
         List<Long> algorithmParamIds = queryCondition.getAlgorithmParamIds();
@@ -526,6 +531,7 @@ public class ParamDataController {
     @SatPermission(apiDesc = "历史遥测 导出Excel", satellite = true)
     @PostMapping("/exportToExcel")
     public void exportToExcel(@RequestBody ParamDataQueryConditionDTO queryCondition, HttpServletResponse response) throws Exception {
+        log.info("历史遥测导出Excel: {}", JacksonUtil.toJsonString(queryCondition));
         TimeInterval timer = DateUtil.timer();
         /* 获取导出配置 */
         TimeTypeEnum timeType = queryCondition.getTimeType();
@@ -547,7 +553,6 @@ public class ParamDataController {
         if ((CollectionUtil.isEmpty(paramIds) && CollectionUtil.isEmpty(algorithmParamIds)) || ArrayUtil.isEmpty(searchTimeRange)) {
             return;
         }
-
         /* 查询算法参数 VO，用于生成表头及逐行读取结果（需在构建 Excel 之前完成，保证列顺序确定） */
         final List<FindAlgorithmVo> algorithmVoList;
         if (CollectionUtil.isNotEmpty(algorithmParamIds)) {
@@ -689,7 +694,8 @@ public class ParamDataController {
                             } else {
                                 if (showRawValue) dataMap.put(titleArr[count++], algParamData.getRawValue());
                                 if (showParamValue) dataMap.put(titleArr[count++], algParamData.getParamValue());
-                                if (showParamValueDetail) dataMap.put(titleArr[count++], algParamData.getParamValueDetail());
+                                if (showParamValueDetail)
+                                    dataMap.put(titleArr[count++], algParamData.getParamValueDetail());
                             }
                         }
                         return dataMap;
@@ -721,25 +727,38 @@ public class ParamDataController {
 
         AttachmentExportUtil.export(workbook, fileName, response);
     }
+//
+//    /**
+//     * 历史数据统计
+//     */
+//    @Operation(summary = "历史数据统计", description = "对历史遥测参数数据进行统计分析")
+//    @SatPermission(apiDesc = "历史数据统计",type = ApiTypeEnum.SYSTEM_API)
+//    @PostMapping("/analyze")
+//    public CommonResponse<Map<Long, Map<String, List<ParamReportVO>>>> analyze(@RequestBody BatchParamAnalyzeDTO batchParamAnalyzeDTO) {
+//        try {
+//            String queryCondition = JacksonUtil.toJsonString(batchParamAnalyzeDTO);
+//            log.info("查询条件==》》{}", queryCondition);
+//            TimeInterval timer = DateUtil.timer();
+//            Map<Long, Map<String, List<ParamReportVO>>> result = new BatchParamStatistics(batchParamAnalyzeDTO).batchAnalyze();
+//            log.info("{}分析完毕，耗时：{}ms", queryCondition, timer.intervalMs());
+//            return CommonResponse.success(result);
+//        } catch (Exception e) {
+//            return CommonResponse.error("请求参数错误");
+//        }
+//    }
 
-    /**
-     * 历史数据统计
-     */
-    @Operation(summary = "历史数据统计", description = "对历史遥测参数数据进行统计分析")
-    @SatPermission(apiDesc = "历史数据统计", satellite = true)
-    @PostMapping("/analyze")
-    public CommonResponse<Map<Long, Map<String, List<ParamReportVO>>>> analyze(@RequestBody BatchParamAnalyzeDTO batchParamAnalyzeDTO) {
+    @Operation(summary = "参数报告生成", description = "根据报告ID开始生成报告")
+    @SatPermission(apiDesc = "参数报告生成", type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/generateParamData")
+    public CommonResponse<String> generateParamData(@RequestBody @Valid GenerateParamReportDTO generateParamReportDTO) {
         try {
-            String queryCondition = JacksonUtil.toJsonString(batchParamAnalyzeDTO);
-            log.info("查询条件==》》{}", queryCondition);
-            TimeInterval timer = DateUtil.timer();
-            Map<Long, Map<String, List<ParamReportVO>>> result = new BatchParamStatistics(batchParamAnalyzeDTO).batchAnalyze();
-            log.info("{}分析完毕，耗时：{}ms", queryCondition, timer.intervalMs());
-            return CommonResponse.success(result);
+            paramReportService.lambdaQuery().in(BParamReport::getId, generateParamReportDTO.getReportIds()).list().forEach(ParamReportPusher::addParamReport);
+            return CommonResponse.success();
         } catch (Exception e) {
             return CommonResponse.error("请求参数错误");
         }
     }
+
 
     /**
      * 查询参数数据
@@ -779,7 +798,7 @@ public class ParamDataController {
         //这里都是用的同一个包里面的参数，所以
         /* 历史数据查询 */
         List<AnomalyAnalyzeParamVo> paramDatas = this.paramDataService.queryFromPackage(queryCondition.getParamIdList().toArray(new Long[0]),
-                        queryCondition.getTimeType(), new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME,TelemetryTypeEnum.CAN_REALTIME},
+                        queryCondition.getTimeType(), new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME, TelemetryTypeEnum.CAN_REALTIME},
                         Boolean.FALSE, queryCondition.getStartTime(), queryCondition.getEndTime()).stream()
                 .map(BParamData::makeAnalyzeVo)
                 .toList();
@@ -890,33 +909,33 @@ public class ParamDataController {
     public CommonResponse<?> sbtParamData(@RequestBody @Valid QuerySbtParamDataDTO querySbtParamDataDTO) {
         SbtDcsAssignPermission sbtDcsAssignPermission = new SbtDcsAssignPermission();
 //                JacksonUtil.parseObject(enumerateService.getByLabel("SBT_DCS_PARAM_PER").getValue(),SbtDcsAssignPermission.class);
-        long  betMin =  LocalDateTimeUtil.between(querySbtParamDataDTO.getStartTime(),querySbtParamDataDTO.getEndTime() , ChronoUnit.MINUTES);
-        if(betMin > sbtDcsAssignPermission.getMaxBetMin()){
-            return CommonResponse.errorMsg("查询间隔不能超过 "+sbtDcsAssignPermission.getMaxBetMin()+" 分钟");
+        long betMin = LocalDateTimeUtil.between(querySbtParamDataDTO.getStartTime(), querySbtParamDataDTO.getEndTime(), ChronoUnit.MINUTES);
+        if (betMin > sbtDcsAssignPermission.getMaxBetMin()) {
+            return CommonResponse.errorMsg("查询间隔不能超过 " + sbtDcsAssignPermission.getMaxBetMin() + " 分钟");
         }
 
-        if(!sbtDcsAssignPermission.hasPermission(querySbtParamDataDTO.getSatelliteCode())){
-            return CommonResponse.errorMsg("无该卫星权限 "+querySbtParamDataDTO.getSatelliteCode());
+        if (!sbtDcsAssignPermission.hasPermission(querySbtParamDataDTO.getSatelliteCode())) {
+            return CommonResponse.errorMsg("无该卫星权限 " + querySbtParamDataDTO.getSatelliteCode());
         }
         SbtDcsAssignPermissionDetail sbtDcsAssignPermissionDetail = sbtDcsAssignPermission.getPermissions()
                 .get(querySbtParamDataDTO.getSatelliteCode());
-        List<Long> paramIdList  =  new ArrayList<>();
-        if(CollectionUtil.isNotEmpty(querySbtParamDataDTO.getParamNameList())){
-            List<String> paramNameList  =  new ArrayList<>();
+        List<Long> paramIdList = new ArrayList<>();
+        if (CollectionUtil.isNotEmpty(querySbtParamDataDTO.getParamNameList())) {
+            List<String> paramNameList = new ArrayList<>();
             paramNameList.addAll(querySbtParamDataDTO.getParamNameList());
-            sbtDcsAssignPermissionDetail.getPermissionDetail().keySet().forEach(paramName->{
+            sbtDcsAssignPermissionDetail.getPermissionDetail().keySet().forEach(paramName -> {
                 paramNameList.remove(paramName);
             });
-            if(CollectionUtil.isNotEmpty(paramNameList)){
-                return CommonResponse.errorMsg("异常参数权限 "+CollectionUtil.join(paramNameList,","));
+            if (CollectionUtil.isNotEmpty(paramNameList)) {
+                return CommonResponse.errorMsg("异常参数权限 " + CollectionUtil.join(paramNameList, ","));
             }
-            querySbtParamDataDTO.getParamNameList().forEach(paramName->{
+            querySbtParamDataDTO.getParamNameList().forEach(paramName -> {
                 paramIdList.add(sbtDcsAssignPermissionDetail.getPermissionDetail().get(paramName));
             });
-        }else {
+        } else {
             paramIdList.addAll(sbtDcsAssignPermissionDetail.getPermissionDetail().values().stream().collect(Collectors.toList()));
         }
-        return CommonResponse.success(query(ParamDataQueryConditionDTO.makeSbtQuery(paramIdList,querySbtParamDataDTO.getStartTime(),querySbtParamDataDTO.getEndTime())));
+        return CommonResponse.success(query(ParamDataQueryConditionDTO.makeSbtQuery(paramIdList, querySbtParamDataDTO.getStartTime(), querySbtParamDataDTO.getEndTime())));
     }
 
     /**
@@ -927,7 +946,7 @@ public class ParamDataController {
     @Operation(summary = "查询GNSS数据")
     @SatPermission(apiDesc = "查询GNSS数据", type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/queryGnssData")
-    public CommonResponse<List<SatelliteGnssData>>  queryGnssData(@RequestBody @Valid QuerySatelliteGnssData querySatelliteGnssData) {
+    public CommonResponse<List<SatelliteGnssData>> queryGnssData(@RequestBody @Valid QuerySatelliteGnssData querySatelliteGnssData) {
         log.info("{}，查询GNSS数据【{}】~【{}】", querySatelliteGnssData.getSatelliteId(), LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getStartTime()), LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getEndTime()));
         OrbitalFormationParamCfg formationParamCfg = querySatelliteGnssData.getFormationParamCfg();
         // 4.1.7 TOD坐标系轨道根数计算（FUREQ5）
@@ -936,18 +955,18 @@ public class ParamDataController {
         Long[] pkgIds = new Long[]{bPackage.getId()};
         /* 先找出对应的包数据 */
         Set<BPackageData> packageDataSet = SpringUtil.getBean(ITDBPackageDataService.class)
-                .query(pkgIds, TimeTypeEnum.SATELLITE_TIME, new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME,TelemetryTypeEnum.DELAYED},
+                .query(pkgIds, TimeTypeEnum.SATELLITE_TIME, new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME, TelemetryTypeEnum.DELAYED},
                         Boolean.FALSE, querySatelliteGnssData.getStartTime().minusHours(2), querySatelliteGnssData.getEndTime());
         List<SatelliteGnssData> result = new ArrayList<>();
         if (CollectionUtil.isNotEmpty(packageDataSet)) {
-            if(querySatelliteGnssData.isLast()){
-                OrbitalFormationParamDTO gnssParamDto  = OrbitalFormationParamDTO.makeData(packageDataSet, formationParamCfg, querySatelliteGnssData.getSatelliteId());
+            if (querySatelliteGnssData.isLast()) {
+                OrbitalFormationParamDTO gnssParamDto = OrbitalFormationParamDTO.makeData(packageDataSet, formationParamCfg, querySatelliteGnssData.getSatelliteId());
                 result.add(gnssParamDto.trans());
-            }else {
-                List<OrbitalFormationParamDTO> gnssParamDtoList  = OrbitalFormationParamDTO.makeDataList(packageDataSet, formationParamCfg, querySatelliteGnssData.getSatelliteId());
-                gnssParamDtoList.removeIf(item-> !isBetweenInclusive(item.getTime(),querySatelliteGnssData.getStartTime(),querySatelliteGnssData.getEndTime()));
+            } else {
+                List<OrbitalFormationParamDTO> gnssParamDtoList = OrbitalFormationParamDTO.makeDataList(packageDataSet, formationParamCfg, querySatelliteGnssData.getSatelliteId());
+                gnssParamDtoList.removeIf(item -> !isBetweenInclusive(item.getTime(), querySatelliteGnssData.getStartTime(), querySatelliteGnssData.getEndTime()));
                 result.addAll(gnssParamDtoList.stream().map(OrbitalFormationParamDTO::trans).toList());
-                log.info("GNSS有效数据量共 {} 个",gnssParamDtoList.size());
+                log.info("GNSS有效数据量共 {} 个", gnssParamDtoList.size());
             }
         }
         return CommonResponse.success(result);

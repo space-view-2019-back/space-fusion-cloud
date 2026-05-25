@@ -47,8 +47,6 @@ public class ReportQueryBO implements Serializable {
     @NotNull(message = "时间类型必填")
     private Integer timeType;
 
-    @NotEmpty(message = "参数必填")
-    private List<ReportParamQueryBO> paramList = new ArrayList<>();
 
     public ReportQueryBO(LocalDateTime startTime, LocalDateTime endTime, ReportCycleTypeEnum cycleType) {
         this.startTime = startTime;
@@ -56,26 +54,6 @@ public class ReportQueryBO implements Serializable {
         this.cycleType = cycleType;
     }
 
-    public BatchParamAnalyzeDTO convert() {
-        List<ParamAnalyzeVO> paramAnalyzeVOList = new ArrayList<>();
-        for (int i = 0, len = this.paramList.size(); i < len; i++) {
-            ReportParamQueryBO reportParamQueryBO = this.paramList.get(i);
-            ParamAnalyzeVO analyzeVO = ParamAnalyzeVO.builder()
-                    .id((long) i)
-                    .mainParam(reportParamQueryBO.transConditionalParam())
-                    .relatedParams(reportParamQueryBO.getJoinParamList().stream().map(ReportParamQueryBO::transConditionalParam).collect(Collectors.toList()))
-                    .analyzeType(AnalyzeTypeEnum.getEnumByType(reportParamQueryBO.getTotalType().getType()))
-                    .build();
-            paramAnalyzeVOList.add(analyzeVO);
-        }
-
-        return BatchParamAnalyzeDTO.builder()
-                .satelliteId(this.satelliteId)
-                .dateFmt(this.getCycleType().getTimeFmt())
-                .analyzeTimeList(splitQueryTime())
-                .paramAnalyzeList(paramAnalyzeVOList)
-                .build();
-    }
 
     private List<TimeRangeVO> splitQueryTime() {
         List<TimeRangeVO> retList = new ArrayList<>();

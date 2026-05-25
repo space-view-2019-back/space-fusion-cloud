@@ -19,12 +19,12 @@ spring:
         pgMaster:
           driver-class-name: org.postgresql.Driver
           type: com.alibaba.druid.pool.DruidDataSource
-          url: jdbc:postgresql://localhost:5432/space_fusion_satellite
-          username: postgres
-          password: 123456
-#          url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite
-#          username: spaceview
-#          password: SpaceView2019@PG
+#          url: jdbc:postgresql://localhost:5432/space_fusion_satellite
+#          username: postgres
+#          password: 123456
+          url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite
+          username: spaceview
+          password: SpaceView2019@PG
           #druid相关配置
           druid:
             #监控统计拦截的filters

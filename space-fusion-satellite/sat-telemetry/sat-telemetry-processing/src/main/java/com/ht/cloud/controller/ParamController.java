@@ -15,12 +15,10 @@ import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.Sm4Util;
 import com.sf.core.utils.StrUtil;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,24 +54,20 @@ public class ParamController {
 
     /**
      * 同步遥测参数解析
-     *
-     * @param aesData 加密数据
-     * @return
      */
-    @SatPermission(apiDesc = "同步遥测参数解析",type = ApiTypeEnum.PUBLIC_API)
+    @SatPermission(apiDesc = "同步遥测参数解析", type = ApiTypeEnum.PUBLIC_API)
     @PostMapping("/syncParam")
-    public CommonResponse<?> syncParam(@RequestParam("data") String aesData) {
-        String data = Sm4Util.decrypt(aesData);
-        if (StrUtil.isEmpty(data)) {
+    public CommonResponse<?> syncParam(@RequestBody @Valid SyncSatelliteBo syncSatelliteBo) {
+        String data = Sm4Util.decrypt(syncSatelliteBo.getAesKey());
+        if (StrUtil.isBlank(data)) {
             return CommonResponse.error("数据错误");
         }
-        SyncSatelliteBo syncSatelliteBo = JacksonUtil.parseObject(data, SyncSatelliteBo.class);
         log.info("收到遥测参数同步请求：{}", syncSatelliteBo.getSatelliteName());
         BSatellite satellite = satelliteService.lambdaQuery().select(BSatellite::getId).eq(BSatellite::getCnName, syncSatelliteBo.getSatelliteName()).one();
         if (ObjectUtil.isNull(satellite)) {
             return CommonResponse.error("卫星标识不存在");
         }
-        List<Long> satelliteIdList = List.of(
+        List<Long> satelliteIdList = new ArrayList<>(List.of(
                 2001841183828410375L,
                 2001841183828410374L,
                 2001841183828410373L,
@@ -82,11 +76,12 @@ public class ParamController {
                 2001841183828410370L,
                 2001841183828410369L,
                 2001841183828410368L
-        );
-
-        if(!satelliteIdList.contains(satellite.getId()) && !syncSatelliteBo.getSyncType().equals(SyncTypeEnum.PARAM)) {
+        ));
+//        satelliteIdList.clear();
+//        satelliteIdList.add(satellite.getId());
+        if (!satelliteIdList.contains(satellite.getId()) && !syncSatelliteBo.getSyncType().equals(SyncTypeEnum.PARAM)) {
             log.info("暂不支持：{}", syncSatelliteBo.getSatelliteName());
-            throw new InvalidParamException("暂不支持 :"+satellite.getCnName());
+            throw new InvalidParamException("暂不支持 :" + satellite.getCnName());
         }
         satelliteIdList.forEach(satelliteId -> {
             List<BPackage> updatePackageList = new ArrayList<>();

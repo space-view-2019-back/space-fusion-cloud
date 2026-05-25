@@ -3,6 +3,8 @@ package com.ht.cloud.controller;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
@@ -14,6 +16,7 @@ import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.dto.param.QueryParamWatchRuleDTO;
 import com.ht.cloud.model.dto.rule.*;
 import com.ht.cloud.model.dto.watch.QueryApplyCenterWatchDTO;
+import com.ht.cloud.model.dto.watch.WatchRuleAutoAddDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.param.HandleParamVo;
@@ -27,12 +30,10 @@ import com.ht.cloud.thread.AnomalyAnalyzeThread;
 import com.ht.cloud.utils.SatHttpUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.utils.EntityValidateUtil;
-import com.sf.core.utils.JacksonUtil;
-import com.sf.core.utils.StrUtil;
-import com.sf.core.utils.ThreadUtil;
+import com.sf.core.utils.*;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,8 +42,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -354,15 +358,15 @@ public class WatchRuleController {
         if (ObjectUtil.isNull(data)) {
             //如果存在，说明状态是未提交的，可以直接移除
             boolean remove = watchRuleService.lambdaUpdate().eq(BWatchRule::getVersionId, versionId).remove();
-            if(remove) {
+            if (remove) {
                 return CommonResponse.success();
             }
             return CommonResponse.error("存在不可删除的判读规则，请检查");
-        }else{
-            long count =  watchApplyCacheService.lambdaQuery().eq(BWatchApplyCache::getRuleId, data.getRuleId()).eq(BWatchApplyCache::getApplyStatus,ApplyStatus.APPLY_SUCCESS).count();
-            if(count < 1){
+        } else {
+            long count = watchApplyCacheService.lambdaQuery().eq(BWatchApplyCache::getRuleId, data.getRuleId()).eq(BWatchApplyCache::getApplyStatus, ApplyStatus.APPLY_SUCCESS).count();
+            if (count < 1) {
                 boolean remove = watchRuleService.lambdaUpdate().eq(BWatchRule::getVersionId, versionId).remove();
-                if(remove) {
+                if (remove) {
                     return CommonResponse.success();
                 }
             }
@@ -548,7 +552,7 @@ public class WatchRuleController {
         }
         EntityValidateUtil.valid(resultDTO.getNormalRange());
         watchRuleService.userAnomalyResult(watchRule, resultDTO.getNormalRange());
-        VirtualThreadExecutorSingleton.getInstance().execute(()->{
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             ThreadUtil.sleep(1500);
             satTelemetryProcessingFeignService.resetCache(new ResetWatchRule(List.of(resultDTO.getWatchRuleId())));
         });
@@ -649,7 +653,7 @@ public class WatchRuleController {
                     if (ruleCalcExpVo.getChildren().size() == 1) {
                         RuleParamVo paramVo = ruleCalcExpVo.getChildren().getFirst().getForm();
                         if (paramVo.getRuleType().getType().equals("阈值类")) {
-                            if(watchRule.getFormulaResult()){
+                            if (watchRule.getFormulaResult()) {
                                 paramVo.setRuleType(paramVo.getRuleType().negate());
                             }
                             retMap.computeIfAbsent(watchRule.getTypeId(), k -> new ArrayList<>()).add(paramVo);
@@ -667,7 +671,7 @@ public class WatchRuleController {
             packageService.lambdaQuery().eq(BPackage::getSatelliteId, satelliteDTO.getSatelliteId()).list().forEach(item -> {
                 List<HandleParamVo> paramVoList = paramService.getHandleParamList(item.getId());
                 log.info("同步【{}】下的参数分类,共{}个", item.showCode(), paramVoList.size());
-                AiWatchRuleConfig aiWatchRuleConfig = JacksonUtil.parseObject( ServiceUtil.instance.getCustomDictService().getValue(SatCustomDictGlobalConstant.AI_WATCH_RULE_NOTIFY_CONFIG),AiWatchRuleConfig.class);
+                AiWatchRuleConfig aiWatchRuleConfig = JacksonUtil.parseObject(ServiceUtil.instance.getCustomDictService().getValue(SatCustomDictGlobalConstant.AI_WATCH_RULE_NOTIFY_CONFIG), AiWatchRuleConfig.class);
                 String retInfo = SatHttpUtil.executePostJson(aiWatchRuleConfig.getParamClassifytUrl(), paramVoList);
                 if (StrUtil.isNotBlank(retInfo)) {
                     Map<Long, String> retMap = JacksonUtil.jsonToMap(retInfo, Long.class, String.class);
@@ -683,7 +687,143 @@ public class WatchRuleController {
         return CommonResponse.success();
     }
 
+    /**
+     * 判读规则生成
+     */
+    @SatPermission(apiDesc = "判读规则生成", satellite = true)
+    @PostMapping("/autoAffWatchRule")
+    public CommonResponse<String> autoAffWatchRule(@RequestBody WatchRuleAutoAddDTO watchRuleAutoAddDTO) {
+        Map<String, List<BParam>> paramTxt = getParamTxt();
+        watchRuleService.lambdaUpdate().in(BWatchRule::getSatelliteId, watchRuleAutoAddDTO.getSatelliteIdList()).remove();
+//        watchRuleService.lambdaUpdate().in(BWatchRule::getSatelliteId, watchRuleAutoAddDTO.getSatelliteIdList()).remove();
+        watchRuleAutoAddDTO.getSatelliteIdList().forEach(satelliteId -> {
+            log.info("移除旧规则 {}", satelliteId);
+            watchRuleService.lambdaUpdate().eq(BWatchRule::getSatelliteId, satelliteId).remove();
+            Map<String, BPackage> packageMap = packageService.lambdaQuery().in(BPackage::getSatelliteId, satelliteId)
+                    .list().stream().collect(Collectors.toMap(BPackage::getPkgFlag, Function.identity()));
+            log.info("查找主类包及遥测参数{}", satelliteId);
+            Map<String, BParam> paramMap = paramService.lambdaQuery().eq(BParam::getSatelliteId, satelliteId)
+                    .list().stream().collect(Collectors.toMap(BParam::getParaCode, Function.identity()));
+            //TM代号 ==>> 本系统参数
+            Map<String, BParam> transParamMap = new HashMap<>();
+            paramTxt.forEach((pkgHex, paramInfos) -> {
+                BPackage packageInfo = packageMap.get(pkgHex);
+                if (ObjectUtil.isNotNull(packageInfo)) {
+                    paramInfos.forEach(item -> {
+                        String tranCode = String.format(packageInfo.getPkgCode() + "%03d", item.getParaLen());
+                        BParam param = paramMap.get(tranCode);
+                        if (ObjectUtil.isNull(param)) {
+                            throw new InvalidParamException("参数代号异常 ： " + item.getParaCode());
+                        }
+                        param.setProcDesc(item.getProcDesc());
+                        transParamMap.put(item.getParaCode(), param);
+                    });
+                }
+            });
 
+            List<BWatchRule> watchRuleList = getWatchRuleTxt(transParamMap);
+            List<BWatchApplyCache> applyCaches = watchRuleList.stream().map(watchRule -> {
+                BWatchApplyCache watchApplyCache = BWatchApplyCache.newApplyCache(watchRule);
+                watchApplyCache.setOperateType(OperateType.ADD);
+                watchApplyCache.setApplyStatus(ApplyStatus.APPLY_SUCCESS);
+                watchApplyCache.setRuleId(watchRule.getId());
+                watchApplyCache.setDataType(watchRule.getTarget().getDataType());
+                watchApplyCache.setCreateTime(LocalDateTime.now());
+                watchApplyCache.setUpdateTime(LocalDateTime.now());
+                return watchApplyCache;
+            }).collect(Collectors.toList());
+            log.info("生成 旧规则 {} # {} 个", satelliteId, watchRuleList.size());
+            watchApplyCacheService.saveBatch(applyCaches);
+            watchRuleService.saveBatch(watchRuleList);
+        });
+        return CommonResponse.success();
+    }
+
+    public static Map<String, List<BParam>> getParamTxt() {
+        List<String> inputList = FileUtil.readLines("D:\\运维工具\\微厘-GNSS测试数据及说明\\参数代号.txt", StandardCharsets.UTF_8);
+        // 2. 初始化容器和自增序号
+        Map<String, List<BParam>> resultMap = new LinkedHashMap<>();
+        // 3. 核心遍历与映射逻辑
+        for (String line : inputList) {
+            if (line == null || line.trim().isEmpty()) continue;
+            line = line.replace(StrUtil.SPACE, StrUtil.EMPTY);
+            String[] trimmedLines = line.trim().split("@");
+            String currentGroup = trimmedLines[0];
+            List<BParam> paramList = resultMap.getOrDefault(currentGroup, new ArrayList<>());
+            BParam data = new BParam();
+            data.setParaLen(Integer.valueOf(trimmedLines[1]));
+            data.setParaCode(trimmedLines[2]);
+            data.setProcDesc(trimmedLines[3]);
+            paramList.add(data);
+            resultMap.putIfAbsent(currentGroup, paramList);
+        }
+        return resultMap;
+    }
+
+    public static List<BWatchRule> getWatchRuleTxt(Map<String, BParam> transParamMap) {
+
+        List<BWatchRule> resultList = new ArrayList<>();
+        transParamMap.forEach((tmCode,param)->{
+            BWatchRule watchRule = new BWatchRule();
+            watchRule.setId(IdUtil.getSnowflakeNextId());
+            watchRule.setSatelliteId(param.getSatelliteId());
+            watchRule.setTypeId(param.getId());
+            watchRule.setType(WatchTypeEnum.TELEMETRY_PARAM);
+            watchRule.setFailHandleConfig("{\"autoHandle\":false,\"dingHandleConfig\":{\"open\":true,\"message\":\"\",\"personList\":[\"1896395930899443731\"]}}");
+            watchRule.setTarget(WatchTargetEnum.TELEMETRY_PARAM);
+            watchRule.setFormulaResult(Boolean.FALSE);
+            watchRule.setValidCount(3);
+            watchRule.setVersionId(watchRule.getId());
+            watchRule.setApplyStatus(ApplyStatus.APPLY_SUCCESS);
+
+            String calcTxt = param.getProcDesc()
+                    .replace("W", "")
+                    .replace("C", "")
+                    .replace("A", "")
+                    .replace("V", "")
+                    .replace("°/s", "")
+                    .replace("°C", "");
+            String formula = "", ruleDesc = param.getParaName() + "--异常判断", chineseFormula = "";
+            if (calcTxt.contains(",")) {
+                //按正常值来配置
+                String[] ruleInfos = calcTxt.split(",");
+                formula = String.format("%s(%s,%s)", ParamJudgeTypeEnum.IN.getCode(), watchRule.getTypeId(), ruleInfos[0]);
+                chineseFormula = String.format("%s_%s" + ParamJudgeTypeEnum.IN.getMsgFmt(), param.getParaCode(), param.getParaName(), calcTxt);
+            } else if (calcTxt.contains("~")) {
+                //按正常值区间来配置
+                String[] ruleInfos = calcTxt.split("~");
+                formula = String.format("%s(%s,%s,%s)", ParamJudgeTypeEnum.BETWEEN.getCode(), watchRule.getTypeId(), ruleInfos[0], ruleInfos[1]);
+                chineseFormula = String.format("%s_%s" + ParamJudgeTypeEnum.BETWEEN.getMsgFmt(), param.getParaCode(), param.getParaName(), ruleInfos[0] + ruleInfos[1]);
+            } else if (calcTxt.contains("＜")) {
+                //按正常值区间来配置
+                calcTxt = calcTxt.replace("＜", "");
+                formula = String.format("%s(%s,%s)", ParamJudgeTypeEnum.LT.getCode(), watchRule.getTypeId(), calcTxt);
+                chineseFormula = String.format("%s_%s" + ParamJudgeTypeEnum.LT.getMsgFmt(), param.getParaCode(), param.getParaName(), calcTxt);
+            } else if (calcTxt.contains("≤")) {
+                //按正常值区间来配置
+                calcTxt = calcTxt.replace("≤", "");
+                formula = String.format("%s(%s,%s)", ParamJudgeTypeEnum.LE.getCode(), watchRule.getTypeId(), calcTxt);
+                chineseFormula = String.format("%s_%s" + ParamJudgeTypeEnum.LE.getMsgFmt(), param.getParaCode(), param.getParaName(), calcTxt);
+            } else if ("0".equals(calcTxt) || "-1".equals(calcTxt)) {
+                formula = String.format("%s(%s)", ParamJudgeTypeEnum.NOT_UPDATE.getCode(), watchRule.getTypeId());
+                chineseFormula = String.format("%s_%s%s", param.getParaCode(), param.getParaName(), ParamJudgeTypeEnum.NOT_UPDATE.getMsgFmt());
+            }   else {
+//                    formula = String.format("%s(%s)", ParamJudgeTypeEnum.NOT_UPDATE.getCode(),watchRule.getTypeId());
+//                    chineseFormula = String.format("%s_%s%s", param.getParaCode(),param.getParaName(),ParamJudgeTypeEnum.NOT_UPDATE.getMsgFmt());
+                throw new InvalidParamException("未知类型: " + calcTxt);
+            }
+            watchRule.setFormula(formula);
+            watchRule.setChineseFormula(chineseFormula);
+            watchRule.setRuleTitle(ruleDesc);
+            watchRule.setRuleDesc(ruleDesc);
+            resultList.add(watchRule);
+        });
+        return resultList;
+    }
+
+    public static void main(String[] args) {
+        System.out.println("111....".replace("1", "2"));
+    }
 
 
 }

@@ -199,7 +199,7 @@ public class ProtocolParam {
                     satelliteTime, insertTime, taskId);
         } catch (Exception e) {
             log.error("卫星[{}]参数[{}]解析异常！", this.param.getSatelliteId(), this.param.getParaCode());
-            e.printStackTrace();
+//            e.printStackTrace();
             return null;
         }
     }

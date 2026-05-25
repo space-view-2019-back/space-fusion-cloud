@@ -108,7 +108,7 @@ public class PGPackageDataConsumer implements CommandLineRunner {
         saveTimer.restart();
         try {
             // 执行插入操作
-            this.packageDataService.saveBatch(batchSaveList);
+//            this.packageDataService.saveBatch(batchSaveList);
         } finally {
             // 打印入库速度
             double saveCostMS = DateUtil.nano2ms(saveTimer.interval());

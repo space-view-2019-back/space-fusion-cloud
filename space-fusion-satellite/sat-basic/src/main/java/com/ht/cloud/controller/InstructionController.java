@@ -14,16 +14,16 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.model.bo.excel.IndirectInstructionBo;
+import com.ht.cloud.model.bo.sync.SyncInsBo;
+import com.ht.cloud.model.bo.sync.SyncInsGroupBo;
+import com.ht.cloud.model.bo.sync.SyncSatelliteInsBo;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
 import com.ht.cloud.model.dto.QueryInstructionRecordDTO;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.dto.ins.*;
 import com.ht.cloud.model.dto.seq.BatchSaveInstructionSeqDTO;
 import com.ht.cloud.model.dto.telemetry.QueryTelemetryListDto;
-import com.ht.cloud.model.entity.BInstruction;
-import com.ht.cloud.model.entity.BInstructionGroup;
-import com.ht.cloud.model.entity.BSatellite;
-import com.ht.cloud.model.entity.SInstructionUpdateLog;
+import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.ApplyStatus;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
 import com.ht.cloud.model.enums.OperateType;
@@ -39,10 +39,12 @@ import com.ht.cloud.utils.JsonUtil;
 import com.ht.cloud.utils.SatStpUtil;
 import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.bo.permission.PermissionHandleDto;
 import com.sf.core.model.bo.permission.UserPermissionBO;
 import com.sf.core.model.bo.user.LoginUserInfo;
+import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.model.vo.VueBigSelectVO;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
@@ -50,6 +52,7 @@ import com.sf.core.service.IRedisService;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.MD5Utils;
+import com.sf.core.utils.Sm4Util;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -76,7 +79,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
 @RestController
 @SatPermission(satellite = true, apiDesc = "指令管理")
 @RequestMapping("instruction")
-public class InstructionController {
+    public class InstructionController {
 
     @Autowired
     private IBInstructionGroupService instructionGroupService;
@@ -1178,5 +1181,112 @@ public class InstructionController {
         return CommonResponse.success(customDictService.getDemoURL("INS_ADD_DEMO"));
     }
 
+
+    /**
+     * 遥控指令同步
+     */
+    @SatPermission(apiDesc = "遥控指令同步",type = ApiTypeEnum.PUBLIC_API)
+    @PostMapping("/syncInstruction")
+    public CommonResponse<?> syncInstruction(@RequestBody @Valid SyncSatelliteInsBo syncSatelliteBo) {
+        String data = Sm4Util.decrypt(syncSatelliteBo.getAesKey());
+        if (StrUtil.isBlank(data)) {
+            return CommonResponse.error("数据错误");
+        }
+        log.info("收到遥控指令同步请求：{}", syncSatelliteBo.getSatelliteName());
+        BSatellite satellite = satelliteService.lambdaQuery().select(BSatellite::getId).eq(BSatellite::getCnName, syncSatelliteBo.getSatelliteName()).one();
+        if (ObjectUtil.isNull(satellite)) {
+            return CommonResponse.error("卫星标识不存在");
+        }
+
+        Long satelliteId = satellite.getId();
+        LocalDateTime now = LocalDateTime.now();
+
+        instructionGroupService.lambdaUpdate() .eq(BInstructionGroup::getSatelliteId, satelliteId).remove();
+        instructionService.lambdaUpdate() .eq(BInstruction::getSatelliteId, satelliteId).remove();
+
+        // 查询现有分组和指令
+        Map<String, BInstructionGroup> existGroupMap = instructionGroupService.lambdaQuery()
+                .eq(BInstructionGroup::getSatelliteId, satelliteId)
+                .list().stream().collect(Collectors.toMap(BInstructionGroup::getCode, e -> e));
+
+        Map<String, BInstruction> existInsMap = instructionService.lambdaQuery()
+                .eq(BInstruction::getSatelliteId, satelliteId)
+                .list().stream().collect(Collectors.toMap(BInstruction::getCode, e -> e));
+
+        List<BInstructionGroup> addGroupList = new ArrayList<>();
+        List<BInstructionGroup> updateGroupList = new ArrayList<>();
+        List<BInstruction> addInsList = new ArrayList<>();
+        List<BInstruction> updateInsList = new ArrayList<>();
+
+        if (CollectionUtil.isNotEmpty(syncSatelliteBo.getInsGroupList())) {
+            for (SyncInsGroupBo groupBo : syncSatelliteBo.getInsGroupList()) {
+                BInstructionGroup group = existGroupMap.get(groupBo.getCode());
+                if (ObjectUtil.isNull(group)) {
+                    group = new BInstructionGroup();
+                    group.setId(IdUtil.getSnowflakeNextId());
+                    group.setCode(groupBo.getCode());
+                    group.setName(groupBo.getName());
+                    group.setSatelliteId(satelliteId);
+                    group.setCreateTime(now);
+                    group.setCreateUserId(0L);
+                    addGroupList.add(group);
+                } else {
+                    group.setName(groupBo.getName());
+                    group.setUpdateTime(now);
+                    group.setUpdateUserId(0L);
+                    updateGroupList.add(group);
+                }
+                if (CollectionUtil.isNotEmpty(groupBo.getInsList())) {
+                    for (SyncInsBo insBo : groupBo.getInsList()) {
+                        BInstruction instruction = existInsMap.get(insBo.getCode());
+                        if (ObjectUtil.isNull(instruction)) {
+                            instruction = new BInstruction();
+                            instruction.setId(IdUtil.getSnowflakeNextId());
+                            instruction.setVersionId(instruction.getId());
+                            instruction.setCode(insBo.getCode());
+                            instruction.setName(insBo.getName());
+                            instruction.setType(InstructionTypeEnum.INDIRECT_INSTRUCTION);
+                            instruction.setContent(insBo.getContent());
+                            instruction.setSatelliteId(satelliteId);
+                            instruction.setGroupId(group.getId());
+                            instruction.setStatus(ApplyStatus.APPLY_SUCCESS);
+                            instruction.setOperateType(OperateType.ADD);
+                            instruction.setIsDisable(false);
+                            instruction.setUpdateTime(now);
+                            instruction.setCommitUserId(0L);
+                            addInsList.add(instruction);
+                        } else {
+                            instruction.setName(insBo.getName());
+                            instruction.setContent(insBo.getContent());
+                            instruction.setGroupId(group.getId());
+                            instruction.setUpdateTime(now);
+                            updateInsList.add(instruction);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 执行分组保存
+        if (CollectionUtil.isNotEmpty(addGroupList)) {
+            instructionGroupService.saveBatch(addGroupList);
+            log.info("{} 新增指令分组 {}", syncSatelliteBo.getSatelliteName(), addGroupList.size());
+        }
+        if (CollectionUtil.isNotEmpty(updateGroupList)) {
+            instructionGroupService.updateBatchById(updateGroupList);
+            log.info("{} 更新指令分组 {}", syncSatelliteBo.getSatelliteName(), updateGroupList.size());
+        }
+        // 执行指令保存
+        if (CollectionUtil.isNotEmpty(addInsList)) {
+            instructionService.saveBatch(addInsList);
+            log.info("{} 新增指令 {}", syncSatelliteBo.getSatelliteName(), addInsList.size());
+        }
+        if (CollectionUtil.isNotEmpty(updateInsList)) {
+            instructionService.updateBatchById(updateInsList);
+            log.info("{} 更新指令 {}", syncSatelliteBo.getSatelliteName(), updateInsList.size());
+        }
+        log.info("======指令同步完成===");
+        return CommonResponse.success();
+    }
 
 }

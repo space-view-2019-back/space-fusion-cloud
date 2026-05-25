@@ -15,6 +15,4 @@ public class SaveReportQueryBO implements Serializable {
     @NotNull(message = "卫星ID必填")
     private Long satelliteId;
 
-    @NotEmpty(message = "参数必填")
-    private List<ReportParamQueryBO> paramList;
 }

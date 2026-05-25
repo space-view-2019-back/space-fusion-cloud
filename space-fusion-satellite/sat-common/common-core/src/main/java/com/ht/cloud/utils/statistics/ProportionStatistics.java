@@ -1,5 +1,6 @@
 package com.ht.cloud.utils.statistics;
 
+import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.utils.FormatUtil;
 import lombok.NoArgsConstructor;
@@ -79,6 +80,18 @@ public class ProportionStatistics {
             reportVOList.add(new ParamReportVO(String.format("%s : %s", val, getProportionValue(val)) + " %"));
         });
         return reportVOList;
+    }
+
+
+    /**
+     * 比例统计
+     */
+    public String reportInfo() {
+        StringBuilder builder = new StringBuilder();
+        counterMap.forEach((val, counter) -> {
+            builder.append(String.format("%s : %s", val, getProportionValue(val))).append(" %").append(StrUtil.LF);
+        });
+        return builder.toString();
     }
 
     /**
