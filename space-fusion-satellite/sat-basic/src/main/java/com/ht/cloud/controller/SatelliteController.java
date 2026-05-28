@@ -107,7 +107,7 @@ public class SatelliteController {
     @PostMapping(value = "/list")
     @SatPermission(apiDesc = "卫星列表")
     public CommonResponse<List<ShowSatelliteVo>> list(@RequestBody QuerySatelliteListDTO condition) {
-        List<ShowSatelliteVo> showSatelliteVos = satelliteService.getList(condition.getConstellationId(), condition.getCnName());
+        List<ShowSatelliteVo> showSatelliteVos = satelliteService.getList(condition);
         if (CollectionUtil.isNotEmpty(showSatelliteVos)) {
             List<Long> satIds = showSatelliteVos.stream().map(ShowSatelliteVo::getId).collect(Collectors.toList());
 
@@ -192,7 +192,7 @@ public class SatelliteController {
             Map<Long, Object> ctlParamCfgMap = JacksonUtil.jsonToMap(customDictService.getValue(SatCustomDictGlobalConstant.ALNES_ORBIT_CTL_CFG), Long.class, Object.class);
             loginUserAuthSatellite.getSatelliteIds().removeIf(satelliteId -> !ctlParamCfgMap.containsKey(satelliteId));
         }
-        return CommonResponse.success(satelliteService.queryAuthedSatellite(loginUserAuthSatellite.getSatelliteIds(), menuSatelliteDTO.isManage()));
+        return CommonResponse.success(satelliteService.queryAuthedSatellite(loginUserAuthSatellite.getSatelliteIds(), menuSatelliteDTO.isAllSat()));
     }
 
     /**
