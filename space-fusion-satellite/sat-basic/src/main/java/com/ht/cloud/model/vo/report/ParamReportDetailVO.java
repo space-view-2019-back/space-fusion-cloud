@@ -1,5 +1,7 @@
 package com.ht.cloud.model.vo.report;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ht.cloud.model.enums.ReportQueueStatusEnum;
 import lombok.Data;
 
@@ -55,7 +57,10 @@ public class ParamReportDetailVO implements Serializable {
     /**
      * 分享人集合JSON
      */
-    private String sharedUsers;
+    private List<Long> sharedUsers;
+
+    @JsonIgnore
+    private String sharedUserInfo;
 
     /**
      * 队列状态

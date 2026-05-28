@@ -138,10 +138,13 @@ public class ParamReportController {
     @PostMapping(value = "/deleteReport")
     @SatPermission(apiDesc = "删除报表")
     public CommonResponse<String> deleteReport(@RequestBody @Valid DeleteReportDTO deleteReportDTO) {
-        paramReportService.lambdaUpdate()
+        boolean ret =  paramReportService.lambdaUpdate()
                 .in(BParamReport::getId,deleteReportDTO.getReportIds())
                 .eq(!SpaceFusionStpUtil.isCommonUser(),BParamReport::getCreatedBy,SpaceFusionStpUtil.getLoginId())
                 .remove();
+        if(!ret){
+            return CommonResponse.error("删除失败");
+        }
         return CommonResponse.success();
     }
 

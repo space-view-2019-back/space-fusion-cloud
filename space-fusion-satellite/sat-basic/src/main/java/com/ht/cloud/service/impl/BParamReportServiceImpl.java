@@ -64,8 +64,9 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
             page.getRecords().forEach(vo -> {
                 vo.setSatelliteName(satelliteMap.get(vo.getSatelliteId()));
                 vo.setCreatedUser(userBasicInfoVoMap.get(vo.getCreatedBy()).getNickname());
-                if (StrUtil.isNotBlank(vo.getSharedUsers())) {
-                    vo.setSharedUserList(JacksonUtil.jsonToList(vo.getSharedUsers(), Long.class).stream()
+                if (StrUtil.isNotBlank(vo.getSharedUserInfo())) {
+                    vo.setSharedUsers(JacksonUtil.jsonToList(vo.getSharedUserInfo(), Long.class));
+                    vo.setSharedUserList(vo.getSharedUsers().stream()
                             .map(item -> userBasicInfoVoMap.get(item).getNickname()).toList());
                 }
             });
