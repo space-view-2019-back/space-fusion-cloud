@@ -186,8 +186,10 @@ public class BSatelliteFormationParamServiceImpl extends ServiceImpl<BSatelliteF
                     firstControllerConditionDTO = nextControllerConditionDTO;
                 }
                 SatelliteFormationUtil.calcOrbitControlPlan(nextControllerConditionDTO,false,1,resultDTO.getPlannedDeltaA());
-                nextControllerConditionDTO.getFureq13OrbitControlResult().setBatchNo(idx+1);
-                resultDTO.addResult(nextControllerConditionDTO.getFureq13OrbitControlResult());
+                if (ObjectUtil.isNotNull(nextControllerConditionDTO.getFureq13OrbitControlResult())) {
+                    nextControllerConditionDTO.getFureq13OrbitControlResult().setBatchNo(idx+1);
+                    resultDTO.addResult(nextControllerConditionDTO.getFureq13OrbitControlResult());
+                }
             }
             firstControllerConditionDTO.setFureq13OrbitControlResult(resultDTO);
             orbitControllerResultDTO.setForecastPlan(firstControllerConditionDTO);

@@ -114,6 +114,7 @@ public class FUREQ13_InputDTO {
         this.factoryParameters = factoryParameters;
         this.epochTime = epochTime;
         this.commandUploadTime = commandUploadTime;
+        this.maxRaiseFactor = 1.0;  // @Builder.Default 仅对 Builder 生效，自定义构造需显式赋值
     }
 
     public void calcFUREQ8(){

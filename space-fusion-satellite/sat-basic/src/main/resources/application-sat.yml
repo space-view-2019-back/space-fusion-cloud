@@ -18,12 +18,12 @@ spring:
     druid:
       filters: stat
       driver-class-name: org.postgresql.Driver
-#      url: jdbc:postgresql://localhost:5432/space_fusion_satellite
-#      username: postgres
-#      password: 123456
       url: jdbc:postgresql://10.67.206.150:5432/space_fusion_satellite
       username: postgres
       password: 123456
+#      url: jdbc:postgresql://10.67.206.150:5432/space_fusion_satellite
+#      username: postgres
+#      password: 123456
       initial-size: 1
       min-idle: 1
       max-active: 20
