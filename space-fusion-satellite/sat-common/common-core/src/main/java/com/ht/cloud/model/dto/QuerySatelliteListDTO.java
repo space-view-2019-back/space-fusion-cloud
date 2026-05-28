@@ -19,4 +19,9 @@ public class QuerySatelliteListDTO {
      */
     private String cnName;
 
+    /**
+     * 是否管理
+     */
+    private boolean manage;
+
 }

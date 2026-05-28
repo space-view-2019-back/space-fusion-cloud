@@ -17,8 +17,8 @@ public class QueryMenuSatelliteDTO {
     private Integer type;
 
     /**
-     * 是否管理虚拟星座
+     * 是否显示全部卫星
      */
-    private boolean manage;
+    private boolean allSat;
 
 }
