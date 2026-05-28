@@ -16,6 +16,7 @@ import com.ht.cloud.model.dto.GenerateOrbitalCtlPlanDTO;
 import com.ht.cloud.model.dto.OrbitalCtlAutoCalcParamDTO;
 import com.ht.cloud.model.dto.OrbitalCtlManualCalcParamDTO;
 import com.ht.cloud.model.dto.QueryOrbitalCtlCalcDTO;
+import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
 import com.ht.cloud.model.entity.BAlnesOrbitCtl;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTelemetryPlan;
@@ -23,6 +24,7 @@ import com.ht.cloud.model.vo.OrbitCtlPlanVO;
 import com.ht.cloud.service.IBAlnesOrbitCtlService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRAlgorithmSatelliteService;
 import com.ht.cloud.thread.AlnesOrbitControlThread;
 import com.sf.api.dto.space.ManualSatelliteDTO;
 import com.sf.api.feign.SatBasicFeignService;
@@ -71,6 +73,9 @@ public class AlnesOrbitCtlController {
     @Autowired
     private SatSpaceDynamicsFeignService satSpaceDynamicsFeignService;
 
+    @Autowired
+    private IRAlgorithmSatelliteService algorithmSatelliteService;
+
     /**
      * 自动计算轨控计划
      *
@@ -83,7 +88,7 @@ public class AlnesOrbitCtlController {
         log.info("【自动】轨控计划判定请求 {}", telemetryPlanId);
         BTelemetryPlan telemetryPlan = telemetryPlanService.getById(telemetryPlanId);
         if (ObjectUtil.isNull(telemetryPlan)) {
-            return CommonResponse.error("图像生成未匹配到圈次");
+            return CommonResponse.error("自动计算轨控计划 未匹配到圈次");
         }
         Long satelliteId = telemetryPlan.getSatelliteId();
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
@@ -94,7 +99,13 @@ public class AlnesOrbitCtlController {
                 log.error("【组网轨控调用失败】", e);
             }
         });
-
+        VirtualThreadExecutorSingleton.getInstance().execute(()->{
+            OutsideCallBackParamDataDTO outsideCallBackParamDataDTO = new OutsideCallBackParamDataDTO();
+            outsideCallBackParamDataDTO.setSatelliteId(satelliteId);
+            outsideCallBackParamDataDTO.setTelemetryActualStartTime(telemetryPlan.getActualStartTime());
+            outsideCallBackParamDataDTO.setTelemetryActualEndTime(telemetryPlan.getActualEndTime());
+            algorithmSatelliteService.outsideCallBack(outsideCallBackParamDataDTO);
+        });
         Map<Long, OrbitalCtlParamCfg> ctlParamCfgMap = JacksonUtil.jsonToMap(getConfig(), Long.class, OrbitalCtlParamCfg.class);
         OrbitalCtlParamCfg orbitalCtlParamCfg = ctlParamCfgMap.get(satelliteId);
         if (ObjectUtil.isNull(orbitalCtlParamCfg)) {

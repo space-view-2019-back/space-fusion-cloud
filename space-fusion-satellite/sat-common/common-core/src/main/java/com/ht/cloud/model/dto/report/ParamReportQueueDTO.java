@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @Data
 @NoArgsConstructor
@@ -46,7 +47,13 @@ public class ParamReportQueueDTO {
     private Integer reportType;
 
     /**
-     * 报表描述，用于说明本次报表生成任务的用途或备注
+     * 报表名称，用于说明本次报表生成任务的用途
+     */
+    @NotBlank(message = "报表名称必填")
+    private String reportName;
+
+    /**
+     * 报表描述，用于说明本次报表生成任务的备注
      */
     @NotBlank(message = "报表描述必填")
     private String reportDesc;
@@ -54,9 +61,9 @@ public class ParamReportQueueDTO {
     /**
      * 批次卫星ID列表，批次报表时使用
      */
-    private List<Long> batchSatelliteIds;
+    private Set<Long> batchSatelliteIds;
 
     public boolean singleSate(){
-        return reportType != 0;
+        return reportType == 0;
     }
 }

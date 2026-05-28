@@ -2,6 +2,29 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BParamReportMapper">
 
+    <select id="listPage" resultType="com.ht.cloud.model.vo.report.ParamReportDetailVO">
+        SELECT r.id, r.report_queue_id, r.report_name,r.report_desc, r.satellite_id, r.shared_users,
+               r.created_by, r.created_at, r.updated_at,
+               r.status, r.progress_percent
+        FROM b_param_report r
+        <where>
+            <if test="query.satelliteIds != null and query.satelliteIds.size() > 0">
+                AND r.satellite_id IN
+                <foreach collection="query.satelliteIds" item="sid" open="(" separator="," close=")">
+                    #{sid}
+                </foreach>
+            </if>
+            <if test="query.loginId != null">
+                AND (r.created_by #{query.loginId} or  r.shared_users LIKE CONCAT('%', #{query.loginId}, '%'))
+            </if>
+            <if test="query.reportName != null and query.reportName != ''">
+                AND r.report_name LIKE CONCAT('%', #{query.reportName}, '%')
+            </if>
+
+        </where>
+        ORDER BY r.created_at DESC
+    </select>
+
     <select id="getParamReportList" resultType="com.ht.cloud.model.entity.BParamReport">
         select temp.* from (
         select

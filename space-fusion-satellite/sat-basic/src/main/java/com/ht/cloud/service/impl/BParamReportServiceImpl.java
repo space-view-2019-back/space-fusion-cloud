@@ -1,17 +1,30 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.ht.cloud.dao.mapper.BParamReportMapper;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.model.bo.param.ReportTotalDetailBO;
 import com.ht.cloud.model.dto.report.ParamReportQueueDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
+import com.ht.cloud.model.dto.report.QueryParamReportDTO;
+import com.ht.cloud.model.dto.report.ShareReportDTO;
 import com.ht.cloud.model.entity.BParamReport;
 import com.ht.cloud.model.entity.BParamReportQueue;
+import com.ht.cloud.model.vo.report.ParamReportDetailVO;
 import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.service.IBParamReportService;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.feign.SatTelemetryStatisticsFeignService;
+import com.ht.cloud.utils.ServiceUtil;
+import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
+import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -34,7 +47,31 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
     private BParamReportMapper paramReportMapper;
 
     @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
     private SatTelemetryStatisticsFeignService satTelemetryStatisticsFeignService;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Override
+    public Page<ParamReportDetailVO> listPage(QueryParamReportDTO dto) {
+        Page<ParamReportDetailVO> page = paramReportMapper.listPage(dto);
+        if (CollectionUtil.isNotEmpty(page.getRecords())) {
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            Map<Long, String> satelliteMap = satelliteService.getSatelliteMap();
+            page.getRecords().forEach(vo -> {
+                vo.setSatelliteName(satelliteMap.get(vo.getSatelliteId()));
+                vo.setCreatedUser(userBasicInfoVoMap.get(vo.getCreatedBy()).getNickname());
+                if (StrUtil.isNotBlank(vo.getSharedUsers())) {
+                    vo.setSharedUserList(JacksonUtil.jsonToList(vo.getSharedUsers(), Long.class).stream()
+                            .map(item -> userBasicInfoVoMap.get(item).getNickname()).toList());
+                }
+            });
+        }
+        return page;
+    }
 
     @Override
     public List<BParamReport> getParamReportList(Long reportId, Long userId) {
@@ -179,6 +216,18 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
 //        return retData;
 //    }
 //
+    @Override
+    public void shareReport(ShareReportDTO dto) {
+        List<Long> reportIds = dto.getReportIds();
+        List<Long> userIds = dto.getUserIds();
+        String sharedUsersJson = JacksonUtil.toJsonString(userIds);
+        LambdaUpdateWrapper<BParamReport> updateWrapper = new LambdaUpdateWrapper<>();
+        updateWrapper.in(BParamReport::getId, reportIds)
+                .eq(ObjectUtil.isNotNull(dto.getLoginId()), BParamReport::getCreatedBy,dto.getLoginId())
+                .set(BParamReport::getSharedUsers, sharedUsersJson);
+        this.update(updateWrapper);
+    }
+
     private Map<Long, Map<String, List<ParamReportVO>>> analyze(BatchParamAnalyzeDTO batchParamAnalyzeDTO) {
         CommonResponse<Map<Long, Map<String, List<ParamReportVO>>>> response = satTelemetryStatisticsFeignService.analyze(batchParamAnalyzeDTO);
         if (response.isStatus()) {

@@ -329,7 +329,7 @@ public class AssessmentPlansController {
                 return CommonResponse.error("计划审批中，禁止更新");
             }
 
-            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+            Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.getBasicInfoAll().getInfo();
             Map<Long, String> userDeptInfo = spaceFusionBasicFeignService.nameMapped().getInfo();
 
             List<EqualPlanBO> equalPlanBOS = ServiceUtil.equalPlan(cacheData.equalPlanBos(userBasicInfoVoMap, userDeptInfo), data.equalPlanBos(userBasicInfoVoMap, userDeptInfo));

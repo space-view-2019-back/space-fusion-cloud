@@ -73,7 +73,7 @@ public class AlgorithmController {
     @SatPermission(apiDesc = "出境回调计算", satellite = true, type = ApiTypeEnum.SYSTEM_API)
     @PostMapping("/outsideCallBack")
     public CommonResponse<?> outsideCallBack(@RequestBody @Valid OutsideCallBackParamDataDTO dto) {
-        return algorithmSatelliteService.outsideCallBack(dto);
+        return CommonResponse.success();
     }
 
     /**

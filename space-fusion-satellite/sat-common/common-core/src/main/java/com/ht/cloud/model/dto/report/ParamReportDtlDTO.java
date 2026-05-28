@@ -1,5 +1,6 @@
 package com.ht.cloud.model.dto.report;
 
+import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.enums.ReportParamTypeEnum;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,7 +15,7 @@ import java.util.List;
 public class ParamReportDtlDTO {
 
     @NotNull(message = "统计类型必填")
-    private ReportParamTypeEnum totalType;
+    private ReportParamTypeEnum type;
 
     @NotNull(message = "参数ID")
     private Long paramId;
@@ -25,17 +26,41 @@ public class ParamReportDtlDTO {
      * 开/关 多个状态
      */
     @NotBlank
-    private String normalValue;
+    private String rang;
+
+    /**
+     * 参数代号
+     */
+    @NotBlank
+    private String paraCode;
+
+    /**
+     * 参数名称
+     */
+    @NotBlank
+    private String paraName;
+
+    /**
+     * 包ID
+     */
+    @NotNull
+    private Long pkgId;
+
+    /**
+     * 总结
+     */
+    private String  summary;
 
     private List<ParamReportDtlDTO> joinParamList = new ArrayList<>();
 
-
-    public ParamReportDtlDTO(ReportParamTypeEnum totalType, Long paramId) {
-        this.totalType = totalType;
-        this.paramId = paramId;
+    public ParamReportDtlDTO(ReportParamTypeEnum type, BParam param) {
+        this.type = type;
+        this.paramId = param.getId();
+        this.paraCode = param.getParaCode();
+        this.paraName = param.getParaName();
     }
 
-    public ParamReportDtlDTO copy(Long paramId) {
-        return new ParamReportDtlDTO(totalType, paramId);
+    public ParamReportDtlDTO copy(BParam param) {
+        return new ParamReportDtlDTO(type, param);
     }
 }

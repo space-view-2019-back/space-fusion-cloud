@@ -47,15 +47,15 @@ public class ValueStatistics {
     public void update(double data) {
         lock.lock();
         try {
-            count++;
-            total += data;
+//            count++;
+//            total += data;
             if (minimum == null || data < minimum) {
                 minimum = data;
             }
             if (maximum == null || data > maximum) {
                 maximum = data;
             }
-            average = total / count;
+//            average = total / count;
         } finally {
             lock.unlock();
         }

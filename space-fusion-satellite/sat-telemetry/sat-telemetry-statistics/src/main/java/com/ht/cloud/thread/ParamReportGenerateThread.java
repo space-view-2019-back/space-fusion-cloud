@@ -94,31 +94,38 @@ public class ParamReportGenerateThread extends Thread {
     }
 
     private void startHandle() {
-        String dateFmt = DatePattern.NORM_DATE_PATTERN;
         String queueCondition = paramReportService.getQueueCondition(paramReport.getReportQueueId());
         ParamReportQueueDTO paramReportQueueDTO = JacksonUtil.parseObject(queueCondition, ParamReportQueueDTO.class);
         if (ObjectUtil.isNull(paramReportQueueDTO)) {
             throw new InvalidParamException(" 条件转换失败");
         }
         List<ParamReportDtlDTO> paramReportDtls = new ArrayList<>();
-        if (paramReportQueueDTO.singleSate()) {
+        if (!paramReportQueueDTO.singleSate()) {
             paramReportDtls.addAll( paramReportQueueDTO.getParamReportDtls().stream().map(item->{
                BParam srcParam = CacheManager.getBParam(item.getParamId()),
                 tarParam = CacheManager.getBParam(paramReport.getSatelliteId(),srcParam.getParaCode());
                if(ObjectUtil.isNull(srcParam)) {
                    throw  new InvalidParamException(" 报表生成异常： 不匹配的参数代号："+srcParam.getParaCode());
                }
-               return item.copy(tarParam.getId());
+               return item.copy(tarParam);
             }).toList());
         } else {
             paramReportDtls.addAll(paramReportQueueDTO.getParamReportDtls());
         }
+        paramReportQueueDTO.setParamReportDtls(paramReportDtls);
+        paramReportService.lambdaUpdate()
+                .eq(BParamReport::getId,paramReport.getId())
+                .set(BParamReport::getReportCondition,JacksonUtil.toJsonString(paramReportQueueDTO))
+                .update();
+
         Map<String, String> reportResultMap = new ConcurrentHashMap<>();
         LocalDate startDate = paramReportQueueDTO.getTimeRange().getStartTime(),
                 endTime = paramReportQueueDTO.getTimeRange().getEndTime();
         //计算出来当前一共需要用多少天的数据
         Long totalDay = LocalDateTimeUtil.between(startDate.atStartOfDay(), endTime.atStartOfDay(), ChronoUnit.DAYS);
-        Set<String> timeSet = new ConcurrentHashSet<>();
+
+        Map<Long, ReportParamStatistics> idParamTotalStatisticsMap = this.buildParamStatisticsMap(paramReportDtls);
+        Set<LocalDate> timeSet = new ConcurrentHashSet<>();
         paramReportQueueDTO.getTimeRanges().forEach(timeRangeVO -> {
             log.info("开始统计数据，时间段 {}  至 {}", timeRangeVO.getStartTime(), timeRangeVO.getEndTime());
             LocalDate startItemDate = timeRangeVO.getStartTime();
@@ -126,15 +133,18 @@ public class ParamReportGenerateThread extends Thread {
             Map<Long, ReportParamStatistics> idParamStatisticsMap = this.buildParamStatisticsMap(paramReportDtls);
             while (startItemDate.isBefore(timeRangeVO.getEndTime())) {
                 // 查询历史数据
-                List<Map<String, Object>> consumeData = queryConsumeData(paramReportDtls, startItemDate.atStartOfDay(), startItemDate.plusDays(1).atStartOfDay());
+                LocalDate endItemDate = startItemDate.plusDays(1);
+                log.info("开始查询数据，时间段 {}  至 {}", startItemDate, endItemDate);
+                List<Map<String, Object>> consumeData = queryConsumeData(paramReportDtls, startItemDate.atStartOfDay(), endItemDate.atStartOfDay());
                 if (CollectionUtil.isNotEmpty(consumeData)) {
                     /* 将数据喂给分析器 */
                     Iterator<Map<String, Object>> iterator = consumeData.iterator();
                     while (iterator.hasNext()) {
                         Map<String, Object> data = iterator.next();
-                        idParamStatisticsMap.forEach((id, statistics) -> {
+                        idParamStatisticsMap.forEach((paramId, statistics) -> {
                             try {
                                 statistics.consume(data);
+                                idParamTotalStatisticsMap.get(paramId).consume(data);
                             } catch (Exception e) {
                                 log.error("参数统计异常", e);
                                 throw  new InvalidParamException("参数统计异常");
@@ -143,18 +153,20 @@ public class ParamReportGenerateThread extends Thread {
                         // 消费完毕后移除数据
                         iterator.remove();
                     }
-                    timeSet.add(LocalDateTimeUtil.format(startItemDate, dateFmt));
-                    startItemDate = startItemDate.plusDays(1);
-                    calcReportProgressPercent(totalDay, timeSet.size());
                 }
+                timeSet.add(startItemDate);
+                startItemDate = startItemDate.plusDays(1);
+                calcReportProgressPercent(totalDay, timeSet.size());
             }
             /* 输出分析结果 */
             idParamStatisticsMap.forEach((id, statistics) -> {
                 statistics.finish(reportResultMap, LocalDateTimeUtil.format(timeRangeVO.getStartTime(), "yyyy-MM"));
             });
-
         });
-        updateReportProgressPercent(BigDecimal.valueOf(100.00), ReportQueueStatusEnum.COMPLETED, JacksonUtil.toJsonString(reportResultMap));
+        idParamTotalStatisticsMap.forEach((id, statistics) -> {
+            statistics.finish(reportResultMap, String.format("%s至%s" , LocalDateTimeUtil.format(startDate, "yyyy-MM"), LocalDateTimeUtil.format(endTime, "yyyy-MM")));
+        });
+        updateReportProgressPercent(BigDecimal.valueOf(100.00), ReportQueueStatusEnum.COMPLETED, JacksonUtil.toJsonString(reportResultMap),StrUtil.EMPTY);
     }
 
     private void printCalcError(String msg) {
@@ -162,14 +174,10 @@ public class ParamReportGenerateThread extends Thread {
         updateReportProgressPercent(null, ReportQueueStatusEnum.FAILED, null,msg);
     }
 
-    private void updateReportProgressPercent(BigDecimal progress, ReportQueueStatusEnum status, String reportData) {
-        updateReportProgressPercent(progress, status, reportData,null);
-
-    }
     private void updateReportProgressPercent(BigDecimal progress, ReportQueueStatusEnum status, String reportData,String description) {
         paramReportService.lambdaUpdate().eq(BParamReport::getId, paramReport.getId())
                 .set(ObjectUtil.isNotNull(progress), BParamReport::getProgressPercent, progress)
-                .set(StrUtil.isNotBlank(description), BParamReport::getDescription, description)
+                .set(BParamReport::getDescription, description)
                 .set(StrUtil.isNotBlank(reportData), BParamReport::getReportData, reportData)
                 .set(BParamReport::getStatus, status)
                 .update();;
@@ -178,11 +186,11 @@ public class ParamReportGenerateThread extends Thread {
 
     private void calcReportProgressPercent(Long totalDay, int handleDay) {
         BigDecimal progressPercent = calcReportProgress(totalDay, handleDay);
-        updateReportProgressPercent(progressPercent, ReportQueueStatusEnum.GENERATING, StrUtil.EMPTY_JSON);
+        updateReportProgressPercent(progressPercent, ReportQueueStatusEnum.GENERATING, StrUtil.EMPTY_JSON,null);
     }
 
     private BigDecimal calcReportProgress(Number totalDay, Number handleDay) {
-        return  BigDecimal.valueOf(totalDay.doubleValue())
+        return  BigDecimal.valueOf(handleDay.doubleValue())
                 .multiply(BigDecimal.valueOf(100))
                 .divide(BigDecimal.valueOf(totalDay.doubleValue()), 2, RoundingMode.HALF_UP);
     }

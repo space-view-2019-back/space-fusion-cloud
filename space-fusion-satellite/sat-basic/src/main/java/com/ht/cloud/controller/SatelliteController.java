@@ -57,7 +57,7 @@ public class SatelliteController {
 
     @Autowired
     private IBConstellationService constellationService;
-//
+    //
     @Autowired
     private IBSatelliteService satelliteService;
 
@@ -117,8 +117,8 @@ public class SatelliteController {
                 satellite.setStationIdList(satStaGroupMap.getOrDefault(satellite.getId(), new ArrayList<>()).stream().map(RSatelliteStation::getStationId).collect(Collectors.toList()));
                 satellite.setStationCount(satellite.getStationIdList().size());
                 satellite.transExp();
-                if(StrUtil.isNotBlank(satellite.getChiefDesigner())) {
-                    satellite.setChiefDesignerList(JacksonUtil.jsonToList(satellite.getChiefDesigner(),Long.class));
+                if (StrUtil.isNotBlank(satellite.getChiefDesigner())) {
+                    satellite.setChiefDesignerList(JacksonUtil.jsonToList(satellite.getChiefDesigner(), Long.class));
                 }
             });
         }
@@ -131,7 +131,7 @@ public class SatelliteController {
     @Operation(summary = "更新卫星头像", description = "更新卫星头像")
     @PostMapping("/updateAvatar")
     @SatPermission(apiDesc = "更新卫星头像")
-    public CommonResponse<String> updateAvatar(@RequestParam Long satelliteId,@RequestParam  MultipartFile file) {
+    public CommonResponse<String> updateAvatar(@RequestParam Long satelliteId, @RequestParam MultipartFile file) {
         BSatellite satellite = satelliteService.getById(satelliteId);
         if (ObjectUtil.isNull(satellite)) {
             return CommonResponse.errorID();
@@ -187,12 +187,12 @@ public class SatelliteController {
     @SatPermission(apiDesc = "卫星授权分组信息")
     @PostMapping(value = "/queryAuthedSatellite")
     public CommonResponse<Map<String, List<BSatellite>>> queryAuthedSatellite(@RequestBody @Valid QueryMenuSatelliteDTO menuSatelliteDTO) {
-        LoginUserAuthSatellite loginUserAuthSatellite =  SatStpUtil.authedSatelliteIds(menuSatelliteDTO);
-        if(Integer.valueOf(9).equals(menuSatelliteDTO.getType())) {
-            Map<Long,Object>  ctlParamCfgMap =  JacksonUtil.jsonToMap(  customDictService.getValue(SatCustomDictGlobalConstant.ALNES_ORBIT_CTL_CFG),Long.class, Object.class);
-            loginUserAuthSatellite.getSatelliteIds().removeIf(satelliteId-> !ctlParamCfgMap.containsKey(satelliteId));
+        LoginUserAuthSatellite loginUserAuthSatellite = SatStpUtil.authedSatelliteIds(menuSatelliteDTO);
+        if (Integer.valueOf(9).equals(menuSatelliteDTO.getType())) {
+            Map<Long, Object> ctlParamCfgMap = JacksonUtil.jsonToMap(customDictService.getValue(SatCustomDictGlobalConstant.ALNES_ORBIT_CTL_CFG), Long.class, Object.class);
+            loginUserAuthSatellite.getSatelliteIds().removeIf(satelliteId -> !ctlParamCfgMap.containsKey(satelliteId));
         }
-        return CommonResponse.success(satelliteService.queryAuthedSatellite(loginUserAuthSatellite.getSatelliteIds(),menuSatelliteDTO.isManage()));
+        return CommonResponse.success(satelliteService.queryAuthedSatellite(loginUserAuthSatellite.getSatelliteIds(), menuSatelliteDTO.isManage()));
     }
 
     /**
@@ -215,7 +215,7 @@ public class SatelliteController {
     public CommonResponse<SatelliteTotalVo> totalInfo() {
         List<BSatellite> satelliteList = satelliteService.lambdaQuery()
                 .select(BSatellite::getId, BSatellite::getStatus, BSatellite::getConstellationId, BSatellite::getCnName, BSatellite::getLabelName, BSatellite::getLaunchTime, BSatellite::getAvatar, BSatellite::getRetireTime)
-                .eq(BSatellite::getManage,Boolean.TRUE)
+                .eq(BSatellite::getManage, Boolean.TRUE)
                 .isNotNull(BSatellite::getLaunchTime).list();
         Map<Long, BConstellation> conMap = constellationService.lambdaQuery().in(BConstellation::getId, satelliteList.stream().map(BSatellite::getConstellationId).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(item -> item.getId(), e -> e));
         List<BSatellite> runSatelliteList = satelliteList.stream()
@@ -245,10 +245,25 @@ public class SatelliteController {
      */
     @Operation(summary = "获取历史在管卫星", description = "获取历史在管卫星（包含退役卫星）")
     @PostMapping(value = "/historyMap")
-    @SatPermission( apiDesc = "获取历史在管卫星",type = ApiTypeEnum.SYSTEM_API)
+    @SatPermission(apiDesc = "获取历史在管卫星", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<Map<Long, String>> historyMap() {
         return CommonResponse.success(satelliteService.getSatelliteMap());
     }
 
+    /**
+     * 同批次卫星ID
+     */
+    @Operation(summary = "同批次卫星ID", description = "查询同批次卫星ID")
+    @SatPermission(apiDesc = "同批次卫星ID")
+    @PostMapping(value = "/batchSatelliteIds")
+    public CommonResponse<List<Long>> batchSatelliteIds(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
+        BSatellite satellite = satelliteService.getSatellite(satelliteDTO.getSatelliteId());
+        if (ObjectUtil.isNull(satellite)) {
+            return CommonResponse.success(Collections.emptyList());
+        }
+        return CommonResponse.success(satelliteService.lambdaQuery()
+                .select(BSatellite::getId)
+                .eq(BSatellite::getLaunchTime, satellite.getLaunchTime()).list().stream().map(BSatellite::getId).toList());
+    }
 
 }

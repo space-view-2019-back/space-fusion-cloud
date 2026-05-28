@@ -1,5 +1,6 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.dto.report.ParamReportDtlDTO;
 import com.ht.cloud.model.entity.BParam;
@@ -49,7 +50,7 @@ public class ReportParamStatistics {
 
     public ReportParamStatistics(ParamReportDtlDTO paramInfoVO) {
         this.paramInfoVO = paramInfoVO;
-        this.paramType = paramInfoVO.getTotalType();
+        this.paramType = paramInfoVO.getType();
 
         switch (paramType) {
             case RANGE -> {
@@ -60,13 +61,12 @@ public class ReportParamStatistics {
                 int modulus = (2 << (mainParam.getBitEnd() - mainParam.getBitStart() - 1));
                 this.countChangeStatistics = new CountChangeStatistics(modulus);
             }
-            case STATUS-> {
+            case STATUS -> {
                 this.proportionStatistics = new ProportionStatistics();
             }
-            default ->throw new InvalidParamException("暂不支持的统计方式！");
+            default -> throw new InvalidParamException("暂不支持的统计方式！");
         }
     }
-
 
 
     /**
@@ -96,23 +96,23 @@ public class ReportParamStatistics {
     /**
      * 分析结束并输出结果
      */
-    public void finish(Map<String, String> reportResultMap,String reportTime) {
+    public void finish(Map<String, String> reportResultMap, String reportTime) {
         //生成唯一Key:参数代号+标题时间+类型
-        String reportKey = String.format("%s_%s_%s",paramInfoVO.getParamId(), reportTime,paramType.getType());
+        String reportKey = String.format("%s_%s_%s", paramInfoVO.getParamId(), reportTime, paramType.getType());
         List<ParamReportVO> result = new ArrayList<>();
         switch (paramType) {
             case RANGE: {
-                reportResultMap.put( String.format("%s_%s",reportKey,"avg"),String.valueOf(valueStatistics.getAverage()));
-                reportResultMap.put( String.format("%s_%s",reportKey,"max"), String.valueOf(valueStatistics.getMaximum()));
-                reportResultMap.put( String.format("%s_%s",reportKey,"min"), String.valueOf(valueStatistics.getMinimum()));
+//                reportResultMap.put(String.format("%s_%s", reportKey, "avg"), ObjectUtil.isNull(valueStatistics.getAverage()) ? "--" : String.format("%.4f", valueStatistics.getAverage()));
+                reportResultMap.put(String.format("%s_%s", reportKey, "max"), ObjectUtil.isNull(valueStatistics.getMaximum()) ? "--" : String.format("%.4f",valueStatistics.getMaximum()));
+                reportResultMap.put(String.format("%s_%s", reportKey, "min"), ObjectUtil.isNull(valueStatistics.getMinimum()) ? "--" : String.format("%.4f",valueStatistics.getMinimum()));
                 break;
             }
             case COUNT: {
-                reportResultMap.put( reportKey,String.valueOf(countChangeStatistics.getTotal()));
+                reportResultMap.put(String.format("%s_%s", reportKey, "nom"), String.valueOf(countChangeStatistics.getTotal()));
                 break;
             }
             case STATUS: {
-                reportResultMap.put( reportKey,  proportionStatistics.reportInfo());
+                reportResultMap.put(String.format("%s_%s", reportKey, "nom"), proportionStatistics.reportInfo());
                 break;
             }
         }
@@ -122,6 +122,6 @@ public class ReportParamStatistics {
      * 对传入代消费数据进行校验
      */
     private BParamData getConditionalData(Map<String, Object> data) {
-        return  (BParamData) data.get(paramInfoVO.getParamId().toString());
+        return (BParamData) data.get(paramInfoVO.getParamId().toString());
     }
 }
