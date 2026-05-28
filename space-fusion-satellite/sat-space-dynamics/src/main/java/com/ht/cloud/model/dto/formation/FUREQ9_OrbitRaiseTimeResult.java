@@ -19,6 +19,8 @@ public class FUREQ9_OrbitRaiseTimeResult {
     private double deltaLambdaErrDeg;
     /** 式(14) 升轨开始标志：true 可立即开始，false 延后开始 */
     private boolean ascensionStartFlag;
+    /** 发散启动标志：相位精控中相位发散但升轨后可收敛时置 true */
+    private boolean divergenceStart;
     /** 式(14) 升轨机动开始历元 t_m0 */
     private LocalDateTime maneuverStartTime;
     /** 式(14) 升轨机动结束历元 t_mf */

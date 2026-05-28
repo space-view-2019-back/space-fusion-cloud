@@ -220,26 +220,6 @@ public class SatelliteFormationUtil {
         // 【新增】单独撑大第3行（表头行）的高度，确保换行后的括号内容完全可见
         writer.setRowHeight(2, 60);
 
-        // --- 6. 底部备注与安全隔离的样式 ---
-        int currentNextRow = writer.getCurrentRow();
-
-        String remarks = "备注：\n" +
-                "1.航天器所有者应当在实施轨道控制活动前填写完成本文件中的轨道控制计划，与理论的包含控制过程的星历文件一并提报中心进行安全性核验。\n" +
-                "2.轨道控制活动完成后，航天器所有者应尽快进行轨道确定并对轨道控制活动进行效果评估，填写完成本文件中的轨道控制效果评估，与定轨后实际的控后星历文件一并提报中心。\n" +
-                "3.在控后24小时星历精度评估中，以控后定轨时刻预报至熄火点后24小时的卫星轨道坐标系为参考点，计算控前定轨的外推误差。\n" +
-                "4.本文件作为该航天器全寿命轨道控制活动监管记录表，航天器所有者应当保留历史轨道控制记录依序填写，切勿覆盖前期记录。";
-
-        writer.merge(currentNextRow, currentNextRow, 0, 16, remarks, false);
-        writer.setRowHeight(currentNextRow, 110);
-
-        // 【关键改动】：使用 XSSFCellStyle 为备注区设置十六进制背景色 (例如浅灰色 #F2F2F2)
-        XSSFCellStyle safeRemarkStyle = (XSSFCellStyle) workbook.createCellStyle();
-        safeRemarkStyle.setVerticalAlignment(VerticalAlignment.TOP);
-        safeRemarkStyle.setWrapText(true);
-        safeRemarkStyle.setFillForegroundColor(getHexColor("#ffc000")); // <--- 备注区背景色
-        safeRemarkStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND); // 必须设置填充模式才能生效
-        writer.setStyle(safeRemarkStyle, 0, currentNextRow);
-
         // --- 7. 绝对定制列宽矩阵 ---
         // --- 7. 【核心调整】：更新后的绝对列宽矩阵 (+15) ---
         int[] columnWidths = {
@@ -412,7 +392,7 @@ public class SatelliteFormationUtil {
         double a0 = localOrbit.getSemiMajorAxisM();
         double e0 = localOrbit.getEccentricity();
         double inc0 = localOrbit.getInclination();
-        log.info("  a = {}, e = {}, inc = {}", a0, e0, e0);
+        log.info("  a = {}, e = {}, inc = {}", a0, e0, inc0);
         double T0 = calculateOrbitPeriodM(a0);
         double da = deltaBarAmM;
         double daOc = planConfig.getBatPlanRaiseM();    // m：单批控制周期内计划升轨半长轴增量 Δā_oc
@@ -461,24 +441,47 @@ public class SatelliteFormationUtil {
             double dum = dum_rad / Math.PI * 180;
             //相位精控
             // 计算当前相对相位
-            double du = localOrbit.getArgOfLat() - refOrbital.getArgOfLat();
+            double duRaw = localOrbit.getArgOfLat() - refOrbital.getArgOfLat();
+            double dub = planConfig.getRaiseTgtPhBiasDeg();
+            // 归一化到 (-360, 0]（与 MATLAB mod(du0-dub,360)-360 保持一致）
+            double du = OrbitUtil.normalDeg(duRaw - dub) - 360.0;
+            // du_err 使用归一化后的 du + dum，与 MATLAB sec_4_1_14 保持一致
+            // MATLAB: du_err = du + dum，其中 du 已归一化到 (-360,0]
             double du_err = du + dum;
             out.setDeltaLambdaErrDeg(du_err);
-            double dub = planConfig.getRaiseTgtPhBiasDeg();
-            du = OrbitUtil.modDeg(du - dub) - 360;
-            if(du == -360){
-                du =0;
-            }
             // 计算相对相位变化率
             double dot_u0 = dot_lambda(a0, inc0, T0);     // deg/s
             double dot_uref = dot_lambda(aRef, incRef, TRef);
             double ddot_u = dot_u0 - dot_uref;
-            double tpc = du / (-ddot_u) - deltaBarAmM / 2;
+            double tpc = du / (-ddot_u) - tm / 2;
             double tpcDay = tpc / 24/60/60;
-            if (tpcDay <=  2) {
+            log.info("  [相位精控] u_local={}, u_ref={}, du_raw={}, dub={}, du={}, dot_u0={}, dot_uref={}, ddot_u={}, tm={}s, tpc={}s, tpcDay={}",
+                    localOrbit.getArgOfLat(), refOrbital.getArgOfLat(),
+                    duRaw, dub, du, dot_u0, dot_uref, ddot_u, tm, tpc, tpcDay);
+            if (tpcDay > 0 && tpcDay < 2) {
+                // 自然收敛：相位将在 0~2 天内归零，按 tpc 时刻启动
                 out.setAscensionStartFlag(true);
                 tm0 = plusSecondsLocalDateTime(ts, tpc);
                 tmf = plusSecondsLocalDateTime(tm0, tm);
+            } else if (duRaw * ddot_u >= 0 && Math.abs(ddot_u) > 1e-12) {
+                // 相位发散（du_raw 与 ddot_u 同号）：自然漂移使相位远离目标
+                // 升轨后半长轴增大，漂移率反转，相位将收敛
+                // 计算升轨后漂移率，评估收敛可行性
+                double aAfter = a0 + deltaBarAmM;
+                double TAfter = calculateOrbitPeriodM(aAfter);
+                double dot_u_after = dot_lambda(aAfter, inc0, TAfter);
+                double ddot_u_after = dot_u_after - dot_uref;
+                double tpcAfter = Math.abs(duRaw) / Math.max(Math.abs(ddot_u_after), 1e-12);
+                double tpcAfterDay = tpcAfter / 86400.0;
+                log.info("  [相位精控-发散] aAfter={}, dot_u_after={}, ddot_u_after={}, tpcAfter={}s, tpcAfterDay={}",
+                        aAfter, dot_u_after, ddot_u_after, tpcAfter, tpcAfterDay);
+                if (tpcAfterDay < 2) {
+                    out.setDivergenceStart(true);
+                    log.info("  [相位精控-发散] divergenceStart=true, du_raw={}, du(归一化)={}, dum={}, du_err(归一化+dum)={}", duRaw, du, dum, du_err);
+                    out.setAscensionStartFlag(true);
+                    tm0 = ts;
+                    tmf = plusSecondsLocalDateTime(ts, tm);
+                }
             }
         }
         out.setManeuverStartTime(tm0);
@@ -539,7 +542,7 @@ public class SatelliteFormationUtil {
         // 公式 (3): a_TODref = a_TODst
         calcOrbital.setSemiMajorAxis(basicOrbit.getSemiMajorAxis());
         // 公式 (4): Δa = a_TOD - a_TODref
-        result.setDeltaA(localOrbit.getSemiMajorAxis() - calcOrbital.getSemiMajorAxis());
+        result.setDeltaA(localOrbit.getSemiMajorAxisM() - calcOrbital.getSemiMajorAxisM());
 
         // 2) 轨道偏心率
         // 公式 (5): e_TODref = min(0.005, e_TODst, e_TOD)

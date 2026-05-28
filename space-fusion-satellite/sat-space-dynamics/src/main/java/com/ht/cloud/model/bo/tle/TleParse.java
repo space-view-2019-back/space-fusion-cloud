@@ -45,6 +45,8 @@ import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -242,7 +244,7 @@ public class TleParse {
                 if(orbitHeight < orbitHeightThreshold){
                     // 实际轨道高度小于阈值，报警，“7天后轨道高度低于阈值”
                     // 显示当前值，阈值边界，预计哪天超界，三个值
-                    String alertMsg = String.format("7天后%s轨道高度低于阈值, 当前值:%s km，预计值：%s km，阈值:%s km", calcDate, currentOrbitHeight, orbitHeight, orbitHeightThreshold);
+                    String alertMsg = String.format("7天后%s轨道高度低于阈值, 当前值:%s km，预计值：%s km，阈值:%s km", calcDate, BigDecimal.valueOf(currentOrbitHeight).setScale(3, RoundingMode.HALF_UP), BigDecimal.valueOf(orbitHeight).setScale(3, RoundingMode.HALF_UP), orbitHeightThreshold);
                     alertMessages.add(alertMsg);
                 }
             }

@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.dto.orbit.QuerySatelliteDegConfigDTO;
 import com.ht.cloud.model.dto.orbit.SatelliteDegConfigDTO;
+import com.ht.cloud.model.dto.orbit.ToggleRaanEnableDTO;
 import com.ht.cloud.model.entity.BSatelliteDegConfig;
 import com.ht.cloud.service.IBSatelliteDegConfigService;
 import com.sf.core.annotation.SatPermission;
@@ -60,7 +61,47 @@ public class SatellteRaanConfigController {
             satelliteDegConfigService.saveOrUpdate(degConfigDTO.transEty());
         } catch (DuplicateKeyException e) {
             log.error("保存升交点赤经配置时发生唯一键冲突, satelliteId={}", degConfigDTO.getSatelliteId(), e);
-            throw new InvalidParamException("该卫星已存在升交点赤经配置，保存失败");
+            throw new InvalidParamException("该卫星已存在已启用的升交点赤经配置，保存失败");
+        }
+        return CommonResponse.success();
+    }
+
+    /**
+     * 切换升交点赤经配置启用状态
+     */
+    @Operation(summary = "切换升交点赤经配置启用状态", description = "启用或禁用指定的升交点赤经配置，同一颗卫星只允许启用一条配置")
+    @SatPermission(apiDesc = "切换升交点赤经配置启用状态", satellite = false)
+    @PostMapping("/toggleEnable")
+    public CommonResponse<?> toggleEnable(@RequestBody @Valid ToggleRaanEnableDTO toggleDTO) {
+        BSatelliteDegConfig config = satelliteDegConfigService.getById(toggleDTO.getId());
+        if (ObjectUtil.isNull(config)) {
+            return CommonResponse.validateFailed("配置记录不存在");
+        }
+        if (Boolean.TRUE.equals(toggleDTO.getEnableFlag())) {
+            // 启用：检查同卫星下是否已存在其他启用的配置
+            boolean exists = satelliteDegConfigService.lambdaQuery()
+                    .eq(BSatelliteDegConfig::getSatelliteId, config.getSatelliteId())
+                    .eq(BSatelliteDegConfig::isEnableFlag, true)
+                    .ne(BSatelliteDegConfig::getId, toggleDTO.getId())
+                    .exists();
+            if (exists) {
+                return CommonResponse.validateFailed("该卫星已存在启用中的升交点赤经配置，每颗卫星只允许启用一条记录");
+            }
+            try {
+                satelliteDegConfigService.lambdaUpdate()
+                        .set(BSatelliteDegConfig::isEnableFlag, true)
+                        .eq(BSatelliteDegConfig::getId, toggleDTO.getId())
+                        .update();
+            } catch (DuplicateKeyException e) {
+                log.error("保存升交点赤经配置时发生唯一键冲突, satelliteId={}", config.getSatelliteId(), e);
+                throw new InvalidParamException("该卫星已存在已启用的升交点赤经配置，保存失败");
+            }
+        } else {
+            // 禁用
+            satelliteDegConfigService.lambdaUpdate()
+                    .set(BSatelliteDegConfig::isEnableFlag, false)
+                    .eq(BSatelliteDegConfig::getId, toggleDTO.getId())
+                    .update();
         }
         return CommonResponse.success();
     }

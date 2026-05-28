@@ -178,9 +178,8 @@ public class OrbitControlIgnitionCalculator {
         List<FUREQ13_IgnitionTimingDTO> timings = new ArrayList<>();
         LocalDateTime tp01 = plusSeconds(epochTime, tp01Offset);
 
-        double maxTp2 = Math.max(Math.floor( deltaAmp/input.getSmaChangePerSec())+1, minTp);
+        double maxTp2 = Math.max(Math.floor(deltaAmp/input.getSmaChangePerSec())+1, minTp);
         double minTp2 = Math.min(maxTp2, maxTp);
-
         LocalDateTime tpf1 = plusSeconds(tp01, minTp2);
 
         // ==================== 步骤 i & j：计算各圈点火时刻并进行地影修正 ====================
@@ -305,16 +304,23 @@ public class OrbitControlIgnitionCalculator {
             deltaAmp = Math.min(input.getDeltaAm(), deltaAoc);
         } else {
             // 相位精控阶段 - 式(45)
+            // 注：发散场景下 du_err 已归一化为 ~(-360°)，分母极小(a_ref≈a0)，
+            // k2 自然趋近于大负数 → k≤0 → deltaAmp=0，与 MATLAB sec_4_1_14 行为一致。
+            if (input.getFureq9_orbitRaiseTimeResult().isDivergenceStart()) {
+                log.info("  [FUREQ13-发散] 进入k公式，du_err(归一化)={}", input.getFureq9_orbitRaiseTimeResult().getDeltaLambdaErrDeg());
+            }
             double deltaLambdaErr = input.getFureq9_orbitRaiseTimeResult().getDeltaLambdaErrDeg();
+            // MATLAB sec_4_1_14: du_err_rad = du_err/180*pi  (角度转弧度)
+            double deltaLambdaErrRad = deltaLambdaErr / 180.0 * Math.PI;
 
             double tocSec = input.getPlanConfig().getBatRaiseCycD(); // 单批次升轨控制周期 (s)
             double aRef = input.getRefOrbit().getSemiMajorAxisM();
 
-            // k = -Δλ_err / (T_oc * √μ * (a_TODref^(-1.5) - a_TOD^(-1.5)))
+            // MATLAB: k2 = -du_err_rad/(T_oc*sqrt(mu)*(a_ref^(-1.5) - a0^(-1.5)))
             double sqrtMu = Math.sqrt(SatelliteFormationUtil.MU);
             double aRefTerm = Math.pow(aRef, -1.5);
             double aTerm = Math.pow(input.getLocalOrbit().getSemiMajorAxisM(), -1.5);
-            double k = deltaLambdaErr / (tocSec * sqrtMu * (aRefTerm - aTerm)) + input.getMaxRaiseFactor();
+            double k = -deltaLambdaErrRad / (tocSec * sqrtMu * (aRefTerm - aTerm)) + input.getMaxRaiseFactor();
             if (k <= 0) {
                 deltaAmp = 0;
             } else if (k >= 0 && k < input.getMaxRaiseFactor()) {

@@ -16,12 +16,12 @@ spring:
     druid:
       filters: stat
       driver-class-name: org.postgresql.Driver
-      url: jdbc:postgresql://8.138.255.249:35432/space_fusion_basic
-      username: spaceview
-      password: SpaceView2019@PG
-#      url: jdbc:postgresql://localhost:5432/space-fusion-baisc
-#      username: postgres
-#      password: 123456
+#      url: jdbc:postgresql://8.138.255.249:35432/space_fusion_basic
+#      username: spaceview
+#      password: SpaceView2019@PG
+      url: jdbc:postgresql://10.67.206.150:5432/space-fusion-baisc
+      username: postgres
+      password: 123456
       #      url: jdbc:postgresql://10.67.194.2:5432/space-fusion-baisc
       #      username: sf_admin
       #      password: SfAdmin@2025#$

@@ -350,4 +350,27 @@ public class SatRedisGlobalConstant {
      * 算法计算实时结果缓存(经常更新)
      */
     public static final String HASH_SMC_ALGORITHM_CALC_PARAM= "SMC:ALGORITHM_CALC:PARAM";
+
+
+    /*
+     * ===================== sat-space-dynamics 批量文件下载 Redis Keys ========================================
+     */
+
+    /**
+     * 批量下载任务队列（List），存储等待处理的 taskId
+     */
+    public static final String LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_QUEUE = "SMC:DYNAMICS:ORBIT_DOWNLOAD:QUEUE";
+
+    /**
+     * 批量下载全量任务索引（List），存储所有已提交的 taskId（用于前端列表查询）
+     */
+    public static final String LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_TASK_INDEX = "SMC:DYNAMICS:ORBIT_DOWNLOAD:TASK_INDEX";
+
+    /**
+     * 批量下载单任务详情（String），%s = taskId，有效期 7 天
+     */
+    public static final String STRING_SMC_DYNAMICS_ORBIT_DOWNLOAD_TASK = "SMC:DYNAMICS:ORBIT_DOWNLOAD:TASK:%s";
+
+    /** 批量下载任务有效期（7 天，单位秒） */
+    public static final long DYNAMICS_ORBIT_DOWNLOAD_TASK_TTL_SEC = 7L * 24 * 3600;
 }

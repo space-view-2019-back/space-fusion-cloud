@@ -143,6 +143,34 @@ public class HWOBSUtil {
     }
 
     /**
+     * 分段上传文件并生成有效期内的预签名下载 URL
+     *
+     * @param bucketName     bucket 名称
+     * @param bucketFilePath 文件上传到 bucket 中的路径（含文件名）
+     * @param file           需上传的本地文件
+     * @param expSec         预签名 URL 有效期（秒）
+     * @return 预签名下载 URL；若上传失败则返回 null
+     */
+    public static String multipartUpload(String bucketName, String bucketFilePath, File file, Long expSec) {
+        String finalPath = bucketFilePath;
+        if (!cn.hutool.core.io.FileUtil.getSuffix(bucketFilePath).equals(cn.hutool.core.io.FileUtil.getSuffix(file.getName()))) {
+            finalPath = bucketFilePath + "/" + file.getName();
+        }
+        String location = multipartUpload(bucketName, finalPath, file);
+        if (location == null) {
+            return null;
+        }
+        try {
+            java.util.Date expiration = new java.util.Date(System.currentTimeMillis() + expSec * 1000L);
+            java.net.URL url = ossClient.generatePresignedUrl(bucketName, finalPath, expiration);
+            return url != null ? url.toString() : location;
+        } catch (Exception e) {
+            log.warn("multipartUpload 生成预签名URL失败，返回上传路径: {}", e.getMessage());
+            return location;
+        }
+    }
+
+    /**
      * 断点续传下载（文件）
      */
     public static boolean multipartDownload(String bucketName, String bucketPath, String downloadPath) {
