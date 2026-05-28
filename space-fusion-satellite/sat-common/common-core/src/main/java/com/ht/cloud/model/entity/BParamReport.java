@@ -41,6 +41,11 @@ public class BParamReport implements Serializable {
     private String reportName;
 
     /**
+     * 报表描述
+     */
+    private String reportDesc;
+
+    /**
      * 报表内容
      */
     private String reportContent;
@@ -89,4 +94,10 @@ public class BParamReport implements Serializable {
      * 描述
      */
     private String description;
+
+    /**
+     * 报表条件
+     */
+    private String reportCondition;
+
 }

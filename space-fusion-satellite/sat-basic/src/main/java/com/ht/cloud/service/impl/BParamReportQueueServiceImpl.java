@@ -107,7 +107,7 @@ public class BParamReportQueueServiceImpl extends ServiceImpl<BParamReportQueueM
         BParamReportQueue queue = new BParamReportQueue();
         queue.setSatelliteId(dto.getSatelliteId());
         queue.setQueueNo(queueNo);
-        queue.setReportName(dto.getReportDesc());
+        queue.setReportName(dto.getReportName());
         queue.setQueryCondition(JacksonUtil.toJsonString(dto));
         queue.setStatus(ReportQueueStatusEnum.GENERATING);
         queue.setProgressPercent(BigDecimal.ZERO);
@@ -122,19 +122,23 @@ public class BParamReportQueueServiceImpl extends ServiceImpl<BParamReportQueueM
     }
 
     private void executeReportQueue(Long queueId, ParamReportQueueDTO dto, Long userId) {
-        List<Long> satelliteIds = dto.singleSate()
-                ? dto.getBatchSatelliteIds()
-                : List.of(dto.getSatelliteId());
+        Set<Long> satelliteIds = new HashSet<>();
+        satelliteIds.add(dto.getSatelliteId());
+        if(!dto.singleSate() && CollectionUtil.isNotEmpty(dto.getBatchSatelliteIds())){
+            satelliteIds.addAll(dto.getBatchSatelliteIds());
+        }
         GenerateParamReportDTO generateParamReportDTO = new GenerateParamReportDTO(new ArrayList<>());
         List<BParamReport> reportList = satelliteIds.stream().map(satelliteId -> {
             // 生成BParamReport
             BParamReport report = new BParamReport();
             report.setId(IdUtil.getSnowflakeNextId());
             report.setReportQueueId(queueId);
-            report.setReportName(dto.getReportDesc());
+            report.setReportName(dto.getReportName());
+            report.setReportDesc(dto.getReportDesc());
             report.setSatelliteId(satelliteId);
             report.setCreatedBy(userId);
             report.setCreatedAt(LocalDateTime.now());
+            report.setProgressPercent(BigDecimal.ZERO);
             report.setStatus(ReportQueueStatusEnum.QUEUING);
             generateParamReportDTO.getReportIds().add(report.getId());
             return report;

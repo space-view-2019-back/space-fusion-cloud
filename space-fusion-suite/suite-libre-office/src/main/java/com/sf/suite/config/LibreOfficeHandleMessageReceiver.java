@@ -29,7 +29,7 @@ public class LibreOfficeHandleMessageReceiver {
     @Autowired
     private LibreOfficeConversionService libreOfficeConversionService;
 
-    private String WINDOWS_PATH = "w://",MAPPING_PATH = "/mnt/data/training_data/";
+    private String WINDOWS_PATH = "Z:\\space-fusion\\training_data\\",MAPPING_PATH = "/mnt/data/training_data/";
 
     public void receiveMessage(String handleKey, String channel) {
         handleKey = handleKey.replaceAll("\"","");

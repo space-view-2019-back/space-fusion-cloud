@@ -3,29 +3,28 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.model.dto.report.AiReportParamExtDTO;
-import com.ht.cloud.model.dto.report.ParamReportQueueDTO;
-import com.ht.cloud.model.dto.report.QueryParamReportQueueDTO;
+import com.ht.cloud.model.dto.report.*;
 import com.ht.cloud.model.entity.BParam;
-import com.ht.cloud.model.vo.report.ParamReportQueueVO;
-import com.ht.cloud.model.vo.report.ReportParamVO;
+import com.ht.cloud.model.entity.BParamReport;
+import com.ht.cloud.model.entity.BParamReportQueue;
+import com.ht.cloud.model.vo.report.*;
 import com.ht.cloud.service.IBParamReportQueueService;
+import com.ht.cloud.service.IBParamReportService;
 import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.utils.AiToolsUtil;
 import com.ht.cloud.utils.CacheService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 
@@ -45,26 +44,34 @@ public class ParamReportController {
     @Autowired
     private IBParamReportQueueService paramReportQueueService;
 
+    @Autowired
+    private IBParamReportService paramReportService;
+
     /**
-     * 解析参数报告
+     * 参数规则提取
      */
-    @PostMapping(value = "/extParamReport")
-    @SatPermission(apiDesc = "解析参数报告")
-    public CommonResponse<List<ReportParamVO>> extParamReport(@RequestBody @Valid AiReportParamExtDTO aiReportParamExtDTO) {
+    @PostMapping(value = "/extParam")
+    @SatPermission(apiDesc = "参数规则提取")
+    public CommonResponse<ReportExtParamVO> extParam(@RequestBody @Valid AiReportParamExtDTO aiReportParamExtDTO) {
         String aiMsg = customDictService.getValue("AI_REPORT_PARAM_EXT");
         String aiRet = AiToolsUtil.callLAiModel(aiReportParamExtDTO.getReportDemo(), aiMsg);
-        List<ReportParamVO>   paramVOS =  JacksonUtil.jsonToList(aiRet, ReportParamVO.class);
-        if(CollectionUtil.isNotEmpty(paramVOS)) {
-            paramVOS.forEach(paramVO -> {
-                String paramKey =  String.format("%s_%s",paramVO.getCode() , aiReportParamExtDTO.getSatelliteId());
-                BParam param = CacheService.getParamCache(paramKey);
-                if(ObjectUtil.isNotNull(param)){
-                    paramVO.setKeys(List.of(param.getPkgId(),param.getId()));
-                }
-            });
-            paramVOS.removeIf(item->CollectionUtil.isEmpty(item.getKeys()));
+        ReportExtParamVO extParamVO = JacksonUtil.parseObject(aiRet, ReportExtParamVO.class);
+        if (ObjectUtil.isNotNull(extParamVO)) {
+            List<ReportParamVO> paramVOS = extParamVO.getCodeList();
+            if (CollectionUtil.isNotEmpty(paramVOS)) {
+                paramVOS.forEach(paramVO -> {
+                    String paramKey = String.format("%s_%s", paramVO.getParaCode(), aiReportParamExtDTO.getSatelliteId());
+                    BParam param = CacheService.getParamCache(paramKey);
+                    if(ObjectUtil.isNotNull(param)){
+                        paramVO.setKeys(List.of(param.getPkgId(),param.getId()));
+                        paramVO.setParaName(param.getParaName());
+                    }
+
+                });
+                paramVOS.removeIf(item->CollectionUtil.isEmpty(item.getKeys()));
+            }
         }
-        return CommonResponse.success(paramVOS);
+        return CommonResponse.success(extParamVO);
     }
 
     /**
@@ -78,26 +85,120 @@ public class ParamReportController {
         return CommonResponse.success(queueNo);
     }
 
+//    /**
+//     * 参数报表队列
+//     */
+//    @PostMapping(value = "/queueListPage")
+//    @SatPermission(apiDesc = "参数报表队列")
+//    public CommonResponse<Page<ParamReportQueueVO>> queueListPage(@RequestBody @Valid QueryParamReportQueueDTO queryParamReportQueueDTO) {
+//        queryParamReportQueueDTO.setUserId(SpaceFusionStpUtil.getLoginId());
+//        Page<ParamReportQueueVO> reportQueueVOPage = paramReportQueueService.listPage(queryParamReportQueueDTO);
+//        return CommonResponse.success(reportQueueVOPage);
+//    }
+//
+//    /**
+//     * 统计正在处理的的报表队列（包含状态：0-排队中 1-生成中）
+//     */
+//    @PostMapping(value = "/countHandleReport")
+//    @SatPermission(apiDesc = "统计正在处理的的报表队列")
+//    public CommonResponse<Long> countHandleReport() {
+//        Long userId = SpaceFusionStpUtil.getLoginId();
+//        Long count = paramReportQueueService.countHandleReport(userId);
+//        return CommonResponse.success(count);
+//    }
+
     /**
-     * 参数报表队列
+     * 查询参数报表列表
      */
-    @PostMapping(value = "/queueListPage")
-    @SatPermission(apiDesc = "参数报表队列")
-    public CommonResponse<Page<ParamReportQueueVO>> addReportQueue(@RequestBody @Valid QueryParamReportQueueDTO queryParamReportQueueDTO) {
-        queryParamReportQueueDTO.setUserId(SpaceFusionStpUtil.getLoginId());
-        Page<ParamReportQueueVO> reportQueueVOPage = paramReportQueueService.listPage(queryParamReportQueueDTO);
-        return CommonResponse.success(reportQueueVOPage);
+    @PostMapping(value = "/reportListPage")
+    @SatPermission(apiDesc = "查询参数报表列表")
+    public CommonResponse<Page<ParamReportDetailVO>> reportListPage(@RequestBody @Valid QueryParamReportDTO queryParamReportQueueDTO) {
+        if(SpaceFusionStpUtil.isCommonUser()){
+            queryParamReportQueueDTO.setLoginId(SpaceFusionStpUtil.getLoginId());
+        }
+        Page<ParamReportDetailVO> reportDetailVOPage = paramReportService.listPage(queryParamReportQueueDTO);
+        return CommonResponse.success(reportDetailVOPage);
+    }
+
+
+    /**
+     * 报表分享
+     */
+    @PostMapping(value = "/shareReport")
+    @SatPermission(apiDesc = "报表分享")
+    public CommonResponse<String> shareReport(@RequestBody @Valid ShareReportDTO shareReportDTO) {
+        shareReportDTO.setLoginId(SpaceFusionStpUtil.getLoginId());
+        paramReportService.shareReport(shareReportDTO);
+        return CommonResponse.success();
     }
 
     /**
-     * 统计正在处理的的报表队列（包含状态：0-排队中 1-生成中）
+     * 删除报表
      */
-    @PostMapping(value = "/countHandleReport")
-    @SatPermission(apiDesc = "统计正在处理的的报表队列")
-    public CommonResponse<Long> countHandleReport() {
-        Long userId =  SpaceFusionStpUtil.getLoginId();
-        Long count=  paramReportQueueService.countHandleReport(userId);
-        return CommonResponse.success(count);
+    @PostMapping(value = "/deleteReport")
+    @SatPermission(apiDesc = "删除报表")
+    public CommonResponse<String> deleteReport(@RequestBody @Valid DeleteReportDTO deleteReportDTO) {
+        boolean ret =  paramReportService.lambdaUpdate()
+                .in(BParamReport::getId,deleteReportDTO.getReportIds())
+                .eq(!SpaceFusionStpUtil.isCommonUser(),BParamReport::getCreatedBy,SpaceFusionStpUtil.getLoginId())
+                .remove();
+        if(!ret){
+            return CommonResponse.error("删除失败");
+        }
+        return CommonResponse.success();
+    }
+
+    /**
+     * 报表数据预览
+     */
+    @PostMapping(value = "/reportPreview")
+    @SatPermission(apiDesc = "报表数据预览")
+    public CommonResponse<ParamReportDataVO> reportPreview(@RequestBody @Valid ReportPreviewDTO previewDTO) {
+        BParamReport paramReport = paramReportService.getById(previewDTO.getReportId());
+        if (ObjectUtil.isNull(paramReport)) {
+            return CommonResponse.error("reportId: 不存在");
+        }
+        if(StrUtil.isNotBlank(paramReport.getReportContent())){
+            ParamReportDataVO paramReportDataVO =  JacksonUtil.parseObject(paramReport.getReportContent(), ParamReportDataVO.class);
+            assert paramReportDataVO != null;
+            paramReportDataVO.setDataMap(JacksonUtil.jsonToMap(paramReport.getReportData(), String.class,String.class));
+            return CommonResponse.success(paramReportDataVO);
+        }
+        ParamReportDataVO paramReportDataVO = new ParamReportDataVO(JacksonUtil.parseObject(paramReport.getReportCondition(), ParamReportQueueDTO.class));
+        paramReportDataVO.setDataMap(JacksonUtil.jsonToMap(paramReport.getReportData(), String.class,String.class));
+        return CommonResponse.success(paramReportDataVO);
+    }
+
+    /**
+     * 报表条件预览
+     */
+    @PostMapping(value = "/conditionPreview")
+    @SatPermission(apiDesc = "报表条件预览")
+    public CommonResponse<ParamReportQueueDTO> conditionPreview(@RequestBody @Valid ReportPreviewDTO previewDTO) {
+        BParamReport paramReport = paramReportService.getById(previewDTO.getReportId());
+        if (ObjectUtil.isNull(paramReport)) {
+            return CommonResponse.error("reportId: 不存在");
+        }
+        BParamReportQueue paramReportQueue = paramReportQueueService.getById(paramReport.getReportQueueId());
+        return CommonResponse.success(JacksonUtil.parseObject(paramReportQueue.getQueryCondition(), ParamReportQueueDTO.class));
+    }
+
+
+    /**
+     * 报表数据保存
+     */
+    @PostMapping(value = "/saveReport")
+    @SatPermission(apiDesc = "报表数据保存")
+    public CommonResponse<String> saveReport(@RequestBody @Valid SaveParamReportDTO saveParamReportDTO) {
+        BParamReport paramReport = paramReportService.getById(saveParamReportDTO.getReportId());
+        if (ObjectUtil.isNull(paramReport)) {
+            return CommonResponse.error("reportId: 不存在");
+        }
+        paramReportService.lambdaUpdate().eq(BParamReport::getId,saveParamReportDTO.getReportId())
+                .set(BParamReport::getReportContent,JacksonUtil.toJsonString(saveParamReportDTO.getReportData()))
+                .set(BParamReport::getUpdatedAt, LocalDateTime.now())
+                .update();
+        return CommonResponse.success();
     }
 
 }

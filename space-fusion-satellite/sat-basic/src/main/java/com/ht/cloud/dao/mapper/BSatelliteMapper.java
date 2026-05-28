@@ -1,6 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.model.dto.QuerySatelliteListDTO;
 import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.vo.satellite.ShowSatelliteVo;
@@ -18,7 +19,7 @@ import java.util.List;
  */
 public interface BSatelliteMapper extends BaseMapper<BSatellite> {
 
-    List<ShowSatelliteVo> queryList(@Param("constellationId") Long constellationId, @Param("cnName") String cnName);
+    List<ShowSatelliteVo> queryList(@Param("query") QuerySatelliteListDTO satelliteListDTO );
 
     void updateSatellite(SaveSatelliteVo vo);
 

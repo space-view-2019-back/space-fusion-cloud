@@ -552,6 +552,7 @@ public class TelemetryPlanController {
         Long userId = SpaceFusionStpUtil.getLoginId();
         List<RTelemetryPlanInstruction> saveInsList = new ArrayList<>();
         savePlanInsDTO.getInstructionList().forEach(planInstruction -> {
+            planInstruction.setSatelliteId(telemetryPlan.getSatelliteId());
             planInstruction.setInsertTime(LocalDateTime.now());
             planInstruction.setInsertUserId(userId);
             planInstruction.setTelemetryPlanId(telemetryPlanId);

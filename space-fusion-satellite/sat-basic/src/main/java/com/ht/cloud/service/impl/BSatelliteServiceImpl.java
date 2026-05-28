@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
+import com.ht.cloud.model.dto.QuerySatelliteListDTO;
 import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
 import com.ht.cloud.model.entity.BConstellation;
 import com.ht.cloud.model.entity.BSatellite;
@@ -45,8 +46,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     }
 
     @Override
-    public List<ShowSatelliteVo> getList(Long constellationId, String cnName) {
-        return satelliteMapper.queryList(constellationId, cnName);
+    public List<ShowSatelliteVo> getList(QuerySatelliteListDTO satelliteListDTO) {
+        return satelliteMapper.queryList(satelliteListDTO);
     }
 
     @Override
@@ -78,7 +79,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
      * @return
      */
     @Override
-    public Map<String, List<BSatellite>> queryAuthedSatellite(List<Long> satelliteIds,boolean manage) {
+    public Map<String, List<BSatellite>> queryAuthedSatellite(List<Long> satelliteIds,boolean allSat) {
         if (CollectionUtil.isEmpty(satelliteIds)) {
             return new HashMap<>();
         }
@@ -88,7 +89,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 .select(BSatellite::getId, BSatellite::getConstellationId, BSatellite::getCnName,
                         BSatellite::getEnName, BSatellite::getCodeRateConfig, BSatellite::getInstructionSatelliteCode)
                 .in(!isAll,BSatellite::getId, satelliteIds)
-                .eq(!manage, BSatellite::getManage, Boolean.TRUE)
+                .eq(!allSat, BSatellite::getManage, Boolean.TRUE)
                 .orderByAsc(BSatellite::getConstellationId, BSatellite::getSort)
                 .list();
         if (CollectionUtil.isEmpty(satellites)) {

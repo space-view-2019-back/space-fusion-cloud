@@ -12,7 +12,9 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URL;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -51,10 +53,16 @@ public class HWOBSUtil {
 
 
     public static void main(String[] args) throws Exception {
-//            multipartUpload("qxsj-plat-ais","test/test.dat",new File("D:\\111\\222\\test2.dat"));
+
+            String ret = multipartUpload("space-fusion-tmp","file/test.dat",new File("D:\\111\\222\\test2.dat"),60L);
+
+        System.out.println(ret);
 //            multipartUpload("qxsj-plat-ais","test",new File("D:\\111\\222\\1111"));
 //            multipartDownload("qxsj-plat-ais","test/test.dat","D:\\111\\222\\test2.dat");
-        multipartDownloadFolder("qxsj-plat-ais","test/1111","D:\\111\\222");
+//        multipartDownloadFolder("qxsj-plat-ais","test/1111","D:\\111\\222");
+
+
+
 //        String bucketFilePath = "D:\\111\\222\\1111";
 //        File file = new File("D:\\111\\222\\1111222.dat");
 //
@@ -304,5 +312,51 @@ public class HWOBSUtil {
         return new ArrayList<>();
     }
 
+    /**
+     * 私有桶文件上传
+     * @param bucketName        bucket名称
+     * @param bucketFilePath    文件上传到bucket中的路径,含文件名
+     * @param file              需上传的文件
+     * @param expSec            过期时间(秒)
+     * @return  文件有效期内的URL地址
+     * 分段上传文件
+     */
+    public static String multipartUpload(String bucketName, String bucketFilePath, File file,Long expSec) {
+        if(!FileUtil.getSuffix(bucketFilePath).equals(FileUtil.getSuffix(file.getName()))){
+            bucketFilePath =  bucketFilePath+File.separator+file.getName();
+        }
+        try {
+            com.aliyun.oss.model.ObjectMetadata meta = new com.aliyun.oss.model.ObjectMetadata();
+            // 通过UploadFileRequest设置多个参数。
+            // 依次填写Bucket名称（例如examplebucket）以及Object完整路径（例如exampledir/exampleobject.txt），Object完整路径中不能包含Bucket名称。
+
+            com.aliyun.oss.model.UploadFileRequest uploadFileRequest = new com.aliyun.oss.model.UploadFileRequest(bucketName,bucketFilePath);
+
+            // 通过UploadFileRequest设置单个参数。
+            // 填写本地文件的完整路径，例如D:\\localpath\\examplefile.txt。如果未指定本地路径，则默认从示例程序所属项目对应本地路径中上传文件。
+            uploadFileRequest.setUploadFile(file.getPath());
+            // 指定上传并发线程数，默认值为1。
+            uploadFileRequest.setTaskNum(5);
+            // 指定上传的分片大小，单位为字节，取值范围为100 KB~5 GB。默认值为100 KB。
+            uploadFileRequest.setPartSize(1024 * 1024);
+            // 开启断点续传，默认关闭。
+            uploadFileRequest.setEnableCheckpoint(true);
+            // 记录本地分片上传结果的文件。上传过程中的进度信息会保存在该文件中，如果某一分片上传失败，再次上传时会根据文件中记录的点继续上传。上传完成后，该文件会被删除。
+            // 文件的元数据。
+            uploadFileRequest.setObjectMetadata(meta);
+            // 设置上传回调，参数为Callback类型。
+            //uploadFileRequest.setCallback("yourCallbackEvent");
+            // 断点续传上传。
+            UploadFileResult uploadFileResult =  ossClient.uploadFile(uploadFileRequest);
+            Date expiration = new Date(System.currentTimeMillis() + expSec * 1000L);
+            URL url = ossClient.generatePresignedUrl(bucketName, bucketFilePath, expiration);
+            return url.toString();
+        } catch (Exception oe) {
+            log.info("multipartUpload Exception :{}", oe.getMessage());
+        }  catch (Throwable ce) {
+            log.info("multipartUpload ClientException :{}", ce.getMessage());
+        }
+        return null;
+    }
 
 }

@@ -28,13 +28,13 @@
         launch_time, avatar, exp_info, life_year, constellation_id, sign_code, sort,description,avatar,status,
         chief_designer, operations_manager, update_time,task_stage,deorbited_time FROM b_satellite
         <where>
-            <if test="constellationId != null">
-                and constellation_id= #{constellationId}
+            manage  =  #{query.manage}
+            <if test="query.constellationId != null">
+                and constellation_id= #{query.constellationId}
             </if>
-            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(cnName)">
-                and cn_name ~ #{cnName}
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(query.cnName)">
+                and cn_name ~ #{query.cnName}
             </if>
-        and manage = true
         </where>
     </select>
 
