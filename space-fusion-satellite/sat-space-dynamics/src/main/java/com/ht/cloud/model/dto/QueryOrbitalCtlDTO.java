@@ -25,6 +25,11 @@ public class QueryOrbitalCtlDTO extends Page<BAlnesOrbitCtl> {
     private Integer status;
 
     /**
+     * 状态列表
+     */
+    private List<Integer> statusList;
+
+    /**
      * 是否使用该策略
      */
     private  Boolean useData;

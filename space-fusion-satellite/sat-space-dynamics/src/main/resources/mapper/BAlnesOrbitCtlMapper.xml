@@ -31,6 +31,13 @@
             <if test="useData != null">
                 and use_data  =  #{useData}
             </if>
+            <if test="statusList != null and !statusList.isEmpty()">
+                AND status IN
+                <foreach collection="statusList" item="status"
+                         open="(" separator="," close=")">
+                    #{status}
+                </foreach>
+            </if>
         </where>
         order by create_at desc
     </select>
