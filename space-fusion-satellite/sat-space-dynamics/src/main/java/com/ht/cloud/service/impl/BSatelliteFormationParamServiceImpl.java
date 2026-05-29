@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -248,8 +249,17 @@ public class BSatelliteFormationParamServiceImpl extends ServiceImpl<BSatelliteF
 
     @Override
     public List<BSatellite> satelliteList() {
-
-        return satelliteFormationParamMapper.satelliteList();
+        List<BSatellite> satelliteList = satelliteFormationParamMapper.satelliteList();
+        if (CollectionUtil.isNotEmpty(satelliteList)) {
+            for (BSatellite satellite : satelliteList) {
+                OrbitControlPlanConfig orbitControlPlanConfig = JacksonUtil.parseObject(satellite.getEnName(), OrbitControlPlanConfig.class);
+                satellite.setLabelName(satellite.getCnName());
+                satellite.setCnName(String.format("%s【%s】",satellite.getCnName(),orbitControlPlanConfig.getSateCode()));
+                satellite.setEnName(null);
+                satellite.transExpInf();
+            }
+        }
+        return satelliteList;
     }
 
 }

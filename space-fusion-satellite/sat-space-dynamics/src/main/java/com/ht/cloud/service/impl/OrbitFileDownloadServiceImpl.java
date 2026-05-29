@@ -10,6 +10,7 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.bo.formation.*;
 import com.ht.cloud.model.dto.formation.*;
+import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BSatelliteFormationParam;
 import com.ht.cloud.model.entity.BAlnesOrbitCtl;
 import com.ht.cloud.model.enums.OrbitDownloadTypeEnum;
@@ -24,6 +25,7 @@ import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.HWOBSUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +36,11 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 轨控文件下载服务实现
@@ -202,41 +208,88 @@ public class OrbitFileDownloadServiceImpl implements IOrbitFileDownloadService {
 
     @Override
     public String submitBatchDownload(BatchOrbitDownloadDTO dto) {
+        Long userId = SpaceFusionStpUtil.getLoginId();
+
+        // 提交前校验所有 dataId 均有效（status = 1）
+        List<Long> submitDataIdList = dto.getItems().stream().map(OrbitDownloadItemBO::getDataId).toList();
+        List<Long> validIdList = alnesOrbitCtlService.lambdaQuery()
+                .select(BAlnesOrbitCtl::getId)
+                .in(BAlnesOrbitCtl::getId, submitDataIdList)
+                .eq(BAlnesOrbitCtl::getStatus, 1)
+                .list()
+                .stream().map(BAlnesOrbitCtl::getId).toList();
+        List<String> invalidSeqsOnSubmit = new ArrayList<>();
+        for (int i = 0; i < dto.getItems().size(); i++) {
+            if (!validIdList.contains(dto.getItems().get(i).getDataId())) {
+                invalidSeqsOnSubmit.add(String.valueOf(i + 1));
+            }
+        }
+        if (!invalidSeqsOnSubmit.isEmpty()) {
+            throw new InvalidParamException("以下序号的数据无效或已禁用：" + String.join("、", invalidSeqsOnSubmit));
+        }
+
         String taskId = IdUtil.fastSimpleUUID();
+
         OrbitDownloadTaskBO task = new OrbitDownloadTaskBO();
         task.setTaskId(taskId);
+        task.setUserId(userId);
         task.setItems(dto.getItems());
         task.setStatus(OrbitDownloadTaskBO.STATUS_PENDING);
         task.setCreateTime(LocalDateTime.now());
 
+        // 存储任务详情（7 天 TTL）
         String taskKey = String.format(SatRedisGlobalConstant.STRING_SMC_DYNAMICS_ORBIT_DOWNLOAD_TASK, taskId);
         redisService.set(taskKey, JacksonUtil.toJsonString(task),
                 SatRedisGlobalConstant.DYNAMICS_ORBIT_DOWNLOAD_TASK_TTL_SEC);
+
+        // 写入用户独立的任务索引（head = 最新），同步续期 TTL
+        String userIndexKey = String.format(
+                SatRedisGlobalConstant.LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_USER_TASK_INDEX, userId);
+        redisService.lPushLeft(userIndexKey, taskId, SatRedisGlobalConstant.DYNAMICS_ORBIT_DOWNLOAD_TASK_TTL_SEC);
+
+        // 写入全局处理队列供定时任务消费
         redisService.lPush(SatRedisGlobalConstant.LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_QUEUE, taskId);
-        redisService.lPush(SatRedisGlobalConstant.LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_TASK_INDEX, taskId);
-        log.info("批量下载任务已提交 taskId={} items={}", taskId, dto.getItems().size());
+
+        log.info("批量下载任务已提交 taskId={} userId={} items={}", taskId, userId, dto.getItems().size());
         return taskId;
     }
 
     @Override
     public List<OrbitDownloadTaskBO> getBatchDownloadList() {
-        List<Object> ids = redisService.lGetAll(
-                SatRedisGlobalConstant.LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_TASK_INDEX);
-        List<OrbitDownloadTaskBO> result = new ArrayList<>();
+        Long currentUserId = SpaceFusionStpUtil.getLoginId();
+        String userIndexKey = String.format(
+                SatRedisGlobalConstant.LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_USER_TASK_INDEX, currentUserId);
+
+        List<Object> ids = redisService.lGetAll(userIndexKey);
         if (ObjectUtil.isEmpty(ids)) {
-            return result;
+            return new ArrayList<>();
         }
+
+        List<OrbitDownloadTaskBO> result = new ArrayList<>();
+        List<String> staleIds = new ArrayList<>();
+
         for (Object id : ids) {
             if (id == null) continue;
             String taskKey = String.format(
                     SatRedisGlobalConstant.STRING_SMC_DYNAMICS_ORBIT_DOWNLOAD_TASK, id.toString());
             Object taskJson = redisService.get(taskKey);
-            if (taskJson == null) continue;
+            if (taskJson == null) {
+                // 任务详情已过期，标记为待清理
+                staleIds.add(id.toString());
+                continue;
+            }
             OrbitDownloadTaskBO task = JacksonUtil.parseObject(taskJson.toString(), OrbitDownloadTaskBO.class);
             if (task != null) {
                 result.add(task);
             }
         }
+
+        // 惰性清理：将已过期的 taskId 从用户索引中移除
+        if (!staleIds.isEmpty()) {
+            staleIds.forEach(staleId -> redisService.lRemove(userIndexKey, 1, staleId));
+            log.debug("清理用户[{}]过期任务索引 count={}", currentUserId, staleIds.size());
+        }
+
         return result;
     }
 
@@ -244,34 +297,37 @@ public class OrbitFileDownloadServiceImpl implements IOrbitFileDownloadService {
 
     @Scheduled(fixedDelay = 3000)
     public void processQueueTask() {
+        // 先 peek，确认有任务再处理；避免无意义的反序列化
         Object taskIdObj = redisService.lIndex(
                 SatRedisGlobalConstant.LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_QUEUE, 0);
         if (taskIdObj == null) return;
 
         String taskId = taskIdObj.toString();
+
+        // 先从队列弹出，再处理：即使后续异常，也不会无限重试卡死队列
+        redisService.ltrim(SatRedisGlobalConstant.LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_QUEUE, 1);
+
         String taskKey = String.format(
                 SatRedisGlobalConstant.STRING_SMC_DYNAMICS_ORBIT_DOWNLOAD_TASK, taskId);
-
         Object taskJson = redisService.get(taskKey);
         if (taskJson == null) {
-            // 任务已过期或不存在，直接移出队列
-            redisService.ltrim(SatRedisGlobalConstant.LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_QUEUE, 1);
+            log.warn("任务详情不存在或已过期，跳过 taskId={}", taskId);
             return;
         }
 
         OrbitDownloadTaskBO task = JacksonUtil.parseObject(taskJson.toString(), OrbitDownloadTaskBO.class);
         if (task == null || !OrbitDownloadTaskBO.STATUS_PENDING.equals(task.getStatus())) {
-            redisService.ltrim(SatRedisGlobalConstant.LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_QUEUE, 1);
+            log.warn("任务状态异常，跳过 taskId={} status={}",
+                    taskId, task == null ? "null" : task.getStatus());
             return;
         }
 
-        // 标记为处理中，移出等待队列
+        // 标记为处理中，写回 Redis
         task.setStatus(OrbitDownloadTaskBO.STATUS_PROCESSING);
         redisService.set(taskKey, JacksonUtil.toJsonString(task),
                 SatRedisGlobalConstant.DYNAMICS_ORBIT_DOWNLOAD_TASK_TTL_SEC);
-        redisService.ltrim(SatRedisGlobalConstant.LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_QUEUE, 1);
 
-        log.info("开始处理批量下载任务 taskId={}", taskId);
+        log.info("开始处理批量下载任务 taskId={} userId={}", taskId, task.getUserId());
         try {
             String obsUrl = doGenerateAndUpload(task);
             task.setStatus(OrbitDownloadTaskBO.STATUS_DONE);
@@ -295,37 +351,87 @@ public class OrbitFileDownloadServiceImpl implements IOrbitFileDownloadService {
         String taskTempDir = CacheManager.getTempFilePath()
                 + File.separator + "batch" + File.separator + task.getTaskId();
 
-        for (OrbitDownloadItemBO item : task.getItems()) {
-            BAlnesOrbitCtl alnesOrbitCtl = loadAlnesOrbitCtl(item.getDataId());
+        Map<Long, BAlnesOrbitCtl> bAlnesOrbitCtlMap = null;
+        Map<Long, BSatellite> bSatelliteMap = null;
 
-            String subFolder = item.isForecastData() ? FOLDER_FORECAST : FOLDER_FIRST;
-            String outDir = taskTempDir + File.separator + subFolder;
+        // 同一 dataId 可能因 forecastData=true/false 出现多次，去重后再查询
+        List<Long> distinctDataIdList = task.getItems().stream()
+                .map(OrbitDownloadItemBO::getDataId).distinct().toList();
+        List<BAlnesOrbitCtl> bAlnesOrbitCtlList = alnesOrbitCtlService.lambdaQuery()
+                .in(BAlnesOrbitCtl::getId, distinctDataIdList)
+                .eq(BAlnesOrbitCtl::getStatus, 1)
+                .list();
+        for (BAlnesOrbitCtl item : bAlnesOrbitCtlList) {
+            item.setConditionDetail(
+                    JacksonUtil.parseObject(item.getCondition(), OrbitControllerResultDTO.class));
+        }
+        // 转成id Map
+        bAlnesOrbitCtlMap = bAlnesOrbitCtlList.stream().collect(Collectors.toMap(BAlnesOrbitCtl::getId, v -> v));
 
-            OrbitControlPlanConfig planConfig = null;
-            OrbitalFormationParamCfg formationParamCfg = null;
-            boolean needsPlanConfig = item.getTypes().contains(OrbitDownloadTypeEnum.TXT)
-                    || item.getTypes().contains(OrbitDownloadTypeEnum.CTL);
-            if (needsPlanConfig) {
-                planConfig = loadPlanConfig(alnesOrbitCtl.getSatelliteId());
+        // 校验数量一致性（与去重后的 dataId 数量对比）：若有 dataId 查不到有效记录，列出对应的 1-based 序号一并报错
+        if (bAlnesOrbitCtlList.size() != distinctDataIdList.size()) {
+            List<String> invalidSeqs = new ArrayList<>();
+            for (int i = 0; i < task.getItems().size(); i++) {
+                if (!bAlnesOrbitCtlMap.containsKey(task.getItems().get(i).getDataId())) {
+                    invalidSeqs.add(String.valueOf(i + 1));
+                }
             }
-            if (item.getTypes().contains(OrbitDownloadTypeEnum.CTL)) {
-                formationParamCfg = satelliteFormationParamService.getGroupConfig();
-            }
+            throw new InvalidParamException("以下序号的数据无效或已禁用：" + String.join("、", invalidSeqs));
+        }
 
-            for (OrbitDownloadTypeEnum type : item.getTypes()) {
-                switch (type) {
-                    case TXT:
-                        generateOrbitTxtFile(alnesOrbitCtl, planConfig, item.isForecastData(), outDir);
-                        break;
-                    case EXCEL:
-                        generateOrbitListenExcelFile(alnesOrbitCtl, item.isForecastData(), outDir);
-                        break;
-                    case CTL:
-                        generateCtlFile(alnesOrbitCtl, planConfig, formationParamCfg,
-                                item.isForecastData(), outDir);
-                        break;
-                    default:
-                        log.warn("未知的下载文件类型: {}", type);
+        List<BSatellite> bSatelliteList = satelliteFormationParamService.satelliteList();
+        // 转成id Map
+        bSatelliteMap = bSatelliteList.stream().collect(Collectors.toMap(BSatellite::getId, v -> v));
+
+
+        // 按 dataId 分组（保留首次出现顺序），相同 dataId 共用同一父文件夹
+        Map<Long, List<OrbitDownloadItemBO>> itemsByDataId = task.getItems().stream()
+                .collect(Collectors.groupingBy(OrbitDownloadItemBO::getDataId,
+                        LinkedHashMap::new, Collectors.toList()));
+
+        int itemIndex = 1;
+        for (Map.Entry<Long, List<OrbitDownloadItemBO>> entry : itemsByDataId.entrySet()) {
+            Long dataId = entry.getKey();
+            BAlnesOrbitCtl alnesOrbitCtl = bAlnesOrbitCtlMap.get(dataId);
+            if (ObjectUtil.isNull(alnesOrbitCtl)) {
+                throw new InvalidParamException(
+                        "第 " + itemIndex + " 条数据无效，dataId=" + dataId);
+            }
+            BSatellite bSatellite = bSatelliteMap.get(alnesOrbitCtl.getSatelliteId());
+            // 同一 dataId 下的所有条目共享同一父文件夹
+            String itemDir = taskTempDir + File.separator
+                    + buildItemFolderName(itemIndex++, alnesOrbitCtl, bSatellite);
+
+            for (OrbitDownloadItemBO item : entry.getValue()) {
+                String subFolder = item.isForecastData() ? FOLDER_FORECAST : FOLDER_FIRST;
+                String outDir = itemDir + File.separator + subFolder;
+
+                OrbitControlPlanConfig planConfig = null;
+                OrbitalFormationParamCfg formationParamCfg = null;
+                boolean needsPlanConfig = item.getTypes().contains(OrbitDownloadTypeEnum.TXT)
+                        || item.getTypes().contains(OrbitDownloadTypeEnum.CTL);
+                if (needsPlanConfig) {
+                    planConfig = loadPlanConfig(alnesOrbitCtl.getSatelliteId());
+                }
+                if (item.getTypes().contains(OrbitDownloadTypeEnum.CTL)) {
+                    formationParamCfg = satelliteFormationParamService.getGroupConfig();
+                }
+
+                for (OrbitDownloadTypeEnum type : item.getTypes()) {
+                    switch (type) {
+                        case TXT:
+                            generateOrbitTxtFile(alnesOrbitCtl, planConfig, item.isForecastData(), outDir);
+                            break;
+                        case EXCEL:
+                            generateOrbitListenExcelFile(alnesOrbitCtl, item.isForecastData(), outDir);
+                            break;
+                        case CTL:
+                            generateCtlFile(alnesOrbitCtl, planConfig, formationParamCfg,
+                                    item.isForecastData(), outDir);
+                            break;
+                        default:
+                            log.warn("未知的下载文件类型: {}", type);
+                    }
                 }
             }
         }
@@ -333,7 +439,10 @@ public class OrbitFileDownloadServiceImpl implements IOrbitFileDownloadService {
         // 压缩整个任务目录（hutool ZipUtil.zip 会将目录本身打入 zip）
         File baseDir = new File(taskTempDir);
         File zipFile = ZipUtil.zip(baseDir, CharsetUtil.CHARSET_UTF_8);
-        String zipFileName = task.getTaskId() + ".zip";
+        LocalDateTime now = LocalDateTimeUtil.now();
+        // 格式化
+        String nowStr = LocalDateTimeUtil.format(now, "yyyy-MM-dd HHmmssSSS");
+        String zipFileName = "星部署轨控规划批量文件打包" + nowStr + ".zip";
         task.setObsFileName(zipFileName);
 
         // 上传至华为 OBS，获取 7 天有效的预签名下载 URL
@@ -351,18 +460,39 @@ public class OrbitFileDownloadServiceImpl implements IOrbitFileDownloadService {
         return obsUrl;
     }
 
-    private BAlnesOrbitCtl loadAlnesOrbitCtl(Long dataId) {
-        BAlnesOrbitCtl alnesOrbitCtl = alnesOrbitCtlService.lambdaQuery()
-                .eq(BAlnesOrbitCtl::getId, dataId)
-                .eq(BAlnesOrbitCtl::getStatus, 1)
-                .last(SfCoreSystemGlobalConstant.LAST_ONE)
-                .one();
-        if (ObjectUtil.isNull(alnesOrbitCtl)) {
-            throw new InvalidParamException("数据ID异常: " + dataId);
+    /**
+     * 构建每个 item 对应的文件夹名称：序号-卫星名称[-年-月-日 时分秒]
+     * 卫星名称和点火时间均在 null 时跳过对应部分
+     */
+    private String buildItemFolderName(int index, BAlnesOrbitCtl alnesOrbitCtl, BSatellite bSatellite) {
+        StringBuilder name = new StringBuilder().append(index);
+
+        if (Objects.nonNull(bSatellite) && Objects.nonNull(bSatellite.getCnName())) {
+            name.append("-").append(bSatellite.getCnName());
         }
-        alnesOrbitCtl.setConditionDetail(
-                JacksonUtil.parseObject(alnesOrbitCtl.getCondition(), OrbitControllerResultDTO.class));
-        return alnesOrbitCtl;
+
+        OrbitControllerResultDTO conditionDetail = alnesOrbitCtl.getConditionDetail();
+        if (Objects.nonNull(conditionDetail)) {
+            OrbitControllerConditionDTO firstPlan = conditionDetail.getFirstPlan();
+            if (Objects.nonNull(firstPlan)) {
+                FUREQ13_OrbitControlResultDTO fureq13 = firstPlan.getFureq13OrbitControlResult();
+                if (Objects.nonNull(fureq13)) {
+                    List<FUREQ13_IgnitionTimingDTO> timings = fureq13.getIgnitionTimings();
+                    if (Objects.nonNull(timings) && !timings.isEmpty()) {
+                        FUREQ13_IgnitionTimingDTO firstTiming = timings.get(0);
+                        if (Objects.nonNull(firstTiming)) {
+                            LocalDateTime thrusterStartTime = firstTiming.getThrusterStartTime();
+                            if (Objects.nonNull(thrusterStartTime)) {
+                                name.append("-").append(
+                                        LocalDateTimeUtil.format(thrusterStartTime, "yyyy-MM-dd HHmmss"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return name.toString();
     }
 
     private OrbitControlPlanConfig loadPlanConfig(Long satelliteId) {

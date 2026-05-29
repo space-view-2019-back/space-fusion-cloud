@@ -188,15 +188,6 @@ public class SatelliteFormationParamController {
     @SatPermission(apiDesc = "备选基准星卫星选择列表")
     public CommonResponse<List<BSatellite>> satelliteList() {
         List<BSatellite> satelliteList = formationParamService.satelliteList();
-        if (CollectionUtil.isNotEmpty(satelliteList)) {
-            for (BSatellite satellite : satelliteList) {
-                OrbitControlPlanConfig orbitControlPlanConfig = JacksonUtil.parseObject(satellite.getEnName(), OrbitControlPlanConfig.class);
-                satellite.setLabelName(satellite.getCnName());
-                satellite.setCnName(String.format("%s【%s】",satellite.getCnName(),orbitControlPlanConfig.getSateCode()));
-                satellite.setEnName(null);
-                satellite.transExpInf();
-            }
-        }
         satelliteList.sort(Comparator.comparing(BSatellite::getLabelName));
         return CommonResponse.success(satelliteList);
     }

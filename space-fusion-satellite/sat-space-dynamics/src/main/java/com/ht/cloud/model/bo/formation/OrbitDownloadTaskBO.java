@@ -22,6 +22,9 @@ public class OrbitDownloadTaskBO {
 
     private String taskId;
 
+    /** 提交任务的用户ID */
+    private Long userId;
+
     private List<OrbitDownloadItemBO> items;
 
     /** 任务状态：PENDING / PROCESSING / DONE / FAILED */

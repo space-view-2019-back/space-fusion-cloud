@@ -357,14 +357,16 @@ public class SatRedisGlobalConstant {
      */
 
     /**
-     * 批量下载任务队列（List），存储等待处理的 taskId
+     * 批量下载任务队列（List），存储等待处理的 taskId，由定时任务消费
      */
     public static final String LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_QUEUE = "SMC:DYNAMICS:ORBIT_DOWNLOAD:QUEUE";
 
     /**
-     * 批量下载全量任务索引（List），存储所有已提交的 taskId（用于前端列表查询）
+     * 批量下载用户任务索引（List），%s = userId
+     * 每个用户独立维护自己的任务 ID 列表，按提交时间倒序（head = 最新）
+     * TTL 随每次新提交自动续期，用户 7 天不活跃后自动失效
      */
-    public static final String LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_TASK_INDEX = "SMC:DYNAMICS:ORBIT_DOWNLOAD:TASK_INDEX";
+    public static final String LIST_SMC_DYNAMICS_ORBIT_DOWNLOAD_USER_TASK_INDEX = "SMC:DYNAMICS:ORBIT_DOWNLOAD:USER_TASK_INDEX:%s";
 
     /**
      * 批量下载单任务详情（String），%s = taskId，有效期 7 天

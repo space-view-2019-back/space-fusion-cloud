@@ -142,7 +142,7 @@ public class HWOBSUtil {
         return multipartUpload(bucketName, bucketFilePath, file);
     }
 
-    /**
+/*    *//**
      * 分段上传文件并生成有效期内的预签名下载 URL
      *
      * @param bucketName     bucket 名称
@@ -150,7 +150,7 @@ public class HWOBSUtil {
      * @param file           需上传的本地文件
      * @param expSec         预签名 URL 有效期（秒）
      * @return 预签名下载 URL；若上传失败则返回 null
-     */
+     *//*
     public static String multipartUpload(String bucketName, String bucketFilePath, File file, Long expSec) {
         String finalPath = bucketFilePath;
         if (!cn.hutool.core.io.FileUtil.getSuffix(bucketFilePath).equals(cn.hutool.core.io.FileUtil.getSuffix(file.getName()))) {
@@ -168,7 +168,7 @@ public class HWOBSUtil {
             log.warn("multipartUpload 生成预签名URL失败，返回上传路径: {}", e.getMessage());
             return location;
         }
-    }
+    }*/
 
     /**
      * 断点续传下载（文件）
