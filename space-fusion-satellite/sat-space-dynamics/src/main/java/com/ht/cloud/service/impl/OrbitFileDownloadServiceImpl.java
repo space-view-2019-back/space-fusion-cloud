@@ -211,16 +211,18 @@ public class OrbitFileDownloadServiceImpl implements IOrbitFileDownloadService {
         Long userId = SpaceFusionStpUtil.getLoginId();
 
         // 提交前校验所有 dataId 均有效（status = 1）
-        List<Long> submitDataIdList = dto.getItems().stream().map(OrbitDownloadItemBO::getDataId).toList();
+        // 同一 dataId 可能有 forecastData=true/false 两条，去重后按唯一 dataId 校验并上报序号
+        List<Long> distinctSubmitDataIdList = dto.getItems().stream()
+                .map(OrbitDownloadItemBO::getDataId).distinct().toList();
         List<Long> validIdList = alnesOrbitCtlService.lambdaQuery()
                 .select(BAlnesOrbitCtl::getId)
-                .in(BAlnesOrbitCtl::getId, submitDataIdList)
+                .in(BAlnesOrbitCtl::getId, distinctSubmitDataIdList)
                 .eq(BAlnesOrbitCtl::getStatus, 1)
                 .list()
                 .stream().map(BAlnesOrbitCtl::getId).toList();
         List<String> invalidSeqsOnSubmit = new ArrayList<>();
-        for (int i = 0; i < dto.getItems().size(); i++) {
-            if (!validIdList.contains(dto.getItems().get(i).getDataId())) {
+        for (int i = 0; i < distinctSubmitDataIdList.size(); i++) {
+            if (!validIdList.contains(distinctSubmitDataIdList.get(i))) {
                 invalidSeqsOnSubmit.add(String.valueOf(i + 1));
             }
         }
