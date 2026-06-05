@@ -7,17 +7,22 @@ import com.ht.cloud.enums.MeetingRoomLockTypeEnum;
 import com.ht.cloud.enums.MeetingStatusEnum;
 import com.ht.cloud.model.dto.ding.DingRobotMessageDTO;
 import com.ht.cloud.model.dto.meeting.LockMeetingDTO;
+import com.ht.cloud.model.dto.meeting.LockPeriodDTO;
 import com.ht.cloud.model.dto.meeting.MeetingRoomUpdateSortDTO;
+import com.ht.cloud.model.dto.meeting.QueryLockPeriodDTO;
 import com.ht.cloud.model.dto.meeting.QueryMeetingRoomDTO;
 import com.ht.cloud.model.dto.meeting.SaveMeetingRoomDTO;
 import com.ht.cloud.model.entity.BMeeting;
 import com.ht.cloud.model.entity.BMeetingRoom;
+import com.ht.cloud.model.entity.BMeetingRoomLockPeriod;
 import com.ht.cloud.model.entity.RMeetingRoomDevice;
 import com.ht.cloud.model.entity.SMeetingDeviceConfig;
 import com.ht.cloud.model.vo.meeting.MeetingRoomDetailVo;
+import com.ht.cloud.model.vo.meeting.MeetingRoomLockPeriodVo;
 import com.ht.cloud.model.vo.meeting.MeetingRoomSortInfoVo;
 import com.ht.cloud.model.vo.meeting.MeetingRoomVo;
 import com.ht.cloud.model.vo.meeting.MeetingVo;
+import com.ht.cloud.service.IBMeetingRoomLockPeriodService;
 import com.ht.cloud.service.IBMeetingRoomService;
 import com.ht.cloud.service.IBMeetingService;
 import com.ht.cloud.service.IRMeetingRoomDeviceService;
@@ -75,6 +80,9 @@ public class MeetingRoomController {
 
     @Autowired
     private ISMeetingDeviceConfigService meetingDeviceConfigService;
+
+    @Autowired
+    private IBMeetingRoomLockPeriodService meetingRoomLockPeriodService;
 
     /**
      * 添加或更新会议室
@@ -310,6 +318,44 @@ public class MeetingRoomController {
             return CommonResponse.validateError(msgPrefix + "，发现" + errors.size() + "处问题：\n" + String.join("\n", errors));
         }
         return CommonResponse.success();
+    }
+
+    /**
+     * 锁定会议室时间段
+     */
+    @SatPermission(apiDesc = "锁定会议室时间段")
+    @PostMapping("/lockPeriod")
+    public CommonResponse<?> lockPeriod(@Valid @RequestBody LockPeriodDTO lockPeriodDTO) {
+        return meetingRoomLockPeriodService.lockPeriod(lockPeriodDTO);
+    }
+
+    /**
+     * 解锁会议室时间段
+     */
+    @SatPermission(apiDesc = "解锁会议室时间段")
+    @PostMapping("/unlockPeriod")
+    public CommonResponse<?> unlockPeriod(@RequestParam Long id) {
+        meetingRoomLockPeriodService.unlockPeriod(id);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 一键解锁：解除当前用户作为审批人的所有会议室的所有时间段锁定
+     */
+    @SatPermission(apiDesc = "一键解锁时间段锁定")
+    @PostMapping("/unlockAllPeriod")
+    public CommonResponse<?> unlockAllPeriod() {
+        return meetingRoomLockPeriodService.unlockAllByApprover();
+    }
+
+    /**
+     * 查询会议室时间段锁定列表（按时间范围交集查询）
+     * meetingRoomId可选：不传查所有会议室，传则只查指定会议室
+     */
+    @SatPermission(apiDesc = "查询会议室时间段锁定列表")
+    @PostMapping("/lockPeriods")
+    public CommonResponse<List<MeetingRoomLockPeriodVo>> listLockPeriods(@Valid @RequestBody QueryLockPeriodDTO dto) {
+        return meetingRoomLockPeriodService.listLockPeriods(dto);
     }
 
     /**
