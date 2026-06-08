@@ -1,7 +1,10 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.geo.StationVisibilityResult;
 import com.ht.cloud.model.entity.BAlnesMeanOrbit;
+import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import lombok.Data;
@@ -76,7 +79,12 @@ public class MeanOrbitStationVisibilityAnalysisUtil {
             LocalDateTime startTime,
             LocalDateTime endTime) {
 
-        log.info("寻找 {}至{} 时段可见数据 ",startTime,endTime);
+       BSatellite satellite =  CacheManager.getSatellite(meanOrbit.getSatelliteId());
+       String satelliteName = "未知";
+       if(ObjectUtil.isNotNull(satellite)){
+           satelliteName = satellite.getCnName();
+       }
+        log.info("{} 寻找 {}至{} 时段可见数据 ",satelliteName,startTime,endTime);
 
         /* 初始化公共变量 */
         this.stationVisibilityResults = new ArrayList<>();
@@ -146,7 +154,7 @@ public class MeanOrbitStationVisibilityAnalysisUtil {
 
         /* 8. 地面站信息 */
         Long stationId = station.getId();
-        String stationName = station.getName();
+        String stationName = satelliteName+"@"+station.getName();
 
         final double longitude = FastMath.toRadians(station.getLongitude());
         final double latitude = FastMath.toRadians(station.getLatitude());

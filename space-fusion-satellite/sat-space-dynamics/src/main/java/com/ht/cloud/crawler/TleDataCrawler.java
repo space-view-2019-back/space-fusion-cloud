@@ -185,7 +185,7 @@ public class TleDataCrawler implements CommandLineRunner {
         try {
             // 调用Celestrak API进行爬取
             crawlInfo = SpringUtil.getBean(TleClient.class).crawlFromCelestrak(dbCatId);
-        } catch (ForestRuntimeException ex) {
+        } catch (Exception ex) {
             // 忽略连接超时异常
             if (ex.getMessage().contains("Connect timed out")) {
                 return null;

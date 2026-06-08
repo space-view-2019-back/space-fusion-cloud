@@ -12,6 +12,7 @@ import com.ht.cloud.model.enums.DeployStageEnum;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.ht.cloud.utils.orbit.OrbitUtil;
 import com.sf.core.exception.InvalidParamException;
+import com.sf.core.exception.MarkDataException;
 import com.sf.core.utils.JacksonUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -58,12 +59,12 @@ import java.util.concurrent.atomic.AtomicReference;
 public class OrbitControlIgnitionCalculator {
 
     private static void calcMinRevFirstControl(BAlnesMeanOrbit localOrbital, OrbitControlPlanConfig planConfig, double deltaBarAmM, LocalDateTime cmdUploadTime
-            , LocalDateTime tm0p){
-        int dm = (int) Math.floor(deltaBarAmM/planConfig.getBatPlanRaiseM());
+            , LocalDateTime tm0p) {
+        int dm = (int) Math.floor(deltaBarAmM / planConfig.getBatPlanRaiseM());
         double t0 = SatelliteFormationUtil.calculateOrbitPeriodM(localOrbital.getSemiMajorAxisM());
         int p1 = 2;
-        if(dm == 1){
-            p1 +=(int)Math.floor(LocalDateTimeUtil.between (cmdUploadTime ,SatelliteFormationUtil.maxTime(cmdUploadTime, tm0p) , ChronoUnit.SECONDS)/t0);
+        if (dm == 1) {
+            p1 += (int) Math.floor(LocalDateTimeUtil.between(cmdUploadTime, SatelliteFormationUtil.maxTime(cmdUploadTime, tm0p), ChronoUnit.SECONDS) / t0);
         }
         planConfig.setMinRevFirstAuto(p1);
     }
@@ -88,7 +89,7 @@ public class OrbitControlIgnitionCalculator {
         // 获取轨道参数
         BAlnesMeanOrbit localOrbit = input.getLocalOrbit();
         localOrbit.calcArgOfLat();
-        double aTOD = localOrbit.getSemiMajorAxisM() ; // km -> m
+        double aTOD = localOrbit.getSemiMajorAxisM(); // km -> m
         // ==================== 步骤 f：计算待控量 Δā_mp ====================
         double deltaAmp = calculateControlAmount(input, aTOD);
         result.setPlannedDeltaA(deltaAmp);
@@ -127,12 +128,12 @@ public class OrbitControlIgnitionCalculator {
         int maxIgnitionCount = input.getControlConfig().getMaxTkOrbits();
 
         // 电推启动延时 Δt_fDelay (s) * 对应：表19-序号7
-        double thrusterDelaySec  = input.getControlConfig().getEpStartDelay();
+        double thrusterDelaySec = input.getControlConfig().getEpStartDelay();
 
         // 首控最小圈号 minP 对应：表19-序号8  //如果是相位精控，是为计算所得
-        if(!input.getPlanConfig().getDepStage().isAscent()){
-            calcMinRevFirstControl(localOrbit,input.getPlanConfig(),input.getDeltaAm(),input.getCommandUploadTime()
-                    ,input.getFureq9_orbitRaiseTimeResult().getManeuverStartTime());
+        if (!input.getPlanConfig().getDepStage().isAscent()) {
+            calcMinRevFirstControl(localOrbit, input.getPlanConfig(), input.getDeltaAm(), input.getCommandUploadTime()
+                    , input.getFureq9_orbitRaiseTimeResult().getManeuverStartTime());
         }
         int minRevFirstControl = input.getPlanConfig().getMinRevFirstAuto();
 
@@ -151,34 +152,33 @@ public class OrbitControlIgnitionCalculator {
         // ==================== 步骤 g：计算待轨控圈数 N_p' ====================
         // 式(47): N_p' = floor(Δā_mp / (maxT_p * Δā_1s)) + 1  这里是升轨
         int npPrime = (int) Math.floor(deltaAmp / (maxIgnitionDurationSec * input.getSmaChangePerSec())) + 1;
-        if(input.getPlanConfig().getDepStage().isAscent()){
+        if (input.getPlanConfig().getDepStage().isAscent()) {
             // 限制不超过最大圈数
             npPrime = Math.min(npPrime, maxIgnitionCount);
-        }else{
+        } else {
             // 限制不超过最大的计算圈数
-            npPrime = Math.min(npPrime, maxIgnitionCount+2-minRevFirstControl);
+            npPrime = Math.min(npPrime, maxIgnitionCount + 2 - minRevFirstControl);
         }
         result.setIgnitionCount(npPrime);
         if (npPrime <= 0) {
-            throw  new InvalidParamException ("异常点火圈数: "+npPrime);
+            throw new InvalidParamException("异常点火圈数: " + npPrime);
         }
         // ==================== 步骤 h：计算本批次首次理论轨控点火起止时刻 ====================
         // 式(48)
         LocalDateTime epochTime = input.getEpochTime();
-        double maxTp = maxIgnitionDurationSec,minTp = input.getControlConfig().getMinIgnTime();
+        double maxTp = maxIgnitionDurationSec, minTp = input.getControlConfig().getMinIgnTime();
         int minP = minRevFirstControl;
-
 
 
         // 计算两个候选时间，取较大值
         double candidate1 = deltaTa0 - 0.5 * maxTp;
         double candidate2 = deltaTa0 + (minP - 2) * tTOD - 0.5 * maxTp;
-        double tp01Offset = Math.max(Math.floor(candidate1) , Math.floor(candidate2));
+        double tp01Offset = Math.max(Math.floor(candidate1), Math.floor(candidate2));
 
         List<FUREQ13_IgnitionTimingDTO> timings = new ArrayList<>();
         LocalDateTime tp01 = plusSeconds(epochTime, tp01Offset);
 
-        double maxTp2 = Math.max(Math.floor(deltaAmp/input.getSmaChangePerSec())+1, minTp);
+        double maxTp2 = Math.max(Math.floor(deltaAmp / input.getSmaChangePerSec()) + 1, minTp);
         double minTp2 = Math.min(maxTp2, maxTp);
         LocalDateTime tpf1 = plusSeconds(tp01, minTp2);
 
@@ -190,22 +190,22 @@ public class OrbitControlIgnitionCalculator {
 
         log.info("地影时刻 \n");
         eclipses.forEach(EclipseCycle::pringMsg);
-        double eclipseOffset = calculateEclipseOffset(tp01, tpf1,  eclipses, eclipseAllowedDurationSec);
-
+        double eclipseOffset = calculateEclipseOffset(tp01, tpf1, eclipses, eclipseAllowedDurationSec);
+        log.info("计算地影规避偏置量: {}", eclipseOffset);
 
         for (int npIdx = 1; npIdx <= npPrime; npIdx++) {
             // 式(49): 非首次轨控点火起止时刻
             int offsetIdx = npIdx - 1;
             LocalDateTime tp0i = plusSeconds(tp01, offsetIdx * tTOD);
             LocalDateTime tpfi = plusSeconds(tpf1, offsetIdx * tTOD);
-            if(npIdx == npPrime){
-                double tpfiMaxTp = Math.max(Math.floor(deltaAmp/input.getSmaChangePerSec()- offsetIdx*maxTp), minTp);
+            if (npIdx == npPrime) {
+                double tpfiMaxTp = Math.max(Math.floor(deltaAmp / input.getSmaChangePerSec() - offsetIdx * maxTp), minTp);
                 double tpfiMinTp = Math.min(maxTp, tpfiMaxTp);
                 tpfi = plusSeconds(tp0i, tpfiMinTp);
             }
             LocalDateTime tMp0i = plusSeconds(tp0i, eclipseOffset);
             LocalDateTime tMpfi = plusSeconds(tpfi, eclipseOffset);
-            LocalDateTime tMsi = plusSeconds(tMp0i, - thrusterDelaySec);
+            LocalDateTime tMsi = plusSeconds(tMp0i, -thrusterDelaySec);
 
             FUREQ13_IgnitionTimingDTO timing = FUREQ13_IgnitionTimingDTO.builder()
                     .ignitionIndex(npIdx)
@@ -213,9 +213,9 @@ public class OrbitControlIgnitionCalculator {
                     .ignitionStartTime(tMp0i)
                     .ignitionEndTime(tMpfi)
 
-                    .ignitionSec(LocalDateTimeUtil.between(tMp0i,tMpfi,ChronoUnit.SECONDS))
+                    .ignitionSec(LocalDateTimeUtil.between(tMp0i, tMpfi, ChronoUnit.SECONDS))
                     .build();
-            timing.setEstimatedFuel(input.getFuelConsumptionPerSec()*timing.getIgnitionSec());
+            timing.setEstimatedFuel(input.getFuelConsumptionPerSec() * timing.getIgnitionSec());
             timings.add(timing);
         }
 
@@ -275,18 +275,20 @@ public class OrbitControlIgnitionCalculator {
             double delaySec,
             double maxTp
     ) {
-        int k = 0;
-        for (int ki = 0; ki <= 1; ki++) {
-            k = ki;
+        int k = -1;
+        for (int ki = 0; ki <= 2; ki++) {
             double dta0 = deltaTa + ki * tTOD;
             // 逻辑判断 k
             LocalDateTime dtaTime = epochTime.plusSeconds((long) dta0);
             LocalDateTime rangeStart = commandUploadTime.plusSeconds((long) (delaySec + maxTp / 2));
             LocalDateTime rangeEnd = commandUploadTime.plusSeconds((long) dta0);
-
-            if  (dtaTime.isAfter(rangeStart) && dtaTime.isBefore(rangeEnd)) {
+            if (dtaTime.isAfter(rangeStart) && dtaTime.isBefore(rangeEnd)) {
+                k = ki;
                 break;
             }
+        }
+        if (k < 0) {
+            throw new MarkDataException("远地点时刻相对量计算异常！！！");
         }
         return deltaTa + k * tTOD;
     }
@@ -298,7 +300,7 @@ public class OrbitControlIgnitionCalculator {
     private static double calculateControlAmount(FUREQ13_InputDTO input, double aTOD) {
         DeployStageEnum stage = input.getPlanConfig().getDepStage();
         double deltaAoc = input.getPlanConfig().getBatPlanRaiseM();
-        double deltaAmp= 0.0;
+        double deltaAmp = 0.0;
         if (DeployStageEnum.ASCENT.equals(stage)) {
             // 升轨阶段 - 式(44): Δā_mp = min(Δā_m, Δā_oc)
             deltaAmp = Math.min(input.getDeltaAm(), deltaAoc);
@@ -324,7 +326,7 @@ public class OrbitControlIgnitionCalculator {
             if (k <= 0) {
                 deltaAmp = 0;
             } else if (k >= 0 && k < input.getMaxRaiseFactor()) {
-                deltaAmp = k  * deltaAoc;
+                deltaAmp = k * deltaAoc;
             } else {
                 deltaAmp = input.getMaxRaiseFactor() * deltaAoc;
             }
@@ -371,7 +373,7 @@ public class OrbitControlIgnitionCalculator {
 
             // 使用 BAlnesMeanOrbit 轨道根数计算地影
             eclipses.addAll(calculateEclipseCyclesFromOrbit(localOrbit, startDate, endDate));
-            log.info("地影计算完成 {}至{}，共检测到 {} 个地影弧段",startTime,endTime, eclipses.size());
+            log.info("地影计算完成 {}至{}，共检测到 {} 个地影弧段", startTime, endTime, eclipses.size());
         } catch (Exception e) {
             log.error("地影计算失败", e);
         }
@@ -458,7 +460,7 @@ public class OrbitControlIgnitionCalculator {
 
             // 设置进出影检测器（本影检测，与STK对齐）
             final EclipseCycle[] currentCycle = {new EclipseCycle()};
-            EclipseDetector detector = new EclipseDetector(sun,  Constants.SUN_RADIUS, earth)
+            EclipseDetector detector = new EclipseDetector(sun, Constants.SUN_RADIUS, earth)
                     .withMaxCheck(60)
                     .withThreshold(1e-3)
                     .withHandler(new EventHandler() {
@@ -472,7 +474,7 @@ public class OrbitControlIgnitionCalculator {
                                 // 离开地影
                                 if (currentCycle[0] != null && currentCycle[0].getEnterTime() != null) {
                                     currentCycle[0].setExitTime(AbsoluteDateUtil.toUTC8LocaldateTime(s.getDate()));
-                                    currentCycle[0].setDurationSec(LocalDateTimeUtil.between(currentCycle[0].getEnterTime(),currentCycle[0].getExitTime(),ChronoUnit.SECONDS));
+                                    currentCycle[0].setDurationSec(LocalDateTimeUtil.between(currentCycle[0].getEnterTime(), currentCycle[0].getExitTime(), ChronoUnit.SECONDS));
                                     cycles.add(currentCycle[0]);
                                 }
                             }
@@ -497,33 +499,33 @@ public class OrbitControlIgnitionCalculator {
         BAlnesMeanOrbit basicOrbit = new BAlnesMeanOrbit();
         basicOrbit.setSemiMajorAxis(7339.8868); // km，略高于本星
         basicOrbit.setEccentricity(0.001200);
-        basicOrbit.setInclination(54.9857 );
-        basicOrbit.setRightAscensionOfAscendingNode( 131.9526);
+        basicOrbit.setInclination(54.9857);
+        basicOrbit.setRightAscensionOfAscendingNode(131.9526);
         basicOrbit.setArgumentOfPerigee(25.1339);
         basicOrbit.setMeanAnomaly(111.1630);
         basicOrbit.calcArgOfLat();
-        basicOrbit.setSatelliteAt( LocalDateTimeUtil.parse("2026-04-21 03:07:05", DatePattern.NORM_DATETIME_PATTERN));
+        basicOrbit.setSatelliteAt(LocalDateTimeUtil.parse("2026-04-21 03:07:05", DatePattern.NORM_DATETIME_PATTERN));
 
         OrekitUtil.init();
 
         // 2. 时间设置 (将 BJT 减去 8 小时转为 UTC)
-        AbsoluteDate initialDate = AbsoluteDateUtil.utc8ToAbsoluteDate( LocalDateTimeUtil.parse("2026-04-21 03:07:05", DatePattern.NORM_DATETIME_PATTERN));
-        AbsoluteDate targetDate =  AbsoluteDateUtil.utc8ToAbsoluteDate(LocalDateTimeUtil.parse("2026-04-28 03:07:05", DatePattern.NORM_DATETIME_PATTERN));
+        AbsoluteDate initialDate = AbsoluteDateUtil.utc8ToAbsoluteDate(LocalDateTimeUtil.parse("2026-04-21 03:07:05", DatePattern.NORM_DATETIME_PATTERN));
+        AbsoluteDate targetDate = AbsoluteDateUtil.utc8ToAbsoluteDate(LocalDateTimeUtil.parse("2026-04-28 03:07:05", DatePattern.NORM_DATETIME_PATTERN));
 
-        System.out.println(JacksonUtil.toJsonString(calculateEclipseCyclesFromOrbit(basicOrbit,initialDate,targetDate)));
+        System.out.println(JacksonUtil.toJsonString(calculateEclipseCyclesFromOrbit(basicOrbit, initialDate, targetDate)));
     }
 
     /**
      * 地影周期数据结构
      */
     @Data
-   public static class EclipseCycle {
+    public static class EclipseCycle {
         private LocalDateTime enterTime;
         private LocalDateTime exitTime;
         private double durationSec;
 
-        public void pringMsg(){
-            log.info("{} ~ {} ,间隔 {}s",enterTime,exitTime,durationSec);
+        public void pringMsg() {
+            log.info("{} ~ {} ,间隔 {}s", enterTime, exitTime, durationSec);
         }
     }
 
@@ -552,8 +554,8 @@ public class OrbitControlIgnitionCalculator {
             List<EclipseCycle> eclipses,
             double eclipseAllowed
     ) {
-        log.info("计算地影规避偏置量 {} # {}",ignitionStart,ignitionEnd);
-        AtomicReference<EclipseCycle > atomicReference = new AtomicReference<>();
+        log.info("计算地影规避偏置量 {} # {}", ignitionStart, ignitionEnd);
+        AtomicReference<EclipseCycle> atomicReference = new AtomicReference<>();
         for (EclipseCycle eclipseCycle : eclipses) {
             if (isBetweenExclusive(ignitionEnd, eclipseCycle.getEnterTime(), eclipseCycle.getExitTime())
                     || isBetweenExclusive(ignitionStart, eclipseCycle.getEnterTime(), eclipseCycle.getExitTime())) {
@@ -562,13 +564,13 @@ public class OrbitControlIgnitionCalculator {
             }
         }
         EclipseCycle eclipse = atomicReference.get();
-        if(ObjectUtil.isNull(eclipse)){
-           log.error("未匹配到地影");
-           return  0;
+        if (ObjectUtil.isNull(eclipse)) {
+            log.error("未匹配到地影");
+            return 0;
         }
         eclipse.pringMsg();
-        LocalDateTime factTime2 = plusSeconds(eclipse.exitTime, -eclipseAllowed),factTime3 = plusSeconds(eclipse.enterTime, eclipseAllowed);
-        log.info("式(50): 判别因子 {} # {}",factTime2,factTime3);
+        LocalDateTime factTime2 = plusSeconds(eclipse.exitTime, -eclipseAllowed), factTime3 = plusSeconds(eclipse.enterTime, eclipseAllowed);
+        log.info("式(50): 判别因子 {} # {}", factTime2, factTime3);
 
         // 式(50): 判别因子
         boolean fact1 = eclipse.durationSec > eclipseAllowed;
@@ -578,7 +580,7 @@ public class OrbitControlIgnitionCalculator {
         if (fact1 && fact2 && fact3) {
             // 式(51): Δt_p = Fact1 * Fact2 * Fact3 * (t_uf - Δt_pmax - t_M0)
             return ChronoUnit.SECONDS.between(ignitionStart, eclipse.exitTime) - eclipseAllowed;
-        }else{
+        } else {
             return 0;
         }
     }

@@ -5,16 +5,15 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.model.bo.formation.ManualSatelliteDTO;
-import com.ht.cloud.model.bo.formation.OrbitControlPlanConfig;
-import com.ht.cloud.model.bo.formation.OrbitDownloadTaskBO;
-import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
+import com.ht.cloud.model.bo.formation.*;
+import com.ht.cloud.model.bo.geo.StationVisibilityResult;
 import com.ht.cloud.model.dto.QueryOrbitalCtlDTO;
 import com.ht.cloud.model.dto.formation.*;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.SatelliteFormationParamTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.thread.AlneMeanOrbitThread;
+import com.ht.cloud.utils.MeanOrbitStationVisibilityAnalysisUtil;
 import com.ht.cloud.utils.OrbitControlIgnitionCalculator;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.sf.api.feign.SatBasicFeignService;
@@ -25,6 +24,7 @@ import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.ExcelUtils;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.SpringUtil;
 import com.sf.core.utils.StrUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.ServletOutputStream;
@@ -44,7 +44,7 @@ import java.util.List;
 /**
  * 轨控计划接口（组网）
  */
-@SatPermission(apiDesc = "轨控接口", satellite = true)
+@SatPermission(apiDesc = "轨控接口")
 @Slf4j
 @RestController
 @RequestMapping("/alnesOrbitCalc")
@@ -52,9 +52,6 @@ public class AlnesOrbitCalcController {
 
     @Autowired
     private IBSatelliteService satelliteService;
-
-    @Autowired
-    private SatBasicFeignService satBasicFeignService;
 
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
@@ -78,7 +75,7 @@ public class AlnesOrbitCalcController {
      * @param satelliteManualDeployDTO 轨控手动计算参数DTO
      * @return 返回计算结果
      */
-    @SatPermission(apiDesc = "手动计算轨控计划", satellite = true)
+    @SatPermission(apiDesc = "手动计算轨控计划")
     @PostMapping("/manualCalc")
     public CommonResponse<?> manualCalc(@RequestBody @Valid SatelliteManualDeployDTO satelliteManualDeployDTO) {
         satelliteFormationParamService.manualCalc(satelliteManualDeployDTO);
@@ -90,7 +87,7 @@ public class AlnesOrbitCalcController {
      *
      * @return 返回计算结果
      */
-    @SatPermission(apiDesc = "使用当前轨控策略", satellite = true)
+    @SatPermission(apiDesc = "使用当前轨控策略")
     @PostMapping("/useCtlData")
     public CommonResponse<?> useCtlData(@RequestBody @Valid UseOrbitalDataDTO useOrbitalDataDTO) {
         alnesOrbitCtlService.lambdaUpdate()
@@ -150,7 +147,7 @@ public class AlnesOrbitCalcController {
      * @return 返回计算结果
      */
     @Operation(summary = "手动触发圈次出境")
-    @SatPermission(apiDesc = "手动触发圈次出境", satellite = true)
+    @SatPermission(apiDesc = "手动触发圈次出境")
     @PostMapping("/manualEndPlan")
     public CommonResponse<?> manualEndPlan(@RequestBody @Valid ManualSatelliteDTO satelliteDTO) {
         BTelemetryPlan telemetryPlan = telemetryPlanService.getById(satelliteDTO.getTelemetryPlanId());
@@ -170,6 +167,19 @@ public class AlnesOrbitCalcController {
         return CommonResponse.success();
     }
 
+    @Operation(summary = "地面站可见性分析")
+    @SatPermission(apiDesc = "地面站可见性分析")
+    @PostMapping("/analysisStation")
+    public CommonResponse<List<StationVisibilityResult>> analysisStation(@RequestBody @Valid AnalysisStationDTO satelliteDTO) {
+        BAlnesMeanOrbit alnesMeanOrbit =   alnesMeanOrbitService.getById(satelliteDTO.getMeanOrbitId());
+        if (ObjectUtil.isEmpty(alnesMeanOrbit)) {
+            return CommonResponse.error("平根轨道ID错误");
+        }
+        BStation station = telemetryPlanService.getStation( satelliteFormationParamService.getGroupConfig().getStationId());
+        return CommonResponse.success(new MeanOrbitStationVisibilityAnalysisUtil().analysisStationByMeanOrbit(alnesMeanOrbit, station
+                , satelliteDTO.getStartTime(), satelliteDTO.getEndTime()));
+    }
+
 
     /**
      * 分页查询轨控计划列表
@@ -177,7 +187,7 @@ public class AlnesOrbitCalcController {
      * @param orbitalCtlCalcDTO 查询条件
      * @return 返回分页结果
      */
-    @SatPermission(apiDesc = "分页查询轨控计划列表", satellite = true)
+    @SatPermission(apiDesc = "分页查询轨控计划列表")
     @PostMapping("/listPage")
     public CommonResponse<Page<BAlnesOrbitCtl>> listPage(@RequestBody @Valid QueryOrbitalCtlDTO orbitalCtlCalcDTO) {
         Page<BAlnesOrbitCtl> alnesOrbitCtlPage = alnesOrbitCtlService.listPage(orbitalCtlCalcDTO);
@@ -322,6 +332,27 @@ public class AlnesOrbitCalcController {
         alnesOrbitCtl.setConditionDetail(JacksonUtil.parseObject(alnesOrbitCtl.getCondition(), OrbitControllerResultDTO.class));
         return alnesOrbitCtl;
     }
+
+
+    @SatPermission(apiDesc = "测试规划")
+    @PostMapping("/test")
+    public CommonResponse<?> test(@RequestParam Long dataId) {
+        BAlnesOrbitCtl alnesOrbitCtl = alnesOrbitCtlService.getById(dataId);
+        OrbitControllerResultDTO resultDTO = JacksonUtil.parseObject(alnesOrbitCtl.getCondition(), OrbitControllerResultDTO.class);
+
+        SatelliteManualDeployDTO orbitalCtlManualCalcParamDTO =   new SatelliteManualDeployDTO();
+        orbitalCtlManualCalcParamDTO.setBasicOrbit(resultDTO.getFirstPlan().getBasicOrbit());
+        orbitalCtlManualCalcParamDTO.setLocalOrbit(resultDTO.getFirstPlan().getLocalOrbit());
+
+        orbitalCtlManualCalcParamDTO.setLocalControlConfig(resultDTO.getCtlDeployDTO().getPlanControlConfig());
+        orbitalCtlManualCalcParamDTO.setOrbitControlConfig(resultDTO.getCtlDeployDTO().getOrbitControlConfig());
+        orbitalCtlManualCalcParamDTO.setDeltaRAANRef(resultDTO.getCtlDeployDTO().getDeltaRAANRef());
+        orbitalCtlManualCalcParamDTO.setDeltaArgOfLatRef(resultDTO.getCtlDeployDTO().getDeltaArgOfLatRef());
+
+        satelliteFormationParamService.manualCalc(orbitalCtlManualCalcParamDTO);
+        return CommonResponse.success();
+    }
+
 
     /**
      * 输出文件到响应流
