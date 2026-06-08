@@ -125,7 +125,7 @@ public class InstructionUploadThread extends Thread {
         InstructionSendCenter.satIdSendThreadMap.put(instructionQueueMessage.getTelemetryPlanId(), this);
         this.instructionQueueMessage = instructionQueueMessage;
         ServiceUtil.instance.getRedisService().hSet(SatRedisGlobalConstant.HASH_SMC_INSTRUCTION_SEND_QUEUE, instructionQueueMessage.getTelemetryPlanId().toString(), instructionQueueMessage.toJson());
-        this.satellite = ServiceUtil.instance.getSatelliteService().lambdaQuery().select(BSatellite::getCnName).eq(BSatellite::getId, instructionQueueMessage.getSatelliteId()).one();
+        this.satellite = ServiceUtil.instance.getSatelliteService().lambdaQuery().select(BSatellite::getCnName,BSatellite::getId).eq(BSatellite::getId, instructionQueueMessage.getSatelliteId()).one();
         BTelemetryPlan telemetryPlan = ServiceUtil.instance.getTelemetryPlanService().lambdaQuery().select(BTelemetryPlan::getCode,BTelemetryPlan::getId).eq(BTelemetryPlan::getId, instructionQueueMessage.getTelemetryPlanId()).one();
         setName(String.format("【%s】%s#", satellite.getCnName(), telemetryPlan.getCode(),telemetryPlan.getId()));
         initQueue();
@@ -391,6 +391,7 @@ public class InstructionUploadThread extends Thread {
         // 推送信息，告诉前台，当前队列的状态
         messageHeader.setQueueStatus(statusEnum);
         setQueueStatusDesc(statusDesc);
+        pushCurrentQueueMessage();
     }
 
     public void setQueueStatusDesc(String statusDesc) {
@@ -1079,6 +1080,7 @@ public class InstructionUploadThread extends Thread {
     public void resetMessageList(List<RTelemetryPlanInstruction> data) {
         createInstructionMessageHeaderList(data);
         resetMessageListIng();
+        pushCurrentQueueMessage();
     }
 
     public void resetMessageListIng() {
