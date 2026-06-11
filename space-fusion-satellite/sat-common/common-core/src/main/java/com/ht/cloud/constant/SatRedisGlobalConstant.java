@@ -375,4 +375,28 @@ public class SatRedisGlobalConstant {
 
     /** 批量下载任务有效期（7 天，单位秒） */
     public static final long DYNAMICS_ORBIT_DOWNLOAD_TASK_TTL_SEC = 7L * 24 * 3600;
+
+
+    /*
+     * ===================== sat-telemetry-statistics 批量遥测数据导出 Redis Keys ========================================
+     */
+
+    /**
+     * 批量导出任务队列（List），存储等待处理的 taskId，由定时任务消费
+     */
+    public static final String LIST_SMC_TELEMETRY_PARAM_EXPORT_QUEUE = "SMC:TELEMETRY:PARAM_EXPORT:QUEUE";
+
+    /**
+     * 批量导出用户任务索引（List），%s = userId
+     * 每个用户独立维护自己的任务 ID 列表，按提交时间倒序（head = 最新）
+     */
+    public static final String LIST_SMC_TELEMETRY_PARAM_EXPORT_USER_TASK_INDEX = "SMC:TELEMETRY:PARAM_EXPORT:USER_TASK_INDEX:%s";
+
+    /**
+     * 批量导出单任务详情（String），%s = taskId，有效期 7 天
+     */
+    public static final String STRING_SMC_TELEMETRY_PARAM_EXPORT_TASK = "SMC:TELEMETRY:PARAM_EXPORT:TASK:%s";
+
+    /** 批量导出任务有效期（7 天，单位秒） */
+    public static final long TELEMETRY_PARAM_EXPORT_TASK_TTL_SEC = 7L * 24 * 3600;
 }

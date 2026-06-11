@@ -15,6 +15,7 @@ import com.ht.cloud.model.entity.BSatelliteFormationParam;
 import com.ht.cloud.model.entity.BAlnesOrbitCtl;
 import com.ht.cloud.model.enums.OrbitDownloadTypeEnum;
 import com.ht.cloud.model.enums.SatelliteFormationParamTypeEnum;
+import com.ht.cloud.model.enums.batchDownload.BatchDownloadStatusEnum;
 import com.ht.cloud.service.IBAlnesOrbitCtlService;
 import com.ht.cloud.service.IBSatelliteFormationParamService;
 import com.ht.cloud.service.IBSatelliteService;
@@ -236,7 +237,7 @@ public class OrbitFileDownloadServiceImpl implements IOrbitFileDownloadService {
         task.setTaskId(taskId);
         task.setUserId(userId);
         task.setItems(dto.getItems());
-        task.setStatus(OrbitDownloadTaskBO.STATUS_PENDING);
+        task.setStatus(BatchDownloadStatusEnum.PENDING);
         task.setCreateTime(LocalDateTime.now());
 
         // 存储任务详情（7 天 TTL）
@@ -318,26 +319,26 @@ public class OrbitFileDownloadServiceImpl implements IOrbitFileDownloadService {
         }
 
         OrbitDownloadTaskBO task = JacksonUtil.parseObject(taskJson.toString(), OrbitDownloadTaskBO.class);
-        if (task == null || !OrbitDownloadTaskBO.STATUS_PENDING.equals(task.getStatus())) {
+        if (task == null || !BatchDownloadStatusEnum.PENDING.equals(task.getStatus())) {
             log.warn("任务状态异常，跳过 taskId={} status={}",
                     taskId, task == null ? "null" : task.getStatus());
             return;
         }
 
         // 标记为处理中，写回 Redis
-        task.setStatus(OrbitDownloadTaskBO.STATUS_PROCESSING);
+        task.setStatus(BatchDownloadStatusEnum.PROCESSING);
         redisService.set(taskKey, JacksonUtil.toJsonString(task),
                 SatRedisGlobalConstant.DYNAMICS_ORBIT_DOWNLOAD_TASK_TTL_SEC);
 
         log.info("开始处理批量下载任务 taskId={} userId={}", taskId, task.getUserId());
         try {
             String obsUrl = doGenerateAndUpload(task);
-            task.setStatus(OrbitDownloadTaskBO.STATUS_DONE);
+            task.setStatus(BatchDownloadStatusEnum.DONE);
             task.setObsUrl(obsUrl);
             log.info("批量下载任务完成 taskId={} obsUrl={}", taskId, obsUrl);
         } catch (Exception e) {
             log.error("批量下载任务失败 taskId={}", taskId, e);
-            task.setStatus(OrbitDownloadTaskBO.STATUS_FAILED);
+            task.setStatus(BatchDownloadStatusEnum.FAILED);
             task.setErrorMsg(e.getMessage());
         }
         redisService.set(taskKey, JacksonUtil.toJsonString(task),

@@ -6,9 +6,8 @@ import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
-import com.github.liaochong.myexcel.core.FreezePane;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.model.bo.TelemetryDownloadTaskBO;
 import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
 import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermission;
 import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermissionDetail;
@@ -59,6 +58,7 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -119,6 +119,9 @@ public class ParamDataController {
 
     @Autowired
     private SatSpaceDynamicsFeignService satSpaceDynamicsFeignService;
+
+    @Autowired
+    private IStatisticFileBatchDownloadService statisticFileBatchDownloadService;
 
     /**
      * 历史遥测参数数据(按照星时分组)
@@ -526,211 +529,60 @@ public class ParamDataController {
     }
 
     /**
-     * 历史遥测 导出Excel
+     * 历史遥测 导出Excel（同步直接下载）
      *
      * @param queryCondition 查询条件
      * @param response HTTP响应对象
      * @throws Exception 异常
      */
-    @Operation(summary = "历史遥测导出Excel", description = "导出历史遥测参数数据到Excel文件")
+   /* @Operation(summary = "历史遥测导出Excel", description = "导出历史遥测参数数据到Excel文件")
     @SatPermission(apiDesc = "历史遥测 导出Excel", satellite = true)
-    @PostMapping("/exportToExcel")
+    @PostMapping("/exportToExcel")*/
+    @Deprecated
     public void exportToExcel(@RequestBody ParamDataQueryConditionDTO queryCondition, HttpServletResponse response) throws Exception {
         log.info("历史遥测导出Excel: {}", JacksonUtil.toJsonString(queryCondition));
         TimeInterval timer = DateUtil.timer();
-        /* 获取导出配置 */
-        TimeTypeEnum timeType = queryCondition.getTimeType();
-        boolean showInstructionInfo = queryCondition.isShowInstructionInfo();
-        boolean showSatelliteTime = queryCondition.isShowSatelliteTime();
-        boolean showInsertTime = queryCondition.isShowInsertTime();
-        boolean showRawValue = queryCondition.isShowRawValue();
-        boolean showParamValue = queryCondition.isShowParamValue();
-        boolean showParamValueDetail = queryCondition.isShowParamValueDetail();
 
-        /* 参数校验 */
         Long[] rawParamIds = queryCondition.getParamIds();
         List<Long> algorithmParamIds = queryCondition.getAlgorithmParamIds();
         List<Long> paramIds = rawParamIds != null ? new ArrayList<>(Arrays.asList(rawParamIds)) : new ArrayList<>();
-        if (showInstructionInfo && CollectionUtil.isNotEmpty(paramIds)) {
-            paramIds.add(-1L);
-        }
         LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
         if ((CollectionUtil.isEmpty(paramIds) && CollectionUtil.isEmpty(algorithmParamIds)) || ArrayUtil.isEmpty(searchTimeRange)) {
             return;
         }
-        /* 查询算法参数 VO，用于生成表头及逐行读取结果（需在构建 Excel 之前完成，保证列顺序确定） */
-        final List<FindAlgorithmVo> algorithmVoList;
-        if (CollectionUtil.isNotEmpty(algorithmParamIds)) {
-            FindAlgorithmListDTO algListDTO = new FindAlgorithmListDTO();
-            algListDTO.setSatelliteId(queryCondition.getSatelliteId());
-            algListDTO.setTriggerTimingTypeList(Arrays.asList(TriggerTimingTypeEnum.AFTER_OUTGOING, TriggerTimingTypeEnum.TIMING));
-            algListDTO.setAlgorithmSatelliteIdList(algorithmParamIds);
-            algorithmVoList = algorithmSatelliteService.findAlgorithmList(algListDTO);
-        } else {
-            algorithmVoList = Collections.emptyList();
-        }
 
-        /* =========================Excel生成========================= */
-        /* 初始化表头 */
-        List<String> titles = new ArrayList<>();
-        titles.add(timeType == TimeTypeEnum.SATELLITE_TIME ? "星上时间" : "插入时间");
-        paramIds.forEach(paramId -> {
-            BParam param = CacheManager.getBParam(paramId);
-            if (param == null) {
-                return;
-            }
-            String paramLabel = param.getParaCode() + "_" + param.getParaName();
-            if (showRawValue) {
-                titles.add(paramLabel + "(源码值)");
-            }
-            if (showParamValue) {
-                titles.add(paramLabel + "(工程值)");
-            }
-            if (showParamValueDetail) {
-                titles.add(paramLabel + "(工程值详情)");
-            }
-            if (timeType == TimeTypeEnum.SATELLITE_TIME ? showInsertTime : showSatelliteTime) {
-                titles.add(paramLabel + (timeType == TimeTypeEnum.SATELLITE_TIME ? "_插入时间" : "_星上时间"));
-            }
-        });
-        if (showInstructionInfo) {
-            titles.add("指令发送日志");
-        }
-        /* 算法参数表头 */
-        for (FindAlgorithmVo vo : algorithmVoList) {
-            String algLabel = vo.getAlgorithmType().getDesc();
-            if (showRawValue) {
-                titles.add(algLabel + "(源码值)");
-            }
-            if (showParamValue) {
-                titles.add(algLabel + "(工程值)");
-            }
-            if (showParamValueDetail) {
-                titles.add(algLabel + "(工程值详情)");
-            }
-        }
-        /* 初始化列宽 */
-        List<Integer> widths = new ArrayList<>();
-        titles.forEach(title -> {
-            if ("星上时间".equals(title) || "插入时间".equals(title)) {
-                widths.add(12);
-            } else {
-                widths.add((int) (Math.floor(title.length() * 0.8)));
-            }
-        });
-
-        /* 构建输出流 */
-        DefaultStreamExcelBuilder<Map> excelBuilder = DefaultStreamExcelBuilder
-                .of(Map.class)
-                .sheetName("历史遥测数据")
-                .titles(titles)
-                .fieldDisplayOrder(titles)
-                .widths(widths.stream().mapToInt(Integer::intValue).toArray())
-                .freezePane(new FreezePane(1, 1)) // 冻结标题与时间列
-                .noStyle()
-                .start();
-
-        List<LocalDateTime[]> searchTimeSplits = DateUtil.splitByDay(searchTimeRange[0], searchTimeRange[1], 1);
-        for (LocalDateTime[] handleTimeRange : searchTimeSplits) {
-            // log.info("正在处理{}到{}之间的数据", handleTimeRange[0], handleTimeRange[1]);
-
-            /* 生成每行数据 */
-            String[] titleArr = titles.toArray(new String[0]);
-            final int titlesNum = titleArr.length;
-            queryCondition.setSearchTimeRange(handleTimeRange);
-            List<Map> dataList = this.queryForTable(queryCondition)
-                    .getInfo()
-                    .stream()
-                    .parallel()
-                    .map(item -> {
-                        int count = 0;
-                        Map<String, Object> dataMap = new HashMap<>(titlesNum, 1); // 设置初始容量防止频繁扩容
-                        /* 生成星上时间/插入时间 */
-                        dataMap.put(titleArr[count++], timeType == TimeTypeEnum.SATELLITE_TIME ? String.valueOf(item.get("satelliteTime")) : String.valueOf(item.get("insertTime")));
-                        /* 生成参数信息 */
-                        for (Long paramId : paramIds) {
-                            BParamData paramData = (BParamData) item.get(paramId.toString());
-                            /* 指令日志 */
-                            if (paramId == -1L) {
-                                if (paramData == null) {
-                                    dataMap.put(titleArr[count++], "");
-                                    continue;
-                                }
-                                dataMap.put(titleArr[count++], paramData.getParamValueDetail().replaceAll("<br/>", String.valueOf((char) 10)));
-                                continue;
-                            }
-                            /* 参数数据为空情况 */
-                            if (paramData == null) {
-                                if (showRawValue) {
-                                    dataMap.put(titleArr[count++], "");
-                                }
-                                if (showParamValue) {
-                                    dataMap.put(titleArr[count++], "");
-                                }
-                                if (showParamValueDetail) {
-                                    dataMap.put(titleArr[count++], "");
-                                }
-                                if (timeType == TimeTypeEnum.SATELLITE_TIME ? showInsertTime : showSatelliteTime) {
-                                    dataMap.put(titleArr[count++], "");
-                                }
-                                continue;
-                            }
-                            /* 参数数据不为空 */
-                            if (showRawValue) {
-                                dataMap.put(titleArr[count++], paramData.getRawValue());
-                            }
-                            if (showParamValue) {
-                                dataMap.put(titleArr[count++], paramData.getParamValue());
-                            }
-                            if (showParamValueDetail) {
-                                dataMap.put(titleArr[count++], paramData.getParamValueDetail());
-                            }
-                            if (timeType == TimeTypeEnum.SATELLITE_TIME ? showInsertTime : showSatelliteTime) {
-                                dataMap.put(titleArr[count++], timeType == TimeTypeEnum.SATELLITE_TIME ? paramData.getInsertTime() : paramData.getSatelliteTime());
-                            }
-                        }
-                        /* 算法参数列 */
-                        for (FindAlgorithmVo vo : algorithmVoList) {
-                            BParamData algParamData = (BParamData) item.get(vo.getAlgorithmSatelliteId().toString());
-                            if (algParamData == null) {
-                                if (showRawValue) dataMap.put(titleArr[count++], "");
-                                if (showParamValue) dataMap.put(titleArr[count++], "");
-                                if (showParamValueDetail) dataMap.put(titleArr[count++], "");
-                            } else {
-                                if (showRawValue) dataMap.put(titleArr[count++], algParamData.getRawValue());
-                                if (showParamValue) dataMap.put(titleArr[count++], algParamData.getParamValue());
-                                if (showParamValueDetail)
-                                    dataMap.put(titleArr[count++], algParamData.getParamValueDetail());
-                            }
-                        }
-                        return dataMap;
-                    })
-                    .collect(Collectors.toList());
-            excelBuilder.append(dataList);
-        }
-
-        /* 设置输出文件文件名 */
-        StringBuilder paramTypeDesc = new StringBuilder("(");
-        for (TelemetryTypeEnum paramType : queryCondition.getParamTypes()) {
-            paramTypeDesc.append(paramType.getDesc()).append("＋");
-        }
-        paramTypeDesc.deleteCharAt(paramTypeDesc.length() - 1);
-        paramTypeDesc.append(")");
-
-        String fileName = String.format(
-                "历史遥测数据%s[%s至%s].xlsx",
-                paramTypeDesc,
-                DateUtil.format(searchTimeRange[0], "yyyyMMddHHmmss"),
-                DateUtil.format(searchTimeRange[1], "yyyyMMddHHmmss"));
-
-        /* 文件输出 */
-        response.setHeader("File-Name", URLEncoder.encode(fileName, StandardCharsets.UTF_8));
-        response.setHeader("Access-Control-Expose-Headers", "Content-Disposition,File-Name");
-        Workbook workbook = excelBuilder.build();
+        Workbook workbook = statisticFileBatchDownloadService.buildExcelWorkbook(queryCondition);
+        String fileName = statisticFileBatchDownloadService.buildFileName(queryCondition);
 
         log.info("数据导出耗时{}", timer.intervalMs());
 
+        response.setHeader("File-Name", URLEncoder.encode(fileName, StandardCharsets.UTF_8));
+        response.setHeader("Access-Control-Expose-Headers", "Content-Disposition,File-Name");
         AttachmentExportUtil.export(workbook, fileName, response);
+    }
+
+    /**
+     * 提交批量导出任务（异步生成 Excel 后上传 OBS）
+     *
+     * @param queryCondition 查询条件（与 exportToExcel 接口相同）
+     * @return taskId，前端凭此 ID 轮询生成状态
+     */
+    @Operation(summary = "提交批量遥测导出任务", description = "异步生成Excel并上传OBS，返回taskId供前端轮询")
+    @SatPermission(apiDesc = "提交批量遥测导出任务", satellite = true)
+    @PostMapping("/batchDownload")
+    public CommonResponse<String> batchDownload(@RequestBody ParamDataQueryConditionDTO queryCondition) {
+        String taskId = statisticFileBatchDownloadService.submitBatchDownload(queryCondition);
+        return CommonResponse.success(taskId);
+    }
+
+    /**
+     * 查询批量导出任务列表（仅返回 7 天内未销毁的任务）
+     */
+    @Operation(summary = "查询批量遥测导出任务列表", description = "查询当前用户7天内的批量导出任务状态")
+    @SatPermission(apiDesc = "查询批量遥测导出任务列表", satellite = true)
+    @GetMapping("/batchDownloadList")
+    public CommonResponse<List<TelemetryDownloadTaskBO>> batchDownloadList() {
+        return CommonResponse.success(statisticFileBatchDownloadService.getBatchDownloadList());
     }
 //
 //    /**
