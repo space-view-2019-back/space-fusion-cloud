@@ -22,6 +22,9 @@ public class OrbitDownloadTaskBO {
     /** 任务状态 */
     private BatchDownloadStatusEnum status;
 
+    /** 导出 Excel 文件名 */
+    private String fileName;
+
     /** 生成完成后 OBS 预签名下载 URL */
     private String obsUrl;
 

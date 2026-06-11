@@ -283,6 +283,9 @@ public class OrbitFileDownloadServiceImpl implements IOrbitFileDownloadService {
             }
             OrbitDownloadTaskBO task = JacksonUtil.parseObject(taskJson.toString(), OrbitDownloadTaskBO.class);
             if (task != null) {
+                if(StrUtil.isBlank(task.getFileName())){
+                    task.setFileName(task.getObsFileName());
+                }
                 result.add(task);
             }
         }
@@ -447,6 +450,8 @@ public class OrbitFileDownloadServiceImpl implements IOrbitFileDownloadService {
         String nowStr = LocalDateTimeUtil.format(now, "yyyy-MM-dd HHmmssSSS");
         String zipFileName = "星部署轨控规划批量文件打包" + nowStr + ".zip";
         task.setObsFileName(zipFileName);
+        task.setFileName(zipFileName);
+
 
         // 上传至华为 OBS，获取 7 天有效的预签名下载 URL
         String obsPath = OBS_PATH_PREFIX + zipFileName;
