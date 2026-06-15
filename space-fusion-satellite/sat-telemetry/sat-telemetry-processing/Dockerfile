@@ -12,7 +12,19 @@ RUN java -Djarmode=layertools -jar app.jar extract && rm app.jar
 
 
 # ==========================================
-# 阶段 2: 最终运行镜像 (直接安装 TDengine)
+# 阶段 1.5: 下载静态链接的 busybox
+# ==========================================
+FROM swr.cn-south-1.myhuaweicloud.com/space-fusion/alpine:3.19 AS cron-source
+
+RUN apk add --no-cache busybox-static && \
+    mkdir -p /cron-files && \
+    cp /bin/busybox.static /cron-files/busybox && \
+    chmod +x /cron-files/busybox && \
+    ls -la /cron-files/
+
+
+# ==========================================
+# 阶段 2: 最终运行镜像
 # ==========================================
 FROM swr.cn-south-1.myhuaweicloud.com/space-fusion/openjdk:21-ea-21-oracle
 
@@ -50,7 +62,16 @@ RUN cd /tmp && \
     cd / && \
     rm -rf /tmp/${TD_FILENAME} /tmp/${TD_DIR_NAME}
 
-# --- 步骤 2: 复制 Java 应用层 ---
+# --- 步骤 2: 从构建阶段复制 cron 服务 (busybox) ---
+COPY --from=cron-source /cron-files/busybox /bin/busybox
+RUN chmod +x /bin/busybox && \
+    # 创建 crond 符号链接
+    ln -sf /bin/busybox /usr/sbin/crond && \
+    mkdir -p /var/spool/cron/crontabs /var/log/cron && \
+    # 验证
+    /usr/sbin/crond --help 2>&1 | head -5 || true
+
+# --- 步骤 3: 复制 Java 应用层 ---
 WORKDIR /sat-telemetry-processing
 
 COPY --from=builder /build/dependencies/ ./
@@ -58,7 +79,7 @@ COPY --from=builder /build/snapshot-dependencies/ ./
 COPY --from=builder /build/spring-boot-loader/ ./
 COPY --from=builder /build/application/ ./
 
-# --- 步骤 3: 环境变量与启动 ---
+# --- 步骤 4: 环境变量与启动 ---
 
 # 显式指定库路径 (双重保险，防止 Java 找不到 .so 文件)
 # install_client.sh 通常安装在 /usr/lib 或 /usr/local/lib
@@ -68,6 +89,10 @@ EXPOSE 8021
 
 ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ExitOnOutOfMemoryError -Dspring.profiles.active=prod"
 
-# 启动命令
-# 加上 ls 检查，确保心里有底
-CMD /bin/sh -c "echo 'Check libtaos:' && ls -l /usr/lib/libtaos* || ls -l /usr/local/lib/libtaos* ; sleep 2; exec java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher"
+# 复制启动脚本
+COPY entrypoint.sh /sat-telemetry-processing/entrypoint.sh
+COPY restart.sh /sat-telemetry-processing/restart.sh
+RUN chmod +x /sat-telemetry-processing/entrypoint.sh /sat-telemetry-processing/restart.sh
+
+# 启动命令 - 使用 entrypoint 脚本
+CMD ["/sat-telemetry-processing/entrypoint.sh"]

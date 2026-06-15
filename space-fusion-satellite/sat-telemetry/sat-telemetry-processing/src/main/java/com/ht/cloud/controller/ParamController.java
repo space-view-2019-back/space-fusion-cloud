@@ -77,8 +77,8 @@ public class ParamController {
                 2001841183828410369L,
                 2001841183828410368L
         ));
-//        satelliteIdList.clear();
-//        satelliteIdList.add(satellite.getId());
+        satelliteIdList.clear();
+        satelliteIdList.add(satellite.getId());
         if (!satelliteIdList.contains(satellite.getId()) && !syncSatelliteBo.getSyncType().equals(SyncTypeEnum.PARAM)) {
             log.info("暂不支持：{}", syncSatelliteBo.getSatelliteName());
             throw new InvalidParamException("暂不支持 :" + satellite.getCnName());

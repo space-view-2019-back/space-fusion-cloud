@@ -10,7 +10,6 @@ import com.ht.cloud.util.CacheUtil;
 import com.ht.cloud.util.HexUtil;
 import com.ht.cloud.util.TcpDataUtil;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.socket.DatagramPacket;
@@ -18,13 +17,10 @@ import io.netty.handler.timeout.IdleState;
 import io.netty.handler.timeout.IdleStateEvent;
 import lombok.extern.slf4j.Slf4j;
 
-import java.net.InetSocketAddress;
-import java.nio.charset.Charset;
-
 @Slf4j
 public class UdpClientHandler extends SimpleChannelInboundHandler<DatagramPacket> {
 
-    // 头部信息的大小
+    // 头部信息的大小（hex字符数，对应14字节原始数据）
     private int headerSize = 28;
     private UdpConfig udpConfig;
     private boolean isWriteLog;
@@ -56,7 +52,7 @@ public class UdpClientHandler extends SimpleChannelInboundHandler<DatagramPacket
     }
 
     private void writerData(ChannelHandlerContext ctx) {
-        ctx.writeAndFlush(new DatagramPacket(Unpooled.copiedBuffer("22", Charset.forName("UTF-8")), new InetSocketAddress("127.0.0.1", 10098)));
+//        ctx.writeAndFlush(new DatagramPacket(Unpooled.copiedBuffer("22", Charset.forName("UTF-8")), new InetSocketAddress("127.0.0.1", 10098)));
     }
 
     @Override
@@ -67,51 +63,51 @@ public class UdpClientHandler extends SimpleChannelInboundHandler<DatagramPacket
         buf.readBytes(data);
         String hexData = HexUtil.bytesToHex(data);
         if (hexData.length() < this.headerSize) {
-            log.error("数据错误");
-        } else {
-            String dataType = hexData.substring(8, 16);
-            if (!this.filterDataType.equals(dataType)) {
-                log.error("{} 错误数据，直接丢弃{}", this.filterDataType, dataType);
-            } else {
-                String catalogNumber = hexData.substring(0, 8)
-                        //01:S频道, 06:X频道
-                        ,dataChannel = hexData.substring(44, 46)
-                        // 00 实时  01延时
-                        ,liveMark = hexData.substring(46, 48)
-                        ,length = hexData.substring(48, 56) ,
-                        packageData = hexData.substring(56)
-                                +dataChannel+liveMark
-                                ;
-                NettyTcpServer server = CacheUtil.getServerMap().get(catalogNumber);
-                // 找到对应的服务端
-                if (ObjectUtil.isNotEmpty(server)) {
-                    // CacheUtil.writeLog(this.udpConfig.getLogPath(), "[WLDH]"+hexData);
-                    if (!CacheUtil.isFrameExist(catalogNumber, packageData)) {
-                        // 格式封装
-                        TcpConfigDetail configDetail = server.getSatCodeMap().get(catalogNumber);
-                        String tcpData = TcpDataUtil.generateDfhTcpData(configDetail.getSatCode(), packageData);
-                        if("00".equals(liveMark) ){
-                            server.writeMsg(configDetail, tcpData);
-                            CacheUtil.writeFrame(catalogNumber, StrUtil.EMPTY);
-                        }else {
-                            if(configDetail.isPushDelay()) {
-                                //替换为实时标志，进行推送
-                                String transData =   tcpData.substring(0, tcpData.length() - 1) + "0";
-                                server.writeMsg(configDetail, transData);
-                                CacheUtil.writeFrame(catalogNumber, StrUtil.EMPTY);
-                            }else{
-                                CacheUtil.writeFrame(catalogNumber, tcpData);
-                            }
-                        }
-                        if (this.isWriteLog) {
-                            CacheUtil.writeLog(this.udpConfig.getLogPath(), tcpData);
-                        }
-                    }
+            log.error("数据错误，包长度不足{}字符", this.headerSize);
+            return;
+        }
+        String dataType = hexData.substring(8, 16);
+        if (!this.filterDataType.equals(dataType)) {
+            log.error("{} 错误数据，直接丢弃{}", this.filterDataType, dataType);
+            return;
+        }
+        String catalogNumber = hexData.substring(0, 8);
+        String dataChannel = hexData.substring(44, 46);  //01:S频道, 06:X频道
+        String liveMark = hexData.substring(46, 48);   // 00 实时  01延时
+        String packageData = hexData.substring(56) + dataChannel + liveMark;
+
+        NettyTcpServer server = CacheUtil.getServerMap().get(catalogNumber);
+        // 找到对应的服务端
+        if (ObjectUtil.isNotEmpty(server)) {
+            if (!CacheUtil.isFrameExist(catalogNumber, packageData)) {
+                // 格式封装
+                TcpConfigDetail configDetail = server.getSatCodeMap().get(catalogNumber);
+                String tcpData = TcpDataUtil.generateDfhTcpData(configDetail.getSatCode(), packageData);
+                if ("00".equals(liveMark)) {
+                    // 实时数据：直接推送
+                    server.writeMsg(configDetail, tcpData);
+                    CacheUtil.writeFrame(catalogNumber, StrUtil.EMPTY);
                 } else {
-                    log.info("{} ERROR TCP CODE ==> {}", catalogNumber, CacheUtil.getServerMap().keySet());
+                    // 延时数据：根据配置决定是否立即推送
+                    if (configDetail.isPushDelay()) {
+                        // 替换为实时标志，进行推送
+                        String transData = tcpData.substring(0, tcpData.length() - 1) + "0";
+                        server.writeMsg(configDetail, transData);
+                        CacheUtil.writeFrame(catalogNumber, StrUtil.EMPTY);
+                    } else {
+                        // 缓存延时帧，等待批量推送
+                        CacheUtil.writeFrame(catalogNumber, tcpData);
+                    }
+                }
+                // 日志异步入队，不再阻塞当前线程
+                if (this.isWriteLog) {
+                    CacheUtil.writeLog(this.udpConfig.getLogPath(), tcpData);
                 }
             }
         }
+//                else {
+//                    log.info("{} ERROR TCP CODE ==> {}", catalogNumber, CacheUtil.getServerMap().keySet());
+//                }
     }
 
 }

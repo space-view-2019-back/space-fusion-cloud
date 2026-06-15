@@ -11,6 +11,7 @@ import com.sf.core.utils.StrUtil;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -237,5 +238,21 @@ public class BParam implements Serializable, Cloneable {
     public String fixGroup() {
         return String.format("%s_%s_%s_%s", paraLen, paraOffset, paraMask, paraName);
     }
+
+    public  Map<Integer, String> procDescMap() {
+        Map<Integer, String> map = new HashMap<>();
+        if (StrUtil.isBlank(procDesc)) {
+            return map;
+        }
+        String[] items = procDesc.split("\\|");
+        for (String item : items) {
+            String[] arr = item.split("-", 2);
+            if (arr.length == 2) {
+                map.put(Integer.valueOf(arr[0]), item);
+            }
+        }
+        return map;
+    }
+
 
 }

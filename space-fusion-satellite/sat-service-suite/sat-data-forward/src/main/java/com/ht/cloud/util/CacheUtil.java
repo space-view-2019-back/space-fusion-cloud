@@ -11,7 +11,6 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -34,43 +33,44 @@ public class CacheUtil {
      */
     private static final Cache<String, Boolean> satelliteIdFrameCacheMap = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(5)).build();
 
-    /**
-     * tcp 缓存Map
-     */
+    // 使用ConcurrentHashMap替代HashMap，避免并发读写时死循环或数据丢失
     @Getter
-    private static Map<String, NettyTcpServer> serverMap = new HashMap<>();
+    private static Map<String, NettyTcpServer> serverMap = new ConcurrentHashMap<>();
 
+    /**
+     * 写日志：使用computeIfAbsent保证原子操作，避免4个business线程并发创建多个LogThread
+     */
     public static void writeLog(String logPath, String packData) {
         try {
             String lockKey = "udp-log";
-            LogThread thread = logThreadMap.get(lockKey);
-            if (ObjectUtil.isEmpty(thread)) {
-                /*开启一个线程去监视数据*/
-                thread = new LogThread(logPath);
-                logThreadMap.put(lockKey, thread);
-                thread.start();
-            }
+            LogThread thread = logThreadMap.computeIfAbsent(lockKey, k -> {
+                LogThread newThread = new LogThread(logPath);
+                newThread.start();
+                return newThread;
+            });
             thread.putLog(packData);
         } catch (Exception e) {
             log.error("日志文件写入错误！！！", e);
         }
     }
+
+    /**
+     * 写延时帧：使用computeIfAbsent保证原子操作，避免并发创建多个DelayFrameThread
+     */
     public static void writeFrame(String sateCode, String packData) {
         try {
-            DelayFrameThread thread = delayFrameThreadMap.get(sateCode);
-            if (ObjectUtil.isEmpty(thread)) {
-                /*开启一个线程去监视数据*/
-                thread = new DelayFrameThread(sateCode);
-                delayFrameThreadMap.put(sateCode, thread);
-                thread.start();
-            }
-            if(StrUtil.isBlank(packData)){
+            DelayFrameThread thread = delayFrameThreadMap.computeIfAbsent(sateCode, k -> {
+                DelayFrameThread newThread = new DelayFrameThread(sateCode);
+                newThread.start();
+                return newThread;
+            });
+            if (StrUtil.isBlank(packData)) {
                 thread.resetTime();
-            }else {
+            } else {
                 thread.addData(packData);
             }
         } catch (Exception e) {
-            log.error("日志文件写入错误！！！", e);
+            log.error("延时帧写入错误！！！", e);
         }
     }
 
@@ -84,7 +84,6 @@ public class CacheUtil {
             satelliteIdFrameCacheMap.put(frameKey, true);
             return false;
         }
-        log.info("FrameExist==>>>> {}", frameKey);
         return true;
     }
 }

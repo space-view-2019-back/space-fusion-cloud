@@ -7,7 +7,9 @@ import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -25,47 +27,42 @@ public class RedisTelemetryTopicRegistrar {
     private final RedisMessageListenerContainer listenerContainer;
     private final MessageListenerAdapter testStreamListenerAdapter;
 
-    public void subscribeTelemetryChannel(Long serialNum) {
-        log.info("已订阅遥测参数频道: {}", serialNum);
-        buildTopic(serialNum).forEach(topic->{
-            listenerContainer.addMessageListener(testStreamListenerAdapter, new ChannelTopic(topic));
+    public void subscribeTelemetryChannel(List<Long> serialNums) {
+        log.info("已订阅遥测参数频道: {}", serialNums);
+        listenerContainer.addMessageListener(testStreamListenerAdapter, buildTopic(serialNums).stream().map(ChannelTopic::new).toList());
+    }
+
+    public void subscribeTelemetryPackageChannel(Long serialNum, List<String> pkgCodes) {
+        log.info("订阅遥测包频道: {}#{}", serialNum, pkgCodes);
+        listenerContainer.addMessageListener(testStreamListenerAdapter, buildPackageTopic(serialNum, pkgCodes).stream().map(ChannelTopic::new).toList());
+    }
+
+    private List<String> buildPackageTopic(Long serialNum, List<String> pkgCodes) {
+        List<String> topics = new ArrayList<>();
+        pkgCodes.forEach(pkgCode -> {
+            topics.add(String.format("%s%s:%s:%s", TOPIC_MTP_TM_PACKAGE, serialNum, pkgCode, "48"));
+            topics.add(String.format("%s%s:%s:%s", TOPIC_MTP_TM_PACKAGE, serialNum, pkgCode, "49"));
+
         });
+        return topics;
     }
 
-    public void subscribeTelemetryPackageChannel(Long serialNum,String pkgCode) {
-        log.info("订阅遥测包频道: {}#{}", serialNum,pkgCode);
-        buildPackageTopic(serialNum,pkgCode).forEach(topic->{
-            listenerContainer.addMessageListener(testStreamListenerAdapter, new ChannelTopic(topic));
+
+    private List<String> buildTopic(List<Long> serialNums) {
+        List<String> topics = new ArrayList<>();
+
+        serialNums.forEach(serialNum -> {
+            topics.add(String.format("%s%s:ALL:%s", TOPIC_MTP_TM_PARAM, serialNum, "48"));
+            topics.add(String.format("%s%s:ALL:%s", TOPIC_MTP_TM_PARAM, serialNum, "49"));
+            topics.add(String.format("%s%s", TOPIC_MTP_TM_FRAME, serialNum));
+            topics.add(String.format("%s%s:FRAME_JUMP_ALERT", TOPIC_MTP_TM_FRAME_JUMP_ALERT, serialNum));
+            topics.add(String.format("%s%s", TOPIC_MTP_SEND_COMMAND, serialNum));
+            topics.add(String.format("%s%s", TOPIC_MTP_COMMAND_CACK, serialNum));
+            topics.add(String.format("%s%s", TOPIC_MTP_COMMAND_CACK, serialNum));
+            topics.add(String.format("%s%s:%s", TOPIC_MTP_JUDGE_RESULT, serialNum, "48"));
+            topics.add(String.format("%s%s:%s", TOPIC_MTP_JUDGE_RESULT, serialNum, "49"));
+            topics.add(String.format("%s%s:%s", TOPIC_MTP_JUDGE_RESULT, serialNum, "50"));
         });
-    }
-
-    public void unsubscribeTelemetryChannel(Long serialNum) {
-        log.info("取消订阅遥测参数频道: {}", serialNum);
-        buildTopic(serialNum).forEach(topic->{
-            listenerContainer.removeMessageListener(testStreamListenerAdapter, new ChannelTopic(topic));
-        });
-    }
-
-
-    private List<String> buildPackageTopic(Long serialNum,String pkgCode) {
-        return  List.of(
-                String.format("%s%s:%s:%s", TOPIC_MTP_TM_PACKAGE, serialNum,pkgCode,"48")
-                ,String.format("%s%s:%s:%s", TOPIC_MTP_TM_PACKAGE, serialNum,pkgCode,"49")
-        ) ;
-    }
-
-
-    private List<String> buildTopic(Long serialNum) {
-        return  List.of(
-                String.format("%s%s:ALL:%s", TOPIC_MTP_TM_PARAM, serialNum,"48")
-                ,String.format("%s%s:ALL:%s", TOPIC_MTP_TM_PARAM, serialNum,"49")
-                ,String.format("%s%s:FRAME_JUMP_ALERT", TOPIC_MTP_TM_FRAME_JUMP_ALERT, serialNum)
-                ,String.format("%s%s", TOPIC_MTP_SEND_COMMAND, serialNum)
-                ,String.format("%s%s", TOPIC_MTP_COMMAND_CACK, serialNum)
-                ,String.format("%s%s", TOPIC_MTP_TM_FRAME, serialNum)
-                ,String.format("%s%s:%s", TOPIC_MTP_JUDGE_RESULT, serialNum,"48")
-                ,String.format("%s%s:%s", TOPIC_MTP_JUDGE_RESULT, serialNum,"49")
-                ,String.format("%s%s:%s", TOPIC_MTP_JUDGE_RESULT, serialNum,"50")
-        ) ;
+        return topics;
     }
 }

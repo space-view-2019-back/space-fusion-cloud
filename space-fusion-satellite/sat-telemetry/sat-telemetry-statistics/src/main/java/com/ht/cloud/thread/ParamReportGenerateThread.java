@@ -11,11 +11,13 @@ import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.report.ParamReportDtlDTO;
 import com.ht.cloud.model.dto.report.ParamReportQueueDTO;
 import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.BParamReport;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.enums.ReportQueueStatusEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.vo.param.QueryParamResultVO;
 import com.ht.cloud.service.IBParamReportService;
 import com.ht.cloud.utils.ReportParamStatistics;
 import com.sf.core.exception.InvalidParamException;
@@ -125,6 +127,15 @@ public class ParamReportGenerateThread extends Thread {
         Long totalDay = LocalDateTimeUtil.between(startDate.atStartOfDay(), endTime.atStartOfDay(), ChronoUnit.DAYS);
 
         Map<Long, ReportParamStatistics> idParamTotalStatisticsMap = this.buildParamStatisticsMap(paramReportDtls);
+        //数据监测补齐标识
+        boolean fixData = paramReportDtls.stream().anyMatch(item->CollectionUtil.isNotEmpty(item.getJoinParamList()));
+        Set<Long> pramIds = new HashSet<>();
+        paramReportDtls.stream().forEach(item->{
+            pramIds.add(item.getParamId());
+            if(CollectionUtil.isNotEmpty(item.getJoinParamList())){
+                pramIds.addAll(item.getJoinParamList().stream().map(ParamReportDtlDTO::getParamId).toList());
+            }
+        });
         Set<LocalDate> timeSet = new ConcurrentHashSet<>();
         paramReportQueueDTO.getTimeRanges().forEach(timeRangeVO -> {
             log.info("开始统计数据，时间段 {}  至 {}", timeRangeVO.getStartTime(), timeRangeVO.getEndTime());
@@ -135,16 +146,18 @@ public class ParamReportGenerateThread extends Thread {
                 // 查询历史数据
                 LocalDate endItemDate = startItemDate.plusDays(1);
                 log.info("开始查询数据，时间段 {}  至 {}", startItemDate, endItemDate);
-                List<Map<String, Object>> consumeData = queryConsumeData(paramReportDtls, startItemDate.atStartOfDay(), endItemDate.atStartOfDay());
+                List<QueryParamResultVO> consumeData = queryConsumeData(pramIds, startItemDate.atStartOfDay(), endItemDate.atStartOfDay(),fixData);
                 if (CollectionUtil.isNotEmpty(consumeData)) {
                     /* 将数据喂给分析器 */
-                    Iterator<Map<String, Object>> iterator = consumeData.iterator();
+                    Iterator<QueryParamResultVO> iterator = consumeData.iterator();
                     while (iterator.hasNext()) {
-                        Map<String, Object> data = iterator.next();
+                        QueryParamResultVO data = iterator.next();
                         idParamStatisticsMap.forEach((paramId, statistics) -> {
                             try {
-                                statistics.consume(data);
-                                idParamTotalStatisticsMap.get(paramId).consume(data);
+                                Double paramValue =  statistics.consume(data);
+                                if(ObjectUtil.isNotNull(paramValue)){
+                                    idParamTotalStatisticsMap.get(paramId).handleData(paramValue);
+                                }
                             } catch (Exception e) {
                                 log.error("参数统计异常", e);
                                 throw  new InvalidParamException("参数统计异常");
@@ -195,19 +208,20 @@ public class ParamReportGenerateThread extends Thread {
                 .divide(BigDecimal.valueOf(totalDay.doubleValue()), 2, RoundingMode.HALF_UP);
     }
 
-    public List<Map<String, Object>> queryConsumeData(List<ParamReportDtlDTO> paramReportDtls, LocalDateTime startTime, LocalDateTime endTime) {
+    public List<QueryParamResultVO> queryConsumeData(Set<Long> pramIds, LocalDateTime startTime, LocalDateTime endTime,boolean fixData) {
         /* 查询参数历史数据 */
         // 构建参数历史查询条件
         ParamDataQueryConditionDTO conditionDTO = ParamDataQueryConditionDTO.builder()
-                .paramIds(paramReportDtls.stream().map(ParamReportDtlDTO::getParamId).distinct().toArray(Long[]::new))
+                .paramIds(pramIds.stream().distinct().toArray(Long[]::new))
                 .paramTypes(new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME})
                 .timeType(TimeTypeEnum.SATELLITE_TIME)
+                .calcScore(fixData)
                 .searchTimeRange(new LocalDateTime[]{startTime, endTime})
                 .showParamValue(true)
                 .build();
         // 进行历史查询
         return paramDataController
-                .queryForTable(conditionDTO)
+                .queryList(conditionDTO)
                 .getInfo();
     }
 

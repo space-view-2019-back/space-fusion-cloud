@@ -27,7 +27,7 @@ services:
         max-size: "300m"
 
   sat-basic:
-    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-basic:pro-020603
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-basic:pro-060202
     build:
       context: ./space-fusion-satellite/sat-basic
     logging:
@@ -45,7 +45,7 @@ services:
         max-size: "300m"
 
   sat-space-dynamics:
-    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-space-dynamics:pro-020602
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-space-dynamics:pro-060802
     build:
       context: ./space-fusion-satellite/sat-space-dynamics
     logging:
@@ -54,7 +54,7 @@ services:
         max-size: "300m"
 
   sat-telemetry-statistics:
-    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-telemetry-statistics:pro-020602
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-telemetry-statistics:pro-060101
     build:
       context: ./space-fusion-satellite/sat-telemetry/sat-telemetry-statistics
     logging:
@@ -63,7 +63,7 @@ services:
         max-size: "300m"
 
   sat-telemetry-processing:
-    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-telemetry-processing:pro-020602
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-telemetry-processing:pro-061501
     build:
       context: ./space-fusion-satellite/sat-telemetry/sat-telemetry-processing
     logging:

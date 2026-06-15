@@ -341,7 +341,7 @@ public class ParamDataController {
                                     AlgorithmCalcDTO algorithmCalcDTO = new AlgorithmCalcDTO();
                                     algorithmCalcDTO.setAlgorithmCalcType(AlgorithmCalcTypeEnum.QUERY_BATCH);
                                     algorithmCalcDTO.setAlgorithmVo(findAlgorithmVo);
-                                    if(AlgorithmTypeEnum.SAT_LOCATE_ALGORITHM.equals(findAlgorithmVo.getAlgorithmType())){
+                                    if (AlgorithmTypeEnum.SAT_LOCATE_ALGORITHM.equals(findAlgorithmVo.getAlgorithmType())) {
                                         algorithmCalcDTO.setParamStartTime(ret.getScheduledStartTime());
                                         algorithmCalcDTO.setParamEndTime(ret.getScheduledEndTime());
                                     } else {
@@ -434,6 +434,191 @@ public class ParamDataController {
 
         return CommonResponse.success(result);
     }
+
+
+    /**
+     * 遥测查询(内部使用)
+     *
+     * @param queryCondition 查询条件
+     */
+    @Operation(summary = "遥测查询(内部使用)")
+    @SatPermission(apiDesc = "遥测查询(内部使用)", type = ApiTypeEnum.SYSTEM_API)
+    @PostMapping("/queryList")
+    public CommonResponse<List<QueryParamResultVO>> queryList(@RequestBody ParamDataQueryConditionDTO queryCondition) {
+        log.info("获得历史遥测遥测参数[表单]: {}", JacksonUtil.toJsonString(queryCondition));
+        /* 参数校验 */
+        Long[] paramIds = queryCondition.getParamIds();
+        LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
+        if (ArrayUtil.isEmpty(searchTimeRange)) {
+            return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
+        }
+        List<QueryParamResultVO> result = new ArrayList<>();
+        /* 遥测参数查询（paramIds 不为空时才查） */
+        if (ArrayUtil.isNotEmpty(paramIds)) {
+            List<BParamData> paramDatas = paramDataService.queryFromPackage(
+                    paramIds,
+                    queryCondition.getTimeType(),
+                    queryCondition.getParamTypes(),
+                    Boolean.FALSE,
+                    searchTimeRange[0],
+                    searchTimeRange[1]
+            );
+            if (CollectionUtil.isEmpty(paramDatas)) {
+                return CommonResponse.success(result);
+            }
+            //不做补齐操作
+            if (!queryCondition.isCalcScore()) {
+                return CommonResponse.success(buildOriginalQueryResult(paramDatas));
+            }
+            List<Long> queryParamIds = Arrays.stream(paramIds)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+            return CommonResponse.success(buildFilledQueryResult(paramDatas, queryParamIds));
+        }
+
+        return CommonResponse.success(result);
+    }
+
+
+    private List<QueryParamResultVO> buildOriginalQueryResult(List<BParamData> sourceList) {
+        if (sourceList == null || sourceList.isEmpty()) {
+            return Collections.emptyList();
+        }
+        TreeMap<Timestamp, Map<Long, Double>> timeDataMap =
+                buildTimeDataMap(sourceList);
+
+        List<QueryParamResultVO> resultList = new ArrayList<>();
+
+        for (Map.Entry<Timestamp, Map<Long, Double>> entry : timeDataMap.entrySet()) {
+            Timestamp currentTime = entry.getKey();
+            Map<Long, Double> paramDataMap = entry.getValue();
+
+            Map<Long, Double> dataMap = new LinkedHashMap<>();
+            for (Map.Entry<Long, Double> dataEntry : paramDataMap.entrySet()) {
+                Long paramId = dataEntry.getKey();
+                dataMap.put(paramId, dataEntry.getValue());
+            }
+
+            resultList.add(buildQueryParamResultVO(currentTime, dataMap));
+        }
+
+        return resultList;
+    }
+
+    private QueryParamResultVO buildQueryParamResultVO(
+            Timestamp satelliteTime,
+            Map<Long, Double> dataMap
+    ) {
+        QueryParamResultVO vo = new QueryParamResultVO();
+        vo.setSatelliteTime(satelliteTime);
+        vo.setDataMap(dataMap);
+        return vo;
+    }
+
+    /**
+     * 按 satelliteTime 构建时间点数据 Map
+     *
+     * 结构：
+     * satelliteTime -> paramId -> paramValue
+     */
+    private TreeMap<Timestamp, Map<Long, Double>> buildTimeDataMap(
+            List<BParamData> sourceList
+    ) {
+        TreeMap<Timestamp, Map<Long, Double>> timeDataMap = new TreeMap<>();
+        for (BParamData data : sourceList) {
+            Timestamp satelliteTime = data.getSatelliteTime();
+            Map<Long, Double> paramValueMap = timeDataMap.computeIfAbsent(
+                    satelliteTime,
+                    key -> new LinkedHashMap<>()
+            );
+
+            /*
+             * 同一个 satelliteTime + paramId 出现多条数据时：
+             * 不再用 insertTime 判断，默认保留第一条。
+             *
+             * 如果你想后面的覆盖前面的，把 putIfAbsent 改成 put。
+             */
+            paramValueMap.putIfAbsent(data.getParamId(), data.getParamValue());
+        }
+        return timeDataMap;
+    }
+
+
+    private List<QueryParamResultVO> buildFilledQueryResult(
+            List<BParamData> sourceList,
+            List<Long> queryParamIds
+    ) {
+        TreeMap<Timestamp, Map<Long, Double>> timeDataMap = buildTimeDataMap(sourceList);
+        if (timeDataMap.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Timestamp> timeList = new ArrayList<>(timeDataMap.keySet());
+
+        // 保存前面最近一次有效值：paramId -> paramValue
+        Map<Long, Double> lastValueMap = new LinkedHashMap<>();
+
+        List<QueryParamResultVO> resultList = new ArrayList<>();
+
+        for (int i = 0; i < timeList.size(); i++) {
+            Timestamp currentTime = timeList.get(i);
+
+            Map<Long, Double> originParamDataMap = timeDataMap.getOrDefault(
+                    currentTime,
+                    Collections.emptyMap()
+            );
+
+            Map<Long, Double> currentDataMap = new LinkedHashMap<>();
+
+            for (Long paramId : queryParamIds) {
+                Double value = originParamDataMap.get(paramId);
+                if (value == null) {
+                    Double fillValue;
+                    if (i == 0) {
+                        // 第一条缺值：向后找最近一次出现的值
+                        fillValue = findNextValue(timeList, timeDataMap, i, paramId);
+                    } else {
+                        // 后续缺值：优先用前面最近一次的值
+                        fillValue = lastValueMap.get(paramId);
+                        // 前面也没有，再向后找兜底
+                        if (fillValue == null) {
+                            fillValue = findNextValue(timeList, timeDataMap, i, paramId);
+                        }
+                    }
+                    value = fillValue;
+                }
+                currentDataMap.put(paramId, value);
+                if (value != null) {
+                    lastValueMap.put(paramId, value);
+                }
+            }
+            resultList.add(buildQueryParamResultVO(currentTime, currentDataMap));
+        }
+
+        return resultList;
+    }
+
+    /**
+     * 向后查找最近一个存在 paramId 的数据
+     */
+    private Double findNextValue(
+            List<Timestamp> timeList,
+            Map<Timestamp, Map<Long, Double>> timeDataMap,
+            int currentIndex,
+            Long paramId
+    ) {
+        for (int i = currentIndex + 1; i < timeList.size(); i++) {
+            Timestamp nextTime = timeList.get(i);
+            Map<Long, Double> nextParamDataMap = timeDataMap.get(nextTime);
+            if (CollectionUtil.isEmpty(nextParamDataMap) || !nextParamDataMap.containsKey(paramId)) {
+                continue;
+            }
+            return nextParamDataMap.get(paramId);
+        }
+
+        return null;
+    }
+
 
     /**
      * 获得历史遥测遥测参数数据(为Echarts显示特殊优化，遥测参数曲线页面专用)

@@ -1,14 +1,16 @@
 package com.ht.cloud.model.dto.report;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.enums.ReportParamTypeEnum;
+import com.sf.core.model.vo.VueSelectVO;
+import com.sf.core.utils.JacksonUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 @Data
 @NoArgsConstructor
@@ -23,7 +25,7 @@ public class ParamReportDtlDTO {
     /**
      * 正常值
      * 1-20 取值范围
-     * 开/关 多个状态
+     * 1-开/ 0-关 多个状态
      */
     @NotBlank
     private String rang;
@@ -53,6 +55,9 @@ public class ParamReportDtlDTO {
 
     private List<ParamReportDtlDTO> joinParamList = new ArrayList<>();
 
+    @JsonIgnore
+    private Set<Double> statusSet;
+
     public ParamReportDtlDTO(ReportParamTypeEnum type, BParam param) {
         this.type = type;
         this.paramId = param.getId();
@@ -62,5 +67,12 @@ public class ParamReportDtlDTO {
 
     public ParamReportDtlDTO copy(BParam param) {
         return new ParamReportDtlDTO(type, param);
+    }
+
+    public void initJoinInfo() {
+        statusSet = new HashSet<>();
+        Objects.requireNonNull(JacksonUtil.jsonToList(rang, VueSelectVO.class)).forEach(item->{
+            statusSet.add(Double.parseDouble(item.getValue()));
+        });
     }
 }

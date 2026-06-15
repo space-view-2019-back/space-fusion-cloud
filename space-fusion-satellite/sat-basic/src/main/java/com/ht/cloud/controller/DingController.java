@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 
 
@@ -42,17 +43,20 @@ public class DingController {
     @SatPermission(satellite = true, apiDesc = "获取钉钉消息发送列表")
     public CommonResponse<List<SDingTalkLog>> messageList(@RequestBody @Valid QuerySatellitesDTO satelliteDTO) {
         LocalDateTime endTime = LocalDateTime.now(), startTime = endTime.minusDays(3);
+        log.info("日期查询 {}#{}",startTime,endTime);
         List<SDingTalkLog> dingTalkLogs = dingTalkLogService.lambdaQuery()
-                .select(SDingTalkLog::getContent)
+                .select(SDingTalkLog::getContent,SDingTalkLog::getInsertTime)
                 .between(SDingTalkLog::getInsertTime, startTime, endTime)
                 .in(SDingTalkLog::getSatelliteId, satelliteDTO.getSatelliteIds())
                 .in(SDingTalkLog::getType, List.of(DingTalkLogEnum.EXIT_ENTRY, DingTalkLogEnum.PARAM_ERROR))
-                .orderByAsc(SDingTalkLog::getInsertTime)
+                .orderByDesc(SDingTalkLog::getInsertTime)
                 .last(SatSystemGlobalConstant.LAST_50)
                 .list();
         if(CollectionUtil.isNotEmpty(dingTalkLogs)){
+            dingTalkLogs.sort(Comparator.comparing(SDingTalkLog::getInsertTime));
             dingTalkLogs.forEach(item->{
                 item.setContent(item.getContent().replaceAll( MarkdownUtil.LINE_BREAK,"\n"));
+                item.setInsertTime(null);
             });
         }
         return CommonResponse.success(dingTalkLogs);

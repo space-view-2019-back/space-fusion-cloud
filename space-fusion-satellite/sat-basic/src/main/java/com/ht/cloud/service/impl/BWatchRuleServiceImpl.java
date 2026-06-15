@@ -320,7 +320,10 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     public List<QueryWatchGroupVo> queryList(QueryJudeRuleDTO dto) {
         dto.setType(WatchTypeEnum.TELEMETRY_PARAM.getType());
         List<BWatchRule> watchRuleList = watchRuleMapper.queryList(dto);
-        return groupWatchList(watchRuleList,dto);
+        if(CollectionUtil.isNotEmpty(watchRuleList)) {
+            return groupWatchList(watchRuleList,dto);
+        }
+        return new ArrayList<>();
     }
 
     public List<QueryWatchGroupVo> groupWatchList(List<BWatchRule> queryList,QueryJudeRuleDTO dto) {

@@ -39,7 +39,7 @@ public class RedisMessageReceiver {
                 handleTmParam(jsonData, channel);
             } else if (channel.startsWith(RedisTelemetryTopicRegistrar.TOPIC_MTP_SEND_COMMAND)
                     || channel.startsWith(RedisTelemetryTopicRegistrar.TOPIC_MTP_COMMAND_CACK)
-                    || channel.startsWith(RedisTelemetryTopicRegistrar.TOPIC_MTP_JUDGE_RESULT)
+                    || (channel.startsWith(RedisTelemetryTopicRegistrar.TOPIC_MTP_JUDGE_RESULT) && !channel.endsWith("FRAME_JUMP_ALERT"))
             ) {
                 String[] dataInfos = channel.split(StrUtil.COLON);
                 ServiceUtil.instance.getCommandQueueThread().addData(new CommandInfo(jsonData, String.format("%s:%s:", dataInfos[0], dataInfos[1])));

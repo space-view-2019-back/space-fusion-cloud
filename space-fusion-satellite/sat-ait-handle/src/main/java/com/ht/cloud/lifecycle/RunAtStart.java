@@ -83,10 +83,13 @@ public class RunAtStart implements ApplicationRunner {
         }
         List<GSatelite> sateliteList = sateliteService.lambdaQuery()
                 .isNotNull(GSatelite::getSateliteSerialnum)
-                .in(GSatelite::getSateliteSerialnum,StrUtil.split("1245697,1245699",",").stream().map(Long::valueOf).collect(Collectors.toList()))
+//                .in(GSatelite::getSateliteSerialnum,StrUtil.split("1245697,1245699",",").stream().map(Long::valueOf).collect(Collectors.toList()))
                 .list();
+
+        redisTelemetryTopicRegistrar.subscribeTelemetryChannel( sateliteList.stream().map(GSatelite::getSateliteSerialnum).toList());
+
         sateliteList.forEach(item -> {
-            redisTelemetryTopicRegistrar.subscribeTelemetryChannel(item.getSateliteSerialnum());
+
             ServiceUtil.instance.getSatCodeMap().put(item.getSateliteGuid(), item.getSateliteSerialnum());
             ServiceUtil.instance.getSatCodeMap().put(item.getSateliteSerialnum(), item.getSateliteGuid());
         });
@@ -110,7 +113,7 @@ public class RunAtStart implements ApplicationRunner {
 
 
         styleList
-                .stream().filter(item -> "KT_4_B".equals(item.getStyleDbName()))
+//                .stream().filter(item -> "KT_4_B".equals(item.getStyleDbName()))
                 .forEach(style -> {
                     try {
                         String dsKey = aitDynamicDataSourceCache.register(style);

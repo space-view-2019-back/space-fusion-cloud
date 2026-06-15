@@ -1,6 +1,7 @@
 package com.ht.cloud.utils.statistics;
 
 import cn.hutool.core.util.StrUtil;
+import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.utils.FormatUtil;
 import lombok.NoArgsConstructor;
@@ -34,6 +35,7 @@ public class ProportionStatistics {
      * 属性总数
      */
     private final AtomicLong totalCounter = new AtomicLong(0);
+
 
     /**
      * 数据记录
@@ -86,10 +88,11 @@ public class ProportionStatistics {
     /**
      * 比例统计
      */
-    public String reportInfo() {
+    public String reportInfo(BParam param) {
         StringBuilder builder = new StringBuilder();
+        Map<Integer, String> procDescMap = param.procDescMap();
         counterMap.forEach((val, counter) -> {
-            builder.append(String.format("%s : %s", val, getProportionValue(val))).append(" %").append(StrUtil.LF);
+            builder.append(String.format("%s : %s", procDescMap.get(Double.valueOf(val).intValue()) , getProportionValue(val))).append(" %").append(StrUtil.LF);
         });
         return builder.toString();
     }

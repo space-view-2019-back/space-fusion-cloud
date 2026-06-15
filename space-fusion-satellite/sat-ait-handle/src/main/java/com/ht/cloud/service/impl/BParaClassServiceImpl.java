@@ -45,13 +45,10 @@ public class BParaClassServiceImpl extends ServiceImpl<BParaClassMapper, BParaCl
         saPackageGroups.forEach((key, vals) -> {
             log.info("{} 遥测包#{} 数量 为：{}", dsKey, key, vals.size());
             if (CollectionUtil.isNotEmpty(satelliteNumList)) {
-                vals.forEach(item -> {
-                    satelliteNumList.forEach(satelliteNum -> {
-                        redisTelemetryTopicRegistrar.subscribeTelemetryPackageChannel(satelliteNum, item.getClassName());
-                    });
+                satelliteNumList.forEach(satelliteNum -> {
+                    redisTelemetryTopicRegistrar.subscribeTelemetryPackageChannel(satelliteNum,vals.stream().map(BParaClass::getClassName).toList());
                 });
             }
-
         });
 
         Map<String, List<BParam>> satParamGroups = aitDynamicDataSourceCache.executeDB(dsKey, () -> paramService.lambdaQuery()
