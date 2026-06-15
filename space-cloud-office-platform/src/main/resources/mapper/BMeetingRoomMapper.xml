@@ -17,7 +17,8 @@
             remark,
             service_staff_user_ids AS "serviceStaffUserIds",
             lock_sign AS "lockSign",
-            sort
+            sort,
+            period_lock_sign AS "periodLockSign"
         FROM b_meeting_room
         <where>
             <if test="@cn.hutool.core.util.StrUtil@isNotBlank(meetingRoomName)">

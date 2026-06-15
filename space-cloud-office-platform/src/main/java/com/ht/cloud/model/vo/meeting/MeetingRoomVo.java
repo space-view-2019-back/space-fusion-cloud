@@ -101,4 +101,9 @@ public class MeetingRoomVo {
      */
     List<MeetingVo> meetingVoList;
 
+    /**
+     * 是否区域锁定
+     */
+    private Boolean periodLockSign;
+
 }

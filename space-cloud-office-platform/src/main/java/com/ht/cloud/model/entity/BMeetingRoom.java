@@ -134,6 +134,11 @@ public class BMeetingRoom implements Serializable {
      */
     private Integer sort;
 
+    /**
+     * 是否区域锁定
+     */
+    private Boolean periodLockSign;
+
 
     public BMeetingRoom(String name, String pic, Integer chairNum, String internalIpAddress, String responsibleUserIds, String applyUserIds, String applyCopyUserIds, Boolean needApply, String location, String remark, String serviceStaffUserIds, MeetingRoomLimitTimeTypeEnum limitTimeType) {
         this.name = name;

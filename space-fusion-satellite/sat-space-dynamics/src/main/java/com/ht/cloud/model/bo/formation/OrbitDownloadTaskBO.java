@@ -1,5 +1,6 @@
 package com.ht.cloud.model.bo.formation;
 
+import com.ht.cloud.model.enums.batchDownload.BatchDownloadStatusEnum;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -11,15 +12,6 @@ import java.util.List;
 @Data
 public class OrbitDownloadTaskBO {
 
-    /** 任务状态：等待中 */
-    public static final String STATUS_PENDING    = "PENDING";
-    /** 任务状态：处理中 */
-    public static final String STATUS_PROCESSING = "PROCESSING";
-    /** 任务状态：已完成 */
-    public static final String STATUS_DONE       = "DONE";
-    /** 任务状态：失败 */
-    public static final String STATUS_FAILED     = "FAILED";
-
     private String taskId;
 
     /** 提交任务的用户ID */
@@ -27,8 +19,11 @@ public class OrbitDownloadTaskBO {
 
     private List<OrbitDownloadItemBO> items;
 
-    /** 任务状态：PENDING / PROCESSING / DONE / FAILED */
-    private String status;
+    /** 任务状态 */
+    private BatchDownloadStatusEnum status;
+
+    /** 导出 Excel 文件名 */
+    private String fileName;
 
     /** 生成完成后 OBS 预签名下载 URL */
     private String obsUrl;

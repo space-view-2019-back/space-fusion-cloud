@@ -88,6 +88,9 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     private IRMeetingWarnTimeService meetingWarnTimeService;
 
     @Autowired
+    private IBMeetingRoomLockPeriodService meetingRoomLockPeriodService;
+
+    @Autowired
     private IRocketMQService rocketMQService;
 
     @Override
@@ -117,7 +120,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
         }
 
         // 检测锁会
-        CommonResponse<?> lockMeetingOpt = getLockMeetingOpt(bMeetingRoom, loginId);
+        CommonResponse<?> lockMeetingOpt = getLockMeetingOpt(bMeetingRoom, loginId, saveMeetingDraftDTO.getStartTime(), saveMeetingDraftDTO.getEndTime());
         if(!lockMeetingOpt.isStatus()){
             return lockMeetingOpt;
         }
@@ -220,7 +223,7 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
 
 
         // 检测锁会
-        CommonResponse<?> lockMeetingOpt = getLockMeetingOpt(bMeetingRoom, loginId);
+        CommonResponse<?> lockMeetingOpt = getLockMeetingOpt(bMeetingRoom, loginId, saveMeetingDTO.getStartTime(), saveMeetingDTO.getEndTime());
         if(!lockMeetingOpt.isStatus()){
             return lockMeetingOpt;
         }
@@ -1200,9 +1203,10 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
     }
 
     /**
-     * 获取是否锁定
+     * 获取是否锁定（全局锁 + 时间段锁）
      */
-    public CommonResponse<?> getLockMeetingOpt(BMeetingRoom meetingRoom, Long loginId) {
+    public CommonResponse<?> getLockMeetingOpt(BMeetingRoom meetingRoom, Long loginId, LocalDateTime startTime, LocalDateTime endTime) {
+        // 1. 全局锁检查
         if(meetingRoom.getLockSign()){
             String applyUserIds = meetingRoom.getApplyUserIds();
             List<Long> applyUserIdList = JacksonUtil.jsonToList(applyUserIds, Long.class);
@@ -1214,9 +1218,22 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             } else {
                 return CommonResponse.error("会议室已被锁定，您不是当前会议室的审批人，无法操作");
             }
-        } else {
-            return CommonResponse.success();
         }
+        // 2. 时间段锁检查
+        boolean lockedInPeriod = meetingRoomLockPeriodService.isRoomLockedInPeriod(meetingRoom.getId(), startTime, endTime);
+        if (lockedInPeriod) {
+            String applyUserIds = meetingRoom.getApplyUserIds();
+            List<Long> applyUserIdList = JacksonUtil.jsonToList(applyUserIds, Long.class);
+            if(CollectionUtil.isEmpty(applyUserIdList)){
+                return CommonResponse.validateError("会议室该时间段已被锁定，当前会议室没有审批人，无法操作!");
+            }
+            if (applyUserIdList.contains(loginId)) {
+                return CommonResponse.success();
+            } else {
+                return CommonResponse.error("会议室该时间段已被锁定，您不是当前会议室的审批人，无法操作");
+            }
+        }
+        return CommonResponse.success();
     }
 
     /**

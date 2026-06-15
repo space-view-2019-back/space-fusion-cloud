@@ -23,11 +23,10 @@ import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.utils.SpringUtil;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.hipparchus.ode.nonstiff.DormandPrince853Integrator;
 import org.hipparchus.util.FastMath;
-import org.orekit.bodies.CelestialBody;
-import org.orekit.bodies.CelestialBodyFactory;
 import org.orekit.errors.OrekitException;
+import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
 import org.orekit.frames.Frame;
@@ -36,11 +35,17 @@ import org.orekit.frames.Transform;
 import org.orekit.orbits.CircularOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.OrbitType;
+import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.EcksteinHechlerPropagator;
 import org.orekit.propagation.analytical.tle.TLE;
 import org.orekit.propagation.analytical.tle.TLEPropagator;
+import org.orekit.propagation.events.EventsLogger;
+import org.orekit.propagation.events.NodeDetector;
+import org.orekit.propagation.events.handlers.ContinueOnEvent;
+import org.orekit.propagation.numerical.NumericalPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScale;
+import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.TimeStampedPVCoordinates;
@@ -379,8 +384,8 @@ public class TleParse {
         tleParseResult.setArgOfPerigee(OrbitUtil.normalDeg(FastMath.toDegrees(orbit.getPerigeeArgument())));
         tleParseResult.setMeanAnomaly(OrbitUtil.normalDeg(FastMath.toDegrees(orbit.getMeanAnomaly())));
 
-        // 计算降交点地方时
-        tleParseResult.setLocalTimeDn(calculateLtdn( targetDate,raan));
+        // 计算降交点地方时（数值传播法，与 Python LTDN.py 一致）
+        tleParseResult.setLocalTimeDn(calculateLtdn(orbit));
 
         // 计算远地点时刻 - 使用平根数轨道参数进行计算
         tleParseResult.setApogeeTime(calculateApogeeTime(tleParseResult));
@@ -537,50 +542,71 @@ public class TleParse {
     }
 
     /**
-     * 计算指定时刻和轨道参数的降交点地方时 (LTDN)。
-     * @param calculationDate 计算所依据的精确时刻 (Orekit AbsoluteDate)
-     * @param raanDeg         平升交点赤经 (单位：度)
+     * 计算降交点地方时 (LTDN)，与 Python LTDN.py 中 compute_ltdn 逻辑一致。
+     *
+     * @param meanOrbit 平均开普勒轨道根数（TOD 参考系）
      * @return LTDN 时间字符串，格式为 "HH:mm:ss"
      */
-    public static String calculateLtdn(AbsoluteDate calculationDate, double raanDeg) {
-        // 步骤 1: 计算降交点的赤经 (Ω_DN)
-        double omegaDnDeg = (raanDeg + 180.0) % 360.0;
-        if (omegaDnDeg < 0) omegaDnDeg += 360.0;
+    public static String calculateLtdn(KeplerianOrbit meanOrbit) {
+        IERSConventions conv  = IERSConventions.IERS_2010;
+        Frame todFrame        = meanOrbit.getFrame();
+        Frame itrfFrame       = FramesFactory.getITRF(conv, false);
+        AbsoluteDate epoch    = meanOrbit.getDate();
 
-        // 步骤 2: 使用 Orekit 获取太阳的精确赤经 (RA_sun)
-        // ======================= 最终核心修正点 =========================
+        // 构建数值传播器，仅含 J2 摄动
+        SpacecraftState state0 = new SpacecraftState(meanOrbit, 100.0);
+        NumericalPropagator propagator = new NumericalPropagator(
+                new DormandPrince853Integrator(1e-3, 10.0, 1e-12, 1e-12));
+        propagator.setInitialState(state0);
+        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.addForceModel(new HolmesFeatherstoneAttractionModel(
+                itrfFrame, GravityFieldFactory.getNormalizedProvider(2, 0)));
 
-        // a. 获取 "真赤道和真春分点" 参考系 (True of Date)。
-        //    这是测量经典赤经的唯一正确参考系。
-        //    参数 'true' 表示使用IERS的章动修正，获取最高精度。
-        Frame todFrame = FramesFactory.getTOD(IERSConventions.IERS_2010, true);
+        // 记录全部赤道面穿越事件，传播 2 个开普勒周期
+        EventsLogger logger = new EventsLogger();
+        propagator.addEventDetector(
+                logger.monitorDetector(new NodeDetector(todFrame).withHandler(new ContinueOnEvent())));
+        double tKep = 2.0 * Math.PI * Math.sqrt(
+                Math.pow(meanOrbit.getA(), 3) / Constants.WGS84_EARTH_MU);
+        propagator.propagate(epoch.shiftedBy(2.0 * tKep));
 
-        // b. 获取地球和太阳的天体对象
-        CelestialBody earth = CelestialBodyFactory.getEarth();
-        CelestialBody sun = CelestialBodyFactory.getSun();
+        // 找第一个降交点（纬度辐角 ≈ 180°，递减穿越）
+        SpacecraftState dnState = null;
+        for (EventsLogger.LoggedEvent event : logger.getLoggedEvents()) {
+            SpacecraftState st = event.getState();
+            KeplerianOrbit orb = new KeplerianOrbit(
+                    st.getPVCoordinates(todFrame), todFrame, st.getDate(), Constants.WGS84_EARTH_MU);
+            double argLat = FastMath.toDegrees(
+                    orb.getTrueAnomaly() + orb.getPerigeeArgument()) % 360.0;
+            if (argLat < 0) argLat += 360.0;
+            if (!event.isIncreasing() && FastMath.abs(argLat - 180.0) < 10.0) {
+                dnState = st;
+                break;
+            }
+        }
+        // fallback：取任意递减穿越（与 Python fallback 逻辑相同）
+        if (dnState == null) {
+            for (EventsLogger.LoggedEvent event : logger.getLoggedEvents()) {
+                if (!event.isIncreasing()) {
+                    dnState = event.getState();
+                    break;
+                }
+            }
+        }
 
-        // c. 在 TOD 参考系中，计算从地球指向太阳的矢量
-        //    Orekit 会自动处理所有必要的坐标变换。
-        Vector3D earthPosInTOD = earth.getPVCoordinates(calculationDate, todFrame).getPosition();
-        Vector3D sunPosInTOD = sun.getPVCoordinates(calculationDate, todFrame).getPosition();
-        Vector3D earthToSunVectorInTOD = sunPosInTOD.subtract(earthPosInTOD);
+        // 在 ITRF 系下获取降交点的地理经度
+        TimeStampedPVCoordinates pvEarth = dnState.getPVCoordinates(itrfFrame);
+        double lonDeg = FastMath.toDegrees(
+                FastMath.atan2(pvEarth.getPosition().getY(), pvEarth.getPosition().getX()));
 
-        // d. 从这个在正确参考系下的矢量中，获取太阳的视赤经
-        double sunRaRad = earthToSunVectorInTOD.getAlpha();
-        // =============================================================
+        // 地方时 = UTC 日内秒 / 3600 + 经度 / 15
+        double secOfDay = dnState.getDate()
+                .getComponents(TimeScalesFactory.getUTC())
+                .getTime().getSecondsInUTCDay();
+        double hours = (secOfDay / 3600.0 + lonDeg / 15.0) % 24.0;
+        if (hours < 0) hours += 24.0;
 
-        double sunRaDeg = FastMath.toDegrees(sunRaRad);
-        if (sunRaDeg < 0) sunRaDeg += 360.0;
-
-        // 步骤 3: 计算降交点地方时 (LTDN)
-        double ltdnHours = 12.0 + (omegaDnDeg - sunRaDeg) / 15.0;
-
-        // 处理时间回绕
-        if (ltdnHours < 0) ltdnHours += 24.0;
-        else if (ltdnHours >= 24) ltdnHours -= 24.0;
-
-        // 步骤 4: 格式化并返回结果
-        return formatHoursAsTime(ltdnHours);
+        return formatHoursAsTime(hours);
     }
     /**
      * 将十进制小时格式化为 "HH:mm:ss" 字符串。
@@ -635,7 +661,7 @@ public class TleParse {
 
     private void alertSend(String warningMsg){
         DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), warningMsg,
-                DingTalkLogEnum.TLE_ALARM);
+                DingTalkLogEnum.ORBIT_RAAN_EXCEPTION);
         ServiceUtil.instance.getRocketMQService().syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
         log.info("{}#{} 发送消息到钉钉", satellite.getCnName(), warningMsg);
     }

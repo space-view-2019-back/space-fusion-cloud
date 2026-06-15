@@ -30,10 +30,6 @@ public enum DingTalkLogEnum {
     AIS_RECEIVE_ERROR(18, "AIS数据接收异常"),
     HY_TASK_PUSH(19, "HY任务推送"),
     ORBIT_RAAN_EXCEPTION(20, "卫星漂移判定异常"),
-    /**
-     * tle报警
-     */
-    TLE_ALARM(21, "tle报警"),
     ;
 
     @JsonValue
