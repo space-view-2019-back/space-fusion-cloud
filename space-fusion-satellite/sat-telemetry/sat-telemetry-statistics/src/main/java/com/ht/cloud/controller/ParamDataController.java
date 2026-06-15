@@ -764,7 +764,7 @@ public class ParamDataController {
      * 查询批量导出任务列表（仅返回 7 天内未销毁的任务）
      */
     @Operation(summary = "查询批量遥测导出任务列表", description = "查询当前用户7天内的批量导出任务状态")
-    @SatPermission(apiDesc = "查询批量遥测导出任务列表", satellite = true)
+    @SatPermission(apiDesc = "查询批量遥测导出任务列表", satellite = false, type = ApiTypeEnum.PUBLIC_API)
     @GetMapping("/batchDownloadList")
     public CommonResponse<List<TelemetryDownloadTaskBO>> batchDownloadList() {
         return CommonResponse.success(statisticFileBatchDownloadService.getBatchDownloadList());
