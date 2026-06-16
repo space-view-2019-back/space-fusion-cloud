@@ -124,7 +124,6 @@ public class SaveMeetingDTO {
     /**
      * 主持人user_id
      */
-    @NotNull(message = "主持人必选")
     private Long hostUserId;
 
     /**

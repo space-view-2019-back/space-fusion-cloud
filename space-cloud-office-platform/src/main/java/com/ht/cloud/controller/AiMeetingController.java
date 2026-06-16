@@ -32,6 +32,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -150,7 +151,7 @@ public class AiMeetingController {
                     BMeetingRoom meetingRoom = meetingRoomMap.get(meeting.getMeetingRoomId());
                     meetingData.setLocation(String.format("%s（%s）", meetingRoom.getName(), meetingRoom.getLocation()));
                     meetingData.setTitle(meeting.getSubject());
-                    meetingData.setHostUser(userBasicInfoVoMap.get(meeting.getHostUserId()).getNickname());
+                    meetingData.setHostUser(Objects.nonNull(meeting.getHostUserId()) && Objects.nonNull(userBasicInfoVoMap.get(meeting.getHostUserId())) ? userBasicInfoVoMap.get(meeting.getHostUserId()).getNickname() : "");
 
                     meetingData.setJoinUserList(
                             JacksonUtil.jsonToList(meeting.getMeetingJoinUserIds(), Long.class).stream().map(item -> {
