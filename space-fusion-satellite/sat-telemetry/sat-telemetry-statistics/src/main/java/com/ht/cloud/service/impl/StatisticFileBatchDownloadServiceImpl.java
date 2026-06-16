@@ -1,6 +1,8 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -16,6 +18,7 @@ import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
 import com.ht.cloud.model.dto.algorithmCalc.TleBatchQueryAlgorithmCalcDTO;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BParamData;
+import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.model.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
@@ -48,6 +51,7 @@ import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -236,6 +240,7 @@ public class StatisticFileBatchDownloadServiceImpl implements IStatisticFileBatc
         return excelBuilder.build();
     }
 
+
     @Override
     public String buildFileName(ParamDataQueryConditionDTO queryCondition) {
         LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
@@ -245,12 +250,19 @@ public class StatisticFileBatchDownloadServiceImpl implements IStatisticFileBatc
         }
         paramTypeDesc.deleteCharAt(paramTypeDesc.length() - 1);
         paramTypeDesc.append(")");
+
+        // 查询卫星名称queryCondition
+        Long satelliteId = queryCondition.getSatelliteId();
+        BSatellite bSatellite = CacheManager.getBSatellite(satelliteId);
+        String satelliteName = bSatellite.getCnName();
+
         return String.format(
-                "历史遥测数据%s[%s至%s] 创建于%s.xlsx",
+                "%s 历史遥测数据%s[%s至%s] 创建于%s.xlsx",
+                satelliteName,
                 paramTypeDesc,
-                DateUtil.format(searchTimeRange[0], "yyyyMMddHHmmss"),
-                DateUtil.format(searchTimeRange[1], "yyyyMMddHHmmss"),
-                DateUtil.format(LocalDateTime.now(), "yyyyMMddHHmmss"));
+                LocalDateTimeUtil.format(searchTimeRange[0], DatePattern.CHINESE_DATE_TIME_PATTERN),
+                LocalDateTimeUtil.format(searchTimeRange[1], DatePattern.CHINESE_DATE_TIME_PATTERN),
+                LocalDateTimeUtil.format(LocalDateTime.now(), DatePattern.CHINESE_DATE_TIME_PATTERN));
     }
 
     // ============================= 批量下载任务管理 =============================
