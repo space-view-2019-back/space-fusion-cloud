@@ -347,7 +347,9 @@ public class TleParse {
             LocalDateTime etNLocal = cycles.get(N - 1).exitShadowLocal;
             log.info("连续光照报警：将从 {} 开始持续光照至仿真结束", etNLocal);
             LocalDateTime utc8EtN = AbsoluteDateUtil.toUTC8LocaldateTime(etN);
-            alertMessages.add(String.format("将从 %s 持续光照至仿真结束", utc8EtN));
+            // 仿真结束时间
+            LocalDateTime utc8Tf = AbsoluteDateUtil.toUTC8LocaldateTime(tf);
+            alertMessages.add(String.format("将从 %s 持续光照至仿真结束 %s", utc8EtN, utc8Tf));
             return;
         }
 
