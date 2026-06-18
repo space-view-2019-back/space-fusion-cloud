@@ -360,16 +360,17 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
 
         /* 将固定遥测区数据转为固定遥测包 */
         packageSearchResult.setFixedPackage(this.getFixedTelemetryPackage());
+        //空帧无需处理
+        if (firstPackageHeaderPointerIndex != 0xFFFF) {
+            /* 解析搜索遥测帧数据域 */
+            RegularTelemetryPackage.searchAll(
+                    packageSearchResult,
+                    this.satellite, this.parseConfig, this.preFrame, this.valid, this.allPackageData,
+                    this.firstPackageHeaderPointerIndex);
 
-        /* 解析搜索遥测帧数据域 */
-        RegularTelemetryPackage.searchAll(
-                packageSearchResult,
-                this.satellite, this.parseConfig, this.preFrame, this.valid, this.allPackageData,
-                this.firstPackageHeaderPointerIndex);
-
-        /* 设置遗留数据 */
-        this.leftData = packageSearchResult.getLeftData();
-
+            /* 设置遗留数据 */
+            this.leftData = packageSearchResult.getLeftData();
+        }
         /* 输出拆出的遥测包 */
         packageSearchResult.printPackages(packageSearchResult.getFixedPackage().getSatelliteTime(),getInsertTime());
         return packageSearchResult;
