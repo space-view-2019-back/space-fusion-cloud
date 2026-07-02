@@ -259,6 +259,19 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         String tStaKey = String.format(SatRedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, currentPlan.getId());
         String telemetryKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satellite.getId());
 
+        // 当圈次的遥测统计、上注指令统计等信息
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            // 保存指令图日志
+            try {
+                String qualityLog = getTelemetryQualityVo(currentPlan.getId().toString(), endTime);
+                telemetryPlanLogService.save(new STelemetryPlanLog(currentPlan.getId(), qualityLog, TelemetryLogType.QUALITY));
+                redisService.del(String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_QUALITY_INFO, currentPlan.getId()));
+                ServiceUtil.instance.getTelemetryPlanService().sendTelemetrySummary(qualityLog, satellite, currentPlan.getId(), currentPlan.getActualStartTime(), endTime);
+            } catch (Exception e){
+                log.error("{}#保存指令图日志异常", satellite.getCnName(), e);
+            }
+        });
+
         ServiceUtil.instance.getTelemetryPlanService().lambdaUpdate()
                 .set(BTelemetryPlan::getActualEndTime, endTime)
                 .set(ObjectUtil.isNotNull(receiveStation), BTelemetryPlan::getReceiveStationId, ObjectUtil.isNotNull(receiveStation) ? receiveStation.getId() : null)
@@ -307,19 +320,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                 }
             });
         });
-        // 当圈次的遥测统计、上注指令统计等信息
-        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            // 保存指令图日志
-            try {
-                String qualityLog = getTelemetryQualityVo(currentPlan.getId().toString(), endTime);
-                telemetryPlanLogService.save(new STelemetryPlanLog(currentPlan.getId(), qualityLog, TelemetryLogType.QUALITY));
-                redisService.del(String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_QUALITY_INFO, currentPlan.getId()));
-                ServiceUtil.instance.getTelemetryPlanService().sendTelemetrySummary(qualityLog, satellite, currentPlan.getId(), currentPlan.getActualStartTime(), endTime);
 
-            } catch (Exception e){
-                log.error("{}#保存指令图日志异常", satellite.getCnName(), e);
-            }
-        });
         // 回调调用算法
         VirtualThreadExecutorSingleton.getInstance().execute(()-> {
             try {
