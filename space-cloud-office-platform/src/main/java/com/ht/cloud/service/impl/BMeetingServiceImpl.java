@@ -963,9 +963,13 @@ public class BMeetingServiceImpl extends ServiceImpl<BMeetingMapper, BMeeting> i
             return null;
         }).filter(Objects::nonNull).collect(Collectors.toList());
         Long hostUserId = bMeeting.getHostUserId();
-        String dingUnionHostUserId = userBasicInfoVoMap.get(hostUserId).getDingUnionId();
+        if(Objects.nonNull(hostUserId)){
+            UserBasicInfoVo hostUser = userBasicInfoVoMap.get(hostUserId);
+            if(Objects.nonNull(hostUser)){
+                meetingProcessRefInfoDTO.setHostUserDingUnionId(hostUser.getDingUnionId());
+            }
+        }
         meetingProcessRefInfoDTO.setWarnUserDingUnionIdList(warnUserDingUnionIdList);
-        meetingProcessRefInfoDTO.setHostUserDingUnionId(dingUnionHostUserId);
         String createUserDingUnionId = userBasicInfoVoMap.get(bMeeting.getCreateUserId()).getDingUnionId();
         meetingProcessRefInfoDTO.setCreateUserDingUnionId(createUserDingUnionId);
     }

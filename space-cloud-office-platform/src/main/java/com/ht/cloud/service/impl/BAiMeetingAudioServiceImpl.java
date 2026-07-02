@@ -37,6 +37,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -185,7 +186,7 @@ public class BAiMeetingAudioServiceImpl extends ServiceImpl<BAiMeetingAudioMappe
             Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
 
             md.append("- **会议地点**：").append(String.format("%s（%s）",meetingRoom.getName(),meetingRoom.getLocation())).append("\n");
-            md.append("- **主持人**：").append(userBasicInfoVoMap.get(meeting.getHostUserId()).getNickname()).append("\n");
+            md.append("- **主持人**：").append(Objects.nonNull(meeting.getHostUserId()) && Objects.nonNull(userBasicInfoVoMap.get(meeting.getHostUserId())) ? userBasicInfoVoMap.get(meeting.getHostUserId()).getNickname() : "").append("\n");
 
 
             String joinUsers =  StrUtil.join("、",JacksonUtil.jsonToList( meeting.getMeetingJoinUserIds(),Long.class).stream().map(item->{
