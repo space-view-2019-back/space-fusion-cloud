@@ -106,7 +106,7 @@ public class TleDataCrawler implements CommandLineRunner {
                 if (!e2.getMessage().contains("403 - Forbidden: Access is denied.")) {
                     log.error("[Celestrak Crawler]爬取[{}]失败，原因：403 - Forbidden: Access is denied.！", satellite.getCnName());
                 } else {
-                    log.error(String.format("[Celestrak Crawler]爬取[%s]失败！", satellite.getCnName()), e2);
+                    log.error(String.format("[Celestrak Crawler]爬取[%s]失败！", satellite.getCnName()), e2.getMessage());
                 }
             }
         }
@@ -190,7 +190,7 @@ public class TleDataCrawler implements CommandLineRunner {
             if (ex.getMessage().contains("Connect timed out")) {
                 return null;
             }
-            throw ex;
+            return null;
         }
 
         // 检查返回数据是否为空

@@ -32,12 +32,14 @@ import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmCalcTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
+import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.model.vo.algorithmCalc.FindAlgorithmVo;
 import com.ht.cloud.model.vo.param.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.InstructionFeignService;
 import com.ht.cloud.startup.ParamReportPusher;
+import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.thread.AlnesImageGenerateThread;
 import com.ht.cloud.thread.algCalc.ArgCalcBase;
@@ -47,10 +49,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
-import com.sf.core.utils.DateUtil;
-import com.sf.core.utils.HexUtil;
-import com.sf.core.utils.JacksonUtil;
-import com.sf.core.utils.SpringUtil;
+import com.sf.core.utils.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
@@ -64,6 +63,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.BufferedInputStream;
+import java.io.FileInputStream;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -998,7 +999,7 @@ public class ParamDataController {
         /* 先找出对应的包数据 */
         Set<BPackageData> packageDataSet = SpringUtil.getBean(ITDBPackageDataService.class)
                 .query(pkgIds, TimeTypeEnum.SATELLITE_TIME, new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME, TelemetryTypeEnum.DELAYED},
-                        Boolean.FALSE, querySatelliteGnssData.getStartTime().minusHours(2), querySatelliteGnssData.getEndTime());
+                        Boolean.FALSE, querySatelliteGnssData.getStartTime(), querySatelliteGnssData.getEndTime());
         List<SatelliteGnssData> result = new ArrayList<>();
         if (CollectionUtil.isNotEmpty(packageDataSet)) {
             if (querySatelliteGnssData.isLast()) {
@@ -1006,20 +1007,11 @@ public class ParamDataController {
                 result.add(gnssParamDto.trans());
             } else {
                 List<OrbitalFormationParamDTO> gnssParamDtoList = OrbitalFormationParamDTO.makeDataList(packageDataSet, formationParamCfg, querySatelliteGnssData.getSatelliteId());
-                gnssParamDtoList.removeIf(item -> !isBetweenInclusive(item.getTime(), querySatelliteGnssData.getStartTime(), querySatelliteGnssData.getEndTime()));
                 result.addAll(gnssParamDtoList.stream().map(OrbitalFormationParamDTO::trans).toList());
-                log.info("GNSS有效数据量共 {} 个", gnssParamDtoList.size());
+                log.info(" {} GNSS有效数据量共 {} 个", querySatelliteGnssData.getSatelliteId(), gnssParamDtoList.size());
             }
         }
         return CommonResponse.success(result);
-    }
-
-    public static boolean isBetweenInclusive(
-            LocalDateTime target,
-            LocalDateTime start,
-            LocalDateTime end) {
-        // start <= target <= end
-        return !target.isBefore(start) && !target.isAfter(end);
     }
 
 }
