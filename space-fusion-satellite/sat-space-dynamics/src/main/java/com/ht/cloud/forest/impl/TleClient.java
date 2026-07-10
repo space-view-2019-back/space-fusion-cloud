@@ -13,7 +13,7 @@ import java.util.Map;
  * @author: JiachengLai
  * @create: 2024-03-08
  **/
-@Retry(maxRetryCount = "3", maxRetryInterval = "3000")
+//@Retry(maxRetryCount = "3", maxRetryInterval = "3000")
 @BaseRequest(interceptor = CookieInterceptor.class)
 public interface TleClient {
 
