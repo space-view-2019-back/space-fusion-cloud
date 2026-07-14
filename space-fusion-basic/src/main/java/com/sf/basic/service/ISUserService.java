@@ -34,6 +34,11 @@ public interface ISUserService extends IService<SUser> {
 
     void refreshPermission(Long userId);
 
+    /**
+     * 获取用户权限详情（菜单+卫星），卫星权限仅运管(sat)环境返回
+     */
+    Map<String, Object> getUserPermissions(Long userId);
+
     Map<Long, UserBasicInfoVo> basicInfoMap(Collection<?> userColl);
 
     Map<String, Long> basicHrInfoMap();
@@ -55,6 +60,8 @@ public interface ISUserService extends IService<SUser> {
     CommonResponse<?> batchChangePosition(UserChangePositionDTO userChangePositionDTO);
 
     Map<String, UserBasicInfoVo> getNameMapping(OfficeStatusEnum officeStatus);
+
+    List<SUser> queryOnlineNearUser(String currentMonth, String lastMonth);
 }
 
 

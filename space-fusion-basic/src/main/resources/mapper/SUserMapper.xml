@@ -87,15 +87,17 @@
         and permission_type =1
 
         <!--获取项目组的义权限 -->
-        union all
-        select id as qid
-        from r_team_member
-        where ref_id in
-        <foreach collection='deptIds' item='id' open='(' separator=',' close=')'>
-            #{id}
-        </foreach>
-          and user_flag = false
-          and  permission_type =2
+        <if test="deptIds != null and deptIds.size() > 0">
+            union all
+            select id as qid
+            from r_team_member
+            where ref_id in
+            <foreach collection='deptIds' item='id' open='(' separator=',' close=')'>
+                #{id}
+            </foreach>
+              and user_flag = false
+              and  permission_type =2
+        </if>
     )
 
     </select>
@@ -158,5 +160,15 @@
         </foreach>
 
     </update>
+
+    <!--查询最近在线的用户-->
+    <select id="queryOnlineNearUser" resultType="com.sf.basic.model.entity.SUser">
+        select
+        *
+        from s_user
+        where
+        login_info IS NOT NULL
+        AND (login_info LIKE '%' || #{currentMonth} || '%' OR login_info LIKE '%' || #{lastMonth} || '%')
+    </select>
 
 </mapper>

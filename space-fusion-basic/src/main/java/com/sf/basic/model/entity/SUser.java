@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 
 import com.sf.basic.constant.SystemGlobalConstant;
 import com.sf.basic.model.enums.GenderEnum;
+import com.sf.basic.model.enums.SmsDisabledEnum;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.core.model.enums.OfficeStatusEnum;
 import com.sf.core.model.enums.UserRoleEnum;
@@ -184,6 +185,11 @@ public class SUser implements Serializable {
      * 在职状态
      */
     private OfficeStatusEnum officeStatus;
+
+    /**
+     * 发送验证码标识 0-正常 1-禁用
+     */
+    private SmsDisabledEnum smsDisabled;
 
 
     /**

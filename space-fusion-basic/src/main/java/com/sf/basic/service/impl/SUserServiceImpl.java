@@ -46,6 +46,7 @@ import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -88,6 +89,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Autowired(required = false)
     private CodeWaveFormFeignService codeWaveFormFeignService;
+
+    @Value("${spring.profiles.active}")
+    private String activeProfile;
 
     @Override
     public List<SUser> queryList(QueryUserDTO query) {
@@ -576,6 +580,50 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                     item.setDepartment(ServiceUtil.instance.getDeptNameMap().get(item.getDeptId()));
                 })
                 .collect(Collectors.toMap(SUser::getNickname, SUser::transBasic,(e1, e2) -> e1));
+    }
+
+    public List<SUser> queryOnlineNearUser(String currentMonth, String lastMonth){
+        return userMapper.queryOnlineNearUser(currentMonth, lastMonth);
+    }
+
+    @Override
+    public Map<String, Object> getUserPermissions(Long userId) {
+        Map<String, Object> result = new HashMap<>();
+        String loginId = userId.toString();
+
+        // 系统名称映射
+        Map<Long, String> systemNameMap = systemService.lambdaQuery().list().stream()
+                .collect(Collectors.toMap(BSystem::getId, BSystem::getName));
+
+        // 菜单权限（组装系统名称进层级）
+        String menuKey = String.format(RedisGlobalConstant.HASH_SMC_SF_BASIC_USER_RESOURCE_CODE, loginId);
+        Map<Object, Object> menuCache = redisService.hGetAll(menuKey);
+        List<Map<String, Object>> menus = new ArrayList<>();
+        if (CollectionUtil.isNotEmpty(menuCache)) {
+            menuCache.forEach((sysId, json) -> {
+                Map<String, Object> systemMenu = new HashMap<>();
+                systemMenu.put("systemId", sysId);
+                systemMenu.put("systemName", systemNameMap.getOrDefault(Long.valueOf(sysId.toString()), ""));
+                systemMenu.put("resources", JacksonUtil.jsonToList(json.toString(), ResourceVo.class));
+                menus.add(systemMenu);
+            });
+        }
+        result.put("menus", menus);
+
+        // 卫星权限（仅运管sat环境，satBasicFeignService不为null）
+        if (SfCoreSystemGlobalConstant.SAT_KEY.equals(activeProfile)) {
+            String satKey = String.format(SfCoreRedisGlobalConstant.HASH_SMC_SF_BASIC_USER_PERMISSION_SATELLITE, loginId);
+            Map<Object, Object> satCache = redisService.hGetAll(satKey);
+            Map<String, List<Long>> satellites = new HashMap<>();
+            if (CollectionUtil.isNotEmpty(satCache)) {
+                satCache.forEach((menuId, json) ->
+                        satellites.put(String.valueOf(menuId), JacksonUtil.jsonToList(json.toString(), Long.class)));
+            }
+            result.put("satellites", satellites);
+            result.put("satelliteNames", getSatelliteMap());
+        }
+
+        return result;
     }
 
 }

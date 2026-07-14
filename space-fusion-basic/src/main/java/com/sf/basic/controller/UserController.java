@@ -21,6 +21,7 @@ import com.sf.basic.model.bo.user.UserLoginLimit;
 import com.sf.basic.model.bo.user.UserPwdLoginBO;
 import com.sf.basic.model.dto.user.*;
 import com.sf.basic.model.entity.*;
+import com.sf.basic.model.enums.SmsDisabledEnum;
 import com.sf.basic.model.enums.UserStatusEnum;
 import com.sf.basic.model.vo.resource.ResourceVo;
 import com.sf.basic.model.vo.user.RosterSUserVo;
@@ -59,7 +60,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -397,21 +400,22 @@ public class UserController {
             throw new InvalidParamException("手机号码格式错误");
         }
         String checkCode = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_CAPTCHA, mobile);
-        /* 获取用户列表 */
-        long userCount = this.userService
+        /* 获取用户 */
+        SUser user = this.userService
                 .lambdaQuery()
                 .eq(SUser::getMobile, mobile)
-                .eq(SUser::getStatus, UserStatusEnum.ENABLED).count();
+                .eq(SUser::getStatus, UserStatusEnum.ENABLED).one();
         /* 判断用户是否存在与用户状态 */
         String errorDesc = "该手机号不支持发送验证码！" + mobile;
-        if (userCount < 1) {
+        if (ObjectUtil.isEmpty(user)) {
             throw new InvalidParamException(errorDesc);
         }
         String randomCode = "123456";
         int exTime = 10;
         if (isProd()) {
             randomCode = String.valueOf((int) ((Math.random() * 9 + 1) * 100000));
-            if (!SmsUtil.sendSms(1, exTime, List.of(mobile), randomCode)) {
+            boolean smsDisabled = SmsDisabledEnum.DISABLED.equals(user.getSmsDisabled());
+            if (!smsDisabled && !SmsUtil.sendSms(1, exTime, List.of(mobile), randomCode)) {
                 throw new InvalidParamException("发送失败，请稍后尝试");
             }
         }
@@ -893,6 +897,57 @@ public class UserController {
         sendWebSocketMessage.setUserIds(userIds);
         GlobalWebSocket.sendMessage(sendWebSocketMessage);
         return CommonResponse.success();
+    }
+
+    /**
+     * 刷新在线用户权限
+     */
+    @PostMapping(value = "/refreshOnlineUserPermission")
+    @SatPermission(apiDesc = "刷新在线用户权限", type = ApiTypeEnum.OPEN_API)
+    public CommonResponse<?> refreshOnlineUserPermission() {
+        String currentMonth = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-"));
+        String lastMonth = LocalDate.now().minusMonths(1).format(DateTimeFormatter.ofPattern("yyyy-MM-"));
+        // 打印
+        log.info("刷新在线用户权限开始,当前月:" + currentMonth + ",上个月:" + lastMonth);
+        List<SUser> userList = userService.queryOnlineNearUser(currentMonth, lastMonth);
+        // 要刷新的List
+        List<SUser> userListToRefresh = new ArrayList<>();
+        // 检查是否在线
+        if(CollectionUtil.isNotEmpty(userList)) {
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                userList.forEach(user -> {
+                    if (StpUtil.isLogin(user.getId())) {
+                        userListToRefresh.add(user);
+                    }
+                });
+                if(CollectionUtil.isNotEmpty(userListToRefresh)) {
+                    userListToRefresh.forEach(user -> {
+                        try {
+                            userService.refreshPermission(user);
+                        } catch (Exception e) {
+                            // 打印谁刷新失败
+                            log.error("刷新用户菜单权限失败,姓名:" + user.getNickname(), e);
+                        }
+                    });
+                    log.info("刷新用户菜单权限成功,用户数:" + userListToRefresh.size());
+                } else {
+                    log.error("无在线用户");
+                }
+            });
+        } else {
+            log.error("近两个月无登录用户");
+            return CommonResponse.error("近两个月无登录用户");
+        }
+        return CommonResponse.success();
+    }
+
+    /**
+     * 查看用户权限（菜单+卫星），卫星权限仅运管(sat)环境返回
+     */
+    @PostMapping(value = "/getUserPermissions")
+    @SatPermission(apiDesc = "查看用户权限")
+    public CommonResponse<Map<String, Object>> getUserPermissions(@RequestParam("userId") Long userId) {
+        return CommonResponse.success(userService.getUserPermissions(userId));
     }
 
 }

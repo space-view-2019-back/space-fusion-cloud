@@ -45,4 +45,7 @@ public interface SUserMapper extends BaseMapper<SUser> {
     List<RTeamMember> adminTeamMember(@Param("userId") Long userId);
 
     void updateDeptRootId(@Param("dataList") List<RUserDept> userDeptList);
+
+    List<SUser> queryOnlineNearUser(@Param("currentMonth") String currentMonth, @Param("lastMonth") String lastMonth);
+
 }
