@@ -259,10 +259,18 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         String tStaKey = String.format(SatRedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, currentPlan.getId());
         String telemetryKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satellite.getId());
 
-        // 保存指令图日志
-        String qualityLog = getTelemetryQualityVo(currentPlan.getId().toString(), endTime);
-        telemetryPlanLogService.save(new STelemetryPlanLog(currentPlan.getId(), qualityLog, TelemetryLogType.QUALITY));
-        redisService.del(String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_QUALITY_INFO, currentPlan.getId()));
+        // 当圈次的遥测统计、上注指令统计等信息
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            // 保存指令图日志
+            try {
+                String qualityLog = getTelemetryQualityVo(currentPlan.getId().toString(), endTime);
+                telemetryPlanLogService.save(new STelemetryPlanLog(currentPlan.getId(), qualityLog, TelemetryLogType.QUALITY));
+                redisService.del(String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_QUALITY_INFO, currentPlan.getId()));
+                ServiceUtil.instance.getTelemetryPlanService().sendTelemetrySummary(qualityLog, satellite, currentPlan.getId(), currentPlan.getActualStartTime(), endTime);
+            } catch (Exception e){
+                log.error("{}#保存指令图日志异常", satellite.getCnName(), e);
+            }
+        });
 
         ServiceUtil.instance.getTelemetryPlanService().lambdaUpdate()
                 .set(BTelemetryPlan::getActualEndTime, endTime)
@@ -271,30 +279,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                 .eq(BTelemetryPlan::getId, currentPlan.getId()).update();
 
         String satelliteReceiveKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK, satellite.getId());
-//        try {
-//            ServiceUtil.instance.getSecretkeyService().validateChangeSecretKey(provider.getId(), satellite.getId());
-//        } catch (Exception e) {
-//            log.error("validateChangeSecretKey", e);
-//        }
-        // 当圈次的遥测统计、上注指令统计等信息
-        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            ServiceUtil.instance.getTelemetryPlanService().sendTelemetrySummary(qualityLog, satellite, currentPlan.getId(), currentPlan.getActualStartTime(), endTime);
-        });
-        // 回调调用算法
-        VirtualThreadExecutorSingleton.getInstance().execute(()-> {
-            try {
-                OutsideCallBackParamDataDTO outsideCallBackDto = new OutsideCallBackParamDataDTO();
-                outsideCallBackDto.setSatelliteId(satellite.getId());
-                outsideCallBackDto.setTelemetryActualStartTime(currentPlan.getActualStartTime());
-                outsideCallBackDto.setTelemetryActualEndTime(endTime);
-                CommonResponse<?> commonResponse = ServiceUtil.instance.getSatTelemetryFeignService().outsideCallBack(outsideCallBackDto);
-                if (!commonResponse.isStatus()) {
-                    log.error("#{} 接收结束回调调用算法失败", satellite.getCnName());
-                }
-            } catch (Exception e){
-                log.error("{}# 接收结束回调调用算法异常", satellite.getCnName(), e);
-            }
-        });
+
 
         // 判断是否需要进行图像生成
 //        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
@@ -322,11 +307,6 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                 , satelliteReceiveKey
         ));
 
-        //判断是否需要进行轨道更新
-        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
-            ServiceUtil.instance.getSatTelemetryFeignService().autoCalc(currentPlan.getId());
-        });
-
         receiveInfo.getStationMap().forEach((stationMark, insertTime) -> {
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 try {
@@ -339,6 +319,31 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                     log.error("遥测数据上传失败{}#{}", currentPlan.getId(), stationMark);
                 }
             });
+        });
+
+        // 回调调用算法
+        VirtualThreadExecutorSingleton.getInstance().execute(()-> {
+            try {
+                OutsideCallBackParamDataDTO outsideCallBackDto = new OutsideCallBackParamDataDTO();
+                outsideCallBackDto.setSatelliteId(satellite.getId());
+                outsideCallBackDto.setTelemetryActualStartTime(currentPlan.getActualStartTime());
+                outsideCallBackDto.setTelemetryActualEndTime(endTime);
+                CommonResponse<?> commonResponse = ServiceUtil.instance.getSatTelemetryFeignService().outsideCallBack(outsideCallBackDto);
+                if (!commonResponse.isStatus()) {
+                    log.error("#{} 接收结束回调调用算法失败", satellite.getCnName());
+                }
+            } catch (Exception e){
+                log.error("{}# 接收结束回调调用算法异常", satellite.getCnName(), e);
+            }
+        });
+
+        //判断是否需要进行轨道更新
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            try {
+                ServiceUtil.instance.getSatTelemetryFeignService().autoCalc(currentPlan.getId());
+            } catch (Exception e){
+                log.error("{}#轨道更新异常", satellite.getCnName(), e);
+            }
         });
     }
 

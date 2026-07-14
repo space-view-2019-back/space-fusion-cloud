@@ -73,6 +73,7 @@ public class BAlnesMeanOrbitServiceImpl extends ServiceImpl<BAlnesMeanOrbitMappe
             throw new InvalidParamException(msg);
         }
         SatelliteGnssData lastGnssData = lastGnssDatas.getLast();
+        log.info("{}，最后一条数据的时间为【{}】", satellite.getCnName(), LocalDateTimeUtil.formatNormal(lastGnssData.getTime()));
         if(LocalDateTimeUtil.between(lastGnssData.getTime(), LocalDateTime.now(), ChronoUnit.SECONDS) > formationParamCfg.getPlanInvSec()){
             String msg = String.format("启动时刻距规划计算时间间隔不能晚于【%s】，GNSS有效时刻【%s】！！！", LocalDateTime.now().minusSeconds( formationParamCfg.getPlanInvSec()), lastGnssData.getTime());
             throw new InvalidParamException(msg);
@@ -80,6 +81,7 @@ public class BAlnesMeanOrbitServiceImpl extends ServiceImpl<BAlnesMeanOrbitMappe
         //计算得到轨道周期
         int periodSec = calcPeriodSec(lastGnssData);
         querySatelliteGnssData.putQueryTime(lastGnssData.getTime().minusSeconds(periodSec), lastGnssData.getTime().plusMinutes(1),Boolean.FALSE);
+        log.info("{}，查询批量GNSS数据 【{}】~【{}】", satellite.getCnName(), LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getStartTime()), LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getEndTime()));
         CommonResponse<List<SatelliteGnssData>>  commonResponse = satTelemetryStatisticsFeignService.queryGnssData(querySatelliteGnssData);
         if(!commonResponse.isStatus()){
             throw new InvalidParamException(commonResponse.getMsg());
@@ -92,7 +94,7 @@ public class BAlnesMeanOrbitServiceImpl extends ServiceImpl<BAlnesMeanOrbitMappe
         if (allGnssDatas.size() < formationParamCfg.getMinGnssSize()) {
             String msg = String.format("%s 至 %s 时间段，有效定位数据量为【%s】个，不满足【%s】个, 采用【单点定轨】",LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getStartTime()),LocalDateTimeUtil.formatNormal(querySatelliteGnssData.getEndTime()) ,allGnssDatas.size(),formationParamCfg.getMinGnssSize());
             builder.append(msg);
-            log.error(msg);
+            log.error("{} # {}",satellite.getCnName(),msg);
             allGnssDatas.clear();
             allGnssDatas.add(lastGnssData);
         }

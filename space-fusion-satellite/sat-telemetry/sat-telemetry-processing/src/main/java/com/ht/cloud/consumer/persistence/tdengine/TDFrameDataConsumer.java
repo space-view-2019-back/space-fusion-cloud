@@ -140,7 +140,7 @@ public class TDFrameDataConsumer implements CommandLineRunner {
         saveTimer.restart();
         try {
             // 执行插入操作
-//            this.frameDataService.saveBatch(sqlBuilder.toString());
+            this.frameDataService.saveBatch(sqlBuilder.toString());
         } finally {
             // 打印入库速度
 //            double saveCostMS = DateUtil.nano2ms(saveTimer.interval());

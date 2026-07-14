@@ -61,3 +61,15 @@ rocketmq:
   name-server: 127.0.0.1:9876
   producer:
     group: sat-space-dynamics
+
+
+forest:
+  backend: okhttp3
+  connect-timeout: 5000
+  read-timeout: 15000
+  max-retry-count: 3
+  max-retry-interval: 3000
+  log-enabled: false
+  log-request: false
+  log-response-status: false
+  log-response-content: false

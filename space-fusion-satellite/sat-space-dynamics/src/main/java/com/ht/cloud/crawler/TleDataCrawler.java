@@ -3,6 +3,7 @@ package com.ht.cloud.crawler;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.dtflys.forest.exceptions.ForestRuntimeException;
@@ -96,21 +97,22 @@ public class TleDataCrawler implements CommandLineRunner {
                 log.error("[Space-Track Crawler]爬取失败！", e1);
             }
         }
-
-        // 从Celestrak爬取TLE数据
-        log.info("[Celestrak Crawler]开始爬取TLE数据...");
-        for (BSatellite satellite : satellites) {
-            try {
-                crawledTleList.add(crawlFromCelestrak(satellite));
-            } catch (Exception e2) {
-                if (!e2.getMessage().contains("403 - Forbidden: Access is denied.")) {
-                    log.error("[Celestrak Crawler]爬取[{}]失败，原因：403 - Forbidden: Access is denied.！", satellite.getCnName());
-                } else {
-                    log.error(String.format("[Celestrak Crawler]爬取[%s]失败！", satellite.getCnName()), e2);
+        if(CollectionUtil.isEmpty(crawledTleList)) {
+            // 从Celestrak爬取TLE数据
+            log.info("[Celestrak Crawler]开始爬取TLE数据...");
+            for (BSatellite satellite : satellites) {
+                try {
+                    crawledTleList.add(crawlFromCelestrak(satellite));
+                    ThreadUtil.sleep(30*1000);
+                } catch (Exception e2) {
+                    if (!e2.getMessage().contains("403 - Forbidden: Access is denied.")) {
+                        log.error("[Celestrak Crawler]爬取[{}]失败，原因：403 - Forbidden: Access is denied.！", satellite.getCnName());
+                    } else {
+                        log.error(String.format("[Celestrak Crawler]爬取[%s]失败！", satellite.getCnName()), e2.getMessage());
+                    }
                 }
             }
         }
-
         // 筛选有效的TLE数据并保存
         crawledTleList = crawledTleList.stream()
                 .filter(tle -> {
@@ -141,6 +143,8 @@ public class TleDataCrawler implements CommandLineRunner {
 
         // 批量保存有效的TLE数据
         if (CollectionUtil.isNotEmpty(crawledTleList)) {
+            SpringUtil.getBean(IBTleService.class).saveBatch(crawledTleList);
+
             crawledTleList.forEach(tle -> {
                 tle.setId(IdUtil.getSnowflakeNextId());
                 BSatellite satellite = CacheManager.getSatellite(tle.getSatelliteId());
@@ -149,9 +153,7 @@ public class TleDataCrawler implements CommandLineRunner {
                 } catch (Exception e) {
                     log.info("{} TLE解析异常",satellite.getCnName(),e);
                 }
-
             });
-            SpringUtil.getBean(IBTleService.class).saveBatch(crawledTleList);
 
             // 算法计算TLE数据
             final List<BTle> finalCrawledTleList = crawledTleList;
@@ -190,7 +192,7 @@ public class TleDataCrawler implements CommandLineRunner {
             if (ex.getMessage().contains("Connect timed out")) {
                 return null;
             }
-            throw ex;
+            return null;
         }
 
         // 检查返回数据是否为空

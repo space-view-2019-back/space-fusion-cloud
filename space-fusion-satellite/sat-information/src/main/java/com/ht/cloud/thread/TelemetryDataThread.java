@@ -164,14 +164,15 @@ public class TelemetryDataThread extends Thread {
         ServiceUtil.instance.getRedisService().del(String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()));
         log.info("{}#{} 接收结束！！！！", satellite.getCnName(), providerTcp.getType().getDesc());
         BStation receiveStation = getReceiveStation();
+
+        /* 移除上线状态线程 */
+        receiveInfo.setStatus(ReceiveStatusEnum.END);
+        ServiceUtil.instance.getTelemetryThreadCache().remove(satellite.getId() + "_" + providerTcp.getType());
         if (isReceiveTelemetry) {
             ServiceUtil.instance.getTelemetryPlanService().receiveEnd(receiveInfo, receiveStation);
         } else {
             ServiceUtil.instance.getDataTransmissionTaskService().receiveEnd(receiveInfo, receiveStation);
         }
-        /* 移除上线状态线程 */
-        receiveInfo.setStatus(ReceiveStatusEnum.END);
-        ServiceUtil.instance.getTelemetryThreadCache().remove(satellite.getId() + "_" + providerTcp.getType());
     }
 
     private void receiveSuspend() {
