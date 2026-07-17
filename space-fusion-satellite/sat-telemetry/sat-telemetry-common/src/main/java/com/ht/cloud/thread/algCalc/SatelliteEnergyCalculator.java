@@ -202,7 +202,7 @@ public class SatelliteEnergyCalculator extends ArgCalcBase {
         addProcessBuilder("5圈总能量裕量 Q5sum: " + q5sum + " Wh");
         addProcessBuilder("能量平衡判断: " + (q5sum.compareTo(BigDecimal.ZERO) >= 0 ? "平衡（不亏电）" : "不平衡（亏电）"));
 
-        int calcResult = q5sum.compareTo(BigDecimal.ZERO) >= 0 ? 0 : 1;
-        setCalcResult(calcResult);
+        int calcResultInt = q5sum.compareTo(BigDecimal.ZERO) >= 0 ? 0 : 1;
+        setCalcResult(BigDecimal.valueOf(calcResultInt));
     }
 }

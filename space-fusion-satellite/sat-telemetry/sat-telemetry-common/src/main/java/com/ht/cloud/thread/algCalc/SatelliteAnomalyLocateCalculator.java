@@ -285,7 +285,7 @@ public class SatelliteAnomalyLocateCalculator extends ArgCalcBase {
     protected void runArgCalc() {
         if (sampleList.isEmpty()) {
             addProcessBuilder("无有效遥测数据，跳过计算");
-            setCalcResult(0);
+            setCalcResult(BigDecimal.ZERO);
             return;
         }
         // sampleList从前到后顺序sort
@@ -428,7 +428,7 @@ public class SatelliteAnomalyLocateCalculator extends ArgCalcBase {
 
         addProcessBuilder("=== 诊断汇总 === 结果编码=" + combinedFlags
                 + "，含义：" + expandFlagsDesc(combinedFlags));
-        setCalcResult(combinedFlags);
+        setCalcResult(BigDecimal.valueOf(combinedFlags));
     }
 
     /**

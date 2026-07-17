@@ -60,7 +60,7 @@ public class ArgCalcBase {
     private LocalDateTime paramEndTime ;
     private LocalDateTime paramStartTime ;
 
-    private Integer calcResult;
+    private BigDecimal calcResult;
 
     /**
      * 计算类型
@@ -110,9 +110,9 @@ public class ArgCalcBase {
         // 正常计算才保存
         LocalDateTime createTime = LocalDateTime.now();
         if(AlgorithmCalcTypeEnum.NORMAL.equals(this.algorithmCalcType)) {
-            log.info("计算结果为{}：过程  ： {}", calcResult, calcProcessBuilder);
+            log.info("计算结果为{}：过程  ： {}", calcResult.toPlainString(), calcProcessBuilder);
             BAlgorithmCalcRecord algorithmCalcRecord = new BAlgorithmCalcRecord();
-            algorithmCalcRecord.setCalcResult(new BigDecimal(calcResult));
+            algorithmCalcRecord.setCalcResult(calcResult);
             algorithmCalcRecord.setCalcProcessData(calcProcessBuilder.toString());
             algorithmCalcRecord.setAlgorithmId(getAlgorithmVo().getAlgorithmId());
             algorithmCalcRecord.setSatelliteId(algorithmVo.getSatelliteId());
@@ -126,7 +126,7 @@ public class ArgCalcBase {
         if(AlgorithmCalcTypeEnum.QUERY_BATCH.equals(this.algorithmCalcType)){
             createTime = getParamEndTime();
         }
-        BParamData calcParamData = generateParamData(algorithmVo, new BigDecimal(calcResult), createTime);
+        BParamData calcParamData = generateParamData(algorithmVo, calcResult, createTime);
 
         // 正常计算才缓存给实时和推送
         if(AlgorithmCalcTypeEnum.NORMAL.equals(this.algorithmCalcType)) {
@@ -234,7 +234,7 @@ public class ArgCalcBase {
         }catch (Exception e){
             log.error("算法计算异常{}",getAlgorithmVo().getAlgorithmType().getDesc(),e);
         }
-        setCalcResult(99);
+        setCalcResult(BigDecimal.valueOf(99));
         return saveRecordAndPush();
     }
 }

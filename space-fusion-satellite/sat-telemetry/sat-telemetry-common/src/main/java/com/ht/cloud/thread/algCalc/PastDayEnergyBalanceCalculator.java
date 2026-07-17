@@ -65,7 +65,7 @@ public class PastDayEnergyBalanceCalculator extends ArgCalcBase {
             String errorMsg = String.format("卫星ID=%s 在 [%s ~ %s] 内未获取到轨道地影切片数据，默认正常", getAlgorithmVo().getSatelliteId(), getParamStartTime(), getParamEndTime());
             getCalcProcessBuilder().append(errorMsg);
             log.info(errorMsg);
-            setCalcResult(0);
+            setCalcResult(BigDecimal.ZERO);
             return;
         }
 
@@ -97,7 +97,7 @@ public class PastDayEnergyBalanceCalculator extends ArgCalcBase {
         }
         // 5. 判定总能量平衡情况
         BigDecimal totalBalance = qSumResults.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        setCalcResult(totalBalance.compareTo(BigDecimal.ZERO) >= 0 ?0 : 1);
+        setCalcResult(BigDecimal.valueOf(totalBalance.compareTo(BigDecimal.ZERO) >= 0 ? 0 : 1));
     }
 
     /**

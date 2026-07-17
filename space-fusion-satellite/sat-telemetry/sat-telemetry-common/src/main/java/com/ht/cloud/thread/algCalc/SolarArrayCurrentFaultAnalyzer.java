@@ -131,7 +131,7 @@ public class SolarArrayCurrentFaultAnalyzer extends ArgCalcBase {
         int daysInOrbit = (int) LocalDateTimeUtil.between(satellite.getLaunchTime(), now, ChronoUnit.DAYS);
         int dayOfYear = now.getDayOfYear(); // 积日 N
 
-        setCalcResult(analyzeCurrent(daysInOrbit, dayOfYear, telemetryData));
+        setCalcResult(BigDecimal.valueOf(analyzeCurrent(daysInOrbit, dayOfYear, telemetryData)));
     }
 
     /**

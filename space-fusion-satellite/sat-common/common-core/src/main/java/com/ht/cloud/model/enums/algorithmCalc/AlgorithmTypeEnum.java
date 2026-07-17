@@ -119,6 +119,21 @@ public enum AlgorithmTypeEnum {
      */
     SAT_LOCATE_ALGORITHM(20, "星上异常定位算法"),
 
+    /**
+     * 21-太敏A,B交叉诊断
+     */
+    SUN_SENSOR_CROSS_DIAGNOSIS(21, "太敏A,B交叉诊断"),
+
+    /**
+     * 22 - 太敏A诊断
+     */
+    SUN_SENSOR_A_DIAGNOSIS(22, "太敏A诊断"),
+
+    /**
+     * 23 - 太敏B诊断
+     */
+    SUN_SENSOR_B_DIAGNOSIS(23, "太敏B诊断"),
+
     ;
 
     @EnumValue
