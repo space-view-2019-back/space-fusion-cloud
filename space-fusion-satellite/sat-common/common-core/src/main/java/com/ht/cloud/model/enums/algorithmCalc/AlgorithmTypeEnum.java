@@ -238,4 +238,15 @@ public enum AlgorithmTypeEnum {
         );
     }
 
+    /**
+     * 返回太敏诊断类算法枚举List(21-23)
+     */
+    public static List<AlgorithmTypeEnum> getSunSensorAlgorithmTypeList() {
+        return List.of(
+                SUN_SENSOR_CROSS_DIAGNOSIS,
+                SUN_SENSOR_A_DIAGNOSIS,
+                SUN_SENSOR_B_DIAGNOSIS
+        );
+    }
+
 }

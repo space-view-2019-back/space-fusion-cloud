@@ -50,19 +50,39 @@ public class SunSensorCrossDiagnosisCalculator extends ArgCalcBase {
 
     // ======================= 安装矩阵 =======================
     /**
-     * 太敏安装矩阵 CA = CB（两台太敏相同）。
-     * 算法中使用 CA^T * S_A（即矩阵转置乘以测量矢量）将太敏测量矢量转换到本体系。
+     * 当前卫星(型号)对应的太敏安装矩阵。
+     * 由 RAlgorithmSatelliteServiceImpl 批量查询卫星扩展表(b_satellite_ext, type=SUN_SENSOR_MATRIX)
+     * 后通过 AlgorithmCalcDTO.sunSensorMatrix 注入，构造时从 DTO 取出。
+     * <p>DTO 未提供(数据库未配置该卫星)时为 null：
+     * <ul>
+     *   <li>QUERY_BATCH(回调/定时)：在 RAlgorithmSatelliteServiceImpl.executeAlgorithmTasksWithResult
+     *       调用算法前已校验并抛出 InvalidParamException，不会走到此处。</li>
+     *   <li>NORMAL(页面调用)：由 {@link #runCalc()} 拦截，写入过程数据"安装矩阵不存在"并记结果 99。</li>
+     * </ul>
+     * </p>
      */
-    private static final double[][] C_SENSOR = {
-        { 1,  0,                    0                   },
-        { 0, -0.642787609686539,   -0.766044443118978   },
-        { 0,  0.766044443118978,   -0.642787609686539   }
-    };
+    private final double[][] cSensor;
 
     private List<SunSensorParam> sampleList = new ArrayList<>();
 
     public SunSensorCrossDiagnosisCalculator(AlgorithmCalcDTO calcDTO) {
         super(calcDTO);
+        double[][] matrix = calcDTO.getSunSensorMatrix();
+        this.cSensor = (matrix != null && matrix.length == 3) ? matrix : null;
+    }
+
+    /**
+     * 重写入口：安装矩阵不存在时不进入实际计算（仅 NORMAL 页面调用路径会到达，记结果 99 并把"安装矩阵不存在"写入数据库表过程数据字段）。
+     * QUERY_BATCH 路径在调用算法前已校验并抛 InvalidParamException，不会走到这里。
+     */
+    @Override
+    public BParamData runCalc() {
+        if (cSensor == null) {
+            addProcessBuilder("安装矩阵不存在");
+            setCalcResult(BigDecimal.valueOf(99));
+            return saveRecordAndPush();
+        }
+        return super.runCalc();
     }
 
     // ========================= 遥测参数映射实体 =========================
@@ -376,7 +396,7 @@ public class SunSensorCrossDiagnosisCalculator extends ArgCalcBase {
         s = normalize(s);
 
         // Sb = C^T * s
-        double[] sb = matMulTranspose3x3(C_SENSOR, s);
+        double[] sb = matMulTranspose3x3(cSensor, s);
         addProcessBuilder(String.format("[预处理] %s: alpha=%.4f° beta=%.4f° Sb=[%.6f, %.6f, %.6f]",
                 label, alphaDeg, betaDeg, sb[0], sb[1], sb[2]));
         return sb;
