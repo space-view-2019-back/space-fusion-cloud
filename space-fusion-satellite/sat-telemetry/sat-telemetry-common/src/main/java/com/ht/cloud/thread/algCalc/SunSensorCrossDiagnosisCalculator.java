@@ -5,14 +5,10 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.bo.algCalc.FillResult;
 import com.ht.cloud.model.bo.algCalc.ParamMappingReflectUtil;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
-import com.ht.cloud.model.dto.orekitCalc.SunVectorJ2000DTO;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.vo.orekitCalc.SunVectorJ2000VO;
-import com.sf.api.feign.SatSpaceDynamicsFeignService;
-import com.sf.core.model.bo.CommonResponse;
-import com.sf.core.utils.SpringUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -24,7 +20,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * 太敏数据诊断算法
@@ -224,7 +219,7 @@ public class SunSensorCrossDiagnosisCalculator extends ArgCalcBase {
             return;
         }
 
-      /*  sampleList.clear();
+       /* sampleList.clear();
         SunSensorParam sunSensorParam = new SunSensorParam();
         sunSensorParam.setQ0(new BigDecimal(0.331668996));
         sunSensorParam.setQ1(new BigDecimal(-0.71436399));
@@ -241,41 +236,31 @@ public class SunSensorCrossDiagnosisCalculator extends ArgCalcBase {
         sunSensorParam.setAttitudeFlag("2-星敏");
         sampleList.add(sunSensorParam);*/
 
-        // ---- 阶段一：预处理 - 批量获取所有帧的 J2000 太阳矢量（太敏A/B单独诊断需要） ----
+        // ---- 阶段一：预处理 - 本地计算所有帧的 J2000 太阳矢量（太敏A/B单独诊断需要） ----
+        // 原 Feign 远程调用 sat-space-dynamics 由 Orekit 计算太阳矢量，存在网络开销与 Orekit 大内存占用；
+        // 改为本地 SunVectorJ2000Calculator（基于 J2000 平均轨道根数的简化开普勒传播，无第三方依赖），
+        // 精度 ~0.01°~0.03°，远低于太敏诊断阈值 15°。
         Map<Integer, SunVectorJ2000VO> sunVectorCache = new HashMap<>();
         boolean needSunVector = AlgorithmTypeEnum.SUN_SENSOR_A_DIAGNOSIS.equals(algorithmType)
                 || AlgorithmTypeEnum.SUN_SENSOR_B_DIAGNOSIS.equals(algorithmType);
         if (needSunVector) {
-            Map<Integer, SunVectorJ2000DTO> idxDtoMap = new HashMap<>();
+            int requested = 0;
             for (int i = 0; i < sampleList.size(); i++) {
                 SunSensorParam p = sampleList.get(i);
                 if (hasFullQuat(p) && p.getSatelliteTime() != null) {
-                    idxDtoMap.put(i, new SunVectorJ2000DTO(p.getSatelliteTime()));
-                }
-            }
-            if (!idxDtoMap.isEmpty()) {
-                List<Integer> idxList = new ArrayList<>(idxDtoMap.keySet());
-                idxList.sort(Integer::compareTo);
-                List<SunVectorJ2000DTO> dtoList = idxList.stream()
-                        .map(idxDtoMap::get).collect(Collectors.toList());
-                try {
-                    SatSpaceDynamicsFeignService feignService = SpringUtil.getBean(SatSpaceDynamicsFeignService.class);
-                    CommonResponse<List<SunVectorJ2000VO>> resp = feignService.getSunVectorJ2000Batch(dtoList);
-                    if (resp != null && resp.getInfo() != null) {
-                        List<SunVectorJ2000VO> voList = resp.getInfo();
-                        for (int j = 0; j < voList.size(); j++) {
-                            if (voList.get(j) != null) {
-                                sunVectorCache.put(idxList.get(j), voList.get(j));
-                            }
+                    requested++;
+                    try {
+                        SunVectorJ2000VO vo = SunVectorJ2000Calculator.calc(p.getSatelliteTime());
+                        if (vo != null) {
+                            sunVectorCache.put(i, vo);
                         }
+                    } catch (Exception e) {
+                        log.error("[太敏诊断-预处理] 第 {} 帧J2000太阳矢量本地计算失败：{}", i, e.getMessage(), e);
                     }
-                } catch (Exception e) {
-                    log.error("[太敏诊断-预处理] 批量获取J2000太阳矢量失败：{}", e.getMessage(), e);
-                    addProcessBuilder("[预处理] 批量获取J2000太阳矢量远程调用失败，单独诊断将跳过：" + e.getMessage());
                 }
-                addProcessBuilder(String.format("[预处理] 共 %d 帧请求J2000太阳矢量，成功获取 %d 条",
-                        idxDtoMap.size(), sunVectorCache.size()));
             }
+            addProcessBuilder(String.format("[预处理] 共 %d 帧本地计算J2000太阳矢量，成功 %d 条",
+                    requested, sunVectorCache.size()));
         }
 
         // ---- 阶段二：主循环诊断，按 algorithmType 执行对应单路诊断 ----
@@ -405,7 +390,7 @@ public class SunSensorCrossDiagnosisCalculator extends ArgCalcBase {
     /**
      * 使用预处理阶段缓存的 J2000 太阳矢量，通过姿态四元数旋转到本体系得到 Sbi。
      * <ol>
-     *   <li>Si 已由 Feign 调用预取（归一化单位矢量）</li>
+     *   <li>Si 已由 SunVectorJ2000Calculator 本地计算预取（归一化单位矢量）</li>
      *   <li>四元数约定：scalar-last [qx, qy, qz, qs]，表示 Qib（惯性系→本体系）</li>
      *   <li>Sbi = Qib* ⊗ Si ⊗ Qib（即 revert().applyTo()）</li>
      *   <li>对 Sbi 归一化</li>
