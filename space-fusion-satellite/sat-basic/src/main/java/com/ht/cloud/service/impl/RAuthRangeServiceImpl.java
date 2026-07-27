@@ -48,7 +48,10 @@ public class RAuthRangeServiceImpl extends ServiceImpl<RAuthRangeMapper, RAuthRa
         List<AuthRangeVo> authRangeVoList = authRangeMapper.queryList(authRangeDto, loginId, teamIdList);
         if(CollectionUtil.isNotEmpty(authRangeVoList)){
             Map<Long, UserBasicInfoVo> userBasicInfoVoMap =  spaceFusionBasicFeignService.userBasicMap().getInfo();
-            authRangeVoList.forEach(item->item.setCreateUser(userBasicInfoVoMap.get(item.getCreateAt()).getNickname()));
+            authRangeVoList.forEach(item -> {
+                UserBasicInfoVo userBasicInfoVo = userBasicInfoVoMap.get(item.getCreateAt());
+                item.setCreateUser(userBasicInfoVo != null ? userBasicInfoVo.getNickname() : "");
+            });
         }
         return authRangeVoList;
     }
