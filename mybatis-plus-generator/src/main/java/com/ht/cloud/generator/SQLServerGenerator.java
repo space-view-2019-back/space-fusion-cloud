@@ -24,11 +24,22 @@ public class SQLServerGenerator {
      * 数据源配置
      */
     private static final DataSourceConfig.Builder DATA_SOURCE_CONFIG = new DataSourceConfig
-            .Builder("jdbc:sqlserver://192.168.10.136:1433;databaseName=YW_1_A_T", "sa", "pass@word1");
+            .Builder("jdbc:sqlserver://10.67.237.4:5533;databaseName=HT2GLOBAL;encrypt=true;trustServerCertificate=true", "sa", "pass@word1");
+
+//    private static final DataSourceConfig.Builder DATA_SOURCE_CONFIG = new DataSourceConfig
+//            .Builder("jdbc:sqlserver://192.168.10.136:1433;databaseName=YW_1_A_T", "sa", "pass@word1");
+
     /**
      * 模块名
      */
-    private final static String OUTPUT_MODULE_NAME = "sat-telemetry";
+    private final static String OUTPUT_MODULE_NAME = "sat-ait-handle";
+
+    private final static String SYSTEM_MODEL = "space-fusion-satellite";
+
+
+    /**
+     *
+     */
     /**
      * 包名
      */
@@ -36,21 +47,22 @@ public class SQLServerGenerator {
     /**
      * 数据库表名
      */
-    private final static String TABLE_NAME = "b_data_transmission_task";
+    private final static String TABLE_NAME = "B_CODEC";
 
     public static void main(String[] args) {
         /* 设置输出路径 */
-        final String projectPath = System.getProperty("user.dir");
-        final String srcJavaPath = MessageFormat.format("{0}/{1}/src/main/java", projectPath, OUTPUT_MODULE_NAME);
-        final String srcResourcesPath = MessageFormat.format("{0}/{1}/src/main/resources", projectPath, OUTPUT_MODULE_NAME);
-        log.info("生成文件的路径为：{}", srcJavaPath);
+        final String projectBasePath = System.getProperty("user.dir");
+        final String javaSourcePath = MessageFormat.format("{0}/{1}/{2}/src/main/java", projectBasePath, SYSTEM_MODEL, OUTPUT_MODULE_NAME);
+        final String resourcesPath = MessageFormat.format("{0}/{1}/{2}/src/main/resources", projectBasePath, SYSTEM_MODEL, OUTPUT_MODULE_NAME);
+        final String entityPath = MessageFormat.format("{0}/{1}/{2}/src/main/java/com/ht/cloud/model/entity", projectBasePath, SYSTEM_MODEL, OUTPUT_MODULE_NAME);
+        log.info("生成文件的路径为：{}", javaSourcePath);
 
         FastAutoGenerator.create(DATA_SOURCE_CONFIG)
                 // 设置全局配置
                 .globalConfig(builder -> {
-                    builder.author("JiaChengLai") // 设置作者
+                    builder.author("wh") // 设置作者
                             .disableOpenDir() // 关闭打开输出目录
-                            .outputDir(srcJavaPath); // 指定输出目录
+                            .outputDir(javaSourcePath); // 指定输出目录
                 })
                 // 数据库配置
                 .dataSourceConfig(builder -> builder.typeConvertHandler((globalConfig, typeRegistry, metaInfo) -> {
@@ -63,7 +75,7 @@ public class SQLServerGenerator {
                             .entity("model.entity") // 设置entity包名
                             .mapper("dao.mapper") // 设置mapper包名
                             .pathInfo(new HashMap<>() {{
-                                put(OutputFile.xml, MessageFormat.format("{0}/mapper", srcResourcesPath));
+                                put(OutputFile.xml, MessageFormat.format("{0}/mapper", javaSourcePath));
                             }}); // 设置mapperXml生成路径
                 })
                 // 策略配置
