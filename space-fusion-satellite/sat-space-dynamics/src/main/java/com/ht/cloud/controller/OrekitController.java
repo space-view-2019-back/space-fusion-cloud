@@ -10,12 +10,14 @@ import com.ht.cloud.model.bo.geo.StationVisibilityResult;
 import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.dto.orekitCalc.EclipseCycleQueryDTO;
 import com.ht.cloud.model.dto.orekitCalc.GnssOrbitPropagateDTO;
+import com.ht.cloud.model.dto.orekitCalc.SunVectorJ2000DTO;
 import com.ht.cloud.model.dto.orekitCalc.TleWindowQueryDTO;
 import com.ht.cloud.model.dto.ImagingAnalysisConditionDTO;
 import com.ht.cloud.model.dto.ImagingBatchAnalysisConditionDTO;
 import com.ht.cloud.model.dto.StationVisibilityAnalysisDTO;
 import com.ht.cloud.model.vo.orekitCalc.EclipseCycleResultVO;
 import com.ht.cloud.model.vo.orekitCalc.GnssOrbitPropagateVO;
+import com.ht.cloud.model.vo.orekitCalc.SunVectorJ2000VO;
 import com.ht.cloud.model.vo.orekitCalc.TleWindowItemVO;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.model.entity.BSatellite;
@@ -633,6 +635,51 @@ public class OrekitController {
         }
 
         return CommonResponse.success(result);
+    }
+
+    /**
+     * 批量计算指定时刻列表在 J2000（EME2000）坐标系下的太阳方向单位矢量
+     * <p>
+     * 供太敏数据交叉诊断算法步骤2使用：根据星上时间 t 获取 Si（太阳矢量在 J2000 下的描述），
+     * 再由姿态四元数旋转到本体系得到 Sbi。
+     * 内部使用虚拟线程并行计算，按入参顺序返回等长结果列表；单条失败时对应元素为 null。
+     * </p>
+     */
+    @Operation(summary = "批量获取J2000太阳方向矢量", description = "按输入时刻批量计算EME2000坐标系下地球到太阳的归一化单位方向矢量，供太敏诊断算法使用")
+    @SatPermission(apiDesc = "批量获取J2000太阳方向矢量", satellite = false)
+    @PostMapping("/getSunVectorJ2000Batch")
+    public CommonResponse<List<SunVectorJ2000VO>> getSunVectorJ2000Batch(@RequestBody List<SunVectorJ2000DTO> dtoList) {
+        if (dtoList == null || dtoList.isEmpty()) {
+            return CommonResponse.success(Collections.emptyList());
+        }
+        int size = dtoList.size();
+        List<SunVectorJ2000VO> results = Collections.synchronizedList(
+                new ArrayList<>(Arrays.asList(new SunVectorJ2000VO[size])));
+        CountDownLatch latch = new CountDownLatch(size);
+        for (int i = 0; i < size; i++) {
+            final int idx = i;
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+                try {
+                    SunVectorJ2000DTO dto = dtoList.get(idx);
+                    if (dto != null && dto.getTime() != null) {
+                        AbsoluteDate date = AbsoluteDateUtil.utc8ToAbsoluteDate(dto.getTime());
+                        Frame j2000 = FramesFactory.getEME2000();
+                        org.orekit.bodies.CelestialBody earth = org.orekit.bodies.CelestialBodyFactory.getEarth();
+                        org.orekit.bodies.CelestialBody sun   = org.orekit.bodies.CelestialBodyFactory.getSun();
+                        Vector3D earthPos = earth.getPVCoordinates(date, j2000).getPosition();
+                        Vector3D sunPos   = sun.getPVCoordinates(date, j2000).getPosition();
+                        Vector3D dir = sunPos.subtract(earthPos).normalize();
+                        results.set(idx, new SunVectorJ2000VO(dir.getX(), dir.getY(), dir.getZ()));
+                    }
+                } catch (Exception e) {
+                    log.error("批量获取J2000太阳矢量第{}条计算异常：{}", idx, e.getMessage(), e);
+                } finally {
+                    latch.countDown();
+                }
+            });
+        }
+        ThreadUtil.safeAwait(latch, 60, TimeUnit.SECONDS);
+        return CommonResponse.success(results);
     }
 
     /**

@@ -7,8 +7,10 @@ import com.ht.cloud.model.dto.formation.SatelliteGnssData;
 import com.ht.cloud.model.dto.formation.SatelliteMeaOrbitCalc;
 import com.ht.cloud.model.dto.orekitCalc.EclipseCycleQueryDTO;
 import com.ht.cloud.model.dto.orekitCalc.GnssOrbitPropagateDTO;
+import com.ht.cloud.model.dto.orekitCalc.SunVectorJ2000DTO;
 import com.ht.cloud.model.vo.orekitCalc.EclipseCycleResultVO;
 import com.ht.cloud.model.vo.orekitCalc.GnssOrbitPropagateVO;
+import com.ht.cloud.model.vo.orekitCalc.SunVectorJ2000VO;
 import com.sf.api.dto.space.ManualSatelliteDTO;
 import com.sf.api.dto.space.OrbitalPeriodDTO;
 import com.sf.api.dto.space.PeriodNumberDTO;
@@ -58,5 +60,12 @@ public interface SatSpaceDynamicsFeignService {
      */
     @PostMapping("/orekit/propagateGnssOrbitErrorBatch")
     CommonResponse<List<GnssOrbitPropagateVO>> propagateGnssOrbitErrorBatch(@RequestBody List<GnssOrbitPropagateDTO> dtoList);
+
+    /**
+     * 批量获取 J2000 坐标系太阳方向单位矢量（供太敏数据交叉诊断算法步骤2使用）
+     * <p>按入参顺序返回等长结果列表，单条计算失败时对应元素为 null。</p>
+     */
+    @PostMapping("/orekit/getSunVectorJ2000Batch")
+    CommonResponse<List<SunVectorJ2000VO>> getSunVectorJ2000Batch(@RequestBody List<SunVectorJ2000DTO> dtoList);
 
 }

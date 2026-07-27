@@ -36,6 +36,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -60,7 +61,13 @@ public class ArgCalcBase {
     private LocalDateTime paramEndTime ;
     private LocalDateTime paramStartTime ;
 
-    private Integer calcResult;
+    private BigDecimal calcResult;
+
+    /**
+     * 帧级结果列表（QUERY_BATCH 模式下供子类按帧追加结果）。
+     * 非空时 saveRecordAndPush 返回多帧结果；为空时兜底返回单条 calcResult。
+     */
+    protected List<BParamData> frameResultList = new ArrayList<>();
 
     /**
      * 计算类型
@@ -106,13 +113,29 @@ public class ArgCalcBase {
         calcProcessBuilder.append(calcInfo).append("\n");
     }
 
-    protected BParamData saveRecordAndPush() {
+    /**
+     * QUERY_BATCH 模式下按帧追加结果，自动带上该帧真实星上时间。
+     * NORMAL 模式不应调用此方法。
+     */
+    protected void addFrameResult(LocalDateTime frameTime, BigDecimal result) {
+        frameResultList.add(generateParamData(algorithmVo, result, frameTime));
+    }
+
+    /**
+     * QUERY_BATCH 模式下按帧追加结果，直接复用原始遥测帧的 satelliteTime Timestamp。
+     * 避免 LocalDateTime 往返导致的时区偏移，保证与遥测原值时间 key 一致。
+     */
+    protected void addFrameResult(java.sql.Timestamp frameTime, BigDecimal result) {
+        frameResultList.add(generateParamData(algorithmVo, result, frameTime));
+    }
+
+    protected List<BParamData> saveRecordAndPush() {
         // 正常计算才保存
         LocalDateTime createTime = LocalDateTime.now();
         if(AlgorithmCalcTypeEnum.NORMAL.equals(this.algorithmCalcType)) {
-            log.info("计算结果为{}：过程  ： {}", calcResult, calcProcessBuilder);
+            log.info("计算结果为{}：过程  ： {}", calcResult.toPlainString(), calcProcessBuilder);
             BAlgorithmCalcRecord algorithmCalcRecord = new BAlgorithmCalcRecord();
-            algorithmCalcRecord.setCalcResult(new BigDecimal(calcResult));
+            algorithmCalcRecord.setCalcResult(calcResult);
             algorithmCalcRecord.setCalcProcessData(calcProcessBuilder.toString());
             algorithmCalcRecord.setAlgorithmId(getAlgorithmVo().getAlgorithmId());
             algorithmCalcRecord.setSatelliteId(algorithmVo.getSatelliteId());
@@ -126,14 +149,20 @@ public class ArgCalcBase {
         if(AlgorithmCalcTypeEnum.QUERY_BATCH.equals(this.algorithmCalcType)){
             createTime = getParamEndTime();
         }
-        BParamData calcParamData = generateParamData(algorithmVo, new BigDecimal(calcResult), createTime);
+        BParamData calcParamData = generateParamData(algorithmVo, calcResult, createTime);
 
         // 正常计算才缓存给实时和推送
         if(AlgorithmCalcTypeEnum.NORMAL.equals(this.algorithmCalcType)) {
             redisService.hSet(SatRedisGlobalConstant.HASH_SMC_ALGORITHM_CALC_PARAM, String.valueOf(getAlgorithmVo().getAlgorithmSatelliteId()), JacksonUtil.toJsonString(calcParamData));
             pushMessage(calcParamData, String.valueOf(algorithmVo.getAlgorithmSatelliteId()), createTime);
+            return new ArrayList<>(List.of(calcParamData));
         }
-        return calcParamData;
+        // QUERY_BATCH：有帧级结果就返回多帧，否则兜底单条
+        // frameResultList 是 QUERY_BATCH 专属概念，显式判断类型避免其他模式误入
+        if (AlgorithmCalcTypeEnum.QUERY_BATCH.equals(this.algorithmCalcType) && !frameResultList.isEmpty()) {
+            return new ArrayList<>(frameResultList);
+        }
+        return new ArrayList<>(List.of(calcParamData));
     }
 
     public static void pushMessage(BParamData calcParamData, String target, LocalDateTime createTime) {
@@ -161,6 +190,16 @@ public class ArgCalcBase {
     }
 
     public static BParamData generateParamData(FindAlgorithmVo algorithmVo, BigDecimal calcResult, LocalDateTime createTime) {
+        // 转发到 Timestamp 重载，避免重复实现 paramValueDetail / packageId / paramValue 等逻辑
+        return generateParamData(algorithmVo, calcResult, DateUtil.toTimestamp(createTime));
+    }
+
+    /**
+     * 直接使用原始遥测帧的 satelliteTime Timestamp 构造结果，避免 LocalDateTime 往返导致时区偏移。
+     * 用于 QUERY_BATCH 多帧场景，保证与遥测原值的时间 key 完全一致。
+     * LocalDateTime 重载最终也走此实现。
+     */
+    public static BParamData generateParamData(FindAlgorithmVo algorithmVo, BigDecimal calcResult, Timestamp satelliteTime) {
         BParamData paramData = new BParamData();
         paramData.setParamId(algorithmVo.getAlgorithmSatelliteId());
         paramData.setRawValue(calcResult.stripTrailingZeros().toPlainString());
@@ -180,9 +219,8 @@ public class ArgCalcBase {
         }
         paramData.setPackageId(AlgorithmTypeEnum.getPackageId());
         paramData.setParamValue(calcResult.stripTrailingZeros().doubleValue());
-        Timestamp ts = DateUtil.toTimestamp(createTime);
-        paramData.setSatelliteTime(ts);
-        paramData.setInsertTime(ts);
+        paramData.setSatelliteTime(satelliteTime);
+        paramData.setInsertTime(satelliteTime);
         return paramData;
     }
 
@@ -226,7 +264,7 @@ public class ArgCalcBase {
         this.paramStartTime = paramStartTime;
     }
 
-    public BParamData runCalc() {
+    public List<BParamData> runCalc() {
         try{
             initData();
             runArgCalc();
@@ -234,7 +272,7 @@ public class ArgCalcBase {
         }catch (Exception e){
             log.error("算法计算异常{}",getAlgorithmVo().getAlgorithmType().getDesc(),e);
         }
-        setCalcResult(99);
+        setCalcResult(BigDecimal.valueOf(99));
         return saveRecordAndPush();
     }
 }

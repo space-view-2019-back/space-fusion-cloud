@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.dao.mapper.RAlgorithmSatelliteMapper;
 import com.ht.cloud.factory.AlgorithmCalculatorFactory;
@@ -18,6 +19,7 @@ import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.RAlgorithmSatellite;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.enums.SatelliteExtTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmCalcTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.TriggerTimingTypeEnum;
@@ -27,6 +29,9 @@ import com.ht.cloud.service.IBAlgorithmCalcRecordService;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.IRAlgorithmSatelliteService;
 import com.ht.cloud.thread.algCalc.ArgCalcBase;
+import com.sf.api.dto.basic.SatelliteExtDTO;
+import com.sf.api.feign.SatBasicFeignService;
+import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.service.IRedisService;
@@ -70,6 +75,9 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
     @Autowired
     private IBParamDataService paramDataService;
 
+    @Autowired
+    private SatBasicFeignService satBasicFeignService;
+
     @Override
     public CommonResponse<?> outsideCallBack(OutsideCallBackParamDataDTO dto) {
         FindAlgorithmListDTO findAlgorithmListDTO = new FindAlgorithmListDTO();
@@ -111,17 +119,21 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
         if (CollectionUtil.isEmpty(algorithmList)) {
             return;
         }
+        List<AlgorithmCalcDTO> calcDTOList = new ArrayList<>();
         for (FindAlgorithmVo vo : algorithmList) {
             if (AlgorithmCalculatorFactory.supports(vo.getAlgorithmType())) {
-                VirtualThreadExecutorSingleton.getInstance().execute(()-> {
-                        AlgorithmCalcDTO calcDTO = new AlgorithmCalcDTO();
-                        calcDTO.setAlgorithmVo(vo);
-                        calcDTO.setAlgorithmCalcType(AlgorithmCalcTypeEnum.NORMAL);
-                        calcDTO.setTelemetryActualStartTime(telemetryActualStartTime);
-                        calcDTO.setTelemetryActualEndTime(telemetryActualEndTime);
-                        AlgorithmCalculatorFactory.create(calcDTO).runCalc();
-                });
+                AlgorithmCalcDTO calcDTO = new AlgorithmCalcDTO();
+                calcDTO.setAlgorithmVo(vo);
+                calcDTO.setAlgorithmCalcType(AlgorithmCalcTypeEnum.NORMAL);
+                calcDTO.setTelemetryActualStartTime(telemetryActualStartTime);
+                calcDTO.setTelemetryActualEndTime(telemetryActualEndTime);
+                calcDTOList.add(calcDTO);
             }
+        }
+        // 批量加载太敏安装矩阵配置并注入 DTO
+        batchLoadSunSensorMatrix(calcDTOList);
+        for (AlgorithmCalcDTO calcDTO : calcDTOList) {
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> AlgorithmCalculatorFactory.create(calcDTO).runCalc());
         }
     }
 
@@ -134,7 +146,13 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
         // QUERY_BATCH 模式：按算法分组，一次性查库后切分数据赋值给每个 DTO，避免 N 次重复查库
         batchPreloadParamData(calcDTOList);
 
-        List<Future<BParamData>> futures = calcDTOList.stream()
+        // 批量加载太敏安装矩阵配置并注入 DTO
+        batchLoadSunSensorMatrix(calcDTOList);
+
+        // QUERY_BATCH 模式：调用算法前校验太敏诊断类算法是否关联了安装矩阵，未关联直接抛 InvalidParamException
+        validateSunSensorMatrixForQueryBatch(calcDTOList);
+
+        List<Future<List<BParamData>>> futures = calcDTOList.stream()
                 .filter(dto -> dto.getAlgorithmVo() != null
                         && AlgorithmCalculatorFactory.supports(dto.getAlgorithmVo().getAlgorithmType()))
                 .map(dto -> VirtualThreadExecutorSingleton.getInstance()
@@ -142,11 +160,11 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
                 .toList();
 
         List<BParamData> resultList = new ArrayList<>(futures.size());
-        for (Future<BParamData> future : futures) {
+        for (Future<List<BParamData>> future : futures) {
             try {
-                BParamData result = future.get();
-                if (result != null) {
-                    resultList.add(result);
+                List<BParamData> result = future.get();
+                if (result != null && !result.isEmpty()) {
+                    resultList.addAll(result);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -232,6 +250,103 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
 
                 dto.setPreloadedParamData(slicedData);
             }
+        }
+    }
+
+    /**
+     * 批量加载太敏安装矩阵配置(卫星扩展表 b_satellite_ext, type=SUN_SENSOR_MATRIX)并注入到对应算法 DTO。
+     * <p>
+     * 仅对太敏诊断类算法(SUN_SENSOR_*)生效：按这些 DTO 的 satelliteId 去重后通过 sat-basic Feign 一次性批量查询，
+     * 解析 value_json 得到 3x3 矩阵，写入 dto.sunSensorMatrix。
+     * 未查到配置的 DTO 不设置该字段，算法 SunSensorCrossDiagnosisCalculator 将拦截：
+     * 页面调用(NORMAL)写入过程数据"安装矩阵不存在"并记结果 99；回调/定时(QUERY_BATCH)直接不计算、返回 99。
+     */
+    private void batchLoadSunSensorMatrix(List<AlgorithmCalcDTO> calcDTOList) {
+        List<AlgorithmCalcDTO> sunSensorDtoList = calcDTOList.stream()
+                .filter(dto -> dto.getAlgorithmVo() != null
+                        && dto.getAlgorithmVo().getSatelliteId() != null
+                        && AlgorithmTypeEnum.getSunSensorAlgorithmTypeList().contains(dto.getAlgorithmVo().getAlgorithmType()))
+                .toList();
+        if (CollectionUtil.isEmpty(sunSensorDtoList)) {
+            return;
+        }
+        List<Long> satelliteIds = sunSensorDtoList.stream()
+                .map(dto -> dto.getAlgorithmVo().getSatelliteId())
+                .distinct()
+                .collect(Collectors.toList());
+        CommonResponse<List<SatelliteExtDTO>> resp;
+        try {
+            resp = satBasicFeignService.listBySatelliteIdsAndType(satelliteIds, SatelliteExtTypeEnum.SUN_SENSOR_MATRIX.getCode());
+        } catch (Exception e) {
+            log.error("调用 sat-basic 批量查询太敏安装矩阵失败，涉及的卫星id：{}", satelliteIds, e);
+            return;
+        }
+        if (resp == null || !resp.isStatus() || CollectionUtil.isEmpty(resp.getInfo())) {
+            log.warn("未查询到太敏安装矩阵配置，涉及的卫星id：{}", satelliteIds);
+            return;
+        }
+        Map<Long, double[][]> matrixMap = new HashMap<>(resp.getInfo().size());
+        for (SatelliteExtDTO ext : resp.getInfo()) {
+            double[][] matrix = parseSunSensorMatrix(ext.getValueJson());
+            if (matrix != null) {
+                matrixMap.put(ext.getSatelliteId(), matrix);
+            } else {
+                log.warn("太敏安装矩阵配置解析失败，已跳过：satelliteId={}, valueJson={}", ext.getSatelliteId(), ext.getValueJson());
+            }
+        }
+        if (matrixMap.isEmpty()) {
+            return;
+        }
+        for (AlgorithmCalcDTO dto : sunSensorDtoList) {
+            double[][] matrix = matrixMap.get(dto.getAlgorithmVo().getSatelliteId());
+            if (matrix != null) {
+                dto.setSunSensorMatrix(matrix);
+            }
+        }
+    }
+
+    /**
+     * QUERY_BATCH 模式下调用算法前校验太敏诊断类算法是否关联了太敏安装矩阵。
+     * <p>
+     * 未关联(数据库 b_satellite_ext 未配置该卫星的 SUN_SENSOR_MATRIX)的 DTO 直接抛
+     * {@link InvalidParamException}，不进入算法计算。
+     * </p>
+     */
+    private void validateSunSensorMatrixForQueryBatch(List<AlgorithmCalcDTO> calcDTOList) {
+        List<AlgorithmCalcDTO> missingList = calcDTOList.stream()
+                .filter(dto -> AlgorithmCalcTypeEnum.QUERY_BATCH.equals(dto.getAlgorithmCalcType()))
+                .filter(dto -> dto.getAlgorithmVo() != null
+                        && AlgorithmTypeEnum.getSunSensorAlgorithmTypeList().contains(dto.getAlgorithmVo().getAlgorithmType()))
+                .filter(dto -> dto.getSunSensorMatrix() == null)
+                .toList();
+        if (CollectionUtil.isNotEmpty(missingList)) {
+            String missingSatNames = missingList.stream()
+                    .map(dto -> CacheManager.getBSatelliteCnName(dto.getAlgorithmVo().getSatelliteId()))
+                    .distinct()
+                    .collect(Collectors.joining(","));
+            throw new InvalidParamException("卫星[" + missingSatNames + "]未配置太敏安装矩阵，无法进行太敏诊断计算");
+        }
+    }
+
+    /**
+     * 将 value_json 解析为 3x3 double 矩阵，解析失败或维度非 3 返回 null
+     */
+    private double[][] parseSunSensorMatrix(String valueJson) {
+        if (valueJson == null || valueJson.isBlank()) {
+            return null;
+        }
+        try {
+            double[][] matrix = JacksonUtil.parseObject(valueJson, double[][].class);
+            if (matrix == null || matrix.length != 3
+                    || matrix[0] == null || matrix[0].length != 3
+                    || matrix[1] == null || matrix[1].length != 3
+                    || matrix[2] == null || matrix[2].length != 3) {
+                return null;
+            }
+            return matrix;
+        } catch (Exception e) {
+            log.error("太敏安装矩阵 JSON 解析异常：{}", valueJson, e);
+            return null;
         }
     }
 

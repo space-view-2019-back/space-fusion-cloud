@@ -49,4 +49,12 @@ public class AlgorithmCalcDTO {
      * 目前只有星上异常定位用到
      */
     private LocalDateTime telemetryActualEndTime;
+
+    /**
+     * 太敏安装矩阵 C_SENSOR（3x3）。
+     * 由 RAlgorithmSatelliteServiceImpl 批量查询 b_sun_sensor_matrix 并注入，
+     * 太敏诊断算法(SUN_SENSOR_*)运行时从该字段取出对应卫星(型号)的安装矩阵。
+     * 为 null 时算法将使用内置默认矩阵。
+     */
+    private double[][] sunSensorMatrix;
 }

@@ -119,6 +119,21 @@ public enum AlgorithmTypeEnum {
      */
     SAT_LOCATE_ALGORITHM(20, "星上异常定位算法"),
 
+    /**
+     * 21-太敏A,B交叉诊断
+     */
+    SUN_SENSOR_CROSS_DIAGNOSIS(21, "太敏A,B交叉诊断"),
+
+    /**
+     * 22 - 太敏A诊断
+     */
+    SUN_SENSOR_A_DIAGNOSIS(22, "太敏A诊断"),
+
+    /**
+     * 23 - 太敏B诊断
+     */
+    SUN_SENSOR_B_DIAGNOSIS(23, "太敏B诊断"),
+
     ;
 
     @EnumValue
@@ -220,6 +235,17 @@ public enum AlgorithmTypeEnum {
                 MISSION_LIFETIME,
                 EXTENDED_MISSION_LIFETIME,
                 EXTENDED_ORBIT_LIFETIME
+        );
+    }
+
+    /**
+     * 返回太敏诊断类算法枚举List(21-23)
+     */
+    public static List<AlgorithmTypeEnum> getSunSensorAlgorithmTypeList() {
+        return List.of(
+                SUN_SENSOR_CROSS_DIAGNOSIS,
+                SUN_SENSOR_A_DIAGNOSIS,
+                SUN_SENSOR_B_DIAGNOSIS
         );
     }
 

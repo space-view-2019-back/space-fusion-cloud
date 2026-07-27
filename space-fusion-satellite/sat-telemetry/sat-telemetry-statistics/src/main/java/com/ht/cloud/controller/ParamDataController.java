@@ -346,8 +346,12 @@ public class ParamDataController {
                                     algorithmCalcDTO.setAlgorithmCalcType(AlgorithmCalcTypeEnum.QUERY_BATCH);
                                     algorithmCalcDTO.setAlgorithmVo(findAlgorithmVo);
                                     if (AlgorithmTypeEnum.SAT_LOCATE_ALGORITHM.equals(findAlgorithmVo.getAlgorithmType())) {
+                                        // 按帧诊断的算法（星上异常定位、太敏诊断）：只取本次过境时段，不需要前一天数据
                                         algorithmCalcDTO.setParamStartTime(ret.getScheduledStartTime());
                                         algorithmCalcDTO.setParamEndTime(ret.getScheduledEndTime());
+                                    } else if(AlgorithmTypeEnum.getSunSensorAlgorithmTypeList().contains(findAlgorithmVo.getAlgorithmType())){
+                                        algorithmCalcDTO.setParamStartTime(searchTimeRange[0]);
+                                        algorithmCalcDTO.setParamEndTime(searchTimeRange[1]);
                                     } else {
                                         algorithmCalcDTO.setParamStartTime(ret.getScheduledEndTime().minusDays(1));
                                         algorithmCalcDTO.setParamEndTime(ret.getScheduledEndTime());
@@ -395,8 +399,14 @@ public class ParamDataController {
                 }
             }
 
-            // 统一按时间维度分组、清冗余字段后追加到 result
+            // 统一按时间维度分组、清冗余字段后合并到 result（与遥测原值同时间 key 的行合并）
             if (CollectionUtil.isNotEmpty(allAlgorithmResults)) {
+                // 建立已存在行的 timeKey -> rowMap 索引，便于算法结果按时间 key 合并而非独立追加
+                Map<String, Map<String, Object>> rowIndex = new HashMap<>();
+                for (Map<String, Object> row : result) {
+                    rowIndex.put((String) row.get(timeLabel), row);
+                }
+
                 Map<String, List<BParamData>> timeAlgDataMap;
                 if (isSatelliteTime) {
                     timeAlgDataMap = allAlgorithmResults.stream()
@@ -412,27 +422,32 @@ public class ParamDataController {
                                     TreeMap::new, Collectors.toList()));
                 }
                 final int algCapacity = algorithmParamIds.size() + 1;
-                timeAlgDataMap.entrySet().stream()
-                        .map(e -> {
-                            Map<String, Object> tempMap = new HashMap<>(algCapacity, 1);
-                            tempMap.put(timeLabel, e.getKey());
-                            e.getValue().forEach(paramData -> {
-                                Long paramId = paramData.getParamId();
-                                paramData.setSatelliteId(null);
-                                paramData.setDelayFlag(null);
-                                paramData.setParamId(null);
-                                paramData.setPackageId(null);
-                                paramData.setParaCode(null);
-                                if (isSatelliteTime) {
-                                    paramData.setSatelliteTime(null);
-                                } else {
-                                    paramData.setInsertTime(null);
-                                }
-                                tempMap.put(paramId.toString(), paramData);
-                            });
-                            return tempMap;
-                        })
-                        .forEach(result::add);
+                timeAlgDataMap.forEach((timeKey, paramDataList) -> {
+                    // 优先合并到遥测原值已有的行；不存在则新建并追加
+                    Map<String, Object> rowMap = rowIndex.get(timeKey);
+                    if (rowMap == null) {
+                        rowMap = new HashMap<>(algCapacity, 1);
+                        rowMap.put(timeLabel, timeKey);
+                        rowIndex.put(timeKey, rowMap);
+                        result.add(rowMap);
+                    }
+                    for (BParamData paramData : paramDataList) {
+                        Long paramId = paramData.getParamId();
+                        paramData.setSatelliteId(null);
+                        paramData.setDelayFlag(null);
+                        paramData.setParamId(null);
+                        paramData.setPackageId(null);
+                        paramData.setParaCode(null);
+                        if (isSatelliteTime) {
+                            paramData.setSatelliteTime(null);
+                        } else {
+                            paramData.setInsertTime(null);
+                        }
+                        rowMap.put(paramId.toString(), paramData);
+                    }
+                });
+                // 全局按时间 key 排序（yyyy-MM-dd HH:mm:ss[.SSS] 字典序与时间序一致）
+                result.sort(Comparator.comparing(row -> (String) row.get(timeLabel)));
             }
         }
 
@@ -691,8 +706,15 @@ public class ParamDataController {
                                     AlgorithmCalcDTO algorithmCalcDTO = new AlgorithmCalcDTO();
                                     algorithmCalcDTO.setAlgorithmCalcType(AlgorithmCalcTypeEnum.QUERY_BATCH);
                                     algorithmCalcDTO.setAlgorithmVo(findAlgorithmVo);
-                                    algorithmCalcDTO.setParamStartTime(ret.getActualEndTime().minusDays(1));
-                                    algorithmCalcDTO.setParamEndTime(ret.getActualEndTime());
+                                    if (AlgorithmTypeEnum.SAT_LOCATE_ALGORITHM.equals(findAlgorithmVo.getAlgorithmType())
+                                            || AlgorithmTypeEnum.getSunSensorAlgorithmTypeList().contains(findAlgorithmVo.getAlgorithmType())) {
+                                        // 按帧诊断的算法：只取本次过境时段，不需要前一天数据
+                                        algorithmCalcDTO.setParamStartTime(ret.getActualStartTime());
+                                        algorithmCalcDTO.setParamEndTime(ret.getActualEndTime());
+                                    } else {
+                                        algorithmCalcDTO.setParamStartTime(ret.getActualEndTime().minusDays(1));
+                                        algorithmCalcDTO.setParamEndTime(ret.getActualEndTime());
+                                    }
                                     return algorithmCalcDTO;
                                 }))
                         .collect(Collectors.toList());

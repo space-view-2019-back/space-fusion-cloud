@@ -90,7 +90,7 @@ public class SatelliteFormationUtil {
             // 1. 写入固定的系统声明与元数据模块
             bw.write("VERSION = 1.0\n");
             bw.write("CREATION_DATE = " + creationDate + "\n");
-            bw.write("ORIGINATOR = OFOE\n");
+            bw.write("ORIGINATOR = 北京未来导航科技有限公司\n");
             bw.write("COMMENT 星历预报文件\n");
             bw.write("META_DATA = 1\n\n");
 

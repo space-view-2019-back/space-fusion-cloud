@@ -191,16 +191,16 @@ public class BatteryVoltageCalculator extends ArgCalcBase {
             }
         }
 
-        int calcResult = 0;
+        int calcResultInt = 0;
         // 修改异常捕获逻辑：独立处理每一圈的数据，防止一圈异常中断后续所有圈次的分析
         for (BatteryVoltage batteryVoltage : voltageList) {
             try {
                 batteryVoltage.calculateQpv();
             } catch (InvalidParamException e) {
-                calcResult = 1; // 标记至少存在一次异常圈次
+                calcResultInt = 1; // 标记至少存在一次异常圈次
             }
         }
-        setCalcResult(calcResult);
+        setCalcResult(BigDecimal.valueOf(calcResultInt));
     }
 
     /**
