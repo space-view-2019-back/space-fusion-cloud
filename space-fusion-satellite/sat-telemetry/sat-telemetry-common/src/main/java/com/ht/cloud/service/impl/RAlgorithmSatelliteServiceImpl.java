@@ -152,7 +152,7 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
         // QUERY_BATCH 模式：调用算法前校验太敏诊断类算法是否关联了安装矩阵，未关联直接抛 InvalidParamException
         validateSunSensorMatrixForQueryBatch(calcDTOList);
 
-        List<Future<BParamData>> futures = calcDTOList.stream()
+        List<Future<List<BParamData>>> futures = calcDTOList.stream()
                 .filter(dto -> dto.getAlgorithmVo() != null
                         && AlgorithmCalculatorFactory.supports(dto.getAlgorithmVo().getAlgorithmType()))
                 .map(dto -> VirtualThreadExecutorSingleton.getInstance()
@@ -160,11 +160,11 @@ public class RAlgorithmSatelliteServiceImpl extends ServiceImpl<RAlgorithmSatell
                 .toList();
 
         List<BParamData> resultList = new ArrayList<>(futures.size());
-        for (Future<BParamData> future : futures) {
+        for (Future<List<BParamData>> future : futures) {
             try {
-                BParamData result = future.get();
-                if (result != null) {
-                    resultList.add(result);
+                List<BParamData> result = future.get();
+                if (result != null && !result.isEmpty()) {
+                    resultList.addAll(result);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();

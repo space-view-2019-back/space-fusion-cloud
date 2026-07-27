@@ -7,6 +7,7 @@ import com.ht.cloud.model.bo.algCalc.ParamMappingReflectUtil;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.ht.cloud.model.enums.algorithmCalc.AlgorithmCalcTypeEnum;
 import com.ht.cloud.model.enums.algorithmCalc.AlgorithmTypeEnum;
 import com.ht.cloud.model.vo.orekitCalc.SunVectorJ2000VO;
 import lombok.AllArgsConstructor;
@@ -71,13 +72,24 @@ public class SunSensorCrossDiagnosisCalculator extends ArgCalcBase {
      * QUERY_BATCH 路径在调用算法前已校验并抛 InvalidParamException，不会走到这里。
      */
     @Override
-    public BParamData runCalc() {
+    public List<BParamData> runCalc() {
         if (cSensor == null) {
             addProcessBuilder("安装矩阵不存在");
             setCalcResult(BigDecimal.valueOf(99));
             return saveRecordAndPush();
         }
         return super.runCalc();
+    }
+
+    /**
+     * QUERY_BATCH 模式下不记录过程数据（多帧场景过程日志会爆炸）。
+     */
+    @Override
+    protected void addProcessBuilder(String calcInfo) {
+        if (AlgorithmCalcTypeEnum.QUERY_BATCH.equals(getAlgorithmCalcType())) {
+            return;
+        }
+        super.addProcessBuilder(calcInfo);
     }
 
     // ========================= 遥测参数映射实体 =========================
@@ -143,6 +155,9 @@ public class SunSensorCrossDiagnosisCalculator extends ArgCalcBase {
 
         /** 遥测包实际采样时刻（由 BParamData.satelliteTime 赋值，UTC+8） */
         private LocalDateTime satelliteTime;
+
+        /** 原始 satelliteTime Timestamp，用于 QUERY_BATCH 帧结果直接复用，避免时区往返偏移 */
+        private java.sql.Timestamp satelliteTimeTs;
     }
 
     // ========================= 框架方法实现 =========================
@@ -162,7 +177,9 @@ public class SunSensorCrossDiagnosisCalculator extends ArgCalcBase {
                     SunSensorParam param = new SunSensorParam();
                     FillResult result = ParamMappingReflectUtil.fillParamObject(param, paramDataList, getParamMappingItemList());
                     if (!result.isEmpty()) {
-                        param.setSatelliteTime(paramDataList.getFirst().getSatelliteTime().toLocalDateTime());
+                        java.sql.Timestamp rawTs = paramDataList.getFirst().getSatelliteTime();
+                        param.setSatelliteTime(rawTs.toLocalDateTime());
+                        param.setSatelliteTimeTs(rawTs);
                         sampleList.add(param);
                     }
                 });
@@ -264,14 +281,29 @@ public class SunSensorCrossDiagnosisCalculator extends ArgCalcBase {
         }
 
         // ---- 阶段二：主循环诊断，按 algorithmType 执行对应单路诊断 ----
+        boolean isQueryBatch = AlgorithmCalcTypeEnum.QUERY_BATCH.equals(getAlgorithmCalcType());
         BigDecimal faultAngle = BigDecimal.ZERO;
         for (int i = 0; i < sampleList.size(); i++) {
             SunVectorJ2000VO sunVO = sunVectorCache.get(i);
             BigDecimal angle = diagnoseFrameByType(algorithmType, sampleList.get(i), sunVO);
-            if (angle.compareTo(BigDecimal.ZERO) > 0) {
+            if (isQueryBatch) {
+                // QUERY_BATCH：每帧都产一条结果，复用原始 Timestamp 避免时区偏移
+                addFrameResult(sampleList.get(i).getSatelliteTimeTs(), angle);
+            } else if (angle.compareTo(BigDecimal.ZERO) > 0) {
+                // NORMAL：首超即停，保持实时推送语义
                 faultAngle = angle;
                 break;
             }
+        }
+
+        if (isQueryBatch) {
+            // calcResult 取首个超差角度作为兜底
+            faultAngle = frameResultList.stream()
+                    .map(BParamData::getParamValue)
+                    .filter(v -> v > 0)
+                    .findFirst()
+                    .map(BigDecimal::valueOf)
+                    .orElse(BigDecimal.ZERO);
         }
 
         if (faultAngle.compareTo(BigDecimal.ZERO) == 0) {
