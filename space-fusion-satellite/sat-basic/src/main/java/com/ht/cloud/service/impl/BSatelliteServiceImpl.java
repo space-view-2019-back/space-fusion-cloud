@@ -87,7 +87,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         /* 获取用户拥有权限的卫星 */
         List<BSatellite> satellites = lambdaQuery()
                 .select(BSatellite::getId, BSatellite::getConstellationId, BSatellite::getCnName,
-                        BSatellite::getEnName, BSatellite::getCodeRateConfig, BSatellite::getInstructionSatelliteCode)
+                        BSatellite::getEnName, BSatellite::getCodeRateConfig, BSatellite::getInstructionSatelliteCode, BSatellite::getFovConfig, BSatellite::getOrbitHeight)
                 .in(!isAll,BSatellite::getId, satelliteIds)
                 .eq(!allSat, BSatellite::getManage, Boolean.TRUE)
                 .orderByAsc(BSatellite::getConstellationId, BSatellite::getSort)
