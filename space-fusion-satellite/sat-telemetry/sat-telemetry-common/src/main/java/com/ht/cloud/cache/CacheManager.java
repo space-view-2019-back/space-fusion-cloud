@@ -139,6 +139,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     /**
      * 卫星对象缓存
      */
+    @Getter
     private static Map<Long, BSatellite> SATELLITE_ID_TO_BSATELLITE_CACHE;
     /**
      * 遥测参数代号与遥测参数映射缓存

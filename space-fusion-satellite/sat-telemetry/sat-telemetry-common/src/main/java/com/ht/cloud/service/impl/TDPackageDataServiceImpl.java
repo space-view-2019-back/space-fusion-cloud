@@ -122,8 +122,8 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
                                 insertStartUnixTime = DateUtil.getUnixTime(insertStartTime);
                                 insertEndUnixTime = DateUtil.getUnixTime(insertEndTime);
                                 // 先根据星时查询（插入时间外扩1天），再根据插入时间查
-                                timeCondition[0] = insertStartTime.minusDays(1);
-                                timeCondition[1] = insertEndTime.plusDays(1);
+                                timeCondition[0] = insertStartTime.minusDays(7);
+                                timeCondition[1] = insertEndTime.plusDays(7);
                             }
                             result.addAll(tdPackageDataMapper.query(packageIds, dataTypes,
                                     DateUtil.getUnixTime(timeCondition[0]), DateUtil.getUnixTime(timeCondition[1]),
