@@ -53,6 +53,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.sql.Timestamp;
@@ -61,6 +62,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -281,12 +283,12 @@ public class TelemetryFrameController {
                 TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, HexUtil.hexToBytes(telemetryFrame), playBackConfig.getParseConfig());
                 try {
                     /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
-                    // if (TelemetryParseConfig.DataTypeEnum.REALTIME.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
-                    //     rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId.toString()), tcpData);
-                    // } else {
-                    //     rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
-                    // }
-                    TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+                     if (TelemetryParseConfig.DataTypeEnum.REALTIME.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
+                         rocketMQService.syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId.toString()), tcpData);
+                     } else {
+//                         rocketMQService.syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+                     }
+//                    TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
                 } catch (Exception e) {
                     log.error("遥测帧解析异常", e);
                 }
@@ -468,11 +470,24 @@ public class TelemetryFrameController {
         String tempName = UUID.randomUUID() + ".dat";
         String tempPath = System.getProperty("java.io.tmpdir") + tempName;
         String obsFilePath = config.getObsFilePath();
+
+        AtomicLong sateId = new AtomicLong();
+        String satEnName = new File(obsFilePath).getParentFile().getName();
+        CacheManager.getSATELLITE_ID_TO_BSATELLITE_CACHE().forEach((sid,satInfo)->{
+            if(satEnName.equals(satInfo.getEnName())){
+                sateId.set(satInfo.getId());
+            }
+        });
+        if(ObjectUtil.isNull(sateId)){
+            return CommonResponse.error("异常卫星数据");
+        }
         boolean result = HWOBSUtil.multipartDownload(config.getBucketName(), obsFilePath, tempPath);
         if (!result) {
             return CommonResponse.error("OBS文件" + obsFilePath + "下载失败!!!");
         }
+        config.setSatelliteId(sateId.get());
         config.setFilePath(tempPath);
+        config.setRemoveSourceFile(true);
         VirtualThreadExecutorSingleton.getInstance().execute(() -> playbackByDat(config));
         return CommonResponse.success("开始回放》》" + obsFilePath);
     }

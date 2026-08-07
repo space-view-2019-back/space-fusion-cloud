@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BFrameDataMapper;
 import com.ht.cloud.model.entity.BFrameData;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
  * @since 2023-06-07
  */
 @Service
+@DS("pgTlmAnomaly")
 public class BFrameDataServiceImpl extends ServiceImpl<BFrameDataMapper, BFrameData> implements IBFrameDataService {
 
 }

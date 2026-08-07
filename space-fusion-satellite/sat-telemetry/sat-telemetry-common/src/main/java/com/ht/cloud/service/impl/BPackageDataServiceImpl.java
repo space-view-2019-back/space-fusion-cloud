@@ -31,14 +31,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Slf4j
 @Service
-@DS("pgMaster")
+@DS("pgTlmAnomaly")
 public class BPackageDataServiceImpl extends ServiceImpl<BPackageDataMapper, BPackageData> implements IBPackageDataService {
 
     @Autowired
     private BPackageDataMapper packageDataMapper;
-
-    @Autowired
-    private IBPackageService packageService;
 
     @Override
     public List<BPackageData> query(Long[] packageIds, TimeTypeEnum timeType, TelemetryTypeEnum[] dataTypes, LocalDateTime startTime, LocalDateTime endTime) {
@@ -62,10 +59,9 @@ public class BPackageDataServiceImpl extends ServiceImpl<BPackageDataMapper, BPa
     }
 
     @Override
-    public void createChildTable(Long satelliteId) {
-      List<BPackage> packageList =  packageService.lambdaQuery().select(BPackage::getId).eq(ObjectUtil.isNotNull(satelliteId), BPackage::getSatelliteId,satelliteId).list();
+    public void createChildTable(List<BPackage> packageList) {
       if(CollectionUtil.isNotEmpty(packageList)){
-          AtomicInteger packageCount = new AtomicInteger(packageList.size());
+          AtomicInteger packageCount = new AtomicInteger();
           log.error("待创建子表{}",packageList.size());
           packageList .forEach(item->{
               log.info("{} #创建子表 {} ",packageCount.getAndIncrement(),item.getId());
@@ -76,10 +72,9 @@ public class BPackageDataServiceImpl extends ServiceImpl<BPackageDataMapper, BPa
     }
 
     @Override
-    public void clearChildTable(Long satelliteId) {
-        List<BPackage> packageList =  packageService.lambdaQuery().select(BPackage::getId).eq(ObjectUtil.isNotNull(satelliteId), BPackage::getSatelliteId,satelliteId).list();
+    public void clearChildTable(List<BPackage> packageList) {
         if(CollectionUtil.isNotEmpty(packageList)){
-            AtomicInteger packageCount = new AtomicInteger(packageList.size());
+            AtomicInteger packageCount = new AtomicInteger();
             log.error("待移除子表{}",packageList.size());
             packageList .forEach(item->{
                 log.info("{} #移除子表 {} ",packageCount.getAndIncrement(),item.getId());

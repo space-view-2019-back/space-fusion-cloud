@@ -1,6 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
@@ -30,7 +31,7 @@ public interface IBPackageDataService extends IService<BPackageData> {
                              TimeTypeEnum timeType, TelemetryTypeEnum[] dataTypes,
                              LocalDateTime startTime, LocalDateTime endTime);
 
-    void createChildTable(Long satelliteId);
+    void createChildTable(List<BPackage> packageList);
 
-    void clearChildTable(Long satelliteId);
+    void clearChildTable(List<BPackage> packageList);
 }

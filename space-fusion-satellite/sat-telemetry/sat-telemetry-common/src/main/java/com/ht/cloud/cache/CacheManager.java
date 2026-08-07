@@ -321,6 +321,13 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
                 .stream()
                 .collect(Collectors.toMap(BSatellite::getId, e -> e));
         log.info("[缓存]Key：[{}]，Value：[{}]映射创建完毕...", "SatelliteId", "BSatellite");
+
+//        SATELLITE_ID_TO_BSATELLITE_CACHE.forEach((satelliteId,satInfo)->{
+//            List<BPackage> packageList =  SpringUtil.getBean(IBPackageService.class).lambdaQuery()
+//                    .select(BPackage::getId).eq(ObjectUtil.isNotNull(satelliteId), BPackage::getSatelliteId,satelliteId).list();
+//            SpringUtil.getBean(IBPackageDataService.class).createChildTable(packageList);
+////            SpringUtil.getBean(IBPackageDataService.class).clearChildTable(satId);
+//        });
     }
 
     /**
@@ -1145,6 +1152,8 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     @Override
     public void run(String... args) {
         /* 等待ServiceUtil初始化完毕 */
+
+
         log.info("========遥测解析微服务热点数据开始创建...==========");
         buildSatelliteIdToBSatelliteCache();
         buildSatIdPkgListCache();
