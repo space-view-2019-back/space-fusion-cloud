@@ -973,12 +973,15 @@ public class BExamTaskServiceImpl extends ServiceImpl<BExamTaskMapper, BExamTask
             return CommonResponse.error("考试任务人员范围中无参与用户！");
         }
         List<Long> dtoUserIdList = dto.getUserIdList();
-        // 查找dtoUserIdList在userIdList中不存在的用户
-        List<Long> notJoinUserIdList = userIdList.stream().filter(userId -> !dtoUserIdList.contains(userId)).toList();
+        // 查找dtoUserIdList在userIdList中不存在的用户（即不在任务人员名单范围内的用户）
+        List<Long> notJoinUserIdList = dtoUserIdList.stream().filter(userId -> !userIdList.contains(userId)).toList();
         if(CollectionUtil.isNotEmpty(notJoinUserIdList)){
             CommonResponse<Map<Long, UserBasicInfoVo>> userBasicAllMapResponse = spaceFusionBasicFeignService.getBasicInfoAll();
             Map<Long, UserBasicInfoVo> userBasicInfoVoAllMap = userBasicAllMapResponse.getInfo();
-            List<UserBasicInfoVo> notJoinUserList = notJoinUserIdList.stream().map(userId -> userBasicInfoVoAllMap.get(userId)).toList();
+            List<UserBasicInfoVo> notJoinUserList = notJoinUserIdList.stream()
+                    .map(userId -> userBasicInfoVoAllMap.get(userId))
+                    .filter(Objects::nonNull)
+                    .toList();
             return CommonResponse.errorMsg(notJoinUserList.stream().map(UserBasicInfoVo::getNickname).collect(Collectors.joining(",")) + "用户不存在当前考试的人员名单范围中！");
         }
         boolean success = examTaskNotifyService.sendExamNotifyCard(examTask, null, dtoUserIdList, ExamTaskNotifyTypeEnum.MANUAL_REMIND);
