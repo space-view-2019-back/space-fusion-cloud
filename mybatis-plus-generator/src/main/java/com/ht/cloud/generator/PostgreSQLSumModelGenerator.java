@@ -28,9 +28,9 @@ public class PostgreSQLSumModelGenerator {
             // "jdbc:postgresql://116.205.233.38:7432/sat_prize",
             // "jdbc:postgresql://10.67.206.211:5432/oa-official-manage",
             // "jdbc:postgresql://10.67.206.211:5432/sat_guardian_permission",
-            "jdbc:postgresql://116.205.233.38:7432/sat_guardian_permission",
-            "sat-root",
-            "QxsjCloud@2019");
+            "jdbc:postgresql://localhost:5432/space_fusion_satellite",
+            "postgres",
+            "123456");
 
     private final static String SYSTEM_MODEL = "space-fusion-satellite";
 
@@ -38,6 +38,7 @@ public class PostgreSQLSumModelGenerator {
      * 模块名
      */
     private final static String OUTPUT_MODULE_NAME = "sat-basic";
+
     /**
      * 包名
      */
@@ -46,7 +47,7 @@ public class PostgreSQLSumModelGenerator {
     /**
      * 数据库表名
      */
-    private final static String TABLE_NAME = "b_anomaly_analyze_task";
+    private final static String TABLE_NAME = "b_param_report,b_param_report_queue";
 
     public static void main(String[] args) {
         /* 设置输出路径 */
