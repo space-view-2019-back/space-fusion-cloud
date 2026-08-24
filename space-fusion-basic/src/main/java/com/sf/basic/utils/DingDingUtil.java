@@ -273,7 +273,7 @@ public class DingDingUtil {
         }
         log.info("req_url ===>>> {}", cardInfoMap.get("req_url"));
         Map<Long, UserBasicInfoVo> basicInfoVoMap = ServiceUtil.instance.getUserService().basicInfoMap(List.of());
-        List<String> receiverUserIdList = dingCardNotifyBO.getReceiverUserIds().stream().map(item -> basicInfoVoMap.get(item).getDingId()).toList();
+        List<String> receiverUserIdList = dingCardNotifyBO.getReceiverUserIds().stream().map(item -> Objects.nonNull(basicInfoVoMap.get(item)) ? basicInfoVoMap.get(item).getDingId() : null).filter(Objects::nonNull).toList();
         sendCardMessage(cardInfoMap, dingCardNotifyBO.getCardJsonParamsMap(), receiverUserIdList, cardConfigBO.getTemplateNo());
     }
 
