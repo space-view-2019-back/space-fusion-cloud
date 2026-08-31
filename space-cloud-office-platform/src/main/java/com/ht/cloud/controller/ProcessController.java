@@ -203,7 +203,7 @@ public class ProcessController {
 
         boolean isCancel = ProcessStatusEnum.REVOKED.equals(process.getProcessStatus()) ;
         // 获取用户基本信息映射，用于填充处理人详情
-        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.userBasicMap().getInfo();
+        Map<Long, UserBasicInfoVo> userBasicInfoVoMap = spaceFusionBasicFeignService.getBasicInfoAll().getInfo();
 
         AtomicReference<Long> applyNode = new AtomicReference<>();
         // 查询并组装节点处理记录
