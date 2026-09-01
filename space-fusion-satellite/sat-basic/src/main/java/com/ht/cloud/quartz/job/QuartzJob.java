@@ -78,6 +78,7 @@ public class QuartzJob {
     @Autowired
     private SatDynamicsFeignService dynamicsFeignService;
 
+
     @PostConstruct
     public void init() {
         quartzJob = this;
