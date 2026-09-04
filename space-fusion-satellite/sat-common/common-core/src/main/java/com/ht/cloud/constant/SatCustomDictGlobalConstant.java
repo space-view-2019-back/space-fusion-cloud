@@ -107,6 +107,11 @@ public class SatCustomDictGlobalConstant {
      */
     public static final String DATA_TRANS_SAT_NAME_MAP = "DATA_TRANS_SAT_NAME_MAP";
 
+    /**
+     * 卫星数据分析-卫星服务商映射（卫星中文名->服务商，JSON存储）
+     */
+    public static final String SATELLITE_PROVIDER_MAP = "SATELLITE_PROVIDER_MAP";
+
 
     //d_enumerate 保留一条数据即可
     //    INSERT INTO "public"."d_enumerate" ("id", "name", "label", "value", "sort", "status") VALUES (20241218, '内置请求用户', 'DATA_HANDLE_CFG', '{"reqHost":"http://8.163.24.52:31433/","reqUser":"qxtm0412","reqPwd":"qxtm041250772"}', 0, 1);

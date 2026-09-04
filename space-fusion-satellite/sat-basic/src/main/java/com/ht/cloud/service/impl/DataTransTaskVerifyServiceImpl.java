@@ -9,7 +9,6 @@ import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.entity.BDataTransmissionTask;
 import com.ht.cloud.model.entity.BStation;
-import com.ht.cloud.model.entity.DCustomDict;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.vo.DataTransTaskVerifyVO;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
@@ -17,7 +16,6 @@ import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.IDataTransTaskVerifyService;
 import com.sf.core.exception.InvalidParamException;
-import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import com.sf.mq.service.IRocketMQService;
 import lombok.AllArgsConstructor;
@@ -105,8 +103,8 @@ public class DataTransTaskVerifyServiceImpl implements IDataTransTaskVerifyServi
     @Override
     public DataTransTaskVerifyVO verify(InputStream in, LocalDateTime startTime, LocalDateTime endTime, boolean sendDingTalk) {
         // 1. 读取卫星映射配置（Excel标识 -> 数据库代号）
-        Map<String, String> codeMap = getDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_CODE_MAP);
-        Map<String, String> nameMap = getDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_NAME_MAP);
+        Map<String, String> codeMap = customDictService.getDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_CODE_MAP);
+        Map<String, String> nameMap = customDictService.getDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_NAME_MAP);
         // 数据库代号 -> 显示名称（卫星名称映射反转）
         Map<String, String> dbToDisplayMap = new HashMap<>();
         nameMap.forEach((excelName, dbCode) -> dbToDisplayMap.put(dbCode, excelName));
@@ -232,22 +230,22 @@ public class DataTransTaskVerifyServiceImpl implements IDataTransTaskVerifyServi
 
     @Override
     public Map<String, String> getSatelliteCodeMapping() {
-        return getDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_CODE_MAP);
+        return customDictService.getDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_CODE_MAP);
     }
 
     @Override
     public void updateSatelliteCodeMapping(Map<String, String> mapping) {
-        updateDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_CODE_MAP, CODE_MAP_DICT_NAME, mapping);
+        customDictService.updateDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_CODE_MAP, CODE_MAP_DICT_NAME, mapping);
     }
 
     @Override
     public Map<String, String> getSatelliteNameMapping() {
-        return getDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_NAME_MAP);
+        return customDictService.getDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_NAME_MAP);
     }
 
     @Override
     public void updateSatelliteNameMapping(Map<String, String> mapping) {
-        updateDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_NAME_MAP, NAME_MAP_DICT_NAME, mapping);
+        customDictService.updateDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_NAME_MAP, NAME_MAP_DICT_NAME, mapping);
     }
 
     /**
@@ -300,31 +298,6 @@ public class DataTransTaskVerifyServiceImpl implements IDataTransTaskVerifyServi
             if (reader != null) {
                 reader.close();
             }
-        }
-    }
-
-    /**
-     * 读取字典映射配置，未配置时返回空Map
-     */
-    private Map<String, String> getDictMapping(String label) {
-        DCustomDict dict = customDictService.lambdaQuery().eq(DCustomDict::getLabel, label).one();
-        if (dict == null || StrUtil.isBlank(dict.getValue())) {
-            return new HashMap<>();
-        }
-        return JacksonUtil.jsonToMap(dict.getValue(), String.class, String.class);
-    }
-
-    /**
-     * 更新字典映射配置，不存在则新增
-     */
-    private void updateDictMapping(String label, String name, Map<String, String> mapping) {
-        String value = JacksonUtil.toJsonString(mapping);
-        DCustomDict dict = customDictService.lambdaQuery().eq(DCustomDict::getLabel, label).one();
-        if (dict == null) {
-            customDictService.save(new DCustomDict().setName(name).setLabel(label).setValue(value));
-        } else {
-            customDictService.lambdaUpdate().eq(DCustomDict::getLabel, label)
-                    .set(DCustomDict::getValue, value).update();
         }
     }
 
