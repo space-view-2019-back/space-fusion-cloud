@@ -2,16 +2,12 @@ package com.ht.cloud.service.impl;
 
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
 import com.ht.cloud.model.entity.BDataTransmissionTask;
-import com.ht.cloud.model.entity.BImagingTask;
 import com.ht.cloud.model.entity.BInstructionTemplate;
 import com.ht.cloud.model.entity.BSatellite;
-import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.model.vo.SatelliteDataAnalysisVO;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBImagingTaskService;
 import com.ht.cloud.service.IBInstructionTemplateService;
 import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.ISatelliteDataAnalysisService;
 import com.sf.core.utils.StrUtil;
@@ -27,11 +23,9 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -58,10 +52,6 @@ public class SatelliteDataAnalysisServiceImpl implements ISatelliteDataAnalysisS
 
     @Autowired
     private IBSatelliteService satelliteService;
-    @Autowired
-    private IBTelemetryPlanService telemetryPlanService;
-    @Autowired
-    private IBImagingTaskService imagingTaskService;
     @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
     @Autowired
@@ -110,74 +100,6 @@ public class SatelliteDataAnalysisServiceImpl implements ISatelliteDataAnalysisS
                             .collect(Collectors.toList());
                     result.add(new SatelliteDataAnalysisVO.SatelliteVolume(satelliteNames.get(entry.getKey()), points));
                 });
-        return result;
-    }
-
-    @Override
-    public SatelliteDataAnalysisVO.TaskStatisticsResult getTaskStatistics(LocalDateTime startTime, LocalDateTime endTime) {
-        List<BTelemetryPlan> telemetryPlans = telemetryPlanService.lambdaQuery()
-                .ge(BTelemetryPlan::getScheduledStartTime, startTime)
-                .le(BTelemetryPlan::getScheduledStartTime, endTime)
-                .list();
-        List<BImagingTask> imagingTasks = imagingTaskService.lambdaQuery()
-                .ge(BImagingTask::getScheduledStartTime, startTime)
-                .le(BImagingTask::getScheduledStartTime, endTime)
-                .list();
-        List<BDataTransmissionTask> transmissionTasks = listTransmissionTasks(startTime, endTime, null);
-
-        Set<Long> satelliteIdSet = new HashSet<>();
-        telemetryPlans.forEach(p -> satelliteIdSet.add(p.getSatelliteId()));
-        imagingTasks.forEach(t -> satelliteIdSet.add(t.getSatelliteId()));
-        transmissionTasks.forEach(t -> satelliteIdSet.add(t.getSatelliteId()));
-        satelliteIdSet.remove(null);
-        Map<Long, String> satelliteNames = getSatelliteNames(satelliteIdSet);
-        Map<String, String> providerMap = getSatelliteProviderMapping();
-
-        SatelliteDataAnalysisVO.TaskStatisticsResult result = new SatelliteDataAnalysisVO.TaskStatisticsResult();
-        List<SatelliteDataAnalysisVO.SatelliteTaskStat> stats = new ArrayList<>();
-        int totalPlannedTelemetry = 0;
-        int totalSuccessTelemetry = 0;
-        int totalPlannedTransmission = 0;
-        int totalSuccessTransmission = 0;
-        int totalPayload = 0;
-
-        // 按卫星名称排序统计
-        satelliteNames.entrySet().stream()
-                .sorted(Map.Entry.comparingByValue())
-                .forEach(entry -> {
-                    long satelliteId = entry.getKey();
-                    String satelliteName = entry.getValue();
-
-                    long plannedTelemetry = telemetryPlans.stream()
-                            .filter(p -> Objects.equals(p.getSatelliteId(), satelliteId)).count();
-                    long successTelemetry = telemetryPlans.stream()
-                            .filter(p -> Objects.equals(p.getSatelliteId(), satelliteId) && p.getActualStartTime() != null).count();
-                    long plannedTransmission = transmissionTasks.stream()
-                            .filter(t -> Objects.equals(t.getSatelliteId(), satelliteId)).count();
-                    long successTransmission = transmissionTasks.stream()
-                            .filter(t -> Objects.equals(t.getSatelliteId(), satelliteId)
-                                    && (t.getDescription() == null || !t.getDescription().contains("失败"))).count();
-                    long payloadTasks = imagingTasks.stream()
-                            .filter(t -> Objects.equals(t.getSatelliteId(), satelliteId)).count();
-
-                    stats.add(new SatelliteDataAnalysisVO.SatelliteTaskStat(satelliteName,
-                            (int) plannedTelemetry, (int) successTelemetry,
-                            (int) plannedTransmission, (int) successTransmission,
-                            (int) payloadTasks, providerMap.getOrDefault(satelliteName, "-")));
-                });
-
-        // 合计行
-        for (SatelliteDataAnalysisVO.SatelliteTaskStat stat : stats) {
-            totalPlannedTelemetry += stat.getPlannedTelemetryCount();
-            totalSuccessTelemetry += stat.getSuccessTelemetryCount();
-            totalPlannedTransmission += stat.getPlannedTransmissionCount();
-            totalSuccessTransmission += stat.getSuccessTransmissionCount();
-            totalPayload += stat.getPayloadTaskCount();
-        }
-        result.setSatelliteStats(stats);
-        result.setTotal(new SatelliteDataAnalysisVO.SatelliteTaskStat("合计",
-                totalPlannedTelemetry, totalSuccessTelemetry,
-                totalPlannedTransmission, totalSuccessTransmission, totalPayload, "-"));
         return result;
     }
 

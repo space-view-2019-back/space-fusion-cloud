@@ -1,7 +1,6 @@
 package com.ht.cloud.controller;
 
 import com.ht.cloud.model.dto.DataVolumeQueryDTO;
-import com.ht.cloud.model.dto.TaskStatisticsQueryDTO;
 import com.ht.cloud.model.vo.SatelliteDataAnalysisVO;
 import com.ht.cloud.service.ISatelliteDataAnalysisService;
 import com.sf.core.annotation.SatPermission;
@@ -20,11 +19,11 @@ import java.util.Map;
 
 /**
  * 卫星数据分析接口
- * 统计各卫星数传量与任务执行情况，仅返回数据（由前端绘图），
+ * 统计各卫星数传量，仅返回数据（由前端绘图），
  * 以及卫星代号映射（b_satellite）、服务商映射配置（d_custom_dict）的查询与修改
  */
 @Slf4j
-@Tag(name = "satelliteDataAnalysisController", description = "卫星数据分析相关的接口，包括数传量统计、任务统计、卫星映射配置管理等功能")
+@Tag(name = "satelliteDataAnalysisController", description = "卫星数据分析相关的接口，包括数传量统计、卫星映射配置管理等功能")
 @RestController
 @RequestMapping("/satelliteDataAnalysis")
 @SatPermission(apiDesc = "卫星数据分析")
@@ -50,24 +49,6 @@ public class SatelliteDataAnalysisController {
         } catch (Exception e) {
             log.error("统计卫星数传量出错: {}", e.getMessage(), e);
             return CommonResponse.error("统计卫星数传量出错: " + e.getMessage());
-        }
-    }
-
-    /**
-     * 各卫星任务统计（测控/数传/载荷），含合计行
-     */
-    @PostMapping("/taskStatistics")
-    @SatPermission(apiDesc = "卫星任务统计")
-    public CommonResponse<SatelliteDataAnalysisVO.TaskStatisticsResult> taskStatistics(@RequestBody TaskStatisticsQueryDTO dto) {
-        if (dto.getStartTime() == null || dto.getEndTime() == null) {
-            return CommonResponse.error("startTime和endTime不能为空，格式yyyy-MM-dd HH:mm:ss");
-        }
-        try {
-            return CommonResponse.success(satelliteDataAnalysisService.getTaskStatistics(
-                    dto.getStartTime(), dto.getEndTime()));
-        } catch (Exception e) {
-            log.error("统计卫星任务出错: {}", e.getMessage(), e);
-            return CommonResponse.error("统计卫星任务出错: " + e.getMessage());
         }
     }
 
