@@ -4,12 +4,8 @@ import cn.hutool.core.convert.Convert;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
-import com.ht.cloud.constant.SatRocketMQGlobalConstant;
-import com.ht.cloud.constant.SatSystemGlobalConstant;
-import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.entity.BDataTransmissionTask;
 import com.ht.cloud.model.entity.BStation;
-import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.vo.DataTransTaskVerifyVO;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBStationService;
@@ -17,7 +13,6 @@ import com.ht.cloud.service.IDCustomDictService;
 import com.ht.cloud.service.IDataTransTaskVerifyService;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.utils.StrUtil;
-import com.sf.mq.service.IRocketMQService;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -72,8 +67,6 @@ public class DataTransTaskVerifyServiceImpl implements IDataTransTaskVerifyServi
     private IBStationService stationService;
     @Autowired
     private IDCustomDictService customDictService;
-    @Autowired
-    private IRocketMQService rocketMQService;
 
     @Data
     @AllArgsConstructor
@@ -101,7 +94,7 @@ public class DataTransTaskVerifyServiceImpl implements IDataTransTaskVerifyServi
     }
 
     @Override
-    public DataTransTaskVerifyVO verify(InputStream in, LocalDateTime startTime, LocalDateTime endTime, boolean sendDingTalk) {
+    public DataTransTaskVerifyVO verify(InputStream in, LocalDateTime startTime, LocalDateTime endTime) {
         // 1. 读取卫星映射配置（Excel标识 -> 数据库代号）
         Map<String, String> codeMap = customDictService.getDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_CODE_MAP);
         Map<String, String> nameMap = customDictService.getDictMapping(SatCustomDictGlobalConstant.DATA_TRANS_SAT_NAME_MAP);
@@ -208,16 +201,6 @@ public class DataTransTaskVerifyServiceImpl implements IDataTransTaskVerifyServi
             extraDbRecords.forEach(record -> summary.append(record).append("\n"));
         }
 
-        // 8. 发送钉钉通知
-        if (sendDingTalk) {
-            StringBuilder msg = new StringBuilder(summary);
-            if (!notFoundRecords.isEmpty()) {
-                msg.append("\nExcel中未在数据库找到的记录:\n");
-                notFoundRecords.forEach(record -> msg.append(record).append("\n"));
-            }
-            sendDingTalk(msg.toString());
-        }
-
         DataTransTaskVerifyVO vo = new DataTransTaskVerifyVO();
         vo.setExcelTotal(excelRecords.size());
         vo.setDbTotal(dbTasks.size());
@@ -299,16 +282,5 @@ public class DataTransTaskVerifyServiceImpl implements IDataTransTaskVerifyServi
                 reader.close();
             }
         }
-    }
-
-    /**
-     * 通过 RocketMQ -> 钉钉机器人链路发送核对结果
-     */
-    private void sendDingTalk(String message) {
-        DingTalkMessage dingTalkMsg = new DingTalkMessage(SatSystemGlobalConstant.RAAN_ERROR_SATELLITE_ID,
-                "数传圈次核对", message, DingTalkLogEnum.DATA_TRANS_MATCH_ERROR);
-        rocketMQService.asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_DING_TALK_MSG
-                .concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
-        log.info("数传圈次核对结果已发送至钉钉");
     }
 }

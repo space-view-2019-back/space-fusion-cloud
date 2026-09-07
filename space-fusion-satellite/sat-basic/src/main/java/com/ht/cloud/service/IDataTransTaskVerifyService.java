@@ -16,13 +16,12 @@ public interface IDataTransTaskVerifyService {
     /**
      * Excel 数传圈次核对
      *
-     * @param in           Excel 文件流
-     * @param startTime    核对开始时间
-     * @param endTime      核对结束时间
-     * @param sendDingTalk 是否发送钉钉通知
+     * @param in        Excel 文件流
+     * @param startTime 核对开始时间
+     * @param endTime   核对结束时间
      * @return 核对结果
      */
-    DataTransTaskVerifyVO verify(InputStream in, LocalDateTime startTime, LocalDateTime endTime, boolean sendDingTalk);
+    DataTransTaskVerifyVO verify(InputStream in, LocalDateTime startTime, LocalDateTime endTime);
 
     /**
      * 获取卫星代号映射（Excel卫星代号 -> 数据库代号）

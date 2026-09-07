@@ -42,8 +42,7 @@ public class DataTransTaskVerifyController {
     @SatPermission(apiDesc = "Excel数传圈次核对")
     public CommonResponse<DataTransTaskVerifyVO> verify(MultipartFile file,
                                                         @RequestParam String startTime,
-                                                        @RequestParam String endTime,
-                                                        @RequestParam(defaultValue = "false") Boolean sendDingTalk) {
+                                                        @RequestParam String endTime) {
         if (ObjectUtil.isNull(file) || file.isEmpty()) {
             return CommonResponse.error("请上传Excel文件");
         }
@@ -54,7 +53,7 @@ public class DataTransTaskVerifyController {
                 return CommonResponse.error("时间格式错误，请使用yyyy-MM-dd HH:mm:ss格式");
             }
             return CommonResponse.success(dataTransTaskVerifyService.verify(
-                    file.getInputStream(), startDateTime, endDateTime, Boolean.TRUE.equals(sendDingTalk)));
+                    file.getInputStream(), startDateTime, endDateTime));
         } catch (Exception e) {
             log.error("数传圈次核对出错: {}", e.getMessage(), e);
             return CommonResponse.error("核对过程中出错: " + e.getMessage());
