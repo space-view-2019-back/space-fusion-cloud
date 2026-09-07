@@ -102,7 +102,7 @@ public class SatelliteDataAnalysisServiceImpl implements ISatelliteDataAnalysisS
         // 按卫星名称排序输出
         volumeMap.entrySet().stream()
                 .filter(entry -> satelliteNames.containsKey(entry.getKey()))
-                .sorted(Map.Entry.comparingByValue(Comparator.comparing(satelliteNames::get)))
+                .sorted(Map.Entry.comparingByKey(Comparator.comparing(satelliteNames::get)))
                 .forEach(entry -> {
                     List<SatelliteDataAnalysisVO.VolumePoint> points = entry.getValue().entrySet().stream()
                             .map(e -> new SatelliteDataAnalysisVO.VolumePoint(e.getKey(),
