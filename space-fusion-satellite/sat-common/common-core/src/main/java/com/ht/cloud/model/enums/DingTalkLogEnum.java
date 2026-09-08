@@ -30,6 +30,7 @@ public enum DingTalkLogEnum {
     AIS_RECEIVE_ERROR(18, "AIS数据接收异常"),
     HY_TASK_PUSH(19, "HY任务推送"),
     ORBIT_RAAN_EXCEPTION(20, "卫星漂移判定异常"),
+    TELEMETRY_PLAN_CHECK(21, "遥测计划检查")
     ;
 
     @JsonValue

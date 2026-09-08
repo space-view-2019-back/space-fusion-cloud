@@ -115,7 +115,7 @@ public class MemoryController {
         Map<Long, Map<DingTalkLogEnum, List<DingBootVo>>> satelliteDingTalkMap = new HashMap<>();
 
         // 内置钉钉，缓存所有消息类型
-        List<DingBootVo> sysDingRobotList = dingTalkRobotService.list(bootDTO).stream().filter(DingBootVo::isSys).toList();
+        List<DingBootVo> sysDingRobotList = dingTalkRobotService.list(bootDTO).stream().filter(DingBootVo::isSys).collect(Collectors.toList());
         for (DingTalkLogEnum talkLogEnum : DingTalkLogEnum.values()) {
             Map<DingTalkLogEnum, List<DingBootVo>> logEnumListMap = new HashMap<>();
             logEnumListMap.put(talkLogEnum, sysDingRobotList);

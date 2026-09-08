@@ -488,7 +488,7 @@ public class TleParse {
         // 计算纬度辐角漂移率 (deg/s)
         // 纬度辐角 u = w + v, 其变化率 u_dot = w_dot + v_dot
         // 在一个周期内平均v_dot=n,所以u_dot_avg = w_dot + n
-        double argpDotRad = 0.75 * n * j2 * Math.pow(re / p, 2) * (5 * cosI * cosI - 1);
+        double argpDotRad = 0.75 * n0 * j2 * Math.pow(re / p, 2) * (5 * cosI * cosI - 1);
 
         double argLatDotRad = n + argpDotRad;
         tleParseResult.setArgLatDriftRate(Math.toDegrees(argLatDotRad));

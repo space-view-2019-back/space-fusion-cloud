@@ -265,6 +265,8 @@ public class BTleParseResult implements Serializable {
         double subDeg = 0.0;
         if (deg > 180.0) {
             subDeg = 360.0;
+        } else if(deg < -180.0) {
+            subDeg = - 360.0;
         }
         return deg - subDeg;
     }

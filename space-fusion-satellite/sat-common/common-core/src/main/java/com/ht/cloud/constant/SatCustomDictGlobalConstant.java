@@ -70,6 +70,11 @@ public class SatCustomDictGlobalConstant {
     public static final String SATELLITE_AUTO_LIST_HY = "SATELLITE_AUTO_LIST_HY";
 
     /**
+     * 遥测计划检查卫星列表（value 为卫星 en_name 字符串数组）
+     */
+    public static final String TELEMETRY_PLAN_CHECK_SAT_LIST = "TELEMETRY_PLAN_CHECK_SAT_LIST";
+
+    /**
      * 微厘轨控计划
      */
     public static final String ALNES_ORBIT_CTL_CFG = "ALNES_ORBIT_CTL_CFG";
@@ -90,6 +95,22 @@ public class SatCustomDictGlobalConstant {
      * 微厘推送渠道，可操作人员
      */
     public static final String ALNES_PUSH_CHANNEL_USER = "ALNES_PUSH_CHANNEL_USER";
+
+
+    /**
+     * 数传圈次核对-卫星代号映射（Excel卫星代号->数据库代号，JSON存储）
+     */
+    public static final String DATA_TRANS_SAT_CODE_MAP = "DATA_TRANS_SAT_CODE_MAP";
+
+    /**
+     * 数传圈次核对-卫星名称映射（Excel卫星名称->数据库代号，JSON存储）
+     */
+    public static final String DATA_TRANS_SAT_NAME_MAP = "DATA_TRANS_SAT_NAME_MAP";
+
+    /**
+     * 卫星数据分析-卫星服务商映射（卫星中文名->服务商，JSON存储）
+     */
+    public static final String SATELLITE_PROVIDER_MAP = "SATELLITE_PROVIDER_MAP";
 
 
     //d_enumerate 保留一条数据即可
