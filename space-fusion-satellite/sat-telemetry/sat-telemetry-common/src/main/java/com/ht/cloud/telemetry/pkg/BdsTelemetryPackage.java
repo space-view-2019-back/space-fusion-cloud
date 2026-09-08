@@ -37,7 +37,6 @@ public class BdsTelemetryPackage extends BaseTelemetryPackage {
         this.pkg = pkg;
         this.params = CacheManager.getPkgBParams(pkg.getId());
         super.delayFlag = DelayFlagEnum.REALTIME;
-        super.canFlag = false;
         super.data = data;
     }
 

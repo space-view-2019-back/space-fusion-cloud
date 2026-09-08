@@ -17,6 +17,7 @@ import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.ISInstructionUpdateLogService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +56,7 @@ public class InstructionGroupController {
     /**
      * 保存或更新指令分组
      */
+    @Operation(summary = "保存或更新指令分组", description = "新增或更新指令分组信息")
     @PostMapping("/saveOrUpdate")
     @SatPermission(satellite = true, apiDesc = "保存或更新指令分组")
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody SaveInsGroupDTO dataDto) {
@@ -103,6 +105,7 @@ public class InstructionGroupController {
     /**
      * 获取分组列表
      */
+    @Operation(summary = "获取分组列表", description = "根据卫星获取指令分组列表")
     @PostMapping("/getList")
     @SatPermission(satellite = true, apiDesc = "获取分组列表")
     public CommonResponse<?> getList(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
@@ -118,6 +121,7 @@ public class InstructionGroupController {
     /**
      * 获取分组映射
      */
+    @Operation(summary = "获取分组映射", description = "获取指令分组ID与代号名称的映射")
     @PostMapping("/getMapping")
     @SatPermission(satellite = true, apiDesc = "获取分组映射")
     public CommonResponse<Map<Long, String>> getMapping() {
@@ -128,6 +132,7 @@ public class InstructionGroupController {
     /**
      * 删除指令分组
      */
+    @Operation(summary = "删除指令分组", description = "删除指令分组，存在未审批指令时禁止删除")
     @PostMapping("/remove")
     @SatPermission(satellite = true, apiDesc = "删除指令分组")
     public CommonResponse<?> remove(@Param("groupId") Long groupId) {

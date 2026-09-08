@@ -20,7 +20,13 @@ public enum TelemetryTypeEnum {
     MIXED((byte) 5, "混合"),
     CAN_MIXED((byte) 6, "CAN混合"),
     DATA_TRANSMISSION((byte) 7, "数传除CAN外虚拟信道数据"),
-    BDS_REALTIME((byte) 8, "北斗报文实时"),;
+    BDS_REALTIME((byte) 8, "北斗报文实时"),
+
+    REALTIME_AOS((byte) 9, "测控实时_随路"),
+    DELAYED_AOS((byte) 10, "测控延时_随路"),
+    AOS_MIXED((byte) 11, "随路混合"),
+
+    ;
 
     @JsonValue
     @EnumValue
@@ -38,57 +44,12 @@ public enum TelemetryTypeEnum {
             case 5 -> MIXED;
             case 6 -> CAN_MIXED;
             case 7 -> DATA_TRANSMISSION;
+            case 8 -> BDS_REALTIME;
+            case 9 -> REALTIME_AOS;
+            case 10 -> DELAYED_AOS;
+            case 11 -> AOS_MIXED;
             default -> null;
         };
     }
 
-    /**
-     * 根据延迟标志和CAN标志获取遥测数据包类型。
-     *
-     * @param delayFlag 延迟标志，指示是否为延迟数据包
-     * @param canFlag   CAN标志，指示是否为CAN数据包
-     * @return 对应的遥测数据包类型
-     */
-    public static TelemetryTypeEnum getPackageType(Boolean delayFlag, Boolean canFlag) {
-        if (delayFlag) {
-            if (canFlag) {
-                return CAN_DELAYED;
-            } else {
-                return DELAYED;
-            }
-        } else {
-            if (canFlag) {
-                return CAN_REALTIME;
-            } else {
-                return REALTIME;
-            }
-        }
-    }
-
-    /**
-     * 根据延迟标志和CAN标志获取遥测数据包类型。
-     *
-     * @param delayFlagEnum 延迟标志枚举
-     * @param canFlag       CAN标志，指示是否为CAN数据包
-     * @return 对应的遥测数据包类型
-     */
-    public static TelemetryTypeEnum getPackageType(DelayFlagEnum delayFlagEnum, Boolean canFlag) {
-        switch (delayFlagEnum) {
-            case REALTIME -> {
-                if (canFlag) {
-                    return CAN_REALTIME;
-                } else {
-                    return REALTIME;
-                }
-            }
-            case DELAYED -> {
-                if (canFlag) {
-                    return CAN_DELAYED;
-                } else {
-                    return DELAYED;
-                }
-            }
-        }
-        return null;
-    }
 }

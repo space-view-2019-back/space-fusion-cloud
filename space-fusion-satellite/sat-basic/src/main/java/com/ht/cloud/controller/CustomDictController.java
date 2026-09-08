@@ -4,6 +4,7 @@ import com.ht.cloud.service.IDCustomDictService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,7 @@ public class CustomDictController {
     /**
      * 字典值获取
      */
+    @Operation(summary = "字典值获取", description = "根据字典标识获取自定义字典值")
     @PostMapping("/get")
     @SatPermission(satellite = true, apiDesc = "字典值获取", type = ApiTypeEnum.SYSTEM_API)
     public CommonResponse<String> getValue(@RequestParam String label) {

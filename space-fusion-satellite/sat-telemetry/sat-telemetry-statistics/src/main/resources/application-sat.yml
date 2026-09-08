@@ -19,12 +19,12 @@ spring:
         pgMaster:
           driver-class-name: org.postgresql.Driver
           type: com.alibaba.druid.pool.DruidDataSource
-#          url: jdbc:postgresql://10.67.206.150:5432/space_fusion_satellite
-#          username: postgres
-#          password: 123456
-          url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite
-          username: spaceview
-          password: SpaceView2019@PG
+          url: jdbc:postgresql://10.67.206.150:5432/space_fusion_satellite
+          username: postgres
+          password: 123456
+#          url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite
+#          username: spaceview
+#          password: SpaceView2019@PG
           #druid相关配置
           druid:
             #监控统计拦截的filters
@@ -49,12 +49,12 @@ spring:
         pgTlmAnomaly:
           driver-class-name: org.postgresql.Driver
           type: com.alibaba.druid.pool.DruidDataSource
-#          url: jdbc:postgresql://10.67.206.150:5432/space_fusion_satellite_tlm_anomaly
-#          username: postgres
-#          password: 123456
-          url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite_tlm_anomaly
-          username: spaceview
-          password: SpaceView2019@PG
+          url: jdbc:postgresql://10.67.206.150:5432/space_fusion_satellite_tlm_anomaly
+          username: postgres
+          password: 123456
+#          url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite
+#          username: spaceview
+#          password: SpaceView2019@PG
           #druid相关配置
           druid:
             #监控统计拦截的filters
@@ -79,7 +79,10 @@ spring:
         tdMaster:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: com.taosdata.jdbc.TSDBDriver
-          url: jdbc:TAOS://8.138.255.249:6030/satplatform_cloud
+#          url: jdbc:TAOS://8.138.255.249:6030/satplatform_cloud
+#          username: root
+#          password: SpaceView2019@TD
+          url: jdbc:TAOS://127.0.0.1:6030/space_fusion_satellite_test
           username: root
           password: SpaceView2019@TD
           #druid相关配置

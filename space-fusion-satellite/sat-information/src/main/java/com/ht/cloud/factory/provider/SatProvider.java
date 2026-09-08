@@ -1,14 +1,13 @@
 package com.ht.cloud.factory.provider;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.model.bo.DataTransmissionMessageBO;
 import com.ht.cloud.model.bo.InstructionData;
-import com.ht.cloud.model.bo.SecretKey;
 import com.ht.cloud.model.entity.BProviderFrameConfig;
 import com.ht.cloud.model.entity.BProviderTcp;
 import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.NettyMessage;
 import com.ht.cloud.model.vo.ProviderInfoType;
@@ -89,7 +88,7 @@ public class SatProvider extends BaseProvider {
     }
 
     @Override
-    public InstructionData generateInstructionData(String sendData, BSatellite satellite) {
+    public InstructionData generateInstructionData(String sendData, BStation station, BSatellite satellite) {
         // 目标地址,天链使用配置地址，其他使地面站来源地址
         String tarHex = provider.getTarMark();
         InstructionData insData = new InstructionData(tarHex);
@@ -99,8 +98,9 @@ public class SatProvider extends BaseProvider {
             return insData;
         }
         if (!provider.getIsUseTarMark()) {
-            String statcionKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, satellite.getId()).concat("send");
-            tarHex = ServiceUtil.instance.getRedisService().get(statcionKey).toString();
+//            String statcionKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, satellite.getId()).concat("send");
+//            tarHex = ServiceUtil.instance.getRedisService().get(statcionKey).toString();
+            tarHex = station.getBitMark();
         }
         ProviderInfoType proInfo = hexInfoTypeMap.get(infoTypeMap.get(InformationTypeEnum.INSTRUCTION.getCode()));
         /* 遥控信息格式 */
@@ -118,7 +118,7 @@ public class SatProvider extends BaseProvider {
         telemetryHexData.append(sendData);
         String satHex = getCatalogNumber(satellite);
         // 指令包装生成
-        insData.setSendData(generateData(satHex, tarHex, InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now, true));
+        insData.setSendData(generateData(satHex, tarHex,station.isAos()? InformationTypeEnum.INSTRUCTION_AOS: InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now, true));
         return insData;
     }
 
@@ -276,7 +276,7 @@ public class SatProvider extends BaseProvider {
         telemetryHexData.append("01").append(HexUtil.reverseHex(getTodaySumMinutesHex(now, timeConfig.getCodeLength())))
                 .append(telemetryData);
         String satHex = getCatalogNumber(satellite);
-        return generateData(satHex, provider.getTarMark(), InformationTypeEnum.TELEMETRY, telemetryHexData.toString(), now, true);
+        return generateData(satHex, provider.getTarMark(), InformationTypeEnum.TELEMETRY_AOS, telemetryHexData.toString(), now, true);
     }
 
     private String getXorForHex(String telemetryHexData) {
@@ -341,6 +341,7 @@ public class SatProvider extends BaseProvider {
         List<BProviderFrameConfig> infoTypeConfig = proInfo.getHandle();
         switch (msg.getTypeEnum()) {
             case TELEMETRY:
+            case TELEMETRY_AOS:
             case TELEMETRY_PLAYBACK:
                 for (BProviderFrameConfig providerConfig : infoTypeConfig) {
                     if (providerConfig.getCodeLength() != -1) {

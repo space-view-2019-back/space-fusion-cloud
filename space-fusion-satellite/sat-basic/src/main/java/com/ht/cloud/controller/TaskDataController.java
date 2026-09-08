@@ -8,10 +8,12 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
+import com.ht.cloud.model.dto.TaskDataDownloadDTO;
 import com.ht.cloud.model.dto.TaskDataHandleDTO;
 import com.ht.cloud.model.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.model.dto.TaskDataQueryDTO;
 import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.FilePathTypeEnum;
 import com.ht.cloud.model.enums.ServiceLogTypeEnum;
 import com.ht.cloud.model.enums.TaskDataTypeEnum;
 import com.ht.cloud.model.enums.TaskTypeEnum;
@@ -21,15 +23,21 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.ArrayUtil;
+import com.sf.core.utils.HWOBSUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
+import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -60,6 +68,7 @@ public class TaskDataController {
     /**
      * 查询任务数据列表（分页）
      */
+    @Operation(summary = "查询任务数据列表（分页）", description = "分页查询任务数据列表，支持遥测帧与数传任务数据关联展示")
     @PostMapping("/listPaging")
     @SatPermission(satellite = true, apiDesc = "查询任务数据列表（分页）")
     public CommonResponse<?> listPaging(@RequestBody @Valid TaskDataQueryDTO queryDTO) {
@@ -186,6 +195,7 @@ public class TaskDataController {
     /**
      * 处理任务数据
      */
+    @Operation(summary = "处理任务数据", description = "校验并处理任务数据，支持不同类型与虚拟通道配置")
     @PostMapping("/handleTaskData")
     @SatPermission(satellite = true, apiDesc = "处理任务数据")
     public CommonResponse<?> handleTaskData(@Validated @RequestBody TaskDataHandleTypeDTO handleInfo) {
@@ -260,6 +270,7 @@ public class TaskDataController {
     /**
      * 获取卫星文件处理类型
      */
+    @Operation(summary = "获取卫星文件处理类型", description = "获取指定卫星的文件处理类型配置")
     @PostMapping("/getHandleConfig")
     @SatPermission(satellite = true, apiDesc = "获取卫星文件处理类型")
     public CommonResponse<?> getHandleConfig(@Valid @RequestBody QuerySatelliteDTO satelliteDTO) {
@@ -272,6 +283,7 @@ public class TaskDataController {
     /**
      * 获取任务文件类型接口
      */
+    @Operation(summary = "获取任务文件类型接口", description = "获取任务文件类型下拉选项列表")
     @PostMapping("/getTaskDataType")
     @SatPermission(satellite = true, apiDesc = "获取任务文件类型接口")
     public CommonResponse<?> getTaskDataType() {
@@ -280,5 +292,76 @@ public class TaskDataController {
             ret.add(new VueSelectVO(temp.getDesc(), temp.getType().toString()));
         }
         return CommonResponse.success(ret);
+    }
+
+
+    /**
+     * 下载任务数据文件（仅支持OBS存储类型的任务数据）
+     *
+     * @param downloadDTO 任务数据下载DTO
+     * @param response    HTTP响应对象
+     * @return 返回下载结果
+     */
+    @Operation(summary = "下载任务数据文件", description = "根据任务数据ID从OBS下载对应的数据文件到前端")
+    @PostMapping("/fileDownload")
+    @SatPermission(satellite = true, apiDesc = "下载任务数据文件")
+    public CommonResponse<?> fileDownload(@RequestBody @Valid TaskDataDownloadDTO downloadDTO, HttpServletResponse response) {
+        Long dataId = downloadDTO.getDataId();
+        /* 校验数据ID */
+        if (ObjectUtil.isNull(dataId)) {
+            return CommonResponse.error("传入的任务数据ID为空！");
+        }
+        /* 根据ID查询任务数据 */
+        BTaskData taskData = taskDataService.getById(dataId);
+        if (ObjectUtil.isNull(taskData)) {
+            return CommonResponse.error("任务数据不存在或已删除！");
+        }
+        /* 仅支持下载OBS存储类型的数据文件 */
+        if (ObjectUtil.isNull(taskData.getPathType()) || !FilePathTypeEnum.OBS.equals(taskData.getPathType())) {
+            return CommonResponse.error("仅支持下载OBS存储的任务数据文件！");
+        }
+        String bucketName = taskData.getPathConfig();
+        String objectKey = taskData.getPath();
+        if (StrUtil.isBlank(bucketName) || StrUtil.isBlank(objectKey)) {
+            return CommonResponse.error("文件的存储路径信息缺失，无法下载！");
+        }
+        /* 判断OBS对象是否存在 */
+        if (!HWOBSUtil.hasObjectMetadata(bucketName, objectKey)) {
+            return CommonResponse.error("OBS上不存在该文件，可能已过期或已被清理！");
+        }
+        /* 下载文件名：优先使用数据库中的文件名称 */
+        String fileName = StrUtil.isBlank(taskData.getName())
+                ? objectKey.substring(objectKey.lastIndexOf('/') + 1)
+                : taskData.getName();
+        try {
+            outFile(response, fileName, bucketName, objectKey);
+        } catch (IOException e) {
+            log.error("任务数据文件下载失败！dataId:[{}], bucket:[{}], objectKey:[{}]", dataId, bucketName, objectKey, e);
+        }
+        return CommonResponse.success();
+    }
+
+    /**
+     * 输出OBS对象内容到响应流（流式直传，不落盘）
+     *
+     * @param response   HTTP响应对象
+     * @param fileName   下载文件名称
+     * @param bucketName OBS bucket名称
+     * @param objectKey  OBS对象路径
+     * @throws IOException IO异常
+     */
+    private void outFile(HttpServletResponse response, String fileName, String bucketName, String objectKey) throws IOException {
+        String encodedName = URLEncoder.encode(fileName, "UTF-8");
+        response.setHeader("Content-Disposition", "attachment;filename=" + encodedName);
+        response.setHeader("File-Name", encodedName);
+        response.setHeader("Access-Control-Expose-Headers", "Content-Disposition,File-Name");
+        ServletOutputStream outputStream = response.getOutputStream();
+        try {
+            if (!HWOBSUtil.downloadToOutputStream(bucketName, objectKey, outputStream)) {
+                throw new IOException("从OBS流式下载对象失败");
+            }
+        } finally {
+            outputStream.close();
+        }
     }
 }

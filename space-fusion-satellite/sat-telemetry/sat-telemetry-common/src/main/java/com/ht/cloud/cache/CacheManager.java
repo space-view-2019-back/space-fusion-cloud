@@ -14,12 +14,15 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.impl.TDBFrameDataServiceImpl;
 import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.telemetry.param.factory.CustomFunctionFactory;
 import com.ht.cloud.thread.TelemetryPlaybackThread;
 import com.ht.cloud.utils.*;
+import com.sf.core.exception.InvalidParamException;
+import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.*;
 import com.sf.mq.service.IRocketMQService;
 import lombok.Getter;
@@ -34,6 +37,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -323,10 +327,13 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         log.info("[缓存]Key：[{}]，Value：[{}]映射创建完毕...", "SatelliteId", "BSatellite");
 
 //        SATELLITE_ID_TO_BSATELLITE_CACHE.forEach((satelliteId,satInfo)->{
-//            List<BPackage> packageList =  SpringUtil.getBean(IBPackageService.class).lambdaQuery()
+        Long satelliteId = Long.parseLong("2054843967530471424");
+
+//        SpringUtil.getBean(ITDBFrameDataService.class).partition(List.of(satelliteId));
+//         List<BPackage> packageList =  SpringUtil.getBean(IBPackageService.class).lambdaQuery()
 //                    .select(BPackage::getId).eq(ObjectUtil.isNotNull(satelliteId), BPackage::getSatelliteId,satelliteId).list();
-//            SpringUtil.getBean(IBPackageDataService.class).createChildTable(packageList);
-////            SpringUtil.getBean(IBPackageDataService.class).clearChildTable(satId);
+//            SpringUtil.getBean(ITDBPackageDataService.class).partition(packageList.stream().map(BPackage::getId).collect(Collectors.toSet()));
+
 //        });
     }
 
@@ -1147,6 +1154,20 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     public static String getWatchFormula(Long userId, Long ruleId) {
         return watchRuleIdCache.get(userId).get(ruleId);
+    }
+
+    public static Long  getObsPathSatInfo(String obsFilePath){
+        AtomicReference<BSatellite> sateRef = new AtomicReference<>();
+        List<String> filePath =  Arrays.stream(obsFilePath.split("/")).toList();
+        CacheManager.getSATELLITE_ID_TO_BSATELLITE_CACHE().forEach((sid,satInfo)->{
+            if(filePath.contains(satInfo.getEnName())){
+                sateRef.set(satInfo);
+            }
+        });
+        if(ObjectUtil.isNull(sateRef.get())){
+           throw  new InvalidParamException("异常OBS路径： "+obsFilePath);
+        }
+        return sateRef.get().getId();
     }
 
     @Override

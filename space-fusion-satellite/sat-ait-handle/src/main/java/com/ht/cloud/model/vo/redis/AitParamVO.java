@@ -1,8 +1,11 @@
 package com.ht.cloud.model.vo.redis;
 
+import com.sf.core.utils.JacksonUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -24,5 +27,14 @@ public class AitParamVO {
     }
     public String paramId() {
         return String.format("%s_%s", packageId() , paramCode);
+    }
+
+    public static void main(String[] args) {
+        AitParamVO aitParamVO = new AitParamVO();
+        aitParamVO.setStarCode("SAT001");
+        aitParamVO.setParamCode("XS001");
+        aitParamVO.setRawValue("1");
+        aitParamVO.setGatherTime("2020-01-01 00:00:00");
+        System.out.println(JacksonUtil.toJsonString(List.of(aitParamVO)));
     }
 }

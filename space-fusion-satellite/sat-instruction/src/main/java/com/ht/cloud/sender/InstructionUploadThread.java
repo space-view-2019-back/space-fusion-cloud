@@ -21,6 +21,7 @@ import com.ht.cloud.model.vo.InstructionQueueVo;
 import com.ht.cloud.utils.CommonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StringUtil;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.DateUtil;
@@ -586,7 +587,9 @@ public class InstructionUploadThread extends Thread {
             log.error("====无地面站发送标识====");
             return false;
         }
-        BStation curStation = ServiceUtil.instance.getStationService().lambdaQuery().eq(BStation::getBitMark, String.valueOf(stationMark)).one();
+        BStation curStation = ServiceUtil.instance.getStationService().lambdaQuery()
+                .select(BStation::getBitMark,BStation::getName,BStation::isAos).eq(BStation::getBitMark, String.valueOf(stationMark))
+                .last(SfCoreSystemGlobalConstant.LAST_ONE).one();
         if (ObjectUtil.isNull(curStation)) {
             log.error("!!!异常地面站发送标识【{}】!!!", stationMark);
             return false;
@@ -594,7 +597,7 @@ public class InstructionUploadThread extends Thread {
         // 设置供应商
         tcpSendMessage.setProviderId(curStation.getProviderId());
         tcpSendMessage.setStation(curStation);
-        log.info("【{}】发送指令===>>> {}", curStation.getName(), currInstruction.getDescription());
+        log.info("【{}】{}发送指令===>>> {}", curStation.getName(),curStation.getBitMark(), currInstruction.getDescription());
         String sendStationInfo = String.format("指令发往【%s】", curStation.getName());
         pushInstructionData(InsJudgeStatusEnum.WAIT, SatSystemGlobalConstant.DEF_PARENT_ID, sendStationInfo);
 

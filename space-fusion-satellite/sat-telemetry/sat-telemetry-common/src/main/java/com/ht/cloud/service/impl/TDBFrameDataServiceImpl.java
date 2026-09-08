@@ -59,6 +59,8 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
         add(TelemetryTypeEnum.CAN_DELAYED);
         add(TelemetryTypeEnum.MIXED);
         add(TelemetryTypeEnum.CAN_MIXED);
+
+        add(TelemetryTypeEnum.AOS_MIXED);
     }};
 
     @Override

@@ -1,10 +1,12 @@
 package com.ht.cloud.controller;
 
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.ParseDatConfig;
 import com.ht.cloud.startup.ParamDataPusher;
 import com.ht.cloud.thread.DataTransPackageThread;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,7 +29,8 @@ public class ParamDataController {
      */
     @SatPermission(apiDesc = "解析数传遥测包", satellite = true)
     @PostMapping("/parseDatPackage")
-    public CommonResponse<String> parseDatPackage(@RequestBody ParseDatConfig parseDatConfig) {
+    public CommonResponse<String> parseDatPackage(@RequestBody  @Valid ParseDatConfig parseDatConfig) {
+        parseDatConfig.setSatelliteId(CacheManager.getObsPathSatInfo(parseDatConfig.getObsFilePath()));
         ParamDataPusher.singleThreadPool.execute(new DataTransPackageThread(parseDatConfig));
         return CommonResponse.success();
     }

@@ -178,6 +178,7 @@ public class TaskPlanController {
      * @param query 查询条件对象，包含卫星ID、测站ID、任务类型、时间范围等参数
      * @return CommonResponse<Object> 返回分页后的任务列表数据
      */
+    @Operation(summary = "任务列表（分页）", description = "分页查询数传、测控、成像等任务列表")
     @PostMapping(value = "/listPage")
     @SatPermission(satellite = true, apiDesc = "/listPage")
     public CommonResponse<Object> listPage(@RequestBody @Valid QueryTelemetryPlanVO query) {
@@ -280,6 +281,7 @@ public class TaskPlanController {
      *
      * @param batchCheckConflictPlanBO 待冲突检测圈次
      */
+    @Operation(summary = "批量任务冲突检测", description = "对多个任务进行冲突检测")
     @PostMapping("/checkConflictBatch")
     @SatPermission(satellite = true, apiDesc = "批量任务冲突检测")
     public CommonResponse<?> checkConflictBatch(@RequestBody @Valid BatchCheckConflictPlanBO batchCheckConflictPlanBO) {
@@ -296,6 +298,7 @@ public class TaskPlanController {
      *
      * @param plan 待冲突检测圈次
      */
+    @Operation(summary = "任务冲突检测", description = "对单个任务进行站点与时间冲突检测")
     @PostMapping("/checkConflict")
     @SatPermission(satellite = true, apiDesc = "任务冲突检测")
     public CommonResponse<?> checkConflict(@RequestBody @Valid CheckConflictPlanBO plan) {

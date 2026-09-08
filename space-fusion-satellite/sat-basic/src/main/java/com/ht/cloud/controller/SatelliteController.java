@@ -192,7 +192,7 @@ public class SatelliteController {
             Map<Long, Object> ctlParamCfgMap = JacksonUtil.jsonToMap(customDictService.getValue(SatCustomDictGlobalConstant.ALNES_ORBIT_CTL_CFG), Long.class, Object.class);
             loginUserAuthSatellite.getSatelliteIds().removeIf(satelliteId -> !ctlParamCfgMap.containsKey(satelliteId));
         }
-        return CommonResponse.success(satelliteService.queryAuthedSatellite(loginUserAuthSatellite.getSatelliteIds(), menuSatelliteDTO.isAllSat()));
+        return CommonResponse.success(satelliteService.queryAuthedSatellite(loginUserAuthSatellite.getSatelliteIds(), menuSatelliteDTO));
     }
 
     /**

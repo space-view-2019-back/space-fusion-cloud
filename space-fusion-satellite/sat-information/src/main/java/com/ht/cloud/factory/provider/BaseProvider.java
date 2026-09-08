@@ -4,10 +4,7 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.bo.InstructionData;
-import com.ht.cloud.model.entity.BProvider;
-import com.ht.cloud.model.entity.BProviderFrameConfig;
-import com.ht.cloud.model.entity.BProviderTcp;
-import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.HandleTypeEnum;
 import com.ht.cloud.model.enums.InformationTypeEnum;
 import com.ht.cloud.model.enums.TcpDataTypeEnum;
@@ -126,7 +123,7 @@ public abstract class BaseProvider {
     /**
      * 生成遥测格式
      */
-    public abstract InstructionData generateInstructionData(String sendData, BSatellite satellite);
+    public abstract InstructionData generateInstructionData(String sendData, BStation station,BSatellite satellite);
 
     /**
      * 生成心跳格式

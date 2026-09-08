@@ -106,6 +106,12 @@ public class BStation implements Serializable {
      * 是否有卫星过境
      */
     private Boolean isPassing;
+
+    /**
+     * 是否随路站点
+     */
+    private boolean aos;
+
     /**
      * 当前地面站仰角
      */

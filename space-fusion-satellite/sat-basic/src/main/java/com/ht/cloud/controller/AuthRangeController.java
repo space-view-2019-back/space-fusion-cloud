@@ -15,6 +15,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -48,6 +49,7 @@ public class AuthRangeController {
     /**
      * 查询可编辑授权列表
      */
+    @Operation(summary = "查询可编辑授权列表", description = "查询当前用户可编辑的授权范围列表")
     @PostMapping("/queryEditList")
     @SatPermission(satellite = true, apiDesc = "查询可编辑授权列表")
     public CommonResponse<List<VueSelectVO>> queryEditList(@RequestBody @Valid QueryAuthRangeDto authRangeDto) {
@@ -58,6 +60,7 @@ public class AuthRangeController {
     /**
      * 获取授权列表
      */
+    @Operation(summary = "获取授权列表", description = "根据查询条件获取授权范围列表")
     @PostMapping("/queryList")
     @SatPermission(satellite = true, apiDesc = "获取授权列表")
     public CommonResponse<List<AuthRangeVo>> queryList(@RequestBody @Valid QueryAuthRangeDto authRangeDto) {
@@ -67,6 +70,7 @@ public class AuthRangeController {
     /**
      * 保存授权信息
      */
+    @Operation(summary = "保存授权信息", description = "新增或更新授权范围信息，需至少包含一个关联参数ID")
     @SatPermission(satellite = true, apiDesc = "保存授权信息")
     @PostMapping("/save")
     public CommonResponse<List<VueSelectVO>> save(@RequestBody @Valid SaveAuthRangeDto saveAuthRangeDto) {
@@ -114,6 +118,7 @@ public class AuthRangeController {
     /**
      * 移除授权的某个参数
      */
+    @Operation(summary = "移除授权的某个参数", description = "从授权范围中移除指定的关联参数，若参数为空则删除该授权")
     @SatPermission(satellite = true, apiDesc = "移除授权的某个参数")
     @PostMapping("/moveRef")
     public CommonResponse<List<VueSelectVO>> moveRef(@RequestBody @Valid CancelAuthRangeDto authRangeDto) {
@@ -146,6 +151,7 @@ public class AuthRangeController {
     /**
      * 移除授权
      */
+    @Operation(summary = "移除授权", description = "根据授权范围ID删除授权范围记录")
     @SatPermission(satellite = true, apiDesc = "移除授权")
     @PostMapping("/moveAuth")
     public CommonResponse<List<VueSelectVO>> moveAuth(@RequestBody @Valid MoveAuthRangeDto authRangeDto) {
@@ -159,6 +165,7 @@ public class AuthRangeController {
     /**
      * 授权参数顺序调整
      */
+    @Operation(summary = "授权参数顺序调整", description = "根据传入的ID顺序更新授权范围中关联参数的排序")
     @SatPermission(satellite = true, apiDesc = "授权参数顺序调整")
     @PostMapping("/sortChange")
     public CommonResponse<List<VueSelectVO>> sortChange(@RequestBody @Valid AuthSortChangeDto authRangeDto) {
@@ -177,6 +184,7 @@ public class AuthRangeController {
     /**
      * 复制授权信息
      */
+    @Operation(summary = "复制授权信息", description = "将指定授权范围复制到其他卫星，依据参数编码映射关联参数")
     @SatPermission(satellite = true, apiDesc = "复制授权信息")
     @PostMapping("/copy")
     public CommonResponse<?> copy(@RequestBody @Valid AuthRangeCopyDto authRangeCopyDto) {

@@ -12,7 +12,7 @@ public class QueryMenuSatelliteDTO {
     private Long menuId;
 
     /**
-     * 类型： 9-轨控
+     * 类型： 9-轨控  8-图像处理
      */
     private Integer type;
 

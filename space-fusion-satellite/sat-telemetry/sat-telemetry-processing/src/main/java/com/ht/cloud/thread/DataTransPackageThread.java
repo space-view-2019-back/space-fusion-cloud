@@ -7,15 +7,13 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.model.bo.ParseDatConfig;
+import com.ht.cloud.model.bo.pkg.CustomPackageTime;
 import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.service.IBPackageService;
 import com.ht.cloud.utils.*;
 import com.sf.core.service.IRedisService;
-import com.sf.core.utils.HWOBSUtil;
-import com.sf.core.utils.JacksonUtil;
-import com.sf.core.utils.SpringUtil;
-import com.sf.core.utils.StrUtil;
+import com.sf.core.utils.*;
 import com.sf.mq.service.IRocketMQService;
 import lombok.extern.slf4j.Slf4j;
 
@@ -27,6 +25,11 @@ import java.util.List;
 
 @Slf4j
 public class DataTransPackageThread extends Thread {
+
+    /**
+     * 每积攒该条数即批量推送一次MQ
+     */
+    private static final int BATCH_SEND_SIZE = 10;
 
     private ParseDatConfig parseDatConfig;
 
@@ -40,6 +43,8 @@ public class DataTransPackageThread extends Thread {
         String json = JacksonUtil.toJsonString(parseDatConfig);
         SpringUtil.getBean(IRedisService.class).hSet(SatRedisGlobalConstant.HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE, parseDatConfig.getObsFilePath(), json);
         log.info("加入【数传遥测包析队列】==>> {}", json);
+
+
     }
 
     @Override
@@ -49,16 +54,23 @@ public class DataTransPackageThread extends Thread {
         String[] fileInfos = fileName.split("_");
         String fileType = FileUtil.getPrefix(fileInfos[fileInfos.length - 1]);
 
-        BPackage bPackage = SpringUtil.getBean(IBPackageService.class).lambdaQuery().eq(BPackage::getSatelliteId, parseDatConfig.getSatelliteId()).eq(BPackage::getPkgDesc, fileType).one();
+        BPackage bPackage = SpringUtil.getBean(IBPackageService.class).lambdaQuery()
+                .eq(BPackage::getSatelliteId, parseDatConfig.getSatelliteId())
+                .eq(BPackage::getPkgDesc, "_"+fileType).one();
         if (ObjectUtil.isNull(bPackage)) {
             log.error("异常数据包 {} ", fileName);
             endThread();
             return;
         }
+        CustomPackageTime customPackageTime = SpringUtil.getBean(IBPackageService.class).getCustomPkgConfig(bPackage.getSatelliteId(), bPackage.getPkgDesc());
+        if (ObjectUtil.isNull(customPackageTime)) {
+            log.error("该包未配置星时解析 {} ", fileName);
+            endThread();
+            return;
+        }
         HWOBSUtil.multipartDownload(parseDatConfig.getBucketName(), parseDatConfig.getObsFilePath(), tempPath);
         log.info("文件已下载至>>>  {}", tempPath);
-
-        readPackage(tempPath, bPackage);
+        readPackage(customPackageTime,tempPath, bPackage);
         endThread();
     }
 
@@ -68,54 +80,76 @@ public class DataTransPackageThread extends Thread {
      * @param filePath
      * @param bPackage
      */
-    private void readPackage(String filePath, BPackage bPackage) {
-        List<BPackageData> packageDataList = new ArrayList<>();
+    private void readPackage(CustomPackageTime customPackageTime ,String filePath, BPackage bPackage) {
+        List<BPackageData> packageDataList = new ArrayList<>(BATCH_SEND_SIZE);
         int byteLength = bPackage.getPkgLen() + 1;
         Timestamp timestamp = new Timestamp(System.currentTimeMillis());
         byte[] readBytes = new byte[byteLength];
+        Timestamp startTime = null, endTime = null;
         try {
             BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(filePath));
             while (inputStream.read(readBytes) != -1) {
-
                 byte[] buffer = new byte[readBytes.length];
                 System.arraycopy(readBytes, 0, buffer, 0, readBytes.length);
-
-                Timestamp satelliteTime = null;
-                String checkData = null;
-                switch (bPackage.getPkgDesc()) {
-                    case "GPS原始测量", "BD原始测量" -> {
-                        checkData = ByteUtil.toHex(ByteUtil.subByLength(buffer, 26, 2));
-                        satelliteTime = SatelliteTimeUtil.calculateGpsTime(ByteUtil.toLong(ByteUtil.subByLength(buffer, 26, 2)), ByteUtil.toLong(ByteUtil.subByLength(buffer, 28, 4))
-                                , ByteUtil.toLong(ByteUtil.subByLength(buffer, 32, 4)));
-                    }
-                    case "GNSS定位广播" -> {
-                        checkData = ByteUtil.toHex(ByteUtil.subByLength(buffer, 1, 4));
-                        satelliteTime = SatelliteTimeUtil.calcUTCTime(ByteUtil.toInt(ByteUtil.subByLength(buffer, 1, 4)), 0);
-                    }
-                    case "轨道姿态广播" -> {
-                        checkData = ByteUtil.toHex(ByteUtil.subByLength(buffer, 0, 4));
-                        satelliteTime = SatelliteTimeUtil.calcUTCTime(ByteUtil.toInt(ByteUtil.subByLength(buffer, 0, 4)), ByteUtil.toInt(ByteUtil.subByLength(buffer, 4, 2)));
-                    }
+                ByteUtil.toHex(buffer);
+                Timestamp satelliteTime = SatelliteTimeUtil.calcUTCTime(
+                        timeInfo(buffer, customPackageTime.getSecOffset(), customPackageTime.getSecLength()),
+                        (int) (timeInfo(buffer, customPackageTime.getMsOffset(), customPackageTime.getMsLength()) * customPackageTime.getMsRatio())
+                );
+                if (ObjectUtil.isNull(startTime)) {
+                    startTime = satelliteTime;
                 }
-                if (checkData.replaceAll("AA", StrUtil.EMPTY).length() == 0) {
-                    continue;
-                }
+                endTime = satelliteTime;
                 packageDataList.add(new BPackageData(buffer, satelliteTime, timestamp, bPackage.getId()));
                 readBytes = new byte[byteLength];
+                /* 每积攒 BATCH_SEND_SIZE 条立即推送至MQ并清空，避免全量数据堆积在内存 */
+                if (packageDataList.size() >= BATCH_SEND_SIZE) {
+                    sendPackageData(packageDataList, bPackage);
+                }
             }
             inputStream.close();
         } catch (Exception e) {
             log.error("提取失败 {}", filePath);
         }
-        if (CollectionUtil.isNotEmpty(packageDataList)) {
-            log.info(" {} 解析完成 {} ~ {}", bPackage.getPkgDesc(), packageDataList.get(0).getSatelliteTime(), packageDataList.get(packageDataList.size() - 1).getSatelliteTime());
-            IRocketMQService rocketMQService = SpringUtil.getBean(IRocketMQService.class);
-            for (BPackageData packageData : packageDataList) {
-                /* 将BPackageData置入数据同步队列 */
-                rocketMQService.asyncSendOrderly(SatRocketMQGlobalConstant.TOPIC_POSTGRESQL_PACKAGE_DATA_SAVE_MSG, packageData);
-            }
+        /* 推送剩余不足一批的数据 */
+        sendPackageData(packageDataList, bPackage);
+        if (ObjectUtil.isNotNull(startTime)) {
+            log.info(" {} 解析完成 {} ~ {}", bPackage.getPkgDesc(), startTime, endTime);
         }
         FileUtil.del(filePath);
+    }
+
+    /**
+     * 批量推送包数据至MQ，推送完成后清空集合
+     * <p>
+     * 先拷贝副本再发送，避免发送过程中原集合被清空导致数据丢失；
+     * MQ异常仅记录日志，不中断文件解析流程
+     *
+     * @param packageDataList 待推送的包数据集合，推送完成后会被清空
+     * @param bPackage        遥测包
+     */
+    private void sendPackageData(List<BPackageData> packageDataList, BPackage bPackage) {
+        if (CollectionUtil.isEmpty(packageDataList)) {
+            return;
+        }
+        List<BPackageData> sendList = new ArrayList<>(packageDataList);
+        try {
+            SpringUtil.getBean(IRocketMQService.class).syncBatchSendOrderly(
+                    SatRocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG, sendList
+            );
+            log.debug(" {} 批量推送包数据至MQ，本次 {} 条", bPackage.getPkgDesc(), sendList.size());
+        } catch (Exception e) {
+            log.error(" {} 批量推送包数据至MQ失败，本批 {} 条数据丢弃", bPackage.getPkgDesc(), sendList.size(), e);
+        } finally {
+            packageDataList.clear();
+        }
+    }
+
+    public int timeInfo(byte[] buffer,Integer offset, Integer length){
+        if(offset < 0){
+           return 0;
+        }
+        return ByteUtil.toInt(ByteUtil.subByLength(buffer, offset, length));
     }
 
     private void endThread() {

@@ -7,6 +7,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.ApiTypeEnum;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,7 @@ public class BatchDownloadController {
     /**
      * 获取下载路径列表
      */
+    @Operation(summary = "获取下载路径列表", description = "获取批量下载路径配置列表")
     @PostMapping("/getBatchDownloadPathList")
     @SatPermission(satellite = false, apiDesc = "获取下载路径列表", type = ApiTypeEnum.PUBLIC_API)
     public CommonResponse<List<BatchDownloadPathDTO>> getBatchDownloadPathList() {

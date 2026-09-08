@@ -9,12 +9,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.TelemetryDownloadTaskBO;
 import com.ht.cloud.model.bo.formation.OrbitalFormationParamCfg;
+import com.ht.cloud.model.bo.pkg.ImagePackageConfig;
 import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermission;
 import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermissionDetail;
-import com.ht.cloud.model.dto.InstructionJoinParamDTO;
-import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
-import com.ht.cloud.model.dto.QueryParamDataDTO;
-import com.ht.cloud.model.dto.QuerySbtParamDataDTO;
+import com.ht.cloud.model.dto.*;
 import com.ht.cloud.model.dto.algorithmCalc.AlgorithmCalcDTO;
 import com.ht.cloud.model.dto.algorithmCalc.FindAlgorithmListDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OrbitEvolutionAnalysisDTO;
@@ -873,21 +871,30 @@ public class ParamDataController {
     /**
      * 图像生成
      *
-     * @param telemetryPlan 遥测计划
+     * @param imageGenerateDTO 图像生成条件
      * @return 返回生成结果
      */
     @Operation(summary = "图像生成", description = "根据遥测计划生成图像")
     @SatPermission(apiDesc = "图像生成", satellite = true)
     @PostMapping("/imageGenerate")
-    public CommonResponse<?> imageGenerate(@RequestBody BTelemetryPlan telemetryPlan) {
-        if (ObjectUtil.isNull(telemetryPlan)) {
-            log.info("图像生成未匹配到圈次");
-            return CommonResponse.error("图像生成未匹配到圈次");
-        }
+    public CommonResponse<?> imageGenerate(@RequestBody @Valid AlnesImageGenerateDTO imageGenerateDTO) {
         // 确定卫星配置了图形参数
-        BSatellite satellite = satelliteService.getById(telemetryPlan.getSatelliteId());
-        BPackage bPackage = packageService.lambdaQuery().eq(BPackage::getSatelliteId, satellite.getId()).eq(BPackage::getPkgFlag, satellite.getAlnesFrameParseConfig().getImagePackageFlag()).one();
-        VirtualThreadExecutorSingleton.getInstance().execute(new AlnesImageGenerateThread(telemetryPlan, satellite, bPackage));
+        BSatellite satellite = satelliteService.getById(imageGenerateDTO.getSatelliteId());
+        if(StrUtil.isBlank(satellite.getImageConfig())){
+            String msg = String.format("%s 星无法生成图像", imageGenerateDTO.getSatelliteId());
+            return CommonResponse.error(msg);
+        }
+        List<ImagePackageConfig> imagePackageConfigs = JacksonUtil.jsonToList( satellite.getImageConfig(),ImagePackageConfig.class);
+        Map<String,ImagePackageConfig> imagePackageConfigMaps =    imagePackageConfigs.stream().collect(Collectors.toMap(ImagePackageConfig::getPkgFLag,Function.identity()));
+        packageService.lambdaQuery().eq(BPackage::getSatelliteId, satellite.getId())
+                .in(BPackage::getPkgFlag, imagePackageConfigMaps.keySet().stream().toList()).list().forEach(item->{
+                    imagePackageConfigMaps.get(item.getPkgFlag()).setPackageInfo(item);
+                });
+        if(imagePackageConfigs.stream().filter(item->ObjectUtil.isNotNull(item.getPackageInfo())).count()
+                != imagePackageConfigs.size()){
+            return CommonResponse.error("存在异常配置的包标识："+JacksonUtil.toJsonString(imagePackageConfigMaps.keySet()));
+        }
+        VirtualThreadExecutorSingleton.getInstance().execute(new AlnesImageGenerateThread(imageGenerateDTO, satellite, imagePackageConfigs));
         return CommonResponse.success();
     }
 
@@ -913,7 +920,7 @@ public class ParamDataController {
                 satellite,
                 null,
                 pkg, DelayFlagEnum.REALTIME, Boolean.FALSE,
-                Boolean.TRUE, Boolean.TRUE, HexUtil.hexToBytes(packageParamDTO.getData()));
+                Boolean.TRUE, HexUtil.hexToBytes(packageParamDTO.getData()));
         BPackageData packageData = telemetryPackage.unpack();
         return CommonResponse.success(packageData.getParamDataList().stream().map(paramData -> {
             BParam param = CacheManager.getBParam(paramData.getParamId());

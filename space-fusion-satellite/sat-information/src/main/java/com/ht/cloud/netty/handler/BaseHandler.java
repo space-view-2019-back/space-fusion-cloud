@@ -117,7 +117,8 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
 
     public void handlerReceiveData(NettyMessage msg) {
         // 随路遥测不做遥测帧格式校验
-        if (InformationTypeEnum.TELEMETRY.equals(msg.getTypeEnum())
+        if ((InformationTypeEnum.TELEMETRY.equals(msg.getTypeEnum())
+                || InformationTypeEnum.TELEMETRY_AOS.equals(msg.getTypeEnum()))
                 && !BSatellite.FrameTypeEnum.ALNES.equals(msg.getSatellite().getFrameType())) {
             String frameRegex = msg.getSatellite().getRegularFrameParseConfig().getFrameRegex();
             boolean isSuccessFrame = RegexUtil.test(msg.getTelemetryData(), frameRegex);

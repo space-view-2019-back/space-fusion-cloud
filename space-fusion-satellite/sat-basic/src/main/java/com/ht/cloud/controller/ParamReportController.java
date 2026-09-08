@@ -18,6 +18,7 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -50,6 +51,7 @@ public class ParamReportController {
     /**
      * 参数规则提取
      */
+    @Operation(summary = "参数规则提取", description = "根据报告样例AI提取参数规则")
     @PostMapping(value = "/extParam")
     @SatPermission(apiDesc = "参数规则提取")
     public CommonResponse<ReportExtParamVO> extParam(@RequestBody @Valid AiReportParamExtDTO aiReportParamExtDTO) {
@@ -77,6 +79,7 @@ public class ParamReportController {
     /**
      * 添加参数报表队列
      */
+    @Operation(summary = "添加参数报表队列", description = "新增参数报表生成队列任务")
     @PostMapping(value = "/addReportQueue")
     @SatPermission(apiDesc = "添加参数报表队列")
     public CommonResponse<String> addReportQueue(@RequestBody @Valid ParamReportQueueDTO paramReportQueueDTO) {
@@ -110,6 +113,7 @@ public class ParamReportController {
     /**
      * 查询参数报表列表
      */
+    @Operation(summary = "查询参数报表列表", description = "分页查询参数报表列表")
     @PostMapping(value = "/reportListPage")
     @SatPermission(apiDesc = "查询参数报表列表")
     public CommonResponse<Page<ParamReportDetailVO>> reportListPage(@RequestBody @Valid QueryParamReportDTO queryParamReportQueueDTO) {
@@ -124,6 +128,7 @@ public class ParamReportController {
     /**
      * 报表分享
      */
+    @Operation(summary = "报表分享", description = "分享参数报表给指定用户")
     @PostMapping(value = "/shareReport")
     @SatPermission(apiDesc = "报表分享")
     public CommonResponse<String> shareReport(@RequestBody @Valid ShareReportDTO shareReportDTO) {
@@ -135,6 +140,7 @@ public class ParamReportController {
     /**
      * 删除报表
      */
+    @Operation(summary = "删除报表", description = "根据报表ID删除参数报表")
     @PostMapping(value = "/deleteReport")
     @SatPermission(apiDesc = "删除报表")
     public CommonResponse<String> deleteReport(@RequestBody @Valid DeleteReportDTO deleteReportDTO) {
@@ -151,6 +157,7 @@ public class ParamReportController {
     /**
      * 报表数据预览
      */
+    @Operation(summary = "报表数据预览", description = "预览参数报表数据内容")
     @PostMapping(value = "/reportPreview")
     @SatPermission(apiDesc = "报表数据预览")
     public CommonResponse<ParamReportDataVO> reportPreview(@RequestBody @Valid ReportPreviewDTO previewDTO) {
@@ -172,6 +179,7 @@ public class ParamReportController {
     /**
      * 报表条件预览
      */
+    @Operation(summary = "报表条件预览", description = "预览参数报表生成条件")
     @PostMapping(value = "/conditionPreview")
     @SatPermission(apiDesc = "报表条件预览")
     public CommonResponse<ParamReportQueueDTO> conditionPreview(@RequestBody @Valid ReportPreviewDTO previewDTO) {
@@ -187,6 +195,7 @@ public class ParamReportController {
     /**
      * 报表数据保存
      */
+    @Operation(summary = "报表数据保存", description = "保存参数报表数据内容")
     @PostMapping(value = "/saveReport")
     @SatPermission(apiDesc = "报表数据保存")
     public CommonResponse<String> saveReport(@RequestBody @Valid SaveParamReportDTO saveParamReportDTO) {

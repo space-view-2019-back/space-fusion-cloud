@@ -280,6 +280,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * 获取运管人员信息
      * @return
      */
+    @Operation(summary = "获取运管人员信息", description = "获取运管人员下拉选择项")
     @SatPermission(apiDesc = "获取运管人员信息")
     @PostMapping("/ygUser")
     public CommonResponse<List<VueSelectVO>> ygUser( ) {
@@ -303,6 +304,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @param satelliteId
      * @return
      */
+    @Operation(summary = "指令序列模板解析", description = "解析指令序列Excel模板并生成批量保存数据")
     @SatPermission(apiDesc = "指令序列模板解析", satellite = true)
     @PostMapping("/instructionSeqAnalysis")
     public CommonResponse<BatchSaveInstructionSeqDTO> instructionSeqAnalysis(MultipartFile file, @RequestParam Long satelliteId) {
@@ -422,6 +424,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      *
      * @return
      */
+    @Operation(summary = "指令批量导入", description = "批量导入指令数据并保存指令与指令组")
     @SatPermission(apiDesc = "指令批量导入", satellite = true)
     @PostMapping("/excelBatchImport")
     public CommonResponse<?> excelBatchImport(@Valid @RequestBody BatchSaveInsDTO saveInsDTO) {
@@ -530,6 +533,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @param dataDto
      * @return
      */
+    @Operation(summary = "指令审批", description = "对指令进行审批操作，更新指令状态")
     @SatPermission(apiDesc = "指令审批", satellite = true)
     @PostMapping("/operateIns")
     public CommonResponse<?> operateIns(@Valid @RequestBody OperateInsDTO dataDto) {
@@ -653,6 +657,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @param getOperateUser
      * @return
      */
+    @Operation(summary = "获取操作人员列表", description = "根据操作类型获取指令审批/申请人员列表")
     @PostMapping("/getOperateUser")
     @SatPermission(apiDesc = "获取操作人员列表", satellite = true)
     public CommonResponse<Map<ApplyStatus, List<VueSelectVO>>> getOperateUser(@RequestBody GetOperateUser getOperateUser) {
@@ -729,6 +734,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @param useStatusDTO
      * @return
      */
+    @Operation(summary = "修改指令状态", description = "启用或禁用指令并提交审批")
     @PostMapping("/changeStatus")
     @SatPermission(apiDesc = "修改指令状态", satellite = true)
     public CommonResponse<?> changeStatus(@RequestBody UpdateInsUseStatusDTO useStatusDTO) {
@@ -785,6 +791,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
     /**
      * 获取指令列表
      */
+    @Operation(summary = "获取指令列表", description = "根据条件查询指令列表")
     @SatPermission(apiDesc = "获取指令列表", satellite = true)
     @PostMapping("/getList")
     public CommonResponse<List<BInstruction>> getList(@Valid @RequestBody QueryInsDTO query) {
@@ -841,6 +848,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @param query
      * @return
      */
+    @Operation(summary = "获取审批列表", description = "分页查询指令审批列表")
     @PostMapping("/getManageList")
     @SatPermission(apiDesc = "获取审批列表")
     public CommonResponse<?> getManageList(@Valid @RequestBody QueryApplyInsDTO query) {
@@ -874,6 +882,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @param query
      * @return
      */
+    @Operation(summary = "我发起的流程", description = "查询当前用户发起的指令审批流程列表")
     @SatPermission(apiDesc = "我发起的流程")
     @PostMapping("/myApplyList")
     public CommonResponse<?> myApplyList(@Valid @RequestBody QueryApplyCenterInsDTO query) {
@@ -922,6 +931,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @param query
      * @return
      */
+    @Operation(summary = "待审批统计", description = "统计当前用户待审批的指令数量")
     @SatPermission(apiDesc = "待审批统计")
     @PostMapping("/getManageCount")
     public CommonResponse<?> getManageCount(@Valid @RequestBody QueryApplyInsDTO query) {
@@ -941,6 +951,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      *
      * @return
      */
+    @Operation(summary = "批量删除指令", description = "批量删除指令并提交删除审批")
     @PostMapping("/remove")
     @SatPermission(apiDesc = "批量删除指令", satellite = true)
     public CommonResponse<?> remove(@RequestBody BatchRemoveInsDTO removeInsDTO) {
@@ -990,6 +1001,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      *
      * @return
      */
+    @Operation(summary = "获取指令日志列表", description = "查询指定指令的更新日志列表")
     @PostMapping("/getInsLogList")
     @SatPermission(satellite = true, apiDesc = "获取指令日志列表")
     public CommonResponse<List<InstructionLogVo>> getInsLogList(@Param("insId") Long insId) {
@@ -1029,6 +1041,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @param satelliteDTO 包含卫星ID等查询条件的DTO对象
      * @return 返回包含授权指令信息的 `CommonResponse<List<VueBigSelectVO>>` 对象
      */
+    @Operation(summary = "获取卫星授权指令信息", description = "获取当前用户对指定卫星的授权指令信息")
     @PostMapping(value = "/getAssignInfo")
     @SatPermission(satellite = true, apiDesc = "获取卫星授权指令信息")
     public CommonResponse<List<VueBigSelectVO>> getParamAssignInfo(@RequestBody @Valid QuerySatelliteDTO satelliteDTO) {
@@ -1100,6 +1113,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @param query 查询条件，包括指令和参数关联的相关信息
      * @return 返回包含指令关联参数列表的响应对象
      */
+    @Operation(summary = "指令关联参数查询", description = "查询指令关联的参数信息")
     @PostMapping("/joinParam")
     @SatPermission(satellite = true, apiDesc = "指令关联参数查询")
     public CommonResponse<List<InstructionJoinParamVo>> joinParam(@RequestBody @Valid InstructionJoinParamDTO query) {
@@ -1115,6 +1129,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @param query 查询条件，包括指令圈次相关的信息
      * @return 返回包含指令圈次列表的响应对象
      */
+    @Operation(summary = "获取指令圈次列表", description = "查询指令关联的遥测圈次列表")
     @PostMapping("/telemetryList")
     @SatPermission(satellite = true, apiDesc = "获取指令圈次列表")
     public CommonResponse<List<TelemetryVO>> telemetryList(@RequestBody @Valid QueryTelemetryListDto query) {
@@ -1131,6 +1146,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @return 返回包含指令记录列表的响应对象
      */
 
+    @Operation(summary = "指令查询", description = "分页查询指令发送记录列表")
     @PostMapping("/sendList")
     @SatPermission(satellite = true, apiDesc = "指令查询")
     public CommonResponse<Page<InstructionRecordVo>> sendList(@RequestBody @Valid QueryInstructionRecordDTO query) {
@@ -1143,6 +1159,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
      * @param file
      * @return
      */
+    @Operation(summary = "指令表格解析", description = "解析指令Excel表格并保存指令数据")
     @PostMapping("/instructionAnalysis")
     @SatPermission(satellite = true, apiDesc = "指令表格解析")
     public CommonResponse<?> instructionAnalysis(MultipartFile file) {
@@ -1175,6 +1192,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
     /**
      * 获取指令模板
      */
+    @Operation(summary = "获取指令模板", description = "获取指令导入Excel模板地址")
     @PostMapping("/getExcelTemplate")
     @SatPermission(satellite = true, apiDesc = "获取指令模板")
     public CommonResponse<String> getExcelTemplate() {
@@ -1185,6 +1203,7 @@ import static com.ht.cloud.utils.ExcelUtils.setHeaderAlias;
     /**
      * 遥控指令同步
      */
+    @Operation(summary = "遥控指令同步", description = "接收外部系统同步的遥控指令与指令组数据")
     @SatPermission(apiDesc = "遥控指令同步",type = ApiTypeEnum.PUBLIC_API)
     @PostMapping("/syncInstruction")
     public CommonResponse<?> syncInstruction(@RequestBody @Valid SyncSatelliteInsBo syncSatelliteBo) {

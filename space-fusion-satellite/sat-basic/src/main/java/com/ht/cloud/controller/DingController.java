@@ -9,6 +9,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.MarkdownUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +40,7 @@ public class DingController {
     /**
      * 获取钉钉消息发送列表
      */
+    @Operation(summary = "获取钉钉消息发送列表", description = "查询指定卫星近三天的钉钉消息发送记录")
     @PostMapping(value = "/messageList")
     @SatPermission(satellite = true, apiDesc = "获取钉钉消息发送列表")
     public CommonResponse<List<SDingTalkLog>> messageList(@RequestBody @Valid QuerySatellitesDTO satelliteDTO) {

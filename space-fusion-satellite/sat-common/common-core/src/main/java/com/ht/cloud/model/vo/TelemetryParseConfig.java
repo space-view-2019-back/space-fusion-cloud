@@ -5,6 +5,8 @@ import com.dslplatform.json.CompiledJson;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.ht.cloud.model.enums.DelayFlagEnum;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import lombok.*;
 
 import java.sql.Timestamp;
@@ -36,12 +38,6 @@ public class TelemetryParseConfig {
      */
     public DataTypeEnum dataTypeEnum;
     /* ++++++++++++++++++++++++++遥测解析配置++++++++++++++++++++++++++ */
-
-    /**
-     * 是否CAN数据,true-can数据 false-实时数据
-     */
-    @Builder.Default
-    private boolean canFlag = false;
 
     /**
      * 是否跳过延时遥测解析（一般用于CAN遥测帧解析）
@@ -86,21 +82,17 @@ public class TelemetryParseConfig {
      */
     private boolean pushByWebsocket;
 
-    public TelemetryParseConfig(Long taskId, Timestamp frameInsertTime, DataTypeEnum dataTypeEnum, Boolean canFlag) {
+    public TelemetryParseConfig(Long taskId, Timestamp frameInsertTime, DataTypeEnum dataTypeEnum) {
         this(dataTypeEnum);
         this.telemetryPlanId = taskId;
         this.frameInsertTime = frameInsertTime;
         this.dataTypeEnum = dataTypeEnum;
-        this.canFlag = canFlag;
-
     }
 
-
-    public TelemetryParseConfig(Long telemetryPlanId, Timestamp frameInsertTime, DataTypeEnum dataTypeEnum, boolean canFlag, boolean skipDelayedPackage, boolean parseParam, boolean decryptData, boolean tempParse, boolean parseCustomizedParam, boolean sendToHealthCheckQueue, boolean saveToDB, boolean pushByWebsocket) {
+    public TelemetryParseConfig(Long telemetryPlanId, Timestamp frameInsertTime, DataTypeEnum dataTypeEnum,boolean skipDelayedPackage, boolean parseParam, boolean decryptData, boolean tempParse, boolean parseCustomizedParam, boolean sendToHealthCheckQueue, boolean saveToDB, boolean pushByWebsocket) {
         this.telemetryPlanId = telemetryPlanId;
         this.frameInsertTime = frameInsertTime;
         this.dataTypeEnum = dataTypeEnum;
-        this.canFlag = canFlag;
         this.skipDelayedPackage = skipDelayedPackage;
         this.parseParam = parseParam;
         this.decryptData = decryptData;
@@ -113,7 +105,7 @@ public class TelemetryParseConfig {
 
     public TelemetryParseConfig(DataTypeEnum dataTypeEnum) {
         switch (dataTypeEnum) {
-            case REALTIME -> {
+            case REALTIME,REALTIME_AOS -> {
                 this.sendToHealthCheckQueue = true;
                 this.skipDelayedPackage = false;
                 this.parseParam = true;
@@ -160,7 +152,8 @@ public class TelemetryParseConfig {
         CAN(2, "CAN数据"),
         PLAYBACK(3, "回放数据"),
         ONLY_UNPACK_PACKAGE(4, "仅解包不解参不判读"),
-        NO_SEND_HEALTH_MONITOR(5, "不发送至健康判读微服务");
+        NO_SEND_HEALTH_MONITOR(5, "不发送至健康判读微服务"),
+        REALTIME_AOS(6, "实时遥测_随路"),;
 
         @JsonValue
         @EnumValue
@@ -178,6 +171,64 @@ public class TelemetryParseConfig {
             }
             return null;
         }
+
+        public boolean isCan(){
+            return this.equals(CAN);
+        }
+
+        public TelemetryTypeEnum getFrameType() {
+            switch (this){
+                case REALTIME -> {
+                    return TelemetryTypeEnum.MIXED;
+                }
+                case REALTIME_AOS -> {
+                    return TelemetryTypeEnum.AOS_MIXED;
+                }
+                case CAN -> {
+                    return TelemetryTypeEnum.CAN_MIXED;
+                }
+            }
+            return TelemetryTypeEnum.MIXED;
+        }
+
+        /**
+         * 根据延迟标志和CAN标志获取遥测数据包类型。
+         *
+         * @param delayFlagEnum 延迟标志枚举
+         * @return 对应的遥测数据包类型
+         */
+        public TelemetryTypeEnum getPackageType(DelayFlagEnum delayFlagEnum) {
+            switch (delayFlagEnum) {
+                case REALTIME -> {
+                    switch (this){
+                        case REALTIME -> {
+                            return TelemetryTypeEnum.REALTIME;
+                        }
+                        case REALTIME_AOS -> {
+                            return TelemetryTypeEnum.REALTIME_AOS;
+                        }
+                        case CAN -> {
+                            return TelemetryTypeEnum.CAN_REALTIME;
+                        }
+                    }
+                }
+                case DELAYED -> {
+                    switch (this){
+                        case REALTIME -> {
+                            return TelemetryTypeEnum.DELAYED;
+                        }
+                        case REALTIME_AOS -> {
+                            return TelemetryTypeEnum.DELAYED_AOS;
+                        }
+                        case CAN -> {
+                            return TelemetryTypeEnum.CAN_DELAYED;
+                        }
+                    }
+                }
+            }
+            return TelemetryTypeEnum.REALTIME;
+        }
+
     }
 
 
@@ -208,13 +259,6 @@ public class TelemetryParseConfig {
         this.dataTypeEnum = dataTypeEnum;
     }
 
-    public boolean isCanFlag() {
-        return canFlag;
-    }
-
-    public void setCanFlag(boolean canFlag) {
-        this.canFlag = canFlag;
-    }
 
     public boolean isSkipDelayedPackage() {
         return skipDelayedPackage;

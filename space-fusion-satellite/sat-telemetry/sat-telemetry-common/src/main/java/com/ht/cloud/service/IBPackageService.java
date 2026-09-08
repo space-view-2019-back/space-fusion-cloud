@@ -1,7 +1,10 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.bo.pkg.CustomPackageTime;
 import com.ht.cloud.model.entity.BPackage;
+
+import java.util.Map;
 
 /**
  * <p>
@@ -13,4 +16,7 @@ import com.ht.cloud.model.entity.BPackage;
  */
 public interface IBPackageService extends IService<BPackage> {
 
+    CustomPackageTime getCustomPkgConfig(Long satelliteId, String pkgDesc);
+
+    String callService(String reqUrl, Map<String, String> paramMap);
 }

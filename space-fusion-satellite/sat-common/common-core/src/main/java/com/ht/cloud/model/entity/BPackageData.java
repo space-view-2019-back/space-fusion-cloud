@@ -186,8 +186,8 @@ public class BPackageData implements Serializable {
         }
 
         return switch (this.typeEnum) {
-            case REALTIME, CAN_REALTIME, DATA_TRANSMISSION -> DelayFlagEnum.REALTIME;
-            case DELAYED, CAN_DELAYED -> DelayFlagEnum.DELAYED;
+            case REALTIME, REALTIME_AOS , CAN_REALTIME, DATA_TRANSMISSION -> DelayFlagEnum.REALTIME;
+            case DELAYED,DELAYED_AOS,  CAN_DELAYED -> DelayFlagEnum.DELAYED;
             default -> null;
         };
     }

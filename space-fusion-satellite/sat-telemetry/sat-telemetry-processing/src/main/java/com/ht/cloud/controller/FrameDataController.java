@@ -48,7 +48,7 @@ public class FrameDataController {
                     .forEach(frameData -> {
                         TelemetryFrameDataMessage message = new TelemetryFrameDataMessage(
                                 satelliteId, frameData.getData(),
-                                new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE, false));
+                                new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE));
                         TelemetryFrameFactory.makeTelemetryFrame(message);
                     });
         });

@@ -203,7 +203,7 @@ public class HealthCheckConsumer {
 
     private static void paramDataHealthCheck(ConcurrentLinkedQueue<Boolean> errorParamQueue, TelemetryParseConfig parseConfig, BPackageData packageData) {
         /* 延遥数据不更新Redis缓存、不健康判读、不推送WebSocket */
-        if(parseConfig.isCanFlag() || packageData.getDelayFlagEnum().equals(DelayFlagEnum.DELAYED)){
+        if(parseConfig.getDataTypeEnum().isCan() || packageData.getDelayFlagEnum().equals(DelayFlagEnum.DELAYED)){
             return;
         }
         /* 遥测参数数据为空则不更新 */

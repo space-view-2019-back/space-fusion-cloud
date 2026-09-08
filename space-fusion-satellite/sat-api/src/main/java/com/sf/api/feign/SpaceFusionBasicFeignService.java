@@ -21,7 +21,15 @@ public interface SpaceFusionBasicFeignService {
      * @return
      */
     @GetMapping("/user/getBasicInfo")
-    CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap();
+    CommonResponse<Map<Long, UserBasicInfoVo>> userBasicMap();    /**
+
+     /**
+     * 用户映射集合
+     *
+     * @return
+     */
+    @GetMapping("/user/getBasicInfoAll")
+    CommonResponse<Map<Long, UserBasicInfoVo>> basicInfoAll();
 
     /**
      * 用户映射集合(含手机号)

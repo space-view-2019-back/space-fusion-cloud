@@ -15,6 +15,7 @@ import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -66,6 +67,7 @@ public class SatelliteUnitTotalController {
      * @param query
      * @return
      */
+    @Operation(summary = "部组统计列表", description = "按条件统计卫星部组及关联监控规则数据")
     @SatPermission(satellite = true, apiDesc = "部组统计列表")
     @PostMapping(value = "/totalInfo")
     public CommonResponse<ShowSatelliteUnitTotal> totalInfo(@Valid @RequestBody QuerySatelliteUnitTotal query) {
@@ -156,6 +158,7 @@ public class SatelliteUnitTotalController {
      * @param totalDetail
      * @return
      */
+    @Operation(summary = "部组统计详情", description = "查询指定规则与时间范围的部组统计详情及计划数据")
     @SatPermission(satellite = true, apiDesc = "部组件统计详情")
     @PostMapping(value = "/totalDetail")
     public CommonResponse<ShowSatUnitTotalDetail> totalDetail(@RequestBody @Valid QuerySatUnitTotalDetail totalDetail) {

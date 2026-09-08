@@ -25,6 +25,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -64,6 +65,7 @@ public class SatelliteUnitController {
     /**
      * 获取部件列表
      */
+    @Operation(summary = "获取部件列表", description = "获取卫星部件分组配置列表")
     @PostMapping(value = "/getQueryConfig")
     @SatPermission(satellite = true, apiDesc = "获取部件列表")
     public CommonResponse<SatelliteUnitQueryVo> getQueryConfig() {
@@ -84,6 +86,7 @@ public class SatelliteUnitController {
     /**
      * 获取部件统计查询列表
      */
+    @Operation(summary = "获取部件统计查询列表", description = "按部件或卫星维度获取部件统计查询下拉结构")
     @SatPermission(satellite = true, apiDesc = "获取部件统计查询列表")
     @PostMapping(value = "/getTotalQueryInfo")
     public CommonResponse<List<VueSelectVO>> getTotalQueryInfo(@RequestParam boolean groupByUnit) {
@@ -149,6 +152,7 @@ public class SatelliteUnitController {
      *
      * @return
      */
+    @Operation(summary = "获取部件供应商列表", description = "获取卫星部件供应商配置列表")
     @SatPermission(satellite = true, apiDesc = "获取部件获取供应商列表")
     @PostMapping(value = "/getProviderConfig")
     public CommonResponse<List<String>> getProviderConfig() {
@@ -170,6 +174,7 @@ public class SatelliteUnitController {
      *
      * @return
      */
+    @Operation(summary = "校验部件入库条件", description = "校验卫星部件是否存在重复设备信息")
     @PostMapping(value = "/validUnitInfo")
     @SatPermission(satellite = true, apiDesc = "校验部件入库条件")
     public CommonResponse validUnitInfo(@RequestBody @Valid ValidSatelliteUnitBo validSatelliteUnitBo) {
@@ -191,6 +196,7 @@ public class SatelliteUnitController {
      * @param saveSatelliteUnitBo
      * @return
      */
+    @Operation(summary = "保存部件信息", description = "新增或更新卫星部件信息")
     @PostMapping(value = "/saveSatelliteUnit")
     @SatPermission(satellite = true, apiDesc = "保存部件信息")
     public CommonResponse saveSatelliteUnit(@Valid @RequestBody SaveSatelliteUnitBo saveSatelliteUnitBo) {
@@ -237,6 +243,7 @@ public class SatelliteUnitController {
      * @param dataId
      * @return
      */
+    @Operation(summary = "删除部件信息", description = "根据ID删除当前用户创建的卫星部件信息")
     @SatPermission(satellite = true, apiDesc = "删除部件信息")
     @PostMapping(value = "/delete")
     public CommonResponse delete(@RequestParam Long dataId) {
@@ -253,6 +260,7 @@ public class SatelliteUnitController {
      * @param satelliteUnitBo
      * @return
      */
+    @Operation(summary = "查询部件列表", description = "分页查询卫星部件列表")
     @PostMapping(value = "/list")
     @SatPermission(satellite = true, apiDesc = "查询部件列表")
     public CommonResponse<Page<BSatelliteUnit>> list(@RequestBody QuerySatelliteUnitBo satelliteUnitBo) {
@@ -275,6 +283,7 @@ public class SatelliteUnitController {
      * @param unitId
      * @return
      */
+    @Operation(summary = "查询部件授权信息", description = "查询部件关联的监控规则授权信息")
     @SatPermission(satellite = true, apiDesc = "查询部件授权信息")
     @PostMapping(value = "/assignRuleList")
     public CommonResponse<Map<String, List<QueryWatchVo>>> assignRuleList(@RequestParam Long unitId) {
@@ -294,6 +303,7 @@ public class SatelliteUnitController {
      * @param satelliteId
      * @return
      */
+    @Operation(summary = "获取卫星部件列表", description = "根据卫星ID获取其部件分组下拉列表")
     @PostMapping(value = "/getUnitQueryList")
     @SatPermission(satellite = true, apiDesc = "获取卫星部件列表")
     public CommonResponse<List<VueSelectVO>> getUnitQueryList(@RequestParam Long satelliteId) {

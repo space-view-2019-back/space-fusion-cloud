@@ -84,14 +84,22 @@ public class BParamImage implements Serializable {
     private boolean complete;
 
     /**
+     * 是否完整
+     */
+    private String errorDesc;
+
+    /**
      * 图像时间
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_MS_PATTERN, timezone = "GMT+8")
     private LocalDateTime createTime;
 
+    /**
+     * 数据来源
+     */
+    private String dataSource;
+
     /*========================*/
-    @TableField(exist = false)
-    private boolean unEmpty;
 
     /**
      * 卫星名称
@@ -105,15 +113,14 @@ public class BParamImage implements Serializable {
     @TableField(exist = false)
     private String planCode;
 
-    public void setImageInfo(Integer imageId, Integer imagePkgTotal, Long satelliteId, LocalDateTime startTime, LocalDateTime imageTime, Long telemetryPlanId) {
+    public void setImageInfo(String dataSource,Integer imageId, Integer imagePkgTotal, Long satelliteId, LocalDateTime startTime) {
+        this.dataSource = dataSource;
         this.imageId = imageId;
-        this.imagePkgTotal = imagePkgTotal;
+        this.imagePkgTotal = imagePkgTotal-1;
         this.satelliteId = satelliteId;
         this.startTime = startTime;
-        this.imageTime = imageTime;
-        this.telemetryPlanId = telemetryPlanId;
+        this.imageTime = startTime;
         this.complete = false;
-        this.unEmpty = true;
         this.createTime = LocalDateTime.now();
     }
 

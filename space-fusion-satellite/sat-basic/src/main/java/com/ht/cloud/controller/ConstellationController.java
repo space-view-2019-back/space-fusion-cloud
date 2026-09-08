@@ -4,6 +4,7 @@ import com.ht.cloud.model.entity.BConstellation;
 import com.ht.cloud.service.IBConstellationService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,7 @@ public class ConstellationController {
     /**
      * 获取星座列表
      */
+    @Operation(summary = "获取星座列表", description = "获取全部星座信息列表")
     @PostMapping("/list")
     @SatPermission(satellite = true, apiDesc = "获取星座列表")
     public CommonResponse<List<BConstellation>> queryAllConstellation() {

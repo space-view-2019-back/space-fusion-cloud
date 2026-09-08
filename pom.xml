@@ -95,7 +95,7 @@
         <jakarta.validation-api.version>3.0.2</jakarta.validation-api.version>
         <forest.version>1.6.4</forest.version>
 
-        <fastjson.version>1.2.83</fastjson.version>
+        <fastjson.version>1.2.84</fastjson.version>
         <dsl-json.version>2.0.2</dsl-json.version>
 
         <!-- geotools -->

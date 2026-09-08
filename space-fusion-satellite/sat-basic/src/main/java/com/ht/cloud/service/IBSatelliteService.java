@@ -1,6 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.dto.QueryMenuSatelliteDTO;
 import com.ht.cloud.model.dto.QuerySatelliteListDTO;
 import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
 import com.ht.cloud.model.entity.BSatellite;
@@ -34,5 +35,5 @@ public interface IBSatelliteService extends IService<BSatellite> {
 
     Map<Long, String> getSatelliteMap();
 
-    Map<String, List<BSatellite>> queryAuthedSatellite(List<Long> satelliteIds,boolean allSat);
+    Map<String, List<BSatellite>> queryAuthedSatellite(List<Long> satelliteIds, QueryMenuSatelliteDTO satelliteDTO);
 }

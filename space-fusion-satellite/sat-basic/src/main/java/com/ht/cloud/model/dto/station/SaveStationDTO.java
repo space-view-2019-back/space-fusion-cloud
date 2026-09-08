@@ -89,11 +89,18 @@ public class SaveStationDTO {
     @NotBlank
     private String bitMark;
 
+    /**
+     * 是否随路站点
+     */
+    private boolean aos;
+
     @NotEmpty
     private List<SaveStationDetailDTO> stationDetails;
 
     public BStation transEty() {
-        return new BStation(id, name, providerId, labelColor, pointColor, longitude, latitude, altitude, antennaAperture, manager, managerMobile, description, bitMark);
+        BStation bStation = new BStation(id, name, providerId, labelColor, pointColor, longitude, latitude, altitude, antennaAperture, manager, managerMobile, description, bitMark);
+    bStation.setAos(aos);
+    return bStation;
     }
 
 }

@@ -104,10 +104,9 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
                 .skipDelayedPackage(false)
                 .parseParam(true)
                 .parseCustomizedParam(true)
-                .canFlag(TaskDataTypeEnum.CAN_TELEMETRY_FRAME_FILE.equals(taskData.getType()))
                 .sendToHealthCheckQueue(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_HEALTH_CHECK)))
                 .pushByWebsocket(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_PUSH_WEBSOCKET)))
-                .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
+                .dataTypeEnum(TaskDataTypeEnum.CAN_TELEMETRY_FRAME_FILE.equals(taskData.getType())? TelemetryParseConfig.DataTypeEnum.CAN: TelemetryParseConfig.DataTypeEnum.REALTIME)
                 .build();
 
         // 区分文件来源进行按需回放

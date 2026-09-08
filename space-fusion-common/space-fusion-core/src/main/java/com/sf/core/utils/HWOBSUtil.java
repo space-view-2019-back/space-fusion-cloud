@@ -5,6 +5,7 @@ import com.aliyun.oss.*;
 import com.aliyun.oss.common.auth.DefaultCredentialProvider;
 import com.aliyun.oss.common.comm.SignVersion;
 import com.aliyun.oss.model.GetObjectRequest;
+import com.aliyun.oss.model.OSSObject;
 import com.aliyun.oss.model.OSSObjectSummary;
 import com.aliyun.oss.model.UploadFileResult;
 import com.sf.core.exception.InvalidParamException;
@@ -12,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Date;
@@ -185,6 +188,36 @@ public class HWOBSUtil {
             log.info("multipartDownload OSSException :{}", oe.getMessage());
         } catch (ClientException ce) {
             log.info("multipartDownload ClientException :{}", ce.getMessage());
+        }
+        return false;
+    }
+
+    /**
+     * 流式下载对象内容到输出流（不落盘，适用于通过HTTP响应代理下载大文件）
+     *
+     * @param bucketName bucket名称
+     * @param objectKey  对象在bucket中的完整路径（含文件名）
+     * @param out        输出流，一般为HTTP响应输出流
+     * @return 是否下载成功
+     */
+    public static boolean downloadToOutputStream(String bucketName, String objectKey, OutputStream out) {
+        TimeInterval timer = DateUtil.timer();
+        try (OSSObject ossObject = ossClient.getObject(bucketName, objectKey);
+             InputStream in = ossObject.getObjectContent()) {
+            byte[] buffer = new byte[1024 * 1024];
+            int len;
+            while ((len = in.read(buffer)) != -1) {
+                out.write(buffer, 0, len);
+            }
+            out.flush();
+            log.info("downloadToOutputStream OBS[{}/{}]流式下载成功！耗时[{}]ms", bucketName, objectKey, timer.intervalMs());
+            return true;
+        } catch (OSSException oe) {
+            log.info("downloadToOutputStream OSSException :{}", oe.getMessage());
+        } catch (ClientException ce) {
+            log.info("downloadToOutputStream ClientException :{}", ce.getMessage());
+        } catch (IOException e) {
+            log.info("downloadToOutputStream IOException :{}", e.getMessage());
         }
         return false;
     }

@@ -14,6 +14,7 @@ import com.ht.cloud.constant.SatRocketMQGlobalConstant;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.model.bo.FrameExtract;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
+import com.ht.cloud.model.bo.ParseDatConfig;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.dto.bds.ReceiveBdsFrameDTO;
 import com.ht.cloud.model.dto.frame.QueryFrameDto;
@@ -33,7 +34,10 @@ import com.ht.cloud.model.vo.frame.ShowFrameVo;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.ITDBFrameDataService;
+import com.ht.cloud.startup.ParamDataPusher;
 import com.ht.cloud.telemetry.FrameQualityData;
+import com.ht.cloud.thread.CanFrameHandleThread;
+import com.ht.cloud.thread.DataTransPackageThread;
 import com.ht.cloud.thread.TelemetryPlaybackThread;
 import com.ht.cloud.utils.*;
 import com.sf.api.feign.SatBasicFeignService;
@@ -63,6 +67,7 @@ import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -282,13 +287,15 @@ public class TelemetryFrameController {
             for (String telemetryFrame : telemetryFrameList) {
                 TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, HexUtil.hexToBytes(telemetryFrame), playBackConfig.getParseConfig());
                 try {
+                     TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+
                     /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
                      if (TelemetryParseConfig.DataTypeEnum.REALTIME.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
                          rocketMQService.syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId.toString()), tcpData);
                      } else {
-//                         rocketMQService.syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+                         rocketMQService.syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
                      }
-//                    TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+
                 } catch (Exception e) {
                     log.error("遥测帧解析异常", e);
                 }
@@ -357,7 +364,7 @@ public class TelemetryFrameController {
         FrameExtract frameExtract = extractRet.getInfo();
         TelemetryParseConfig parseConfig = new TelemetryParseConfig(IdUtil.getSnowflakeNextId(),
                 Timestamp.from(checkTime.atZone(ZoneId.of("Asia/Shanghai")).toInstant()),
-                TelemetryParseConfig.DataTypeEnum.PLAYBACK, Boolean.FALSE);
+                TelemetryParseConfig.DataTypeEnum.PLAYBACK);
         parseConfig.setSendToHealthCheckQueue(healthCheck);
         parseConfig.setPushByWebsocket(pushByWebsocket);
         FramePlaybackConfig config = FramePlaybackConfig.makeStringConfig(frameExtract.getSatellite().getId(), frameExtract.getHexData(), interval, parseConfig);
@@ -461,35 +468,15 @@ public class TelemetryFrameController {
      * 如果下载失败，返回错误消息；否则返回回放开始的状态信息。
      * </p>
      *
-     * @param config 包含OBS文件路径、存储桶名称等信息的回放配置对象
+     * @param parseDatConfig 包含OBS文件路径、存储桶名称等信息的回放配置对象
      * @return 回放状态的响应对象，包含成功或错误消息
      */
     @SatPermission(apiDesc = "回放OBS存储中的遥测DAT文件", satellite = true)
     @PostMapping("/playBackObsDat")
-    public CommonResponse<?> playbackObsDat(@RequestBody FramePlaybackConfig config) {
-        String tempName = UUID.randomUUID() + ".dat";
-        String tempPath = System.getProperty("java.io.tmpdir") + tempName;
-        String obsFilePath = config.getObsFilePath();
-
-        AtomicLong sateId = new AtomicLong();
-        String satEnName = new File(obsFilePath).getParentFile().getName();
-        CacheManager.getSATELLITE_ID_TO_BSATELLITE_CACHE().forEach((sid,satInfo)->{
-            if(satEnName.equals(satInfo.getEnName())){
-                sateId.set(satInfo.getId());
-            }
-        });
-        if(ObjectUtil.isNull(sateId)){
-            return CommonResponse.error("异常卫星数据");
-        }
-        boolean result = HWOBSUtil.multipartDownload(config.getBucketName(), obsFilePath, tempPath);
-        if (!result) {
-            return CommonResponse.error("OBS文件" + obsFilePath + "下载失败!!!");
-        }
-        config.setSatelliteId(sateId.get());
-        config.setFilePath(tempPath);
-        config.setRemoveSourceFile(true);
-        VirtualThreadExecutorSingleton.getInstance().execute(() -> playbackByDat(config));
-        return CommonResponse.success("开始回放》》" + obsFilePath);
+    public CommonResponse<?> playbackObsDat(@RequestBody  @Valid ParseDatConfig parseDatConfig) {
+        parseDatConfig.setSatelliteId(CacheManager.getObsPathSatInfo(parseDatConfig.getObsFilePath()));
+        ParamDataPusher.singleThreadPool.execute(new CanFrameHandleThread(parseDatConfig));
+        return CommonResponse.success("开始回放》》" + parseDatConfig.getObsFilePath());
     }
 
 
@@ -584,8 +571,7 @@ public class TelemetryFrameController {
         TelemetryParseConfig parseConfig = new TelemetryParseConfig(
                 IdUtil.getSnowflakeNextId(),
                 DateUtil.toTimestamp(LocalDateTime.now()),
-                TelemetryParseConfig.DataTypeEnum.REALTIME,
-                Boolean.FALSE);
+                TelemetryParseConfig.DataTypeEnum.REALTIME);
         TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(receiveBdsFrameDTO.getSatelliteId(),
                 HexUtil.hexToBytes(receiveBdsFrameDTO.getBdsData()),  parseConfig);
         try {
@@ -633,5 +619,6 @@ public class TelemetryFrameController {
                 Objects.requireNonNull(JacksonUtil.jsonToList(basicFeignService.customDictGet(SatCustomDictGlobalConstant.ALNES_PUSH_CHANNEL_USER).getInfo(), Long.class)).contains(SpaceFusionStpUtil.getLoginId())
                 , pushChannelList.getFirst()));
     }
+
 
 }

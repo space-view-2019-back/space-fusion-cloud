@@ -385,7 +385,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
                 this.parseConfig,
                 this.satellite, this.insertTime,
                 CacheManager.getBPackage(satelliteId, frameParseConfig.getFixedPkgCode()),
-                DelayFlagEnum.REALTIME, this.parseConfig.isCanFlag(),
+                DelayFlagEnum.REALTIME,
                 this.valid, this.parseConfig.isParseParam(),
                 this.fixedPackageData);
     }

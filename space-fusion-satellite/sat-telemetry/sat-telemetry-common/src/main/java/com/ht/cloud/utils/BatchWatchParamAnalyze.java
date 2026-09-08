@@ -126,7 +126,6 @@ public class BatchWatchParamAnalyze {
                 .parseCustomizedParam(Boolean.FALSE)
                 .sendToHealthCheckQueue(Boolean.FALSE)
                 .pushByWebsocket(Boolean.FALSE)
-                .canFlag(Boolean.FALSE)
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
                 .build();
 

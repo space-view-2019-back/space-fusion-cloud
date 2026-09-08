@@ -117,13 +117,13 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         this.satelliteTime = CacheManager.getAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
 
         //如果图形数据，直接校验是否正确，便于后面统计
-        Boolean valid = packageDataValid(pkgData, pkg);
+//        Boolean valid = packageDataValid(pkgData, pkg);
 
         // 构造遥测包
         RegularTelemetryPackage telemetryPackage = new RegularTelemetryPackage(
                 parseConfig,
                 this.satellite, this.insertTime, pkg,
-                this.delayFlag, false, valid,
+                this.delayFlag,  valid,
                 this.parseConfig.isParseParam(),
                 pkgData);
 
@@ -131,16 +131,16 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         return telemetryPackage;
     }
 
-    private Boolean packageDataValid(byte[] pkgData, BPackage pkg) {
-        if (StrUtil.isNotBlank(frameParseConfig.getImagePackageFlag())
-                && pkg.getPkgFlag().equals(frameParseConfig.getImagePackageFlag())) {
-            BParam validParam = CacheManager.getBParam(satelliteId, frameParseConfig.getImageParam());
-            String checkSUm = CalculateUtil.getSumForHex(ByteUtil.toHex(ByteUtil.subByLength(pkgData, 0, validParam.getParaOffset())));
-            BParamData validData = getFixedData(frameParseConfig.getImageParam(), pkgData);
-            return validData.getRawValue().equals(checkSUm);
-        }
-        return true;
-    }
+//    private Boolean packageDataValid(byte[] pkgData, BPackage pkg) {
+//        if (StrUtil.isNotBlank(frameParseConfig.getImagePackageFlag())
+//                && pkg.getPkgFlag().equals(frameParseConfig.getImagePackageFlag())) {
+//            BParam validParam = CacheManager.getBParam(satelliteId, frameParseConfig.getImageParam());
+//            String checkSUm = CalculateUtil.getSumForHex(ByteUtil.toHex(ByteUtil.subByLength(pkgData, 0, validParam.getParaOffset())));
+//            BParamData validData = getFixedData(frameParseConfig.getImageParam(), pkgData);
+//            return validData.getRawValue().equals(checkSUm);
+//        }
+//        return true;
+//    }
 
     /**
      * 校验遥测包是否正确

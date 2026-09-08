@@ -13,4 +13,5 @@ import com.ht.cloud.model.entity.BPackage;
  */
 public interface BPackageMapper extends BaseMapper<BPackage> {
 
+    String getCustomPkgConfig();
 }

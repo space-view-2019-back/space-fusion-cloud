@@ -7,6 +7,7 @@ import com.ht.cloud.model.entity.BTargetRegion;
 import com.ht.cloud.service.IBTargetRegionService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +31,7 @@ public class TargetRegionController {
     /**
      * 列表查询
      */
+    @Operation(summary = "目标区域列表查询", description = "查询当前用户创建的目标区域列表")
     @SatPermission(satellite = true, apiDesc = "列表查询")
     @GetMapping("/list")
     public CommonResponse<?> list() {
@@ -40,6 +42,7 @@ public class TargetRegionController {
     /**
      * 删除
      */
+    @Operation(summary = "删除目标区域", description = "根据ID删除目标区域")
     @SatPermission(satellite = true, apiDesc = "删除目标区域")
     @PostMapping("/remove")
     public CommonResponse<?> remove(@RequestParam Long dataId) {
@@ -50,6 +53,7 @@ public class TargetRegionController {
     /**
      * 保存或修改
      */
+    @Operation(summary = "保存或修改目标区域", description = "新增或更新目标区域规划信息")
     @SatPermission(satellite = true, apiDesc = "保存或修改目标区域")
     @PostMapping("/save")
     public CommonResponse<?> save(@RequestBody SaveTargetRegionDTO regionDTO) {

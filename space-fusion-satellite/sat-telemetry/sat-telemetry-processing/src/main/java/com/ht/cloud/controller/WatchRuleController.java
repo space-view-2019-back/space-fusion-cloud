@@ -78,29 +78,4 @@ public class WatchRuleController {
         }
     }
 
-
-    /**
-     * 测试接口
-     */
-    @SatPermission(apiDesc = "测试接口", satellite = true)
-    @PostMapping("/test")
-    public CommonResponse<?> test() {
-        TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
-                .telemetryPlanId(IdUtil.getSnowflakeNextId())
-                .frameInsertTime(Timestamp.valueOf(LocalDateTime.now()))
-                .skipDelayedPackage(false)
-                .parseParam(true)
-                .parseCustomizedParam(false)
-                .sendToHealthCheckQueue(true)
-                .pushByWebsocket(false)
-                .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
-                .build();
-        FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(Long.valueOf("8"),
-                "qxsjcloud",
-                "plan_frame_dat/planFrameData_寰宇_寰宇鸡西7.3米站_滨湖号_2024年01月19日17时03分34秒.dat",
-                200, parseConfig);
-        telemetryFrameController.playbackObsDat(config);
-        return CommonResponse.success(parseConfig.getTelemetryPlanId());
-
-    }
 }

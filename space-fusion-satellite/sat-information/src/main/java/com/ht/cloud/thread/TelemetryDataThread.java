@@ -122,7 +122,9 @@ public class TelemetryDataThread extends Thread {
             /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
             TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(
                     satellite.getId(), HexUtil.hexToBytes(msg.getTelemetryData()),
-                    new TelemetryParseConfig(receiveInfo.getCurrentPlan().getId(), DateUtil.toTimestamp(LocalDateTime.now()), TelemetryParseConfig.DataTypeEnum.REALTIME, false));
+                    new TelemetryParseConfig(receiveInfo.getCurrentPlan().getId(),
+                            DateUtil.toTimestamp(LocalDateTime.now()), msg.getTypeEnum().getDataType()));
+//            log.info("遥测转发 ====>> {}",JacksonUtil.toJsonString(tcpData));
             ServiceUtil.instance.getRocketMQService().syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satellite.getId().toString()), tcpData);
         } else {
             List<DataTransmissionMessageBO> transDataList = msg.getTransDatas();

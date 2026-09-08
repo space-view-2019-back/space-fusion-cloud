@@ -143,10 +143,10 @@ public class TDFrameDataConsumer implements CommandLineRunner {
             this.frameDataService.saveBatch(sqlBuilder.toString());
         } finally {
             // 打印入库速度
-//            double saveCostMS = DateUtil.nano2ms(saveTimer.interval());
-//            int saveNum = saveNumCounter.get();
-//            log.info("数据库类型[TDengine]，数据类型[b_frame_data]，入库条数[{}]，耗时[{}ms]，速度[{}条/秒]...",
-//                    saveNum, saveCostMS, saveNum * 1000.0 / saveCostMS);
+            double saveCostMS = DateUtil.nano2ms(saveTimer.interval());
+            int saveNum = saveNumCounter.get();
+            log.info("数据库类型[TDengine]，数据类型[b_frame_data]，入库条数[{}]，耗时[{}ms]，速度[{}条/秒]...",
+                    saveNum, saveCostMS, saveNum * 1000.0 / saveCostMS);
         }
     }
 

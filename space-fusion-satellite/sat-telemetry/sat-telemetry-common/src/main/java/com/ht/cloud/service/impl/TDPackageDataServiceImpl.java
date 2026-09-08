@@ -17,11 +17,10 @@ import com.ht.cloud.service.IBPackageService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.CommonUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
-import com.sf.core.utils.DateUtil;
-import com.sf.core.utils.SqlExecutor;
-import com.sf.core.utils.ThreadUtil;
+import com.sf.core.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.UncategorizedSQLException;
@@ -29,10 +28,7 @@ import org.springframework.stereotype.Service;
 
 import java.text.MessageFormat;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
@@ -66,6 +62,11 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
         add(TelemetryTypeEnum.CAN_REALTIME);
         add(TelemetryTypeEnum.CAN_DELAYED);
         add(TelemetryTypeEnum.BDS_REALTIME);
+
+        add(TelemetryTypeEnum.DATA_TRANSMISSION);
+
+        add(TelemetryTypeEnum.REALTIME_AOS);
+        add(TelemetryTypeEnum.DELAYED_AOS);
     }};
 
     @Autowired
@@ -156,12 +157,9 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
             String cause = e.getCause().getMessage();
             /* 如果表不存在则自动建表 */
             if (cause.contains("Table does not exist")) {
-                log.error("存在遥测包表未分区！");
-                Set<Long> unpartitionedPackageIds = pgBPackageService.list()
-                        .stream()
-                        .map(BPackage::getId)
-                        .collect(Collectors.toSet());
-                this.partition(unpartitionedPackageIds);
+                Set<Long> packageIds = RegexUtil.getSnowflakeIds(e.getMessage()).stream().map(Long::parseLong).collect(Collectors.toSet());
+                log.error("存在遥测包表未分区！{}", JacksonUtil.toJsonString(packageIds));
+                this.partition(packageIds);
                 this.saveBatch(sql);
             }
             throw e;

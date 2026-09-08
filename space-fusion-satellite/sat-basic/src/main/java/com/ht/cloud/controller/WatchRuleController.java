@@ -690,6 +690,7 @@ public class WatchRuleController {
     /**
      * 判读规则生成
      */
+    @Operation(summary = "判读规则生成", description = "根据参数代号文件批量生成判读规则")
     @SatPermission(apiDesc = "判读规则生成", satellite = true)
     @PostMapping("/autoAffWatchRule")
     public CommonResponse<String> autoAffWatchRule(@RequestBody WatchRuleAutoAddDTO watchRuleAutoAddDTO) {

@@ -276,6 +276,7 @@ public class DataTransmissionTaskController {
      *
      * @param taskId b_data_transmission_task表id
      */
+    @Operation(summary = "删除数传任务", description = "删除数传任务及其关联指令")
     @PostMapping("/delete")
     @SatPermission(satellite = true, apiDesc = "删除数传任务")
     public CommonResponse<?> delete(Long taskId) {
@@ -294,6 +295,7 @@ public class DataTransmissionTaskController {
     /**
      * 展示数传任务圈次（分页）
      */
+    @Operation(summary = "展示数传任务圈次（分页）", description = "分页展示数传任务圈次并补充地面站、指令等信息")
     @PostMapping("/listPaging")
     @SatPermission(satellite = true, apiDesc = "展示数传任务圈次（分页）")
     public CommonResponse<?> listPaging(@RequestBody @Valid DataTransmissionTaskEditVO taskVo) {
@@ -378,6 +380,7 @@ public class DataTransmissionTaskController {
     /**
      * 根据条件查询数传任务列表（分页）
      */
+    @Operation(summary = "数传任务列表（分页）", description = "按条件分页查询数传任务列表")
     @PostMapping("listPageByYjz")
     @SatPermission(satellite = true, apiDesc = "数传任务列表（分页）")
     public CommonResponse<Page<BDataTransmissionTask>> listPageByYjz(@Valid @RequestBody QueryDataTransDto queryDto) {
@@ -482,6 +485,7 @@ public class DataTransmissionTaskController {
     /**
      * 获取虚拟信道连续性质量
      */
+    @Operation(summary = "获取虚拟信道连续性质量", description = "获取数传任务虚拟信道帧连续性质量图表数据")
     @PostMapping("/getVirtualChannelQuality")
     @SatPermission(satellite = true, apiDesc = "获取虚拟信道连续性质量")
     public CommonResponse<?> getVirtualChannelQuality(Long taskId) {

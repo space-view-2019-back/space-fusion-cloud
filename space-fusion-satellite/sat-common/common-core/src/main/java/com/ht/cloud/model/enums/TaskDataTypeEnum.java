@@ -18,6 +18,7 @@ public enum TaskDataTypeEnum {
     DATA_FILE_485(8, "485数据"),
     DCS_FILE(6, "DCS数据"),
     CAN_TELEMETRY_FRAME_FILE(7, "CAN遥测帧数据"),
+    TELEMETRY_AOS_FRAME_FILE(11, "遥测帧数据_随路"),
     OTHER_DATA(99, "其他数据"),
     ;
 

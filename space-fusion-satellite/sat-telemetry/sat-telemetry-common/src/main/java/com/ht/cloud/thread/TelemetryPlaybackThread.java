@@ -145,7 +145,7 @@ public class TelemetryPlaybackThread extends Thread {
                         BFrameData frameData = queueList.poll();
                         TelemetryFrameDataMessage frameDataMessage = new TelemetryFrameDataMessage(
                                 telemetryPlan.getSatelliteId(), frameData.getData(),
-                                new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE, false));
+                                new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE));
                         try {
                             /* 遥测帧解析 */
                             FrameUnpackResult frameUnpackResult = TelemetryFrameFactory.makeTelemetryFrame(frameDataMessage).unpack();

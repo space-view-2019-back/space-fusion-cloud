@@ -176,6 +176,7 @@ public class StationController {
     /**
      * 地面站功能状态切换
      */
+    @Operation(summary = "地面站功能状态切换", description = "切换地面站功能详情（频段/功能）状态")
     @PostMapping("/changeDetailStatus")
     @SatPermission(satellite = true, apiDesc = "地面站功能状态切换")
     public CommonResponse<Object> changeDetailStatus(@Valid @RequestBody StationChangeStatus stationChangeStatus) {

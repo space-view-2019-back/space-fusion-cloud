@@ -667,6 +667,7 @@ public class ParamController {
     /**
      * 刷新参数缓存
      */
+    @Operation(summary = "刷新参数缓存", description = "根据卫星标识刷新参数缓存")
     @PostMapping("/refreshParamCache")
     @SatPermission(apiDesc = "刷新参数缓存",type = ApiTypeEnum.PUBLIC_API)
     public CommonResponse<?> refreshParamCache(@RequestParam("data") String aesData) {

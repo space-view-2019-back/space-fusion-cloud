@@ -19,6 +19,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.DateUtil;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
@@ -58,6 +59,7 @@ public class ProviderController {
     /**
      * 获取供应商列表
      */
+    @Operation(summary = "获取供应商列表", description = "获取全部供应商列表")
     @SatPermission( apiDesc = "获取供应商列表")
     @GetMapping("/list")
     public CommonResponse<List<BProvider>> list() {
@@ -67,6 +69,7 @@ public class ProviderController {
     /**
      * 获取大屏供应商列表
      */
+    @Operation(summary = "获取大屏供应商列表", description = "根据授权卫星获取大屏供应商列表")
     @SatPermission( apiDesc = "获取大屏供应商列表")
     @PostMapping(value = "/screenList")
     public CommonResponse<List<ScreenProviderVo>> totalInfo(@RequestBody @Valid QueryMenuSatelliteDTO menuSatelliteDTO) {
@@ -77,6 +80,7 @@ public class ProviderController {
     /**
      * 设备工作计划更动通知接口
      */
+    @Operation(summary = "设备工作计划更动通知", description = "通知设备工作计划更动并取消相关遥测计划")
     @PostMapping(value = "/workPlanChange/notify")
     @SatPermission(satellite = true, apiDesc = "设备工作计划更动通知接口")
     public CommonResponse<Boolean> workPlanChange(@RequestParam String satelliteCatlogNum,
@@ -110,6 +114,7 @@ public class ProviderController {
     /**
      * 设备应急使用申请响应接口
      */
+    @Operation(summary = "设备应急使用申请响应", description = "响应设备应急使用申请并更新相关计划")
     @PostMapping(value = "/emergencyApply/notify")
     @SatPermission(satellite = true, apiDesc = "设备应急使用申请响应接口")
     public CommonResponse<Boolean> sendInstruction(@RequestBody RespEmergencyApplyHeaderVO applyVo) {
@@ -136,6 +141,7 @@ public class ProviderController {
     /**
      * 工作计划列表
      */
+    @Operation(summary = "工作计划列表", description = "查询设备工作计划列表")
     @PostMapping(value = "/workPlan/List")
     @SatPermission(satellite = true, apiDesc = "工作计划列表")
     public CommonResponse<Object> workPlanList(@RequestBody ReqWorkPlanVO planVo) {

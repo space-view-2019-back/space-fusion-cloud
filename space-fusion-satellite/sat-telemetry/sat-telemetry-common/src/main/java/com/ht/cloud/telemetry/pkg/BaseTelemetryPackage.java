@@ -58,11 +58,6 @@ public abstract class BaseTelemetryPackage {
     protected DelayFlagEnum delayFlag;
 
     /**
-     * CAN数据标志
-     */
-    protected Boolean canFlag;
-
-    /**
      * 遥测包正确性标志
      */
     protected Boolean valid;

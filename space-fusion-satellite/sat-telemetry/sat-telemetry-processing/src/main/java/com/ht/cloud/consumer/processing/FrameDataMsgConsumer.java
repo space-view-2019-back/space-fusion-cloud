@@ -189,7 +189,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
                 /* 实时遥测过境时自动暂停CAN数据解析 */
                 TelemetryParseConfig parseConfig = frameDataMessage.getParseConfig();
                 if (SatRocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG.equals(messageExt.getTopic())) {
-                    parseConfig.setCanFlag(true);
+                    parseConfig.setDataTypeEnum(TelemetryParseConfig.DataTypeEnum.CAN);
                 }
                 try {
                     BaseTelemetryFrame frameHandler = TelemetryFrameFactory.makeTelemetryFrame(frameDataMessage);

@@ -38,7 +38,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
     public RegularTelemetryPackage(TelemetryParseConfig parseConfig,
                                    BSatellite satellite, Timestamp insertTime,
                                    BPackage pkg,
-                                   DelayFlagEnum delayFlag, Boolean canFlag,
+                                   DelayFlagEnum delayFlag,
                                    Boolean valid, Boolean unpackParam,
                                    byte[] data) {
         super.taskId = parseConfig.getTelemetryPlanId();
@@ -48,7 +48,6 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
         this.pkg = pkg;
         this.params = CacheManager.getPkgBParams(pkg.getId());
         super.delayFlag = delayFlag;
-        super.canFlag = canFlag;
         super.valid = valid;
         super.unpackParam = unpackParam;
         super.data = data;
@@ -98,7 +97,6 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
 
         /* 进行遥测包匹配 */
         Timestamp frameInsertTime = parseConfig.getFrameInsertTime();
-        Boolean canFlag = parseConfig.isCanFlag();
         Boolean parseParam = parseConfig.isParseParam();
         while (searchIndex + 6 <= searchDataLen) { // 判断剩余长度是否足够放下包主导头（6字节）
             int beginSearchIndex = searchIndex;
@@ -148,7 +146,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
                     parseConfig,
                     satellite,
                     frameInsertTime,
-                    pkg, delayFlag, canFlag,
+                    pkg, delayFlag,
                     frameValid, parseParam, pkgData);
             // 判断是否延时固定遥测
             if (RegularTelemetryPackage.isFixedPackage(identifier)) {
@@ -183,7 +181,8 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
                 this.data,
                 this.satelliteTime, this.insertTime,
                 this.valid, this.pkg.getId(),
-                TelemetryTypeEnum.getPackageType(this.delayFlag, this.canFlag));
+                this.parseConfig.getDataTypeEnum().getPackageType(this.delayFlag)
+    );
         pkgData.setBPackage(this.pkg);
 
         /* 判断是否需要进行参数解析 */

@@ -14,6 +14,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +46,7 @@ public class ChannelDataController {
     /**
      * 数传虚拟信道数据通知
      */
+    @Operation(summary = "数传虚拟信道数据通知", description = "接收数传虚拟信道数据通知并下载解压处理")
     @PostMapping("/notify")
     @SatPermission(satellite = true, apiDesc = "数传虚拟信道数据通知")
     public CommonResponse<?> notify(@RequestBody @Valid ChannelDataNotifyDto notifyDto) {

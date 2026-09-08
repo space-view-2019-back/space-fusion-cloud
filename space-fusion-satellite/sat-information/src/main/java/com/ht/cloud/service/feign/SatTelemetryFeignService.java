@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 @FeignClient("sat-telemetry-statistics")
 public interface SatTelemetryFeignService {
 
-    @PostMapping("/paramData/imageGenerate")
-    CommonResponse<Object> imageGenerate(@RequestBody BTelemetryPlan telemetryPlan);
+//    @PostMapping("/paramData/imageGenerate")
+//    CommonResponse<Object> imageGenerate(@RequestBody BTelemetryPlan telemetryPlan);
 
     @PostMapping("/alnesOrbitCtl/autoCalc")
     CommonResponse<Object> autoCalc(@RequestParam("telemetryPlanId")  Long  telemetryPlanId);

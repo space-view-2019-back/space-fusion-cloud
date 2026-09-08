@@ -78,7 +78,7 @@ public class BPackageDataServiceImpl extends ServiceImpl<BPackageDataMapper, BPa
             log.error("待移除子表{}",packageList.size());
             packageList .forEach(item->{
                 log.info("{} #移除子表 {} ",packageCount.getAndIncrement(),item.getId());
-                packageDataMapper.createChildTable(item.getId());
+                packageDataMapper.clearChildTable(item.getId());
             });
         }
 

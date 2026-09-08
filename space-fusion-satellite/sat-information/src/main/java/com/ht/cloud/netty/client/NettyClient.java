@@ -235,7 +235,7 @@ public class NettyClient {
         try {
             // 指令发送
             /*格式包装*/
-            InstructionData sendDataInfo = this.getProviderFactory().generateInstructionData(data.getRawContent(), userSatellite.get());
+            InstructionData sendDataInfo = this.getProviderFactory().generateInstructionData(data.getRawContent(),data.getStation(), userSatellite.get());
             String sendData = sendDataInfo.getSendData().toUpperCase();
             log.info("指令发送至地面站内容{}", sendData);
             if (this.getProviderTcp().isServer()) {

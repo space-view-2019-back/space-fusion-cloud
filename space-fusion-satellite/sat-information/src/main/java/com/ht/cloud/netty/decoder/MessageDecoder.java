@@ -80,9 +80,11 @@ public class MessageDecoder extends LengthFieldBasedFrameDecoder {
                 return null;
             case ACK:
             case INSTRUCTION:
+            case INSTRUCTION_AOS:
             case SMALL_COMPARE:
             case TELEMETRY_PLAYBACK:
             case TELEMETRY:
+            case TELEMETRY_AOS:
             case DATA_TRANS:
                 try {
                     log.info("{} 解析信息：{}", msg.getSatellite().getCnName(), msg.getLogBuffer().toString());
