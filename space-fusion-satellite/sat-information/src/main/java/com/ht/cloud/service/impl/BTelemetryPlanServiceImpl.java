@@ -161,7 +161,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         log.info("{}上传完成,开始写入任务数据表", bucketFilePath);
         // dat信息更新
         BTaskData data = new BTaskData(
-                TaskDataTypeEnum.TELEMETRY_FRAME_FILE,
+                station.isAos()?TaskDataTypeEnum.TELEMETRY_AOS_FRAME_FILE:TaskDataTypeEnum.TELEMETRY_FRAME_FILE,
                 frameDatFileName, FileUtil.size(tempFile),
                 FilePathTypeEnum.OBS, bucketName, bucketFilePath,
                 TaskDataStatusEnum.HANDLE_SUCCESS,
