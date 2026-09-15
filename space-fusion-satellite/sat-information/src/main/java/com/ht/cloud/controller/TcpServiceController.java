@@ -12,6 +12,7 @@ import com.ht.cloud.model.bo.InstructionQueueMessage;
 import com.ht.cloud.model.bo.InstructionTcpSendMessage;
 import com.ht.cloud.model.bo.TelemetryReceiveBO;
 import com.ht.cloud.model.bo.TempSatelliteFrameData;
+import com.ht.cloud.model.dto.tcp.ManualReceiveEndSatelliteDTO;
 import com.ht.cloud.model.dto.tcp.OperateTcpStatusDTO;
 import com.ht.cloud.model.dto.tcp.ProviderTcpDTO;
 import com.ht.cloud.model.dto.tcp.QueryTcpListDTO;
@@ -27,6 +28,7 @@ import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.handler.receive.TelemetryReceiveHandler;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.*;
+import com.ht.cloud.thread.TelemetryDataThread;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.tcp.ProviderTcpVo;
 import com.ht.cloud.vo.TmFrameVo;
@@ -407,6 +409,28 @@ public class TcpServiceController {
         }
         // 断线重连
         clientInfo.reconnect();
+        return CommonResponse.success();
+    }
+
+    /**
+     * 手动触发圈次出境
+     */
+    @Operation(summary = "手动触发圈次出境", description = "根据卫星ID匹配接收中的遥测线程，手动触发接收结束（圈次出境）")
+    @SatPermission(apiDesc = "手动触发圈次出境")
+    @PostMapping(value = "/manualReceiveEndPlan")
+    public CommonResponse<?> manualReceiveEndPlan(@RequestBody @Valid ManualReceiveEndSatelliteDTO satelliteDTO) {
+        TelemetryDataThread threadInfo = ServiceUtil.instance.getTelemetryThreadCache()
+                .get(satelliteDTO.getSatelliteId() + "_" + ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
+        if (ObjectUtil.isNull(threadInfo)) {
+            return CommonResponse.error("当前卫星无接收中的遥测线程");
+        }
+        threadInfo.manualReceiveEnd();
+        try {
+            TelemetryReceiveBO receiveBO = threadInfo.getReceiveInfo();
+            log.info("【手动】触发圈次接收结束,圈次ID:{}", receiveBO.getCurrentPlan().getId());
+        } catch (Exception e) {
+            log.error("手动触发圈次接收结束，获取receiveBO.getCurrentPlan().getId()异常", e);
+        }
         return CommonResponse.success();
     }
 

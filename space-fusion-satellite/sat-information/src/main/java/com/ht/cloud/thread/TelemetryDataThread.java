@@ -26,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 
 @Slf4j
@@ -51,6 +52,11 @@ public class TelemetryDataThread extends Thread {
 
     private boolean isReceiveTelemetry;
     private Long TELEMETRY_TIME = 60L * SatInfoGlobalConstant.TELEMETRY_EXIT_SEC_TIME;
+
+    /**
+     * 接收结束标识（保证结束逻辑只执行一次）
+     */
+    private final AtomicBoolean ended = new AtomicBoolean(false);
 
 
     public TelemetryDataThread(TelemetryReceiveBO receiveInfo) {
@@ -162,6 +168,11 @@ public class TelemetryDataThread extends Thread {
     }
 
     private void receiveEnd() {
+        /* CAS 保证结束逻辑只执行一次（手动触发与自动超时并发安全） */
+        if (!ended.compareAndSet(false, true)) {
+            return;
+        }
+        receiveSuspend();
         // 移除标识接收信息
         ServiceUtil.instance.getRedisService().del(String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()));
         log.info("{}#{} 接收结束！！！！", satellite.getCnName(), providerTcp.getType().getDesc());
@@ -178,6 +189,11 @@ public class TelemetryDataThread extends Thread {
     }
 
     private void receiveSuspend() {
+        /* 已暂停/已结束直接跳过（出境消息防重） */
+        if (ReceiveStatusEnum.SUSPEND.equals(receiveInfo.getStatus())
+                || ReceiveStatusEnum.END.equals(receiveInfo.getStatus())) {
+            return;
+        }
         log.info("{}@暂停,预计出境:{}", satellite.getCnName(), LocalDateTimeUtil.formatNormal(LocalDateTimeUtil.of(receiveInfo.getUpdateTime()).plusMinutes(SatInfoGlobalConstant.TELEMETRY_EXIT_SEC_TIME)));
         /* 状态不是开始，需要发送通知 */
         if (!ReceiveStatusEnum.SUSPEND.equals(receiveInfo.getStatus())) {
@@ -208,12 +224,25 @@ public class TelemetryDataThread extends Thread {
         receiveInfo.setStatus(ReceiveStatusEnum.SUSPEND);
     }
 
+    /**
+     * 手动触发接收结束（圈次出境）
+     */
+    public void manualReceiveEnd() {
+        log.info("{}#{} 手动触发接收结束！！！！", satellite.getCnName(), providerTcp.getType().getDesc());
+        receiveEnd();
+    }
+
     @Override
     public void run() {
         int endMillis = 60 * 1000 * SatInfoGlobalConstant.TELEMETRY_EXIT_SEC_TIME, sleep = 10 * 1000;
         long subMillis = 0;
         /* 判断是否出境 */
         while (subMillis < endMillis) {
+            /* 线程已失效（被手动结束移除或被新线程替换），退出监控 */
+            if (ended.get() || ServiceUtil.instance.getTelemetryThreadCache().get(satellite.getId() + "_" + providerTcp.getType()) != this) {
+                log.info("{}#{} 接收线程已失效，退出监控！！！！", satellite.getCnName(), providerTcp.getType().getDesc());
+                return;
+            }
             subMillis = System.currentTimeMillis() - receiveInfo.getUpdateTime();
             if (subMillis > sleep) {
                 receiveSuspend();
