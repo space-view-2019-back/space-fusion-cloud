@@ -340,7 +340,7 @@ public class AssessmentPlansController {
             cacheData.setHandleUserId(data.getHandleUserId());
             assessmentPlansService.sendCardInfo(List.of(cacheData), PlanStatusEnum.STOP);
             assessmentPlansService.updateById(data);
-            aerospaceHandle(cacheData, data.getProcessNodeVos());
+            aerospaceHandle(cacheData, dataInfo.getNodeVos());
             assessmentPlansService.generateCallBack(data, ProcessTypeEnum.EDIT, dataInfo.getNodeVos());
         } else {
             assessmentPlansService.save(data);
