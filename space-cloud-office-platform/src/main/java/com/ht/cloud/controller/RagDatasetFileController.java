@@ -171,7 +171,8 @@ public class RagDatasetFileController {
         }
         return "docx".equals(fileExtension)
                 || "xlsx".equals(fileExtension)
-                || "pptx".equals(fileExtension);
+                || "pptx".equals(fileExtension)
+                || "pdf".equals(fileExtension);
     }
 
     /**
@@ -396,7 +397,7 @@ public class RagDatasetFileController {
                     .body("未传入审批参数".getBytes());
         }
 
-        // 查看模式下只能查看 docx, xlsx, pptx 文件
+        // 查看模式下只能查看 docx, xlsx, pptx，pdf 文件
         if (RagFileAccessModeEnum.VIEW.equals(accessModeEnum)) {
             String fileName = fileRecord.getFileName();
             if (StrUtil.isBlank(fileName)) {
@@ -406,7 +407,7 @@ public class RagDatasetFileController {
             String fileExtension = getFileExtension(fileName);
             if (!isViewableFileType(fileExtension)) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                        .body("查看模式仅支持 docx、xlsx、pptx 格式的文件".getBytes());
+                        .body("查看模式仅支持 docx、xlsx、pptx、pdf 格式的文件".getBytes());
             }
         }
 
