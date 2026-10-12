@@ -326,15 +326,21 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
                 .collect(Collectors.toMap(BSatellite::getId, e -> e));
         log.info("[缓存]Key：[{}]，Value：[{}]映射创建完毕...", "SatelliteId", "BSatellite");
 
+    }
+
+    public void initTdTablePartition(){
 //        SATELLITE_ID_TO_BSATELLITE_CACHE.forEach((satelliteId,satInfo)->{
-        Long satelliteId = Long.parseLong("2054843967530471424");
+            Long satelliteId = Long.parseLong("2054843967530471424");
+            SpringUtil.getBean(ITDBFrameDataService.class).dropTables(satelliteId);
+            SpringUtil.getBean(ITDBFrameDataService.class).partition(List.of(satelliteId));
+            List<BPackage> packageList =  SpringUtil.getBean(IBPackageService.class).lambdaQuery()
+                    .select(BPackage::getId).eq(ObjectUtil.isNotNull(satelliteId), BPackage::getSatelliteId,satelliteId).list();
+            ITDBPackageDataService dataService = SpringUtil.getBean(ITDBPackageDataService.class);
+            packageList.forEach(item-> dataService.dropTables(item.getId()));
 
-//        SpringUtil.getBean(ITDBFrameDataService.class).partition(List.of(satelliteId));
-//         List<BPackage> packageList =  SpringUtil.getBean(IBPackageService.class).lambdaQuery()
-//                    .select(BPackage::getId).eq(ObjectUtil.isNotNull(satelliteId), BPackage::getSatelliteId,satelliteId).list();
-//            SpringUtil.getBean(ITDBPackageDataService.class).partition(packageList.stream().map(BPackage::getId).collect(Collectors.toSet()));
-
+            dataService.partition(packageList.stream().map(BPackage::getId).collect(Collectors.toSet()));
 //        });
+        log.info("initTdTablePartition=完毕");
     }
 
     /**
