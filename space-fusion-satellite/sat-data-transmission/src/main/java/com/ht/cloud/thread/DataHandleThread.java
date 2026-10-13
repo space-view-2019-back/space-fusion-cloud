@@ -461,16 +461,16 @@ public class DataHandleThread extends Thread {
         ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(canDat.getId(), handleConfig.getInsertUserId(), TaskDataStatusEnum.HANDLING);
         if (needPlayBackCanData) {
             /* 调用数据解析功能,按文件回放*/
-            TelemetryParseConfig parseConfig = new TelemetryParseConfig(
-                    dataTransmissionTask.getId(),
-                    DateUtil.toTimestamp(dataTransmissionTask.getActualStartTime()),
-                    TelemetryParseConfig.DataTypeEnum.CAN,
-                    true);
-            FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(
-                    satellite.getId(),
-                    canTelemetryFrameFile.getPath(), true,
-                    30, parseConfig);
-            ServiceUtil.serviceUtil.satTelemetryConsumerFeignService.playBackByDat(config);
+//            TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+//                    dataTransmissionTask.getId(),
+//                    DateUtil.toTimestamp(dataTransmissionTask.getActualStartTime()),
+//                    TelemetryParseConfig.DataTypeEnum.CAN,
+//                    true);
+//            FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(
+//                    satellite.getId(),
+//                    canTelemetryFrameFile.getPath(), true,
+//                    30, parseConfig);
+//            ServiceUtil.serviceUtil.satTelemetryConsumerFeignService.playBackByDat(config);
         }
         ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(canDat.getId(), handleConfig.getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
     }
