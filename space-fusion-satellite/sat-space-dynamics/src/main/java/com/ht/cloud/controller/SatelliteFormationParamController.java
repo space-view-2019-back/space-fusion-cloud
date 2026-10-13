@@ -8,6 +8,7 @@ import com.ht.cloud.constant.SatSystemGlobalConstant;
 import com.ht.cloud.model.bo.formation.OrbitControlPlanConfig;
 import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.dto.formation.BatchSatelliteFormationParamDTO;
+import com.ht.cloud.model.dto.formation.QueryFormationParamListDTO;
 import com.ht.cloud.model.dto.formation.QuerySatelliteFormationParamDTO;
 import com.ht.cloud.model.dto.formation.SaveSatelliteFormationParamDTO;
 import com.ht.cloud.model.entity.BAlnesBasicSatelliteRecord;
@@ -237,11 +238,12 @@ public class SatelliteFormationParamController {
         return CommonResponse.success(list);
     }
 
-    @Operation(summary = "构型基础参数", description = "查询构型基础参数列表，不分页；Body 可选 satelliteId 不传则查全表")
+    @Operation(summary = "构型基础参数", description = "查询构型基础参数列表，不分页；Body 可选 startTime/endTime 按数据更新时间(updateTime)筛选卫星列表，不传则不过滤")
     @PostMapping("/formationParamList")
     @SatPermission(apiDesc = "构型基础参数")
-    public CommonResponse<SatelliteFormationParamViewVO> formationParamList() {
-        return CommonResponse.success(buildMockFormationParam());
+    public CommonResponse<SatelliteFormationParamViewVO> formationParamList(@RequestBody(required = false) QueryFormationParamListDTO query) {
+        QueryFormationParamListDTO condition = ObjectUtil.defaultIfNull(query, new QueryFormationParamListDTO());
+        return CommonResponse.success(buildMockFormationParam(condition));
     }
 
     @Operation(summary = "最新的卫星轨道平根")
@@ -262,8 +264,10 @@ public class SatelliteFormationParamController {
 
     /**
      * 构建构型基础参数模拟数据
+     * <p>可选按数据更新时间筛选：updateTime 对应 b_alnes_mean_orbit.create_at（经 lastMeanOrbitId 关联），
+     * 传入 startTime/endTime 后仅保留 updateTime 在范围内的卫星</p>
      */
-    private SatelliteFormationParamViewVO buildMockFormationParam() {
+    private SatelliteFormationParamViewVO buildMockFormationParam(QueryFormationParamListDTO query) {
         List<Long> satelliteIdList = formationParamService.satelliteList().stream().map(BSatellite::getId).toList();
         SatelliteFormationParamViewVO satelliteFormationParamViewVO = new SatelliteFormationParamViewVO();
         satelliteFormationParamViewVO.setSatelliteDetailList(new ArrayList<>());
@@ -310,9 +314,13 @@ public class SatelliteFormationParamController {
         List<Long> meanOrbitIdList = satelliteList.stream().map(BSatellite::getLastMeanOrbitId).toList();
         Map<Long, BAlnesMeanOrbit> meanOrbitMap = new HashMap<>();
         if (CollectionUtil.isNotEmpty(meanOrbitIdList)) {
-            meanOrbitMap.putAll(alnesMeanOrbitService.lambdaQuery().in(BAlnesMeanOrbit::getId, meanOrbitIdList).list()
-                    .stream().collect(Collectors.toMap(BAlnesMeanOrbit::getSatelliteId, Function.identity())));
+            meanOrbitMap.putAll(alnesMeanOrbitService.lambdaQuery().in(BAlnesMeanOrbit::getId, meanOrbitIdList)
+                    .ge(ObjectUtil.isNotNull(query.getStartTime()), BAlnesMeanOrbit::getCreateAt, query.getStartTime())
+                    .le(ObjectUtil.isNotNull(query.getEndTime()), BAlnesMeanOrbit::getCreateAt, query.getEndTime())
+                    .list().stream().collect(Collectors.toMap(BAlnesMeanOrbit::getSatelliteId, Function.identity())));
         }
+        // 任一时间边界存在即开启按数据更新时间筛选
+        boolean filterUpdateTime = ObjectUtil.isNotNull(query.getStartTime()) || ObjectUtil.isNotNull(query.getEndTime());
         BAlnesMeanOrbit emptyOrbit = new BAlnesMeanOrbit();
         if (hasBasicSatellite) {
             SatelliteFormationParamViewVO.BasicSatelliteVO basicSatellite = new SatelliteFormationParamViewVO.BasicSatelliteVO(satelliteMap.get(basicSatelliteId));
@@ -323,8 +331,16 @@ public class SatelliteFormationParamController {
         }
 
         satelliteIdList.forEach(satelliteId -> {
+            BAlnesMeanOrbit meanOrbit = meanOrbitMap.get(satelliteId);
+            if (ObjectUtil.isNull(meanOrbit)) {
+                if (filterUpdateTime) {
+                    // updateTime 不在 [startTime, endTime] 范围内（含无轨道数据），剔除
+                    return;
+                }
+                meanOrbit = emptyOrbit;
+            }
             SatelliteFormationParamViewVO.BasicSatelliteDetail detailSatellite = new SatelliteFormationParamViewVO.BasicSatelliteDetail(satelliteMap.get(satelliteId));
-            detailSatellite.addMeanOrbit(meanOrbitMap.getOrDefault(satelliteId, emptyOrbit));
+            detailSatellite.addMeanOrbit(meanOrbit);
             satelliteFormationParamViewVO.getSatelliteDetailList().add(detailSatellite);
             if (hasBasicSatellite) {
                 detailSatellite.setRefArgOfLat(argOfLatMap.get(satelliteId));
