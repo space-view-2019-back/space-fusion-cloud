@@ -95,8 +95,8 @@ public class SatelliteFormationUtil {
             bw.write("META_DATA = 1\n\n");
 
             bw.write("META_START\n");
-            bw.write("OBJECT_NAME = " + "微厘空间组网卫星" + "\n");
-            bw.write("OBJECT_ID = " + objectId+ "\n");
+            bw.write("OBJECT_NAME = " + "微厘空间组网卫星"+ objectId + "\n");
+            bw.write("OBJECT_ID = " + objectId+ "U\n");
             bw.write("CENTER_NAME = EARTH\n");
             bw.write("REF_FRAME = J2000\n");
             bw.write("TIME_SYSTEM = BJT\n");
