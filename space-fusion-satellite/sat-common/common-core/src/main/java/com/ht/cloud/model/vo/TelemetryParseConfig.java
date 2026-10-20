@@ -228,7 +228,6 @@ public class TelemetryParseConfig {
             }
             return TelemetryTypeEnum.REALTIME;
         }
-
     }
 
 

@@ -1,20 +1,16 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.model.dto.QuerySatelliteDTO;
-import com.ht.cloud.model.dto.TaskDataDownloadDTO;
-import com.ht.cloud.model.dto.TaskDataHandleDTO;
-import com.ht.cloud.model.dto.TaskDataHandleTypeDTO;
-import com.ht.cloud.model.dto.TaskDataQueryDTO;
+import com.ht.cloud.model.dto.*;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.FilePathTypeEnum;
-import com.ht.cloud.model.enums.ServiceLogTypeEnum;
 import com.ht.cloud.model.enums.TaskDataTypeEnum;
 import com.ht.cloud.model.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
@@ -22,7 +18,6 @@ import com.ht.cloud.utils.SatStpUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
-import com.sf.core.utils.ArrayUtil;
 import com.sf.core.utils.HWOBSUtil;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
@@ -34,11 +29,13 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.net.URLEncoder;
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -74,8 +71,15 @@ public class TaskDataController {
     public CommonResponse<?> listPaging(@RequestBody @Valid TaskDataQueryDTO queryDTO) {
         Long satelliteId = queryDTO.getSatelliteId();
         TaskDataTypeEnum taskDataType = queryDTO.getTaskDataType();
-        LocalDateTime[] timeRange = queryDTO.getTimeRange();
         Page<BTaskData> page = queryDTO.getPage();
+        /* 各步骤耗时统计 */
+        final String stepTaskData = "①任务数据分页查询";
+        final String stepPlan = "②测控圈次查询";
+        final String stepTransTask = "③数传任务查询";
+        final String stepStation = "④测控站查询";
+        final String stepChildren = "⑤子节点查询";
+        final TimeInterval timer = new TimeInterval();
+        timer.start();
 
         /* 数据校验 */
         if (ObjectUtil.isNull(satelliteId)) {
@@ -84,26 +88,20 @@ public class TaskDataController {
         /* 查询任务数据 */
         LambdaQueryWrapper<BTaskData> queryWrapper = Wrappers.lambdaQuery(BTaskData.class);
         queryWrapper.eq(ObjectUtil.isNotNull(satelliteId), BTaskData::getSatelliteId, satelliteId)
+                .eq(ObjectUtil.isNotNull(queryDTO.getTaskDataType()), BTaskData::getType, queryDTO.getTaskDataType())
+                .in(ObjectUtil.isNull(queryDTO.getTaskDataType()),BTaskData::getType, Arrays.asList(TaskDataTypeEnum.TELEMETRY_FRAME_FILE, TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE))
                 .eq(ObjectUtil.isNotNull(queryDTO.getTaskDataStatus()), BTaskData::getStatus, queryDTO.getTaskDataStatus())
-                .orderByDesc(BTaskData::getInsertTime);
+                .between(BTaskData::getInsertTime, queryDTO.getStartTime(), queryDTO.getEndTime())
+        ;
 
-        boolean queryChildren = false;
-        if (ObjectUtil.isNotNull(taskDataType)) {
-            queryWrapper.eq(BTaskData::getType, taskDataType);
-            if (TaskDataTypeEnum.TELEMETRY_FRAME_FILE.equals(queryDTO.getTaskDataType()) || TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE.equals(queryDTO.getTaskDataType())) {
-                queryWrapper.isNull(BTaskData::getParentId);
-                queryChildren = true;
-            }
-        } else {
-            queryChildren = true;
-            queryWrapper.in(BTaskData::getType, Arrays.asList(TaskDataTypeEnum.TELEMETRY_FRAME_FILE, TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE));
-        }
-        if (ArrayUtil.isNotEmpty(timeRange)) {
-            queryWrapper.between(BTaskData::getInsertTime, timeRange[0], timeRange[1]);
-        }
+        boolean queryChildren = !ObjectUtil.isNotNull(taskDataType)
+                || TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE.equals(queryDTO.getTaskDataType());
+        queryWrapper.orderByDesc(BTaskData::getInsertTime);
 
+        timer.start(stepTaskData);
         IPage<BTaskData> taskDataIPage = this.taskDataService.listPaging(page, queryWrapper);
         List<BTaskData> taskDataList = taskDataIPage.getRecords();
+        log.info("{} 耗时={}ms, 总数={}, 本页={}", stepTaskData, timer.interval(stepTaskData), taskDataIPage.getTotal(), taskDataList.size());
 
         Set<Long> stationIds = new HashSet<>();
 
@@ -114,11 +112,13 @@ public class TaskDataController {
                 .collect(Collectors.toSet());
         Map<Long, BTelemetryPlan> idPlanMap = new HashMap<>();
         if (CollectionUtil.isNotEmpty(telemetryPlanIds)) {
+            timer.start(stepPlan);
             idPlanMap = telemetryPlanService.lambdaQuery()
                     .in(BTelemetryPlan::getId, telemetryPlanIds)
                     .list()
                     .stream()
                     .collect(Collectors.toMap(BTelemetryPlan::getId, e -> e));
+            log.info("{} 耗时={}ms", stepPlan, timer.interval(stepPlan));
             stationIds.addAll(idPlanMap.values().stream().map(BTelemetryPlan::getSendStationId).collect(Collectors.toSet()));
             stationIds.addAll(idPlanMap.values().stream().map(BTelemetryPlan::getReceiveStationId).collect(Collectors.toSet()));
         }
@@ -130,18 +130,22 @@ public class TaskDataController {
                 .collect(Collectors.toSet());
         Map<Long, BDataTransmissionTask> idTaskMap = new HashMap<>();
         if (CollectionUtil.isNotEmpty(dataTransmissionTaskIds)) {
+            timer.start(stepTransTask);
             idTaskMap = dataTransmissionTaskService.lambdaQuery()
                     .in(BDataTransmissionTask::getId, dataTransmissionTaskIds)
                     .list()
                     .stream()
                     .collect(Collectors.toMap(BDataTransmissionTask::getId, e -> e));
+            log.info("{} 耗时={}ms", stepTransTask, timer.interval(stepTransTask));
             stationIds.addAll(idTaskMap.values().stream().map(BDataTransmissionTask::getStationId).collect(Collectors.toSet()));
         }
 
         Map<Long, BStation> idStaionMap = new HashMap<>();
         if (CollectionUtil.isNotEmpty(stationIds)) {
+            timer.start(stepStation);
             idStaionMap = stationService.lambdaQuery().in(BStation::getId, stationIds).list().stream()
                     .collect(Collectors.toMap(BStation::getId, e -> e));
+            log.info("{} 耗时={}ms", stepStation, timer.interval(stepStation));
         }
 
         /* 任务与任务数据关联 */
@@ -170,8 +174,10 @@ public class TaskDataController {
                     taskDataList.stream().filter(e -> TaskTypeEnum.DATA_TRANSMISSION_TASK.equals(e.getTaskType()))
                             .map(BTaskData::getId).collect(Collectors.toSet());
             if (CollectionUtil.isNotEmpty(parentIds)) {
+                timer.start(stepChildren);
                 List<BTaskData> qeuryList = taskDataService.lambdaQuery().in(BTaskData::getParentId, parentIds)
                         .orderByDesc(BTaskData::getInsertTime).list();
+                log.info("{} 耗时={}ms", stepChildren, timer.interval(stepChildren));
                 if (CollectionUtil.isNotEmpty(qeuryList)) {
                     Map<Long, List<BTaskData>> childrenTaskMap = qeuryList.stream()
                             .collect(Collectors.groupingBy(BTaskData::getParentId));
@@ -186,6 +192,7 @@ public class TaskDataController {
             }
         }
         taskDataIPage.setRecords(taskDataList);
+        log.info("[listPaging] 总耗时={}, 返回记录数={}", timer.intervalPretty(), taskDataList.size());
         return CommonResponse.success(taskDataIPage);
     }
 

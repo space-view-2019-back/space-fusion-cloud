@@ -77,7 +77,7 @@ public class OrbitFileDownloadServiceImpl implements IOrbitFileDownloadService {
     @Override
     public File generateOrbitTxtFile(BAlnesOrbitCtl alnesOrbitCtl, OrbitControlPlanConfig planConfig,
                                      boolean forecastData, String outDir) {
-        String catalogNumber = CacheManager.getSatellite(alnesOrbitCtl.getSatelliteId()).getCatalogNumber() + "U";
+        String catalogNumber = CacheManager.getSatellite(alnesOrbitCtl.getSatelliteId()).getCatalogNumber();
         String fileName = String.format("%s_%s_%s_%s_%s.txt",
                 "01", catalogNumber, "HTQXLSJ",
                 "B" + LocalDateTimeUtil.format(alnesOrbitCtl.getStartTime(), "yyyyMMdd_HHmmss"), "KQ");

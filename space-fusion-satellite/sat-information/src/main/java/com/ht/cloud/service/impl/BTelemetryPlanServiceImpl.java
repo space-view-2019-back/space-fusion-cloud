@@ -221,9 +221,9 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
             }
             currentPlan.setActualStartTime(now);
             receiveInfo.setCurrentPlan(currentPlan);
-            /* 锁定指定遥控站点,避免自动指令发送出现异常 */
+            /* 杨太原要求#按接收站点锁定发令站 */
             String stationKey = String.format(SatRedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_STATION, currentPlan.getSatelliteId());
-            BStation station = ServiceUtil.instance.getStationService().getById(currentPlan.getSendStationId());
+            BStation station = ServiceUtil.instance.getStationService().getById(receiveStation.getId());
             if (null != station) {
                 ServiceUtil.instance.getRedisService().set(stationKey.concat("lock"), station.getProviderId());
                 ServiceUtil.instance.getRedisService().set(stationKey.concat("send"), station.getBitMark());

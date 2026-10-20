@@ -211,7 +211,7 @@ public class NettyClient {
     }
 
     public boolean sendInstructions(InstructionTcpSendMessage data, BSatellite satellite) {
-        log.info("接收到需要发送指令:\r\n 卫星ID: {} 指令描述:{} 发送内容：{}", data.getSatelliteId(), data.getDescription(), data.getRawContent());
+        log.info("{} 接收到需要发送指令:\r\n 卫星ID: {} 指令描述:{} 发送内容：{}",clientDesc, data.getSatelliteId(), data.getDescription(), data.getRawContent());
         if (StrUtil.isBlank(data.getRawContent())) {
             log.error("发送指令为空");
             return false;
@@ -237,7 +237,7 @@ public class NettyClient {
             /*格式包装*/
             InstructionData sendDataInfo = this.getProviderFactory().generateInstructionData(data.getRawContent(),data.getStation(), userSatellite.get());
             String sendData = sendDataInfo.getSendData().toUpperCase();
-            log.info("指令发送至地面站内容{}", sendData);
+            log.info("{} 指令发送至地面站内容{}",provider.getName(), sendData);
             if (this.getProviderTcp().isServer()) {
                 NettyServerFactory.getServer(this.getProviderTcp().getId()).writeMsg(sendData);
             } else {

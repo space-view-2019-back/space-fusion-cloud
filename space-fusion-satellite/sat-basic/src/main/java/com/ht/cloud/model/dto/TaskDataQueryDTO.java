@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.entity.BTaskData;
 import com.ht.cloud.model.enums.TaskDataStatusEnum;
 import com.ht.cloud.model.enums.TaskDataTypeEnum;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -31,7 +32,12 @@ public class TaskDataQueryDTO extends QuerySatelliteDTO {
     private TaskDataStatusEnum taskDataStatus;
 
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-    LocalDateTime[] timeRange;
+    @NotNull
+    private   LocalDateTime startTime;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    @NotNull
+    private   LocalDateTime endTime;
 
     /**
      * 分页条件
