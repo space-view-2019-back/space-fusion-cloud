@@ -325,6 +325,20 @@ public class OrbitUtil {
         return elements;
     }
 
+    /**
+     * 根据半长轴、偏心率计算近地点、远地点高度
+     *
+     * @param semiMajorAxisKm 半长轴，单位 km
+     * @param eccentricity    偏心率
+     * @return [近地点高度, 远地点高度]，单位 km
+     */
+    public static double[] perigeeApogeeHeight(double semiMajorAxisKm, double eccentricity) {
+        return new double[]{
+                semiMajorAxisKm * (1 - eccentricity) - RE,
+                semiMajorAxisKm * (1 + eccentricity) - RE
+        };
+    }
+
     public static double normalDeg(double deg) {
         double result = modDeg(deg);
         if (result < 0) {

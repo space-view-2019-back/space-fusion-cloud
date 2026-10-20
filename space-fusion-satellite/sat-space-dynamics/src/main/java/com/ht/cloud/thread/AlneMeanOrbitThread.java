@@ -9,6 +9,7 @@ import com.ht.cloud.model.dto.formation.SatelliteCtlDeployDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.SatelliteFormationParamTypeEnum;
 import com.ht.cloud.service.IBAlnesMeanOrbitService;
+import com.ht.cloud.service.IBAlnesOrbitChangeService;
 import com.ht.cloud.service.IBAlnesOrbitCtlService;
 import com.ht.cloud.service.IBSatelliteFormationParamService;
 import com.ht.cloud.service.IBTelemetryPlanService;
@@ -45,16 +46,23 @@ public class AlneMeanOrbitThread extends Thread {
 
     private  Long  orbitCtlId;
 
+    /**
+     * 遥测圈次ID
+     */
+    private Long telemetryPlanId;
+
     /*========服务注入=========*/
 
    private IBAlnesOrbitCtlService alnesOrbitCtlService;
    private IBAlnesMeanOrbitService alnesMeanOrbitService;
    private IBSatelliteFormationParamService satelliteFormationParamService;
+   private IBAlnesOrbitChangeService alnesOrbitChangeService;
 
     public AlneMeanOrbitThread(BTelemetryPlan telemetryPlan, BSatellite satellite, OrbitalFormationParamCfg formationParamCfg) {
         super("[自动轨控规划] #" + satellite.getCnName());
         this.satellite = satellite;
         this.formationParamCfg = formationParamCfg;
+        this.telemetryPlanId = telemetryPlan.getId();
         this.startTime = telemetryPlan.getActualStartTime().minusMinutes(5);
         this.endTime = telemetryPlan.getActualEndTime().plusMinutes(5);
     }
@@ -65,6 +73,7 @@ public class AlneMeanOrbitThread extends Thread {
         alnesOrbitCtlService = SpringUtil.getBean(IBAlnesOrbitCtlService.class);
         alnesMeanOrbitService = SpringUtil.getBean(IBAlnesMeanOrbitService.class);
         satelliteFormationParamService = SpringUtil.getBean(IBSatelliteFormationParamService.class);
+        alnesOrbitChangeService = SpringUtil.getBean(IBAlnesOrbitChangeService.class);
     }
 
 
@@ -95,7 +104,7 @@ public class AlneMeanOrbitThread extends Thread {
                         .set(BAlnesOrbitCtl::getDescription, alnesOrbitCtl.getDescription())
                         .update();
             }
-            startValidTelemetryPlan();
+            startValidTelemetryPlan(alnesMeanOrbit);
         }catch (Exception e){
             String errorMsg = e.getMessage();
             if(StrUtil.isNotBlank(alnesOrbitCtl.getDescription())){
@@ -105,7 +114,7 @@ public class AlneMeanOrbitThread extends Thread {
         }
     }
 
-    private void startValidTelemetryPlan() {
+    private void startValidTelemetryPlan(BAlnesMeanOrbit alnesMeanOrbit) {
         BSatelliteFormationParam phaseParam = satelliteFormationParamService.lambdaQuery()
                 .eq(BSatelliteFormationParam::getSatelliteId, satellite.getId())
                 .eq(BSatelliteFormationParam::getRefSatelliteId, satellite.getId())
@@ -128,6 +137,12 @@ public class AlneMeanOrbitThread extends Thread {
             String msg = String.format("判定【首圈】无效,与上一圈时间间隔【%s】分钟，不满足【%s】分钟", betweenMin, formationParamCfg.getPlanInvMinute());
             alnesOrbitCtlService.printCalcError(msg, orbitCtlId);
             return;
+        }
+        //今日首圈入境：保存轨道变化量，失败不影响轨控主流程
+        try {
+            alnesOrbitChangeService.recordFirstCircleChange(alnesMeanOrbit, orbitCtlId, telemetryPlanId);
+        } catch (Exception e) {
+            log.error("轨道变化量计算失败 #{}", satellite.getCnName(), e);
         }
         satellite.transExpInf();
         //开始启动轨控

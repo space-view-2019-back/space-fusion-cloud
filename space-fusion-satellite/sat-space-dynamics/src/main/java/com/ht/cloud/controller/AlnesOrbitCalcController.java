@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.formation.*;
 import com.ht.cloud.model.bo.geo.StationVisibilityResult;
+import com.ht.cloud.model.dto.QueryOrbitChangeDTO;
 import com.ht.cloud.model.dto.QueryOrbitalCtlDTO;
 import com.ht.cloud.model.dto.formation.*;
 import com.ht.cloud.model.entity.*;
@@ -67,6 +68,9 @@ public class AlnesOrbitCalcController {
 
     @Autowired
     private IOrbitFileDownloadService orbitFileDownloadService;
+
+    @Autowired
+    private IBAlnesOrbitChangeService alnesOrbitChangeService;
 
 
     /**
@@ -208,6 +212,26 @@ public class AlnesOrbitCalcController {
             item.setSatelliteName(CacheManager.getSatellite(item.getSatelliteId()).getCnName());
         });
         return CommonResponse.success(alnesOrbitCtlPage);
+    }
+
+    /**
+     * 分页查询轨道变化量（日）
+     *
+     * @param queryOrbitChangeDTO 查询条件（卫星、生成日期范围）
+     * @return 分页结果
+     */
+    @Operation(summary = "分页查询轨道变化量（日）", description = "支持按卫星、生成日期范围检索每日首圈轨道变化量")
+    @SatPermission(apiDesc = "分页查询轨道变化量（日）")
+    @PostMapping("/orbitChangeListPage")
+    public CommonResponse<Page<BAlnesOrbitChange>> orbitChangeListPage(@RequestBody @Valid QueryOrbitChangeDTO queryOrbitChangeDTO) {
+        Page<BAlnesOrbitChange> orbitChangePage = alnesOrbitChangeService.listPage(queryOrbitChangeDTO);
+        orbitChangePage.getRecords().forEach(item -> {
+            BSatellite satellite = CacheManager.getSatellite(item.getSatelliteId());
+            if (ObjectUtil.isNotNull(satellite)) {
+                item.setSatelliteName(satellite.getCnName());
+            }
+        });
+        return CommonResponse.success(orbitChangePage);
     }
 
     /**
