@@ -74,14 +74,14 @@ class BAlnesOrbitChangeServiceImplSpringTest {
     @Autowired
     private IBAlnesMeanOrbitService meanOrbitService;
 
-    @BeforeEach
+   /* @BeforeEach
     void cleanUp() {
         orbitChangeService.remove(Wrappers.<BAlnesOrbitChange>lambdaQuery()
                 .eq(BAlnesOrbitChange::getSatelliteId, TEST_SATELLITE_ID));
         meanOrbitService.remove(Wrappers.<BAlnesMeanOrbit>lambdaQuery()
                 .eq(BAlnesMeanOrbit::getSatelliteId, TEST_SATELLITE_ID));
     }
-
+*/
     @Test
     @DisplayName("今日首圈-无历史记录：插入一条，变化量为空")
     void insertWhenNoHistory() {
