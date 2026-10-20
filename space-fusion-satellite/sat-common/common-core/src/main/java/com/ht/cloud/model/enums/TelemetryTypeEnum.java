@@ -26,6 +26,8 @@ public enum TelemetryTypeEnum {
     DELAYED_AOS((byte) 10, "测控延时_随路"),
     AOS_MIXED((byte) 11, "随路混合"),
 
+    //"drop table if exists b_package_data_{0}_{1}
+
     ;
 
     @JsonValue

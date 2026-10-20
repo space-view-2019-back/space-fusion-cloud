@@ -588,7 +588,7 @@ public class InstructionUploadThread extends Thread {
             return false;
         }
         BStation curStation = ServiceUtil.instance.getStationService().lambdaQuery()
-                .select(BStation::getBitMark,BStation::getName,BStation::isAos).eq(BStation::getBitMark, String.valueOf(stationMark))
+                .select(BStation::getBitMark,BStation::getName,BStation::isAos,BStation::getProviderId).eq(BStation::getBitMark, String.valueOf(stationMark))
                 .last(SfCoreSystemGlobalConstant.LAST_ONE).one();
         if (ObjectUtil.isNull(curStation)) {
             log.error("!!!异常地面站发送标识【{}】!!!", stationMark);
