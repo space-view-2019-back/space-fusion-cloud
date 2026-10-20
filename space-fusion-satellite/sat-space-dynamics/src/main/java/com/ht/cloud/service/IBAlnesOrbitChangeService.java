@@ -17,7 +17,7 @@ import com.ht.cloud.model.entity.BAlnesOrbitChange;
 public interface IBAlnesOrbitChangeService extends IService<BAlnesOrbitChange> {
 
     /**
-     * 计算并保存今日首圈的轨道变化量
+     * 计算并保存今日首圈的轨道变化量（当前首圈高度 - 该圈次上一圈高度）
      *
      * @param meanOrbit       当日首圈 TOD 平根
      * @param orbitCtlId      轨控规划记录ID，可为空

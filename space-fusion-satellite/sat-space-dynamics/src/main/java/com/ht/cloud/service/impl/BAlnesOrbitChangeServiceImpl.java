@@ -8,6 +8,7 @@ import com.ht.cloud.dao.mapper.BAlnesOrbitChangeMapper;
 import com.ht.cloud.model.dto.QueryOrbitChangeDTO;
 import com.ht.cloud.model.entity.BAlnesMeanOrbit;
 import com.ht.cloud.model.entity.BAlnesOrbitChange;
+import com.ht.cloud.service.IBAlnesMeanOrbitService;
 import com.ht.cloud.service.IBAlnesOrbitChangeService;
 import com.ht.cloud.utils.orbit.OrbitUtil;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
@@ -40,6 +41,9 @@ public class BAlnesOrbitChangeServiceImpl extends ServiceImpl<BAlnesOrbitChangeM
     @Autowired
     private BAlnesOrbitChangeMapper alnesOrbitChangeMapper;
 
+    @Autowired
+    private IBAlnesMeanOrbitService alnesMeanOrbitService;
+
     @Override
     public BAlnesOrbitChange recordFirstCircleChange(BAlnesMeanOrbit meanOrbit, Long orbitCtlId, Long telemetryPlanId) {
         if (ObjectUtil.isNull(meanOrbit) || ObjectUtil.isNull(meanOrbit.getSatelliteId())) {
@@ -56,14 +60,13 @@ public class BAlnesOrbitChangeServiceImpl extends ServiceImpl<BAlnesOrbitChangeM
         double apogeeHeight = perigeeApogeeHeight[1];
         double currentOrbitHeight = semiMajorAxis - OrbitUtil.RE;
 
-        // 上一轨道高度：取该星今日之前最近一条首圈记录
-        BAlnesOrbitChange lastChange = lambdaQuery()
-                .eq(BAlnesOrbitChange::getSatelliteId, satelliteId)
-                .lt(BAlnesOrbitChange::getGenerateAt, todayStart)
-                .orderByDesc(BAlnesOrbitChange::getGenerateAt)
-                .last(SfCoreSystemGlobalConstant.LAST_ONE)
-                .one();
-        Double lastOrbitHeight = ObjectUtil.isNull(lastChange) ? null : lastChange.getCurrentOrbitHeight();
+        // 上一圈平根：本表一天只落一条首圈记录，取本表历史会得到“上一日首圈”，必须回查逐圈平根
+        BAlnesMeanOrbit lastMeanOrbit = ObjectUtil.isNull(meanOrbit.getSatelliteAt())
+                ? null
+                : alnesMeanOrbitService.getLastMeanOrbitBefore(meanOrbit.getSatelliteId(), meanOrbit.getSatelliteAt());
+        Double lastOrbitHeight = ObjectUtil.isNull(lastMeanOrbit)
+                ? null
+                : lastMeanOrbit.getSemiMajorAxis() - OrbitUtil.RE;
         Double orbitHeightChange = ObjectUtil.isNull(lastOrbitHeight)
                 ? null
                 : currentOrbitHeight - lastOrbitHeight;
@@ -74,6 +77,7 @@ public class BAlnesOrbitChangeServiceImpl extends ServiceImpl<BAlnesOrbitChangeM
                 .setOrbitCtlId(orbitCtlId)
                 .setGenerateAt(generateAt)
                 .setSatelliteAt(meanOrbit.getSatelliteAt())
+                .setLastMeanOrbitId(ObjectUtil.isNull(lastMeanOrbit) ? null : lastMeanOrbit.getId())
                 .setLastOrbitHeight(round(lastOrbitHeight))
                 .setCurrentOrbitHeight(round(currentOrbitHeight))
                 .setOrbitHeightChange(round(orbitHeightChange))

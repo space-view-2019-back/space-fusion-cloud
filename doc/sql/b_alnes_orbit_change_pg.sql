@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS b_alnes_orbit_change
     orbit_ctl_id         BIGINT,
     generate_at          TIMESTAMP(6) NOT NULL,
     satellite_at         TIMESTAMP(6),
+    last_mean_orbit_id   BIGINT,
     last_orbit_height    NUMERIC(14, 5),
     current_orbit_height NUMERIC(14, 5) NOT NULL,
     orbit_height_change  NUMERIC(14, 5),
@@ -43,7 +44,8 @@ COMMENT ON COLUMN b_alnes_orbit_change.telemetry_plan_id    IS '遥测圈次ID�
 COMMENT ON COLUMN b_alnes_orbit_change.orbit_ctl_id         IS '轨控规划记录ID';
 COMMENT ON COLUMN b_alnes_orbit_change.generate_at          IS '生成日期';
 COMMENT ON COLUMN b_alnes_orbit_change.satellite_at         IS '平根对应的星上时间';
-COMMENT ON COLUMN b_alnes_orbit_change.last_orbit_height    IS '上一轨道高度，单位km';
+COMMENT ON COLUMN b_alnes_orbit_change.last_mean_orbit_id   IS '上一圈平根ID（baseline 来源）';
+COMMENT ON COLUMN b_alnes_orbit_change.last_orbit_height    IS '上一圈轨道高度，单位km';
 COMMENT ON COLUMN b_alnes_orbit_change.current_orbit_height IS '当前轨道高度，单位km';
 COMMENT ON COLUMN b_alnes_orbit_change.orbit_height_change  IS '轨道变化量，单位km（当前轨道高度-上一轨道高度）';
 COMMENT ON COLUMN b_alnes_orbit_change.perigee_height       IS '近地点高度，单位km';

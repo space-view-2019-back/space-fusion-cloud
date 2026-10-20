@@ -9,6 +9,8 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.ht.cloud.dao.mapper.BAlnesOrbitChangeMapper;
 import com.ht.cloud.model.entity.BAlnesMeanOrbit;
 import com.ht.cloud.model.entity.BAlnesOrbitChange;
+import com.ht.cloud.service.IBAlnesMeanOrbitService;
+import com.ht.cloud.utils.orbit.OrbitUtil;
 import com.sf.core.exception.InvalidParamException;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
@@ -59,8 +61,21 @@ class BAlnesOrbitChangeServiceImplTest {
      */
     private static final double PRODUCTION_BASELINE_HEIGHT = 880.0;
 
+    /**
+     * 当前圈次平根对应的星上时间（见 {@link #meanOrbit()}）
+     */
+    private static final LocalDateTime ORBIT_AT = LocalDateTime.of(2026, 10, 20, 8, 0, 0);
+
+    /**
+     * 上一圈平根ID
+     */
+    private static final long PREV_ORBIT_ID = 9001L;
+
     @Mock
     private BAlnesOrbitChangeMapper orbitChangeMapper;
+
+    @Mock
+    private IBAlnesMeanOrbitService alnesMeanOrbitService;
 
     private BAlnesOrbitChangeServiceImpl service;
 
@@ -74,6 +89,7 @@ class BAlnesOrbitChangeServiceImplTest {
     void setUp() {
         service = new BAlnesOrbitChangeServiceImpl();
         ReflectionTestUtils.setField(service, "baseMapper", orbitChangeMapper);
+        ReflectionTestUtils.setField(service, "alnesMeanOrbitService", alnesMeanOrbitService);
     }
 
     @Test
@@ -89,9 +105,10 @@ class BAlnesOrbitChangeServiceImplTest {
     }
 
     @Test
-    @DisplayName("首次记录：无上一圈记录时变化量为空，走新增")
+    @DisplayName("首次记录：无上一圈平根时变化量为空，走新增")
     void insertWhenNoHistory() {
-        // 第一次查询（今日之前的最近一条）与第二次查询（今日是否已存在）都没有数据
+        // 上一圈平根不存在，今日也还没有首圈记录
+        when(alnesMeanOrbitService.getLastMeanOrbitBefore(SATELLITE_ID, ORBIT_AT)).thenReturn(null);
         when(orbitChangeMapper.selectOne(any())).thenReturn(null);
         when(orbitChangeMapper.insert(any(BAlnesOrbitChange.class))).thenReturn(1);
 
@@ -102,7 +119,7 @@ class BAlnesOrbitChangeServiceImplTest {
         ArgumentCaptor<BAlnesOrbitChange> captor = ArgumentCaptor.forClass(BAlnesOrbitChange.class);
         verify(orbitChangeMapper).insert(captor.capture());
         verify(orbitChangeMapper, never()).updateById(any(BAlnesOrbitChange.class));
-        verify(orbitChangeMapper, times(2)).selectOne(any());
+        verify(orbitChangeMapper, times(1)).selectOne(any());
 
         BAlnesOrbitChange saved = captor.getValue();
         assertSame(saved, result);
@@ -111,6 +128,7 @@ class BAlnesOrbitChangeServiceImplTest {
         assertEquals(200L, saved.getTelemetryPlanId().longValue());
         assertEquals(LocalDateTime.of(2026, 10, 20, 8, 0, 0), saved.getSatelliteAt());
 
+        assertNull(saved.getLastMeanOrbitId());
         assertNull(saved.getLastOrbitHeight());
         assertNull(saved.getOrbitHeightChange());
 
@@ -125,15 +143,13 @@ class BAlnesOrbitChangeServiceImplTest {
     }
 
     @Test
-    @DisplayName("有历史记录：计算与上一圈的轨道高度差，走新增")
-    void insertWithHeightChangeWhenHistoryExists() {
-        BAlnesOrbitChange history = new BAlnesOrbitChange()
-                .setId(9L)
-                .setSatelliteId(SATELLITE_ID)
-                .setGenerateAt(LocalDateTime.now().minusDays(1))
-                .setCurrentOrbitHeight(622.5);
-        // 第一次查询命中历史记录，第二次查询（今日记录）为空
-        when(orbitChangeMapper.selectOne(any())).thenReturn(history, null);
+    @DisplayName("有上一圈平根：计算与上一圈的轨道高度差，走新增")
+    void insertWithHeightChangeWhenPrevCircleExists() {
+        // 上一圈（前一自然日末圈）高度 622.5，今日首圈高度 621.863
+        when(alnesMeanOrbitService.getLastMeanOrbitBefore(SATELLITE_ID, ORBIT_AT))
+                .thenReturn(prevCircle(622.5, ORBIT_AT.minusHours(2)));
+        // 今日还没有首圈记录
+        when(orbitChangeMapper.selectOne(any())).thenReturn(null);
         when(orbitChangeMapper.insert(any(BAlnesOrbitChange.class))).thenReturn(1);
 
         service.recordFirstCircleChange(meanOrbit(), null, null);
@@ -143,10 +159,35 @@ class BAlnesOrbitChangeServiceImplTest {
 
         BAlnesOrbitChange saved = captor.getValue();
         assertNull(saved.getId());
+        assertEquals(PREV_ORBIT_ID, saved.getLastMeanOrbitId().longValue());
         assertEquals(622.5, saved.getLastOrbitHeight(), 1e-9);
         assertEquals(621.863, saved.getCurrentOrbitHeight(), 1e-9);
         // 621.863 - 622.5 = -0.637
         assertEquals(-0.637, saved.getOrbitHeightChange(), 1e-9);
+    }
+
+    @Test
+    @DisplayName("基线只取上一圈平根，不受本表历史首圈记录影响")
+    void baselineComesFromPrevCircleMeanOrbitOnly() {
+        // 上一圈高度 620.0：变化量必须按上一圈平根计算
+        when(alnesMeanOrbitService.getLastMeanOrbitBefore(SATELLITE_ID, ORBIT_AT))
+                .thenReturn(prevCircle(620.0, ORBIT_AT.minusHours(2)));
+        // 本表只应查询“今日是否已存在”，不再查询历史首圈记录
+        when(orbitChangeMapper.selectOne(any())).thenReturn(null);
+        when(orbitChangeMapper.insert(any(BAlnesOrbitChange.class))).thenReturn(1);
+
+        service.recordFirstCircleChange(meanOrbit(), null, null);
+
+        ArgumentCaptor<BAlnesOrbitChange> captor = ArgumentCaptor.forClass(BAlnesOrbitChange.class);
+        verify(orbitChangeMapper).insert(captor.capture());
+        verify(orbitChangeMapper, times(1)).selectOne(any());
+        verify(alnesMeanOrbitService).getLastMeanOrbitBefore(SATELLITE_ID, ORBIT_AT);
+
+        BAlnesOrbitChange saved = captor.getValue();
+        assertEquals(PREV_ORBIT_ID, saved.getLastMeanOrbitId().longValue());
+        assertEquals(620.0, saved.getLastOrbitHeight(), 1e-9);
+        // 621.863 - 620.0 = 1.863
+        assertEquals(1.863, saved.getOrbitHeightChange(), 1e-9);
     }
 
     @Test
@@ -159,8 +200,9 @@ class BAlnesOrbitChangeServiceImplTest {
                 .setGenerateAt(LocalDateTime.now().minusHours(1))
                 .setCurrentOrbitHeight(620.0)
                 .setCreateAt(createAt);
-        // 第一次查询无历史，第二次查询命中当日已有记录
-        when(orbitChangeMapper.selectOne(any())).thenReturn(null, today);
+        // 无上一圈平根，本表查询命中当日已有记录
+        when(alnesMeanOrbitService.getLastMeanOrbitBefore(SATELLITE_ID, ORBIT_AT)).thenReturn(null);
+        when(orbitChangeMapper.selectOne(any())).thenReturn(today);
         when(orbitChangeMapper.updateById(any(BAlnesOrbitChange.class))).thenReturn(1);
 
         BAlnesOrbitChange result = service.recordFirstCircleChange(meanOrbit(), 300L, 400L);
@@ -182,12 +224,9 @@ class BAlnesOrbitChangeServiceImplTest {
     @DisplayName("生产首圈真实数据回放：a=7257.674726km，e=0.000165")
     void recordFirstCircleChangeWithProductionFixture() {
         BAlnesMeanOrbit productionOrbit = loadMeanOrbitFixture("fixtures/first-circle-mean-orbit.json");
-        BAlnesOrbitChange history = new BAlnesOrbitChange()
-                .setId(9L)
-                .setSatelliteId(productionOrbit.getSatelliteId())
-                .setGenerateAt(LocalDateTime.of(2026, 10, 18, 0, 20, 0))
-                .setCurrentOrbitHeight(PRODUCTION_BASELINE_HEIGHT);
-        when(orbitChangeMapper.selectOne(any())).thenReturn(history, null);
+        when(alnesMeanOrbitService.getLastMeanOrbitBefore(productionOrbit.getSatelliteId(), productionOrbit.getSatelliteAt()))
+                .thenReturn(prevCircle(PRODUCTION_BASELINE_HEIGHT, productionOrbit.getSatelliteAt().minusHours(2)));
+        when(orbitChangeMapper.selectOne(any())).thenReturn(null);
         when(orbitChangeMapper.insert(any(BAlnesOrbitChange.class))).thenReturn(1);
 
         service.recordFirstCircleChange(productionOrbit, 500L, 600L);
@@ -231,7 +270,19 @@ class BAlnesOrbitChangeServiceImplTest {
         meanOrbit.setSatelliteId(SATELLITE_ID);
         meanOrbit.setSemiMajorAxis(SEMI_MAJOR_AXIS);
         meanOrbit.setEccentricity(ECCENTRICITY);
-        meanOrbit.setSatelliteAt(LocalDateTime.of(2026, 10, 20, 8, 0, 0));
+        meanOrbit.setSatelliteAt(ORBIT_AT);
+        return meanOrbit;
+    }
+
+    /**
+     * 构造上一圈平根：由轨道高度反推半长轴
+     */
+    private BAlnesMeanOrbit prevCircle(double orbitHeight, LocalDateTime satelliteAt) {
+        BAlnesMeanOrbit meanOrbit = new BAlnesMeanOrbit();
+        meanOrbit.setId(PREV_ORBIT_ID);
+        meanOrbit.setSatelliteId(SATELLITE_ID);
+        meanOrbit.setSemiMajorAxis(orbitHeight + OrbitUtil.RE);
+        meanOrbit.setSatelliteAt(satelliteAt);
         return meanOrbit;
     }
 }

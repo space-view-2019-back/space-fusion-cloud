@@ -63,7 +63,12 @@ public class BAlnesOrbitChange implements Serializable {
     private LocalDateTime satelliteAt;
 
     /**
-     * 上一轨道高度，单位 km（首次无上一记录时为空）
+     * 上一圈平根ID（基线来源，溯源用）
+     */
+    private Long lastMeanOrbitId;
+
+    /**
+     * 上一圈轨道高度，单位 km（首圈无上一圈平根时为空）
      */
     private Double lastOrbitHeight;
 

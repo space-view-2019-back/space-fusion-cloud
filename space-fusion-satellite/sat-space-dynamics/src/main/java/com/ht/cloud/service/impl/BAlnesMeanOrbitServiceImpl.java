@@ -19,6 +19,7 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.feign.ISatTelemetryStatisticsFeignService;
 import com.ht.cloud.utils.SatelliteFormationUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
+import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.JacksonUtil;
@@ -58,6 +59,19 @@ public class BAlnesMeanOrbitServiceImpl extends ServiceImpl<BAlnesMeanOrbitMappe
     @Override
     public List<BAlnesMeanOrbit> getLastData(List<Long> basicSatelliteIds) {
         return alnesMeanOrbitMapper.getLastData(basicSatelliteIds);
+    }
+
+    @Override
+    public BAlnesMeanOrbit getLastMeanOrbitBefore(Long satelliteId, LocalDateTime satelliteAt) {
+        if (ObjectUtil.isNull(satelliteId) || ObjectUtil.isNull(satelliteAt)) {
+            return null;
+        }
+        return lambdaQuery()
+                .eq(BAlnesMeanOrbit::getSatelliteId, satelliteId)
+                .lt(BAlnesMeanOrbit::getSatelliteAt, satelliteAt)
+                .orderByDesc(BAlnesMeanOrbit::getSatelliteAt)
+                .last(SfCoreSystemGlobalConstant.LAST_ONE)
+                .one();
     }
 
     @Override

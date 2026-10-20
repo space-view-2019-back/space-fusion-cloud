@@ -7,7 +7,9 @@ import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.model.entity.BAlnesMeanOrbit;
 import com.ht.cloud.model.entity.BAlnesOrbitChange;
+import com.ht.cloud.service.IBAlnesMeanOrbitService;
 import com.ht.cloud.service.IBAlnesOrbitChangeService;
+import com.ht.cloud.utils.orbit.OrbitUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.Commit;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,11 +37,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * <p>前置条件：</p>
  * <pre>
  * 1. PostgreSQL 可连（application-local.yml 的 localhost:5432/space_fusion_satellite）
- * 2. 已执行 doc/sql/b_alnes_orbit_change_pg.sql 建表
- * 3. 若本地没起 Nacos/注册中心，靠下面 properties 关闭注册即可；Redis 只在连接时才需要
+ * 2. 已执行 doc/sql/b_alnes_orbit_change_pg.sql 建表；b_alnes_mean_orbit 表已存在
+ * 3. 上一圈平根由用例自己造数（{@link #saveMeanOrbit}），无需从生产同步
+ * 4. 若本地没起 Nacos/注册中心，靠下面 properties 关闭注册即可；Redis 只在连接时才需要
  * </pre>
  */
 @Slf4j
+@ActiveProfiles("sat")
 @ExtendWith(SpringExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
@@ -53,13 +58,28 @@ class BAlnesOrbitChangeServiceImplSpringTest {
      */
     private static final Long TEST_SATELLITE_ID = 999_000_000_000_000_001L;
 
+    /**
+     * 上一圈（前一自然日末圈）平根的星上时间，需早于 {@link #meanOrbit(double, double)} 的 2026-10-19 00:13:48
+     */
+    private static final LocalDateTime PREV_CIRCLE_AT = LocalDateTime.of(2026, 10, 18, 22, 40, 0);
+
+    /**
+     * 生产首圈回放时本地造的“上一圈”轨道高度，单位 km
+     */
+    private static final double PRODUCTION_PREV_CIRCLE_HEIGHT = 880.0;
+
     @Autowired
     private IBAlnesOrbitChangeService orbitChangeService;
+
+    @Autowired
+    private IBAlnesMeanOrbitService meanOrbitService;
 
     @BeforeEach
     void cleanUp() {
         orbitChangeService.remove(Wrappers.<BAlnesOrbitChange>lambdaQuery()
                 .eq(BAlnesOrbitChange::getSatelliteId, TEST_SATELLITE_ID));
+        meanOrbitService.remove(Wrappers.<BAlnesMeanOrbit>lambdaQuery()
+                .eq(BAlnesMeanOrbit::getSatelliteId, TEST_SATELLITE_ID));
     }
 
     @Test
@@ -71,6 +91,7 @@ class BAlnesOrbitChangeServiceImplSpringTest {
         assertNotNull(result.getId());
         BAlnesOrbitChange saved = orbitChangeService.getById(result.getId());
         assertNotNull(saved, "记录未落库");
+        assertNull(saved.getLastMeanOrbitId());
         assertNull(saved.getLastOrbitHeight());
         assertNull(saved.getOrbitHeightChange());
 
@@ -89,23 +110,16 @@ class BAlnesOrbitChangeServiceImplSpringTest {
     }
 
     @Test
-    @DisplayName("前一日有记录：变化量 = 当前高度 - 前一日高度")
-    void calcChangeWithYesterdayRecord() {
-        LocalDateTime yesterday = LocalDateTime.now().minusDays(1);
-        orbitChangeService.save(new BAlnesOrbitChange()
-                .setSatelliteId(TEST_SATELLITE_ID)
-                .setGenerateAt(yesterday)
-                .setCurrentOrbitHeight(880.0)
-                .setPerigeeHeight(878.34)
-                .setApogeeHeight(880.73)
-                .setApogeePerigeeDiff(2.39)
-                .setCreateAt(yesterday));
+    @DisplayName("有上一圈平根：变化量 = 当前高度 - 上一圈高度")
+    void calcChangeWithPrevCircleOrbit() {
+        BAlnesMeanOrbit prevOrbit = saveMeanOrbit(TEST_SATELLITE_ID, 880.0, PREV_CIRCLE_AT);
 
         BAlnesOrbitChange result = orbitChangeService.recordFirstCircleChange(
                 meanOrbit(7257.674726, 0.000165), null, null);
 
         BAlnesOrbitChange saved = orbitChangeService.getById(result.getId());
         assertNotNull(saved);
+        assertEquals(prevOrbit.getId(), saved.getLastMeanOrbitId());
         assertEquals(880.0, saved.getLastOrbitHeight(), 1e-9);
         assertEquals(879.53773, saved.getCurrentOrbitHeight(), 1e-9);
         // 879.537726 - 880.0 = -0.462274
@@ -137,14 +151,16 @@ class BAlnesOrbitChangeServiceImplSpringTest {
         assertEquals(4L, updated.getTelemetryPlanId().longValue());
         // 7258.0 - 6378.137
         assertEquals(879.863, updated.getCurrentOrbitHeight(), 1e-9);
+        assertNull(updated.getLastMeanOrbitId());
         assertNull(updated.getLastOrbitHeight());
         assertNull(updated.getOrbitHeightChange());
     }
 
     @Test
-    @DisplayName("前一日记录与当日记录同时存在：只取前一日作为基线")
-    void ignoreSameDayRecordAsBaseline() {
+    @DisplayName("本表历史首圈记录不参与基线：只按上一圈平根计算")
+    void ignoreOrbitChangeHistoryAsBaseline() {
         LocalDateTime yesterday = LocalDateTime.now().minusDays(1);
+        // 本表昨日首圈记录（880.0）不应再作为基线
         orbitChangeService.save(new BAlnesOrbitChange()
                 .setSatelliteId(TEST_SATELLITE_ID)
                 .setGenerateAt(yesterday)
@@ -153,24 +169,18 @@ class BAlnesOrbitChangeServiceImplSpringTest {
                 .setApogeeHeight(880.73)
                 .setApogeePerigeeDiff(2.39)
                 .setCreateAt(yesterday));
-        // 当日已有一条（模拟当天先跑过一次）
-        orbitChangeService.save(new BAlnesOrbitChange()
-                .setSatelliteId(TEST_SATELLITE_ID)
-                .setGenerateAt(LocalDateTime.now().minusHours(1))
-                .setCurrentOrbitHeight(870.0)
-                .setPerigeeHeight(868.0)
-                .setApogeeHeight(872.0)
-                .setApogeePerigeeDiff(4.0)
-                .setCreateAt(LocalDateTime.now().minusHours(1)));
+        // 上一圈平根高度 870.0
+        BAlnesMeanOrbit prevOrbit = saveMeanOrbit(TEST_SATELLITE_ID, 870.0, PREV_CIRCLE_AT);
 
         BAlnesOrbitChange result = orbitChangeService.recordFirstCircleChange(
                 meanOrbit(7257.674726, 0.000165), null, null);
 
         BAlnesOrbitChange saved = orbitChangeService.getById(result.getId());
         assertNotNull(saved);
-        // 基线必须是前一天的 880.0，而不是当日的 870.0
-        assertEquals(880.0, saved.getLastOrbitHeight(), 1e-9);
-        assertEquals(-0.46227, saved.getOrbitHeightChange(), 1e-9);
+        assertEquals(prevOrbit.getId(), saved.getLastMeanOrbitId());
+        assertEquals(870.0, saved.getLastOrbitHeight(), 1e-9);
+        // 879.537726 - 870.0 = 9.537726
+        assertEquals(9.53773, saved.getOrbitHeightChange(), 1e-9);
     }
 
     /**
@@ -183,6 +193,9 @@ class BAlnesOrbitChangeServiceImplSpringTest {
      * DELETE FROM b_alnes_orbit_change
      *  WHERE satellite_id = 2001841183828410370
      *    AND generate_at &gt;= CURRENT_DATE;
+     * DELETE FROM b_alnes_mean_orbit
+     *  WHERE satellite_id = 2001841183828410370
+     *    AND satellite_at = '2026-10-18 22:13:48';
      * </pre>
      */
     @Test
@@ -193,6 +206,15 @@ class BAlnesOrbitChangeServiceImplSpringTest {
         log.info("开始回放生产首圈数据 satelliteId={} satelliteAt={} a={} e={}",
                 productionOrbit.getSatelliteId(), productionOrbit.getSatelliteAt(),
                 productionOrbit.getSemiMajorAxis(), productionOrbit.getEccentricity());
+
+        // 本地通常没有该星的历史平根，先造一条“上一圈”数据，基线才可算；
+        // 本方法 @Commit，重复运行前先按同一星上时间清掉上次的造数
+        LocalDateTime prevCircleAt = productionOrbit.getSatelliteAt().minusHours(2);
+        meanOrbitService.remove(Wrappers.<BAlnesMeanOrbit>lambdaQuery()
+                .eq(BAlnesMeanOrbit::getSatelliteId, productionOrbit.getSatelliteId())
+                .eq(BAlnesMeanOrbit::getSatelliteAt, prevCircleAt));
+        BAlnesMeanOrbit prevOrbit = saveMeanOrbit(productionOrbit.getSatelliteId(),
+                PRODUCTION_PREV_CIRCLE_HEIGHT, prevCircleAt);
 
         BAlnesOrbitChange result = orbitChangeService.recordFirstCircleChange(productionOrbit, null, null);
 
@@ -206,9 +228,21 @@ class BAlnesOrbitChangeServiceImplSpringTest {
         assertEquals(880.73524, saved.getApogeeHeight(), 1e-9);
         assertEquals(2.39503, saved.getApogeePerigeeDiff(), 1e-9);
 
-        log.info("已提交首圈记录 id={} satelliteId={} 当前高度={} 上一高度={} 变化量={}",
+        // 基线取“当前圈次之前的最近一条平根”：本地没有该星历史时为本次造的上一圈数据，
+        // 若本地已导入更近的历史平根则以那条为准（避免误报）
+        BAlnesMeanOrbit expectedBaseline = meanOrbitService.getLastMeanOrbitBefore(
+                productionOrbit.getSatelliteId(), productionOrbit.getSatelliteAt());
+        assertNotNull(expectedBaseline, "本地没有可用的上一圈平根");
+        assertEquals(expectedBaseline.getId(), saved.getLastMeanOrbitId());
+        assertEquals(expectedBaseline.getSemiMajorAxis() - OrbitUtil.RE, saved.getLastOrbitHeight(), 1e-5);
+        // 879.537726 - 上一高度
+        assertEquals(879.53773 - saved.getLastOrbitHeight(), saved.getOrbitHeightChange(), 1e-5);
+
+        log.info("已提交首圈记录 id={} satelliteId={} 当前高度={} 上一高度={} 变化量={}，基线取{}平根[{}]",
                 saved.getId(), saved.getSatelliteId(), saved.getCurrentOrbitHeight(),
-                saved.getLastOrbitHeight(), saved.getOrbitHeightChange());
+                saved.getLastOrbitHeight(), saved.getOrbitHeightChange(),
+                prevOrbit.getId().equals(expectedBaseline.getId()) ? "本地造数的上一圈" : "本地已有的最近一圈",
+                expectedBaseline.getId());
     }
 
     /**
@@ -230,6 +264,21 @@ class BAlnesOrbitChangeServiceImplSpringTest {
         meanOrbit.setSemiMajorAxis(semiMajorAxis);
         meanOrbit.setEccentricity(eccentricity);
         meanOrbit.setSatelliteAt(LocalDateTime.of(2026, 10, 19, 0, 13, 48));
+        return meanOrbit;
+    }
+
+    /**
+     * 落一条“上一圈”平根：由轨道高度反推半长轴
+     */
+    private BAlnesMeanOrbit saveMeanOrbit(Long satelliteId, double orbitHeight, LocalDateTime satelliteAt) {
+        BAlnesMeanOrbit meanOrbit = new BAlnesMeanOrbit();
+        meanOrbit.setSatelliteId(satelliteId);
+        meanOrbit.setSemiMajorAxis(orbitHeight + OrbitUtil.RE);
+        meanOrbit.setEccentricity(0.000165);
+        meanOrbit.setSatelliteAt(satelliteAt);
+        meanOrbit.setSatelliteStartAt(satelliteAt.minusMinutes(10));
+        meanOrbit.setCreateAt(LocalDateTime.now());
+        meanOrbitService.save(meanOrbit);
         return meanOrbit;
     }
 }

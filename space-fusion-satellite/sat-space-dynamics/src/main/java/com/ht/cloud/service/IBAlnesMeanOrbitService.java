@@ -22,6 +22,15 @@ public interface IBAlnesMeanOrbitService extends IService<BAlnesMeanOrbit> {
 
     List<BAlnesMeanOrbit> getLastData(List<Long> basicSatelliteIds);
 
+    /**
+     * 查询该星指定星上时间之前最近一条平根，即“上一圈”平根
+     *
+     * @param satelliteId 卫星ID
+     * @param satelliteAt 当前圈次的星上时间
+     * @return 上一圈平根，没有则返回 null
+     */
+    BAlnesMeanOrbit getLastMeanOrbitBefore(Long satelliteId, LocalDateTime satelliteAt);
+
     BAlnesMeanOrbit calcMeanOrbit(CalcMeanOrbitDTO calcMeanOrbitDTO, OrbitalFormationParamCfg formationParamCfg,boolean saveMeanOrbit);
 
     BAlnesMeanOrbit calcVirtualMeanOrbit(CalcVirtualMeanOrbitDTO calcMeanOrbitDTO, OrbitalFormationParamCfg formationParamCfg);
