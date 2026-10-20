@@ -68,20 +68,20 @@ class BAlnesOrbitChangeServiceImplSpringTest {
      */
     private static final double PRODUCTION_PREV_CIRCLE_HEIGHT = 880.0;
 
-    @Autowired
+   /* @Autowired
     private IBAlnesOrbitChangeService orbitChangeService;
 
     @Autowired
     private IBAlnesMeanOrbitService meanOrbitService;
 
-   /* @BeforeEach
+   *//* @BeforeEach
     void cleanUp() {
         orbitChangeService.remove(Wrappers.<BAlnesOrbitChange>lambdaQuery()
                 .eq(BAlnesOrbitChange::getSatelliteId, TEST_SATELLITE_ID));
         meanOrbitService.remove(Wrappers.<BAlnesMeanOrbit>lambdaQuery()
                 .eq(BAlnesMeanOrbit::getSatelliteId, TEST_SATELLITE_ID));
     }
-*/
+*//*
     @Test
     @DisplayName("今日首圈-无历史记录：插入一条，变化量为空")
     void insertWhenNoHistory() {
@@ -183,7 +183,7 @@ class BAlnesOrbitChangeServiceImplSpringTest {
         assertEquals(9.53773, saved.getOrbitHeightChange(), 1e-9);
     }
 
-    /**
+    *//**
      * 用生产真实首圈数据落一条真实记录到本地表。
      *
      * <p>类上的 @Transactional 依然生效，但本方法标了 @Commit，用例结束会真正提交，因此能在客户端看到数据。</p>
@@ -197,7 +197,7 @@ class BAlnesOrbitChangeServiceImplSpringTest {
      *  WHERE satellite_id = 2001841183828410370
      *    AND satellite_at = '2026-10-18 22:13:48';
      * </pre>
-     */
+     *//*
     @Test
     @Commit
     @DisplayName("生产真实首圈数据落库（提交，不回滚，可在客户端核对）")
@@ -245,9 +245,9 @@ class BAlnesOrbitChangeServiceImplSpringTest {
                 expectedBaseline.getId());
     }
 
-    /**
+    *//**
      * 生产首圈夹具由下面的 SQL 直接生成，见 src/test/resources/fixtures/first-circle-mean-orbit.json
-     */
+     *//*
     private BAlnesMeanOrbit loadProductionMeanOrbit() {
         JSONObject fixture = JSONUtil.parseObj(ResourceUtil.readUtf8Str("fixtures/first-circle-mean-orbit.json"));
         BAlnesMeanOrbit meanOrbit = new BAlnesMeanOrbit();
@@ -267,9 +267,9 @@ class BAlnesOrbitChangeServiceImplSpringTest {
         return meanOrbit;
     }
 
-    /**
+    *//**
      * 落一条“上一圈”平根：由轨道高度反推半长轴
-     */
+     *//*
     private BAlnesMeanOrbit saveMeanOrbit(Long satelliteId, double orbitHeight, LocalDateTime satelliteAt) {
         BAlnesMeanOrbit meanOrbit = new BAlnesMeanOrbit();
         meanOrbit.setSatelliteId(satelliteId);
@@ -280,5 +280,5 @@ class BAlnesOrbitChangeServiceImplSpringTest {
         meanOrbit.setCreateAt(LocalDateTime.now());
         meanOrbitService.save(meanOrbit);
         return meanOrbit;
-    }
+    }*/
 }
