@@ -55,7 +55,7 @@ public class OpenRagChatController {
      * @param request 请求参数（message）
      * @return 大模型回答内容
      */
-    @SatPermission(apiDesc = "对外聊天服务", type = ApiTypeEnum.WHITE_API)
+    @SatPermission(apiDesc = "对外聊天服务", type = ApiTypeEnum.PUBLIC_API)
     @PostMapping("/completion")
     public CommonResponse<String> chatCompletion(@RequestBody @Valid OpenRagChatDTO request) {
         // 校验业务类型，目前仅支持 s（卫星运管）
