@@ -58,6 +58,11 @@ public class OpenRagChatController {
     @SatPermission(apiDesc = "对外聊天服务", type = ApiTypeEnum.WHITE_API)
     @PostMapping("/completion")
     public CommonResponse<String> chatCompletion(@RequestBody @Valid OpenRagChatDTO request) {
+        // 校验业务类型，目前仅支持 s（卫星运管）
+        if (request.getType() == null) {
+            return CommonResponse.error("type 不支持");
+        }
+
         // 获取内置聊天助手ID
         String chatId = getBuiltInChatAssistantId();
         if (StrUtil.isBlank(chatId)) {
