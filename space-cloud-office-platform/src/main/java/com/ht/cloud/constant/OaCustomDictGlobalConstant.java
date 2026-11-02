@@ -23,4 +23,10 @@ public class OaCustomDictGlobalConstant {
      */
     public static final String REMOTE_COURSE_FILE_CFG  =     "REMOTE_COURSE_FILE_CFG";
 
+
+    /**
+     * 内置聊天助手ID（对外聊天服务使用）
+     */
+    public static final String RAG_BUILT_IN_CHAT_ASSISTANT_ID  =     "RAG_BUILT_IN_CHAT_ASSISTANT_ID";
+
 }

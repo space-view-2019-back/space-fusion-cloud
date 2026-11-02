@@ -43,7 +43,7 @@ public interface ChatCompletionClient {
      * @param request 请求体
      * @return 完整响应体
      */
-    @Post("/api/v1/chats_openai/{chat_id}/chat/completions")
+    @Post(url = "/api/v1/chats_openai/{chat_id}/chat/completions", readTimeout = 300000)
     ChatCompletionResponse chatCompletion(
         @Var("chat_id") String chatId,
         @JSONBody ChatCompletionRequest request
