@@ -20,6 +20,13 @@
             <artifactId>space-fusion-core</artifactId>
         </dependency>
 
+        <!-- 接口文档 springdoc -->
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>space-fusion-openapi</artifactId>
+            <version>${space-fusion.version}</version>
+        </dependency>
+
         <!-- sf-rocketmq -->
         <dependency>
             <groupId>com.ht.cloud</groupId>

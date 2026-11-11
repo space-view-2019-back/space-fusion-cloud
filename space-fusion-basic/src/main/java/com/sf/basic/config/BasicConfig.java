@@ -9,7 +9,7 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@ComponentScan(basePackages = {"com.sf.core.config","com.sf.core.utils.auth"})
+@ComponentScan(basePackages = {"com.sf.core.config","com.sf.core.utils.auth","com.sf.api.*"})
 public class BasicConfig {
 
     @Bean
