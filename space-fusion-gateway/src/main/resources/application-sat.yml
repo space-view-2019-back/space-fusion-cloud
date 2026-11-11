@@ -90,18 +90,27 @@ spring:
 springdoc:
   api-docs:
     enabled: true
-    path: /v3/api-docs
+    path: /gateway/v3/api-docs
   swagger-ui:
     enabled: true
     path: /swagger-ui.html
     urls:
+      # 统一格式：网关地址/{Nacos注册名}/v3/api-docs
+      - name: space-fusion-biz-ops
+        url: /space-fusion-biz-ops/v3/api-docs
+      - name: space-fusion-basic
+        url: /space-fusion-basic/v3/api-docs
+      - name: space-cloud-office-platform
+        url: /space-cloud-office-platform/v3/api-docs
       - name: sat-basic
         url: /sat-basic/v3/api-docs
-      - name: sat-telemetry-statistics
-        url: /sat-telemetry-statistics/v3/api-docs
-      - name: sat-space-dynamics
-        url: /sat-space-dynamics/v3/api-docs
-      - name: sat-instruction
-        url: /sat-instruction/v3/api-docs
       - name: sat-information
         url: /sat-information/v3/api-docs
+      - name: sat-instruction
+        url: /sat-instruction/v3/api-docs
+      - name: sat-space-dynamics
+        url: /sat-space-dynamics/v3/api-docs
+      - name: sat-telemetry-statistics
+        url: /sat-telemetry-statistics/v3/api-docs
+      - name: sat-vehicle
+        url: /sat-vehicle/v3/api-docs

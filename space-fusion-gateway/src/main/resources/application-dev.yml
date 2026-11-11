@@ -10,6 +10,10 @@ spring:
       discovery:
         server-addr: 127.0.0.1:8848
     gateway: # gateway简写，通过 网关地址/微服务名/接口地址 去调用服务
+      httpclient:
+        websocket:
+          # 单帧最大 payload 大小，单位字节，例如这里设为 10MB
+          max-frame-payload-length: 10485760
       discovery:
         locator:
           enabled: true
@@ -30,41 +34,6 @@ spring:
           uri: "ws://127.0.0.1:8093/socket/global"
           predicates:
             - Path=/socket/global/**
-        # sat-basic 路由
-        - id: sat-basic
-          uri: http://localhost:8082
-          predicates:
-            - Path=/sat-basic/**
-          filters:
-            - RewritePath=/sat-basic/(?<segment>.*), /${segment}
-        # sat-telemetry-statistics 路由
-        - id: sat-telemetry-statistics
-          uri: http://localhost:8082
-          predicates:
-            - Path=/sat-telemetry-statistics/**
-          filters:
-            - RewritePath=/sat-telemetry-statistics/(?<segment>.*), /${segment}
-        # sat-space-dynamics 路由
-        - id: sat-space-dynamics
-          uri: http://localhost:8082
-          predicates:
-            - Path=/sat-space-dynamics/**
-          filters:
-            - RewritePath=/sat-space-dynamics/(?<segment>.*), /${segment}
-        # sat-instruction 路由
-        - id: sat-instruction
-          uri: http://localhost:8082
-          predicates:
-            - Path=/sat-instruction/**
-          filters:
-            - RewritePath=/sat-instruction/(?<segment>.*), /${segment}
-        # sat-information 路由
-        - id: sat-information
-          uri: http://localhost:8092
-          predicates:
-            - Path=/sat-information/**
-          filters:
-            - RewritePath=/sat-information/(?<segment>.*), /${segment}
   data:
     redis:
       host: 127.0.0.1
@@ -80,7 +49,6 @@ spring:
           min-idle: 0
         shutdown-timeout: 100
 
-
 springdoc:
   api-docs:
     enabled: true
@@ -89,17 +57,13 @@ springdoc:
     enabled: true
     path: /swagger-ui.html
     urls:
-      - name: sat-basic
-        url: /sat-basic/v3/api-docs
-      - name: sat-telemetry-statistics
-        url: /sat-telemetry-statistics/v3/api-docs
-      - name: sat-space-dynamics
-        url: /sat-space-dynamics/v3/api-docs
-      - name: sat-instruction
-        url: /sat-instruction/v3/api-docs
-      - name: sat-information
-        url: /sat-information/v3/api-docs
-
+    # 统一格式：网关地址/{Nacos注册名}/v3/api-docs
+    - name: space-fusion-biz-ops
+      url: /space-fusion-biz-ops/v3/api-docs
+    - name: space-fusion-basic
+      url: /space-fusion-basic/v3/api-docs
+    - name: space-cloud-office-platform
+      url: /space-cloud-office-platform/v3/api-docs
 use:
   application:
     environment: oa
