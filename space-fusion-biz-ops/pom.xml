@@ -70,6 +70,12 @@
             <version>${poi-ooxml.version}</version>
         </dependency>
 
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>space-fusion-openapi</artifactId>
+            <version>${space-fusion.version}</version>
+        </dependency>
+
     </dependencies>
 
     <build>

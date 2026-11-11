@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
+import com.sf.biz.model.enums.CustomDictTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -44,4 +45,11 @@ public class DCustomDict implements Serializable {
      * 字典值
      */
     private String value;
+
+    /**
+     * 字典值类型：1-文本类型 2-下拉列表 3-对象类
+     */
+    private CustomDictTypeEnum type;
+
+    //
 }
