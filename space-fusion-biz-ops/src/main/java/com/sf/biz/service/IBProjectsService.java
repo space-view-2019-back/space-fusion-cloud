@@ -8,6 +8,7 @@ import com.sf.biz.model.dto.project.ProjectUpdateDTO;
 import com.sf.biz.model.entity.BProjects;
 import com.sf.biz.model.vo.ProjectPageVO;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.biz.model.vo.ProjectVO;
 import com.sf.core.model.bo.user.LoginUserInfo;
 
 import java.util.List;
@@ -50,6 +51,14 @@ public interface IBProjectsService extends IService<BProjects> {
      * @return 分页结果
      */
     Page<ProjectPageVO> listPage(ProjectPageQueryDTO queryDTO);
+
+    /**
+     * 查询项目详情
+     *
+     * @param projectId 项目ID
+     * @return 项目详情（含任务来源、附件明细子表）
+     */
+    ProjectVO getDetail(Long projectId);
 
     /**
      * 删除项目

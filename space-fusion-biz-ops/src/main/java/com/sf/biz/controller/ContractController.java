@@ -19,6 +19,8 @@ import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +38,7 @@ import java.util.stream.Collectors;
 /**
  * 合同相关接口
  */
+@Tag(name = "contractController", description = "合同相关接口，包括合同保存、详情、分页查询、删除及合同节点相关操作")
 @Slf4j
 @RestController
 @RequestMapping("/contract")
@@ -63,6 +66,7 @@ public class ContractController {
      * @return 合同ID
      */
     @SatPermission(apiDesc = "保存合同")
+    @Operation(summary = "保存合同", description = "保存合同及其标的、节点信息，返回合同ID")
     @PostMapping("/save")
     public CommonResponse<Long> createContract(@Valid @RequestBody ContractCreateDTO contractCreateDTO) {
         log.info("开始保存合同，合同名称：{}", contractCreateDTO.getContractName());
@@ -78,6 +82,7 @@ public class ContractController {
      * @return 合同详情
      */
     @SatPermission(apiDesc = "获取合同详情")
+    @Operation(summary = "获取合同详情", description = "根据合同ID查询合同详情")
     @PostMapping("/detail")
     public CommonResponse<ContractVO> getContractDetail(@Valid @RequestBody ContractDetailQueryDTO contractDetailQueryDTO) {
         log.info("获取合同详情，合同ID：{}", contractDetailQueryDTO.getContractId());
@@ -91,6 +96,7 @@ public class ContractController {
      * @return 合同分页列表
      */
     @SatPermission(apiDesc = "分页查询合同列表")
+    @Operation(summary = "分页查询合同列表", description = "按查询条件分页查询合同列表")
     @PostMapping("/page")
     public CommonResponse<Page<ContractVO>> getContractPage(@Valid @RequestBody ContractPageQueryDTO contractPageQueryDTO) {
         Page<ContractVO> result = contractsService.listPage(contractPageQueryDTO);
@@ -105,6 +111,7 @@ public class ContractController {
      * @return 是否删除成功
      */
     @SatPermission(apiDesc = "删除合同")
+    @Operation(summary = "删除合同", description = "根据合同ID删除合同")
     @PostMapping("/delete")
     public CommonResponse<Boolean> deleteContract(@Valid @RequestBody ContractDeleteDTO contractDeleteDTO) {
         log.info("删除合同，合同ID：{}", contractDeleteDTO.getContractId());
@@ -119,6 +126,7 @@ public class ContractController {
      * @return 是否更新成功
      */
     @SatPermission(apiDesc = "合同节点保存")
+    @Operation(summary = "合同节点保存", description = "新增或更新合同节点信息")
     @PostMapping("/node/save")
     public CommonResponse<Boolean> saveContractNode(@Valid @RequestBody ContractCreateDTO.ContractSubjectNodeDTO contractNodeSaveDTO) {
         log.info("开始更新合同节点，节点ID：{}", contractNodeSaveDTO.getId());
@@ -134,6 +142,7 @@ public class ContractController {
      * @return 是否更新成功
      */
     @SatPermission(apiDesc = "更新收入合同节点")
+    @Operation(summary = "更新收入合同节点", description = "更新收入合同节点的名称、计划时间及实际完成时间")
     @PostMapping("/receivableNode/update")
     public CommonResponse<Boolean> updateReceivableContractNode(@Valid @RequestBody ReceivableContractNodeUpdateDTO contractNodeUpdateDTO) {
         log.info("更新收入合同节点，节点ID：{}", contractNodeUpdateDTO.getId());
@@ -150,6 +159,7 @@ public class ContractController {
      * @return 是否更新成功
      */
     @SatPermission(apiDesc = "更新收入合同节点")
+    @Operation(summary = "更新支出合同节点", description = "更新支出合同节点信息及付款明细")
     @PostMapping("/expenditureNode/update")
     public CommonResponse<Boolean> updateExpenditureContractNode(@Valid @RequestBody ExpenditureContractNodeUpdateDTO contractNodeUpdateDTO) {
         log.info("更新支出合同节点，节点ID：{}", contractNodeUpdateDTO.getId());
@@ -169,6 +179,7 @@ public class ContractController {
      * @return 是否删除成功
      */
     @SatPermission(apiDesc = "删除合同节点")
+    @Operation(summary = "删除合同节点", description = "根据节点ID删除合同节点")
     @PostMapping("/node/delete")
     public CommonResponse<Boolean> deleteContractNode(@Valid @RequestBody ContractNodeDeleteDTO contractNodeDeleteDTO) {
         log.info("删除合同节点，节点ID：{}", contractNodeDeleteDTO.getNodeId());
@@ -184,6 +195,7 @@ public class ContractController {
      * @return 节点详情
      */
     @SatPermission(apiDesc = "获取合同节点详情")
+    @Operation(summary = "获取合同节点详情", description = "根据节点ID查询合同节点详情")
     @PostMapping("/node/detail")
     public CommonResponse<ContractVO.ContractSubjectNodeVO> getContractNodeDetail(@Valid @RequestBody ContractNodeDetailQueryDTO contractNodeDetailQueryDTO) {
         log.info("获取合同节点详情，节点ID：{}", contractNodeDetailQueryDTO.getNodeId());
@@ -198,6 +210,7 @@ public class ContractController {
      * @return 节点状态计算结果
      */
     @SatPermission(apiDesc = "合同节点关联钉钉实例")
+    @Operation(summary = "合同节点关联钉钉实例", description = "将合同节点关联到钉钉审批流程实例，并返回节点状态计算结果")
     @PostMapping("/node/joinDing")
     public CommonResponse<Boolean> nodeJoinDing(@Valid @RequestBody ContractNodeJoinDingDTO contractNodeJoinDingDTO) {
         log.info("合同节点关联钉钉实例，合同节点ID：{}", contractNodeJoinDingDTO.getContractNodeID());
@@ -210,6 +223,7 @@ public class ContractController {
      * @return 节点状态计算结果
      */
     @SatPermission(apiDesc = "合同节点取消关联钉钉实例")
+    @Operation(summary = "合同节点取消关联钉钉实例", description = "取消合同节点与钉钉审批流程实例的关联，并返回节点状态计算结果")
     @PostMapping("/node/cancelJoinDing")
     public CommonResponse<Boolean> cancelJoinDing(@Valid @RequestBody ContractNodeJoinDingDTO contractNodeJoinDingDTO) {
         log.info("合同节点取消关联钉钉实例，合同节点ID：{}", contractNodeJoinDingDTO.getContractNodeID());
@@ -224,6 +238,7 @@ public class ContractController {
      * @return 节点状态计算结果
      */
     @SatPermission(apiDesc = "已收到足额发票")
+    @Operation(summary = "已收到足额发票", description = "标记合同节点是否已收到足额发票，并返回节点状态计算结果")
     @PostMapping("/node/receiveInvoice")
     public CommonResponse<Boolean> receiveInvoice(@Valid @RequestBody ContractNodeReceiveInvoiceDTO contractNodeReceiveInvoiceDTO) {
         log.info("已收到足额发票，合同节点ID：{}", contractNodeReceiveInvoiceDTO.getNodeId());
@@ -237,6 +252,7 @@ public class ContractController {
      * @return 节点状态计算结果
      */
     @SatPermission(apiDesc = "拨款结果填写")
+    @Operation(summary = "拨款结果填写", description = "填写合同节点的拨款结果（确认金额、收/支时间），并返回节点状态计算结果")
     @PostMapping("/node/fundsResult")
     public CommonResponse<Boolean> fundsResult(@Valid @RequestBody ContractNodeFundsResultDTO contractNodeFundsResultDTO) {
         log.info("拨款结果填写，合同节点ID：{}", contractNodeFundsResultDTO.getNodeId());
@@ -253,6 +269,7 @@ public class ContractController {
      * 注意：必须保证每一级（项目、合同、节点）都有下一级数据，否则需移除该项。
      */
     @SatPermission(apiDesc = "合同节点下拉列表")
+    @Operation(summary = "合同节点下拉列表", description = "返回项目、合同、合同节点三级联动的下拉列表数据")
     @GetMapping("/node/selectList")
     public CommonResponse<List<VueSelectVO>> selectList() {
         // 1. 查询所有“正常”项目

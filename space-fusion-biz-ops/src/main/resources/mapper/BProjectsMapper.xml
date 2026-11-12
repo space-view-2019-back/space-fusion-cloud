@@ -4,17 +4,34 @@
 
     <select id="listPage" resultType="com.sf.biz.model.vo.ProjectPageVO">
 
-        select brs.* ,
-        rdp.process_status,
-        rdp.process_id,
-        rdp.process_lock
+        select brs.*
+--         rdp.process_status,
+--         rdp.process_id,
+--         rdp.process_lock
         from b_projects brs
-        inner join r_data_process rdp
-        on rdp.request_id = brs.request_id
+--         inner join r_data_process rdp
+--         on rdp.request_id = brs.request_id
         where del_flag = 0
         <if test="@cn.hutool.core.util.StrUtil@isNotBlank(projectQuery)">
-            and ( brs.project_name ~ #{projectQuery} or brs.project_abbreviation ~ #{projectQuery} or brs.project_number
-            ~ #{projectQuery})
+            and ( brs.project_name ~ #{projectQuery} or brs.project_number ~ #{projectQuery})
+        </if>
+        <if test="projectType != null">
+            and brs.project_type = #{projectType}
+        </if>
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(businessType)">
+            and brs.business_type = #{businessType}
+        </if>
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(projectTypeAttr)">
+            and brs.project_type_attr = #{projectTypeAttr}
+        </if>
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(projectCategory)">
+            and brs.project_category = #{projectCategory}
+        </if>
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(fundingChannel)">
+            and brs.funding_channel = #{fundingChannel}
+        </if>
+        <if test="projectLeaderId != null">
+            and brs.project_leader_id = #{projectLeaderId}
         </if>
         order by  created_at desc
 

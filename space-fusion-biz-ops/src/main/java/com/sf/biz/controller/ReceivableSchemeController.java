@@ -16,6 +16,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +33,7 @@ import java.util.stream.Collectors;
 /**
  * 收款计划接口
  */
+@Hidden
 @Slf4j
 @RestController
 @RequestMapping("/receivable-scheme")

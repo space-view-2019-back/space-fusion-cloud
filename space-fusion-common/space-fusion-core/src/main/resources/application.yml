@@ -2,7 +2,7 @@
 spring:
   profiles:
     # 仅能激活 dev/test/prod/local/sm/sat 环境，其他环境不生效
-    active: sat
+    active: dev
   cloud:
     nacos:
       config:

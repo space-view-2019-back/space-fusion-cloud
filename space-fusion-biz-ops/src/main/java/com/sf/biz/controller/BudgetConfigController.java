@@ -18,6 +18,7 @@ import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.MenuUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,7 @@ import java.util.stream.Collectors;
 /**
  * 预算栏目配置
  */
+@Hidden
 @Slf4j
 @RestController
 @RequestMapping("/budgetConfig")

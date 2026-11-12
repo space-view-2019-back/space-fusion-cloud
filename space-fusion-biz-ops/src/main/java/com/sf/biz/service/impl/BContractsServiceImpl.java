@@ -229,7 +229,11 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
                 contract.setTaxTotalAmount(
                         CalcUtil.saveScale6(subjectList.stream().map(ContractVO.ContractSubjectVO::getTaxAmount).toList())
                 );
-                contract.setAccumulatedRatio(CalcUtil.saveScale0(new BigDecimal((completeCount.get() / totalCount.get()) * 100)));
+                if(totalCount.get() > 0) {
+                    contract.setAccumulatedRatio(CalcUtil.saveScale0(new BigDecimal((completeCount.get() / totalCount.get()) * 100)));
+                } else {
+                    contract.setAccumulatedRatio(new BigDecimal(0));
+                }
                 contract.setSubjectList(subjectList);
                 contract.setTaxValidNodeAmount(CalcUtil.saveScale6(subjectList.stream().map(ContractVO.ContractSubjectVO::getTaxValidNodeAmount).toList()));
             });

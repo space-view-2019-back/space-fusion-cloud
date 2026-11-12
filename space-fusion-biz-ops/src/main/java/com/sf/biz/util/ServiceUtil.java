@@ -93,7 +93,6 @@ public class ServiceUtil {
 
         BProjects existingProject = new BProjects();
         existingProject.setProjectName("projectName");
-        existingProject.setCustomerName("setCustomerName");
 
         BProjects existingProject1 = new BProjects();
         existingProject1.setProjectName("projectName2");

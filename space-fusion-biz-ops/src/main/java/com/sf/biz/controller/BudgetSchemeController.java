@@ -20,6 +20,7 @@ import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * 预算计划
  */
+@Hidden
 @Slf4j
 @RestController
 @RequestMapping("/budget-scheme")

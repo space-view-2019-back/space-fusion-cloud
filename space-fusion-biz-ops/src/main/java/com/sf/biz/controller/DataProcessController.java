@@ -23,6 +23,7 @@ import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,7 @@ import java.util.*;
 /**
  * 流程处理接口
  */
+@Hidden
 @Slf4j
 @RestController
 @RequestMapping("/data-process")

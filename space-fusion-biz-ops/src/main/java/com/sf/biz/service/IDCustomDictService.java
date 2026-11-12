@@ -2,10 +2,13 @@ package com.sf.biz.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.sf.biz.model.dto.dict.QueryCustomDictByLabelDTO;
 import com.sf.biz.model.dto.dict.QueryCustomDictDTO;
 import com.sf.biz.model.dto.dict.SaveCustomDictDTO;
 import com.sf.biz.model.entity.DCustomDict;
 import com.sf.biz.model.vo.dict.CustomDictVO;
+
+import java.util.Map;
 
 
 /**
@@ -19,6 +22,14 @@ import com.sf.biz.model.vo.dict.CustomDictVO;
 public interface IDCustomDictService extends IService<DCustomDict> {
 
     String getValue(String labelName);
+
+    /**
+     * 按字典标签批量查询字典项
+     *
+     * @param dto 查询参数，包含字典标签集合
+     * @return 字典标签与字典项的映射
+     */
+    Map<String, CustomDictVO> listByLabelList(QueryCustomDictByLabelDTO dto);
 
     /**
      * 自定义字典分页列表

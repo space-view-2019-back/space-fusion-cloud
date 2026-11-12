@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.sf.biz.model.dto.BaseDTO;
 import com.sf.biz.model.enums.ContractNatureEnum;
 import com.sf.biz.util.ServiceUtil;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 import lombok.*;
 
@@ -16,6 +17,7 @@ import java.util.List;
 /**
  * 合同创建DTO
  */
+@Schema(description = "合同创建DTO")
 @Data
 @EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
@@ -27,6 +29,7 @@ public class ContractCreateDTO extends BaseDTO {
      */
     @NotBlank(message = "合同名称不能为空")
     @Size(max = 200, message = "合同名称长度不能超过200字符")
+    @Schema(description = "合同名称，必填，最长200字", requiredMode = Schema.RequiredMode.REQUIRED)
     private String contractName;
 
     /**
@@ -34,6 +37,7 @@ public class ContractCreateDTO extends BaseDTO {
      */
     @NotBlank(message = "合同编号不能为空")
     @Size(max = 100, message = "合同编号长度不能超过100字符")
+    @Schema(description = "合同编号，必填，最长100字", requiredMode = Schema.RequiredMode.REQUIRED)
     private String contractNumber;
 
     /**
@@ -41,12 +45,14 @@ public class ContractCreateDTO extends BaseDTO {
      */
     @NotBlank(message = "对方单位不能为空")
     @Size(max = 200, message = "对方单位长度不能超过200字符")
+    @Schema(description = "对方单位，必填，最长200字", requiredMode = Schema.RequiredMode.REQUIRED)
     private String counterpartyUnit;
 
     /**
      * 合同性质
      */
     @NotNull(message = "合同性质不能为空")
+    @Schema(description = "合同性质，必填", requiredMode = Schema.RequiredMode.REQUIRED)
     private ContractNatureEnum contractNature;
 
     /**
@@ -54,23 +60,27 @@ public class ContractCreateDTO extends BaseDTO {
      */
     @NotNull(message = "签署时间不能为空")
     @JsonFormat(pattern = "yyyy-MM-dd")
+    @Schema(description = "签署时间，必填，格式 yyyy-MM-dd", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDate signingDate;
 
     /**
      * 采购方式
      */
     @Size(max = 100, message = "采购方式长度不能超过100字符")
+    @Schema(description = "采购方式，非必填，最长100字")
     private String procurementMethod;
 
     /**
      * 合同经办人ID
      */
     @NotNull(message = "合同经办人不能为空")
+    @Schema(description = "合同经办人ID，必填", requiredMode = Schema.RequiredMode.REQUIRED)
     private Long contractHandlerId;
 
     /**
      *   是否为系统节点
      */
+    @Schema(description = "是否为系统节点")
     private boolean systemNode;
 
     /**
@@ -79,12 +89,14 @@ public class ContractCreateDTO extends BaseDTO {
     @Valid
     @NotNull
     @Size(min = 1)
+    @Schema(description = "合同标的列表，必填，至少一项", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<ContractSubjectDTO> subjectList;
 
 
     /**
      * 合同标的
      */
+    @Schema(description = "合同标的DTO")
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -97,6 +109,7 @@ public class ContractCreateDTO extends BaseDTO {
          */
         @DecimalMin(value = ServiceUtil.MIN_AMOUNT)
         @NotNull
+        @Schema(description = "含税单价，必填", requiredMode = Schema.RequiredMode.REQUIRED)
         private BigDecimal taxAmount;
 
         /**
@@ -104,6 +117,7 @@ public class ContractCreateDTO extends BaseDTO {
          */
         @DecimalMin(value = ServiceUtil.MIN_TAX, message = "合同税率不能小于0")
         @NotNull
+        @Schema(description = "合同税率，必填，不能小于0", requiredMode = Schema.RequiredMode.REQUIRED)
         private BigDecimal taxRate;
 
         /**
@@ -111,12 +125,14 @@ public class ContractCreateDTO extends BaseDTO {
          */
         @Size(max = 100)
         @NotBlank
+        @Schema(description = "标的内容，必填，最长100字", requiredMode = Schema.RequiredMode.REQUIRED)
         private String subjectContent;
 
         /**
          * 所属项目ID
          */
         @NotNull
+        @Schema(description = "所属项目ID，必填", requiredMode = Schema.RequiredMode.REQUIRED)
         private Long projectId;
 
         /**
@@ -124,11 +140,13 @@ public class ContractCreateDTO extends BaseDTO {
          */
         @Min(value = 1)
         @NotNull
+        @Schema(description = "数量，必填，最小为1", requiredMode = Schema.RequiredMode.REQUIRED)
         private Integer quantity;
 
         @Valid
         @NotNull
         @Size(min = 1)
+        @Schema(description = "合同节点列表，必填，至少一项", requiredMode = Schema.RequiredMode.REQUIRED)
         private List<ContractSubjectNodeDTO> subjectNodeList;
 
     }
@@ -139,6 +157,7 @@ public class ContractCreateDTO extends BaseDTO {
      * 合同节点创建DTO
      */
 
+    @Schema(description = "合同节点DTO")
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -149,11 +168,13 @@ public class ContractCreateDTO extends BaseDTO {
         /**
          * 节点ID
          */
+        @Schema(description = "节点ID")
         private Long nodeId;
 
         /**
          * 合同标的ID
          */
+        @Schema(description = "合同标的ID")
         private Long contractSubjectId;
 
         /**
@@ -161,6 +182,7 @@ public class ContractCreateDTO extends BaseDTO {
          */
         @NotBlank(message = "节点名称不能为空")
         @Size(max = 200, message = "节点名称长度不能超过200字符")
+        @Schema(description = "节点名称，必填，最长200字", requiredMode = Schema.RequiredMode.REQUIRED)
         private String nodeName;
 
         /**
@@ -168,6 +190,7 @@ public class ContractCreateDTO extends BaseDTO {
          */
         @NotNull(message = "计划时间不能为空")
         @JsonFormat(pattern = "yyyy-MM-dd")
+        @Schema(description = "计划时间，必填，格式 yyyy-MM-dd", requiredMode = Schema.RequiredMode.REQUIRED)
         private LocalDate plannedDate;
 
         /**
@@ -175,18 +198,21 @@ public class ContractCreateDTO extends BaseDTO {
          */
         @NotNull(message = "节点金额(含税)不能为空")
         @DecimalMin(value = "0.000001", message = "节点金额(含税)必须大于0.000001")
+        @Schema(description = "节点金额（含税），必填，必须大于0.000001", requiredMode = Schema.RequiredMode.REQUIRED)
         private BigDecimal taxNodeAmount;
 
         /**
          * 实际完成时间
          */
         @JsonFormat(pattern = "yyyy-MM-dd")
+        @Schema(description = "实际完成时间，格式 yyyy-MM-dd")
         private LocalDate actualCompletionDate;
 
         /**
          * 确认人ID
          */
         @NotNull
+        @Schema(description = "确认人ID，必填", requiredMode = Schema.RequiredMode.REQUIRED)
         private Long confirmUserId;
 
     }

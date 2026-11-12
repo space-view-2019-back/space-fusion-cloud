@@ -8,10 +8,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.biz.model.dto.process.RemoveProcessDTO;
 import com.sf.biz.model.dto.project.ProjectCreateDTO;
 import com.sf.biz.model.dto.project.ProjectDeleteRequestDTO;
+import com.sf.biz.model.dto.project.ProjectDetailRequestDTO;
 import com.sf.biz.model.dto.project.ProjectPageQueryDTO;
 import com.sf.biz.model.dto.project.ProjectUpdateDTO;
 import com.sf.biz.model.entity.BProjects;
 import com.sf.biz.model.vo.ProjectPageVO;
+import com.sf.biz.model.vo.ProjectVO;
 import com.sf.biz.service.IBProjectsService;
 import com.sf.biz.service.IDCustomDictService;
 import com.sf.core.annotation.SatPermission;
@@ -22,6 +24,8 @@ import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +42,7 @@ import java.util.List;
  * @author Wh
  * @since 2025-09-22
  */
+@Tag(name = "projectController", description = "项目相关接口，包括项目创建、更新、分页查询、详情、删除及下拉列表")
 @Slf4j
 @RestController
 @RequestMapping("/project")
@@ -61,6 +66,7 @@ public class ProjectController {
      * @param file
      * @return
      */
+    /*@Operation(summary = "远程文件上传", description = "将文件上传至远程文件存储，返回文件的访问地址")
     @PostMapping("/addRemoteFile")
     @SatPermission(apiDesc = "远程文件上传")
     public CommonResponse<String> addFile(
@@ -74,7 +80,7 @@ public class ProjectController {
         long currId = StpUtil.getLoginIdAsLong();
         RemoteFileCfg remoteFileCfg = JacksonUtil.parseObject(customDictService.getValue(SfCoreDictGlobalConstant.REMOTE_FILE_CFG), RemoteFileCfg.class);
         File tempFile = new File(remoteFileCfg.getStoragePath() + IdUtil.getSnowflake().nextIdStr() + "_" + file.getOriginalFilename());
-        /* 文件写入  */
+        *//* 文件写入  *//*
         if (ObjectUtil.isNotNull(file)) {
             try {
                 file.transferTo(tempFile);
@@ -84,7 +90,7 @@ public class ProjectController {
             }
         }
         return CommonResponse.success(remoteFileCfg.getHostPath() + tempFile.getName());
-    }
+    }*/
 
     /**
      * 创建项目
@@ -92,6 +98,7 @@ public class ProjectController {
      * @param createDTO 项目创建信息
      * @return 操作结果
      */
+    @Operation(summary = "创建项目", description = "根据项目创建信息新增项目")
     @PostMapping("/create")
     @SatPermission(apiDesc = "创建项目")
     public CommonResponse<Long> createProject(@RequestBody @Valid ProjectCreateDTO createDTO) {
@@ -106,6 +113,7 @@ public class ProjectController {
      * @param updateDTO 项目更新信息
      * @return 操作结果
      */
+    @Operation(summary = "更新项目", description = "根据项目更新信息修改项目")
     @PostMapping("/update")
     @SatPermission(apiDesc = "更新项目")
     public CommonResponse<Boolean> updateProject(@RequestBody @Valid ProjectUpdateDTO updateDTO) {
@@ -120,6 +128,7 @@ public class ProjectController {
      * @param queryDTO 查询条件
      * @return 分页结果
      */
+    @Operation(summary = "分页查询项目列表", description = "按查询条件分页查询项目列表")
     @PostMapping("/pageQuery")
     @SatPermission(apiDesc = "分页查询项目列表")
     public CommonResponse<Page<ProjectPageVO>> pageQuery(@RequestBody @Valid ProjectPageQueryDTO queryDTO) {
@@ -129,11 +138,27 @@ public class ProjectController {
 
 
     /**
+     * 查询项目详情
+     *
+     * @param requestDTO 项目ID
+     * @return 项目详情
+     */
+    @Operation(summary = "查询项目详情", description = "根据项目ID查询项目详情")
+    @PostMapping("/detail")
+    @SatPermission(apiDesc = "项目详情")
+    public CommonResponse<ProjectVO> detail(@RequestBody @Valid ProjectDetailRequestDTO requestDTO) {
+        log.info("开始查询项目详情，项目ID: {}", requestDTO.getProjectId());
+        return CommonResponse.success(projectsService.getDetail(requestDTO.getProjectId()));
+    }
+
+
+    /**
      * 删除项目
      *
      * @param removeProcessDTO 项目删除请求
      * @return 操作结果
      */
+    @Operation(summary = "删除项目", description = "根据项目删除请求删除项目（含审批信息）")
     @PostMapping("/delete")
     @SatPermission(apiDesc = "删除项目")
     public CommonResponse<Boolean> deleteProject(@RequestBody @Valid RemoveProcessDTO removeProcessDTO) {
@@ -147,6 +172,7 @@ public class ProjectController {
      * 项目下拉列表（计划）
      */
     @SatPermission(apiDesc = "项目下拉列表（计划）")
+    @Operation(summary = "项目下拉列表（计划）", description = "查询项目下拉选项，local 为 true 时仅返回本地项目")
     @PostMapping("/getPlanSelect")
     public CommonResponse<List<VueSelectVO>> getPlanSelect(@RequestParam(required = false) boolean local) {
       return CommonResponse.success(projectsService.lambdaQuery()

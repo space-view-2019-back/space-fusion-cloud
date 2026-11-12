@@ -23,7 +23,7 @@ spring:
 #      url: jdbc:postgresql://10.67.194.2:5432/oa-official-manage
 #      username: sf_admin
 #      password: SfAdmin@2025#$
-      url: jdbc:postgresql://localhost:5432/oa-official-manage
+      url: jdbc:postgresql://10.67.206.150:5432/oa-official-manage
       username: postgres
       password: 123456
       initial-size: 1
@@ -81,7 +81,7 @@ forest:
   variables:
 #    ragFlowBaseUrl: http://10.67.232.22:8099
 #    ragFlowApiKey: ragflow-BjNmMxNGMwMzIzNDExZjBhY2QwM2U3NG
-#    ragFlowBaseUrl: http://127.0.0.1
-#    ragFlowApiKey: ragflow-ZiOGQ1ZjVhMmVkNzExZjA4ZGU0ZWUzOD
-    ragFlowBaseUrl: http://10.67.232.22:8099
-    ragFlowApiKey: ragflow-BjNmMxNGMwMzIzNDExZjBhY2QwM2U3NG
+    ragFlowBaseUrl: http://127.0.0.1
+    ragFlowApiKey: ragflow-ZiOGQ1ZjVhMmVkNzExZjA4ZGU0ZWUzOD
+#    ragFlowBaseUrl: http://10.67.232.22:8099
+#    ragFlowApiKey: ragflow-BjNmMxNGMwMzIzNDExZjBhY2QwM2U3NG

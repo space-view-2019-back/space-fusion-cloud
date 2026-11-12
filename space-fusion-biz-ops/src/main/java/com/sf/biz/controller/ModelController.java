@@ -7,6 +7,7 @@ import com.sf.biz.service.feign.SpaceFusionProductionPlanningFeignService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.vo.VueSelectVO;
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 /**
  * 型号接口
  */
+@Hidden
 @Slf4j
 @RestController
 @RequestMapping("/model")

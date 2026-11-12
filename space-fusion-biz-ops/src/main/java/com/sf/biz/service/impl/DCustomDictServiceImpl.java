@@ -1,6 +1,7 @@
 package com.sf.biz.service.impl;
 
 import com.sf.biz.dao.mapper.DCustomDictMapper;
+import com.sf.biz.model.dto.dict.QueryCustomDictByLabelDTO;
 import com.sf.biz.model.dto.dict.QueryCustomDictDTO;
 import com.sf.biz.model.dto.dict.SaveCustomDictDTO;
 import com.sf.biz.model.entity.DCustomDict;
@@ -14,6 +15,13 @@ import com.sf.core.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 
 /**
@@ -32,6 +40,37 @@ public class DCustomDictServiceImpl extends ServiceImpl<DCustomDictMapper, DCust
     public String getValue(String labelName) {
         DCustomDict dict = this.lambdaQuery().eq(DCustomDict::getLabel, labelName).one();
         return dict == null ? null : dict.getValue();
+    }
+
+    @Override
+    public Map<String, CustomDictVO> listByLabelList(QueryCustomDictByLabelDTO dto) {
+        if (dto == null || CollectionUtils.isEmpty(dto.getLabelList())) {
+            return Collections.emptyMap();
+        }
+        List<DCustomDict> dictList = this.lambdaQuery()
+                .in(DCustomDict::getLabel, dto.getLabelList())
+                .list();
+        if (CollectionUtils.isEmpty(dictList)) {
+            return Collections.emptyMap();
+        }
+        return dictList.stream()
+                .collect(Collectors.toMap(DCustomDict::getLabel, this::convertToVO, (v1, v2) -> v1, LinkedHashMap::new));
+    }
+
+    /**
+     * 自定义字典实体转VO
+     *
+     * @param dict 字典实体
+     * @return 字典VO
+     */
+    private CustomDictVO convertToVO(DCustomDict dict) {
+        return CustomDictVO.builder()
+                .id(dict.getId())
+                .name(dict.getName())
+                .label(dict.getLabel())
+                .value(dict.getValue())
+                .type(dict.getType())
+                .build();
     }
 
     @Override

@@ -2,6 +2,7 @@ package com.sf.biz.model.dto.process;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -19,6 +20,7 @@ import java.util.List;
 /**
  * 删除流程
  */
+@Schema(description = "删除流程DTO")
 @Data
 @Builder
 @NoArgsConstructor
@@ -26,12 +28,14 @@ import java.util.List;
 public class RemoveProcessDTO {
 
     @NotNull
+    @Schema(description = "数据ID，必填", requiredMode = Schema.RequiredMode.REQUIRED)
     private Long dataId;
 
     /**
      * 审批信息
      */
     @NotEmpty
+    @Schema(description = "审批信息，必填；审批流节点列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<SfProcessNodeVo> nodeVos;
 
 }
