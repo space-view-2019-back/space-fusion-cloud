@@ -312,3 +312,28 @@ COMMIT;
 --     ALTER COLUMN business_type     TYPE integer USING business_type::integer,
 --     ALTER COLUMN project_type_attr TYPE integer USING project_type_attr::integer,
 --     ALTER COLUMN project_category  TYPE integer USING project_category::integer;
+
+
+-- =============================================================================
+-- 增补（2026-11-13）：合同性质（b_contracts.contract_nature）长度放宽
+-- -----------------------------------------------------------------------------
+-- 背景：ContractNatureEnum 通过 @EnumValue 以字符串落库，取值为
+--       RECEIVABLE（10 字符）/ EXPENDITURE（11 字符）；原列定义为 varchar(10)，
+--       导致「项目付款合同」插入时报错：对于可变字符类型来说，值太长了(10)。
+-- 说明：本段为增量脚本，可单独执行；重复执行无副作用。
+-- =============================================================================
+BEGIN;
+
+ALTER TABLE public.b_contracts
+    ALTER COLUMN contract_nature TYPE varchar(30) USING contract_nature::text;
+
+COMMENT ON COLUMN public.b_contracts.contract_nature
+    IS '项目合同类型；固定两类：项目收款合同、项目付款合同';
+
+COMMIT;
+
+-- -----------------------------------------------------------------------------
+-- 增补回滚参考
+-- -----------------------------------------------------------------------------
+-- ALTER TABLE public.b_contracts
+--     ALTER COLUMN contract_nature TYPE varchar(10) USING contract_nature::text;

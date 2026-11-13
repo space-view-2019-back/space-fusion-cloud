@@ -348,8 +348,8 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
         // 验证合同是否存在
         BContracts contract = this.getById(existingNode.getContractSubjectId());
         if (ObjectUtil.isNull(contract) || !contractNatureEnum.equals(contract.getContractNature())) {
-            log.warn("合同性质异常，合同ID：{}", existingNode.getContractSubjectId());
-            throw new InvalidParamException("合同性质异常");
+            log.warn("项目合同类型异常，合同ID：{}", existingNode.getContractSubjectId());
+            throw new InvalidParamException("项目合同类型异常");
         }
         return existingNode;
     }

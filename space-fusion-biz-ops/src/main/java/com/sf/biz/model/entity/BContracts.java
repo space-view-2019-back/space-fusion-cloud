@@ -49,7 +49,8 @@ public class BContracts extends  BaseEntity  implements Serializable {
     private String counterpartyUnit;
 
     /**
-     * 合同性质
+     * 项目合同类型：项目收款合同（RECEIVABLE）、项目付款合同（EXPENDITURE）
+     * 决定合同创建时维护收款节点还是付款节点
      */
     private ContractNatureEnum contractNature;
 

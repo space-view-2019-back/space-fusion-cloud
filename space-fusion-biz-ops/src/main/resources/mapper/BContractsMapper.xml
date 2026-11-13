@@ -24,7 +24,14 @@
                 AND bc.contract_nature = #{contractNature}
             </if>
             <if test="projectName != null and projectName != ''">
-                AND bp.project_name LIKE CONCAT('%', #{projectName}, '%')
+                AND EXISTS (
+                    SELECT 1
+                    FROM r_contracts_subject rcs
+                    JOIN b_projects bp ON bp.id = rcs.project_id AND bp.del_flag = 0
+                    WHERE rcs.contract_id = bc.id
+                    AND rcs.del_flag = 0
+                    AND bp.project_name LIKE CONCAT('%', #{projectName}, '%')
+                )
             </if>
             <if test="contractHandlerId != null">
                 AND bc.contract_handler_id = #{contractHandlerId}

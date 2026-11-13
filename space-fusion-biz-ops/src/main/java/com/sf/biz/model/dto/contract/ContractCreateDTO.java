@@ -49,10 +49,12 @@ public class ContractCreateDTO extends BaseDTO {
     private String counterpartyUnit;
 
     /**
-     * 合同性质
+     * 项目合同类型：项目收款合同（RECEIVABLE）、项目付款合同（EXPENDITURE）
+     * 决定合同创建时维护收款节点还是付款节点
      */
-    @NotNull(message = "合同性质不能为空")
-    @Schema(description = "合同性质，必填", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotNull(message = "项目合同类型不能为空")
+    @Schema(description = "项目合同类型，必填，固定两类：项目收款合同、项目付款合同；决定创建时维护收款节点或付款节点",
+            requiredMode = Schema.RequiredMode.REQUIRED)
     private ContractNatureEnum contractNature;
 
     /**

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.BAppropriationRequestMapper">
+
+    <sql id="baseColumns">
+        ar.id,
+        ar.project_id,
+        ar.contract_id,
+        ar.contract_subject_id,
+        ar.contract_node_id,
+        ar.appropriation_amount,
+        ar.invoice_type,
+        ar.tax_rate,
+        ar.appropriation_description,
+        ar.created_at,
+        ar.created_by,
+        ar.updated_at,
+        ar.updated_by,
+        bp.project_name,
+        bp.project_number,
+        bc.contract_name,
+        bc.contract_number,
+        bc.contract_nature,
+        rcs.subject_content,
+        rcsn.node_name,
+        rcsn.planned_date,
+        rcsn.tax_node_amount,
+        COALESCE((SELECT SUM(x.appropriation_amount)
+                  FROM b_appropriation_request x
+                  WHERE x.contract_node_id = ar.contract_node_id
+                    AND x.del_flag = 0), 0) AS node_accumulated_amount,
+        COALESCE(rcsn.tax_node_amount, 0) -
+        COALESCE((SELECT SUM(x.appropriation_amount)
+                  FROM b_appropriation_request x
+                  WHERE x.contract_node_id = ar.contract_node_id
+                    AND x.del_flag = 0), 0) AS node_remaining_amount
+    </sql>
+
+    <sql id="baseFrom">
+        FROM b_appropriation_request ar
+        LEFT JOIN b_projects bp ON bp.id = ar.project_id
+        LEFT JOIN b_contracts bc ON bc.id = ar.contract_id
+        LEFT JOIN r_contracts_subject rcs ON rcs.id = ar.contract_subject_id
+        LEFT JOIN r_contracts_subject_nodes rcsn ON rcsn.id = ar.contract_node_id
+    </sql>
+
+    <select id="listPage" resultType="com.sf.biz.model.vo.contract.AppropriationRequestVO">
+        SELECT
+        <include refid="baseColumns"/>
+        <include refid="baseFrom"/>
+        <where>
+            ar.del_flag = 0
+            <if test="id != null">
+                AND ar.id = #{id}
+            </if>
+            <if test="projectId != null">
+                AND ar.project_id = #{projectId}
+            </if>
+            <if test="contractId != null">
+                AND ar.contract_id = #{contractId}
+            </if>
+            <if test="contractNodeId != null">
+                AND ar.contract_node_id = #{contractNodeId}
+            </if>
+            <if test="projectName != null and projectName != ''">
+                AND bp.project_name LIKE CONCAT('%', #{projectName}, '%')
+            </if>
+            <if test="contractName != null and contractName != ''">
+                AND bc.contract_name LIKE CONCAT('%', #{contractName}, '%')
+            </if>
+            <if test="invoiceType != null and invoiceType != ''">
+                AND ar.invoice_type LIKE CONCAT('%', #{invoiceType}, '%')
+            </if>
+        </where>
+        ORDER BY ar.created_at DESC, ar.id DESC
+    </select>
+
+    <select id="getDetail" resultType="com.sf.biz.model.vo.contract.AppropriationRequestVO">
+        SELECT
+        <include refid="baseColumns"/>
+        <include refid="baseFrom"/>
+        WHERE ar.del_flag = 0
+          AND ar.id = #{id}
+    </select>
+
+</mapper>

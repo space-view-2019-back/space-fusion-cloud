@@ -7,19 +7,23 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 /**
- * 合同性质枚举
+ * 项目合同类型枚举
+ * <p>
+ * 固定两类：项目收款合同、项目付款合同。
+ * 合同类型在创建合同时确定，并决定合同创建时维护收款节点还是付款节点：
+ * 项目收款合同维护收款节点，项目付款合同维护付款节点。
  */
 @Getter
 @AllArgsConstructor
 public enum ContractNatureEnum {
 
     /**
-     * 收款
+     * 项目收款合同（创建时维护收款节点）
      */
     RECEIVABLE("RECEIVABLE"),
 
     /**
-     * 支出
+     * 项目付款合同（创建时维护付款节点）
      */
     EXPENDITURE("EXPENDITURE");
 

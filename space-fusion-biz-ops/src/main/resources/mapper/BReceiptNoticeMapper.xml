@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.BReceiptNoticeMapper">
+
+    <sql id="baseColumns">
+        rn.id,
+        rn.project_id,
+        rn.contract_id,
+        rn.contract_subject_id,
+        rn.contract_node_id,
+        rn.receipt_amount,
+        rn.receipt_date,
+        rn.payer_unit,
+        rn.receipt_description,
+        rn.created_at,
+        rn.created_by,
+        rn.updated_at,
+        rn.updated_by,
+        bp.project_name,
+        bp.project_number,
+        bc.contract_name,
+        bc.contract_number,
+        bc.contract_nature,
+        rcs.subject_content,
+        rcsn.node_name,
+        rcsn.planned_date,
+        rcsn.tax_node_amount,
+        COALESCE((SELECT SUM(x.receipt_amount)
+                  FROM b_receipt_notice x
+                  WHERE x.contract_node_id = rn.contract_node_id
+                    AND x.del_flag = 0), 0) AS node_accumulated_amount,
+        COALESCE(rcsn.tax_node_amount, 0) -
+        COALESCE((SELECT SUM(x.receipt_amount)
+                  FROM b_receipt_notice x
+                  WHERE x.contract_node_id = rn.contract_node_id
+                    AND x.del_flag = 0), 0) AS node_remaining_amount
+    </sql>
+
+    <sql id="baseFrom">
+        FROM b_receipt_notice rn
+        LEFT JOIN b_projects bp ON bp.id = rn.project_id
+        LEFT JOIN b_contracts bc ON bc.id = rn.contract_id
+        LEFT JOIN r_contracts_subject rcs ON rcs.id = rn.contract_subject_id
+        LEFT JOIN r_contracts_subject_nodes rcsn ON rcsn.id = rn.contract_node_id
+    </sql>
+
+    <select id="listPage" resultType="com.sf.biz.model.vo.contract.ReceiptNoticeVO">
+        SELECT
+        <include refid="baseColumns"/>
+        <include refid="baseFrom"/>
+        <where>
+            rn.del_flag = 0
+            <if test="id != null">
+                AND rn.id = #{id}
+            </if>
+            <if test="projectId != null">
+                AND rn.project_id = #{projectId}
+            </if>
+            <if test="contractId != null">
+                AND rn.contract_id = #{contractId}
+            </if>
+            <if test="contractNodeId != null">
+                AND rn.contract_node_id = #{contractNodeId}
+            </if>
+            <if test="projectName != null and projectName != ''">
+                AND bp.project_name LIKE CONCAT('%', #{projectName}, '%')
+            </if>
+            <if test="contractName != null and contractName != ''">
+                AND bc.contract_name LIKE CONCAT('%', #{contractName}, '%')
+            </if>
+            <if test="payerUnit != null and payerUnit != ''">
+                AND rn.payer_unit LIKE CONCAT('%', #{payerUnit}, '%')
+            </if>
+            <if test="receiptDateStart != null">
+                AND rn.receipt_date &gt;= #{receiptDateStart}
+            </if>
+            <if test="receiptDateEnd != null">
+                AND rn.receipt_date &lt;= #{receiptDateEnd}
+            </if>
+        </where>
+        ORDER BY rn.receipt_date DESC, rn.id DESC
+    </select>
+
+    <select id="getDetail" resultType="com.sf.biz.model.vo.contract.ReceiptNoticeVO">
+        SELECT
+        <include refid="baseColumns"/>
+        <include refid="baseFrom"/>
+        WHERE rn.del_flag = 0
+          AND rn.id = #{id}
+    </select>
+
+</mapper>

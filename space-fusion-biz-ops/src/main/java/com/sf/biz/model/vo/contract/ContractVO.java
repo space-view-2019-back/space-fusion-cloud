@@ -44,9 +44,9 @@ public class ContractVO extends BaseDTO {
     private String counterpartyUnit;
 
     /**
-     * 合同性质
+     * 项目合同类型：项目收款合同（RECEIVABLE）、项目付款合同（EXPENDITURE）
      */
-    @Schema(description = "合同性质")
+    @Schema(description = "项目合同类型：项目收款合同、项目付款合同")
     private ContractNatureEnum contractNature;
 
     /**
