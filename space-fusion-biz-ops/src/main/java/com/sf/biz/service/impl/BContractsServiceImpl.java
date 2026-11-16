@@ -62,6 +62,9 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
     @Autowired
     private IBProjectsService projectsService;
 
+    @Autowired
+    private IBContractNodeChangeRecordService contractNodeChangeRecordService;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public CommonResponse<Long> saveContract(ContractCreateDTO contractCreateDTO, Long currentUserId) {
@@ -250,9 +253,9 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
         contractsSubjectNodesService.lambdaUpdate().in(RContractsSubjectNodes::getContractId, contractId).set(RContractsSubjectNodes::getDelFlag, DeleteFlagEnum.REMOVE).update();
         List<Long> contractNodes = contractsSubjectNodesService.lambdaQuery().select(RContractsSubjectNodes::getId)
                 .eq(RContractsSubjectNodes::getContractSubjectId, contractId).list().stream().map(RContractsSubjectNodes::getId).toList();
-        if (CollectionUtil.isNotEmpty(contractNodes)) {
+/*        if (CollectionUtil.isNotEmpty(contractNodes)) {
             dingProcessService.lambdaUpdate().in(RDingProcess::getDataId, contractNodes).remove();
-        }
+        }*/
     }
 
 
@@ -269,17 +272,39 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
         if (Objects.isNull(contractsSubject)) {
             throw new InvalidParamException("关联的合同标的ID异常");
         }
+        BContracts contracts = getById(contractsSubject.getContractId());
+        if (Objects.isNull(contracts) || DeleteFlagEnum.REMOVE.equals(contracts.getDelFlag())) {
+            throw new InvalidParamException("关联的合同不存在");
+        }
+
+        // 变更前快照：必须在 copyProperties 之前读取（Hutool 复制会把 DTO 的 null 覆盖到实体上）
+        boolean isAdd = contractNodeSaveDTO.isAdd();
+        RContractsSubjectNodes beforeNode = null;
+        if (!isAdd) {
+            beforeNode = contractsSubjectNodesService.getById(contractNodeSaveDTO.getId());
+            if (Objects.isNull(beforeNode) || DeleteFlagEnum.REMOVE.equals(beforeNode.getDelFlag())) {
+                throw new InvalidParamException("合同节点不存在");
+            }
+        }
+
         RContractsSubjectNodes contractsSubjectNodes = BeanUtil.copyProperties(contractNodeSaveDTO, RContractsSubjectNodes.class);
-        if (!contractNodeSaveDTO.isAdd()) {
+        if (!isAdd) {
             contractsSubjectNodes.pushUpdatedInfo(currentUserId);
         } else {
             contractsSubjectNodes.pushCreatedInfo(currentUserId);
         }
-        BContracts contracts = getById(contractsSubject.getContractId());
         contractsSubjectNodes.setContractId(contracts.getId());
 
         contractsSubjectNodesService.calculateNodeStatusInternal(contractsSubjectNodes, contracts);
-        return contractsSubjectNodesService.saveOrUpdate(contractsSubjectNodes);
+
+        Boolean saved = contractsSubjectNodesService.saveOrUpdate(contractsSubjectNodes);
+
+        // 节点变更留痕（需求 §4.5.1.4 / F-CTR-12）：新增节点不记录；
+        // 计划时间变更时校验变更原因（收款节点另校验证明材料必填），校验不通过整体回滚
+        if (!isAdd) {
+            contractNodeChangeRecordService.recordNodeChange(beforeNode, contractNodeSaveDTO, contracts, currentUserId);
+        }
+        return saved;
     }
 
     @Override
@@ -309,6 +334,11 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
         return nodeVO;
     }
 
+    /**
+     * @deprecated 前端已不再使用，节点更新统一走 {@link #saveContractNode}（含变更留痕）；
+     * 本方法未写入变更记录，保留仅为兼容历史调用。
+     */
+    @Deprecated
     @Override
     public Boolean updateReceivableContractNode(ReceivableContractNodeUpdateDTO contractNodeUpdateDTO, Long currentUserId) {
         RContractsSubjectNodes cacheNode = validNode(contractNodeUpdateDTO.getId(), ContractNatureEnum.RECEIVABLE);
@@ -316,10 +346,14 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
         cacheNode.setUpdatedAt(LocalDateTime.now());
         cacheNode.setUpdatedBy(currentUserId);
         contractsSubjectNodesService.calculateNodeStatusInternal(cacheNode, ContractNatureEnum.RECEIVABLE);
-        contractsSubjectNodesService.updateById(cacheNode);
-        return null;
+        return contractsSubjectNodesService.updateById(cacheNode);
     }
 
+    /**
+     * @deprecated 前端已不再使用，节点更新统一走 {@link #saveContractNode}（含变更留痕）；
+     * 本方法未写入变更记录，保留仅为兼容历史调用。
+     */
+    @Deprecated
     @Override
     public Boolean updateExpenditurebleContractNode(ExpenditureContractNodeUpdateDTO contractNodeUpdateDTO, Long currentUserId) {
         RContractsSubjectNodes cacheNode = validNode(contractNodeUpdateDTO.getId(), ContractNatureEnum.EXPENDITURE);
@@ -328,8 +362,7 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
         cacheNode.setUpdatedBy(currentUserId);
         cacheNode.setPaymentInfo(JacksonUtil.toJsonString(contractNodeUpdateDTO.getPaymentInfos()));
         contractsSubjectNodesService.calculateNodeStatusInternal(cacheNode, ContractNatureEnum.EXPENDITURE);
-        contractsSubjectNodesService.updateById(cacheNode);
-        return null;
+        return contractsSubjectNodesService.updateById(cacheNode);
     }
 
     private RContractsSubjectNodes validNode(Long nodeId) {

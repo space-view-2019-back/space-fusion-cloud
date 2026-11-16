@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.BInvoiceApplicationMapper">
+
+    <sql id="baseColumns">
+        ia.id,
+        ia.project_id,
+        ia.contract_id,
+        ia.contract_subject_id,
+        ia.contract_node_id,
+        ia.invoice_amount,
+        ia.invoice_type,
+        ia.tax_rate,
+        ia.created_at,
+        ia.created_by,
+        ia.updated_at,
+        ia.updated_by,
+        bp.project_name,
+        bp.project_number,
+        bc.contract_name,
+        bc.contract_number,
+        rcs.subject_content,
+        rcsn.node_name,
+        rcsn.planned_date,
+        rcsn.tax_node_amount,
+        COALESCE((SELECT SUM(x.invoice_amount)
+                  FROM b_invoice_application x
+                  WHERE x.contract_node_id = ia.contract_node_id
+                    AND x.del_flag = 0), 0) AS node_invoice_amount
+    </sql>
+
+    <sql id="baseFrom">
+        FROM b_invoice_application ia
+        LEFT JOIN b_projects bp ON bp.id = ia.project_id
+        LEFT JOIN b_contracts bc ON bc.id = ia.contract_id
+        LEFT JOIN r_contracts_subject rcs ON rcs.id = ia.contract_subject_id
+        LEFT JOIN r_contracts_subject_nodes rcsn ON rcsn.id = ia.contract_node_id
+    </sql>
+
+    <select id="listPage" resultType="com.sf.biz.model.vo.invoice.InvoiceApplicationVO">
+        SELECT
+        <include refid="baseColumns"/>
+        <include refid="baseFrom"/>
+        <where>
+            ia.del_flag = 0
+            <if test="id != null">
+                AND ia.id = #{id}
+            </if>
+            <if test="projectId != null">
+                AND ia.project_id = #{projectId}
+            </if>
+            <if test="contractId != null">
+                AND ia.contract_id = #{contractId}
+            </if>
+            <if test="contractNodeId != null">
+                AND ia.contract_node_id = #{contractNodeId}
+            </if>
+            <if test="projectName != null and projectName != ''">
+                AND bp.project_name LIKE CONCAT('%', #{projectName}, '%')
+            </if>
+            <if test="contractName != null and contractName != ''">
+                AND bc.contract_name LIKE CONCAT('%', #{contractName}, '%')
+            </if>
+            <if test="invoiceType != null">
+                AND ia.invoice_type = #{invoiceType}
+            </if>
+        </where>
+        ORDER BY ia.created_at DESC, ia.id DESC
+    </select>
+
+    <select id="getDetail" resultType="com.sf.biz.model.vo.invoice.InvoiceApplicationVO">
+        SELECT
+        <include refid="baseColumns"/>
+        <include refid="baseFrom"/>
+        WHERE ia.del_flag = 0
+          AND ia.id = #{id}
+    </select>
+
+</mapper>

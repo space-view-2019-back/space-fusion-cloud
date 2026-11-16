@@ -217,5 +217,21 @@ public class ContractCreateDTO extends BaseDTO {
         @Schema(description = "确认人ID，必填", requiredMode = Schema.RequiredMode.REQUIRED)
         private Long confirmUserId;
 
+        /**
+         * 变更原因
+         * <p>仅更新节点时生效；变更计划时间时必填（需求 §4.5.1.4 / F-CTR-10、F-CTR-11）</p>
+         */
+        @Size(max = 500, message = "变更原因长度不能超过500字符")
+        @Schema(description = "变更原因；变更计划时间时必填，最长500字")
+        private String changeReason;
+
+        /**
+         * 证明材料
+         * <p>仅更新节点时生效；收款节点变更计划时间时必填（需求 R23）</p>
+         */
+        @Valid
+        @Schema(description = "证明材料；收款节点变更计划时间时必填")
+        private List<ProofFileDTO> proofFiles;
+
     }
 }

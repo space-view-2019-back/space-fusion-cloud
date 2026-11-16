@@ -33,7 +33,6 @@ import java.util.stream.Collectors;
 /**
  * 预算栏目配置
  */
-@Hidden
 @Slf4j
 @RestController
 @RequestMapping("/budgetConfig")

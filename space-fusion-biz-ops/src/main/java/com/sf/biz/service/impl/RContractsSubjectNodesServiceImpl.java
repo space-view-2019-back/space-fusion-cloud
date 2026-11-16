@@ -2,12 +2,15 @@ package com.sf.biz.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.biz.constant.SfBizDictGlobalConstant;
+import com.sf.biz.dao.mapper.BAppropriationRequestMapper;
 import com.sf.biz.dao.mapper.RContractSubjectNodesMapper;
 import com.sf.biz.model.dto.contract.ContractNodeFundsResultDTO;
 import com.sf.biz.model.dto.contract.ContractNodeJoinDingDTO;
 import com.sf.biz.model.dto.contract.ContractNodeReceiveInvoiceDTO;
+import com.sf.biz.model.entity.BAppropriationRequest;
 import com.sf.biz.model.entity.BContracts;
 import com.sf.biz.model.entity.BDingProcessInstances;
 import com.sf.biz.model.entity.RContractsSubjectNodes;
@@ -51,6 +54,9 @@ public class RContractsSubjectNodesServiceImpl extends ServiceImpl<RContractSubj
 
     @Autowired
     private IDCustomDictService customDictService;
+
+    @Autowired
+    private BAppropriationRequestMapper appropriationRequestMapper;
 
     @Override
     public CommonResponse<Boolean> nodeJoinDing(ContractNodeJoinDingDTO contractNodeJoinDingDTO) {
@@ -96,7 +102,7 @@ public class RContractsSubjectNodesServiceImpl extends ServiceImpl<RContractSubj
         if (ObjectUtil.isNull(contractNodes)) {
             return CommonResponse.error("nodeId");
         }
-        BContracts contracts = contractsService.getById(contractNodes.getContractSubjectId());
+        BContracts contracts = contractsService.getById(contractNodes.getContractId());
         //必须是支出
         if (ContractNatureEnum.RECEIVABLE.equals(contracts.getContractNature())) {
             return CommonResponse.error("必须是收款，才可以标记收到足额发票..");
@@ -113,18 +119,19 @@ public class RContractsSubjectNodesServiceImpl extends ServiceImpl<RContractSubj
         if (ObjectUtil.isNull(contractNodes)) {
             return CommonResponse.error("nodeId");
         }
-        BContracts contracts = contractsService.getById(contractNodes.getContractSubjectId());
+        BContracts contracts = contractsService.getById(contractNodes.getContractId());
         //必须是支出
         if (ContractNatureEnum.RECEIVABLE.equals(contracts.getContractNature())) {
             return CommonResponse.error("必须是支出，才可以手动填写..");
         }
-        Map<String,String> processCodeMap = JacksonUtil.jsonToMap(customDictService.getValue(SfBizDictGlobalConstant.DING_PROCESS_CRAWL_JOB), String.class,String.class);
-        Long dingCount =   dingProcessService.lambdaQuery()
-                .eq(RDingProcess::getProcessCode,processCodeMap.get("合同经费拨款请示"))
-                .in(RDingProcess::getDataId,contractNodes.getId())
-                .count();
-        if(dingCount.intValue() < 1){
-            return CommonResponse.error("未关联钉钉【合同经费拨款请示】流程..");
+        // 校验：该节点已登记【合同经费拨款请示】单据
+        // TODO 后续拨款请示接入审批流程后，此处需改为校验单据审批状态为「已通过」，而不是仅判断单据存在
+        Long appropriationCount = appropriationRequestMapper.selectCount(
+                Wrappers.<BAppropriationRequest>lambdaQuery()
+                        .eq(BAppropriationRequest::getContractNodeId, contractNodes.getId())
+                        .eq(BAppropriationRequest::getDelFlag, DeleteFlagEnum.NORMAL));
+        if (ObjectUtil.isNull(appropriationCount) || appropriationCount < 1) {
+            return CommonResponse.error("未登记【合同经费拨款请示】..");
         }
         lambdaUpdate()
                 .eq(RContractsSubjectNodes::getId,contractNodes.getId())

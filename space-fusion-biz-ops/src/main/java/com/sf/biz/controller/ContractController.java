@@ -8,8 +8,10 @@ import com.sf.biz.model.entity.BContracts;
 import com.sf.biz.model.entity.BProjects;
 import com.sf.biz.model.entity.RContractsSubject;
 import com.sf.biz.model.entity.RContractsSubjectNodes;
+import com.sf.biz.model.vo.contract.ContractNodeChangeRecordVO;
 import com.sf.biz.model.vo.contract.ContractVO;
 import com.sf.biz.service.IBContractsService;
+import com.sf.biz.service.IBContractNodeChangeRecordService;
 import com.sf.biz.service.IBProjectsService;
 import com.sf.biz.service.IRContractsSubjectNodesService;
 import com.sf.biz.service.IRContractsSubjectService;
@@ -58,6 +60,9 @@ public class ContractController {
 
     @Autowired
     private IRContractsSubjectService contractsSubjectService;
+
+    @Autowired
+    private IBContractNodeChangeRecordService contractNodeChangeRecordService;
 
     /**
      * 保存合同
@@ -126,7 +131,9 @@ public class ContractController {
      * @return 是否更新成功
      */
     @SatPermission(apiDesc = "合同节点保存")
-    @Operation(summary = "合同节点保存", description = "新增或更新合同节点信息")
+    @Operation(summary = "合同节点保存",
+            description = "新增或更新合同节点信息；更新时写入节点变更记录，变更计划时间须填写 changeReason，"
+                    + "收款节点（项目收款合同）还须上传 proofFiles 证明材料")
     @PostMapping("/node/save")
     public CommonResponse<Boolean> saveContractNode(@Valid @RequestBody ContractCreateDTO.ContractSubjectNodeDTO contractNodeSaveDTO) {
         log.info("开始更新合同节点，节点ID：{}", contractNodeSaveDTO.getId());
@@ -136,13 +143,44 @@ public class ContractController {
 
 
     /**
+     * 分页查询合同节点变更记录（只读历史）
+     *
+     * @param pageQueryDTO 分页查询DTO
+     * @return 变更记录分页结果
+     */
+    @SatPermission(apiDesc = "合同节点变更记录分页查询")
+    @Operation(summary = "合同节点变更记录分页查询",
+            description = "按合同/节点/变更动作/变更时间等条件分页查询节点变更记录，含变更前后值、证明材料、审批意见")
+    @PostMapping("/node/changeRecord/page")
+    public CommonResponse<Page<ContractNodeChangeRecordVO>> pageNodeChangeRecord(
+            @Valid @RequestBody ContractNodeChangeRecordPageQueryDTO pageQueryDTO) {
+        return CommonResponse.success(contractNodeChangeRecordService.listPage(pageQueryDTO));
+    }
+
+    /**
+     * 查询指定合同节点的变更记录（节点行「变更记录」使用）
+     *
+     * @param contractNodeId 合同节点ID
+     * @return 变更记录列表，按变更时间倒序
+     */
+    @SatPermission(apiDesc = "合同节点变更记录查询")
+    @Operation(summary = "合同节点变更记录查询", description = "按合同节点ID查询该节点的全部变更记录，按变更时间倒序")
+    @PostMapping("/node/changeRecord/list")
+    public CommonResponse<List<ContractNodeChangeRecordVO>> listNodeChangeRecord(@RequestParam Long contractNodeId) {
+        return CommonResponse.success(contractNodeChangeRecordService.listByNodeId(contractNodeId));
+    }
+
+
+    /**
      * 更新收入合同节点
      *
      * @param contractNodeUpdateDTO 更新收入合同节点
      * @return 是否更新成功
+     * @deprecated 前端已不再使用，节点更新统一走 {@code /contract/node/save}（含变更留痕）
      */
+    @Deprecated
     @SatPermission(apiDesc = "更新收入合同节点")
-    @Operation(summary = "更新收入合同节点", description = "更新收入合同节点的名称、计划时间及实际完成时间")
+    @Operation(summary = "更新收入合同节点", description = "已废弃，节点更新统一走 /contract/node/save")
     @PostMapping("/receivableNode/update")
     public CommonResponse<Boolean> updateReceivableContractNode(@Valid @RequestBody ReceivableContractNodeUpdateDTO contractNodeUpdateDTO) {
         log.info("更新收入合同节点，节点ID：{}", contractNodeUpdateDTO.getId());
@@ -157,9 +195,11 @@ public class ContractController {
      *
      * @param contractNodeUpdateDTO 更新支出合同节点
      * @return 是否更新成功
+     * @deprecated 前端已不再使用，节点更新统一走 {@code /contract/node/save}（含变更留痕）
      */
-    @SatPermission(apiDesc = "更新收入合同节点")
-    @Operation(summary = "更新支出合同节点", description = "更新支出合同节点信息及付款明细")
+    @Deprecated
+    @SatPermission(apiDesc = "更新支出合同节点")
+    @Operation(summary = "更新支出合同节点", description = "已废弃，节点更新统一走 /contract/node/save")
     @PostMapping("/expenditureNode/update")
     public CommonResponse<Boolean> updateExpenditureContractNode(@Valid @RequestBody ExpenditureContractNodeUpdateDTO contractNodeUpdateDTO) {
         log.info("更新支出合同节点，节点ID：{}", contractNodeUpdateDTO.getId());
