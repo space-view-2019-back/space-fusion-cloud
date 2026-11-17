@@ -4,7 +4,6 @@ import cn.hutool.core.util.ObjectUtil;
 import com.sf.biz.model.dto.budget.SaveBudgetConfigDTO;
 import com.sf.biz.model.entity.BBudgetConfig;
 import com.sf.biz.dao.mapper.BBudgetConfigMapper;
-import com.sf.biz.model.enums.BudgetTypeEnum;
 import com.sf.biz.service.IBBudgetConfigService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,8 +35,8 @@ public class BBudgetConfigServiceImpl extends ServiceImpl<BBudgetConfigMapper, B
 
 
     @Override
-    public Set<Long> allDictId(BudgetTypeEnum dictType) {
-        return lambdaQuery().eq(BBudgetConfig::getBudgetType,dictType).select(BBudgetConfig::getId).list().stream().map(BBudgetConfig::getId).collect(Collectors.toSet());
+    public Set<Long> allDictId(Long budgetTemplateId) {
+        return lambdaQuery().eq(BBudgetConfig::getBudgetTemplateId,budgetTemplateId).select(BBudgetConfig::getId).list().stream().map(BBudgetConfig::getId).collect(Collectors.toSet());
     }
 
     @Override

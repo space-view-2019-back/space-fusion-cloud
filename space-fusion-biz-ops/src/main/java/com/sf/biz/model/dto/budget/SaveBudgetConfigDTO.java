@@ -4,7 +4,6 @@ import cn.hutool.core.util.ObjectUtil;
 import com.sf.biz.model.dto.BaseDTO;
 import com.sf.biz.model.entity.BBudgetConfig;
 import com.sf.biz.model.enums.BudgetConfigTypeEnum;
-import com.sf.biz.model.enums.BudgetTypeEnum;
 import com.sf.core.utils.MenuUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -35,10 +34,10 @@ public class SaveBudgetConfigDTO extends BaseDTO {
 
 
     /**
-     * 预算类型：0 项目  1部门
+     * 项目预算模板ID（b_budget_template.id）
      */
-    @NotNull
-    private BudgetTypeEnum budgetType;
+    @NotNull(message = "预算模板")
+    private Long budgetTemplateId;
 
     /**
      * 配置类型 0 常规 1 小计 2 合计 3 可输入
@@ -49,7 +48,7 @@ public class SaveBudgetConfigDTO extends BaseDTO {
 
     public BBudgetConfig transEty(Long loginId) {
         parentId = ObjectUtil.isNull(parentId) ? MenuUtil.DEF_PARENT_ID : parentId;
-        return new BBudgetConfig(id,budgetType,configType, parentId, name);
+        return new BBudgetConfig(id,budgetTemplateId,configType, parentId, name);
     }
 
 }

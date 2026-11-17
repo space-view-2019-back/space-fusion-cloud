@@ -5,7 +5,6 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.sf.biz.model.entity.RContractsSubjectNodes;
 import com.sf.biz.model.entity.RReceivableSchemeNode;
-import com.sf.biz.model.enums.BudgetTypeEnum;
 import com.sf.biz.util.CalcUtil;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import com.sf.core.utils.JacksonUtil;
@@ -46,9 +45,14 @@ public class SchemeQueryVO {
      */
     private String schemeJson;
     /**
-     * 预算类型：0 项目  1部门
+     * 项目预算模板ID（b_budget_template.id）
      */
-    private BudgetTypeEnum budgetType;
+    private Long budgetTemplateId;
+
+    /**
+     * 项目预算模板名称
+     */
+    private String templateName;
 
     /**
      * 项目ID

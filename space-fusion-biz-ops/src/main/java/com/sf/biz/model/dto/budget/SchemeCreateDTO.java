@@ -1,6 +1,5 @@
 package com.sf.biz.model.dto.budget;
 
-import com.sf.biz.model.enums.BudgetTypeEnum;
 import com.sf.biz.model.vo.budget.BudgetConfigPreviewVO;
 import com.sf.core.model.vo.process.SfProcessNodeVo;
 import jakarta.validation.Valid;
@@ -35,10 +34,10 @@ public class SchemeCreateDTO {
     protected String schemeName;
 
     /**
-     * 预算类型：0 项目  1部门
+     * 项目预算模板ID（b_budget_template.id）
      */
-    @NotNull
-    protected BudgetTypeEnum budgetType;
+    @NotNull(message = "请选择预算模板")
+    protected Long budgetTemplateId;
 
     /**
      * 预览JSON回传
@@ -49,7 +48,7 @@ public class SchemeCreateDTO {
     /**
      * 审批信息
      */
-    @NotEmpty
-    protected List<SfProcessNodeVo> nodeVos;
+/*    @NotEmpty
+    protected List<SfProcessNodeVo> nodeVos;*/
 
 }

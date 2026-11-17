@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 
 import com.sf.biz.model.enums.BudgetConfigTypeEnum;
-import com.sf.biz.model.enums.BudgetTypeEnum;
 import com.sf.biz.model.vo.budget.BudgetConfigPreviewDetailVO;
 import com.sf.biz.model.vo.budget.BudgetConfigVO;
 import lombok.*;
@@ -35,9 +34,9 @@ public class BBudgetConfig implements Serializable {
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
     /**
-     * 预算类型：0 项目  1部门
+     * 项目预算模板ID（b_budget_template.id），一棵科目树归属一个模板
      */
-    private BudgetTypeEnum budgetType;
+    private Long budgetTemplateId;
 
     /**
      * 配置类型 0 常规 1 小计 2 合计 3 可输入
@@ -71,9 +70,9 @@ public class BBudgetConfig implements Serializable {
     @TableField(exist = false)
     private String sortPath;
 
-    public BBudgetConfig(Long id, BudgetTypeEnum budgetType, BudgetConfigTypeEnum configType, Long parentId, String name) {
+    public BBudgetConfig(Long id, Long budgetTemplateId, BudgetConfigTypeEnum configType, Long parentId, String name) {
         this.id = id;
-        this.budgetType = budgetType;
+        this.budgetTemplateId = budgetTemplateId;
         this.configType = configType;
         this.parentId = parentId;
         this.name = name;

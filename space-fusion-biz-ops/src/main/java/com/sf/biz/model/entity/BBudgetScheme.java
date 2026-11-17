@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.sf.biz.model.bo.DiffJsonData;
-import com.sf.biz.model.enums.BudgetTypeEnum;
 import lombok.*;
 import lombok.experimental.Accessors;
 
@@ -31,9 +30,9 @@ import lombok.experimental.Accessors;
 public class BBudgetScheme extends BaseVersionEntity {
 
     /**
-     * 预算类型：0 项目  1部门
+     * 项目预算模板ID（b_budget_template.id）
      */
-    private BudgetTypeEnum budgetType;
+    private Long budgetTemplateId;
 
     /**
      * 项目ID

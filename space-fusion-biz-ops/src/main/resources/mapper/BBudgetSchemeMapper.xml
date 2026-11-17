@@ -4,16 +4,20 @@
 
     <select id="listPage" resultType="com.sf.biz.model.vo.budget.SchemeQueryVO">
         select brs.* ,
-        rdp.process_status,
-        rdp.process_id,
-        rdp.process_lock
+        bt.name as template_name
         from b_budget_scheme brs
-        inner join r_data_process rdp
-        on rdp.request_id  =  brs.request_id
-        where del_flag = 0
+        left join b_budget_template bt
+        on bt.id = brs.budget_template_id
+        where brs.del_flag = 0
         <if test="@cn.hutool.core.util.StrUtil@isNotBlank(schemeName)">
-            and brs.scheme_name ~ #{schemeName}
+            and brs.scheme_name like concat('%', #{schemeName}, '%')
         </if>
-        order by created_at desc
+        <if test="budgetTemplateId != null">
+            and brs.budget_template_id = #{budgetTemplateId}
+        </if>
+        <if test="projectId != null">
+            and brs.project_id = #{projectId}
+        </if>
+        order by brs.created_at desc
     </select>
 </mapper>

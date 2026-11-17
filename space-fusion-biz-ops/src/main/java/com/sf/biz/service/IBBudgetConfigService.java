@@ -3,7 +3,6 @@ package com.sf.biz.service;
 import com.sf.biz.model.dto.budget.SaveBudgetConfigDTO;
 import com.sf.biz.model.entity.BBudgetConfig;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.sf.biz.model.enums.BudgetTypeEnum;
 import jakarta.validation.Valid;
 
 import java.util.Set;
@@ -20,7 +19,7 @@ public interface IBBudgetConfigService extends IService<BBudgetConfig> {
 
     Integer calcSort(@Valid SaveBudgetConfigDTO dto);
 
-    Set<Long> allDictId(BudgetTypeEnum dictType);
+    Set<Long> allDictId(Long budgetTemplateId);
 
     void updateLevelSort(BBudgetConfig swapEntity, Integer oldSort, boolean hasTopNode, boolean moveUp);
 }

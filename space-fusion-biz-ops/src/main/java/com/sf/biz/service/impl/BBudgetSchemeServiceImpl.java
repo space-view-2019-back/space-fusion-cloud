@@ -11,13 +11,13 @@ import com.sf.biz.model.dto.budget.SchemeQueryDTO;
 import com.sf.biz.model.dto.budget.SchemeUpdateDTO;
 import com.sf.biz.model.entity.*;
 import com.sf.biz.dao.mapper.BBudgetSchemeMapper;
-import com.sf.biz.model.enums.BudgetTypeEnum;
 import com.sf.biz.model.enums.DataProcessTypeEnum;
 import com.sf.biz.model.enums.DataVersionEnum;
 import com.sf.biz.model.enums.OperationTypeEnum;
 import com.sf.biz.model.vo.budget.SchemeQueryVO;
 import com.sf.biz.service.IBBudgetSchemeService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.sf.biz.service.IBBudgetTemplateService;
 import com.sf.biz.service.IBDataVersionService;
 import com.sf.biz.service.IBProjectsService;
 import com.sf.biz.service.IRDataProcessService;
@@ -57,13 +57,17 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
     @Autowired
     private IRDataProcessService dataProcessService;
 
+    @Autowired
+    private IBBudgetTemplateService budgetTemplateService;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(SchemeCreateDTO createDTO, LoginUserInfo currentUser) {
-        if(BudgetTypeEnum.PROJECT.equals(createDTO.getBudgetType())
-             && ( ObjectUtil.isNull(createDTO.getProjectId()) ||ObjectUtil.isNull(createDTO.getProjectId()))
-            ){
+        if (ObjectUtil.isNull(createDTO.getProjectId())) {
             throw new InvalidParamException("项目ID异常");
+        }
+        if (ObjectUtil.isNull(budgetTemplateService.getById(createDTO.getBudgetTemplateId()))) {
+            throw new InvalidParamException("预算模板不存在");
         }
 
         List<BDataVersion> versionList = new ArrayList<>();
@@ -90,9 +94,9 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
         dataVersionService.saveBatch(versionList);
 
         //发起审批
-        dataProcessService.generateCallBack(DataProcessTypeEnum.BUDGET_SCHEME, OperationTypeEnum.CREATE
+/*        dataProcessService.generateCallBack(DataProcessTypeEnum.BUDGET_SCHEME, OperationTypeEnum.CREATE
                 , currentUser, saveData.getId(), saveData.getRequestId(), saveData, saveData.getDiffJsonData()
-                , getCardData(saveData), createDTO.getNodeVos());
+                , getCardData(saveData), createDTO.getNodeVos());*/
 
         return saveData.getId();
     }
@@ -120,7 +124,7 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
         dataVersionService.saveBatch(versionList);
 
         // 5. 审批流回调（按需，如果有的话），类似 create
-        dataProcessService.generateCallBack(
+/*        dataProcessService.generateCallBack(
                 DataProcessTypeEnum.BUDGET_SCHEME,
                 OperationTypeEnum.UPDATE,
                 loginInfo,
@@ -130,7 +134,7 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
                 cacheData.getDiffJsonData(),
                 getCardData(cacheData),
                 createDTO.getNodeVos()
-        );
+        );*/
         return cacheData.getId();
     }
 
@@ -171,7 +175,8 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
 
     public Map<String, String> getCardData(BBudgetScheme revenueScheme) {
         Map<String, String> cardData = new HashMap<>();
-        cardData.put("budget_type", revenueScheme.getBudgetType().getDescription());
+        BBudgetTemplate template = budgetTemplateService.getById(revenueScheme.getBudgetTemplateId());
+        cardData.put("budget_type", ObjectUtil.isNull(template) ? "" : template.getName());
         cardData.put("scheme_name", revenueScheme.getSchemeName());
         return cardData;
     }
@@ -181,7 +186,7 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
         if (Objects.isNull(cacheData)) {
             throw new InvalidParamException("收入计划不存在");
         }
-        dataProcessService.validProcess(cacheData.getRequestId());
+//        dataProcessService.validProcess(cacheData.getRequestId());
         return cacheData;
     }
 }

@@ -20,16 +20,17 @@
             </otherwise>
         </choose>
         and id != #{swapEntity.id}
-        and budget_type = #{swapEntity.budgetType}
+        and budget_template_id = #{swapEntity.budgetTemplateId}
     </update>
 
     <select id="calcSort" resultType="java.lang.Integer">
         select max(sort)
         from b_budget_config
-        where budget_type = #{budgetType}
+        where budget_template_id = #{budgetTemplateId}
         and  parent_id = #{parentId}
         <if test="id != null">
             and id != #{id}
         </if>
     </select>
+
 </mapper>

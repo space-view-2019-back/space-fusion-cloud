@@ -1,6 +1,5 @@
 package com.sf.biz.model.dto.budget;
 
-import com.sf.biz.model.enums.BudgetTypeEnum;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -15,8 +14,8 @@ import lombok.NoArgsConstructor;
 public class QueryBudgetConfigDTO {
 
     /**
-     * 预算类型：0 项目  1部门
+     * 项目预算模板ID（b_budget_template.id）
      */
-    @NotNull
-    private BudgetTypeEnum budgetType;
+    @NotNull(message = "预算模板")
+    private Long budgetTemplateId;
 }

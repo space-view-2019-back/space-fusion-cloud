@@ -8,12 +8,12 @@ import com.sf.biz.model.dto.budget.SaveBudgetConfigDTO;
 import com.sf.biz.model.dto.budget.SwapBudgetConfigDTO;
 import com.sf.biz.model.entity.BBudgetConfig;
 import com.sf.biz.model.enums.BudgetConfigTypeEnum;
-import com.sf.biz.model.enums.BudgetTypeEnum;
 import com.sf.biz.model.enums.DataTypeEnum;
 import com.sf.biz.model.vo.budget.BudgetConfigPreviewDetailVO;
 import com.sf.biz.model.vo.budget.BudgetConfigPreviewVO;
 import com.sf.biz.model.vo.budget.BudgetConfigVO;
 import com.sf.biz.service.IBBudgetConfigService;
+import com.sf.biz.service.IBBudgetTemplateService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.utils.MenuUtil;
@@ -31,7 +31,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 预算栏目配置
+ * 预算科目配置
+ * <p>科目树按预算模板（b_budget_template）隔离，一棵科目树归属一个模板。</p>
  */
 @Slf4j
 @RestController
@@ -39,8 +40,16 @@ import java.util.stream.Collectors;
 @SatPermission(apiDesc = "预算栏目配置")
 public class BudgetConfigController {
 
+    /**
+     * 预算科目最大层级（1 级 / 2 级 / 3 级 / 4 级）
+     */
+    private static final int BUDGET_MAX_LEVEL = 4;
+
     @Autowired
     private IBBudgetConfigService budgetConfigService;
+
+    @Autowired
+    private IBBudgetTemplateService budgetTemplateService;
 
     /**
      * 保存
@@ -60,8 +69,12 @@ public class BudgetConfigController {
                 return CommonResponse.error("禁止改动层级");
             }
             budgetConfig.setParentId(cacheData.getParentId());
-            budgetConfig.setBudgetType(cacheData.getBudgetType());
+            budgetConfig.setBudgetTemplateId(cacheData.getBudgetTemplateId());
         } else {
+            // 模板必须存在
+            if (ObjectUtil.isNull(budgetTemplateService.getById(dto.getBudgetTemplateId()))) {
+                return CommonResponse.error("预算模板不存在");
+            }
             //添加计算层级和序号
             //        sort 重新计算
             Integer sort = budgetConfigService.calcSort(dto);
@@ -70,18 +83,17 @@ public class BudgetConfigController {
             if (dto.getParentId() > MenuUtil.DEF_PARENT_ID) {
                 BBudgetConfig parentData = budgetConfigService.getById(budgetConfig.getParentId());
                 if (ObjectUtil.isNull(parentData)) {
-                    if (ObjectUtil.isNull(parentData)) {
-                        return CommonResponse.error("parenId错误");
-                    } else if (ObjectUtil.notEqual(budgetConfig.getBudgetType(), parentData.getBudgetType())) {
-                        return CommonResponse.error("父节点类型不一致");
-                    }
+                    return CommonResponse.error("parenId错误");
+                }
+                if (ObjectUtil.notEqual(budgetConfig.getBudgetTemplateId(), parentData.getBudgetTemplateId())) {
+                    return CommonResponse.error("父节点所属模板不一致");
                 }
                 level = parentData.getLevel() + level;
             } else if (dto.getParentId() < MenuUtil.DEF_PARENT_ID) {
                 return CommonResponse.error("parenId错误");
             }
-            if (level > MenuUtil.MAX_LEVEL) {
-                return CommonResponse.error(String.format("最大支持%s层级", MenuUtil.MAX_LEVEL));
+            if (level > BUDGET_MAX_LEVEL) {
+                return CommonResponse.error(String.format("最大支持%s层级", BUDGET_MAX_LEVEL));
             }
             budgetConfig.setSort(sort);
             budgetConfig.setLevel(level);
@@ -118,7 +130,7 @@ public class BudgetConfigController {
     @SatPermission(apiDesc = "列表查询")
     public CommonResponse<List<BudgetConfigVO>> showConfig(@RequestBody @Valid QueryBudgetConfigDTO dto) {
         Map<Long, List<BudgetConfigVO>> workTypeGroup = budgetConfigService.lambdaQuery()
-                .eq(BBudgetConfig::getBudgetType, dto.getBudgetType())
+                .eq(BBudgetConfig::getBudgetTemplateId, dto.getBudgetTemplateId())
                 .list().stream().map(BBudgetConfig::transShow).collect(Collectors.groupingBy(BudgetConfigVO::getParentId));
         workTypeGroup(workTypeGroup, MenuUtil.DEF_PARENT_ID);
         List<BudgetConfigVO> workTypeVoList = workTypeGroup.get(MenuUtil.DEF_PARENT_ID);
@@ -171,7 +183,7 @@ public class BudgetConfigController {
         // 判断两个工作类型的父节点是否一致
         if (hasTopNode) {
             if (ObjectUtil.notEqual(topEntity.getParentId(), swapEntity.getParentId())
-                    || ObjectUtil.notEqual(topEntity.getBudgetType(), swapEntity.getBudgetType())) {
+                    || ObjectUtil.notEqual(topEntity.getBudgetTemplateId(), swapEntity.getBudgetTemplateId())) {
                 return CommonResponse.error("两个字典的父节点不一致");
             }
             //相邻不需要调整
@@ -209,7 +221,7 @@ public class BudgetConfigController {
     public CommonResponse<BudgetConfigPreviewVO> preview(@RequestBody @Valid QueryBudgetConfigDTO dto) {
         BudgetConfigPreviewVO budgetConfigPreviewVO = new BudgetConfigPreviewVO();
         List<BBudgetConfig> budgetConfigs = budgetConfigService.lambdaQuery()
-                .eq(BBudgetConfig::getBudgetType, dto.getBudgetType())
+                .eq(BBudgetConfig::getBudgetTemplateId, dto.getBudgetTemplateId())
                 .list();
         if (CollectionUtil.isEmpty(budgetConfigs)) {
             return CommonResponse.success(budgetConfigPreviewVO);
@@ -221,13 +233,6 @@ public class BudgetConfigController {
         });
         int maxLevel = budgetConfigs.stream().mapToInt(BBudgetConfig::getLevel)
                 .max().orElseThrow();
-
-        Map<Long, List<BudgetConfigPreviewDetailVO>> dataMap = new HashMap<>();
-        long rows = budgetConfigs.stream().filter(item-> item.getLevel() == maxLevel)
-                .count();
-        for (long rowIdx = 1; rowIdx <= rows; rowIdx++) {
-            dataMap.put(rows,new ArrayList<>());
-        }
 
         List<BudgetConfigPreviewDetailVO> titleList = budgetConfigPreviewVO.getTitleList();
 
@@ -241,38 +246,26 @@ public class BudgetConfigController {
         List<BudgetConfigPreviewDetailVO> workTypeVoList = workTypeGroup.get(MenuUtil.DEF_PARENT_ID);
         budgetConfigPreviewVO.setDetailList(workTypeVoList);
 
-        //版本列
-        int versionSize = 0;
-        if(BudgetTypeEnum.PROJECT.equals(dto.getBudgetType()) ){
-            BudgetConfigPreviewDetailVO vo1 =   BudgetConfigPreviewDetailVO.makeCopy(maxLevel+1,"立项周期预算", DataTypeEnum.BIG_DECIMAL),
-                    vo2 =  new BudgetConfigPreviewDetailVO(maxLevel+2,"立项周期测算过程",DataTypeEnum.STRING),
+        //金额/测算列：一期无部门预算，所有模板统一按项目口径追加（立项周期 + 当前年度）
+        BudgetConfigPreviewDetailVO vo1 =   BudgetConfigPreviewDetailVO.makeCopy(maxLevel+1,"立项周期预算", DataTypeEnum.BIG_DECIMAL),
+                vo2 =  new BudgetConfigPreviewDetailVO(maxLevel+2,"立项周期测算过程",DataTypeEnum.STRING),
+                vo3 =  BudgetConfigPreviewDetailVO.makeCopy(maxLevel+3,String.format("%s年度初始预算", LocalDate.now().getYear()), DataTypeEnum.BIG_DECIMAL),
+                vo4 = new BudgetConfigPreviewDetailVO(maxLevel+4,"年度测算过程",DataTypeEnum.STRING);
 
-                    vo3 =  BudgetConfigPreviewDetailVO.makeCopy(maxLevel+versionSize+3,String.format("%s年度初始预算", LocalDate.now().getYear()), DataTypeEnum.BIG_DECIMAL),
-                    vo4 = new BudgetConfigPreviewDetailVO(maxLevel+versionSize+4,"年度测算过程",DataTypeEnum.STRING);
+        titleList.add(vo1);
+        titleList.add(vo2);
+        titleList.add(vo3);
+        titleList.add(vo4);
 
-            titleList.add(vo1);
-            titleList.add(vo2);
-
-            titleList.add(vo3);
-            titleList.add(vo4);
-
-            budgetConfigPreviewDetailVOList.stream().filter(item->item.getLevel().equals(maxLevel)).forEach(item->{
-                item.getChildren().add(item.addChildren(vo1));
-                item.getChildren().add(item.addChildren(vo2));
-                item.getChildren().add(item.addChildren(vo3));
-                item.getChildren().add(item.addChildren(vo4));
-            });
-        }else{
-            BudgetConfigPreviewDetailVO
-                    vo3 =  BudgetConfigPreviewDetailVO.makeCopy(maxLevel+versionSize+3,String.format("%s年度初始预算", LocalDate.now().getYear()), DataTypeEnum.BIG_DECIMAL),
-                    vo4 = new BudgetConfigPreviewDetailVO(maxLevel+versionSize+4,"年度测算过程",DataTypeEnum.STRING);
-            titleList.add(vo3);
-            titleList.add(vo4);
-            budgetConfigPreviewDetailVOList.stream().filter(item->item.getLevel().equals(maxLevel)).forEach(item->{
-                item.getChildren().add(item.addChildren(vo3));
-                item.getChildren().add(item.addChildren(vo4));
-            });
-        }
+        //所有叶子行（不限层级）都追加金额/测算列，避免模板层级不齐时前端缺列错位
+        budgetConfigPreviewDetailVOList.stream()
+                .filter(item -> CollectionUtil.isEmpty(item.getChildren()))
+                .forEach(item -> {
+                    item.getChildren().add(item.addChildren(vo1));
+                    item.getChildren().add(item.addChildren(vo2));
+                    item.getChildren().add(item.addChildren(vo3));
+                    item.getChildren().add(item.addChildren(vo4));
+                });
 
         budgetConfigPreviewDetailVOList.stream().filter(item -> BudgetConfigTypeEnum.ADD.equals(item.getConfigType())).forEach(item -> {
             item.getChildren().forEach(subItem -> {
