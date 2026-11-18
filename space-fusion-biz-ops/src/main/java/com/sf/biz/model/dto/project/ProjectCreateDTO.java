@@ -40,21 +40,21 @@ public class ProjectCreateDTO {
     private LocalDate creationDate;
 
     /**
-     * 项目名称
+     * 项目全称
      * <p>必填；最长 200 字。项目全称，用于立项与合同对应</p>
      */
-    @NotBlank(message = "项目名称不能为空")
-    @Size(max = 200, message = "项目名称长度不能超过200字符")
-    @Schema(description = "项目名称，必填，最长200字；项目全称，用于立项与合同对应", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "项目全称不能为空")
+    @Size(max = 200, message = "项目全称长度不能超过200字符")
+    @Schema(description = "项目全称，必填，最长200字；项目全称，用于立项与合同对应", requiredMode = Schema.RequiredMode.REQUIRED)
     private String projectName;
 
     /**
-     * 项目编号
+     * 项目名称
      * <p>必填；最长 100 字；全系统唯一，重复时提示「项目编号已存在」</p>
      */
-    @NotBlank(message = "请输入项目编号")
-    @Size(max = 100, message = "项目编号长度不能超过100字符")
-    @Schema(description = "项目编号，必填，最长100字，全系统唯一", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "请输入项目名称")
+    @Size(max = 100, message = "项目名称长度不能超过100字符")
+    @Schema(description = "项目名称，必填，最长100字，全系统唯一", requiredMode = Schema.RequiredMode.REQUIRED)
     private String projectNumber;
 
     /**
