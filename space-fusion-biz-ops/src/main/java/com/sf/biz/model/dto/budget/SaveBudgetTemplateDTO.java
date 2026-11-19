@@ -43,4 +43,10 @@ public class SaveBudgetTemplateDTO extends BaseDTO {
     @Schema(description = "排序，升序")
     private Integer sort;
 
+    /**
+     * 适用项目类型：1-开拓项目（预研），2-立项项目（型号），不传为通用
+     */
+    @Schema(description = "适用项目类型：1-开拓项目，2-立项项目")
+    private Integer projectType;
+
 }

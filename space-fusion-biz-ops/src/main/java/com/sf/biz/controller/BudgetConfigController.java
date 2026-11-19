@@ -7,32 +7,40 @@ import com.sf.biz.model.dto.budget.QueryBudgetConfigDTO;
 import com.sf.biz.model.dto.budget.SaveBudgetConfigDTO;
 import com.sf.biz.model.dto.budget.SwapBudgetConfigDTO;
 import com.sf.biz.model.entity.BBudgetConfig;
+import com.sf.biz.model.entity.BBudgetSchemeItem;
 import com.sf.biz.model.enums.BudgetConfigTypeEnum;
 import com.sf.biz.model.enums.DataTypeEnum;
 import com.sf.biz.model.vo.budget.BudgetConfigPreviewDetailVO;
 import com.sf.biz.model.vo.budget.BudgetConfigPreviewVO;
 import com.sf.biz.model.vo.budget.BudgetConfigVO;
 import com.sf.biz.service.IBBudgetConfigService;
+import com.sf.biz.service.IBBudgetDetailDictService;
+import com.sf.biz.service.IBBudgetSchemeItemService;
 import com.sf.biz.service.IBBudgetTemplateService;
+import com.sf.biz.util.BudgetAmountUtil;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
+import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.MenuUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
-import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
  * 预算科目配置
  * <p>科目树按预算模板（b_budget_template）隔离，一棵科目树归属一个模板。</p>
+ * <p>
+ * 模板只维护一级科目；允许明细的科目（allow_detail=1）在预览时展开为动态明细行，
+ * 明细作为填报数据（b_budget_scheme_item）存放，不入模板。
+ * </p>
  */
 @Slf4j
 @RestController
@@ -45,11 +53,29 @@ public class BudgetConfigController {
      */
     private static final int BUDGET_MAX_LEVEL = 4;
 
+    /**
+     * 金额列分组：本年
+     */
+    private static final String GROUP_CURRENT = "本年";
+
+    /**
+     * 金额列分组：上年
+     */
+    private static final String GROUP_LAST = "上年";
+
+
+
     @Autowired
     private IBBudgetConfigService budgetConfigService;
 
     @Autowired
     private IBBudgetTemplateService budgetTemplateService;
+
+    @Autowired
+    private IBBudgetSchemeItemService budgetSchemeItemService;
+
+    @Autowired
+    private IBBudgetDetailDictService budgetDetailDictService;
 
     /**
      * 保存
@@ -70,6 +96,16 @@ public class BudgetConfigController {
             }
             budgetConfig.setParentId(cacheData.getParentId());
             budgetConfig.setBudgetTemplateId(cacheData.getBudgetTemplateId());
+            // 编辑时未传的扩展字段保持原值，避免把编码/别名/明细开关清空
+            if (dto.getCode() == null) {
+                budgetConfig.setCode(cacheData.getCode());
+            }
+            if (dto.getAllowDetail() == null) {
+                budgetConfig.setAllowDetail(cacheData.getAllowDetail());
+            }
+            if (dto.getMatchAlias() == null) {
+                budgetConfig.setMatchAlias(cacheData.getMatchAlias());
+            }
         } else {
             // 模板必须存在
             if (ObjectUtil.isNull(budgetTemplateService.getById(dto.getBudgetTemplateId()))) {
@@ -98,6 +134,17 @@ public class BudgetConfigController {
             budgetConfig.setSort(sort);
             budgetConfig.setLevel(level);
         }
+        // 模板内科目编码唯一
+        if (StrUtil.isNotBlank(budgetConfig.getCode())) {
+            long sameCode = budgetConfigService.lambdaQuery()
+                    .eq(BBudgetConfig::getBudgetTemplateId, budgetConfig.getBudgetTemplateId())
+                    .eq(BBudgetConfig::getCode, budgetConfig.getCode())
+                    .ne(ObjectUtil.isNotNull(budgetConfig.getId()), BBudgetConfig::getId, budgetConfig.getId())
+                    .count();
+            if (sameCode > 0) {
+                return CommonResponse.error("科目编码已存在");
+            }
+        }
         budgetConfigService.saveOrUpdate(budgetConfig);
         return CommonResponse.success();
     }
@@ -114,6 +161,12 @@ public class BudgetConfigController {
     public CommonResponse<?> remove(@RequestParam Long id) {
         if (budgetConfigService.lambdaQuery().eq(BBudgetConfig::getParentId, id).count() > 0) {
             return CommonResponse.error("请先移除字节点！！！");
+        }
+        long itemCount = budgetSchemeItemService.lambdaQuery()
+                .eq(BBudgetSchemeItem::getConfigId, id)
+                .count();
+        if (itemCount > 0) {
+            return CommonResponse.error("该科目已被预算数据引用，不可删除");
         }
         budgetConfigService.removeById(id);
         return CommonResponse.success();
@@ -145,7 +198,6 @@ public class BudgetConfigController {
         List<BudgetConfigVO> workTypeDTOList = workTypeGroup.get(parentId);
         if (CollectionUtil.isNotEmpty(workTypeDTOList)) {
             workTypeDTOList.sort(Comparator.comparing(BudgetConfigVO::getSort));
-            AtomicInteger count = new AtomicInteger();
             workTypeDTOList.forEach(item -> {
                 List<BudgetConfigVO> childrenList = workTypeGroup.get(item.getId());
                 if (CollectionUtil.isNotEmpty(childrenList)) {
@@ -213,8 +265,12 @@ public class BudgetConfigController {
 
     /**
      * 预览
+     * <p>
+     * 列结构：N 级预算科目（模板层级 + 明细列）+「本年」4 列（预算数/完成数/差额/完成率）；
+     * 传 budgetYear 时额外输出「上年」4 列；传 projectId + budgetYear 时带出已填值并展开动态明细。
+     * </p>
      *
-     * @return
+     * @return 预览表结构
      */
     @PostMapping(value = "/preview")
     @SatPermission(apiDesc = "预览")
@@ -226,75 +282,234 @@ public class BudgetConfigController {
         if (CollectionUtil.isEmpty(budgetConfigs)) {
             return CommonResponse.success(budgetConfigPreviewVO);
         }
-        //生成Row序号
-        Map<Long,Integer> budgetConfigMap =   budgetConfigs.stream().collect(Collectors.toMap(BBudgetConfig::getId, BBudgetConfig::getSort));
-        budgetConfigs.forEach(item -> {
-           item.initPreviewKey(budgetConfigMap.getOrDefault(item.getParentId(),1));
-        });
-        int maxLevel = budgetConfigs.stream().mapToInt(BBudgetConfig::getLevel)
-                .max().orElseThrow();
 
+        int maxLevel = budgetConfigs.stream()
+                .map(BBudgetConfig::getLevel)
+                .filter(ObjectUtil::isNotNull)
+                .max(Integer::compareTo)
+                .orElse(1);
+        boolean hasDetail = budgetConfigs.stream().anyMatch(item -> ObjectUtil.equal(item.getAllowDetail(), 1));
+        int subjectLevels = maxLevel + (hasDetail ? 1 : 0);
+        Integer budgetYear = dto.getBudgetYear();
+        boolean withLastYear = budgetYear != null;
+
+        // 已填值：本年 + 上年
+        Map<String, BBudgetSchemeItem> currentItems = loadItems(dto.getProjectId(), budgetYear);
+        Map<String, BBudgetSchemeItem> lastItems = withLastYear
+                ? loadItems(dto.getProjectId(), budgetYear - 1) : Collections.emptyMap();
+
+        // 表头
         List<BudgetConfigPreviewDetailVO> titleList = budgetConfigPreviewVO.getTitleList();
-
-        for (int yIdx = 1; yIdx <= maxLevel; yIdx++) {
-            titleList.add(new BudgetConfigPreviewDetailVO(yIdx,String.format("%s级预算科目",yIdx)));
+        for (int level = 1; level <= subjectLevels; level++) {
+            titleList.add(new BudgetConfigPreviewDetailVO(level, String.format("%s级预算科目", level)));
         }
+        int columnId = subjectLevels + 1;
+        if (withLastYear) {
+            columnId = appendAmountColumns(titleList, columnId, GROUP_LAST);
+        }
+        appendAmountColumns(titleList, columnId, GROUP_CURRENT);
 
-        List<BudgetConfigPreviewDetailVO> budgetConfigPreviewDetailVOList =   budgetConfigs.stream().map(BBudgetConfig::transPreview).toList();
-        Map<Long, List<BudgetConfigPreviewDetailVO>> workTypeGroup = budgetConfigPreviewDetailVOList.stream().collect(Collectors.groupingBy(BudgetConfigPreviewDetailVO::getParentId));
-        previewGroup(workTypeGroup, MenuUtil.DEF_PARENT_ID);
-        List<BudgetConfigPreviewDetailVO> workTypeVoList = workTypeGroup.get(MenuUtil.DEF_PARENT_ID);
-        budgetConfigPreviewVO.setDetailList(workTypeVoList);
-
-        //金额/测算列：一期无部门预算，所有模板统一按项目口径追加（立项周期 + 当前年度）
-        BudgetConfigPreviewDetailVO vo1 =   BudgetConfigPreviewDetailVO.makeCopy(maxLevel+1,"立项周期预算", DataTypeEnum.BIG_DECIMAL),
-                vo2 =  new BudgetConfigPreviewDetailVO(maxLevel+2,"立项周期测算过程",DataTypeEnum.STRING),
-                vo3 =  BudgetConfigPreviewDetailVO.makeCopy(maxLevel+3,String.format("%s年度初始预算", LocalDate.now().getYear()), DataTypeEnum.BIG_DECIMAL),
-                vo4 = new BudgetConfigPreviewDetailVO(maxLevel+4,"年度测算过程",DataTypeEnum.STRING);
-
-        titleList.add(vo1);
-        titleList.add(vo2);
-        titleList.add(vo3);
-        titleList.add(vo4);
-
-        //所有叶子行（不限层级）都追加金额/测算列，避免模板层级不齐时前端缺列错位
-        budgetConfigPreviewDetailVOList.stream()
-                .filter(item -> CollectionUtil.isEmpty(item.getChildren()))
-                .forEach(item -> {
-                    item.getChildren().add(item.addChildren(vo1));
-                    item.getChildren().add(item.addChildren(vo2));
-                    item.getChildren().add(item.addChildren(vo3));
-                    item.getChildren().add(item.addChildren(vo4));
-                });
-
-        budgetConfigPreviewDetailVOList.stream().filter(item -> BudgetConfigTypeEnum.ADD.equals(item.getConfigType())).forEach(item -> {
-            item.getChildren().forEach(subItem -> {
-                subItem.setConfigType(BudgetConfigTypeEnum.NORMAL);
-                subItem.setName("--");
-            });
-        });
-
-        budgetConfigPreviewDetailVOList.stream().filter(item -> BudgetConfigTypeEnum.TOTAL.equals(item.getConfigType())
-                    || BudgetConfigTypeEnum.SUBTOTAL.equals(item.getConfigType())).forEach(item -> {
-            item.getChildren().forEach(subItem -> {
-                subItem.setConfigType(BudgetConfigTypeEnum.NORMAL);
-            });
-        });
+        // 科目树
+        Map<Long, List<BBudgetConfig>> configGroup = budgetConfigs.stream()
+                .collect(Collectors.groupingBy(item -> ObjectUtil.isNull(item.getParentId())
+                        ? MenuUtil.DEF_PARENT_ID : item.getParentId()));
+        List<BudgetConfigPreviewDetailVO> rowList = new ArrayList<>();
+        List<BBudgetConfig> roots = configGroup.getOrDefault(MenuUtil.DEF_PARENT_ID, Collections.emptyList());
+        roots.stream()
+                .sorted(Comparator.comparing(BBudgetConfig::getSort, Comparator.nullsLast(Comparator.naturalOrder())))
+                .forEach(item -> rowList.add(buildConfigRow(item, MenuUtil.DEF_PARENT_ID, configGroup,
+                        subjectLevels, currentItems, lastItems, withLastYear)));
+        budgetConfigPreviewVO.setDetailList(rowList);
         return CommonResponse.success(budgetConfigPreviewVO);
     }
 
-    private void previewGroup(Map<Long, List<BudgetConfigPreviewDetailVO>> workTypeGroup, Long parentId) {
-        List<BudgetConfigPreviewDetailVO> workTypeDTOList = workTypeGroup.get(parentId);
-        if (CollectionUtil.isNotEmpty(workTypeDTOList)) {
-            workTypeDTOList.sort(Comparator.comparing(BudgetConfigPreviewDetailVO::getSort));
-            workTypeDTOList.forEach(item -> {
-                List<BudgetConfigPreviewDetailVO> childrenList = workTypeGroup.get(item.getRowId());
-                if (CollectionUtil.isNotEmpty(childrenList)) {
-                    item.setChildren(childrenList);
-                    previewGroup(workTypeGroup, item.getRowId());
-                }
-            });
+    /**
+     * 常用明细下拉（导入/手工沉淀）
+     */
+    @Operation(summary = "常用明细下拉", description = "按使用次数倒序返回该科目下已填写过的明细，用于下拉与自动补全")
+    @PostMapping(value = "/detailOptions")
+    @SatPermission(apiDesc = "常用明细下拉")
+    public CommonResponse<List<VueSelectVO>> detailOptions(
+            @Parameter(description = "预算模板ID", required = true) @RequestParam("budgetTemplateId") Long budgetTemplateId,
+            @Parameter(description = "一级科目ID") @RequestParam(value = "configId", required = false) Long configId,
+            @Parameter(description = "关键字") @RequestParam(value = "keyword", required = false) String keyword,
+            @Parameter(description = "条数") @RequestParam(value = "limit", required = false) Integer limit) {
+        return CommonResponse.success(budgetDetailDictService.options(budgetTemplateId, configId, keyword, limit));
+    }
+
+    /**
+     * 递归构建科目行
+     */
+    private BudgetConfigPreviewDetailVO buildConfigRow(BBudgetConfig config, Long parentId,
+                                                       Map<Long, List<BBudgetConfig>> configGroup,
+                                                       int subjectLevels,
+                                                       Map<String, BBudgetSchemeItem> currentItems,
+                                                       Map<String, BBudgetSchemeItem> lastItems,
+                                                       boolean withLastYear) {
+        int level = ObjectUtil.isNull(config.getLevel()) ? 1 : config.getLevel();
+        BudgetConfigPreviewDetailVO row = new BudgetConfigPreviewDetailVO(config.getConfigType(), config.getName(),
+                config.getId(), parentId, level, config.getSort());
+        List<BBudgetConfig> children = configGroup.getOrDefault(config.getId(), Collections.emptyList());
+        if (CollectionUtil.isNotEmpty(children)) {
+            children.stream()
+                    .sorted(Comparator.comparing(BBudgetConfig::getSort, Comparator.nullsLast(Comparator.naturalOrder())))
+                    .forEach(child -> row.getChildren().add(buildConfigRow(child, config.getId(), configGroup,
+                            subjectLevels, currentItems, lastItems, withLastYear)));
+            return row;
         }
+        // 叶子：展开明细行 + 金额列
+        if (subjectLevels > level) {
+            // 科目行自身挂总额（可编辑），明细是它的拆分
+            appendSubtotalCells(row.getValueList(), config.getId(), subjectLevels,
+                    currentItems, lastItems, withLastYear);
+            for (String detailName : resolveDetailNames(config, currentItems, lastItems)) {
+                if (StrUtil.isBlank(detailName)) {
+                    continue;
+                }
+                BudgetConfigPreviewDetailVO detailRow = new BudgetConfigPreviewDetailVO(BudgetConfigTypeEnum.NORMAL,
+                        detailName, config.getId(), config.getId(), subjectLevels, row.getSort());
+                appendAmountCells(detailRow, config.getId(), detailName, subjectLevels,
+                        currentItems, lastItems, withLastYear);
+                row.getChildren().add(detailRow);
+            }
+        } else {
+            appendAmountCells(row, config.getId(), null, subjectLevels, currentItems, lastItems, withLastYear);
+        }
+        return row;
+    }
+
+    /**
+     * 解析明细名：本年 + 上年出现过的明细，去重；没有明细时返回 [null]（占位 --）
+     */
+    private List<String> resolveDetailNames(BBudgetConfig config,
+                                            Map<String, BBudgetSchemeItem> currentItems,
+                                            Map<String, BBudgetSchemeItem> lastItems) {
+        if (!ObjectUtil.equal(config.getAllowDetail(), 1)) {
+            return Collections.singletonList(null);
+        }
+        LinkedHashSet<String> names = new LinkedHashSet<>();
+        String prefix = config.getId() + "|";
+        currentItems.keySet().stream().filter(key -> key.startsWith(prefix))
+                .map(key -> key.substring(prefix.length())).filter(StrUtil::isNotBlank).forEach(names::add);
+        lastItems.keySet().stream().filter(key -> key.startsWith(prefix))
+                .map(key -> key.substring(prefix.length())).filter(StrUtil::isNotBlank).forEach(names::add);
+        if (names.isEmpty()) {
+            return Collections.singletonList(null);
+        }
+        return new ArrayList<>(names);
+    }
+
+    /**
+     * 追加金额列单元格
+     */
+    private void appendAmountCells(BudgetConfigPreviewDetailVO row, Long configId, String detailName,
+                                   int subjectLevels, Map<String, BBudgetSchemeItem> currentItems,
+                                   Map<String, BBudgetSchemeItem> lastItems, boolean withLastYear) {
+        int columnId = subjectLevels + 1;
+        if (withLastYear) {
+            appendGroupCells(row.getChildren(), columnId, findItem(lastItems, configId, detailName));
+            columnId += 4;
+        }
+        appendGroupCells(row.getChildren(), columnId, findItem(currentItems, configId, detailName));
+    }
+
+    private void appendGroupCells(List<BudgetConfigPreviewDetailVO> cells, int columnId, BBudgetSchemeItem item) {
+        BigDecimal amount = item == null ? null : item.getAmount();
+        BigDecimal execAmount = item == null ? null : item.getExecAmount();
+        appendGroupCells(cells, columnId, amount, execAmount, BudgetConfigTypeEnum.INPUT);
+    }
+
+    private void appendGroupCells(List<BudgetConfigPreviewDetailVO> cells, int columnId,
+                                  BigDecimal amount, BigDecimal execAmount, BudgetConfigTypeEnum amountType) {
+        cells.add(createCell(columnId, amount, amountType));
+        cells.add(createCell(columnId + 1, execAmount, BudgetConfigTypeEnum.NORMAL));
+        cells.add(createCell(columnId + 2, BudgetAmountUtil.diff(amount, execAmount),
+                BudgetConfigTypeEnum.COMPUTED));
+        cells.add(createCell(columnId + 3, BudgetAmountUtil.rate(amount, execAmount),
+                BudgetConfigTypeEnum.COMPUTED));
+    }
+
+    /**
+     * 科目行总额单元格：该科目下全部明细之和（上年只读，本年可编辑）
+     */
+    private void appendSubtotalCells(List<BudgetConfigPreviewDetailVO> cells, Long configId, int subjectLevels,
+                                     Map<String, BBudgetSchemeItem> currentItems,
+                                     Map<String, BBudgetSchemeItem> lastItems, boolean withLastYear) {
+        int columnId = subjectLevels + 1;
+        if (withLastYear) {
+            BigDecimal[] lastSum = sumByConfig(lastItems, configId);
+            appendGroupCells(cells, columnId, lastSum[0], lastSum[1], BudgetConfigTypeEnum.NORMAL);
+            columnId += 4;
+        }
+        BigDecimal[] currentSum = sumByConfig(currentItems, configId);
+        appendGroupCells(cells, columnId, currentSum[0], currentSum[1], BudgetConfigTypeEnum.INPUT);
+    }
+
+    /**
+     * 按科目汇总明细：[预算数合计, 完成数合计]，全为 null 时返回 null
+     */
+    private BigDecimal[] sumByConfig(Map<String, BBudgetSchemeItem> items, Long configId) {
+        String prefix = configId + "|";
+        BigDecimal amount = null;
+        BigDecimal execAmount = null;
+        for (Map.Entry<String, BBudgetSchemeItem> entry : items.entrySet()) {
+            if (!entry.getKey().startsWith(prefix)) {
+                continue;
+            }
+            BBudgetSchemeItem item = entry.getValue();
+            if (item.getAmount() != null) {
+                amount = amount == null ? item.getAmount() : amount.add(item.getAmount());
+            }
+            if (item.getExecAmount() != null) {
+                execAmount = execAmount == null ? item.getExecAmount() : execAmount.add(item.getExecAmount());
+            }
+        }
+        return new BigDecimal[]{amount, execAmount};
+    }
+
+    private BudgetConfigPreviewDetailVO createCell(int columnId, BigDecimal value, BudgetConfigTypeEnum configType) {
+        BudgetConfigPreviewDetailVO cell = new BudgetConfigPreviewDetailVO(columnId, StrUtil.EMPTY);
+        cell.setConfigType(configType);
+        cell.setDataType(DataTypeEnum.BIG_DECIMAL);
+        cell.setValue(value == null ? null : value.stripTrailingZeros().toPlainString());
+        return cell;
+    }
+
+    private int appendAmountColumns(List<BudgetConfigPreviewDetailVO> titleList, int startColumnId, String groupName) {
+        titleList.add(createTitle(startColumnId, "预算数", groupName, BudgetConfigTypeEnum.COPY));
+        titleList.add(createTitle(startColumnId + 1, "完成数", groupName, BudgetConfigTypeEnum.NORMAL));
+        titleList.add(createTitle(startColumnId + 2, "差额", groupName, BudgetConfigTypeEnum.COMPUTED));
+        titleList.add(createTitle(startColumnId + 3, "完成率", groupName, BudgetConfigTypeEnum.COMPUTED));
+        return startColumnId + 4;
+    }
+
+    private BudgetConfigPreviewDetailVO createTitle(int columnId, String name, String groupName,
+                                                    BudgetConfigTypeEnum configType) {
+        BudgetConfigPreviewDetailVO title = new BudgetConfigPreviewDetailVO(columnId, name, DataTypeEnum.BIG_DECIMAL);
+        title.setConfigType(configType);
+        title.setGroupName(groupName);
+        return title;
+    }
+
+    private BBudgetSchemeItem findItem(Map<String, BBudgetSchemeItem> items, Long configId, String detailName) {
+        return items.get(configId + "|" + (detailName == null ? StrUtil.EMPTY : detailName));
+    }
+
+    /**
+     * 加载某项目某年度的明细，key = configId|detailName
+     */
+    private Map<String, BBudgetSchemeItem> loadItems(Long projectId, Integer budgetYear) {
+        if (projectId == null || budgetYear == null) {
+            return Collections.emptyMap();
+        }
+        return budgetSchemeItemService.lambdaQuery()
+                .eq(BBudgetSchemeItem::getProjectId, projectId)
+                .eq(BBudgetSchemeItem::getBudgetYear, budgetYear)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(
+                        item -> item.getConfigId() + "|" + (item.getDetailName() == null ? StrUtil.EMPTY : item.getDetailName()),
+                        item -> item, (a, b) -> b));
     }
 
 }

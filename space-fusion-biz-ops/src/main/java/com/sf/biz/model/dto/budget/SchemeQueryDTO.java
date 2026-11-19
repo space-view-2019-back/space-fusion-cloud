@@ -30,4 +30,9 @@ public class SchemeQueryDTO extends Page<BBudgetScheme> {
      */
     private Long projectId;
 
+    /**
+     * 预算年度
+     */
+    private Integer budgetYear;
+
 }

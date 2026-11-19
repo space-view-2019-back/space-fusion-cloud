@@ -160,13 +160,6 @@ public class BProjects implements Serializable {
     private LocalDate startTime;
 
     /**
-     * 项目类别
-     * <p>必填；合同或业务性质分类</p>
-     * <p>存字典值（d_custom_dict.value）</p>
-     */
-    private String projectCategory;
-
-    /**
      * 进度安排
      * <p>非必填；关键交付节点与质量保障约定，最长 1000 字</p>
      */

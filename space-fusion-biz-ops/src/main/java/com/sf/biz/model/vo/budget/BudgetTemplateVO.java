@@ -34,6 +34,12 @@ public class BudgetTemplateVO {
     @Schema(description = "排序")
     private Integer sort;
 
+    @Schema(description = "适用项目类型：1-开拓项目，2-立项项目，空-通用")
+    private Integer projectType;
+
+    @Schema(description = "适用项目类型名称")
+    private String projectTypeName;
+
     @Schema(description = "添加时间")
     private LocalDateTime createdAt;
 
@@ -52,6 +58,10 @@ public class BudgetTemplateVO {
         vo.setName(template.getName());
         vo.setRemark(template.getRemark());
         vo.setSort(template.getSort());
+        if (template.getProjectType() != null) {
+            vo.setProjectType(template.getProjectType().getCode());
+            vo.setProjectTypeName(template.getProjectType().getLabel());
+        }
         vo.setCreatedAt(template.getCreatedAt());
         vo.setCreatedBy(template.getCreatedBy());
         vo.setUpdatedAt(template.getUpdatedAt());

@@ -29,4 +29,10 @@ public class QueryBudgetTemplateDTO extends Page<BBudgetTemplate> {
     @Schema(description = "模板名称，模糊查询")
     private String name;
 
+    /**
+     * 适用项目类型：1-开拓项目，2-立项项目
+     */
+    @Schema(description = "适用项目类型：1-开拓项目，2-立项项目")
+    private Integer projectType;
+
 }

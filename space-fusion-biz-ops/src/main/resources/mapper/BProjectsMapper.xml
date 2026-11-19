@@ -24,9 +24,6 @@
         <if test="@cn.hutool.core.util.StrUtil@isNotBlank(projectTypeAttr)">
             and brs.project_type_attr = #{projectTypeAttr}
         </if>
-        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(projectCategory)">
-            and brs.project_category = #{projectCategory}
-        </if>
         <if test="@cn.hutool.core.util.StrUtil@isNotBlank(fundingChannel)">
             and brs.funding_channel = #{fundingChannel}
         </if>

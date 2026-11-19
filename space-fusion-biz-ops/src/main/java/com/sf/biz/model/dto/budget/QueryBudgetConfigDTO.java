@@ -18,4 +18,14 @@ public class QueryBudgetConfigDTO {
      */
     @NotNull(message = "预算模板")
     private Long budgetTemplateId;
+
+    /**
+     * 项目ID；传了才会带出已填值，并展开动态明细行
+     */
+    private Long projectId;
+
+    /**
+     * 预算年度；传了才会输出「上年」金额列并带出已填值
+     */
+    private Integer budgetYear;
 }

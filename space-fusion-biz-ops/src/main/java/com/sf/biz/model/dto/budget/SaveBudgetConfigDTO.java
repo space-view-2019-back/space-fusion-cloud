@@ -45,10 +45,31 @@ public class SaveBudgetConfigDTO extends BaseDTO {
     @NotNull
     private BudgetConfigTypeEnum configType;
 
+    /**
+     * 科目编码（模板内唯一），导入优先按编码匹配
+     */
+    @Size(max = 64, message = "科目编码长度不能超过64字符")
+    private String code;
+
+    /**
+     * 是否允许挂动态明细：1-允许，0-不允许；为空按 0 处理
+     */
+    private Integer allowDetail;
+
+    /**
+     * 导入匹配别名，多个用 | 分隔
+     */
+    @Size(max = 300, message = "别名长度不能超过300字符")
+    private String matchAlias;
+
 
     public BBudgetConfig transEty(Long loginId) {
         parentId = ObjectUtil.isNull(parentId) ? MenuUtil.DEF_PARENT_ID : parentId;
-        return new BBudgetConfig(id,budgetTemplateId,configType, parentId, name);
+        BBudgetConfig config = new BBudgetConfig(id, budgetTemplateId, configType, parentId, name);
+        config.setCode(code);
+        config.setAllowDetail(ObjectUtil.isNull(allowDetail) ? 0 : allowDetail);
+        config.setMatchAlias(matchAlias);
+        return config;
     }
 
 }

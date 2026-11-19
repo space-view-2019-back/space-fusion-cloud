@@ -59,6 +59,16 @@ public class SchemeQueryVO {
      */
     protected Long projectId;
 
+    /**
+     * 预算年度
+     */
+    private Integer budgetYear;
+
+    /**
+     * 数据口径：1-项目预算，2-部门/归口预算
+     */
+    private Integer dataScope;
+
 
     /**
      * 最后更新时间

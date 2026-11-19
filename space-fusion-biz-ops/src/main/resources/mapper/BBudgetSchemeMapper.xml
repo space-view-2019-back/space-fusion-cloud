@@ -18,6 +18,9 @@
         <if test="projectId != null">
             and brs.project_id = #{projectId}
         </if>
+        <if test="budgetYear != null">
+            and brs.budget_year = #{budgetYear}
+        </if>
         order by brs.created_at desc
     </select>
 </mapper>

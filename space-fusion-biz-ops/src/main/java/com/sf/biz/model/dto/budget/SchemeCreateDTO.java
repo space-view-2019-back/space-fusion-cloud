@@ -34,6 +34,11 @@ public class SchemeCreateDTO {
     protected String schemeName;
 
     /**
+     * 预算年度；不传默认当前年度
+     */
+    protected Integer budgetYear;
+
+    /**
      * 项目预算模板ID（b_budget_template.id）
      */
     @NotNull(message = "请选择预算模板")

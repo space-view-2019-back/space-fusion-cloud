@@ -3,6 +3,7 @@ package com.sf.biz.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.biz.model.bo.DiffJsonData;
 import com.sf.biz.model.dto.process.RemoveProcessDTO;
@@ -15,21 +16,26 @@ import com.sf.biz.model.enums.DataProcessTypeEnum;
 import com.sf.biz.model.enums.DataVersionEnum;
 import com.sf.biz.model.enums.OperationTypeEnum;
 import com.sf.biz.model.vo.budget.SchemeQueryVO;
+import com.sf.biz.service.IBBudgetConfigService;
+import com.sf.biz.service.IBBudgetSchemeItemService;
 import com.sf.biz.service.IBBudgetSchemeService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.biz.service.IBBudgetTemplateService;
 import com.sf.biz.service.IBDataVersionService;
 import com.sf.biz.service.IBProjectsService;
 import com.sf.biz.service.IRDataProcessService;
+import com.sf.biz.util.BudgetSchemeItemParser;
 import com.sf.biz.util.ServiceUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.user.LoginUserInfo;
 import com.sf.core.model.enums.DeleteFlagEnum;
+import com.sf.core.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -60,6 +66,14 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
     @Autowired
     private IBBudgetTemplateService budgetTemplateService;
 
+    @Autowired
+    private IBBudgetConfigService budgetConfigService;
+
+    @Autowired
+    private IBBudgetSchemeItemService budgetSchemeItemService;
+
+    private static final int DEFAULT_DATA_SCOPE = 1;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(SchemeCreateDTO createDTO, LoginUserInfo currentUser) {
@@ -69,11 +83,23 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
         if (ObjectUtil.isNull(budgetTemplateService.getById(createDTO.getBudgetTemplateId()))) {
             throw new InvalidParamException("预算模板不存在");
         }
+        int budgetYear = ObjectUtil.isNull(createDTO.getBudgetYear())
+                ? LocalDate.now().getYear() : createDTO.getBudgetYear();
+        long sameYearCount = this.lambdaQuery()
+                .eq(BBudgetScheme::getProjectId, createDTO.getProjectId())
+                .eq(BBudgetScheme::getBudgetYear, budgetYear)
+                .eq(BBudgetScheme::getDelFlag, DeleteFlagEnum.NORMAL)
+                .count();
+        if (sameYearCount > 0) {
+            throw new InvalidParamException(String.format("该项目 %s 年度已存在预算单，请直接编辑", budgetYear));
+        }
 
         List<BDataVersion> versionList = new ArrayList<>();
         log.info("开始收款计划：{}，创建人：{}", createDTO.getSchemeName(), currentUser.getUsername());
         // 1. 创建合同主记录
         BBudgetScheme saveData = BeanUtil.copyProperties(createDTO, BBudgetScheme.class);
+        saveData.setBudgetYear(budgetYear);
+        saveData.setDataScope(DEFAULT_DATA_SCOPE);
         // 设置创建人和更新人
         saveData.pushCreatedInfo(currentUser.getUserId());
 
@@ -92,6 +118,7 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
         log.info("合同主记录创建成功，合同ID：{}", saveData.getId());
 
         dataVersionService.saveBatch(versionList);
+        syncSchemeItems(saveData, currentUser.getUserId());
 
         //发起审批
 /*        dataProcessService.generateCallBack(DataProcessTypeEnum.BUDGET_SCHEME, OperationTypeEnum.CREATE
@@ -111,10 +138,16 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
         if (ObjectUtil.equals(OperationTypeEnum.NORMAL, diffJsonData.getOperationType())) {
             throw new InvalidParamException("数据未改动过，禁止发起审批");
         }
+        Integer originYear = cacheData.getBudgetYear();
+        Integer originScope = cacheData.getDataScope();
         ServiceUtil.mergeCopyProperties(createDTO,cacheData);
         List<BDataVersion> versionList = new ArrayList<>();
         cacheData.setUpdatedAt(LocalDateTime.now());
         cacheData.setUpdatedBy(loginInfo.getUserId());
+        // 年度与口径不允许通过编辑变更，否则会破坏「项目+年度」唯一
+        cacheData.setBudgetYear(ObjectUtil.isNotNull(originYear) ? originYear
+                : (ObjectUtil.isNull(createDTO.getBudgetYear()) ? LocalDate.now().getYear() : createDTO.getBudgetYear()));
+        cacheData.setDataScope(ObjectUtil.isNotNull(originScope) ? originScope : DEFAULT_DATA_SCOPE);
         cacheData.resetRequestId();
         cacheData.resetVersion();
         this.updateById(cacheData);
@@ -122,6 +155,7 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
         versionList.add(BDataVersion.updateVersionEty(cacheData.getVersionId(), cacheData.getRequestId(), DataVersionEnum.BUDGET_SCHEME,
                 cacheData.getId(), cacheData, diffJsonData, loginInfo));
         dataVersionService.saveBatch(versionList);
+        syncSchemeItems(cacheData, loginInfo.getUserId());
 
         // 5. 审批流回调（按需，如果有的话），类似 create
 /*        dataProcessService.generateCallBack(
@@ -151,6 +185,8 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
                 revenueScheme.getId(), revenueScheme, loginInfo));
 
         dataVersionService.saveBatch(versionList);
+        budgetSchemeItemService.remove(Wrappers.<BBudgetSchemeItem>lambdaQuery()
+                .eq(BBudgetSchemeItem::getSchemeId, revenueScheme.getId()));
         revenueScheme.setDelFlag(DeleteFlagEnum.REMOVE);
         revenueScheme.resetRequestId();
         // 5. 审批流回调（按需，如果有的话），类似 create
@@ -171,6 +207,32 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
     @Override
     public Page<SchemeQueryVO> listPage(SchemeQueryDTO queryDTO) {
         return budgetSchemeMapper.listPage(queryDTO);
+    }
+
+    /**
+     * 将手工保存的整表 JSON 还原为明细行
+     * <p>只对配置了 projectType 的新模板生效；老模板 JSON 结构不同，不做还原，避免误写。</p>
+     *
+     * @param scheme 预算单
+     * @param userId 当前用户
+     */
+    private void syncSchemeItems(BBudgetScheme scheme, Long userId) {
+        if (scheme == null || scheme.getBudgetTemplateId() == null || StrUtil.isBlank(scheme.getSchemeJson())) {
+            return;
+        }
+        BBudgetTemplate template = budgetTemplateService.getById(scheme.getBudgetTemplateId());
+        if (ObjectUtil.isNull(template)) {
+            return;
+        }
+        List<BBudgetConfig> configs = budgetConfigService.lambdaQuery()
+                .eq(BBudgetConfig::getBudgetTemplateId, scheme.getBudgetTemplateId())
+                .list();
+        List<BBudgetSchemeItem> items = BudgetSchemeItemParser.parse(scheme, configs, userId);
+        budgetSchemeItemService.remove(Wrappers.<BBudgetSchemeItem>lambdaQuery()
+                .eq(BBudgetSchemeItem::getSchemeId, scheme.getId()));
+        if (!items.isEmpty()) {
+            budgetSchemeItemService.saveBatch(items);
+        }
     }
 
     public Map<String, String> getCardData(BBudgetScheme revenueScheme) {

@@ -44,6 +44,11 @@ public enum BudgetConfigTypeEnum {
      */
     ADD(5),
 
+    /**
+     * 自动计算（差额、完成率等，前端只读）
+     */
+    COMPUTED(6),
+
     ;
 
     /**

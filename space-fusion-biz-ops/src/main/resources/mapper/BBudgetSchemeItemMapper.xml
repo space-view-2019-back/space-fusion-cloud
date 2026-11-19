@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.BBudgetSchemeItemMapper">
+
+    <select id="selectAnalysisItems" resultType="com.sf.biz.model.bo.budget.BudgetAnalysisItemBO">
+        select i.project_id,
+               p.project_name,
+               p.project_number,
+               p.project_type,
+               i.config_id,
+               c.name as config_name,
+               i.config_path,
+               i.detail_name,
+               i.budget_year,
+               sum(coalesce(i.amount, 0))      as amount,
+               sum(coalesce(i.exec_amount, 0)) as exec_amount
+        from b_budget_scheme_item i
+                 inner join b_budget_scheme s on s.id = i.scheme_id and s.del_flag = 0
+                 left join b_projects p on p.id = i.project_id
+                 left join b_budget_config c on c.id = i.config_id
+        where i.del_flag = 0
+          and s.data_scope = #{dataScope}
+          and i.budget_year in (#{budgetYear}, #{lastYear})
+        <if test="projectId != null">
+            and i.project_id = #{projectId}
+        </if>
+        <if test="projectType != null">
+            and p.project_type = #{projectType}
+        </if>
+        group by i.project_id, p.project_name, p.project_number, p.project_type,
+                 i.config_id, c.name, i.config_path, i.detail_name, i.budget_year
+        order by i.project_id, i.config_id, i.detail_name
+    </select>
+
+</mapper>

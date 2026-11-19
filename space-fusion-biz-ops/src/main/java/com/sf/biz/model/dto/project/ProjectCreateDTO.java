@@ -186,15 +186,6 @@ public class ProjectCreateDTO {
     private LocalDate startTime;
 
     /**
-     * 项目类别
-     * <p>必填；合同或业务性质分类；传字典值</p>
-     */
-    @NotBlank(message = "项目类别不能为空")
-    @Size(max = 100, message = "项目类别长度不能超过100字符")
-    @Schema(description = "项目类别，必填；传字典值", requiredMode = Schema.RequiredMode.REQUIRED)
-    private String projectCategory;
-
-    /**
      * 进度安排
      * <p>非必填；最长 1000 字。关键交付节点与质量保障约定</p>
      */

@@ -1,6 +1,7 @@
 package com.sf.biz.model.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.sf.biz.model.enums.ProjectTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -34,5 +35,10 @@ public class BBudgetTemplate extends BaseEntity {
      * 排序
      */
     private Integer sort;
+
+    /**
+     * 适用项目类型：1-开拓项目（预研），2-立项项目（型号），NULL-通用
+     */
+    private ProjectTypeEnum projectType;
 
 }

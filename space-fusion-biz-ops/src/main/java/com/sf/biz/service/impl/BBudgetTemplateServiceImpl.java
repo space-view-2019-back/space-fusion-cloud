@@ -6,13 +6,16 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.biz.dao.mapper.BBudgetConfigMapper;
+import com.sf.biz.dao.mapper.BBudgetSchemeItemMapper;
 import com.sf.biz.dao.mapper.BBudgetSchemeMapper;
 import com.sf.biz.dao.mapper.BBudgetTemplateMapper;
 import com.sf.biz.model.dto.budget.QueryBudgetTemplateDTO;
 import com.sf.biz.model.dto.budget.SaveBudgetTemplateDTO;
 import com.sf.biz.model.entity.BBudgetConfig;
 import com.sf.biz.model.entity.BBudgetScheme;
+import com.sf.biz.model.entity.BBudgetSchemeItem;
 import com.sf.biz.model.entity.BBudgetTemplate;
+import com.sf.biz.model.enums.ProjectTypeEnum;
 import com.sf.biz.model.vo.budget.BudgetTemplateVO;
 import com.sf.biz.service.IBBudgetTemplateService;
 import com.sf.core.exception.InvalidParamException;
@@ -44,10 +47,14 @@ public class BBudgetTemplateServiceImpl extends ServiceImpl<BBudgetTemplateMappe
     @Autowired
     private BBudgetSchemeMapper budgetSchemeMapper;
 
+    @Autowired
+    private BBudgetSchemeItemMapper budgetSchemeItemMapper;
+
     @Override
     public Page<BudgetTemplateVO> listPage(QueryBudgetTemplateDTO dto) {
         Page<BBudgetTemplate> page = this.lambdaQuery()
                 .like(StrUtil.isNotBlank(dto.getName()), BBudgetTemplate::getName, dto.getName())
+                .eq(dto.getProjectType() != null, BBudgetTemplate::getProjectType, dto.getProjectType())
                 .orderByAsc(BBudgetTemplate::getSort)
                 .orderByAsc(BBudgetTemplate::getId)
                 .page(dto);
@@ -74,6 +81,8 @@ public class BBudgetTemplateServiceImpl extends ServiceImpl<BBudgetTemplateMappe
             template.setName(name);
             template.setRemark(dto.getRemark());
             template.setSort(ObjectUtil.isNull(dto.getSort()) ? 0 : dto.getSort());
+            template.setProjectType(ObjectUtil.isNull(dto.getProjectType())
+                    ? null : ProjectTypeEnum.fromValue(dto.getProjectType()));
             template.pushCreatedInfo(userId);
             this.save(template);
         } else {
@@ -84,6 +93,8 @@ public class BBudgetTemplateServiceImpl extends ServiceImpl<BBudgetTemplateMappe
             template.setName(name);
             template.setRemark(dto.getRemark());
             template.setSort(ObjectUtil.isNull(dto.getSort()) ? 0 : dto.getSort());
+            template.setProjectType(ObjectUtil.isNull(dto.getProjectType())
+                    ? null : ProjectTypeEnum.fromValue(dto.getProjectType()));
             template.pushUpdatedInfo(userId);
             this.updateById(template);
         }
@@ -109,6 +120,12 @@ public class BBudgetTemplateServiceImpl extends ServiceImpl<BBudgetTemplateMappe
                 .eq(BBudgetScheme::getDelFlag, DeleteFlagEnum.NORMAL));
         if (schemeCount != null && schemeCount > 0) {
             throw new InvalidParamException("该模板已被预算引用，不可删除");
+        }
+        // 已被预算明细引用
+        Long itemCount = budgetSchemeItemMapper.selectCount(Wrappers.<BBudgetSchemeItem>lambdaQuery()
+                .eq(BBudgetSchemeItem::getBudgetTemplateId, id));
+        if (itemCount != null && itemCount > 0) {
+            throw new InvalidParamException("该模板下已有预算明细，不可删除");
         }
         this.removeById(id);
     }

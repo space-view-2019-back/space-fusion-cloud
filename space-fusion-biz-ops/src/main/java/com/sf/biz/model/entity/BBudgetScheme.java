@@ -40,6 +40,16 @@ public class BBudgetScheme extends BaseVersionEntity {
     private Long projectId;
 
     /**
+     * 预算年度；一年一个项目一张预算单
+     */
+    private Integer budgetYear;
+
+    /**
+     * 数据口径：1-项目预算，2-部门/归口预算（本期不导入，预留）
+     */
+    private Integer dataScope;
+
+    /**
      * 名称
      */
     private String schemeName;

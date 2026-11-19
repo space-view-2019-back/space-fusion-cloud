@@ -51,10 +51,20 @@ public class BudgetConfigVO {
     private BudgetConfigTypeEnum configType;
 
 
+    /**
+     * 科目编码（模板内唯一），导入优先按编码匹配
+     */
+    private String code;
 
     /**
-     * 配置类型 0 常规 1 小计 2 合计 3 可输入
+     * 是否允许挂动态明细：1-允许，0-不允许
      */
+    private Integer allowDetail;
+
+    /**
+     * 导入匹配别名，多个用 | 分隔
+     */
+    private String matchAlias;
 
 
     private List<BudgetConfigVO> children = new ArrayList<>();

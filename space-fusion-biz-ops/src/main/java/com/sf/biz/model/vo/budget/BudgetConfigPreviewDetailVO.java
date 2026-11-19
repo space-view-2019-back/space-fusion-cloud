@@ -37,6 +37,11 @@ public class BudgetConfigPreviewDetailVO {
      */
     private String name;
 
+    /**
+     * 列分组名（如：上年 / 本年），仅表头列使用
+     */
+    private String groupName;
+
 
     /**
      * 配置类型 0 常规 1 小计 2 合计 3 可输入
@@ -79,6 +84,12 @@ public class BudgetConfigPreviewDetailVO {
      */
     @JsonIgnore
     private Long parentId;
+
+    /**
+     * 本行自身的金额单元格（科目行汇总值）
+     * <p>有明细时，科目行的金额放在这里；明细行仍用 children 放金额单元格。</p>
+     */
+    private List<BudgetConfigPreviewDetailVO> valueList = new ArrayList<>();
 
     /**
      * 子节点

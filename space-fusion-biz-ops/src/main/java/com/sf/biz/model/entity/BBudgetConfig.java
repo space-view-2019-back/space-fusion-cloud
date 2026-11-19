@@ -65,6 +65,21 @@ public class BBudgetConfig implements Serializable {
     private Integer level;
 
     /**
+     * 科目编码（模板内唯一），导入优先按编码匹配
+     */
+    private String code;
+
+    /**
+     * 是否允许挂动态明细：1-允许（明细不入模板），0-不允许
+     */
+    private Integer allowDetail;
+
+    /**
+     * 导入匹配别名，多个用 | 分隔
+     */
+    private String matchAlias;
+
+    /**
      * 序号路径
      */
     @TableField(exist = false)
@@ -79,7 +94,11 @@ public class BBudgetConfig implements Serializable {
     }
 
     public BudgetConfigVO transShow() {
-        return new BudgetConfigVO(id,parentId, name,sort,level, configType);
+        BudgetConfigVO vo = new BudgetConfigVO(id, parentId, name, sort, level, configType);
+        vo.setCode(code);
+        vo.setAllowDetail(allowDetail);
+        vo.setMatchAlias(matchAlias);
+        return vo;
     }
 
     public BudgetConfigPreviewDetailVO transPreview() {

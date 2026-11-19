@@ -52,13 +52,6 @@ public class ProjectPageQueryDTO extends Page<BProjects> {
     private String projectTypeAttr;
 
     /**
-     * 项目类别
-     * <p>非必填；字典值，精确匹配</p>
-     */
-    @Schema(description = "项目类别，非必填；字典值，精确匹配")
-    private String projectCategory;
-
-    /**
      * 经费渠道
      * <p>非必填；精确匹配</p>
      */

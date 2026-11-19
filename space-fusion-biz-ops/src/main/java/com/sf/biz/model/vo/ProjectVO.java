@@ -181,13 +181,6 @@ public class ProjectVO {
     private LocalDate startTime;
 
     /**
-     * 项目类别
-     * <p>必填；字典值</p>
-     */
-    @Schema(description = "项目类别，必填；字典值")
-    private String projectCategory;
-
-    /**
      * 进度安排
      * <p>非必填；关键交付节点与质量保障约定</p>
      */

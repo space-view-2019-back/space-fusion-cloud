@@ -149,13 +149,6 @@ public class ProjectPageVO {
     private LocalDate startTime;
 
     /**
-     * 项目类别
-     * <p>必填；字典值</p>
-     */
-    @Schema(description = "项目类别，必填；字典值")
-    private String projectCategory;
-
-    /**
      * 项目类型
      * <p>必填；枚举：1-开拓项目，2-立项项目</p>
      */
