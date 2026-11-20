@@ -43,6 +43,15 @@ public interface IBProjectsService extends IService<BProjects> {
      */
     void updateProject(ProjectUpdateDTO updateDTO,LoginUserInfo currentUser);
 
+    /**
+     * 开拓转立项申请
+     * <p>当前未接入新审批流，提交即直接完成项目类型转换（开拓项目 → 立项项目）。</p>
+     *
+     * @param projectId   待转立项的开拓项目ID
+     * @param currentUser 当前登录用户
+     */
+    void applyDevelopmentToEstablished(Long projectId, LoginUserInfo currentUser);
+
 
     /**
      * 分页查询项目列表

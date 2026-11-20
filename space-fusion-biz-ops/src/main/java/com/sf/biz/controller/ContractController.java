@@ -8,11 +8,13 @@ import com.sf.biz.model.entity.BContracts;
 import com.sf.biz.model.entity.BProjects;
 import com.sf.biz.model.entity.RContractsSubject;
 import com.sf.biz.model.entity.RContractsSubjectNodes;
+import com.sf.biz.model.vo.contract.ContractImportRowVO;
 import com.sf.biz.model.vo.contract.ContractNodeChangeRecordVO;
 import com.sf.biz.model.vo.contract.ContractVO;
 import com.sf.biz.service.IBContractsService;
 import com.sf.biz.service.IBContractNodeChangeRecordService;
 import com.sf.biz.service.IBProjectsService;
+import com.sf.biz.service.IContractImportService;
 import com.sf.biz.service.IRContractsSubjectNodesService;
 import com.sf.biz.service.IRContractsSubjectService;
 import com.sf.biz.util.CalcUtil;
@@ -22,6 +24,7 @@ import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.vo.VueSelectVO;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -64,6 +68,9 @@ public class ContractController {
     @Autowired
     private IBContractNodeChangeRecordService contractNodeChangeRecordService;
 
+    @Autowired
+    private IContractImportService contractImportService;
+
     /**
      * 保存合同
      *
@@ -78,6 +85,23 @@ public class ContractController {
         // 设置创建人
         Long currentUserId = SpaceFusionStpUtil.getLoginId();
         return contractsService.saveContract(contractCreateDTO, currentUserId);
+    }
+
+    /**
+     * 合同导入解析（不落库）
+     *
+     * @param file 合同导入模板
+     * @return 逐行解析数据，字段为驼峰，前端用于填充合同草稿
+     */
+    @SatPermission(apiDesc = "合同导入")
+    @Operation(summary = "合同导入解析",
+            description = "解析合同导入模板，按行返回驼峰字段数据，前端用于填充合同草稿；不落库。"
+                    + "合同标的、合同标的节点不参与导入；合同经办人返回 Excel 填写的人名")
+    @PostMapping("/import")
+    public CommonResponse<List<ContractImportRowVO>> importContracts(
+            @Parameter(description = "合同导入模板", required = true) @RequestParam("file") MultipartFile file) {
+        log.info("开始解析合同导入文件：{}", file.getOriginalFilename());
+        return CommonResponse.success(contractImportService.parse(file));
     }
 
     /**

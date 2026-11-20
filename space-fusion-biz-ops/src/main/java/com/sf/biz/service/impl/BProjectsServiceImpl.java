@@ -17,6 +17,7 @@ import com.sf.biz.model.entity.RProjectsAttachment;
 import com.sf.biz.model.enums.DataProcessTypeEnum;
 import com.sf.biz.model.enums.DataVersionEnum;
 import com.sf.biz.model.enums.OperationTypeEnum;
+import com.sf.biz.model.enums.ProjectTypeEnum;
 import com.sf.biz.model.vo.ProjectPageVO;
 import com.sf.biz.model.vo.ProjectVO;
 import com.sf.biz.service.IBDataVersionService;
@@ -165,6 +166,41 @@ public class BProjectsServiceImpl extends ServiceImpl<BProjectsMapper, BProjects
                 , currentUser, project.getId(), project.getRequestId(), project, project.getDiffJsonData()
                 , getCardData(project), updateDTO.getNodeVos());*/
 
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void applyDevelopmentToEstablished(Long projectId, LoginUserInfo currentUser) {
+        log.info("开始开拓转立项申请，项目ID: {}", projectId);
+
+        BProjects existingProject = validProcess(projectId);
+        if (DeleteFlagEnum.REMOVE.equals(existingProject.getDelFlag())) {
+            throw new InvalidParamException("项目已删除，不可申请转立项：" + projectId);
+        }
+        if (!ProjectTypeEnum.DEVELOPMENT.equals(existingProject.getProjectType())) {
+            String currentType = Objects.isNull(existingProject.getProjectType())
+                    ? "未设置" : existingProject.getProjectType().getLabel();
+            throw new InvalidParamException("仅开拓项目可申请转立项，当前项目类型：" + currentType);
+        }
+
+        // 当前未接入新审批流：提交即完成转换，项目类型由开拓项目变更为立项项目
+        BProjects project = BeanUtil.copyProperties(existingProject, BProjects.class);
+        project.setProjectType(ProjectTypeEnum.ESTABLISHED);
+        project.setUpdatedAt(LocalDateTime.now());
+        project.setUpdatedBy(currentUser.getUserId());
+
+        project.resetRequestId();
+        project.resetVersion();
+
+        DiffJsonData diffJsonData = ServiceUtil.getDiffObjData(existingProject, project);
+        project.getDiffJsonData().put(project.getId(), diffJsonData);
+
+        dataVersionService.save(BDataVersion.updateVersionEty(project.getVersionId(), project.getRequestId(),
+                DataVersionEnum.PROJECT_INFO, project.getId(), project, diffJsonData, currentUser));
+
+        updateById(project);
+
+        log.info("开拓转立项完成，项目ID: {}, 项目编号: {}", project.getId(), project.getProjectNumber());
     }
 
     @Override

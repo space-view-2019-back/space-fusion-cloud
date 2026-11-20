@@ -14,8 +14,10 @@ import com.sf.biz.model.dto.project.ProjectUpdateDTO;
 import com.sf.biz.model.entity.BProjects;
 import com.sf.biz.model.vo.ProjectPageVO;
 import com.sf.biz.model.vo.ProjectVO;
+import com.sf.biz.model.vo.project.ProjectImportRowVO;
 import com.sf.biz.service.IBProjectsService;
 import com.sf.biz.service.IDCustomDictService;
+import com.sf.biz.service.IProjectImportService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.constant.SfCoreDictGlobalConstant;
 import com.sf.core.model.bo.CommonResponse;
@@ -25,6 +27,7 @@ import com.sf.core.utils.JacksonUtil;
 import com.sf.core.utils.StrUtil;
 import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -53,6 +56,8 @@ public class ProjectController {
     private final IBProjectsService projectsService;
 
     private final IDCustomDictService customDictService;
+
+    private final IProjectImportService projectImportService;
 
 
     private final List<String> PLAN_ACCESS_SUFFIX = StrUtil.split("jpg|jpeg|png|gif|bmp|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|csv", "|");
@@ -108,6 +113,21 @@ public class ProjectController {
     }
 
     /**
+     * 项目导入解析（不落库）
+     *
+     * @param file 项目导入模板
+     * @return 逐行解析数据，字段为驼峰，前端用于填充项目草稿
+     */
+    @Operation(summary = "项目导入解析", description = "解析项目导入模板，按行返回驼峰字段数据，前端用于填充项目草稿；不落库")
+    @PostMapping("/import")
+    @SatPermission(apiDesc = "项目导入")
+    public CommonResponse<List<ProjectImportRowVO>> importProjects(
+            @Parameter(description = "项目导入模板", required = true) @RequestParam("file") MultipartFile file) {
+        log.info("开始解析项目导入文件：{}", file.getOriginalFilename());
+        return CommonResponse.success(projectImportService.parse(file));
+    }
+
+    /**
      * 更新项目
      *
      * @param updateDTO 项目更新信息
@@ -121,6 +141,22 @@ public class ProjectController {
         projectsService.updateProject(updateDTO, SpaceFusionStpUtil.getLoginInfo());
         return CommonResponse.success();
     }
+
+    /**
+     * 开拓转立项申请
+     *
+     * @param requestDTO 待转立项的开拓项目ID
+     * @return 操作结果
+     */
+    @Operation(summary = "开拓转立项申请", description = "将开拓项目（projectType=1）转为立项项目（projectType=2）；当前未接入新审批流，提交即直接完成转换")
+    @PostMapping("/applyEstablished")
+    @SatPermission(apiDesc = "开拓转立项申请")
+    public CommonResponse<Boolean> applyEstablished(@RequestBody @Valid ProjectDetailRequestDTO requestDTO) {
+        log.info("开始开拓转立项申请，项目ID: {}", requestDTO.getProjectId());
+        projectsService.applyDevelopmentToEstablished(requestDTO.getProjectId(), SpaceFusionStpUtil.getLoginInfo());
+        return CommonResponse.success();
+    }
+
 
     /**
      * 分页查询项目列表

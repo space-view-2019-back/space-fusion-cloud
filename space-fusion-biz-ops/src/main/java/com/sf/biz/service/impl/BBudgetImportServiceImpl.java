@@ -97,6 +97,16 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
 
     private static final BigDecimal SUM_TOLERANCE = new BigDecimal("0.01");
 
+    /**
+     * 项目名模糊匹配的最短长度：短于此长度只做精确匹配，避免「2」「A1」这类值误吞整个表
+     */
+    private static final int MIN_FUZZY_NAME_LENGTH = 4;
+
+    /**
+     * 项目名模糊匹配允许的最大长度比：13 个字符的名字里命中 4 个字符的名字不算同一个项目
+     */
+    private static final double MAX_FUZZY_NAME_RATIO = 1.5;
+
     @Autowired
     private BudgetExcelParser budgetExcelParser;
 
@@ -130,7 +140,7 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
         preview.setDeptName(context.parseResult.getDeptName());
         preview.setFileName(context.fileName);
         preview.setFileMd5(context.fileMd5);
-        preview.setTotalRows(context.totalRows);
+        preview.setTotalRows(context.totalRows());
         preview.setMatchedRows(context.rows.size());
         preview.setSkippedRows(context.skippedRows);
         preview.setProjectCount((int) context.rows.stream()
@@ -333,7 +343,7 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
         batch.setFileMd5(context.fileMd5);
         batch.setImportMode(context.importMode);
         batch.setStatus(status);
-        batch.setTotalRows(context.totalRows);
+        batch.setTotalRows(context.totalRows());
         batch.setMatchedRows(importedRows);
         batch.setSkippedRows(context.skippedRows);
         batch.setProjectCount(importedProjects);
@@ -489,14 +499,14 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
      */
     private void processProject(BudgetExcelNode projectNode, BudgetExcelBlockContext blockContext, ImportContext context) {
         String excelProjectName = StrUtil.trim(projectNode.getName());
-        BProjects project = matchProject(excelProjectName, context);
+        ProjectMatch projectMatch = matchProject(excelProjectName, context);
         List<BudgetExcelNode> subjectNodes = projectNode.getChildren();
-        if (project == null) {
+        if (projectMatch == null) {
             context.unmatchedProjects.add(excelProjectName);
-            context.totalRows += subjectNodes.size();
-            context.skippedRows += subjectNodes.size();
+            context.skippedRows += countDataRows(projectNode);
             return;
         }
+        BProjects project = projectMatch.project;
         // 模板以系统项目类型为准（决定审批链与口径）；项目类型为空时退回表内块类型
         ProjectTypeEnum effectiveType = ObjectUtil.isNotNull(project.getProjectType())
                 ? project.getProjectType() : blockContext.block.getProjectType();
@@ -504,13 +514,13 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
         if (templateId == null) {
             context.errors.add(String.format("未找到「%s」适用的预算模板，项目 %s 已跳过",
                     effectiveType.getLabel(), excelProjectName));
-            context.skippedRows += subjectNodes.size();
+            context.skippedRows += countDataRows(projectNode);
             return;
         }
         List<BBudgetConfig> templateConfigs = context.configs(templateId);
         if (CollectionUtil.isEmpty(templateConfigs)) {
             context.errors.add(String.format("预算模板 %s 未配置科目，项目 %s 已跳过", templateId, excelProjectName));
-            context.skippedRows += subjectNodes.size();
+            context.skippedRows += countDataRows(projectNode);
             return;
         }
         ConfigMatcher matcher = context.matcher(templateId);
@@ -519,6 +529,10 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
             context.warnings.add(String.format("项目 %s 表内位于「%s」块，但系统项目类型为「%s」，已按系统类型使用对应模板导入",
                     excelProjectName, blockContext.block.getBlockName(),
                     project.getProjectType().getLabel()));
+        }
+        if (projectMatch.fuzzy) {
+            context.warnings.add(String.format("项目 %s 未精确匹配，按名称相近识别为系统项目「%s」（编号 %s），请确认",
+                    excelProjectName, project.getProjectName(), project.getProjectNumber()));
         }
         ProjectImportGroup group = context.projects.computeIfAbsent(project.getId(), key -> {
             ProjectImportGroup item = new ProjectImportGroup();
@@ -531,16 +545,23 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
             return item;
         });
         group.templateId = templateId;
+        // 防御：多个表内项目落到同一个系统项目时会合并成一张预算单，必须提示
+        if (!group.excelProjectNames.contains(excelProjectName)) {
+            if (!group.excelProjectNames.isEmpty()) {
+                context.warnings.add(String.format("表内项目「%s」与「%s」匹配到同一个系统项目「%s」，已合并为一张预算单，请检查项目主数据",
+                        group.excelProjectNames.iterator().next(), excelProjectName, project.getProjectName()));
+            }
+            group.excelProjectNames.add(excelProjectName);
+        }
 
         BigDecimal projectAmount = BigDecimal.ZERO;
         for (BudgetExcelNode subjectNode : subjectNodes) {
-            context.totalRows++;
             String[] subjectDetail = BudgetNameUtil.splitSubjectDetail(BudgetNameUtil.lastSegment(subjectNode.getName()));
             String subjectName = subjectDetail[0];
             BBudgetConfig config = matcher.match(subjectName);
             if (config == null) {
                 context.unmatchedSubjects.add(BudgetNameUtil.normalize(subjectName));
-                context.skippedRows += 1;
+                context.skippedRows += countDataRows(subjectNode);
                 continue;
             }
             boolean allowDetail = ObjectUtil.equal(config.getAllowDetail(), 1);
@@ -631,11 +652,13 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
     }
 
     /**
-     * 项目匹配：编号 → 名称 → 包含
+     * 项目匹配：编号/名称精确 → 名称模糊兜底
      * <p>Excel 里项目名常带财务编号前缀（XH22002-DJCP-2 / YY21001-JKW），
-     * 会同时用「原名称」和「去掉 YY21001- 这类前缀后的名称」去匹配。</p>
+     * 会同时用「原名称」和「去掉 YY21001- 这类前缀后的名称」去精确匹配。</p>
+     * <p>模糊兜底只比对<b>项目名称</b>，且两端长度都要够长、长度差不能太大：
+     * 编号不参与包含匹配，否则像 project_number='2' 这类脏数据会把全表项目都吸到同一个项目上。</p>
      */
-    private BProjects matchProject(String excelName, ImportContext context) {
+    private ProjectMatch matchProject(String excelName, ImportContext context) {
         String normalized = BudgetNameUtil.normalizeWithoutYear(excelName);
         if (StrUtil.isBlank(normalized)) {
             return null;
@@ -652,19 +675,15 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
                 project = context.projectByName.get(candidate);
             }
             if (project != null) {
-                return project;
+                return new ProjectMatch(project, false);
             }
         }
         for (BProjects item : context.allProjects) {
-            String number = BudgetNameUtil.normalizeWithoutYear(item.getProjectNumber());
             String name = BudgetNameUtil.normalizeWithoutYear(item.getProjectName());
-            String numberStripped = BudgetNameUtil.stripProjectCodePrefix(number);
             String nameStripped = BudgetNameUtil.stripProjectCodePrefix(name);
             for (String candidate : candidates) {
-                if (matches(candidate, number) || matches(candidate, name)
-                        || matches(candidate, numberStripped) || matches(candidate, nameStripped)
-                        || matches(number, candidate) || matches(name, candidate)) {
-                    return item;
+                if (fuzzyMatches(candidate, name) || fuzzyMatches(candidate, nameStripped)) {
+                    return new ProjectMatch(item, true);
                 }
             }
         }
@@ -672,12 +691,33 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
     }
 
     /**
-     * 包含匹配（长度太短的容易误匹配，至少 3 个字符）
+     * 名称模糊匹配：短的一方要够长、长短比例不能过于悬殊，才认为是同一个项目的不同写法
      */
-    private boolean matches(String source, String target) {
-        return StrUtil.isNotBlank(source) && StrUtil.isNotBlank(target)
-                && source.length() >= 3
-                && (source.contains(target) || target.contains(source));
+    private boolean fuzzyMatches(String source, String target) {
+        if (StrUtil.isBlank(source) || StrUtil.isBlank(target)) {
+            return false;
+        }
+        int max = Math.max(source.length(), target.length());
+        int min = Math.min(source.length(), target.length());
+        if (min < MIN_FUZZY_NAME_LENGTH || (double) max / min > MAX_FUZZY_NAME_RATIO) {
+            return false;
+        }
+        return source.contains(target) || target.contains(source);
+    }
+
+    /**
+     * 统计节点下真正有金额的数据行数（与 {@link #addRow} 的过滤口径一致）
+     */
+    private int countDataRows(BudgetExcelNode node) {
+        List<BudgetExcelNode> children = node.getChildren();
+        if (CollectionUtil.isEmpty(children)) {
+            return node.getAmount() == null && node.getExecAmount() == null ? 0 : 1;
+        }
+        int count = 0;
+        for (BudgetExcelNode child : children) {
+            count += countDataRows(child);
+        }
+        return count;
     }
 
     /**
@@ -731,7 +771,7 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
     private String buildMessage(ImportContext context, BudgetImportStatusEnum status) {
         StringBuilder builder = new StringBuilder();
         builder.append(String.format("%s：解析数据行 %s 行，可写入 %s 行，跳过 %s 行",
-                status.getLabel(), context.totalRows, context.rows.size(), context.skippedRows));
+                status.getLabel(), context.totalRows(), context.rows.size(), context.skippedRows));
         if (CollectionUtil.isNotEmpty(context.unmatchedProjects)) {
             builder.append("；以下项目系统内不存在，请先新建项目后再导入：")
                     .append(String.join("、", context.unmatchedProjects));
@@ -767,10 +807,16 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
         private final List<BProjects> allProjects = new ArrayList<>();
         private final Map<String, BProjects> projectByNumber = new LinkedHashMap<>();
         private final Map<String, BProjects> projectByName = new LinkedHashMap<>();
-        private int totalRows;
         private int skippedRows;
         private BigDecimal totalAmount = BigDecimal.ZERO;
         private BigDecimal totalExecAmount = BigDecimal.ZERO;
+
+        /**
+         * 数据行总数：可写入行 + 跳过行，保证「总行 = 可写 + 跳过」自洽
+         */
+        private int totalRows() {
+            return rows.size() + skippedRows;
+        }
 
         private List<BBudgetConfig> configs(Long templateId) {
             return configCache.computeIfAbsent(templateId, key -> budgetConfigService.lambdaQuery()
@@ -793,6 +839,19 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
     }
 
     /**
+     * 项目匹配结果
+     */
+    private static class ProjectMatch {
+        private final BProjects project;
+        private final boolean fuzzy;
+
+        private ProjectMatch(BProjects project, boolean fuzzy) {
+            this.project = project;
+            this.fuzzy = fuzzy;
+        }
+    }
+
+    /**
      * 项目导入分组
      */
     private static class ProjectImportGroup {
@@ -802,6 +861,7 @@ public class BBudgetImportServiceImpl extends ServiceImpl<BBudgetImportBatchMapp
         private String excelProjectName;
         private ProjectTypeEnum projectType;
         private Long templateId;
+        private final Set<String> excelProjectNames = new LinkedHashSet<>();
         private final List<BudgetImportRowVO> rows = new ArrayList<>();
     }
 

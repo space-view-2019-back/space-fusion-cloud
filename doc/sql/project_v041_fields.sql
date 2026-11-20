@@ -337,3 +337,27 @@ COMMIT;
 -- -----------------------------------------------------------------------------
 -- ALTER TABLE public.b_contracts
 --     ALTER COLUMN contract_nature TYPE varchar(10) USING contract_nature::text;
+
+
+-- =============================================================================
+-- 增补（2026-11-19）：删除项目类别（b_projects.project_category）
+-- -----------------------------------------------------------------------------
+-- 背景：项目类别字段整体下线，前端不再录入、展示与筛选；
+--       实体 BProjects.projectCategory 及 ProjectCreateDTO / ProjectPageQueryDTO /
+--       ProjectVO / ProjectPageVO、BProjectsMapper.listPage 查询条件已同步移除。
+-- 说明：本段为增量脚本，可单独执行；重复执行无副作用。
+--       如需保留存量数据，请先备份：CREATE TABLE b_projects_category_bak AS
+--       SELECT id, project_category FROM public.b_projects;
+-- =============================================================================
+BEGIN;
+
+ALTER TABLE public.b_projects
+    DROP COLUMN IF EXISTS project_category;
+
+COMMIT;
+
+-- -----------------------------------------------------------------------------
+-- 增补回滚参考（仅恢复列结构，历史数据需从备份表回填）
+-- -----------------------------------------------------------------------------
+-- ALTER TABLE public.b_projects ADD COLUMN IF NOT EXISTS project_category varchar(100);
+

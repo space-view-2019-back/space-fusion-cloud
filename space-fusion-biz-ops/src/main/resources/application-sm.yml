@@ -16,7 +16,7 @@ spring:
     druid:
       filters: stat
       driver-class-name: org.postgresql.Driver
-      url: jdbc:postgresql://127.0.0.1:5432/space-fusion-biz-ops
+      url: jdbc:postgresql://127.0.0.1:5432/space-fusion-biz-ops-new
       username: sf_admin
       password: SfAdmin@2025#$
       initial-size: 1

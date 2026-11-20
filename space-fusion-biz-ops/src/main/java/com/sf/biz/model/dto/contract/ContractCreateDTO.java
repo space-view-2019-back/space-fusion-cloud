@@ -49,6 +49,7 @@ public class ContractCreateDTO extends BaseDTO {
     private String counterpartyUnit;
 
     /**
+     * 项目合同类型
      * 项目合同类型：项目收款合同（RECEIVABLE）、项目付款合同（EXPENDITURE）
      * 决定合同创建时维护收款节点还是付款节点
      */
@@ -73,7 +74,7 @@ public class ContractCreateDTO extends BaseDTO {
     private String procurementMethod;
 
     /**
-     * 合同经办人ID
+     * 合同经办人
      */
     @NotNull(message = "合同经办人不能为空")
     @Schema(description = "合同经办人ID，必填", requiredMode = Schema.RequiredMode.REQUIRED)
