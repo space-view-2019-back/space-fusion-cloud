@@ -240,7 +240,7 @@ public class BRevenueSchemeServiceImpl extends ServiceImpl<BRevenueSchemeMapper,
 
         revenueScheme.resetRequestId();
         // 5. 审批流回调（按需，如果有的话），类似 create
-        dataProcessService.generateCallBack(
+       /* dataProcessService.generateCallBack(
                 DataProcessTypeEnum.REVENUE_SCHEME,
                 OperationTypeEnum.DELETE,
                 loginInfo,
@@ -250,7 +250,7 @@ public class BRevenueSchemeServiceImpl extends ServiceImpl<BRevenueSchemeMapper,
                 revenueScheme.getDiffJsonData(),
                 getCardData(revenueScheme),
                 removeProcessDTO.getNodeVos()
-        );
+        );*/
     }
 
     @Override

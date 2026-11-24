@@ -52,10 +52,10 @@ public class SchemeUpdateDTO {
     @Size(min = 1, message = "至少需要一个合同节点")
     private List<SchemeNodeDTO> contractNodes;
 
-    /**
+/*    *//**
      * 审批信息
-     */
+     *//*
     @NotEmpty
-    private List<SfProcessNodeVo> nodeVos;
+    private List<SfProcessNodeVo> nodeVos;*/
 
 }

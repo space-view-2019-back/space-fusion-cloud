@@ -4,13 +4,8 @@
 
 
     <select id="listPage" resultType="com.sf.biz.model.vo.receivable.SchemeQueryVO">
-        select brs.* ,
-        rdp.process_status,
-        rdp.process_id,
-        rdp.process_lock
+        select brs.*
         from b_receivable_scheme brs
-        inner join r_data_process rdp
-        on rdp.request_id  =  brs.request_id
         where del_flag = 0
         <if test="@cn.hutool.core.util.StrUtil@isNotBlank(schemeName)">
             and brs.scheme_name ~ #{schemeName}

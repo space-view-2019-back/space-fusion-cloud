@@ -34,8 +34,8 @@ public class RemoveProcessDTO {
     /**
      * 审批信息
      */
-    @NotEmpty
+/*    @NotEmpty
     @Schema(description = "审批信息，必填；审批流节点列表", requiredMode = Schema.RequiredMode.REQUIRED)
-    private List<SfProcessNodeVo> nodeVos;
+    private List<SfProcessNodeVo> nodeVos;*/
 
 }

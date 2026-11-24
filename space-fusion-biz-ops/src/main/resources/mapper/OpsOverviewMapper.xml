@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.OpsOverviewMapper">
+
+    <!--
+        经营管理总览只读聚合。
+        口径说明：
+        1. 金额单位统一为「万元」：合同标的含税金额、合同节点金额、到款金额均为万元，可直接相加；
+           发票开具申请单(b_invoice_application.invoice_amount)单位为「元」，与上述口径不同，
+           故开票相关指标暂不纳入本聚合，待单位口径确认后再行补充；
+        2. 合同额只统计「项目收款合同」(contract_nature = 'RECEIVABLE') 的标的含税金额；
+        3. 已回款取到款通知单(b_receipt_notice)金额合计；
+        4. 预算取 b_budget_scheme_item 本年明细合计，预算单据需未删除且口径为 data_scope。
+    -->
+
+    <sql id="contractAmountExpr">
+        COALESCE((SELECT SUM(s.tax_amount)
+                  FROM r_contracts_subject s
+                           INNER JOIN b_contracts c ON c.id = s.contract_id AND c.del_flag = 0
+                  WHERE s.del_flag = 0
+                    AND c.contract_nature = 'RECEIVABLE'
+                    AND s.project_id = p.id), 0)
+    </sql>
+
+    <select id="selectKpi" resultType="com.sf.biz.model.vo.ops.OpsKpiVO">
+        SELECT
+            (SELECT COUNT(1) FROM b_projects p WHERE p.del_flag = 0) AS project_total,
+            (SELECT COUNT(1) FROM b_projects p WHERE p.del_flag = 0 AND p.project_type = 1) AS development_project_count,
+            (SELECT COUNT(1) FROM b_projects p WHERE p.del_flag = 0 AND p.project_type = 2) AS established_project_count,
+            COALESCE((SELECT SUM(s.tax_amount)
+                      FROM r_contracts_subject s
+                               INNER JOIN b_contracts c ON c.id = s.contract_id AND c.del_flag = 0
+                      WHERE s.del_flag = 0
+                        AND c.contract_nature = 'RECEIVABLE'), 0) AS contract_amount,
+            COALESCE((SELECT SUM(r.receipt_amount)
+                      FROM b_receipt_notice r
+                      WHERE r.del_flag = 0), 0) AS received_amount
+    </select>
+
+    <select id="selectProjectTable" resultType="com.sf.biz.model.vo.ops.OpsProjectTableVO">
+        SELECT
+            p.id AS project_id,
+            p.project_name,
+            p.project_number,
+            p.project_type,
+            p.business_type,
+            p.project_leader_id,
+            <include refid="contractAmountExpr"/> AS contract_amount,
+            COALESCE((SELECT SUM(r.receipt_amount)
+                      FROM b_receipt_notice r
+                      WHERE r.del_flag = 0
+                        AND r.project_id = p.id), 0) AS received_amount,
+            (SELECT COUNT(1)
+             FROM b_budget_scheme_item i
+                      INNER JOIN b_budget_scheme bs ON bs.id = i.scheme_id AND bs.del_flag = 0
+             WHERE i.del_flag = 0
+               AND i.project_id = p.id
+               AND i.budget_year = #{budgetYear}
+               AND bs.data_scope = #{budgetDataScope}) AS budget_item_count,
+            (SELECT SUM(i.amount)
+             FROM b_budget_scheme_item i
+                      INNER JOIN b_budget_scheme bs ON bs.id = i.scheme_id AND bs.del_flag = 0
+             WHERE i.del_flag = 0
+               AND i.project_id = p.id
+               AND i.budget_year = #{budgetYear}
+               AND bs.data_scope = #{budgetDataScope}) AS budget_amount,
+            (SELECT SUM(i.exec_amount)
+             FROM b_budget_scheme_item i
+                      INNER JOIN b_budget_scheme bs ON bs.id = i.scheme_id AND bs.del_flag = 0
+             WHERE i.del_flag = 0
+               AND i.project_id = p.id
+               AND i.budget_year = #{budgetYear}
+               AND bs.data_scope = #{budgetDataScope}) AS budget_exec_amount
+        FROM b_projects p
+        WHERE p.del_flag = 0
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(projectQuery)">
+            AND (p.project_name LIKE CONCAT('%', #{projectQuery}, '%')
+            OR p.project_number LIKE CONCAT('%', #{projectQuery}, '%'))
+        </if>
+        <if test="projectType != null">
+            AND p.project_type = #{projectType}
+        </if>
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(businessType)">
+            AND p.business_type = #{businessType}
+        </if>
+        ORDER BY p.created_at DESC, p.id DESC
+    </select>
+
+</mapper>

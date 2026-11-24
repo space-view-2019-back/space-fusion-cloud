@@ -27,11 +27,15 @@ public class SchemeCreateDTO {
     @Size(max = 100, message = "计划名称"+"长度不能超过200字符")
     private String schemeName;
 
-    /**
+/*
+    */
+/**
      * 审批信息
-     */
+     *//*
+
     @NotEmpty
     private List<SfProcessNodeVo> nodeVos;
+*/
 
     /**
 

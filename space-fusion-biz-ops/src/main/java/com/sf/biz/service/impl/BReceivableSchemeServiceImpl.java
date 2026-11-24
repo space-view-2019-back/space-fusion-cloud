@@ -130,9 +130,9 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
         dataVersionService.saveBatch(versionList);
 
         //发起审批
-        dataProcessService.generateCallBack(DataProcessTypeEnum.RECEIVABLE_PLAN, OperationTypeEnum.CREATE
+/*        dataProcessService.generateCallBack(DataProcessTypeEnum.RECEIVABLE_PLAN, OperationTypeEnum.CREATE
                 , currentUser, saveData.getId(), saveData.getRequestId(), saveData, saveData.getDiffJsonData()
-                , getCardData(saveData), createDTO.getNodeVos());
+                , getCardData(saveData), createDTO.getNodeVos());*/
 
         return saveData.getId();
     }
@@ -254,7 +254,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
             dataVersionService.saveBatch(versionList);
         }
         // 5. 审批流回调（按需，如果有的话），类似 create
-        dataProcessService.generateCallBack(
+      /*  dataProcessService.generateCallBack(
                 DataProcessTypeEnum.RECEIVABLE_PLAN,
                 OperationTypeEnum.UPDATE,
                 loginInfo,
@@ -264,7 +264,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
                 cacheData.getDiffJsonData(),
                 getCardData(cacheData),
                 createDTO.getNodeVos()
-        );
+        );*/
         return cacheData.getId();
     }
 
@@ -295,7 +295,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
 
         revenueScheme.resetRequestId();
         // 5. 审批流回调（按需，如果有的话），类似 create
-        dataProcessService.generateCallBack(
+/*        dataProcessService.generateCallBack(
                 DataProcessTypeEnum.RECEIVABLE_PLAN,
                 OperationTypeEnum.DELETE,
                 loginInfo,
@@ -305,7 +305,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
                 revenueScheme.getDiffJsonData(),
                 getCardData(revenueScheme),
                 removeProcessDTO.getNodeVos()
-        );
+        );*/
         updateById(revenueScheme);
     }
 
@@ -325,7 +325,7 @@ public class BReceivableSchemeServiceImpl extends ServiceImpl<BReceivableSchemeM
         if (Objects.isNull(cacheData)) {
             throw new InvalidParamException("收入计划不存在");
         }
-        dataProcessService.validProcess(cacheData.getRequestId());
+//        dataProcessService.validProcess(cacheData.getRequestId());
         return cacheData;
     }
 

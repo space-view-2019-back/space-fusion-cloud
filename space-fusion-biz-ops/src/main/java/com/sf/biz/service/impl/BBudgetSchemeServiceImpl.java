@@ -190,7 +190,7 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
         revenueScheme.setDelFlag(DeleteFlagEnum.REMOVE);
         revenueScheme.resetRequestId();
         // 5. 审批流回调（按需，如果有的话），类似 create
-        dataProcessService.generateCallBack(
+       /* dataProcessService.generateCallBack(
                 DataProcessTypeEnum.BUDGET_SCHEME,
                 OperationTypeEnum.DELETE,
                 loginInfo,
@@ -200,7 +200,7 @@ public class BBudgetSchemeServiceImpl extends ServiceImpl<BBudgetSchemeMapper, B
                 revenueScheme.getDiffJsonData(),
                 getCardData(revenueScheme),
                 removeProcessDTO.getNodeVos()
-        );
+        );*/
         updateById(revenueScheme);
     }
 

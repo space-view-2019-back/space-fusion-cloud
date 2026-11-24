@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 
@@ -344,9 +345,10 @@ public class ContractController {
             return CommonResponse.success(Collections.emptyList());
         }
 
-        // 2. 批量查询项目下所有“正常”合同标的
+        // 2. 批量查询项目下所有“正常”合同标的（含合同ID，供前端回传合同主表ID）
         List<RContractsSubject> contractsSubjectList = contractsSubjectService.lambdaQuery()
-                .select(RContractsSubject::getSubjectContent, RContractsSubject::getId, RContractsSubject::getProjectId)
+                .select(RContractsSubject::getSubjectContent, RContractsSubject::getId,
+                        RContractsSubject::getProjectId, RContractsSubject::getContractId)
                 .eq(RContractsSubject::getDelFlag, DeleteFlagEnum.NORMAL)
                 .list();
         if (CollectionUtil.isEmpty(contractsSubjectList)) {
@@ -355,7 +357,9 @@ public class ContractController {
 
         // 3. 批量查询合同下所有“正常”节点
         List<RContractsSubjectNodes> nodeList = contractNodesService.lambdaQuery()
-                .select(RContractsSubjectNodes::getNodeName,RContractsSubjectNodes::getPlannedDate, RContractsSubjectNodes::getId, RContractsSubjectNodes::getContractSubjectId)
+                .select(RContractsSubjectNodes::getNodeName, RContractsSubjectNodes::getPlannedDate,
+                        RContractsSubjectNodes::getId, RContractsSubjectNodes::getContractSubjectId,
+                        RContractsSubjectNodes::getTaxNodeAmount)
                 .eq(RContractsSubjectNodes::getDelFlag, DeleteFlagEnum.NORMAL)
                 .list();
 
@@ -393,9 +397,11 @@ public class ContractController {
                             return nodeVO;
                         }).collect(Collectors.toList());
 
+                // value：合同标的ID；key：合同主表ID（BContracts.id），可能为空
                 VueSelectVO contractVO = new VueSelectVO();
                 contractVO.setLabel(contract.getSubjectContent());
                 contractVO.setValue(String.valueOf(contract.getId()));
+                contractVO.setKey(Objects.toString(contract.getContractId(), null));
                 contractVO.setChildren(nodeSelectVOList);
                 contractSelectVOList.add(contractVO);
             }
