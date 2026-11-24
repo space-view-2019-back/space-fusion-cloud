@@ -11,6 +11,7 @@ import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.thread.TelemetryDataThread;
+import com.sf.api.feign.SatBasicFeignService;
 import com.sf.api.feign.SpaceFusionBasicFeignService;
 import com.sf.core.constant.SfCoreSystemGlobalConstant;
 import com.sf.core.service.IRedisService;
@@ -54,6 +55,9 @@ public class ServiceUtil {
     private ISDingTalkLogService dingTalkLogService;
 
     @Autowired
+    private ISatelliteErrorMonitorLogService satelliteErrorMonitorLogService;
+
+    @Autowired
     private IRedisService redisService;
 
     @Autowired
@@ -79,6 +83,9 @@ public class ServiceUtil {
 
     @Autowired
     private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
+
+    @Autowired
+    private SatBasicFeignService satBasicFeignService;
 
     @Autowired
     private SatInstructionFeignService satInstructionFeignService;
