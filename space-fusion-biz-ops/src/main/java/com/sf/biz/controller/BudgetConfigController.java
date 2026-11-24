@@ -46,6 +46,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/budgetConfig")
 @SatPermission(apiDesc = "预算栏目配置")
+
 public class BudgetConfigController {
 
     /**

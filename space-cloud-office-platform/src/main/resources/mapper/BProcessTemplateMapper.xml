@@ -53,4 +53,32 @@
         order by sequence asc
     </select>
 
+<select id="listPage" resultType="com.ht.cloud.model.vo.ProcessTemplatePageVo">
+        select id,
+        system_id,
+        system_name,
+        name,
+        type,
+        sub_type,
+        card_id,
+        card_data,
+        description
+        from b_process_template
+        <where>
+            <if test="systemId != null">
+                and system_id = #{systemId}
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(systemName)">
+                and system_name ILIKE '%' || #{systemName} || '%'
+            </if>
+            <if test="@cn.hutool.core.util.StrUtil@isNotBlank(name)">
+                and name ILIKE '%' || #{name} || '%'
+            </if>
+            <if test="templateType != null">
+                and type = #{templateType}
+            </if>
+        </where>
+        order by id desc
+    </select>
+
 </mapper>

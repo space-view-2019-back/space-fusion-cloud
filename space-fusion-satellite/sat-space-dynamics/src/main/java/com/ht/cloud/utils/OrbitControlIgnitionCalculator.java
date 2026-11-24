@@ -209,9 +209,9 @@ public class OrbitControlIgnitionCalculator {
 
             FUREQ13_IgnitionTimingDTO timing = FUREQ13_IgnitionTimingDTO.builder()
                     .ignitionIndex(npIdx)
-                    .thrusterStartTime(tMsi)
-                    .ignitionStartTime(tMp0i)
-                    .ignitionEndTime(tMpfi)
+                    .thrusterStartTime(tMsi)    //电推启动时刻
+                    .ignitionStartTime(tMp0i)  //电推点火开始时刻
+                    .ignitionEndTime(tMpfi)     //电推点火结束时刻
 
                     .ignitionSec(LocalDateTimeUtil.between(tMp0i, tMpfi, ChronoUnit.SECONDS))
                     .build();

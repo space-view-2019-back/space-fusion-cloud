@@ -14,6 +14,7 @@ import com.ht.cloud.dao.mapper.BTelemetryPlanMapper;
 import com.ht.cloud.model.bo.*;
 import com.ht.cloud.model.bo.quality.QualityInfoBo;
 import com.ht.cloud.model.bo.quality.QualityTimeBo;
+import com.ht.cloud.model.dto.SatelliteErrorMonitorDTO;
 import com.ht.cloud.model.dto.algorithmCalc.OutsideCallBackParamDataDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
@@ -90,7 +91,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
     @Override
     public void sendTelemetrySummary(String qualityInfo, BSatellite satellite, Long telemetryPlanId, LocalDateTime start, LocalDateTime end) {
         FrameQualityVo qualityVo = JacksonUtil.parseObject(qualityInfo, FrameQualityVo.class);
-        if(CollectionUtil.isEmpty(qualityVo.getTimeList())){
+        if (CollectionUtil.isEmpty(qualityVo.getTimeList())) {
             return;
         }
 
@@ -99,7 +100,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
 
         qualityVo.getRightList().forEach(rightCount::getAndAdd);
         qualityVo.getEmptyList().forEach(emptyCount::getAndAdd);
-        Integer  allTotalCount = rightCount.get()+emptyCount.get();
+        Integer allTotalCount = rightCount.get() + emptyCount.get();
 
         StringBuffer content = new StringBuffer();
         content.append("#### " + telemetryPlanId + "圈次统计").append("\n\n")
@@ -154,14 +155,14 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                 providerName, (ObjectUtil.isNotNull(station) ? station.getName() : "未知"),
                 satellite.getCnName(),
                 LocalDateTimeUtil.format(time, DatePattern.CHINESE_DATE_TIME_PATTERN));
-        String bucketFilePath = String.format( "plan_frame_dat/%s/%s",satellite.getEnName(),frameDatFileName);
+        String bucketFilePath = String.format("plan_frame_dat/%s/%s", satellite.getEnName(), frameDatFileName);
         log.info("遥测dat写入完成,开始上传至OBS##{}", bucketFilePath);
         final String bucketName = "qxsjcloud";
         HWOBSUtil.multipartUpload(bucketName, bucketFilePath, tempFile);
         log.info("{}上传完成,开始写入任务数据表", bucketFilePath);
         // dat信息更新
         BTaskData data = new BTaskData(
-                station.isAos()?TaskDataTypeEnum.TELEMETRY_AOS_FRAME_FILE:TaskDataTypeEnum.TELEMETRY_FRAME_FILE,
+                station.isAos() ? TaskDataTypeEnum.TELEMETRY_AOS_FRAME_FILE : TaskDataTypeEnum.TELEMETRY_FRAME_FILE,
                 frameDatFileName, FileUtil.size(tempFile),
                 FilePathTypeEnum.OBS, bucketName, bucketFilePath,
                 TaskDataStatusEnum.HANDLE_SUCCESS,
@@ -267,7 +268,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                 telemetryPlanLogService.save(new STelemetryPlanLog(currentPlan.getId(), qualityLog, TelemetryLogType.QUALITY));
                 redisService.del(String.format(SatRedisGlobalConstant.HASH_SMC_TELEMETRY_QUALITY_INFO, currentPlan.getId()));
                 ServiceUtil.instance.getTelemetryPlanService().sendTelemetrySummary(qualityLog, satellite, currentPlan.getId(), currentPlan.getActualStartTime(), endTime);
-            } catch (Exception e){
+            } catch (Exception e) {
                 log.error("{}#保存指令图日志异常", satellite.getCnName(), e);
             }
         });
@@ -322,7 +323,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         });
 
         // 回调调用算法
-        VirtualThreadExecutorSingleton.getInstance().execute(()-> {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             try {
                 OutsideCallBackParamDataDTO outsideCallBackDto = new OutsideCallBackParamDataDTO();
                 outsideCallBackDto.setSatelliteId(satellite.getId());
@@ -332,7 +333,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                 if (!commonResponse.isStatus()) {
                     log.error("#{} 接收结束回调调用算法失败", satellite.getCnName());
                 }
-            } catch (Exception e){
+            } catch (Exception e) {
                 log.error("{}# 接收结束回调调用算法异常", satellite.getCnName(), e);
             }
         });
@@ -341,10 +342,60 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             try {
                 ServiceUtil.instance.getSatTelemetryFeignService().autoCalc(currentPlan.getId());
-            } catch (Exception e){
+            } catch (Exception e) {
                 log.error("{}#轨道更新异常", satellite.getCnName(), e);
             }
         });
+
+        //判断是否需要进行轨道更新
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
+            try {
+                satelliteErrorMonitor(satellite);
+                ServiceUtil.instance.getSatTelemetryFeignService().autoCalc(currentPlan.getId());
+            } catch (Exception e) {
+                log.error("{}#轨道更新异常", satellite.getCnName(), e);
+            }
+        });
+    }
+
+    private void satelliteErrorMonitor(BSatellite satellite) {
+        CommonResponse<String> commonResponse = ServiceUtil.instance.getSatBasicFeignService().customDictGet("SATELLITE_ERROR_MONITOR_CFG");
+        log.info("获取卫星监视返回 {}", commonResponse);
+        SatelliteErrorMonitorDTO satelliteErrorMonitorDTO =  JacksonUtil.parseObject(commonResponse.getInfo(), SatelliteErrorMonitorDTO.class);
+
+        if (commonResponse.isStatus() &&
+                ObjectUtil.isNotNull(satelliteErrorMonitorDTO) &&
+                satelliteErrorMonitorDTO.getSatelliteNames().contains(satellite.getCnName())) {
+            LocalDateTime now = LocalDateTime.now();
+            List<SDingTalkLog> dingTalkLogs = ServiceUtil.instance.getDingTalkLogService().lambdaQuery()
+                    .eq(SDingTalkLog::getSatelliteId, satellite.getId())
+                    .eq(SDingTalkLog::getType, DingTalkLogEnum.PARAM_ERROR)
+                    .between(SDingTalkLog::getInsertTime, now.minusMinutes(5), now.plusMinutes(5))
+                    .select(SDingTalkLog::getContent).list();
+            log.info("异常参数报警共 {} 条", dingTalkLogs.size());
+            if (CollectionUtil.isNotEmpty(dingTalkLogs)) {
+                StringBuilder msgData = new StringBuilder();
+                dingTalkLogs.forEach(item->{
+                    msgData.append(item.getContent())
+                            .append("\n");
+                });
+                //参数消息（提示词单独入库，此处只存异常参数内容）
+                String paramInfo = msgData.toString();
+                String prompt = satelliteErrorMonitorDTO.getPrompt();
+                msgData .append(prompt);
+
+                String monitorResult = QxBoHttpUtil.errorMonitor(satelliteErrorMonitorDTO, msgData.toString());
+                SSatelliteErrorMonitorLog errorMonitorLog = new SSatelliteErrorMonitorLog();
+                errorMonitorLog.setSatelliteId(satellite.getId());
+                errorMonitorLog.setParamInfo(paramInfo);
+                errorMonitorLog.setMonitorResult(monitorResult);
+                errorMonitorLog.setCreateAt(LocalDateTime.now());
+                errorMonitorLog.setPrompt(prompt);
+                ServiceUtil.instance.getSatelliteErrorMonitorLogService().save(errorMonitorLog);
+
+            }
+        }
+
     }
 
     @Override

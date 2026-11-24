@@ -79,7 +79,7 @@ spring:
         tdMaster:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: com.taosdata.jdbc.TSDBDriver
-          url: jdbc:TAOS://127.0.0.1:6030/space_fusion_satellite_test
+#          url: jdbc:TAOS://10.67.206.150:6030/space_fusion_satellite
           username: root
           password: SpaceView2019@TD
           #druid相关配置
@@ -109,7 +109,7 @@ spring:
               timezone: Asia/Shanghai
   data:
     redis:
-      host: 127.0.0.1
+      host: 10.67.206.150
       port: 6379
       password: qxsjcloud
       database: 0
@@ -124,6 +124,6 @@ spring:
 
 # RocketMQ配置
 rocketmq:
-  name-server: 127.0.0.1:9876
+  name-server: 10.67.206.150:9876
   producer:
     group: sat-telemetry-processing

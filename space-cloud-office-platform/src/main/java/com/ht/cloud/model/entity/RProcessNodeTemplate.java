@@ -60,6 +60,11 @@ public class RProcessNodeTemplate implements Serializable {
     private Integer sequence;
 
     /**
+     * 是否必填
+     */
+    private Boolean required;
+
+    /**
      * 默认审批人用户ID[Json]
      */
     private String userIds;
@@ -78,5 +83,10 @@ public class RProcessNodeTemplate implements Serializable {
      * 自动审批
      */
     private Boolean autoApply;
+
+    /**
+     * 分组KEY
+     */
+    private Integer groupKey;
 
 }

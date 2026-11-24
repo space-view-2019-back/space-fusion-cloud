@@ -202,11 +202,6 @@
                 <version>${space-fusion.version}</version>
             </dependency>
 
-            <dependency>
-                <groupId>com.ht.cloud</groupId>
-                <artifactId>space-fusion-openapi</artifactId>
-            </dependency>
-
             <!--Spring Boot 相关依赖-->
             <dependency>
                 <groupId>org.springframework.boot</groupId>

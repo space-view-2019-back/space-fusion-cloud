@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ERP 单据接口 · 列表 / 详情</title>
+<style>
+  :root {
+    --bg: #f5f5f5;
+    --panel: #ffffff;
+    --text: #222;
+    --sub: #666;
+    --line: #e0e0e0;
+    --in: #1565c0;
+    --out: #e65100;
+    --route: #f9a825;
+    --route-bg: #fff8e1;
+    --detail-bg: #fce4ec;
+    --detail: #c2185b;
+    --pur: #00695c;
+    --mono: Consolas, "Courier New", monospace;
+    --sans: "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    color: var(--text);
+    background: var(--bg);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    min-height: 100vh;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+  @media (max-width: 720px) {
+    .layout { grid-template-columns: 1fr; }
+    .side { position: static !important; border-right: none; border-bottom: 1px solid var(--line); }
+    .tabs { flex-direction: row !important; }
+  }
+
+  .side {
+    background: #fff;
+    border-right: 1px solid var(--line);
+    padding: 16px 12px;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+  }
+  .side h1 {
+    margin: 0 0 14px;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.35;
+    padding: 0 4px;
+  }
+  .tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .tabs button {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: #fafafa;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    color: var(--sub);
+    border-radius: 6px;
+    text-align: left;
+  }
+  .tabs button.active-in {
+    color: var(--in);
+    background: #e3f2fd;
+    border-color: #90caf9;
+  }
+  .tabs button.active-out {
+    color: var(--out);
+    background: #fff3e0;
+    border-color: #ffcc80;
+  }
+  .tabs button.active-pur {
+    color: var(--pur);
+    background: #e0f2f1;
+    border-color: #80cbc4;
+  }
+
+  .main { padding: 16px 16px 40px; }
+
+  .mod { display: none; }
+  .mod.show { display: block; }
+
+  .section {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    margin-bottom: 16px;
+  }
+  .section .bar {
+    padding: 12px 16px;
+    font-size: 15px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section.list .bar { background: #fafafa; }
+  .section.detail .bar {
+    background: var(--detail-bg);
+    color: var(--detail);
+  }
+  .badge {
+    font-size: 12px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 3px;
+    color: #fff;
+  }
+  .badge.list { background: #546e7a; }
+  .badge.detail { background: var(--detail); }
+
+  .body { padding: 14px 16px 18px; }
+
+  .row {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+    align-items: start;
+  }
+  .row .k {
+    font-size: 13px;
+    color: var(--sub);
+    padding-top: 8px;
+  }
+  .row .v {
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.5;
+    word-break: break-all;
+    background: #f7f7f7;
+    border: 1px solid var(--line);
+    padding: 8px 10px;
+  }
+  .method {
+    display: inline-block;
+    background: #2e7d32;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-right: 6px;
+    font-family: var(--sans);
+  }
+
+  h3 {
+    margin: 16px 0 8px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  h3:first-child { margin-top: 0; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #f0f0f0;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  td.f { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+  td.e { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+
+  tr.route {
+    background: var(--route-bg);
+  }
+  tr.route td.f {
+    font-weight: 800;
+    color: #f57f17;
+  }
+  .tag-route {
+    display: inline-block;
+    margin-left: 6px;
+    background: #f57f17;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 0 5px;
+    border-radius: 2px;
+    vertical-align: middle;
+  }
+
+  .map {
+    background: var(--route-bg);
+    border: 1px solid #ffe082;
+    padding: 12px;
+    margin-top: 8px;
+  }
+  .map p {
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #e65100;
+  }
+  .map table { background: #fff; }
+  .arrow { color: #999; padding: 0 6px; }
+
+  .hint {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: var(--sub);
+  }
+
+  .full-url {
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.55;
+    word-break: break-all;
+    background: #fff;
+    border: 2px solid #f48fb1;
+    padding: 10px 12px;
+  }
+  .full-url em {
+    font-style: normal;
+    background: #fff59d;
+    font-weight: 800;
+    color: #e65100;
+    padding: 0 2px;
+  }
+
+  .auth-banner {
+    background: #e8f5e9;
+    border: 1px solid #a5d6a7;
+    color: #1b5e20;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .auth-banner code {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 800;
+    background: #fff;
+    border: 1px solid #c8e6c9;
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+  .auth-tag {
+    display: inline-block;
+    background: #2e7d32;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-right: 6px;
+    font-family: var(--sans);
+  }
+  .side .auth-note {
+    margin: 0 0 12px;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #1b5e20;
+    background: #e8f5e9;
+    border: 1px solid #a5d6a7;
+    border-radius: 6px;
+    font-weight: 700;
+  }
+
+  .obj-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin: 0 0 10px;
+    font-size: 12px;
+    color: var(--sub);
+  }
+  .obj-legend i {
+    font-style: normal;
+    font-family: var(--mono);
+    font-size: 12px;
+    margin-right: 4px;
+  }
+  .obj-legend .lg-use { color: #2e7d32; font-weight: 700; text-decoration: none; }
+  .obj-legend .lg-skip { color: #bdbdbd; text-decoration: underline; }
+
+  .obj {
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.7;
+    background: #fafafa;
+    border: 1px solid var(--line);
+    padding: 12px 14px;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .obj .k-use {
+    color: #2e7d32;
+    font-weight: 800;
+  }
+  .obj .k-skip {
+    color: #bdbdbd;
+    text-decoration: underline;
+  }
+  .obj .note {
+    color: #2e7d32;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 12px;
+  }
+  .obj .val {
+    color: #555;
+  }
+  .obj .brace { color: #999; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+<aside class="side">
+  <h1>ERP 单据接口</h1>
+  <p class="auth-note">全部接口 · Cookie 认证</p>
+  <div class="tabs">
+    <button type="button" id="tab-in" class="active-in" onclick="showMod('in')">入库成本调整</button>
+    <!-- <button type="button" id="tab-out" onclick="showMod('out')">出库成本调整</button> -->
+    <button type="button" id="tab-pur" onclick="showMod('pur')">采购入库单</button>
+  </div>
+</aside>
+
+<div class="main">
+
+  <div class="auth-banner">认证：本文档全部接口均采用 <code>Cookie</code> 认证。请求时需携带登录态 Cookie（如浏览器自动带上，或客户端设置 <code>credentials: 'include'</code> / 手动附加 Cookie 头）。</div>
+
+  <!-- ===================== 入库 ===================== -->
+  <div class="mod show" id="mod-in">
+
+    <!-- 列表 -->
+    <div class="section list">
+      <div class="bar"><span class="badge list">列表</span>入库成本调整 · 列表接口</div>
+      <div class="body">
+        <div class="row">
+          <div class="k">请求</div>
+          <div class="v"><span class="method">POST</span>https://10.67.232.19/erp/ajax/get_obj_view_list/context_company_id:97306/view_type:32/view_key:cftorxhh/object_key:stock_in_cost_adjustment/root_view_key:cftorxhh</div>
+        </div>
+        <div class="row">
+          <div class="k">认证</div>
+          <div class="v"><span class="auth-tag">Cookie</span>携带登录态 Cookie</div>
+        </div>
+        <div class="row">
+          <div class="k">表单</div>
+          <div class="v">keyword_is_detail=0&amp;page=1&amp;rows=200</div>
+        </div>
+
+        <h3>返回字段</h3>
+        <table>
+          <thead>
+            <tr><th style="width:28%">字段</th><th style="width:36%">示例</th><th>说明</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="f">bill_no</td><td class="e">RKCBTZD2026101500001</td><td>单据编码</td></tr>
+            <tr><td class="f">bill_amount</td><td class="e">0.10</td><td>调整金额</td></tr>
+            <tr><td class="f">bill_date</td><td class="e">1790784000</td><td>调整时间</td></tr>
+            <tr><td class="f">bill_status_name</td><td>已审核</td><td>单据状态</td></tr>
+            <tr><td class="f">voucher_status_name</td><td>已记账</td><td>记账状态</td></tr>
+            <tr><td class="f">builder_name</td><td>王田田</td><td>制单人</td></tr>
+            <tr><td class="f">builder_id</td><td class="e">464626</td><td>制单人ID（固定）</td></tr>
+            <tr><td class="f">stock_name</td><td>宇航-外协专用</td><td>入库仓库</td></tr>
+            <tr><td class="f">source_bill_no</td><td class="e">CGRKD2026021000001</td><td>来源单据编码</td></tr>
+            <tr><td class="f">ud_97306_project_name</td><td>单机产品销售2</td><td>项目名称</td></tr>
+            <tr><td class="f">ud_97306_xiangmu_id</td><td class="e">XH22002-DJCP-2</td><td>项目核算编码</td></tr>
+            <tr><td class="f">ud_97306_account_name</td><td>1405.01 宇航-外协专用</td><td>辅助核算科目</td></tr>
+            <tr><td class="f">note</td><td>入库单比发票少0.1元</td><td>备注</td></tr>
+            <tr><td class="f">print_count</td><td class="e">1</td><td>打印次数</td></tr>
+            <tr><td class="f">bill_status</td><td class="e">Y</td><td>状态码（固定）</td></tr>
+            <tr><td class="f">company_id</td><td class="e">97306</td><td>公司ID（固定）</td></tr>
+            <tr><td class="f">data_id</td><td class="e">110</td><td>数据ID（同 id）</td></tr>
+            <tr><td class="f">add_view_key</td><td class="e">cfvafzuc</td><td>新增视图 key</td></tr>
+            <tr><td class="f">view_key</td><td class="e">cftorxhh</td><td>列表视图 key（固定）</td></tr>
+            <tr><td class="f">source_object_key</td><td class="e">（空）</td><td>来源对象</td></tr>
+            <tr><td class="f">source_rule_key</td><td class="e">（空）</td><td>来源规则</td></tr>
+            <tr class="route"><td class="f">detail_view_key<span class="tag-route">路由</span></td><td class="e">cgjdwlhy</td><td>给详情单用</td></tr>
+            <tr class="route"><td class="f">id<span class="tag-route">路由</span></td><td class="e">110</td><td>给详情单用</td></tr>
+            <tr class="route"><td class="f">object_key<span class="tag-route">路由</span></td><td class="e">stock_in_cost_adjustment</td><td>给详情单用</td></tr>
+          </tbody>
+        </table>
+        <p class="hint">黄色行 = 打开下方「详情单」时要拼进 URL 的参数</p>
+      </div>
+    </div>
+
+    <!-- 详情单 -->
+    <div class="section detail" id="in-detail">
+      <div class="bar"><span class="badge detail">详情单</span>入库成本调整 · 详情接口</div>
+      <div class="body">
+        <div class="row">
+          <div class="k">请求</div>
+          <div class="v"><span class="method">POST</span>erp_view_api</div>
+        </div>
+        <div class="row">
+          <div class="k">认证</div>
+          <div class="v"><span class="auth-tag">Cookie</span>携带登录态 Cookie</div>
+        </div>
+
+        <h3>完整 URL（示例）</h3>
+        <div class="full-url">https://10.67.232.19/erp/ajax/erp_view_api/root_view_key:<em>cgjdwlhy</em>/load_type:load_view_by_objectkey_and_dataid/data_id:<em>111</em>/object_key:<em>stock_in_cost_adjustment</em>/is_check:true/</div>
+
+        <h3>路由参数怎么拼</h3>
+        <div class="map">
+          <p>从列表返回字段 → 填到详情 URL 路径里</p>
+          <table>
+            <thead>
+              <tr><th>列表字段</th><th></th><th>详情 URL 路径段</th><th>本例取值</th></tr>
+            </thead>
+            <tbody>
+              <tr class="route">
+                <td class="f">detail_view_key</td>
+                <td class="arrow">→</td>
+                <td class="f">root_view_key</td>
+                <td class="e">cgjdwlhy</td>
+              </tr>
+              <tr class="route">
+                <td class="f">id</td>
+                <td class="arrow">→</td>
+                <td class="f">data_id</td>
+                <td class="e">111</td>
+              </tr>
+              <tr class="route">
+                <td class="f">object_key</td>
+                <td class="arrow">→</td>
+                <td class="f">object_key</td>
+                <td class="e">stock_in_cost_adjustment</td>
+              </tr>
+              <tr>
+                <td class="f">（固定）</td>
+                <td class="arrow">→</td>
+                <td class="f">load_type</td>
+                <td class="e">load_view_by_objectkey_and_dataid</td>
+              </tr>
+              <tr>
+                <td class="f">（固定）</td>
+                <td class="arrow">→</td>
+                <td class="f">is_check</td>
+                <td class="e">true</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>URL 模板</h3>
+        <div class="row">
+          <div class="k">模板</div>
+          <div class="v">https://10.67.232.19/erp/ajax/erp_view_api/root_view_key:{detail_view_key}/load_type:load_view_by_objectkey_and_dataid/data_id:{id}/object_key:{object_key}/is_check:true/</div>
+        </div>
+
+        <h3>返回 obj 展开</h3>
+        <div class="obj-legend">
+          <span><i class="lg-use">key</i>用得上 · 绿色 + 说明</span>
+          <span><i class="lg-skip">key</i>用不上 · 下划线置灰</span>
+        </div>
+        <div class="obj"><span class="brace">{</span>
+  <span class="k-skip">view</span>: {…},
+  <span class="k-skip">items</span>: […],
+  <span class="k-use">data</span>: <span class="brace">{</span>                      <span class="note">← 单据主体</span>
+    <span class="k-use">header</span>: <span class="brace">{</span>                <span class="note">← 表头</span>
+      <span class="k-use">bill_date</span>: <span class="val">"1790784000"</span>,       <span class="note">← 调整期间（→ 2026-10）</span>
+      <span class="k-use">source_bill_no</span>: <span class="val">"浪潮入库单21100043"</span>, <span class="note">← 原单编码</span>
+      <span class="k-use">ud_97306_project_name</span>: <span class="val">"碎片星型号"</span>, <span class="note">← 项目名称</span>
+      <span class="k-use">ud_97306_xiangmu_id</span>: <span class="val">"XH210009-DBS-1"</span>, <span class="note">← 项目核算编码</span>
+      <span class="k-use">ud_97306_account_name</span>: <span class="val">"1405.02 …"</span>, <span class="note">← 辅助核算科目</span>
+      <span class="k-use">stock_name</span>: <span class="val">"宇航-民品-星上材料"</span>, <span class="note">← 入库仓库</span>
+      <span class="k-use">note</span>: <span class="val">"原浪潮入库单…"</span>,     <span class="note">← 备注</span>
+      <span class="k-use">bill_no</span>: <span class="val">"RKCBYZD2026102100001"</span>, <span class="note">← 单据编码</span>
+      <span class="k-use">bill_status_name</span>: <span class="val">"已审核"</span>,   <span class="note">← 单据状态</span>
+      <span class="k-use">builder_name</span>: <span class="val">"王田田"</span>,       <span class="note">← 制单人</span>
+      <span class="k-use">build_date</span>: <span class="val">"1792578860"</span>,     <span class="note">← 制单时间（→ 2026-10-21 18:34）</span>
+      <span class="k-skip">bill_status</span>: <span class="val">"Y"</span>,
+      <span class="k-skip">company_id</span>: <span class="val">"97306"</span>,
+      <span class="k-skip">builder_id</span>: <span class="val">"464626"</span>,
+      <span class="k-skip">operator_name</span>: <span class="val">"王田田"</span>,
+      <span class="k-skip">stock_id</span>: <span class="val">"11"</span>,
+      <span class="k-skip">source_rule_id</span>: <span class="val">"0"</span>,
+      <span class="k-skip">source_object_key</span>: <span class="val">""</span>,
+      <span class="k-skip">source_rule_key</span>: <span class="val">""</span>,
+      <span class="k-skip">object_key</span>: <span class="val">"stock_in_cost_adjustment"</span>,
+      <span class="k-skip">source_object_id</span>: <span class="val">"0"</span>,
+      <span class="k-skip">print_count</span>: <span class="val">"2"</span>,
+      <span class="k-skip">add_view_key</span>: <span class="val">"cfvafzuc"</span>,
+      <span class="k-skip">detail_view_key</span>: <span class="val">"cgjdwlhy"</span>,
+      <span class="k-skip">id</span>: <span class="val">"111"</span>,
+      <span class="k-skip">data_id</span>: <span class="val">"111"</span>
+    <span class="brace">}</span>,
+    <span class="k-use">entry1</span>: [                     <span class="note">← 明细行（本例 4 条）</span>
+      <span class="brace">{</span>
+        <span class="k-use">stock_name</span>: <span class="val">"宇航-民品-星上材料"</span>, <span class="note">← 仓库名称</span>
+        <span class="k-use">sku_no</span>: <span class="val">"P04010500000124"</span>,  <span class="note">← 物料编码</span>
+        <span class="k-use">sku_name</span>: <span class="val">"动量轮X"</span>,         <span class="note">← 物料</span>
+        <span class="k-use">product_detail</span>: <span class="val">"DBSK070a-1"</span>, <span class="note">← 规格型号</span>
+        <span class="k-use">batch_number</span>: <span class="val">"20220902(DBSK070a-1)"</span>, <span class="note">← 批号</span>
+        <span class="k-use">amount_in</span>: <span class="val">"0.00"</span>,           <span class="note">← 调前余额</span>
+        <span class="k-use">adjustment_amount</span>: <span class="val">"-30768.85"</span>, <span class="note">← 调整金额</span>
+        <span class="k-use">adjustment_after_amount</span>: <span class="val">"-30768.85"</span>, <span class="note">← 调整后余额</span>
+        <span class="k-use">ud_97306_yuandanju</span>: <span class="val">""</span>,     <span class="note">← 原单据编号</span>
+        <span class="k-use">note</span>: <span class="val">""</span>,                     <span class="note">← 备注</span>
+        <span class="k-skip">company_id</span>: <span class="val">"97306"</span>,
+        <span class="k-skip">id</span>: <span class="val">"128"</span>,
+        <span class="k-skip">sku_id</span>: <span class="val">"11679"</span>,
+        <span class="k-skip">sku_code</span>: <span class="val">""</span>,
+        <span class="k-skip">unit</span>: <span class="val">"套"</span>,
+        <span class="k-skip">sku_batch_number_rule_id</span>: <span class="val">"0"</span>,
+        <span class="k-skip">stock_id</span>: <span class="val">"11"</span>,
+        <span class="k-skip">parentid</span>: <span class="val">"111"</span>,
+        <span class="k-skip">order_index</span>: <span class="val">"0"</span>,
+        <span class="k-skip">data_id</span>: <span class="val">"128"</span>
+      <span class="brace">}</span>,
+      <span class="brace">{</span> <span class="k-skip">…动量轮Z / S / Y 共 3 行，字段同上…</span> <span class="brace">}</span>
+    ],
+    <span class="k-skip">btns</span>: <span class="brace">{</span> bill / workflow / push <span class="brace">}</span>,
+    <span class="k-use">workflow</span>: <span class="brace">{</span>                 <span class="note">← 审核流</span>
+      <span class="k-use">text</span>: <span class="val">"调整期间:2026-10-01 / 调整金额:-123075.43"</span>, <span class="note">← 流程摘要（合计）</span>
+      <span class="k-use">audit_entrys</span>: [{ <span class="k-use">user.name</span>: <span class="val">"王田田"</span> <span class="note">← 审核人</span>, <span class="k-skip">audit_date</span>: <span class="val">"…"</span> }],
+      <span class="k-skip">…</span>
+    <span class="brace">}</span>,
+    <span class="k-skip">convert</span>: null,
+    <span class="k-skip">service</span>: <span class="brace">{…}</span>,
+    <span class="k-skip">bill_flow_type</span>: 2,
+    <span class="k-skip">post_id</span>: 7218835
+  <span class="brace">}</span>,
+  <span class="k-skip">info</span>: <span class="brace">{…}</span>,
+  <span class="k-skip">model</span>: <span class="brace">{…}</span>,
+  <span class="k-skip">html</span>: <span class="val">"…"</span>,
+  <span class="k-use">show_name</span>: <span class="val">"入库成本调整单"</span>,   <span class="note">← 单据名称</span>
+  <span class="k-skip">view_type</span>: <span class="val">"30"</span>,
+  <span class="k-skip">view_key</span>: <span class="val">"cgjdwlhy"</span>,
+  <span class="k-skip">root_view_key</span>: <span class="val">"cgjdwlhy"</span>,
+  <span class="k-skip">view_id</span>: <span class="val">"225731"</span>,
+  <span class="k-skip">context_company_id</span>: <span class="val">"97306"</span>,
+  <span class="k-skip">object_key</span>: <span class="val">"stock_in_cost_adjustment"</span>,
+  <span class="k-skip">ret</span>: 0,
+  <span class="k-skip">is_cost_check_edit_view</span>: 0,
+  <span class="k-skip">product_ocuppyed_by_bill</span>: 0,
+  <span class="k-skip">product_ocuppyed_by_bill_data</span>: [],
+  <span class="k-skip">account_methods</span>: [],
+  <span class="k-skip">filter</span>: false,
+  <span class="k-skip">data_type</span>: <span class="val">"2"</span>,
+  <span class="k-skip">detail_wrap</span>: <span class="val">"…"</span>,
+  <span class="k-skip">rule_push</span>: 1,
+  <span class="k-skip">bill_flow_type</span>: 2,
+  <span class="k-skip">workflow_data</span>: <span class="brace">{…}</span>,
+  <span class="k-use">workflow_audit</span>: [<span class="val">"audited"</span>, <span class="val">"已审核"</span>], <span class="note">← 审核状态</span>
+  <span class="k-skip">wf_entry</span>: […],
+  <span class="k-use">reply_info</span>: <span class="val">"…王田田【已同意】自己的流程…"</span>, <span class="note">← 动态</span>
+  <span class="k-use">audit_info</span>: <span class="val">"…审核人 王田田…"</span>,     <span class="note">← 审核人展示</span>
+  <span class="k-use">post_id</span>: 7218835,                    <span class="note">← 动态帖 ID</span>
+  <span class="k-use">button_auth</span>: [<span class="val">"reply"</span>, <span class="val">"print printed"</span>, …] <span class="note">← 可用按钮</span>
+<span class="brace">}</span></div>
+        <p class="hint">绿色 = 详情页要取的字段；灰色下划线 = 可忽略</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 出库 ===================== -->
+  <div class="mod" id="mod-out">
+
+    <div class="section list">
+      <div class="bar"><span class="badge list">列表</span>出库成本调整 · 列表接口</div>
+      <div class="body">
+        <div class="row">
+          <div class="k">请求</div>
+          <div class="v"><span class="method">POST</span>https://10.67.232.19/erp/ajax/get_obj_view_list/context_company_id:97306/view_type:32/view_key:cgasklcb/object_key:stock_out_cost_adjustment/root_view_key:cgasklcb</div>
+        </div>
+        <div class="row">
+          <div class="k">认证</div>
+          <div class="v"><span class="auth-tag">Cookie</span>携带登录态 Cookie</div>
+        </div>
+        <div class="row">
+          <div class="k">表单</div>
+          <div class="v">keyword_is_detail=0&amp;page=1&amp;rows=200</div>
+        </div>
+
+        <h3>返回字段</h3>
+        <table>
+          <thead>
+            <tr><th style="width:28%">字段</th><th style="width:36%">示例</th><th>说明</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="f">bill_no</td><td class="e">CKCBTZD2026101500001</td><td>单据编码</td></tr>
+            <tr><td class="f">bill_amount</td><td class="e">0.10</td><td>调整金额</td></tr>
+            <tr><td class="f">bill_date</td><td class="e">1790784000</td><td>调整日期</td></tr>
+            <tr><td class="f">bill_status_name</td><td>已审核</td><td>单据状态</td></tr>
+            <tr><td class="f">voucher_status_name</td><td>已记账</td><td>记账状态</td></tr>
+            <tr><td class="f">builder_name</td><td>王田田</td><td>制单人</td></tr>
+            <tr><td class="f">stock_name</td><td>宇航-外协专用</td><td>出库仓库</td></tr>
+            <tr><td class="f">source_bill_no</td><td class="e">SCLLD2026061000003</td><td>原单编码</td></tr>
+            <tr><td class="f">ud_97306_project_name</td><td>单机产品销售2</td><td>项目名称</td></tr>
+            <tr><td class="f">ud_97306_xiangmu_id</td><td class="e">XH22002-DJCP-2</td><td>项目核算编码</td></tr>
+            <tr><td class="f">ud_97306_account_name</td><td>1405.01 宇航-外协专用</td><td>辅助核算科目</td></tr>
+            <tr><td class="f">note</td><td>入库单比发票少0.1元，对应调整出库单</td><td>备注</td></tr>
+            <tr><td class="f">print_count</td><td class="e">0</td><td>打印次数</td></tr>
+            <tr><td class="f">bill_status</td><td class="e">Y</td><td>状态码</td></tr>
+            <tr><td class="f">company_id</td><td class="e">97306</td><td>公司ID</td></tr>
+            <tr><td class="f">stock_id</td><td class="e">10</td><td>仓库ID</td></tr>
+            <tr><td class="f">data_id</td><td class="e">60</td><td>数据ID（同 id）</td></tr>
+            <tr><td class="f">add_view_key</td><td class="e">cgaveius</td><td>新增视图 key</td></tr>
+            <tr><td class="f">view_key</td><td class="e">cgasklcb</td><td>列表视图 key</td></tr>
+            <tr class="route"><td class="f">detail_view_key<span class="tag-route">路由</span></td><td class="e">cgkbdbsz</td><td>给详情单用</td></tr>
+            <tr class="route"><td class="f">id<span class="tag-route">路由</span></td><td class="e">60</td><td>给详情单用</td></tr>
+          </tbody>
+        </table>
+        <p class="hint">黄色行 = 打开下方「详情单」时要拼进 URL 的参数；object_key 固定为 stock_out_cost_adjustment</p>
+      </div>
+    </div>
+
+    <div class="section detail" id="out-detail">
+      <div class="bar"><span class="badge detail">详情单</span>出库成本调整 · 详情接口</div>
+      <div class="body">
+        <div class="row">
+          <div class="k">请求</div>
+          <div class="v"><span class="method">POST</span>erp_view_api</div>
+        </div>
+        <div class="row">
+          <div class="k">认证</div>
+          <div class="v"><span class="auth-tag">Cookie</span>携带登录态 Cookie</div>
+        </div>
+
+        <h3>完整 URL（示例）</h3>
+        <div class="full-url">https://10.67.232.19/erp/ajax/erp_view_api/root_view_key:<em>cgkbdbsz</em>/load_type:load_view_by_objectkey_and_dataid/data_id:<em>60</em>/object_key:<em>stock_out_cost_adjustment</em>/is_check:true/</div>
+
+        <h3>路由参数怎么拼</h3>
+        <div class="map">
+          <p>从列表返回字段 → 填到详情 URL 路径里</p>
+          <table>
+            <thead>
+              <tr><th>列表字段</th><th></th><th>详情 URL 路径段</th><th>本例取值</th></tr>
+            </thead>
+            <tbody>
+              <tr class="route">
+                <td class="f">detail_view_key</td>
+                <td class="arrow">→</td>
+                <td class="f">root_view_key</td>
+                <td class="e">cgkbdbsz</td>
+              </tr>
+              <tr class="route">
+                <td class="f">id</td>
+                <td class="arrow">→</td>
+                <td class="f">data_id</td>
+                <td class="e">60</td>
+              </tr>
+              <tr class="route">
+                <td class="f">（固定值）</td>
+                <td class="arrow">→</td>
+                <td class="f">object_key</td>
+                <td class="e">stock_out_cost_adjustment</td>
+              </tr>
+              <tr>
+                <td class="f">（固定）</td>
+                <td class="arrow">→</td>
+                <td class="f">load_type</td>
+                <td class="e">load_view_by_objectkey_and_dataid</td>
+              </tr>
+              <tr>
+                <td class="f">（固定）</td>
+                <td class="arrow">→</td>
+                <td class="f">is_check</td>
+                <td class="e">true</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>URL 模板</h3>
+        <div class="row">
+          <div class="k">模板</div>
+          <div class="v">https://10.67.232.19/erp/ajax/erp_view_api/root_view_key:{detail_view_key}/load_type:load_view_by_objectkey_and_dataid/data_id:{id}/object_key:stock_out_cost_adjustment/is_check:true/</div>
+        </div>
+
+        <h3>返回 obj 展开</h3>
+        <div class="obj-legend">
+          <span><i class="lg-use">key</i>用得上 · 绿色 + 说明</span>
+          <span><i class="lg-skip">key</i>用不上 · 下划线置灰</span>
+        </div>
+        <div class="obj"><span class="brace">{</span>
+  <span class="k-skip">view</span>: {…},
+  <span class="k-skip">items</span>: […],
+  <span class="k-use">data</span>: <span class="brace">{</span>                      <span class="note">← 单据主体</span>
+    <span class="k-use">header</span>: <span class="brace">{</span>                <span class="note">← 表头</span>
+      <span class="k-use">bill_date</span>: <span class="val">"1790784000"</span>,       <span class="note">← 调整期间（→ 2026-10）</span>
+      <span class="k-use">source_bill_no</span>: <span class="val">"SCLLD2026061000003"</span>, <span class="note">← 原单编码</span>
+      <span class="k-use">ud_97306_project_name</span>: <span class="val">"单机产品销售2"</span>, <span class="note">← 项目名称</span>
+      <span class="k-use">ud_97306_xiangmu_id</span>: <span class="val">"XH22002-DJCP-2"</span>, <span class="note">← 项目核算编码</span>
+      <span class="k-use">ud_97306_account_name</span>: <span class="val">"1405.01 …"</span>, <span class="note">← 辅助核算科目</span>
+      <span class="k-use">stock_name</span>: <span class="val">"宇航-外协专用"</span>,   <span class="note">← 出库仓库</span>
+      <span class="k-use">note</span>: <span class="val">"入库单比发票少0.1元…"</span>, <span class="note">← 备注</span>
+      <span class="k-use">bill_no</span>: <span class="val">"CKCBYZD2026101500001"</span>, <span class="note">← 单据编码</span>
+      <span class="k-use">builder_name</span>: <span class="val">"王田田"</span>,       <span class="note">← 制单人</span>
+      <span class="k-use">build_date</span>: <span class="val">"1792053766"</span>,     <span class="note">← 制单时间</span>
+      <span class="k-skip">bill_status</span>: <span class="val">"Y"</span>,
+      <span class="k-skip">company_id</span>: <span class="val">"97306"</span>,
+      <span class="k-skip">builder_id</span>: <span class="val">"464626"</span>,
+      <span class="k-skip">operator_name</span>: <span class="val">"张伟槟"</span>,
+      <span class="k-skip">operator_id</span>: <span class="val">"474935"</span>,
+      <span class="k-skip">stock_id</span>: <span class="val">"10"</span>,
+      <span class="k-skip">source_rule_id</span>: <span class="val">"0"</span>,
+      <span class="k-skip">source_object_key</span>: <span class="val">""</span>,
+      <span class="k-skip">source_rule_key</span>: <span class="val">""</span>,
+      <span class="k-skip">object_key</span>: <span class="val">"stock_out_cost_adjustment"</span>,
+      <span class="k-skip">source_object_id</span>: <span class="val">"0"</span>,
+      <span class="k-skip">print_count</span>: <span class="val">"0"</span>,
+      <span class="k-skip">add_view_key</span>: <span class="val">"cgaveius"</span>,
+      <span class="k-skip">detail_view_key</span>: <span class="val">"cgkbdbsz"</span>,
+      <span class="k-skip">id</span>: <span class="val">"60"</span>,
+      <span class="k-skip">data_id</span>: <span class="val">"60"</span>
+    <span class="brace">}</span>,
+    <span class="k-use">entry1</span>: [                     <span class="note">← 明细行（本例 1 条）</span>
+      <span class="brace">{</span>
+        <span class="k-use">stock_name</span>: <span class="val">"宇航-外协专用"</span>,   <span class="note">← 仓库名称</span>
+        <span class="k-use">ud_97306_sku_no</span>: <span class="val">"P03100000000192"</span>, <span class="note">← 物料编码</span>
+        <span class="k-use">sku_name</span>: <span class="val">"+Z测控接收高频电缆"</span>, <span class="note">← 物料名称</span>
+        <span class="k-use">product_detail</span>: <span class="val">"ALNESZD04a-CS211"</span>, <span class="note">← 规格型号</span>
+        <span class="k-use">batch_number</span>: <span class="val">"20260209"</span>,     <span class="note">← 批号</span>
+        <span class="k-use">amount_out</span>: <span class="val">"0.00"</span>,          <span class="note">← 调前余额</span>
+        <span class="k-use">adjustment_amount</span>: <span class="val">"0.10"</span>,  <span class="note">← 调整金额</span>
+        <span class="k-use">adjustment_after_amount</span>: <span class="val">"0.10"</span>, <span class="note">← 调后余额</span>
+        <span class="k-use">ud_97306_yuandanju</span>: <span class="val">""</span>,     <span class="note">← 原单据编号</span>
+        <span class="k-use">note</span>: <span class="val">""</span>,                     <span class="note">← 备注</span>
+        <span class="k-skip">company_id</span>: <span class="val">"97306"</span>,
+        <span class="k-skip">id</span>: <span class="val">"82"</span>,
+        <span class="k-skip">sku_id</span>: <span class="val">"14118"</span>,
+        <span class="k-skip">sku_code</span>: <span class="val">""</span>,
+        <span class="k-skip">unit</span>: <span class="val">"根"</span>,
+        <span class="k-skip">sku_batch_number_rule_id</span>: <span class="val">"0"</span>,
+        <span class="k-skip">stock_id</span>: <span class="val">"10"</span>,
+        <span class="k-skip">order_index</span>: <span class="val">"0"</span>,
+        <span class="k-skip">data_id</span>: <span class="val">"82"</span>
+      <span class="brace">}</span>
+    ],
+    <span class="k-skip">btns</span>: <span class="brace">{</span> bill / workflow / push <span class="brace">}</span>,
+    <span class="k-use">workflow</span>: <span class="brace">{</span>                 <span class="note">← 审核流</span>
+      <span class="k-use">text</span>: <span class="val">"调整期间:2026-10-01 / 调整金额:0.10"</span>, <span class="note">← 流程摘要（合计）</span>
+      <span class="k-use">audit_entrys</span>: [{ <span class="k-use">user.name</span>: <span class="val">"张伟槟"</span> <span class="note">← 审核人</span>, <span class="k-skip">audit_date</span>: <span class="val">"…"</span> }],
+      <span class="k-skip">…</span>
+    <span class="brace">}</span>,
+    <span class="k-skip">convert</span>: null,
+    <span class="k-skip">service</span>: <span class="brace">{…}</span>,
+    <span class="k-skip">bill_flow_type</span>: 2,
+    <span class="k-skip">post_id</span>: 7218828
+  <span class="brace">}</span>,
+  <span class="k-skip">info</span>: <span class="brace">{…}</span>,
+  <span class="k-skip">model</span>: <span class="brace">{…}</span>,
+  <span class="k-skip">html</span>: <span class="val">"…"</span>,
+  <span class="k-use">show_name</span>: <span class="val">"出库成本调整单"</span>,   <span class="note">← 单据名称</span>
+  <span class="k-skip">view_type</span>: <span class="val">"30"</span>,
+  <span class="k-skip">view_key</span>: <span class="val">"cgkbdbsz"</span>,
+  <span class="k-skip">root_view_key</span>: <span class="val">"cgkbdbsz"</span>,
+  <span class="k-skip">view_id</span>: <span class="val">"233187"</span>,
+  <span class="k-skip">context_company_id</span>: <span class="val">"97306"</span>,
+  <span class="k-skip">object_key</span>: <span class="val">"stock_out_cost_adjustment"</span>,
+  <span class="k-skip">ret</span>: 0,
+  <span class="k-skip">is_cost_check_edit_view</span>: 0,
+  <span class="k-skip">product_ocuppyed_by_bill</span>: 0,
+  <span class="k-skip">product_ocuppyed_by_bill_data</span>: [],
+  <span class="k-skip">account_methods</span>: [],
+  <span class="k-skip">filter</span>: false,
+  <span class="k-skip">data_type</span>: <span class="val">"2"</span>,
+  <span class="k-skip">detail_wrap</span>: <span class="val">"…"</span>,
+  <span class="k-skip">rule_push</span>: 1,
+  <span class="k-skip">bill_flow_type</span>: 2,
+  <span class="k-skip">workflow_data</span>: <span class="brace">{…}</span>,
+  <span class="k-use">workflow_audit</span>: [<span class="val">"audited"</span>, <span class="val">"已审核"</span>], <span class="note">← 审核状态</span>
+  <span class="k-skip">wf_entry</span>: […],
+  <span class="k-use">reply_info</span>: <span class="val">"…张伟槟【已同意】王田田的流程…"</span>, <span class="note">← 动态</span>
+  <span class="k-use">audit_info</span>: <span class="val">"…审核人 张伟槟…"</span>,   <span class="note">← 审核人展示</span>
+  <span class="k-use">post_id</span>: 7218828,                    <span class="note">← 动态帖 ID</span>
+  <span class="k-use">button_auth</span>: [<span class="val">"reply"</span>, <span class="val">"print"</span>, …] <span class="note">← 可用按钮</span>
+<span class="brace">}</span></div>
+        <p class="hint">与入库差异：明细物料编码字段为 <code>ud_97306_sku_no</code>（非 sku_no）；调前余额字段为 <code>amount_out</code>（非 amount_in）</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 采购入库单 ===================== -->
+  <div class="mod" id="mod-pur">
+
+    <div class="section list">
+      <div class="bar"><span class="badge list">列表</span>采购入库单 · 列表接口</div>
+      <div class="body">
+        <div class="row">
+          <div class="k">请求</div>
+          <div class="v"><span class="method">POST</span>https://10.67.232.19/erp/ajax/get_obj_view_list/context_company_id:97306/view_type:32/view_key:nbykhpi/object_key:bill_stock_in_purchase/root_view_key:nbykhpi</div>
+        </div>
+        <div class="row">
+          <div class="k">认证</div>
+          <div class="v"><span class="auth-tag">Cookie</span>携带登录态 Cookie</div>
+        </div>
+        <div class="row">
+          <div class="k">表单</div>
+          <div class="v">filter=[{"val":[{"name":"bill_date","val":{"range":"custom","start":"2026-11-01","end":"2026-11-14"},"action":"date_range"}],"relation":"OR"}]<br>filter_detail={}<br>keyword_is_detail=0<br>sum_col=["bill_qty","bill_amount","tax_bill_amount","no_confirm_amount"]<br>show_total=1<br>page=1<br>rows=200</div>
+        </div>
+
+        <h3>页面列 ↔ 接口字段</h3>
+        <table>
+          <thead>
+            <tr><th style="width:22%">页面列</th><th style="width:32%">接口字段</th><th style="width:28%">示例（第1行）</th><th>说明</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>单据日期</td><td class="f">bill_date</td><td class="e">1793635200</td><td>→ 2026-11-03</td></tr>
+            <tr><td>单据编号</td><td class="f">bill_no</td><td class="e">CGRKD2026110300001</td><td></td></tr>
+            <tr><td>制单人</td><td class="f">builder_name</td><td>吴叶琼</td><td></td></tr>
+            <tr><td>采购员</td><td class="f">purchaser_name</td><td>骆利利</td><td></td></tr>
+            <tr><td>单据状态</td><td class="f">bill_status_name</td><td>已审核</td><td></td></tr>
+            <tr><td>记账状态</td><td class="f">voucher_status_name</td><td>未记账</td><td></td></tr>
+            <tr><td>供货单位</td><td class="f">supplier_name</td><td>北京悠智航宇科技有限公司</td><td></td></tr>
+            <tr><td>项目名称</td><td class="f">ud_97306_project_name</td><td>储备物资项目-民品</td><td></td></tr>
+            <tr><td>项目核算编码</td><td class="f">ud_97306_xiangmu_id</td><td>储备物资-民品</td><td></td></tr>
+            <tr><td>辅助核算科目</td><td class="f">ud_97306_account_name</td><td>1405.02 宇航-民品-星上材料</td><td></td></tr>
+            <tr><td>入库仓库</td><td class="f">stock_name</td><td>宇航-民品-星上材料</td><td></td></tr>
+            <tr><td>总数量</td><td class="f">bill_qty</td><td class="e">5.00</td><td>合计见 sum_row</td></tr>
+            <tr><td>红蓝单标识</td><td class="f">ud_97306_hongchong</td><td>蓝单</td><td></td></tr>
+            <tr><td>币别</td><td class="f">currency_name</td><td>人民币</td><td></td></tr>
+            <tr><td>未核销金额</td><td class="f">no_confirm_amount</td><td class="e">40.00</td><td>合计见 sum_row</td></tr>
+            <tr><td>核销金额</td><td class="f">confirm_amount</td><td class="e">0.00</td><td></td></tr>
+            <tr><td>关联单据</td><td class="f">source_bill_no</td><td class="e">IQCAP2026110300001</td><td></td></tr>
+            <tr><td>备注</td><td class="f">note</td><td class="e">（空）</td><td></td></tr>
+            <tr><td>打印次数</td><td class="f">print_count</td><td class="e">0</td><td></td></tr>
+            <tr><td>辅助核算科目编码</td><td class="f">ud_97306_account_number</td><td class="e">1405.02</td><td></td></tr>
+            <tr><td>辅助核算科目id</td><td class="f">ud_97306_account_id</td><td class="e">208121</td><td></td></tr>
+            <tr><td>项目id</td><td class="f">ud_97306_project_id</td><td class="e">81001</td><td></td></tr>
+            <tr><td>合同编号</td><td class="f">ud_97306_hetongNum</td><td class="e">（空）/ F2026-005</td><td></td></tr>
+            <tr class="route"><td class="f">（路由）</td><td class="f">detail_view_key<span class="tag-route">路由</span></td><td class="e">nbykibn</td><td>给详情单用</td></tr>
+            <tr class="route"><td class="f">（路由）</td><td class="f">id / data_id<span class="tag-route">路由</span></td><td class="e">2754</td><td>给详情单用</td></tr>
+            <tr class="route"><td class="f">（路由）</td><td class="f">object_key<span class="tag-route">路由</span></td><td class="e">bill_stock_in_purchase</td><td>给详情单用</td></tr>
+          </tbody>
+        </table>
+        <p class="hint">页面底部总计：总数量 51 → <code>sum_row.bill_qty</code>；未核销金额合计 10320040 → <code>sum_row.no_confirm_amount</code>（本例 total=5 条）</p>
+
+        <h3>返回 obj 展开</h3>
+        <div class="obj-legend">
+          <span><i class="lg-use">key</i>用得上 · 绿色 + 说明</span>
+          <span><i class="lg-skip">key</i>用不上 · 下划线置灰</span>
+        </div>
+        <div class="obj"><span class="brace">{</span>
+  <span class="k-skip">ret_msg</span>: null,
+  <span class="k-use">rows</span>: [                           <span class="note">← 列表行数据</span>
+    <span class="brace">{</span>
+      <span class="k-use">bill_date</span>: <span class="val">"1793635200"</span>,         <span class="note">← 单据日期</span>
+      <span class="k-use">bill_no</span>: <span class="val">"CGRKD2026110300001"</span>,  <span class="note">← 单据编号</span>
+      <span class="k-use">builder_name</span>: <span class="val">"吴叶琼"</span>,         <span class="note">← 制单人</span>
+      <span class="k-use">purchaser_name</span>: <span class="val">"骆利利"</span>,       <span class="note">← 采购员</span>
+      <span class="k-use">bill_status_name</span>: <span class="val">"已审核"</span>,     <span class="note">← 单据状态</span>
+      <span class="k-use">voucher_status_name</span>: <span class="val">"未记账"</span>,   <span class="note">← 记账状态</span>
+      <span class="k-use">supplier_name</span>: <span class="val">"北京悠智航宇科技有限公司"</span>, <span class="note">← 供货单位</span>
+      <span class="k-use">ud_97306_project_name</span>: <span class="val">"储备物资项目-民品"</span>, <span class="note">← 项目名称</span>
+      <span class="k-use">ud_97306_xiangmu_id</span>: <span class="val">"储备物资-民品"</span>, <span class="note">← 项目核算编码</span>
+      <span class="k-use">ud_97306_account_name</span>: <span class="val">"1405.02 …"</span>, <span class="note">← 辅助核算科目</span>
+      <span class="k-use">stock_name</span>: <span class="val">"宇航-民品-星上材料"</span>, <span class="note">← 入库仓库</span>
+      <span class="k-use">bill_qty</span>: <span class="val">"5.00"</span>,              <span class="note">← 总数量</span>
+      <span class="k-use">ud_97306_hongchong</span>: <span class="val">"蓝单"</span>,     <span class="note">← 红蓝单标识</span>
+      <span class="k-use">currency_name</span>: <span class="val">"人民币"</span>,       <span class="note">← 币别</span>
+      <span class="k-use">no_confirm_amount</span>: <span class="val">"40.00"</span>,   <span class="note">← 未核销金额</span>
+      <span class="k-use">confirm_amount</span>: <span class="val">"0.00"</span>,       <span class="note">← 核销金额</span>
+      <span class="k-use">source_bill_no</span>: <span class="val">"IQCAP2026110300001"</span>, <span class="note">← 关联单据</span>
+      <span class="k-use">note</span>: <span class="val">""</span>,                       <span class="note">← 备注</span>
+      <span class="k-use">print_count</span>: <span class="val">"0"</span>,             <span class="note">← 打印次数</span>
+      <span class="k-use">ud_97306_account_number</span>: <span class="val">"1405.02"</span>, <span class="note">← 辅助核算科目编码</span>
+      <span class="k-use">ud_97306_account_id</span>: <span class="val">"208121"</span>, <span class="note">← 辅助核算科目id</span>
+      <span class="k-use">ud_97306_project_id</span>: <span class="val">"81001"</span>,  <span class="note">← 项目id</span>
+      <span class="k-use">ud_97306_hetongNum</span>: <span class="val">""</span>,       <span class="note">← 合同编号</span>
+      <span class="k-use">detail_view_key</span>: <span class="val">"nbykibn"</span>,   <span class="note">← 详情路由</span>
+      <span class="k-use">id</span>: <span class="val">"2754"</span>,                   <span class="note">← 详情路由 data_id</span>
+      <span class="k-use">object_key</span>: <span class="val">"bill_stock_in_purchase"</span>, <span class="note">← 详情路由</span>
+      <span class="k-skip">number_rule_type_name</span>: <span class="val">"标准采购入库单"</span>,
+      <span class="k-skip">currency_accuracy</span>: <span class="val">"2"</span>,
+      <span class="k-skip">bill_amount</span>: <span class="val">"35.40"</span>,
+      <span class="k-skip">tax_bill_amount</span>: <span class="val">"40.00"</span>,
+      <span class="k-skip">factory_name</span>: <span class="val">""</span>,
+      <span class="k-skip">invoice_status_name</span>: <span class="val">"未开票"</span>,
+      <span class="k-skip">confirm_status</span>: <span class="val">"未核销"</span>,
+      <span class="k-skip">stock_id</span>: <span class="val">"11"</span>,
+      <span class="k-skip">operate_date</span>: <span class="val">"1793669732"</span>,
+      <span class="k-skip">bill_status</span>: <span class="val">"Y"</span>,
+      <span class="k-skip">builder_id</span>: <span class="val">"475919"</span>,
+      <span class="k-skip">company_id</span>: <span class="val">"97306"</span>,
+      <span class="k-skip">build_date</span>: <span class="val">"1793669071"</span>,
+      <span class="k-skip">object_id</span>: <span class="val">"111115"</span>,
+      <span class="k-skip">add_view_key</span>: <span class="val">"nbykhrt"</span>,
+      <span class="k-skip">related_status_id</span>: <span class="val">"0"</span>,
+      <span class="k-skip">related_status_name</span>: <span class="val">"未付款"</span>,
+      <span class="k-skip">bill_flow_type</span>: <span class="val">"2"</span>,
+      <span class="k-skip">post_id</span>: <span class="val">"7218843"</span>,
+      <span class="k-skip">businessflow_node_status_json</span>: <span class="val">""</span>,
+      <span class="k-skip">pre_payment</span>: <span class="val">"0.00"</span>,
+      <span class="k-skip">payment_apply_return_amount</span>: <span class="val">"0.00"</span>,
+      <span class="k-skip">bill_actually_rebate_amount</span>: <span class="val">"40.00"</span>,
+      <span class="k-skip">data_id</span>: <span class="val">"2754"</span>,
+      <span class="k-skip">view_key</span>: <span class="val">"nbykhpi"</span>
+    <span class="brace">}</span>
+  ],
+  <span class="k-use">page</span>: <span class="val">"1"</span>,                      <span class="note">← 当前页</span>
+  <span class="k-use">sum_row</span>: <span class="brace">{</span>                     <span class="note">← 页面总计 / 小计</span>
+    <span class="k-use">bill_qty</span>: <span class="val">"51.00"</span>,             <span class="note">← 总数量合计</span>
+    <span class="k-use">no_confirm_amount</span>: <span class="val">"10320040.00"</span>, <span class="note">← 未核销金额合计</span>
+    <span class="k-skip">bill_amount</span>: <span class="val">"9132778.80"</span>,
+    <span class="k-skip">tax_bill_amount</span>: <span class="val">"10320040.00"</span>,
+    <span class="k-skip">…</span>
+  <span class="brace">}</span>,
+  <span class="k-skip">other_res</span>: null,
+  <span class="k-use">total</span>: 5                           <span class="note">← 总条数</span>
+<span class="brace">}</span></div>
+      </div>
+    </div>
+
+    <div class="section detail" id="pur-detail">
+      <div class="bar"><span class="badge detail">详情单</span>采购入库单 · 详情接口</div>
+      <div class="body">
+        <div class="row">
+          <div class="k">请求</div>
+          <div class="v"><span class="method">POST</span>erp_view_api</div>
+        </div>
+        <div class="row">
+          <div class="k">认证</div>
+          <div class="v"><span class="auth-tag">Cookie</span>携带登录态 Cookie</div>
+        </div>
+
+        <h3>完整 URL（示例）</h3>
+        <div class="full-url">https://10.67.232.19/erp/ajax/erp_view_api/root_view_key:<em>nbykibn</em>/load_type:load_view_by_objectkey_and_dataid/data_id:<em>2754</em>/object_key:<em>bill_stock_in_purchase</em>/is_check:true/</div>
+
+        <h3>路由参数怎么拼</h3>
+        <div class="map">
+          <p>从列表返回字段 → 填到详情 URL 路径里</p>
+          <table>
+            <thead>
+              <tr><th>列表字段</th><th></th><th>详情 URL 路径段</th><th>本例取值</th></tr>
+            </thead>
+            <tbody>
+              <tr class="route">
+                <td class="f">detail_view_key</td>
+                <td class="arrow">→</td>
+                <td class="f">root_view_key</td>
+                <td class="e">nbykibn</td>
+              </tr>
+              <tr class="route">
+                <td class="f">id</td>
+                <td class="arrow">→</td>
+                <td class="f">data_id</td>
+                <td class="e">2754</td>
+              </tr>
+              <tr class="route">
+                <td class="f">object_key</td>
+                <td class="arrow">→</td>
+                <td class="f">object_key</td>
+                <td class="e">bill_stock_in_purchase</td>
+              </tr>
+              <tr>
+                <td class="f">（固定）</td>
+                <td class="arrow">→</td>
+                <td class="f">load_type</td>
+                <td class="e">load_view_by_objectkey_and_dataid</td>
+              </tr>
+              <tr>
+                <td class="f">（固定）</td>
+                <td class="arrow">→</td>
+                <td class="f">is_check</td>
+                <td class="e">true</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>URL 模板</h3>
+        <div class="row">
+          <div class="k">模板</div>
+          <div class="v">https://10.67.232.19/erp/ajax/erp_view_api/root_view_key:{detail_view_key}/load_type:load_view_by_objectkey_and_dataid/data_id:{id}/object_key:{object_key}/is_check:true/</div>
+        </div>
+
+        <h3>返回 obj 展开</h3>
+        <div class="obj-legend">
+          <span><i class="lg-use">key</i>用得上 · 绿色 + 说明</span>
+          <span><i class="lg-skip">key</i>用不上 · 下划线置灰</span>
+        </div>
+        <div class="obj"><span class="brace">{</span>
+  <span class="k-skip">view</span>: {…},
+  <span class="k-skip">items</span>: […],
+  <span class="k-use">data</span>: <span class="brace">{</span>                      <span class="note">← 单据主体</span>
+    <span class="k-use">header</span>: <span class="brace">{</span>                <span class="note">← 表头</span>
+      <span class="k-use">bill_date</span>: <span class="val">"1793635200"</span>,       <span class="note">← 单据日期（→ 2026-11-03）</span>
+      <span class="k-use">bill_status_name</span>: <span class="val">"已审核"</span>,   <span class="note">← 单据状态</span>
+      <span class="k-use">source_bill_no</span>: <span class="val">"IQCAP2026110300001"</span>, <span class="note">← 关联单据</span>
+      <span class="k-use">ud_97306_hongchong</span>: <span class="val">"蓝单"</span>, <span class="note">← 红蓝单标识</span>
+      <span class="k-use">ud_97306_project_name</span>: <span class="val">"储备物资项目-民品"</span>, <span class="note">← 项目名称</span>
+      <span class="k-use">ud_97306_account_name</span>: <span class="val">"1405.02 …"</span>, <span class="note">← 辅助核算科目</span>
+      <span class="k-use">supplier_name</span>: <span class="val">"北京悠智航宇科技有限公司"</span>, <span class="note">← 供货单位</span>
+      <span class="k-use">currency_name</span>: <span class="val">"人民币"</span>,     <span class="note">← 币别</span>
+      <span class="k-use">ud_97306_xiangmu_id</span>: <span class="val">"储备物资-民品"</span>, <span class="note">← 项目核算编码</span>
+      <span class="k-use">stock_name</span>: <span class="val">"宇航-民品-星上材料"</span>, <span class="note">← 入库仓库</span>
+      <span class="k-use">ud_97306_hetongNum</span>: <span class="val">""</span>,       <span class="note">← 合同编号</span>
+      <span class="k-use">purchaser_name</span>: <span class="val">"骆利利"</span>,     <span class="note">← 采购员</span>
+      <span class="k-use">pay_date</span>: <span class="val">""</span>,                 <span class="note">← 付款日期</span>
+      <span class="k-use">account_method</span>: <span class="val">"银行转账"</span>,   <span class="note">← 结算方式</span>
+      <span class="k-use">note</span>: <span class="val">""</span>,                       <span class="note">← 备注</span>
+      <span class="k-use">bill_no</span>: <span class="val">"CGRKD2026110300001"</span>, <span class="note">← 单号（页头 No.）</span>
+      <span class="k-use">builder_name</span>: <span class="val">"吴叶琼"</span>,       <span class="note">← 制单人</span>
+      <span class="k-use">build_date</span>: <span class="val">"1793669071"</span>,     <span class="note">← 制单时间（→ 2026-11-03 09:24）</span>
+      <span class="k-skip">bill_status</span>: <span class="val">"Y"</span>,
+      <span class="k-skip">number_rule_type_name</span>: <span class="val">"标准采购入库单"</span>,
+      <span class="k-skip">currency_accuracy</span>: <span class="val">"2"</span>,
+      <span class="k-skip">source_object_key</span>: <span class="val">"bill_erp_iqcapply"</span>,
+      <span class="k-skip">source_bill_id</span>: <span class="val">"2689"</span>,
+      <span class="k-skip">repay_condition</span>: <span class="val">"当天结算"</span>,
+      <span class="k-skip">repay_date</span>: <span class="val">"1793635200"</span>,
+      <span class="k-skip">bill_amount</span>: <span class="val">"35.40"</span>,
+      <span class="k-skip">ud_97306_tongyongwuzi</span>: <span class="val">"物资"</span>,
+      <span class="k-skip">ud_97306_yanfawuzi</span>: <span class="val">"否"</span>,
+      <span class="k-skip">ud_97306_chengbenyiju</span>: <span class="val">"详见表单附件"</span>,
+      <span class="k-skip">ud_97306_account_id</span>: <span class="val">"208121"</span>,
+      <span class="k-skip">ud_97306_account_number</span>: <span class="val">"1405.02"</span>,
+      <span class="k-skip">ud_97306_project_id</span>: <span class="val">"81001"</span>,
+      <span class="k-skip">builder_id</span>: <span class="val">"475919"</span>,
+      <span class="k-skip">company_id</span>: <span class="val">"97306"</span>,
+      <span class="k-skip">id</span>: <span class="val">"2754"</span>,
+      <span class="k-skip">object_key</span>: <span class="val">"bill_stock_in_purchase"</span>,
+      <span class="k-skip">print_count</span>: <span class="val">"0"</span>,
+      <span class="k-skip">…</span>
+    <span class="brace">}</span>,
+    <span class="k-use">entry1</span>: [                     <span class="note">← 物料明细（本例 1 行）</span>
+      <span class="brace">{</span>
+        <span class="k-use">usually_original_price</span>: <span class="val">"7.0796"</span>, <span class="note">← 单价</span>
+        <span class="k-use">stock_name</span>: <span class="val">"宇航-民品-星上材料"</span>, <span class="note">← 入库仓库</span>
+        <span class="k-use">position_name</span>: <span class="val">"1#-B03-06"</span>,   <span class="note">← 仓位</span>
+        <span class="k-use">sku_no</span>: <span class="val">"M04040202000005"</span>,  <span class="note">← 物料编码</span>
+        <span class="k-use">sku_name</span>: <span class="val">"氰基丙烯酸酯粘合剂（502）"</span>, <span class="note">← 物料名称</span>
+        <span class="k-use">product_detail</span>: <span class="val">"T-1"</span>,       <span class="note">← 规格型号</span>
+        <span class="k-use">ud_97306_gongyingshangpici</span>: <span class="val">""</span>, <span class="note">← 生产批次号/编号</span>
+        <span class="k-use">batch_number</span>: <span class="val">"20261103-20261002"</span>, <span class="note">← 批号</span>
+        <span class="k-use">usually_qty</span>: <span class="val">"5"</span>,           <span class="note">← 数量</span>
+        <span class="k-use">qty</span>: <span class="val">"5"</span>,                     <span class="note">← 基本单位数量</span>
+        <span class="k-use">usually_unit_name</span>: <span class="val">"支"</span>,     <span class="note">← 单位</span>
+        <span class="k-use">rebate_amount</span>: <span class="val">"0.00"</span>,       <span class="note">← 折扣额（使用返利）</span>
+        <span class="k-use">amount</span>: <span class="val">"35.40"</span>,              <span class="note">← 成本金额</span>
+        <span class="k-skip">sku_batch_type</span>: <span class="val">"ph"</span>,
+        <span class="k-skip">cost_amt</span>: <span class="val">"35.40"</span>,
+        <span class="k-skip">unit_cost</span>: <span class="val">"7.0796"</span>,
+        <span class="k-skip">price</span>: <span class="val">"7.0796"</span>,
+        <span class="k-skip">original_amount</span>: <span class="val">"35.40"</span>,
+        <span class="k-skip">tax_rate</span>: <span class="val">"0.13…"</span>,
+        <span class="k-skip">original_tax</span>: <span class="val">"4.60"</span>,
+        <span class="k-skip">original_tax_amount</span>: <span class="val">"40.00"</span>,
+        <span class="k-skip">unit</span>: <span class="val">"支"</span>,
+        <span class="k-skip">sku_id</span>: <span class="val">"10774"</span>,
+        <span class="k-skip">stock_id</span>: <span class="val">"11"</span>,
+        <span class="k-skip">position_id</span>: <span class="val">"2776"</span>,
+        <span class="k-skip">id</span>: <span class="val">"14868"</span>,
+        <span class="k-skip">…</span>
+      <span class="brace">}</span>
+    ],
+    <span class="k-skip">btns</span>: <span class="brace">{…}</span>,
+    <span class="k-use">workflow</span>: <span class="brace">{</span>                 <span class="note">← 审核流</span>
+      <span class="k-use">audit_entrys</span>: [{ <span class="k-use">user.name</span>: <span class="val">"王田田"</span> <span class="note">← 审核人</span> }],
+      <span class="k-skip">…</span>
+    <span class="brace">}</span>,
+    <span class="k-skip">convert</span>: null,
+    <span class="k-skip">service</span>: <span class="brace">{…}</span>,
+    <span class="k-skip">bill_flow_type</span>: 2,
+    <span class="k-skip">post_id</span>: <span class="val">"7218843"</span>
+  <span class="brace">}</span>,
+  <span class="k-skip">info</span>: <span class="brace">{…}</span>,
+  <span class="k-skip">model</span>: <span class="brace">{…}</span>,
+  <span class="k-skip">html</span>: <span class="val">"…"</span>,
+  <span class="k-use">show_name</span>: <span class="val">"采购入库单"</span>,     <span class="note">← 单据名称</span>
+  <span class="k-skip">view_type</span>: <span class="val">"30"</span>,
+  <span class="k-skip">view_key</span>: <span class="val">"nbykibn"</span>,
+  <span class="k-skip">root_view_key</span>: <span class="val">"nbykibn"</span>,
+  <span class="k-skip">view_id</span>: <span class="val">"233283"</span>,
+  <span class="k-skip">context_company_id</span>: <span class="val">"97306"</span>,
+  <span class="k-skip">object_key</span>: <span class="val">"bill_stock_in_purchase"</span>,
+  <span class="k-skip">ret</span>: 0,
+  <span class="k-skip">…</span>,
+  <span class="k-use">workflow_audit</span>: [<span class="val">"audited"</span>, <span class="val">"已审核"</span>], <span class="note">← 审核状态</span>
+  <span class="k-skip">wf_entry</span>: […],
+  <span class="k-use">reply_info</span>: <span class="val">"…王田田【已同意】 / 骆利利【转发】…"</span>, <span class="note">← 动态</span>
+  <span class="k-use">audit_info</span>: <span class="val">"…审核人 王田田…"</span>,   <span class="note">← 审核人展示</span>
+  <span class="k-use">post_id</span>: <span class="val">"7218843"</span>,           <span class="note">← 动态帖 ID</span>
+  <span class="k-use">button_auth</span>: [<span class="val">"reply"</span>, <span class="val">"print"</span>, …] <span class="note">← 可用按钮</span>
+<span class="brace">}</span></div>
+        <p class="hint">页面「记账状态」在本详情响应 header 中未返回（列表侧为 <code>voucher_status_name</code>）。界面「结算方式」显示与接口 <code>account_method</code>（银行转账）可能不一致，以接口字段为准。</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+function showMod(which) {
+  document.getElementById('mod-in').classList.toggle('show', which === 'in');
+  document.getElementById('mod-out').classList.toggle('show', which === 'out');
+  document.getElementById('mod-pur').classList.toggle('show', which === 'pur');
+  document.getElementById('tab-in').className = which === 'in' ? 'active-in' : '';
+  document.getElementById('tab-out').className = which === 'out' ? 'active-out' : '';
+  document.getElementById('tab-pur').className = which === 'pur' ? 'active-pur' : '';
+}
+</script>
+</body>
+</html>

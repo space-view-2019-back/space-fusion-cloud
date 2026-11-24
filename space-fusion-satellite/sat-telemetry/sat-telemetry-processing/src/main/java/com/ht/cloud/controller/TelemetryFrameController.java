@@ -7,6 +7,7 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.SatCustomDictGlobalConstant;
@@ -25,6 +26,7 @@ import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.ShowAlnesPushChannel;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.model.vo.UpdateAlnesPushChannel;
@@ -36,6 +38,8 @@ import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.startup.ParamDataPusher;
 import com.ht.cloud.telemetry.FrameQualityData;
+import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
+import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.thread.CanFrameHandleThread;
 import com.ht.cloud.thread.DataTransPackageThread;
 import com.ht.cloud.thread.TelemetryPlaybackThread;
@@ -57,9 +61,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -618,6 +626,134 @@ public class TelemetryFrameController {
         return CommonResponse.success(new ShowAlnesPushChannel(
                 Objects.requireNonNull(JacksonUtil.jsonToList(basicFeignService.customDictGet(SatCustomDictGlobalConstant.ALNES_PUSH_CHANNEL_USER).getInfo(), Long.class)).contains(SpaceFusionStpUtil.getLoginId())
                 , pushChannelList.getFirst()));
+    }
+
+
+    /**
+     * 通过远程文件回放遥测帧数据
+     *
+     * @param file            文件流
+     * @return
+     */
+    @SatPermission(apiDesc = "通过远程文件回放遥测帧数据", satellite = true)
+    @PostMapping("/datDecryptedData")
+    public CommonResponse<?> datDecryptedData(@RequestParam MultipartFile file, HttpServletResponse response) {
+        CommonResponse<FrameExtract> extractRet = extractFileData(file);
+        if (!extractRet.isStatus()) {
+            return extractRet;
+        }
+        FrameExtract frameExtract = extractRet.getInfo();
+        BSatellite satellite = frameExtract.getSatellite();
+        List<String> telemetryFrameList = new ArrayList<>();
+        Pattern pattern;
+        /* 如果属于常规帧，则使用正则表达式匹配帧数据 */
+        if (BSatellite.FrameTypeEnum.REGULAR.equals(satellite.getFrameType())) {
+            pattern = Pattern.compile(satellite.getRegularFrameParseConfig().getFrameRegex());
+        } else {
+            pattern = CacheManager.getAlnesPkgPattern(satellite.getId());
+        }
+        Matcher matcher = pattern.matcher(frameExtract.getHexData());
+        while (matcher.find()) {
+            telemetryFrameList.add(matcher.group());
+        }
+        byte[] sateCode = HexUtil.hexToBytes(satellite.getSignCode()),
+        firstPackageHeader = HexUtil.hexToBytes("1ACFFC1D");
+        TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
+                .telemetryPlanId(IdUtil.getSnowflakeNextId())
+                .frameInsertTime(Timestamp.valueOf(LocalDateTime.now()))
+                .skipDelayedPackage(false)
+                .parseParam(Boolean.FALSE)
+                .parseCustomizedParam(false)
+                .sendToHealthCheckQueue(false)
+                .pushByWebsocket(false)
+                .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.REALTIME)
+                .build();
+
+        if(CollectionUtil.isNotEmpty(telemetryFrameList)){
+            StringBuilder frameBuilder = new StringBuilder();
+            AtomicInteger frameCount = new AtomicInteger();
+            telemetryFrameList.forEach(data->{
+                TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satellite.getId(), HexUtil.hexToBytes(data), parseConfig);
+                RegularTelemetryFrame frameHandler = (RegularTelemetryFrame)TelemetryFrameFactory.makeTelemetryFrame(tcpData);
+                try {
+                    FrameUnpackResult frameUnpackResult = frameHandler.unpack();
+                    frameBuilder.append(ByteUtil.toHex(firstPackageHeader));
+                    frameBuilder.append(ByteUtil.toHex(sateCode));
+                    frameBuilder.append(ByteUtil.toHex( frameHandler.getFixedPackageData()));
+                    frameBuilder.append(ByteUtil.toHex(frameHandler.getCount()));
+                    frameBuilder.append(ByteUtil.toHex(frameHandler.getFirstPackageHeaderPointer()));
+                    frameBuilder.append(ByteUtil.toHex(frameHandler.getDecryptedData()));
+                    frameBuilder.append(ByteUtil.toHex(frameHandler.getChecksum()));
+                    frameCount.incrementAndGet();
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            log.info("{}#提取到遥测帧#{}", frameExtract.getSatellite().getCnName(), frameCount.get());
+            String tempName = frameExtract.getSatellite().getEnName() + "_" + UUID.randomUUID() + ".dat";
+            writeFile(response, tempName, frameBuilder);
+        }
+
+        return CommonResponse.success();
+    }
+
+    public static void main(String[] args) {
+        // 提取每个文件以1ACFFC1DDD43 开头，总长度为1024的字符串，最后16进制转byte ,统一转入一个dat里面
+        /* 遥测帧同步头(帧同步码+卫星识别码) */
+        String frameHeaderHex = "1ACFFC1DDD43";
+        /* 遥测帧固定长度(bytes) */
+        int frameByteLen = 1024;
+        /* 遥测帧固定长度(hex字符) */
+        int frameHexLen = frameByteLen * 2;
+        /* 遥测帧正则，以同步头开头、总长度为1024字节的十六进制串 */
+        Pattern framePattern = Pattern.compile(String.format("(?i)%s[0-9a-f]{%d}", frameHeaderHex, frameHexLen - frameHeaderHex.length()));
+        /* 行首时标正则，格式：2026/10/11    10:31:09.188 */
+        Pattern timeFlagPattern = Pattern.compile("^\\d{4}/\\d{1,2}/\\d{1,2}\\s+\\d{1,2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?\\s*");
+        /* 主路径，命令行第一个参数可指定 */
+        String rootPath =  "C:\\Users\\wh\\Documents\\zy03\\1";
+        /* 文件名列表，命令行第二个及之后的参数可指定，默认取主路径下所有txt文件 */
+        List<String> files = FileUtil.loopFiles(new File(rootPath), path -> "txt".equals(FileUtil.getSuffix(path)))
+                .stream().map(File::getName).toList();
+        if (StrUtil.isEmpty(rootPath) || CollectionUtil.isEmpty(files)) {
+            System.out.println("请指定待提取的txt文件路径或文件名！");
+            return;
+        }
+
+        /* 所有文件按行去除时标后拼接为统一的内容 */
+        StringBuilder allFrameData = new StringBuilder();
+        for (String fileName : files) {
+            File file = new File(rootPath, fileName);
+            if (!FileUtil.exist(file)) {
+                System.out.println(String.format("文件不存在，已跳过：%s", fileName));
+                continue;
+            }
+            /* 每次读取一个文件并按行读取，清除每行时标后放入统一的内容 */
+            AtomicInteger lineCount = new AtomicInteger();
+            try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+                String line;
+                while (ObjectUtil.isNotNull(line = reader.readLine())) {
+                    allFrameData.append(timeFlagPattern.matcher(line).replaceFirst(""));
+                    lineCount.incrementAndGet();
+                }
+            } catch (IOException e) {
+                throw new InvalidParamException(e.getMessage());
+            }
+            System.out.println(String.format("%s 读取 %s 行", fileName, lineCount.get()));
+        }
+
+        /* 在统一的内容中匹配遥测帧，16进制转byte后写入同一个dat文件 */
+        String mergeFilePath = FileUtil.normalize(rootPath + File.separator + "planFrameData_驭星_中兴2.4米_中移03星_2026年10月11日11时36分27秒_"+ RandomUtil.randomNumbers(3)+".dat");
+        AtomicInteger frameCount = new AtomicInteger();
+        try (FileOutputStream out = new FileOutputStream(mergeFilePath)) {
+            Matcher matcher = framePattern.matcher(allFrameData);
+            while (matcher.find()) {
+                out.write(HexUtil.hexToBytes(matcher.group()));
+                frameCount.incrementAndGet();
+            }
+        } catch (IOException e) {
+            throw new InvalidParamException(e.getMessage());
+        }
+        System.out.println(String.format("共提取遥测帧 %s 帧，已合并至文件：%s", frameCount.get(), mergeFilePath));
     }
 
 
