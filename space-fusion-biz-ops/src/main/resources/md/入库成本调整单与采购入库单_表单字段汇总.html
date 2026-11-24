@@ -18,6 +18,7 @@
     --detail-bg: #fce4ec;
     --detail: #c2185b;
     --pur: #00695c;
+    --app: #6a1b9a;
     --mono: Consolas, "Courier New", monospace;
     --sans: "Microsoft YaHei", "PingFang SC", sans-serif;
   }
@@ -90,6 +91,11 @@
     color: var(--pur);
     background: #e0f2f1;
     border-color: #80cbc4;
+  }
+  .tabs button.active-app {
+    color: var(--app);
+    background: #f3e5f5;
+    border-color: #ce93d8;
   }
 
   .main { padding: 16px 16px 40px; }
@@ -343,6 +349,7 @@
     <button type="button" id="tab-in" class="active-in" onclick="showMod('in')">入库成本调整</button>
     <!-- <button type="button" id="tab-out" onclick="showMod('out')">出库成本调整</button> -->
     <button type="button" id="tab-pur" onclick="showMod('pur')">采购入库单</button>
+    <button type="button" id="tab-app" onclick="showMod('app')">采购申请单</button>
   </div>
 </aside>
 
@@ -1103,6 +1110,295 @@
     </div>
   </div>
 
+  <!-- ===================== 采购申请单 ===================== -->
+  <div class="mod" id="mod-app">
+
+    <div class="section list">
+      <div class="bar"><span class="badge list">列表</span>采购申请单 · 列表接口</div>
+      <div class="body">
+        <div class="row">
+          <div class="k">请求</div>
+          <div class="v"><span class="method">POST</span>https://10.67.232.19/erp/ajax/get_obj_view_list/context_company_id:97306/view_type:32/view_key:cyfipyjm/object_key:bill_purchaseing_apply/root_view_key:cyfipyjm</div>
+        </div>
+        <div class="row">
+          <div class="k">认证</div>
+          <div class="v"><span class="auth-tag">Cookie</span>携带登录态 Cookie</div>
+        </div>
+        <div class="row">
+          <div class="k">表单</div>
+          <div class="v">filter=[{"val":[{"name":"bill_date","val":{"range":"custom","start":"2026-08-24","end":"2026-11-24"},"action":"date_range"}],"relation":"OR"}]<br>filter_detail={}<br>keyword_is_detail=1<br>sum_col={"entry1":["usually_qty","qty"]}<br>show_total=1<br>page=1<br>rows=200</div>
+        </div>
+
+        <h3>返回结构说明</h3>
+        <div class="map">
+          <p>本接口 <code>keyword_is_detail=1</code>，返回的是<b>明细行级</b>数据</p>
+          <table>
+            <thead>
+              <tr><th style="width:26%">前缀</th><th style="width:30%">含义</th><th>说明</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="f">header_*</td><td>单据表头</td><td>同一张单据的多行会重复返回相同的表头值</td></tr>
+              <tr><td class="f">entry1_*</td><td>申请明细行</td><td>一行 = 一条申请明细；<code>entry1_order_index</code> 为行序号</td></tr>
+              <tr><td class="f">（无前缀）</td><td>行级公共字段</td><td><code>data_id</code> / <code>object_key</code> / <code>detail_view_key</code> / <code>add_view_key</code> / <code>view_key</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">因此 <code>total</code> = 明细行数（示例 7 行 / 5 张单据），<code>sum_row</code> 按 <code>sum_col</code> 对<b>明细</b>字段求和，不是按单据求和。</p>
+
+        <h3>表头字段（header_*）</h3>
+        <table>
+          <thead>
+            <tr><th style="width:30%">字段</th><th style="width:34%">示例</th><th>说明</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="f">header_bill_date</td><td class="e">1793808000</td><td>单据日期（→ 2026-11-05）</td></tr>
+            <tr><td class="f">header_bill_no</td><td class="e">CGSQD2026110500001</td><td>单据编号</td></tr>
+            <tr><td class="f">header_number_rule_type_name</td><td>标准采购申请单</td><td>单据类型</td></tr>
+            <tr><td class="f">header_bill_status_name</td><td>已审核 / 审核中</td><td>单据状态</td></tr>
+            <tr><td class="f">header_bill_status</td><td class="e">Y / S</td><td>状态码（Y=已审核，S=审核中）</td></tr>
+            <tr><td class="f">header_purchase_status_name</td><td>全部采购 / 待采购</td><td>采购状态</td></tr>
+            <tr><td class="f">header_close_status_name</td><td>自动关闭 / 正常</td><td>关闭状态</td></tr>
+            <tr><td class="f">header_builder_name</td><td>马国庆</td><td>制单人</td></tr>
+            <tr><td class="f">header_applier_name</td><td>马国庆</td><td>申请人</td></tr>
+            <tr><td class="f">header_apply_dpet_name</td><td>控制工程室</td><td>申请部门</td></tr>
+            <tr><td class="f">header_currency_key</td><td class="e">CNY</td><td>币别</td></tr>
+            <tr><td class="f">header_print_count</td><td class="e">0</td><td>打印次数</td></tr>
+            <tr><td class="f">header_purchase_qty</td><td class="e">4.00</td><td>已采购数量合计</td></tr>
+            <tr><td class="f">header_bill_qty</td><td class="e">4.00</td><td>申请数量合计</td></tr>
+            <tr><td class="f">header_ud_97306_project_name</td><td>卫星姿轨控软件研制服务</td><td>项目名称</td></tr>
+            <tr><td class="f">header_ud_97306_account_name</td><td>1405.03 宇航-民品-地面材料</td><td>辅助核算科目</td></tr>
+            <tr><td class="f">header_ud_97306_tongyongwuzi</td><td>物资 / 外协外购</td><td>通用物资（物资 / 外协外购）</td></tr>
+            <tr><td class="f">header_ud_97306_yewuleixing</td><td>计划外</td><td>业务类型</td></tr>
+            <tr><td class="f">header_ud_97306_lingxingcaigou</td><td>是 / 否</td><td>零星采购</td></tr>
+            <tr><td class="f">header_ud_97306_yanfawuzi</td><td>否</td><td>研发物资</td></tr>
+            <tr><td class="f">header_id</td><td class="e">954</td><td>单据 ID（详情路由用）</td></tr>
+            <tr><td class="f">header_object_key</td><td class="e">bill_purchaseing_apply</td><td>对象 key</td></tr>
+            <tr><td class="f">header_detail_view_key</td><td class="e">daszusax</td><td>详情视图 key（详情路由用）</td></tr>
+            <tr><td class="f">header_add_view_key</td><td class="e">cyezxono</td><td>新增视图 key</td></tr>
+          </tbody>
+        </table>
+
+        <h3>明细字段（entry1_*）</h3>
+        <table>
+          <thead>
+            <tr><th style="width:30%">字段</th><th style="width:34%">示例</th><th>说明</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="f">entry1_sku_no</td><td class="e">M01079900000100</td><td>物料编码</td></tr>
+            <tr><td class="f">entry1_sku_name</td><td>连接器</td><td>物料名称</td></tr>
+            <tr><td class="f">entry1_product_detail</td><td>VHDCI 68芯连接器</td><td>规格型号</td></tr>
+            <tr><td class="f">entry1_price</td><td class="e">0.0000</td><td>单价（申请单上通常为 0）</td></tr>
+            <tr><td class="f">entry1_usually_qty</td><td class="e">2</td><td>申请数量（计数量）</td></tr>
+            <tr><td class="f">entry1_qty</td><td class="e">2</td><td>基本单位数量</td></tr>
+            <tr><td class="f">entry1_purchase_qty</td><td class="e">2</td><td>已采购数量（外协类明细为 0）</td></tr>
+            <tr><td class="f">entry1_usually_unit_name</td><td>只</td><td>计量单位名称</td></tr>
+            <tr><td class="f">entry1_unit</td><td>只</td><td>单位</td></tr>
+            <tr><td class="f">entry1_usually_unit_accuracy</td><td class="e">0</td><td>单位精度</td></tr>
+            <tr><td class="f">entry1_supplier_name</td><td class="e">（空）</td><td>供应商（申请阶段一般为空）</td></tr>
+            <tr><td class="f">entry1_close_status_name</td><td>自动关闭 / 正常</td><td>明细关闭状态</td></tr>
+            <tr><td class="f">entry1_order_index</td><td class="e">0</td><td>明细行序号</td></tr>
+            <tr><td class="f">entry1_id</td><td class="e">6006</td><td>明细行 ID</td></tr>
+            <tr><td class="f">entry1_xsdd_no</td><td class="e">（空）</td><td>销售订单号</td></tr>
+            <tr><td class="f">entry1_xsdd_hh_no</td><td class="e">（空）</td><td>销售订单行号</td></tr>
+            <tr><td class="f">entry1_ud_97306_pm_name</td><td>1405.03 宇航-民品-地面材料</td><td>项目/核算名称（= 辅助核算科目）</td></tr>
+            <tr><td class="f">entry1_ud_97306_pm_no</td><td>卫星姿轨控软件研制服务</td><td>项目名称</td></tr>
+            <tr><td class="f">entry1_ud_97306_tichubumen</td><td>系统工程部</td><td>提货部门</td></tr>
+            <tr><td class="f">entry1_ud_97306_yongtu</td><td>地面</td><td>用途</td></tr>
+            <tr><td class="f">entry1_ud_97306_shengchanchangshang</td><td>询比价</td><td>生产厂商</td></tr>
+            <tr><td class="f">entry1_ud_97306_tuijian_gongyingshang</td><td class="e">（空）/ 询比价确定</td><td>推荐供应商</td></tr>
+            <tr><td class="f">entry1_ud_97306_xuqiuriqi</td><td class="e">1793808000</td><td>需求日期（→ 2026-11-05）</td></tr>
+            <tr><td class="f">entry1_ud_97306_cankaodanjia</td><td class="e">（空）/ 1300000</td><td>参考单价</td></tr>
+            <tr><td class="f">entry1_ud_97306_hegegongfangmulu</td><td>目录外 / 目录内</td><td>合格供方目录</td></tr>
+            <tr><td class="f">entry1_ud_97306_inspection_type_name</td><td>免检</td><td>检验类型</td></tr>
+            <tr><td class="f">entry1_ud_97306_wlbm</td><td class="e">（空）</td><td>物料编码</td></tr>
+            <tr><td class="f">entry1_ud_97306_suoshuxiangmu</td><td class="e">（空）</td><td>锁属项目</td></tr>
+            <tr><td class="f">entry1_ud_97306_wuliaopinzhong</td><td class="e">（空 / null）</td><td>物料品种</td></tr>
+            <tr><td class="f">entry1_ud_97306_daihao</td><td class="e">（空）</td><td>代号</td></tr>
+            <tr><td class="f">entry1_ud_97306_bianhao</td><td class="e">（空）</td><td>编号</td></tr>
+            <tr><td class="f">entry1_ud_97306_jishubiaozhun</td><td class="e">（空）</td><td>技术标准</td></tr>
+            <tr><td class="f">entry1_ud_97306_qiangdudengji</td><td class="e">（空）</td><td>强度等级</td></tr>
+            <tr><td class="f">entry1_ud_97306_cailiao</td><td class="e">（空）</td><td>材料</td></tr>
+            <tr><td class="f">entry1_ud_97306_biaomianchuli</td><td class="e">（空）</td><td>表面处理</td></tr>
+            <tr><td class="f">entry1_ud_97306_paihao</td><td class="e">（空）</td><td>牌号</td></tr>
+            <tr><td class="f">entry1_ud_97306_diancanshu</td><td class="e">（空）</td><td>电参数</td></tr>
+            <tr><td class="f">entry1_ud_97306_fengzhuangleixing</td><td class="e">（空）</td><td>封装类型</td></tr>
+            <tr><td class="f">entry1_ud_97306_waixingchicun</td><td class="e">（空）</td><td>外形尺寸</td></tr>
+            <tr><td class="f">entry1_ud_97306_fujiaxieyi</td><td class="e">（空）</td><td>附加协议</td></tr>
+            <tr><td class="f">entry1_ud_97306_peitaowendang</td><td class="e">（空）</td><td>配套文档</td></tr>
+            <tr><td class="f">entry1_ud_97306_teshushuoming</td><td class="e">（空）/ 住宿、用餐</td><td>特殊说明</td></tr>
+            <tr><td class="f">entry1_ud_97306_dingzhiyaoqiu</td><td class="e">（空）</td><td>定制要求</td></tr>
+            <tr><td class="f">entry1_ud_97306_zhiliangdengji</td><td class="e">（空）</td><td>质量等级</td></tr>
+            <tr><td class="f">entry1_ud_97306_baozhengdanwei</td><td class="e">（空）</td><td>保障单位</td></tr>
+            <tr><td class="f">entry1_ud_97306_guifanhao</td><td class="e">（空）</td><td>规范号</td></tr>
+            <tr><td class="f">entry1_ud_97306_jinkouorguochan</td><td class="e">（空）</td><td>进口/国产</td></tr>
+          </tbody>
+        </table>
+
+        <h3>返回 obj 展开（首行）</h3>
+        <div class="obj-legend">
+          <span><i class="lg-use">key</i>用得上 · 绿色 + 说明</span>
+          <span><i class="lg-skip">key</i>用不上 · 下划线置灰</span>
+        </div>
+        <div class="obj"><span class="brace">{</span>
+  <span class="k-skip">ret_msg</span>: null,
+  <span class="k-use">rows</span>: [                               <span class="note">← 明细行数组</span>
+    <span class="brace">{</span>
+      <span class="k-use">header_bill_no</span>: <span class="val">"CGSQD2026110500001"</span>,  <span class="note">← 单据编号</span>
+      <span class="k-use">header_bill_date</span>: <span class="val">"1793808000"</span>,        <span class="note">← 单据日期（→ 2026-11-05）</span>
+      <span class="k-use">header_bill_status_name</span>: <span class="val">"已审核"</span>,   <span class="note">← 单据状态</span>
+      <span class="k-use">header_purchase_status_name</span>: <span class="val">"全部采购"</span>, <span class="note">← 采购状态</span>
+      <span class="k-use">header_applier_name</span>: <span class="val">"马国庆"</span>,        <span class="note">← 申请人</span>
+      <span class="k-use">header_apply_dpet_name</span>: <span class="val">"控制工程室"</span>,  <span class="note">← 申请部门</span>
+      <span class="k-use">header_ud_97306_project_name</span>: <span class="val">"卫星姿轨控软件研制服务"</span>, <span class="note">← 项目名称</span>
+      <span class="k-use">header_ud_97306_account_name</span>: <span class="val">"1405.03 宇航-民品-地面材料"</span>, <span class="note">← 辅助核算科目</span>
+      <span class="k-use">header_bill_qty</span>: <span class="val">"4.00"</span>,             <span class="note">← 申请数量合计</span>
+      <span class="k-use">header_purchase_qty</span>: <span class="val">"4.00"</span>,         <span class="note">← 已采购数量合计</span>
+      <span class="k-skip">header_number_rule_type_name</span>: <span class="val">"标准采购申请单"</span>,
+      <span class="k-skip">header_builder_name</span>: <span class="val">"马国庆"</span>,
+      <span class="k-skip">header_close_status_name</span>: <span class="val">"自动关闭"</span>,
+      <span class="k-skip">header_currency_key</span>: <span class="val">"CNY"</span>,
+      <span class="k-skip">header_print_count</span>: <span class="val">"0"</span>,
+      <span class="k-skip">header_bill_status</span>: <span class="val">"Y"</span>,
+      <span class="k-skip">header_ud_97306_tongyongwuzi</span>: <span class="val">"物资"</span>,
+      <span class="k-skip">header_ud_97306_yewuleixing</span>: <span class="val">"计划外"</span>,
+      <span class="k-skip">header_ud_97306_lingxingcaigou</span>: <span class="val">"是"</span>,
+      <span class="k-skip">header_ud_97306_yanfawuzi</span>: <span class="val">"否"</span>,
+      <span class="k-use">entry1_sku_no</span>: <span class="val">"M01079900000100"</span>,     <span class="note">← 物料编码</span>
+      <span class="k-use">entry1_sku_name</span>: <span class="val">"连接器"</span>,              <span class="note">← 物料名称</span>
+      <span class="k-use">entry1_product_detail</span>: <span class="val">"VHDCI 68芯连接器"</span>, <span class="note">← 规格型号</span>
+      <span class="k-use">entry1_usually_qty</span>: <span class="val">"2"</span>,                <span class="note">← 申请数量</span>
+      <span class="k-use">entry1_qty</span>: <span class="val">"2"</span>,                      <span class="note">← 基本单位数量</span>
+      <span class="k-use">entry1_usually_unit_name</span>: <span class="val">"只"</span>,        <span class="note">← 计量单位</span>
+      <span class="k-use">entry1_ud_97306_xuqiuriqi</span>: <span class="val">"1793808000"</span>,  <span class="note">← 需求日期（→ 2026-11-05）</span>
+      <span class="k-use">entry1_ud_97306_cankaodanjia</span>: <span class="val">""</span>,       <span class="note">← 参考单价</span>
+      <span class="k-skip">entry1_price</span>: <span class="val">"0.0000"</span>,
+      <span class="k-skip">entry1_purchase_qty</span>: <span class="val">"2"</span>,
+      <span class="k-skip">entry1_unit</span>: <span class="val">"只"</span>,
+      <span class="k-skip">entry1_usually_unit_accuracy</span>: <span class="val">"0"</span>,
+      <span class="k-skip">entry1_supplier_name</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_close_status_name</span>: <span class="val">"自动关闭"</span>,
+      <span class="k-skip">entry1_order_index</span>: <span class="val">"0"</span>,
+      <span class="k-skip">entry1_id</span>: <span class="val">"6006"</span>,
+      <span class="k-skip">entry1_xsdd_no</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_xsdd_hh_no</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_pm_name</span>: <span class="val">"1405.03 宇航-民品-地面材料"</span>,
+      <span class="k-skip">entry1_ud_97306_pm_no</span>: <span class="val">"卫星姿轨控软件研制服务"</span>,
+      <span class="k-skip">entry1_ud_97306_wlbm</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_suoshuxiangmu</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_wuliaopinzhong</span>: null,
+      <span class="k-skip">entry1_ud_97306_tichubumen</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_yongtu</span>: <span class="val">"地面"</span>,
+      <span class="k-skip">entry1_ud_97306_shengchanchangshang</span>: <span class="val">"询比价"</span>,
+      <span class="k-skip">entry1_ud_97306_tuijian_gongyingshang</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_hegegongfangmulu</span>: <span class="val">"目录外"</span>,
+      <span class="k-skip">entry1_ud_97306_inspection_type_name</span>: <span class="val">"免检"</span>,
+      <span class="k-skip">entry1_ud_97306_zhiliangdengji</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_baozhengdanwei</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_guifanhao</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_jinkouorguochan</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_daihao</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_bianhao</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_jishubiaozhun</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_qiangdudengji</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_cailiao</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_biaomianchuli</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_paihao</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_diancanshu</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_fengzhuangleixing</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_waixingchicun</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_fujiaxieyi</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_peitaowendang</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_teshushuoming</span>: <span class="val">""</span>,
+      <span class="k-skip">entry1_ud_97306_dingzhiyaoqiu</span>: <span class="val">""</span>,
+      <span class="k-use">data_id</span>: <span class="val">"954"</span>,                     <span class="note">← 详情路由 data_id</span>
+      <span class="k-use">detail_view_key</span>: <span class="val">"daszusax"</span>,         <span class="note">← 详情路由 root_view_key</span>
+      <span class="k-use">object_key</span>: <span class="val">"bill_purchaseing_apply"</span>, <span class="note">← 详情路由 object_key</span>
+      <span class="k-skip">add_view_key</span>: <span class="val">"cyezxono"</span>,
+      <span class="k-skip">view_key</span>: <span class="val">"cyfipyjm"</span>
+    <span class="brace">}</span>,
+    <span class="k-skip">…同单据其余明细行…</span>
+  ],
+  <span class="k-use">page</span>: <span class="val">"1"</span>,                        <span class="note">← 当前页</span>
+  <span class="k-use">sum_row</span>: <span class="brace">{</span>                       <span class="note">← 明细合计（按 sum_col）</span>
+    <span class="k-use">entry1_usually_qty</span>: <span class="val">"17"</span>,          <span class="note">← 申请数量合计</span>
+    <span class="k-use">entry1_qty</span>: <span class="val">"17"</span>,                <span class="note">← 基本单位数量合计</span>
+    <span class="k-skip">…其余字段为 null / 空串…</span>
+  <span class="brace">}</span>,
+  <span class="k-skip">other_res</span>: null,
+  <span class="k-use">total</span>: <span class="val">"7"</span>                        <span class="note">← 明细行总条数（非单据数）</span>
+<span class="brace">}</span></div>
+        <p class="hint">本接口无金额类字段（无 <code>bill_amount</code> / <code>tax_bill_amount</code> / <code>voucher_status_name</code>），也无 <code>ud_97306_xiangmu_id</code>、<code>stock_name</code>、<code>supplier_name</code>（表头）等采购入库单字段。</p>
+      </div>
+    </div>
+
+    <div class="section detail" id="app-detail">
+      <div class="bar"><span class="badge detail">详情单</span>采购申请单 · 详情接口</div>
+      <div class="body">
+        <div class="row">
+          <div class="k">请求</div>
+          <div class="v"><span class="method">POST</span>erp_view_api</div>
+        </div>
+        <div class="row">
+          <div class="k">认证</div>
+          <div class="v"><span class="auth-tag">Cookie</span>携带登录态 Cookie</div>
+        </div>
+
+        <h3>完整 URL（示例）</h3>
+        <div class="full-url">https://10.67.232.19/erp/ajax/erp_view_api/root_view_key:<em>daszusax</em>/load_type:load_view_by_objectkey_and_dataid/data_id:<em>954</em>/object_key:<em>bill_purchaseing_apply</em>/is_check:true/</div>
+
+        <h3>路由参数怎么拼</h3>
+        <div class="map">
+          <p>从列表返回字段 → 填到详情 URL 路径里</p>
+          <table>
+            <thead>
+              <tr><th>列表字段</th><th></th><th>详情 URL 路径段</th><th>本例取值</th></tr>
+            </thead>
+            <tbody>
+              <tr class="route">
+                <td class="f">header_detail_view_key</td>
+                <td class="arrow">→</td>
+                <td class="f">root_view_key</td>
+                <td class="e">daszusax</td>
+              </tr>
+              <tr class="route">
+                <td class="f">header_id</td>
+                <td class="arrow">→</td>
+                <td class="f">data_id</td>
+                <td class="e">954</td>
+              </tr>
+              <tr class="route">
+                <td class="f">object_key</td>
+                <td class="arrow">→</td>
+                <td class="f">object_key</td>
+                <td class="e">bill_purchaseing_apply</td>
+              </tr>
+              <tr>
+                <td class="f">（固定）</td>
+                <td class="arrow">→</td>
+                <td class="f">load_type</td>
+                <td class="e">load_view_by_objectkey_and_dataid</td>
+              </tr>
+              <tr>
+                <td class="f">（固定）</td>
+                <td class="arrow">→</td>
+                <td class="f">is_check</td>
+                <td class="e">true</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>URL 模板</h3>
+        <div class="row">
+          <div class="k">模板</div>
+          <div class="v">https://10.67.232.19/erp/ajax/erp_view_api/root_view_key:{header_detail_view_key}/load_type:load_view_by_objectkey_and_dataid/data_id:{header_id}/object_key:bill_purchaseing_apply/is_check:true/</div>
+        </div>
+
+        <p class="hint">详情响应的字段展开尚未采集（本单据的 <code>detail_view_key</code> = <code>daszusax</code>，与采购入库单 <code>nbykibn</code> 不同）。上表的路由取自列表返回的 <code>header_detail_view_key</code> / <code>header_id</code> / <code>object_key</code>；按其他单据惯例，详情响应中表头位于 <code>data.header</code>、明细位于 <code>data.entry1[]</code>，字段名不带 <code>header_</code> / <code>entry1_</code> 前缀。</p>
+      </div>
+    </div>
+  </div>
+
 </div>
 </div>
 
@@ -1111,9 +1407,12 @@ function showMod(which) {
   document.getElementById('mod-in').classList.toggle('show', which === 'in');
   document.getElementById('mod-out').classList.toggle('show', which === 'out');
   document.getElementById('mod-pur').classList.toggle('show', which === 'pur');
+  document.getElementById('mod-app').classList.toggle('show', which === 'app');
   document.getElementById('tab-in').className = which === 'in' ? 'active-in' : '';
-  document.getElementById('tab-out').className = which === 'out' ? 'active-out' : '';
   document.getElementById('tab-pur').className = which === 'pur' ? 'active-pur' : '';
+  document.getElementById('tab-app').className = which === 'app' ? 'active-app' : '';
+  var out = document.getElementById('tab-out');
+  if (out) { out.className = which === 'out' ? 'active-out' : ''; }
 }
 </script>
 </body>
