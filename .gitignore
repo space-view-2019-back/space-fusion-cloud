@@ -27,6 +27,9 @@ __pycache__/
 # 忽略本地临时工作目录
 **/.tmpwork/
 
+# 忽略本地JDK/Maven工具链目录
+/.tmp-jdk/
+
 # 忽略AI工具产物
 /.serena/
 /.spec-workflow/
