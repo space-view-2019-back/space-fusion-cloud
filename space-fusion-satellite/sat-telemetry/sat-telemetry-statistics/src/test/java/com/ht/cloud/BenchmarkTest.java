@@ -24,6 +24,8 @@ public class BenchmarkTest {
     @Benchmark
     public void test1() throws Exception {
 
+
+
         NumberFormatUtil.formatToFourDecimalWithUnit(0.996,"hx");
     }
 
