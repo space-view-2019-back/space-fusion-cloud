@@ -45,7 +45,7 @@ services:
         max-size: "300m"
 
   sat-space-dynamics:
-    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-space-dynamics:pro-102001
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/sat-space-dynamics:pro-072401
     build:
       context: ./space-fusion-satellite/sat-space-dynamics
     logging:
