@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.ErpStockInCostAdjustmentMapper">
+
+    <insert id="batchUpsert">
+        INSERT INTO erp_stock_in_cost_adjustment
+        (id, bill_no, bill_amount, bill_date, bill_status_name, voucher_status_name, builder_name, builder_id,
+         stock_name, source_bill_no, ud_97306_project_name, ud_97306_xiangmu_id, ud_97306_account_name, note,
+         print_count, bill_status, company_id, data_id, add_view_key, view_key, source_object_key, source_rule_key,
+         detail_view_key, object_key, created_at, updated_at)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id}, #{item.billNo}, #{item.billAmount}, #{item.billDate}, #{item.billStatusName},
+             #{item.voucherStatusName}, #{item.builderName}, #{item.builderId},
+             #{item.stockName}, #{item.sourceBillNo}, #{item.ud97306ProjectName}, #{item.ud97306XiangmuId},
+             #{item.ud97306AccountName}, #{item.note},
+             #{item.printCount}, #{item.billStatus}, #{item.companyId}, #{item.dataId}, #{item.addViewKey},
+             #{item.viewKey}, #{item.sourceObjectKey}, #{item.sourceRuleKey},
+             #{item.detailViewKey}, #{item.objectKey}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        </foreach>
+        ON CONFLICT (id) DO UPDATE SET
+            bill_no = EXCLUDED.bill_no,
+            bill_amount = EXCLUDED.bill_amount,
+            bill_date = EXCLUDED.bill_date,
+            bill_status_name = EXCLUDED.bill_status_name,
+            voucher_status_name = EXCLUDED.voucher_status_name,
+            builder_name = EXCLUDED.builder_name,
+            builder_id = EXCLUDED.builder_id,
+            stock_name = EXCLUDED.stock_name,
+            source_bill_no = EXCLUDED.source_bill_no,
+            ud_97306_project_name = EXCLUDED.ud_97306_project_name,
+            ud_97306_xiangmu_id = EXCLUDED.ud_97306_xiangmu_id,
+            ud_97306_account_name = EXCLUDED.ud_97306_account_name,
+            note = EXCLUDED.note,
+            print_count = EXCLUDED.print_count,
+            bill_status = EXCLUDED.bill_status,
+            company_id = EXCLUDED.company_id,
+            data_id = EXCLUDED.data_id,
+            add_view_key = EXCLUDED.add_view_key,
+            view_key = EXCLUDED.view_key,
+            source_object_key = EXCLUDED.source_object_key,
+            source_rule_key = EXCLUDED.source_rule_key,
+            detail_view_key = EXCLUDED.detail_view_key,
+            object_key = EXCLUDED.object_key,
+            updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+</mapper>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.ErpBillStockInPurchaseMapper">
+
+    <insert id="batchUpsert">
+        INSERT INTO erp_bill_stock_in_purchase
+        (id, bill_date, bill_no, builder_name, purchaser_name, bill_status_name, voucher_status_name, supplier_name,
+         ud_97306_project_name, ud_97306_xiangmu_id, ud_97306_account_name, stock_name, bill_qty,
+         ud_97306_hongchong, currency_name, no_confirm_amount, confirm_amount, source_bill_no, note, print_count,
+         ud_97306_account_number, ud_97306_account_id, ud_97306_project_id, ud_97306_hetongnum, data_id,
+         detail_view_key, object_key, created_at, updated_at)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id}, #{item.billDate}, #{item.billNo}, #{item.builderName}, #{item.purchaserName},
+             #{item.billStatusName}, #{item.voucherStatusName}, #{item.supplierName},
+             #{item.ud97306ProjectName}, #{item.ud97306XiangmuId}, #{item.ud97306AccountName}, #{item.stockName},
+             #{item.billQty},
+             #{item.ud97306Hongchong}, #{item.currencyName}, #{item.noConfirmAmount}, #{item.confirmAmount},
+             #{item.sourceBillNo}, #{item.note}, #{item.printCount},
+             #{item.ud97306AccountNumber}, #{item.ud97306AccountId}, #{item.ud97306ProjectId},
+             #{item.ud97306HetongNum}, #{item.dataId},
+             #{item.detailViewKey}, #{item.objectKey}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        </foreach>
+        ON CONFLICT (id) DO UPDATE SET
+            bill_date = EXCLUDED.bill_date,
+            bill_no = EXCLUDED.bill_no,
+            builder_name = EXCLUDED.builder_name,
+            purchaser_name = EXCLUDED.purchaser_name,
+            bill_status_name = EXCLUDED.bill_status_name,
+            voucher_status_name = EXCLUDED.voucher_status_name,
+            supplier_name = EXCLUDED.supplier_name,
+            ud_97306_project_name = EXCLUDED.ud_97306_project_name,
+            ud_97306_xiangmu_id = EXCLUDED.ud_97306_xiangmu_id,
+            ud_97306_account_name = EXCLUDED.ud_97306_account_name,
+            stock_name = EXCLUDED.stock_name,
+            bill_qty = EXCLUDED.bill_qty,
+            ud_97306_hongchong = EXCLUDED.ud_97306_hongchong,
+            currency_name = EXCLUDED.currency_name,
+            no_confirm_amount = EXCLUDED.no_confirm_amount,
+            confirm_amount = EXCLUDED.confirm_amount,
+            source_bill_no = EXCLUDED.source_bill_no,
+            note = EXCLUDED.note,
+            print_count = EXCLUDED.print_count,
+            ud_97306_account_number = EXCLUDED.ud_97306_account_number,
+            ud_97306_account_id = EXCLUDED.ud_97306_account_id,
+            ud_97306_project_id = EXCLUDED.ud_97306_project_id,
+            ud_97306_hetongnum = EXCLUDED.ud_97306_hetongnum,
+            data_id = EXCLUDED.data_id,
+            detail_view_key = EXCLUDED.detail_view_key,
+            object_key = EXCLUDED.object_key,
+            updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+</mapper>
