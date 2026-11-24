@@ -1,9 +1,14 @@
 """
 应用程序主入口
+
+模态识别 API 版本: v3 (2026-10-10)
+  - v1: 单变量 BIC+HMM 模态识别 (POST /analysis-hub/mode/recognize)
+  - v2: 多变量 BIC+HMM 联合模态识别 (POST /analysis-hub/mode/recognize-joint)
+  - v3: 引入"主参数-参考参数"自动成对检测与正常状态摘要
 """
 from fastapi import FastAPI
 
-from routers import param_classifier, anomaly_detection
+from routers import param_classifier, anomaly_detection, mode_recognition
 
 # 创建 FastAPI 应用实例
 app = FastAPI(
@@ -16,6 +21,8 @@ app = FastAPI(
 app.include_router(param_classifier.router, prefix="/analysis-hub")
 # 包含智能异常检测功能的路由
 app.include_router(anomaly_detection.router, prefix="/analysis-hub")
+# 包含 BIC+HMM 模态识别功能的路由 (单变量 + 多变量主参数-参考参数, v3)
+app.include_router(mode_recognition.router, prefix="/analysis-hub")
 
 
 @app.get("/", tags=["根路径"])

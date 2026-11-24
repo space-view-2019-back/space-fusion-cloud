@@ -1,0 +1,9 @@
+services:
+  telemetry-analysis-service-api:
+    image: swr.cn-south-1.myhuaweicloud.com/space-fusion/telemetry-analysis-service-api:test-011601
+    build:
+      context: ./
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
