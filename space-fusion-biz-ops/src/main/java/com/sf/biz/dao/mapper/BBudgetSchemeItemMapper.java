@@ -3,6 +3,7 @@ package com.sf.biz.dao.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.sf.biz.model.bo.budget.BudgetAnalysisItemBO;
 import com.sf.biz.model.entity.BBudgetSchemeItem;
+import com.sf.biz.model.vo.budget.BudgetExecutionRowVO;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
@@ -32,5 +33,15 @@ public interface BBudgetSchemeItemMapper extends BaseMapper<BBudgetSchemeItem> {
                                                    @Param("dataScope") Integer dataScope,
                                                    @Param("projectType") Integer projectType,
                                                    @Param("projectId") Long projectId);
+
+    /**
+     * 预算执行跟踪列表：按 项目 × 年度 汇总预算数与已执行数（不分页、不区分模板科目）
+     *
+     * @param dataScope   数据口径
+     * @param projectType 项目类型，可空
+     * @return 汇总行
+     */
+    List<BudgetExecutionRowVO> selectExecutionRows(@Param("dataScope") Integer dataScope,
+                                                   @Param("projectType") Integer projectType);
 
 }

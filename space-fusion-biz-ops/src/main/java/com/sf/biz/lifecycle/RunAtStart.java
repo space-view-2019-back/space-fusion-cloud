@@ -25,14 +25,14 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args)  {
-        erpCrawlService.crawlAll();
+//        erpCrawlService.crawlAll();
     }
 
     /**
      * 脚本2：定时爬取ERP单据数据
      * 每小时执行一次，爬取入库成本调整单、采购入库单并入库
      */
-    @Scheduled(cron = "0 0 * * * ?")
+    /*@Scheduled(cron = "0 0 * * * ?")
     public void crawlErpData() {
         if (!erpCrawling.compareAndSet(false, true)) {
             log.warn("上一轮ERP数据爬取尚未结束，本次跳过");
@@ -45,7 +45,7 @@ public class RunAtStart implements ApplicationRunner {
         } finally {
             erpCrawling.set(false);
         }
-    }
+    }*/
 
 
 }
