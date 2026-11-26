@@ -1,0 +1,23 @@
+{
+  "name": "biz-ops-agent",
+  "private": true,
+  "version": "0.1.0",
+  "description": "业务运营智能体：React + Hono + Pi Agent，生产前后端一体",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev:server",
+    "dev:server": "npm run dev -w @biz-ops-agent/server",
+    "dev:web": "npm run dev -w @biz-ops-agent/web",
+    "build:web": "npm run build -w @biz-ops-agent/web",
+    "build:server": "npm run build -w @biz-ops-agent/server",
+    "build": "npm run build:web && npm run build:server",
+    "release": "node scripts/release.mjs",
+    "start": "npm run start -w @biz-ops-agent/server",
+    "typecheck": "npm run typecheck -w @biz-ops-agent/server && npm run typecheck -w @biz-ops-agent/web"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}
