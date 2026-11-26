@@ -32,4 +32,25 @@
         order by i.project_id, i.config_id, i.detail_name
     </select>
 
+    <!-- 预算执行跟踪列表：项目 × 年度汇总，只取金额字段，与预算模板科目无关 -->
+    <select id="selectExecutionRows" resultType="com.sf.biz.model.vo.budget.BudgetExecutionRowVO">
+        select i.project_id                     as projectId,
+               p.project_name                   as projectName,
+               p.project_number                 as projectNumber,
+               p.project_type                   as projectType,
+               i.budget_year                    as budgetYear,
+               sum(coalesce(i.amount, 0))       as budgetAmount,
+               sum(coalesce(i.exec_amount, 0))  as execAmount
+        from b_budget_scheme_item i
+                 inner join b_budget_scheme s on s.id = i.scheme_id and s.del_flag = 0
+                 left join b_projects p on p.id = i.project_id
+        where i.del_flag = 0
+          and s.data_scope = #{dataScope}
+        <if test="projectType != null">
+            and p.project_type = #{projectType}
+        </if>
+        group by i.project_id, p.project_name, p.project_number, p.project_type, i.budget_year
+        order by i.budget_year desc, i.project_id
+    </select>
+
 </mapper>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.RContractFavoriteMapper">
+
+    <!--
+        合同收藏列表：
+        1. 只查当前用户（f.user_id）且未取消收藏（f.del_flag = 0）的记录；
+        2. INNER JOIN b_contracts 且 c.del_flag = 0，合同被删除后收藏记录不再展示；
+        3. 按收藏时间倒序。
+    -->
+    <select id="listMyPage" resultType="com.sf.biz.model.vo.contract.ContractFavoriteVO">
+        SELECT
+        f.id                  AS favoriteId,
+        f.contract_id         AS contractId,
+        f.created_at          AS favoritedAt,
+        c.contract_name       AS contractName,
+        c.contract_number     AS contractNumber,
+        c.counterparty_unit   AS counterpartyUnit,
+        c.contract_nature     AS contractNature,
+        c.signing_date        AS signingDate,
+        c.procurement_method  AS procurementMethod,
+        c.contract_handler_id AS contractHandlerId
+        FROM r_contract_favorite f
+        INNER JOIN b_contracts c ON c.id = f.contract_id AND c.del_flag = 0
+        <where>
+            f.del_flag = 0
+            AND f.user_id = #{userId}
+            <if test="contractName != null and contractName != ''">
+                AND c.contract_name LIKE CONCAT('%', #{contractName}, '%')
+            </if>
+            <if test="contractNumber != null and contractNumber != ''">
+                AND c.contract_number LIKE CONCAT('%', #{contractNumber}, '%')
+            </if>
+            <if test="counterpartyUnit != null and counterpartyUnit != ''">
+                AND c.counterparty_unit LIKE CONCAT('%', #{counterpartyUnit}, '%')
+            </if>
+            <if test="contractNature != null">
+                AND c.contract_nature = #{contractNature}
+            </if>
+        </where>
+        ORDER BY f.created_at DESC
+    </select>
+
+</mapper>
