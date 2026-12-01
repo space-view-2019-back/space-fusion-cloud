@@ -11,7 +11,7 @@ package com.sf.biz.service;
 public interface IErpCrawlService {
 
     /**
-     * 爬取全部单据列表（入库成本调整单、采购入库单）
+     * 爬取全部单据列表（入库成本调整单、采购入库单、采购申请单）
      */
     void crawlAll();
 
@@ -24,5 +24,10 @@ public interface IErpCrawlService {
      * 爬取采购入库单列表
      */
     void crawlBillStockInPurchase();
+
+    /**
+     * 爬取采购申请单列表（仅表头）
+     */
+    void crawlBillPurchaseingApply();
 
 }

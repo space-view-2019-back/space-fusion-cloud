@@ -1,0 +1,27 @@
+{
+  "rootPath": "/biz-ops-agent",
+  "tls": {
+    "caFile": "certs/digicert-encryption-everywhere-dv-tls-ca-g2.pem"
+  },
+  "bizOps": {
+    "baseUrl": "http://127.0.0.1:4010",
+    "apiPrefix": "/sf-api",
+    "llmConfigLabel": "BIZ_OPS_AGNET_CFG"
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 3002,
+    "corsOrigin": [
+      "http://localhost:5173",
+      "http://localhost:3001"
+    ]
+  },
+  "timeouts": {
+    "bizApiMs": 30000,
+    "modelMs": 120000,
+    "agentMs": 180000
+  },
+  "agent": {
+    "maxToolRoundtrips": 12
+  }
+}

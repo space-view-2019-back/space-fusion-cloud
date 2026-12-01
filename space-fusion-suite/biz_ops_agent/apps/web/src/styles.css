@@ -1,0 +1,706 @@
+:root {
+  color-scheme: light;
+  --cs-bg: #f0f2f5;
+  --cs-panel: #ffffff;
+  --cs-ink: #1f2329;
+  --cs-muted: #8a9199;
+  --cs-line: #e5e8eb;
+  --cs-primary: #2f6bff;
+  --cs-primary-soft: #e8efff;
+  --cs-bot-bg: #ffffff;
+  --cs-user-bg: #2f6bff;
+  --cs-user-ink: #ffffff;
+  --cs-danger: #d92d20;
+  --cs-danger-bg: #fef3f2;
+  --cs-ok: #12b76a;
+  --sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-family: var(--sans);
+  color: var(--cs-ink);
+  background: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 移动端浏览器工具栏收放时用动态视口高度，避免输入区被遮挡 */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
+/* 关闭移动端字体自动放大，避免大字号下布局溢出 */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/*
+ * 容器查询基准：流体排版按「容器宽度」(cqi) 而非视口宽度缩放，
+ * 因此嵌在 iframe / 侧栏 / 任意宽度的父容器里时同样成立。
+ * 用 inline-size 而非 size：后者在父级高度不确定时会把容器高度塌成 0。
+ */
+#root {
+  container-type: inline-size;
+  container-name: cs-app;
+}
+
+button,
+textarea,
+input {
+  font: inherit;
+}
+
+/*
+ * 任意分辨率自适应策略：
+ *   1. 唯一长度单位 --cs-u 随容器宽度连续放大，全站尺寸都是它的倍数，
+ *      因此从 375px 到 3840px 只需按比例缩放，版式比例恒定、不跳变；
+ *   2. --cs-u 用 clamp() 夹逼在 14px（窄）— 24px（4K）之间，
+ *      4K 下整体等比放大到基准的 1.5 倍，不会出现「4K 下字小如蚁」；
+ *   3. 结构性变化（居中卡片、宽面板）由容器查询驱动，跟随真实容器宽度，
+ *      嵌入 iframe / 侧栏 / 任意父容器都成立（视口媒体查询仅作兜底）；
+ *   4. 高度不写死：网格行 minmax(0,…) + 内部滚动 + vh 夹逼，短屏也能用；
+ *   5. 极窄 / 极矮 / 超宽各有兜底，不出现横向滚动条或内容被裁切。
+ */
+
+/*
+ * 单一长度单位（1u ≈ 16px 基准）。
+ * cqi 相对 #root 容器宽度解析：
+ *   容器 1024px → 1u ≈ 14.6px；1440px → 16px（基准）；1920px → 17.6px；
+ *   2560px → 19.7px；3840px（4K）→ 24px，即基准的 1.5 倍。
+ * 4K 原生分辨率下不会「字小如蚁」，同时不放大到影响阅读行长。
+ * 上下限用 rem 表达：浏览器「最小字号」设置仍能整体放大，不会被硬性截断。
+ */
+.cs-shell,
+.cs-gate {
+  --cs-u: clamp(0.875rem, 0.7rem + 0.333cqi, 1.5rem);
+  --cs-bubble-font: var(--cs-u);
+  --cs-gutter: calc(var(--cs-u) * 1.1);
+}
+
+/* 不支持容器查询的引擎：单位退回视口宽度（vw） */
+@supports not (container-type: inline-size) {
+  .cs-shell,
+  .cs-gate {
+    --cs-u: clamp(0.875rem, 0.7rem + 0.333vw, 1.5rem);
+  }
+}
+
+.cs-shell {
+  --cs-shell-pad: 0px;
+  --cs-radius: 0px;
+  --cs-panel-max: 100%;
+  /* 阅读列宽度（单位数），顶栏 / 正文 / 输入区共用，保证三者左右对齐 */
+  --cs-col-ch: 40;
+  --cs-col-w: calc(var(--cs-u) * var(--cs-col-ch));
+  --cs-col-max: min(100%, var(--cs-col-w));
+  /* 顶栏内容与阅读列左对齐（宽屏下不与正文脱节） */
+  --cs-col-inset: max(var(--cs-gutter), calc((100% - var(--cs-col-w)) / 2));
+  --cs-bubble-max: 86%;
+  /* 输入框高度随可用高度收缩，矮窗口也留得下消息区 */
+  --cs-input-min: clamp(calc(var(--cs-u) * 2.125), 6vh, calc(var(--cs-u) * 3));
+  --cs-textarea-max: min(35vh, calc(var(--cs-u) * 15));
+
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: var(--cs-bg);
+  padding: var(--cs-shell-pad);
+}
+
+/* 容器查询（现代浏览器）：按真实容器宽度而非视口宽度适配 */
+@container cs-app (min-width: 560px) {
+  .cs-shell {
+    --cs-shell-pad: calc(var(--cs-u) * 1);
+    --cs-radius: calc(var(--cs-u) * 0.75);
+    --cs-panel-max: min(100%, calc(var(--cs-u) * 45));
+    --cs-col-ch: 40;
+    --cs-bubble-max: 84%;
+  }
+
+  .cs-widget {
+    box-shadow: 0 calc(var(--cs-u) * 0.5) calc(var(--cs-u) * 1.75)
+      rgba(31, 35, 41, 0.08);
+  }
+}
+
+@container cs-app (min-width: 1024px) {
+  .cs-shell {
+    --cs-shell-pad: calc(var(--cs-u) * 1.5);
+    --cs-radius: calc(var(--cs-u) * 1);
+    --cs-panel-max: min(100%, calc(var(--cs-u) * 60));
+    --cs-col-ch: 48;
+    --cs-bubble-max: 86%;
+  }
+
+  .cs-widget {
+    box-shadow: 0 calc(var(--cs-u) * 0.75) calc(var(--cs-u) * 2.5)
+      rgba(31, 35, 41, 0.1);
+  }
+}
+
+/* 超宽容器：面板与阅读列继续放宽，但正文行长仍受控 */
+@container cs-app (min-width: 1600px) {
+  .cs-shell {
+    --cs-panel-max: min(100%, calc(var(--cs-u) * 76));
+    --cs-col-ch: 60;
+  }
+}
+
+/* 2K / 4K：面板铺满画布，正文列居中且行长受控 */
+@container cs-app (min-width: 2200px) {
+  .cs-shell {
+    --cs-shell-pad: 0px;
+    --cs-radius: 0px;
+    --cs-panel-max: 100%;
+    --cs-col-ch: 62;
+  }
+
+  .cs-widget {
+    box-shadow: none;
+  }
+}
+
+/* 窄容器（侧栏嵌入）：压缩头部与按钮，避免换行/溢出 */
+@container cs-app (max-width: 380px) {
+  .cs-title {
+    font-size: calc(var(--cs-bubble-font) * 0.9);
+  }
+
+  .cs-status {
+    font-size: calc(var(--cs-bubble-font) * 0.68);
+  }
+
+  .cs-icon-btn {
+    padding: calc(var(--cs-u) * 0.3) calc(var(--cs-u) * 0.45);
+  }
+}
+
+/* 不支持容器查询的引擎：宽度分档退回视口媒体查询 */
+@supports not (container-type: inline-size) {
+  @media (min-width: 560px) {
+    .cs-shell {
+      --cs-shell-pad: calc(var(--cs-u) * 1);
+      --cs-radius: calc(var(--cs-u) * 0.75);
+      --cs-panel-max: min(100%, calc(var(--cs-u) * 45));
+      --cs-col-ch: 40;
+      --cs-bubble-max: 84%;
+    }
+
+    .cs-widget {
+      box-shadow: 0 calc(var(--cs-u) * 0.5) calc(var(--cs-u) * 1.75)
+        rgba(31, 35, 41, 0.08);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .cs-shell {
+      --cs-shell-pad: calc(var(--cs-u) * 1.5);
+      --cs-radius: calc(var(--cs-u) * 1);
+      --cs-panel-max: min(100%, calc(var(--cs-u) * 60));
+      --cs-col-ch: 48;
+      --cs-bubble-max: 86%;
+    }
+
+    .cs-widget {
+      box-shadow: 0 calc(var(--cs-u) * 0.75) calc(var(--cs-u) * 2.5)
+        rgba(31, 35, 41, 0.1);
+    }
+  }
+
+  @media (min-width: 1600px) {
+    .cs-shell {
+      --cs-panel-max: min(100%, calc(var(--cs-u) * 76));
+      --cs-col-ch: 60;
+    }
+  }
+
+  @media (min-width: 2200px) {
+    .cs-shell {
+      --cs-shell-pad: 0px;
+      --cs-radius: 0px;
+      --cs-panel-max: 100%;
+      --cs-col-ch: 62;
+    }
+
+    .cs-widget {
+      box-shadow: none;
+    }
+  }
+
+  @media (max-width: 380px) {
+    .cs-title {
+      font-size: calc(var(--cs-bubble-font) * 0.9);
+    }
+
+    .cs-status {
+      font-size: calc(var(--cs-bubble-font) * 0.68);
+    }
+
+    .cs-icon-btn {
+      padding: calc(var(--cs-u) * 0.3) calc(var(--cs-u) * 0.45);
+    }
+  }
+}
+
+/* 矮屏（横屏手机 / 小窗 / 短 iframe）：压缩非必要留白，保证输入区始终可见 */
+@media (max-height: 520px) {
+  .cs-header {
+    padding: calc(var(--cs-u) * 0.4) calc(var(--cs-u) * 0.7);
+  }
+
+  .cs-avatar {
+    width: calc(var(--cs-u) * 1.75);
+    height: calc(var(--cs-u) * 1.75);
+  }
+
+  .cs-footer {
+    padding: calc(var(--cs-u) * 0.4) var(--cs-gutter)
+      calc(var(--cs-u) * 0.45);
+  }
+
+  .cs-hint {
+    display: none;
+  }
+}
+
+.cs-widget {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: var(--cs-panel-max);
+  margin: 0 auto;
+  display: grid;
+  /* 1fr 允许被压缩，配合内部滚动，短窗口也能完整显示顶栏与输入区 */
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--cs-panel);
+  border: 1px solid var(--cs-line);
+  border-radius: var(--cs-radius);
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.cs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--cs-u) * 0.75);
+  /* 左右内边距与阅读列对齐：宽屏下标题/按钮仍与正文同一竖线 */
+  padding: calc(var(--cs-u) * 0.75) var(--cs-col-inset);
+  border-bottom: 1px solid var(--cs-line);
+  background: linear-gradient(180deg, #ffffff 0%, #fafbfc 100%);
+}
+
+.cs-header-main {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--cs-u) * 0.65);
+  min-width: 0;
+}
+
+.cs-header-main > div {
+  min-width: 0;
+}
+
+.cs-avatar {
+  width: calc(var(--cs-u) * 2.25);
+  height: calc(var(--cs-u) * 2.25);
+  border-radius: 50%;
+  background: var(--cs-primary-soft);
+  color: var(--cs-primary);
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--cs-bubble-font) * 0.8);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.cs-title {
+  margin: 0;
+  font-size: calc(var(--cs-bubble-font) * 1.02);
+  font-weight: 650;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-status {
+  margin: calc(var(--cs-u) * 0.15) 0 0;
+  font-size: calc(var(--cs-bubble-font) * 0.78);
+  color: var(--cs-muted);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--cs-u) * 0.35);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-dot {
+  width: calc(var(--cs-u) * 0.4375);
+  height: calc(var(--cs-u) * 0.4375);
+  border-radius: 50%;
+  background: var(--cs-muted);
+  flex-shrink: 0;
+}
+
+.cs-dot.ok {
+  background: var(--cs-ok);
+}
+
+.cs-dot.err {
+  background: var(--cs-danger);
+}
+
+.cs-dot.loading {
+  background: #f5a524;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.cs-header-actions {
+  display: flex;
+  gap: calc(var(--cs-u) * 0.4);
+  flex-shrink: 0;
+}
+
+.cs-icon-btn {
+  border: 1px solid var(--cs-line);
+  background: #fff;
+  color: var(--cs-ink);
+  border-radius: calc(var(--cs-u) * 0.5);
+  padding: calc(var(--cs-u) * 0.35) calc(var(--cs-u) * 0.55);
+  font-size: calc(var(--cs-bubble-font) * 0.82);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cs-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cs-body {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--cs-bg);
+  padding: calc(var(--cs-u) * 0.9) var(--cs-gutter) calc(var(--cs-u) * 1);
+}
+
+.cs-empty {
+  margin: calc(var(--cs-u) * 1.5) auto;
+  width: 100%;
+  max-width: var(--cs-col-max);
+  text-align: center;
+  color: var(--cs-muted);
+  font-size: calc(var(--cs-bubble-font) * 0.92);
+  line-height: 1.5;
+}
+
+.cs-turns {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--cs-u) * 0.75);
+  width: 100%;
+  max-width: var(--cs-col-max);
+  margin: 0 auto;
+}
+
+.cs-row {
+  display: flex;
+  gap: calc(var(--cs-u) * 0.45);
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.cs-row.user {
+  flex-direction: row-reverse;
+}
+
+.cs-bubble {
+  max-width: var(--cs-bubble-max);
+  padding: calc(var(--cs-u) * 0.65) calc(var(--cs-u) * 0.8);
+  border-radius: calc(var(--cs-u) * 0.875);
+  font-size: var(--cs-bubble-font);
+  line-height: 1.5;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.cs-row.user .cs-bubble {
+  white-space: pre-wrap;
+}
+
+.cs-row.assistant .cs-bubble {
+  max-width: min(96%, var(--cs-col-max));
+  background: var(--cs-bot-bg);
+  border: 1px solid var(--cs-line);
+  border-bottom-left-radius: calc(var(--cs-u) * 0.25);
+}
+
+.cs-row.user .cs-bubble {
+  background: var(--cs-user-bg);
+  color: var(--cs-user-ink);
+  border-bottom-right-radius: calc(var(--cs-u) * 0.25);
+}
+
+.md-body {
+  font-size: var(--cs-bubble-font);
+  line-height: 1.55;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}
+
+.md-body > :first-child {
+  margin-top: 0;
+}
+
+.md-body > :last-child {
+  margin-bottom: 0;
+}
+
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4 {
+  margin: calc(var(--cs-u) * 0.75) 0 calc(var(--cs-u) * 0.4);
+  line-height: 1.3;
+  font-weight: 650;
+}
+
+.md-body h1 {
+  font-size: calc(var(--cs-bubble-font) * 1.1);
+}
+
+.md-body h2 {
+  font-size: calc(var(--cs-bubble-font) * 1.02);
+}
+
+.md-body h3,
+.md-body h4 {
+  font-size: calc(var(--cs-bubble-font) * 0.95);
+}
+
+.md-body p {
+  margin: calc(var(--cs-u) * 0.4) 0;
+}
+
+.md-body ul,
+.md-body ol {
+  margin: calc(var(--cs-u) * 0.4) 0;
+  padding-left: calc(var(--cs-u) * 1.25);
+}
+
+.md-body li {
+  margin: calc(var(--cs-u) * 0.15) 0;
+}
+
+.md-body code {
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 0.82em;
+  background: #f2f4f7;
+  padding: calc(var(--cs-u) * 0.1) calc(var(--cs-u) * 0.3);
+  border-radius: calc(var(--cs-u) * 0.25);
+  overflow-wrap: anywhere;
+}
+
+.md-body pre {
+  margin: calc(var(--cs-u) * 0.5) 0;
+  padding: calc(var(--cs-u) * 0.65) calc(var(--cs-u) * 0.75);
+  background: #f2f4f7;
+  border-radius: calc(var(--cs-u) * 0.5);
+  overflow-x: auto;
+}
+
+.md-body pre code {
+  background: transparent;
+  padding: 0;
+  overflow-wrap: normal;
+}
+
+.md-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: calc(var(--cs-u) * 0.55) 0;
+  font-size: calc(var(--cs-bubble-font) * 0.82);
+}
+
+.md-body th,
+.md-body td {
+  border: 1px solid var(--cs-line);
+  padding: calc(var(--cs-u) * 0.35) calc(var(--cs-u) * 0.45);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.md-body th {
+  background: #f7f8fa;
+  font-weight: 600;
+}
+
+.md-body blockquote {
+  margin: calc(var(--cs-u) * 0.5) 0;
+  padding: calc(var(--cs-u) * 0.2) calc(var(--cs-u) * 0.75);
+  border-left: calc(var(--cs-u) * 0.1875) solid #c5d4ff;
+  color: var(--cs-muted);
+}
+
+.md-body a {
+  color: var(--cs-primary);
+  text-decoration: none;
+}
+
+.md-body a:hover {
+  text-decoration: underline;
+}
+
+.md-body hr {
+  border: 0;
+  border-top: 1px solid var(--cs-line);
+  margin: calc(var(--cs-u) * 0.75) 0;
+}
+
+.md-pending {
+  margin: 0;
+  color: var(--cs-muted);
+}
+
+.cs-bubble-error {
+  margin: 0 0 calc(var(--cs-u) * 0.35);
+  color: var(--cs-danger);
+  font-size: calc(var(--cs-bubble-font) * 0.86);
+}
+
+.cs-logs {
+  margin-top: calc(var(--cs-u) * 0.4);
+  font-size: calc(var(--cs-bubble-font) * 0.8);
+  color: var(--cs-muted);
+  display: grid;
+  gap: calc(var(--cs-u) * 0.15);
+}
+
+.cs-footer {
+  border-top: 1px solid var(--cs-line);
+  background: #fff;
+  padding: calc(var(--cs-u) * 0.65) var(--cs-gutter) calc(var(--cs-u) * 0.8);
+  padding-bottom: calc(var(--cs-u) * 0.8 + env(safe-area-inset-bottom, 0px));
+}
+
+.cs-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: calc(var(--cs-u) * 0.5);
+  align-items: end;
+  width: 100%;
+  max-width: var(--cs-col-max);
+  margin: 0 auto;
+}
+
+.cs-composer textarea {
+  width: 100%;
+  min-height: var(--cs-input-min);
+  /* 输入区最高不超过可用高度的 35%，极矮窗口也不会把消息区挤没 */
+  max-height: var(--cs-textarea-max);
+  resize: none;
+  border: 1px solid var(--cs-line);
+  border-radius: calc(var(--cs-u) * 0.625);
+  padding: calc(var(--cs-u) * 0.65) calc(var(--cs-u) * 0.75);
+  background: #fff;
+  outline: none;
+  font-size: var(--cs-bubble-font);
+  line-height: 1.5;
+}
+
+.cs-composer textarea:focus {
+  border-color: #9bb6ff;
+  box-shadow: 0 0 0 calc(var(--cs-u) * 0.1875) rgba(47, 107, 255, 0.12);
+}
+
+.cs-send {
+  border: 0;
+  border-radius: calc(var(--cs-u) * 0.625);
+  background: var(--cs-primary);
+  color: #fff;
+  padding: calc(var(--cs-u) * 0.65) calc(var(--cs-u) * 0.95);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: calc(var(--cs-bubble-font) * 0.92);
+  min-width: calc(var(--cs-u) * 4);
+  white-space: nowrap;
+}
+
+.cs-send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cs-gate {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--cs-u) * 1.25);
+  background: var(--cs-bg);
+}
+
+.cs-gate-card {
+  width: min(100%, calc(var(--cs-u) * 26));
+  background: #fff;
+  border: 1px solid var(--cs-line);
+  border-radius: calc(var(--cs-u) * 0.75);
+  padding: calc(var(--cs-u) * 1.4) calc(var(--cs-u) * 1.2);
+  text-align: center;
+}
+
+.cs-gate-card h1 {
+  margin: 0 0 calc(var(--cs-u) * 0.5);
+  font-size: calc(var(--cs-bubble-font) * 1.05);
+}
+
+.cs-gate-card p {
+  margin: 0;
+  color: var(--cs-muted);
+  font-size: calc(var(--cs-bubble-font) * 0.94);
+  line-height: 1.5;
+}
+
+.cs-gate-card.error h1 {
+  color: var(--cs-danger);
+}
+
+.cs-gate-card.error {
+  background: var(--cs-danger-bg);
+  border-color: #fecdca;
+}
+
+.cs-hint {
+  margin-top: calc(var(--cs-u) * 0.45);
+  font-size: calc(var(--cs-bubble-font) * 0.8);
+  color: var(--cs-muted);
+  width: 100%;
+  max-width: var(--cs-col-max);
+  margin-inline: auto;
+}

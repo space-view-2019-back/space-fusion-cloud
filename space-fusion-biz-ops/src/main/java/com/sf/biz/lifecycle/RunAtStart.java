@@ -30,7 +30,7 @@ public class RunAtStart implements ApplicationRunner {
 
     /**
      * 脚本2：定时爬取ERP单据数据
-     * 每小时执行一次，爬取入库成本调整单、采购入库单并入库
+     * 每小时执行一次，爬取入库成本调整单、采购入库单、采购申请单并入库
      */
     /*@Scheduled(cron = "0 0 * * * ?")
     public void crawlErpData() {

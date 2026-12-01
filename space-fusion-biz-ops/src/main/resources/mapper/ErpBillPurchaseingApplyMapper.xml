@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.ErpBillPurchaseingApplyMapper">
+
+    <insert id="batchUpsert">
+        INSERT INTO erp_bill_purchaseing_apply
+        (id, bill_date, bill_no, number_rule_type_name, bill_status_name, bill_status, purchase_status_name,
+         close_status_name, builder_name, applier_name, apply_dpet_name, currency_key, print_count,
+         purchase_qty, bill_qty, ud_97306_project_name, ud_97306_account_name, ud_97306_tongyongwuzi,
+         ud_97306_yewuleixing, ud_97306_lingxingcaigou, ud_97306_yanfawuzi,
+         data_id, detail_view_key, object_key, add_view_key, created_at, updated_at)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id}, #{item.billDate}, #{item.billNo}, #{item.numberRuleTypeName}, #{item.billStatusName},
+             #{item.billStatus}, #{item.purchaseStatusName}, #{item.closeStatusName}, #{item.builderName},
+             #{item.applierName}, #{item.applyDpetName}, #{item.currencyKey}, #{item.printCount},
+             #{item.purchaseQty}, #{item.billQty}, #{item.ud97306ProjectName}, #{item.ud97306AccountName},
+             #{item.ud97306Tongyongwuzi}, #{item.ud97306Yewuleixing}, #{item.ud97306Lingxingcaigou},
+             #{item.ud97306Yanfawuzi}, #{item.dataId}, #{item.detailViewKey}, #{item.objectKey},
+             #{item.addViewKey}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        </foreach>
+        ON CONFLICT (id) DO UPDATE SET
+            bill_date = EXCLUDED.bill_date,
+            bill_no = EXCLUDED.bill_no,
+            number_rule_type_name = EXCLUDED.number_rule_type_name,
+            bill_status_name = EXCLUDED.bill_status_name,
+            bill_status = EXCLUDED.bill_status,
+            purchase_status_name = EXCLUDED.purchase_status_name,
+            close_status_name = EXCLUDED.close_status_name,
+            builder_name = EXCLUDED.builder_name,
+            applier_name = EXCLUDED.applier_name,
+            apply_dpet_name = EXCLUDED.apply_dpet_name,
+            currency_key = EXCLUDED.currency_key,
+            print_count = EXCLUDED.print_count,
+            purchase_qty = EXCLUDED.purchase_qty,
+            bill_qty = EXCLUDED.bill_qty,
+            ud_97306_project_name = EXCLUDED.ud_97306_project_name,
+            ud_97306_account_name = EXCLUDED.ud_97306_account_name,
+            ud_97306_tongyongwuzi = EXCLUDED.ud_97306_tongyongwuzi,
+            ud_97306_yewuleixing = EXCLUDED.ud_97306_yewuleixing,
+            ud_97306_lingxingcaigou = EXCLUDED.ud_97306_lingxingcaigou,
+            ud_97306_yanfawuzi = EXCLUDED.ud_97306_yanfawuzi,
+            data_id = EXCLUDED.data_id,
+            detail_view_key = EXCLUDED.detail_view_key,
+            object_key = EXCLUDED.object_key,
+            add_view_key = EXCLUDED.add_view_key,
+            updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+</mapper>

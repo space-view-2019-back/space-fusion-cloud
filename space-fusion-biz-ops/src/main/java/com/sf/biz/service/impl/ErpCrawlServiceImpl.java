@@ -3,10 +3,12 @@ package com.sf.biz.service.impl;
 import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sf.biz.constant.SfBizDictGlobalConstant;
+import com.sf.biz.dao.mapper.ErpBillPurchaseingApplyMapper;
 import com.sf.biz.dao.mapper.ErpBillStockInPurchaseMapper;
 import com.sf.biz.dao.mapper.ErpStockInCostAdjustmentMapper;
 import com.sf.biz.model.dto.erp.ErpCookieDTO;
 import com.sf.biz.model.dto.erp.ErpCrawlCfgDTO;
+import com.sf.biz.model.entity.ErpBillPurchaseingApply;
 import com.sf.biz.model.entity.ErpBillStockInPurchase;
 import com.sf.biz.model.entity.ErpStockInCostAdjustment;
 import com.sf.biz.service.IDCustomDictService;
@@ -62,6 +64,13 @@ public class ErpCrawlServiceImpl implements IErpCrawlService {
                     + "/object_key:bill_stock_in_purchase/root_view_key:nbykhpi";
 
     /**
+     * 采购申请单 列表接口（返回明细行级数据，表头字段带 header_ 前缀）
+     */
+    private static final String BILL_PURCHASEING_APPLY_PATH =
+            "/erp/ajax/get_obj_view_list/context_company_id:97306/view_type:32/view_key:cyfipyjm"
+                    + "/object_key:bill_purchaseing_apply/root_view_key:cyfipyjm";
+
+    /**
      * 每页条数
      */
     private static final int PAGE_SIZE = 200;
@@ -85,12 +94,16 @@ public class ErpCrawlServiceImpl implements IErpCrawlService {
     @Autowired
     private ErpBillStockInPurchaseMapper billStockInPurchaseMapper;
 
+    @Autowired
+    private ErpBillPurchaseingApplyMapper billPurchaseingApplyMapper;
+
     @Override
     public void crawlAll() {
         ErpCrawlCfgDTO cfg = loadConfig();
         String cookie = fetchCookie(cfg);
         crawlStockInCostAdjustment(cookie, cfg);
         crawlBillStockInPurchase(cookie, cfg);
+        crawlBillPurchaseingApply(cookie, cfg);
     }
 
     @Override
@@ -103,6 +116,12 @@ public class ErpCrawlServiceImpl implements IErpCrawlService {
     public void crawlBillStockInPurchase() {
         ErpCrawlCfgDTO cfg = loadConfig();
         crawlBillStockInPurchase(fetchCookie(cfg), cfg);
+    }
+
+    @Override
+    public void crawlBillPurchaseingApply() {
+        ErpCrawlCfgDTO cfg = loadConfig();
+        crawlBillPurchaseingApply(fetchCookie(cfg), cfg);
     }
 
     /**
@@ -211,13 +230,43 @@ public class ErpCrawlServiceImpl implements IErpCrawlService {
     }
 
     /**
+     * 爬取采购申请单（列表接口返回明细行级数据，同一单据多行重复返回表头，此处按单据去重后入库）
+     *
+     * @param cookie 登录态 Cookie
+     * @param cfg    爬取配置
+     */
+    private void crawlBillPurchaseingApply(String cookie, ErpCrawlCfgDTO cfg) {
+        long start = System.currentTimeMillis();
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("filter", buildBillDateFilter());
+        form.put("filter_detail", "{}");
+        // 该接口按明细行返回，keyword_is_detail=1
+        form.put("keyword_is_detail", "1");
+        form.put("sum_col", "{\"entry1\":[\"usually_qty\",\"qty\"]}");
+        form.put("show_total", "1");
+        List<Map<String, String>> rows = fetchRows(cookie, BILL_PURCHASEING_APPLY_PATH, form, cfg);
+        Map<Long, ErpBillPurchaseingApply> billMap = new LinkedHashMap<>();
+        for (Map<String, String> row : rows) {
+            ErpBillPurchaseingApply entity = toBillPurchaseingApply(row);
+            if (entity != null) {
+                billMap.putIfAbsent(entity.getId(), entity);
+            }
+        }
+        List<ErpBillPurchaseingApply> list = new ArrayList<>(billMap.values());
+        if (!list.isEmpty()) {
+            billPurchaseingApplyMapper.batchUpsert(list);
+        }
+        log.info("采购申请单爬取完成，接口返回{}条明细，有效单据{}条，耗时{}ms", rows.size(), list.size(), System.currentTimeMillis() - start);
+    }
+
+    /**
      * 构造单据日期区间过滤条件（默认最近3天）
      *
      * @return 过滤条件报文
      */
     private String buildBillDateFilter() {
         LocalDate today = LocalDate.now();
-        String startDate = today.minusDays(CRAWL_START_OFFSET_DAYS).toString();
+        String startDate = today.minusYears(CRAWL_START_OFFSET_DAYS).toString();
         String endDate = today.toString();
         return "[{\"val\":[{\"name\":\"bill_date\",\"val\":{\"range\":\"custom\",\"start\":\""
                 + startDate + "\",\"end\":\"" + endDate + "\"},\"action\":\"date_range\"}],\"relation\":\"OR\"}]";
@@ -388,6 +437,47 @@ public class ErpCrawlServiceImpl implements IErpCrawlService {
         entity.setDataId(parseLong(row.get("data_id")));
         entity.setDetailViewKey(row.get("detail_view_key"));
         entity.setObjectKey(row.get("object_key"));
+        return entity;
+    }
+
+    /**
+     * 行数据转采购申请单（列表接口按明细行返回，表头字段带 header_ 前缀）
+     *
+     * @param row 行数据
+     * @return 单据，缺少主键时返回 null
+     */
+    private ErpBillPurchaseingApply toBillPurchaseingApply(Map<String, String> row) {
+        Long id = parseLong(firstNotBlank(row.get("header_id"), row.get("data_id")));
+        if (id == null) {
+            log.warn("采购申请单缺少数据ID，已跳过");
+            return null;
+        }
+        ErpBillPurchaseingApply entity = new ErpBillPurchaseingApply();
+        entity.setId(id);
+        entity.setBillDate(parseLong(row.get("header_bill_date")));
+        entity.setBillNo(row.get("header_bill_no"));
+        entity.setNumberRuleTypeName(row.get("header_number_rule_type_name"));
+        entity.setBillStatusName(row.get("header_bill_status_name"));
+        entity.setBillStatus(row.get("header_bill_status"));
+        entity.setPurchaseStatusName(row.get("header_purchase_status_name"));
+        entity.setCloseStatusName(row.get("header_close_status_name"));
+        entity.setBuilderName(row.get("header_builder_name"));
+        entity.setApplierName(row.get("header_applier_name"));
+        entity.setApplyDpetName(row.get("header_apply_dpet_name"));
+        entity.setCurrencyKey(row.get("header_currency_key"));
+        entity.setPrintCount(parseInteger(row.get("header_print_count")));
+        entity.setPurchaseQty(parseDecimal(row.get("header_purchase_qty")));
+        entity.setBillQty(parseDecimal(row.get("header_bill_qty")));
+        entity.setUd97306ProjectName(row.get("header_ud_97306_project_name"));
+        entity.setUd97306AccountName(row.get("header_ud_97306_account_name"));
+        entity.setUd97306Tongyongwuzi(row.get("header_ud_97306_tongyongwuzi"));
+        entity.setUd97306Yewuleixing(row.get("header_ud_97306_yewuleixing"));
+        entity.setUd97306Lingxingcaigou(row.get("header_ud_97306_lingxingcaigou"));
+        entity.setUd97306Yanfawuzi(row.get("header_ud_97306_yanfawuzi"));
+        entity.setDataId(parseLong(firstNotBlank(row.get("header_id"), row.get("data_id"))));
+        entity.setDetailViewKey(firstNotBlank(row.get("header_detail_view_key"), row.get("detail_view_key")));
+        entity.setObjectKey(firstNotBlank(row.get("header_object_key"), row.get("object_key")));
+        entity.setAddViewKey(firstNotBlank(row.get("header_add_view_key"), row.get("add_view_key")));
         return entity;
     }
 
