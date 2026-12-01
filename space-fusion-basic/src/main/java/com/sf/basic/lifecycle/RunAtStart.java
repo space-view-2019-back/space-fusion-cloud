@@ -32,7 +32,7 @@ public class RunAtStart implements ApplicationRunner {
 
     @Scheduled(cron = "0 30 09 * * ?")
     public void workUserSync() {
-//        VirtualThreadExecutorSingleton.getInstance().execute(new WorkUserSync());
+        VirtualThreadExecutorSingleton.getInstance().execute(new WorkUserSync());
     }
 
     /**
