@@ -9,6 +9,9 @@ import com.ht.cloud.model.entity.BOfficialReview;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 @Getter
 @AllArgsConstructor
 public enum TemplateTypeEnum {
@@ -62,6 +65,19 @@ public enum TemplateTypeEnum {
     private final Integer type;   // 模板类型
 
     private final Class<?> tClass;   // 模板类型
+
+    /**
+     * 审批结果需要回调业务系统的流程类型
+     */
+    private static final Set<TemplateTypeEnum> CALLBACK_TYPES = EnumSet.of(
+            PRODUCTION_PLANNING, DIGITAL_BOARD, BIZ_OPS, QUALITY_CONFIRM, RAG_FILE_ACCESS_APPROVE);
+
+    /**
+     * 审批结果是否需要回调业务系统
+     */
+    public boolean needCallback() {
+        return CALLBACK_TYPES.contains(this);
+    }
 
     @JsonCreator
     public static TemplateTypeEnum getEnum(Integer type) {
