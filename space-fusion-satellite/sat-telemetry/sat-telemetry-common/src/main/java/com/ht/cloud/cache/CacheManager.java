@@ -1184,25 +1184,23 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     @Override
     public void run(String... args) {
         /* 等待ServiceUtil初始化完毕 */
-
-
         log.info("========遥测解析微服务热点数据开始创建...==========");
-//        buildSatelliteIdToBSatelliteCache();
-//        buildSatIdPkgListCache();
-//        buildPkgFlagPkgsCache();
-//        buildAlnesPkgPatternCache();
-//        buildPkgIdBPackageCache();
-//        buildPkgBParamsCache();
-//        buildCodeBCurveCache();
-//        buildCurveIdBCurvePointsCache();
-//        buildTemperatureCache();
-//        buildIdThermistorCache();
-//        buildParamCodeBParamCache();
-//        buildParamIdBParamCache();
-//        buildParamIdProtocolParamCache();
-//        loadingAesKey();
-//        initTempPath();
-        initTdTablePartition(true);
+        buildSatelliteIdToBSatelliteCache();
+        buildSatIdPkgListCache();
+        buildPkgFlagPkgsCache();
+        buildAlnesPkgPatternCache();
+        buildPkgIdBPackageCache();
+        buildPkgBParamsCache();
+        buildCodeBCurveCache();
+        buildCurveIdBCurvePointsCache();
+        buildTemperatureCache();
+        buildIdThermistorCache();
+        buildParamCodeBParamCache();
+        buildParamIdBParamCache();
+        buildParamIdProtocolParamCache();
+        loadingAesKey();
+        initTempPath();
+//        initTdTablePartition(true);
         log.info("========遥测解析微服务热点数据创建完毕==========");
     }
 
