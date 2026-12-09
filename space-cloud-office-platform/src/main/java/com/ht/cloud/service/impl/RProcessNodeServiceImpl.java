@@ -201,7 +201,12 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
 
     @Override
     public void handleCallBack(BProcess process,ProcessStatusEnum processStatus) {
-        String authorization = StpUtil.getTokenValue();
+        // 无需回调的类型（会议、考试、培训等）直接返回，
+        // 避免定时任务等非 Web 线程读取 Sa-Token 上下文而抛 SaTokenContextException
+        if (!process.getType().needCallback()) {
+            return;
+        }
+        String authorization = StpUtil.getTokenValue();     // 这种回调形式导致不适用定时任务自动审批
         switch (process.getType()) { // 异步和同步调用，二选一
             case RAG_FILE_ACCESS_APPROVE,PRODUCTION_PLANNING -> { // 最保险的做法，三秒后执行回调，需要前端配合3秒内防重复提交和3秒后刷新
                 VirtualThreadExecutorSingleton.getInstance().execute(() -> {
@@ -227,13 +232,12 @@ public class RProcessNodeServiceImpl extends ServiceImpl<RProcessNodeMapper, RPr
         }
     }
 
+    /**
+     * 执行回调，调用前须已通过 {@link TemplateTypeEnum#needCallback()} 校验
+     */
     private void handleCallBackOpt(BProcess process, ProcessStatusEnum processStatus, String authorization) {
-        switch (process.getType()){
-            case PRODUCTION_PLANNING,DIGITAL_BOARD,BIZ_OPS,QUALITY_CONFIRM,RAG_FILE_ACCESS_APPROVE -> {
-                SubmitProcessBO submitProcessBO =   JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
-                dynamicServiceCaller.callService(submitProcessBO, process.getRefId(), processStatus, authorization);
-            }
-        }
+        SubmitProcessBO submitProcessBO = JacksonUtil.parseObject(process.getCallbackInfo(), SubmitProcessBO.class);
+        dynamicServiceCaller.callService(submitProcessBO, process.getRefId(), processStatus, authorization);
     }
 
 

@@ -17,12 +17,12 @@ public enum ProjectTypeEnum {
     /**
      * 开拓项目：不做项目预算，默认市场部负责人终审
      */
-    DEVELOPMENT(1, "开拓项目"),
+    DEVELOPMENT(1, "市场开拓"),
 
     /**
      * 立项项目：支持全周期项目预算，默认公司领导终审
      */
-    ESTABLISHED(2, "立项项目");
+    ESTABLISHED(2, "签约转化");
 
     /**
      * 数据库存储值
