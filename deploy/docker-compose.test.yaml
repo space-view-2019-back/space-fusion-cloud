@@ -1,0 +1,104 @@
+# =============================================================
+# 内网测试环境运行文件（配合 deploy/test-deploy.sh 使用）
+#
+#   TAG=test-1208 NACOS_IP=10.x.x.x REDIS_IP=10.x.x.x \
+#     docker compose -f deploy/docker-compose.test.yaml up -d
+#
+# 必填变量：
+#   IMAGE_TAG  镜像 tag，与打包时一致；脚本 up 时会自动设置
+#   NACOS_IP   测试环境 nacos 实际 IP
+#   REDIS_IP   测试环境 redis 实际 IP
+# 可选变量：
+#   REGISTRY   镜像仓库前缀，默认 swr.cn-south-4.myhuaweicloud.com/space-fusion-test
+#              （测试独立组织，和线上 space-fusion 分开；要沿用线上组织就显式覆盖）
+#   GATEWAY_PORT 网关对外端口，默认 32101
+#
+# 注意：
+#   1) 所有 Dockerfile 都把 -Dspring.profiles.active=prod 写进 JAVA_OPTS，
+#      这里必须整体覆盖 JAVA_OPTS，否则跑的还是 prod 配置。
+#   2) 各服务 test 配置里写的是 nacos-svc-nodeport.sat-manager / redis-*-nodeport.sat-manager
+#      这类 K8s 内部域名，普通 docker 解析不了，所以用 extra_hosts 兜底；
+#      若内网机 DNS 已能解析这些名字，删掉 extra_hosts 即可。
+# =============================================================
+
+x-logging: &logging
+  driver: "json-file"
+  options:
+    max-size: "300m"
+
+x-hosts: &hosts
+  - "nacos-svc-nodeport.sat-manager:${NACOS_IP}"
+  - "redis-svc-nodeport.sat-manager:${REDIS_IP}"
+  - "redis-pvc-nodeport.sat-manager:${REDIS_IP}"
+
+x-java: &java
+  JAVA_OPTS: >-
+    -Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8
+    -XX:+UseZGC -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError
+    -Dspring.profiles.active=test
+
+services:
+  space-fusion-gateway:
+    image: ${REGISTRY:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/space-fusion-gateway:${IMAGE_TAG:?请设置 IMAGE_TAG，例如 IMAGE_TAG=test-1208}
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-32101}:32101"
+    environment: *java
+    extra_hosts: *hosts
+    logging: *logging
+
+  space-fusion-basic:
+    image: ${REGISTRY:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/space-fusion-basic:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    restart: unless-stopped
+    environment: *java
+    extra_hosts: *hosts
+    logging: *logging
+
+  sat-information:
+    image: ${REGISTRY:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-information:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    restart: unless-stopped
+    environment: *java
+    extra_hosts: *hosts
+    logging: *logging
+
+  sat-basic:
+    image: ${REGISTRY:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-basic:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    restart: unless-stopped
+    environment: *java
+    extra_hosts: *hosts
+    logging: *logging
+
+  sat-instruction:
+    image: ${REGISTRY:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-instruction:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    restart: unless-stopped
+    environment: *java
+    extra_hosts: *hosts
+    logging: *logging
+
+  sat-space-dynamics:
+    image: ${REGISTRY:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-space-dynamics:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    restart: unless-stopped
+    environment: *java
+    extra_hosts: *hosts
+    logging: *logging
+
+  sat-telemetry-statistics:
+    image: ${REGISTRY:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-telemetry-statistics:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    restart: unless-stopped
+    environment: *java
+    extra_hosts: *hosts
+    logging: *logging
+
+  sat-telemetry-processing:
+    image: ${REGISTRY:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-telemetry-processing:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    restart: unless-stopped
+    environment: *java
+    extra_hosts: *hosts
+    logging: *logging
+
+  sat-data-transmission:
+    image: ${REGISTRY:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-data-transmission:${IMAGE_TAG:?请设置 IMAGE_TAG}
+    restart: unless-stopped
+    environment: *java
+    extra_hosts: *hosts
+    logging: *logging

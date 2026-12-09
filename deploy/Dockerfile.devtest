@@ -1,0 +1,11 @@
+# 通用 devtest 派生镜像（只改 JAVA_OPTS 里的 profile，不复制任何业务代码）
+# 用法：docker build -f deploy/Dockerfile.devtest -t <目标镜像> --build-arg BASE_IMAGE=<模块原始镜像> .
+# 依赖基础镜像自带的 CMD / WORKDIR / EXPOSE，因此必须 FROM 各模块 Dockerfile 产出的镜像。
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+
+LABEL devtest="true"
+
+ARG SPRING_PROFILE=devtest
+# 覆盖父镜像的 JAVA_OPTS：把写死的 prod 换成 devtest，避免测试环境误连生产库
+ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError -Dspring.profiles.active=${SPRING_PROFILE}"
