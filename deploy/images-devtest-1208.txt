@@ -1,0 +1,4 @@
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/space-fusion-basic:devtest-1208
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/sat-basic:devtest-1208
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/sat-ais-monitor:devtest-1208
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/space-fusion-gateway:devtest-1208

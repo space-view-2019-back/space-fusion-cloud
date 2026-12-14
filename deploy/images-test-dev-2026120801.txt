@@ -1,0 +1,11 @@
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/space-fusion-basic:test-dev-2026120801
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/sat-basic:test-dev-2026120801
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/sat-information:test-dev-2026120801
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/sat-instruction:test-dev-2026120801
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/sat-space-dynamics:test-dev-2026120801
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/sat-data-transmission:test-dev-2026120801
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/sat-ais-monitor:test-dev-2026120801
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/sat-vehicle:test-dev-2026120801
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/sat-telemetry-processing:test-dev-2026120801
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/sat-telemetry-statistics:test-dev-2026120801
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/space-fusion-gateway:test-dev-2026120801

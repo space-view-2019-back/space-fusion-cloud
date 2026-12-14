@@ -1,0 +1,96 @@
+# =============================================================
+# 卫星模块 devtest 运行文件（镜像由 deploy/satellite-devtest.sh build 产出）
+#
+#   TAG=devtest-1208 docker compose -f deploy/docker-compose.satellite-devtest.yaml up -d
+#
+# 变量：
+#   TAG     必填，镜像 tag，与打包时一致
+#   PREFIX  可选，镜像前缀，默认 swr.cn-south-4.myhuaweicloud.com/space-fusion-test
+#
+# 说明：
+#   - 镜像内部已经把 JAVA_OPTS 烘焙成 -Dspring.profiles.active=devtest，
+#     这里的 environment 只是二次保险，删掉也不影响启动。
+#   - 没有 build 段，因此内网机器只需要镜像 + 这一个文件，不需要源码。
+#   - 服务之间通过 compose 网络用服务名互访；nacos 用的 nacos:8848
+#     如果在该机器上解析不到该名字，需要给每个服务加 extra_hosts 指向 nacos 实际 IP。
+# =============================================================
+
+x-logging: &logging
+  driver: "json-file"
+  options:
+    max-size: "300m"
+
+x-java: &java
+  JAVA_OPTS: >-
+    -Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8
+    -XX:+UseZGC -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError
+    -Dspring.profiles.active=devtest
+
+services:
+  space-fusion-gateway:
+    image: ${PREFIX:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/space-fusion-gateway:${TAG:?请设置 TAG，例如 TAG=devtest-1208}
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-32101}:32101"
+    environment: *java
+    logging: *logging
+
+  space-fusion-basic:
+    image: ${PREFIX:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/space-fusion-basic:${TAG:?请设置 TAG，例如 TAG=devtest-1208}
+    restart: unless-stopped
+    environment: *java
+    logging: *logging
+
+  sat-basic:
+    image: ${PREFIX:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-basic:${TAG:?请设置 TAG，例如 TAG=devtest-1208}
+    restart: unless-stopped
+    environment: *java
+    logging: *logging
+
+  sat-information:
+    image: ${PREFIX:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-information:${TAG:?请设置 TAG}
+    restart: unless-stopped
+    environment: *java
+    logging: *logging
+
+  sat-instruction:
+    image: ${PREFIX:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-instruction:${TAG:?请设置 TAG}
+    restart: unless-stopped
+    environment: *java
+    logging: *logging
+
+  sat-space-dynamics:
+    image: ${PREFIX:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-space-dynamics:${TAG:?请设置 TAG}
+    restart: unless-stopped
+    environment: *java
+    logging: *logging
+
+  sat-data-transmission:
+    image: ${PREFIX:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-data-transmission:${TAG:?请设置 TAG}
+    restart: unless-stopped
+    environment: *java
+    logging: *logging
+
+  sat-ais-monitor:
+    image: ${PREFIX:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-ais-monitor:${TAG:?请设置 TAG}
+    restart: unless-stopped
+    environment: *java
+    logging: *logging
+
+  sat-vehicle:
+    image: ${PREFIX:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-vehicle:${TAG:?请设置 TAG}
+    restart: unless-stopped
+    environment: *java
+    logging: *logging
+
+  sat-telemetry-processing:
+    image: ${PREFIX:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-telemetry-processing:${TAG:?请设置 TAG}
+    restart: unless-stopped
+    environment: *java
+    logging: *logging
+
+  sat-telemetry-statistics:
+    image: ${PREFIX:-swr.cn-south-4.myhuaweicloud.com/space-fusion-test}/sat-telemetry-statistics:${TAG:?请设置 TAG}
+    restart: unless-stopped
+    environment: *java
+    logging: *logging

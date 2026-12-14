@@ -1,0 +1,30 @@
+# sat-ais-monitor 的替代构建文件（仅 devtest 打包用，不改原 Dockerfile）
+# 原因：原 Dockerfile 两个阶段都 FROM eclipse-temurin（Docker Hub），
+#       受限网络下拉不到 auth.docker.io，批量打包会卡在这里。
+# 这里换成仓库里已在用的 SWR openjdk 基础镜像，其它步骤与原文件一致。
+FROM swr.cn-south-1.myhuaweicloud.com/space-fusion/openjdk:21-ea-21-oracle AS builder
+WORKDIR /build
+
+ARG JAR_FILE=target/sat-ais-monitor-1.0-SNAPSHOT.jar
+
+COPY ${JAR_FILE} app.jar
+RUN java -Djarmode=layertools -jar app.jar extract && rm app.jar
+
+FROM swr.cn-south-1.myhuaweicloud.com/space-fusion/openjdk:21-ea-21-oracle
+LABEL maintainer="qxsj@szhtdfh.com"
+
+ENV TZ=Asia/Shanghai
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+WORKDIR /sat-ais-monitor
+
+COPY --from=builder /build/dependencies/ ./
+COPY --from=builder /build/snapshot-dependencies/ ./
+COPY --from=builder /build/spring-boot-loader/ ./
+COPY --from=builder /build/application/ ./
+
+EXPOSE 8091
+
+ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ExitOnOutOfMemoryError"
+
+CMD /bin/sh -c "sleep 5; exec java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher"

@@ -1,0 +1,1 @@
+swr.cn-south-4.myhuaweicloud.com/space-fusion-test/space-fusion-gateway:test-dev-2026120901
