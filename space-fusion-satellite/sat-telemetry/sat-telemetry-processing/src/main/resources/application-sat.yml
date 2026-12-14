@@ -19,9 +19,12 @@ spring:
         pgMaster:
           driver-class-name: org.postgresql.Driver
           type: com.alibaba.druid.pool.DruidDataSource
-          url: jdbc:postgresql://10.67.206.150:5432/space_fusion_satellite
+          url: jdbc:postgresql://localhost:5432/space_fusion_satellite
           username: postgres
           password: 123456
+#          url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite
+#          username: spaceview
+#          password: SpaceView2019@PG
 #          url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite
 #          username: spaceview
 #          password: SpaceView2019@PG
@@ -52,7 +55,7 @@ spring:
 #          url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite_tlm_anomaly
 #          username: spaceview
 #          password: SpaceView2019@PG
-          url: jdbc:postgresql://10.67.206.150:5432/space_fusion_satellite_tlm_anomaly
+          url: jdbc:postgresql://localhost:5432/space_fusion_satellite_tlm_anomaly
           username: postgres
           password: 123456
 #          #druid相关配置
@@ -79,7 +82,7 @@ spring:
         tdMaster:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: com.taosdata.jdbc.TSDBDriver
-#          url: jdbc:TAOS://10.67.206.150:6030/space_fusion_satellite
+          url: jdbc:TAOS://localhost:6030/space_fusion_satellite
           username: root
           password: SpaceView2019@TD
           #druid相关配置

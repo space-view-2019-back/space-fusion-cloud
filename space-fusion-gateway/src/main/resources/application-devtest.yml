@@ -1,0 +1,58 @@
+# 内网 devtest 测试环境配置（由 application-prod.yml 复制）
+# nacos 指向 nacos:8848，账号 nacos / 密码 nacos；redis 指向内网地址
+#
+# 注意 websocket 路由里的端口是 prod 的 K8s Service 端口：
+#   sat-information:30008、space-fusion-basic:30893
+# 容器里实际监听的是 8092 / 8093。如果 devtest 用 docker compose 直接跑
+# （没有 Service 做端口映射），需要把下面两个 uri 的端口改成 8092 / 8093。
+server:
+  port: 32101
+
+spring:
+  application:
+    name: space-fusion-gateway
+  main:
+    allow-bean-definition-overriding: true
+  cloud:
+    nacos:
+      discovery:
+        server-addr: nacos:8848
+    gateway: # gateway简写，通过 网关地址/微服务名/接口地址 去调用服务
+      httpclient:
+        websocket:
+          # 单帧最大 payload 大小，单位字节，例如这里设为 10MB
+          max-frame-payload-length: 10485760
+      discovery:
+        locator:
+          enabled: true
+      routes:
+        - id: websocket1
+          uri: "ws://sat-information:30008/socket/sat-info"
+          predicates:
+            - Path=/socket/sat-info/**
+        - id: websocket4
+          uri: "ws://space-fusion-basic:30893/socket/global"
+          predicates:
+            - Path=/socket/global/**
+  data:
+    redis:
+      host: 10.67.194.35
+      port: 6379
+      password: qxsjcloud
+      database: 0
+      timeout: 30000
+      lettuce:
+        pool:
+          max-wait: -1
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+        shutdown-timeout: 100
+
+springdoc:
+  api-docs:
+    enabled: false
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: false
+    path: /swagger-ui.html

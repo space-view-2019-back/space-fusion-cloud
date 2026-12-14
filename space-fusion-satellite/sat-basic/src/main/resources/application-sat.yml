@@ -18,12 +18,15 @@ spring:
     druid:
       filters: stat
       driver-class-name: org.postgresql.Driver
-      url: jdbc:postgresql://10.67.206.150:5432/space_fusion_satellite
+      url: jdbc:postgresql://localhost:5432/space_fusion_satellite
       username: postgres
       password: 123456
 #      url: jdbc:postgresql://10.67.206.150:5432/space_fusion_satellite
 #      username: postgres
 #      password: 123456
+#      url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite
+#      username: spaceview
+#      password: SpaceView2019@PG
       initial-size: 1
       min-idle: 1
       max-active: 20

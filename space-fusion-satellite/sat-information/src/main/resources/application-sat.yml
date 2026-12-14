@@ -27,7 +27,7 @@ spring:
 #      url: jdbc:postgresql://8.138.255.249:35432/space_fusion_satellite
 #      username: spaceview
 #      password: SpaceView2019@PG
-      url: jdbc:postgresql://10.67.206.150:5432/space_fusion_satellite
+      url: jdbc:postgresql://localhost:5432/space_fusion_satellite
       username: postgres
       password: 123456
       #配置初始化大小/最小/最大

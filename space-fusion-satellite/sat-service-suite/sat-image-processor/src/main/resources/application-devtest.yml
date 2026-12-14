@@ -1,0 +1,55 @@
+# 内网 devtest 测试环境配置（由 application-prod.yml 复制）
+# nacos 指向 nacos:8848，账号 nacos / 密码 nacos；PG 走 5434 业务库，redis / rocketmq 指向内网地址
+server:
+  port: 8099
+
+spring:
+  application:
+    name: sat-image-processor
+  cloud:
+    nacos:
+      discovery:
+        server-addr: nacos:8848
+        username: nacos
+        password: nacos
+  datasource:
+    name: postgre_datasource
+    type: com.alibaba.druid.pool.DruidDataSource
+    druid:
+      filters: stat
+      driver-class-name: org.postgresql.Driver
+      url: jdbc:postgresql://10.67.194.38:5434/satmanager_cloud
+      username: postgres
+      password: 123456
+      initial-size: 1
+      min-idle: 1
+      max-active: 35
+      max-wait: 60000
+      time-between-eviction-runs-millis: 60000
+      min-evictable-idle-time-millis: 300000
+      validation-query: SELECT 'x'
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+      pool-prepared-statements: false
+      max-pool-prepared-statement-per-connection-size: 35
+  data:
+    redis:
+      host: 10.67.194.35
+      port: 6379
+      password: qxsjcloud
+      database: 0
+      timeout: 30000
+      lettuce:
+        pool:
+          max-wait: -1
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+        shutdown-timeout: 100
+
+rocketmq:
+  name-server: 10.67.194.38:9876
+  producer:
+    retry-next-server: true
+    group: sat-image-processor
