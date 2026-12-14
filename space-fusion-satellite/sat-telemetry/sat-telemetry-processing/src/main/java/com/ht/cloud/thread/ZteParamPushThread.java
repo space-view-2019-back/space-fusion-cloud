@@ -100,7 +100,8 @@ public class ZteParamPushThread extends Thread {
                     packageData.getParamDataList().stream().filter(paramData -> ztePushConfig.getParamMap().containsKey(paramData.getParaCode()))
                             .forEach(paramData -> {
                         String zteParamCode =  ztePushConfig.getParamMap().get(paramData.getParaCode());
-                        String value = paramData.getParamValueDetail().contains("-")? paramData.getParamValueDetail(): String.format("%.6f",paramData.getParamValue());
+//                        String value = paramData.getParamValueDetail().contains("-")? paramData.getParamValueDetail(): String.format("%.6f",paramData.getParamValue());
+                        String value = String.format("%.6f",paramData.getParamValue());
                         if("TMG0A028".equals(zteParamCode)) {
                             value = String.valueOf(paramData.getParamValue().intValue());
                         }
