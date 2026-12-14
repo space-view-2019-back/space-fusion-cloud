@@ -1,6 +1,7 @@
 package com.ht.cloud.startup;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.bo.ParseDatConfig;
 import com.ht.cloud.model.entity.BPackageData;
@@ -8,7 +9,9 @@ import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.thread.DataTransPackageThread;
 import com.ht.cloud.thread.EfParamPushThread;
 import com.ht.cloud.thread.HyParamPushThread;
+import com.ht.cloud.thread.ZteParamPushThread;
 import com.sf.api.feign.SpaceFusionBasicFeignService;
+import com.sf.core.factory.VirtualThreadExecutorSingleton;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.service.IRedisService;
 import com.sf.core.utils.JacksonUtil;
@@ -52,6 +55,12 @@ public class ParamDataPusher implements CommandLineRunner {
      */
     private static EfParamPushThread efParamPushThread;
 
+
+    /**
+     * ZTE GNSS 数据推送
+     */
+    private static ZteParamPushThread zteParamPushThread;
+
     @Getter
     private static Map<Long, UserBasicInfoVo> userBasicInfoVoMap = new HashMap<>();
 
@@ -62,6 +71,8 @@ public class ParamDataPusher implements CommandLineRunner {
             TelemetryTypeEnum.DELAYED,
             TelemetryTypeEnum.REALTIME
     ));
+
+
 
     /**
      * 单线程池，用于执行推送任务
@@ -105,6 +116,8 @@ public class ParamDataPusher implements CommandLineRunner {
 //        VirtualThreadExecutorSingleton.getInstance().execute(hyParamPushThread);
 //        efParamPushThread = new EfParamPushThread();
 //        VirtualThreadExecutorSingleton.getInstance().execute(efParamPushThread);
+        zteParamPushThread = new ZteParamPushThread();
+        VirtualThreadExecutorSingleton.getInstance().execute(zteParamPushThread);
     }
 
     /**
@@ -116,18 +129,21 @@ public class ParamDataPusher implements CommandLineRunner {
      * @param packageDataList 参数数据列表，包含待推送的遥测数据包
      */
     public static void pushParamData(List<BPackageData> packageDataList) {
-//        if (packageDataList == null || packageDataList.isEmpty()) {
-//            log.warn("参数数据列表为空，推送任务取消");
-//            return;
-//        }
-//
-//        TelemetryTypeEnum typeEnum = packageDataList.getFirst().getTypeEnum();
-//        if (pushTelemetryTypeSet.contains(typeEnum)) {
+        if (packageDataList == null || packageDataList.isEmpty()) {
+            log.warn("参数数据列表为空，推送任务取消");
+            return;
+        }
+        TelemetryTypeEnum typeEnum = packageDataList.getFirst().getTypeEnum();
+        if (pushTelemetryTypeSet.contains(typeEnum)) {
 //            log.info("开始推送参数数据，类型：{}", typeEnum);
 //            hyParamPushThread.addData(packageDataList);
 //            efParamPushThread.addData(packageDataList);
-//        } else {
+            if(ObjectUtil.isNotNull(zteParamPushThread)){
+                zteParamPushThread.addData(packageDataList);
+            }
+        } else {
 //            log.warn("不支持的遥测类型：{}，推送任务取消", typeEnum);
-//        }
+        }
     }
+
 }

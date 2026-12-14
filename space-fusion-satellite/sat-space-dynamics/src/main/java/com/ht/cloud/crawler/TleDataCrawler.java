@@ -16,6 +16,7 @@ import com.ht.cloud.model.bo.tle.EvolutionAnalysisParse;
 import com.ht.cloud.model.bo.tle.TleParse;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.SatelliteFormationParamTypeEnum;
+import com.ht.cloud.model.vo.zte.ZteTlePush;
 import com.ht.cloud.service.IBAlnesBasicSatelliteRecordService;
 import com.ht.cloud.service.IBAlnesMeanOrbitService;
 import com.ht.cloud.service.IBSatelliteFormationParamService;
@@ -166,6 +167,13 @@ public class TleDataCrawler implements CommandLineRunner {
                         } catch (Exception e) {
                             log.error("{} TLE算法计算数据异常",satellite.getCnName(),e);
                         }
+                       if("CMCC-03".equals(satellite.getEnName())){
+                           try {
+                               new ZteTlePush(tle).start();
+                           } catch (Exception e) {
+                               log.info("{} 中移TLE推送异常", satellite.getCnName(), e);
+                           }
+                       }
                     });
                 } catch (Exception e) {
                     log.error("算法计算TLE数据异常！", e);

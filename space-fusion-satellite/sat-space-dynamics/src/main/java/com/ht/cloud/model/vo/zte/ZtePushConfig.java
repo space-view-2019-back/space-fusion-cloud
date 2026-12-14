@@ -17,8 +17,8 @@ import java.util.Map;
 public class ZtePushConfig {
 
     private Long satId;
-    private Long packageId;
-    private Map<Long,String> paramMap;
+    private String packageId;
+    private Map<String,String> paramMap;
     private String zteSatId;
     private List<TelemetryTypeEnum> paramType;
     private Long tleMaxHour ;
