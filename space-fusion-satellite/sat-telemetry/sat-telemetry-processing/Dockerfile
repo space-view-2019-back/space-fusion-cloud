@@ -90,9 +90,12 @@ EXPOSE 8021
 ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ExitOnOutOfMemoryError -Dspring.profiles.active=prod"
 
 # 复制启动脚本
+# 注意：必须去掉 Windows CRLF 行尾，否则 shebang 变成 "#!/bin/bash\r"，
+# 容器启动会报 "exec .../entrypoint.sh: no such file or directory"
 COPY entrypoint.sh /sat-telemetry-processing/entrypoint.sh
 COPY restart.sh /sat-telemetry-processing/restart.sh
-RUN chmod +x /sat-telemetry-processing/entrypoint.sh /sat-telemetry-processing/restart.sh
+RUN sed -i 's/\r$//' /sat-telemetry-processing/entrypoint.sh /sat-telemetry-processing/restart.sh && \
+    chmod +x /sat-telemetry-processing/entrypoint.sh /sat-telemetry-processing/restart.sh
 
 # 启动命令 - 使用 entrypoint 脚本
 CMD ["/sat-telemetry-processing/entrypoint.sh"]

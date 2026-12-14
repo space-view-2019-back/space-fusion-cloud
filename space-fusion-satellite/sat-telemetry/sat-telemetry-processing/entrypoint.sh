@@ -35,6 +35,9 @@ chmod 600 /var/spool/cron/crontabs/root
 crond -b -l 8
 echo "[$(date)] Cron service started."
 
+# 预创建日志文件，避免 tail -f 因文件不存在而报错
+touch /sat-telemetry-processing/app.log /sat-telemetry-processing/cron.log
+
 # 首次启动 Java 应用
 start_java
 
