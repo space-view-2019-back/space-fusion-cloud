@@ -67,7 +67,7 @@ public class TleDataCrawler implements CommandLineRunner {
      */
     @Override
     public void run(String... args) {
-        crawlAllSources();
+//        crawlAllSources();
     }
 
     /**
