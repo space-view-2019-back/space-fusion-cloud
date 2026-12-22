@@ -125,7 +125,7 @@ public class TleDataCrawler implements CommandLineRunner {
                     String tleCatalogNumber = getCatIdByTleLine1(tle.getTleLine1());
                     BSatellite satellite = CacheManager.getSatellite(tle.getSatelliteId());
                     String satelliteCatalogNumber = satellite.getCatalogNumber();
-                    if (!satelliteCatalogNumber.equals(tleCatalogNumber)) {
+                    if (!normalizeCatId(satelliteCatalogNumber).equals(normalizeCatId(tleCatalogNumber))) {
                         log.error("从[{}]爬取TLE数据CatalogNumber错误！卫星CatalogNumber：[{}]，实际爬取到CatalogNumber：[{}]", tle.getSource(), satelliteCatalogNumber, tleCatalogNumber);
                         return false;
                     }
@@ -232,7 +232,7 @@ public class TleDataCrawler implements CommandLineRunner {
     public static List<BTle> crawlFromSpaceTrack(List<BSatellite> satellites) {
         // 将CatalogNumber与卫星对象进行映射
         Map<String, List<BSatellite>> catIdSatellitesMap = satellites.stream()
-                .collect(Collectors.groupingBy(BSatellite::getCatalogNumber));
+                .collect(Collectors.groupingBy(satellite -> normalizeCatId(satellite.getCatalogNumber())));
 
         // 登录Space-Track以获取Cookie
         TleClient tleClient = SpringUtil.getBean(TleClient.class);
@@ -251,7 +251,7 @@ public class TleDataCrawler implements CommandLineRunner {
                     String tleCatId = getCatIdByTleLine1(line1);
 
                     // 根据CatalogNumber获取对应的卫星列表
-                    List<BSatellite> matchingSatellites = catIdSatellitesMap.get(tleCatId);
+                    List<BSatellite> matchingSatellites = catIdSatellitesMap.get(normalizeCatId(tleCatId));
                     if (matchingSatellites == null || matchingSatellites.isEmpty()) {
                         log.error("[Space-Track Crawler]未找到匹配的卫星数据，TLE catId: [{}]", tleCatId);
                         return Stream.empty();
@@ -283,11 +283,39 @@ public class TleDataCrawler implements CommandLineRunner {
      * @throws RuntimeException 如果解析失败抛出异常
      */
     public static String getCatIdByTleLine1(String line1) {
-        Matcher matcher = RegexUtil.getMatcher("\\s{1}(\\d+)U", line1);
+        // 在原正则 "\s{1}(\d+)U" 基础上，仅把星号中的数字扩展为"可选 1 位大写字母 + 数字"：
+        // 1) 经典纯数字： "1 54021U 22126B   ..." -> 54021
+        // 2) Alpha-5：    "1 A1690U 26286B   ..." -> A1690
+        Matcher matcher = RegexUtil.getMatcher("\\s([A-Z]?\\d+)U", line1);
         if (matcher.find()) {
             return matcher.group(1);
         }
        throw new InvalidParamException(String.format("[%s]获取两行数catId失败！", line1));
+    }
+
+    /**
+     * Alpha-5 字母（按规范剔除 I、O），下标 0 对应数值 10
+     */
+    private static final String ALPHA5_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+    /**
+     * 统一星号格式：Alpha-5 转为对应的 6 位数字星号（如 A1690 -> 101690），纯数字保持原样。
+     * 用于比较/分组，避免数据库存 "101690" 而 TLE 行中为 "A1690" 时校验不通过。
+     *
+     * @param catId 星号
+     * @return 规范化后的星号
+     */
+    public static String normalizeCatId(String catId) {
+        if (StrUtil.isBlank(catId)) {
+            return catId;
+        }
+        String id = catId.trim().toUpperCase();
+        int index = id.length() > 1 && Character.isLetter(id.charAt(0)) ? ALPHA5_LETTERS.indexOf(id.charAt(0)) : -1;
+        String digits = id.substring(1);
+        if (index >= 0 && StrUtil.isNumeric(digits)) {
+            return String.valueOf((index + 10) * 10000 + Integer.parseInt(digits));
+        }
+        return id;
     }
 
 
